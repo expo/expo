@@ -1517,6 +1517,9 @@ importers:
       expo-linking:
         specifier: workspace:*
         version: link:../../packages/expo-linking
+      expo-modules-core:
+        specifier: workspace:*
+        version: link:../../packages/expo-modules-core
       expo-observe:
         specifier: workspace:*
         version: link:../../packages/expo-observe

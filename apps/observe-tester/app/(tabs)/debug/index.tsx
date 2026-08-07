@@ -14,6 +14,7 @@ import { NetworkRequestObserverSection } from '@/components/NetworkRequestObserv
 import { RenderErrorSection } from '@/components/RenderErrorSection';
 import { ReportErrorSection } from '@/components/ReportErrorSection';
 import { StoredDataSection } from '@/components/StoredDataSection';
+import { WorkletAnimationSection } from '@/components/WorkletAnimationSection';
 import CrashTester from '@/modules/crash-tester';
 import { useTheme } from '@/utils/theme';
 
@@ -36,6 +37,8 @@ export default function Debug() {
       <StoredDataSection />
       <Divider />
       <LogEventsSection />
+      <Divider />
+      <WorkletAnimationSection />
       <Divider />
       <NetworkRequestObserverSection />
       <Divider />

@@ -32,6 +32,7 @@
     "expo-haptics": "workspace:*",
     "expo-image": "workspace:*",
     "expo-linking": "workspace:*",
+    "expo-modules-core": "workspace:*",
     "expo-observe": "workspace:*",
     "expo-router": "workspace:*",
     "expo-splash-screen": "workspace:*",
