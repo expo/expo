@@ -1,4 +1,4 @@
-import { buildFeedbackSection } from './agent-instructions.ts';
+import { buildAgentInstructions, buildFeedbackSection } from './agent-instructions.ts';
 
 describe('buildFeedbackSection', () => {
   it('asks for consent and prints the agent CLI command and HTTP fallback for the page', () => {
@@ -13,5 +13,13 @@ Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
 {"url":"/skills/","feedback":"🤖 Agent feedback for docs: <actionable feedback> (<model>, <harness>)"}
 
 If you cannot ask the user, put the report in your final summary instead.`);
+  });
+});
+
+describe('buildAgentInstructions', () => {
+  it('points to the local docs before the feedback section', () => {
+    const block = buildAgentInstructions('/skills/');
+    expect(block).toContain('npx @expo/agent-cli docs:sync');
+    expect(block.indexOf('## Local Docs')).toBeLessThan(block.indexOf('## Submitting Feedback'));
   });
 });
