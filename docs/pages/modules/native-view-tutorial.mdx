@@ -22,12 +22,14 @@ Create a new module by running the following command and name the example module
 
 <Terminal
   cmd={{
-    npm: ['$ npx create-expo-module expo-web-view'],
-    yarn: ['$ yarn create expo-module expo-web-view'],
-    pnpm: ['$ pnpm create expo-module expo-web-view'],
-    bun: ['$ bun create expo-module expo-web-view'],
+    npm: ['$ npx create-expo-module expo-web-view --features View --modules-api v1'],
+    yarn: ['$ yarn create expo-module expo-web-view --features View --modules-api v1'],
+    pnpm: ['$ pnpm create expo-module expo-web-view --features View --modules-api v1'],
+    bun: ['$ bun create expo-module expo-web-view --features View --modules-api v1'],
   }}
 />
+
+The `--features View` option adds an example native view. The `--modules-api v1` option makes the native code use the Module DSL, because this tutorial defines the view with the Module DSL.
 
 > **info** Since this is an example library and won't be published, press <kbd>Return</kbd> for all prompts to accept the default values.
 
