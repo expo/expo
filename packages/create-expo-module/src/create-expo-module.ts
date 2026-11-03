@@ -950,6 +950,12 @@ program
     '--features <features...>',
     `Override best-effort feature detection. Values: ${ALL_FEATURES.join(', ')}.`
   )
+  .addOption(
+    new Option(
+      '--modules-api <version>',
+      'Version of the Expo Modules API to use in the new native code. Defaults to the version of the existing native code. A module without native code defaults to v2, or to v1 when the template or the Expo SDK of the project does not support v2. A platform uses v1 when v2 does not support a feature of the module on it.'
+    ).choices([...MODULES_API_VERSIONS])
+  )
   .option(
     '-s, --source <source_dir>',
     'Local path to the template. By default it downloads `expo-module-template` from NPM.'

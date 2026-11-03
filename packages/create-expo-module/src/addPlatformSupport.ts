@@ -1,17 +1,26 @@
 import chalk from 'chalk';
+import ejs from 'ejs';
 import fs from 'node:fs';
 import path from 'node:path';
 import prompts from 'prompts';
 
 import {
-  detectFeaturesFromFile,
-  findExpoModuleFile,
-  findModuleDefinitionFile,
+  type NativeModuleSources,
+  detectFeaturesFromContent,
+  detectPublicModuleNameFromNativeContent,
+  detectV2FeaturesFromContent,
+  findNativeModuleSources,
 } from './featureDetection';
 import { filterFeaturesByPlatforms, resolveFeatures, type Feature } from './features';
 import { assertSupportedLocalSdk, getLocalSdkMajorVersion } from './localSdk';
+import {
+  resolveModulesApi,
+  resolveModulesApiByPlatform,
+  type ModulesApi,
+  type ModulesApiByPlatform,
+} from './modulesApi';
 import { formatRunCommand, resolvePackageManager } from './packageManager';
-import { ALL_PLATFORMS, type Platform } from './prompts';
+import { ALL_PLATFORMS, isNativePlatform, type NativePlatform, type Platform } from './prompts';
 import { copyNativeFileSnippets, copyWebFileSnippets } from './snippets';
 import {
   buildAugmentedData,
@@ -46,19 +55,12 @@ type ExistingModuleInfo = {
   repo: string;
 };
 
-const nativeModuleNamePattern = /Name\s*\(\s*["']([^"']+)["']\s*\)/;
 const moduleSourceNamePatterns = [
   /globalThis\.expo\?\.\s*modules\?\.\s*\[\s*(["'`])([^"'`]+)\1\s*\]/,
   /requireNativeModule(?:<[\s\S]*?>)?\(\s*(["'`])([^"'`]+)\1\s*\)/,
   /requireOptionalNativeModule(?:<[\s\S]*?>)?\(\s*(["'`])([^"'`]+)\1\s*\)/,
   /registerWebModule\s*\(\s*[^,]+,\s*(["'`])([^"'`]+)\1\s*\)/,
 ] as const;
-
-export function detectPublicModuleNameFromNativeContent(content: string): string | null {
-  const moduleDefinitionIndex = content.indexOf('ModuleDefinition');
-  const searchContent = moduleDefinitionIndex >= 0 ? content.slice(moduleDefinitionIndex) : content;
-  return searchContent.match(nativeModuleNamePattern)?.[1] ?? null;
-}
 
 export function detectPublicModuleNameFromModuleSourceContent(content: string): string | null {
   for (const pattern of moduleSourceNamePatterns) {
@@ -249,22 +251,30 @@ function buildSubstitutionData(
   );
 }
 
+/**
+ * Adds the new platforms to `expo-module.config.json`, with their native modules from the
+ * template's config.
+ */
 async function updateModuleConfig(
   configPath: string,
+  templatePath: string,
   newPlatforms: Platform[],
-  data: SubstitutionData | LocalSubstitutionData,
+  augmentedData: AugmentedData,
   writeFile: WriteFile
 ): Promise<void> {
   const config = JSON.parse(await fs.promises.readFile(configPath, 'utf-8'));
+  const templateConfig = JSON.parse(
+    ejs.render(
+      await fs.promises.readFile(path.join(templatePath, 'expo-module.config.json'), 'utf-8'),
+      augmentedData
+    )
+  );
   config.platforms = [...(config.platforms ?? []), ...newPlatforms];
 
   for (const platform of newPlatforms) {
-    if (platform === 'apple') {
-      config.apple = { modules: [data.project.moduleName] };
-    } else if (platform === 'android') {
-      config.android = { modules: [`${data.project.package}.${data.project.moduleName}`] };
+    if (templateConfig[platform]) {
+      config[platform] = templateConfig[platform];
     }
-    // web: no native config block needed
   }
 
   await writeFile(configPath, JSON.stringify(config, null, 2) + '\n');
@@ -273,6 +283,7 @@ async function updateModuleConfig(
 export type AddPlatformSupportOptions = {
   platform?: string[];
   features?: string[];
+  modulesApi?: ModulesApi;
   source?: string;
   ignoreCompatibilityCheck?: boolean;
 };
@@ -280,6 +291,44 @@ export type AddPlatformSupportOptions = {
 function exitWithError(message: string): never {
   console.error(chalk.red(message));
   process.exit(1);
+}
+
+const MATCH_EXISTING_CODE_NEXT_STEP =
+  'The new code uses the Expo Modules API 2.0 to match the existing code of the module. Use a template and an Expo SDK that support it, ' +
+  'or re-run the command with --modules-api v1 to use the Module DSL in the new code.';
+
+/**
+ * Gets the Expo Modules API version that the new native code should use: the requested one, or
+ * the version of the existing native code, which can't fall back to another version.
+ */
+function getNewCodeModulesApi(
+  nativeSources: NativeModuleSources | null,
+  requested: ModulesApi | undefined
+): { modulesApi: ModulesApi | undefined; matchesExistingCode: boolean } {
+  if (requested || !nativeSources) {
+    return { modulesApi: requested, matchesExistingCode: false };
+  }
+  return { modulesApi: nativeSources.expoModule ? 'v2' : 'v1', matchesExistingCode: true };
+}
+
+/**
+ * Says which Expo Modules API version the new native code uses to match the existing code. Stays
+ * silent when a platform falls back to another version, which a warning already explains.
+ */
+function logMatchedModulesApi(
+  matched: ModulesApi | undefined,
+  newNativePlatforms: NativePlatform[],
+  modulesApi: ModulesApiByPlatform
+): void {
+  if (!matched || newNativePlatforms.some((platform) => modulesApi[platform] !== matched)) {
+    return;
+  }
+  const [version, other] = matched === 'v2' ? ['2.0', 'v1'] : ['1.0', 'v2'];
+  console.log(
+    chalk.dim(
+      `The new native code uses the Expo Modules API ${version} to match the existing code. Pass --modules-api ${other} to change it.`
+    )
+  );
 }
 
 async function readModuleInfoOrExit(
@@ -301,36 +350,25 @@ async function readModuleInfoOrExit(
   }
 }
 
-async function findExistingModuleDefinitionFile(
+async function readExistingNativeModuleSources(
   moduleRoot: string,
   moduleInfo: ExistingModuleInfo
-): Promise<string | null> {
-  const existingNativePlatform = moduleInfo.platforms.find(
-    (p): p is 'apple' | 'android' => p === 'apple' || p === 'android'
-  );
-
-  if (existingNativePlatform) {
-    const moduleDefinitionFile = await findModuleDefinitionFile(moduleRoot, existingNativePlatform);
-    if (!moduleDefinitionFile && (await findExpoModuleFile(moduleRoot, existingNativePlatform))) {
-      exitWithError(
-        `❌ Could not add platforms to the module, because its native code uses the Expo Modules API 2.0, ` +
-          `and add-platform-support doesn't support Expo Modules API 2.0 modules yet.\n` +
-          `   Create the module with --modules-api v1 to use the Module DSL, ` +
-          `or update create-expo-module to a version that supports these modules.`
-      );
-    }
-    if (!moduleDefinitionFile) {
-      exitWithError(
-        `❌ Could not find a module definition file in ` +
-          `${existingNativePlatform === 'apple' ? 'ios/' : 'android/src/'}.\n` +
-          `   This command only works with modules using the Expo Modules API DSL.\n` +
-          `   Older module formats are not supported.`
-      );
-    }
-    return moduleDefinitionFile;
+): Promise<NativeModuleSources | null> {
+  const existingNativePlatform = moduleInfo.platforms.find((p) => p !== 'web');
+  if (!existingNativePlatform) {
+    return null;
   }
 
-  return null;
+  const sources = await findNativeModuleSources(moduleRoot, existingNativePlatform);
+  if (sources.files.length === 0) {
+    exitWithError(
+      `❌ Could not find a module definition file in ` +
+        `${existingNativePlatform === 'apple' ? 'ios/' : 'android/src/'}.\n` +
+        `   This command only works with modules using the Expo Modules API.\n` +
+        `   Older module formats are not supported.`
+    );
+  }
+  return sources;
 }
 
 async function resolvePlatformsToAdd(
@@ -403,16 +441,22 @@ function ensureNativePlatformTargetsAvailable(
   }
 }
 
-async function resolveDetectedFeatures(
-  moduleDefinitionFile: string | null,
+function resolveDetectedFeatures(
+  sources: NativeModuleSources | null,
   options: AddPlatformSupportOptions
-): Promise<{ detectedFeatures: Feature[]; sharedObjectName: string | null }> {
+): { detectedFeatures: Feature[]; sharedObjectName: string | null } {
   if (options.features && options.features.length > 0) {
     return { detectedFeatures: resolveFeatures(options.features), sharedObjectName: null };
   }
 
-  if (moduleDefinitionFile) {
-    const { features, sharedObjectName } = await detectFeaturesFromFile(moduleDefinitionFile);
+  if (sources) {
+    const v2 = sources.expoModule
+      ? detectV2FeaturesFromContent(sources.expoModule.source, sources.viewSources)
+      : null;
+    const dsl = sources.moduleDefinition
+      ? detectFeaturesFromContent(sources.moduleDefinition)
+      : null;
+    const features = [...new Set([...(v2?.features ?? []), ...(dsl?.features ?? [])])];
     if (features.length === 0) {
       console.warn(
         chalk.yellow(
@@ -422,12 +466,15 @@ async function resolveDetectedFeatures(
     } else {
       console.log(
         chalk.dim(
-          `Detected features from ${path.relative(CWD, moduleDefinitionFile)} (best effort). ` +
+          `Detected features from ${sources.files.map((file) => path.relative(CWD, file)).join(', ')} (best effort). ` +
             'Use --features to override.'
         )
       );
     }
-    return { detectedFeatures: features, sharedObjectName };
+    return {
+      detectedFeatures: features,
+      sharedObjectName: v2?.sharedObjectName ?? dsl?.sharedObjectName ?? null,
+    };
   }
 
   // Web-only module adding a native platform: no ModuleDefinition to scan.
@@ -435,16 +482,23 @@ async function resolveDetectedFeatures(
   return { detectedFeatures: [], sharedObjectName: null };
 }
 
-async function updatePublicModuleNameFromSources(
+/**
+ * Reads the module names from the native sources, falling back to the module's JS sources.
+ */
+async function updateModuleNamesFromSources(
   moduleInfo: ExistingModuleInfo,
   moduleRoot: string,
-  moduleDefinitionFile: string | null
+  sources: NativeModuleSources | null
 ): Promise<void> {
+  if (sources?.expoModule) {
+    moduleInfo.name = sources.expoModule.name;
+    moduleInfo.moduleName = sources.expoModule.moduleName;
+    return;
+  }
+
   const detectedPublicModuleName =
-    (moduleDefinitionFile
-      ? detectPublicModuleNameFromNativeContent(
-          await fs.promises.readFile(moduleDefinitionFile, 'utf8')
-        )
+    (sources?.moduleDefinition
+      ? detectPublicModuleNameFromNativeContent(sources.moduleDefinition)
       : null) ?? (await detectPublicModuleNameFromModuleSourceFiles(moduleRoot));
 
   if (detectedPublicModuleName) {
@@ -544,7 +598,7 @@ export async function addPlatformSupport(
     ? (getLocalSdkMajorVersion(moduleRoot) ?? getLocalSdkMajorVersion(CWD))
     : null;
   assertSupportedLocalSdk(sdkVersion, options.ignoreCompatibilityCheck);
-  const moduleDefinitionFile = await findExistingModuleDefinitionFile(moduleRoot, moduleInfo);
+  const nativeSources = await readExistingNativeModuleSources(moduleRoot, moduleInfo);
   const platformsToAdd = await resolvePlatformsToAdd(moduleInfo, options);
   if (!platformsToAdd) {
     return;
@@ -553,13 +607,16 @@ export async function addPlatformSupport(
   ensureNativePlatformTargetsAvailable(moduleRoot, platformsToAdd);
 
   const allPlatforms: Platform[] = [...moduleInfo.platforms, ...platformsToAdd];
-  const { detectedFeatures: rawFeatures, sharedObjectName } = await resolveDetectedFeatures(
-    moduleDefinitionFile,
+  const { detectedFeatures: rawFeatures, sharedObjectName } = resolveDetectedFeatures(
+    nativeSources,
     options
   );
   const detectedFeatures = filterFeaturesByPlatforms(rawFeatures, allPlatforms);
-
-  await updatePublicModuleNameFromSources(moduleInfo, moduleRoot, moduleDefinitionFile);
+  await updateModuleNamesFromSources(moduleInfo, moduleRoot, nativeSources);
+  // Web code doesn't depend on the Expo Modules API version.
+  const newNativePlatforms = platformsToAdd.filter(isNativePlatform);
+  const newCodeModulesApi =
+    newNativePlatforms.length > 0 ? getNewCodeModulesApi(nativeSources, options.modulesApi) : null;
 
   const data = buildSubstitutionData(
     moduleInfo,
@@ -574,12 +631,26 @@ export async function addPlatformSupport(
       sdkVersion,
     },
     async (templatePath) => {
-      // This command doesn't support Expo Modules API 2.0 modules yet, so it generates the new
-      // native code with the Module DSL.
-      const augmentedData = await buildAugmentedData(path.join(templatePath, 'snippets'), data, {
-        apple: 'v1',
-        android: 'v1',
-      });
+      const modulesApi: ModulesApiByPlatform = newCodeModulesApi
+        ? resolveModulesApiByPlatform(
+            resolveModulesApi(
+              newCodeModulesApi.modulesApi,
+              templatePath,
+              moduleInfo.isLocal ? sdkVersion : getLocalSdkMajorVersion(moduleRoot),
+              newCodeModulesApi.matchesExistingCode ? MATCH_EXISTING_CODE_NEXT_STEP : undefined
+            ),
+            detectedFeatures,
+            newNativePlatforms
+          )
+        : { apple: 'v1', android: 'v1' };
+      if (newCodeModulesApi?.matchesExistingCode) {
+        logMatchedModulesApi(newCodeModulesApi.modulesApi, newNativePlatforms, modulesApi);
+      }
+      const augmentedData = await buildAugmentedData(
+        path.join(templatePath, 'snippets'),
+        data,
+        modulesApi
+      );
       await withFileRollback(async (writeFile) => {
         await addNativePlatformFiles(
           templatePath,
@@ -600,7 +671,13 @@ export async function addPlatformSupport(
         );
 
         await newStep('Updating expo-module.config.json', async (step) => {
-          await updateModuleConfig(configPath, platformsToAdd, data, writeFile);
+          await updateModuleConfig(
+            configPath,
+            templatePath,
+            platformsToAdd,
+            augmentedData,
+            writeFile
+          );
           step.succeed('Updated expo-module.config.json');
         });
       });

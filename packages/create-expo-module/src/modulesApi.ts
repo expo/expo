@@ -35,7 +35,8 @@ export function getModulesApiV2Dir(templatePath: string): string {
 export function resolveModulesApi(
   requested: ModulesApi | undefined,
   templatePath: string,
-  sdkVersion: number | null
+  sdkVersion: number | null,
+  v2NextStep?: string
 ): ModulesApi {
   if (requested === 'v1') {
     return 'v1';
@@ -45,7 +46,7 @@ export function resolveModulesApi(
     return 'v2';
   }
   if (requested === 'v2') {
-    throw createModulesApiV2Error(reason);
+    throw createModulesApiV2Error(reason, v2NextStep);
   }
   console.log(chalk.yellow(`⚠️  Using the Expo Modules API 1.0, because ${reason}.`));
   return 'v1';
@@ -65,10 +66,12 @@ export function assertModulesApiSupportedBySdk(
   }
 }
 
-function createModulesApiV2Error(reason: string): UserError {
+function createModulesApiV2Error(
+  reason: string,
+  nextStep = 'Re-run the command with --modules-api v1 to use the Expo Modules API 1.0.'
+): UserError {
   return new UserError(
-    `Cannot generate Expo Modules API 2.0 code, because ${reason}.\n\n` +
-      'Re-run the command with --modules-api v1 to use the Expo Modules API 1.0.'
+    `Cannot generate Expo Modules API 2.0 code, because ${reason}.\n\n${nextStep}`
   );
 }
 
