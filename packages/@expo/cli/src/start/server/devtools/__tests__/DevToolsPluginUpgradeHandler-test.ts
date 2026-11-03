@@ -1,10 +1,19 @@
+import { once } from 'node:events';
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
+import net, { type AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { WebSocket } from 'ws';
 
+import { createCorsOriginValidator } from '../../middleware/CorsMiddleware';
 import type DevToolsPluginManager from '../DevToolsPluginManager';
 import type { DevToolsPluginRequestHandler } from '../DevToolsPluginServerHelpers';
 import { createDevToolsPluginUpgradeHandler } from '../DevToolsPluginUpgradeHandler';
+
+// Jest runs `afterEach` after a test timeout, but a timed-out test never reaches its `finally`.
+const openServers = new Set<() => Promise<void>>();
+afterEach(async () => {
+  await Promise.all([...openServers].map((close) => close()));
+});
 
 describe(createDevToolsPluginUpgradeHandler, () => {
   it('commits a dynamic upgrade and wires the hooks to the socket', async () => {
@@ -79,6 +88,135 @@ describe(createDevToolsPluginUpgradeHandler, () => {
     }
   });
 
+  it('passes errors from async hooks to the onerror hook', async () => {
+    const { origin, close } = await startServer(async (request, context) =>
+      context.upgrade({
+        async onmessage() {
+          throw new Error('onmessage rejected');
+        },
+        onerror(peer, error) {
+          peer.send(`error: ${error.message}`);
+        },
+      })
+    );
+
+    try {
+      const socket = new WebSocket(`${origin}/_expo/plugins/hello-plugin/ws`);
+      await once(socket, 'open');
+
+      const reply = nextMessage(socket);
+      socket.send('ping');
+      expect(await reply).toBe('error: onmessage rejected');
+
+      socket.close();
+    } finally {
+      await close();
+    }
+  });
+
+  it('keeps the dev server running when the client disconnects while the handler runs', async () => {
+    let onHandlerCalled!: () => void;
+    const handlerCalled = new Promise<void>((resolve) => (onHandlerCalled = resolve));
+    let releaseHandler!: () => void;
+    const handlerReleased = new Promise<void>((resolve) => (releaseHandler = resolve));
+    const { origin, upgrades, close } = await startServer(async (request, context) => {
+      onHandlerCalled();
+      await handlerReleased;
+      return context.upgrade({});
+    });
+
+    try {
+      const { port } = new URL(origin);
+      const client = net.connect(Number(port), '127.0.0.1');
+      await once(client, 'connect');
+      client.write(
+        'GET /_expo/plugins/hello-plugin/ws HTTP/1.1\r\n' +
+          `Host: 127.0.0.1:${port}\r\n` +
+          'Upgrade: websocket\r\n' +
+          'Connection: Upgrade\r\n' +
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+          'Sec-WebSocket-Version: 13\r\n\r\n'
+      );
+      await handlerCalled;
+      client.resetAndDestroy();
+      await waitForClose(upgrades[0]!.socket);
+
+      releaseHandler();
+      expect(await upgrades[0]!.handled).toBe(true);
+    } finally {
+      await close();
+    }
+  });
+
+  it('commits the upgrade when context.upgrade() is called without hooks', async () => {
+    const { origin, close } = await startServer(async (request, context) => context.upgrade());
+
+    try {
+      const socket = new WebSocket(`${origin}/_expo/plugins/hello-plugin/ws`);
+      await once(socket, 'open');
+      socket.close();
+    } finally {
+      await close();
+    }
+  });
+
+  it('rejects upgrades from a page on another origin', async () => {
+    let handlerCalls = 0;
+    const { origin, upgrades, close } = await startServer(async (request, context) => {
+      handlerCalls++;
+      return context.upgrade({});
+    });
+
+    try {
+      const socket = new WebSocket(`${origin}/_expo/plugins/hello-plugin/ws`, {
+        origin: 'https://example.com',
+      });
+      const rejection = await new Promise<http.IncomingMessage>((resolve, reject) => {
+        socket.once('unexpected-response', (_request, response) => resolve(response));
+        socket.once('open', () => reject(new Error('Expected the upgrade to be rejected')));
+      });
+
+      expect(rejection.statusCode).toBe(403);
+      expect(await upgrades[0]!.handled).toBe(true);
+      expect(handlerCalls).toBe(0);
+    } finally {
+      await close();
+    }
+  });
+
+  it('streams the response body when the handler rejects the upgrade', async () => {
+    const { origin, upgrades, close } = await startServer(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              // The stream stays open, like a server-sent events route.
+              controller.enqueue(new TextEncoder().encode('event: ping\n\n'));
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } }
+        )
+    );
+
+    try {
+      const socket = new WebSocket(`${origin}/_expo/plugins/hello-plugin/events`);
+      const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
+        socket.once('unexpected-response', (_request, response) => resolve(response));
+        socket.once('open', () => reject(new Error('Expected the upgrade to be rejected')));
+      });
+
+      expect(response.statusCode).toBe(200);
+      const [chunk] = await once(response, 'data');
+      expect(chunk.toString()).toBe('event: ping\n\n');
+
+      // The body never ends, so only the client disconnect can close the server socket.
+      response.destroy();
+      await waitForClose(upgrades[0]!.socket);
+    } finally {
+      await close();
+    }
+  });
+
   it('applies headers set on the returned response to the 101 handshake', async () => {
     const { origin, close } = await startServer(async (request, context) => {
       const response = context.upgrade({});
@@ -109,7 +247,7 @@ describe(createDevToolsPluginUpgradeHandler, () => {
   });
 
   it('rejects the upgrade when the handler returns a plain response', async () => {
-    const { origin, handledResults, close } = await startServer(
+    const { origin, upgrades, close } = await startServer(
       async () => new Response('Unauthorized', { status: 401 })
     );
 
@@ -127,7 +265,7 @@ describe(createDevToolsPluginUpgradeHandler, () => {
         rejection.on('end', () => resolve(Buffer.concat(chunks).toString()));
       });
       expect(body).toBe('Unauthorized');
-      expect(handledResults).toEqual([true]);
+      expect(await upgrades[0]!.handled).toBe(true);
     } finally {
       await close();
     }
@@ -174,7 +312,7 @@ describe(createDevToolsPluginUpgradeHandler, () => {
   });
 
   it('rejects the upgrade with a 500 when the handler throws', async () => {
-    const { origin, handledResults, close } = await startServer(async () => {
+    const { origin, upgrades, close } = await startServer(async () => {
       throw new Error('boom');
     });
 
@@ -186,7 +324,7 @@ describe(createDevToolsPluginUpgradeHandler, () => {
       });
 
       expect(rejection.statusCode).toBe(500);
-      expect(handledResults).toEqual([true]);
+      expect(await upgrades[0]!.handled).toBe(true);
     } finally {
       await close();
     }
@@ -209,7 +347,8 @@ function createPluginManager(requestHandler: DevToolsPluginRequestHandler | unde
 
 async function startServer(requestHandler: DevToolsPluginRequestHandler | undefined) {
   const { upgradeHandler, dummyUpgradeEndpoint } = createDevToolsPluginUpgradeHandler(
-    createPluginManager(requestHandler)
+    createPluginManager(requestHandler),
+    { isAllowedOrigin: createCorsOriginValidator({ name: 'test', slug: 'test' }) }
   );
   // Mirrors how `instantiateMetro` registers the endpoint: values are closed on server shutdown,
   // while the non-pathname key keeps it out of the exact-path upgrade dispatch.
@@ -219,29 +358,51 @@ async function startServer(requestHandler: DevToolsPluginRequestHandler | undefi
     res.end();
   });
   const handledResults: boolean[] = [];
-  server.on('upgrade', async (request, socket, head) => {
-    const handled = await upgradeHandler(request, socket, head);
-    handledResults.push(handled);
-    if (!handled) {
-      socket.destroy();
-    }
+  const upgrades: { socket: Duplex; handled: Promise<boolean> }[] = [];
+  server.on('upgrade', (request, socket, head) => {
+    const handled = upgradeHandler(request, socket, head).then((result) => {
+      handledResults.push(result);
+      if (!result) {
+        socket.destroy();
+      }
+      return result;
+    });
+    upgrades.push({ socket, handled });
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address() as AddressInfo;
+  const close = async () => {
+    if (!openServers.delete(close)) {
+      return;
+    }
+    webSocketServer.close();
+    webSocketServer.clients.forEach((client) => client.terminate());
+    // `closeAllConnections()` does not track upgraded sockets.
+    upgrades.forEach(({ socket }) => socket.destroy());
+    await new Promise<void>((resolve) => {
+      server.closeAllConnections();
+      server.close(() => resolve());
+    });
+  };
+  openServers.add(close);
   return {
     server,
     webSocketServer,
     handledResults,
+    upgrades,
     origin: `ws://127.0.0.1:${port}`,
-    close: async () => {
-      webSocketServer.close();
-      webSocketServer.clients.forEach((client) => client.terminate());
-      await new Promise<void>((resolve) => {
-        server.closeAllConnections();
-        server.close(() => resolve());
-      });
-    },
+    close,
   };
+}
+
+function waitForClose(socket: Duplex): Promise<void> {
+  return new Promise((resolve) => {
+    if (socket.closed) {
+      resolve();
+    } else {
+      socket.once('close', () => resolve());
+    }
+  });
 }
 
 function nextMessage(socket: WebSocket): Promise<string> {

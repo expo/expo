@@ -29,12 +29,15 @@ type WebSocketPeer = {
   terminate(): void;
 };
 
-/** Lifecycle hooks passed to `context.upgrade()`, wired to the socket once the handshake commits. */
+/**
+ * Lifecycle hooks passed to `context.upgrade()`, wired to the socket once the handshake commits.
+ * Hooks may be async. An error thrown or rejected by a hook is passed to `onerror`.
+ */
 type WebSocketHooks = {
-  onopen?(peer: WebSocketPeer): void;
-  onmessage?(peer: WebSocketPeer, message: WebSocketMessage): void;
-  onclose?(peer: WebSocketPeer, details: { code: number; reason: string }): void;
-  onerror?(peer: WebSocketPeer, error: Error): void;
+  onopen?(peer: WebSocketPeer): void | Promise<void>;
+  onmessage?(peer: WebSocketPeer, message: WebSocketMessage): void | Promise<void>;
+  onclose?(peer: WebSocketPeer, details: { code: number; reason: string }): void | Promise<void>;
+  onerror?(peer: WebSocketPeer, error: Error): void | Promise<void>;
 };
 
 /**
@@ -44,7 +47,7 @@ type WebSocketHooks = {
  * response (including cookies) are written into the `101 Switching Protocols` handshake.
  */
 export type RequestContext = {
-  upgrade(hooks: WebSocketHooks): Response;
+  upgrade(hooks?: WebSocketHooks): Response;
 };
 
 const upgradeHooksRegistry = new WeakMap<Response, WebSocketHooks>();
@@ -58,7 +61,7 @@ export function createUpgradeRequestContext(): RequestContext {
       });
       // The fetch API `Response` constructor does not accept informational status codes
       Object.defineProperty(response, 'status', { value: 101 });
-      upgradeHooksRegistry.set(response, hooks);
+      upgradeHooksRegistry.set(response, hooks ?? {});
       return response;
     },
   };
@@ -114,26 +117,26 @@ export function attachWebSocketHooks(socket: WebSocket, hooks: WebSocketHooks): 
     close: (code, reason) => socket.close(code, reason),
     terminate: () => socket.terminate(),
   };
-  const onerror = (error: Error) => {
+  const reportHookFailure = (error: unknown) =>
+    debugEvent('plugin_websocket_hook_failed', { error: debugEvent.error(error as Error) });
+  const run = (hook: () => unknown, onFailure: (error: any) => void) => {
     try {
-      hooks.onerror?.(peer, error);
-    } catch (hookError) {
-      debugEvent('plugin_websocket_hook_failed', { error: debugEvent.error(hookError as Error) });
+      Promise.resolve(hook()).catch(onFailure);
+    } catch (error) {
+      onFailure(error);
     }
   };
-  const invoke = (hook: () => void) => {
-    try {
-      hook();
-    } catch (error: any) {
-      debugEvent('plugin_websocket_hook_failed', { error: debugEvent.error(error as Error) });
+  const onerror = (error: Error) => run(() => hooks.onerror?.(peer, error), reportHookFailure);
+  const invoke = (hook: () => unknown) =>
+    run(hook, (error) => {
+      reportHookFailure(error);
       onerror(error);
-    }
-  };
+    });
   socket.on('message', (data, isBinary) =>
     invoke(() => hooks.onmessage?.(peer, createWebSocketMessage(data, isBinary)))
   );
   socket.on('close', (code, reason) =>
-    // https://www.rfc-editor.org/info/rfc6455/#section-5.5.1 -> defined UTF-8-encoded data
+    // https://www.rfc-editor.org/rfc/rfc6455#section-5.5.1 -> defined UTF-8-encoded data
     invoke(() => hooks.onclose?.(peer, { code, reason: reason.toString() }))
   );
   socket.on('error', onerror);

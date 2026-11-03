@@ -47,7 +47,7 @@ export const _isLocalHostname = (hostname: string) => {
   }
 };
 
-export function createCorsMiddleware(exp: ExpoConfig) {
+function getAllowedCorsHosts(exp: ExpoConfig): string[] {
   const allowedHosts = [...DEFAULT_ALLOWED_CORS_HOSTS];
   // Support for expo-router API routes
   if (exp.extra?.router?.headOrigin) {
@@ -56,16 +56,48 @@ export function createCorsMiddleware(exp: ExpoConfig) {
   if (exp.extra?.router?.origin) {
     allowedHosts.push(new URL(exp.extra.router.origin).host);
   }
+  return allowedHosts;
+}
+
+function getOriginAccess(req: ServerRequest, origin: string, allowedHosts: string[]) {
+  const { host, hostname } = new URL(origin);
+  // A forwarded request reaches us with the proxy's address in `Origin` and, depending on the
+  // proxy, our own address in `Host`. Both name this dev server, so both count as same-origin.
+  const isSameOrigin = host === req.headers.host || host === getForwardedHost(req);
+  const isLocalhost = _isLocalHostname(hostname);
+  const isAllowedHost = allowedHosts.includes(host) || isLocalhost;
+  return { isAllowed: isSameOrigin || isAllowedHost, isLocalhost, isAllowedHost };
+}
+
+/**
+ * Creates a check that applies the CORS middleware's `Origin` rules to requests that skip the
+ * middleware stack, such as WebSocket upgrades. Requests without an `Origin` header pass.
+ */
+export function createCorsOriginValidator(exp: ExpoConfig): (req: ServerRequest) => boolean {
+  const allowedHosts = getAllowedCorsHosts(exp);
+  return (req) => {
+    if (typeof req.headers.origin !== 'string') {
+      return true;
+    }
+    try {
+      return getOriginAccess(req, req.headers.origin, allowedHosts).isAllowed;
+    } catch {
+      return false;
+    }
+  };
+}
+
+export function createCorsMiddleware(exp: ExpoConfig) {
+  const allowedHosts = getAllowedCorsHosts(exp);
 
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
     if (typeof req.headers.origin === 'string') {
-      const { host, hostname } = new URL(req.headers.origin);
-      // A forwarded request reaches us with the proxy's address in `Origin` and, depending on the
-      // proxy, our own address in `Host`. Both name this dev server, so both count as same-origin.
-      const isSameOrigin = host === req.headers.host || host === getForwardedHost(req);
-      const isLocalhost = _isLocalHostname(hostname);
-      const isAllowedHost = allowedHosts.includes(host) || isLocalhost;
-      if (!isSameOrigin && !isAllowedHost) {
+      const { isAllowed, isLocalhost, isAllowedHost } = getOriginAccess(
+        req,
+        req.headers.origin,
+        allowedHosts
+      );
+      if (!isAllowed) {
         next(
           new Error(
             `Unauthorized request from ${req.headers.origin}. ` +
