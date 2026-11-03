@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import path from 'node:path';
 import prompts from 'prompts';
 
-import { detectFeaturesFromFile, findModuleDefinitionFile } from './featureDetection';
+import {
+  detectFeaturesFromFile,
+  findExpoModuleFile,
+  findModuleDefinitionFile,
+} from './featureDetection';
 import { filterFeaturesByPlatforms, resolveFeatures, type Feature } from './features';
 import { assertSupportedLocalSdk, getLocalSdkMajorVersion } from './localSdk';
 import { formatRunCommand, resolvePackageManager } from './packageManager';
@@ -13,6 +17,7 @@ import {
   buildAugmentedData,
   copyTemplateFiles,
   createSubstitutionData,
+  type AugmentedData,
   slugToAndroidPackage,
   updateWebStub,
   withTemplateAsync,
@@ -306,6 +311,14 @@ async function findExistingModuleDefinitionFile(
 
   if (existingNativePlatform) {
     const moduleDefinitionFile = await findModuleDefinitionFile(moduleRoot, existingNativePlatform);
+    if (!moduleDefinitionFile && (await findExpoModuleFile(moduleRoot, existingNativePlatform))) {
+      exitWithError(
+        `❌ Could not add platforms to the module, because its native code uses the Expo Modules API 2.0, ` +
+          `and add-platform-support doesn't support Expo Modules API 2.0 modules yet.\n` +
+          `   Create the module with --modules-api v1 to use the Module DSL, ` +
+          `or update create-expo-module to a version that supports these modules.`
+      );
+    }
     if (!moduleDefinitionFile) {
       exitWithError(
         `❌ Could not find a module definition file in ` +
@@ -439,13 +452,17 @@ async function updatePublicModuleNameFromSources(
   }
 }
 
+function withPlatforms(data: AugmentedData, platforms: Platform[]): AugmentedData {
+  return { ...data, project: { ...data.project, platforms } };
+}
+
 async function addNativePlatformFiles(
   templatePath: string,
   moduleRoot: string,
   moduleInfo: ExistingModuleInfo,
   platformsToAdd: Platform[],
   detectedFeatures: Feature[],
-  data: SubstitutionData | LocalSubstitutionData,
+  augmentedData: AugmentedData,
   writeFile: WriteFile
 ): Promise<void> {
   const nativePlatforms = platformsToAdd.filter(
@@ -456,7 +473,6 @@ async function addNativePlatformFiles(
   }
 
   const snippetsDir = path.join(templatePath, 'snippets');
-  const augmentedData = await buildAugmentedData(snippetsDir, data);
   await newStep('Adding platform files', async (step) => {
     await copyTemplateFiles(
       templatePath,
@@ -469,10 +485,7 @@ async function addNativePlatformFiles(
       },
       writeFile
     );
-    const dataForNewPlatforms = {
-      ...data,
-      project: { ...data.project, platforms: nativePlatforms },
-    } as SubstitutionData | LocalSubstitutionData;
+    const dataForNewPlatforms = withPlatforms(augmentedData, nativePlatforms);
     await copyNativeFileSnippets(
       snippetsDir,
       detectedFeatures,
@@ -489,7 +502,7 @@ async function addWebPlatformFiles(
   moduleRoot: string,
   platformsToAdd: Platform[],
   detectedFeatures: Feature[],
-  data: SubstitutionData | LocalSubstitutionData,
+  augmentedData: AugmentedData,
   writeFile: WriteFile
 ): Promise<void> {
   if (!platformsToAdd.includes('web')) {
@@ -498,11 +511,8 @@ async function addWebPlatformFiles(
 
   const snippetsDir = path.join(templatePath, 'snippets');
   await newStep('Updating web implementation', async (step) => {
-    await updateWebStub(templatePath, moduleRoot, data, writeFile);
-    const dataWithWeb = {
-      ...data,
-      project: { ...data.project, platforms: ['web'] as Platform[] },
-    } as SubstitutionData | LocalSubstitutionData;
+    await updateWebStub(templatePath, moduleRoot, augmentedData, writeFile);
+    const dataWithWeb = withPlatforms(augmentedData, ['web']);
     await copyWebFileSnippets(snippetsDir, detectedFeatures, dataWithWeb, moduleRoot, writeFile);
     step.succeed('Updated web implementation');
   });
@@ -564,6 +574,12 @@ export async function addPlatformSupport(
       sdkVersion,
     },
     async (templatePath) => {
+      // This command doesn't support Expo Modules API 2.0 modules yet, so it generates the new
+      // native code with the Module DSL.
+      const augmentedData = await buildAugmentedData(path.join(templatePath, 'snippets'), data, {
+        apple: 'v1',
+        android: 'v1',
+      });
       await withFileRollback(async (writeFile) => {
         await addNativePlatformFiles(
           templatePath,
@@ -571,7 +587,7 @@ export async function addPlatformSupport(
           moduleInfo,
           platformsToAdd,
           detectedFeatures,
-          data,
+          augmentedData,
           writeFile
         );
         await addWebPlatformFiles(
@@ -579,7 +595,7 @@ export async function addPlatformSupport(
           moduleRoot,
           platformsToAdd,
           detectedFeatures,
-          data,
+          augmentedData,
           writeFile
         );
 

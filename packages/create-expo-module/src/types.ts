@@ -1,6 +1,7 @@
 import type { PromptObject } from 'prompts';
 
 import type { Feature } from './features';
+import type { ModulesApi, ModulesApiByPlatform } from './modulesApi';
 import type { PackageManagerName } from './packageManager';
 import type { Platform } from './prompts';
 
@@ -30,6 +31,7 @@ export type CommandOptions = {
   features?: Feature[];
   fullExample?: boolean;
   packageManager?: PackageManagerName;
+  modulesApi?: ModulesApi;
   ignoreCompatibilityCheck?: boolean;
 };
 
@@ -52,6 +54,14 @@ export type ProjectData = GeneratedNames & {
   package: string;
   platforms: Platform[];
   features: Feature[];
+};
+
+/**
+ * Project data of the rendered template, with the values that depend on the Expo Modules API
+ * version.
+ */
+export type TemplateProjectData = ProjectData & {
+  modulesApi: ModulesApiByPlatform;
 };
 
 /**

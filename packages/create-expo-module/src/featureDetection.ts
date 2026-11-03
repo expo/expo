@@ -143,6 +143,21 @@ export async function findModuleDefinitionFile(
   return findFileWithContent(searchDir, ext, 'ModuleDefinition');
 }
 
+/**
+ * Searches a module's platform directory for the file with an Expo Modules API 2.0 module class.
+ * Returns the absolute path or null if not found.
+ */
+export async function findExpoModuleFile(
+  moduleRoot: string,
+  platform: 'apple' | 'android'
+): Promise<string | null> {
+  const searchDir =
+    platform === 'apple' ? path.join(moduleRoot, 'ios') : path.join(moduleRoot, 'android', 'src');
+
+  const ext = platform === 'apple' ? '.swift' : '.kt';
+  return findFileWithContent(searchDir, ext, '@ExpoModule');
+}
+
 async function findFileWithContent(
   dir: string,
   ext: string,
