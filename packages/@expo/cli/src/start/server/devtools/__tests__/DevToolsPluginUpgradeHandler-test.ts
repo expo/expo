@@ -4,7 +4,7 @@ import net, { type AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { WebSocket } from 'ws';
 
-import { createCorsOriginValidator } from '../../middleware/CorsMiddleware';
+import { createWebSocketOriginValidator } from '../../middleware/CorsMiddleware';
 import type DevToolsPluginManager from '../DevToolsPluginManager';
 import type { DevToolsPluginRequestHandler } from '../DevToolsPluginServerHelpers';
 import { createDevToolsPluginUpgradeHandler } from '../DevToolsPluginUpgradeHandler';
@@ -160,25 +160,56 @@ describe(createDevToolsPluginUpgradeHandler, () => {
     }
   });
 
-  it('rejects upgrades from a page on another origin', async () => {
-    let handlerCalls = 0;
-    const { origin, upgrades, close } = await startServer(async (request, context) => {
-      handlerCalls++;
-      return context.upgrade({});
-    });
+  it.each(['https://example.com', 'http://localhost:3000'])(
+    'rejects upgrades from a page on another origin (%s)',
+    async (pageOrigin) => {
+      let handlerCalls = 0;
+      const { origin, upgrades, close } = await startServer(async (request, context) => {
+        handlerCalls++;
+        return context.upgrade({});
+      });
+
+      try {
+        const socket = new WebSocket(`${origin}/_expo/plugins/hello-plugin/ws`, {
+          origin: pageOrigin,
+        });
+        const rejection = await new Promise<http.IncomingMessage>((resolve, reject) => {
+          socket.once('unexpected-response', (_request, response) => resolve(response));
+          socket.once('open', () => reject(new Error('Expected the upgrade to be rejected')));
+        });
+
+        expect(rejection.statusCode).toBe(403);
+        expect(await upgrades[0]!.handled).toBe(true);
+        expect(handlerCalls).toBe(0);
+      } finally {
+        await close();
+      }
+    }
+  );
+
+  it('rejects an upgrade request with a malformed Host header', async () => {
+    const { origin, upgrades, close } = await startServer(async (request, context) =>
+      context.upgrade({})
+    );
 
     try {
-      const socket = new WebSocket(`${origin}/_expo/plugins/hello-plugin/ws`, {
-        origin: 'https://example.com',
-      });
-      const rejection = await new Promise<http.IncomingMessage>((resolve, reject) => {
-        socket.once('unexpected-response', (_request, response) => resolve(response));
-        socket.once('open', () => reject(new Error('Expected the upgrade to be rejected')));
-      });
+      const { port } = new URL(origin);
+      const client = net.connect(Number(port), '127.0.0.1');
+      await once(client, 'connect');
+      let reply = '';
+      client.on('data', (chunk) => (reply += chunk));
+      client.write(
+        'GET /_expo/plugins/hello-plugin/ws HTTP/1.1\r\n' +
+          'Host: a b\r\n' +
+          'Upgrade: websocket\r\n' +
+          'Connection: Upgrade\r\n' +
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+          'Sec-WebSocket-Version: 13\r\n\r\n'
+      );
 
-      expect(rejection.statusCode).toBe(403);
+      await once(client, 'end');
+      expect(reply).toMatch(/^HTTP\/1\.1 400 /);
       expect(await upgrades[0]!.handled).toBe(true);
-      expect(handlerCalls).toBe(0);
     } finally {
       await close();
     }
@@ -348,7 +379,7 @@ function createPluginManager(requestHandler: DevToolsPluginRequestHandler | unde
 async function startServer(requestHandler: DevToolsPluginRequestHandler | undefined) {
   const { upgradeHandler, dummyUpgradeEndpoint } = createDevToolsPluginUpgradeHandler(
     createPluginManager(requestHandler),
-    { isAllowedOrigin: createCorsOriginValidator({ name: 'test', slug: 'test' }) }
+    { isAllowedOrigin: createWebSocketOriginValidator({ name: 'test', slug: 'test' }) }
   );
   // Mirrors how `instantiateMetro` registers the endpoint: values are closed on server shutdown,
   // while the non-pathname key keeps it out of the exact-path upgrade dispatch.

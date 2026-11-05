@@ -26,7 +26,7 @@ import { shouldReduceLogs } from '../../../utils/interactive';
 import type DevToolsPluginManager from '../devtools/DevToolsPluginManager';
 import { DevToolsPluginEndpoint } from '../devtools/DevToolsPluginManager';
 import { createDevToolsPluginUpgradeHandler } from '../devtools/DevToolsPluginUpgradeHandler';
-import { createCorsMiddleware, createCorsOriginValidator } from '../middleware/CorsMiddleware';
+import { createCorsMiddleware, createWebSocketOriginValidator } from '../middleware/CorsMiddleware';
 import { createJsInspectorMiddleware } from '../middleware/inspector/createJsInspectorMiddleware';
 import { prependMiddleware } from '../middleware/mutations';
 import { getPlatformBundlers } from '../platformBundlers';
@@ -466,7 +466,7 @@ export async function instantiateMetroAsync(
     Object.assign(websocketEndpoints, devtoolsWebsocketEndpoints);
 
     const pluginUpgradeHandler = createDevToolsPluginUpgradeHandler(devToolsPluginManager, {
-      isAllowedOrigin: createCorsOriginValidator(exp),
+      isAllowedOrigin: createWebSocketOriginValidator(exp),
     });
     websocketUpgradeHandler = pluginUpgradeHandler.upgradeHandler;
     Object.assign(websocketEndpoints, pluginUpgradeHandler.dummyUpgradeEndpoint);

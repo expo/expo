@@ -65,22 +65,30 @@ function getOriginAccess(req: ServerRequest, origin: string, allowedHosts: strin
   // proxy, our own address in `Host`. Both name this dev server, so both count as same-origin.
   const isSameOrigin = host === req.headers.host || host === getForwardedHost(req);
   const isLocalhost = _isLocalHostname(hostname);
-  const isAllowedHost = allowedHosts.includes(host) || isLocalhost;
-  return { isAllowed: isSameOrigin || isAllowedHost, isLocalhost, isAllowedHost };
+  const isConfiguredHost = allowedHosts.includes(host);
+  return { isSameOrigin, isLocalhost, isConfiguredHost };
 }
 
 /**
- * Creates a check that applies the CORS middleware's `Origin` rules to requests that skip the
- * middleware stack, such as WebSocket upgrades. Requests without an `Origin` header pass.
+ * Creates an `Origin` check for WebSocket upgrades, which skip the middleware stack. It allows
+ * the origins that can read dev server responses over HTTP: this dev server and the configured
+ * hosts. Other localhost pages pass the CORS middleware, but the browser blocks them from reading
+ * the response. Browsers do not block WebSocket messages, so those pages are rejected here.
+ * Requests without an `Origin` header pass.
  */
-export function createCorsOriginValidator(exp: ExpoConfig): (req: ServerRequest) => boolean {
+export function createWebSocketOriginValidator(exp: ExpoConfig): (req: ServerRequest) => boolean {
   const allowedHosts = getAllowedCorsHosts(exp);
   return (req) => {
     if (typeof req.headers.origin !== 'string') {
       return true;
     }
     try {
-      return getOriginAccess(req, req.headers.origin, allowedHosts).isAllowed;
+      const { isSameOrigin, isConfiguredHost } = getOriginAccess(
+        req,
+        req.headers.origin,
+        allowedHosts
+      );
+      return isSameOrigin || isConfiguredHost;
     } catch {
       return false;
     }
@@ -92,12 +100,13 @@ export function createCorsMiddleware(exp: ExpoConfig) {
 
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
     if (typeof req.headers.origin === 'string') {
-      const { isAllowed, isLocalhost, isAllowedHost } = getOriginAccess(
+      const { isSameOrigin, isLocalhost, isConfiguredHost } = getOriginAccess(
         req,
         req.headers.origin,
         allowedHosts
       );
-      if (!isAllowed) {
+      const isAllowedHost = isConfiguredHost || isLocalhost;
+      if (!isSameOrigin && !isAllowedHost) {
         next(
           new Error(
             `Unauthorized request from ${req.headers.origin}. ` +

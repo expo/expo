@@ -60,7 +60,7 @@ export function createDevToolsPluginUpgradeHandler(
         socket,
         new Response(
           `Unauthorized WebSocket upgrade request from ${request.headers.origin}. ` +
-            'DevTools plugin WebSockets accept connections only from pages served by this dev server or by localhost. ' +
+            'DevTools plugin WebSockets accept connections only from pages served by this dev server. ' +
             'Open the plugin page from the dev server URL. If you did, a browser extension may have changed the request; ' +
             'disable browser extensions or use incognito mode and try again.',
           { status: 403, headers: { 'Content-Type': 'text/plain' } }
@@ -77,7 +77,20 @@ export function createDevToolsPluginUpgradeHandler(
 
     const pathInPluginRoot =
       pathname.substring(DevToolsPluginEndpoint.length + pluginName.length + 1) || '/';
-    const upgradeRequest = convertUpgradeRequest(request, pathInPluginRoot);
+    let upgradeRequest: Request;
+    try {
+      upgradeRequest = convertUpgradeRequest(request, pathInPluginRoot);
+    } catch {
+      await writeResponseToSocket(
+        socket,
+        new Response(
+          `The WebSocket upgrade request to the DevTools plugin "${plugin.packageName}" has an invalid URL or Host header ` +
+            `(${request.headers.host}), so it cannot be passed to the plugin. Check the URL that the client connects to.`,
+          { status: 400, headers: { 'Content-Type': 'text/plain' } }
+        )
+      );
+      return true;
+    }
 
     let response: Response | null | undefined;
     try {
