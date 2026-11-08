@@ -10,9 +10,12 @@ import android.view.ViewGroup
 import androidx.core.view.isVisible
 import expo.modules.image.records.DecodeFormat
 import expo.modules.image.records.ImageTransition
+import expo.modules.image.records.SourceMap
 import expo.modules.kotlin.AppContext
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.spyk
+import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
@@ -77,6 +80,21 @@ class ExpoImageViewWrapperTest {
 
     wrapper.decodeFormat = DecodeFormat.RGB_565
     assertTrue(wrapper.shouldRerender)
+  }
+
+  @Test
+  fun buildsTheRequestOnlyAfterTheFirstLayout() {
+    val wrapper = createWrapper()
+    val source = spyk(SourceMap(uri = "https://example.com/image.png"))
+    every { source.createGlideModelProvider(any()) } returns null
+    wrapper.sources = listOf(source)
+
+    // React Native sets the props before the first layout.
+    wrapper.rerenderIfNeeded()
+    verify(exactly = 0) { source.createGlideModelProvider(any()) }
+
+    wrapper.layout(0, 0, 100, 100)
+    verify(exactly = 1) { source.createGlideModelProvider(any()) }
   }
 
   private fun createWrapper(): ExpoImageViewWrapper {
