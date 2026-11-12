@@ -306,6 +306,7 @@ internal struct JsErrorReport {
   var message: String = ""
   var stacktrace: String?
   var componentStack: String?
+  var code: String?
   var isFatal: Bool = false
   var attributes: [String: Any]?
 
@@ -316,6 +317,7 @@ internal struct JsErrorReport {
       message: message,
       stacktrace: stacktrace,
       componentStack: componentStack,
+      code: code,
       isFatal: isFatal,
       attributes: attributes
     )

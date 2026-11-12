@@ -21,6 +21,7 @@ internal data class ErrorReport(
   val message: String = "",
   val stacktrace: String? = null,
   val componentStack: String? = null,
+  val code: String? = null,
   val isFatal: Boolean = false,
   val attributes: Map<String, Any?>? = null
 ) {
@@ -33,6 +34,7 @@ internal data class ErrorReport(
       message = message,
       stacktrace = stacktrace,
       componentStack = componentStack,
+      code = code,
       isFatal = isFatal,
       callerAttributes = attributes
     )
@@ -42,7 +44,8 @@ internal data class ErrorReport(
    * time it happened, both resolved now since by drain time the main session has rotated.
    *
    * Only fatal errors are persisted, and those come from the global handler, which has no React
-   * component stack, so `componentStack` isn't carried through this path.
+   * component stack and no error code, so `componentStack` and `code` aren't carried through this
+   * path.
    */
   fun toPendingError(sessionId: String): PendingErrorStore.PendingError =
     PendingErrorStore.PendingError(
@@ -75,6 +78,7 @@ internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
     message = message,
     stacktrace = stacktrace,
     componentStack = null,
+    code = null,
     isFatal = true,
     timestamp = timestamp
   )
@@ -88,7 +92,7 @@ internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
  * Absent `type`/`stacktrace` are kept as explicit `null` rather than omitted, so every `js.exception`
  * event carries the same attribute keys. The React component stack only exists for error-boundary
  * captures, so `expo.error.component_stack` is omitted entirely when absent rather than logged as
- * `null` on every event.
+ * `null` on every event. An absent `expo.error.code` is omitted the same way.
  */
 private fun makeExceptionLogRecord(
   sessionId: String,
@@ -97,6 +101,7 @@ private fun makeExceptionLogRecord(
   message: String,
   stacktrace: String?,
   componentStack: String?,
+  code: String?,
   isFatal: Boolean,
   callerAttributes: Map<String, Any?>? = null,
   timestamp: String = TimeUtils.getCurrentTimestampInISOFormat()
@@ -115,6 +120,9 @@ private fun makeExceptionLogRecord(
     put("exception.stacktrace", stacktrace)
     if (componentStack != null) {
       put("expo.error.component_stack", componentStack)
+    }
+    if (code != null) {
+      put("expo.error.code", code)
     }
   }
   return LogRecord(

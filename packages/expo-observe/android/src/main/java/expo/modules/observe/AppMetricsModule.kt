@@ -648,6 +648,7 @@ internal data class JsErrorReport(
   @Field val message: String = "",
   @Field val stacktrace: String? = null,
   @Field val componentStack: String? = null,
+  @Field val code: String? = null,
   @Field val isFatal: Boolean = false,
   @Field val attributes: Map<String, Any?>? = null
 ) : Record {
@@ -657,6 +658,7 @@ internal data class JsErrorReport(
     message = message,
     stacktrace = stacktrace,
     componentStack = componentStack,
+    code = code,
     isFatal = isFatal,
     attributes = attributes
   )
