@@ -4,9 +4,14 @@ import { Stack } from 'expo-router';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { E2ERun } from '@/components/E2ERun';
+import { crashOnLaunchIfRequested } from '@/utils/crashOnLaunch';
 import { e2eNavigation, observeConfig } from '@/utils/observeConfig';
 
 Observe.configure(observeConfig);
+
+crashOnLaunchIfRequested().catch((error) => {
+  console.warn(`[observe-tester] Could not read the crash-on-launch flag: ${String(error)}`);
+});
 
 // Passing `errorBoundaryFallback` opts the root into capturing render-phase errors: the boundary
 // records them and renders this in place of the crashed app, instead of leaving them to React

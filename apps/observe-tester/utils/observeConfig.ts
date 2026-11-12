@@ -23,6 +23,10 @@ export const observeConfig: ObserveConfig = {
       strict: true,
       reportWarnings: true,
     },
+    'expo-updates': {
+      reportWarnings: true,
+      shouldReport: (entry) => entry.key !== 'reaper.assetDeleteFailed',
+    },
   },
   networkTraces: true,
 };
