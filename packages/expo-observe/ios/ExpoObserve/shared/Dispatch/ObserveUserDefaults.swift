@@ -106,6 +106,20 @@ internal final class ObserveUserDefaults: UserDefaults {
     UserDefaults.standard.removePersistentDomain(forName: suiteName)
   }
 
+  /// A string that a library integration stores, under a key that starts with the integration's
+  /// name. Setting `nil` removes it.
+  static func integrationValue(integration: String, key: String) -> String? {
+    return defaults.object(forKey: integrationKey(integration: integration, key: key)) as? String
+  }
+
+  static func setIntegrationValue(_ value: String?, integration: String, key: String) {
+    defaults.set(value, forKey: integrationKey(integration: integration, key: key))
+  }
+
+  private static func integrationKey(integration: String, key: String) -> String {
+    return "integration.\(integration).\(key)"
+  }
+
   // MARK: - Legacy keys
 
   /// Keys that older versions wrote and nothing reads anymore.

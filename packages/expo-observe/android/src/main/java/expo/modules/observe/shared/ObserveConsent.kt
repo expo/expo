@@ -249,6 +249,10 @@ internal class ConsentGatedPreferences(private val name: String) {
     write(inMemory = { unsavedValues[key] = value }, stored = { preferences(context).edit(commit = true) { putLong(key, value) } })
   }
 
+  fun remove(context: Context, key: String) {
+    write(inMemory = { unsavedValues.remove(key) }, stored = { preferences(context).edit(commit = true) { remove(key) } })
+  }
+
   // `update` changes the gate under the same lock. So a write cannot land in memory after the first
   // grant saved those values, or in storage after a revoke closed the gate and deleted the settings.
   private inline fun write(inMemory: () -> Unit, stored: () -> Unit) {

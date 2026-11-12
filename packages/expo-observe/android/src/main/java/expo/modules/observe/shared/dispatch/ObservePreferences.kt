@@ -71,4 +71,21 @@ internal object ObservePreferences {
   internal fun deleteStoredSettings(context: Context) {
     preferences.delete(context)
   }
+
+  /**
+   * A string that a library integration stores, under a key that starts with the integration's
+   * name. Setting `null` removes it.
+   */
+  fun getIntegrationValue(context: Context, integration: String, key: String): String? =
+    preferences.getString(context, integrationKey(integration, key))
+
+  fun setIntegrationValue(context: Context, integration: String, key: String, value: String?) {
+    if (value == null) {
+      preferences.remove(context, integrationKey(integration, key))
+    } else {
+      preferences.putString(context, integrationKey(integration, key), value)
+    }
+  }
+
+  private fun integrationKey(integration: String, key: String) = "integration.$integration.$key"
 }
