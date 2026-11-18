@@ -1,83 +1,61 @@
-import type { LoaderResult } from './LoaderClient';
+import type { LoaderResult } from './types';
 
-/**
- * A stored loader read. React `use()` reads `status` to return `value` or throw `reason` without
- * suspending, and it needs the same promise each time it renders a component again.
- */
-export type LoaderEntry<T = unknown> = Promise<T> & {
-  status: 'pending' | 'fulfilled' | 'rejected';
-  value?: T;
-  reason?: unknown;
-};
+type Pending = { promise: Promise<void>; wake: () => void };
+type Entry = { value?: LoaderResult; pending?: Pending; version: number };
 
-/**
- * Stores pending and settled loader reads for React Suspense.
- *
- * Disposal marks an entry reclaimable, teardown confirms its removal, and a replacement written
- * between them cancels reclamation.
- */
+/** Stores values and stable Suspense wakeables without deciding which routes retain them. */
 export class LoaderSuspenseStore {
-  private entries = new Map<string, LoaderEntry>();
-  private reclaim = new Set<string>();
+  private entries = new Map<string, Entry>();
+  private revision = 0;
 
-  get<T = unknown>(key: string): LoaderEntry<T> | undefined {
-    // The store does not record the data type of an entry, so the caller supplies it.
-    return this.entries.get(key) as LoaderEntry<T> | undefined;
+  value(path: string) {
+    return this.entries.get(path)?.value;
   }
 
-  /** Stores a pending read as it is, and a settled result as a promise that is already settled. */
-  set(key: string, entry: LoaderEntry | LoaderResult) {
-    this.reclaim.delete(key);
-    this.entries.set(key, entry instanceof Promise ? entry : createSettledEntry(entry));
+  version(path: string) {
+    return this.entries.get(path)?.version ?? 0;
   }
 
-  seed(key: string, data: unknown) {
-    if (!this.entries.has(key)) {
-      this.set(key, { data });
+  pending(path: string) {
+    return this.entries.get(path)?.pending?.promise;
+  }
+
+  suspend(path: string): Promise<void> {
+    const entry: Entry = this.entries.get(path) ?? { version: 0 };
+    if (!entry.pending) {
+      let wake!: () => void;
+      const promise = new Promise<void>((resolve) => (wake = resolve));
+      entry.pending = { promise, wake };
+      entry.version = ++this.revision;
+      this.entries.set(path, entry);
+    }
+    return entry.pending.promise;
+  }
+
+  seed(path: string, data: unknown): boolean {
+    const entry = this.entries.get(path);
+    if (entry?.value || entry?.pending) return false;
+    this.entries.set(path, { value: { data }, version: ++this.revision });
+    return true;
+  }
+
+  settle(path: string, result: LoaderResult) {
+    const pending = this.entries.get(path)?.pending;
+    this.entries.set(path, { value: result, version: ++this.revision });
+    pending?.wake();
+  }
+
+  evict(path: string, expected: LoaderResult) {
+    const entry = this.entries.get(path);
+    if (entry?.value === expected) {
+      entry.value = undefined;
+      entry.version = ++this.revision;
     }
   }
 
-  clear(key: string) {
-    this.reclaim.delete(key);
-    this.entries.delete(key);
+  release(path: string) {
+    const pending = this.entries.get(path)?.pending;
+    this.entries.set(path, { version: ++this.revision });
+    pending?.wake();
   }
-
-  dispose(key: string) {
-    this.reclaim.add(key);
-  }
-
-  teardown(key: string) {
-    if (this.reclaim.delete(key)) {
-      this.entries.delete(key);
-    }
-  }
-
-  retain(livePaths: ReadonlySet<string>) {
-    for (const path of this.entries.keys()) {
-      if (!livePaths.has(path)) {
-        this.clear(path);
-      }
-    }
-  }
-
-  reset() {
-    this.entries.clear();
-    this.reclaim.clear();
-  }
-}
-
-function createSettledEntry(result: LoaderResult): LoaderEntry {
-  // The casts add the `use()` fields, which the assignments after them fill in.
-  if ('error' in result) {
-    const entry = Promise.reject(result.error) as LoaderEntry;
-    // A reader gets the error from `use()`, so this rejection is not unhandled.
-    entry.catch(() => {});
-    entry.status = 'rejected';
-    entry.reason = result.error;
-    return entry;
-  }
-  const entry = Promise.resolve(result.data) as LoaderEntry;
-  entry.status = 'fulfilled';
-  entry.value = result.data;
-  return entry;
 }

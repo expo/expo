@@ -4,7 +4,6 @@ import { Button, Text } from 'react-native';
 
 import { router, Slot, useLoaderData, useRouter } from '../../exports';
 import Stack from '../../layouts/Stack';
-import { defaultLoaderContextValue } from '../../loaders/LoaderContext';
 import { fetchLoader } from '../../loaders/utils';
 import { renderRouter } from '../../testing-library';
 
@@ -15,8 +14,6 @@ const fetchLoaderMock = jest.mocked(fetchLoader);
 afterEach(async () => {
   jest.useRealTimers();
   await cleanup();
-  defaultLoaderContextValue.client.clear();
-  defaultLoaderContextValue.store.reset();
   fetchLoaderMock.mockReset();
   jest.restoreAllMocks();
 });
