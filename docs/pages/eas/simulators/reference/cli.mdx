@@ -45,7 +45,7 @@ The `--json` flag is optional. It prints a stable, machine-readable result for a
 
 <Terminal cmd={['$ eas simulator:devices --platform android']} />
 
-List the devices Expo suggests for a session. For each device, the output shows its name and the value to pass to `simulator:start --device`. It marks the default device for each platform. Omit `--platform` to list both platforms. With `--json`, the output is an object keyed by platform, where each platform is an array of devices with `identifier`, `displayName`, and `isDefault`. This command does not require a project or create a session.
+List the devices Expo suggests for a session. For each device, the output shows its name and the value to pass to `simulator:start --device`. It marks the default device for each platform. Omit `--platform` to list both platforms. With `--json`, the output is an object keyed by platform, where each platform is an array of devices with `identifier`, `displayName`, and `isDefault`. This command does not require a project or create a session. It needs EAS CLI 27.10.0 or later. The default marker and `isDefault` need EAS CLI 27.11.0 or later.
 
 ## `simulator:start`
 
