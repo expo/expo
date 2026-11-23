@@ -9,7 +9,8 @@
         "ReactNativeDependencies",
         "React",
         "Hermes",
-        "expo-modules-core/ExpoModulesCore"
+        "expo-modules-core/ExpoModulesCore",
+        "expo-media-session/ExpoMediaSession"
       ],
       "swiftLanguageVersions": ["5"],
       "targets": [
@@ -30,6 +31,7 @@
             "React",
             "ReactNativeDependencies",
             "expo-modules-core/ExpoModulesCore",
+            "expo-media-session/ExpoMediaSession",
             "ExpoAudioObjC"
           ],
           "linkedFrameworks": ["Foundation", "UIKit", "AVFoundation", "MediaPlayer"]
