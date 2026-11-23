@@ -10,6 +10,7 @@ let remove = jest.fn();
 
 const mockNativeTarget = {
   getIntegrations: jest.fn(() => integrations),
+  markIntegrationRegistered: jest.fn(),
   addListener: jest.fn(
     (
       _event: typeof CONFIGURE,
@@ -179,6 +180,17 @@ describe('Observe.registerIntegration', () => {
     expect(objectCallback).toHaveBeenCalledTimes(1);
     expect(objectCallback.mock.calls[0][0]).toBe(config);
   });
+
+  it.each([undefined, {}, { 'expo-router': true }])(
+    'marks the integration as registered in native code when the integrations value is %p',
+    (value) => {
+      integrations = value;
+
+      loadModule().registerIntegration('expo-router', jest.fn());
+
+      expect(mockNativeTarget.markIntegrationRegistered).toHaveBeenCalledWith('expo-router');
+    }
+  );
 
   it('does not forward registerIntegration to AppMetrics', () => {
     const callback = jest.fn();
