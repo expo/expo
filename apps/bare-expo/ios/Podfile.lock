@@ -673,6 +673,8 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
+  - ExpoObserveInterface (59.0.0)
+  - ExpoObserveInterface/Tests (59.0.0)
   - ExpoPrint (59.0.0):
     - ExpoModulesCore
   - ExpoRouter (59.0.5):
@@ -3777,6 +3779,8 @@ DEPENDENCIES:
   - ExpoObserve (from `../../../packages/expo-observe/ios`)
   - ExpoObserve/ColdStartTests (from `../../../packages/expo-observe/ios`)
   - ExpoObserve/Tests (from `../../../packages/expo-observe/ios`)
+  - ExpoObserveInterface (from `../../../packages/expo-observe-interface/ios`)
+  - ExpoObserveInterface/Tests (from `../../../packages/expo-observe-interface/ios`)
   - ExpoPrint (from `../../../packages/expo-print/ios`)
   - ExpoRouter (from `../../../packages/expo-router/ios`)
   - ExpoRouter/Tests (from `../../../packages/expo-router/ios`)
@@ -4141,6 +4145,9 @@ EXTERNAL SOURCES:
   ExpoObserve:
     inhibit_warnings: false
     :path: "../../../packages/expo-observe/ios"
+  ExpoObserveInterface:
+    inhibit_warnings: false
+    :path: "../../../packages/expo-observe-interface/ios"
   ExpoPrint:
     inhibit_warnings: false
     :path: "../../../packages/expo-print/ios"
@@ -4504,6 +4511,7 @@ SPEC CHECKSUMS:
   ExpoNetwork: 1bc8b5bd2064c3cad59677f6118aeacb69a16f63
   ExpoNotifications: 6f973fb75d5a0d4254f065b1f6207dc9ab7750bb
   ExpoObserve: 5cf02fee262630738266eefab57ea32a15c4fb38
+  ExpoObserveInterface: 6bdd4f101c314923d1d0851c291508b9aa840af8
   ExpoPrint: 25bde497cfb3332606f2e6e3d6395b60e6eaca58
   ExpoRouter: 2bc9dc3f3980ad4b15cb801409e1672f036b26b3
   ExpoScreenCapture: 0a63138588acfc469b8d91ff8491476ec17e9889
