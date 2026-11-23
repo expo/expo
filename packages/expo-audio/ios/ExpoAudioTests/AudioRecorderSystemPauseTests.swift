@@ -1,11 +1,13 @@
 #if os(iOS)
 import Testing
 import AVFoundation
+import ExpoMediaSession
 
 @testable import ExpoAudio
 
 final class StubRecorder: AVAudioRecorder, @unchecked Sendable {
   var acceptsRecord = true
+  var finishesInsideStop = false
 
   override func record() -> Bool {
     acceptsRecord
@@ -18,16 +20,23 @@ final class StubRecorder: AVAudioRecorder, @unchecked Sendable {
   override func record(atTime time: TimeInterval) -> Bool {
     acceptsRecord
   }
+
+  override func stop() {
+    super.stop()
+    if finishesInsideStop {
+      delegate?.audioRecorderDidFinishRecording?(self, successfully: true)
+    }
+  }
 }
 
-func makeStubbedRecorder() throws -> AudioRecorder {
+func makeStubbedRecorder(session: any MediaSessionManaging = MediaSessionManager.shared) throws -> AudioRecorder {
   let url = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).m4a")
   let avRecorder = try StubRecorder(url: url, settings: [
     AVFormatIDKey: kAudioFormatMPEG4AAC,
     AVSampleRateKey: 44_100,
     AVNumberOfChannelsKey: 1
   ])
-  let recorder = AudioRecorder(avRecorder, options: RecordingOptions(), sessionQueue: DispatchQueue(label: "test"))
+  let recorder = AudioRecorder(avRecorder, options: RecordingOptions(), session: session)
   recorder.allowsRecording = true
   return recorder
 }
