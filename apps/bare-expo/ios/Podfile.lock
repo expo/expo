@@ -595,6 +595,7 @@ PODS:
   - ExpoObserve (59.0.4):
     - EASClient
     - ExpoModulesCore
+    - ExpoObserveInterface
     - EXUpdatesInterface
     - hermes-engine
     - RCTRequired
@@ -622,6 +623,7 @@ PODS:
   - ExpoObserve/ColdStartTests (59.0.4):
     - EASClient
     - ExpoModulesCore
+    - ExpoObserveInterface
     - EXUpdatesInterface
     - hermes-engine
     - RCTRequired
@@ -649,6 +651,7 @@ PODS:
   - ExpoObserve/Tests (59.0.4):
     - EASClient
     - ExpoModulesCore
+    - ExpoObserveInterface
     - EXUpdatesInterface
     - hermes-engine
     - RCTRequired
