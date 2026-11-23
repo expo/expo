@@ -12,8 +12,6 @@ The client does not limit how often an integration reports. Deduplicate a messag
 
 The integration key in `Observe.configure({ integrations })` is the integration name. Use the npm package name of the library.
 
-> **Note:** Integrations work only on iOS for now. On Android, the integrations never start.
-
 ## JavaScript
 
 Add the package to the `dependencies` of the library. Then register the integration when the library is imported:
@@ -84,6 +82,53 @@ import ExpoObserveInterface
 
 public class MyLibraryAppDelegateSubscriber: ExpoAppDelegateSubscriber {
   public func subscriberDidRegister() {
+    ObserveIntegrationRegistry.shared.register(MyLibraryObserveIntegration())
+  }
+}
+```
+
+## Kotlin
+
+Add the package to the dependencies in the `build.gradle` of the library:
+
+```groovy
+implementation project(':expo-observe-interface')
+```
+
+Then implement the integration:
+
+```kotlin
+import expo.modules.observeinterface.ObserveClient
+import expo.modules.observeinterface.ObserveErrorReport
+import expo.modules.observeinterface.ObserveIntegration
+import expo.modules.observeinterface.ObserveWarningReport
+
+class MyLibraryObserveIntegration : ObserveIntegration {
+  override val name = "my-library"
+
+  override fun setup(config: Map<String, Any?>, observe: ObserveClient): (() -> Unit)? {
+    val reportWarnings = config["reportWarnings"] as? Boolean ?: false
+    val listener = MyLibraryLogs.addListener { log ->
+      if (log.isError) {
+        observe.reportError(ObserveErrorReport(type = "my-library.error", message = log.message, code = log.code))
+      } else if (reportWarnings) {
+        observe.reportWarning(ObserveWarningReport(name = "my-library.warning", message = log.message))
+      }
+    }
+    return { MyLibraryLogs.removeListener(listener) }
+  }
+}
+```
+
+Register the integration once per process, as early as possible. For example, register it from an `ApplicationLifecycleListener` that the `Package` of the library returns from `createApplicationLifecycleListeners`:
+
+```kotlin
+import android.app.Application
+import expo.modules.core.interfaces.ApplicationLifecycleListener
+import expo.modules.observeinterface.ObserveIntegrationRegistry
+
+class MyLibraryApplicationLifecycleListener : ApplicationLifecycleListener {
+  override fun onCreate(application: Application) {
     ObserveIntegrationRegistry.shared.register(MyLibraryObserveIntegration())
   }
 }

@@ -5,6 +5,8 @@ import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
 import { E2ERun } from '@/components/E2ERun';
 import { e2eNavigation, observeConfig } from '@/utils/observeConfig';
+// Registers the example integration at launch, as an app does when it imports a library.
+import '@/modules/observe-integration-example';
 
 Observe.configure(observeConfig);
 

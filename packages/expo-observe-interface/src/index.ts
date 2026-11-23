@@ -1,4 +1,4 @@
-import { requireOptionalNative } from 'expo';
+import { requireOptionalNative, requireOptionalNativeModule } from 'expo';
 
 /**
  * The `integrations` option of `Observe.configure`. A library adds the key of its integration with
@@ -195,16 +195,13 @@ type NativeObservePackage = {
  * });
  * ```
  *
+ * @platform android
  * @platform ios
  */
 export function registerObserveIntegration<Config extends object = object>(
   integration: ObserveIntegration<Config>
 ): void {
-  // `requireOptionalNative` is missing from older versions of `expo`.
-  const host =
-    typeof requireOptionalNative === 'function'
-      ? requireOptionalNative<NativeObservePackage>('expo-observe')?.ObserveIntegrations
-      : undefined;
+  const host = getHost();
   if (!host) {
     return;
   }
@@ -237,6 +234,19 @@ export function registerObserveIntegration<Config extends object = object>(
     );
     teardown = typeof result === 'function' ? result : null;
   });
+}
+
+/**
+ * Finds the `ObserveIntegrations` module of `expo-observe`. On iOS it is in `expo.packages`. Android
+ * has no `expo.packages`, so there the module is found by its name.
+ */
+function getHost(): NativeObserveIntegrations | null {
+  // `requireOptionalNative` is missing from older versions of `expo`.
+  const fromPackage =
+    typeof requireOptionalNative === 'function'
+      ? requireOptionalNative<NativeObservePackage>('expo-observe')?.ObserveIntegrations
+      : undefined;
+  return fromPackage ?? requireOptionalNativeModule<NativeObserveIntegrations>('ObserveIntegrations');
 }
 
 function callSafely<T>(name: string, hook: string, call: () => T): T | undefined {
