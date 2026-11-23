@@ -7,6 +7,7 @@ class AudioComponentRegistry {
   private var preloadedPlayers = [String: AVPlayer]()
   #if os(iOS)
   private var recorders = [String: AudioRecorder]()
+  private let streams = NSHashTable<AudioStream>.weakObjects()
   #endif
 
   private let registryQueue = DispatchQueue(label: "expo.audio.registry", attributes: .concurrent)
@@ -29,6 +30,12 @@ class AudioComponentRegistry {
   func add(_ recorder: AudioRecorder) {
     registryQueue.async(flags: .barrier) {
       self.recorders[recorder.id] = recorder
+    }
+  }
+
+  func add(_ stream: AudioStream) {
+    registryQueue.async(flags: .barrier) {
+      self.streams.add(stream)
     }
   }
   #endif
@@ -64,6 +71,7 @@ class AudioComponentRegistry {
       #if os(iOS)
       self.recorders.values.forEach { $0.owningRegistry = nil }
       self.recorders.removeAll()
+      self.streams.removeAllObjects()
       #endif
     }
   }
@@ -90,6 +98,12 @@ class AudioComponentRegistry {
   var allRecorders: [String: AudioRecorder] {
     return registryQueue.sync {
       return recorders
+    }
+  }
+
+  var allStreams: [AudioStream] {
+    return registryQueue.sync {
+      streams.allObjects
     }
   }
   #endif
