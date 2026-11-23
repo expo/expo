@@ -75,6 +75,7 @@
   "expo-network": "~59.0.0",
   "expo-notifications": "~59.0.0",
   "expo-observe": "~59.0.0",
+  "expo-observe-interface": "~59.0.0",
   "expo-print": "~59.0.0",
   "expo-live-photo": "~59.0.0",
   "expo-router": "~59.0.0",
