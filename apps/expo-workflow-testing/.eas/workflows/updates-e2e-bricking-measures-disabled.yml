@@ -74,7 +74,6 @@ jobs:
       EAS_USE_CACHE: '1'
       EX_UPDATES_ASSERT_INVALID_STATE: 'true'
     steps:
-      - uses: eas/install_maestro
       - uses: eas/checkout
       - uses: eas/use_npm_token
       - uses: eas/install_node_modules
@@ -105,14 +104,11 @@ jobs:
       - uses: eas/save_build_cache
         with:
           platform: ios
-      - uses: eas/start_ios_simulator
-        with:
-          device_identifier: iPhone 17
-      - name: Run Maestro tests (release)
+      - name: Run tests in Expo Simulators (release)
         id: testrelease
         working_directory: ../../../updates-e2e
         run: |
-          ./maestro/maestro-test-executor.sh ./maestro/tests/updates-e2e-bricking-measures-disabled.yml ios release
+          ./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-bricking-measures-disabled.txt ios release
   android:
     needs: [detect_platform]
     if: ${{ needs.detect_platform.outputs.should_run_android == 'true' }}
@@ -123,7 +119,6 @@ jobs:
       ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
       GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=4096m"'
     steps:
-      - uses: eas/install_maestro
       - uses: eas/checkout
       - uses: eas/use_npm_token
       - uses: eas/install_node_modules
@@ -147,11 +142,8 @@ jobs:
         working_directory: ../../../updates-e2e
         run: |
           pnpm run maestro:android:release:build
-      - uses: eas/start_android_emulator
-        with:
-          device_name: pixel_9
-      - name: Run Maestro tests (release)
+      - name: Run tests in Expo Simulators (release)
         id: testrelease
         working_directory: ../../../updates-e2e
         run: |
-          ./maestro/maestro-test-executor.sh ./maestro/tests/updates-e2e-bricking-measures-disabled.yml android release
+          ./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-bricking-measures-disabled.txt android release
