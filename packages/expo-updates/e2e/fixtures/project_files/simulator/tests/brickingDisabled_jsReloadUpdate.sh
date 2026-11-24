@@ -5,12 +5,12 @@ before_each
 restart_updates_server serveOverriddenUrl=true
 serve_manifest test-update-basic
 launch_app
-expect_update_string test
-expect_text state.isStartupProcedureRunning false 30000
+expect_values --timeout 30000 updateString=test
+expect_values --timeout 30000 state.isStartupProcedureRunning=false
 tap setUpdateURLAndRequestHeadersOverride
-expect_text overrideApplied true
+expect_values overrideApplied=true
 tap downloadUpdate
-expect_text state.isUpdatePending true 30000
+expect_values --timeout 30000 state.isUpdatePending=true
 tap reload
-expect_update_string test-update-1
+expect_values --timeout 30000 updateString=test-update-1
 stop_app

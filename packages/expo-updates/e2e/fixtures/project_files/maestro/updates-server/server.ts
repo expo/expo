@@ -25,6 +25,7 @@ const supportedManifestRequests = new Set([
   'test-update-with-invalid-asset-hash',
   'test-update-with-multiple-assets',
   'test-update-with-failing-assets',
+  'test-update-with-hanging-asset',
   'test-update-with-older-commit-time',
   'test-update-before-rollback',
   'test-rollback',
@@ -145,6 +146,11 @@ app.use('/static', express.static(path.resolve(__dirname, '..', '.static')));
 app.get('/failing-asset/:status/:filename', (req: Request<{ status: string }>, res: Response) => {
   res.status(parseInt(req.params.status, 10)).send(`Asset failed with status ${req.params.status}`);
 });
+
+// Never responds, so the asset request times out and the app reports the server as unreachable.
+// Expo Simulators needs this: its local egress proxy answers a refused connection with an HTTP
+// error.
+app.get('/hanging-asset/:filename', () => {});
 
 app.get(
   '/notify/:string',
@@ -770,7 +776,9 @@ async function respondToServeManifestRequest(
     case 'test-update-with-multiple-assets':
       return await serveTestUpdateWithMultipleAssets(platform);
     case 'test-update-with-failing-assets':
-      return await serveTestUpdateWithFailingAssets(platform);
+      return await serveTestUpdateWithFailingAssets(platform, { hangingUnreachableAsset: false });
+    case 'test-update-with-hanging-asset':
+      return await serveTestUpdateWithFailingAssets(platform, { hangingUnreachableAsset: true });
     case 'test-update-with-older-commit-time':
       return await serveTestUpdateWithOlderCommitTime(platform);
     case 'test-update-before-rollback':
@@ -961,7 +969,10 @@ async function serveTestUpdateWithMultipleAssets(platform: string): Promise<stri
   return manifest.id;
 }
 
-async function serveTestUpdateWithFailingAssets(platform: string): Promise<string> {
+async function serveTestUpdateWithFailingAssets(
+  platform: string,
+  { hangingUnreachableAsset }: { hangingUnreachableAsset: boolean }
+): Promise<string> {
   const bundleFilename = 'bundle2.js';
   const newNotifyString = 'test-update-2';
   const hash = await Update.copyBundleToStaticFolder(
@@ -971,12 +982,15 @@ async function serveTestUpdateWithFailingAssets(platform: string): Promise<strin
     platform
   );
   const serverUrl = `http://${Update.serverHost}:${Update.serverPort}`;
-  // Nothing listens on port 1, so the connection is refused.
+  const unreachableAssetUrl = hangingUnreachableAsset
+    ? `${serverUrl}/hanging-asset/asset3.jpg`
+    : // Nothing listens on port 1, so the connection is refused.
+      `http://${Update.serverHost}:1/asset3.jpg`;
   const assetUrls = [
     `${serverUrl}/static/missing-asset0.jpg`,
     `${serverUrl}/static/missing-asset1.jpg`,
     `${serverUrl}/failing-asset/500/asset2.jpg`,
-    `http://${Update.serverHost}:1/asset3.jpg`,
+    unreachableAssetUrl,
   ];
   // The downloads fail before any hash check, so each asset only needs a distinct hash.
   const assets = assetUrls.map((url, index) => ({

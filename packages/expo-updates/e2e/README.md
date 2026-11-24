@@ -108,18 +108,21 @@ with:
 
 ### Tests in Expo Simulators
 
-In CI, the bricking measures disabled tests run on a device in Expo Simulators, not in a local simulator or emulator. The Maestro flows of this suite stay for local runs. To run the Expo Simulators flows yourself, you must be logged in to an Expo account with Expo Simulators access, and the account must have access to the `updates-e2e` EAS project.
+In CI, the enabled and bricking measures disabled tests run on a device in Expo Simulators, not in a local simulator or emulator. The Maestro flows of these suites stay for local runs. To run the Expo Simulators flows yourself, you must be logged in to an Expo account with Expo Simulators access, and the account must have access to the `updates-e2e` EAS project.
 
-Create the project with `./packages/expo-updates/e2e/setup/create-bricking-measures-disabled-eas-project.ts`, and generate the bundles as above. Then build the release app and run the suite:
+Create the project and generate the bundles as above. For the bricking measures disabled tests, create the project with `./packages/expo-updates/e2e/setup/create-bricking-measures-disabled-eas-project.ts`. Then build the app and run a suite:
 
 ```bash
-npx pod-install # iOS only
-pnpm maestro:ios:release:build # or pnpm maestro:android:release:build
-./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-bricking-measures-disabled.txt ios release
-# Or use android instead of ios.
+pnpm ios:pod-install # iOS only
+pnpm maestro:ios:debug:build # or maestro:ios:release:build, maestro:android:debug:build, maestro:android:release:build
+./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-enabled.txt ios debug
+# Or use android instead of ios, and release instead of debug.
+# The bricking measures disabled suite is ./simulator/tests/updates-e2e-bricking-measures-disabled.txt, in release.
 ```
 
 The executor starts the updates server, starts a session, and stops both when the suite ends. The device reaches the updates server on this machine through the local egress tunnel of the session. Logs, and a screenshot on failure, are in `simulator/output`.
+
+To run one flow, make a suite file that lists only that flow, for example `basic_updateRetention.sh`, and pass it to the executor.
 
 ## Updates API test project:
 
