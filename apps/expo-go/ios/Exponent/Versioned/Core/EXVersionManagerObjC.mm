@@ -6,7 +6,6 @@
 #import "EXExpoPerfMonitor.h"
 #import "EXDisabledRedBox.h"
 #import "EXVersionManagerObjC.h"
-#import "EXStatusBarManager.h"
 #import "EXTest.h"
 
 #import <string.h>
