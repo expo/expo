@@ -116,6 +116,7 @@ public class HapticsModule: Module {
 | `Either`                                                     | Not supported yet                                            | `@Union` on an enum                                        |
 | `appContext.reactContext`                                    | `androidContext` or `reactContext`                           | Not applicable                                             |
 | `appContext.currentActivity`                                 | `currentActivity`                                            | Not applicable                                             |
+| Other `appContext` properties in Kotlin                      | `legacyAppContext`, such as `legacyAppContext.permissions`   | Not applicable                                             |
 | `appContext` in Swift                                        | Not applicable                                               | `appContext`                                               |
 | `OnActivityResult`, `OnNewIntent`, and other activity events | Not available, use React Native listeners                    | Not applicable                                             |
 | `OnAppEntersForeground` and other app events                 | Not applicable                                               | Keep them in a `definition()` function                     |
