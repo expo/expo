@@ -80,6 +80,21 @@ private val otherModule by lazy {
 }
 ```
 
+To get the `AppContext` of `expo-modules-core`, use the `legacyAppContext` property from the `expo.modules.v2` package. It has APIs that the context properties don't have, for example:
+
+- the permissions, with `legacyAppContext.permissions`
+- the files and cache directories of the app, with `legacyAppContext.persistentFilesDirectory` and `legacyAppContext.cacheDirectory`
+- the services, with `legacyAppContext.service<T>()`
+
+`legacyAppContext` throws when the module has no app context, and `legacyAppContextOrNull` returns `null` instead. The same as the other context properties, use them after the constructor:
+
+```kotlin
+import expo.modules.v2.legacyAppContext
+
+@JS
+fun getCacheDirectory(): String = legacyAppContext.cacheDirectory.path
+```
+
 ### Swift
 
 A module and a shared object have the `appContext` property. It's a weak reference to the app context, so it's optional. It gives access to, for example:
