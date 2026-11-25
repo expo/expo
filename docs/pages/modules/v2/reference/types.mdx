@@ -44,7 +44,8 @@ In Kotlin, a `Set` converts to and from a JavaScript `Array`. In Swift, a `Set` 
 | --------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `string` or `number` of an enum   | An enum that implements `Enumerable`                    | An enum that implements `Enumerable`                                                        |
 | `Date`                            | Not supported                                           | `Date`                                                                                      |
-| `string` with a URL or a path     | `Uri`, `URL`, `File`, `Path`                            | Not supported, use `String`                                                                 |
+| `string` with a URL or a path     | `Uri`, `URL`, `File`, `Path`                            | `URL`                                                                                       |
+| A color                           | Not supported                                           | `UIColor`, `CGColor`, SwiftUI `Color`                                                       |
 | `number` of seconds               | `Duration`                                              | Not supported, use `Double`                                                                 |
 | `Promise` (result)                | `Promise`                                               | `Task`                                                                                      |
 | `Object` with known properties    | [Record](/modules/v2/reference/records/)                | [Record](/modules/v2/reference/records/)                                                    |
@@ -56,6 +57,8 @@ In Kotlin, a `Set` converts to and from a JavaScript `Array`. In Swift, a `Set` 
 | Any value, without a conversion   | [`JavaScriptValue`](#javascript-values)                 | [`JavaScriptValue`](#javascript-values)                                                     |
 
 In Swift, a `Date` argument also accepts a number of milliseconds since the epoch, or a string that the JavaScript `Date` constructor can parse.
+
+In Swift, a `URL` argument accepts a URL or a file path, and a `URL` result converts to its absolute string. A color argument accepts a hex string, an `rgb()`, `hsl()`, or `hwb()` string, a named color, a number, or a `PlatformColor` or `DynamicColorIOS` value. A color result converts to a `#rrggbbaa` string.
 
 ## Enums
 
