@@ -13,8 +13,8 @@ export type ModulesV2Feature = {
   note?: string;
 };
 
-// The Swift statuses describe `expo-modules-macros` 0.33.0 and the Kotlin statuses describe
-// `io.github.expo:expo-modules-v2-react` 0.2.7.
+// The statuses describe SDK 58: `expo-modules-macros` 0.33.0 for Swift and
+// `io.github.expo:expo-modules-v2-react` 0.3.0 for Kotlin.
 export const modulesV2Features: ModulesV2Feature[] = [
   { id: 'modules', name: 'Modules', swift: 'supported', kotlin: 'supported' },
   { id: 'functions', name: 'Synchronous functions', swift: 'supported', kotlin: 'supported' },
