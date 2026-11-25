@@ -424,6 +424,11 @@ NS_ASSUME_NONNULL_BEGIN
   if (viewController) {
     [viewController didMoveToParentViewController:self];
     self.contentViewController = viewController;
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+    if (@available(iOS 27.1, *)) {
+      [self setNeedsUpdateOfVerticalBarConfiguration];
+    }
+#endif
 
     if (isShowingApp && appRecord.appManager.reactHost) {
       [[DevMenuManager shared] notifyManifestChanged];

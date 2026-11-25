@@ -30,6 +30,13 @@
   return YES;
 }
 
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+- (UIViewController *)childViewControllerForPreferredVerticalBarBehavior
+{
+  return _contentViewController;
+}
+#endif
+
 - (void)createRootAppAndMakeVisible
 {
 }

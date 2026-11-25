@@ -15,6 +15,7 @@
 
 #import "EXSplashScreenService.h"
 #import <ExpoModulesCore/EXModuleRegistryProvider.h>
+#import <ExpoModulesCore-Swift.h>
 
 #import <React/RCTUtils.h>
 #import <React/RCTAppearance.h>
@@ -157,6 +158,13 @@ NS_ASSUME_NONNULL_BEGIN
   [super addChildViewController:childController];
   [self _overrideUserInterfaceStyleOf:childController];
 }
+
+#if defined(__IPHONE_OS_VERSION_MAX_ALLOWED) && __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
+- (UIVerticalBarBehavior)preferredVerticalBarBehavior API_AVAILABLE(ios(27.1))
+{
+  return ExpoRootViewController.isVerticalBarDisabled ? UIVerticalBarBehaviorDisabled : [super preferredVerticalBarBehavior];
+}
+#endif
 
 #pragma mark - Public
 

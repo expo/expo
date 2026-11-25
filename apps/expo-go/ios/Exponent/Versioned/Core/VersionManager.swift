@@ -88,7 +88,6 @@ final class VersionManager: EXVersionManagerObjC {
     let modules: [Any] = [
       EXAppState(),
       EXDisabledDevLoadingView(),
-      EXStatusBarManager(),
 
       // Adding the way to access the module registry from RCTBridgeModules.
       EXModuleRegistryHolderReactModule(moduleRegistry: legacyModuleRegistry),
