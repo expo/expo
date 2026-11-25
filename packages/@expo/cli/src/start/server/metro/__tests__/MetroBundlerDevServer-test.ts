@@ -1016,6 +1016,82 @@ describe('executeServerDataLoaderAsync', () => {
   });
 });
 
+describe('loader graph listener', () => {
+  const entryFile = '/app/index.tsx';
+  const emptyDelta = { added: new Map(), modified: new Map(), deleted: new Set() };
+  const deltaWithEntryModule = { ...emptyDelta, modified: new Map([[entryFile, {}]]) };
+
+  function watchLoaderGraph() {
+    const devServer = createDevServerForStaticPageTests();
+    const entryModule = { output: [{ data: { loaderReference: entryFile } }] };
+    const graph = {
+      entryPoints: new Set([entryFile]),
+      dependencies: new Map([[entryFile, entryModule]]),
+    };
+    const revision = { graphId: 'loader-graph', graph };
+    const updateGraph = jest.fn();
+    let emitChange: () => Promise<void> = async () => {};
+    devServer['metro'] = {
+      _config: { transformer: {} },
+      getBundler: () => ({
+        getRevisionByGraphId: async () => revision,
+        updateGraph,
+        getDeltaBundler: () => ({
+          listen(_graph: unknown, listener: () => Promise<void>) {
+            emitChange = listener;
+            return () => {};
+          },
+        }),
+      }),
+    } as unknown as (typeof devServer)['metro'];
+    const broadcastMessage = jest.spyOn(devServer, 'broadcastMessage').mockImplementation(() => {});
+
+    devServer['setupLoaderGraphListener'](
+      revision.graphId,
+      entryFile,
+      graph as unknown as Parameters<(typeof devServer)['setupLoaderGraphListener']>[2]
+    );
+    return { entryModule, updateGraph, broadcastMessage, emitChange: () => emitChange() };
+  }
+
+  it('sends `loader-invalidate` when an exact revert fixes a build error', async () => {
+    const { updateGraph, broadcastMessage, emitChange } = watchLoaderGraph();
+    updateGraph
+      .mockRejectedValueOnce(new Error('SyntaxError in /app/index.tsx'))
+      .mockResolvedValue({ delta: emptyDelta });
+
+    await emitChange();
+    expect(broadcastMessage).toHaveBeenCalledTimes(1);
+
+    await emitChange();
+    expect(broadcastMessage).toHaveBeenCalledTimes(2);
+    expect(broadcastMessage).toHaveBeenLastCalledWith('sendDevCommand', {
+      name: 'loader-invalidate',
+      data: { scope: 'all' },
+    });
+
+    // A later change to a file that is not in the graph.
+    await emitChange();
+    expect(broadcastMessage).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends `loader-invalidate` for the edit that removes the loader, and not after it', async () => {
+    const { entryModule, updateGraph, broadcastMessage, emitChange } = watchLoaderGraph();
+    updateGraph
+      .mockImplementationOnce(async () => {
+        entryModule.output = [];
+        return { delta: deltaWithEntryModule };
+      })
+      .mockResolvedValue({ delta: deltaWithEntryModule });
+
+    await emitChange();
+    expect(broadcastMessage).toHaveBeenCalledTimes(1);
+
+    await emitChange();
+    expect(broadcastMessage).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('exportServerRouteAsync', () => {
   it('rejects multiple server bundles instead of dropping dependencies', async () => {
     const devServer = new MetroBundlerDevServer('/', getPlatformBundlers('/', {}));

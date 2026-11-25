@@ -203,6 +203,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   private ssrHmrClients: Map<string, MetroHmrClient> = new Map();
   private loaderGraphListeners: Map<string, () => void> = new Map();
   private pendingLoaderInvalidationChangeIds: Set<string> = new Set();
+  private failedLoaderGraphs: Set<string> = new Set();
   isReactServerComponentsEnabled?: boolean;
   isReactServerRoutesEnabled?: boolean;
 
@@ -1676,6 +1677,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         }
         this.loaderGraphListeners.clear();
         this.pendingLoaderInvalidationChangeIds.clear();
+        this.failedLoaderGraphs.clear();
         callback?.(err);
       });
     };
@@ -2149,6 +2151,11 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     // we can dedupe shared file-change events across multiple loader graphs.
     type DeltaChangeEvent = { changeId?: string };
     const onChange = async (changeEvent?: DeltaChangeEvent) => {
+      // Metro emits `change` for every watched file, also for a file that is not in this graph.
+      if (!(await this.hasLoaderGraphChangedAsync(graphId, graph))) {
+        return;
+      }
+
       debugEvent('loader_graph_changed', { path: resolvedEntryFilePath });
 
       if (!this.shouldBroadcastLoaderInvalidation(changeEvent?.changeId)) {
@@ -2167,6 +2174,31 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     this.loaderGraphListeners.set(graphId, unlisten);
   }
 
+  private async hasLoaderGraphChangedAsync(
+    graphId: string,
+    graph: GraphRevision['graph']
+  ): Promise<boolean> {
+    // Read the graph before the update, because an edit can remove the loader.
+    const hadLoader = hasLoaderExport(graph);
+    try {
+      const bundler = this.metro?.getBundler();
+      const revision = await bundler?.getRevisionByGraphId(graphId);
+      if (!bundler || !revision) {
+        return false;
+      }
+      const { delta } = await bundler.updateGraph(revision, false);
+      // An exact revert of the edit that failed gives an empty delta.
+      const hasRecovered = this.failedLoaderGraphs.delete(graphId);
+      const hasChangedModules =
+        delta.added.size > 0 || delta.modified.size > 0 || delta.deleted.size > 0;
+      return (hasRecovered || hasChangedModules) && (hadLoader || hasLoaderExport(graph));
+    } catch {
+      // The next loader request reports the build error.
+      this.failedLoaderGraphs.add(graphId);
+      return hadLoader;
+    }
+  }
+
   private shouldBroadcastLoaderInvalidation(changeId?: string) {
     if (!changeId) {
       return true;
@@ -2177,9 +2209,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     }
 
     this.pendingLoaderInvalidationChangeIds.add(changeId);
-    // All listeners for a single filesystem change are dispatched synchronously from one
-    // DeltaCalculator EventEmitter.emit(), so dedupe collisions resolve within microseconds.
-    // The timeout exists only to bound memory: without it, this Set would accumulate one entry
+    // All listeners for a single filesystem change get the same `changeId`, and each listener
+    // gets here after its graph update. A listener that gets here after the timeout sends a
+    // second command. The timeout bounds memory: without it, this Set would accumulate one entry
     // per change for the lifetime of the dev server.
     setTimeout(() => {
       this.pendingLoaderInvalidationChangeIds.delete(changeId);
@@ -2560,6 +2592,17 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       transformOptions,
     });
   }
+}
+
+function hasLoaderExport(graph: GraphRevision['graph']): boolean {
+  return [...graph.entryPoints].some((entryPoint) =>
+    graph.dependencies
+      .get(entryPoint)
+      ?.output.some(
+        (output) =>
+          typeof (output.data as { loaderReference?: unknown } | null)?.loaderReference === 'string'
+      )
+  );
 }
 
 function getBuildID(buildNumber: number): string {
