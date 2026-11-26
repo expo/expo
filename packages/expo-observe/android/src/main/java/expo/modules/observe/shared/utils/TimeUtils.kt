@@ -35,6 +35,15 @@ internal object TimeUtils {
   fun getProcessStartTimestamp(): String =
     dateToTimestamp(uptimeToDate(getProcessStartTimeInMillis()))
 
+  /**
+   * The wall-clock start of this process, from elapsed realtime, which counts deep sleep, so a
+   * device that slept after the process started does not move the result later.
+   */
+  fun getProcessStartWallClockTimestamp(): String =
+    millisToTimestamp(
+      getWallClockMillis() - (SystemClock.elapsedRealtime() - Process.getStartElapsedRealtime())
+    )
+
   // Cannot use Instant.now() as it's only available in API 26+
   fun getCurrentTimestampInISOFormat(): String = dateToTimestamp(Date())
 
