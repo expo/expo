@@ -228,8 +228,9 @@ describe(assertNoSwiftPMMarker, () => {
     expect(() => assertNoSwiftPMMarker(projectRoot)).toThrow(
       expect.objectContaining({
         name: 'CommandError',
+        code: 'COCOAPODS_CONFIG_SWIFTPM_PROJECT',
         message:
-          'The iOS project uses Swift Package Manager (ios/App.xcodeproj/.spm-injected.json exists), but experiments.swiftPackageManager is not enabled in the app config. To keep Swift Package Manager, add "experiments": { "swiftPackageManager": true } to the app config. To switch back to CocoaPods, run `npx expo prebuild --clean` to regenerate the iOS project.',
+          'The iOS project uses Swift Package Manager (ios/App.xcodeproj/.spm-injected.json exists), but the app config sets "ios": { "useCocoaPods": true }. To keep Swift Package Manager, remove ios.useCocoaPods from the app config. To switch to CocoaPods, run `npx expo prebuild --clean` to regenerate the iOS project.',
       })
     );
   });
@@ -332,7 +333,8 @@ describe(setupSwiftPMAsync, () => {
     const result = setupSwiftPMAsync(projectRoot, { install: true });
     await expect(result).rejects.toMatchObject({ name: 'CommandError' });
     await expect(result).rejects.toThrow(/React Native 0\.88 or later/);
-    await expect(result).rejects.toThrow(/experiments\.swiftPackageManager/);
+    await expect(result).rejects.toThrow(/"ios": \{ "useCocoaPods": true \}/);
+    await expect(result).rejects.not.toThrow(/experiments\.swiftPackageManager/);
     await expect(result).rejects.not.toThrow(/--swiftpm/);
     expect(spawnAsync).not.toHaveBeenCalled();
   });
