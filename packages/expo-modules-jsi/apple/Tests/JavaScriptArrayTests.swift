@@ -374,7 +374,9 @@ struct JavaScriptArrayTests {
       .getPropertyAsObject("JSON")
       .getPropertyAsFunction("stringify")
 
-    let json = try stringify.call(arguments: array.asValue().ref())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(array.asValue(), at: 0)
+    let json = try stringify.call(arguments: arguments)
     #expect(json.getString() == "[1,2,3]")
   }
 
@@ -577,11 +579,9 @@ struct JavaScriptArrayTests {
 
   @Test
   func `decodes from a borrowed value`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: try runtime.eval("[1, 2, 3]").ref(),
-      try runtime.eval("({ length: 3 })").ref()
-    )
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("[1, 2, 3]"), at: 0)
+    buffer.emplace(try runtime.eval("({ length: 3 })"), at: 1)
     let array = try JavaScriptArray.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(array.length == 3)
     #expect(throws: JavaScriptValue.TypeError.self) {

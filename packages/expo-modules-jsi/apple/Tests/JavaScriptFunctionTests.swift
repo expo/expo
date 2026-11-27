@@ -94,6 +94,15 @@ struct JavaScriptFunctionTests {
   }
 
   @Test
+  func `call function encodes arguments with their JavaScriptEncodable conformances`() throws {
+    let runtime = JavaScriptRuntime()
+    let fn = try runtime.eval("(date, big) => (date instanceof Date) + ' ' + typeof big").getFunction()
+    let result = try fn.call(arguments: Date(timeIntervalSince1970: 0), Int64(1) << 60)
+
+    #expect(result.getString() == "true bigint")
+  }
+
+  @Test
   func `call function that returns object`() throws {
     let runtime = JavaScriptRuntime()
     try runtime.eval("globalThis.makeObj = function(x) { return { value: x }; };")
@@ -306,7 +315,10 @@ struct JavaScriptFunctionTests {
     try runtime.eval("globalThis.checkArgs = function(a, b) { return [a === null, b === undefined]; };")
 
     let fn = try runtime.global().getPropertyAsFunction("checkArgs")
-    let result = try fn.call(arguments: JavaScriptValue.null().ref(), JavaScriptValue.undefined().ref())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    arguments.emplace(JavaScriptValue.null(), at: 0)
+    arguments.emplace(JavaScriptValue.undefined(), at: 1)
+    let result = try fn.call(arguments: arguments)
     let array = result.getArray()
 
     #expect(try array.getValue(at: 0).getBool() == true)
@@ -383,17 +395,18 @@ struct JavaScriptFunctionTests {
     let fn = try runtime.global().getPropertyAsFunction("fn")
     let encoded = try JavaScriptFunction.encode(fn, in: runtime)
     let isSame = try runtime.eval("(function(other) { return other === globalThis.fn; })").getFunction()
-    #expect(try isSame.call(arguments: encoded.ref()).getBool() == true)
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(encoded, at: 0)
+    let matches = try isSame.call(arguments: arguments).getBool()
+    #expect(matches == true)
   }
 
   @Test
   func `decodes from a borrowed value`() throws {
     let runtime = JavaScriptRuntime()
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: try runtime.eval("(function() { return 42; })").ref(),
-      try runtime.eval("({})").ref()
-    )
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("(function() { return 42; })"), at: 0)
+    buffer.emplace(try runtime.eval("({})"), at: 1)
     let fn = try JavaScriptFunction.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(try fn.call().getInt() == 42)
     #expect(throws: JavaScriptValue.TypeError.self) {

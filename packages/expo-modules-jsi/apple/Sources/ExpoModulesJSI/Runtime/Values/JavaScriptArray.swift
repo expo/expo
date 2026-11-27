@@ -83,41 +83,31 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
     self.pointee = pointee
   }
 
-  /// Creates a new JavaScript array from variadic arguments of any types conforming to `JavaScriptRepresentable`.
+  /// Creates a new JavaScript array from variadic arguments of any types conforming to `JavaScriptEncodable`.
   ///
   /// This generic initializer uses Swift's parameter pack feature to accept a variable number of
-  /// arguments of potentially different types, as long as each type conforms to `JavaScriptRepresentable`.
-  /// This provides a type-safe and ergonomic way to create JavaScript arrays from Swift values without
-  /// needing to manually convert them to `JavaScriptValue` first.
+  /// arguments of potentially different types, as long as each type conforms to `JavaScriptEncodable`.
+  /// Each item is encoded with its `JavaScriptEncodable` conformance.
   ///
   /// - Parameters:
   ///   - runtime: The JavaScript runtime in which to create the array
-  ///   - items: A variadic parameter pack of values conforming to `JavaScriptRepresentable`
+  ///   - items: A variadic parameter pack of values conforming to `JavaScriptEncodable`
+  /// - Throws: The error of an encode that fails.
   ///
   /// ## Examples
   ///
   /// ```swift
   /// // Mix different Swift types directly
-  /// let array = JavaScriptArray(runtime, items: 42, "hello", true, 3.14)
+  /// let array = try JavaScriptArray(runtime, items: 42, "hello", true, 3.14)
   ///
   /// // All same type works too
-  /// let numbers = JavaScriptArray(runtime, items: 1, 2, 3, 4, 5)
-  ///
-  /// // Use with custom types that conform to JavaScriptRepresentable
-  /// struct Person: JavaScriptRepresentable {
-  ///   let name: String
-  ///   let age: Int
-  /// }
-  /// let people = [Person(name: "Alice", age: 30), Person(name: "Bob", age: 25)]
-  /// let array = JavaScriptArray(runtime, items: people[0], people[1])
+  /// let numbers = try JavaScriptArray(runtime, items: 1, 2, 3, 4, 5)
   /// ```
   ///
-  /// - Note: This initializer automatically converts each item to a `JavaScriptValue` using
-  ///   its `toJavaScriptValue(in:)` method, providing compile-time type safety.
-  /// - Note: Parameter packs accept copyable types only, so a non-copyable value goes through its
-  ///   `ref()`. To fill an array from a Swift collection of values, create it with `init(_:length:)`
-  ///   and assign the elements through the subscript.
-  public init<each T: JavaScriptRepresentable>(_ runtime: borrowing JavaScriptRuntime, items: repeat each T) {
+  /// - Note: Parameter packs accept copyable types only. To fill an array with non-copyable values, or
+  ///   from a Swift collection of values, create it with `init(_:length:)` and set the elements.
+  @JavaScriptActor
+  public init<each T: JavaScriptEncodable>(_ runtime: borrowing JavaScriptRuntime, items: repeat each T) throws {
     var length: Int = 0
     for _ in repeat each items {
       length += 1
@@ -127,7 +117,7 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
     var index: Int = 0
 
     for item in repeat each items {
-      self[index] = item.toJavaScriptValue(in: runtime)
+      try set(value: item, at: index)
       index += 1
     }
   }
@@ -220,10 +210,11 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
   /// Sets the element at the specified index.
   ///
   /// - Parameters:
-  ///   - value: The value to set, conforming to `JavaScriptRepresentable`
+  ///   - value: The value to set, encoded with its `JavaScriptEncodable` conformance
   ///   - index: The zero-based index where the value should be set
-  /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds
-  public func set<T: JavaScriptRepresentable & ~Copyable>(value: borrowing T, at index: Int) throws {
+  /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds, or the error of the encode
+  @JavaScriptActor
+  public func set<T: JavaScriptEncodable & ~Copyable>(value: consuming T, at index: Int) throws {
     guard let runtime else {
       FatalError.runtimeLost()
     }
@@ -231,8 +222,22 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
     guard (0..<length).contains(index) else {
       throw Errors.indexOutOfRange(index: index, length: length)
     }
-    let jsiValue = value.toJavaScriptValue(in: runtime).toJSIValue(in: runtime.pointee)
-    expo.setValueAtIndex(runtime.pointee, pointee, index, jsiValue)
+    let encoded = try T.encode(value, in: runtime)
+    expo.setValueAtIndex(runtime.pointee, pointee, index, encoded.pointee)
+  }
+
+  /// Sets the element at the specified index to `value`, without a clone into an owned value.
+  ///
+  /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds
+  public func set(value: borrowing JavaScriptValue, at index: Int) throws {
+    guard let jsiRuntime else {
+      FatalError.runtimeLost()
+    }
+    let length = self.length
+    guard (0..<length).contains(index) else {
+      throw Errors.indexOutOfRange(index: index, length: length)
+    }
+    expo.setValueAtIndex(jsiRuntime, pointee, index, value.pointee)
   }
 
   /// Accesses array elements by numeric index with safe, non-throwing behavior.

@@ -751,7 +751,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   /// Compact form of `object.getPropertyAsFunction(functionName).call(this: object, arguments: ...)`.
   @discardableResult
   @JavaScriptActor
-  public func callFunction<each T: JavaScriptRepresentable>(_ functionName: String, arguments: repeat each T) throws
+  public func callFunction<each T: JavaScriptEncodable>(_ functionName: String, arguments: repeat each T) throws
     -> JavaScriptValue
   {
     return try getPropertyAsFunction(functionName).call(this: self, arguments: repeat each arguments)
@@ -760,7 +760,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   /// Compact form of `object.getPropertyAsFunction(functionName).call(this: object, arguments: ...)`.
   @discardableResult
   @JavaScriptActor
-  public func callFunction<each T: JavaScriptRepresentable>(
+  public func callFunction<each T: JavaScriptEncodable>(
     _ functionName: JavaScriptPropNameID,
     arguments: repeat each T
   ) throws -> JavaScriptValue {
