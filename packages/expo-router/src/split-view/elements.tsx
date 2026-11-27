@@ -1,14 +1,16 @@
 import { Children, isValidElement, type ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
-import { SafeAreaView, Split } from '../optional-libraries/react-native-screens';
+import { SafeAreaView, Split, splitColumnProps } from '../optional-libraries/react-native-screens';
 
 export interface SplitViewColumnProps {
   children?: React.ReactNode;
 }
 
 export function SplitViewColumn(props: SplitViewColumnProps) {
-  return <Split.Column>{getSplitColumnChildren(props.children)}</Split.Column>;
+  return (
+    <Split.Column {...splitColumnProps}>{getSplitColumnChildren(props.children)}</Split.Column>
+  );
 }
 
 function isSplitColumnNativeChild(child: ReactNode) {
