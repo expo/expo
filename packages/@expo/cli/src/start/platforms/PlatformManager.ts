@@ -179,7 +179,7 @@ export class PlatformManager<
 
     // The device login params are not in the logged or returned URL: they contain an approved code.
     const launchUrl = this._isVirtualDevice(deviceManager.device)
-      ? await withDeviceLoginParamsAsync(url)
+      ? await withDeviceLoginParamsAsync(url, this.projectRoot)
       : url;
     await deviceManager.openUrlAsync(launchUrl, {
       appId: applicationId,

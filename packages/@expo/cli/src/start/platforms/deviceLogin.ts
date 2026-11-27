@@ -1,10 +1,15 @@
+import semver from 'semver';
+
 import { fetchAsync, getResponseDataOrThrow } from '../../api/rest/client';
 import { getAccessToken, getSession } from '../../api/user/UserSettings';
 import { env } from '../../utils/env';
+import { getDevLauncherVersion } from '../detectDevClient';
 import { event } from './events';
 
 // TODO: Use a client ID of its own when the server has one for development builds.
 const CLIENT_ID = 'expo-go';
+// The first release of `expo-dev-launcher` that reads the params.
+const MIN_DEV_LAUNCHER_VERSION = '58.1.0';
 
 async function postAsync<T>(path: string, body: object): Promise<T> {
   const response = await fetchAsync(path, {
@@ -19,17 +24,26 @@ async function postAsync<T>(path: string, body: object): Promise<T> {
 /**
  * Adds the `__expo_device_*` params to a development build launch URL. The CLI creates an OAuth
  * device code and approves it with the session of `expo login`. The launcher exchanges the code
- * for a session of its own. A failure returns the URL unchanged.
+ * for a session of its own. The URL stays unchanged for a launcher that does not read the params,
+ * and after a failure.
  *
  * The result contains an approved code: do not log it.
  */
-export async function withDeviceLoginParamsAsync(url: string): Promise<string> {
+export async function withDeviceLoginParamsAsync(
+  url: string,
+  projectRoot: string
+): Promise<string> {
+  if (!env.EXPO_UNSTABLE_DEV_CLIENT_LOGIN) {
+    return url;
+  }
+  const version = getDevLauncherVersion(projectRoot);
   if (
-    !env.EXPO_UNSTABLE_DEV_CLIENT_LOGIN ||
     !url.includes('?__expo_url=') ||
     // A request with an access token does not use the session.
     getAccessToken() ||
-    !getSession()?.sessionSecret
+    !getSession()?.sessionSecret ||
+    !version ||
+    !semver.gte(version, MIN_DEV_LAUNCHER_VERSION)
   ) {
     return url;
   }

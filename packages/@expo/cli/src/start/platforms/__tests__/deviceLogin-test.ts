@@ -1,7 +1,10 @@
 import nock from 'nock';
 
 import { getExpoApiBaseUrl } from '../../../api/endpoint';
+import { getDevLauncherVersion } from '../../detectDevClient';
 import { withDeviceLoginParamsAsync } from '../deviceLogin';
+
+jest.mock('../../detectDevClient');
 
 jest.mock('../../../api/user/UserSettings', () => ({
   ...jest.requireActual('../../../api/user/UserSettings'),
@@ -13,6 +16,7 @@ const url = 'my-app://?__expo_url=http%3A%2F%2Flocalhost%3A8081';
 
 beforeEach(() => {
   process.env.EXPO_UNSTABLE_DEV_CLIENT_LOGIN = '1';
+  jest.mocked(getDevLauncherVersion).mockReturnValue('58.1.0');
 });
 
 afterEach(() => {
@@ -35,7 +39,7 @@ describe(withDeviceLoginParamsAsync, () => {
       })
       .reply(200, { data: { match_value: '42' } });
 
-    await expect(withDeviceLoginParamsAsync(url)).resolves.toBe(
+    await expect(withDeviceLoginParamsAsync(url, '/')).resolves.toBe(
       `${url}&__expo_device_code=code&__expo_device_match=42&__expo_device_client=expo-go`
     );
     expect(scope.isDone()).toBe(true);
@@ -44,14 +48,22 @@ describe(withDeviceLoginParamsAsync, () => {
   it('returns the URL unchanged when the server rejects a request', async () => {
     nock(getExpoApiBaseUrl()).post('/v2/auth/device_authorization').reply(500, 'error');
 
-    await expect(withDeviceLoginParamsAsync(url)).resolves.toBe(url);
+    await expect(withDeviceLoginParamsAsync(url, '/')).resolves.toBe(url);
   });
 
   it('sends no request without the environment variable', async () => {
     delete process.env.EXPO_UNSTABLE_DEV_CLIENT_LOGIN;
     const scope = nock(getExpoApiBaseUrl()).post('/v2/auth/device_authorization').reply(200, {});
 
-    await expect(withDeviceLoginParamsAsync(url)).resolves.toBe(url);
+    await expect(withDeviceLoginParamsAsync(url, '/')).resolves.toBe(url);
+    expect(scope.isDone()).toBe(false);
+  });
+
+  it('sends no request for an older launcher', async () => {
+    jest.mocked(getDevLauncherVersion).mockReturnValue('58.0.21');
+    const scope = nock(getExpoApiBaseUrl()).post('/v2/auth/device_authorization').reply(200, {});
+
+    await expect(withDeviceLoginParamsAsync(url, '/')).resolves.toBe(url);
     expect(scope.isDone()).toBe(false);
   });
 });

@@ -117,7 +117,7 @@ export class AndroidPlatformManager extends PlatformManager<Device, AndroidOpenI
     await deviceManager.launchActivityAsync(
       launchActivity,
       url && this._isVirtualDevice(deviceManager.device)
-        ? await withDeviceLoginParamsAsync(url)
+        ? await withDeviceLoginParamsAsync(url, this.projectRoot)
         : url
     );
 
