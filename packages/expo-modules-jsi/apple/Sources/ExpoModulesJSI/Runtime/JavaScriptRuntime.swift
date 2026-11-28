@@ -445,12 +445,22 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       _ arguments: consuming JavaScriptValuesBuffer
     ) throws -> JavaScriptValue
 
+  /// Type of the native constructor that is passed to the `createClass` function. It gets the runtime of the call, so
+  /// it doesn't need to capture the runtime: the runtime owns the constructor, so a strong reference would keep the
+  /// runtime alive, and a `weak` one would make every retain and release of the runtime slower.
+  public typealias ClassConstructorClosure =
+    @JavaScriptActor (
+      _ this: consuming JavaScriptValue,
+      _ arguments: consuming JavaScriptValuesBuffer,
+      _ runtime: borrowing JavaScriptRuntime
+    ) throws -> JavaScriptValue
+
   /// Creates a class with the given name and native constructor.
   @JavaScriptActor
   public func createClass(
     name: String,
     inheriting baseClass: consuming JavaScriptFunction? = nil,
-    _ constructor: @escaping SyncFunctionClosure
+    _ constructor: @escaping ClassConstructorClosure
   ) throws -> JavaScriptFunction {
     // Host functions are not standard functions, thus cannot be used as class constructors.
     // We're creating one by evaluating a script that calls a "native constructor" that is a host function.
@@ -482,8 +492,14 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     let klassObject = klassValue.getObject()
 
     // Create a host function that is called by the constructor
-    let nativeConstructor = createFunction(name) { this, arguments in
-      return try constructor(this, arguments)
+    let nativeConstructor = createHostFunction(name) {
+      (
+        this: borrowing JavaScriptUnownedValue,
+        arguments: consuming JavaScriptValuesBuffer,
+        result: borrowing JavaScriptValue.Slot,
+        runtime: borrowing JavaScriptRuntime
+      ) in
+      result.emplace(try constructor(this.takeValue(in: runtime), arguments, runtime))
     }
 
     // Set native constructor as read-only, non-configurable, non-enumerable, non-writable property.

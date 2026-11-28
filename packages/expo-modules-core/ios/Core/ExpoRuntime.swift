@@ -44,13 +44,13 @@ public class ExpoRuntime: JavaScriptRuntime, @unchecked Sendable {
   }
 
   @JavaScriptActor
-  internal func createSharedObjectClass(_ name: String, _ constructor: @escaping SyncFunctionClosure) throws -> JavaScriptFunction {
+  internal func createSharedObjectClass(_ name: String, _ constructor: @escaping ClassConstructorClosure) throws -> JavaScriptFunction {
     let sharedObjectBaseClass = try getSharedObjectClass()
     return try createClass(name: name, inheriting: sharedObjectBaseClass, constructor)
   }
 
   @JavaScriptActor
-  internal func createSharedRefClass(_ name: String, _ constructor: @escaping SyncFunctionClosure) throws -> JavaScriptFunction {
+  internal func createSharedRefClass(_ name: String, _ constructor: @escaping ClassConstructorClosure) throws -> JavaScriptFunction {
     let sharedRefBaseClass = try getSharedRefClass()
     return try createClass(name: name, inheriting: sharedRefBaseClass, constructor)
   }

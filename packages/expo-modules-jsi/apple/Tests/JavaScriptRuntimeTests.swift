@@ -1188,7 +1188,7 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `create class and construct instance`() throws {
-    let klass = try runtime.createClass(name: "Point") { this, arguments in
+    let klass = try runtime.createClass(name: "Point") { this, arguments, _ in
       let obj = this.getObject()
       obj.setProperty("x", value: arguments[0])
       obj.setProperty("y", value: arguments[1])
@@ -1201,13 +1201,24 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test
+  func `class constructor gets the runtime that created the class`() throws {
+    let klass = try runtime.createClass(name: "Probe") { this, _, runtime in
+      this.getObject().setProperty("hasCreatingRuntime", value: runtime === self.runtime)
+      return this
+    }
+
+    let instance = try klass.callAsConstructor()
+    #expect(instance.getObject().getProperty("hasCreatingRuntime").getBool() == true)
+  }
+
+  @Test
   func `create class with inheritance`() throws {
-    let baseClass = try runtime.createClass(name: "Base") { this, arguments in
+    let baseClass = try runtime.createClass(name: "Base") { this, arguments, _ in
       this.getObject().setProperty("base", value: true)
       return this
     }
 
-    let childClass = try runtime.createClass(name: "Child", inheriting: baseClass) { this, arguments in
+    let childClass = try runtime.createClass(name: "Child", inheriting: baseClass) { this, arguments, _ in
       this.getObject().setProperty("child", value: true)
       return this
     }
@@ -1218,7 +1229,7 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `create class is callable from JavaScript`() throws {
-    let klass = try runtime.createClass(name: "Greeter") { this, arguments in
+    let klass = try runtime.createClass(name: "Greeter") { this, arguments, _ in
       this.getObject().setProperty("name", value: arguments[0])
       return this
     }
@@ -1231,7 +1242,7 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `created class has correct name`() throws {
-    let klass = try runtime.createClass(name: "MyClass") { this, arguments in
+    let klass = try runtime.createClass(name: "MyClass") { this, arguments, _ in
       return this
     }
 
@@ -1240,11 +1251,11 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `classes from the shared factory are independent`() throws {
-    let first = try runtime.createClass(name: "First") { this, _ in
+    let first = try runtime.createClass(name: "First") { this, _, _ in
       this.getObject().setProperty("kind", value: "first")
       return this
     }
-    let second = try runtime.createClass(name: "Second") { this, _ in
+    let second = try runtime.createClass(name: "Second") { this, _, _ in
       this.getObject().setProperty("kind", value: "second")
       return this
     }
@@ -1265,27 +1276,27 @@ struct JavaScriptRuntimeTests {
   @Test
   func `create class throws on invalid name with special characters`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "bad); evil(") { this, _ in this }
+      _ = try runtime.createClass(name: "bad); evil(") { this, _, _ in this }
     }
   }
 
   @Test
   func `create class throws on empty name`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "") { this, _ in this }
+      _ = try runtime.createClass(name: "") { this, _, _ in this }
     }
   }
 
   @Test
   func `create class throws on name starting with digit`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "1Foo") { this, _ in this }
+      _ = try runtime.createClass(name: "1Foo") { this, _, _ in this }
     }
   }
 
   @Test
   func `create class accepts valid identifier with dollar and underscore`() throws {
-    let klass = try runtime.createClass(name: "$_Foo123") { this, _ in this }
+    let klass = try runtime.createClass(name: "$_Foo123") { this, _, _ in this }
     #expect(klass.asObject().getProperty("name").getString() == "$_Foo123")
   }
 
@@ -1563,7 +1574,7 @@ struct JavaScriptRuntimeTests {
         return .number(arguments[0].getDouble() + arguments[1].getDouble())
       }
       runtime.global().setProperty("add", value: add)
-      let point = try runtime.createClass(name: "Point") { this, _ in
+      let point = try runtime.createClass(name: "Point") { this, _, _ in
         return this
       }
       runtime.global().setProperty("Point", value: point)

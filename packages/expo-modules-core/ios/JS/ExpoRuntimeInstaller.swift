@@ -50,7 +50,7 @@ internal class ExpoRuntimeInstaller {
     on coreObject: borrowing JavaScriptObject,
     inheriting sharedObjectClass: consuming JavaScriptFunction
   ) throws {
-    let sharedRefClass = try runtime.createClass(name: "SharedRef", inheriting: sharedObjectClass) { this, _ in
+    let sharedRefClass = try runtime.createClass(name: "SharedRef", inheriting: sharedObjectClass) { this, _, _ in
       return this
     }
     coreObject.setProperty("SharedRef", value: sharedRefClass.asValue())
@@ -64,7 +64,10 @@ internal class ExpoRuntimeInstaller {
     on coreObject: borrowing JavaScriptObject,
     inheriting eventEmitterClass: consuming JavaScriptFunction
   ) throws {
-    let nativeModuleClass = try runtime.createClass(name: "NativeModule", inheriting: eventEmitterClass) { this, _ in
+    let nativeModuleClass = try runtime.createClass(
+      name: "NativeModule",
+      inheriting: eventEmitterClass
+    ) { this, _, _ in
       return this
     }
     coreObject.setProperty("NativeModule", value: nativeModuleClass.asValue())

@@ -59,17 +59,18 @@ public final class ClassDefinition: ObjectDefinition {
     // `@SharedObject` macro's `_constructInstance` / `_decorateClass` overrides.
     let sharedObjectType = (associatedType as? DynamicSharedObjectType)?.innerType
 
-    let constructorClosure: JavaScriptRuntime.SyncFunctionClosure = { [weak self, weak appContext] this, arguments in
+    let constructorClosure: JavaScriptRuntime.ClassConstructorClosure = {
+      [weak self, weak appContext] this, arguments, runtime in
       guard let self, let appContext else {
         throw Exceptions.AppContextLost()
       }
       // Build the native instance and pair it with `this` (returning a different object would drop
       // the prototype chain `new` set up). Prefer the macro-synthesized `_constructInstance`,
       // falling back to the DSL `Constructor` body.
-      if let sharedObject = try sharedObjectType?._constructInstance(this: this, arguments: arguments, in: appContext.runtime) as? SharedObject {
+      if let sharedObject = try sharedObjectType?._constructInstance(this: this, arguments: arguments, in: runtime) as? SharedObject {
         appContext.sharedObjectRegistry.add(native: sharedObject, javaScript: this.getObject(), inheritsBaseClass: true)
       } else if let constructor {
-        let result = try constructor.runBody(appContext, in: appContext.runtime, this: this, arguments: arguments)
+        let result = try constructor.runBody(appContext, in: runtime, this: this, arguments: arguments)
 
         if let sharedObject = result as? SharedObject {
           appContext.sharedObjectRegistry.add(native: sharedObject, javaScript: this.getObject(), inheritsBaseClass: true)
@@ -118,7 +119,7 @@ public final class ClassDefinition: ObjectDefinition {
   }
 
   @JavaScriptActor
-  private func createClass(appContext: AppContext, name: String, _ constructor: @escaping JavaScriptRuntime.SyncFunctionClosure) throws -> JavaScriptFunction {
+  private func createClass(appContext: AppContext, name: String, _ constructor: @escaping JavaScriptRuntime.ClassConstructorClosure) throws -> JavaScriptFunction {
     if isSharedRef {
       return try appContext.runtime.createSharedRefClass(name, constructor)
     }
