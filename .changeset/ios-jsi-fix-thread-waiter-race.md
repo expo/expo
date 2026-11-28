@@ -2,4 +2,4 @@
 'expo-modules-jsi': patch
 ---
 
-Fix data race when delivering results across threads in blocking `execute` calls.
+[iOS] Fix data race when delivering results across threads in blocking `execute` and `JavaScriptCallback.invokeBlocking` calls.

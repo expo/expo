@@ -388,11 +388,14 @@ struct JavaScriptRuntimeTests {
           do {
             let value: Int = try runtime.execute { @JavaScriptActor in
               // Schedule work on the caller's run loop while the caller is blocked inside `execute`.
+              let pumpedWhileWaiting = DispatchSemaphore(value: 0)
               CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue) {
                 didPump.value = true
+                pumpedWhileWaiting.signal()
               }
               CFRunLoopWakeUp(runLoop)
-              _ = usleep(50_000)
+              // Returns only after the caller ran the block, so the result does not depend on timing.
+              _ = pumpedWhileWaiting.wait(timeout: .now() + 5)
               return 42
             }
             #expect(value == 42)
