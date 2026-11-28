@@ -23,8 +23,8 @@ namespace jsi = facebook::jsi;
  Each thread maintains its own error state using thread-local storage, making
  this class safe to use across multiple threads without synchronization overhead.
  */
-// Marked unchecked Sendable because instances live in thread-local storage and
-// ownership is transferred by move — they are never shared across threads.
+// Marked unchecked Sendable because the pending `jsi::JSError` lives in thread-local storage
+// and ownership is transferred by move — instances are never shared across threads.
 // `jsi::JSError` itself is not Sendable, so Swift cannot verify this automatically.
 class SWIFT_UNCHECKED_SENDABLE CppError {
 public:

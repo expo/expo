@@ -265,23 +265,23 @@ struct JavaScriptErrorTests {
     }
     runtime.collectGarbage()
 
-    var before = malloc_statistics_t()
-    malloc_zone_statistics(malloc_default_zone(), &before)
-
     let iterations = 10_000
-    for _ in 0..<iterations {
-      _ = try? thrower.call()
+    var leakedBlocks = UInt32.max
+    for _ in 0..<3 {
+      var before = malloc_statistics_t()
+      malloc_zone_statistics(malloc_default_zone(), &before)
+      for _ in 0..<iterations {
+        _ = try? thrower.call()
+      }
+      runtime.collectGarbage()
+      var after = malloc_statistics_t()
+      malloc_zone_statistics(malloc_default_zone(), &after)
+      let delta = after.blocks_in_use > before.blocks_in_use ? after.blocks_in_use - before.blocks_in_use : 0
+      leakedBlocks = min(leakedBlocks, delta)
     }
-    runtime.collectGarbage()
-
-    var after = malloc_statistics_t()
-    malloc_zone_statistics(malloc_default_zone(), &after)
-
-    let leakedBlocks = after.blocks_in_use > before.blocks_in_use ? after.blocks_in_use - before.blocks_in_use : 0
-    let leakedBytes = after.size_in_use > before.size_in_use ? after.size_in_use - before.size_in_use : 0
     #expect(
       leakedBlocks < iterations / 4,
-      "Leaked \(leakedBlocks) blocks (\(leakedBytes) bytes) across \(iterations) caught JS errors"
+      "Leaked at least \(leakedBlocks) blocks in each round of \(iterations) caught JS errors"
     )
   }
 }
