@@ -77,15 +77,6 @@ public struct JavaScriptUnownedValue: ~Copyable {
     return JavaScriptValue(runtime, copying: pointer.pointee)
   }
 
-  /// Moves the borrowed `jsi::Value` out into an owning ``JavaScriptValue``, without a clone. The slot it
-  /// points to is left moved-from, so it may be taken only once and only when its owner allows it: a host
-  /// function may take `this` once, because the engine doesn't read it after the call. It's a helper for
-  /// `expo-modules-core`, so it isn't part of the public API.
-  @_spi(Internal)
-  public func takeValue(in runtime: borrowing JavaScriptRuntime) -> JavaScriptValue {
-    return JavaScriptValue(runtime, UnsafeMutablePointer(mutating: pointer).move())
-  }
-
   // MARK: - Type checks
 
   @usableFromInline

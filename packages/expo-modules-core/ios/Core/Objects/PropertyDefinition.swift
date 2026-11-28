@@ -1,6 +1,6 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
-@_spi(Internal) import ExpoModulesJSI
+import ExpoModulesJSI
 
 protocol AnyPropertyDefinition {
   /**
@@ -152,7 +152,7 @@ public final class PropertyDefinition<OwnerType>: AnyDefinition, AnyPropertyDefi
       guard let getter = self.getter else {
         return
       }
-      result.emplace(try getter.call(appContext, in: runtime, this: this.takeValue(in: runtime), arguments: arguments))
+      result.emplace(try getter.call(appContext, in: runtime, this: this.copied(in: runtime), arguments: arguments))
     }
   }
 
@@ -171,7 +171,7 @@ public final class PropertyDefinition<OwnerType>: AnyDefinition, AnyPropertyDefi
       guard let setter = self.setter else {
         return
       }
-      result.emplace(try setter.call(appContext, in: runtime, this: this.takeValue(in: runtime), arguments: arguments))
+      result.emplace(try setter.call(appContext, in: runtime, this: this.copied(in: runtime), arguments: arguments))
     }
   }
 

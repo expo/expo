@@ -1,6 +1,6 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
-@_spi(Internal) import ExpoModulesJSI
+import ExpoModulesJSI
 
 /**
  Type-erased protocol for synchronous functions.
@@ -134,7 +134,7 @@ public class SyncFunctionDefinition<Args, FirstArgType, ReturnType>: AnySyncFunc
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }
-      result.emplace(try self.call(appContext, in: runtime, this: this.takeValue(in: runtime), arguments: arguments))
+      result.emplace(try self.call(appContext, in: runtime, this: this.copied(in: runtime), arguments: arguments))
     }.asObject()
   }
 }

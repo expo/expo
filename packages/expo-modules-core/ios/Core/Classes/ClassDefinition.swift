@@ -1,6 +1,6 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
-@_spi(Internal) import ExpoModulesJSI
+import ExpoModulesJSI
 
 /**
  Represents a JavaScript class.
@@ -61,7 +61,7 @@ public final class ClassDefinition: ObjectDefinition {
 
     let constructorClosure: JavaScriptRuntime.HostFunctionClosure = {
       [weak self, weak appContext] this, arguments, _, runtime in
-      let this = this.takeValue(in: runtime)
+      let this = this.copied(in: runtime)
       guard let self, let appContext else {
         throw Exceptions.AppContextLost()
       }

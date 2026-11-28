@@ -1,6 +1,6 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
-@_spi(Internal) import ExpoModulesJSI
+import ExpoModulesJSI
 
 /// Binds native types into the JavaScript runtime: creates their JavaScript classes and objects,
 /// installs them and registers them in the app context.
@@ -14,7 +14,7 @@ internal enum JavaScriptBindings {
   static func buildClass(_ type: any AnyJavaScriptClass.Type, appContext: AppContext) throws -> JavaScriptObject {
     let name = type._jsName
     let constructor: JavaScriptRuntime.HostFunctionClosure = { [weak appContext] this, arguments, _, runtime in
-      let this = this.takeValue(in: runtime)
+      let this = this.copied(in: runtime)
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }

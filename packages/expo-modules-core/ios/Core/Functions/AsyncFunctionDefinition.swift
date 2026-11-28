@@ -1,7 +1,7 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
 import Dispatch
-@_spi(Internal) import ExpoModulesJSI
+import ExpoModulesJSI
 
 /**
  Type-erased protocol for asynchronous functions.
@@ -205,7 +205,7 @@ public class AsyncFunctionDefinition<Args, FirstArgType, ReturnType>: AnyAsyncFu
       let promise = try JavaScriptPromise(runtime)
       let promiseValue = promise.asValue()
 
-      self.call(appContext, this: this.takeValue(in: runtime), arguments: arguments) { [promise] result in
+      self.call(appContext, this: this.copied(in: runtime), arguments: arguments) { [promise] result in
         switch consume result {
         case .success(let value):
           promise.resolve(value)
