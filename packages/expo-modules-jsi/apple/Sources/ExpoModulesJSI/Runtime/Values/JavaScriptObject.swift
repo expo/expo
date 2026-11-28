@@ -427,37 +427,6 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     )
   }
 
-  /// Sets a property to a synchronous host function created from the given closure. The function
-  /// is named after the property and runs the closure when called from JavaScript, returning its
-  /// result synchronously. Equivalent to `setProperty(name, runtime.createFunction(name) { … })`.
-  @JavaScriptActor
-  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.SyncFunctionClosure) {
-    guard let runtime else {
-      FatalError.runtimeLost()
-    }
-    setProperty(name, value: runtime.createFunction(name, function))
-  }
-
-  /// Sets a property to a synchronous host function whose closure receives `this` as a borrowed
-  /// ``JavaScriptUnownedValue`` instead of an owning ``JavaScriptValue`` (see
-  /// ``JavaScriptRuntime/UnownedThisSyncFunctionClosure``). Use it for a function that usually ignores
-  /// `this`, to skip the per-call owning-value allocation and `weak`-runtime churn.
-  ///
-  /// `@_disfavoredOverload` for the same reason as ``JavaScriptRuntime/createFunction(_:_:)-(String,_)``:
-  /// an untyped closure parameter stays on the owning overload; only an explicit `borrowing
-  /// JavaScriptUnownedValue` first parameter selects this one.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func setProperty(
-    _ name: String,
-    function: sending @escaping JavaScriptRuntime.UnownedThisSyncFunctionClosure
-  ) {
-    guard let runtime else {
-      FatalError.runtimeLost()
-    }
-    setProperty(name, value: runtime.createFunction(name, function))
-  }
-
   /// Sets a property to a host function created from a ``JavaScriptRuntime/VoidFunctionClosure``.
   @_disfavoredOverload
   @JavaScriptActor
@@ -468,9 +437,9 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     setProperty(name, value: runtime.createFunction(name, function))
   }
 
-  /// Sets a property to a host function created from a ``JavaScriptRuntime/HostFunctionClosure``, which
-  /// writes its result into the engine's result slot.
-  @_disfavoredOverload
+  /// Sets a property to a synchronous host function created from a ``JavaScriptRuntime/HostFunctionClosure``.
+  /// The function is named after the property and runs the closure when called from JavaScript.
+  /// Equivalent to `setProperty(name, runtime.createFunction(name) { … })`.
   @JavaScriptActor
   public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.HostFunctionClosure) {
     guard let runtime else {

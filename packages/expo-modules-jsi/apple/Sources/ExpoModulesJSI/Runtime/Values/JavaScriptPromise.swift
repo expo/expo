@@ -280,8 +280,8 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     // its own: its executor runs jobs inline on the calling thread. `execute` runs the closure
     // inline when the caller is already on the JavaScript thread.
     try await scheduler.execute { [longLivedState, deferredPromise] runtime in
-      let onFulfilled = runtime.createFunction { [weak longLivedState, weak deferredPromise] this, arguments in
-        guard let deferredPromise else { return .undefined() }
+      let onFulfilled = runtime.createFunction { [weak longLivedState, weak deferredPromise] _, arguments, _, _ in
+        guard let deferredPromise else { return }
         // Both refs are made here, on the JavaScript thread: the copy for later `await()` calls clones
         // the value, and the refs let the task carry it off the JavaScript thread.
         let value = arguments[0]
@@ -291,17 +291,15 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         Task.immediate_polyfill {
           await deferredPromise.resolve(settled)
         }
-        return .undefined()
       }
-      let onRejected = runtime.createFunction { [weak deferredPromise] this, arguments in
-        guard let deferredPromise else { return .undefined() }
+      let onRejected = runtime.createFunction { [weak deferredPromise] _, arguments, _, runtime in
+        guard let deferredPromise else { return }
         // Wrap the rejection value into a `JavaScriptError` here, on the JavaScript thread, rather
         // than inside the off-thread actor, since building the error touches the runtime.
         let error = JavaScriptError(runtime, value: arguments[0])
         Task.immediate_polyfill {
           await deferredPromise.reject(error)
         }
-        return .undefined()
       }
       // Parameter packs take copyable elements only, so the callbacks travel as refs.
       let onFulfilledRef = onFulfilled.ref()

@@ -504,9 +504,9 @@ struct JavaScriptPromiseTests {
       // A thenable whose `then` records where the engine called it from, then fulfills right away
       // so the `await()` below completes and the recorded answer can be read.
       let thenable = runtime.createObject()
-      let then = runtime.createFunction("then") { _, arguments in
+      let then = runtime.createFunction("then") { _, arguments, result, runtime in
         installedOnJavaScriptThread.value = runtime.isOnJavaScriptThread()
-        return try arguments[0].getFunction().call(arguments: 42)
+        result.emplace(try arguments[0].getFunction().call(arguments: 42))
       }
       thenable.setProperty("then", value: then.asValue())
       return UncheckedSendable(value: try JavaScriptPromise(runtime, thenable))

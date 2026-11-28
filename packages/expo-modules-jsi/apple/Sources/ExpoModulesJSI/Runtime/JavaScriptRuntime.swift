@@ -438,29 +438,32 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
   // MARK: - Creating functions
 
-  /// Type of the closure that is passed to the `createFunction` function.
-  public typealias SyncFunctionClosure =
+  /// The closure of a synchronous host function. It gets `this` as a borrowed ``JavaScriptUnownedValue``,
+  /// the arguments, the engine's result slot and the runtime of the call. It writes its result into the
+  /// slot, for example with ``JavaScriptEncodable/encode(_:into:in:)``, instead of returning a
+  /// ``JavaScriptValue``. The slot takes at most one write (see ``JavaScriptValue/Slot``), and without a
+  /// write the function returns `undefined`. Promote `this` with ``JavaScriptUnownedValue/copied(in:)``
+  /// when an owning value is needed.
+  ///
+  /// The closure gets the runtime, so it doesn't need to capture it: the runtime owns its host functions,
+  /// so a strong reference would keep the runtime alive, and a `weak` one would make every retain and
+  /// release of the runtime slower.
+  public typealias HostFunctionClosure =
     @JavaScriptActor (
-      _ this: consuming JavaScriptValue,
-      _ arguments: consuming JavaScriptValuesBuffer
-    ) throws -> JavaScriptValue
-
-  /// Type of the native constructor that is passed to the `createClass` function. It gets the runtime of the call, so
-  /// it doesn't need to capture the runtime: the runtime owns the constructor, so a strong reference would keep the
-  /// runtime alive, and a `weak` one would make every retain and release of the runtime slower.
-  public typealias ClassConstructorClosure =
-    @JavaScriptActor (
-      _ this: consuming JavaScriptValue,
+      _ this: borrowing JavaScriptUnownedValue,
       _ arguments: consuming JavaScriptValuesBuffer,
+      _ result: borrowing JavaScriptValue.Slot,
       _ runtime: borrowing JavaScriptRuntime
-    ) throws -> JavaScriptValue
+    ) throws -> Void
 
-  /// Creates a class with the given name and native constructor.
+  /// Creates a class with the given name and native constructor. `new` returns the object that the
+  /// constructor writes into the result slot. When the constructor writes nothing, or a value that isn't
+  /// an object, `new` returns `this`, the new instance.
   @JavaScriptActor
   public func createClass(
     name: String,
     inheriting baseClass: consuming JavaScriptFunction? = nil,
-    _ constructor: @escaping ClassConstructorClosure
+    _ constructor: @escaping HostFunctionClosure
   ) throws -> JavaScriptFunction {
     // Host functions are not standard functions, thus cannot be used as class constructors.
     // We're creating one by evaluating a script that calls a "native constructor" that is a host function.
@@ -492,15 +495,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     let klassObject = klassValue.getObject()
 
     // Create a host function that is called by the constructor
-    let nativeConstructor = createHostFunction(name) {
-      (
-        this: borrowing JavaScriptUnownedValue,
-        arguments: consuming JavaScriptValuesBuffer,
-        result: borrowing JavaScriptValue.Slot,
-        runtime: borrowing JavaScriptRuntime
-      ) in
-      result.emplace(try constructor(this.takeValue(in: runtime), arguments, runtime))
-    }
+    let nativeConstructor = createHostFunction(name, constructor)
 
     // Set native constructor as read-only, non-configurable, non-enumerable, non-writable property.
     let prototype = try klassObject.getPropertyAsObject("prototype")
@@ -519,77 +514,21 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   }
 
   /// Creates a synchronous host function that runs the given closure when it's called.
-  /// The value returned by the closure is synchronously returned to JS.
   /// - Returns: A JavaScript function represented as a `JavaScriptFunction`.
   @JavaScriptActor
-  public func createFunction(_ name: String, _ function: sending @escaping SyncFunctionClosure) -> JavaScriptFunction {
-    return createHostFunction(name, adaptingSyncFunction(function))
+  public func createFunction(_ name: String, _ function: sending @escaping HostFunctionClosure) -> JavaScriptFunction {
+    return createHostFunction(name, function)
   }
 
   /// Creates a synchronous anonymous host function that runs the given closure when it's called.
-  /// The value returned by the closure is synchronously returned to JS.
   /// - Returns: A JavaScript function represented as a `JavaScriptFunction`.
   @JavaScriptActor
-  public func createFunction(_ function: sending @escaping SyncFunctionClosure) -> JavaScriptFunction {
-    return createHostFunction(nil, adaptingSyncFunction(function))
+  public func createFunction(_ function: sending @escaping HostFunctionClosure) -> JavaScriptFunction {
+    return createHostFunction(nil, function)
   }
 
-  /// Wraps a ``SyncFunctionClosure`` in a ``HostFunctionClosure``. `this` is moved out of the engine's
-  /// slot into the owning value that the closure receives, without a clone, and the returned value is
-  /// moved into the result slot.
-  @JavaScriptActor
-  private func adaptingSyncFunction(_ function: sending @escaping SyncFunctionClosure) -> HostFunctionClosure {
-    return {
-      (
-        this: borrowing JavaScriptUnownedValue,
-        arguments: consuming JavaScriptValuesBuffer,
-        result: borrowing JavaScriptValue.Slot,
-        runtime: borrowing JavaScriptRuntime
-      ) in
-      result.emplace(try function(this.takeValue(in: runtime), arguments))
-    }
-  }
-
-  /// Variant of ``SyncFunctionClosure`` that receives `this` as a borrowed ``JavaScriptUnownedValue``
-  /// rather than an owning ``JavaScriptValue``. The borrowed value carries the raw `facebook.jsi.IRuntime`
-  /// and points straight at the `this` slot the C++ caller owns, so the trampoline neither allocates an
-  /// owning value nor forms the `weak` runtime reference that profiling showed on every host call. Use it
-  /// when the callee usually ignores `this`; the closure can still promote it with
-  /// ``JavaScriptUnownedValue/copied(in:)`` on the paths that need an owning value.
-  public typealias UnownedThisSyncFunctionClosure =
-    @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer
-    ) throws -> JavaScriptValue
-
-  /// Creates a synchronous host function whose closure receives `this` as a borrowed
-  /// ``JavaScriptUnownedValue``. See ``UnownedThisSyncFunctionClosure`` for the rationale.
-  ///
-  /// `@_disfavoredOverload` so a closure that leaves `this` untyped (the common `_,` or `this,` form)
-  /// still resolves to the owning-``JavaScriptValue`` overload; only a closure that *explicitly* types
-  /// its first parameter as `borrowing JavaScriptUnownedValue` selects this one, since an exact type
-  /// match outranks the disfavored status. Without it, an untyped closure matches both overloads and
-  /// the call is ambiguous.
-  /// - Returns: A JavaScript function represented as a `JavaScriptFunction`.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func createFunction(
-    _ name: String,
-    _ function: sending @escaping UnownedThisSyncFunctionClosure
-  ) -> JavaScriptFunction {
-    return createHostFunction(name) {
-      (
-        this: borrowing JavaScriptUnownedValue,
-        arguments: consuming JavaScriptValuesBuffer,
-        result: borrowing JavaScriptValue.Slot,
-        runtime: borrowing JavaScriptRuntime
-      ) in
-      result.emplace(try function(this, arguments))
-    }
-  }
-
-  /// Variant of ``UnownedThisSyncFunctionClosure`` for host functions that return `undefined` to JS.
-  /// It skips creating and writing the result value.
+  /// Variant of ``HostFunctionClosure`` for host functions that return `undefined` to JS. It gets neither
+  /// the result slot nor the runtime, and it skips writing the result.
   public typealias VoidFunctionClosure =
     @JavaScriptActor (
       _ this: borrowing JavaScriptUnownedValue,
@@ -597,9 +536,6 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     ) throws -> Void
 
   /// Creates a synchronous host function from a ``VoidFunctionClosure``.
-  ///
-  /// A closure with several statements, or one that only throws, must declare `-> Void`.
-  /// Otherwise the call is ambiguous with the ``UnownedThisSyncFunctionClosure`` overload.
   @_disfavoredOverload
   @JavaScriptActor
   public func createFunction(_ name: String, _ function: sending @escaping VoidFunctionClosure) -> JavaScriptFunction {
@@ -612,25 +548,6 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       ) in
       try function(this, arguments)
     }
-  }
-
-  /// The lowest-level host function closure. It writes its result into the engine's result slot, for
-  /// example with ``JavaScriptEncodable/encode(_:into:in:)``, instead of returning a ``JavaScriptValue``.
-  /// The slot takes at most one write (see ``JavaScriptValue/Slot``), and without a write the function
-  /// returns `undefined`.
-  public typealias HostFunctionClosure =
-    @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer,
-      _ result: borrowing JavaScriptValue.Slot,
-      _ runtime: borrowing JavaScriptRuntime
-    ) throws -> Void
-
-  /// Creates a synchronous host function from a ``HostFunctionClosure``.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func createFunction(_ name: String, _ function: sending @escaping HostFunctionClosure) -> JavaScriptFunction {
-    return createHostFunction(name, function)
   }
 
   /// Creates a host function from a ``HostFunctionClosure``, which every other closure type is adapted
@@ -650,7 +567,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   }
 
   /// The synchronous decode phase of an async host function, passed to ``createAsyncFunction(_:_:)``.
-  /// It takes the same parameters as ``UnownedThisSyncFunctionClosure`` and returns the function's
+  /// It takes the same `this` and arguments as ``HostFunctionClosure`` and returns the function's
   /// asynchronous body (``AsyncFunctionBody``). Decode `this` and the arguments here and capture
   /// only decoded values in the returned body: both parameters are valid only for the host call, so
   /// nothing JSI-owned may cross the asynchronous boundary. Promote `this` with
@@ -671,11 +588,8 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   public func createAsyncFunction(_ name: String, _ function: sending @escaping AsyncFunctionClosure)
     -> JavaScriptFunction
   {
-    // The explicitly typed `this` selects the unowned-`this` overload of `createFunction`,
-    // skipping the per-call owning-value allocation (see ``UnownedThisSyncFunctionClosure``).
-    return createFunction(name) {
-      (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
-      let promise = try JavaScriptPromise(self)
+    return createHostFunction(name) { this, arguments, slot, runtime in
+      let promise = try JavaScriptPromise(runtime)
 
       do {
         // Decode phase: runs synchronously within the host function call, so the arguments
@@ -683,7 +597,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         let body = try function(this, arguments)
 
         // Switch to asynchronous context.
-        self.schedule {
+        runtime.schedule {
           // Invoke the asynchronous body and resolve/reject the promise.
           do {
             let result = try await body()
@@ -699,7 +613,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       }
 
       // Always return a promise in async functions
-      return promise.asValue()
+      slot.emplace(promise.asValue())
     }
   }
 

@@ -13,15 +13,14 @@ internal enum EventEmitterMethods {
     on coreObject: borrowing JavaScriptObject,
     in runtime: JavaScriptRuntime
   ) throws -> JavaScriptFunction {
-    let eventEmitterClass = try runtime.createClass(name: "EventEmitter") { this, arguments, runtime in
+    let eventEmitterClass = try runtime.createClass(name: "EventEmitter") { this, arguments, result, runtime in
       // The old event emitter wrapped the native module that its constructor got. A module is an event emitter now,
       // so the constructor returns an event emitter that it gets.
       if arguments.count > 0 && arguments[0].isObject() {
-        if try isInstance(arguments.unownedValue(at: 0), ofConstructorOf: this.asObject(), in: runtime) {
-          return arguments[0]
+        if try isInstance(arguments.unownedValue(at: 0), ofConstructorOf: this.asObject(in: runtime), in: runtime) {
+          result.emplace(arguments[0])
         }
       }
-      return this
     }
     try install(on: eventEmitterClass.asObject().getPropertyAsObject("prototype"), in: runtime)
     coreObject.setProperty("EventEmitter", value: eventEmitterClass.asValue())

@@ -1,6 +1,6 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
-import ExpoModulesJSI
+@_spi(Internal) import ExpoModulesJSI
 
 /**
  Represents a JavaScript class.
@@ -59,8 +59,9 @@ public final class ClassDefinition: ObjectDefinition {
     // `@SharedObject` macro's `_constructInstance` / `_decorateClass` overrides.
     let sharedObjectType = (associatedType as? DynamicSharedObjectType)?.innerType
 
-    let constructorClosure: JavaScriptRuntime.ClassConstructorClosure = {
-      [weak self, weak appContext] this, arguments, runtime in
+    let constructorClosure: JavaScriptRuntime.HostFunctionClosure = {
+      [weak self, weak appContext] this, arguments, _, runtime in
+      let this = this.takeValue(in: runtime)
       guard let self, let appContext else {
         throw Exceptions.AppContextLost()
       }
@@ -81,7 +82,6 @@ public final class ClassDefinition: ObjectDefinition {
         // supply land here: they need a `@JS init` or a DSL `Constructor` to be constructible.
         throw Exceptions.ConstructorUnavailable(name)
       }
-      return this
     }
 
     let klass = try createClass(appContext: appContext, name: name, constructorClosure).asObject()
@@ -119,7 +119,7 @@ public final class ClassDefinition: ObjectDefinition {
   }
 
   @JavaScriptActor
-  private func createClass(appContext: AppContext, name: String, _ constructor: @escaping JavaScriptRuntime.ClassConstructorClosure) throws -> JavaScriptFunction {
+  private func createClass(appContext: AppContext, name: String, _ constructor: @escaping JavaScriptRuntime.HostFunctionClosure) throws -> JavaScriptFunction {
     if isSharedRef {
       return try appContext.runtime.createSharedRefClass(name, constructor)
     }

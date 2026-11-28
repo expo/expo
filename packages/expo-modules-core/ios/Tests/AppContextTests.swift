@@ -54,8 +54,8 @@ struct AppContextTests {
   }
 
   // A `weak` reference to the runtime gives it a side table, and then every retain and release of the runtime takes
-  // the slow path. Code that must not keep the runtime alive, such as a host function that the runtime owns, holds
-  // `runtime.handle` instead. This test fails when preparing the runtime references it weakly.
+  // the slow path. Host functions get the runtime as an argument, and other code that must not keep the runtime alive
+  // holds `runtime.handle`. This test fails when preparing the runtime references it weakly.
   @Test
   func `preparing the runtime does not give it a side table`() throws {
     #expect(try !hasSideTable(runtime))
