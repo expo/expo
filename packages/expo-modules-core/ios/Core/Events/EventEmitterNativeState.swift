@@ -185,7 +185,8 @@ internal final class EventListeners {
         // A copy of a short string, which Swift stores inline, takes no reference counting.
         var name = events[index].name
         let isEqual = name.withUTF8 { nameBytes in
-          return nameBytes.elementsEqual(eventBytes)
+          return nameBytes.count == eventBytes.count
+            && (nameBytes.isEmpty || memcmp(nameBytes.baseAddress!, eventBytes.baseAddress!, nameBytes.count) == 0)
         }
         if isEqual {
           return index
