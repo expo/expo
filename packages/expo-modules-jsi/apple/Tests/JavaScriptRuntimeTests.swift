@@ -1548,6 +1548,40 @@ struct JavaScriptRuntimeTests {
     let survives = weakObject.lock()?.getProperty("survives").getBool()
     #expect(survives == true)
   }
+
+  // MARK: - Side table
+
+  // A `weak` reference to the runtime or its handle gives that object a side table, and then every retain and release
+  // of the object takes the slow path. Code that must not keep the runtime alive holds `runtime.handle` instead. This
+  // test uses the APIs that keep the runtime or its handle, on a runtime with a host scheduler, so it fails when one
+  // of them references either object weakly.
+  @Test
+  func `using the runtime gives it and its handle no side table`() async throws {
+    let testRuntime = await TestRuntimeScheduler().makeRuntime()
+    try await testRuntime.run { runtime in
+      let add = runtime.createFunction("add") { _, arguments in
+        return .number(arguments[0].getDouble() + arguments[1].getDouble())
+      }
+      runtime.global().setProperty("add", value: add)
+      let point = try runtime.createClass(name: "Point") { this, _ in
+        return this
+      }
+      runtime.global().setProperty("Point", value: point)
+      let hostObject = runtime.createHostObject(get: { _ in .undefined() })
+      runtime.global().setProperty("hostObject", value: hostObject.asValue())
+      try runtime.eval("add(1, 2); new Point(); hostObject.value")
+
+      let promise = try JavaScriptPromise(runtime)
+      promise.resolve(1.0)
+      // `await()` resumes off the JavaScript thread, so the result is released from another thread.
+      _ = try await promise.await()
+      try await runtime.execute {
+        _ = runtime.createObject()
+      }
+    }
+    #expect(!hasSideTable(testRuntime.runtime))
+    #expect(!hasSideTable(testRuntime.runtime.handle))
+  }
 }
 
 /// Returns the CPU time the calling thread spent in `body`, in seconds.
@@ -1608,4 +1642,12 @@ private func isRuntimeLostError(_ body: () throws -> Int) -> Bool {
   } catch {
     return error is JavaScriptCallback.RuntimeLostError
   }
+}
+
+/// Whether the object has a side table, which a `weak` reference to it creates and which stays for the rest of its
+/// life. Reads an ABI detail of 64-bit platforms: the top two bits of the reference count word, `UseSlowRC` and
+/// `SideTableMark`, are both set. `AppContextTests.swift` in `expo-modules-core` has the same function.
+private func hasSideTable(_ object: AnyObject) -> Bool {
+  let referenceCountBits = Unmanaged.passUnretained(object).toOpaque().load(fromByteOffset: 8, as: UInt64.self)
+  return referenceCountBits >> 62 == 0b11
 }
