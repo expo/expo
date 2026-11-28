@@ -91,6 +91,7 @@ const {
   hasPrecompiledArtifact,
   headersXCFrameworkDirs,
   headersXCFrameworkSearchPaths,
+  isReleaseStub,
   prepareCompileInterfaces,
   resolveFlavoredFramework,
   resolveHeadersXCFramework,
@@ -605,6 +606,24 @@ function assertDebugOnlyPodsPaired(identities, records, matchBuildFromSource) {
       .join(', ')}.`,
     why: 'Swift Package Manager links a package product in every build configuration, so a debug-only module is linked only as a prebuilt pair whose Release flavor is an empty stub, to keep development code out of Release builds.',
     how: `From the Expo repository root, build the ${many ? 'pairs' : 'pair'} with \`node tools/bin/expotools.js prebuild ${packages.join(' ')}\`, or install ${many ? 'versions' : 'a version'} of ${packages.join(', ')} that ${many ? 'ship' : 'ships'} prebuilds.${entriesNote} ${rerunSpmUpdate()}`,
+  });
+}
+
+/** Fails the sync for the debug-only pods whose linked pair has a Release flavor that is not a stub. */
+function assertDebugOnlyReleaseStubs(identities, records) {
+  const unstubbed = [...identities.values()].filter(
+    (identity) =>
+      identity.debugOnly && !isReleaseStub(records.get(identity.podName).framework.flavors.release)
+  );
+  if (unstubbed.length === 0) return;
+  const many = unstubbed.length > 1;
+  const packages = [...new Set(unstubbed.map((identity) => identity.packageName))];
+  throw pluginError({
+    what: `The Release ${many ? 'flavors' : 'flavor'} of the debug-only Expo ${many ? 'modules' : 'module'} ${unstubbed
+      .map(({ productName, packageName }) => `${productName} (${packageName})`)
+      .join(', ')} ${many ? 'are not empty stubs' : 'is not an empty stub'}.`,
+    why: 'Swift Package Manager links a package product in every build configuration, so a Release flavor that is not a stub puts development code in Release builds.',
+    how: `From the Expo repository root, rebuild the ${many ? 'pairs' : 'pair'} with the current Expo tools so that ${many ? 'their Release flavors are stubs' : 'its Release flavor is a stub'}: \`node tools/bin/expotools.js prebuild ${packages.join(' ')}\`. Otherwise install ${many ? 'versions' : 'a version'} of ${packages.join(', ')} that ${many ? 'ship' : 'ships'} a Release stub. ${rerunSpmUpdate()}`,
   });
 }
 
@@ -1152,6 +1171,7 @@ function linkPasses(
     fallbackPods
   );
   assertDebugOnlyPodsPaired(identities, records, matchBuildFromSource);
+  assertDebugOnlyReleaseStubs(identities, records);
   const precompiledCompanions = linkPrecompiledCompanions(precompiled, cacheDir, {
     gatedCompanions,
     autolinkGate,
