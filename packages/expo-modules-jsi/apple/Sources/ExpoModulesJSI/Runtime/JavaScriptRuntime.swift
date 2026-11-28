@@ -530,7 +530,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
       ) in
-      result.emplace(try function(JavaScriptValue(runtime, copying: this.pointer.pointee), arguments))
+      result.emplace(try function(this.copied(in: runtime), arguments))
     }
   }
 

@@ -2,4 +2,4 @@
 'expo-modules-jsi': patch
 ---
 
-Copy caller-owned JSI values instead of moving out of `const` references in host object setters and host functions.
+[iOS] Fix host object setters and synchronous host functions that moved the assigned value or `this` out of the value that the JavaScript engine owns. They now copy it.
