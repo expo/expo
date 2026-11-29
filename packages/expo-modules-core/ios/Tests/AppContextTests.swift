@@ -58,7 +58,15 @@ struct AppContextTests {
   // holds `runtime.handle`. This test fails when preparing the runtime references it weakly.
   @Test
   func `preparing the runtime does not give it a side table`() throws {
+    // `hasSideTable` must see the side table that a `weak` reference creates, or the checks below would pass
+    // for any object.
+    let probe = SideTableProbe()
+    #expect(!hasSideTable(probe))
+    weak var weakProbe = probe
+    #expect(hasSideTable(probe))
+    _ = weakProbe
     #expect(try !hasSideTable(runtime))
+    #expect(try !hasSideTable(runtime.handle))
   }
 
   // MARK: - moduleProviderClassNames
@@ -534,6 +542,8 @@ private final class ObjectIdentifiers: @unchecked Sendable {
     lock.withLock { _ = identifiers.insert(identifier) }
   }
 }
+
+private final class SideTableProbe {}
 
 /// Whether the object has a side table, which a `weak` reference to it creates and which stays for the rest of its
 /// life. Reads an ABI detail of 64-bit platforms: the top two bits of the reference count word, `UseSlowRC` and

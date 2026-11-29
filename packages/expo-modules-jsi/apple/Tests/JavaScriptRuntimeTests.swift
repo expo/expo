@@ -1654,14 +1654,25 @@ struct JavaScriptRuntimeTests {
       runtime.global().setProperty("hostObject", value: hostObject.asValue())
       try runtime.eval("add(1, 2); new Point(); hostObject.value")
 
-      let promise = try JavaScriptPromise(runtime)
-      promise.resolve(1.0)
-      // `await()` resumes off the JavaScript thread, so the result is released from another thread.
-      _ = try await promise.await()
+      // Scoped, so the promise schedules its release before `execute` below, which then waits until the
+      // release ran on the scheduler's thread.
+      do {
+        let promise = try JavaScriptPromise(runtime)
+        promise.resolve(1.0)
+        // `await()` resumes off the JavaScript thread, so the result is released from another thread.
+        _ = try await promise.await()
+      }
       try await runtime.execute {
         _ = runtime.createObject()
       }
     }
+    // `hasSideTable` must see the side table that a `weak` reference creates, or the checks below would pass
+    // for any object.
+    let probe = SideTableProbe()
+    #expect(!hasSideTable(probe))
+    weak var weakProbe = probe
+    #expect(hasSideTable(probe))
+    _ = weakProbe
     #expect(!hasSideTable(testRuntime.runtime))
     #expect(!hasSideTable(testRuntime.runtime.handle))
   }
@@ -1726,6 +1737,8 @@ private func isRuntimeLostError(_ body: () throws -> Int) -> Bool {
     return error is JavaScriptCallback.RuntimeLostError
   }
 }
+
+private final class SideTableProbe {}
 
 /// Whether the object has a side table, which a `weak` reference to it creates and which stays for the rest of its
 /// life. Reads an ABI detail of 64-bit platforms: the top two bits of the reference count word, `UseSlowRC` and

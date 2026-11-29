@@ -451,7 +451,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   /// Sets a property named after it to an asynchronous host function created from the given closure.
   /// Equivalent to `setProperty(name, runtime.createAsyncFunction(name) { … })`. Returning an
   /// ``JavaScriptRuntime/AsyncFunctionBody`` from the closure selects this overload over the
-  /// synchronous `setProperty(_:_:)`.
+  /// synchronous `setProperty(_:function:)` overloads.
   @JavaScriptActor
   public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.AsyncFunctionClosure) {
     guard let runtime else {
@@ -687,7 +687,6 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   /// Sets a property with a symbol key to a host function created from a
   /// ``JavaScriptRuntime/HostFunctionClosure``, which writes its result into the engine's result slot. The
   /// function is named after the symbol.
-  @_disfavoredOverload
   @JavaScriptActor
   public func setProperty(
     _ symbol: borrowing JavaScriptSymbol,

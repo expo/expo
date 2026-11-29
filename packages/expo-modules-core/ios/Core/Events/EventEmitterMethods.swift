@@ -16,9 +16,12 @@ internal enum EventEmitterMethods {
     let eventEmitterClass = try runtime.createClass(name: "EventEmitter") { this, arguments, result, runtime in
       // The old event emitter wrapped the native module that its constructor got. A module is an event emitter now,
       // so the constructor returns an event emitter that it gets.
-      if arguments.count > 0 && arguments[0].isObject() {
-        if try isInstance(arguments.unownedValue(at: 0), ofConstructorOf: this.asObject(in: runtime), in: runtime) {
-          result.emplace(arguments[0])
+      if arguments.count > 0 {
+        let firstArgument = arguments.unownedValue(at: 0)
+        if firstArgument.isObject() {
+          if try isInstance(firstArgument, ofConstructorOf: this.asObject(in: runtime), in: runtime) {
+            result.emplace(firstArgument.copied(in: runtime))
+          }
         }
       }
     }
