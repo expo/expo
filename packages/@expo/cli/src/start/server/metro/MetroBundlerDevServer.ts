@@ -585,12 +585,12 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           return undefined;
         }
 
-        return this.executeServerDataLoaderAsync(
-          location,
-          resolvedLoaderRoute,
-          undefined,
-          loaderModules
-        );
+        let routeModule = loaderModules.get(resolvedLoaderRoute.file);
+        if (!routeModule) {
+          routeModule = this.loadLoaderModuleAsync(resolvedLoaderRoute);
+          loaderModules.set(resolvedLoaderRoute.file, routeModule);
+        }
+        return this.executeLoaderModuleAsync(location, resolvedLoaderRoute, routeModule);
       },
     };
   }
@@ -1974,34 +1974,45 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     location: URL,
     route: ResolvedLoaderRoute,
     // The `request` object is only available when using SSR
-    request?: ImmutableRequest,
-    // A static export passes one map for all pages, to evaluate each loader bundle once
-    loaderModules?: Map<string, Promise<any>>
+    request?: ImmutableRequest
   ): Promise<Response | undefined> {
-    const { exp } = getConfig(this.projectRoot);
+    return this.executeLoaderModuleAsync(
+      location,
+      route,
+      this.loadLoaderModuleAsync(route),
+      request
+    );
+  }
 
+  private loadLoaderModuleAsync(route: ResolvedLoaderRoute): Promise<any> {
     const { routerRoot } = this.instanceMetroOptions;
     assert(
       routerRoot != null,
       'The server must be started before calling executeRouteLoaderAsync.'
     );
 
+    const appDir = path.join(this.projectRoot, routerRoot);
+    let modulePath = route.file;
+    modulePath = path.isAbsolute(modulePath) ? modulePath : path.join(appDir, modulePath);
+    modulePath = modulePath.replace(/\.(js|ts)x?$/, '');
+
+    return this.ssrLoadModule<any>(modulePath, {
+      environment: 'node',
+      isLoaderBundle: true,
+    });
+  }
+
+  private async executeLoaderModuleAsync(
+    location: URL,
+    route: ResolvedLoaderRoute,
+    routeModulePromise: Promise<any>,
+    request?: ImmutableRequest
+  ): Promise<Response | undefined> {
+    const { exp } = getConfig(this.projectRoot);
+
     try {
       debugEvent('loader_route_matched', { pathname: location.pathname, file: route.file });
 
-      const appDir = path.join(this.projectRoot, routerRoot);
-      let modulePath = route.file;
-      modulePath = path.isAbsolute(modulePath) ? modulePath : path.join(appDir, modulePath);
-      modulePath = modulePath.replace(/\.(js|ts)x?$/, '');
-
-      let routeModulePromise = loaderModules?.get(modulePath);
-      if (!routeModulePromise) {
-        routeModulePromise = this.ssrLoadModule<any>(modulePath, {
-          environment: 'node',
-          isLoaderBundle: true,
-        });
-        loaderModules?.set(modulePath, routeModulePromise);
-      }
       const routeModule = await routeModulePromise;
 
       if (routeModule.loader) {
