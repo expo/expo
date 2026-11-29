@@ -1,7 +1,7 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
-#import <ExpoFileSystem/EXSessionUploadTaskDelegate.h>
-#import <ExpoFileSystem/EXTaskHandlersManager.h>
+#import "EXSessionUploadTaskDelegate.h"
+#import "EXTaskHandlersManager.h"
 
 typedef void (^EXUploadDelegateOnSendCallback)(NSURLSessionUploadTask *task, int64_t bytesSent, int64_t totalBytesSent, int64_t totalBytesExpectedToSend);
 
