@@ -13,9 +13,9 @@ export interface LabelProps extends CommonViewModifierProps {
   title?: string;
 
   /**
-   * The name of the SFSymbol to be displayed in the label.
+   * The name of the SF Symbol, or of a symbol or image in the app's asset catalog, to be displayed in the label.
    */
-  systemImage?: SFSymbol;
+  systemImage?: SFSymbol | (string & {});
 
   /**
    * Custom icon view to be displayed in the label.
