@@ -2,6 +2,7 @@ package expo.modules.video.managers
 
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
+import com.facebook.react.modules.network.ForwardingCookieHandler
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.video.FullscreenPlayerActivity
@@ -11,6 +12,7 @@ import expo.modules.video.VideoViewNotFoundException
 import expo.modules.video.listeners.VideoManagerListener
 import expo.modules.video.player.VideoPlayer
 import expo.modules.video.utils.weakMutableHashSetOf
+import okhttp3.JavaNetCookieJar
 import java.lang.ref.WeakReference
 
 // Helper class used to keep track of all existing VideoViews and VideoPlayers
@@ -33,6 +35,8 @@ object VideoManager {
   lateinit var cache: VideoCache
 
   private var listeners = mutableListOf<WeakReference<VideoManagerListener>>()
+
+  val cookieJar by lazy { JavaNetCookieJar(ForwardingCookieHandler()) }
 
   fun onModuleCreated(appContext: AppContext) = synchronized(this) {
     val context = appContext.reactContext ?: throw Exceptions.ReactContextLost()
