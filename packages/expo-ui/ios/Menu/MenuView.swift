@@ -22,7 +22,7 @@ internal struct MenuView: ExpoSwiftUI.View {
       if props.hasPrimaryAction {
         // With primaryAction, tap triggers callback and long-press shows menu
         if let systemImage = props.systemImage, let label = props.label {
-          Menu(LocalizedStringKey(label), systemImage: systemImage) { Children() } primaryAction: { props.onPrimaryAction() }
+          Menu { Children() } label: { Label(LocalizedStringKey(label), symbol: systemImage) } primaryAction: { props.onPrimaryAction() }
         } else if let labelContent {
           Menu { ChildrenWithoutLabel() } label: { labelContent } primaryAction: { props.onPrimaryAction() }
         } else if let label = props.label {
@@ -31,7 +31,7 @@ internal struct MenuView: ExpoSwiftUI.View {
       } else {
         // Without primaryAction, tap shows menu
         if let systemImage = props.systemImage, let label = props.label {
-          Menu(label, systemImage: systemImage) { Children() }
+          Menu { Children() } label: { Label(label, symbol: systemImage) }
         } else if let labelContent {
           Menu { ChildrenWithoutLabel() } label: { labelContent }
         } else if let label = props.label {
