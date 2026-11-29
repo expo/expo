@@ -22,23 +22,23 @@ namespace expo {
  */
 class ScheduledTask {
 public:
-  using TaskFn = void (*)(void *task, int action);
+  using PerformTaskAction = void (*)(void *task, int action);
 
   // The values of `expo::RuntimeScheduler::TaskAction` in `expo-modules-jsi`, part of the contract.
   static constexpr int runAction = 0;
   static constexpr int retainAction = 1;
   static constexpr int releaseAction = 2;
 
-  ScheduledTask(void *task, TaskFn taskFn) noexcept : task_(task), taskFn_(taskFn) {}
+  ScheduledTask(void *task, PerformTaskAction performAction) noexcept : task_(task), performAction_(performAction) {}
 
-  ScheduledTask(const ScheduledTask &other) noexcept : task_(other.task_), taskFn_(other.taskFn_)
+  ScheduledTask(const ScheduledTask &other) noexcept : task_(other.task_), performAction_(other.performAction_)
   {
     if (task_ != nullptr) {
-      taskFn_(task_, retainAction);
+      performAction_(task_, retainAction);
     }
   }
 
-  ScheduledTask(ScheduledTask &&other) noexcept : task_(other.task_), taskFn_(other.taskFn_)
+  ScheduledTask(ScheduledTask &&other) noexcept : task_(other.task_), performAction_(other.performAction_)
   {
     other.task_ = nullptr;
   }
@@ -49,7 +49,7 @@ public:
   ~ScheduledTask()
   {
     if (task_ != nullptr) {
-      taskFn_(task_, releaseAction);
+      performAction_(task_, releaseAction);
     }
   }
 
@@ -58,12 +58,12 @@ public:
    */
   void run() const
   {
-    taskFn_(task_, runAction);
+    performAction_(task_, runAction);
   }
 
 private:
   void *task_;
-  TaskFn taskFn_;
+  PerformTaskAction performAction_;
 };
 
 /**
@@ -88,7 +88,7 @@ void *createReactSchedulerHandle(const std::shared_ptr<facebook::react::RuntimeS
  `JavaScriptRuntime`, so when the scheduler is gone (or the handle is `nullptr` because
  no scheduler existed at creation) the task is dropped instead of dereferencing freed
  memory. The signature matches `expo::RuntimeScheduler::ScheduleFn` declared in
- `RuntimeScheduler.h` of `expo-modules-jsi`: it takes over one reference to `task`, and `taskFn`
+ `RuntimeScheduler.h` of `expo-modules-jsi`: it takes over one reference to `task`, and `performAction`
  runs (`0`), retains (`1`) and releases (`2`) the task. The task is released also when it
  is dropped without running, so work that waits for it isn't left waiting.
 
@@ -108,7 +108,8 @@ void *createReactSchedulerHandle(const std::shared_ptr<facebook::react::RuntimeS
  pass `&expo::dispatchOnReactScheduler` as the `dispatchTask` argument to
  `AppContext.setRuntime`, with the handle as the `scheduler` argument.
  */
-void dispatchOnReactScheduler(void *schedulerHandle, int priority, void *task, ScheduledTask::TaskFn taskFn) noexcept;
+void dispatchOnReactScheduler(void *schedulerHandle, int priority, void *task,
+                              ScheduledTask::PerformTaskAction performAction) noexcept;
 
 } // namespace expo
 

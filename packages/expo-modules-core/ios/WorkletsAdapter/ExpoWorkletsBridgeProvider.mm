@@ -43,10 +43,11 @@ struct WorkletRuntimeScheduler {
   std::weak_ptr<worklets::WorkletRuntime> runtime;
 };
 
-void scheduleOnWorkletRuntime(void *scheduler, int priority, void *task, expo::ScheduledTask::TaskFn taskFn)
+void scheduleOnWorkletRuntime(void *scheduler, int priority, void *task,
+                              expo::ScheduledTask::PerformTaskAction performAction)
 {
   // Releases the task when the worklet runtime is gone.
-  expo::ScheduledTask scheduledTask(task, taskFn);
+  expo::ScheduledTask scheduledTask(task, performAction);
   auto workletRuntime = static_cast<WorkletRuntimeScheduler *>(scheduler)->runtime.lock();
   if (!workletRuntime) {
     return;

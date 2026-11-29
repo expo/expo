@@ -6,8 +6,8 @@ import Testing
 /// A host dispatch function that drops every task, so these cases measure only the work that
 /// dropping a promise or callback does on the JavaScript thread. The dropped values stay registered
 /// as long-lived objects until the runtime goes away.
-private let dropHostTask: HostDispatchTask = { _, _, task, taskFn in
-  taskFn(task, 2)
+private let dropHostTask: HostDispatchTask = { _, _, task, performAction in
+  performAction(task, 2)
 }
 
 /// The opaque scheduler handle that the runtime gets. `dropHostTask` never reads it.

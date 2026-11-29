@@ -12,18 +12,18 @@ typealias HostDispatchTask =
 /// it never ran, as React Native's host does.
 final class HostTask: @unchecked Sendable {
   private let task: UnsafeMutableRawPointer
-  private let taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+  private let performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
 
-  init(_ task: UnsafeMutableRawPointer, _ taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
+  init(_ task: UnsafeMutableRawPointer, _ performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
     self.task = task
-    self.taskFn = taskFn
+    self.performAction = performAction
   }
 
   func run() {
-    taskFn(task, 0)
+    performAction(task, 0)
   }
 
   deinit {
-    taskFn(task, 2)
+    performAction(task, 2)
   }
 }

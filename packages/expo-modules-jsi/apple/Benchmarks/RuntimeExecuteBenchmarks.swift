@@ -278,8 +278,8 @@ private final class RunLoopThread: @unchecked Sendable {
   }
 }
 
-private let scheduleOnRunLoopThread: HostDispatchTask = { threadPointer, _, task, taskFn in
-  let hostTask = HostTask(task, taskFn)
+private let scheduleOnRunLoopThread: HostDispatchTask = { threadPointer, _, task, performAction in
+  let hostTask = HostTask(task, performAction)
   guard let threadPointer else {
     return
   }

@@ -12,7 +12,7 @@ import Testing
 private final class QueuedHostScheduler: @unchecked Sendable {
   struct QueuedTask {
     let task: UnsafeMutableRawPointer
-    let taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+    let performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
   }
 
   var tasks: [QueuedTask] = []
@@ -23,8 +23,8 @@ private final class QueuedHostScheduler: @unchecked Sendable {
     while !tasks.isEmpty {
       swap(&tasks, &draining)
       for queued in draining {
-        queued.taskFn(queued.task, 0)
-        queued.taskFn(queued.task, 2)
+        queued.performAction(queued.task, 0)
+        queued.performAction(queued.task, 2)
       }
       draining.removeAll(keepingCapacity: true)
     }
@@ -32,18 +32,18 @@ private final class QueuedHostScheduler: @unchecked Sendable {
 
   deinit {
     for queued in tasks {
-      queued.taskFn(queued.task, 2)
+      queued.performAction(queued.task, 2)
     }
   }
 }
 
-private let queueHostTask: HostDispatchTask = { schedulerPointer, _, task, taskFn in
+private let queueHostTask: HostDispatchTask = { schedulerPointer, _, task, performAction in
   guard let schedulerPointer else {
-    taskFn(task, 2)
+    performAction(task, 2)
     return
   }
   Unmanaged<QueuedHostScheduler>.fromOpaque(schedulerPointer).takeUnretainedValue().tasks.append(
-    QueuedHostScheduler.QueuedTask(task: task, taskFn: taskFn)
+    QueuedHostScheduler.QueuedTask(task: task, performAction: performAction)
   )
 }
 

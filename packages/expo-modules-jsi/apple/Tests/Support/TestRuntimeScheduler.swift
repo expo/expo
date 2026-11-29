@@ -204,24 +204,24 @@ typealias HostDispatchTask =
 /// never ran, as React Native's host does.
 final class HostTask: @unchecked Sendable {
   private let task: UnsafeMutableRawPointer
-  private let taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+  private let performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
 
-  init(_ task: UnsafeMutableRawPointer, _ taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
+  init(_ task: UnsafeMutableRawPointer, _ performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
     self.task = task
-    self.taskFn = taskFn
+    self.performAction = performAction
   }
 
   func run() {
-    taskFn(task, 0)
+    performAction(task, 0)
   }
 
   deinit {
-    taskFn(task, 2)
+    performAction(task, 2)
   }
 }
 
-let scheduleOnTestRuntime: HostDispatchTask = { schedulerPointer, _, task, taskFn in
-  let hostTask = HostTask(task, taskFn)
+let scheduleOnTestRuntime: HostDispatchTask = { schedulerPointer, _, task, performAction in
+  let hostTask = HostTask(task, performAction)
   guard let schedulerPointer else {
     return
   }
@@ -233,17 +233,17 @@ let scheduleOnTestRuntime: HostDispatchTask = { schedulerPointer, _, task, taskF
 
 /// A host dispatch function that drops every task without running it, like React Native's host after
 /// the React instance destroyed its scheduler.
-let dropOnTestRuntime: HostDispatchTask = { _, _, task, taskFn in
-  taskFn(task, 2)
+let dropOnTestRuntime: HostDispatchTask = { _, _, task, performAction in
+  performAction(task, 2)
 }
 
 /// A host dispatch function that copies each task, like a C++ host that copies its `std::function`: it
 /// retains the task and releases the reference it got, then runs and releases the copy like
 /// ``scheduleOnTestRuntime``.
-let copyOnTestRuntime: HostDispatchTask = { schedulerPointer, priority, task, taskFn in
-  taskFn(task, 1)
-  taskFn(task, 2)
-  scheduleOnTestRuntime(schedulerPointer, priority, task, taskFn)
+let copyOnTestRuntime: HostDispatchTask = { schedulerPointer, priority, task, performAction in
+  performAction(task, 1)
+  performAction(task, 2)
+  scheduleOnTestRuntime(schedulerPointer, priority, task, performAction)
 }
 
 /// A runtime on a ``TestRuntimeScheduler``'s thread that a test releases at a chosen point, to check
@@ -347,12 +347,12 @@ let testHostSchedulerLock = TestHostSchedulerLock()
 
 /// A host dispatch function like ``scheduleOnTestRuntime`` that drops, and counts, the tasks that the
 /// thread holding ``testHostSchedulerLock`` dispatches, where React Native's scheduler would deadlock.
-let scheduleOnTestRuntimeUnlessHostLocked: HostDispatchTask = { schedulerPointer, priority, task, taskFn in
+let scheduleOnTestRuntimeUnlessHostLocked: HostDispatchTask = { schedulerPointer, priority, task, performAction in
   if testHostSchedulerLock.blocksDispatch() {
-    taskFn(task, 2)
+    performAction(task, 2)
     return
   }
-  scheduleOnTestRuntime(schedulerPointer, priority, task, taskFn)
+  scheduleOnTestRuntime(schedulerPointer, priority, task, performAction)
 }
 
 /// Counts the tasks that a runtime dispatches through ``scheduleOnTestRuntimeCounting``.
@@ -373,7 +373,7 @@ let testDispatchCounter = TestDispatchCounter()
 
 /// A host dispatch function like ``scheduleOnTestRuntime`` that counts each task in
 /// ``testDispatchCounter``.
-let scheduleOnTestRuntimeCounting: HostDispatchTask = { schedulerPointer, priority, task, taskFn in
+let scheduleOnTestRuntimeCounting: HostDispatchTask = { schedulerPointer, priority, task, performAction in
   testDispatchCounter.increment()
-  scheduleOnTestRuntime(schedulerPointer, priority, task, taskFn)
+  scheduleOnTestRuntime(schedulerPointer, priority, task, performAction)
 }

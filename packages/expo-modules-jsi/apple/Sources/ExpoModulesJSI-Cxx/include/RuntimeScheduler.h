@@ -29,7 +29,7 @@ public:
   };
 
   /**
-   What `TaskFn` does with a task: runs it, adds a reference to it, or drops a reference.
+   What `PerformTaskAction` does with a task: runs it, adds a reference to it, or drops a reference.
    The values are part of the contract with hosts, which pass them as plain `int`s
    (see `expo::ScheduledTask` in `EXReactSchedulerDispatch.h` of `expo-modules-core`).
    */
@@ -42,7 +42,7 @@ public:
   /**
    Performs a `TaskAction` on a task. The runtime passes it to the host with each task.
    */
-  using TaskFn = void (*)(void *_Nonnull task, int action);
+  using PerformTaskAction = void (*)(void *_Nonnull task, int action);
 
   /**
    Trampoline implemented by the host. It resolves `nativeScheduler` (an opaque
@@ -51,17 +51,18 @@ public:
    pointers keep React types and Objective-C blocks out of this header: a block
    costs more to copy and to release than the task.
 
-   The host takes over one reference to `task`. It calls `taskFn(task, Release)`
+   The host takes over one reference to `task`. It calls `performAction(task, Release)`
    once when it no longer needs the task, also when it drops the task without
-   running it, and `taskFn(task, Run)` at most once before that. A host that copies
-   the task calls `taskFn(task, Retain)` for each copy, and releases each copy.
+   running it, and `performAction(task, Run)` at most once before that. A host that copies
+   the task calls `performAction(task, Retain)` for each copy, and releases each copy.
 
    The host runs the task on the JavaScript thread of the runtime. It can retain and
    release the task on any thread. Releasing the last reference can release values
    that the task captured, and those can call the dispatch function again, so the
    host must not hold a lock that its dispatch function takes while it releases a task.
    */
-  using ScheduleFn = void (*)(void *nativeScheduler, int priority, void *_Nonnull task, TaskFn _Nonnull taskFn);
+  using ScheduleFn =
+      void (*)(void *nativeScheduler, int priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction);
 
 private:
   void *const nativeScheduler{nullptr};
@@ -114,12 +115,12 @@ public:
    Schedules `task`, taking over one reference to it (see `ScheduleFn`). Without a
    host scheduler, the task runs right away on the calling thread.
    */
-  void scheduleTask(Priority priority, void *_Nonnull task, TaskFn _Nonnull taskFn) noexcept {
+  void scheduleTask(Priority priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction) noexcept {
     if (scheduleFn != nullptr) {
-      scheduleFn(nativeScheduler, static_cast<int>(priority), task, taskFn);
+      scheduleFn(nativeScheduler, static_cast<int>(priority), task, performAction);
     } else {
-      taskFn(task, static_cast<int>(TaskAction::Run));
-      taskFn(task, static_cast<int>(TaskAction::Release));
+      performAction(task, static_cast<int>(TaskAction::Run));
+      performAction(task, static_cast<int>(TaskAction::Release));
     }
   }
 

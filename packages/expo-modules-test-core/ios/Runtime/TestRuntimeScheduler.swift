@@ -20,7 +20,7 @@ internal final class TestRuntimeScheduler: @unchecked Sendable {
     opaquePointer = Unmanaged.passRetained(thread).toOpaque()
   }
 
-  /// The `void (*)(void *scheduler, int priority, void *task, void (*taskFn)(void *task, int action))`
+  /// The `void (*)(void *scheduler, int priority, void *task, void (*performAction)(void *task, int action))`
   /// function the runtime calls to schedule work.
   var dispatchTask: UnsafeRawPointer {
     return unsafeBitCast(scheduleOnTestRuntimeScheduler, to: UnsafeRawPointer.self)
@@ -31,27 +31,27 @@ internal final class TestRuntimeScheduler: @unchecked Sendable {
 /// never ran, as React Native's host does.
 private final class HostTask: @unchecked Sendable {
   private let task: UnsafeMutableRawPointer
-  private let taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+  private let performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
 
-  init(_ task: UnsafeMutableRawPointer, _ taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
+  init(_ task: UnsafeMutableRawPointer, _ performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
     self.task = task
-    self.taskFn = taskFn
+    self.performAction = performAction
   }
 
   func run() {
-    taskFn(task, 0)
+    performAction(task, 0)
   }
 
   deinit {
-    taskFn(task, 2)
+    performAction(task, 2)
   }
 }
 
 private let scheduleOnTestRuntimeScheduler:
   @convention(c) (
     UnsafeMutableRawPointer?, Int32, UnsafeMutableRawPointer, @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
-  ) -> Void = { schedulerPointer, _, task, taskFn in
-    let hostTask = HostTask(task, taskFn)
+  ) -> Void = { schedulerPointer, _, task, performAction in
+    let hostTask = HostTask(task, performAction)
     guard let schedulerPointer else {
       return
     }

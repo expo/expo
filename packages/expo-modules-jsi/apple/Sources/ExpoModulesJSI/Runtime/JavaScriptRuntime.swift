@@ -129,8 +129,8 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   ///   stay valid for as long as the process runs, and the host must drop tasks it can no longer run,
   ///   as the React Native factory's handle does.
   /// - `dispatchTask`: raw pointer to a C function with signature
-  ///   `void (*)(void *scheduler, int priority, void *task, void (*taskFn)(void *task, int action))`.
-  ///   The host takes over one reference to `task`, and calls `taskFn` with action `0` to run the task
+  ///   `void (*)(void *scheduler, int priority, void *task, void (*performAction)(void *task, int action))`.
+  ///   The host takes over one reference to `task`, and calls `performAction` with action `0` to run the task
   ///   at most once, `1` to add a reference for a copy, and `2` to release a reference. It releases
   ///   every reference, also when it drops the task without running it.
   public init(

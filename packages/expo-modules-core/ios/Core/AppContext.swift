@@ -627,7 +627,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
    runtime scheduler weakly (see `EXReactSchedulerDispatch.h`).
 
    `dispatchTask` is a raw pointer to a C function with signature
-   `void (*)(void *scheduler, int priority, void *task, void (*taskFn)(void *task, int action))`,
+   `void (*)(void *scheduler, int priority, void *task, void (*performAction)(void *task, int action))`,
    such as `expo::dispatchOnReactScheduler` — cast back to the typed pointer inside
    `ExpoModulesJSI`, which describes the contract of the task in
    `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)`. It's typed as

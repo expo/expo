@@ -395,7 +395,7 @@ private final class ScheduledTask: @unchecked Sendable {
   }
 }
 
-/// The `TaskFn` that the runtime passes to the host with each task (see `RuntimeScheduler.h`).
+/// The `PerformTaskAction` that the runtime passes to the host with each task (see `RuntimeScheduler.h`).
 private let performScheduledTask: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void = { pointer, action in
   let task = Unmanaged<ScheduledTask>.fromOpaque(pointer)
   switch action {

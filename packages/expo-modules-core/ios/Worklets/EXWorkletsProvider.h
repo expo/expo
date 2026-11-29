@@ -37,7 +37,8 @@ NS_SWIFT_NAME(WorkletsProvider)
     NS_SWIFT_NAME(workletRuntimeHandle(runtimePointer:holderPointer:));
 
 // Returns an opaque scheduler handle for the worklet runtime with the given `jsi::Runtime` pointer and sets
-// `dispatchTask` to a `void (*)(void *scheduler, int priority, void *task, void (*taskFn)(void *task, int action))`
+// `dispatchTask` to a
+// `void (*)(void *scheduler, int priority, void *task, void (*performAction)(void *task, int action))`
 // function that runs the task on the thread of that runtime. Both go to
 // `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)`. The handle stays valid for the lifetime of the
 // process. Returns NULL when the pointer isn't a live worklet runtime.
