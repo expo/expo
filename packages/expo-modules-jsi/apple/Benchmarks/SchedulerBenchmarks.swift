@@ -16,13 +16,24 @@ private final class QueuedHostScheduler: @unchecked Sendable {
   }
 
   var tasks: [QueuedTask] = []
+  private var draining: [QueuedTask] = []
 
+  /// Runs and releases the queued tasks, also the ones that running or releasing a task queues.
   func drain() {
+    while !tasks.isEmpty {
+      swap(&tasks, &draining)
+      for queued in draining {
+        queued.taskFn(queued.task, 0)
+        queued.taskFn(queued.task, 2)
+      }
+      draining.removeAll(keepingCapacity: true)
+    }
+  }
+
+  deinit {
     for queued in tasks {
-      queued.taskFn(queued.task, 0)
       queued.taskFn(queued.task, 2)
     }
-    tasks.removeAll(keepingCapacity: true)
   }
 }
 

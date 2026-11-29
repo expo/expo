@@ -237,6 +237,15 @@ let dropOnTestRuntime: HostDispatchTask = { _, _, task, taskFn in
   taskFn(task, 2)
 }
 
+/// A host dispatch function that copies each task, like a C++ host that copies its `std::function`: it
+/// retains the task and releases the reference it got, then runs and releases the copy like
+/// ``scheduleOnTestRuntime``.
+let copyOnTestRuntime: HostDispatchTask = { schedulerPointer, priority, task, taskFn in
+  taskFn(task, 1)
+  taskFn(task, 2)
+  scheduleOnTestRuntime(schedulerPointer, priority, task, taskFn)
+}
+
 /// A runtime on a ``TestRuntimeScheduler``'s thread that a test releases at a chosen point, to check
 /// what happens to work that was queued while the runtime was alive and runs after it is gone.
 final class ReleasableTestRuntime: @unchecked Sendable {

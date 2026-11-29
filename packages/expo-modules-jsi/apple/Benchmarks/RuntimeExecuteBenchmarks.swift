@@ -256,9 +256,9 @@ private final class RunLoopThread: @unchecked Sendable {
     return Unmanaged.passUnretained(self).toOpaque()
   }
 
-  func schedule(_ block: @escaping @convention(block) () -> Void) {
+  func schedule(_ operation: @escaping () -> Void) {
     CFRunLoopPerformBlock(runLoop, CFRunLoopMode.commonModes.rawValue) { [self] in
-      block()
+      operation()
       afterEachBlock?()
     }
     CFRunLoopWakeUp(runLoop)

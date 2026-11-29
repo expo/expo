@@ -272,6 +272,16 @@ struct JavaScriptRuntimeTests {
     await testRuntime.tearDown()
   }
 
+  @Test(.timeLimit(.minutes(1)))
+  func `execute returns the result when the host keeps a copy of the task`() async throws {
+    let testRuntime = await ReleasableTestRuntime(dispatch: copyOnTestRuntime)
+    let runtime = try #require(testRuntime.runtime)
+
+    // Called off the runtime's JavaScript thread, so the call schedules a task that the host copies.
+    #expect(try await runtime.execute { 1 } == 1)
+    await testRuntime.tearDown()
+  }
+
   // The execute<R> overloads have a same-thread fast path and a cross-thread path that
   // schedules the closure onto the JS thread and pumps the caller's run loop until it
   // completes. The tests above run on `@JavaScriptActor` (the JS thread), so they only
