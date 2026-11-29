@@ -139,7 +139,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     dispatchTask: UnsafeRawPointer
   ) {
     let runtime = unsafeBitCast(unsafePointer, to: facebook.jsi.Runtime.self)
-    let fn = unsafeBitCast(dispatchTask, to: expo.RuntimeScheduler.ScheduleFn.self)
+    let fn = unsafeBitCast(dispatchTask, to: expo.RuntimeScheduler.DispatchTask.self)
     self.runtimePointee = runtime
     self.pointee = expo.iruntime(runtime)
     self.handle = JavaScriptRuntimeHandle(self.pointee)

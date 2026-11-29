@@ -1658,7 +1658,7 @@ nonisolated(unsafe) private var heldSchedulerTasks: [HostTask] = []
 
 /// A `dispatchTask` trampoline for `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)` that
 /// holds the scheduled tasks instead of running them, so a test controls when (and whether) they
-/// are released. Matches `expo.RuntimeScheduler.ScheduleFn`.
+/// are released. Matches `expo.RuntimeScheduler.DispatchTask`.
 private let holdSchedulerTask: HostDispatchTask = { _, _, task, performAction in
   heldSchedulerTasks.append(HostTask(task, performAction))
 }

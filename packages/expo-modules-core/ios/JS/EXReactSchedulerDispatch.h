@@ -14,7 +14,7 @@ namespace expo {
 
 /**
  One reference to a task that `ExpoModulesJSI` hands to a host dispatch function, together with the
- function that runs, retains and releases the task (see `expo::RuntimeScheduler::ScheduleFn` in
+ function that runs, retains and releases the task (see `expo::RuntimeScheduler::DispatchTask` in
  `RuntimeScheduler.h` of `expo-modules-jsi`). Destroying it releases the task, also when the host drops the task
  without running it, so work that waits for the task isn't left waiting. A copy adds a reference.
 
@@ -87,7 +87,7 @@ void *createReactSchedulerHandle(const std::shared_ptr<facebook::react::RuntimeS
  teardown (e.g. reload) while native code may still dispatch through a retained
  `JavaScriptRuntime`, so when the scheduler is gone (or the handle is `nullptr` because
  no scheduler existed at creation) the task is dropped instead of dereferencing freed
- memory. The signature matches `expo::RuntimeScheduler::ScheduleFn` declared in
+ memory. The signature matches `expo::RuntimeScheduler::DispatchTask` declared in
  `RuntimeScheduler.h` of `expo-modules-jsi`: it takes over one reference to `task`, and `performAction`
  runs (`0`), retains (`1`) and releases (`2`) the task. The task is released also when it
  is dropped without running, so work that waits for it isn't left waiting.

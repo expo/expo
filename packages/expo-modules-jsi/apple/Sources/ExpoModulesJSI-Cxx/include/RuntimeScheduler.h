@@ -61,19 +61,19 @@ public:
    that the task captured, and those can call the dispatch function again, so the
    host must not hold a lock that its dispatch function takes while it releases a task.
    */
-  using ScheduleFn =
+  using DispatchTask =
       void (*)(void *nativeScheduler, int priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction);
 
 private:
   void *const nativeScheduler{nullptr};
-  const ScheduleFn scheduleFn{nullptr};
+  const DispatchTask dispatchTask{nullptr};
 
   std::atomic<int> refCount{1};
 
   std::atomic<bool> runtimeAlive{true};
 
-  RuntimeScheduler(void *scheduler, ScheduleFn fn) noexcept
-      : nativeScheduler(scheduler), scheduleFn(fn) {}
+  RuntimeScheduler(void *scheduler, DispatchTask fn) noexcept
+      : nativeScheduler(scheduler), dispatchTask(fn) {}
 
   RuntimeScheduler() noexcept {}
 
@@ -88,7 +88,7 @@ public:
    `scheduleTask` dispatches through `fn`, which the host implements against
    the real react::RuntimeScheduler.
    */
-  static RuntimeScheduler *create(void *scheduler, ScheduleFn fn) noexcept SWIFT_RETURNS_RETAINED {
+  static RuntimeScheduler *create(void *scheduler, DispatchTask fn) noexcept SWIFT_RETURNS_RETAINED {
     return new RuntimeScheduler(scheduler, fn);
   }
 
@@ -108,16 +108,16 @@ public:
    When false, tasks run synchronously and callers should avoid dispatching to background queues.
    */
   bool supportsAsyncScheduling() const noexcept {
-    return scheduleFn != nullptr;
+    return dispatchTask != nullptr;
   }
 
   /**
-   Schedules `task`, taking over one reference to it (see `ScheduleFn`). Without a
+   Schedules `task`, taking over one reference to it (see `DispatchTask`). Without a
    host scheduler, the task runs right away on the calling thread.
    */
   void scheduleTask(Priority priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction) noexcept {
-    if (scheduleFn != nullptr) {
-      scheduleFn(nativeScheduler, static_cast<int>(priority), task, performAction);
+    if (dispatchTask != nullptr) {
+      dispatchTask(nativeScheduler, static_cast<int>(priority), task, performAction);
     } else {
       performAction(task, static_cast<int>(TaskAction::Run));
       performAction(task, static_cast<int>(TaskAction::Release));
