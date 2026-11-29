@@ -13,8 +13,10 @@ public struct Button: ExpoSwiftUI.View {
   public var body: some View {
     if let label = props.label {
       if let systemImage = props.systemImage {
-        SwiftUI.Button(label, systemImage: systemImage, role: props.role?.toNativeRole()) {
+        SwiftUI.Button(role: props.role?.toNativeRole()) {
           props.onButtonPress()
+        } label: {
+          Label(label, symbol: systemImage)
         }
       } else {
         SwiftUI.Button(label, role: props.role?.toNativeRole()) {
