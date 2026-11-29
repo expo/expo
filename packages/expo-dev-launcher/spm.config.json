@@ -20,8 +20,8 @@
           "type": "objc",
           "name": "EXDevLauncher_ios_objc",
           "path": "ios",
-          "pattern": "{EXDevLauncherUpdatesHelper.m,ReactNative/EXDevLauncherRCTDevSettings.m}",
-          "headerPattern": "{EXDevLauncherController.h,EXDevLauncherUpdatesHelper.h,Headers/EXDevLauncherReactImports.h,Manifest/EXDevLauncherManifestParser.h,ReactNative/EXDevLauncherRCTDevSettings.h}",
+          "pattern": "{EXDevLauncherUpdatesHelper.m,ReactNative/EXDevLauncherRCTDevSettings.m,ReactNative/RCTRootViewFactory+EXDevLauncher.m}",
+          "headerPattern": "{EXDevLauncherController.h,EXDevLauncherUpdatesHelper.h,Headers/EXDevLauncherReactImports.h,Manifest/EXDevLauncherManifestParser.h,ReactNative/EXDevLauncherRCTDevSettings.h,ReactNative/RCTRootViewFactory+EXDevLauncher.h}",
           "dependencies": [
             "Hermes",
             "React",
