@@ -127,7 +127,28 @@ export function createInlineRequiresPlugin(
           }
 
           if (retained.length === declarators.length) return;
+          // A kept declarator is rewritten together with the declaration, so a reference inside it
+          // is replaced in its text; overwriting it as well would be an overlapping edit.
+          const retainedText = (declarator: (typeof retained)[number]): string => {
+            const inside = replacements
+              .filter(({ start, end }) => start >= declarator.start && end <= declarator.end)
+              .sort((a, b) => b.start - a.start);
+            let text = declarator.sourceText();
+            for (const { start, end, code } of inside) {
+              text =
+                text.slice(0, start - declarator.start) + code + text.slice(end - declarator.start);
+            }
+            return text;
+          };
           for (const replacement of replacements) {
+            if (
+              retained.some(
+                (declarator) =>
+                  replacement.start >= declarator.start && replacement.end <= declarator.end
+              )
+            ) {
+              continue;
+            }
             declaration.context.editor.overwrite(
               replacement.start,
               replacement.end,
@@ -138,9 +159,7 @@ export function createInlineRequiresPlugin(
             declaration.remove();
           } else {
             declaration.replaceWith(
-              `${String(declaration.node.kind)} ${retained
-                .map((declarator) => declarator.sourceText())
-                .join(', ')};`
+              `${String(declaration.node.kind)} ${retained.map(retainedText).join(', ')};`
             );
           }
         }

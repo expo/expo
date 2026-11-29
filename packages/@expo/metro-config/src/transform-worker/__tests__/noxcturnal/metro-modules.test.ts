@@ -818,6 +818,26 @@ it('inlines require member aliases and respects nonInlinedRequires', async () =>
   expect(result.dependencies.map(({ name }) => name)).toEqual(['two', 'one']);
 });
 
+it('inlines a require alias that a kept declarator in the same declaration reads', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename,
+    projectRoot: '/app',
+    source: `var r = require("one"), x = r.x, y = r.y; module.exports = [r, x, y];`,
+    options: options({ dev: true, inlineRequires: true }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+
+  if (result.status === 'fallback') throw new Error(result.reason);
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+  expect(result.result.code).not.toMatch(/r\s*=/);
+  expect(result.result.code).toMatch(
+    /var x = require\(_dependencyMap\[0\], "one"\)\.x, y = require\(_dependencyMap\[0\], "one"\)\.y;/
+  );
+  expect(result.dependencies.map(({ name }) => name)).toEqual(['one']);
+});
+
 it('does not share nonInlinedRequires between transforms', async () => {
   const source = `const one = require("one"); const two = require("two"); module.exports = [one, two];`;
   const transform = (nonInlinedRequires: string[]) =>
