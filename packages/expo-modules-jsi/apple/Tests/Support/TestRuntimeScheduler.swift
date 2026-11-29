@@ -36,7 +36,7 @@ final class TestRuntimeScheduler: @unchecked Sendable {
     state.stop()
   }
 
-  func schedule(_ operation: @escaping @convention(block) () -> Void) {
+  func schedule(_ operation: @escaping () -> Void) {
     state.schedule(operation)
   }
 
@@ -101,14 +101,14 @@ final class TestRuntimeScheduler: @unchecked Sendable {
   fileprivate final class State: @unchecked Sendable {
     private let condition = NSCondition()
     private let ready = DispatchSemaphore(value: 0)
-    private var operations: [@convention(block) () -> Void] = []
+    private var operations: [() -> Void] = []
     private var isStopped = false
 
     /// Runs on the scheduler's thread after each operation, like the microtask checkpoint that React
     /// Native's runtime scheduler performs after each task. Set and read only on that thread.
     var afterEachOperation: (() -> Void)?
 
-    func schedule(_ operation: @escaping @convention(block) () -> Void) {
+    func schedule(_ operation: @escaping () -> Void) {
       condition.lock()
       guard !isStopped else {
         condition.unlock()

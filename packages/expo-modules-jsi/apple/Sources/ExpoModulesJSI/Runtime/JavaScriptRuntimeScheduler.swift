@@ -66,7 +66,7 @@ extension JavaScriptRuntime {
     }
 
     /// Hands `body` to the host scheduler as a task. Without a host scheduler, `body` runs right away on
-    /// the calling thread, as `expo.RuntimeScheduler.scheduleTask` does, but without boxing it first.
+    /// the calling thread, without a task.
     @inline(__always)
     private func scheduleTask(_ priority: expo.RuntimeScheduler.Priority, _ body: @escaping () -> Void) {
       guard pointee.supportsAsyncScheduling() else {

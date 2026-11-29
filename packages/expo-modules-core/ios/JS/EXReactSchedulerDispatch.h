@@ -58,7 +58,9 @@ public:
    */
   void run() const
   {
-    performAction_(task_, runAction);
+    if (task_ != nullptr) {
+      performAction_(task_, runAction);
+    }
   }
 
 private:

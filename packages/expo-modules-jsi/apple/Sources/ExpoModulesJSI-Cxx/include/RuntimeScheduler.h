@@ -112,16 +112,12 @@ public:
   }
 
   /**
-   Schedules `task`, taking over one reference to it (see `DispatchTask`). Without a
-   host scheduler, the task runs right away on the calling thread.
+   Hands `task` to the host, which takes over one reference to it (see `DispatchTask`). Call it
+   only when `supportsAsyncScheduling()` is `true`: without a host scheduler, the caller runs the
+   work itself.
    */
   void scheduleTask(Priority priority, void *_Nonnull task, PerformTaskAction _Nonnull performAction) noexcept {
-    if (dispatchTask != nullptr) {
-      dispatchTask(nativeScheduler, static_cast<int>(priority), task, performAction);
-    } else {
-      performAction(task, static_cast<int>(TaskAction::Run));
-      performAction(task, static_cast<int>(TaskAction::Release));
-    }
+    dispatchTask(nativeScheduler, static_cast<int>(priority), task, performAction);
   }
 
   /**

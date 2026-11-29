@@ -61,9 +61,11 @@ private func queuedHostBenchmarkCase(
         dispatchTask: unsafeBitCast(queueHostTask, to: UnsafeRawPointer.self)
       )
     }
+    defer {
+      host.drain()
+      withExtendedLifetime((owningRuntime, host)) {}
+    }
     try body(runtime, host)
-    host.drain()
-    withExtendedLifetime((owningRuntime, host)) {}
   }.value
 }
 

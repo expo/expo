@@ -278,6 +278,26 @@ private final class RunLoopThread: @unchecked Sendable {
   }
 }
 
+/// A task that a runtime handed to a benchmark host. It releases the task when it is dropped, also when
+/// it never ran, as React Native's host does.
+private final class HostTask: @unchecked Sendable {
+  private let task: UnsafeMutableRawPointer
+  private let performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+
+  init(_ task: UnsafeMutableRawPointer, _ performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
+    self.task = task
+    self.performAction = performAction
+  }
+
+  func run() {
+    performAction(task, 0)
+  }
+
+  deinit {
+    performAction(task, 2)
+  }
+}
+
 private let scheduleOnRunLoopThread: HostDispatchTask = { threadPointer, _, task, performAction in
   let hostTask = HostTask(task, performAction)
   guard let threadPointer else {
