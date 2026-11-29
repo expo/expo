@@ -6,6 +6,26 @@ function uriObjectToString(path: string | File | Directory): string {
   return typeof path === 'string' ? path : path.uri;
 }
 
+// `new URL()` is slow in Hermes. These characters are never encoded or
+// normalized in a path, so a string operation gives the same result.
+const PLAIN_FILE_URI = /^file:\/\/\/[A-Za-z0-9._~@/-]*$/;
+const PLAIN_SEGMENT = /^[A-Za-z0-9._~@-]+$/;
+
+function isPlainFileUri(uri: string): boolean {
+  return (
+    PLAIN_FILE_URI.test(uri) &&
+    uri.indexOf('//', 8) === -1 &&
+    uri.indexOf('/./') === -1 &&
+    uri.indexOf('/../') === -1 &&
+    !uri.endsWith('/.') &&
+    !uri.endsWith('/..')
+  );
+}
+
+function isPlainSegment(segment: string): boolean {
+  return PLAIN_SEGMENT.test(segment) && segment !== '.' && segment !== '..';
+}
+
 export class PathUtilities {
   /**
    * Joins path segments into a single path.
@@ -14,6 +34,13 @@ export class PathUtilities {
    */
   static join(...paths: (string | File | Directory)[]): string {
     const [firstSegment = '', ...rest] = paths.map(uriObjectToString);
+    if (isPlainFileUri(firstSegment) && rest.every(isPlainSegment)) {
+      if (rest.length === 0) {
+        return firstSegment;
+      }
+      const base = firstSegment.endsWith('/') ? firstSegment.slice(0, -1) : firstSegment;
+      return `${base}/${rest.join('/')}`;
+    }
     const pathAsUrl = asUrl(firstSegment);
     if (pathAsUrl) {
       pathAsUrl.pathname = nodePath.join(pathAsUrl.pathname, ...rest.map(encodeURLChars));
@@ -94,6 +121,9 @@ export class PathUtilities {
    */
   static basename(path: string | File | Directory, ext?: string): string {
     const pathString = uriObjectToString(path);
+    if (isPlainFileUri(pathString)) {
+      return nodePath.basename(pathString.slice('file://'.length));
+    }
     const pathURL = asUrl(pathString);
     if (pathURL) {
       return nodePath.basename(decodeURIComponent(pathURL.pathname));
@@ -108,6 +138,9 @@ export class PathUtilities {
    */
   static extname(path: string | File | Directory): string {
     const pathString = uriObjectToString(path);
+    if (isPlainFileUri(pathString)) {
+      return nodePath.extname(pathString.slice('file://'.length));
+    }
     const pathURL = asUrl(pathString);
     if (pathURL) {
       return nodePath.extname(decodeURIComponent(pathURL.pathname));
