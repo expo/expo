@@ -279,10 +279,16 @@ describe(createAsync, () => {
   });
 
   describe('with an ios directory', () => {
+    const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+
     beforeEach(() => {
+      Object.defineProperty(process, 'platform', { ...originalPlatform, value: 'darwin' });
       vol.mkdirSync(`${projectRoot}/ios`);
       asMock(installPodsAsync).mockReset();
       asMock(spawnAsync).mockReset();
+    });
+    afterEach(() => {
+      Object.defineProperty(process, 'platform', originalPlatform);
     });
 
     it(`sets up Swift Package Manager when the template uses it`, async () => {
