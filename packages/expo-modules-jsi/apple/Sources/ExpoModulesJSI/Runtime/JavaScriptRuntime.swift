@@ -66,7 +66,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
   /// Creates a runtime from the JSI runtime. The scheduler runs tasks synchronously
   /// on the caller's thread — for the React-backed runtime, use
-  /// `init(unsafePointer:nativeScheduler:dispatch:)` instead.
+  /// `init(unsafePointer:scheduler:dispatchTask:)` instead.
   internal init(_ runtime: facebook.jsi.Runtime) {
     self.runtimePointee = runtime
     self.pointee = expo.iruntime(runtime)
@@ -99,7 +99,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
   /// Creates a runtime from a raw pointer to the underlying `facebook.jsi.Runtime`.
   /// Scheduled tasks run synchronously — for the React-backed runtime, use
-  /// `init(unsafePointer:nativeScheduler:dispatch:)` instead.
+  /// `init(unsafePointer:scheduler:dispatchTask:)` instead.
   public init(unsafePointer: UnsafeMutableRawPointer) {
     let runtime = unsafeBitCast(unsafePointer, to: facebook.jsi.Runtime.self)
     self.runtimePointee = runtime
@@ -113,30 +113,33 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   }
 
   /// Creates a runtime bound to a host-provided React `RuntimeScheduler`. Calls to
-  /// `schedule(...)` / `.execute(...)` dispatch through `dispatch`, which the host
+  /// `schedule(...)` / `.execute(...)` dispatch through `dispatchTask`, which the host
   /// implements against the real `react::RuntimeScheduler`. This is the path the
   /// React Native factory uses.
   ///
   /// - `unsafePointer`: raw pointer to the underlying `facebook::jsi::Runtime`.
-  /// - `scheduler`: opaque host-owned handle that `dispatch` resolves to the real
+  /// - `scheduler`: opaque host-owned handle that `dispatchTask` resolves to the real
   ///   scheduler. The React Native factory passes a handle that references the
   ///   `react::RuntimeScheduler` weakly (see `EXReactSchedulerDispatch.h` in
   ///   `ExpoModulesCore`), so dispatching after the React instance tore the
   ///   scheduler down safely drops the task.
   ///
-  ///   `dispatch` can be called with this handle after the runtime is deallocated: promises and
+  ///   `dispatchTask` can be called with this handle after the runtime is deallocated: promises and
   ///   callbacks that outlive the runtime still schedule their release through it. So the handle must
   ///   stay valid for as long as the process runs, and the host must drop tasks it can no longer run,
   ///   as the React Native factory's handle does.
-  /// - `dispatch`: raw pointer to a C function with signature
-  ///   `void (*)(void *scheduler, int priority, void (^callback)())`.
+  /// - `dispatchTask`: raw pointer to a C function with signature
+  ///   `void (*)(void *scheduler, int priority, void *task, void (*taskFn)(void *task, int action))`.
+  ///   The host takes over one reference to `task`, and calls `taskFn` with action `0` to run the task
+  ///   at most once, `1` to add a reference for a copy, and `2` to release a reference. It releases
+  ///   every reference, also when it drops the task without running it.
   public init(
     unsafePointer: UnsafeMutableRawPointer,
     scheduler: UnsafeMutableRawPointer,
-    dispatch: UnsafeRawPointer
+    dispatchTask: UnsafeRawPointer
   ) {
     let runtime = unsafeBitCast(unsafePointer, to: facebook.jsi.Runtime.self)
-    let fn = unsafeBitCast(dispatch, to: expo.RuntimeScheduler.ScheduleFn.self)
+    let fn = unsafeBitCast(dispatchTask, to: expo.RuntimeScheduler.ScheduleFn.self)
     self.runtimePointee = runtime
     self.pointee = expo.iruntime(runtime)
     self.handle = JavaScriptRuntimeHandle(self.pointee)

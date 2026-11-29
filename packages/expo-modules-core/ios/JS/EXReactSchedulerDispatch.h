@@ -13,6 +13,60 @@ class RuntimeScheduler;
 namespace expo {
 
 /**
+ One reference to a task that `ExpoModulesJSI` hands to a host dispatch function, together with the
+ function that runs, retains and releases the task (see `expo::RuntimeScheduler::ScheduleFn` in
+ `RuntimeScheduler.h` of `expo-modules-jsi`). Destroying it releases the task, also when the host drops the task
+ without running it, so work that waits for the task isn't left waiting. A copy adds a reference.
+
+ It is two pointers, so a `std::function` keeps it inline without an allocation.
+ */
+class ScheduledTask {
+public:
+  using TaskFn = void (*)(void *task, int action);
+
+  // The values of `expo::RuntimeScheduler::TaskAction` in `expo-modules-jsi`, part of the contract.
+  static constexpr int runAction = 0;
+  static constexpr int retainAction = 1;
+  static constexpr int releaseAction = 2;
+
+  ScheduledTask(void *task, TaskFn taskFn) noexcept : task_(task), taskFn_(taskFn) {}
+
+  ScheduledTask(const ScheduledTask &other) noexcept : task_(other.task_), taskFn_(other.taskFn_)
+  {
+    if (task_ != nullptr) {
+      taskFn_(task_, retainAction);
+    }
+  }
+
+  ScheduledTask(ScheduledTask &&other) noexcept : task_(other.task_), taskFn_(other.taskFn_)
+  {
+    other.task_ = nullptr;
+  }
+
+  ScheduledTask &operator=(const ScheduledTask &) = delete;
+  ScheduledTask &operator=(ScheduledTask &&) = delete;
+
+  ~ScheduledTask()
+  {
+    if (task_ != nullptr) {
+      taskFn_(task_, releaseAction);
+    }
+  }
+
+  /**
+   Runs the task. The host runs a task at most once.
+   */
+  void run() const
+  {
+    taskFn_(task_, runAction);
+  }
+
+private:
+  void *task_;
+  TaskFn taskFn_;
+};
+
+/**
  Creates an opaque handle for `dispatchOnReactScheduler` that references the given React
  runtime scheduler weakly. Returns `nullptr` when the scheduler is `nullptr` (e.g. no
  `RuntimeSchedulerBinding` was installed).
@@ -33,8 +87,10 @@ void *createReactSchedulerHandle(const std::shared_ptr<facebook::react::RuntimeS
  teardown (e.g. reload) while native code may still dispatch through a retained
  `JavaScriptRuntime`, so when the scheduler is gone (or the handle is `nullptr` because
  no scheduler existed at creation) the task is dropped instead of dereferencing freed
- memory. The signature matches `expo::RuntimeScheduler::ScheduleFn` declared in the
- xcframework's `RuntimeScheduler.h`.
+ memory. The signature matches `expo::RuntimeScheduler::ScheduleFn` declared in
+ `RuntimeScheduler.h` of `expo-modules-jsi`: it takes over one reference to `task`, and `taskFn`
+ runs (`0`), retains (`1`) and releases (`2`) the task. The task is released also when it
+ is dropped without running, so work that waits for it isn't left waiting.
 
  A narrow edge remains: when the lock races the React instance's final release, this
  thread becomes the scheduler's last owner and runs its destructor once `scheduleTask`
@@ -49,10 +105,10 @@ void *createReactSchedulerHandle(const std::shared_ptr<facebook::react::RuntimeS
  are hidden after link and unreachable via -undefined dynamic_lookup.
 
  Hosts that initialize their own runtime (e.g. ExpoReactNativeFactory, Expo Go)
- pass `&expo::dispatchOnReactScheduler` as the `dispatch` argument to
+ pass `&expo::dispatchOnReactScheduler` as the `dispatchTask` argument to
  `AppContext.setRuntime`, with the handle as the `scheduler` argument.
  */
-void dispatchOnReactScheduler(void *schedulerHandle, int priority, void (^callback)()) noexcept;
+void dispatchOnReactScheduler(void *schedulerHandle, int priority, void *task, ScheduledTask::TaskFn taskFn) noexcept;
 
 } // namespace expo
 

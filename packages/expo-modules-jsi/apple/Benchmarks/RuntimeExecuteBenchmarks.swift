@@ -171,7 +171,7 @@ private func withRunLoopThreadRuntime(_ body: (JavaScriptRuntime) async throws -
       JavaScriptRuntime(
         unsafePointer: runtimePointer,
         scheduler: jsThread.opaquePointer,
-        dispatch: unsafeBitCast(scheduleOnRunLoopThread, to: UnsafeRawPointer.self)
+        dispatchTask: unsafeBitCast(scheduleOnRunLoopThread, to: UnsafeRawPointer.self)
       )
     }
   }
@@ -278,15 +278,15 @@ private final class RunLoopThread: @unchecked Sendable {
   }
 }
 
-private let scheduleOnRunLoopThread:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { threadPointer, _, callback in
-    guard let threadPointer else {
-      return
-    }
-    Unmanaged<RunLoopThread>.fromOpaque(threadPointer).takeUnretainedValue().schedule(callback)
+private let scheduleOnRunLoopThread: HostDispatchTask = { threadPointer, _, task, taskFn in
+  let hostTask = HostTask(task, taskFn)
+  guard let threadPointer else {
+    return
   }
+  Unmanaged<RunLoopThread>.fromOpaque(threadPointer).takeUnretainedValue().schedule {
+    hostTask.run()
+  }
+}
 
 /// Runs `body` on a new high-priority thread, which has no run loop sources, and returns its result.
 private func onCallerThread<R: Sendable>(_ body: @escaping @Sendable () throws -> R) async throws -> R {

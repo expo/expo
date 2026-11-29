@@ -91,7 +91,7 @@ final class TestRuntimeScheduler: @unchecked Sendable {
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
           scheduler: self.opaquePointer,
-          dispatch: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
         )
       }
     }
@@ -193,23 +193,49 @@ final class UncheckedSendable<Value: ~Copyable>: @unchecked Sendable {
   }
 }
 
-let scheduleOnTestRuntime:
+/// The `dispatchTask` function that a runtime gets: it hands the host a task and the function that runs,
+/// retains and releases it (see `RuntimeScheduler.h`).
+typealias HostDispatchTask =
   @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { schedulerPointer, _, callback in
-    guard let schedulerPointer else {
-      return
-    }
-    let state = Unmanaged<TestRuntimeScheduler.State>.fromOpaque(schedulerPointer).takeUnretainedValue()
-    state.schedule(callback)
+    UnsafeMutableRawPointer?, Int32, UnsafeMutableRawPointer, @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+  ) -> Void
+
+/// A task that a runtime handed to a test host. It releases the task when it is dropped, also when it
+/// never ran, as React Native's host does.
+final class HostTask: @unchecked Sendable {
+  private let task: UnsafeMutableRawPointer
+  private let taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+
+  init(_ task: UnsafeMutableRawPointer, _ taskFn: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
+    self.task = task
+    self.taskFn = taskFn
   }
+
+  func run() {
+    taskFn(task, 0)
+  }
+
+  deinit {
+    taskFn(task, 2)
+  }
+}
+
+let scheduleOnTestRuntime: HostDispatchTask = { schedulerPointer, _, task, taskFn in
+  let hostTask = HostTask(task, taskFn)
+  guard let schedulerPointer else {
+    return
+  }
+  let state = Unmanaged<TestRuntimeScheduler.State>.fromOpaque(schedulerPointer).takeUnretainedValue()
+  state.schedule {
+    hostTask.run()
+  }
+}
 
 /// A host dispatch function that drops every task without running it, like React Native's host after
 /// the React instance destroyed its scheduler.
-let dropOnTestRuntime:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { _, _, _ in }
+let dropOnTestRuntime: HostDispatchTask = { _, _, task, taskFn in
+  taskFn(task, 2)
+}
 
 /// A runtime on a ``TestRuntimeScheduler``'s thread that a test releases at a chosen point, to check
 /// what happens to work that was queued while the runtime was alive and runs after it is gone.
@@ -220,10 +246,7 @@ final class ReleasableTestRuntime: @unchecked Sendable {
 
   /// - `dispatch`: the host dispatch function the runtime gets. Pass ``dropOnTestRuntime`` to check what
   ///   happens when the host drops tasks.
-  init(
-    dispatch: @convention(c) (UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void) -> Void =
-      scheduleOnTestRuntime
-  ) async {
+  init(dispatch: HostDispatchTask = scheduleOnTestRuntime) async {
     let runtimes = await scheduler.run { [scheduler] in
       let owningRuntime = JavaScriptRuntime()
       scheduler.drainMicrotasksAfterEachOperation(of: owningRuntime)
@@ -231,7 +254,7 @@ final class ReleasableTestRuntime: @unchecked Sendable {
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
           scheduler: scheduler.opaquePointer,
-          dispatch: unsafeBitCast(dispatch, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(dispatch, to: UnsafeRawPointer.self)
         )
       }
       return UncheckedSendable(value: (owningRuntime, runtime))
@@ -315,15 +338,13 @@ let testHostSchedulerLock = TestHostSchedulerLock()
 
 /// A host dispatch function like ``scheduleOnTestRuntime`` that drops, and counts, the tasks that the
 /// thread holding ``testHostSchedulerLock`` dispatches, where React Native's scheduler would deadlock.
-let scheduleOnTestRuntimeUnlessHostLocked:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { schedulerPointer, priority, callback in
-    if testHostSchedulerLock.blocksDispatch() {
-      return
-    }
-    scheduleOnTestRuntime(schedulerPointer, priority, callback)
+let scheduleOnTestRuntimeUnlessHostLocked: HostDispatchTask = { schedulerPointer, priority, task, taskFn in
+  if testHostSchedulerLock.blocksDispatch() {
+    taskFn(task, 2)
+    return
   }
+  scheduleOnTestRuntime(schedulerPointer, priority, task, taskFn)
+}
 
 /// Counts the tasks that a runtime dispatches through ``scheduleOnTestRuntimeCounting``.
 final class TestDispatchCounter: @unchecked Sendable {
@@ -343,10 +364,7 @@ let testDispatchCounter = TestDispatchCounter()
 
 /// A host dispatch function like ``scheduleOnTestRuntime`` that counts each task in
 /// ``testDispatchCounter``.
-let scheduleOnTestRuntimeCounting:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { schedulerPointer, priority, callback in
-    testDispatchCounter.increment()
-    scheduleOnTestRuntime(schedulerPointer, priority, callback)
-  }
+let scheduleOnTestRuntimeCounting: HostDispatchTask = { schedulerPointer, priority, task, taskFn in
+  testDispatchCounter.increment()
+  scheduleOnTestRuntime(schedulerPointer, priority, task, taskFn)
+}
