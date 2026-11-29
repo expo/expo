@@ -94,8 +94,8 @@ internal func makeJavaScriptUint8Array(
       return JavaScriptValue(runtimeHandle, expo.createNativeSmallUint8Array(jsiRuntime, data.count, &memory))
     }
   } else {
-    uint8Array = try runtime.withCached(
-      JavaScriptRuntime.CacheKeys.uint8ArrayConstructor,
+    uint8Array = try runtime.withCachedFunction(
+      .uint8Array,
       { try runtime.global().getPropertyAsFunction("Uint8Array") },
       { (constructor: borrowing JavaScriptFunction) in
         return try capturingCppErrors {
@@ -126,8 +126,8 @@ internal func makeJavaScriptUint8Array(
   over arrayBuffer: borrowing JavaScriptArrayBuffer,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> JavaScriptValue {
-  return try runtime.withCached(
-    JavaScriptRuntime.CacheKeys.uint8ArrayConstructor,
+  return try runtime.withCachedFunction(
+    .uint8Array,
     { try runtime.global().getPropertyAsFunction("Uint8Array") },
     { (constructor: borrowing JavaScriptFunction) in
       return try constructor.callAsConstructor(argument: arrayBuffer.asValue())

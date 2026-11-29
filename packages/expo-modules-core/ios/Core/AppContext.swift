@@ -816,7 +816,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// the main runtime. Not paired yet.
   @JavaScriptActor
   private func newSharedObjectInstance(of nativeType: SharedObject.Type, in runtime: JavaScriptRuntime) throws -> JavaScriptObject {
-    let prototypes = runtime.cached(sharedObjectPrototypesCacheKey, SharedObjectPrototypes.init)
+    let prototypes = runtime.coreRuntimeCache.sharedObjectPrototypes
     let typeId = ObjectIdentifier(nativeType)
 
     if let instance = prototypes.instancePrototypes[typeId]?.withUnwrappedValue({ (prototype: borrowing JavaScriptObject) in
@@ -944,13 +944,22 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// witness that has the runtime but not the context.
   @JavaScriptActor
   public static func from(runtime: borrowing JavaScriptRuntime) -> AppContext? {
-    // Recovery may happen on every conversion, so look the core object up through a cached
-    // prop name id to avoid re-interning the "expo" string into JSI on each call.
+    // Recovery may happen on every conversion, so the native state is cached in the runtime. `global.expo` is not
+    // writable or configurable and gets its native state once, so the state found once stays valid. A miss is not
+    // cached, so a runtime that gets `global.expo` later still finds it.
+    let cache = runtime.coreRuntimeCache
+    if let nativeState = cache.appContextState {
+      return nativeState.appContext
+    }
     let coreObjectPropName = JavaScriptPropNameID.cached(runtime, globalCoreObjectPropertyName)
-    guard let coreObject = try? runtime.global().getPropertyAsObject(coreObjectPropName) else {
+    guard
+      let coreObject = try? runtime.global().getPropertyAsObject(coreObjectPropName),
+      let nativeState = coreObject.getNativeState(as: NativeState.self)
+    else {
       return nil
     }
-    return coreObject.getNativeState(as: NativeState.self)?.appContext
+    cache.appContextState = nativeState
+    return nativeState.appContext
   }
 
   /// Native state attached to the `global.expo` object that holds a strong reference to the
@@ -1173,14 +1182,12 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 @JavaScriptActor
 /// The prototypes of shared object classes in a runtime other than the main runtime, by native class. Prototypes
 /// are kept behind `JavaScriptRef` because `JavaScriptObject` is ~Copyable and cannot be a Dictionary value.
-private final class SharedObjectPrototypes {
+internal final class SharedObjectPrototypes {
   /// The prototype for an instance of each native class, which can be the prototype of a superclass.
   var instancePrototypes: [ObjectIdentifier: JavaScriptObject.Ref] = [:]
   /// The prototype of the JS class of each native class.
   var classPrototypes: [ObjectIdentifier: JavaScriptObject.Ref] = [:]
 }
-
-private let sharedObjectPrototypesCacheKey = JavaScriptRuntime.Cache.Key<SharedObjectPrototypes>()
 
 // MARK: - Public exceptions
 

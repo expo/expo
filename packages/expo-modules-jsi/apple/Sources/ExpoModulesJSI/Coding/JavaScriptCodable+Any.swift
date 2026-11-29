@@ -274,34 +274,28 @@ extension JavaScriptValue {
     let keys = object.getPropertyNames()
     if keys.isEmpty {
       // A `Date`, `Set`, `Map`, `WeakMap`, `WeakSet` or `DataView` has no enumerable properties, so only
-      // an object without any can be one. This keeps the global lookup and `instanceof` walk of `is(_:)`
-      // off objects that have properties.
-      let value = object.asValue()
-      if value.is("Date") {
-        return try Date.decode(value, in: runtime)
+      // an object without any can be one. This keeps the `instanceof` walks off objects that have properties.
+      if isDate(object, in: runtime) {
+        return try Date.decode(object.asValue(), in: runtime)
       }
-      if value.is("Set") {
+      if isInstance(object, of: .set, named: "Set", in: runtime) {
         // A `Set` has no native free-form counterpart (a Swift `Set` needs hashable elements), so it
         // decodes as an array of its elements, in insertion order.
-        let elements = try runtime.global()
-          .getPropertyAsObject("Array")
-          .getPropertyAsFunction("from")
-          .call(argument: value)
+        let elements = try arrayFrom(object, in: runtime)
         return try freeFormElements(of: elements.asArray(), depth: depth, in: runtime)
       }
-      if value.is("Map") {
+      if isInstance(object, of: .map, named: "Map", in: runtime) {
         // A `Map` keeps its entries outside its properties, so it's read through its `[key, value]`
         // pairs. Only string keys have a dictionary counterpart; any other key throws.
-        let entries = try runtime.global()
-          .getPropertyAsObject("Array")
-          .getPropertyAsFunction("from")
-          .call(argument: value)
+        let entries = try arrayFrom(object, in: runtime)
         return try freeFormMapEntries(of: entries.asArray(), depth: depth, in: runtime)
       }
-      if value.is("WeakMap") || value.is("WeakSet") {
+      if isInstance(object, of: .weakMap, named: "WeakMap", in: runtime)
+        || isInstance(object, of: .weakSet, named: "WeakSet", in: runtime)
+      {
         throw TypeError(type: Any.self, reason: weakCollectionReason)
       }
-      if value.is("DataView") {
+      if isInstance(object, of: .dataView, named: "DataView", in: runtime) {
         throw TypeError(type: Any.self, reason: binaryDataReason)
       }
     }
@@ -403,6 +397,49 @@ extension JavaScriptValue {
       }
     }
     return result
+  }
+
+  /// Whether `object` is a JS `Date`. A runtime without the `Date` global has no dates.
+  @JavaScriptActor
+  private static func isDate(_ object: borrowing JavaScriptObject, in runtime: borrowing JavaScriptRuntime) -> Bool {
+    guard let functions = try? dateFunctions(in: runtime) else {
+      return false
+    }
+    return object.instanceOf(functions.constructor)
+  }
+
+  /// Whether `object` is an instance of the global constructor `name`, which the runtime caches as `function`.
+  /// As with `is(_:)`, a missing global gives `false`.
+  @JavaScriptActor
+  private static func isInstance(
+    _ object: borrowing JavaScriptObject,
+    of function: JavaScriptRuntime.CommonValues.Function,
+    named name: String,
+    in runtime: borrowing JavaScriptRuntime
+  ) -> Bool {
+    let isInstance = try? runtime.withCachedFunction(
+      function,
+      { try runtime.global().getPropertyAsFunction(name) },
+      { (constructor: borrowing JavaScriptFunction) in
+        return object.instanceOf(constructor)
+      }
+    )
+    return isInstance ?? false
+  }
+
+  /// Copies the elements of an iterable object, such as a `Set` or a `Map`, into a JS array with `Array.from`.
+  @JavaScriptActor
+  private static func arrayFrom(
+    _ object: borrowing JavaScriptObject,
+    in runtime: borrowing JavaScriptRuntime
+  ) throws -> JavaScriptValue {
+    return try runtime.withCachedFunction(
+      .arrayFrom,
+      { try runtime.global().getPropertyAsObject("Array").getPropertyAsFunction("from") },
+      { (arrayFrom: borrowing JavaScriptFunction) in
+        return try arrayFrom.call(argument: object.asValue())
+      }
+    )
   }
 
   /// Throws for a typed array or `ArrayBuffer`, whose bytes would otherwise decode as a dictionary

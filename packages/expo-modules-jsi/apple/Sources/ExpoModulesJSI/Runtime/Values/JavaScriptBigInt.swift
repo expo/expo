@@ -144,8 +144,8 @@ public struct JavaScriptBigInt: JavaScriptType, Sendable, ~Copyable {
   public init(_ runtime: borrowing JavaScriptRuntime, string: String) throws {
     self.runtimeHandle = runtime.handle
     // The global `BigInt` function is looked up once per runtime and cached.
-    self.pointee = try runtime.withCached(
-      JavaScriptRuntime.CacheKeys.bigInt,
+    self.pointee = try runtime.withCachedFunction(
+      .bigInt,
       { try runtime.global().getPropertyAsFunction("BigInt") },
       { (bigIntFunction: borrowing JavaScriptFunction) in
         // A single borrowed argument is passed without allocating an arguments buffer.

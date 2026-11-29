@@ -157,9 +157,7 @@ public final class ModuleHolder {
   /// the `@ExpoModule` macro binds. It is built in that runtime and cached by it.
   @JavaScriptActor
   func getJavaScriptValue(inAttachedRuntime runtime: JavaScriptRuntime) -> JavaScriptValue? {
-    let moduleObjects = runtime.cached(moduleObjectsCacheKey) {
-      return ModuleObjects()
-    }
+    let moduleObjects = runtime.coreRuntimeCache.moduleObjects
     // The registry can replace the module under the same name, so the cached object is only used for this holder.
     if let entry = moduleObjects.objects[name], entry.holderId == holderId {
       return entry.object.withUnwrappedValue { $0.asValue() }
@@ -388,7 +386,7 @@ internal final class ModuleEventEmitterNativeState: EventEmitterNativeState, @un
 }
 
 /// The module objects that a runtime other than the main runtime caches, by module name.
-private final class ModuleObjects {
+internal final class ModuleObjects {
   struct Entry {
     /// The ID of the holder that the object was built for.
     let holderId: UInt64
@@ -398,5 +396,3 @@ private final class ModuleObjects {
 
   var objects: [String: Entry] = [:]
 }
-
-private let moduleObjectsCacheKey = JavaScriptRuntime.Cache.Key<ModuleObjects>()

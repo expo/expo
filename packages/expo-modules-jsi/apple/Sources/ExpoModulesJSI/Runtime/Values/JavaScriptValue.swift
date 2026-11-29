@@ -246,7 +246,7 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     guard let runtime else {
       FatalError.runtimeLost()
     }
-    let then = getObject().getProperty(.cached(runtime, "then"))
+    let then = getObject().getProperty(runtime.commonValues.thenPropName)
     return then.isObject() && then.isFunction()
   }
 

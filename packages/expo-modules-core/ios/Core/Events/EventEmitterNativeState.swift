@@ -119,14 +119,16 @@ internal final class EventEmitterPropNames {
     constructor = JavaScriptPropNameID(runtime, string: "constructor")
   }
 
-  private static let cacheKey = JavaScriptRuntime.Cache.Key<EventEmitterPropNames>()
-
   /// Returns the names of the runtime, and makes them on the first call.
   @JavaScriptActor
   static func of(_ runtime: JavaScriptRuntime) -> EventEmitterPropNames {
-    return runtime.cached(cacheKey) {
-      return EventEmitterPropNames(runtime)
+    let cache = runtime.coreRuntimeCache
+    if let names = cache.eventEmitterPropNames {
+      return names
     }
+    let names = EventEmitterPropNames(runtime)
+    cache.eventEmitterPropNames = names
+    return names
   }
 }
 

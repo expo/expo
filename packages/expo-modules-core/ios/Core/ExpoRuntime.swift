@@ -26,8 +26,13 @@ public class ExpoRuntime: JavaScriptRuntime, @unchecked Sendable {
   /// The prototypes of both classes are looked up once per runtime and cached.
   @JavaScriptActor
   internal func createBaseSharedObject(isSharedRef: Bool) throws -> JavaScriptObject {
-    let prototypes = try cached(baseSharedObjectPrototypesKey) {
-      return try BaseSharedObjectPrototypes(in: self)
+    let cache = coreRuntimeCache
+    let prototypes: BaseSharedObjectPrototypes
+    if let cachedPrototypes = cache.baseSharedObjectPrototypes {
+      prototypes = cachedPrototypes
+    } else {
+      prototypes = try BaseSharedObjectPrototypes(in: self)
+      cache.baseSharedObjectPrototypes = prototypes
     }
     if isSharedRef {
       return createObject(prototype: prototypes.sharedRef)
@@ -57,7 +62,7 @@ public class ExpoRuntime: JavaScriptRuntime, @unchecked Sendable {
 }
 
 /// The prototypes of the base `SharedObject` and `SharedRef` classes.
-private final class BaseSharedObjectPrototypes {
+internal final class BaseSharedObjectPrototypes {
   let sharedObject: JavaScriptObject
   let sharedRef: JavaScriptObject
 
@@ -67,6 +72,3 @@ private final class BaseSharedObjectPrototypes {
     sharedRef = try runtime.getSharedRefClass().asObject().getPropertyAsObject("prototype")
   }
 }
-
-/// Key of the base shared object prototypes in each runtime's cache.
-private let baseSharedObjectPrototypesKey = JavaScriptRuntime.Cache.Key<BaseSharedObjectPrototypes>()
