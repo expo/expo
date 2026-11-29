@@ -65,9 +65,9 @@ extension JSIBenchmarks {
     try await hostScheduledBenchmarkCase { runtime in
       let value = try runtime.eval("(function () {})")
       try benchmark("host scheduler: JavaScriptCallback decode and drop", runtime: runtime) { iterations in
-        try value.withUnownedValue(in: runtime) { unownedValue in
+        try value.withBorrowedValue(in: runtime) { borrowedValue in
           for _ in 0..<iterations {
-            _ = try JavaScriptCallback.decode(unownedValue, in: runtime)
+            _ = try JavaScriptCallback.decode(borrowedValue, in: runtime)
           }
         }
       }

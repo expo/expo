@@ -131,32 +131,32 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     }
   }
 
-  /// Calls `body` with a `JavaScriptUnownedValue` that borrows this value's `jsi::Value`, without
-  /// copying it. The unowned value is valid only for the duration of the closure and must not be
+  /// Calls `body` with a `JavaScriptBorrowedValue` that borrows this value's `jsi::Value`, without
+  /// copying it. The borrowed value is valid only for the duration of the closure and must not be
   /// stored or escaped.
   ///
   /// `runtime` must be the runtime the value belongs to. It is passed in because a runtime-free value
   /// (undefined, null, a boolean or a number) doesn't hold one.
   ///
-  /// Inlinable, so the closure and `R` specialize in the caller; only `borrowUnownedValue(in:)` is a
+  /// Inlinable, so the closure and `R` specialize in the caller; only `makeBorrowedValue(in:)` is a
   /// call into this module.
   @inlinable
-  public func withUnownedValue<R: ~Copyable>(
+  public func withBorrowedValue<R: ~Copyable>(
     in runtime: borrowing JavaScriptRuntime,
-    _ body: (borrowing JavaScriptUnownedValue) throws -> R
+    _ body: (borrowing JavaScriptBorrowedValue) throws -> R
   ) rethrows -> R {
-    let unownedValue = borrowUnownedValue(in: runtime)
-    // The unowned value points into `self`, so `self` must outlive `body`.
+    let borrowedValue = makeBorrowedValue(in: runtime)
+    // The borrowed value points into `self`, so `self` must outlive `body`.
     defer { withExtendedLifetime(self) {} }
-    return try body(unownedValue)
+    return try body(borrowedValue)
   }
 
-  /// A `JavaScriptUnownedValue` pointing at the stored `jsi::Value`. It stays valid while `self` is
+  /// A `JavaScriptBorrowedValue` pointing at the stored `jsi::Value`. It stays valid while `self` is
   /// alive: the value is a stored property of this instance, so its address doesn't change, and
   /// `withUnsafeBytes(of:)` yields that address because a `jsi::Value` can't be copied. Not inlinable,
-  /// since it touches the JSI types; `withUnownedValue(in:_:)` is the only caller.
+  /// since it touches the JSI types; `withBorrowedValue(in:_:)` is the only caller.
   @usableFromInline
-  internal func borrowUnownedValue(in runtime: borrowing JavaScriptRuntime) -> JavaScriptUnownedValue {
+  internal func makeBorrowedValue(in runtime: borrowing JavaScriptRuntime) -> JavaScriptBorrowedValue {
     let pointer = withUnsafeBytes(of: pointee) { bytes in
       // `withUnsafeBytes(of:)` rather than `withUnsafePointer(to:)`, for the same SIL optimizer crash
       // `withUnsafePointee(_:)` avoids.
@@ -167,7 +167,7 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
       }
       return baseAddress.assumingMemoryBound(to: facebook.jsi.Value.self)
     }
-    return JavaScriptUnownedValue(runtime.pointee, pointer)
+    return JavaScriptBorrowedValue(runtime.pointee, pointer)
   }
 
   // MARK: - Type checks

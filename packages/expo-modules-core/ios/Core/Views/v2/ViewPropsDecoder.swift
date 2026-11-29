@@ -80,7 +80,7 @@ public final class ViewPropsDecoder<Props: AnyViewProps>: @unchecked Sendable {
       var props = startProps
       var changedProps = Props.PropSet()
 
-      let object = JavaScriptUnownedValue(runtime, unsafeValuePointer: propsPointer).getObject(in: runtime)
+      let object = JavaScriptBorrowedValue(runtime, unsafeValuePointer: propsPointer).getObject(in: runtime)
       object.forEachProperty { key, value in
         guard let name = Props.PropName(rawValue: key) else {
           return
@@ -129,7 +129,7 @@ public final class ViewPropsDecoder<Props: AnyViewProps>: @unchecked Sendable {
 
       for i in 0..<count {
         let name = propNames[indexes[i]]
-        let value = JavaScriptUnownedValue(runtime, unsafeValuePointer: valuePointers[i])
+        let value = JavaScriptBorrowedValue(runtime, unsafeValuePointer: valuePointers[i])
         do {
           try props._decode(name, from: value, in: runtime)
           changedProps.insert(Props.propSet(for: name))

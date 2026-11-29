@@ -3,7 +3,7 @@ import Testing
 
 @Suite
 @JavaScriptActor
-struct JavaScriptUnownedValueTests {
+struct JavaScriptBorrowedValueTests {
   let runtime = JavaScriptRuntime()
 
   @Test
@@ -12,16 +12,16 @@ struct JavaScriptUnownedValueTests {
 
     // The view is `~Copyable`, so compare accessor results against literals rather than passing the
     // view into `#expect` — the macro captures its operand and would otherwise require `Copyable`.
-    let number = buffer.unownedValue(at: 0)
+    let number = buffer.borrowedValue(at: 0)
     #expect(number.isNumber() == true)
     #expect(number.getInt() == 42)
     #expect(number.getDouble() == 42)
 
-    let string = buffer.unownedValue(at: 1)
+    let string = buffer.borrowedValue(at: 1)
     #expect(string.isString() == true)
     #expect(string.getString() == "hello")
 
-    let bool = buffer.unownedValue(at: 2)
+    let bool = buffer.borrowedValue(at: 2)
     #expect(bool.isBool() == true)
     #expect(bool.getBool() == true)
   }
@@ -29,8 +29,8 @@ struct JavaScriptUnownedValueTests {
   @Test
   func `withUnsafePointee lends the address of the borrowed value`() {
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: 42, "hello")
-    let string = buffer.unownedValue(at: 1).withUnsafePointee { pointer in
-      return JavaScriptUnownedValue(runtime, unsafeValuePointer: pointer).getString()
+    let string = buffer.borrowedValue(at: 1).withUnsafePointee { pointer in
+      return JavaScriptBorrowedValue(runtime, unsafeValuePointer: pointer).getString()
     }
     #expect(string == "hello")
   }
@@ -39,9 +39,9 @@ struct JavaScriptUnownedValueTests {
   func `getString preserves non-ASCII, empty and long strings`() {
     let long = String(repeating: "ą", count: 2000)
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: "żółć 世界 🎉", "", long)
-    #expect(buffer.unownedValue(at: 0).getString() == "żółć 世界 🎉")
-    #expect(buffer.unownedValue(at: 1).getString() == "")
-    #expect(buffer.unownedValue(at: 2).getString() == long)
+    #expect(buffer.borrowedValue(at: 0).getString() == "żółć 世界 🎉")
+    #expect(buffer.borrowedValue(at: 1).getString() == "")
+    #expect(buffer.borrowedValue(at: 2).getString() == long)
   }
 
   @Test
@@ -51,11 +51,11 @@ struct JavaScriptUnownedValueTests {
       with: try runtime.eval("'żółć ' + 'hello'.repeat(2)").ref()
     )
     for _ in 0..<1000 {
-      #expect(buffer.unownedValue(at: 0).getString() == "żółć hellohello")
+      #expect(buffer.borrowedValue(at: 0).getString() == "żółć hellohello")
     }
     runtime.collectGarbage()
-    #expect(buffer.unownedValue(at: 0).isString() == true)
-    #expect(buffer.unownedValue(at: 0).getString() == "żółć hellohello")
+    #expect(buffer.borrowedValue(at: 0).isString() == true)
+    #expect(buffer.borrowedValue(at: 0).getString() == "żółć hellohello")
   }
 
   @Test
@@ -66,11 +66,11 @@ struct JavaScriptUnownedValueTests {
       JavaScriptValue.undefined().ref()
     )
 
-    let null = buffer.unownedValue(at: 0)
+    let null = buffer.borrowedValue(at: 0)
     #expect(null.isNull() == true)
     #expect(null.isUndefined() == false)
 
-    let undefined = buffer.unownedValue(at: 1)
+    let undefined = buffer.borrowedValue(at: 1)
     #expect(undefined.isUndefined() == true)
     #expect(undefined.isNull() == false)
   }
@@ -79,25 +79,25 @@ struct JavaScriptUnownedValueTests {
   func `throwing accessors validate the type`() throws {
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: 42, "hello")
 
-    #expect(try buffer.unownedValue(at: 0).asInt() == 42)
-    #expect(try buffer.unownedValue(at: 0).asDouble() == 42)
-    #expect(try buffer.unownedValue(at: 1).asString() == "hello")
+    #expect(try buffer.borrowedValue(at: 0).asInt() == 42)
+    #expect(try buffer.borrowedValue(at: 0).asDouble() == 42)
+    #expect(try buffer.borrowedValue(at: 1).asString() == "hello")
 
     #expect(throws: JavaScriptValue.TypeError.self) {
-      try buffer.unownedValue(at: 0).asString()
+      try buffer.borrowedValue(at: 0).asString()
     }
     #expect(throws: JavaScriptValue.TypeError.self) {
-      try buffer.unownedValue(at: 1).asInt()
+      try buffer.borrowedValue(at: 1).asInt()
     }
     #expect(throws: JavaScriptValue.TypeError.self) {
-      try buffer.unownedValue(at: 1).asBool()
+      try buffer.borrowedValue(at: 1).asBool()
     }
   }
 
   @Test
   func `copied materializes an owning value`() throws {
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: "owned")
-    let owning = buffer.unownedValue(at: 0).copied(in: runtime)
+    let owning = buffer.borrowedValue(at: 0).copied(in: runtime)
 
     #expect(try owning.asString() == "owned")
   }
@@ -107,7 +107,7 @@ struct JavaScriptUnownedValueTests {
     let object = runtime.createObject()
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: object.asValue().ref())
 
-    let view = buffer.unownedValue(at: 0)
+    let view = buffer.borrowedValue(at: 0)
     #expect(view.isObject() == true)
     #expect(view.isNumber() == false)
   }
@@ -120,10 +120,10 @@ struct JavaScriptUnownedValueTests {
       try runtime.eval("({ length: 2 })").ref()
     )
 
-    #expect(try buffer.unownedValue(at: 0).asArray(in: runtime).length == 2)
-    #expect(try buffer.unownedValue(at: 1).asObject(in: runtime).getProperty("length").getInt() == 2)
+    #expect(try buffer.borrowedValue(at: 0).asArray(in: runtime).length == 2)
+    #expect(try buffer.borrowedValue(at: 1).asObject(in: runtime).getProperty("length").getInt() == 2)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try buffer.unownedValue(at: 1).asArray(in: runtime)
+      _ = try buffer.borrowedValue(at: 1).asArray(in: runtime)
     }
   }
 
@@ -137,19 +137,19 @@ struct JavaScriptUnownedValueTests {
       try runtime.eval("({})").ref(),
       7
     )
-    #expect(buffer.unownedValue(at: 0).isFunction() == true)
-    #expect(buffer.unownedValue(at: 1).isTypedArray() == true)
-    #expect(buffer.unownedValue(at: 2).isArrayBuffer() == true)
+    #expect(buffer.borrowedValue(at: 0).isFunction() == true)
+    #expect(buffer.borrowedValue(at: 1).isTypedArray() == true)
+    #expect(buffer.borrowedValue(at: 2).isArrayBuffer() == true)
 
-    #expect(buffer.unownedValue(at: 0).isTypedArray() == false)
-    #expect(buffer.unownedValue(at: 1).isArrayBuffer() == false)
-    #expect(buffer.unownedValue(at: 2).isFunction() == false)
-    #expect(buffer.unownedValue(at: 3).isFunction() == false)
-    #expect(buffer.unownedValue(at: 3).isTypedArray() == false)
-    #expect(buffer.unownedValue(at: 3).isArrayBuffer() == false)
-    #expect(buffer.unownedValue(at: 4).isFunction() == false)
-    #expect(buffer.unownedValue(at: 4).isTypedArray() == false)
-    #expect(buffer.unownedValue(at: 4).isArrayBuffer() == false)
+    #expect(buffer.borrowedValue(at: 0).isTypedArray() == false)
+    #expect(buffer.borrowedValue(at: 1).isArrayBuffer() == false)
+    #expect(buffer.borrowedValue(at: 2).isFunction() == false)
+    #expect(buffer.borrowedValue(at: 3).isFunction() == false)
+    #expect(buffer.borrowedValue(at: 3).isTypedArray() == false)
+    #expect(buffer.borrowedValue(at: 3).isArrayBuffer() == false)
+    #expect(buffer.borrowedValue(at: 4).isFunction() == false)
+    #expect(buffer.borrowedValue(at: 4).isTypedArray() == false)
+    #expect(buffer.borrowedValue(at: 4).isArrayBuffer() == false)
   }
 
   @Test
@@ -159,19 +159,19 @@ struct JavaScriptUnownedValueTests {
       with: try runtime.eval("new Int16Array([1, 2, 3])").ref(),
       try runtime.eval("new ArrayBuffer(8)").ref()
     )
-    let typedArray = buffer.unownedValue(at: 0).getTypedArray(in: runtime)
+    let typedArray = buffer.borrowedValue(at: 0).getTypedArray(in: runtime)
     #expect(typedArray.kind == .Int16Array)
     #expect(typedArray.length == 3)
     #expect(typedArray.byteLength == 6)
 
-    let arrayBuffer = buffer.unownedValue(at: 1).getArrayBuffer(in: runtime)
+    let arrayBuffer = buffer.borrowedValue(at: 1).getArrayBuffer(in: runtime)
     #expect(arrayBuffer.size == 8)
   }
 
   @Test
   func `getBigInt reads the borrowed BigInt`() throws {
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("-9007199254740993n").ref())
-    #expect(try buffer.unownedValue(at: 0).getBigInt(in: runtime).asInt64() == -9_007_199_254_740_993)
+    #expect(try buffer.borrowedValue(at: 0).getBigInt(in: runtime).asInt64() == -9_007_199_254_740_993)
   }
 
   @Test
@@ -181,7 +181,7 @@ struct JavaScriptUnownedValueTests {
       let value = try runtime.eval(source)
       let expected = value.kind
       let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: value.ref())
-      #expect(buffer.unownedValue(at: 0).kind == expected, "kind of \(source)")
+      #expect(buffer.borrowedValue(at: 0).kind == expected, "kind of \(source)")
     }
   }
 
@@ -189,7 +189,7 @@ struct JavaScriptUnownedValueTests {
   func `borrows a value from a raw pointer`() throws {
     let value = try runtime.eval("({ name: 'expo' })")
     let name = value.withUnsafePointee { pointer in
-      JavaScriptUnownedValue(runtime, unsafeValuePointer: pointer).getObject(in: runtime).getProperty("name")
+      JavaScriptBorrowedValue(runtime, unsafeValuePointer: pointer).getObject(in: runtime).getProperty("name")
         .getString()
     }
     #expect(name == "expo")
@@ -202,11 +202,11 @@ struct JavaScriptUnownedValueTests {
     let name = try runtime.eval("'ping'")
     let otherName = try runtime.eval("'pong'")
 
-    let isEqualToName = buffer.unownedValue(at: 0).isEqual(to: name)
-    let isEqualToOtherName = buffer.unownedValue(at: 0).isEqual(to: otherName)
+    let isEqualToName = buffer.borrowedValue(at: 0).isEqual(to: name)
+    let isEqualToOtherName = buffer.borrowedValue(at: 0).isEqual(to: otherName)
     #expect(isEqualToName == true)
     #expect(isEqualToOtherName == false)
-    #expect(buffer.unownedValue(at: 0).getString() == "ping")
+    #expect(buffer.borrowedValue(at: 0).getString() == "ping")
   }
 
   @Test
@@ -221,13 +221,13 @@ struct JavaScriptUnownedValueTests {
       JavaScriptValue.undefined().ref()
     )
 
-    let numbers = buffer.unownedValue(at: 0).isEqual(to: .number(42))
-    let nans = buffer.unownedValue(at: 1).isEqual(to: try runtime.eval("NaN"))
-    let zeros = buffer.unownedValue(at: 2).isEqual(to: .number(0))
-    let stringAndNumber = buffer.unownedValue(at: 3).isEqual(to: .number(42))
-    let nulls = buffer.unownedValue(at: 4).isEqual(to: .null())
-    let nullAndUndefined = buffer.unownedValue(at: 4).isEqual(to: .undefined())
-    let undefineds = buffer.unownedValue(at: 5).isEqual(to: .undefined())
+    let numbers = buffer.borrowedValue(at: 0).isEqual(to: .number(42))
+    let nans = buffer.borrowedValue(at: 1).isEqual(to: try runtime.eval("NaN"))
+    let zeros = buffer.borrowedValue(at: 2).isEqual(to: .number(0))
+    let stringAndNumber = buffer.borrowedValue(at: 3).isEqual(to: .number(42))
+    let nulls = buffer.borrowedValue(at: 4).isEqual(to: .null())
+    let nullAndUndefined = buffer.borrowedValue(at: 4).isEqual(to: .undefined())
+    let undefineds = buffer.borrowedValue(at: 5).isEqual(to: .undefined())
     #expect(numbers == true)
     #expect(nans == false)
     #expect(zeros == true)
@@ -246,8 +246,8 @@ struct JavaScriptUnownedValueTests {
       try runtime.eval("({ a: 1 })").ref()
     )
 
-    let sameObject = buffer.unownedValue(at: 0).isEqual(to: object)
-    let equalObject = buffer.unownedValue(at: 1).isEqual(to: object)
+    let sameObject = buffer.borrowedValue(at: 0).isEqual(to: object)
+    let equalObject = buffer.borrowedValue(at: 1).isEqual(to: object)
     #expect(sameObject == true)
     #expect(equalObject == false)
   }

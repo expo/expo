@@ -23,7 +23,7 @@ extension SharedObject {
 
     let release = runtime.createFunction("release") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         _: consuming JavaScriptValuesBuffer,
         _: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -43,7 +43,7 @@ extension SharedObject {
     // This property should be deprecated, but it's still used when passing as a view prop.
     let getObjectId = runtime.createFunction("get") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         _: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime

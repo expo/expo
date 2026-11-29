@@ -44,7 +44,7 @@ public final class JavaScriptCallback: Sendable {
 
   /// Wraps the function in `value`. Throws when the value isn't a function.
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptCallback
   {
     let function = value.copied(in: runtime)
@@ -57,7 +57,7 @@ public final class JavaScriptCallback: Sendable {
   /// Wraps the function in `value`, or returns `nil` when the value is `undefined` or `null`.
   @JavaScriptActor
   public static func decodeIfPresent(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> JavaScriptCallback? {
     if value.isUndefined() || value.isNull() {
@@ -268,7 +268,7 @@ public final class JavaScriptCallback: Sendable {
     _ values: Values,
     argumentCount: Int,
     decoding decode:
-      @escaping @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> R,
+      @escaping @JavaScriptActor (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> R,
     emplacing:
       @escaping @JavaScriptActor (Values, borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime)
       throws -> Void

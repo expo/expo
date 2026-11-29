@@ -18,7 +18,7 @@ struct JavaScriptDecodableKindsTests {
   // MARK: - JavaScriptValueKinds(of:)
 
   @Test
-  func `reads the kind of every JS type from owning and unowned values`() throws {
+  func `reads the kind of every JS type from owning and borrowed values`() throws {
     let expected: [String: JavaScriptValueKinds] = [
       "42": .number, "1.5": .number, "'text'": .string, "true": .bool, "null": .null,
       "undefined": .undefined, "10n": .bigint, "Symbol()": .symbol, "({})": .object, "[1]": .object,
@@ -29,8 +29,8 @@ struct JavaScriptDecodableKindsTests {
       #expect(JavaScriptValueKinds(of: value) == expected[source], "owning \(source)")
 
       let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: value.ref())
-      let unownedKind = JavaScriptValueKinds(of: buffer.unownedValue(at: 0))
-      #expect(unownedKind == expected[source], "unowned \(source)")
+      let borrowedKind = JavaScriptValueKinds(of: buffer.borrowedValue(at: 0))
+      #expect(borrowedKind == expected[source], "borrowed \(source)")
     }
   }
 

@@ -69,7 +69,7 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
   internal func listeningDidChange(
     _ emitter: borrowing JavaScriptObject,
     event: String,
-    eventValue: borrowing JavaScriptUnownedValue,
+    eventValue: borrowing JavaScriptBorrowedValue,
     isListening: Bool,
     in runtime: JavaScriptRuntime
   ) throws {
@@ -140,7 +140,7 @@ internal func throwJSError(caughtAt errorPointer: UnsafeMutableRawPointer?, in r
   defer {
     destroyJSValue(errorPointer)
   }
-  let value = JavaScriptUnownedValue(runtime, unsafeValuePointer: UnsafeRawPointer(errorPointer)).copied(in: runtime)
+  let value = JavaScriptBorrowedValue(runtime, unsafeValuePointer: UnsafeRawPointer(errorPointer)).copied(in: runtime)
   throw JavaScriptError(runtime, value: value)
 }
 
@@ -197,7 +197,7 @@ internal final class EventListeners {
 
   /// Finds the entry of the event whose JS name is strictly equal to `event`, a JS string of the runtime of the
   /// listeners. The engine compares the strings, usually by pointer, because it interns string literals.
-  private func index(of event: borrowing JavaScriptUnownedValue) -> Int? {
+  private func index(of event: borrowing JavaScriptBorrowedValue) -> Int? {
     return events.withUnsafeBufferPointer { entries in
       for index in entries.indices where event.isEqual(to: entries[index].jsName) {
         return index
@@ -221,7 +221,7 @@ internal final class EventListeners {
   }
 
   /// Returns the number of listeners of the event, a JS string.
-  internal func count(of event: borrowing JavaScriptUnownedValue) -> Int {
+  internal func count(of event: borrowing JavaScriptBorrowedValue) -> Int {
     guard let index = index(of: event) else {
       return 0
     }
@@ -232,7 +232,7 @@ internal final class EventListeners {
   /// function. Returns the name of the event when it is its first listener.
   internal func add(
     functionAt functionPointer: UnsafeRawPointer,
-    to event: borrowing JavaScriptUnownedValue,
+    to event: borrowing JavaScriptBorrowedValue,
     in runtime: JavaScriptRuntime
   ) throws -> String? {
     let listener = JavaScriptEventListener(functionAt: functionPointer, runtimePointer: runtimePointer)
@@ -247,7 +247,7 @@ internal final class EventListeners {
 
   /// Removes every copy of the listener of the event, a JS string. `functionPointer` points to the
   /// `facebook::jsi::Value` of the listener function. Returns the name of the event when it removed its last listener.
-  internal func remove(functionAt functionPointer: UnsafeRawPointer, from event: borrowing JavaScriptUnownedValue)
+  internal func remove(functionAt functionPointer: UnsafeRawPointer, from event: borrowing JavaScriptBorrowedValue)
     -> String?
   {
     guard let index = index(of: event) else {
@@ -269,7 +269,7 @@ internal final class EventListeners {
   }
 
   /// Removes all listeners of the event, a JS string. Returns the name of the event when it had listeners.
-  internal func removeAll(from event: borrowing JavaScriptUnownedValue) -> String? {
+  internal func removeAll(from event: borrowing JavaScriptBorrowedValue) -> String? {
     guard let index = index(of: event) else {
       return nil
     }
@@ -292,7 +292,7 @@ internal final class EventListeners {
   /// `facebook::jsi::Value` that `argumentsPointer` points to. `thisValuePointer` points to the `facebook::jsi::Value`
   /// of `this`. Like `call(_:this:payload:in:)`, it calls the listeners that the event has before the first call.
   internal func call(
-    _ event: borrowing JavaScriptUnownedValue,
+    _ event: borrowing JavaScriptBorrowedValue,
     thisValuePointer: UnsafeRawPointer,
     argumentsPointer: UnsafeRawPointer?,
     argumentCount: Int

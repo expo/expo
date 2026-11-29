@@ -45,7 +45,7 @@ extension JavaScriptValue {
 
   /// Decodes a borrowed JavaScript value into a free-form native value. See ``decodeAny(_:in:)``.
   @JavaScriptActor
-  public static func decodeAny(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime)
+  public static func decodeAny(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime)
     throws -> Any
   {
     return try freeFormValue(of: value, depth: 0, in: runtime)
@@ -67,7 +67,7 @@ extension JavaScriptValue {
   /// Decodes a borrowed JavaScript array into an array of free-form native values. See
   /// ``decodeAnyArray(_:in:)``.
   @JavaScriptActor
-  public static func decodeAnyArray(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime)
+  public static func decodeAnyArray(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime)
     throws -> [Any]
   {
     guard value.isObject() else {
@@ -95,7 +95,7 @@ extension JavaScriptValue {
   /// See ``decodeAnyDictionary(_:in:)``.
   @JavaScriptActor
   public static func decodeAnyDictionary(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> [String: Any] {
     return try freeFormDictionary(of: value.asObject(in: runtime), in: runtime)
@@ -233,7 +233,7 @@ extension JavaScriptValue {
 
   @JavaScriptActor
   private static func freeFormValue(
-    of value: borrowing JavaScriptUnownedValue,
+    of value: borrowing JavaScriptBorrowedValue,
     depth: Int,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Any {

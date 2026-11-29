@@ -235,7 +235,7 @@ extension SharedObject: EventEmitter {
 
 extension SharedObject {
   /// Recovers the native shared object paired with the given JS object, reading it off the object's
-  /// `SharedObjectNativeState`. Callers holding a `JavaScriptValue` or borrowed `JavaScriptUnownedValue`
+  /// `SharedObjectNativeState`. Callers holding a `JavaScriptValue` or borrowed `JavaScriptBorrowedValue`
   /// convert it first via `asObject()` / `asObject(in:)`.
   ///
   /// Returns the base `SharedObject`. Callers wanting a concrete subclass use the `as:` overload, which

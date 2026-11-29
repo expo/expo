@@ -170,7 +170,7 @@ internal class ExpoRuntimeInstaller {
 
     for exportName in package.exportNames {
       packageObject.defineLazyProperty(exportName, options: .enumerable) {
-        [weak appContext] (_: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue in
+        [weak appContext] (_: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue in
         guard let appContext, let package = appContext.package(named: packageName) else {
           return .undefined()
         }

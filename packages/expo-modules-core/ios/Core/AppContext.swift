@@ -749,7 +749,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     // engine alive forever.
     let resolveInWorklet = runtime.createFunction("__resolveInWorklet") {
       [weak self] (
-        _: borrowing JavaScriptUnownedValue,
+        _: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime

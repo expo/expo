@@ -101,7 +101,7 @@ extension JavaScriptDecodable where Self: AnyJavaScriptClass {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Self
   {
     return try _native(from: value.asObject(in: runtime))

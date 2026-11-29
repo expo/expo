@@ -110,13 +110,13 @@ public struct JavaScriptValuesBuffer: JavaScriptType, ~Copyable {
 
   /// Returns a non-owning, non-copyable value borrowing the element at `index` for the zero-copy decode
   /// path. It borrows the `jsi::Value` this buffer owns, so it is valid only while the buffer is alive
-  /// and must not be stored or escaped — see ``JavaScriptUnownedValue``.
+  /// and must not be stored or escaped — see ``JavaScriptBorrowedValue``.
   ///
   /// Unlike `subscript(_:)`, this is unchecked: `index` must be in `0..<count`. The accessor force-unwraps
   /// `baseAddress`, so passing any index into an empty buffer crashes, and an out-of-range index reads past
   /// the buffer. The caller is responsible for the bounds check.
-  public func unownedValue(at index: Int) -> JavaScriptUnownedValue {
-    return JavaScriptUnownedValue(iRuntime, bufferPointer.baseAddress! + index)
+  public func borrowedValue(at index: Int) -> JavaScriptBorrowedValue {
+    return JavaScriptBorrowedValue(iRuntime, bufferPointer.baseAddress! + index)
   }
 
   @discardableResult

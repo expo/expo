@@ -24,7 +24,7 @@ extension SharedObject: JavaScriptDecodable, JavaScriptEncodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Self
   {
     // Overrides the defaulted overload to stay zero-copy: `asObject(in:)` reads the object straight off

@@ -161,30 +161,30 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   }
 
   /// Calls `body` with the property of the object with the given name, or `undefined` if there is no
-  /// such property, lent as a `JavaScriptUnownedValue` instead of wrapped in a new `JavaScriptValue`.
+  /// such property, lent as a `JavaScriptBorrowedValue` instead of wrapped in a new `JavaScriptValue`.
   /// The value is valid only for the duration of the closure and must not be stored or escaped.
-  public func withUnownedProperty<R>(_ name: String, _ body: (borrowing JavaScriptUnownedValue) throws -> R) rethrows
+  public func withBorrowedProperty<R>(_ name: String, _ body: (borrowing JavaScriptBorrowedValue) throws -> R) rethrows
     -> R
   {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
     let property = pointee.getProperty(jsiRuntime, name.toJSIPropNameID(in: jsiRuntime))
-    return try withUnowned(property, in: jsiRuntime, body)
+    return try withBorrowed(property, in: jsiRuntime, body)
   }
 
   /// Calls `body` with the property of the object with the given prop name id, or `undefined` if there
-  /// is no such property, lent as a `JavaScriptUnownedValue` instead of wrapped in a new `JavaScriptValue`.
+  /// is no such property, lent as a `JavaScriptBorrowedValue` instead of wrapped in a new `JavaScriptValue`.
   /// The value is valid only for the duration of the closure and must not be stored or escaped.
-  public func withUnownedProperty<R>(
+  public func withBorrowedProperty<R>(
     _ propName: JavaScriptPropNameID,
-    _ body: (borrowing JavaScriptUnownedValue) throws -> R
+    _ body: (borrowing JavaScriptBorrowedValue) throws -> R
   ) rethrows -> R {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
     let property = pointee.getProperty(jsiRuntime, propName.pointee)
-    return try withUnowned(property, in: jsiRuntime, body)
+    return try withBorrowed(property, in: jsiRuntime, body)
   }
 
   /// Returns the property of the object with the given prop name id,
@@ -238,10 +238,10 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
 
   /// Calls `body` with the name and the value of each enumerable property of the object, in the order of
   /// `getPropertyNames()`. Like `jsi::Object::getPropertyNames`, it includes enumerable properties that the
-  /// object inherits, as `for...in` does. The value is lent as a `JavaScriptUnownedValue`, valid only for the
+  /// object inherits, as `for...in` does. The value is lent as a `JavaScriptBorrowedValue`, valid only for the
   /// duration of the call. Each value is read with the `jsi::String` name from the property names array,
   /// so unlike `getPropertyNames()` followed by `getProperty(_:)`, no name is converted back from Swift.
-  public func forEachProperty(_ body: (String, borrowing JavaScriptUnownedValue) throws -> Void) rethrows {
+  public func forEachProperty(_ body: (String, borrowing JavaScriptBorrowedValue) throws -> Void) rethrows {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
@@ -252,7 +252,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
       let name = expo.stringAtIndex(jsiRuntime, propertyNames, i)
       let property = pointee.getProperty(jsiRuntime, name)
       let swiftName = String(jsiString: name, in: jsiRuntime)
-      try withUnowned(property, in: jsiRuntime) { value in
+      try withBorrowed(property, in: jsiRuntime) { value in
         try body(swiftName, value)
       }
     }
@@ -562,7 +562,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     options: PropertyOptions = [.configurable, .enumerable],
     factory:
       sending @escaping @JavaScriptActor (
-        _ this: borrowing JavaScriptUnownedValue,
+        _ this: borrowing JavaScriptBorrowedValue,
         _ runtime: borrowing JavaScriptRuntime
       ) throws -> T
   ) {
@@ -584,7 +584,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     options: PropertyOptions = [.configurable, .enumerable],
     factory:
       sending @escaping @JavaScriptActor (
-        _ this: borrowing JavaScriptUnownedValue,
+        _ this: borrowing JavaScriptBorrowedValue,
         _ runtime: borrowing JavaScriptRuntime
       ) throws -> T
   ) throws {
@@ -611,7 +611,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     options: PropertyOptions,
     factory:
       sending @escaping @JavaScriptActor (
-        _ this: borrowing JavaScriptUnownedValue,
+        _ this: borrowing JavaScriptBorrowedValue,
         _ runtime: borrowing JavaScriptRuntime
       ) throws -> T,
     in runtime: JavaScriptRuntime
@@ -620,7 +620,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     // the getter.
     let getter = runtime.createHostFunction(nil) {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -1060,7 +1060,7 @@ extension JavaScriptObject: JSIRepresentable {
 // its kind: decoding anything else throws a `TypeError`. The typed wrapper is what the macros steer to
 // in place of a free-form `[String: Any]`.
 //
-// The unowned overload is the one a host function argument takes: it reads the kind off the borrowed
+// The borrowed overload is the one a host function argument takes: it reads the kind off the borrowed
 // `jsi::Value` and clones it straight into the wrapper, where the default would first clone it into an
 // owning `JavaScriptValue` and then again into the wrapper.
 extension JavaScriptObject: JavaScriptCodable {
@@ -1079,7 +1079,7 @@ extension JavaScriptObject: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptObject
   {
     return try value.asObject(in: runtime)

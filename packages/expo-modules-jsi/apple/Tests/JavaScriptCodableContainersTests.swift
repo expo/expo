@@ -255,9 +255,9 @@ struct JavaScriptCodableContainersTests {
       JavaScriptValue.null().ref(),
       JavaScriptValue.undefined().ref()
     )
-    #expect(try Int?.decode(buffer.unownedValue(at: 0), in: runtime) == 7)
-    #expect(try Int?.decode(buffer.unownedValue(at: 1), in: runtime) == nil)
-    #expect(try Int?.decode(buffer.unownedValue(at: 2), in: runtime) == nil)
+    #expect(try Int?.decode(buffer.borrowedValue(at: 0), in: runtime) == 7)
+    #expect(try Int?.decode(buffer.borrowedValue(at: 1), in: runtime) == nil)
+    #expect(try Int?.decode(buffer.borrowedValue(at: 2), in: runtime) == nil)
   }
 }
 

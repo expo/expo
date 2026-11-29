@@ -23,7 +23,7 @@ public struct ModifierList: JavaScriptDecodable {
 
   @JavaScriptActor
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> ModifierList {
     let value = value.copied(in: runtime)

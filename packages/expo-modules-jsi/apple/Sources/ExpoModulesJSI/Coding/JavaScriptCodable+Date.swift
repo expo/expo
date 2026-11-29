@@ -19,15 +19,15 @@ extension Date: JavaScriptCodable {
   @inlinable
   public static func decode(_ value: borrowing JavaScriptValue, in runtime: borrowing JavaScriptRuntime) throws -> Date
   {
-    // Forwards to the unowned overload, which holds the implementation.
-    return try value.withUnownedValue(in: runtime) { unownedValue in
-      return try decode(unownedValue, in: runtime)
+    // Forwards to the borrowed overload, which holds the implementation.
+    return try value.withBorrowedValue(in: runtime) { borrowedValue in
+      return try decode(borrowedValue, in: runtime)
     }
   }
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Date
   {
     // The cheap tag checks come before the calls into the runtime; a number or a string can't be a
@@ -79,7 +79,7 @@ private func dateFunctions(in runtime: borrowing JavaScriptRuntime) throws -> Da
 @usableFromInline
 @JavaScriptActor
 internal func parseJavaScriptDate(
-  _ string: borrowing JavaScriptUnownedValue,
+  _ string: borrowing JavaScriptBorrowedValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> Double {
   // `Date.parse` returns the time value without creating the `Date` object that `new Date(str)` does.
@@ -92,7 +92,7 @@ internal func parseJavaScriptDate(
 @usableFromInline
 @JavaScriptActor
 internal func javaScriptDateMilliseconds(
-  of value: borrowing JavaScriptUnownedValue,
+  of value: borrowing JavaScriptBorrowedValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> Double? {
   let functions = try dateFunctions(in: runtime)

@@ -18,7 +18,7 @@ extension Data: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Data
   {
     return try decodeJavaScriptUint8Array(value, in: runtime)
@@ -36,7 +36,7 @@ extension Data: JavaScriptCodable {
 @usableFromInline
 @JavaScriptActor
 internal func decodeJavaScriptUint8Array(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> Data {
   if expo.hasNativeTypedArraySupport() {

@@ -42,7 +42,7 @@ private struct DiffTestProps: AnyViewProps {
   @JavaScriptActor
   mutating func _decode(
     _ name: PropName,
-    from value: borrowing JavaScriptUnownedValue,
+    from value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws {}
 }

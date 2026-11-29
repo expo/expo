@@ -215,16 +215,16 @@ struct JavaScriptArrayBufferTests {
   }
 
   @Test
-  func `decodes from an unowned value`() throws {
+  func `decodes from a borrowed value`() throws {
     let buffer = JavaScriptValuesBuffer.allocate(
       in: runtime,
       with: try runtime.eval("new ArrayBuffer(8)").ref(),
       try runtime.eval("new Uint8Array(8)").ref()
     )
-    let arrayBuffer = try JavaScriptArrayBuffer.decode(buffer.unownedValue(at: 0), in: runtime)
+    let arrayBuffer = try JavaScriptArrayBuffer.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(arrayBuffer.size == 8)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try JavaScriptArrayBuffer.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try JavaScriptArrayBuffer.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 
