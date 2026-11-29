@@ -94,7 +94,7 @@ struct JavaScriptErrorTests {
   @Test
   func `async function rejecting with a JavaScriptError throws that value to JavaScript`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
-      let fn = runtime.createAsyncFunction("failingAsync") { _, _ in
+      let fn = runtime.createAsyncFunction("failingAsync") { _, _, _ in
         // Throw a plain string, not an `Error` instance.
         throw JavaScriptError(runtime, value: JavaScriptValue(runtime, "just a string"))
       }
