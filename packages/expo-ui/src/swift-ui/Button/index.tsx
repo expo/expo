@@ -21,10 +21,10 @@ export interface ButtonProps extends CommonViewModifierProps {
    */
   onPress?: () => void;
   /**
-   * A string describing the system image to display in the button.
+   * The name of the SF Symbol, or of a symbol or image in the app's asset catalog, to display in the button.
    * Only used when `label` is provided.
    */
-  systemImage?: SFSymbol;
+  systemImage?: SFSymbol | (string & {});
   /**
    * Indicates the role of the button.
    */
