@@ -12,7 +12,7 @@ export interface MenuProps extends CommonViewModifierProps {
    */
   label: string | ReactNode;
   /**
-   * An SF Symbol name to display alongside the label.
+   * The name of an SF Symbol, or of a symbol or image in the app's asset catalog, to display alongside the label.
    * Only used when `label` is a string.
    */
   systemImage?: string;
