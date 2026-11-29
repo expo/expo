@@ -83,6 +83,7 @@ const {
 } = require('../flavored-frameworks');
 const {
   captureConsole,
+  makeGitRepo,
   makeTempDir,
   metadataEntry,
   printed,
@@ -1109,7 +1110,9 @@ describe('a module with a checked-in manifest', () => {
     });
     return {
       thrown,
+      result,
       moduleRoot,
+      outDir,
       generatedManifest: path.join(outDir, 'expo', 'expo-source', 'expo-haptics', 'Package.swift'),
       frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort(),
     };
@@ -1259,6 +1262,35 @@ describe('a module with a checked-in manifest', () => {
     expect(thrown).toBeNull();
     expect(emitDirectPackage).not.toHaveBeenCalled();
     expect(fs.existsSync(generatedManifest)).toBe(true);
+  });
+
+  it('links a patched copy of a package its spm.config.json patches', () => {
+    const url = makeGitRepo(makeTempDir('expo-spm-remote-'), 'libdav1d-Xcode', '1.2.0', {
+      'Package.swift': 'exclude: ["dav1d/src/arm", "dav1d/tools"]\n',
+    });
+    const libdav1d = {
+      url,
+      productName: 'libdav1d',
+      version: { exact: '1.2.0' },
+      manifestPatches: [{ find: '"dav1d/src/arm", ', replace: '' }],
+    };
+
+    const { thrown, result, outDir } = sync({
+      onCoreHeaders: true,
+      precompiled: false,
+      spmConfig: { products: [{ name: 'ExpoHaptics', spmPackages: [libdav1d] }] },
+    });
+
+    expect(thrown).toBeNull();
+    const copy = path.join(outDir, 'expo', 'patched', 'libdav1d-Xcode');
+    expect(result.packageDependencies).toContainEqual({ name: 'libdav1d-Xcode', path: copy });
+    expect(result.productDependencies).toContainEqual({
+      name: 'libdav1d',
+      package: 'libdav1d-Xcode',
+    });
+    expect(fs.readFileSync(path.join(copy, 'Package.swift'), 'utf8')).toBe(
+      'exclude: ["dav1d/tools"]\n'
+    );
   });
 
   it('syncs when its spm.config.json is not valid JSON', () => {
