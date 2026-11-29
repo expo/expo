@@ -5,7 +5,7 @@
 import * as nodeModule from 'node:module';
 import path from 'node:path';
 
-import { callSiteToString, installSourceMapStackTrace } from '../stacktrace';
+import { callSiteToString, installSourceMapStackTrace, registerSourceMap } from '../stacktrace';
 
 jest.mock('node:module', () => ({
   ...jest.requireActual('node:module'),
@@ -395,6 +395,34 @@ describe('source-mapped frames', () => {
     expect(prepareStackTrace(new Error('e'), [site])).toBe(
       `Error: e\n    at render (${componentPath}:42:10)`
     );
+  });
+
+  it('parses a registered source map when the first frame needs it', () => {
+    const componentPath = path.sep === '/' ? '/orig/Component.tsx' : 'orig\\Component.tsx';
+    const sourceMap = JSON.stringify({
+      version: 3,
+      sources: [componentPath],
+      names: [],
+      mappings: 'AAEI',
+    });
+    const parse = jest.spyOn(JSON, 'parse');
+    registerSourceMap('/registered.js', {}, sourceMap);
+    expect(parse).not.toHaveBeenCalledWith(sourceMap);
+
+    const site = mockCallSite({
+      isToplevel: true,
+      fileName: '/registered.js',
+      scriptNameOrSourceURL: '/registered.js',
+      lineNumber: 1,
+      columnNumber: 1,
+      functionName: 'render',
+    });
+    const stack = `Error: e\n    at render (${componentPath}:3:5)`;
+    expect(prepareStackTrace(new Error('e'), [site])).toBe(stack);
+    expect(prepareStackTrace(new Error('e'), [site])).toBe(stack);
+    expect(parse.mock.calls.filter(([text]) => text === sourceMap)).toHaveLength(1);
+    expect(findSourceMap).not.toHaveBeenCalled();
+    parse.mockRestore();
   });
 
   it('converts file:// originalSource via fileURLToPath', () => {
