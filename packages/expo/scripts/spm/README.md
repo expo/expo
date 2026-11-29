@@ -1,7 +1,8 @@
 # Expo SwiftPM autolinking plugin
 
-This preview plugin is discovered through `expo/react-native.config.js` by
-React Native's `react-native spm` tooling. It contributes Expo source packages,
+This preview plugin is discovered by React Native's `react-native spm` tooling
+through `swiftpmConfig` in `expo/package.json` (React Native 0.89 and later) or
+the `spm` block in `expo/react-native.config.js` (React Native 0.88). It contributes Expo source packages,
 the generated `ExpoModulesProvider.swift`, and precompiled Expo frameworks.
 
 ## Precompiled framework contract

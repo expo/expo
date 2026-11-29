@@ -2,7 +2,8 @@
  * Expo SwiftPM autolinking plugin (PREVIEW).
  *
  * Invoked by React Native's `react-native spm` tooling (add / update / build-time
- * sync) via the `spm.autolinkingPlugin` field in `expo/react-native.config.js`.
+ * sync) via `swiftpmConfig.autolinkingPlugin` in `expo/package.json` (RN 0.89+) or
+ * `spm.autolinkingPlugin` in `expo/react-native.config.js` (RN 0.88).
  * It contributes Expo's native modules into RN's SwiftPM autolinking graph, in
  * two forms:
  *
