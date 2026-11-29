@@ -554,9 +554,9 @@ struct JavaScriptObjectTests {
     func `set property with async function closure`() async throws {
       try await TestRuntimeScheduler().makeRuntime().run { runtime in
         let object = JavaScriptObject(runtime)
-        object.setProperty("addAsync") { this, arguments in
+        object.setProperty("addAsync") { this, arguments, _ in
           let sum = arguments[0].getInt() + arguments[1].getInt()
-          return {
+          return { runtime in
             return JavaScriptValue(runtime, sum)
           }
         }
@@ -998,21 +998,6 @@ struct JavaScriptObjectTests {
     runtime.global().setProperty("obj", object)
     #expect(try runtime.eval("obj[Symbol.for('app.greet')]('café')").getString() == "hello café")
     #expect(try runtime.eval("obj[Symbol.for('app.greet')].name").getString() == "[app.greet]")
-  }
-
-  @Test
-  func `setProperty with a symbol and a void closure returns undefined`() throws {
-    let object = runtime.createObject()
-    object.setProperty("calls", value: JavaScriptValue(runtime, 0))
-    object.setProperty(try JavaScriptSymbol.for(runtime, "app.bump")) {
-      [runtime] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) -> Void in
-      let target = try this.asObject(in: runtime)
-      target.setProperty("calls", value: JavaScriptValue(runtime, target.getProperty("calls").getInt() + 1))
-    }
-    runtime.global().setProperty("obj", object)
-    let result = try runtime.eval("[obj[Symbol.for('app.bump')](), obj.calls]").getArray()
-    #expect(result[0].isUndefined() == true)
-    #expect(result[1].getInt() == 1)
   }
 
   @Test

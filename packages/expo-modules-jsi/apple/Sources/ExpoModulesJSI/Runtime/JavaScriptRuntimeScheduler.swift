@@ -282,6 +282,19 @@ extension JavaScriptRuntime {
       }
     }
 
+    /// Schedules `body` to run on the JavaScript thread with the runtime, in a task that starts there. The
+    /// work is dropped when the runtime is gone.
+    internal func schedule(
+      priority: JavaScriptRuntime.SchedulerPriority = .normal,
+      _ body: @escaping @JavaScriptActor (JavaScriptRuntime) async throws -> Void
+    ) {
+      schedule(priority: priority) { (runtime: JavaScriptRuntime) -> Void in
+        Task.immediate_polyfill {
+          try await body(runtime)
+        }
+      }
+    }
+
     @inline(__always)
     internal func runOrSchedule(
       priority: JavaScriptRuntime.SchedulerPriority = .normal,
