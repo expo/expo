@@ -1,8 +1,12 @@
+import { requireNativeModule } from 'expo';
 import * as React from 'react';
+import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { Button } from '../../swift-ui/Button';
 import { ContextMenu } from '../../swift-ui/ContextMenu';
 import { Host } from '../../swift-ui/Host';
+import { Image } from '../../swift-ui/Image';
+import { Label } from '../../swift-ui/Label';
 import { Menu } from '../../swift-ui/Menu';
 import { RNHostView } from '../../swift-ui/RNHostView';
 import { Section } from '../../swift-ui/Section';
@@ -11,8 +15,19 @@ import { disabled as disabledModifier, tint as tintModifier } from '../../swift-
 import type { ModifierConfig } from '../../types';
 import type { MenuAction, MenuComponentProps, MenuComponentRef, NativeActionEvent } from './types';
 
+const ExpoUI = requireNativeModule('ExpoUI');
+
 function actionId(action: MenuAction): string {
   return action.id ?? action.title;
+}
+
+// `image` names either an SF Symbol or an asset catalog image, and only the
+// native side can tell which. Like `@react-native-menu/menu`, the SF Symbol wins.
+function assetLabel(title: string, image: MenuAction['image']): React.ReactElement | undefined {
+  if (typeof image !== 'string' || ExpoUI.isSystemImage(image)) {
+    return undefined;
+  }
+  return <Label title={title} icon={<Image assetName={image} />} />;
 }
 
 function makeEvent(action: MenuAction): NativeActionEvent {
@@ -29,7 +44,9 @@ function renderAction(
 
   const { subactions, displayInline, state, attributes, image, imageColor, title } = action;
   const key = actionId(action);
-  const systemImage = typeof image === 'string' ? image : undefined;
+  const label = assetLabel(title, image);
+  const systemImage = typeof image === 'string' && !label ? (image as SFSymbol) : undefined;
+  const labelProps = label ? { children: label } : { label: title, systemImage };
   // `tint` is what SwiftUI's system `Menu` honors for an item's leading SF
   // Symbol, for both `Toggle` and `Button` items.
   const tintMod = imageColor ? tintModifier(imageColor) : null;
