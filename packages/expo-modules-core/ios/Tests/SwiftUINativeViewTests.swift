@@ -54,6 +54,27 @@ private struct V1ParentView: ExpoSwiftUI.View {
   }
 }
 
+private final class V1SlotProps: ExpoSwiftUI.ViewProps {
+  @Field var name: String = ""
+}
+
+private struct V1SlotView: ExpoSwiftUI.View {
+  @ObservedObject var props: V1SlotProps
+
+  var body: some SwiftUI.View {
+    Children()
+  }
+}
+
+@ExpoView<SwiftUICardProps>
+private struct V2SlotParentView: View {
+  var body: some View {
+    if let slot = children.compactMap({ $0.as(V1SlotView.self) }).first(where: { $0.props.name == "content" }) {
+      slot
+    }
+  }
+}
+
 /// Records the events in place of the event emitter of a component view.
 private final class RecordingEventEmitter: NSObject, ViewEventEmitting {
   nonisolated(unsafe) var eventNames: [String] = []
@@ -355,5 +376,71 @@ struct SwiftUINativeViewTests {
     try await render(window)
 
     #expect(hostedView.window === window)
+  }
+
+  @Test
+  func `parent finds a v1 child by its type`() {
+    let appContext = AppContext()
+    let cardView = SwiftUINativeView<SwiftUICardView>()
+    let slotProps = V1SlotProps()
+    slotProps.name = "label"
+    let slotView = ExpoSwiftUI.SwiftUIVirtualView(
+      viewType: V1SlotView.self,
+      props: slotProps,
+      viewDefinition: nil,
+      appContext: appContext
+    )
+    let devSlotProps = V1SlotProps()
+    devSlotProps.name = "icon"
+    let devSlotView = ExpoSwiftUI.SwiftUIVirtualViewDev(
+      viewType: V1SlotView.self,
+      props: devSlotProps,
+      viewDefinition: nil,
+      appContext: appContext
+    )
+
+    view.mountChildComponentView(UIView(), index: 0)
+    view.mountChildComponentView(componentView(cardView), index: 1)
+    view.mountChildComponentView(unsafeBitCast(slotView, to: UIView.self), index: 2)
+    view.mountChildComponentView(devSlotView, index: 3)
+    let children = content(of: view).children
+
+    #expect(children[0].as(V1SlotView.self) == nil)
+    #expect(children[1].as(V1SlotView.self) == nil)
+    #expect(children[2].as(V1SlotView.self)?.props.name == "label")
+    #expect(children[2].as(V1ParentView.self) == nil)
+    #expect(children[3].as(V1SlotView.self)?.props.name == "icon")
+  }
+
+  @Test
+  func `v2 SwiftUI view renders a found v1 child and follows its children`() async throws {
+    let appContext = AppContext()
+    let parentView = SwiftUINativeView<V2SlotParentView>()
+    let slotProps = V1SlotProps()
+    slotProps.name = "content"
+    let slotView = ExpoSwiftUI.SwiftUIVirtualView(
+      viewType: V1SlotView.self,
+      props: slotProps,
+      viewDefinition: nil,
+      appContext: appContext
+    )
+    let hostedView = UIView()
+
+    parentView.update(nil)
+    parentView.mountChildComponentView(unsafeBitCast(slotView, to: UIView.self), index: 0)
+
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+    window.rootViewController = UIHostingController(rootView: parentView.body)
+    window.makeKeyAndVisible()
+    try await render(window)
+    #expect(hostedView.window == nil)
+
+    slotView.mountChildComponentView(hostedView, index: 0)
+    try await render(window)
+    #expect(hostedView.window === window)
+
+    slotView.unmountChildComponentView(hostedView, index: 0)
+    try await render(window)
+    #expect(hostedView.window == nil)
   }
 }
