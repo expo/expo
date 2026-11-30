@@ -1,7 +1,7 @@
 ---
 title: Argent and Expo
 sidebar_title: Argent
-description: Use Argent to let your AI agent control, debug, and profile your Expo project on Android Emulators and iOS Simulators.
+description: Use Argent to let your AI agent control, debug, and profile your Expo project on Android Emulators, iOS Simulators, and physical devices.
 ---
 
 import { Star06Icon } from '@expo/styleguide-icons/outline/Star06Icon';
@@ -11,19 +11,20 @@ import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Step } from '~/ui/components/Step';
 import { Terminal } from '~/ui/components/Snippet';
 
-[Argent](https://argent.swmansion.com) is an agentic toolkit from Software Mansion. Where an AI agent like Claude Code or Codex reads your code and documentation, Argent gives that same agent direct access to your running app: it can **control, debug, and profile** your Expo app on an Android Emulator or iOS Simulator. You set it up once and connect it to your editor through the [Model Context Protocol (MCP)](/mcp/).
+[Argent](https://argent.swmansion.com) is an agentic toolkit from Software Mansion. Where an AI agent like Claude Code or Codex reads your code and documentation, Argent gives that same agent direct access to your running app: it can **control, debug, and profile** your Expo app on an Android Emulator, an iOS Simulator, or a physical Android device or iPhone. You set it up once and connect it to your editor through the [Model Context Protocol (MCP)](/mcp/).
 
 > **info** Argent is built and maintained by [Software Mansion](https://swmansion.com) and is free to use. For the complete list of its capabilities, see the [Argent website](https://argent.swmansion.com).
 
 <Prerequisites>
-  <Requirement title="Node.js 18 or later">
-    Argent's CLI requires Node.js version 18 or newer.
+  <Requirement title="Node.js 22.18 or later">
+    Argent's CLI requires Node.js version 22.18 or newer. Node.js 23.0 to 23.7 are not supported.
   </Requirement>
-  <Requirement title="A running Android Emulator or iOS Simulator">
+  <Requirement title="An Android or iOS device">
     For Android, install the [Android SDK Platform Tools
     (`adb`)](/workflow/android-studio-emulator/#set-up-android-studio), make sure `adb` is on your
-    `PATH`, and have an emulator available. For iOS, use macOS with [Xcode
-    installed](/workflow/ios-simulator/#setup-xcode-and-watchman).
+    `PATH`, and have an emulator or a physical device connected over `adb`. For iOS, use macOS with
+    [Xcode installed](/workflow/ios-simulator/#setup-xcode-and-watchman). A physical iPhone also
+    needs an Apple ID signed into Xcode and Developer Mode turned on.
   </Requirement>
 </Prerequisites>
 
@@ -33,18 +34,18 @@ import { Terminal } from '~/ui/components/Snippet';
 
 ### Set up Argent
 
-From your Expo project's root directory, run the init command. The wizard detects your editor, registers the Argent MCP server, and copies its skills and agent definitions into your workspace.
+From your Expo project's root directory, run the init command. The wizard installs Argent globally, detects your editor, registers the Argent MCP server, and copies its skills into your workspace.
 
 <Terminal
   cmd={{
-    npm: ['$ npx @swmansion/argent init'],
-    yarn: ['$ yarn dlx @swmansion/argent init'],
-    pnpm: ['$ pnpm dlx @swmansion/argent init'],
-    bun: ['$ bunx @swmansion/argent init'],
+    npm: ['$ npx @swmansion/argent@latest init'],
+    yarn: ['$ yarn dlx @swmansion/argent@latest init'],
+    pnpm: ['$ pnpm dlx @swmansion/argent@latest init'],
+    bun: ['$ bunx @swmansion/argent@latest init'],
   }}
 />
 
-Your editor launches the Argent MCP server with the `argent` command, so install Argent globally and make sure that command is on your `PATH`. Then restart your editor so it picks up the new configuration.
+Your editor launches the Argent MCP server with the `argent` command, so make sure that command is on your `PATH`. If the wizard could not install Argent globally, install it manually. Then restart your editor so it picks up the new configuration.
 
 <Terminal
   cmd={{
@@ -59,9 +60,9 @@ Your editor launches the Argent MCP server with the `argent` command, so install
 
 <Step label="2">
 
-### Run your app on an emulator or simulator
+### Run your app on a device
 
-Argent acts on a running app, so start your Expo app on an Android Emulator or iOS Simulator. Use a [development build](/develop/development-builds/introduction/) or test in Expo Go, with the development server running.
+Argent acts on a running app, so start your Expo app on an Android Emulator, an iOS Simulator, or a connected physical device. Use a [development build](/develop/development-builds/introduction/) or test in Expo Go, with the development server running.
 
 <Terminal
   cmd={[
@@ -100,7 +101,7 @@ If the agent returns a screenshot and describes your app's current screen, Argen
 
 ## What Argent lets your agent do
 
-Once connected, your agent can work against the live app on the emulator or simulator:
+Once connected, your agent can work against the live app on the device:
 
 - **Control**: launch the app, tap, swipe, type into fields, open deep links, and navigate through accessibility trees to run multi-step flows.
 - **Debug**: read console logs, explore the view hierarchy, inspect the React component tree, and examine network requests and their payloads at both the JavaScript and native layers.
@@ -154,8 +155,9 @@ Argent connects through MCP, so it works alongside Expo's own agent tooling. Pai
 
 ## Limitations and tips
 
-- Argent supports Android Emulators and iOS Simulators.
+- Argent supports Android Emulators, iOS Simulators, physical Android devices, and physical iPhones. It also supports Apple TV, Android TV, and Fire TV, Expo web apps in Chromium, Mac apps, and HarmonyOS (experimental). For details, see [Supported platforms](https://docs.swmansion.com/argent/docs/fundamentals/supported-platforms).
+- The available tools vary by target. On a physical iPhone, JavaScript debugging, React and native profiling, and native view inspection are not available, so use an iOS Simulator for those. Physical iPads are not supported.
 - Let Argent launch or relaunch the app on the device when it can. If you boot the device yourself, Argent may not be able to see system dialogs or native modals.
 - In Expo Go, Argent can control the app, read the React component tree, and run the React profiler. Native profiling needs a development build, because in Expo Go it profiles the Expo Go host app instead of your code.
 - The React component tree and the React profiler rely on the JavaScript debugging connection, so keep your development server running.
-- For the complete and current list of capabilities, see the [Argent documentation](https://argent.swmansion.com).
+- For the complete and current list of capabilities, see the [Argent documentation](https://docs.swmansion.com/argent/docs/fundamentals/getting-started).
