@@ -49,7 +49,7 @@ export async function buildAsync(
     );
     if (setupError) {
       throw new CommandError(
-        `Failed to build iOS project. Xcode isn't set up to build apps: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select -s /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
+        `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
       );
     }
     throw new CommandError(
