@@ -118,7 +118,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.header_dir     = 'ExpoModulesCore'
   # The other files in `common/cpp` are for Android only. iOS implements them in Swift.
-  s.source_files = 'ios/**/*.{h,m,mm,swift,cpp}', 'common/cpp/fabric/**/*.{h,cpp}'
+  s.source_files = 'ios/**/*.{h,m,mm,swift,cpp}', 'common/cpp/fabric/**/*.cpp', 'common/cpp/include/**/*.h'
   s.exclude_files = ['ios/Tests', 'ios/Benchmarks', 'ios/Worklets', 'ios/WorkletsTests', 'ios/WorkletsAdapter']
   s.compiler_flags = compiler_flags
   s.private_header_files = ['ios/**/*+Private.h', 'ios/**/Swift.h']

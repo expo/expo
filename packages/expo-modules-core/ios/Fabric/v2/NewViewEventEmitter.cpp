@@ -1,6 +1,6 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
-#include "NewViewEventEmitter.h"
+#include <ExpoModulesCore/NewViewEventEmitter.h>
 
 #include <utility>
 
