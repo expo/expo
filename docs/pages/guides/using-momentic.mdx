@@ -312,7 +312,7 @@ jobs:
       - name: Start Mo
         run: |
           npx --yes qa start "Test the changes in this pull request on the Android build. Sign in with the QA account." \
-            --platform android \
+            --platform ANDROID \
             --channel eas \
             --tag "$BUILD_ID"
 ```
