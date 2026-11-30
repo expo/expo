@@ -77,8 +77,10 @@ extension JavaScriptRuntime {
       return true
     }
 
+    /// Whether the calling thread is the runtime's JavaScript thread.
+    @_spi(Internal)
     @inline(__always)
-    internal func isOnJavaScriptThread() -> Bool {
+    public func isOnJavaScriptThread() -> Bool {
       var current: UInt64 = 0
       pthread_threadid_np(nil, &current)
       return current == jsThreadID
@@ -343,9 +345,13 @@ extension JavaScriptRuntime {
       }
     }
 
+    /// Runs `body` with the runtime on the JavaScript thread and returns its result. On another thread,
+    /// it blocks until the JavaScript thread runs `body`. Throws ``JavaScriptCallback/RuntimeLostError``
+    /// when the runtime is gone.
+    @_spi(Internal)
     @available(*, noasync)
     @inline(__always)
-    internal func execute<R: Sendable>(_ body: @escaping @JavaScriptActor (JavaScriptRuntime) throws -> R) throws
+    public func execute<R: Sendable>(_ body: @escaping @JavaScriptActor (JavaScriptRuntime) throws -> R) throws
       -> sending R
     {
       if isOnJavaScriptThread() {
@@ -385,8 +391,9 @@ extension JavaScriptRuntime {
     /// The runtime, not retained, when called on the JavaScript thread, or `nil` on any other thread.
     /// Throws ``JavaScriptCallback/RuntimeLostError`` on the JavaScript thread once the runtime is
     /// gone. The runtime stays alive while the JavaScript thread runs the caller.
+    @_spi(Internal)
     @inline(__always)
-    internal func unretainedLiveRuntimeIfOnJavaScriptThread() throws -> Unmanaged<JavaScriptRuntime>? {
+    public func unretainedLiveRuntimeIfOnJavaScriptThread() throws -> Unmanaged<JavaScriptRuntime>? {
       guard isOnJavaScriptThread() else {
         return nil
       }
