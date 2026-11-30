@@ -44,20 +44,14 @@ public class TaskManagerUtils implements TaskManagerUtilsInterface {
   private static final int JOB_LIMIT_BUFFER = 10;
 
   // Once this many jobs for ONE task are pending, merge new data into the newest of them
-  // instead of scheduling another job. With a live process and expedited jobs a task's
-  // queue is normally 0-2 jobs, so a backlog of this size means the jobs are not being
-  // run (the device is deferring them) and more jobs would only grow the list that
-  // getAllPendingJobs() has to read back over binder. Merging only at the app-wide limit
-  // let one task queue ~140 persisted jobs; reading those back inside the broadcast
-  // receiver failed with BadParcelableException and killed the process.
+  // instead of scheduling another job. Every scheduleJob() call reads the whole pending
+  // list back over binder, so the list must stay inside the 64 KB inline chunk of the
+  // ParceledListSlice it arrives in. Older jobs are left alone, so nothing starves.
   private static final int PER_TASK_MERGE_THRESHOLD = 20;
 
-  // Upper bound on the data entries kept in a merged job, oldest dropped first. Every
-  // merge re-persists the whole job and every scheduleJob() call reads every pending
-  // job back over binder, so a merged job must not grow without bound while the queue
-  // is stuck. With location data (~600 bytes per entry) this keeps a merged job around
-  // 36 KB, so together with the per-task threshold the pending list stays inside the
-  // first 64 KB chunk of the ParceledListSlice.
+  // Upper bound on the data entries kept in a merged job, oldest dropped first, so the
+  // PersistableBundle of a merged job cannot grow without bound while the queue is stuck.
+  // With location data (~600 bytes per entry) a merged job stays around 36 KB.
   private static final int MAX_MERGED_DATA_ENTRIES = 60;
 
   private static int getJobLimit() {
@@ -138,12 +132,10 @@ public class TaskManagerUtils implements TaskManagerUtilsInterface {
     try {
       pendingJobs = jobScheduler.getAllPendingJobs();
     } catch (RuntimeException e) {
-      // The list comes back from system_server as a ParceledListSlice, fetched in chunks
-      // over binder. The read fails with BadParcelableException ("Failure retrieving
-      // array; only received N of M") when a later chunk's retriever is gone, and this
-      // method runs inside TaskBroadcastReceiver.onReceive, so an escaped exception
-      // kills the app. Drop this batch instead: the next delivery tries again.
-      Log.e(TAG, "Unable to read pending jobs; dropping data for task '" + task.getName() + "': " + e.getMessage());
+      // The pending list is a ParceledListSlice read in chunks over binder, and the read
+      // can fail with BadParcelableException. This runs inside TaskBroadcastReceiver.onReceive,
+      // so the exception must not escape. Drop this batch; the next delivery tries again.
+      Log.e(TAG, "Unable to read pending jobs; dropping data for task '" + task.getName() + "'", e);
       return;
     }
     if (pendingJobs == null) {
@@ -182,9 +174,8 @@ public class TaskManagerUtils implements TaskManagerUtilsInterface {
         jobScheduler.schedule(mergedJobInfo);
       } catch (RuntimeException e) {
         // IllegalArgumentException and IllegalStateException as before, plus a binder
-        // failure (RemoteException rethrown as RuntimeException), which must not escape
-        // the broadcast receiver either.
-        Log.e(this.getClass().getName(), "Unable to merge job: " + e.getMessage());
+        // failure, which must not escape the broadcast receiver either.
+        Log.e(TAG, "Unable to merge job for task '" + task.getName() + "'", e);
       }
       return;
     }
@@ -195,7 +186,7 @@ public class TaskManagerUtils implements TaskManagerUtilsInterface {
       jobScheduler.schedule(jobInfo);
     } catch (RuntimeException e) {
       // See above.
-      Log.e(this.getClass().getName(), "Unable to schedule job: " + e.getMessage());
+      Log.e(TAG, "Unable to schedule job for task '" + task.getName() + "'", e);
     }
   }
 
@@ -204,7 +195,7 @@ public class TaskManagerUtils implements TaskManagerUtilsInterface {
     // oldest entries dropped first, and the data keys are renumbered from 0 so that
     // extractDataFromJobParams still reads them. Other extras (task identity) are kept.
     PersistableBundle oldExtras = jobInfo.getExtras();
-    int oldSize = oldExtras.getInt("dataSize", 0);
+    int oldSize = Math.max(0, oldExtras.getInt("dataSize", 0));
 
     List<PersistableBundle> merged = new ArrayList<>(oldSize + (data != null ? data.size() : 0));
     for (int i = 0; i < oldSize; i++) {
