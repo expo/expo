@@ -23,15 +23,23 @@ describe('PathUtilities', () => {
   });
 
   describe('plain file URIs skip URL parsing', () => {
-    it('joins a plain file URI and plain segments', () => {
-      expect(PathUtilities.join(DOCUMENTS, 'users', 'u1', 'index.json')).toBe(
-        `${DOCUMENTS}users/u1/index.json`
-      );
-      expect(PathUtilities.join(DOCUMENTS.slice(0, -1), 'a.b_c~d-e')).toBe(`${DOCUMENTS}a.b_c~d-e`);
-      expect(PathUtilities.join(DOCUMENTS)).toBe(DOCUMENTS);
-      expect(PathUtilities.join('file:///')).toBe('file:///');
-      expect(PathUtilities.join('file:///', 'a')).toBe('file:///a');
-      expect(PathUtilities.join('file:///a', '.hidden', '..b')).toBe('file:///a/.hidden/..b');
+    it.each<[string[], string]>([
+      [[DOCUMENTS, 'users', 'u1', 'index.json'], `${DOCUMENTS}users/u1/index.json`],
+      [[DOCUMENTS.slice(0, -1), 'a.b_c~d-e'], `${DOCUMENTS}a.b_c~d-e`],
+      [[DOCUMENTS], DOCUMENTS],
+      [['file:///'], 'file:///'],
+      [['file:///', 'a'], 'file:///a'],
+      [['file:///a', '.hidden', '..b'], 'file:///a/.hidden/..b'],
+      // Segments that `join` normalizes to a plain path
+      [['file:///a/b', '.'], 'file:///a/b'],
+      [['file:///a/b', '..'], 'file:///a'],
+      [['file:///a/b', '..', 'c'], 'file:///a/c'],
+      [['file:///a/b', ''], 'file:///a/b'],
+      [['file:///a/b', '', 'c'], 'file:///a/b/c'],
+      [['file:///a/b', 'c/d'], 'file:///a/b/c/d'],
+      [['file:///a/b', '/c'], 'file:///a/b/c'],
+    ])('join(%j) returns %s', (segments, expected) => {
+      expect(PathUtilities.join(...segments)).toBe(expected);
       expect(urlConstructions).toBe(0);
     });
 
@@ -41,10 +49,11 @@ describe('PathUtilities', () => {
       expect(PathUtilities.join(directory, 'c.txt')).toBe('file:///a/b/c.txt');
       expect(PathUtilities.basename(file)).toBe('c.txt');
       expect(PathUtilities.extname(file)).toBe('.txt');
+      expect(PathUtilities.dirname(file)).toBe('file:///a/b');
       expect(urlConstructions).toBe(0);
     });
 
-    it('reads basename and extname of a plain file URI', () => {
+    it('reads basename and extname', () => {
       expect(PathUtilities.basename(`${DOCUMENTS}notes.txt`)).toBe('notes.txt');
       expect(PathUtilities.extname(`${DOCUMENTS}notes.txt`)).toBe('.txt');
       expect(PathUtilities.basename('file:///a/b/')).toBe('b');
@@ -54,6 +63,21 @@ describe('PathUtilities', () => {
       expect(PathUtilities.extname('file:///a/b.tar.gz')).toBe('.gz');
       expect(PathUtilities.basename('file:///')).toBe('');
       expect(PathUtilities.extname('file:///')).toBe('');
+      expect(urlConstructions).toBe(0);
+    });
+
+    it('reads dirname and parse', () => {
+      expect(PathUtilities.dirname(`${DOCUMENTS}notes.txt`)).toBe(DOCUMENTS.slice(0, -1));
+      expect(PathUtilities.dirname('file:///a/b/')).toBe('file:///a');
+      expect(PathUtilities.dirname('file:///a')).toBe('file:///');
+      expect(PathUtilities.dirname('file:///')).toBe('file:///');
+      expect(PathUtilities.parse('file:///a/b/c.tar.gz')).toEqual({
+        root: '/',
+        dir: '/a/b',
+        base: 'c.tar.gz',
+        ext: '.gz',
+        name: 'c.tar',
+      });
       expect(urlConstructions).toBe(0);
     });
   });
@@ -66,19 +90,11 @@ describe('PathUtilities', () => {
       [['file:////foo', 'bar'], 'file:///foo/bar'],
       [['file:///a//b', 'c'], 'file:///a/b/c'],
       [['file:///a/b//'], 'file:///a/b/'],
-      // Dot segments
+      // Dot segments in the base URI
       [['file:///a/./b', 'c'], 'file:///a/b/c'],
       [['file:///a/../b', 'c'], 'file:///b/c'],
       [['file:///a/b/.'], 'file:///a/b/'],
       [['file:///a/b/..'], 'file:///a/'],
-      [['file:///a/b', '.'], 'file:///a/b'],
-      [['file:///a/b', '..'], 'file:///a'],
-      [['file:///a/b', '..', 'c'], 'file:///a/c'],
-      // Empty and nested segments
-      [['file:///a/b', ''], 'file:///a/b'],
-      [['file:///a/b', '', 'c'], 'file:///a/b/c'],
-      [['file:///a/b', 'c/d'], 'file:///a/b/c/d'],
-      [['file:///a/b', '/c'], 'file:///a/b/c'],
       // Characters that need encoding
       [['file:///a/b', 'my file.txt'], 'file:///a/b/my%20file.txt'],
       [['file:///a/b', 'my%20file.txt'], 'file:///a/b/my%2520file.txt'],
@@ -113,7 +129,20 @@ describe('PathUtilities', () => {
       expect(urlConstructions).toBeGreaterThan(0);
     });
 
-    it('joins plain paths that are not URIs', () => {
+    it('reads dirname of a URI that needs encoding', () => {
+      expect(PathUtilities.dirname('file:///a%20b/c.txt')).toBe('file:///a%20b');
+      expect(PathUtilities.dirname('file:///a/b//c.txt')).toBe('file:///a/b/');
+      expect(urlConstructions).toBeGreaterThan(0);
+    });
+
+    it('throws for a segment that is not a string', () => {
+      expect(() => PathUtilities.join('file:///a/b', 5 as unknown as string)).toThrow(TypeError);
+      expect(() => PathUtilities.join('file:///a/b', 5 as unknown as string, 'c')).toThrow(
+        TypeError
+      );
+    });
+
+    it('handles paths that are not URIs', () => {
       expect(PathUtilities.join('/a/b', 'c')).toBe('/a/b/c');
       expect(PathUtilities.basename('/a/b.txt')).toBe('b.txt');
       expect(PathUtilities.extname('/a/b.txt')).toBe('.txt');

@@ -67,7 +67,45 @@ export function isUrl(url: string) {
   }
 }
 
+const FILE_URI_PREFIX = 'file://';
+
+// Each path segment is non-empty, is not `.` or `..`, and has only characters
+// that `URL` never encodes or normalizes in a `file:` path.
+const PLAIN_PATH = /^\/(?:(?!\.\.?(?:\/|$))[A-Za-z0-9._~@-]+\/)*(?:(?!\.\.?$)[A-Za-z0-9._~@-]+)?$/;
+
+/**
+ * Holds a plain `file://` URI as a string and creates a `URL` only when
+ * a pathname that is not plain is written. `new URL()` is slow in Hermes.
+ */
+class LazyFileUrl {
+  private url: URL | null = null;
+  constructor(private path: string) {}
+
+  get pathname(): string {
+    return this.url ? this.url.pathname : this.path;
+  }
+
+  set pathname(value: string) {
+    if (!this.url && PLAIN_PATH.test(value)) {
+      this.path = value;
+      return;
+    }
+    this.url ??= new URL(this.toString());
+    this.url.pathname = value;
+  }
+
+  toString(): string {
+    return this.url ? this.url.toString() : `${FILE_URI_PREFIX}${this.path}`;
+  }
+}
+
 export function asUrl(url: string | URL) {
+  if (typeof url === 'string' && url.startsWith(FILE_URI_PREFIX)) {
+    const path = url.slice(FILE_URI_PREFIX.length);
+    if (PLAIN_PATH.test(path)) {
+      return new LazyFileUrl(path);
+    }
+  }
   try {
     const newUrl = new URL(url);
     newUrl.hash = '';
