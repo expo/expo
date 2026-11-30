@@ -16,12 +16,12 @@ export interface ControlGroupProps extends CommonViewModifierProps {
    */
   label?: string | ReactNode;
   /**
-   * An SF Symbol name to display alongside the label.
+   * The name of an SF Symbol, or of a symbol or image in the app's asset catalog, to display alongside the label.
    * Only used when `label` is a string.
    * @platform iOS 16.0+
    * @platform tvOS 17.0+
    */
-  systemImage?: SFSymbol;
+  systemImage?: SFSymbol | (string & {});
   /**
    * The control group's content.
    * Can contain `Button`, `Toggle`, `Picker`, or other interactive controls.
