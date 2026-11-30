@@ -505,6 +505,48 @@ describe('watchEnvironmentVariables', () => {
   });
 });
 
+describe('ssrLoadModule', () => {
+  it('evaluates a bundle again only after its revision, the SSR modules, or the env files change', async () => {
+    const devServer = createDevServerForStaticPageTests();
+    let onLoaderGraphChange: () => Promise<void> = async () => {};
+    devServer['instance'] = { server: {}, messageSocket: { broadcast: jest.fn() } } as any;
+    devServer['metro'] = {
+      getBundler: () => ({
+        getDeltaBundler: () => ({
+          listen: (_graph: unknown, onChange: () => Promise<void>) => {
+            onLoaderGraphChange = onChange;
+            return () => {};
+          },
+        }),
+      }),
+    } as any;
+    let nextRevId = 'a';
+    devServer['ssrLoadModuleContents'] = jest.fn(async () => ({
+      src: 'module.exports = { evaluation: {} };',
+      filename: '/app/index.js.bundle?platform=web',
+      nextRevId,
+    })) as any;
+    const loadEvaluation = async () =>
+      (await devServer['ssrLoadModule']<{ evaluation: object }>('/app/index.js')).evaluation;
+
+    const first = await loadEvaluation();
+    expect(await loadEvaluation()).toBe(first);
+
+    nextRevId = 'b';
+    const second = await loadEvaluation();
+    expect(second).not.toBe(first);
+
+    devServer['setupLoaderGraphListener']('graph', '/app/index.js', {} as any);
+    await onLoaderGraphChange();
+    const third = await loadEvaluation();
+    expect(third).not.toBe(second);
+
+    await devServer.watchEnvironmentVariables();
+    jest.mocked(observeFileChanges).mock.calls.at(-1)![2]();
+    expect(await loadEvaluation()).not.toBe(third);
+  });
+});
+
 describe('watchConfig', () => {
   let watchFile: jest.SpyInstance;
 
