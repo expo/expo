@@ -98,6 +98,8 @@ struct ConsentGatedDefaultsTests {
 
   // Pauses the setter after its first gate read and runs `transition` on another thread in that
   // gap. Resumes the setter once the transition finished, or after 0.2 s when it waits for the lock.
+  // Both run on new threads: while the parallel tests keep every Swift concurrency thread busy, a
+  // `DispatchQueue.global()` block can start seconds late and miss the gap.
   private func runInSetterGap(
     granted: OSAllocatedUnfairLock<Bool>,
     set: @escaping @Sendable (ConsentGatedDefaults) -> Void,
@@ -119,15 +121,15 @@ struct ConsentGatedDefaultsTests {
       }
       return isGranted
     }
-    DispatchQueue.global().async {
+    Thread {
       set(defaults)
       setterDone.signal()
-    }
+    }.start()
     #expect(checked.wait(timeout: .now() + 5) == .success)
-    DispatchQueue.global().async {
+    Thread {
       transition()
       transitionDone.signal()
-    }
+    }.start()
     let transitionFinished = transitionDone.wait(timeout: .now() + 0.2) == .success
     resume.signal()
     #expect(setterDone.wait(timeout: .now() + 5) == .success)
