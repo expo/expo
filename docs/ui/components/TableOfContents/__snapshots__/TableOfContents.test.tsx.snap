@@ -29,11 +29,11 @@ exports[`TableOfContents correctly matches snapshot 1`] = `
        
       On this page
       <button
-        class="cursor-pointer inline-flex border border-solid rounded-full font-medium items-center whitespace-nowrap gap-1.5 h-8 text-xs border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 mr-2 ml-auto px-2 transition-opacity duration-300 pointer-events-none opacity-0"
+        class="cursor-pointer inline-flex items-center rounded-full border border-solid whitespace-nowrap gap-1.5 h-8 label-xs font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover mr-2 ml-auto px-2 transition-opacity duration-300 pointer-events-none opacity-0"
         type="button"
       >
         <span
-          class="flex self-center text-inherit leading-none"
+          class="flex self-center leading-none text-inherit"
         >
           <svg
             aria-label="Scroll to top"
