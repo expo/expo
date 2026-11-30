@@ -1180,7 +1180,13 @@ module.exports = function expoSpmPlugin(context) {
   const appRoot = context.projectRoot;
   configureSpmUpdateCommand({ appRoot, reactNativeRoot: appReactNativeRoot(context, appRoot) });
   const { modules, extraDependencies, buildFromSource = [] } = resolveExpoModules(appRoot);
-  const matchBuildFromSource = buildFromSourceMatcher(buildFromSource);
+  // Read once so gating and registry agree.
+  const appTarget = resolveAppTarget(context.appRoot);
+  const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
+  const buildsEverythingFromSource = podfileProperties.EXPO_USE_PRECOMPILED_MODULES === 'false';
+  const matchBuildFromSource = buildFromSourceMatcher(
+    buildsEverythingFromSource ? [...buildFromSource, '.*'] : buildFromSource
+  );
   const metadata = readPrebuiltMetadata(appRoot);
   const autolinkedRoots = collectAutolinkedRoots(autolinking);
   const identities = resolvePodIdentities(modules, metadata, autolinkedRoots);
@@ -1191,8 +1197,6 @@ module.exports = function expoSpmPlugin(context) {
     throw duplicatePods;
   }
   const autolinkConditions = indexAutolinkConditions(metadata);
-  // Read once so gating and registry agree.
-  const appTarget = resolveAppTarget(context.appRoot);
   const autolinkGate = {
     // Every pod the install DECLARES, not the ones linked: a declared pod
     // CocoaPods links is a satisfied condition here too.
@@ -1202,7 +1206,7 @@ module.exports = function expoSpmPlugin(context) {
       ...modules.map((m) => m.packageName),
       ...Object.keys(autolinking?.dependencies ?? {}),
     ]),
-    podfileProperties: readPodfileProperties(appTarget.podfilePropertiesPath),
+    podfileProperties,
   };
   const outDir = path.join(outputDir, 'expo');
   // The old contract generated mutable binaryTarget packages here. They are

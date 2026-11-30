@@ -1071,11 +1071,19 @@ describe('a module with a checked-in manifest', () => {
   /**
    * Syncs expo-haptics (pod ExpoHaptics) with a checked-in manifest that depends on the
    * ExpoModulesCore headers when `onCoreHeaders`, an artifact when `precompiled`, the app's
-   * `buildFromSource` patterns, and `spmConfig` as its spm.config.json. `manifest` replaces
-   * that dumped manifest.
+   * `buildFromSource` patterns, `spmConfig` as its spm.config.json, and `podfileProperties` as
+   * the app's Podfile.properties.json. `manifest` replaces that dumped manifest.
    */
-  function sync({ onCoreHeaders, precompiled, buildFromSource, spmConfig, manifest }) {
+  function sync({
+    onCoreHeaders,
+    precompiled,
+    buildFromSource,
+    spmConfig,
+    manifest,
+    podfileProperties = null,
+  }) {
     const tmp = makeTempDir('expo-spm-direct-rule-');
+    withPodfileProperties(tmp, podfileProperties);
     const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
     const moduleRoot = path.join(tmp, 'expo-haptics');
     const podspecDir = pureSwiftModule(moduleRoot, 'ExpoHaptics', spec());
@@ -1241,6 +1249,35 @@ describe('a module with a checked-in manifest', () => {
     expect(fallbackWarnings(logs)).toEqual([
       renderBuildFromSourceFallbackWarning([coreFallback('.*')]),
     ]);
+  });
+
+  it('is built from source when the Podfile properties set EXPO_USE_PRECOMPILED_MODULES to "false"', () => {
+    builtDirect(
+      sync({
+        onCoreHeaders: true,
+        precompiled: true,
+        podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+      })
+    );
+  });
+
+  it('is built from source when EXPO_USE_PRECOMPILED_MODULES is "false" and buildFromSource lists another module', () => {
+    builtDirect(
+      sync({
+        onCoreHeaders: true,
+        precompiled: true,
+        buildFromSource: ['expo-camera'],
+        podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+      })
+    );
+  });
+
+  it.each([
+    ['"true"', { EXPO_USE_PRECOMPILED_MODULES: 'true' }],
+    ['the boolean false', { EXPO_USE_PRECOMPILED_MODULES: false }],
+    ['unset', {}],
+  ])('links its artifact when EXPO_USE_PRECOMPILED_MODULES is %s', (_, podfileProperties) => {
+    linkedPrecompiled(sync({ onCoreHeaders: true, precompiled: true, podfileProperties }));
   });
 
   // The plugin decides from the manifest alone; the flag an earlier preview read means nothing.
