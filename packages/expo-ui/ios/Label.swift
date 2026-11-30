@@ -27,7 +27,7 @@ public struct LabelView: ExpoSwiftUI.View {
         Label {
           customTitle
         } icon: {
-          Image(symbol: systemImage)
+          Image(systemName: systemImage)
         }
       } else {
         Label {
@@ -44,7 +44,7 @@ public struct LabelView: ExpoSwiftUI.View {
           customIcon
         }
       } else if let systemImage = props.systemImage {
-        Label(title, symbol: systemImage)
+        Label(title, systemImage: systemImage)
       } else {
         Label(title, systemImage: "").labelStyle(.titleOnly)
       }
