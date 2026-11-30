@@ -2115,8 +2115,8 @@ importers:
         specifier: workspace:^
         version: link:../log-box-utils
       '@expo/metro':
-        specifier: ~58.1.0
-        version: 58.1.0
+        specifier: file:../../../expo-metro-pr48.tgz
+        version: file:expo-metro-pr48.tgz
       '@expo/metro-config':
         specifier: workspace:*
         version: link:../metro-config
@@ -2899,8 +2899,8 @@ importers:
         specifier: workspace:~
         version: link:../json-file
       '@expo/metro':
-        specifier: ~58.1.0
-        version: 58.1.0
+        specifier: file:../../../expo-metro-pr48.tgz
+        version: file:expo-metro-pr48.tgz
       '@expo/platforms':
         specifier: workspace:^
         version: link:../platforms
@@ -3521,8 +3521,8 @@ importers:
         specifier: workspace:*
         version: link:../@expo/internal-scripts
       '@expo/metro':
-        specifier: ~58.1.0
-        version: 58.1.0
+        specifier: file:../../expo-metro-pr48.tgz
+        version: file:expo-metro-pr48.tgz
       '@expo/metro-config':
         specifier: workspace:*
         version: link:../@expo/metro-config
@@ -3882,8 +3882,8 @@ importers:
         specifier: workspace:^
         version: link:../@expo/log-box-utils
       '@expo/metro':
-        specifier: ~58.1.0
-        version: 58.1.0
+        specifier: file:../../expo-metro-pr48.tgz
+        version: file:expo-metro-pr48.tgz
       '@expo/metro-config':
         specifier: workspace:~
         version: link:../@expo/metro-config
@@ -8371,8 +8371,9 @@ packages:
     peerDependencies:
       '@modelcontextprotocol/sdk': ^1.26.0
 
-  '@expo/metro@58.1.0':
-    resolution: {integrity: sha512-Jlhr3NkB1gDIngjy0kq4yT5TyQQvOLTjl8FZw6wOVQ4RM/Xdqcy8A2h1blmt0j2TdBo6FQcLsRmDh8lmxzcmpA==}
+  '@expo/metro@file:expo-metro-pr48.tgz':
+    resolution: {integrity: sha512-FdWJTHWyHLE/Vb4JRgva2XyzkF/saXpIqXizx+vM/F82iyRjpiKl8ZQfVEt4jhWFRP80B4GwG/71Yqfn7NjrsQ==, tarball: file:expo-metro-pr48.tgz}
+    version: 58.1.0
 
   '@expo/modules-macros-linux-arm64@0.42.0':
     resolution: {integrity: sha512-oxIU3+10wvATEneGtYWhIbZqJ5O2yvb/UAh2mlIunpU5Nqz0s/Llh4wUq2a0zVrczCvfVlw8y2tvdfIRIBkvcQ==}
@@ -17572,7 +17573,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@expo/metro@58.1.0':
+  '@expo/metro@file:expo-metro-pr48.tgz':
     dependencies:
       metro: 0.88.1
       metro-babel-transformer: 0.88.1
