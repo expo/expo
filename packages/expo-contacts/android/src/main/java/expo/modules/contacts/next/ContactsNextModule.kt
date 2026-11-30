@@ -3,6 +3,7 @@ package expo.modules.contacts.next
 import android.content.pm.ApplicationInfo
 import android.os.Build
 import expo.modules.contacts.next.intents.ContactIntentDelegate
+import expo.modules.contacts.next.intents.ContactPickingGuard
 import expo.modules.contacts.next.domain.ContactRepository
 import expo.modules.contacts.next.mappers.ContactRecordDomainMapper
 import expo.modules.contacts.next.observers.ContactsObserverDelegate
@@ -47,6 +48,8 @@ class ContactsNextModule : Module() {
   }
 
   private val contactIntentDelegate = ContactIntentDelegate()
+
+  private val contactPickingGuard = ContactPickingGuard()
 
   private val contactRepository by lazy {
     ContactRepository(context.contentResolver)
@@ -380,7 +383,10 @@ class ContactsNextModule : Module() {
       }
 
       StaticAsyncFunction("pickDetails") Coroutine { fields: Set<ContactField> ->
-        Contact.pickDetails(contactDetailsPicker, fields)?.let {
+        val details = contactPickingGuard.run {
+          Contact.pickDetails(contactDetailsPicker, fields)
+        }
+        details?.let {
           SkipFormatter(fields).format(it)
         }
       }
