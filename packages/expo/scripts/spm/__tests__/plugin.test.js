@@ -1567,7 +1567,14 @@ describe('a module without a checked-in manifest that a buildFromSource pattern 
  * for each pod `artifacts` names. The resolver links none of the pods `incomplete` names, though
  * an artifact is found for them.
  */
-function syncWithPattern(tmp, modules, artifacts, incomplete = []) {
+function syncWithPattern(
+  tmp,
+  modules,
+  artifacts,
+  incomplete = [],
+  { buildFromSource = ['.*'], podfileProperties = null } = {}
+) {
+  withPodfileProperties(tmp, podfileProperties);
   const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
   const listed = modules.map(([packageName, podNames, kind]) => {
     const root = path.join(tmp, packageName);
@@ -1579,7 +1586,7 @@ function syncWithPattern(tmp, modules, artifacts, incomplete = []) {
   });
   resolveExpoModules.mockReturnValue({
     ...modulesOf([coreAt(core), ...listed]),
-    buildFromSource: ['.*'],
+    buildFromSource,
   });
   const hasArtifact = (frameworkName) =>
     frameworkName === 'ExpoModulesCore' || artifacts.includes(frameworkName);
@@ -1677,6 +1684,23 @@ describe('modules linked precompiled because a buildFromSource pattern matched t
     expect(printed(logs.error)).toContain(
       'error: The buildFromSource entry ".*" matches Expo module "expo-mixed" (pod ExpoMixed), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.'
     );
+  });
+
+  it('fail the sync naming EXPO_USE_PRECOMPILED_MODULES, not buildFromSource, when that Podfile property matched it', () => {
+    const { thrown } = syncWithPattern(
+      makeTempDir('expo-spm-property-incomplete-'),
+      [['expo-mixed', ['ExpoMixed'], 'mixed']],
+      ['ExpoMixed'],
+      ['ExpoMixed'],
+      { buildFromSource: [], podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' } }
+    );
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    const report = printed(logs.error);
+    expect(report).toContain(
+      'error: Swift Package Manager cannot build Expo module "expo-mixed" (pod ExpoMixed) from source, and its precompiled XCFramework is incomplete, so it cannot be linked while EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json.'
+    );
+    expect(report).not.toContain('buildFromSource entry');
+    expect(report).not.toContain('"EXPO_USE_PRECOMPILED_MODULES"');
   });
 });
 

@@ -331,12 +331,22 @@ function renderBuildFromSourceFallbackIncomplete({
   buildFromSourceEntry,
   cause,
 }) {
+  const [what, rule] =
+    buildFromSourceEntry === USE_PRECOMPILED_MODULES_PROPERTY
+      ? [
+          `error: Swift Package Manager cannot build Expo module "${packageName}" (pod ${podName}) from source, and its precompiled XCFramework is incomplete, so it cannot be linked while ${USE_PRECOMPILED_MODULES_PROPERTY} is "false" in ios/Podfile.properties.json.`,
+          `With ${USE_PRECOMPILED_MODULES_PROPERTY} set to "false", the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.`,
+        ]
+      : [
+          `error: The buildFromSource entry "${buildFromSourceEntry}" matches Expo module "${packageName}" (pod ${podName}), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
+          'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build it from source, and the plugin links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+        ];
   return renderBlock(
-    `error: The buildFromSource entry "${buildFromSourceEntry}" matches Expo module "${packageName}" (pod ${podName}), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
+    what,
     [
       SOURCE_BUILD_BLOCKERS[cause.reason]?.(cause) ??
         `The plugin found no way to build it from source with Swift Package Manager (reason: ${cause.reason}).`,
-      'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build it from source, and the plugin links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+      rule,
       `Reinstall ${packageName} so it ships both flavors, or, in the Expo repository, from its root, build both with \`node tools/bin/expotools.js prebuild ${packageName}\`. ${rerunSpmUpdate()}`,
     ],
     moduleRoot

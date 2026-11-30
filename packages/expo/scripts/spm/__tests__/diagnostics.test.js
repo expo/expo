@@ -317,6 +317,23 @@ describe('a pod buildFromSource names that cannot be built from source', () => {
         ].join('\n')
       );
     });
+
+    it('names EXPO_USE_PRECOMPILED_MODULES, not a buildFromSource entry, when that Podfile property matched it', () => {
+      const [refusal] = classify(incomplete);
+      expect(
+        renderUnsupportedReport([
+          { ...refusal, buildFromSourceEntry: USE_PRECOMPILED_MODULES_PROPERTY },
+        ])
+      ).toBe(
+        [
+          'error: Swift Package Manager cannot build Expo module "expo-bad" (pod ExpoBad) from source, and its precompiled XCFramework is incomplete, so it cannot be linked while EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json.',
+          '  It mixes Swift and Objective-C/C++ sources and ships no Package.swift, and Swift Package Manager can build such a module only from a manifest that splits the two languages into separate targets.',
+          '  With EXPO_USE_PRECOMPILED_MODULES set to "false", the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+          `  Reinstall expo-bad so it ships both flavors, or, in the Expo repository, from its root, build both with \`node tools/bin/expotools.js prebuild expo-bad\`. Then run \`${spmUpdateCommand()}\` from your app directory again.`,
+          '  Module path: /m/expo-bad',
+        ].join('\n')
+      );
+    });
   });
 
   it('counts the pod once', () => {
