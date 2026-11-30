@@ -77,6 +77,7 @@ const DIRECT_MANIFESTS = [
   ['expo-sensors', 'ExpoSensors', CORE_ONLY],
   ['expo-sms', 'ExpoSMS', CORE_ONLY],
   ['expo-speech', 'ExpoSpeech', CORE_ONLY],
+  ['expo-sqlite', 'ExpoSQLite', CORE_ONLY],
   ['expo-status-bar', 'ExpoStatusBar', CORE_ONLY],
   ['expo-store-review', 'ExpoStoreReview', CORE_ONLY],
   ['expo-symbols', 'ExpoSymbols', CORE_ONLY],

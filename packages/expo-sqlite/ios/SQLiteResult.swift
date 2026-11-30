@@ -1,5 +1,7 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
+import Foundation
+
 // Capture a statement's error while SQLite's recursive connection mutex still protects it.
 // A different statement can otherwise replace both errcode and errmsg before we report the failure.
 internal func sqliteErrorMessage(for db: OpaquePointer?, code: Int32) -> String {

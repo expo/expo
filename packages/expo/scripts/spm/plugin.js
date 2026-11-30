@@ -131,6 +131,7 @@ const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
 const { swiftPMIdentity, swiftPackageProblem } = require('./swift-packages');
 const { updatesNativeDebug } = require('./settings-packages');
+const { guardSQLiteProperties } = require('./sqlite-guard');
 
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
@@ -1984,6 +1985,7 @@ module.exports = function expoSpmPlugin(context) {
         : recordVersion(readPackageVersion(packageName, path.join(moduleRoot, 'package.json')));
     },
   };
+  guardSQLiteProperties(settingsInputs);
   const outDir = path.join(outputDir, 'expo');
   // The old contract generated mutable binaryTarget packages here. They are
   // invalid under automatic configuration selection and must never survive a

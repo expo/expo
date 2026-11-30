@@ -1,5 +1,7 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
+import Foundation
+
 internal final class AtomicInteger {
   private let lock = DispatchSemaphore(value: 1)
   private var value: Int

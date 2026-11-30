@@ -11,6 +11,7 @@
     "expo-constants": "workspace:*",
     "expo-crypto": "workspace:*",
     "expo-image": "workspace:*",
+    "expo-sqlite": "workspace:*",
     "react": "19.3.0",
     "react-native": "0.89.0-rc.5"
   }

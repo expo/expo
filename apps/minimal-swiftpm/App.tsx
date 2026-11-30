@@ -1,11 +1,29 @@
 import Constants from 'expo-constants';
+import { openDatabaseSync } from 'expo-sqlite';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+
+// FTS5 is on only when the SQLite amalgamation is compiled with expo-sqlite's flags, which
+// SwiftPM must take from the package's shim header rather than from the podspec.
+function probeSQLite(): string {
+  try {
+    const db = openDatabaseSync(':memory:');
+    db.execSync('CREATE VIRTUAL TABLE t USING fts5(x)');
+    db.runSync('INSERT INTO t (x) VALUES (?)', 'swift package manager');
+    const matches = db.getAllSync('SELECT x FROM t WHERE t MATCH ?', 'package');
+    db.closeSync();
+    return `SQLITE_PROBE: ok ${matches.length}`;
+  } catch (error) {
+    return `SQLITE_PROBE: error ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
 
 // The embedded app config is what this fixture exists to verify: under SwiftPM
 // nothing writes `EXConstants.bundle/app.config` unless the autolinking plugin
 // contributes a build-time script phase, and `expoConfig` is null without it.
 export default function App() {
   const config = Constants.expoConfig;
+  const [sqliteProbe] = useState(probeSQLite);
 
   return (
     <View style={styles.container}>
@@ -14,6 +32,11 @@ export default function App() {
         {config
           ? `Embedded app config found — Expo SDK ${config.sdkVersion}`
           : 'Embedded app config MISSING'}
+      </Text>
+      <Text
+        testID="sqlite-probe"
+        style={sqliteProbe.startsWith('SQLITE_PROBE: ok') ? styles.ok : styles.missing}>
+        {sqliteProbe}
       </Text>
     </View>
   );
