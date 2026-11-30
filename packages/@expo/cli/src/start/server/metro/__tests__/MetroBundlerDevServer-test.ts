@@ -547,6 +547,28 @@ describe('ssrLoadModule', () => {
   });
 });
 
+describe('ssrImportApiRoute', () => {
+  it('evaluates an API route again only after its revision changes', async () => {
+    const devServer = createDevServerForStaticPageTests();
+    let nextRevId = 'a';
+    devServer['ssrLoadModuleContents'] = jest.fn(async () => ({
+      src: 'module.exports = { GET() {} };',
+      filename: '/app/hello+api.js.bundle?platform=web',
+      nextRevId,
+    })) as any;
+    const loadApiRoute = () =>
+      devServer['ssrImportApiRoute']('/app/hello+api.js', { platform: 'web' });
+
+    const first = await loadApiRoute();
+    devServer['invalidateApiRouteCache']();
+    expect(await loadApiRoute()).toBe(first);
+
+    nextRevId = 'b';
+    devServer['invalidateApiRouteCache']();
+    expect(await loadApiRoute()).not.toBe(first);
+  });
+});
+
 describe('watchConfig', () => {
   let watchFile: jest.SpyInstance;
 
