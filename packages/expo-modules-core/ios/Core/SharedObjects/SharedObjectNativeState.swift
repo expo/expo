@@ -181,15 +181,20 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
     guard !isReleased else {
       return
     }
-    guard let listeners = listeners(inOtherRuntime: runtime, creatingIfNeeded: false), !listeners.isEmpty else {
+    // One read of the paired objects gives both the JS object and its listeners.
+    let hasListeners = try runtime.pairedObjects.withObject(for: self) { target, listeners in
+      guard let listeners, !listeners.isEmpty else {
+        return false
+      }
+      if let eventListeners = listeners.listeners(of: event) {
+        EventListeners.call(eventListeners, this: target, payload: try encode(), in: runtime)
+      }
+      return true
+    }
+    if hasListeners != true {
       // The JS object of the runtime was collected with its listeners, so the runtime doesn't need the events anymore.
       listenersDidChange(in: runtime, hasListeners: false)
-      return
     }
-    guard let eventListeners = listeners.listeners(of: event), let target = javaScriptObject(in: runtime) else {
-      return
-    }
-    EventListeners.call(eventListeners, this: target, payload: try encode(), in: runtime)
   }
 
   /// Records `jsObject` as the native object's JS counterpart in `runtime`. The caller is responsible
@@ -283,6 +288,21 @@ internal final class PairedObjects {
       return nil
     }
     return object(of: pairing, for: nativeState)
+  }
+
+  /// Calls `body` with the live JS object of the native state and its listeners, and returns what `body` returns.
+  /// Returns `nil` without calling `body` when the native state has no live JS object here.
+  func withObject<R>(
+    for nativeState: SharedObjectNativeState,
+    _ body: (borrowing JavaScriptObject, EventListeners?) throws -> R
+  ) rethrows -> R? {
+    guard
+      let pairing = pairings[ObjectIdentifier(nativeState)],
+      let object = object(of: pairing, for: nativeState)
+    else {
+      return nil
+    }
+    return try body(object, pairing.listeners)
   }
 
   /// Returns the listeners of the JS object of the native state, and creates them when `creatingIfNeeded` is `true`.
