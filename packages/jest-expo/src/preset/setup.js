@@ -423,6 +423,9 @@ globalThis.expo.modules.ExpoUI = {
   },
 };
 
+// Older `expo-modules-core` versions do not define `globalThis.expo.packages` in `installExpoGlobalPolyfill`.
+globalThis.expo.packages ??= {};
+
 // `@expo/ui` reads its views of the Expo Modules API 2.0 from its package object, which only iOS has.
 // Like native, the mock creates the component of a view with `expo.__createNativeViewComponent`.
 globalThis.expo.packages['@expo/ui'] = new Proxy(
