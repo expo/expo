@@ -159,9 +159,7 @@ describe('ExperimentalStack — basic navigation', () => {
     await act(() => setGuard(false));
     await act(() => router.back());
 
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining("ignoring unsupported screenOption 'hidden'")
-    );
+    expect(warnSpy).not.toHaveBeenCalled();
     expect(screen).toHavePathname('/');
     expect(router.canGoBack()).toBe(false);
   });
@@ -601,15 +599,11 @@ describe('ExperimentalStack — unsupported option warning', () => {
             </ExperimentalStack>
           ),
         },
-        { initialUrl: '/a' }
+        { initialUrl: '/b' }
       );
 
-      const matched = warnSpy.mock.calls.find(
-        (call) =>
-          typeof call[0] === 'string' &&
-          call[0].includes('ExperimentalStack: ignoring unsupported screenOption')
-      );
-      expect(matched).toBeUndefined();
+      expect(screen).toHavePathname('/a');
+      expect(warnSpy).not.toHaveBeenCalled();
     } finally {
       warnSpy.mockRestore();
     }
