@@ -3266,8 +3266,85 @@ test('getStateForDeclaredRoutes focuses the surviving top of the stack', () => {
   expect(router.getStateForDeclaredRoutes(state, ['bar', 'baz'])).toEqual({
     ...state,
     index: 1,
+    routeNames: ['bar', 'baz'],
     routes: [state.routes[0], state.routes[1]],
   });
+});
+
+test('getStateForDeclaredRoutes shows the fallback route when every route is removed', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 1,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['qux'])).toEqual({
+    stale: false,
+    routeKeySeq: 4,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['qux'],
+    routes: [{ key: 'qux:stack-3', name: 'qux' }],
+  });
+});
+
+test('ROUTE_NAMES_CHANGED adds the fallback route to a navigator that has no routes', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: -1,
+    routeNames: [],
+    routes: [],
+  };
+
+  const result = expectHandled(
+    router.getStateForAction(
+      state,
+      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['home'] } },
+      { routeNames: ['home'], routeGetIdList: {} }
+    )
+  ).state;
+
+  expect(result.index).toBe(0);
+  expect(result.routes).toEqual([{ key: 'home:stack-1', name: 'home' }]);
+});
+
+test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED stores', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 1,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['qux'])).toEqual(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['qux'] } },
+        { routeNames: ['qux'], routeGetIdList: {} }
+      )
+    ).state
+  );
 });
 
 test('getStateForDeclaredRoutes returns the same state when every route is declared', () => {
