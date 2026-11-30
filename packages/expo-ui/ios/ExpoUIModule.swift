@@ -46,6 +46,14 @@ public final class ExpoUIModule: Module {
 
     // MARK: - Module Functions
 
+    Function("isSystemImage") { (name: String) -> Bool in
+      #if os(macOS)
+      return NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+      #else
+      return UIImage(systemName: name) != nil
+      #endif
+    }
+
     AsyncFunction("completeRefresh") { (id: String) in
       RefreshableManager.shared.completeRefresh(id: id)
     }
