@@ -3,14 +3,20 @@
 import SwiftUI
 import ExpoModulesCore
 
-final class LabeledContentProps: UIBaseViewProps {
-  @Field var label: String?
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct LabeledContentProps {
+  var label: String?
 }
 
-internal struct LabeledContentView: ExpoSwiftUI.View {
-  @ObservedObject var props: LabeledContentProps
+@ExpoView<LabeledContentProps>
+public struct LabeledContentView: View {
+  public var body: some View {
+    labeledContent
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+  }
 
-  var body: some View {
+  @ViewBuilder
+  private var labeledContent: some View {
     if #available(iOS 16.0, tvOS 16.0, *) {
       if hasCustomLabel {
         LabeledContent {
@@ -27,19 +33,19 @@ internal struct LabeledContentView: ExpoSwiftUI.View {
   }
 
   private var hasCustomLabel: Bool {
-    props.children?.slot("label") != nil
+    children.slot("label") != nil
   }
 
   @ViewBuilder
   private var contentChildren: some View {
-    if let content = props.children?.slot("content") {
+    if let content = children.slot("content") {
       content
     }
   }
 
   @ViewBuilder
   private var customLabelContent: some View {
-    if let labelContent = props.children?.slot("label") {
+    if let labelContent = children.slot("label") {
       labelContent
     }
   }
