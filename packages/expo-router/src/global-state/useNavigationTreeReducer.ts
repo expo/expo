@@ -345,7 +345,11 @@ function reduceTree(
         operation.payload.originKey
       );
       if (!origin) {
-        return reportUnhandledAction(result, operation.payload.action);
+        // A navigator can unmount before its queued route-name change runs. Its state is reset
+        // when it unmounts, so there is nothing left to reconcile.
+        return operation.payload.action.type === 'ROUTE_NAMES_CHANGED'
+          ? result
+          : reportUnhandledAction(result, operation.payload.action);
       }
 
       const reduction = reduceNavigationTree(operation.payload.action, config.registry, {

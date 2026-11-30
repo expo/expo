@@ -152,6 +152,9 @@ export type RouterConfigOptions = {
   >;
 };
 
+/** The route that takes the place of a removed focused route. */
+export type RouteReplacement = { name: string; params?: object };
+
 /**
  * Type of the router. Should match the `type` property in state.
  * If the type doesn't match, navigator-specific state will be discarded while preserving the
@@ -187,12 +190,19 @@ export type Router<
    * This is a render-phase fallback, not a state change. Return `state` when nothing was removed,
    * and set `index` to `-1` when no declared route is left to focus.
    *
-   * This function will only be called in development, when route file is removed.
+   * This function runs when a route file is removed in development, or when a `Protected` guard
+   * removes its routes.
    *
    * @param state State object to filter.
    * @param routeNames Route names currently declared by the navigator.
+   * @param replacement The route to focus when the focused route is removed and no route is left
+   * to take its place.
    */
-  getStateForDeclaredRoutes(state: State, routeNames: string[]): State;
+  getStateForDeclaredRoutes(
+    state: State,
+    routeNames: string[],
+    replacement?: RouteReplacement
+  ): State;
 
   /**
    * Take the current state and key of a route, and return a new state with the route focused

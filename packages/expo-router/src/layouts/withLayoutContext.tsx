@@ -202,14 +202,10 @@ export function withLayoutContext<
 
       const sorted = useSortedScreens(processed ?? [], guardedRedirects);
 
-      // Prevent throwing an error when there are no screens.
-      if (!sorted.length) {
-        return null;
-      }
-
       return (
         <GuardContextProvider node={node} guardedRedirects={guardedRedirects}>
-          <Nav {...props} id={contextKey} ref={ref} children={sorted} />
+          {/* The navigator throws when it has no screens. */}
+          {sorted.length ? <Nav {...props} id={contextKey} ref={ref} children={sorted} /> : null}
         </GuardContextProvider>
       );
     }),
