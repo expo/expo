@@ -118,7 +118,7 @@ describe('Observe.reportFeedback privacy manifest warning on iOS', () => {
     expect(mockWarn).not.toHaveBeenCalled();
   });
 
-  it('loads privacyManifestWarning lazily in development and caches the module', () => {
+  it('loads privacyManifestWarning lazily in development', () => {
     globals.__DEV__ = true;
     const evaluated = jest.fn();
     const mockWarn = jest.fn();
