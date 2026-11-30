@@ -1917,14 +1917,15 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     filePath: string,
     { platform }: { platform: string }
   ): Promise<null | Record<string, Function> | Response> {
-    // TODO: Cache the evaluated function.
     try {
       const apiRoute = await this.bundleApiRoute(filePath, { platform });
 
       if (!apiRoute?.src) {
         return null;
       }
-      return evalMetroNoHandling(this.projectRoot, apiRoute.src, apiRoute.filename, apiRoute.map);
+      return this.reuseSsrModule(apiRoute, () =>
+        evalMetroNoHandling(this.projectRoot, apiRoute.src, apiRoute.filename, apiRoute.map)
+      );
     } catch (error) {
       // Format any errors that were thrown in the global scope of the evaluation.
       if (error instanceof Error) {
