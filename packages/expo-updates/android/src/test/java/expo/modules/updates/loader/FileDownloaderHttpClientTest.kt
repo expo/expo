@@ -7,8 +7,8 @@ import expo.modules.updates.db.UpdatesDatabase
 import expo.modules.updates.logging.UpdatesLogger
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.mockkObject
-import io.mockk.unmockkObject
+import io.mockk.mockkStatic
+import io.mockk.unmockkStatic
 import kotlinx.coroutines.test.runTest
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
@@ -50,13 +50,13 @@ class FileDownloaderHttpClientTest {
         }
       )
       .build()
-    mockkObject(OkHttpClientProvider)
+    mockkStatic(OkHttpClientProvider::class)
     every { OkHttpClientProvider.getOkHttpClient() } returns rejectingSharedClient
   }
 
   @After
   fun tearDown() {
-    unmockkObject(OkHttpClientProvider)
+    unmockkStatic(OkHttpClientProvider::class)
     server.shutdown()
   }
 
