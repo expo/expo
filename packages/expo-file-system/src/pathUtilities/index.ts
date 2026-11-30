@@ -14,7 +14,7 @@ const PLAIN_SEGMENT = /^[A-Za-z0-9._~@-]+$/;
 function isPlainFileUri(uri: string): boolean {
   return (
     PLAIN_FILE_URI.test(uri) &&
-    uri.indexOf('//', 8) === -1 &&
+    uri.indexOf('//', 'file://'.length) === -1 &&
     uri.indexOf('/./') === -1 &&
     uri.indexOf('/../') === -1 &&
     !uri.endsWith('/.') &&
