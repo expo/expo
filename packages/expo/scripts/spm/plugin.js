@@ -74,6 +74,7 @@ const {
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
   unmappedPodDependencies,
+  USE_PRECOMPILED_MODULES_PROPERTY,
 } = require('./diagnostics');
 const {
   PRECOMPILED_SOURCE_KINDS,
@@ -1183,10 +1184,12 @@ module.exports = function expoSpmPlugin(context) {
   // Read once so gating and registry agree.
   const appTarget = resolveAppTarget(context.appRoot);
   const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
-  const buildsEverythingFromSource = podfileProperties.EXPO_USE_PRECOMPILED_MODULES === 'false';
-  const matchBuildFromSource = buildFromSourceMatcher(
-    buildsEverythingFromSource ? [...buildFromSource, '.*'] : buildFromSource
-  );
+  const matchListedEntries = buildFromSourceMatcher(buildFromSource);
+  const matchBuildFromSource =
+    podfileProperties[USE_PRECOMPILED_MODULES_PROPERTY] === 'false'
+      ? (identity) =>
+          matchListedEntries(identity) ?? { entry: USE_PRECOMPILED_MODULES_PROPERTY, exact: false }
+      : matchListedEntries;
   const metadata = readPrebuiltMetadata(appRoot);
   const autolinkedRoots = collectAutolinkedRoots(autolinking);
   const identities = resolvePodIdentities(modules, metadata, autolinkedRoots);
@@ -1325,13 +1328,18 @@ module.exports = function expoSpmPlugin(context) {
     'not supported',
     summary.pending.map((p) => p.podName)
   );
+  // The property asks for every module that can be built from source. ExpoModulesCore never can,
+  // so a warning that it stays precompiled would tell the user nothing.
   const fellBack = precompiled
     .filter((r) => fallbackEntries.has(r.identity.podName))
     .map(({ identity: { podName, packageName } }) => ({
       podName,
       packageName,
       entry: fallbackEntries.get(podName),
-    }));
+    }))
+    .filter(
+      ({ podName, entry }) => podName !== CORE_POD || entry !== USE_PRECOMPILED_MODULES_PROPERTY
+    );
   if (fellBack.length > 0) {
     console.warn(renderBuildFromSourceFallbackWarning(fellBack));
   }

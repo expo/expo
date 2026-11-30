@@ -19,6 +19,7 @@ const {
   renderPartlyProvidedPackageWarning,
   renderExtraPodsWarning,
   renderBuildFromSourceFallbackWarning,
+  USE_PRECOMPILED_MODULES_PROPERTY,
 } = require('../diagnostics');
 const { spmUpdateCommand } = require('../commands');
 const { resolvePodIdentities, uncoveredPod } = require('../plugin');
@@ -355,6 +356,35 @@ describe('modules a buildFromSource pattern matches that are linked precompiled 
     expect(text).toContain(
       'To keep them precompiled without this warning, narrow ".*", "expo-.*" so that no entry matches these modules.'
     );
+  });
+
+  const fromProperty = (podName, packageName) => ({
+    podName,
+    packageName,
+    entry: USE_PRECOMPILED_MODULES_PROPERTY,
+  });
+
+  it('names EXPO_USE_PRECOMPILED_MODULES, not a buildFromSource entry, when the Podfile property matched', () => {
+    expect(renderBuildFromSourceFallbackWarning([fromProperty('ExpoMixed', 'expo-mixed')])).toBe(
+      'warning: Swift Package Manager cannot build 1 Expo module from source, so it is linked precompiled though EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json: ExpoMixed (expo-mixed). ' +
+        `To see what blocks a module's source build, list it by its exact pod or npm package name in ${option}: the sync then fails and names the cause.`
+    );
+  });
+
+  it('keeps the buildFromSource warning for the modules a buildFromSource entry matched', () => {
+    const text = renderBuildFromSourceFallbackWarning([
+      { podName: 'ExpoOther', packageName: 'expo-other', entry: 'expo-.*' },
+      fromProperty('ExpoMixed', 'expo-mixed'),
+      fromProperty('ExpoThird', 'expo-third'),
+    ]);
+    expect(text).toContain(
+      'buildFromSource matches 1 Expo module that Swift Package Manager cannot build from source, so it is linked precompiled instead: ExpoOther (expo-other, matched by "expo-.*").'
+    );
+    expect(text).toContain(
+      'Swift Package Manager cannot build 2 Expo modules from source, so they are linked precompiled though EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json: ExpoMixed (expo-mixed), ExpoThird (expo-third).'
+    );
+    expect(text).toContain('narrow "expo-.*" so that');
+    expect(text).not.toContain(`"${USE_PRECOMPILED_MODULES_PROPERTY}"`);
   });
 });
 

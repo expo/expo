@@ -1272,6 +1272,27 @@ describe('a module with a checked-in manifest', () => {
     );
   });
 
+  it('does not warn that ExpoModulesCore stays precompiled when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    sync({
+      onCoreHeaders: true,
+      precompiled: true,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(fallbackWarnings(logs)).toEqual([]);
+  });
+
+  it('keeps the warning for a buildFromSource pattern that matches ExpoModulesCore when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    sync({
+      onCoreHeaders: true,
+      precompiled: true,
+      buildFromSource: ['.*'],
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(fallbackWarnings(logs)).toEqual([
+      renderBuildFromSourceFallbackWarning([coreFallback('.*')]),
+    ]);
+  });
+
   it.each([
     ['"true"', { EXPO_USE_PRECOMPILED_MODULES: 'true' }],
     ['the boolean false', { EXPO_USE_PRECOMPILED_MODULES: false }],
@@ -1316,8 +1337,9 @@ describe('a module with a checked-in manifest', () => {
  */
 function syncWithoutManifest(
   tmp,
-  { sources, precompiled, buildFromSource, packageNames = ['expo-mixed'] }
+  { sources, precompiled, buildFromSource, packageNames = ['expo-mixed'], podfileProperties = null }
 ) {
+  withPodfileProperties(tmp, podfileProperties);
   const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
   const moduleRoot = path.join(tmp, 'expo-mixed');
   const podspecs = {
@@ -1456,6 +1478,22 @@ describe('a module without a checked-in manifest that a buildFromSource pattern 
     expect(fallbackWarnings(logs)).toEqual([
       renderBuildFromSourceFallbackWarning([coreFallback('.*'), mixedFallback('.*')]),
     ]);
+  });
+
+  it('is linked precompiled, and the warning names EXPO_USE_PRECOMPILED_MODULES, when that Podfile property is "false"', () => {
+    const { thrown, frameworks } = sync({
+      sources: 'mixed',
+      precompiled: true,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    expect(fallbackWarnings(logs)).toEqual([
+      renderBuildFromSourceFallbackWarning([
+        { podName: 'ExpoMixed', packageName: 'expo-mixed', entry: 'EXPO_USE_PRECOMPILED_MODULES' },
+      ]),
+    ]);
+    expect(fallbackWarnings(logs)[0]).toContain('EXPO_USE_PRECOMPILED_MODULES is "false"');
   });
 
   it('is linked precompiled whatever blocks its source build', () => {

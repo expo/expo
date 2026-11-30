@@ -61,6 +61,12 @@ function rerunSpmUpdate() {
 const BUILD_FROM_SOURCE_OPTION =
   '`"expo": { "autolinking": { "buildFromSource": [...] } }` (or its `"ios"` section) in your package.json';
 
+/**
+ * The Podfile property that, set to "false", builds every Expo module from source. It is also the
+ * `entry` of a fallback that only this property matched, as no buildFromSource pattern equals it.
+ */
+const USE_PRECOMPILED_MODULES_PROPERTY = 'EXPO_USE_PRECOMPILED_MODULES';
+
 class PluginError extends Error {
   constructor({ what, why, how }, options) {
     super(`[expo-spm-plugin] ${[what, why, how].filter(Boolean).join(' ')}`, options);
@@ -904,9 +910,34 @@ function renderExtraPodsWarning(pods) {
  * Modules a buildFromSource pattern matched that are linked precompiled, because Swift
  * Package Manager cannot build them from source.
  *
- * @param fallbacks `{ podName, packageName, entry }` per module, `entry` being the pattern.
+ * @param fallbacks `{ podName, packageName, entry }` per module, `entry` being the pattern, or
+ *   `USE_PRECOMPILED_MODULES_PROPERTY` when only that Podfile property matched the module.
  */
 function renderBuildFromSourceFallbackWarning(fallbacks) {
+  const isFromProperty = (f) => f.entry === USE_PRECOMPILED_MODULES_PROPERTY;
+  return [
+    renderPatternFallbacks(fallbacks.filter((f) => !isFromProperty(f))),
+    renderPropertyFallbacks(fallbacks.filter(isFromProperty)),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+const SEE_SOURCE_BUILD_BLOCKER = `To see what blocks a module's source build, list it by its exact pod or npm package name in ${BUILD_FROM_SOURCE_OPTION}: the sync then fails and names the cause.`;
+
+function renderPropertyFallbacks(fallbacks) {
+  if (!fallbacks.length) return '';
+  const one = fallbacks.length === 1;
+  const modules = fallbacks
+    .map(({ podName, packageName }) => `${podName} (${packageName})`)
+    .join(', ');
+  return [
+    `warning: Swift Package Manager cannot build ${fallbacks.length} Expo ${one ? 'module' : 'modules'} from source, so ${one ? 'it is' : 'they are'} linked precompiled though ${USE_PRECOMPILED_MODULES_PROPERTY} is "false" in ios/Podfile.properties.json: ${modules}.`,
+    SEE_SOURCE_BUILD_BLOCKER,
+  ].join(' ');
+}
+
+function renderPatternFallbacks(fallbacks) {
   if (!fallbacks.length) return '';
   const one = fallbacks.length === 1;
   const them = one ? 'it' : 'them';
@@ -917,7 +948,7 @@ function renderBuildFromSourceFallbackWarning(fallbacks) {
   return [
     `warning: buildFromSource matches ${fallbacks.length} Expo ${one ? 'module' : 'modules'} that Swift Package Manager cannot build from source, so ${one ? 'it is' : 'they are'} linked precompiled instead: ${modules}.`,
     'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build that module from source; an entry that names a module exactly fails the sync instead.',
-    `To see what blocks a module's source build, list it by its exact pod or npm package name in ${BUILD_FROM_SOURCE_OPTION}: the sync then fails and names the cause.`,
+    SEE_SOURCE_BUILD_BLOCKER,
     `To keep ${them} precompiled without this warning, narrow ${entries.map((e) => `"${e}"`).join(', ')} so that no entry matches ${one ? 'this module' : 'these modules'}. ${rerunSpmUpdate()}`,
   ].join(' ');
 }
@@ -951,4 +982,5 @@ module.exports = {
   renderExtraPodsWarning,
   renderBuildFromSourceFallbackWarning,
   reportUnsupported,
+  USE_PRECOMPILED_MODULES_PROPERTY,
 };
