@@ -130,7 +130,7 @@ public:
   }
 
   /**
-   Marks the runtime as gone. Called from the runtime's `deinit`.
+   Marks the runtime as gone. Called from the runtime's `deinit` and from the teardown sweep.
    */
   void markRuntimeGone() noexcept {
     runtimeAlive.store(false, std::memory_order_release);

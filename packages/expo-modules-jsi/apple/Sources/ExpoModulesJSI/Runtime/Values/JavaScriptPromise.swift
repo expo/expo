@@ -38,10 +38,6 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     nonisolated(unsafe) var object: JavaScriptValue?
     nonisolated(unsafe) var resolveFunction: JavaScriptValue?
     nonisolated(unsafe) var rejectFunction: JavaScriptValue?
-    /// The value the promise was fulfilled with, shared with `deferredPromise`, which keeps it for the
-    /// `await()` calls. Held here too, so the teardown sweep can release it on the JavaScript thread
-    /// before the runtime goes away; the actor's refs are the same references.
-    var settledValue: DeferredPromise.SettledValue?
 
     // Cross-thread state guarded by `stateLock` (shared on `JavaScriptRuntime.Scheduler` so creating
     // a promise allocates no per-promise lock).
@@ -51,12 +47,9 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     /// JavaScript and settled from Swift never needs it, and the callbacks are two host functions plus
     /// a `then` call per promise. Its presence is what marks the callbacks as installed.
     nonisolated(unsafe) private var _deferredPromise: DeferredPromise?
-    /// Single-slot fast path for a value queued by `resolve(_ value: consuming JavaScriptValue)` on an
-    /// async scheduler, avoiding an array allocation on the normal single-resolve path.
-    nonisolated(unsafe) private var _pendingResolveValue: JavaScriptValue.Ref?
-    nonisolated(unsafe) private var _overflowPendingResolveValues: [JavaScriptValue.Ref]?
+    /// The payloads of the settle tasks that are queued for the JavaScript thread.
+    nonisolated(unsafe) private var _pendingPayloads = PendingSettlePayloads()
     nonisolated(unsafe) private var _isDeferred: Bool
-    nonisolated(unsafe) private var _isReleased = false
 
     nonisolated init(lock: OSAllocatedUnfairLock<Void>, isDeferred: Bool) {
       self.stateLock = lock
@@ -79,7 +72,7 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     /// state was already released so the caller can reject the receiver immediately.
     nonisolated func storeDeferredPromise(_ deferredPromise: DeferredPromise) -> Bool {
       return stateLock.withLock {
-        if _isReleased {
+        if _pendingPayloads.isReleased {
           return true
         }
         _deferredPromise = deferredPromise
@@ -87,34 +80,31 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       }
     }
 
-    nonisolated func trackPendingResolveValue(_ ref: JavaScriptValue.Ref) -> Bool {
+    /// Tracks a value that a settle task carries to the JavaScript thread. Returns `false` when the
+    /// state is already released; the caller drops the settle then.
+    nonisolated func trackPendingPayload(_ ref: JavaScriptValue.Ref) -> Bool {
       return stateLock.withLock {
-        guard !_isReleased else {
-          return false
-        }
-        if _pendingResolveValue == nil {
-          _pendingResolveValue = ref
-        } else if _overflowPendingResolveValues != nil {
-          _overflowPendingResolveValues!.append(ref)
-        } else {
-          _overflowPendingResolveValues = [ref]
-        }
-        return true
+        _pendingPayloads.track(ref)
       }
     }
 
-    nonisolated func untrackPendingResolveValue(_ ref: JavaScriptValue.Ref) {
-      let target = UInt(bitPattern: Unmanaged.passUnretained(ref).toOpaque())
+    nonisolated func untrackPendingPayload(_ ref: JavaScriptValue.Ref) {
       stateLock.withLock {
-        if let pending = _pendingResolveValue,
-          UInt(bitPattern: Unmanaged.passUnretained(pending).toOpaque()) == target
-        {
-          _pendingResolveValue = nil
-          return
-        }
-        _overflowPendingResolveValues?.removeAll {
-          UInt(bitPattern: Unmanaged.passUnretained($0).toOpaque()) == target
-        }
+        _pendingPayloads.untrack(ref)
+      }
+    }
+
+    /// Tracks another payload that a settle task carries to the JavaScript thread. Returns `false` when
+    /// the state is already released; the caller drops the settle then.
+    nonisolated func trackPendingPayload(_ box: any PendingSettlePayload) -> Bool {
+      return stateLock.withLock {
+        _pendingPayloads.track(box)
+      }
+    }
+
+    nonisolated func untrackPendingPayload(_ box: any PendingSettlePayload) {
+      stateLock.withLock {
+        _pendingPayloads.untrack(box)
       }
     }
 
@@ -122,29 +112,13 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       object = nil
       resolveFunction = nil
       rejectFunction = nil
-      settledValue?.handOut.release()
-      settledValue?.kept.release()
-      settledValue = nil
-      let (deferredPromise, pendingValue, overflowValues):
-        (
-          DeferredPromise?, JavaScriptValue.Ref?, [JavaScriptValue.Ref]?
-        ) = stateLock.withLock {
-          _isReleased = true
-          _isDeferred = false
-          let deferred = _deferredPromise
-          _deferredPromise = nil
-          let pending = _pendingResolveValue
-          _pendingResolveValue = nil
-          let overflow = _overflowPendingResolveValues
-          _overflowPendingResolveValues = nil
-          return (deferred, pending, overflow)
-        }
-      pendingValue?.release()
-      if let overflowValues {
-        for ref in overflowValues {
-          ref.release()
-        }
+      let (deferredPromise, pendingPayloads): (DeferredPromise?, PendingSettlePayloads?) = stateLock.withLock {
+        _isDeferred = false
+        let deferred = _deferredPromise
+        _deferredPromise = nil
+        return (deferred, _pendingPayloads.markReleased())
       }
+      pendingPayloads?.releaseAll()
       deferredPromise?.releaseOnTeardown()
     }
   }
@@ -265,7 +239,12 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         }
         longLivedState.markSettled()
         do {
-          _ = try resolver.getFunction().call(argument: pending.take()!)
+          let resolvedValue = pending.take()!
+          assert(
+            resolvedValue.belongs(to: runtime),
+            "Cannot resolve a promise with a value belonging to a different runtime"
+          )
+          _ = try resolver.getFunction().call(argument: resolvedValue)
           longLivedState.rejectFunction = nil
         } catch {
           let errorValue = JavaScriptError.from(error, in: runtime).toValue()
@@ -275,13 +254,16 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       }
       return
     }
+    let needsTracking = value.hasEngineHandle
     let ref = value.ref()
-    guard longLivedState.trackPendingResolveValue(ref) else {
+    if needsTracking && !longLivedState.trackPendingPayload(ref) {
       return
     }
     // `resolve` is not isolated, so make sure to jump to JS thread.
     scheduler.schedule(priority: .immediate) { [longLivedState] runtime in
-      longLivedState.untrackPendingResolveValue(ref)
+      if needsTracking {
+        longLivedState.untrackPendingPayload(ref)
+      }
       // If the promise is already settled or released, drop the value on the JS thread and return.
       guard let resolver = longLivedState.resolveFunction.take() else {
         ref.release()
@@ -292,6 +274,10 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         // Call the actual resolver. If `await()` has installed the `then` callbacks, they forward
         // the settlement to `deferredPromise`.
         let resolvedValue: JavaScriptValue = try ref.take()
+        assert(
+          resolvedValue.belongs(to: runtime),
+          "Cannot resolve a promise with a value belonging to a different runtime"
+        )
         _ = try resolver.getFunction().call(argument: resolvedValue)
 
         // The rejecter can't be called anymore. The state stays registered so it keeps owning the
@@ -319,30 +305,25 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     guard scheduler.mayBeAlive else {
       return
     }
-
+    guard canHoldJSIValues(V.self) else {
+      // A number, a bool or a string holds no JSI value, so the task can carry it.
+      scheduler.schedule(priority: .immediate) { [longLivedState] runtime in
+        Self.settleResolving(value, state: longLivedState, in: runtime)
+      }
+      return
+    }
+    // Tracked, because the value can hold JSI values, for example a `JavaScriptRef`.
+    let payload = PendingSettleBox(value)
+    guard longLivedState.trackPendingPayload(payload) else {
+      return
+    }
     // `resolve` is not isolated, so make sure to jump to JS thread.
     scheduler.schedule(priority: .immediate) { [longLivedState] runtime in
-      // If the promise is already settled, do nothing.
-      guard let resolver = longLivedState.resolveFunction.take() else {
+      longLivedState.untrackPendingPayload(payload)
+      guard let value = payload.take() else {
         return
       }
-      longLivedState.markSettled()
-      do {
-        // Call the actual resolver. If `await()` has installed the `then` callbacks, they forward
-        // the settlement to `deferredPromise`.
-        _ = try resolver.getFunction().call(argument: value.toJavaScriptValue(in: runtime))
-
-        // The rejecter can't be called anymore. The state stays registered so it keeps owning the
-        // object until the wrapper is dropped (or the teardown sweep runs).
-        longLivedState.rejectFunction = nil
-      } catch {
-        // The resolver call failed; reject with the error instead. The rejecter call itself can
-        // realistically only throw when the runtime is being torn down, where dropping the settle
-        // is harmless because the JS world is going away.
-        let errorValue = JavaScriptError.from(error, in: runtime).toValue()
-        _ = try? longLivedState.rejectFunction.take()?.getFunction().call(argument: errorValue)
-        longLivedState.resolveFunction = nil
-      }
+      Self.settleResolving(value, state: longLivedState, in: runtime)
     }
   }
 
@@ -359,28 +340,76 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     guard scheduler.mayBeAlive else {
       return
     }
+    guard canHoldJSIValues(V.self) else {
+      // A number, a bool or a string holds no JSI value, so the task can carry it.
+      scheduler.schedule(priority: .immediate) { [longLivedState] runtime in
+        Self.settleResolving(encoding: value, state: longLivedState, in: runtime)
+      }
+      return
+    }
+    // Tracked, because the value can hold JSI values.
+    let payload = PendingSettleBox(value)
+    guard longLivedState.trackPendingPayload(payload) else {
+      return
+    }
     // `resolve` is not isolated, so make sure to jump to JS thread; the encode happens there too.
     scheduler.schedule(priority: .immediate) { [longLivedState] runtime in
-      // If the promise is already settled, do nothing.
-      guard let resolver = longLivedState.resolveFunction.take() else {
+      longLivedState.untrackPendingPayload(payload)
+      guard let value = payload.take() else {
         return
       }
-      longLivedState.markSettled()
-      do {
-        let encoded = try V.encode(value, in: runtime)
-        // Call the actual resolver. If `await()` has installed the `then` callbacks, they forward
-        // the settlement to `deferredPromise`.
-        _ = try resolver.getFunction().call(argument: encoded)
-        // The state stays registered so it keeps owning the object until the wrapper is dropped.
-        longLivedState.rejectFunction = nil
-      } catch {
-        // Encoding or the resolver call failed; reject with the error instead. The rejecter call
-        // itself can realistically only throw when the runtime is being torn down, where dropping
-        // the settle is harmless because the JS world is going away.
-        let errorValue = JavaScriptError.from(error, in: runtime).toValue()
-        _ = try? longLivedState.rejectFunction.take()?.getFunction().call(argument: errorValue)
-        longLivedState.resolveFunction = nil
-      }
+      Self.settleResolving(encoding: value, state: longLivedState, in: runtime)
+    }
+  }
+
+  /// Resolves the promise with `value` on the JavaScript thread. Does nothing when the promise is already
+  /// settled. If the resolver call throws, the promise is rejected instead.
+  @JavaScriptActor
+  private static func settleResolving<V: JavaScriptRepresentable>(
+    _ value: V,
+    state: LongLivedState,
+    in runtime: JavaScriptRuntime
+  ) {
+    guard let resolver = state.resolveFunction.take() else {
+      return
+    }
+    state.markSettled()
+    do {
+      // Call the actual resolver. If `await()` has installed the `then` callbacks, they forward
+      // the settlement to `deferredPromise`.
+      _ = try resolver.getFunction().call(argument: value.toJavaScriptValue(in: runtime))
+      // The rejecter can't be called anymore. The state stays registered so it keeps owning the
+      // object until the wrapper is dropped (or the teardown sweep runs).
+      state.rejectFunction = nil
+    } catch {
+      // The rejecter call itself can realistically only throw when the runtime is being torn down,
+      // where dropping the settle is harmless because the JS world is going away.
+      let errorValue = JavaScriptError.from(error, in: runtime).toValue()
+      _ = try? state.rejectFunction.take()?.getFunction().call(argument: errorValue)
+      state.resolveFunction = nil
+    }
+  }
+
+  /// Encodes `value` and resolves the promise with it on the JavaScript thread. Does nothing when the
+  /// promise is already settled. If encoding or the resolver call throws, the promise is rejected instead.
+  @JavaScriptActor
+  private static func settleResolving<V: JavaScriptEncodable>(
+    encoding value: V,
+    state: LongLivedState,
+    in runtime: JavaScriptRuntime
+  ) {
+    guard let resolver = state.resolveFunction.take() else {
+      return
+    }
+    state.markSettled()
+    do {
+      let encoded = try V.encode(value, in: runtime)
+      _ = try resolver.getFunction().call(argument: encoded)
+      state.rejectFunction = nil
+    } catch {
+      let errorValue = JavaScriptError.from(error, in: runtime).toValue()
+      _ = try? state.rejectFunction.take()?.getFunction().call(argument: errorValue)
+      state.resolveFunction = nil
     }
   }
 
@@ -388,11 +417,31 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     guard scheduler.mayBeAlive else {
       return
     }
+    if !scheduler.supportsAsyncScheduling {
+      let longLivedState = self.longLivedState
+      _ = scheduler.runIfSync { runtime in
+        guard let rejecter = longLivedState.rejectFunction.take() else {
+          return
+        }
+        longLivedState.markSettled()
+        let errorValue = JavaScriptError.from(error, in: runtime).toValue()
+        _ = try? rejecter.getFunction().call(argument: errorValue)
+        longLivedState.resolveFunction = nil
+      }
+      return
+    }
+
+    // Tracked, because the error can hold JSI values, also inside another error (for example as its cause).
+    let payload = PendingSettleBox(error)
+    guard longLivedState.trackPendingPayload(payload) else {
+      return
+    }
 
     // `reject` is not isolated, so make sure to jump to JS thread.
     scheduler.schedule(priority: .immediate) { [longLivedState] runtime in
+      longLivedState.untrackPendingPayload(payload)
       // If the promise is already settled, do nothing.
-      guard let rejecter = longLivedState.rejectFunction.take() else {
+      guard let error = payload.take(), let rejecter = longLivedState.rejectFunction.take() else {
         return
       }
       longLivedState.markSettled()
@@ -440,15 +489,15 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         throw JavaScriptCallback.RuntimeLostError()
       }
       let deferredPromise = DeferredPromise()
-      let onFulfilled = runtime.createFunction { [weak longLivedState, weak deferredPromise] _, arguments, _, _ in
+      // A custom thenable can call a callback again after the promise settled. `DeferredPromise` ignores
+      // that call, and its value is released here, on the JavaScript thread.
+      let onFulfilled = runtime.createFunction { [weak deferredPromise] _, arguments, _, _ in
         guard let deferredPromise else { return }
         // Both refs are made here, on the JavaScript thread: the copy for later `await()` calls clones
         // the value, and the refs let `DeferredPromise` carry it off the JavaScript thread.
         let value: JavaScriptValue = arguments.count > 0 ? arguments[0] : .undefined()
         let kept = value.copy().ref()
-        let settled = DeferredPromise.SettledValue(handOut: value.ref(), kept: kept)
-        longLivedState?.settledValue = settled
-        deferredPromise.resolve(settled)
+        deferredPromise.resolve(DeferredPromise.SettledValue(handOut: value.ref(), kept: kept))
       }
       let onRejected = runtime.createFunction { [weak deferredPromise] _, arguments, _, runtime in
         guard let deferredPromise else { return }
@@ -474,6 +523,138 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       }
       return deferredPromise
     }
+  }
+}
+
+// MARK: - Queued settle payloads
+
+/// A payload that a settle call queues for the JavaScript thread, other than a `JavaScriptValue`. The
+/// settle task takes it there. When the runtime goes away first, the teardown sweep releases it instead,
+/// so its JSI values are destroyed while the runtime still exists.
+internal protocol PendingSettlePayload: AnyObject, Sendable {
+  /// Destroys the payload. The teardown sweep calls it while the JavaScript thread waits.
+  func release()
+}
+
+/// Whether a value of type `T` can hold JSI values. A common number type, a bool or a string can't, so a
+/// settle with one of them doesn't track its value, which saves a box and a lock for each settle. The types
+/// are compared directly, because a check for a protocol conformance costs more than the box.
+internal func canHoldJSIValues<T>(_ type: T.Type) -> Bool {
+  return
+    !(type == Double.self || type == Int.self || type == Bool.self || type == String.self
+    || type == Float.self || type == Int32.self || type == Int64.self || type == UInt32.self || type == UInt64.self)
+}
+
+/// Holds a payload that is not a `JavaScriptValue`, for example an error or a value to encode.
+///
+/// The value has no lock: the settle task takes it on the JavaScript thread, and the teardown sweep
+/// releases it while the JavaScript thread waits, so the two never run at the same time. The lock of
+/// ``PendingSettlePayloads`` orders both with the thread that queued the value.
+internal final class PendingSettleBox<Value>: PendingSettlePayload, @unchecked Sendable {
+  nonisolated(unsafe) private var value: Value?
+
+  init(_ value: sending Value) {
+    self.value = value
+  }
+
+  func take() -> Value? {
+    return value.take()
+  }
+
+  func release() {
+    value = nil
+  }
+}
+
+/// The payloads of the settle tasks that are queued for the JavaScript thread. The owner guards it with the
+/// scheduler's `promiseStateLock`. One slot of each kind covers the usual single settle without an array.
+///
+/// Values are kept as `JavaScriptValue.Ref`, not as a ``PendingSettlePayload``: a cast of a type with a
+/// non-copyable generic argument to an existential needs iOS 18.
+internal struct PendingSettlePayloads {
+  private var value: JavaScriptValue.Ref?
+  private var otherValues: [JavaScriptValue.Ref]?
+  private var box: (any PendingSettlePayload)?
+  private var otherBoxes: [any PendingSettlePayload]?
+
+  /// Whether the teardown sweep or the release of the owner ran. Nothing is tracked after that, because
+  /// nothing would release it.
+  private(set) var isReleased = false
+
+  /// Returns `false` when the payloads are already released.
+  mutating func track(_ ref: JavaScriptValue.Ref) -> Bool {
+    guard !isReleased else {
+      return false
+    }
+    if value == nil {
+      value = ref
+    } else if otherValues != nil {
+      otherValues!.append(ref)
+    } else {
+      otherValues = [ref]
+    }
+    return true
+  }
+
+  /// Returns `false` when the payloads are already released.
+  mutating func track(_ payload: any PendingSettlePayload) -> Bool {
+    guard !isReleased else {
+      return false
+    }
+    if box == nil {
+      box = payload
+    } else if otherBoxes != nil {
+      otherBoxes!.append(payload)
+    } else {
+      otherBoxes = [payload]
+    }
+    return true
+  }
+
+  mutating func untrack(_ ref: JavaScriptValue.Ref) {
+    let target = Self.address(of: ref)
+    if let value, Self.address(of: value) == target {
+      self.value = nil
+      return
+    }
+    otherValues?.removeAll { Self.address(of: $0) == target }
+  }
+
+  mutating func untrack(_ payload: any PendingSettlePayload) {
+    if box === payload {
+      box = nil
+      return
+    }
+    otherBoxes?.removeAll { $0 === payload }
+  }
+
+  /// Marks the payloads released and returns the ones that are still queued, or `nil` when none is. Call
+  /// ``releaseAll()`` on the result outside the lock.
+  mutating func markReleased() -> PendingSettlePayloads? {
+    isReleased = true
+    guard value != nil || otherValues != nil || box != nil || otherBoxes != nil else {
+      return nil
+    }
+    var queued = self
+    queued.isReleased = false
+    self = PendingSettlePayloads()
+    isReleased = true
+    return queued
+  }
+
+  func releaseAll() {
+    value?.release()
+    for ref in otherValues ?? [] {
+      ref.release()
+    }
+    box?.release()
+    for payload in otherBoxes ?? [] {
+      payload.release()
+    }
+  }
+
+  private static func address(of ref: JavaScriptValue.Ref) -> UnsafeMutableRawPointer {
+    return Unmanaged.passUnretained(ref).toOpaque()
   }
 }
 
