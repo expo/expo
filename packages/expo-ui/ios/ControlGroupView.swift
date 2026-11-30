@@ -17,7 +17,7 @@ internal struct ControlGroupView: ExpoSwiftUI.View {
         let labelContent = props.children?.slot("label")
 
         if let systemImage = props.systemImage, let label = props.label {
-          ControlGroup { Children() } label: { Label(label, symbol: systemImage) }
+          ControlGroup(label, systemImage: systemImage) { Children() }
         } else if let labelContent {
           ControlGroup { Children() } label: { labelContent }
         } else if let label = props.label {
