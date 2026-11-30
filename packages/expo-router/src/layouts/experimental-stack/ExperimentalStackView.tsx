@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ColorValue } from 'react-native';
 import type { NavigatorDescriptor } from 'standard-navigation';
 
 import { StackV5 as ScreensStackV5 } from '../../optional-libraries/react-native-screens';
@@ -122,7 +122,7 @@ type ScreenViewProps = {
   routeName: string;
   descriptor: NavigatorDescriptor<ExperimentalStackNavigationOptions>;
   options: ExperimentalStackNavigationOptions;
-  backgroundColor: string;
+  backgroundColor: ColorValue;
   isPreloaded: boolean;
   preventNativeDismiss: boolean;
   onWillAppear: () => void;
