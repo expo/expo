@@ -620,10 +620,12 @@ function spmPackageIdentity(pkg) {
 /**
  * `.package(url:)` for a package a checked-in manifest declares or one from
  * `documentedPackage`. Only a dumped package has a range, and only a documented one
- * has `from`, which `dump-package` widens into a range.
+ * has `from`, which `dump-package` widens into a range. `.package(name:path:)` for an
+ * Expo package built from source, which `.product(package:)` names by that `name`.
  */
-function packageDeclaration({ url, requirement }) {
+function packageDeclaration({ url, requirement, name, path: packagePath }) {
   const quoted = (value) => `"${escapeSwiftString(value)}"`;
+  if (packagePath != null) return `.package(name: ${quoted(name)}, path: ${quoted(packagePath)})`;
   const pin =
     requirement.kind === 'range'
       ? `${quoted(requirement.lowerBound)}..<${quoted(requirement.upperBound)}`
@@ -633,9 +635,12 @@ function packageDeclaration({ url, requirement }) {
 
 /**
  * A pure-Swift module as the manifest `renderSourceManifest` mirrors: one Swift target
- * over its `ios`/`apple` sources, depending on the product of each documented package.
+ * over its `ios`/`apple` sources, depending on the product of each documented package
+ * and each Expo package built from source, whose iOS floor it raises its own to.
  *
  * @param packages `documentedPackage` entries.
+ * @param expoPackages `{ name, path, productName, iosDeploymentTarget }` of each Expo package
+ *   built from source, `iosDeploymentTarget` absent where the package's floor is not known.
  */
 function pureSwiftManifest({
   product,
@@ -644,7 +649,11 @@ function pureSwiftManifest({
   iosDeploymentTarget = null,
   hasPrivacyManifest = false,
   packages = [],
+  expoPackages = [],
 }) {
+  expoPackages = [
+    ...new Map(expoPackages.map((pkg) => [`${pkg.path}\0${pkg.productName}`, pkg])).values(),
+  ];
   const target = {
     name: product,
     path: srcRel,
@@ -656,19 +665,29 @@ function pureSwiftManifest({
     // .process may rename or transform what it puts in the bundle.
     resources: hasPrivacyManifest ? [{ path: PRIVACY_MANIFEST, rule: { copy: {} } }] : [],
     settings: [],
-    dependencies: packages.map((pkg) => ({
-      product: pkg.productName,
-      package: pkg.identity,
-      platforms: [],
-    })),
+    dependencies: [
+      ...packages.map((pkg) => ({
+        product: pkg.productName,
+        package: pkg.identity,
+        platforms: [],
+      })),
+      ...expoPackages.map((pkg) => ({
+        product: pkg.productName,
+        package: pkg.name,
+        platforms: [],
+      })),
+    ],
   };
   return {
     name: product,
     pureSwift: true,
-    iosDeploymentTarget,
+    iosDeploymentTarget: expoPackages.reduce(
+      (floor, pkg) => raiseFloor(floor, pkg.iosDeploymentTarget),
+      iosDeploymentTarget
+    ),
     products: [{ name: product, targets: [product] }],
     targets: [target],
-    packageDeps: packages,
+    packageDeps: [...packages, ...new Map(expoPackages.map((pkg) => [pkg.path, pkg])).values()],
     spmProductNames: packages.map((pkg) => pkg.productName),
   };
 }
@@ -872,11 +891,9 @@ function emitPackage(
     manifest,
     satisfiedDependencies
   );
+  const iosDeploymentTarget = raiseFloor(manifest.iosDeploymentTarget, minimumIosDeploymentTarget);
   const manifestSwift = renderSourceManifest({
-    manifest: {
-      ...linked,
-      iosDeploymentTarget: raiseFloor(manifest.iosDeploymentTarget, minimumIosDeploymentTarget),
-    },
+    manifest: { ...linked, iosDeploymentTarget },
     pkgDeps,
     injectedTargetDeps: targetDeps,
     frameworkSearchPath,
@@ -896,6 +913,7 @@ function emitPackage(
       productDeps: manifest.products.map((p) => ({ name: p.name, package: manifest.name })),
       spmProductNames: manifest.spmProductNames,
       partlyProvidedPackages,
+      iosDeploymentTarget,
     },
   };
 }
@@ -1011,6 +1029,7 @@ function emitPureSwiftSourcePackage(
     product,
     iosDeploymentTarget = null,
     spmPackages = [],
+    expoPackages = [],
     sources = scanAppleSources(moduleRoot),
   },
   emitContext
@@ -1023,6 +1042,7 @@ function emitPureSwiftSourcePackage(
     iosDeploymentTarget,
     hasPrivacyManifest: fs.existsSync(path.join(srcDir, PRIVACY_MANIFEST)),
     packages: spmPackages.map(documentedPackage),
+    expoPackages,
   });
   return emitPackage(manifest, moduleRoot, emitContext);
 }
