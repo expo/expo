@@ -1,7 +1,6 @@
 package expo.modules.contacts.next
 
 import expo.modules.contacts.next.domain.ContactRepository
-import expo.modules.contacts.next.domain.model.ExtractableField
 import expo.modules.contacts.next.domain.wrappers.ContactId
 import expo.modules.contacts.next.intents.ContactDetailsPickerRequest
 import expo.modules.contacts.next.intents.ContactIntentDelegate
@@ -16,29 +15,28 @@ class ContactDetailsLegacyPicker(
   private val permissionsDelegate: ContactsPermissionsDelegate
 ) : ContactDetailsPicker {
   override suspend fun pick(fields: Set<ContactField>): GetContactDetailsRecord? {
-    val extractableFields = mapper.toExtractableFields(fields).toSet()
+    val pickerFields = mapper.toPickerFields(fields)
+    val request = ContactDetailsPickerRequest(pickerFields)
     // With READ_CONTACTS we have access to all fields of the picked contact.
     // Without it we have access only to the Contacts table fields and one Data row at a time.
     return if (permissionsDelegate.hasReadPermission()) {
-      pickContact(extractableFields)
+      pickContact(request)
     } else {
-      pickContactData(extractableFields)
+      pickContactData(request)
     }
   }
 
-  private suspend fun pickContact(extractableFields: Set<ExtractableField<*>>): GetContactDetailsRecord? {
+  private suspend fun pickContact(request: ContactDetailsPickerRequest): GetContactDetailsRecord? {
     val contactUri = intentDelegate.launchPickContact()
       ?: return null
     val contactIdString = contactUri.lastPathSegment
       ?: throw UnableToExtractIdFromUriException(contactUri)
-    val request = ContactDetailsPickerRequest(extractableFields)
     val pickedContact = repository.getById(request.sharedFields, ContactId(contactIdString))
       ?: throw ContactNotFoundException()
     return mapper.toRecord(pickedContact)
   }
 
-  private suspend fun pickContactData(extractableFields: Set<ExtractableField<*>>): GetContactDetailsRecord? {
-    val request = ContactDetailsPickerRequest(extractableFields)
+  private suspend fun pickContactData(request: ContactDetailsPickerRequest): GetContactDetailsRecord? {
     val dataKindUri = request.singleDataKindUri
       ?: throw ContactsPickerUnavailableException()
     val dataUri = intentDelegate.launchPickContactData(dataKindUri)

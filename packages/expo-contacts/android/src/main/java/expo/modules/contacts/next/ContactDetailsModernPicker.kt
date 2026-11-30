@@ -16,8 +16,8 @@ class ContactDetailsModernPicker(
   private val warn: (String) -> Unit
 ) : ContactDetailsPicker {
   override suspend fun pick(fields: Set<ContactField>): GetContactDetailsRecord? {
-    val extractableFields = mapper.toExtractableFields(fields).toSet()
-    val request = ContactDetailsPickerRequest(extractableFields)
+    val pickerFields = mapper.toPickerFields(fields)
+    val request = ContactDetailsPickerRequest(pickerFields)
     warnAboutOlderAndroidIfNeeded(request)
     val sessionUri = intentDelegate.launchPickContactDetails(request.mimeTypes)
       ?: return null
