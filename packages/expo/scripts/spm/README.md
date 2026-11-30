@@ -91,11 +91,17 @@ The plugin decides each module in this order:
 1. When a precompiled artifact exists, the module is linked precompiled, unless
    the app lists it in `buildFromSource`.
 2. Otherwise, when its `Package.swift` depends on the `ExpoModulesCoreHeaders`,
-   `ExpoModulesWorkletsHeaders` or `ExpoUIHeaders` product, the plugin builds it
-   from that manifest as it stands. The manifest compiles against the
-   `ExpoModulesCoreHeaders` and `ExpoModulesJSIHeaders` xcframeworks, and against
-   `ExpoModulesWorkletsHeaders` when it depends on it or on `ExpoUIHeaders`, and
-   against `ExpoUIHeaders` when it depends on it. `ExpoModulesCoreHeaders`
+   `ExpoModulesWorkletsHeaders`, `ExpoUIHeaders`, `EASClientHeaders`,
+   `EXUpdatesInterfaceHeaders`, `EXManifestsHeaders` or
+   `EXStructuredHeadersHeaders` product, the plugin builds it from that manifest
+   as it stands. The manifest compiles against the headers xcframework of each
+   product it depends on, and of each product those depend on.
+   `ExpoModulesWorkletsHeaders`, `ExpoUIHeaders`, `EASClientHeaders`,
+   `EXUpdatesInterfaceHeaders` and `EXManifestsHeaders` depend on
+   `ExpoModulesCoreHeaders`, and `ExpoUIHeaders` also depends on
+   `ExpoModulesWorkletsHeaders`. `EXStructuredHeadersHeaders` depends on no
+   other headers product. `ExpoModulesCoreHeaders` brings the
+   `ExpoModulesJSIHeaders` xcframework along. `ExpoModulesCoreHeaders`
    depends on the `expo-modules-macros` package, so SwiftPM builds the Expo macro
    plugin and loads it into the module with no compiler flags in its manifest.
    `ExpoModulesCoreHeaders` also depends on React Native's header products, so a

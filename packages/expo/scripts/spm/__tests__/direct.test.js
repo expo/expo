@@ -111,6 +111,18 @@ describe('headersStandInsOf', () => {
     }
   );
 
+  it.each([
+    ['EASClientHeaders', ['ExpoModulesCoreHeaders', 'EASClientHeaders']],
+    ['EXUpdatesInterfaceHeaders', ['ExpoModulesCoreHeaders', 'EXUpdatesInterfaceHeaders']],
+    ['EXManifestsHeaders', ['ExpoModulesCoreHeaders', 'EXManifestsHeaders']],
+    ['EXStructuredHeadersHeaders', ['EXStructuredHeadersHeaders']],
+  ])('is %s after the ones it depends on for a dependency on it alone', (standIn, expected) => {
+    expect(
+      headersStandInsOf(manifestDependingOn({ product: [standIn, standIn, null, null] }))
+    ).toEqual(expected);
+    expect(headersStandInsOf(manifestDependingOn({ byName: [standIn, null] }))).toEqual(expected);
+  });
+
   it('is empty for a dependency by name that a target of the manifest has', () => {
     expect(
       headersStandInsOf({
@@ -566,6 +578,59 @@ describe('emitDirectPackage', () => {
         /\.target\(\s*name: "ExpoUIHeadersDependencies",\s*dependencies: \[\s*\.product\(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders"\),\s*\.product\(name: "ExpoModulesWorkletsHeaders", package: "ExpoModulesWorkletsHeaders"\),\s*\]/
       );
       expect(uiManifest().match(/\.package\(/g)).toHaveLength(2);
+    });
+  });
+
+  describe.each([
+    ['EASClientHeaders', 'expo-eas-client', ['ExpoModulesCoreHeaders']],
+    ['EXUpdatesInterfaceHeaders', 'expo-updates-interface', ['ExpoModulesCoreHeaders']],
+    ['EXManifestsHeaders', 'expo-manifests', ['ExpoModulesCoreHeaders']],
+    ['EXStructuredHeadersHeaders', 'expo-structured-headers', []],
+  ])('with the %s headers', (standIn, packageName, dependedStandIns) => {
+    let headersXCFramework;
+    let standInPkgDir;
+    const standInManifest = () =>
+      fs.readFileSync(path.join(standInPkgDir, 'Package.swift'), 'utf8');
+
+    beforeEach(() => {
+      standInPkgDir = path.join(outDir, 'direct', standIn);
+      headersXCFramework = path.join(root, packageName, 'headers', `${standIn}.xcframework`);
+      fs.mkdirSync(headersXCFramework, { recursive: true });
+      emitDirectPackage({
+        moduleRoot: path.join(root, 'expo-haptics'),
+        packageName: 'expo-haptics',
+        outDir,
+        headersXCFrameworks: {
+          ExpoModulesCoreHeaders: coreHeadersXCFramework,
+          [standIn]: headersXCFramework,
+        },
+        jsiHeadersPkgPath,
+        macrosPackageRoot,
+        manifest: hapticsManifest,
+      });
+    });
+
+    it('declares one product over its headers binary target', () => {
+      expect(standInManifest().match(/\.binaryTarget\(/g)).toHaveLength(1);
+      expect(standInManifest()).toContain(
+        `.binaryTarget(name: "${standIn}", path: "${standIn}.xcframework")`
+      );
+      expect(standInManifest()).toContain(`.library(name: "${standIn}", targets: ["${standIn}"`);
+    });
+
+    it('places its headers xcframework in the package by link', () => {
+      const link = path.join(standInPkgDir, `${standIn}.xcframework`);
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(fs.realpathSync(link)).toBe(fs.realpathSync(headersXCFramework));
+    });
+
+    it('depends only on the headers packages beside it that it needs', () => {
+      for (const dependency of dependedStandIns) {
+        expect(standInManifest()).toContain(
+          `.package(name: "${dependency}", path: "../${dependency}")`
+        );
+      }
+      expect(standInManifest().match(/\.package\(/g) ?? []).toHaveLength(dependedStandIns.length);
     });
   });
 

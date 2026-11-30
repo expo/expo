@@ -1856,6 +1856,10 @@ describe('where precompiled modules and headers come from', () => {
     ExpoModulesJSI: 'expo-modules-jsi',
     ExpoModulesWorklets: 'expo-modules-core',
     ExpoUI: '@expo/ui',
+    EASClient: 'expo-eas-client',
+    EXUpdatesInterface: 'expo-updates-interface',
+    EXManifests: 'expo-manifests',
+    EXStructuredHeaders: 'expo-structured-headers',
     ExpoFont: 'expo-font',
   };
   const sourceAt = (kind, frameworkName) => ({
@@ -2377,6 +2381,58 @@ describe('where precompiled modules and headers come from', () => {
       expect(thrown.message).toContain('prebuild expo-modules-core');
       expect(thrown.message).toContain(rerunSpmUpdate);
       expect(emitDirectPackage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each([
+    ['EASClient', ['ExpoModulesCore']],
+    ['EXUpdatesInterface', ['ExpoModulesCore']],
+    ['EXManifests', ['ExpoModulesCore']],
+    ['EXStructuredHeaders', []],
+  ])('for a direct module depending only on the %s headers', (productName, dependedProducts) => {
+    const standIn = `${productName}Headers`;
+    const manifest = JSON.stringify({
+      name: 'expo-haptics',
+      dependencies: [{ fileSystem: [{ identity: standIn.toLowerCase() }] }],
+      products: [
+        { name: 'ExpoHaptics', type: { library: ['automatic'] }, targets: ['ExpoHaptics'] },
+      ],
+      targets: [
+        {
+          name: 'ExpoHaptics',
+          type: 'regular',
+          path: 'ios',
+          dependencies: [{ product: [standIn, standIn, null, null] }],
+        },
+      ],
+    });
+
+    it('hands it its headers and the headers they depend on, looked up in its package', () => {
+      resolveHeadersXCFrameworkWithSource.mockClear();
+      const { thrown } = sync({
+        frameworks: { ExpoModulesCore: 'env', [productName]: 'env' },
+        headers: { ExpoModulesCore: 'env', [productName]: 'env' },
+        manifest,
+      });
+      expect(thrown).toBeNull();
+      expect(emitDirectPackage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          headersXCFrameworks: Object.fromEntries(
+            [...dependedProducts, productName].map((name) => [
+              `${name}Headers`,
+              `/abs/${name}Headers.xcframework`,
+            ])
+          ),
+        })
+      );
+      const lookups = resolveHeadersXCFrameworkWithSource.mock.calls.map(([lookup]) => lookup);
+      expect(lookups.find((lookup) => lookup.productName === productName)).toEqual(
+        expect.objectContaining({
+          packageName: packageOf[productName],
+          moduleRoot: expect.stringMatching(new RegExp(`[/\\\\]${packageOf[productName]}$`)),
+          productName,
+        })
+      );
     });
   });
 
