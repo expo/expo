@@ -11,7 +11,7 @@ import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Step } from '~/ui/components/Step';
 import { Terminal } from '~/ui/components/Snippet';
 
-[Argent](https://argent.swmansion.com) is an agentic toolkit from Software Mansion that gives your AI agent, such as Claude Code or Codex, direct access to your running app. With Argent, the agent can **control, debug, and profile** apps on mobile, TV, desktop, and web platforms. On Android and iOS, it works with emulators, simulators, and physical devices. You set it up once and connect it to your editor through the [Model Context Protocol (MCP)](/mcp/).
+[Argent](https://argent.swmansion.com) is an agentic toolkit from Software Mansion that gives your AI agent, such as Claude Code or Codex, direct access to your running app. With Argent, the agent can **control, debug, and profile** apps on mobile, TV, desktop, and web platforms. On Android and iOS, it works with emulators, simulators, and physical devices. You set it up once and connect it to your AI agent through the [Model Context Protocol (MCP)](/mcp/).
 
 > **info** Argent is built and maintained by [Software Mansion](https://swmansion.com) and is free to use. For the complete list of its capabilities, see the [Argent website](https://argent.swmansion.com).
 
@@ -41,7 +41,7 @@ import { Terminal } from '~/ui/components/Snippet';
 
 ### Set up Argent
 
-From your Expo project's root directory, run the init command. The wizard installs Argent globally, detects your editor, registers the Argent MCP server, and copies its skills into your workspace.
+From your Expo project's root directory, run the init command. The wizard installs Argent globally, detects the AI agents you use, registers the Argent MCP server, and copies its skills into your workspace.
 
 <Terminal
   cmd={{
@@ -52,7 +52,7 @@ From your Expo project's root directory, run the init command. The wizard instal
   }}
 />
 
-By default, your editor starts the Argent MCP server from the globally installed `argent` command. If your shell cannot find `argent` after the wizard finishes, install Argent globally:
+By default, your agent starts the Argent MCP server from the globally installed `argent` command. If your shell cannot find `argent` after the wizard finishes, install Argent globally:
 
 <Terminal
   cmd={{
@@ -63,7 +63,7 @@ By default, your editor starts the Argent MCP server from the globally installed
   }}
 />
 
-Restart your editor so it picks up the new configuration.
+Restart your agent so it picks up the new configuration.
 
 </Step>
 
@@ -94,7 +94,7 @@ Your agent can boot an emulator or simulator, then launch, restart, and reinstal
 
 ### Prompt your agent
 
-Open your project in your editor, then open its agent panel and describe what you want to do with the running app. For example, ask it to launch the app, tap a button, and read the logs.
+Start your agent in your project and describe what you want to do with the running app. For example, ask it to launch the app, tap a button, and read the logs.
 
 </Step>
 
