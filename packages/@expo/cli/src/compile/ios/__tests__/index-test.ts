@@ -248,7 +248,7 @@ it(`reports when Xcode isn't set up`, async () => {
 
   expect(Log.exit).toHaveBeenCalledWith(
     expect.objectContaining({
-      message: `Failed to build iOS project. Xcode isn't set up to build apps: ${stderr}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select -s /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`,
+      message: `Failed to build iOS project. Xcode isn't set up: ${stderr}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`,
     })
   );
 });
