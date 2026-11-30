@@ -9,10 +9,10 @@ import { type CommonViewModifierProps } from '../types';
 type SelectionValueType = string | number | null;
 export type PickerProps<T extends SelectionValueType = any> = {
   /**
-   * The name of the SF Symbol, or of a symbol or image in the app's asset catalog, to display alongside the label.
+   * The name of the system image (SF Symbol).
    * For example: 'photo', 'heart.fill', 'star.circle'
    */
-  systemImage?: SFSymbol | (string & {});
+  systemImage?: SFSymbol;
   /**
    * A label displayed on the picker.
    */
