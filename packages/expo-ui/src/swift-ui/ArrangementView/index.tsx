@@ -1,8 +1,6 @@
-import { requireOptionalNative } from 'expo';
-
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ArrangementViewProps extends CommonViewModifierProps {
   /**
@@ -11,10 +9,7 @@ export interface ArrangementViewProps extends CommonViewModifierProps {
   children: React.ReactNode;
 }
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const ArrangementViewNativeView: React.ComponentType<ArrangementViewProps> =
-  requireOptionalNative('@expo/ui')?.ArrangementViewView;
+const ArrangementViewNativeView = requireExpoUIView<ArrangementViewProps>('ArrangementViewView');
 
 /**
  * The primary view of the arrangement.
@@ -57,14 +52,5 @@ ArrangementView.Secondary = ArrangementViewSecondary;
  * @platform tvos 27.1+
  */
 export function ArrangementView(props: ArrangementViewProps) {
-  const { modifiers, children, ...restProps } = props;
-
-  return (
-    <ArrangementViewNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
-      {children}
-    </ArrangementViewNativeView>
-  );
+  return <ArrangementViewNativeView {...withModifiers(props)} />;
 }

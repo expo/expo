@@ -1,8 +1,7 @@
-import { requireOptionalNative } from 'expo';
 import { type NativeSyntheticEvent } from 'react-native';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export type DatePickerComponent = 'date' | 'hourAndMinute';
 
@@ -46,11 +45,9 @@ type NativeDatePickerProps = Omit<DatePickerProps, 'selection' | 'range' | 'onDa
 };
 
 function transformDatePickerProps(props: DatePickerProps): NativeDatePickerProps {
-  const { modifiers, onDateChange, selection, range, ...rest } = props;
+  const { onDateChange, selection, range, ...rest } = props;
   return {
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...rest,
+    ...withModifiers(rest),
     selection: selection?.toISOString(),
     range: range
       ? {
@@ -66,10 +63,7 @@ function transformDatePickerProps(props: DatePickerProps): NativeDatePickerProps
   };
 }
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const DatePickerNativeView: React.ComponentType<NativeDatePickerProps> =
-  requireOptionalNative('@expo/ui')?.DatePickerView;
+const DatePickerNativeView = requireExpoUIView<NativeDatePickerProps>('DatePickerView');
 
 /**
  * Renders a SwiftUI `DatePicker` component.
