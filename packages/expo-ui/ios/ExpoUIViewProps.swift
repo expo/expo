@@ -101,6 +101,11 @@ public struct ModifierEvent: JavaScriptEncodable {
   }
 }
 
+@Record
+internal struct IsPresentedChangeEvent {
+  var isPresented: Bool = false
+}
+
 extension View {
   /**
    Applies the props of `ExpoUIViewProps` to a view of the Expo Modules API 2.0, as `UIBaseView` does for v1 views.

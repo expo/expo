@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { PresentedContent } from '../../PresentedContentContext';
@@ -31,10 +31,10 @@ type NativePopoverViewProps = Omit<PopoverViewProps, 'onIsPresentedChange'> & {
   onIsPresentedChange?: (event: NativeSyntheticEvent<{ isPresented: boolean }>) => void;
 };
 
-const PopoverNativeView: React.ComponentType<NativePopoverViewProps> = requireNativeView(
-  'ExpoUI',
-  'PopoverView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const PopoverNativeView: React.ComponentType<NativePopoverViewProps> =
+  requireOptionalNative('@expo/ui')?.PopoverView;
 
 function PopoverTrigger(props: { children: React.ReactNode }) {
   return <Slot name="trigger">{props.children}</Slot>;

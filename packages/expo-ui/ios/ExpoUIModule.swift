@@ -131,12 +131,9 @@ public final class ExpoUIModule: Module {
 
     // MARK: - Expo UI Views
 
-    ExpoUIView(AlertView.self)
-    ExpoUIView(BottomSheetView.self)
     ExpoUIView(ExpoUI.Button.self)
     ExpoUIView(ChartView.self)
     ExpoUIView(DatePickerView.self)
-    ExpoUIView(ConfirmationDialogView.self)
     ExpoUIView(ExpoUI.ContextMenu.self)
 
     ExpoUIView(ControlGroupView.self)
@@ -172,7 +169,6 @@ public final class ExpoUIModule: Module {
     ExpoUIView(CapsuleView.self)
     ExpoUIView(CircleView.self)
     ExpoUIView(DividerView.self)
-    ExpoUIView(PopoverView.self)
     ExpoUIView(OverlayView.self)
     ExpoUIView(BackgroundView.self)
     ExpoUIView(MaskView.self)

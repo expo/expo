@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { Slot } from '../SlotView';
@@ -32,10 +32,10 @@ type NativeAlertProps = Omit<AlertProps, 'onIsPresentedChange'> & {
   onIsPresentedChange?: (event: NativeSyntheticEvent<{ isPresented: boolean }>) => void;
 };
 
-const AlertNativeView: React.ComponentType<NativeAlertProps> = requireNativeView(
-  'ExpoUI',
-  'AlertView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const AlertNativeView: React.ComponentType<NativeAlertProps> =
+  requireOptionalNative('@expo/ui')?.AlertView;
 
 /**
  * The component visible all the time that triggers the alert presentation.
