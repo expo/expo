@@ -12,7 +12,6 @@ const { pluginError, rerunSpmUpdate } = require('./diagnostics');
 const PACKAGE = 'expo-sqlite';
 const WARNING = '[expo-spm-plugin] WARNING:';
 
-/** Fails or warns for each expo-sqlite property that SwiftPM cannot honour. */
 function guardSQLiteProperties({ podfileProperties, autolinkedPackages }) {
   if (!autolinkedPackages.has(PACKAGE)) return;
   // Compared as strings, as ExpoSQLite.podspec compares them.
