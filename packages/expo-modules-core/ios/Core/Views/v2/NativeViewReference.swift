@@ -2,36 +2,19 @@
 
 import ExpoModulesJSI
 
-/// A mounted view of Expo Modules v2 that JavaScript calls a view function on. The binding that `@ExpoView`
-/// generates for a `@JS` function reads it from the JavaScript `this` of the call, which is the host instance
-/// of the view, and calls the function on the view with ``call(_:)``.
+/// A mounted view of Expo Modules API 2.0. It decodes from the host instance of the view, which is the value of
+/// the view's ref in JavaScript, for example `ref.current`. The binding of a view function that `@ExpoView`
+/// generates decodes it from the JavaScript `this` of the call. A `@JS` function can also take it as an argument.
+/// Call ``call(_:)`` to use the view.
 public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
   /// The React tag of the view.
   public let tag: Int
 
-  /// The JavaScript name of the function, for the errors.
-  private let functionName: String
-
   private weak let appContext: AppContext?
 
-  /// Reads the tag of the view from `__nativeTag` of the host instance that JavaScript calls the function on.
-  /// It throws when `this` isn't a host instance, for example when JavaScript calls the function without the ref.
-  @JavaScriptActor
-  public init(
-    this: borrowing JavaScriptUnownedValue,
-    function functionName: String,
-    in runtime: borrowing JavaScriptRuntime
-  ) throws {
-    guard this.isObject() else {
-      throw NativeViewReferenceMissingException((function: functionName, view: View._jsName))
-    }
-    let tag = this.getObject(in: runtime).getProperty(JavaScriptPropNameID.cached(runtime, "__nativeTag"))
-    guard tag.isNumber(), let viewTag = Int(exactly: tag.getDouble()) else {
-      throw NativeViewReferenceMissingException((function: functionName, view: View._jsName))
-    }
-    self.tag = viewTag
-    self.functionName = functionName
-    self.appContext = AppContext.from(runtime: runtime)
+  private init(tag: Int, appContext: AppContext?) {
+    self.tag = tag
+    self.appContext = appContext
   }
 
   /// Finds the view on the main actor and calls `body` with it. It throws when the view isn't mounted anymore.
@@ -41,24 +24,42 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
       throw Exceptions.AppContextLost()
     }
     guard let view = appContext.findView(withTag: tag, ofType: View.self) else {
-      throw NativeViewNotFoundException((function: functionName, view: View._jsName, tag: tag))
+      throw NativeViewNotFoundException((view: View._jsName, tag: tag))
     }
     return try await body(view)
   }
 }
 
-internal final class NativeViewReferenceMissingException:
-  GenericException<(function: String, view: String)>, @unchecked Sendable
-{
-  override var reason: String {
-    "Cannot call the function '\(param.function)' of the native view '\(param.view)', because it isn't called on a mounted view. Call it on the ref of the view, for example 'ref.current.\(param.function)()'"
+extension NativeViewReference: JavaScriptDecodable {
+  public static var decodableKinds: JavaScriptValueKinds {
+    return .object
+  }
+
+  /// Reads the tag of the view from `__nativeTag` of the host instance. It throws when the value isn't a host
+  /// instance, for example when JavaScript calls a view function without the ref.
+  @JavaScriptActor
+  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+    -> Self
+  {
+    guard value.isObject() else {
+      throw InvalidNativeViewReferenceException(View._jsName)
+    }
+    let tag = value.getObject(in: runtime).getProperty(JavaScriptPropNameID.cached(runtime, "__nativeTag"))
+    guard tag.isNumber(), let viewTag = Int(exactly: tag.getDouble()) else {
+      throw InvalidNativeViewReferenceException(View._jsName)
+    }
+    return NativeViewReference(tag: viewTag, appContext: AppContext.from(runtime: runtime))
   }
 }
 
-internal final class NativeViewNotFoundException:
-  GenericException<(function: String, view: String, tag: Int)>, @unchecked Sendable
-{
+internal final class InvalidNativeViewReferenceException: GenericException<String>, @unchecked Sendable {
   override var reason: String {
-    "Cannot call the function '\(param.function)' of the native view '\(param.view)', because no mounted view of this type has the tag \(param.tag). The view was probably unmounted before the call. Call the function only while the component is mounted"
+    "Expected the native view '\(param)', but got a value that isn't a mounted view. Use the value of the ref of the view, for example 'ref.current'"
+  }
+}
+
+internal final class NativeViewNotFoundException: GenericException<(view: String, tag: Int)>, @unchecked Sendable {
+  override var reason: String {
+    "Cannot find a mounted native view '\(param.view)' with the tag \(param.tag). The view was probably unmounted. Use the view only while its component is mounted"
   }
 }

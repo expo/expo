@@ -529,7 +529,13 @@ private final class FunctionsCardView: ExpoNativeView {
 }
 
 @ExpoModule("FunctionsCards", views: [FunctionsCardView.self])
-private final class FunctionsCardsModule: Module {}
+private final class FunctionsCardsModule: Module {
+  @JS func flipCard(_ card: NativeViewReference<FunctionsCardView>) async throws {
+    try await card.call { view in
+      view.flip(animated: false)
+    }
+  }
+}
 
 /// Finds the views of the tests by tag, in place of the component view registry of the React Native host.
 private final class TestHostWrapper: ExpoHostWrapper {
@@ -624,9 +630,7 @@ struct ViewFunctionTests {
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip(true).catch((error) => error.message)"
     )
     #expect(
-      message.contains(
-        "Cannot call the function 'flip' of the native view 'FunctionsCardView', because it isn't called on a mounted view"
-      )
+      message.contains("Expected the native view 'FunctionsCardView', but got a value that isn't a mounted view")
     )
   }
 
@@ -645,7 +649,7 @@ struct ViewFunctionTests {
     let parts = messages.split(separator: "|")
     #expect(parts.count == 4)
     for message in parts {
-      #expect(message.contains("isn't called on a mounted view"))
+      #expect(message.contains("but got a value that isn't a mounted view"))
     }
   }
 
@@ -654,7 +658,7 @@ struct ViewFunctionTests {
     let message = try await evalString(
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 9 }, true).catch((error) => error.message)"
     )
-    #expect(message.contains("because no mounted view of this type has the tag 9"))
+    #expect(message.contains("Cannot find a mounted native view 'FunctionsCardView' with the tag 9"))
   }
 
   @Test
@@ -662,6 +666,16 @@ struct ViewFunctionTests {
     let message = try await evalString(
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 8 }, true).catch((error) => error.message)"
     )
-    #expect(message.contains("because no mounted view of this type has the tag 8"))
+    #expect(message.contains("Cannot find a mounted native view 'FunctionsCardView' with the tag 8"))
+  }
+
+  @Test
+  func `module function takes a view as an argument`() async throws {
+    let result = try await evalString("expo.modules.FunctionsCards.flipCard({ __nativeTag: 7 }).then(String)")
+    let flips = await MainActor.run {
+      appContext.findView(withTag: 7, ofType: FunctionsCardView.self)?.flips
+    }
+    #expect(result == "undefined")
+    #expect(flips == [false])
   }
 }
