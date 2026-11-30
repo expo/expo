@@ -28,8 +28,14 @@ export default async function handler(request, context) {
           search: url.search,
         });
       },
-      onmessage(peer, message) {
+      async onmessage(peer, message) {
+        if (message.text() === 'fail') {
+          throw new Error('The dynamic WebSocket hook failed on purpose.');
+        }
         peer.send({ type: 'echo', channel: dynamicChannel, message: message.text() });
+      },
+      onerror(peer, error) {
+        peer.send({ type: 'error', channel: dynamicChannel, message: error.message });
       },
     });
     response.headers.set('x-devtools-channel', dynamicChannel);

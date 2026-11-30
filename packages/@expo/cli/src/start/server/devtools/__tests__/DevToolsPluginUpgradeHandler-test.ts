@@ -129,15 +129,10 @@ describe(createDevToolsPluginUpgradeHandler, () => {
       const { port } = new URL(origin);
       const client = net.connect(Number(port), '127.0.0.1');
       await once(client, 'connect');
-      client.write(
-        'GET /_expo/plugins/hello-plugin/ws HTTP/1.1\r\n' +
-          `Host: 127.0.0.1:${port}\r\n` +
-          'Upgrade: websocket\r\n' +
-          'Connection: Upgrade\r\n' +
-          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
-          'Sec-WebSocket-Version: 13\r\n\r\n'
-      );
+      writeUpgradeRequest(client, `127.0.0.1:${port}`);
       await handlerCalled;
+      // Node removes its own listener before `upgrade`, and `ws` adds one only after the handler.
+      expect(upgrades[0]!.socket.listenerCount('error')).toBeGreaterThan(0);
       client.resetAndDestroy();
       await waitForClose(upgrades[0]!.socket);
 
@@ -198,14 +193,7 @@ describe(createDevToolsPluginUpgradeHandler, () => {
       await once(client, 'connect');
       let reply = '';
       client.on('data', (chunk) => (reply += chunk));
-      client.write(
-        'GET /_expo/plugins/hello-plugin/ws HTTP/1.1\r\n' +
-          'Host: a b\r\n' +
-          'Upgrade: websocket\r\n' +
-          'Connection: Upgrade\r\n' +
-          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
-          'Sec-WebSocket-Version: 13\r\n\r\n'
-      );
+      writeUpgradeRequest(client, 'a b');
 
       await once(client, 'end');
       expect(reply).toMatch(/^HTTP\/1\.1 400 /);
@@ -230,18 +218,64 @@ describe(createDevToolsPluginUpgradeHandler, () => {
     );
 
     try {
-      const socket = new WebSocket(`${origin}/_expo/plugins/hello-plugin/events`);
-      const response = await new Promise<http.IncomingMessage>((resolve, reject) => {
-        socket.once('unexpected-response', (_request, response) => resolve(response));
-        socket.once('open', () => reject(new Error('Expected the upgrade to be rejected')));
-      });
+      const { port } = new URL(origin);
+      const client = net.connect(Number(port), '127.0.0.1');
+      await once(client, 'connect');
+      const reply = readUntil(client, 'event: ping\n\n');
+      writeUpgradeRequest(client, `127.0.0.1:${port}`, '/_expo/plugins/hello-plugin/events');
 
-      expect(response.statusCode).toBe(200);
-      const [chunk] = await once(response, 'data');
-      expect(chunk.toString()).toBe('event: ping\n\n');
+      expect(await reply).toMatch(/^HTTP\/1\.1 200 OK\r\n[\s\S]*\r\n\r\nevent: ping\n\n$/);
 
       // The body never ends, so only the client disconnect can close the server socket.
-      response.destroy();
+      client.destroy();
+      await waitForClose(upgrades[0]!.socket);
+    } finally {
+      await close();
+    }
+  });
+
+  it('routes upgrades for a scoped plugin name', async () => {
+    const { origin, close } = await startServer(
+      async (request, context) =>
+        context.upgrade({
+          onopen(peer) {
+            peer.send(new URL(request.url).pathname);
+          },
+        }),
+      '@scope/hello-plugin'
+    );
+
+    try {
+      const socket = new WebSocket(`${origin}/_expo/plugins/@scope/hello-plugin/ws/session-1`);
+      expect(await nextMessage(socket)).toBe('/ws/session-1');
+      socket.close();
+    } finally {
+      await close();
+    }
+  });
+
+  it('closes a rejected upgrade when the client sends data and then disconnects', async () => {
+    const { origin, upgrades, close } = await startServer(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode('event: ping\n\n'));
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'text/event-stream' } }
+        )
+    );
+
+    try {
+      const { port } = new URL(origin);
+      const client = net.connect(Number(port), '127.0.0.1');
+      await once(client, 'connect');
+      writeUpgradeRequest(client, `127.0.0.1:${port}`, '/_expo/plugins/hello-plugin/events');
+      await once(client, 'data');
+
+      // More data than the socket buffers, so the server must read it to see the end of the stream.
+      client.end(Buffer.alloc(1024 * 1024));
       await waitForClose(upgrades[0]!.socket);
     } finally {
       await close();
@@ -362,23 +396,29 @@ describe(createDevToolsPluginUpgradeHandler, () => {
   });
 });
 
-function createPluginManager(requestHandler: DevToolsPluginRequestHandler | undefined) {
+function createPluginManager(
+  requestHandler: DevToolsPluginRequestHandler | undefined,
+  packageName: string
+) {
   const plugin = {
-    packageName: 'hello-plugin',
-    packageRoot: '/root/packages/hello-plugin',
-    serverEntryPoint: requestHandler ? '/root/packages/hello-plugin/dist/server.js' : undefined,
+    packageName,
+    packageRoot: `/root/packages/${packageName}`,
+    serverEntryPoint: requestHandler ? `/root/packages/${packageName}/dist/server.js` : undefined,
     getRequestHandlerAsync: async () => requestHandler,
   };
   return {
     queryPluginAsync: jest.fn(async (pluginName: string) =>
-      pluginName === 'hello-plugin' ? plugin : null
+      pluginName === packageName ? plugin : null
     ),
   } as unknown as DevToolsPluginManager;
 }
 
-async function startServer(requestHandler: DevToolsPluginRequestHandler | undefined) {
+async function startServer(
+  requestHandler: DevToolsPluginRequestHandler | undefined,
+  packageName = 'hello-plugin'
+) {
   const { upgradeHandler, dummyUpgradeEndpoint } = createDevToolsPluginUpgradeHandler(
-    createPluginManager(requestHandler),
+    createPluginManager(requestHandler, packageName),
     { isAllowedOrigin: createWebSocketOriginValidator({ name: 'test', slug: 'test' }) }
   );
   // Mirrors how `instantiateMetro` registers the endpoint: values are closed on server shutdown,
@@ -424,6 +464,36 @@ async function startServer(requestHandler: DevToolsPluginRequestHandler | undefi
     origin: `ws://127.0.0.1:${port}`,
     close,
   };
+}
+
+function writeUpgradeRequest(
+  client: net.Socket,
+  host: string,
+  path = '/_expo/plugins/hello-plugin/ws'
+): void {
+  client.write(
+    `GET ${path} HTTP/1.1\r\n` +
+      `Host: ${host}\r\n` +
+      'Upgrade: websocket\r\n' +
+      'Connection: Upgrade\r\n' +
+      'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n' +
+      'Sec-WebSocket-Version: 13\r\n\r\n'
+  );
+}
+
+function readUntil(client: net.Socket, text: string): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let received = '';
+    const onData = (chunk: Buffer) => {
+      received += chunk;
+      if (received.includes(text)) {
+        client.off('data', onData);
+        resolve(received);
+      }
+    };
+    client.on('data', onData);
+    client.once('error', reject);
+  });
 }
 
 function waitForClose(socket: Duplex): Promise<void> {
