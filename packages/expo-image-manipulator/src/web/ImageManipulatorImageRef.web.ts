@@ -34,7 +34,7 @@ export default class ImageManipulatorImageRef extends SharedRef<'image'> {
     return new Promise((resolve, reject) => {
       const requestedType = `image/${options.format ?? SaveFormat.JPEG}`;
       this.canvas.toBlob(
-        async (blob) => {
+        (blob) => {
           if (!blob) {
             return reject(new Error(`Unable to save image: ${this.uri}`));
           }
@@ -45,15 +45,18 @@ export default class ImageManipulatorImageRef extends SharedRef<'image'> {
               )
             );
           }
-          const base64 = options.base64 ? await blobToBase64String(blob) : undefined;
-          const uri = URL.createObjectURL(blob);
-
-          resolve({
-            uri,
-            width,
-            height,
-            base64,
-          });
+          // Chained rather than awaited: a rejection inside this callback would never reach `reject`.
+          const base64Promise = options.base64
+            ? blobToBase64String(blob)
+            : Promise.resolve(undefined);
+          base64Promise.then((base64) => {
+            resolve({
+              uri: URL.createObjectURL(blob),
+              width,
+              height,
+              base64,
+            });
+          }, reject);
         },
         requestedType,
         options.compress
