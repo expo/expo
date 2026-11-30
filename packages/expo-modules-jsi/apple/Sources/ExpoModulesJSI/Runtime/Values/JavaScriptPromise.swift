@@ -736,10 +736,56 @@ private func invokePromiseRejecter(
   guard !rejecter.isUndefined() else {
     return
   }
-  let errorValue = JavaScriptError.from(error, in: runtime).toValue()
+  // Convert the error to its JavaScript representation without eagerly reading `.stack` into a
+  // `jsi::JSError`. Preserves an existing `JavaScriptError`'s wrapped value, an `expo.CppError`'s
+  // original JS error, and a `JavaScriptThrowable`'s structured `code`.
+  let errorValue = makeRejectionErrorValue(from: error, in: runtime)
   // The call can realistically only throw when the runtime is being torn down, where dropping
   // the settle is harmless because the JS world is going away.
-  expo.callValueAsFunctionIgnoringErrors(runtime.pointee, rejecter, errorValue.pointee)
+  expo.callValueAsFunctionIgnoringErrors(runtime.pointee, rejecter, errorValue)
+}
+
+/// Creates a JS `Error` value directly without routing through `jsi::JSError` (which eagerly reads
+/// `.message` and `.stack` back into C++ strings). Preserves an existing `JavaScriptError`'s wrapped
+/// value, an `expo.CppError`'s original JS error, and a `JavaScriptThrowable`'s `code`.
+@JavaScriptActor
+private func makeRejectionErrorValue(from error: any Error, in runtime: JavaScriptRuntime) -> facebook.jsi.Value {
+  let jsiRuntime = runtime.pointee
+  if let jsError = error as? JavaScriptError {
+    return jsError.toJSIValue(in: jsiRuntime)
+  }
+  if let cppError = error as? expo.CppError {
+    return cppError.asValue(jsiRuntime)
+  }
+  if let throwable = error as? JavaScriptThrowable {
+    var result = facebook.jsi.Value.undefined()
+    let code = throwable.code
+    if code.isEmpty {
+      throwable.message.withJSIUTF8 { msgUtf8, msgLen in
+        result = expo.createErrorValue(jsiRuntime, msgUtf8, msgLen)
+      }
+    } else {
+      let commonValues = runtime.commonValues
+      throwable.message.withJSIUTF8 { msgUtf8, msgLen in
+        code.withJSIUTF8 { codeUtf8, codeLen in
+          result = expo.createErrorValueWithCode(
+            jsiRuntime,
+            msgUtf8,
+            msgLen,
+            commonValues.codePropName.pointee,
+            codeUtf8,
+            codeLen
+          )
+        }
+      }
+    }
+    return result
+  }
+  var result = facebook.jsi.Value.undefined()
+  String(describing: error).withJSIUTF8 { msgUtf8, msgLen in
+    result = expo.createErrorValue(jsiRuntime, msgUtf8, msgLen)
+  }
+  return result
 }
 
 extension JavaScriptRuntime {

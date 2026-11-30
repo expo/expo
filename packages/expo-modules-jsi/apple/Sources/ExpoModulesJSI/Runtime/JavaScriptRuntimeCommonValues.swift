@@ -68,6 +68,9 @@ extension JavaScriptRuntime {
     /// The empty property name, which a host function without a name gets.
     let emptyPropName: JavaScriptPropNameID
 
+    /// The `code` property name, which a promise rejection error with a code gets.
+    let codePropName: JavaScriptPropNameID
+
     /// `Object.prototype`. It is read from a new object, so JavaScript code that replaces `global.Object` doesn't
     /// change it.
     let objectPrototype: JavaScriptValue
@@ -92,6 +95,7 @@ extension JavaScriptRuntime {
       thenPropName = JavaScriptPropNameID(runtime, string: "then")
       promisePropName = JavaScriptPropNameID(runtime, string: "Promise")
       emptyPropName = JavaScriptPropNameID(runtime, string: "")
+      codePropName = JavaScriptPropNameID(runtime, string: "code")
       objectPrototype = runtime.createObject().getPrototype()
     }
 
