@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 
 import { Slot } from '../SlotView';
 import { createViewModifierEventListener } from '../modifiers/utils';
@@ -32,10 +32,10 @@ export interface SwipeActionsGroupProps {
 
 type SwipeActionsNativeProps = SwipeActionsProps;
 
-const SwipeActionsNativeView: React.ComponentType<SwipeActionsNativeProps> = requireNativeView(
-  'ExpoUI',
-  'SwipeActionsView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const SwipeActionsNativeView: React.ComponentType<SwipeActionsNativeProps> =
+  requireOptionalNative('@expo/ui')?.SwipeActionsView;
 
 /**
  * The buttons revealed when the user swipes the regular content from an edge.

@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import type { ComponentType } from 'react';
 
 import { Slot } from '../SlotView';
@@ -8,7 +8,10 @@ export { type ContextMenuProps } from './types';
 
 type NativeMenuProps = ContextMenuProps;
 
-const MenuNativeView: ComponentType<NativeMenuProps> = requireNativeView('ExpoUI', 'ContextMenu');
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const MenuNativeView: ComponentType<NativeMenuProps> =
+  requireOptionalNative('@expo/ui')?.ContextMenu;
 
 /**
  * Items visible inside the context menu. It could be `Section`, `Divider`, `Button`, `Toggle`, `Picker` or even `ContextMenu` itself for nested menus. Remember to use components from the `@expo/ui/swift-ui` library.

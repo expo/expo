@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 import type { SFSymbol } from 'sf-symbols-typescript';
 
@@ -38,10 +38,10 @@ type NativePickerProps = Omit<PickerProps, 'onSelectionChange'> & {
   children?: React.ReactNode;
 };
 
-const PickerNativeView: React.ComponentType<NativePickerProps> = requireNativeView(
-  'ExpoUI',
-  'PickerView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const PickerNativeView: React.ComponentType<NativePickerProps> =
+  requireOptionalNative('@expo/ui')?.PickerView;
 
 function transformPickerProps<T extends SelectionValueType>(
   props: PickerProps<T>

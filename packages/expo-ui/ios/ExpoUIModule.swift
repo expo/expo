@@ -133,12 +133,6 @@ public final class ExpoUIModule: Module {
 
     ExpoUIView(ExpoUI.Button.self)
     ExpoUIView(ChartView.self)
-    ExpoUIView(DatePickerView.self)
-    ExpoUIView(ExpoUI.ContextMenu.self)
-
-    ExpoUIView(ControlGroupView.self)
-
-    ExpoUIView(MenuView.self)
 
     ExpoUIView(NavigationStackView.self)
     ExpoUIView(NavigationSplitViewView.self)
@@ -154,14 +148,11 @@ public final class ExpoUIModule: Module {
     View(DataListForEachPoolView.self)
     ExpoUIView(ListForEachView.self)
 
-    ExpoUIView(PickerView.self)
-
     ExpoUIView(ExpoUI.ProgressView.self)
 
     ExpoUIView(SpacerView.self)
     ExpoUIView(VStackView.self)
     ExpoUIView(ZStackView.self)
-    ExpoUIView(SwipeActionsView.self)
     ExpoUIView(RectangleView.self)
     ExpoUIView(RoundedRectangleView.self)
     ExpoUIView(EllipseView.self)
@@ -175,8 +166,5 @@ public final class ExpoUIModule: Module {
     ExpoUIView(LinkView.self)
     ExpoUIView(TabView.self)
     ExpoUIView(Tab.self)
-
-    // Experimental SwiftUI state support to trigger synchronous state updates from UI worklet.
-    ExpoUIView(SyncToggleView.self)
   }
 }
