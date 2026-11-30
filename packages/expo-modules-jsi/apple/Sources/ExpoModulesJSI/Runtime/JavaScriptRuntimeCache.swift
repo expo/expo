@@ -84,7 +84,8 @@ extension JavaScriptRuntime {
     /// runtime they belong to.
     internal mutating func clear() {
       // A new cache also releases the stored properties, including ones that are added later. No cached value uses
-      // another one, so the order of the release doesn't matter.
+      // another one, so the order of the release doesn't matter. The old values are released before the new cache is
+      // stored, so the deinit of a cached value must not use the cache.
       self = Cache()
     }
   }

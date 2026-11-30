@@ -3,8 +3,8 @@
 @_spi(Internal) import ExpoModulesJSI
 
 /// Values that expo-modules-core caches in each runtime. They are cached under one key, so they take one slot in the
-/// cache of each runtime instead of one slot each. Add a new value here rather than a new key. Each value is created
-/// on its first use.
+/// cache of each runtime instead of one slot each. Add a new value here rather than a new key. `pairedObjects` is
+/// created together with the cache. The other values are created on their first use.
 @JavaScriptActor
 internal final class CoreRuntimeCache {
   /// The app context that prepared the runtime, stored by the first `AppContext.from(runtime:)` that finds it. The
