@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import { useRef } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 
@@ -64,10 +64,10 @@ type NativeSliderProps = Omit<
   children?: React.ReactNode;
 };
 
-const SliderNativeView: React.ComponentType<NativeSliderProps> = requireNativeView(
-  'ExpoUI',
-  'SliderView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const SliderNativeView: React.ComponentType<NativeSliderProps> =
+  requireOptionalNative('@expo/ui')?.SliderView;
 
 function transformSliderProps(
   props: SliderProps,

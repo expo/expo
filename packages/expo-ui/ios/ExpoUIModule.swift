@@ -137,8 +137,6 @@ public final class ExpoUIModule: Module {
     ExpoUIView(ChartView.self)
     ExpoUIView(ColorPickerView.self)
     ExpoUIView(DatePickerView.self)
-    ExpoUIView(DisclosureGroupView.self)
-    ExpoUIView(ExpoUI.ContentUnavailableView.self)
     ExpoUIView(ConfirmationDialogView.self)
     ExpoUIView(ExpoUI.ContextMenu.self)
 
@@ -163,15 +161,11 @@ public final class ExpoUIModule: Module {
     ExpoUIView(PickerView.self)
 
     ExpoUIView(ExpoUI.ProgressView.self)
-    ExpoUIView(SectionView.self)
-
-    ExpoUIView(SliderView.self)
 
     ExpoUIView(SpacerView.self)
     ExpoUIView(ToggleView.self)
     ExpoUIView(VStackView.self)
     ExpoUIView(ZStackView.self)
-    ExpoUIView(LabeledContentView.self)
     ExpoUIView(ScrollViewComponent.self)
     ExpoUIView(SwipeActionsView.self)
     ExpoUIView(RectangleView.self)

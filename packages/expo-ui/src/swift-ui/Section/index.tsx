@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 
 import { Slot } from '../SlotView';
 import { createViewModifierEventListener } from '../modifiers/utils';
@@ -41,10 +41,10 @@ type SectionNativeProps = Omit<SectionProps, 'onIsExpandedChange'> & {
   onIsExpandedChange?: (e: { nativeEvent: { isExpanded: boolean } }) => void;
 };
 
-const SectionNativeView: React.ComponentType<SectionNativeProps> = requireNativeView(
-  'ExpoUI',
-  'SectionView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const SectionNativeView: React.ComponentType<SectionNativeProps> =
+  requireOptionalNative('@expo/ui')?.SectionView;
 
 /**
  * Section component uses the native [Section](https://developer.apple.com/documentation/swiftui/section) component.

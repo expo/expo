@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 
 import { Slot } from '../SlotView';
 import { createViewModifierEventListener } from '../modifiers/utils';
@@ -12,10 +12,10 @@ export interface LabeledContentProps extends CommonViewModifierProps {
   children: React.ReactNode;
 }
 
-const LabeledContentNativeView: React.ComponentType<LabeledContentProps> = requireNativeView(
-  'ExpoUI',
-  'LabeledContentView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const LabeledContentNativeView: React.ComponentType<LabeledContentProps> =
+  requireOptionalNative('@expo/ui')?.LabeledContentView;
 
 /**
  * LabeledContent component uses the native [LabeledContent](https://developer.apple.com/documentation/swiftui/labeledcontent) component.

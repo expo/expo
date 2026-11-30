@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 
 import { type ViewEvent } from '../../types';
 import { Slot } from '../SlotView';
@@ -26,8 +26,10 @@ type StateChangeEvent = ViewEvent<'onIsExpandedChange', { isExpanded: boolean }>
 type NativeDisclosureGroupProps = Omit<DisclosureGroupProps, 'onIsExpandedChange'> &
   StateChangeEvent;
 
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
 const DisclosureGroupNativeView: React.ComponentType<NativeDisclosureGroupProps> =
-  requireNativeView('ExpoUI', 'DisclosureGroupView');
+  requireOptionalNative('@expo/ui')?.DisclosureGroupView;
 
 function Label({ children }: { children: React.ReactNode }) {
   return <Slot name="label">{children}</Slot>;

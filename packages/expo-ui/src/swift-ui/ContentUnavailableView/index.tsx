@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import { type ReactNode } from 'react';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
@@ -32,8 +32,10 @@ type NativeContentUnavailableViewProps = Omit<ContentUnavailableViewProps, 'acti
   children?: ReactNode;
 };
 
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
 const ContentUnavailableViewNativeView: React.ComponentType<NativeContentUnavailableViewProps> =
-  requireNativeView('ExpoUI', 'ContentUnavailableView');
+  requireOptionalNative('@expo/ui')?.ContentUnavailableView;
 
 function transformContentUnavailableViewProps(
   props: ContentUnavailableViewProps
