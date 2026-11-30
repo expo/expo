@@ -293,6 +293,11 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
     if (mServiceConnection != null) {
       return
     }
+    // LocationTaskService is shared. Only a task that requested it should stop it.
+    val task = mTask ?: return
+    if (!shouldUseForegroundService(task.options)) {
+      return
+    }
     context.stopService(Intent(context, LocationTaskService::class.java))
   }
 
