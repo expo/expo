@@ -125,7 +125,19 @@ class FormDelegate: OnContactPickingResultHandler {
     self.onContactPicked = onContactPicked
   }
 
-  func presentMultiplePicker(promise: Promise, onContactsPicked: @escaping ([CNContact]) throws -> Void) throws {
+  func pickMultipleDetails(fields: [ContactField], promise: Promise) throws {
+    let detailsMapper = GetContactDetailsMapper(imageService: imageService)
+    try presentMultiplePicker(promise: promise) { contacts in
+      let details = try contacts.map { contact in
+        try detailsMapper.map(contact: contact, fields: fields).format { formatter in
+          getDetailsFormat(formatter: formatter, fields: fields)
+        }
+      }
+      promise.resolve(details)
+    }
+  }
+
+  private func presentMultiplePicker(promise: Promise, onContactsPicked: @escaping ([CNContact]) throws -> Void) throws {
     if contactPickingPromise != nil {
       throw ContactPickingInProgressException()
     }

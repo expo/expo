@@ -396,21 +396,7 @@ public class ContactsNextModule: Module {
       }.runOnQueue(.main)
 
       StaticAsyncFunction("pickMultipleDetails") { (fields: [ContactField], promise: Promise) in
-        let detailsMapper = GetContactDetailsMapper(imageService: imageService)
-        try formDelegate.presentMultiplePicker(promise: promise) { contacts in
-          DispatchQueue.global(qos: .userInitiated).async {
-            do {
-              let details = try contacts.map { contact in
-                try detailsMapper.map(contact: contact).format { formatter in
-                  getDetailsFormat(formatter: formatter, fields: fields)
-                }
-              }
-              promise.resolve(details)
-            } catch {
-              promise.reject(error)
-            }
-          }
-        }
+        return try formDelegate.pickMultipleDetails(fields: fields, promise: promise)
       }.runOnQueue(.main)
 
       StaticAsyncFunction("presentAccessPicker") { (promise: Promise) in
