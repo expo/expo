@@ -575,12 +575,12 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           return undefined;
         }
 
-        let routeModule = loaderModules.get(resolvedLoaderRoute.file);
-        if (!routeModule) {
-          routeModule = this.loadLoaderModuleAsync(resolvedLoaderRoute);
-          loaderModules.set(resolvedLoaderRoute.file, routeModule);
+        let pendingRouteModule = loaderModules.get(resolvedLoaderRoute.file);
+        if (!pendingRouteModule) {
+          pendingRouteModule = this.loadLoaderModuleAsync(resolvedLoaderRoute);
+          loaderModules.set(resolvedLoaderRoute.file, pendingRouteModule);
         }
-        return this.executeLoaderModuleAsync(location, resolvedLoaderRoute, routeModule);
+        return this.executeLoaderModuleAsync(location, resolvedLoaderRoute, pendingRouteModule);
       },
     };
   }
@@ -1980,7 +1980,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   private async executeLoaderModuleAsync(
     location: URL,
     route: ResolvedLoaderRoute,
-    routeModulePromise: Promise<any>,
+    pendingRouteModule: Promise<any>,
     request?: ImmutableRequest
   ): Promise<Response | undefined> {
     const { exp } = getConfig(this.projectRoot);
@@ -1988,7 +1988,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     try {
       debugEvent('loader_route_matched', { pathname: location.pathname, file: route.file });
 
-      const routeModule = await routeModulePromise;
+      const routeModule = await pendingRouteModule;
 
       if (routeModule.loader) {
         const maybeResponse = await routeModule.loader(request, route.params);
