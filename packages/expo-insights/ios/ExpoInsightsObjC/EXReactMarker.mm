@@ -1,4 +1,5 @@
 #import <ExpoInsights/EXReactMarker.h>
+#import <QuartzCore/QuartzCore.h>
 
 @implementation EXReactMarker
 

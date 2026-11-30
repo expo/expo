@@ -51,6 +51,7 @@ const DIRECT_MANIFESTS = [
   ['expo-font', 'ExpoFont', CORE_ONLY],
   ['expo-haptics', 'ExpoHaptics', CORE_ONLY],
   ['expo-hinge', 'ExpoHinge', ['ExpoModulesCoreHeaders', 'ExpoModulesWorkletsHeaders']],
+  ['expo-insights', 'ExpoInsights', ['ExpoModulesCoreHeaders', 'EASClientHeaders']],
   ['expo-keep-awake', 'ExpoKeepAwake', CORE_ONLY],
   ['expo-linear-gradient', 'ExpoLinearGradient', CORE_ONLY],
   ['expo-linking', 'ExpoLinking', CORE_ONLY],

@@ -1,3 +1,5 @@
+#import <Foundation/Foundation.h>
+
 #ifdef __cplusplus
 #import <cxxreact/ReactMarker.h>
 using namespace facebook::react::ReactMarker;
