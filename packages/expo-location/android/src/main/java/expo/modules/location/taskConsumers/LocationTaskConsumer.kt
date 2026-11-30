@@ -283,7 +283,22 @@ class LocationTaskConsumer(context: Context, taskManagerUtils: TaskManagerUtilsI
   }
 
   private fun stopForegroundService() {
-    mService?.stop()
+    val service = mService
+    if (service != null) {
+      service.stop()
+      return
+    }
+    // A bind from this process is in flight. onServiceConnected stops the service
+    // after onStartCommand calls startForeground. stopService before that can crash the app.
+    if (mServiceConnection != null) {
+      return
+    }
+    // LocationTaskService is shared. Only a task that requested it should stop it.
+    val task = mTask ?: return
+    if (!shouldUseForegroundService(task.options)) {
+      return
+    }
+    context.stopService(Intent(context, LocationTaskService::class.java))
   }
 
   /**
