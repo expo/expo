@@ -537,26 +537,15 @@ private final class FunctionsCardsModule: Module {
   }
 }
 
-/// Finds the views of the tests by tag, in place of the component view registry of the React Native host.
-private final class TestHostWrapper: ExpoHostWrapper {
-  private let views: [Int: UIView]
-
-  init(views: [Int: UIView]) {
-    self.views = views
-    super.init()
-  }
-
-  override func findView(withTag tag: Int) -> UIView? {
-    return views[tag]
-  }
-}
-
 /// Calls the `@JS` functions of a view through the object that core passes to the component factory, with an
-/// object that has `__nativeTag` in place of the host instance of a mounted view.
+/// object that has `__nativeTag` in place of the host instance of a mounted view. A view mounts and unmounts when its
+/// tag changes on the main thread, as Fabric sets it.
 @Suite
 @JavaScriptActor
 struct ViewFunctionTests {
   let appContext: TestAppContext
+  /// The view mounted with the tag 7.
+  private let card: FunctionsCardView
   var runtime: ExpoRuntime {
     get throws {
       try appContext.runtime
@@ -568,8 +557,18 @@ struct ViewFunctionTests {
     self.appContext = appContext
     appContext.moduleRegistry.register(moduleType: FunctionsCardsModule.self, name: nil)
     appContext.moduleRegistry.register(moduleType: NativeCardsModule.self, name: nil)
-    await MainActor.run {
-      appContext.setHostWrapper(TestHostWrapper(views: [7: FunctionsCardView(frame: .zero), 9: UIView(frame: .zero)]))
+    card = await MainActor.run {
+      // The views get the app context that is mounting views when they're created.
+      let previous = AppContext.mountingAppContext
+      AppContext.mountingAppContext = appContext
+      defer {
+        AppContext.mountingAppContext = previous
+      }
+      let card = FunctionsCardView(frame: .zero)
+      card.tag = 7
+      // A mounted view of another type.
+      NativeCardView(frame: .zero).tag = 9
+      return card
     }
     let runtime = try appContext.runtime
     try await runtime.execute {
@@ -609,9 +608,7 @@ struct ViewFunctionTests {
     let result = try await evalString(
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 7 }, true).then(String)"
     )
-    let flips = await MainActor.run {
-      appContext.findView(withTag: 7, ofType: FunctionsCardView.self)?.flips
-    }
+    let flips = await MainActor.run { [card] in card.flips }
     #expect(result == "undefined")
     #expect(flips == [true])
   }
@@ -670,11 +667,28 @@ struct ViewFunctionTests {
   }
 
   @Test
+  func `rejects a call after the view unmounts`() async throws {
+    await MainActor.run { [card] in card.tag = 0 }
+    let message = try await evalString(
+      "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 7 }, true).catch((error) => error.message)"
+    )
+    #expect(message.contains("Cannot find a mounted native view 'FunctionsCardView' with the tag 7"))
+  }
+
+  @Test
+  func `finds the mounted view on the JavaScript thread`() throws {
+    let runtime = try runtime
+    let found = try runtime.execute {
+      let view = try NativeViewReference<FunctionsCardView>.decode(runtime.eval("({ __nativeTag: 7 })"), in: runtime)
+      return try view.withMountedView { ObjectIdentifier($0) }
+    }
+    #expect(found == ObjectIdentifier(card))
+  }
+
+  @Test
   func `module function takes a view as an argument`() async throws {
     let result = try await evalString("expo.modules.FunctionsCards.flipCard({ __nativeTag: 7 }).then(String)")
-    let flips = await MainActor.run {
-      appContext.findView(withTag: 7, ofType: FunctionsCardView.self)?.flips
-    }
+    let flips = await MainActor.run { [card] in card.flips }
     #expect(result == "undefined")
     #expect(flips == [false])
   }

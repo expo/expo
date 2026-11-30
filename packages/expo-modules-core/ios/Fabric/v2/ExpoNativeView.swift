@@ -36,6 +36,23 @@ open class ExpoNativeView: ExpoNativeViewObjC {
     fatalError("init(coder:) has not been implemented")
   }
 
+  /// Fabric sets the tag when it mounts the view, and sets it to 0 when it unmounts the view, on the main thread. So
+  /// the view adds itself to the mounted views of its app context, or removes itself. `NativeViewReference` finds it
+  /// there.
+  public final override var tag: Int {
+    didSet {
+      guard tag != oldValue, let mountedViews = appContext?.mountedNativeViews else {
+        return
+      }
+      if oldValue != 0 {
+        mountedViews.remove(self, tag: oldValue)
+      }
+      if tag != 0 {
+        mountedViews.add(self, tag: tag)
+      }
+    }
+  }
+
   /// The view's type as an `AnyNativeUIKitView`, found on the first props update, so later updates skip the
   /// conformance check. Accessed only on the main thread, in `updateDecodedProps(_:)`.
   @exclusivity(unchecked)
