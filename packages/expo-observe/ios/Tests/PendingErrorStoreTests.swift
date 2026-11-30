@@ -13,7 +13,7 @@ struct PendingErrorStoreTests {
       let finished = DispatchGroup()
       let deleting = DispatchSemaphore(value: 0)
       let deleted = DispatchSemaphore(value: 0)
-      DispatchQueue.global().async(group: finished) {
+      startThread(in: finished) {
         PendingErrorStore.write(makePendingError(message: "fatal", sessionId: "s")) {
           writing.signal()
           _ = resume.wait(timeout: .now() + 5)
@@ -22,7 +22,7 @@ struct PendingErrorStoreTests {
         }
       }
       #expect(writing.wait(timeout: .now() + 5) == .success)
-      DispatchQueue.global().async(group: finished) {
+      startThread(in: finished) {
         deleting.signal()
         PendingErrorStore.delete(in: directory)
         deleted.signal()
@@ -104,6 +104,16 @@ private func makePendingError(
     sessionId: sessionId,
     timestamp: timestamp
   )
+}
+
+// While the parallel tests keep every Swift concurrency thread busy, a `DispatchQueue.global()`
+// block can start seconds late and the waits in the test time out. A new thread starts at once.
+private func startThread(in group: DispatchGroup, _ body: @escaping @Sendable () -> Void) {
+  group.enter()
+  Thread {
+    body()
+    group.leave()
+  }.start()
 }
 
 private func withTemporaryDirectory(_ body: (URL) throws -> Void) throws {
