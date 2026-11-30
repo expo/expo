@@ -179,6 +179,28 @@ extension Benchmarks {
       }
     }
   }
+
+  @Test
+  func `emit: no payload from a shared object`() async throws {
+    try await sharedObjectEventBenchmarkCase { object, runtime in
+      try benchmark("emit: no payload from a shared object", runtime: runtime) { iterations in
+        for _ in 0..<iterations {
+          object.emit(event: "ping")
+        }
+      }
+    }
+  }
+
+  @Test
+  func `emit: Int payload through @Event from a shared object`() async throws {
+    try await sharedObjectEventBenchmarkCase { object, runtime in
+      try benchmark("emit: Int payload through @Event from a shared object", runtime: runtime) { iterations in
+        for index in 0..<iterations {
+          object.onCount(index)
+        }
+      }
+    }
+  }
 }
 
 /// Benchmarks for JavaScript using an `EventEmitter`. Each case runs on three emitters: one that
@@ -263,6 +285,12 @@ private final class EventBenchmarkModule: Module {
 @ExpoModule
 private final class IdleModule: Module {}
 
+@SharedObject
+private final class EventBenchmarkObject: SharedObject {
+  @Event
+  var onCount: (Int) -> Void
+}
+
 /// Runs one case with a fresh app context that has `EventBenchmarkModule` registered, with a no-op
 /// JavaScript listener on each of its events. `otherModuleCount` more modules are registered first.
 private func eventBenchmarkCase(
@@ -287,6 +315,29 @@ private func eventBenchmarkCase(
       """
     )
     try body(module, runtime)
+  }
+}
+
+/// Runs one case with an `EventBenchmarkObject` paired with a JavaScript object that has a no-op listener on each of
+/// its events.
+private func sharedObjectEventBenchmarkCase(
+  _ body: @escaping @JavaScriptActor (EventBenchmarkObject, JavaScriptRuntime) throws -> Void
+) async throws {
+  try await appContextBenchmarkCase { appContext in
+    let runtime = try appContext.runtime
+    let object = EventBenchmarkObject()
+    // The global keeps the JavaScript object, and with it the pair with the native object, alive across garbage
+    // collections.
+    let jsObject = try EventBenchmarkObject.encode(object, in: runtime)
+    runtime.global().setProperty("benchmarkObject", value: jsObject)
+    try runtime.eval(
+      """
+      const listener = () => {};
+      benchmarkObject.addListener('ping', listener);
+      benchmarkObject.addListener('count', listener);
+      """
+    )
+    try body(object, runtime)
   }
 }
 
