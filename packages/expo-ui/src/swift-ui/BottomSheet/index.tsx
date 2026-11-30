@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import { useState, type ComponentType, type ReactNode } from 'react';
 import { type NativeSyntheticEvent } from 'react-native';
 
@@ -52,10 +52,10 @@ type NativeBottomSheetProps = Omit<
   onDismiss: (event: NativeSyntheticEvent<object>) => void;
 };
 
-const BottomSheetNativeView: ComponentType<NativeBottomSheetProps> = requireNativeView(
-  'ExpoUI',
-  'BottomSheetView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const BottomSheetNativeView: ComponentType<NativeBottomSheetProps> =
+  requireOptionalNative('@expo/ui')?.BottomSheetView;
 
 /**
  * `BottomSheet` presents content from the bottom of the screen.

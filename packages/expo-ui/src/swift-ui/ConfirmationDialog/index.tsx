@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { Slot } from '../SlotView';
@@ -37,8 +37,10 @@ type NativeConfirmationDialogProps = Omit<ConfirmationDialogProps, 'onIsPresente
   onIsPresentedChange?: (event: NativeSyntheticEvent<{ isPresented: boolean }>) => void;
 };
 
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
 const ConfirmationDialogNativeView: React.ComponentType<NativeConfirmationDialogProps> =
-  requireNativeView('ExpoUI', 'ConfirmationDialogView');
+  requireOptionalNative('@expo/ui')?.ConfirmationDialogView;
 
 /**
  * The component visible all the time that triggers the confirmation dialog presentation.

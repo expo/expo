@@ -5,8 +5,11 @@ const nativeModuleStubs: Record<string, any> = { ExpoUI };
 // The objects of `expo.packages`. List each view that `@expo/ui` registers for its package (a public `@ExpoView`).
 const nativePackageStubs: Record<string, Record<string, any>> = {
   '@expo/ui': {
+    AlertView: createViewStub('AlertView'),
+    BottomSheetView: createViewStub('BottomSheetView'),
     ColorPickerView: createViewStub('ColorPickerView'),
     ConcentricRectangleView: createViewStub('ConcentricRectangleView'),
+    ConfirmationDialogView: createViewStub('ConfirmationDialogView'),
     ContentUnavailableView: createViewStub('ContentUnavailableView'),
     DisclosureGroupView: createViewStub('DisclosureGroupView'),
     FormView: createViewStub('FormView'),
@@ -20,6 +23,7 @@ const nativePackageStubs: Record<string, Record<string, any>> = {
     ListView: createViewStub('ListView'),
     NamespaceView: createViewStub('NamespaceView'),
     NavigationLinkView: createViewStub('NavigationLinkView'),
+    PopoverView: createViewStub('PopoverView'),
     ScrollViewComponent: createViewStub('ScrollViewComponent'),
     SectionView: createViewStub('SectionView'),
     SliderView: createViewStub('SliderView'),
