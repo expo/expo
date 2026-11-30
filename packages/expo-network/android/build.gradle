@@ -23,5 +23,5 @@ dependencies {
     testImplementation project(':expo-modules-test-core')
   }
   testImplementation 'io.mockk:mockk:1.14.9'
-  testImplementation "org.robolectric:robolectric:4.16.1"
+  testImplementation "org.robolectric:robolectric:4.18.1"
 }
