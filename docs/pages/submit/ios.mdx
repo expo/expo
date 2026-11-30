@@ -163,8 +163,6 @@ App Store Connect has two types of API keys: team keys and individual keys. When
 
 An individual key belongs to one App Store Connect user and has the access and roles of that user. Use an individual key only when you cannot create a team key. Only an **Account Holder** or **Admin** can create a team key. A user with the **Generate Individual API Keys** permission can create an individual key. See [App Store Connect API](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api/) in App Store Connect Help.
 
-> **info** Individual keys require EAS CLI 24.13.0 or later.
-
 An individual key works only with Expo Submit and Expo Metadata. An individual key cannot manage certificates, provisioning profiles, or devices. You also cannot use it for the [App Store Connect connection](/eas/workflows/get-started/#trigger-workflows-from-app-store-connect-events) of your project.
 
 In Expo Workflows, a `submit` or `testflight` job that uses an individual key needs an image for SDK 56 or later. When the job does not set [`image`](/eas/workflows/syntax/#jobsjob_idimage) and the workflow does not set [`defaults.image`](/eas/workflows/syntax/#defaultsimage), Expo Workflows selects the image from the project's SDK version. Images for SDK 55 and earlier have a fastlane version that does not support individual keys. If your project uses SDK 55 or earlier, set `image` on the job or `defaults.image` on the workflow to `sdk-56` or a later SDK image.
