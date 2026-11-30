@@ -13,9 +13,9 @@ export interface ContentUnavailableViewProps extends CommonViewModifierProps {
   title?: string;
 
   /**
-   * SF Symbol indicating why the content is not available.
+   * The SF Symbol, or a symbol or image in the app's asset catalog, indicating why the content is not available.
    */
-  systemImage?: SFSymbol;
+  systemImage?: SFSymbol | (string & {});
 
   /**
    * Description of why the content is not available.
