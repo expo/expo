@@ -84,9 +84,9 @@ export interface ArtifactConfig {
 
   /**
    * Function to build the nightly tarball URL.
-   * Returns null if nightly builds are not supported.
+   * Resolves to null if no nightly snapshot is published for the version.
    */
-  getNightlyTarballUrl?: (version: string, buildType: BuildFlavor) => Promise<string>;
+  getNightlyTarballUrl?: (version: string, buildType: BuildFlavor) => Promise<string | null>;
 
   /**
    * Function to check if artifacts are already extracted and valid.

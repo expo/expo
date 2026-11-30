@@ -62,7 +62,7 @@ const createNightlyTarballUrlGenerator =
     artifactCoordinate: string,
     artifactNameTemplate: (buildType: BuildFlavor) => string
   ) =>
-  async (version: string, buildType: BuildFlavor): Promise<string> =>
+  async (version: string, buildType: BuildFlavor): Promise<string | null> =>
     computeNightlyTarballURL(
       version,
       buildType,
@@ -420,18 +420,19 @@ async function determineSourceTypeAsync(
     return ArtifactSourceTypes.DOWNLOAD_PREBUILD_TARBALL;
   }
 
-  // Try nightly tarball if available
+  let nightlyCheck = '';
   if (config.getNightlyTarballUrl) {
     const nightlyUrl = await config.getNightlyTarballUrl(version, buildType);
-    if (await getArtifactExistsAsync(nightlyUrl)) {
+    if (nightlyUrl && (await getArtifactExistsAsync(nightlyUrl))) {
       return ArtifactSourceTypes.DOWNLOAD_PREBUILT_NIGHTLY_TARBALL;
     }
+    nightlyCheck = ` and nightly snapshots: ${nightlyUrl ?? getNightlyMetadataUrl(config, version)}`;
   }
 
-  // Neither Maven Central nor nightly URL exists - throw an error
   throw new Error(
     `Could not find ${config.name} artifact for version ${version} (${buildType}). ` +
-      `Checked Maven Central: ${tarballUrl}`
+      `Checked Maven Central: ${tarballUrl}${nightlyCheck}. ` +
+      `Check that this version is published, or pass a local tarball path.`
   );
 }
 
@@ -461,6 +462,13 @@ async function downloadFromSourceTypeAsync(
         throw new Error(`Nightly builds are not supported for ${config.name}`);
       }
       const url = await config.getNightlyTarballUrl(version, buildType);
+      if (!url) {
+        throw new Error(
+          `Could not find a ${config.name} nightly snapshot for version ${version}. ` +
+            `Checked: ${getNightlyMetadataUrl(config, version)}. ` +
+            'Check that this version is published, or pass a local tarball path.'
+        );
+      }
       return downloadTarballAsync(config, url, version, buildType, outputPath, spinner);
     }
 
@@ -548,20 +556,43 @@ async function downloadTarballAsync(
   return destPath;
 }
 
+function getNightlySnapshotDirUrl(
+  mavenNamespace: string,
+  artifactCoordinate: string,
+  version: string
+): string {
+  return `https://central.sonatype.com/repository/maven-snapshots/${mavenNamespace}/${artifactCoordinate}/${version}-SNAPSHOT`;
+}
+
+function getNightlyMetadataUrl(config: ArtifactConfig, version: string): string {
+  return `${getNightlySnapshotDirUrl(config.mavenNamespace, config.mavenArtifactId, version)}/maven-metadata.xml`;
+}
+
 /**
- * Computes the nightly tarball URL for Maven Central artifacts.
- * This follows the pattern used by React Native nightly builds.
+ * Computes the nightly tarball URL from the Maven Central snapshot metadata.
+ * Returns `null` when no snapshot is published or the metadata cannot be fetched.
  */
-async function computeNightlyTarballURL(
+export async function computeNightlyTarballURL(
   version: string,
   _buildType: BuildFlavor,
   group: string,
   artifactCoordinate: string,
   artifactName: string
-): Promise<string> {
-  // Nightly builds use a different URL pattern
-  // The version typically looks like "0.76.0-nightly-20241204-abcdef12"
-  const mavenRepoUrl = 'https://oss.sonatype.org/content/repositories/snapshots';
-  const namespace = `com/facebook/${group}`;
-  return `${mavenRepoUrl}/${namespace}/${artifactCoordinate}/${version}/${artifactCoordinate}-${version}-${artifactName}`;
+): Promise<string | null> {
+  const snapshotDirUrl = getNightlySnapshotDirUrl(
+    `com/facebook/${group}`,
+    artifactCoordinate,
+    version
+  );
+  const response = await fetch(`${snapshotDirUrl}/maven-metadata.xml`).catch(() => null);
+  if (!response?.ok) {
+    return null;
+  }
+  const snapshot = (await response.text()).match(/<snapshot>([\s\S]*?)<\/snapshot>/)?.[1];
+  const timestamp = snapshot?.match(/<timestamp>(.*?)<\/timestamp>/)?.[1];
+  const buildNumber = snapshot?.match(/<buildNumber>(.*?)<\/buildNumber>/)?.[1];
+  if (!timestamp || !buildNumber) {
+    return null;
+  }
+  return `${snapshotDirUrl}/${artifactCoordinate}-${version}-${timestamp}-${buildNumber}-${artifactName}`;
 }
