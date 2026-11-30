@@ -23,11 +23,11 @@ internal struct Tab: ExpoSwiftUI.View {
     Children()
       .tabItem {
         if let label = props.label, let systemImage = props.systemImage {
-          Label(label, symbol: systemImage)
+          Label(label, systemImage: systemImage)
         } else if let label = props.label {
           Text(label)
         } else if let systemImage = props.systemImage {
-          Image(symbol: systemImage)
+          Image(systemName: systemImage)
         }
       }
   }
