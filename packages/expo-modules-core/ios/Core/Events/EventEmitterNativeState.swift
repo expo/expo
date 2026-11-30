@@ -122,13 +122,9 @@ internal final class EventEmitterPropNames {
   /// Returns the names of the runtime, and makes them on the first call.
   @JavaScriptActor
   static func of(_ runtime: JavaScriptRuntime) -> EventEmitterPropNames {
-    let cache = runtime.coreRuntimeCache
-    if let names = cache.eventEmitterPropNames {
-      return names
+    return runtime.coreRuntimeCache.eventEmitterPropNames {
+      EventEmitterPropNames(runtime)
     }
-    let names = EventEmitterPropNames(runtime)
-    cache.eventEmitterPropNames = names
-    return names
   }
 }
 

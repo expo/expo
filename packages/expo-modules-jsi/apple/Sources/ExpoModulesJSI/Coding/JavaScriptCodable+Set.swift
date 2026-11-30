@@ -73,11 +73,7 @@ internal func makeJavaScriptSet(
   from entries: borrowing JavaScriptValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> JavaScriptValue {
-  return try runtime.withCachedFunction(
-    .set,
-    { try runtime.global().getPropertyAsFunction("Set") },
-    { (constructor: borrowing JavaScriptFunction) in
-      return try constructor.callAsConstructor(argument: entries)
-    }
-  )
+  return try runtime.withCachedFunction(.set) { (constructor: borrowing JavaScriptFunction) in
+    return try constructor.callAsConstructor(argument: entries)
+  }
 }

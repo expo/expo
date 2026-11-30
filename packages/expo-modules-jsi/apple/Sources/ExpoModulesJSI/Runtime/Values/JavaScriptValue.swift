@@ -243,11 +243,15 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     guard pointee.isObject() else {
       return false
     }
-    guard let runtime else {
+    guard let runtime = runtimeHandle?.unretainedRuntime else {
       FatalError.runtimeLost()
     }
-    let then = getObject().getProperty(runtime.commonValues.thenPropName)
-    return then.isObject() && then.isFunction()
+    return runtime._withUnsafeGuaranteedRef { runtime in
+      let jsiRuntime = runtime.pointee
+      // `then` is read from the borrowed object, without a clone of its handle.
+      let then = pointee.withBorrowedObject { $0.getProperty(jsiRuntime, runtime.commonValues.thenPropName.pointee) }
+      return then.isObject() && then.withBorrowedObject { $0.isFunction(jsiRuntime) }
+    }
   }
 
   public func isTypedArray() -> Bool {

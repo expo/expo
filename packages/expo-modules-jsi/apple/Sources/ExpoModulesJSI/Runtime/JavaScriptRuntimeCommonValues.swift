@@ -1,16 +1,14 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
 extension JavaScriptRuntime {
-  /// Functions and property names that many conversions and calls use. They are cached under one key, so they
-  /// take one slot in the cache of each runtime instead of one slot each.
+  /// Functions and other values that many conversions and calls use, kept together in the runtime's cache.
   ///
-  /// The property names are created together with the group. Each function is created on its first use: an
-  /// engine can lack one of the globals, and a missing global must not break the users of the other functions.
+  /// The property names and `Object.prototype` are created together with the group. Each function is created on its
+  /// first use: an engine can lack one of the globals, and a missing global must not break the users of the other
+  /// functions.
   internal final class CommonValues {
-    /// The functions of the group. Each case is the index of a slot.
-    enum Function: Int, CaseIterable {
-      // MARK: Global functions
-
+    /// The global functions of the group.
+    enum GlobalFunction {
       /// `Array.from`.
       case arrayFrom
       /// The global `BigInt` function.
@@ -28,8 +26,33 @@ extension JavaScriptRuntime {
       /// The global `WeakSet` constructor.
       case weakSet
 
-      // MARK: Functions evaluated from source
+      /// Reads the function from the global object. Throws when the global is missing or is not a function.
+      @JavaScriptActor
+      fileprivate func make(in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptFunction {
+        let global = runtime.global()
+        switch self {
+        case .arrayFrom:
+          return try global.getPropertyAsObject("Array").getPropertyAsFunction("from")
+        case .bigInt:
+          return try global.getPropertyAsFunction("BigInt")
+        case .dataView:
+          return try global.getPropertyAsFunction("DataView")
+        case .map:
+          return try global.getPropertyAsFunction("Map")
+        case .set:
+          return try global.getPropertyAsFunction("Set")
+        case .uint8Array:
+          return try global.getPropertyAsFunction("Uint8Array")
+        case .weakMap:
+          return try global.getPropertyAsFunction("WeakMap")
+        case .weakSet:
+          return try global.getPropertyAsFunction("WeakSet")
+        }
+      }
+    }
 
+    /// The functions of the group that are evaluated from source. The code that uses each function has its source.
+    enum SourceFunction {
       /// The factory of the classes created with `createClass`.
       case classFactory
       /// The `() => [promise, resolve, reject]` function.
@@ -44,46 +67,132 @@ extension JavaScriptRuntime {
     /// The empty property name, which a host function without a name gets.
     let emptyPropName: JavaScriptPropNameID
 
-    // Unchecked exclusivity for the same reason as the runtime's `cache`: the slots are used only on the
-    // JavaScript thread, and `function(_:_:)` doesn't keep an access open while it calls `make`.
-    @exclusivity(unchecked)
-    private var functions = ContiguousArray<JavaScriptFunction.Ref?>(repeating: nil, count: Function.allCases.count)
+    /// `Object.prototype`. It is read from a new object, so JavaScript code that replaces `global.Object` doesn't
+    /// change it.
+    let objectPrototype: JavaScriptValue
 
+    // The functions are stored inline, without a box or an array, so a call reads its function directly. Unchecked
+    // exclusivity for the same reason as the runtime's `cache`: the functions are used only on the JavaScript thread,
+    // and a function is stored only while no call borrows it.
+    @exclusivity(unchecked) private var arrayFrom: JavaScriptFunction?
+    @exclusivity(unchecked) private var bigInt: JavaScriptFunction?
+    @exclusivity(unchecked) private var dataView: JavaScriptFunction?
+    @exclusivity(unchecked) private var map: JavaScriptFunction?
+    @exclusivity(unchecked) private var set: JavaScriptFunction?
+    @exclusivity(unchecked) private var uint8Array: JavaScriptFunction?
+    @exclusivity(unchecked) private var weakMap: JavaScriptFunction?
+    @exclusivity(unchecked) private var weakSet: JavaScriptFunction?
+    @exclusivity(unchecked) private var classFactory: JavaScriptFunction?
+    @exclusivity(unchecked) private var deferredPromiseFactory: JavaScriptFunction?
+    @exclusivity(unchecked) private var setEntries: JavaScriptFunction?
+
+    @JavaScriptActor
     init(_ runtime: borrowing JavaScriptRuntime) {
       thenPropName = JavaScriptPropNameID(runtime, string: "then")
       emptyPropName = JavaScriptPropNameID(runtime, string: "")
+      objectPrototype = runtime.createObject().getPrototype()
     }
 
-    /// Returns the function in the slot of `function`, creating it with `make` on first use. If `make` throws,
-    /// nothing is stored and the next call tries again.
+    /// Calls `body` with the global `function`, which is read from the global object on first use. Throws when the
+    /// global is missing; nothing is stored then, and the next call tries again.
     @JavaScriptActor
-    func function(_ function: Function, _ make: () throws -> JavaScriptFunction) rethrows -> JavaScriptFunction.Ref {
-      if let ref = functions[function.rawValue] {
-        return ref
+    func withFunction<R: ~Copyable>(
+      _ function: GlobalFunction,
+      in runtime: borrowing JavaScriptRuntime,
+      _ body: (borrowing JavaScriptFunction) throws -> R
+    ) throws -> R {
+      switch function {
+      case .arrayFrom:
+        if arrayFrom == nil { arrayFrom = try function.make(in: runtime) }
+        return try Self.borrow(arrayFrom, body)
+      case .bigInt:
+        if bigInt == nil { bigInt = try function.make(in: runtime) }
+        return try Self.borrow(bigInt, body)
+      case .dataView:
+        if dataView == nil { dataView = try function.make(in: runtime) }
+        return try Self.borrow(dataView, body)
+      case .map:
+        if map == nil { map = try function.make(in: runtime) }
+        return try Self.borrow(map, body)
+      case .set:
+        if set == nil { set = try function.make(in: runtime) }
+        return try Self.borrow(set, body)
+      case .uint8Array:
+        if uint8Array == nil { uint8Array = try function.make(in: runtime) }
+        return try Self.borrow(uint8Array, body)
+      case .weakMap:
+        if weakMap == nil { weakMap = try function.make(in: runtime) }
+        return try Self.borrow(weakMap, body)
+      case .weakSet:
+        if weakSet == nil { weakSet = try function.make(in: runtime) }
+        return try Self.borrow(weakSet, body)
       }
-      let ref = JavaScriptRef(try make())
-      functions[function.rawValue] = ref
-      return ref
+    }
+
+    /// Calls `body` with `function`, which `make` creates on first use. If `make` throws, nothing is stored and the
+    /// next call tries again.
+    @JavaScriptActor
+    func withFunction<R: ~Copyable>(
+      _ function: SourceFunction,
+      _ make: () throws -> JavaScriptFunction,
+      _ body: (borrowing JavaScriptFunction) throws -> R
+    ) rethrows -> R {
+      switch function {
+      case .classFactory:
+        if classFactory == nil { classFactory = try make() }
+        return try Self.borrow(classFactory, body)
+      case .deferredPromiseFactory:
+        if deferredPromiseFactory == nil { deferredPromiseFactory = try make() }
+        return try Self.borrow(deferredPromiseFactory, body)
+      case .setEntries:
+        if setEntries == nil { setEntries = try make() }
+        return try Self.borrow(setEntries, body)
+      }
+    }
+
+    private static func borrow<R: ~Copyable>(
+      _ function: borrowing JavaScriptFunction?,
+      _ body: (borrowing JavaScriptFunction) throws -> R
+    ) rethrows -> R {
+      switch function {
+      case .some(let function):
+        return try body(function)
+      case .none:
+        // The callers store the function before they borrow it.
+        preconditionFailure("The cached function is missing")
+      }
     }
   }
 
   /// The common values of the runtime, created on first use.
   @JavaScriptActor
   internal var commonValues: CommonValues {
-    return cached(CacheKeys.commonValues) {
-      return CommonValues(self)
+    if let values = cache.commonValues {
+      return values
     }
+    let values = CommonValues(self)
+    cache.commonValues = values
+    return values
   }
 
-  /// Like ``withCached(_:_:_:)`` for a function of ``CommonValues``: `body` borrows the function, which `make`
-  /// creates on first use. Returns what `body` returns.
+  /// Calls `body` with a global function of ``CommonValues``, which is read from the global object on first use.
+  /// Returns what `body` returns. Throws when the global is missing.
   @JavaScriptActor
   internal func withCachedFunction<R: ~Copyable>(
-    _ function: CommonValues.Function,
+    _ function: CommonValues.GlobalFunction,
+    _ body: (borrowing JavaScriptFunction) throws -> R
+  ) throws -> R {
+    return try commonValues.withFunction(function, in: self, body)
+  }
+
+  /// Like ``withCached(_:_:_:)`` for a function of ``CommonValues`` that is evaluated from source: `body` borrows the
+  /// function, which `make` creates on first use. Returns what `body` returns.
+  @JavaScriptActor
+  internal func withCachedFunction<R: ~Copyable>(
+    _ function: CommonValues.SourceFunction,
     _ make: () throws -> JavaScriptFunction,
     _ body: (borrowing JavaScriptFunction) throws -> R
   ) rethrows -> R {
-    // The ref is created holding a value and nothing takes it out, so the unwrap can't fail.
-    return try commonValues.function(function, make).withUnwrappedValue(body)!
+    return try commonValues.withFunction(function, make, body)
   }
 }

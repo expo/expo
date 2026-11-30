@@ -122,7 +122,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
     for scheduler in schedulers {
       // The task holds the native state, so no new native state gets its identifier before the task runs.
       scheduler.schedule { runtime in
-        runtime.cached(pairedObjectsCacheKey, PairedObjects.init).remove(self)
+        runtime.pairedObjects.remove(self)
       }
     }
   }
@@ -131,7 +131,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
 
   @JavaScriptActor
   internal override func listeners(inOtherRuntime runtime: JavaScriptRuntime, creatingIfNeeded: Bool) -> EventListeners? {
-    return runtime.cached(pairedObjectsCacheKey, PairedObjects.init)
+    return runtime.pairedObjects
       .listeners(for: self, creatingIfNeeded: creatingIfNeeded, in: runtime)
   }
 
@@ -200,7 +200,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
       return
     }
     JavaScriptActor.assumeIsolated {
-      runtime.cached(pairedObjectsCacheKey, PairedObjects.init).set(jsObject, for: self)
+      runtime.pairedObjects.set(jsObject, for: self)
     }
   }
 
@@ -218,7 +218,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
       }
     }
     return JavaScriptActor.assumeIsolated {
-      return runtime.cached(pairedObjectsCacheKey, PairedObjects.init).object(for: self)
+      return runtime.pairedObjects.object(for: self)
     }
   }
 
@@ -238,7 +238,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
       return nil
     }
     SharedObjectRegistry.setUpJavaScriptObject(jsObject, of: native)
-    runtime.cached(pairedObjectsCacheKey, PairedObjects.init).set(jsObject, for: self)
+    runtime.pairedObjects.set(jsObject, for: self)
     return jsObject
   }
 }
@@ -246,7 +246,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
 /// The JS objects that a runtime other than the main runtime pairs with native objects, and their event listeners.
 /// Each runtime keeps its own in its cache, so they are used only on the thread of that runtime and are
 /// released together with the runtime.
-private final class PairedObjects {
+internal final class PairedObjects {
   /// The JS object of a native object, held weakly, and its event listeners.
   private final class Pairing {
     let object: JavaScriptWeakObject.Ref
@@ -314,4 +314,14 @@ private final class PairedObjects {
   }
 }
 
-private let pairedObjectsCacheKey = JavaScriptRuntime.Cache.Key<PairedObjects>()
+extension JavaScriptRuntime {
+  /// The JS objects that this runtime pairs with native objects. Native `emit` reads them on every call, so the
+  /// runtime's cache is read without a retain.
+  @JavaScriptActor
+  fileprivate var pairedObjects: PairedObjects {
+    if let cache = unretainedCoreRuntimeCache {
+      return cache._withUnsafeGuaranteedRef { $0.pairedObjects }
+    }
+    return coreRuntimeCache.pairedObjects
+  }
+}

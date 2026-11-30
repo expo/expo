@@ -931,9 +931,10 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
   // MARK: - Cache
 
-  /// Values cached with ``cached(_:_:)``. Unchecked exclusivity skips the dynamic access checks on
-  /// every lookup: the cache is only used on the JavaScript thread, and `cached(_:_:)` never keeps an
-  /// access open while it calls out, so accesses can't overlap.
+  /// Values cached with ``cached(_:_:)`` and the stored values of this package. Unchecked exclusivity skips the
+  /// dynamic access checks on every lookup: the cache is only used on the JavaScript thread, and neither
+  /// `cached(_:_:)` nor a getter of a stored value keeps an access open while it calls out, so accesses can't
+  /// overlap. A getter reads its property, creates the value without the cache, and only then stores it.
   @JavaScriptActor
   @exclusivity(unchecked)
   internal var cache = Cache()

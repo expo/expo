@@ -26,13 +26,8 @@ public class ExpoRuntime: JavaScriptRuntime, @unchecked Sendable {
   /// The prototypes of both classes are looked up once per runtime and cached.
   @JavaScriptActor
   internal func createBaseSharedObject(isSharedRef: Bool) throws -> JavaScriptObject {
-    let cache = coreRuntimeCache
-    let prototypes: BaseSharedObjectPrototypes
-    if let cachedPrototypes = cache.baseSharedObjectPrototypes {
-      prototypes = cachedPrototypes
-    } else {
-      prototypes = try BaseSharedObjectPrototypes(in: self)
-      cache.baseSharedObjectPrototypes = prototypes
+    let prototypes = try coreRuntimeCache.baseSharedObjectPrototypes {
+      try BaseSharedObjectPrototypes(in: self)
     }
     if isSharedRef {
       return createObject(prototype: prototypes.sharedRef)

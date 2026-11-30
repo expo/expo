@@ -181,6 +181,23 @@ struct JavaScriptCodableAnyTests {
     }
   }
 
+  // Each global is read on its first use, so a runtime without one of them still decodes the other types.
+  @Test
+  func `decodes empty objects, a Set and a Map when a global is missing`() throws {
+    _ = try runtime.eval("delete globalThis.DataView; delete globalThis.WeakSet")
+    let decoded = try JavaScriptValue.decodeAnyDictionary(
+      runtime.eval(
+        "({ plain: {}, bare: Object.create(null), inherited: Object.create({}), set: new Set([1]), map: new Map([['k', 1]]) })"
+      ),
+      in: runtime
+    )
+    #expect((decoded["plain"] as? [String: Any])?.isEmpty == true)
+    #expect((decoded["bare"] as? [String: Any])?.isEmpty == true)
+    #expect((decoded["inherited"] as? [String: Any])?.isEmpty == true)
+    #expect((decoded["set"] as? [Any])?.first as? Double == 1)
+    #expect((decoded["map"] as? [String: Any])?["k"] as? Double == 1)
+  }
+
   // An `Error` keeps `message` and `stack` in non-enumerable properties, so only what the caller
   // added is decoded. This pins the documented limit of decoding from enumerable own properties.
   @Test

@@ -275,28 +275,35 @@ extension JavaScriptValue {
     if keys.isEmpty {
       // A `Date`, `Set`, `Map`, `WeakMap`, `WeakSet` or `DataView` has no enumerable properties, so only
       // an object without any can be one. This keeps the `instanceof` walks off objects that have properties.
-      if isDate(object, in: runtime) {
-        return try Date.decode(object.asValue(), in: runtime)
-      }
-      if isInstance(object, of: .set, named: "Set", in: runtime) {
-        // A `Set` has no native free-form counterpart (a Swift `Set` needs hashable elements), so it
-        // decodes as an array of its elements, in insertion order.
-        let elements = try arrayFrom(object, in: runtime)
-        return try freeFormElements(of: elements.asArray(), depth: depth, in: runtime)
-      }
-      if isInstance(object, of: .map, named: "Map", in: runtime) {
-        // A `Map` keeps its entries outside its properties, so it's read through its `[key, value]`
-        // pairs. Only string keys have a dictionary counterpart; any other key throws.
-        let entries = try arrayFrom(object, in: runtime)
-        return try freeFormMapEntries(of: entries.asArray(), depth: depth, in: runtime)
-      }
-      if isInstance(object, of: .weakMap, named: "WeakMap", in: runtime)
-        || isInstance(object, of: .weakSet, named: "WeakSet", in: runtime)
-      {
-        throw TypeError(type: Any.self, reason: weakCollectionReason)
-      }
-      if isInstance(object, of: .dataView, named: "DataView", in: runtime) {
-        throw TypeError(type: Any.self, reason: binaryDataReason)
+      let commonValues = runtime.commonValues
+      // The prototype of `{}` and `Object.create(null)` shows that they are none of these types, so the common empty
+      // object skips the `instanceof` walks too.
+      let prototype = object.getPrototype()
+      let isPlainObject = prototype.isNull() || prototype == commonValues.objectPrototype
+      if !isPlainObject {
+        if let milliseconds = try javaScriptDateMilliseconds(ofObject: object, in: runtime) {
+          return try dateFromMilliseconds(milliseconds)
+        }
+        if isInstance(object, of: .set, in: runtime, commonValues) {
+          // A `Set` has no native free-form counterpart (a Swift `Set` needs hashable elements), so it
+          // decodes as an array of its elements, in insertion order.
+          let elements = try arrayFrom(object, in: runtime, commonValues)
+          return try freeFormElements(of: elements.asArray(), depth: depth, in: runtime)
+        }
+        if isInstance(object, of: .map, in: runtime, commonValues) {
+          // A `Map` keeps its entries outside its properties, so it's read through its `[key, value]`
+          // pairs. Only string keys have a dictionary counterpart; any other key throws.
+          let entries = try arrayFrom(object, in: runtime, commonValues)
+          return try freeFormMapEntries(of: entries.asArray(), depth: depth, in: runtime)
+        }
+        if isInstance(object, of: .weakMap, in: runtime, commonValues)
+          || isInstance(object, of: .weakSet, in: runtime, commonValues)
+        {
+          throw TypeError(type: Any.self, reason: weakCollectionReason)
+        }
+        if isInstance(object, of: .dataView, in: runtime, commonValues) {
+          throw TypeError(type: Any.self, reason: binaryDataReason)
+        }
       }
     }
     return try freeFormProperties(of: object, keys: keys, depth: depth, in: runtime)
@@ -399,47 +406,31 @@ extension JavaScriptValue {
     return result
   }
 
-  /// Whether `object` is a JS `Date`. A runtime without the `Date` global has no dates.
-  @JavaScriptActor
-  private static func isDate(_ object: borrowing JavaScriptObject, in runtime: borrowing JavaScriptRuntime) -> Bool {
-    guard let functions = try? dateFunctions(in: runtime) else {
-      return false
-    }
-    return object.instanceOf(functions.constructor)
-  }
-
-  /// Whether `object` is an instance of the global constructor `name`, which the runtime caches as `function`.
-  /// As with `is(_:)`, a missing global gives `false`.
+  /// Whether `object` is an instance of the global constructor `function`. As with `is(_:)`, a missing global gives
+  /// `false`.
   @JavaScriptActor
   private static func isInstance(
     _ object: borrowing JavaScriptObject,
-    of function: JavaScriptRuntime.CommonValues.Function,
-    named name: String,
-    in runtime: borrowing JavaScriptRuntime
+    of function: JavaScriptRuntime.CommonValues.GlobalFunction,
+    in runtime: borrowing JavaScriptRuntime,
+    _ commonValues: JavaScriptRuntime.CommonValues
   ) -> Bool {
-    let isInstance = try? runtime.withCachedFunction(
-      function,
-      { try runtime.global().getPropertyAsFunction(name) },
-      { (constructor: borrowing JavaScriptFunction) in
-        return object.instanceOf(constructor)
-      }
-    )
-    return isInstance ?? false
+    let result = try? commonValues.withFunction(function, in: runtime) { (constructor: borrowing JavaScriptFunction) in
+      return object.instanceOf(constructor)
+    }
+    return result ?? false
   }
 
   /// Copies the elements of an iterable object, such as a `Set` or a `Map`, into a JS array with `Array.from`.
   @JavaScriptActor
   private static func arrayFrom(
     _ object: borrowing JavaScriptObject,
-    in runtime: borrowing JavaScriptRuntime
+    in runtime: borrowing JavaScriptRuntime,
+    _ commonValues: JavaScriptRuntime.CommonValues
   ) throws -> JavaScriptValue {
-    return try runtime.withCachedFunction(
-      .arrayFrom,
-      { try runtime.global().getPropertyAsObject("Array").getPropertyAsFunction("from") },
-      { (arrayFrom: borrowing JavaScriptFunction) in
-        return try arrayFrom.call(argument: object.asValue())
-      }
-    )
+    return try commonValues.withFunction(.arrayFrom, in: runtime) { (arrayFrom: borrowing JavaScriptFunction) in
+      return try arrayFrom.call(argument: object.asValue())
+    }
   }
 
   /// Throws for a typed array or `ArrayBuffer`, whose bytes would otherwise decode as a dictionary

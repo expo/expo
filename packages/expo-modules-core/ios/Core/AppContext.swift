@@ -944,22 +944,21 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// witness that has the runtime but not the context.
   @JavaScriptActor
   public static func from(runtime: borrowing JavaScriptRuntime) -> AppContext? {
-    // Recovery may happen on every conversion, so the native state is cached in the runtime. `global.expo` is not
-    // writable or configurable and gets its native state once, so the state found once stays valid. A miss is not
-    // cached, so a runtime that gets `global.expo` later still finds it.
-    let cache = runtime.coreRuntimeCache
-    if let nativeState = cache.appContextState {
-      return nativeState.appContext
+    // Recovery may happen on every conversion, so the app context is cached in the runtime. `global.expo` is not
+    // writable or configurable and gets its native state once, so the app context found once stays the same. A miss
+    // is not cached, so a runtime that gets `global.expo` later still finds it.
+    if let appContext = runtime.unretainedCoreRuntimeCache?._withUnsafeGuaranteedRef({ $0.appContext }) {
+      return appContext
     }
     let coreObjectPropName = JavaScriptPropNameID.cached(runtime, globalCoreObjectPropertyName)
     guard
       let coreObject = try? runtime.global().getPropertyAsObject(coreObjectPropName),
-      let nativeState = coreObject.getNativeState(as: NativeState.self)
+      let appContext = coreObject.getNativeState(as: NativeState.self)?.appContext
     else {
       return nil
     }
-    cache.appContextState = nativeState
-    return nativeState.appContext
+    runtime.coreRuntimeCache.appContext = appContext
+    return appContext
   }
 
   /// Native state attached to the `global.expo` object that holds a strong reference to the
