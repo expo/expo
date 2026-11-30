@@ -16,7 +16,7 @@ export interface TabProps extends CommonViewModifierProps {
   /**
    * SF Symbol name shown alongside the label.
    */
-  systemImage?: SFSymbol;
+  systemImage?: SFSymbol | (string & {});
   /**
    * The tab's content — rendered when this tab is selected.
    */
