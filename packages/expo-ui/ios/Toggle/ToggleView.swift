@@ -37,7 +37,7 @@ public struct ToggleView: ExpoSwiftUI.View {
   @ViewBuilder
   private func makeToggle(isOn: Binding<Bool>) -> some View {
     if let systemImage = props.systemImage, let label = props.label {
-      Toggle(isOn: isOn) { Label(label, symbol: systemImage) }
+      Toggle(label, systemImage: systemImage, isOn: isOn)
     } else if let label = props.label {
       Toggle(label, isOn: isOn)
     } else {

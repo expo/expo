@@ -15,9 +15,9 @@ export interface ToggleProps extends CommonViewModifierProps {
    */
   label?: string;
   /**
-   * The name of the SF Symbol, or of a symbol or image in the app's asset catalog, to display alongside the label.
+   * The name of the SF Symbol to display alongside the label.
    */
-  systemImage?: SFSymbol | (string & {});
+  systemImage?: SFSymbol;
   /**
    * A callback that is called when the toggle's state changes.
    * @param isOn The new state of the toggle.
