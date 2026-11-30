@@ -14,6 +14,7 @@ import { RouterConfigContext } from './global-state/routerConfigContext';
 import { RoutingQueueProvider } from './global-state/routingQueueContext';
 import { useRouterConfig } from './global-state/useStore';
 import { shouldAppendNotFound, shouldAppendSitemap } from './global-state/utils';
+import { DevReloadURLRecorder } from './link/devReload';
 import { LinkPreviewContextProvider } from './link/preview/LinkPreviewContext';
 import { Screen } from './primitives';
 import type { LinkingOptions } from './react-navigation/native';
@@ -136,6 +137,7 @@ function ContextNavigator({
           <WrapperComponent>
             <Content rootComponent={rootComponent} />
           </WrapperComponent>
+          {process.env.NODE_ENV === 'development' && <DevReloadURLRecorder />}
         </UpstreamNavigationContainer>
       </RemovalPreventionProvider>
     </RouterConfigContext.Provider>

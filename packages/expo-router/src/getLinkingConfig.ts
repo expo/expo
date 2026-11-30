@@ -6,6 +6,7 @@ import type { State } from './fork/getPathFromState';
 import { getReactNavigationConfig } from './getReactNavigationConfig';
 import { applyRedirects } from './getRoutesRedirects';
 import type { StoreRedirects } from './global-state/types';
+import { getDevReloadURL } from './link/devReload';
 import { getInitialURL, getPathFromState, getStateFromPath, subscribe } from './link/linking';
 import type { LinkingOptions } from './react-navigation/native';
 import type { NativeIntent, RequireContext } from './types';
@@ -102,7 +103,10 @@ export function getLinkingConfig(
       // Expo Router calls `getInitialURL` twice, which may confuse the user if they provide a custom `getInitialURL`.
       // Therefore we memoize the result.
       if (!hasCachedInitialUrl) {
-        if (Platform.OS === 'web') {
+        const devReloadUrl = getDevReloadURL();
+        if (devReloadUrl) {
+          initialUrl = devReloadUrl;
+        } else if (Platform.OS === 'web') {
           initialUrl = serverUrl ?? getInitialURL();
         } else {
           initialUrl = serverUrl ?? getInitialURL();
