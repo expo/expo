@@ -18,7 +18,8 @@ public class ContactsNextModule: Module {
     appContext: appContext,
     contactRepository: contactRepository,
     groupRepository: groupRepository,
-    contactFactory: contactFactory
+    contactFactory: contactFactory,
+    imageService: imageService
   )
   private lazy var contactsObserver = ContactsObserver(onChange: { [weak self] body in
     guard let self = self else {
@@ -391,13 +392,7 @@ public class ContactsNextModule: Module {
       }.runOnQueue(.main)
 
       StaticAsyncFunction("pickDetails") { (fields: [ContactField], promise: Promise) in
-        let detailsMapper = GetContactDetailsMapper(imageService: imageService)
-        try formDelegate.presentPicker(promise: promise) { contact in
-          let details = try detailsMapper.map(contact: contact, fields: fields).format { formatter in
-            getDetailsFormat(formatter: formatter, fields: fields)
-          }
-          promise.resolve(details)
-        }
+        return try formDelegate.pickDetails(fields: fields, promise: promise)
       }.runOnQueue(.main)
 
       StaticAsyncFunction("presentAccessPicker") { (promise: Promise) in

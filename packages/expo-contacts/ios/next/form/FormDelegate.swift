@@ -7,19 +7,22 @@ class FormDelegate: OnContactPickingResultHandler {
   private let contactRepository: ContactRepository
   private let groupRepository: GroupRepository
   private let contactFactory: ContactFactory
+  private let imageService: ImageService
 
   init(
     store: CNContactStore,
     appContext: AppContext?,
     contactRepository: ContactRepository,
     groupRepository: GroupRepository,
-    contactFactory: ContactFactory
+    contactFactory: ContactFactory,
+    imageService: ImageService
   ) {
     self.store = store
     self.appContext = appContext
     self.contactRepository = contactRepository
     self.groupRepository = groupRepository
     self.contactFactory = contactFactory
+    self.imageService = imageService
   }
 
   private let delegate = ContactControllerDelegate()
@@ -93,7 +96,17 @@ class FormDelegate: OnContactPickingResultHandler {
     }
   }
 
-  func presentPicker(promise: Promise, onContactPicked: @escaping (CNContact) throws -> Void) throws {
+  func pickDetails(fields: [ContactField], promise: Promise) throws {
+    let detailsMapper = GetContactDetailsMapper(imageService: imageService)
+    try presentPicker(promise: promise) { contact in
+      let details = try detailsMapper.map(contact: contact, fields: fields).format { formatter in
+        getDetailsFormat(formatter: formatter, fields: fields)
+      }
+      promise.resolve(details)
+    }
+  }
+
+  private func presentPicker(promise: Promise, onContactPicked: @escaping (CNContact) throws -> Void) throws {
     if contactPickingPromise != nil {
       throw ContactPickingInProgressException()
     }
