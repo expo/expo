@@ -195,9 +195,12 @@ export function extendRouter<
 
     return {
       ...router,
-      getStateForDeclaredRoutes(state, routeNames) {
+      getStateForDeclaredRoutes(state, routeNames, replacement) {
         // Render-phase fallback: the seeded state keeps its own `type` until an action stamps it.
-        return finish(router.getStateForDeclaredRoutes(start(state), routeNames), state.type);
+        return finish(
+          router.getStateForDeclaredRoutes(start(state), routeNames, replacement),
+          state.type
+        );
       },
       getStateForRouteFocus(state, key) {
         const typedState = ensureType(start(state));

@@ -1,0 +1,300 @@
+import { act, screen } from '@testing-library/react-native';
+import type { Dispatch, SetStateAction } from 'react';
+import { useState } from 'react';
+import { Text } from 'react-native';
+
+import { navigationRef } from '../global-state/navigationRef';
+import { router } from '../imperative-api';
+import Stack from '../layouts/Stack';
+import Tabs from '../layouts/Tabs';
+import { renderRouter } from '../testing-library';
+
+// Each entry is the list of route names that one render of the navigator shows.
+let shown: string[];
+
+beforeEach(() => {
+  shown = [];
+});
+
+it('shows the redirectTo route name on top of the remaining screens in the same render', async () => {
+  let setSignedIn: Dispatch<SetStateAction<boolean>>;
+
+  await renderRouter({
+    _layout: function Layout() {
+      const [signedIn, setState] = useState(false);
+      setSignedIn = setState;
+      return (
+        <Stack
+          layout={({ state, children }) => {
+            shown.push(state.routes.map((route) => route.name).join(' > '));
+            return <>{children}</>;
+          }}>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={signedIn}>
+            <Stack.Screen name="account" />
+          </Stack.Protected>
+          <Stack.Protected guard={!signedIn} redirectTo="account">
+            <Stack.Screen name="login" />
+          </Stack.Protected>
+        </Stack>
+      );
+    },
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+    login: () => <Text testID="login">login</Text>,
+  });
+
+  await act(() => router.push('/login'));
+  shown = [];
+
+  await act(() => setSignedIn(true));
+
+  expect(shown[0]).toBe('index > account');
+  expect(shown).not.toContain('index > login');
+  expect(screen.getByTestId('account')).toBeVisible();
+  expect(screen).toHavePathname('/account');
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+  ).toStrictEqual(['index', 'account']);
+});
+
+it('shows the redirectTo route name with params', async () => {
+  let setSignedIn: Dispatch<SetStateAction<boolean>>;
+
+  await renderRouter(
+    {
+      _layout: function Layout() {
+        const [signedIn, setState] = useState(false);
+        setSignedIn = setState;
+        return (
+          <Stack>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="profile/[id]" />
+            <Stack.Protected
+              guard={!signedIn}
+              redirectTo={{ name: 'profile/[id]', params: { id: 'one' } }}>
+              <Stack.Screen name="login" />
+            </Stack.Protected>
+          </Stack>
+        );
+      },
+      index: () => <Text testID="index">index</Text>,
+      'profile/[id]': () => <Text testID="profile">profile</Text>,
+      login: () => <Text testID="login">login</Text>,
+    },
+    { initialUrl: '/login' }
+  );
+
+  await act(() => setSignedIn(true));
+
+  expect(screen.getByTestId('profile')).toBeVisible();
+  expect(screen).toHavePathname('/profile/one');
+});
+
+it('follows a chain of redirectTo route names', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Stack
+          layout={({ state, children }) => {
+            shown.push(state.routes.map((route) => route.name).join(' > '));
+            return <>{children}</>;
+          }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="welcome" />
+          <Stack.Protected guard={false} redirectTo="welcome">
+            <Stack.Screen name="account" />
+          </Stack.Protected>
+          <Stack.Protected guard={false} redirectTo="account">
+            <Stack.Screen name="login" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      index: () => <Text testID="index">index</Text>,
+      welcome: () => <Text testID="welcome">welcome</Text>,
+      account: () => <Text testID="account">account</Text>,
+      login: () => <Text testID="login">login</Text>,
+    },
+    { initialUrl: '/login' }
+  );
+
+  // `login` redirects to `account`, and the blocked `account` redirects to `welcome`.
+  expect(shown[0]).toBe('welcome');
+  expect(screen.getByTestId('welcome')).toBeVisible();
+  expect(screen).toHavePathname('/welcome');
+});
+
+it('throws when redirectTo route names form a loop', async () => {
+  const consoleErrorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  await expect(
+    renderRouter({
+      _layout: () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false} redirectTo="b">
+            <Stack.Screen name="a" />
+          </Stack.Protected>
+          <Stack.Protected guard={false} redirectTo="a">
+            <Stack.Screen name="b" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      index: () => <Text testID="index">index</Text>,
+      a: () => <Text testID="a">a</Text>,
+      b: () => <Text testID="b">b</Text>,
+    })
+  ).rejects.toThrow(
+    'The `redirectTo` route names of the `Protected` components in "app/_layout" form a loop: a -> b -> a. ' +
+      'Change one `redirectTo` to a route that is not protected.'
+  );
+
+  consoleErrorSpy.mockRestore();
+});
+
+it('runs a push to a blocked route on its redirectTo route name', async () => {
+  await renderRouter({
+    _layout: () => (
+      <Stack
+        layout={({ state, children }) => {
+          shown.push(state.routes.map((route) => route.name).join(' > '));
+          return <>{children}</>;
+        }}>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="account" />
+        <Stack.Protected guard={false} redirectTo="account">
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+    login: () => <Text testID="login">login</Text>,
+  });
+
+  shown = [];
+  await act(() => router.push('/login'));
+
+  expect(shown[0]).toBe('index > account');
+  expect(screen.getByTestId('account')).toBeVisible();
+  expect(screen).toHavePathname('/account');
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+  ).toStrictEqual(['index', 'account']);
+});
+
+it('does not keep the path of the blocked route on the redirectTo route', async () => {
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="index" />
+        <Stack.Screen name="account" />
+        <Stack.Protected guard={false} redirectTo="account">
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+    login: () => <Text testID="login">login</Text>,
+  });
+
+  await act(() => router.navigate('/login'));
+
+  const routes = navigationRef.getRootState().routes[0]!.state!.routes;
+  expect(routes.map((route) => route.name)).toStrictEqual(['index', 'account']);
+  expect(routes[1]!.path).toBeUndefined();
+});
+
+it('shows the redirectTo route name on a cold start at a blocked URL', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Stack
+          layout={({ state, children }) => {
+            shown.push(state.routes.map((route) => route.name).join(' > '));
+            return <>{children}</>;
+          }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="login" />
+          <Stack.Protected guard={false} redirectTo="login">
+            <Stack.Screen name="account" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      index: () => <Text testID="index">index</Text>,
+      login: () => <Text testID="login">login</Text>,
+      account: () => <Text testID="account">account</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  expect(shown[0]).toBe('login');
+  expect(screen.getByTestId('login')).toBeVisible();
+  expect(screen).toHavePathname('/login');
+});
+
+it('reads an href object redirectTo as a link even when a route is named "undefined"', async () => {
+  const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+  await renderRouter(
+    {
+      _layout: () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="home" />
+          <Stack.Protected guard={false} redirectTo={{ pathname: '/home' }}>
+            <Stack.Screen name="account" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      index: () => <Text testID="index">index</Text>,
+      home: () => <Text testID="home">home</Text>,
+      account: () => <Text testID="account">account</Text>,
+      'undefined/index': () => <Text testID="undefined">undefined</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  expect(screen.getByTestId('home')).toBeVisible();
+  expect(screen).toHavePathname('/home');
+
+  consoleWarnSpy.mockRestore();
+});
+
+it('focuses the redirectTo tab in the same render', async () => {
+  let setSignedIn: Dispatch<SetStateAction<boolean>>;
+
+  await renderRouter(
+    {
+      _layout: function Layout() {
+        const [signedIn, setState] = useState(true);
+        setSignedIn = setState;
+        return (
+          <Tabs
+            layout={({ state, children }) => {
+              shown.push(state.routes[state.index]!.name);
+              return <>{children}</>;
+            }}>
+            <Tabs.Screen name="index" />
+            <Tabs.Screen name="feed" />
+            <Tabs.Protected guard={signedIn} redirectTo="feed">
+              <Tabs.Screen name="profile" />
+            </Tabs.Protected>
+          </Tabs>
+        );
+      },
+      index: () => <Text testID="index">index</Text>,
+      feed: () => <Text testID="feed">feed</Text>,
+      profile: () => <Text testID="profile">profile</Text>,
+    },
+    { initialUrl: '/profile' }
+  );
+
+  shown = [];
+  await act(() => setSignedIn(false));
+
+  expect(shown[0]).toBe('feed');
+  expect(screen.getByTestId('feed')).toBeVisible();
+  expect(screen).toHavePathname('/feed');
+});
