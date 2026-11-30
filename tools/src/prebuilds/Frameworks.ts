@@ -1199,15 +1199,14 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
 
     const moduleName = target.moduleName ? target.moduleName : product.name;
     const checkedInHeaderPath = checkedInHeaderPaths.get(target.name);
+    const targetHeaderFilesPath =
+      checkedInHeaderPath ?? SPMGenerator.getHeaderFilesPath(pkg, product, target);
     // A checked-in `include/<moduleName>/` serves `<moduleName/Header.h>` imports in a SwiftPM
     // build; the framework's Headers folder is already that module's namespace.
-    let targetHeaderFilesPath = SPMGenerator.getHeaderFilesPath(pkg, product, target);
-    if (checkedInHeaderPath) {
-      const moduleHeaderPath = path.join(checkedInHeaderPath, moduleName);
-      targetHeaderFilesPath = (await fs.pathExists(moduleHeaderPath))
-        ? moduleHeaderPath
-        : checkedInHeaderPath;
-    }
+    const strippedModulePrefix =
+      checkedInHeaderPath && (await fs.pathExists(path.join(checkedInHeaderPath, moduleName)))
+        ? `${moduleName}/`
+        : undefined;
 
     // Recursively collect all header files including from subdirectories
     const collectHeadersRecursively = async (
@@ -1234,9 +1233,26 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
       return headers;
     };
 
-    const headerFiles = await collectHeadersRecursively(targetHeaderFilesPath);
-
     const useSubdirectory = moduleName !== product.name;
+    const headerSourcesByDestination = new Map<string, string>();
+    for (const sourceHeaderFile of await collectHeadersRecursively(targetHeaderFilesPath)) {
+      const headerFile =
+        strippedModulePrefix && sourceHeaderFile.startsWith(strippedModulePrefix)
+          ? sourceHeaderFile.slice(strippedModulePrefix.length)
+          : sourceHeaderFile;
+      const collidingHeaderFile = headerSourcesByDestination.get(headerFile);
+      if (collidingHeaderFile) {
+        throw new Error(
+          `Could not compose the Headers folder of ${product.name}: ` +
+            `${path.join(targetHeaderFilesPath, collidingHeaderFile)} and ` +
+            `${path.join(targetHeaderFilesPath, sourceHeaderFile)} both map to ` +
+            `${path.join('Headers', useSubdirectory ? moduleName : '', headerFile)}. ` +
+            `Headers in include/${moduleName}/ are copied to the top of Headers, so a header with ` +
+            `the same path beside that folder collides. Rename or move one of them.`
+        );
+      }
+      headerSourcesByDestination.set(headerFile, sourceHeaderFile);
+    }
 
     // Check if this target has moduleMapContent with 'textual header' - if so, mark the module
     // as needing textual headers in the final framework modulemap
@@ -1249,8 +1265,8 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
       spinner.info(`Target ${target.name} uses textual headers for module ${moduleName}`);
     }
 
-    for (const headerFile of headerFiles) {
-      const sourceHeaderFilePath = path.join(targetHeaderFilesPath, headerFile);
+    for (const [headerFile, sourceHeaderFile] of headerSourcesByDestination) {
+      const sourceHeaderFilePath = path.join(targetHeaderFilesPath, sourceHeaderFile);
       let destHeaderFilePath: string;
 
       spinner.info(`Copying header file ${path.basename(headerFile)}...`);

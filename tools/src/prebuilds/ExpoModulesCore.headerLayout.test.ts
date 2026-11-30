@@ -10,7 +10,7 @@ const FRAGMENT = 'SwiftUIVirtualViewSharedImpl+Private.h';
 
 // The fragment is #include'd inside the @implementation blocks of the SwiftUIVirtualView .mm
 // files. As a public header, explicit-module PCM generation parses it standalone and fails
-// (missing @implementation context, unresolved `react::` names). See PR #44118.
+// (missing @implementation context, unresolved `react::` names).
 describe('expo-modules-core header layout', () => {
   const packageRoot = path.join(getExpoRepositoryRootDir(), 'packages/expo-modules-core');
 
