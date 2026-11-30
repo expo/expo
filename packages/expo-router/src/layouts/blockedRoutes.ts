@@ -33,28 +33,37 @@ export function getFocusedReplacement(
     : undefined;
 }
 
-// Returns the action to run instead of a navigation to a blocked route, or `null` when the action
-// must do nothing. `null` keeps a parent navigator from taking the action and showing the blocked
+// A preload of a blocked route, or a navigation to a blocked route without `redirectTo`.
+export function isRejectedNavigation(
+  action: NavigationAction,
+  routeNames: string[],
+  replacements: Replacements
+): boolean {
+  const blockedNavigation = getBlockedNavigation(action, routeNames, replacements);
+  return (
+    blockedNavigation !== undefined &&
+    (action.type === 'PRELOAD' || !blockedNavigation.replacement?.redirect)
+  );
+}
+
+// Returns the action to run instead of a navigation to a blocked route, or `null` for a rejected
+// navigation. `null` keeps a parent navigator from taking the action and showing the blocked
 // route. Other actions are returned unchanged.
 export function redirectBlockedNavigation(
   action: NavigationAction,
   routeNames: string[],
   replacements: Replacements
 ): NavigationAction | null {
-  const blockedRouteName = getNavigationRouteName(action);
-  if (
-    blockedRouteName === undefined ||
-    routeNames.includes(blockedRouteName) ||
-    !replacements?.has(blockedRouteName)
-  ) {
+  const blockedNavigation = getBlockedNavigation(action, routeNames, replacements);
+  if (!blockedNavigation) {
     return action;
   }
-  const replacement = replacements.get(blockedRouteName);
-  if (action.type === 'PRELOAD' || !replacement) {
+  const { replacement } = blockedNavigation;
+  if (action.type === 'PRELOAD' || !replacement?.redirect) {
     return null;
   }
-  // The same kind of navigation runs on the replacement. The nested state and the path of the
-  // blocked route do not apply to it. The action names a route, so its payload is an object.
+  // The same kind of navigation runs on the `redirectTo` route. The nested state and the path of
+  // the blocked route do not apply to it. The action names a route, so its payload is an object.
   const {
     state: _blockedState,
     path: _blockedPath,
@@ -64,6 +73,18 @@ export function redirectBlockedNavigation(
     ...action,
     payload: { ...payload, name: replacement.name, params: replacement.params },
   };
+}
+
+// The blocked route that a navigation action opens, with the route that takes its place.
+function getBlockedNavigation(
+  action: NavigationAction,
+  routeNames: string[],
+  replacements: Replacements
+): { replacement: RouteReplacement | undefined } | undefined {
+  const name = getNavigationRouteName(action);
+  return name !== undefined && !routeNames.includes(name) && replacements?.has(name)
+    ? { replacement: replacements.get(name) }
+    : undefined;
 }
 
 // Actions whose `payload.name` is the route to open. Other actions keep their payload.

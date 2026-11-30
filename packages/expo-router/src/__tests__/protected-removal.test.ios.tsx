@@ -8,7 +8,7 @@ import { router } from '../imperative-api';
 import JSStack from '../layouts/JSStack';
 import Stack from '../layouts/Stack';
 import Tabs from '../layouts/Tabs';
-import { type NavigationProp, type ParamListBase } from '../react-navigation/native';
+import { type NavigationProp, type ParamListBase, StackActions } from '../react-navigation/native';
 import {
   type CommonNavigationAction,
   extendRouterActions,
@@ -293,7 +293,7 @@ it('focuses the fallback tab in the same render when the focused tab is blocked'
   expect(screen).toHavePathname('/');
 });
 
-it('runs a push to a blocked route on the fallback without showing the blocked route', async () => {
+it('rejects a push to a blocked route without redirectTo', async () => {
   await renderRouter({
     _layout: () => (
       <Stack
@@ -318,11 +318,11 @@ it('runs a push to a blocked route on the fallback without showing the blocked r
   await act(() => router.push('/account'));
 
   expect(shown).not.toContain('index > settings > account');
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(screen).toHavePathname('/');
+  expect(screen.getByTestId('settings')).toBeVisible();
+  expect(screen).toHavePathname('/settings');
   expect(
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
-  ).toStrictEqual(['index', 'settings', 'index']);
+  ).toStrictEqual(['index', 'settings']);
 });
 
 it('gives the fresh fallback screen the same key in render and in the stored state in Strict Mode', async () => {
@@ -497,4 +497,38 @@ it('pops a nested layout whose every route becomes blocked to the screen below i
   expect(
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
   ).toStrictEqual(['index']);
+});
+
+it('does not change the focus of the parent navigator when it rejects a push to a blocked route', async () => {
+  let accountNavigation: NavigationProp<ParamListBase>;
+
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'account/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/index': function AccountIndex() {
+        accountNavigation = useNavigation<NavigationProp<ParamListBase>>();
+        return <Text testID="account">account</Text>;
+      },
+      'account/private': () => <Text testID="private">private</Text>,
+      help: () => <Text testID="help">help</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  await act(() => router.push('/help'));
+  await act(() => accountNavigation.dispatch(StackActions.push('private')));
+
+  expect(screen.getByTestId('help')).toBeVisible();
+  expect(screen).toHavePathname('/help');
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+  ).toStrictEqual(['account', 'help']);
 });
