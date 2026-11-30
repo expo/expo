@@ -219,10 +219,156 @@ export const innerShadow = (shape: BuiltinShape, config: ShadowConfig = {}) =>
 export const alpha = (alpha: number) => createModifier('alpha', { alpha });
 
 /**
- * Applies a blur effect.
- * @param radius - Blur radius in dp.
+ * A blur radius at one position of a blur gradient.
  */
-export const blur = (radius: number) => createModifier('blur', { radius });
+export type BlurStop = {
+  /** Position in the gradient, from 0 to 1. */
+  fraction: number;
+  /** Blur radius in dp at `fraction`. */
+  radius: number;
+};
+
+/**
+ * A position within the blurred view, in dp from the top-left corner.
+ */
+export type DpOffset = {
+  x: number;
+  y: number;
+};
+
+/**
+ * Strategy that the `blur` modifier uses to render pixels outside the view bounds.
+ * `rectangle` clips the blur to the view bounds. `unbounded` lets the blur extend past them.
+ */
+export type BlurredEdgeTreatment = 'rectangle' | 'unbounded';
+
+/**
+ * Blur radius configuration for the `blur` modifier. Create it with the `BlurRadiusSpec` factories.
+ */
+export type BlurRadiusSpec =
+  | { type: 'uniform'; radius: number }
+  | { type: 'verticalGradient'; startRadius: number; endRadius: number }
+  | { type: 'verticalGradient'; stops: BlurStop[] }
+  | { type: 'horizontalGradient'; startRadius: number; endRadius: number }
+  | { type: 'horizontalGradient'; stops: BlurStop[] }
+  | {
+      type: 'linearGradient';
+      start: DpOffset;
+      end: DpOffset;
+      startRadius: number;
+      endRadius: number;
+    }
+  | { type: 'linearGradient'; start: DpOffset; end: DpOffset; stops: BlurStop[] }
+  | {
+      type: 'radialGradient';
+      startRadius: number;
+      endRadius: number;
+      center?: DpOffset;
+      fallOffRadius?: number;
+    }
+  | { type: 'radialGradient'; stops: BlurStop[]; center?: DpOffset; fallOffRadius?: number };
+
+/**
+ * Factories for a `BlurRadiusSpec`, which sets a blur radius that can change across the view.
+ * They mirror Compose's `BlurRadiusSpec` companion functions. All lengths are in dp.
+ *
+ * A gradient takes 2 to 16 stops. Compose limits a gradient radius to 150 pixels.
+ *
+ * @example
+ * ```tsx
+ * blur(BlurRadiusSpec.verticalGradient(0, 24))
+ * blur(BlurRadiusSpec.verticalGradient([{ fraction: 0, radius: 24 }, { fraction: 0.6, radius: 0 }]))
+ * blur(BlurRadiusSpec.radialGradient(0, 16))
+ * ```
+ */
+export const BlurRadiusSpec = {
+  /**
+   * The same blur radius across the view.
+   */
+  uniform: (radius: number): BlurRadiusSpec => ({ type: 'uniform', radius }),
+  /**
+   * A blur gradient from the top (`startRadius`) to the bottom (`endRadius`), or along `stops`.
+   */
+  verticalGradient: (
+    ...args: [startRadius: number, endRadius: number] | [stops: BlurStop[]]
+  ): BlurRadiusSpec =>
+    Array.isArray(args[0])
+      ? { type: 'verticalGradient', stops: args[0] }
+      : { type: 'verticalGradient', startRadius: args[0], endRadius: args[1] as number },
+  /**
+   * A blur gradient from the left (`startRadius`) to the right (`endRadius`), or along `stops`.
+   */
+  horizontalGradient: (
+    ...args: [startRadius: number, endRadius: number] | [stops: BlurStop[]]
+  ): BlurRadiusSpec =>
+    Array.isArray(args[0])
+      ? { type: 'horizontalGradient', stops: args[0] }
+      : { type: 'horizontalGradient', startRadius: args[0], endRadius: args[1] as number },
+  /**
+   * A blur gradient along the line from `start` to `end`.
+   */
+  linearGradient: (
+    start: DpOffset,
+    end: DpOffset,
+    ...args: [startRadius: number, endRadius: number] | [stops: BlurStop[]]
+  ): BlurRadiusSpec =>
+    Array.isArray(args[0])
+      ? { type: 'linearGradient', start, end, stops: args[0] }
+      : {
+          type: 'linearGradient',
+          start,
+          end,
+          startRadius: args[0],
+          endRadius: args[1] as number,
+        },
+  /**
+   * A blur gradient from `center` to `fallOffRadius`. `center` defaults to the center of the view.
+   * `fallOffRadius` defaults to half of the smaller side of the view.
+   */
+  radialGradient: (
+    ...args:
+      | [startRadius: number, endRadius: number, center?: DpOffset, fallOffRadius?: number]
+      | [stops: BlurStop[], center?: DpOffset, fallOffRadius?: number]
+  ): BlurRadiusSpec =>
+    Array.isArray(args[0])
+      ? {
+          type: 'radialGradient',
+          stops: args[0],
+          center: args[1] as DpOffset | undefined,
+          fallOffRadius: args[2] as number | undefined,
+        }
+      : {
+          type: 'radialGradient',
+          startRadius: args[0],
+          endRadius: args[1] as number,
+          center: args[2] as DpOffset | undefined,
+          fallOffRadius: args[3] as number | undefined,
+        },
+};
+
+/**
+ * Applies a blur effect.
+ *
+ * Pass a `BlurRadiusSpec` to change the blur radius across the view, for example a progressive
+ * blur that fades out from the top. The modifier blurs the content of the view, not the content
+ * behind it.
+ *
+ * > **Note:** A uniform blur requires Android 12 (API level 31) or later. A gradient blur requires
+ * > Android 13 (API level 33) or later. On earlier versions, the content does not blur.
+ *
+ * @param radius - Blur radius in dp, or a `BlurRadiusSpec`.
+ * @param edgeTreatment - How to render pixels outside the view bounds. Defaults to `'rectangle'`.
+ * @param alpha - Opacity of the blurred content, from 0 to 1. Applies only when `radius` is a
+ * `BlurRadiusSpec`. Defaults to `1`.
+ */
+export const blur = (
+  radius: number | BlurRadiusSpec,
+  edgeTreatment?: BlurredEdgeTreatment,
+  alpha?: number
+) =>
+  typeof radius === 'number'
+    ? createModifier('blur', { radius, edgeTreatment })
+    : createModifier('blur', { blurRadiusSpec: radius, edgeTreatment, alpha });
 
 /**
  * Adds rounded corners to the component.
