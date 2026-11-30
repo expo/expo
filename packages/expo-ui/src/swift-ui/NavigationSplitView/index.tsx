@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 
 import { Slot } from '../SlotView';
 import { createViewModifierEventListener } from '../modifiers/utils';
@@ -56,8 +56,10 @@ type NativeNavigationSplitViewProps = Omit<
   }) => void;
 };
 
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
 const NavigationSplitViewNativeView: React.ComponentType<NativeNavigationSplitViewProps> =
-  requireNativeView('ExpoUI', 'NavigationSplitViewView');
+  requireOptionalNative('@expo/ui')?.NavigationSplitViewView;
 
 function NavigationSplitViewSidebar(props: { children: React.ReactNode }) {
   return <Slot name="sidebar">{props.children}</Slot>;

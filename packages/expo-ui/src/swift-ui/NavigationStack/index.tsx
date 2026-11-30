@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import { type ComponentType, type ReactNode } from 'react';
 import { type NativeSyntheticEvent } from 'react-native';
 
@@ -30,10 +30,10 @@ type NativeNavigationStackProps = Omit<NavigationStackProps, 'onPathChange'> & {
   onPathChange?: (event: NativeSyntheticEvent<{ path: string[] }>) => void;
 };
 
-const NavigationStackNativeView: ComponentType<NativeNavigationStackProps> = requireNativeView(
-  'ExpoUI',
-  'NavigationStackView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const NavigationStackNativeView: ComponentType<NativeNavigationStackProps> =
+  requireOptionalNative('@expo/ui')?.NavigationStackView;
 
 /**
  * A view that displays a root view and enables you to present additional views over the root view.

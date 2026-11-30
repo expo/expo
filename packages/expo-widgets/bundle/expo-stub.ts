@@ -6,6 +6,7 @@ const nativeModuleStubs: Record<string, any> = { ExpoUI };
 const nativePackageStubs: Record<string, Record<string, any>> = {
   '@expo/ui': {
     AlertView: createViewStub('AlertView'),
+    ArrangementViewView: createViewStub('ArrangementViewView'),
     BottomSheetView: createViewStub('BottomSheetView'),
     ColorPickerView: createViewStub('ColorPickerView'),
     ConcentricRectangleView: createViewStub('ConcentricRectangleView'),
@@ -27,6 +28,8 @@ const nativePackageStubs: Record<string, Record<string, any>> = {
     MenuView: createViewStub('MenuView'),
     NamespaceView: createViewStub('NamespaceView'),
     NavigationLinkView: createViewStub('NavigationLinkView'),
+    NavigationSplitViewView: createViewStub('NavigationSplitViewView'),
+    NavigationStackView: createViewStub('NavigationStackView'),
     PickerView: createViewStub('PickerView'),
     PopoverView: createViewStub('PopoverView'),
     ScrollViewComponent: createViewStub('ScrollViewComponent'),
@@ -36,6 +39,7 @@ const nativePackageStubs: Record<string, Record<string, any>> = {
     SwipeActionsView: createViewStub('SwipeActionsView'),
     SyncToggleView: createViewStub('SyncToggleView'),
     ToggleView: createViewStub('ToggleView'),
+    ToolbarView: createViewStub('ToolbarView'),
   },
 };
 
