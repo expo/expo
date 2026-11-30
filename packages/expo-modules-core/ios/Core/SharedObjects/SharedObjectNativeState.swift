@@ -22,7 +22,7 @@ import os
 /// `@unchecked Sendable`: the native object is immutable. The JS objects and the listeners are read and written only on
 /// the thread of the runtime they belong to. The flags are behind a lock, because the threads of all runtimes read them
 /// and a release can come from any of them or from a garbage collector thread. `listeningRuntimes` is behind the lock
-/// of the native object's `nativeState`.
+/// of the native object's event dispatcher.
 internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecked Sendable {
   internal let native: SharedObject
 
@@ -36,9 +36,13 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
   /// objects, on its own thread.
   private let mainRuntimeId: JavaScriptRuntime.ID?
 
+  /// The scheduler of the main runtime, which the events of the native object go to. The native state keeps it, not
+  /// the event dispatcher of the native object, so pairing and ending a pair don't retain and release it.
+  internal let mainRuntimeScheduler: JavaScriptRuntime.Scheduler?
+
   /// The schedulers of the runtimes other than the main runtime that have event listeners, by runtime ID. A native
-  /// `emit` sends the event to each of them. Use it only under the lock of the native object's `nativeState`
-  /// (`SharedObjectLock`), so that `emit` reads whether it is empty under the lock that it takes for the native state.
+  /// event goes to each of them. Use it only under the lock of the native object's event dispatcher, so that the
+  /// dispatcher reads whether it is empty under the lock that it takes for its target.
   @exclusivity(unchecked)
   private var listeningRuntimes: [JavaScriptRuntime.ID: JavaScriptRuntime.Scheduler] = [:]
 
@@ -64,15 +68,16 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
   internal init(
     native: SharedObject,
     objectId: SharedObjectId,
-    mainRuntimeId: JavaScriptRuntime.ID?,
+    mainRuntime: JavaScriptRuntime?,
     isPairedInOtherRuntime: Bool,
     releaser: @escaping (SharedObjectId) -> Void
   ) {
     self.native = native
     self.objectId = objectId
-    self.mainRuntimeId = mainRuntimeId
+    self.mainRuntimeId = mainRuntime?.id
+    self.mainRuntimeScheduler = mainRuntime?.scheduler
     self.flags = OSAllocatedUnfairLock(initialState: Flags(isPairedInOtherRuntime: isPairedInOtherRuntime))
-    super.init(primaryRuntimeId: mainRuntimeId)
+    super.init(primaryRuntimeId: mainRuntime?.id)
     setDeallocator { _ in
       releaser(objectId)
     }
@@ -113,7 +118,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
   /// native state gets no events, and a JS object released in its runtime has no native state, so JS can't remove its
   /// listeners. A listener that captures its JS object would keep both until the runtime is destroyed.
   internal func releaseOtherRuntimeValues() {
-    let schedulers = SharedObjectLock.withLock(for: native) {
+    let schedulers = native._eventDispatcher.withLock {
       defer {
         listeningRuntimes.removeAll()
       }
@@ -141,7 +146,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
       return
     }
     let scheduler = hasListeners ? runtime.scheduler : nil
-    let removedScheduler: JavaScriptRuntime.Scheduler? = SharedObjectLock.withLock(for: native) {
+    let removedScheduler: JavaScriptRuntime.Scheduler? = native._eventDispatcher.withLock {
       if let scheduler {
         listeningRuntimes[runtime.id] = scheduler
         return nil
@@ -152,7 +157,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
   }
 
   /// Whether a runtime other than the main runtime has event listeners. Call it only under the lock of the native
-  /// object's `nativeState`.
+  /// object's event dispatcher.
   internal var hasListeningRuntimesUnderLock: Bool {
     return !listeningRuntimes.isEmpty
   }
@@ -160,7 +165,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
   /// Returns the schedulers of the runtimes other than the main runtime that have event listeners. Forgets the
   /// runtimes that are gone.
   internal func listeningRuntimeSchedulers() -> [JavaScriptRuntime.Scheduler] {
-    return SharedObjectLock.withLock(for: native) {
+    return native._eventDispatcher.withLock {
       if listeningRuntimes.values.contains(where: { !$0.mayBeAlive }) {
         listeningRuntimes = listeningRuntimes.filter { _, scheduler in
           return scheduler.mayBeAlive
