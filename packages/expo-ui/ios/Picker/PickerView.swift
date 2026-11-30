@@ -26,7 +26,7 @@ internal struct PickerView: ExpoSwiftUI.View {
     let labelContent = props.children?.slot("label")
 
     if let systemImage = props.systemImage, let label = props.label {
-      Picker(label, systemImage: systemImage, selection: $selection) { content }
+      Picker(selection: $selection) { content } label: { Label(label, symbol: systemImage) }
     } else if let labelContent {
       Picker(selection: $selection) { content } label: { labelContent }
     } else if let label = props.label {
