@@ -175,7 +175,9 @@ export function createRequestHandler({
       }
     }
 
-    const apiRoute = manifest.apiRoutes.find((route) => route.namedRegex.test(url.pathname));
+    let apiRoute: Route | undefined;
+    const findApiRoute = () =>
+      manifest.apiRoutes.find((route) => route.namedRegex.test(url.pathname));
 
     // First, test static routes and loader data requests
     if (request.method === 'GET' || request.method === 'HEAD') {
@@ -206,6 +208,7 @@ export function createRequestHandler({
           );
         }
 
+        apiRoute ??= findApiRoute();
         if (apiRoute && isMoreSpecificRoute(apiRoute, route)) {
           continue;
         }
@@ -216,6 +219,7 @@ export function createRequestHandler({
     }
 
     // Next, test API routes
+    apiRoute ??= findApiRoute();
     if (apiRoute) {
       const mod = await getApiRoute(apiRoute);
       return await respondAPI(mod, request, apiRoute, globalOverrides);

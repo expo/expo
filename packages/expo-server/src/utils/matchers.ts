@@ -57,31 +57,35 @@ export function resolveLoaderContextKey(
   return `/${resolved}`;
 }
 
-const STATIC_SEGMENT = 0;
-const DYNAMIC_SEGMENT = 1;
-const CATCH_ALL_SEGMENT = 2;
+const NO_SEGMENT = 0;
+const STATIC_SEGMENT = 1;
+const DYNAMIC_SEGMENT = 2;
+const CATCH_ALL_SEGMENT = 3;
 
 function getSegmentRanks(page: string): number[] {
-  return page
-    .split('/')
-    .filter((segment) => segment && !/^\(.*\)$/.test(segment))
-    .map((segment) =>
-      matchDeepDynamicRouteName(segment)
-        ? CATCH_ALL_SEGMENT
-        : /^\[.*\]$/.test(segment)
-          ? DYNAMIC_SEGMENT
-          : STATIC_SEGMENT
-    );
+  const segments = page.split('/').filter((segment) => segment && !/^\(.*\)$/.test(segment));
+  if (segments.at(-1) === 'index') {
+    segments.pop();
+  }
+  return segments.map((segment) =>
+    matchDeepDynamicRouteName(segment)
+      ? CATCH_ALL_SEGMENT
+      : /^\[.*\]$/.test(segment)
+        ? DYNAMIC_SEGMENT
+        : STATIC_SEGMENT
+  );
 }
 
 export function isMoreSpecificRoute(route: Route, other: Route): boolean {
   const ranks = getSegmentRanks(route.page);
   const otherRanks = getSegmentRanks(other.page);
-  for (let index = 0; index < Math.min(ranks.length, otherRanks.length); index++) {
-    if (ranks[index] !== otherRanks[index]) {
-      return ranks[index]! < otherRanks[index]!;
+  for (let index = 0; index < Math.max(ranks.length, otherRanks.length); index++) {
+    const rank = ranks[index] ?? NO_SEGMENT;
+    const otherRank = otherRanks[index] ?? NO_SEGMENT;
+    if (rank !== otherRank) {
+      return rank < otherRank;
     }
-    if (ranks[index] === CATCH_ALL_SEGMENT) {
+    if (rank === CATCH_ALL_SEGMENT) {
       return false;
     }
   }

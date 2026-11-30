@@ -224,13 +224,24 @@ describe(createRequestHandler, () => {
     ['GET', ['/hello'], '/[slug]', '/hello', '/hello.html'],
     ['GET', ['/[slug]'], '/[...rest]', '/hello', '/[slug].html'],
     ['GET', ['/blog/[id]'], '/[...rest]', '/blog/1', '/blog/[id].html'],
+    ['GET', ['/api/[...rest]'], '/api', '/api', '/api'],
+    ['GET', ['/api'], '/api/[...rest]', '/api', '/api.html'],
+    ['GET', ['/api/[...rest]'], '/api/index', '/api', '/api/index'],
+    ['GET', ['/[...missing]'], '/index', '/', '/index'],
+    ['GET', ['/index'], '/[...rest]', '/', '/index.html'],
+    ['GET', ['/api/index'], '/api', '/api', '/api/index.html'],
   ])('%s %j vs API route %s on %s serves %s', async (method, pages, api, path, served) => {
     const route = (page: string, file: string) => {
       const pattern = page
+        .replace(/\/index$/, '')
         .split('/')
         .filter((segment) => segment && !/^\(.*\)$/.test(segment))
         .map((segment) =>
-          segment.startsWith('[...') ? '/.+?' : segment.startsWith('[') ? '/[^/]+?' : `/${segment}`
+          segment.startsWith('[...')
+            ? '(?:/.+?)?'
+            : segment.startsWith('[')
+              ? '/[^/]+?'
+              : `/${segment}`
         )
         .join('');
       return { file, page, namedRegex: new RegExp(`^${pattern}/?$`), routeKeys: {} };
@@ -302,6 +313,37 @@ describe(createRequestHandler, () => {
       expect(response.headers.get('Content-Type')).toBe('application/json');
       expect(await response.json()).toEqual(loaderData);
       expect(new URL(loaderRequest.url).pathname).toBe('/second');
+    });
+
+    it('skips API route matching for a loader request', async () => {
+      const apiRegex = /^\/second\/?$/;
+      const testApiRoute = jest.spyOn(apiRegex, 'test');
+      const handler = createRequestHandler({
+        getRoutesManifest: jest.fn(async () => ({
+          htmlRoutes: [
+            {
+              file: 'second.js',
+              page: '/second',
+              namedRegex: /^\/second\/?$/,
+              routeKeys: {},
+              loader: '_expo/loaders/second.js',
+            },
+          ],
+          apiRoutes: [{ file: 'second+api.js', page: '/second', namedRegex: apiRegex, routeKeys: {} }],
+          notFoundRoutes: [],
+          redirects: [],
+          rewrites: [],
+        })),
+        getHtml: jest.fn(),
+        getApiRoute: jest.fn(),
+        getMiddleware: jest.fn(),
+        getLoaderData: jest.fn(async () => Response.json({})),
+      });
+
+      const response = await handler(new Request('http://localhost/_expo/loaders/second'));
+
+      expect(response.status).toBe(200);
+      expect(testApiRoute).not.toHaveBeenCalled();
     });
 
     describe('Cache-Control resolution', () => {
