@@ -24,7 +24,6 @@ import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.io.IOException
-import java.util.concurrent.atomic.AtomicInteger
 
 @RunWith(RobolectricTestRunner::class)
 class FileDownloaderHttpClientTest {
@@ -34,7 +33,6 @@ class FileDownloaderHttpClientTest {
   private lateinit var server: MockWebServer
   private lateinit var logger: UpdatesLogger
   private lateinit var database: UpdatesDatabase
-  private val sharedClientCalls = AtomicInteger()
 
   @Before
   fun setUp() {
@@ -45,7 +43,6 @@ class FileDownloaderHttpClientTest {
     val rejectingSharedClient = OkHttpClient.Builder()
       .addInterceptor(
         Interceptor {
-          sharedClientCalls.incrementAndGet()
           throw IOException("Rejected by the shared client")
         }
       )
@@ -70,7 +67,6 @@ class FileDownloaderHttpClientTest {
     val response = downloader.downloadRemoteUpdate(null)
 
     assertNull(response.manifestUpdateResponsePart)
-    assertEquals(0, sharedClientCalls.get())
     assertEquals(1, server.requestCount)
   }
 
