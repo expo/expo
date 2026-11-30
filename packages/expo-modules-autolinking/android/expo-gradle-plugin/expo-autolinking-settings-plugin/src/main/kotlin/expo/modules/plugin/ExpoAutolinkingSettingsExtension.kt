@@ -116,6 +116,7 @@ open class ExpoAutolinkingSettingsExtension(
       "android.buildToolsVersion" to "buildTools",
       "android.minSdkVersion" to "minSdk",
       "android.compileSdkVersion" to "compileSdk",
+      "android.compileSdkMinorVersion" to "compileSdkMinor",
       "android.targetSdkVersion" to "targetSdk",
       "android.kotlinVersion" to "kotlin"
     )
