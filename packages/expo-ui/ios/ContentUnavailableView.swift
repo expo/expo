@@ -19,7 +19,7 @@ public struct ContentUnavailableView: ExpoSwiftUI.View {
   public var body: some View {
     if #available(iOS 17.0, tvOS 17.0, *) {
       SwiftUI.ContentUnavailableView {
-        Label(props.title, systemImage: props.systemImage)
+        Label(props.title, symbol: props.systemImage)
       } description: {
         Text(props.description)
       } actions: {
