@@ -15,7 +15,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## Overview
 
-Protected screens allow you to prevent users from accessing certain routes using client-side navigation. By default, if a user tries to open a protected screen, Expo Router opens the anchor route (usually the index screen) or the first available screen. If the active screen becomes protected, the stack returns to the nearest available screen below it. If none remains, Expo Router opens the anchor route or the first available screen.
+Protected screens allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to open a protected screen without `redirectTo`, the navigation does nothing. This applies when the navigator that contains the `Protected` component is already mounted. A navigation into a layout that is not mounted yet opens the anchor route of that layout. If the active screen becomes protected, the stack returns to the nearest available screen below it. If none remains, Expo Router opens the anchor route or the first available screen.
 
 <FileTree
   files={[
@@ -50,7 +50,7 @@ export function AppLayout() {
 }
 ```
 
-In this example, the `/private` route is inaccessible because the `guard` is false. When a user attempts to access `/private`, they are redirected to the anchor route, which is the **index** screen.
+In this example, the `/private` route is inaccessible because the `guard` is false. When a user attempts to navigate to `/private`, the navigation does nothing. When the app opens at `/private`, it shows the anchor route, which is the **index** screen.
 
 Additionally, if the user is on `/private/page` and the `guard` condition changes to **false**, they will be redirected automatically.
 
@@ -112,7 +112,7 @@ In this case:
 
 ## Use the default redirect
 
-If access is denied, the navigator redirects to its anchor route or the first available screen.
+If access is denied, the navigator shows its anchor route or the first available screen. This happens when the app opens at a protected route, or when a guard changes while the protected screen shows. A navigation to a protected route without `redirectTo` does nothing.
 
 <FileTree
   files={[
@@ -197,7 +197,7 @@ export default function AppLayout() {
 }
 ```
 
-In this example, both guards fail, so the router redirects **premium** to **login**. If you set `isLoggedIn` to `true`, only the inner guard fails, so the router redirects to **upgrade**. If you remove `redirectTo` from the outer `Stack.Protected` and both guards fail, the router uses the default redirect and ignores `upgrade`.
+In this example, both guards fail, so the router redirects **premium** to **login**. If you set `isLoggedIn` to `true`, only the inner guard fails, so the router redirects to **upgrade**. If you remove `redirectTo` from the outer `Stack.Protected` and both guards fail, the router uses the default redirect and ignores `upgrade`: a navigation to **premium** does nothing.
 
 ## Tabs and Drawer
 

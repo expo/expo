@@ -11,6 +11,7 @@ import { useEnqueueRoutingIntent } from '../../global-state/routingQueueContext'
 import { findStateByKey, resetNavigatorState } from '../../global-state/stateUtils';
 import {
   getFocusedReplacement,
+  isRejectedNavigation,
   redirectBlockedNavigation,
   seedNewRouteStates,
   useBlockedReplacements,
@@ -392,6 +393,12 @@ export function useNavigationBuilder<
       ? completeState
       : { ...completeState, routeNames };
   }, [committedState, routeNamesKey, router, replacementKey, routeNode, getReplacementRouteId]);
+  // A rejected action does not focus this navigator in its parent.
+  const shouldActionChangeFocus = useLatestCallback(
+    (action: NavigationAction) =>
+      !isRejectedNavigation(action, routeNames, replacements) &&
+      (router.shouldActionChangeFocus?.(action) ?? false)
+  );
   const reduce = useLatestCallback<RouterRegistryEntry['reduce']>((registryState, action) => {
     const config = { routeNames, routeGetIdList };
     // The registry stores states from different router types; this entry only receives its own state key.
@@ -508,14 +515,14 @@ export function useNavigationBuilder<
       type: router.type,
       getRouteId,
       reduce,
-      shouldActionChangeFocus: router.shouldActionChangeFocus,
+      shouldActionChangeFocus,
       getStateForRouteFocus: (registryState, routeKey) =>
         router.getStateForRouteFocus(registryState as State, routeKey),
       getBrowserHistoryForRouteFocus: (previous, next, childAction) =>
         router.getBrowserHistoryForRouteFocus?.(previous as State, next as State, childAction),
       routeNode: routeNode ?? undefined,
     }),
-    [getRouteId, reduce, routeNode, router]
+    [getRouteId, reduce, routeNode, router, shouldActionChangeFocus]
   );
 
   useRegisterRouter(committedState.key, registryEntry);

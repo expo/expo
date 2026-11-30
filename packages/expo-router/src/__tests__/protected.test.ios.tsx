@@ -353,7 +353,7 @@ it('redirects a guarded route to the anchor default during the initial load', as
   ]);
 });
 
-it('redirects nested guarded routes to the anchor and unlocks them as guards flip', async () => {
+it('rejects navigation to nested guarded routes and unlocks them as guards flip', async () => {
   let useStateResultA: [boolean, Dispatch<SetStateAction<boolean>>];
   let useStateResultB: [boolean, Dispatch<SetStateAction<boolean>>];
   let useStateResultC: [boolean, Dispatch<SetStateAction<boolean>>];
@@ -413,13 +413,14 @@ it('redirects nested guarded routes to the anchor and unlocks them as guards fli
   expect(screen.getByTestId('a')).toBeVisible();
   expect(screen).toHavePathname('/a');
 
+  // B is still blocked, so the replace is rejected. C is blocked by the guard of B.
   await act(() => router.replace('/b'));
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(screen).toHavePathname('/');
+  expect(screen.getByTestId('a')).toBeVisible();
+  expect(screen).toHavePathname('/a');
 
   await act(() => router.replace('/c'));
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(screen).toHavePathname('/');
+  expect(screen.getByTestId('a')).toBeVisible();
+  expect(screen).toHavePathname('/a');
 
   // change the guard for route B to true: should make B available and also C
   // should be available now as all its parents guards are true
