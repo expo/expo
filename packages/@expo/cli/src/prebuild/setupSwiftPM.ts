@@ -101,6 +101,9 @@ export async function setupSwiftPMAsync(
   ]);
 
   if (!install || process.platform !== 'darwin') {
+    // Removing these items does not need macOS, and a later `pod install` adds them back if the
+    // project stays on CocoaPods.
+    removeExpoCocoaPodsIntegrationOrThrow(projectRoot);
     Log.log(
       install
         ? 'Skipped setting up Swift Package Manager for iOS because it requires macOS. On a Mac, run this command in the project directory:'
@@ -138,21 +141,28 @@ export async function setupSwiftPMAsync(
       ].join('\n')
     );
   }
+  removeExpoCocoaPodsIntegrationOrThrow(projectRoot, step);
+  step.succeed('Set up Swift Package Manager for iOS');
+}
+
+function removeExpoCocoaPodsIntegrationOrThrow(
+  projectRoot: string,
+  step?: { fail(text: string): unknown }
+): void {
   try {
     removeExpoCocoaPodsIntegration(projectRoot);
   } catch (error) {
-    step.fail('Failed to remove the CocoaPods integration from the Xcode project');
+    step?.fail('Failed to remove the CocoaPods integration from the Xcode project');
     throw new CommandError(
       'SWIFTPM_COCOAPODS_CLEANUP_FAILED',
       [
-        `Swift Package Manager is set up for iOS, but the CocoaPods items that Expo added to the Xcode project could not be removed because reading or writing the project failed:`,
+        `${step ? 'Swift Package Manager is set up for iOS, but the' : 'Could not set up Swift Package Manager for iOS because the'} CocoaPods items that Expo added to the Xcode project could not be removed because reading or writing the project failed:`,
         (error as Error).message,
         '',
         `Remove the "${CONFIGURE_PROJECT_PHASE_NAME}" build phase and the ${MODULES_PROVIDERS_GROUP_NAME} group from the Xcode project, or run \`npx expo prebuild --clean\` to regenerate the iOS project.`,
       ].join('\n')
     );
   }
-  step.succeed('Set up Swift Package Manager for iOS');
 }
 
 /**

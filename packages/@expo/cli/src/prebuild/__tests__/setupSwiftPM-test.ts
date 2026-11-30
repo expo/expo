@@ -389,6 +389,39 @@ describe(setupSwiftPMAsync, () => {
     expect(loggedOutput()).toContain(printedAddCommand);
   });
 
+  it(`removes the CocoaPods items before printing the command with --no-install`, async () => {
+    vol.writeFileSync(pbxprojPath, withCocoaPodsLeftovers(templatePbxproj));
+
+    await setupSwiftPMAsync(projectRoot, { install: false });
+
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj).not.toContain('[Expo] Configure project');
+    expect(pbxproj).not.toContain(podsModulesProvider);
+    expect(pbxproj).not.toContain('ExpoModulesProviders');
+    expect(spawnAsync).not.toHaveBeenCalled();
+    expect(loggedOutput()).toContain(printedAddCommand);
+  });
+
+  it(`removes the CocoaPods items before printing the command outside macOS`, async () => {
+    setPlatform('linux');
+    vol.writeFileSync(pbxprojPath, withCocoaPodsLeftovers(templatePbxproj));
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj).not.toContain('[Expo] Configure project');
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
+
+  it(`throws when the Xcode project cannot be cleaned with --no-install`, async () => {
+    vol.writeFileSync(pbxprojPath, '// !$*UTF8*$!\n{ "[Expo] Configure project" = ');
+
+    const result = setupSwiftPMAsync(projectRoot, { install: false });
+    await expect(result).rejects.toMatchObject({ name: 'CommandError' });
+    await expect(result).rejects.toThrow(/npx expo prebuild --clean/);
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
+
   it(`prints the update command with --no-install when the marker exists`, async () => {
     vol.writeFileSync(marker, '{}');
 
