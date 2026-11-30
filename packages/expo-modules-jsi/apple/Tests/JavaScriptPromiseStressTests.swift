@@ -234,6 +234,70 @@ struct JavaScriptPromiseStressTests {
   }
 
   @Test(.timeLimit(.minutes(1)))
+  func `hostile thenables don't crash the checks, the wrapping or the awaiting`() async throws {
+    // Each thenable either can't be wrapped, or settles when it is awaited.
+    let thenables = [
+      "({ get then() { throw new Error('then getter') } })",
+      "({ then: 1 })",
+      "({ get then() { return {}; } })",
+      "({ then() { throw new Error('then call'); } })",
+      "({ then(resolve) { resolve(1); resolve(2); } })",
+      "({ then(resolve, reject) { reject(new Error('first')); resolve(1); } })",
+      "({ then(resolve) { resolve(); } })",
+      "({ get then() { globalThis.reads = (globalThis.reads ?? 0) + 1; return (resolve) => resolve(reads); } })",
+      "Object.assign(Promise.resolve(1), { then: undefined })",
+    ]
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      for source in thenables {
+        let promise = try await runtime.execute { () -> UncheckedSendable<JavaScriptPromise>? in
+          let value = try runtime.eval(source)
+          _ = value.isThenable()
+          return try? UncheckedSendable(value: JavaScriptPromise(runtime, value.getObject()))
+        }
+        if let promise {
+          _ = try? await promise.value.await()
+        }
+      }
+      let sum = try await runtime.execute { try runtime.eval("1 + 1").getInt() }
+      #expect(sum == 2)
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `Promise polyfills either fail the creation or give a promise that settles`() async throws {
+    let polyfills = [
+      // Never calls the executor.
+      "function (executor) { this.executor = executor; }",
+      // Calls the executor after it returns.
+      "function (executor) { const promise = new NativePromise(() => {}); NativePromise.resolve().then(() => executor(() => {}, () => {})); return promise; }",
+      // Calls the executor twice.
+      "function (executor) { const promise = new NativePromise(executor); executor(() => {}, () => {}); return promise; }",
+      // Throws.
+      "function () { throw new Error('polyfill'); }",
+    ]
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      for polyfill in polyfills {
+        let promise = try await runtime.execute { () -> UncheckedSendable<JavaScriptPromise>? in
+          _ = try runtime.eval("globalThis.NativePromise ??= Promise; globalThis.Promise = \(polyfill);")
+          defer {
+            _ = try? runtime.eval("globalThis.Promise = NativePromise;")
+          }
+          guard let promise = try? JavaScriptPromise(runtime) else {
+            return nil
+          }
+          promise.resolve(1)
+          return UncheckedSendable(value: promise)
+        }
+        if let promise {
+          #expect(try await promise.value.await().getInt() == 1, "Polyfill: \(polyfill)")
+        }
+      }
+      let sum = try await runtime.execute { try runtime.eval("1 + 1").getInt() }
+      #expect(sum == 2)
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
   func `promises survive a host that runs, drops and copies tasks in random order`() async throws {
     // To run the orders of a failed run again, pass its seed to the test runner, for example with
     // `TEST_RUNNER_EXPO_JSI_STRESS_SEED=<seed>` in the environment of `xcodebuild`.

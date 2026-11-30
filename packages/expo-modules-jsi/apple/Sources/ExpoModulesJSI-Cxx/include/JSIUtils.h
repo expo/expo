@@ -9,6 +9,7 @@
 #include <new>
 #include <swift/bridging>
 #include <type_traits>
+#include <utility>
 #include <TargetConditionals.h>
 
 // `jsi.h` only forward-declares `jsi::Instrumentation`.
@@ -687,6 +688,177 @@ inline bool withUint8ArrayBytes(
 #else
   abortUnsupportedRNVersion(__func__);
 #endif
+}
+
+// MARK: - Promises & Errors
+
+/**
+ Moves the value out of `*source` and leaves `undefined` in its place, without cloning handles.
+ */
+inline jsi::Value takeJSIValue(jsi::Value *_Nonnull source) noexcept {
+  return std::exchange(*source, jsi::Value::undefined());
+}
+
+/**
+ Calls a `jsi::Value` holding a function with one argument, discarding the return value.
+ Borrows the function handle without cloning it or cloning `arg`.
+ */
+inline bool callValueAsFunctionIgnoringResult(
+  jsi::IRuntime &runtime,
+  const jsi::Value &functionValue,
+  const jsi::Value &arg
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    if (!functionValue.isObject()) {
+      throw jsi::JSError(runtime, "Value is not a function");
+    }
+    Borrowed<jsi::Object> object(functionValue);
+    if (!object->isFunction(runtime)) {
+      throw jsi::JSError(runtime, "Value is not a function");
+    }
+    Borrowed<jsi::Function> function(*object);
+    (void)function->call(runtime, &arg, size_t{1});
+  });
+}
+
+/**
+ Calls a `jsi::Value` holding a function with one argument, discarding both the return value and
+ any thrown exception without populating `CppError`'s thread-local slot.
+ */
+inline void callValueAsFunctionIgnoringErrors(
+  jsi::IRuntime &runtime,
+  const jsi::Value &functionValue,
+  const jsi::Value &arg
+) noexcept {
+  try {
+    if (!functionValue.isObject()) {
+      return;
+    }
+    Borrowed<jsi::Object> object(functionValue);
+    if (!object->isFunction(runtime)) {
+      return;
+    }
+    Borrowed<jsi::Function> function(*object);
+    (void)function->call(runtime, &arg, size_t{1});
+  } catch (...) {
+  }
+}
+
+/**
+ Reads `object[name]` and moves it to `*functionOut` when it is a function, without a clone. Leaves
+ `*functionOut` unchanged otherwise. Returns `false` when reading the property throws, for example in a
+ getter. The error is stored in `CppError` then.
+ */
+inline bool getFunctionProperty(
+  jsi::IRuntime &runtime,
+  const jsi::Object &object,
+  const jsi::PropNameID &name,
+  jsi::Value *_Nonnull functionOut
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    jsi::Value property = object.getProperty(runtime, name);
+    if (property.isObject() && Borrowed<jsi::Object>(property)->isFunction(runtime)) {
+      *functionOut = std::move(property);
+    }
+  });
+}
+
+struct DeferredPromiseSlots {
+  const jsi::IRuntime *_Nonnull runtime;
+  jsi::Value *_Nonnull resolveOut;
+  jsi::Value *_Nonnull rejectOut;
+  bool captured = false;
+} __attribute__((availability(swift, unavailable)));
+
+inline DeferredPromiseSlots *_Nullable &currentDeferredPromiseSlots() noexcept __attribute__((availability(swift, unavailable))) {
+  static thread_local DeferredPromiseSlots *slots = nullptr;
+  return slots;
+}
+
+/**
+ Creates a reusable native `Promise` executor `HostFunction` wrapped in a `jsi::Value` so callers
+ can pass `&executor` directly to `callAsConstructor` without cloning on each promise creation.
+ When invoked during `createDeferredPromiseTriple`, it stores the engine's `resolve` and `reject`
+ arguments once into the active stack slots for the matching runtime.
+
+ All promises of a runtime share this executor. A `Promise` polyfill that keeps an executor from an
+ earlier `new Promise` and calls it while a later promise is under construction gives the later promise
+ the settle functions of the earlier one. The later promise then never settles from native code. A
+ JavaScript factory with one closure for each promise would avoid that, but costs a closure, a JavaScript
+ call and an array for each promise.
+ */
+inline jsi::Value createDeferredPromiseExecutor(jsi::IRuntime &runtime) {
+  return jsi::Value(jsi::Function::createFromHostFunction(
+    runtime,
+    jsi::PropNameID::forAscii(runtime, "deferredPromiseExecutor", 23),
+    2,
+    [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *_Nullable args, size_t count) -> jsi::Value {
+      if (
+        auto *slots = currentDeferredPromiseSlots();
+        slots != nullptr &&
+        !slots->captured &&
+        slots->runtime == static_cast<const jsi::IRuntime *>(&rt)
+      ) {
+        slots->captured = true;
+        if (args != nullptr) {
+          if (count >= 1) {
+            *slots->resolveOut = jsi::Value(rt, args[0]);
+          }
+          if (count >= 2) {
+            *slots->rejectOut = jsi::Value(rt, args[1]);
+          }
+        }
+      }
+      return jsi::Value::undefined();
+    }
+  ));
+}
+
+/**
+ Calls `new Promise(executor)` using the current global `Promise` constructor and the cached native
+ executor, writing the resulting promise, resolve, and reject values directly into the out-parameters.
+ */
+inline bool createDeferredPromiseTriple(
+  jsi::IRuntime &runtime,
+  const jsi::PropNameID &promiseKey,
+  const jsi::Value &executor,
+  jsi::Value *_Nonnull promiseOut,
+  jsi::Value *_Nonnull resolveOut,
+  jsi::Value *_Nonnull rejectOut
+) {
+  return expo::CppError::tryCatchSucceeded(runtime, [&] {
+    jsi::Value promiseCtorVal = runtime.global().getProperty(runtime, promiseKey);
+    if (!promiseCtorVal.isObject()) {
+      throw jsi::JSError(runtime, "Promise constructor is not available");
+    }
+    Borrowed<jsi::Object> ctorObj(promiseCtorVal);
+    if (!ctorObj->isFunction(runtime)) {
+      throw jsi::JSError(runtime, "Promise constructor is not a function");
+    }
+    Borrowed<jsi::Function> ctor(*ctorObj);
+
+    DeferredPromiseSlots slots{&runtime, resolveOut, rejectOut};
+    DeferredPromiseSlots *_Nullable &current = currentDeferredPromiseSlots();
+    DeferredPromiseSlots *_Nullable previous = current;
+    current = &slots;
+    struct ScopeGuard {
+      DeferredPromiseSlots *_Nullable &slot;
+      DeferredPromiseSlots *_Nullable prev;
+      ~ScopeGuard() noexcept {
+        slot = prev;
+      }
+    } guard{current, previous};
+
+    *promiseOut = ctor->callAsConstructor(runtime, &executor, size_t{1});
+    if (!slots.captured) {
+      throw jsi::JSError(
+        runtime,
+        "Could not create a promise that native code can settle: the global Promise constructor did not "
+        "call its executor synchronously. Use the built-in Promise, or a polyfill that calls the executor "
+        "while it constructs the promise."
+      );
+    }
+  });
 }
 
 // MARK: - Memory pressure

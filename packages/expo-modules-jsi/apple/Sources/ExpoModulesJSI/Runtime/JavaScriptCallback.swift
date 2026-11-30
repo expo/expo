@@ -501,10 +501,11 @@ public final class JavaScriptCallback: Sendable {
   ) async throws -> UncheckedSendableBox<AsyncOutcome<R>> {
     return try await scheduler.execute { runtime throws -> UncheckedSendableBox<AsyncOutcome<R>> in
       let result = try self.call(encodeArguments, in: runtime)
-      guard result.isThenable() else {
-        return UncheckedSendableBox(.value(try decodeResult(result, runtime)))
+      // Throws the error of a `then` getter that throws, as JavaScript's `await` does.
+      if let promise = try JavaScriptPromise(ifThenable: result, in: runtime) {
+        return UncheckedSendableBox(.promise(JavaScriptPromise.Ref(promise)))
       }
-      return UncheckedSendableBox(.promise(JavaScriptPromise.Ref(try JavaScriptPromise(runtime, result.getObject()))))
+      return UncheckedSendableBox(.value(try decodeResult(result, runtime)))
     }
   }
 

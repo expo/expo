@@ -55,14 +55,15 @@ extension JavaScriptRuntime {
     enum SourceFunction {
       /// The factory of the classes created with `createClass`.
       case classFactory
-      /// The `() => [promise, resolve, reject]` function.
-      case deferredPromiseFactory
       /// The function that copies the entries of a JS `Set` into an array.
       case setEntries
     }
 
     /// The `then` property name.
     let thenPropName: JavaScriptPropNameID
+
+    /// The `Promise` property name. The global `Promise` itself is read on each use, because a polyfill may replace it.
+    let promisePropName: JavaScriptPropNameID
 
     /// The empty property name, which a host function without a name gets.
     let emptyPropName: JavaScriptPropNameID
@@ -83,12 +84,13 @@ extension JavaScriptRuntime {
     @exclusivity(unchecked) private var weakMap: JavaScriptFunction?
     @exclusivity(unchecked) private var weakSet: JavaScriptFunction?
     @exclusivity(unchecked) private var classFactory: JavaScriptFunction?
-    @exclusivity(unchecked) private var deferredPromiseFactory: JavaScriptFunction?
+    @exclusivity(unchecked) private var deferredPromiseExecutor: JavaScriptValue?
     @exclusivity(unchecked) private var setEntries: JavaScriptFunction?
 
     @JavaScriptActor
     init(_ runtime: borrowing JavaScriptRuntime) {
       thenPropName = JavaScriptPropNameID(runtime, string: "then")
+      promisePropName = JavaScriptPropNameID(runtime, string: "Promise")
       emptyPropName = JavaScriptPropNameID(runtime, string: "")
       objectPrototype = runtime.createObject().getPrototype()
     }
@@ -141,12 +143,27 @@ extension JavaScriptRuntime {
       case .classFactory:
         if classFactory == nil { classFactory = try make() }
         return try Self.borrow(classFactory, body)
-      case .deferredPromiseFactory:
-        if deferredPromiseFactory == nil { deferredPromiseFactory = try make() }
-        return try Self.borrow(deferredPromiseFactory, body)
       case .setEntries:
         if setEntries == nil { setEntries = try make() }
         return try Self.borrow(setEntries, body)
+      }
+    }
+
+    /// Calls `body` with the native executor that `new Promise(executor)` gets (see `createDeferredPromiseTriple`),
+    /// which `make` creates on first use. It is kept as a value, so the constructor call gets it without a clone.
+    @JavaScriptActor
+    func withDeferredPromiseExecutor<R: ~Copyable>(
+      _ make: () -> JavaScriptValue,
+      _ body: (borrowing JavaScriptValue) throws -> R
+    ) rethrows -> R {
+      if deferredPromiseExecutor == nil {
+        deferredPromiseExecutor = make()
+      }
+      switch deferredPromiseExecutor {
+      case .some(let executor):
+        return try body(executor)
+      case .none:
+        preconditionFailure("The cached deferred promise executor is missing")
       }
     }
 

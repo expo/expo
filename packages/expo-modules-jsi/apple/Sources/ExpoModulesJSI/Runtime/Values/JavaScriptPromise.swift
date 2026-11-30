@@ -9,8 +9,6 @@ import os
 /// to await their results. It provides type-safe access to promise resolution and rejection, integrating
 /// JavaScript's asynchronous patterns with Swift's concurrency model.
 public struct JavaScriptPromise: JavaScriptType, ~Copyable {
-  private typealias PromiseContinuation = CheckedContinuation<JavaScriptValue.Ref, any Error>
-
   /// Held instead of the runtime, because the promise is settled and released from any thread.
   private let scheduler: JavaScriptRuntime.Scheduler
 
@@ -31,13 +29,16 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
   /// functions, which can no longer be called and are the bulk of a deferred promise's held state.
   @JavaScriptActor
   private final class LongLivedState: LongLivedObject {
-    // Stored as values, not as `JavaScriptObject` and `JavaScriptFunction`: the deferred promise's
-    // triple hands out values, and converting each one when the promise is created would clone it in
-    // the engine. Only the function that actually gets called is converted, when it is called. Stored
-    // inline rather than in `JavaScriptValue.Ref`s, which would cost an allocation each per promise.
-    nonisolated(unsafe) var object: JavaScriptValue?
-    nonisolated(unsafe) var resolveFunction: JavaScriptValue?
-    nonisolated(unsafe) var rejectFunction: JavaScriptValue?
+    let runtimeHandle: JavaScriptRuntimeHandle
+    // Stored as raw `jsi::Value`s with one shared `runtimeHandle`, rather than three
+    // `JavaScriptValue?` wrappers: avoids two redundant `runtimeHandle` retains/releases per promise
+    // and keeps `undefined` as the empty sentinel.
+    nonisolated(unsafe) var object: facebook.jsi.Value
+    nonisolated(unsafe) var resolveFunction: facebook.jsi.Value
+    nonisolated(unsafe) var rejectFunction: facebook.jsi.Value
+    /// The `then` function of a wrapped thenable, read once by its initializer and used by the first
+    /// `await()`, as JavaScript reads `then` once. `undefined` for a deferred promise.
+    nonisolated(unsafe) var thenFunction: facebook.jsi.Value = .undefined()
 
     // Cross-thread state guarded by `stateLock` (shared on `JavaScriptRuntime.Scheduler` so creating
     // a promise allocates no per-promise lock).
@@ -51,9 +52,20 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     nonisolated(unsafe) private var _pendingPayloads = PendingSettlePayloads()
     nonisolated(unsafe) private var _isDeferred: Bool
 
-    nonisolated init(lock: OSAllocatedUnfairLock<Void>, isDeferred: Bool) {
+    init(
+      runtimeHandle: JavaScriptRuntimeHandle,
+      lock: OSAllocatedUnfairLock<Void>,
+      isDeferred: Bool,
+      object: consuming facebook.jsi.Value = .undefined(),
+      resolveFunction: consuming facebook.jsi.Value = .undefined(),
+      rejectFunction: consuming facebook.jsi.Value = .undefined()
+    ) {
+      self.runtimeHandle = runtimeHandle
       self.stateLock = lock
       self._isDeferred = isDeferred
+      self.object = object
+      self.resolveFunction = resolveFunction
+      self.rejectFunction = rejectFunction
     }
 
     nonisolated var deferredPromise: DeferredPromise? {
@@ -109,9 +121,10 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     }
 
     func allowRelease() {
-      object = nil
-      resolveFunction = nil
-      rejectFunction = nil
+      object = .undefined()
+      resolveFunction = .undefined()
+      rejectFunction = .undefined()
+      thenFunction = .undefined()
       let (deferredPromise, pendingPayloads): (DeferredPromise?, PendingSettlePayloads?) = stateLock.withLock {
         _isDeferred = false
         let deferred = _deferredPromise
@@ -145,35 +158,83 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
   /// It cannot be resolved/rejected from the outside, i.e. `resolve` and `reject` functions are no-op.
   @JavaScriptActor
   public init(_ runtime: borrowing JavaScriptRuntime, _ object: consuming JavaScriptObject) throws {
-    self.scheduler = runtime.scheduler
-    self.longLivedState = LongLivedState(lock: runtime.scheduler.promiseStateLock, isDeferred: false)
     // Reject a non-thenable here rather than at the first `await()`, which is where the `then`
     // callbacks are actually installed (see `deferredPromiseForAwait()`).
-    _ = try object.getPropertyAsFunction(runtime.commonValues.thenPropName)
-    longLivedState.object = object.asValue()
-    // Register only after validation succeeds, so a failed initializer doesn't leave the state pinned
+    var then = facebook.jsi.Value.undefined()
+    try throwCppErrorUnlessSucceeded(
+      expo.getFunctionProperty(runtime.pointee, object.pointee, runtime.commonValues.thenPropName.pointee, &then)
+    )
+    guard !then.isUndefined() else {
+      throw JavaScriptObject.PropertyNotFunctionError(name: "then")
+    }
+    self.init(runtime, thenable: expo.takeValueFromObject(&object.pointee), then: then)
+  }
+
+  /// Wraps `value` when it is a thenable, and returns `nil` when it isn't. Throws the error of a `then`
+  /// getter that throws, as JavaScript's `await` does. Reads `then` once.
+  @JavaScriptActor
+  internal init?(ifThenable value: borrowing JavaScriptValue, in runtime: borrowing JavaScriptRuntime) throws {
+    guard value.isObject() else {
+      return nil
+    }
+    let jsiRuntime = runtime.pointee
+    let commonValues = runtime.commonValues
+    var then = facebook.jsi.Value.undefined()
+    let succeeded = value.pointee.withBorrowedObject {
+      expo.getFunctionProperty(jsiRuntime, $0, commonValues.thenPropName.pointee, &then)
+    }
+    try throwCppErrorUnlessSucceeded(succeeded)
+    guard !then.isUndefined() else {
+      return nil
+    }
+    self.init(runtime, thenable: facebook.jsi.Value(jsiRuntime, value.pointee), then: then)
+  }
+
+  @JavaScriptActor
+  private init(
+    _ runtime: borrowing JavaScriptRuntime,
+    thenable: consuming facebook.jsi.Value,
+    then: consuming facebook.jsi.Value
+  ) {
+    self.scheduler = runtime.scheduler
+    let state = LongLivedState(
+      runtimeHandle: runtime.handle,
+      lock: runtime.scheduler.promiseStateLock,
+      isDeferred: false,
+      object: thenable
+    )
+    state.thenFunction = then
+    self.longLivedState = state
+    // Registered only after the `then` check, so a failed initializer doesn't leave the state pinned
     // in the collection until teardown. Owns the promise's JSI values from here until teardown (see
     // `LongLivedState`).
-    runtime.longLivedObjects.add(longLivedState)
+    runtime.longLivedObjects.add(state)
   }
 
   /// Creates a new promise whose resolver or rejecter must be called from the outside (also known as a deferred promise).
   @JavaScriptActor
   public init(_ runtime: borrowing JavaScriptRuntime) throws {
     self.scheduler = runtime.scheduler
-    self.longLivedState = LongLivedState(lock: runtime.scheduler.promiseStateLock, isDeferred: true)
+    var promiseVal = facebook.jsi.Value.undefined()
+    var resolveVal = facebook.jsi.Value.undefined()
+    var rejectVal = facebook.jsi.Value.undefined()
 
-    // The promise and its two settle functions come from a JavaScript closure that returns all three
-    // at once, rather than from `new Promise(executor)` with a host function as the executor. The
-    // host function route costs a native function and a Swift context object per promise, a re-entry
-    // from the engine into Swift while the constructor runs, and an owning copy of each settle
-    // function on the way back. The closure route is one JS call and three array reads.
-    let triple = try runtime.createDeferredPromiseTriple()
-    longLivedState.object = try triple.getValue(at: 0)
-    longLivedState.resolveFunction = try triple.getValue(at: 1)
-    longLivedState.rejectFunction = try triple.getValue(at: 2)
+    try runtime.createDeferredPromiseTriple(
+      promiseOut: &promiseVal,
+      resolveOut: &resolveVal,
+      rejectOut: &rejectVal
+    )
+    let state = LongLivedState(
+      runtimeHandle: runtime.handle,
+      lock: runtime.scheduler.promiseStateLock,
+      isDeferred: true,
+      object: promiseVal,
+      resolveFunction: resolveVal,
+      rejectFunction: rejectVal
+    )
+    self.longLivedState = state
     // Owns the promise's JSI values from here until teardown (see `LongLivedState`).
-    runtime.longLivedObjects.add(longLivedState)
+    runtime.longLivedObjects.add(state)
   }
 
   @JavaScriptActor
@@ -215,12 +276,20 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
 
   public func asValue() -> JavaScriptValue {
     // Read without consuming, so the state keeps owning the object.
-    switch longLivedState.object {
-    case .some(let object):
-      return object.copy()
-    case .none:
+    if longLivedState.object.isUndefined() {
       return .undefined()
     }
+    guard let jsiRuntime = longLivedState.runtimeHandle.pointee else {
+      return .undefined()
+    }
+    assert(
+      longLivedState.runtimeHandle.runtime?.isOnOwningThread() ?? true,
+      "A JavaScript promise value was copied off its runtime's JavaScript thread"
+    )
+    return JavaScriptValue(
+      longLivedState.runtimeHandle,
+      facebook.jsi.Value(jsiRuntime, longLivedState.object)
+    )
   }
 
   /// Resolves the promise with a JavaScript value. The value is consumed and tracked by the promise's
@@ -234,23 +303,15 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       let longLivedState = self.longLivedState
       var pending: JavaScriptValue? = .some(value)
       _ = scheduler.runIfSync { runtime in
-        guard let resolver = longLivedState.resolveFunction.take() else {
+        guard !longLivedState.resolveFunction.isUndefined() else {
           return
         }
+        let resolver = expo.takeJSIValue(&longLivedState.resolveFunction)
+        let rejecter = expo.takeJSIValue(&longLivedState.rejectFunction)
         longLivedState.markSettled()
-        do {
-          let resolvedValue = pending.take()!
-          assert(
-            resolvedValue.belongs(to: runtime),
-            "Cannot resolve a promise with a value belonging to a different runtime"
-          )
-          _ = try resolver.getFunction().call(argument: resolvedValue)
-          longLivedState.rejectFunction = nil
-        } catch {
-          let errorValue = JavaScriptError.from(error, in: runtime).toValue()
-          _ = try? longLivedState.rejectFunction.take()?.getFunction().call(argument: errorValue)
-          longLivedState.resolveFunction = nil
-        }
+        let arg = pending.take()!
+        assert(arg.belongs(to: runtime), "Cannot resolve a promise with a value belonging to a different runtime")
+        invokePromiseResolver(resolver: resolver, rejecter: rejecter, argument: arg.pointee, in: runtime)
       }
       return
     }
@@ -265,32 +326,16 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         longLivedState.untrackPendingPayload(ref)
       }
       // If the promise is already settled or released, drop the value on the JS thread and return.
-      guard let resolver = longLivedState.resolveFunction.take() else {
+      guard !longLivedState.resolveFunction.isUndefined() else {
         ref.release()
         return
       }
+      let resolver = expo.takeJSIValue(&longLivedState.resolveFunction)
+      let rejecter = expo.takeJSIValue(&longLivedState.rejectFunction)
       longLivedState.markSettled()
-      do {
-        // Call the actual resolver. If `await()` has installed the `then` callbacks, they forward
-        // the settlement to `deferredPromise`.
-        let resolvedValue: JavaScriptValue = try ref.take()
-        assert(
-          resolvedValue.belongs(to: runtime),
-          "Cannot resolve a promise with a value belonging to a different runtime"
-        )
-        _ = try resolver.getFunction().call(argument: resolvedValue)
-
-        // The rejecter can't be called anymore. The state stays registered so it keeps owning the
-        // object until the wrapper is dropped (or the teardown sweep runs).
-        longLivedState.rejectFunction = nil
-      } catch {
-        // The resolver call failed; reject with the error instead. The rejecter call itself can
-        // realistically only throw when the runtime is being torn down, where dropping the settle
-        // is harmless because the JS world is going away.
-        let errorValue = JavaScriptError.from(error, in: runtime).toValue()
-        _ = try? longLivedState.rejectFunction.take()?.getFunction().call(argument: errorValue)
-        longLivedState.resolveFunction = nil
-      }
+      let arg = ref.take() ?? .undefined()
+      assert(arg.belongs(to: runtime), "Cannot resolve a promise with a value belonging to a different runtime")
+      invokePromiseResolver(resolver: resolver, rejecter: rejecter, argument: arg.pointee, in: runtime)
     }
   }
 
@@ -303,6 +348,13 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
   /// If the resolver call throws, the promise is rejected instead.
   public func resolve<V: JavaScriptRepresentable>(_ value: V) {
     guard scheduler.mayBeAlive else {
+      return
+    }
+    if !scheduler.supportsAsyncScheduling {
+      let longLivedState = self.longLivedState
+      _ = scheduler.runIfSync { runtime in
+        Self.settleResolving(value, state: longLivedState, in: runtime)
+      }
       return
     }
     guard canHoldJSIValues(V.self) else {
@@ -340,6 +392,13 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     guard scheduler.mayBeAlive else {
       return
     }
+    if !scheduler.supportsAsyncScheduling {
+      let longLivedState = self.longLivedState
+      _ = scheduler.runIfSync { runtime in
+        Self.settleResolving(encoding: value, state: longLivedState, in: runtime)
+      }
+      return
+    }
     guard canHoldJSIValues(V.self) else {
       // A number, a bool or a string holds no JSI value, so the task can carry it.
       scheduler.schedule(priority: .immediate) { [longLivedState] runtime in
@@ -370,46 +429,35 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     state: LongLivedState,
     in runtime: JavaScriptRuntime
   ) {
-    guard let resolver = state.resolveFunction.take() else {
+    guard !state.resolveFunction.isUndefined() else {
       return
     }
+    let resolver = expo.takeJSIValue(&state.resolveFunction)
+    let rejecter = expo.takeJSIValue(&state.rejectFunction)
     state.markSettled()
-    do {
-      // Call the actual resolver. If `await()` has installed the `then` callbacks, they forward
-      // the settlement to `deferredPromise`.
-      _ = try resolver.getFunction().call(argument: value.toJavaScriptValue(in: runtime))
-      // The rejecter can't be called anymore. The state stays registered so it keeps owning the
-      // object until the wrapper is dropped (or the teardown sweep runs).
-      state.rejectFunction = nil
-    } catch {
-      // The rejecter call itself can realistically only throw when the runtime is being torn down,
-      // where dropping the settle is harmless because the JS world is going away.
-      let errorValue = JavaScriptError.from(error, in: runtime).toValue()
-      _ = try? state.rejectFunction.take()?.getFunction().call(argument: errorValue)
-      state.resolveFunction = nil
-    }
+    let argument = value.toJavaScriptValue(in: runtime)
+    invokePromiseResolver(resolver: resolver, rejecter: rejecter, argument: argument.pointee, in: runtime)
   }
 
-  /// Encodes `value` and resolves the promise with it on the JavaScript thread. Does nothing when the
-  /// promise is already settled. If encoding or the resolver call throws, the promise is rejected instead.
+  /// Encodes `value` and resolves the promise with it on the JavaScript thread, or rejects the promise when
+  /// the encoding throws. Does nothing when the promise is already settled.
   @JavaScriptActor
   private static func settleResolving<V: JavaScriptEncodable>(
     encoding value: V,
     state: LongLivedState,
     in runtime: JavaScriptRuntime
   ) {
-    guard let resolver = state.resolveFunction.take() else {
+    guard !state.resolveFunction.isUndefined() else {
       return
     }
+    let resolver = expo.takeJSIValue(&state.resolveFunction)
+    let rejecter = expo.takeJSIValue(&state.rejectFunction)
     state.markSettled()
     do {
       let encoded = try V.encode(value, in: runtime)
-      _ = try resolver.getFunction().call(argument: encoded)
-      state.rejectFunction = nil
+      invokePromiseResolver(resolver: resolver, rejecter: rejecter, argument: encoded.pointee, in: runtime)
     } catch {
-      let errorValue = JavaScriptError.from(error, in: runtime).toValue()
-      _ = try? state.rejectFunction.take()?.getFunction().call(argument: errorValue)
-      state.resolveFunction = nil
+      invokePromiseRejecter(rejecter: rejecter, error: error, in: runtime)
     }
   }
 
@@ -420,13 +468,13 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     if !scheduler.supportsAsyncScheduling {
       let longLivedState = self.longLivedState
       _ = scheduler.runIfSync { runtime in
-        guard let rejecter = longLivedState.rejectFunction.take() else {
+        guard !longLivedState.rejectFunction.isUndefined() else {
           return
         }
+        let rejecter = expo.takeJSIValue(&longLivedState.rejectFunction)
+        longLivedState.resolveFunction = .undefined()
         longLivedState.markSettled()
-        let errorValue = JavaScriptError.from(error, in: runtime).toValue()
-        _ = try? rejecter.getFunction().call(argument: errorValue)
-        longLivedState.resolveFunction = nil
+        invokePromiseRejecter(rejecter: rejecter, error: error, in: runtime)
       }
       return
     }
@@ -441,25 +489,13 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     scheduler.schedule(priority: .immediate) { [longLivedState] runtime in
       longLivedState.untrackPendingPayload(payload)
       // If the promise is already settled, do nothing.
-      guard let error = payload.take(), let rejecter = longLivedState.rejectFunction.take() else {
+      guard let error = payload.take(), !longLivedState.rejectFunction.isUndefined() else {
         return
       }
+      let rejecter = expo.takeJSIValue(&longLivedState.rejectFunction)
+      longLivedState.resolveFunction = .undefined()
       longLivedState.markSettled()
-      // Convert the error to its JavaScript representation. This preserves an existing
-      // `JavaScriptError`'s wrapped value and a `JavaScriptThrowable`'s structured `code`
-      // (mirroring the synchronous throw path in `forwardingSwiftErrorsToJS`), so the `code`
-      // is not lost on async rejection. See `JavaScriptError.from(_:in:)`.
-      let errorValue = JavaScriptError.from(error, in: runtime).toValue()
-
-      // Call the actual rejecter. If `await()` has installed the `then` callbacks, they forward the
-      // settlement to `deferredPromise`.
-      // The call can realistically only throw when the runtime is being torn down, where dropping
-      // the settle is harmless because the JS world is going away.
-      _ = try? rejecter.getFunction().call(argument: errorValue)
-
-      // The resolver can't be called anymore. The state stays registered so it keeps owning the
-      // object until the wrapper is dropped (or the teardown sweep runs).
-      longLivedState.resolveFunction = nil
+      invokePromiseRejecter(rejecter: rejecter, error: error, in: runtime)
     }
   }
 
@@ -485,7 +521,7 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       if let existing = longLivedState.deferredPromise {
         return existing
       }
-      if longLivedState.object == nil {
+      if longLivedState.object.isUndefined() {
         throw JavaScriptCallback.RuntimeLostError()
       }
       let deferredPromise = DeferredPromise()
@@ -510,12 +546,23 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       // Parameter packs take copyable elements only, so the callbacks travel as refs.
       let onFulfilledRef = onFulfilled.ref()
       let onRejectedRef = onRejected.ref()
-      switch longLivedState.object {
-      case .some(let object):
-        try object.getObject().callFunction(runtime.commonValues.thenPropName, arguments: onFulfilledRef, onRejectedRef)
-      case .none:
+      if longLivedState.object.isUndefined() {
         throw JavaScriptCallback.RuntimeLostError()
       }
+      let object = JavaScriptObject(runtime, longLivedState.object.getObject(runtime.pointee))
+      // A wrapped thenable uses the `then` function that its initializer read. A deferred promise reads it
+      // here. The read catches the error of a `then` getter that throws.
+      var then = expo.takeJSIValue(&longLivedState.thenFunction)
+      if then.isUndefined() {
+        try throwCppErrorUnlessSucceeded(
+          expo.getFunctionProperty(runtime.pointee, object.pointee, runtime.commonValues.thenPropName.pointee, &then)
+        )
+        guard !then.isUndefined() else {
+          throw JavaScriptObject.PropertyNotFunctionError(name: "then")
+        }
+      }
+      let thenFunction = JavaScriptValue(runtime.handle, then).getFunction()
+      try thenFunction.call(this: object, arguments: onFulfilledRef, onRejectedRef)
       // Stored only once the callbacks are in place, so a failed install (e.g. `then` unavailable) is
       // retried by the next `await()` instead of leaving a receiver nothing will ever settle.
       if longLivedState.storeDeferredPromise(deferredPromise) {
@@ -658,28 +705,67 @@ internal struct PendingSettlePayloads {
   }
 }
 
-// MARK: - Deferred promise factory
+// MARK: - Shared settlement & deferred promise helpers
+
+@JavaScriptActor
+@inline(__always)
+private func invokePromiseResolver(
+  resolver: borrowing facebook.jsi.Value,
+  rejecter: borrowing facebook.jsi.Value,
+  argument: borrowing facebook.jsi.Value,
+  in runtime: JavaScriptRuntime
+) {
+  do {
+    // Call the actual resolver. If `await()` has installed the `then` callbacks, they forward
+    // the settlement to `deferredPromise`.
+    try throwCppErrorUnlessSucceeded(
+      expo.callValueAsFunctionIgnoringResult(runtime.pointee, resolver, argument)
+    )
+  } catch {
+    // The resolver call failed; reject with the error instead.
+    invokePromiseRejecter(rejecter: rejecter, error: error, in: runtime)
+  }
+}
+
+@JavaScriptActor
+private func invokePromiseRejecter(
+  rejecter: borrowing facebook.jsi.Value,
+  error: any Error,
+  in runtime: JavaScriptRuntime
+) {
+  guard !rejecter.isUndefined() else {
+    return
+  }
+  let errorValue = JavaScriptError.from(error, in: runtime).toValue()
+  // The call can realistically only throw when the runtime is being torn down, where dropping
+  // the settle is harmless because the JS world is going away.
+  expo.callValueAsFunctionIgnoringErrors(runtime.pointee, rejecter, errorValue.pointee)
+}
 
 extension JavaScriptRuntime {
-  /// Calls the cached `() => [promise, resolve, reject]` function, creating it on first use.
-  /// Evaluated from source so it captures nothing native; it is plain JavaScript the engine can
-  /// optimize like any other closure.
+  /// Invokes `new Promise(executor)` using a cached native `HostFunction` executor that writes the
+  /// engine's `resolve` and `reject` functions straight into the out-parameters.
   @JavaScriptActor
-  fileprivate func createDeferredPromiseTriple() throws -> JavaScriptArray {
-    let makeFactory = {
-      return try self.eval(
-        label: "expo-modules-jsi/deferred-promise.js",
-        """
-        (function () {
-          let resolve, reject;
-          const promise = new Promise(function (a, b) { resolve = a; reject = b; });
-          return [promise, resolve, reject];
-        })
-        """
-      ).getFunction()
+  fileprivate func createDeferredPromiseTriple(
+    promiseOut: UnsafeMutablePointer<facebook.jsi.Value>,
+    resolveOut: UnsafeMutablePointer<facebook.jsi.Value>,
+    rejectOut: UnsafeMutablePointer<facebook.jsi.Value>
+  ) throws {
+    let commonValues = self.commonValues
+    let makeExecutor = {
+      return JavaScriptValue(self, expo.createDeferredPromiseExecutor(self.pointee))
     }
-    return try withCachedFunction(.deferredPromiseFactory, makeFactory) { (factory: borrowing JavaScriptFunction) in
-      return try factory.call().getArray()
+    try commonValues.withDeferredPromiseExecutor(makeExecutor) { (executor: borrowing JavaScriptValue) in
+      try throwCppErrorUnlessSucceeded(
+        expo.createDeferredPromiseTriple(
+          self.pointee,
+          commonValues.promisePropName.pointee,
+          executor.pointee,
+          promiseOut,
+          resolveOut,
+          rejectOut
+        )
+      )
     }
   }
 }
