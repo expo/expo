@@ -8,7 +8,7 @@ import { Search } from '~/ui/components/Search';
 import { SidebarSingleEntry } from '~/ui/components/Sidebar/SidebarSingleEntry';
 
 import { ApiVersionSelect } from './ApiVersionSelect';
-import { MAIN_SECTIONS } from './mainSections';
+import { MAIN_SECTIONS, localizeSectionHref } from './mainSections';
 
 type SidebarHeadProps = {
   sidebarActiveGroup: string;
@@ -19,6 +19,7 @@ export const SidebarHead = ({ sidebarActiveGroup }: SidebarHeadProps) => {
   const isPreviewVisible = shouldShowFeaturePreviewLink();
   const sections = MAIN_SECTIONS.map(section => ({
     ...section,
+    href: localizeSectionHref(section.href, intl.locale),
     label: intl.formatMessage({ id: section.messageId }),
   }));
   const mainSection = sections.find(section => section.group === sidebarActiveGroup)?.label;

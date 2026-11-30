@@ -5,6 +5,8 @@ import { GraduationHat02DuotoneIcon } from '@expo/styleguide-icons/duotone/Gradu
 import { Home02DuotoneIcon } from '@expo/styleguide-icons/duotone/Home02DuotoneIcon';
 import type { ComponentType, HTMLAttributes } from 'react';
 
+import { buildLocalePath, hasJapaneseTranslation } from '~/common/i18n';
+
 type MainSection = {
   group: string;
   messageId: string;
@@ -29,3 +31,7 @@ export const MAIN_SECTIONS: MainSection[] = [
     Icon: GraduationHat02DuotoneIcon,
   },
 ];
+
+export function localizeSectionHref(href: string, locale: string) {
+  return locale === 'ja' && hasJapaneseTranslation(href) ? `${buildLocalePath(href, 'ja')}/` : href;
+}

@@ -1,7 +1,7 @@
 import { ChevronRightIcon } from '@expo/styleguide-icons/outline/ChevronRightIcon';
 import { useIntl } from 'react-intl';
 
-import { MAIN_SECTIONS } from '~/ui/components/Sidebar/mainSections';
+import { MAIN_SECTIONS, localizeSectionHref } from '~/ui/components/Sidebar/mainSections';
 import { A } from '~/ui/components/Text';
 
 type Props = {
@@ -17,7 +17,12 @@ export function Breadcrumbs({ trail, pathname, section }: Props) {
   const sectionRoot = MAIN_SECTIONS.find(({ group }) => group === section);
   const items = [
     ...(sectionRoot
-      ? [{ name: intl.formatMessage({ id: sectionRoot.messageId }), href: sectionRoot.href }]
+      ? [
+          {
+            name: intl.formatMessage({ id: sectionRoot.messageId }),
+            href: localizeSectionHref(sectionRoot.href, intl.locale),
+          },
+        ]
       : []),
     ...trail.flatMap(({ name, url }) => (url ? [{ name, href: new URL(url).pathname }] : [])),
   ];
