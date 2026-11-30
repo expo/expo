@@ -17,6 +17,18 @@ import type { MenuAction, MenuComponentProps, MenuComponentRef, NativeActionEven
 
 const ExpoUI = requireNativeModule('ExpoUI');
 
+const systemImageCache = new Map<string, boolean>();
+
+function isSystemImage(name: string): boolean {
+  const cached = systemImageCache.get(name);
+  if (cached !== undefined) {
+    return cached;
+  }
+  const result: boolean = ExpoUI.isSystemImage(name);
+  systemImageCache.set(name, result);
+  return result;
+}
+
 function actionId(action: MenuAction): string {
   return action.id ?? action.title;
 }
@@ -24,7 +36,7 @@ function actionId(action: MenuAction): string {
 // `image` names either an SF Symbol or an asset catalog image, and only the
 // native side can tell which. Like `@react-native-menu/menu`, the SF Symbol wins.
 function assetLabel(title: string, image: string | undefined): React.ReactElement | undefined {
-  if (!image || ExpoUI.isSystemImage(image)) {
+  if (!image || isSystemImage(image)) {
     return undefined;
   }
   return <Label title={title} icon={<Image assetName={image} />} />;
