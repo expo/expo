@@ -17,7 +17,7 @@ import { Terminal } from '~/ui/components/Snippet';
 
 <Prerequisites>
   <Requirement title="Node.js 22.18 or later">
-    Argent's CLI requires Node.js 22.18 or later. Node.js 23.0 to 23.7 are not supported.
+    Argent's CLI requires Node.js 22.18 or later. The CLI does not support Node.js 23.0 to 23.7.
   </Requirement>
   <Requirement title="An emulator, simulator, or physical device">
     For Android, install the [Android SDK Platform Tools
@@ -26,11 +26,11 @@ import { Terminal } from '~/ui/components/Snippet';
     macOS with [Xcode installed](/workflow/ios-simulator/#setup-xcode-and-watchman).
   </Requirement>
   <Requirement title="Extra setup for a physical iPhone">
-    To use a physical iPhone, sign in to Xcode with your Apple ID (a free account works), turn on
-    Developer Mode on the iPhone, and keep the iPhone unlocked and connected to your Mac in Xcode,
-    over USB or the network. On first use, Argent takes a few minutes to build and install a test
-    runner app on the iPhone, and iOS asks you to trust its developer in the Settings app. For the
-    steps, see [Physical iOS
+    To use a physical iPhone, sign in to Xcode with your Apple ID (a free account works). Turn on
+    Developer Mode on the iPhone. Keep the iPhone unlocked and connected to your Mac in Xcode, over
+    USB or the network. On first use, Argent takes a few minutes to build and install a test runner
+    app on the iPhone. iOS then asks you to trust the developer of the test runner app in the
+    Settings app. For the steps, see [Physical iOS
     devices](https://docs.swmansion.com/argent/docs/features/physical-ios-devices).
   </Requirement>
 </Prerequisites>
@@ -71,7 +71,7 @@ Restart your agent so it picks up the new configuration.
 
 ### Run your app
 
-Your agent can boot an emulator or simulator, then launch, restart, and reinstall your app through Argent. The app needs to be installed first: build a [development build](/develop/development-builds/introduction/) or use Expo Go, and keep the development server running. You can also start the app yourself:
+Your agent can boot an emulator or simulator, then launch, restart, and reinstall your app through Argent. Install the app first: build a [development build](/develop/development-builds/introduction/) or use Expo Go, and keep the development server running. You can also start the app yourself:
 
 <Terminal
   cmd={[
