@@ -393,7 +393,10 @@ class ContactsNextModule : Module() {
 
       StaticAsyncFunction("pickMultipleDetails") Coroutine { fields: Set<ContactField> ->
         val formatter = SkipFormatter(fields)
-        Contact.pickMultipleDetails(contactDetailsPicker, fields).map {
+        val details = contactPickingGuard.run {
+          Contact.pickMultipleDetails(contactDetailsPicker, fields)
+        }
+        details.map {
           formatter.format(it)
         }
       }
