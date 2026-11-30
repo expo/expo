@@ -494,7 +494,7 @@ test('redirects a fully guarded layout without warning that no screens are decla
       _layout: () => <Stack />,
       'tabs/_layout': () => (
         <Tabs>
-          <Tabs.Protected guard={false} redirectTo="/login">
+          <Tabs.Protected guard={false} redirectTo="/sign-in">
             <Tabs.Screen name="index" />
             <Tabs.Screen name="second" />
           </Tabs.Protected>
@@ -502,14 +502,20 @@ test('redirects a fully guarded layout without warning that no screens are decla
       ),
       'tabs/index': () => <View testID="index" />,
       'tabs/second': () => <View testID="second" />,
-      login: () => <View testID="login" />,
+      'sign-in': () => <View testID="sign-in" />,
     },
     { initialUrl: '/tabs/second' }
   );
 
-  expect(screen).toHavePathname('/login');
-  expect(screen.getByTestId('login')).toBeVisible();
-  expect(warnSpy).not.toHaveBeenCalled();
+  expect(screen).toHavePathname('/sign-in');
+  expect(screen.getByTestId('sign-in')).toBeVisible();
+  // Only the deprecation warning of the link `redirectTo`. No other test in this file uses this
+  // link, so the warning, which prints once for each layout and link, always prints here.
+  expect(warnSpy).toHaveBeenCalledTimes(1);
+  expect(warnSpy).toHaveBeenCalledWith(
+    'The `redirectTo` "/sign-in" of a `Protected` component in "app/tabs/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in SDK 60, because the protected screen shows empty until the redirect runs. ' +
+      'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+  );
 });
 
 test('throws when a screen uses both href and tabBarButton', async () => {

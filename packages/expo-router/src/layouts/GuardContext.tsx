@@ -4,6 +4,7 @@ import { createContext, use, useEffect, useMemo, type ReactNode } from 'react';
 
 import type { RouteNode } from '../Route';
 import { LocalRouteParamsContext, sortRoutesWithInitial } from '../Route';
+import { resolveHref } from '../link/href';
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
 import { getContextKey } from '../matchers';
 import {
@@ -54,6 +55,7 @@ export function GuardContextProvider({
     () => computeGuardState(node, guardedRedirects, params, parentFallbacks),
     [node, node?.children, node?.contextKey, params, parentFallbacks, guardConfigurationKey]
   );
+  useWarnLinkRedirects(node?.contextKey, resolvedGuards);
   // A route with an href `redirectTo` stays declared and renders its redirect.
   const areAllRoutesBlocked = !!blockedRoutes && !navigatorFallback && !resolvedGuards.size;
 
@@ -246,6 +248,30 @@ function getRedirectRoute(
       params: isProtectedRedirectRoute(redirectTo) ? redirectTo.params : undefined,
     }
   );
+}
+
+// Layout and link pairs that already printed the deprecation warning.
+const warnedLinkRedirects = new Set<string>();
+
+function useWarnLinkRedirects(contextKey: string | undefined, resolvedGuards: ResolvedGuards) {
+  useEffect(() => {
+    if (!__DEV__ || contextKey === undefined) {
+      return;
+    }
+    for (const guard of resolvedGuards.values()) {
+      const href = resolveHref(guard.href);
+      const warningKey = `${contextKey}\0${href}`;
+      if (warnedLinkRedirects.has(warningKey)) {
+        continue;
+      }
+      warnedLinkRedirects.add(warningKey);
+      console.warn(
+        `The \`redirectTo\` "${href}" of a \`Protected\` component in "app${getContextKey(contextKey)}/_layout" is a link. ` +
+          'A link in `redirectTo` is deprecated and will be removed in SDK 60, because the protected screen shows empty until the redirect runs. ' +
+          'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+      );
+    }
+  }, [contextKey, resolvedGuards]);
 }
 
 export function useResolvedGuard({

@@ -171,6 +171,8 @@ export function AppLayout() {
 }
 ```
 
+> **warning** A link in `redirectTo`, such as `/login`, is deprecated and shows a warning in development. It will be removed in SDK 60. Use a route name of the same navigator instead.
+
 When protected screens are nested, the outermost guard that fails decides the redirect. If that guard has no `redirectTo`, the router uses the [default redirect](#use-the-default-redirect), even if an inner guard has a `redirectTo`.
 
 ```tsx src/app/_layout.tsx
