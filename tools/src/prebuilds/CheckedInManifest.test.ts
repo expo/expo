@@ -2210,6 +2210,22 @@ it('header directories: rejects two include/ headers that map to the same Header
   );
 });
 
+it('header directories: rejects two include/ headers whose Headers paths differ only in case', async () => {
+  const input = cFixture(undefined, {
+    'native/include/Fixture/Thing.h': 'int thing(void);',
+    'native/include/thing.h': 'int other(void);',
+  });
+
+  await assert.rejects(
+    collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+      input.pkg,
+      input.product,
+      path.join(input.root, 'Fixture.xcframework')
+    ),
+    /Rename or move one of them/
+  );
+});
+
 it('header directories: rejects a C target with no publicHeadersPath and no include/ directory', async () => {
   const input = cFixture();
   const missingPath = path.join(fs.realpathSync.native(input.root), 'native/include');
