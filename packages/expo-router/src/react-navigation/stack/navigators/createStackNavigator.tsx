@@ -16,6 +16,12 @@ export interface StackNavigatorCreateProps {
   isPreloaded: (key: string) => boolean;
   isRemovalPrevented: (key: string) => boolean;
   pop: (count: number, sourceRouteKey: string) => void;
+  /**
+   * Removes the routes with these names from the stack.
+   *
+   * @deprecated A failing `Protected` guard without `redirectTo`, or with a route name
+   * `redirectTo`, removes its routes in the same render. This prop will be removed in SDK 60.
+   */
   removeRoutes: (routeNames: string[]) => void;
   restoreRoute: (route: Route<string>) => boolean;
   subscribePopToTopOnParentTabPress: () => (() => void) | undefined;
