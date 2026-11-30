@@ -169,7 +169,7 @@ In Expo Workflows, a `submit` or `testflight` job that uses an individual key ne
 
 To use an individual key, upload your own **.p8** file. When `eas credentials` asks for the key type, select **Individual key (submissions only)**. In the Expo dashboard, select **Individual key** under **Key type** when you upload the key.
 
-With your own credentials, set `ascApiKeyPath` and `ascApiKeyId` in **eas.json**.
+With your own credentials, set `ascApiKeyPath` and `ascApiKeyId` in **eas.json**, and leave out `ascApiKeyIssuerId`.
 
 ## Use other CI/CD services
 
