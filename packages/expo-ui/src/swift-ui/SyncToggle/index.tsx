@@ -1,7 +1,7 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative, type SharedObject } from 'expo';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
-import { getStateId, type ObservableState, useWorkletProp } from '../../State';
+import { type ObservableState, useWorkletProp } from '../../State';
 import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
 
@@ -26,15 +26,14 @@ export interface SyncToggleProps extends CommonViewModifierProps {
   onIsOnChangeSync?: (isOn: boolean) => void;
 }
 
-type NativeSyncToggleProps = Omit<SyncToggleProps, 'isOn' | 'onIsOnChangeSync'> & {
-  isOn?: number | null;
-  onIsOnChangeSync?: number | null;
+type NativeSyncToggleProps = Omit<SyncToggleProps, 'onIsOnChangeSync'> & {
+  onIsOnChangeSync?: SharedObject | null;
 };
 
-const SyncToggleNativeView: React.ComponentType<NativeSyncToggleProps> = requireNativeView(
-  'ExpoUI',
-  'SyncToggleView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const SyncToggleNativeView: React.ComponentType<NativeSyncToggleProps> =
+  requireOptionalNative('@expo/ui')?.SyncToggleView;
 
 /**
  * A toggle driven by observable native state.
@@ -47,8 +46,8 @@ export function SyncToggle(props: SyncToggleProps) {
   return (
     <SyncToggleNativeView
       {...restProps}
-      isOn={getStateId(isOn)}
-      onIsOnChangeSync={getStateId(workletCallback)}
+      isOn={isOn}
+      onIsOnChangeSync={workletCallback}
       modifiers={modifiers}
       {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
     />

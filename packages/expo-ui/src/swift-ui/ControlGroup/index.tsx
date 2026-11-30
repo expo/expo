@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import { type ReactNode, type ComponentType } from 'react';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
@@ -35,10 +35,10 @@ type NativeControlGroupProps = Omit<ControlGroupProps, 'label'> & {
   label?: string;
 };
 
-const ControlGroupNativeView: ComponentType<NativeControlGroupProps> = requireNativeView(
-  'ExpoUI',
-  'ControlGroupView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const ControlGroupNativeView: ComponentType<NativeControlGroupProps> =
+  requireOptionalNative('@expo/ui')?.ControlGroupView;
 
 export function ControlGroup(props: ControlGroupProps) {
   const { label, children, systemImage, modifiers, ...rest } = props;

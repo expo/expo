@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 import type { ComponentType } from 'react';
 
 import { Slot } from '../SlotView';
@@ -12,7 +12,9 @@ type NativeMenuProps = Omit<MenuProps, 'label' | 'onPrimaryAction'> & {
   onPrimaryAction?: () => void;
 };
 
-const MenuNativeView: ComponentType<NativeMenuProps> = requireNativeView('ExpoUI', 'MenuView');
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const MenuNativeView: ComponentType<NativeMenuProps> = requireOptionalNative('@expo/ui')?.MenuView;
 
 /**
  * Displays a dropdown menu when tapped.
