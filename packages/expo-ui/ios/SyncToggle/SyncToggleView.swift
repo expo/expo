@@ -32,7 +32,7 @@ private struct StatefulToggle: View {
     let isOn = state.binding(false)
     Group {
       if let systemImage = props.systemImage, let label = props.label {
-        Toggle(isOn: isOn) { Label(label, symbol: systemImage) }
+        Toggle(label, systemImage: systemImage, isOn: isOn)
       } else {
         Toggle(props.label ?? "", isOn: isOn)
       }
