@@ -5,7 +5,12 @@ import SwiftUI
 extension Image {
   /// An SF Symbol, or a symbol or image from the app's asset catalog when no SF Symbol has that name.
   init(symbol name: String) {
-    if UIImage(systemName: name) != nil {
+    #if os(macOS)
+    let isSystemSymbol = NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
+    #else
+    let isSystemSymbol = UIImage(systemName: name) != nil
+    #endif
+    if isSystemSymbol {
       self.init(systemName: name)
     } else {
       self.init(name)
