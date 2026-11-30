@@ -6,6 +6,7 @@ import Module from 'module';
 import path from 'path';
 
 import { Log } from '../../log';
+import { logNewSection } from '../../utils/ora';
 import {
   assertNoSwiftPMMarker,
   getSwiftPMMarkerPath,
@@ -14,6 +15,7 @@ import {
 } from '../setupSwiftPM';
 
 jest.mock('../../log');
+jest.mock('../../utils/ora');
 
 const projectRoot = '/app';
 const localScript = `${projectRoot}/node_modules/react-native/scripts/setup-apple-spm.js`;
@@ -39,8 +41,15 @@ const templatePbxproj = jest
 const podsModulesProvider = 'Pods/Target Support Files/Pods-HelloWorld/ExpoModulesProvider.swift';
 const generatedModulesProvider = 'build/generated/autolinking/expo/ExpoModulesProvider.swift';
 
-/** Adds what Expo's CocoaPods integration leaves in the Xcode project of the template. */
-function withCocoaPodsLeftovers(pbxproj: string): string {
+/**
+ * Adds what Expo's CocoaPods integration leaves in the Xcode project of the template: the
+ * `[Expo] Configure project` build phase and the provider file, which lives in
+ * `ExpoModulesProviders` > `HelloWorld` under the main group.
+ */
+function withCocoaPodsLeftovers(
+  pbxproj: string,
+  providerFileName: string = 'ExpoModulesProvider.swift'
+): string {
   const root = '/template';
   vol.fromJSON({ [`${root}/ios/HelloWorld.xcodeproj/project.pbxproj`]: pbxproj });
   const project = IOSConfig.XcodeUtils.getPbxproj(root);
@@ -56,10 +65,87 @@ function withCocoaPodsLeftovers(pbxproj: string): string {
     },
     ''
   );
-  const group = project.findPBXGroupKey({ name: 'HelloWorld' })!;
-  project.addSourceFile(podsModulesProvider, { target }, group);
-  project.addSourceFile(generatedModulesProvider, { target }, group);
+  const templateGroup = project.findPBXGroupKey({ name: 'HelloWorld' })!;
+  const providersGroup = project.pbxCreateGroup('ExpoModulesProviders', '');
+  // The `xcode` typings only accept a file here, but a group uuid is a valid child too.
+  project.addToPbxGroup(providersGroup as any, project.getFirstProject().firstProject.mainGroup);
+  const targetGroup = project.pbxCreateGroup('HelloWorld', '');
+  project.addToPbxGroup(targetGroup as any, providersGroup);
+  project.addSourceFile(
+    `Pods/Target Support Files/Pods-HelloWorld/${providerFileName}`,
+    { target },
+    targetGroup
+  );
+  project.addSourceFile(generatedModulesProvider, { target }, templateGroup);
   return project.writeSync();
+}
+
+const swiftPMReferenceUuid = 'A1B2C3D4E5F60718293A4B5C';
+const swiftPMProductUuid = 'B1C2D3E4F5061728394A5B6C';
+const swiftPMBuildFileUuid = 'C1D2E3F405162738495A6B7C';
+
+/** Adds a local Swift package, its product dependency and a build file that links the product. */
+function withSwiftPMSections(pbxproj: string): string {
+  const root = '/template';
+  vol.fromJSON({ [`${root}/ios/HelloWorld.xcodeproj/project.pbxproj`]: pbxproj });
+  const project = IOSConfig.XcodeUtils.getPbxproj(root);
+  // The `xcode` typings do not know the Swift Package Manager sections.
+  const objects: Record<string, any> = project.hash.project.objects;
+  objects.XCLocalSwiftPackageReference = {
+    [swiftPMReferenceUuid]: {
+      isa: 'XCLocalSwiftPackageReference',
+      relativePath: 'build/generated/autolinking',
+    },
+    [`${swiftPMReferenceUuid}_comment`]:
+      'XCLocalSwiftPackageReference "build/generated/autolinking"',
+  };
+  objects.XCSwiftPackageProductDependency = {
+    [swiftPMProductUuid]: {
+      isa: 'XCSwiftPackageProductDependency',
+      package: swiftPMReferenceUuid,
+      package_comment: 'XCLocalSwiftPackageReference "build/generated/autolinking"',
+      productName: 'ReactNative',
+    },
+    [`${swiftPMProductUuid}_comment`]: 'ReactNative',
+  };
+  objects.PBXBuildFile[swiftPMBuildFileUuid] = {
+    isa: 'PBXBuildFile',
+    productRef: swiftPMProductUuid,
+    productRef_comment: 'ReactNative',
+  };
+  objects.PBXBuildFile[`${swiftPMBuildFileUuid}_comment`] = 'ReactNative in Frameworks';
+  const firstProject: Record<string, any> = project.getFirstProject().firstProject;
+  firstProject.packageReferences = [
+    {
+      value: swiftPMReferenceUuid,
+      comment: 'XCLocalSwiftPackageReference "build/generated/autolinking"',
+    },
+  ];
+  const firstTarget: Record<string, any> = project.getFirstTarget().firstTarget;
+  firstTarget.packageProductDependencies = [{ value: swiftPMProductUuid, comment: 'ReactNative' }];
+  const frameworks = Object.values<any>(objects.PBXFrameworksBuildPhase).find(
+    (phase) => typeof phase === 'object'
+  );
+  frameworks.files.push({ value: swiftPMBuildFileUuid, comment: 'ReactNative in Frameworks' });
+  return project.writeSync();
+}
+
+/** The parts of the Xcode project that Swift Package Manager owns. */
+function readSwiftPMSections() {
+  const project = IOSConfig.XcodeUtils.getPbxproj(projectRoot);
+  const objects: Record<string, any> = project.hash.project.objects;
+  const firstProject: Record<string, any> = project.getFirstProject().firstProject;
+  const firstTarget: Record<string, any> = project.getFirstTarget().firstTarget;
+  return {
+    references: objects.XCLocalSwiftPackageReference,
+    products: objects.XCSwiftPackageProductDependency,
+    buildFile: objects.PBXBuildFile[swiftPMBuildFileUuid],
+    packageReferences: firstProject.packageReferences,
+    packageProductDependencies: firstTarget.packageProductDependencies,
+    frameworksFiles: Object.values<any>(objects.PBXFrameworksBuildPhase).find(
+      (phase) => typeof phase === 'object'
+    ).files,
+  };
 }
 
 const loggedOutput = () =>
@@ -76,6 +162,8 @@ const expectSpawnedScriptWith = (args: string[]) =>
 const originalPlatform = Object.getOwnPropertyDescriptor(process, 'platform')!;
 const setPlatform = (platform: NodeJS.Platform) =>
   Object.defineProperty(process, 'platform', { ...originalPlatform, value: platform });
+
+const spinner = { succeed: jest.fn(), fail: jest.fn() };
 
 let createRequire: jest.SpyInstance;
 
@@ -100,6 +188,9 @@ beforeEach(() => {
     [localScript]: '',
   });
   jest.mocked(spawnAsync).mockReset();
+  jest.mocked(logNewSection).mockReturnValue(spinner as any);
+  spinner.succeed.mockClear();
+  spinner.fail.mockClear();
 });
 
 afterEach(() => {
@@ -183,6 +274,64 @@ describe(setupSwiftPMAsync, () => {
     expect(pbxproj).not.toContain(podsModulesProvider);
     expect(pbxproj).toContain(generatedModulesProvider);
     expect(pbxproj).toContain('AppDelegate.swift');
+  });
+
+  it(`removes a provider file that has a custom name`, async () => {
+    vol.writeFileSync(
+      pbxprojPath,
+      withCocoaPodsLeftovers(templatePbxproj, 'CustomModulesProvider.swift')
+    );
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj).not.toContain('CustomModulesProvider.swift');
+    expect(pbxproj).toContain(generatedModulesProvider);
+  });
+
+  it(`removes the empty ExpoModulesProviders groups`, async () => {
+    vol.writeFileSync(pbxprojPath, withCocoaPodsLeftovers(templatePbxproj));
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj).not.toContain('ExpoModulesProviders');
+    const groups = IOSConfig.XcodeUtils.getPbxproj(projectRoot).hash.project.objects.PBXGroup;
+    expect(Object.values(groups).filter((group) => group.name === 'HelloWorld')).toHaveLength(1);
+  });
+
+  it(`keeps the Swift Package Manager sections unchanged`, async () => {
+    vol.writeFileSync(pbxprojPath, withSwiftPMSections(withCocoaPodsLeftovers(templatePbxproj)));
+    const before = readSwiftPMSections();
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj).not.toContain('[Expo] Configure project');
+    expect(pbxproj).toContain('/* Begin XCLocalSwiftPackageReference section */');
+    expect(pbxproj).toContain('/* Begin XCSwiftPackageProductDependency section */');
+    expect(pbxproj).toContain(`productRef = ${swiftPMProductUuid}`);
+    expect(readSwiftPMSections()).toEqual(before);
+  });
+
+  it(`does not parse an Xcode project that has no CocoaPods leftovers`, async () => {
+    vol.writeFileSync(marker, '{}');
+    vol.writeFileSync(pbxprojPath, '// !$*UTF8*$!\n{ archiveVersion = ');
+
+    await expect(setupSwiftPMAsync(projectRoot, { install: true })).resolves.toBeUndefined();
+
+    expect(spinner.succeed).toHaveBeenCalledTimes(1);
+  });
+
+  it(`fails the spinner and throws when the Xcode project cannot be cleaned`, async () => {
+    vol.writeFileSync(pbxprojPath, '// !$*UTF8*$!\n{ "[Expo] Configure project" = ');
+
+    const result = setupSwiftPMAsync(projectRoot, { install: true });
+    await expect(result).rejects.toMatchObject({ name: 'CommandError' });
+    await expect(result).rejects.toThrow(/npx expo prebuild --clean/);
+    expect(spawnAsync).toHaveBeenCalledTimes(1);
+    expect(spinner.fail).toHaveBeenCalledTimes(1);
+    expect(spinner.succeed).not.toHaveBeenCalled();
   });
 
   it(`updates Swift Package Manager when the marker exists`, async () => {

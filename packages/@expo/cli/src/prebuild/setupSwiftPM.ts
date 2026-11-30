@@ -27,8 +27,13 @@ const AUTOLINKING_CONFIG_COMMAND = JSON.stringify([
 ]);
 
 const CONFIGURE_PROJECT_PHASE_NAME = '[Expo] Configure project';
-const PODS_MODULES_PROVIDER_PATH =
-  /^Pods\/Target Support Files\/[^/]+\/ExpoModulesProvider\.swift$/;
+const MODULES_PROVIDERS_GROUP_NAME = 'ExpoModulesProviders';
+// CocoaPods writes no Swift files to `Pods/Target Support Files`, so any `.swift` file there is
+// the modules provider, whatever the `providerName` autolinking option names it.
+const PODS_MODULES_PROVIDER_PATH = /^(\.\.\/)*Pods\/Target Support Files\/[^/]+\/[^/]+\.swift$/;
+const COCOAPODS_LEFTOVER_PATTERN = new RegExp(
+  `${CONFIGURE_PROJECT_PHASE_NAME.replace(/[[\]]/g, '\\$&')}|${MODULES_PROVIDERS_GROUP_NAME}|Pods/Target Support Files/[^/\\n]+/[^/\\n]+\\.swift`
+);
 
 /**
  * Returns the marker React Native writes to `ios/<name>.xcodeproj` when it sets up Swift Package
@@ -133,16 +138,34 @@ export async function setupSwiftPMAsync(
       ].join('\n')
     );
   }
-  removeExpoCocoaPodsIntegration(projectRoot);
+  try {
+    removeExpoCocoaPodsIntegration(projectRoot);
+  } catch (error) {
+    step.fail('Failed to remove the CocoaPods integration from the Xcode project');
+    throw new CommandError(
+      'SWIFTPM_COCOAPODS_CLEANUP_FAILED',
+      [
+        `Swift Package Manager is set up for iOS, but the CocoaPods items that Expo added to the Xcode project could not be removed because reading or writing the project failed:`,
+        (error as Error).message,
+        '',
+        `Remove the "${CONFIGURE_PROJECT_PHASE_NAME}" build phase and the ${MODULES_PROVIDERS_GROUP_NAME} group from the Xcode project, or run \`npx expo prebuild --clean\` to regenerate the iOS project.`,
+      ].join('\n')
+    );
+  }
   step.succeed('Set up Swift Package Manager for iOS');
 }
 
 /**
  * Removes what Expo's CocoaPods integration added to the Xcode project and points into `Pods/`:
- * the `[Expo] Configure project` build phase and the `ExpoModulesProvider.swift` source file.
+ * the `[Expo] Configure project` build phase, the modules provider source file, and the
+ * `ExpoModulesProviders` groups that held it.
  * React Native's `setup-apple-spm.js` deletes `Pods/` but does not know about these items.
  */
 function removeExpoCocoaPodsIntegration(projectRoot: string): void {
+  const pbxprojText = fs.readFileSync(IOSConfig.Paths.getPBXProjectPath(projectRoot), 'utf8');
+  if (!COCOAPODS_LEFTOVER_PATTERN.test(pbxprojText)) {
+    return;
+  }
   const project = IOSConfig.XcodeUtils.getPbxproj(projectRoot);
   const objects: Record<string, Record<string, any>> = project.hash.project.objects;
   const unquote = (value: unknown) => String(value).replace(/^"(.*)"$/, '$1');
@@ -152,6 +175,18 @@ function removeExpoCocoaPodsIntegration(projectRoot: string): void {
   const remove = (section: Record<string, any>, uuid: string) => {
     delete section[uuid];
     delete section[`${uuid}_comment`];
+  };
+  // Removes the group when it has no children left, after removing its empty subgroups first.
+  const removeIfEmpty = (groupUuid: string): boolean => {
+    const group = objects.PBXGroup![groupUuid];
+    group.children = group.children?.filter(
+      (ref: any) => !(objects.PBXGroup![ref.value] && removeIfEmpty(ref.value))
+    );
+    if (group.children?.length) {
+      return false;
+    }
+    remove(objects.PBXGroup!, groupUuid);
+    return true;
   };
   let changed = false;
 
@@ -184,6 +219,15 @@ function removeExpoCocoaPodsIntegration(projectRoot: string): void {
       group.children = group.children?.filter((ref: any) => ref.value !== fileUuid);
     }
     changed = true;
+  }
+
+  for (const [groupUuid, group] of entriesOf(objects.PBXGroup)) {
+    if (unquote(group.name) === MODULES_PROVIDERS_GROUP_NAME && removeIfEmpty(groupUuid)) {
+      for (const [, parent] of entriesOf(objects.PBXGroup)) {
+        parent.children = parent.children?.filter((ref: any) => ref.value !== groupUuid);
+      }
+      changed = true;
+    }
   }
 
   if (changed) {
