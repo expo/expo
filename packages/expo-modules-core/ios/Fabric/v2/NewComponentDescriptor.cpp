@@ -1,7 +1,7 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
-#include "NewComponentDescriptor.h"
-#include "RawPropsAccess.h"
+#include <ExpoModulesCore/NewComponentDescriptor.h>
+#include <ExpoModulesCore/RawPropsAccess.h>
 
 #include <algorithm>
 #include <stdexcept>

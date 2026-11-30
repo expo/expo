@@ -1,6 +1,6 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
-#include "NewViewProps.h"
+#include <ExpoModulesCore/NewViewProps.h>
 
 #include <utility>
 

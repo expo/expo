@@ -1,6 +1,6 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
-#include "RawPropsAccess.h"
+#include <ExpoModulesCore/RawPropsAccess.h>
 
 namespace jsi = facebook::jsi;
 namespace react = facebook::react;

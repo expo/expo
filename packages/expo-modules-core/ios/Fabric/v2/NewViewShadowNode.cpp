@@ -1,7 +1,7 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
-#include "NewViewShadowNode.h"
-#include "NewComponentDescriptor.h"
+#include <ExpoModulesCore/NewViewShadowNode.h>
+#include <ExpoModulesCore/NewComponentDescriptor.h>
 
 namespace react = facebook::react;
 

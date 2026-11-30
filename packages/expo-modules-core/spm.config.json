@@ -19,10 +19,6 @@
         {
           "type": "cpp",
           "name": "ExpoModulesCore_common_cpp",
-          "path": "common/cpp",
-          "pattern": "fabric/**/*.cpp",
-          "headerPattern": "fabric/**/*.h",
-          "exclude": [],
           "dependencies": [
             "Hermes",
             "React",
@@ -32,25 +28,8 @@
           "includeDirectories": ["."]
         },
         {
-          "type": "objc",
+          "type": "cpp",
           "name": "ExpoModulesCore_ios_objc",
-          "path": "ios",
-          "pattern": "**/*.{m,mm,cpp}",
-          "headerPattern": "**/*.h",
-          "exclude": [
-            "Tests/**",
-            "Benchmarks/**",
-            "WorkletsTests/**",
-            "Worklets/**",
-            "WorkletsAdapter/**"
-          ],
-          "fileMapping": [
-            {
-              "from": "Core/Views/SwiftUI/SwiftUIVirtualViewSharedImpl+Private.h",
-              "to": "Core/Views/SwiftUI/{filename}",
-              "type": "source"
-            }
-          ],
           "dependencies": [
             "Hermes",
             "React",
@@ -70,18 +49,6 @@
         {
           "type": "swift",
           "name": "ExpoModulesCore",
-          "path": "ios",
-          "pattern": "**/*.swift",
-          "exclude": [
-            "JSI/**",
-            "Tests/**",
-            "Benchmarks/**",
-            "WorkletsTests/**",
-            "BridgeModule/**",
-            "Views/**",
-            "Worklets/**",
-            "WorkletsAdapter/**"
-          ],
           "dependencies": [
             "Hermes",
             "React",
@@ -115,12 +82,9 @@
       "swiftLanguageVersions": ["6.0"],
       "targets": [
         {
-          "type": "objc",
+          "type": "cpp",
           "name": "ExpoModulesWorklets_ios_objc",
           "moduleName": "ExpoModulesWorklets",
-          "path": "ios/Worklets",
-          "pattern": "**/*.{m,mm}",
-          "headerPattern": "**/*.h",
           "dependencies": [
             "Hermes",
             "React",
@@ -134,8 +98,6 @@
         {
           "type": "swift",
           "name": "ExpoModulesWorklets",
-          "path": "ios/Worklets",
-          "pattern": "**/*.swift",
           "dependencies": [
             "Hermes",
             "React",
@@ -164,13 +126,11 @@
         "ExpoModulesWorklets",
         "RNWorklets"
       ],
+      "swiftLanguageVersions": ["6.0"],
       "targets": [
         {
-          "type": "objc",
+          "type": "cpp",
           "name": "ExpoModulesWorkletsAdapter",
-          "path": "ios/WorkletsAdapter",
-          "pattern": "**/*.{m,mm}",
-          "headerPattern": "**/*.h",
           "dependencies": [
             "Hermes",
             "React",
