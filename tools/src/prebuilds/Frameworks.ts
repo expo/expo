@@ -1198,7 +1198,8 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
             `${path.join(targetHeaderFilesPath, sourceHeaderFile)} both map to ` +
             `${path.join('Headers', useSubdirectory ? moduleName : '', headerFile)}. ` +
             `Headers in include/${moduleName}/ are copied without the ${moduleName}/ folder, so a header with ` +
-            `the same path beside that folder collides. Rename or move one of them.`
+            `the same path beside that folder collides. Paths that differ only in letter case also ` +
+            `collide on a case-insensitive volume. Rename or move one of them.`
         );
       }
       headerSourcesByCaseFoldedDestination.set(caseFoldedHeaderFile, sourceHeaderFile);
