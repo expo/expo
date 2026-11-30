@@ -90,11 +90,11 @@ open class ServerRegistrationModule: Module {
   }
 
   private func setRegistrationInfo(registrationInfo: String?) throws {
-    guard let registrationInfo else {
+    if let registrationInfo {
+      try storeStringWithQueries(search: registrationSearchQuery(), set: registrationSetQuery(registrationInfo))
+    } else {
       try deleteItemWithQuery(registrationSearchQuery())
-      return
     }
-    try storeStringWithQueries(search: registrationSearchQuery(), set: registrationSetQuery(registrationInfo))
   }
 
   open func registrationSearchQueryMerging(_ dictionaryToMerge: [AnyHashable: Any]) -> CFDictionary {
