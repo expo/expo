@@ -31,8 +31,8 @@ for pkg in "$@"; do
     continue
   fi
 
-  npm_name=$(jq -r '.name' "$REPO_ROOT/packages/$pkg/package.json")
-  products=$(jq -r '.products[] | select(.headersXCFramework == true) | .name' "$config")
+  npm_name=$(jq -r --arg dir "$pkg" '.name // $dir' "$REPO_ROOT/packages/$pkg/package.json")
+  products=$(jq -r '.products[]? | select(.headersXCFramework == true) | .name' "$config")
   if [ -z "$products" ]; then
     echo "Skipping $pkg: no product sets headersXCFramework."
     continue
