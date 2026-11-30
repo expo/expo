@@ -1,4 +1,4 @@
-import { requireNativeView } from 'expo';
+import { requireOptionalNative } from 'expo';
 
 import { Slot } from '../SlotView';
 import { createViewModifierEventListener } from '../modifiers/utils';
@@ -67,10 +67,10 @@ export interface ToolbarItemProps {
   children: React.ReactNode;
 }
 
-const ToolbarNativeView: React.ComponentType<ToolbarProps> = requireNativeView(
-  'ExpoUI',
-  'ToolbarView'
-);
+// Only iOS has native views in `expo.packages`. Android also loads this file
+// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
+const ToolbarNativeView: React.ComponentType<ToolbarProps> =
+  requireOptionalNative('@expo/ui')?.ToolbarView;
 
 /**
  * The items placed in the toolbar of the view `Toolbar` wraps.

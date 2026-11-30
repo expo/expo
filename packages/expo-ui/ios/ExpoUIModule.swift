@@ -134,11 +134,6 @@ public final class ExpoUIModule: Module {
     ExpoUIView(ExpoUI.Button.self)
     ExpoUIView(ChartView.self)
 
-    ExpoUIView(NavigationStackView.self)
-    ExpoUIView(NavigationSplitViewView.self)
-    ExpoUIView(ArrangementViewView.self)
-    ExpoUIView(ToolbarView.self)
-
     ExpoUIView(GaugeView.self)
     ExpoUIView(HStackView.self)
     ExpoUIView(ImageView.self)
