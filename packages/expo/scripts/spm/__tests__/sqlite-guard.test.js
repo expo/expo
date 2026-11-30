@@ -1,7 +1,11 @@
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+
 const { isPluginError } = require('../diagnostics');
-const { guardSQLiteProperties } = require('../sqlite-guard');
+const { guardSQLiteProperties, guardSQLiteSync } = require('../sqlite-guard');
+const { makeTempDir, removeTempDirs } = require('./helpers');
 
 const guard = (podfileProperties, autolinkedPackages = ['expo-sqlite']) =>
   guardSQLiteProperties({ podfileProperties, autolinkedPackages: new Set(autolinkedPackages) });
@@ -101,5 +105,49 @@ describe('guardSQLiteProperties', () => {
     const [message] = warn.mock.calls[0];
     expect(message).toMatch(/^\[expo-spm-plugin\] WARNING: /);
     expect(message).toContain('expo.sqlite.withSQLiteVecExtension');
+  });
+});
+
+// Xcode builds with the packages of the last good sync when a sync fails, so a refusal must
+// leave nothing that still resolves expo-sqlite.
+describe('guardSQLiteSync', () => {
+  let outDir;
+  let moduleRoot;
+  let link;
+
+  beforeEach(() => {
+    const tmp = makeTempDir('spm-sqlite-guard-');
+    moduleRoot = path.join(tmp, 'node_modules', 'expo-sqlite');
+    fs.mkdirSync(moduleRoot, { recursive: true });
+    fs.writeFileSync(path.join(moduleRoot, 'Package.swift'), '// swift-tools-version: 6.2\n');
+    outDir = path.join(tmp, 'out', 'expo');
+    link = path.join(outDir, 'direct', 'expo-sqlite');
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(path.relative(path.dirname(link), moduleRoot), link);
+  });
+  afterEach(removeTempDirs);
+
+  const sync = (podfileProperties) =>
+    guardSQLiteSync({ podfileProperties, autolinkedPackages: new Set(['expo-sqlite']) }, outDir);
+  const linked = () => fs.lstatSync(link, { throwIfNoEntry: false }) != null;
+
+  it.each([
+    [{ 'expo.sqlite.useSQLCipher': 'true' }],
+    [{ 'expo.sqlite.customBuildFlags': '-DSQLITE_MAX_LENGTH=1000' }],
+  ])('unlinks the generated expo-sqlite package before it refuses %p', (properties) => {
+    const error = thrownBy(() => sync(properties));
+    expect(isPluginError(error)).toBe(true);
+    expect(linked()).toBe(false);
+    expect(fs.existsSync(path.join(moduleRoot, 'Package.swift'))).toBe(true);
+  });
+
+  it('keeps the link when the properties only warn', () => {
+    sync({ 'expo.sqlite.enableFTS': 'false', 'expo.sqlite.withSQLiteVecExtension': 'true' });
+    expect(linked()).toBe(true);
+  });
+
+  it('keeps the link when no expo-sqlite property is set', () => {
+    sync({});
+    expect(linked()).toBe(true);
   });
 });

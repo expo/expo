@@ -7,6 +7,9 @@
 
 'use strict';
 
+const fs = require('fs');
+const path = require('path');
+
 const { pluginError, rerunSpmUpdate } = require('./diagnostics');
 
 const PACKAGE = 'expo-sqlite';
@@ -53,4 +56,19 @@ function guardSQLiteProperties({ podfileProperties, autolinkedPackages }) {
   }
 }
 
-module.exports = { guardSQLiteProperties };
+/**
+ * `guardSQLiteProperties` for a sync that generates its packages in `outDir`. When it refuses,
+ * it first removes the expo-sqlite package the last good sync linked: React Native's Xcode sync
+ * phase only warns about a failed sync and builds with the packages already generated, which
+ * would build plain SQLite again. Without the link, the build fails at package resolution.
+ */
+function guardSQLiteSync(inputs, outDir) {
+  try {
+    guardSQLiteProperties(inputs);
+  } catch (error) {
+    fs.rmSync(path.join(outDir, 'direct', PACKAGE), { recursive: true, force: true });
+    throw error;
+  }
+}
+
+module.exports = { guardSQLiteProperties, guardSQLiteSync };

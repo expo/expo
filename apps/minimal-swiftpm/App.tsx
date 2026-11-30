@@ -12,7 +12,9 @@ function probeSQLite(): string {
     db.runSync('INSERT INTO t (x) VALUES (?)', 'swift package manager');
     const matches = db.getAllSync('SELECT x FROM t WHERE t MATCH ?', 'package');
     db.closeSync();
-    return `SQLITE_PROBE: ok ${matches.length}`;
+    return matches.length === 1
+      ? `SQLITE_PROBE: ok ${matches.length}`
+      : `SQLITE_PROBE: error expected 1 match, got ${matches.length}`;
   } catch (error) {
     return `SQLITE_PROBE: error ${error instanceof Error ? error.message : String(error)}`;
   }

@@ -544,8 +544,38 @@ describe('the module registry', () => {
     expect(watchPaths.every((watched) => path.isAbsolute(watched))).toBe(true);
   });
 
-  it('watches no registry input the app does not have', () => {
+  it('watches only absolute paths', () => {
     expect(run().watchPaths.every((watched) => path.isAbsolute(watched))).toBe(true);
+  });
+
+  // React Native re-syncs when a watched path that was absent appears, so creating the file
+  // later still runs the gates that read it.
+  it('watches Podfile.properties.json even when the app has none yet', () => {
+    expect(run().watchPaths).toContain(path.join(appIosDir, 'Podfile.properties.json'));
+  });
+
+  it('unlinks the generated expo-sqlite package when its properties fail the sync', () => {
+    const propertiesPath = path.join(appIosDir, 'Podfile.properties.json');
+    fs.mkdirSync(appIosDir, { recursive: true });
+    fs.writeFileSync(propertiesPath, JSON.stringify({ 'expo.sqlite.useSQLCipher': 'true' }));
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: propertiesPath,
+    });
+    const moduleRoot = path.join(tmp, 'expo-sqlite');
+    fs.mkdirSync(moduleRoot);
+    const link = path.join(outDir, 'expo', 'direct', 'expo-sqlite');
+    fs.mkdirSync(path.dirname(link), { recursive: true });
+    fs.symlinkSync(moduleRoot, link);
+
+    const thrown = thrownBy(() =>
+      runPlugin(tmp, { autolinking: { dependencies: { 'expo-sqlite': { root: moduleRoot } } } })
+    );
+
+    expect(thrown?.message).toContain('expo.sqlite.useSQLCipher');
+    expect(fs.lstatSync(link, { throwIfNoEntry: false })).toBeUndefined();
+    expect(fs.existsSync(moduleRoot)).toBe(true);
   });
 
   // Excluding every Expo module is a legitimate configuration, not a failure.
