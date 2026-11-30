@@ -194,6 +194,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   private hmrServer: MetroHmrServer<MetroHmrClient> | null = null;
   private ssrHmrClients: Map<string, MetroHmrClient> = new Map();
   private loaderGraphListeners: Map<string, () => void> = new Map();
+  private ssrModules: Map<string, { revisionId: string; exports: any }> = new Map();
   private pendingLoaderInvalidationChangeIds: Set<string> = new Set();
   isReactServerComponentsEnabled?: boolean;
   isReactServerRoutesEnabled?: boolean;
@@ -860,14 +861,36 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       this.setupHmr(url);
     }
 
-    return evalMetroAndWrapFunctions(
-      this.projectRoot,
-      res.src,
-      res.filename,
-      res.map,
-      specificOptions.isExporting ?? this.instanceMetroOptions.isExporting!
-    );
+    const isExporting = specificOptions.isExporting ?? this.instanceMetroOptions.isExporting!;
+    const evaluate = () =>
+      evalMetroAndWrapFunctions<any>(this.projectRoot, res.src, res.filename, res.map, isExporting);
+    return isExporting ? evaluate() : this.reuseSsrModule(res, evaluate);
   };
+
+  // Metro keeps the revision id of a graph until a file in that graph changes.
+  private reuseSsrModule<T>(
+    res: Pick<SSRModuleContentsResult, 'filename' | 'nextRevId'>,
+    evaluate: () => T
+  ): T {
+    const cached = this.ssrModules.get(res.filename);
+    if (cached && cached.revisionId === res.nextRevId) {
+      return cached.exports;
+    }
+    const exports = evaluate();
+    if (res.nextRevId) {
+      this.ssrModules.set(res.filename, { revisionId: res.nextRevId, exports });
+    }
+    return exports;
+  }
+
+  // `__c()` empties the module registry of the bundle that was evaluated last. A reused bundle
+  // cannot require its modules after that, so drop every evaluated bundle with it.
+  private clearSsrModules() {
+    this.ssrModules.clear();
+    if (typeof globalThis.__c === 'function') {
+      globalThis.__c();
+    }
+  }
 
   private async metroImportAsArtifactsAsync(
     filePath: string,
@@ -1301,6 +1324,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         debugEvent('env_reload', {});
         // Force reload the environment variables.
         reloadEnvFiles(this.projectRoot, mode);
+        this.ssrModules.clear();
       }
     );
   }
@@ -1654,6 +1678,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         this.metro = null;
         this.hmrServer = null;
         this.ssrHmrClients = new Map();
+        this.ssrModules.clear();
         for (const unlisten of this.loaderGraphListeners.values()) {
           unlisten();
         }
@@ -1725,7 +1750,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
             // NOTE: We throw away the updates and instead simply send a trigger to the client to re-fetch the server route.
             if (!isInitialUpdate && hasUpdate) {
               // Clear all SSR modules before sending the reload event. This ensures that the next event will rebuild the in-memory state from scratch.
-              if (typeof globalThis.__c === 'function') globalThis.__c();
+              this.clearSsrModules();
 
               const allModuleIds = new Set(
                 [...added, ...modified].map((m) => m.module[0]).concat(deleted)
@@ -2113,9 +2138,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         return;
       }
 
-      if (typeof globalThis.__c === 'function') {
-        globalThis.__c();
-      }
+      this.clearSsrModules();
 
       this.broadcastMessage('sendDevCommand', {
         name: 'loader-invalidate',
