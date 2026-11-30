@@ -6,7 +6,6 @@ import 'expo/virtual/rsc';
 import { AppRegistry, NativeModules, LogBox } from 'react-native';
 
 import { isRunningInExpoGo } from './environment/ExpoGo';
-import { AppEntryNotFound } from './errors/AppEntryNotFound';
 import { createErrorHandler } from './errors/ExpoErrorManager';
 
 // Only during development.
@@ -33,6 +32,8 @@ if (__DEV__ && LogBox?.ignoreLogs && (isRunningInExpoGo() || IS_RUNNING_IN_DEV_C
 }
 
 if (process.env.NODE_ENV !== 'production') {
+  const { AppEntryNotFound } =
+    require('./errors/AppEntryNotFound') as typeof import('./errors/AppEntryNotFound');
   // Register a default component and expect `registerRootComponent` to be called later and update it.
   AppRegistry.registerComponent('main', () => AppEntryNotFound);
 }
