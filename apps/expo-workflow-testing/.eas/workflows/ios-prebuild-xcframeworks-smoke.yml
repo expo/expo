@@ -16,6 +16,7 @@ on:
     paths:
       - apps/expo-workflow-testing/.eas/workflows/ios-prebuild-xcframeworks-smoke.yml
       - apps/expo-workflow-testing/scripts/detect-prebuild-packages.sh
+      - apps/expo-workflow-testing/scripts/check-headers-xcframeworks.sh
       - tools/src/prebuilds/**
       - packages/**
 
@@ -24,7 +25,7 @@ concurrency:
   cancel_in_progress: true
 
 jobs:
-  smoke_test:
+  smoke_test_debug:
     name: Prebuild XCFrameworks (Debug)
     runs_on: macos-large
     image: macos-tahoe-26.4-xcode-26.4
@@ -49,3 +50,35 @@ jobs:
         run: |
           echo "Packages: ${{ steps.detect.outputs.packages }}"
           bin/et prebuild -f Debug -v ${{ steps.detect.outputs.packages }}
+      - if: ${{ steps.detect.outputs.packages != 'none' }}
+        name: Check headers xcframeworks
+        run: bash scripts/check-headers-xcframeworks.sh ${{ steps.detect.outputs.packages }}
+
+  smoke_test_release:
+    name: Prebuild XCFrameworks (Release)
+    runs_on: macos-large
+    image: macos-tahoe-26.4-xcode-26.4
+    steps:
+      - uses: eas/checkout
+      - id: detect
+        name: Detect changed packages
+        outputs: [packages]
+        run: |
+          bash scripts/detect-prebuild-packages.sh \
+            "${{ github.event_name }}" \
+            "${{ github.event.repository.full_name }}" \
+            "${{ github.event.pull_request.number }}" \
+            "${{ github.event.inputs.packages }}"
+      - if: ${{ steps.detect.outputs.packages != 'none' }}
+        uses: eas/use_npm_token
+      - if: ${{ steps.detect.outputs.packages != 'none' }}
+        uses: eas/install_node_modules
+      - if: ${{ steps.detect.outputs.packages != 'none' }}
+        name: Prebuild XCFrameworks
+        working_directory: ../..
+        run: |
+          echo "Packages: ${{ steps.detect.outputs.packages }}"
+          bin/et prebuild -f Release -v ${{ steps.detect.outputs.packages }}
+      - if: ${{ steps.detect.outputs.packages != 'none' }}
+        name: Check headers xcframeworks
+        run: bash scripts/check-headers-xcframeworks.sh ${{ steps.detect.outputs.packages }}
