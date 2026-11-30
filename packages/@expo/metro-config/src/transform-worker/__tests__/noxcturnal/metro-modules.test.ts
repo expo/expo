@@ -831,11 +831,53 @@ it('inlines a require alias that a kept declarator in the same declaration reads
   if (result.status === 'fallback') throw new Error(result.reason);
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).not.toMatch(/r\s*=/);
+  expect(result.result.code).not.toMatch(/\br\s*=/);
   expect(result.result.code).toMatch(
     /var x = require\(_dependencyMap\[0\], "one"\)\.x, y = require\(_dependencyMap\[0\], "one"\)\.y;/
   );
   expect(result.dependencies.map(({ name }) => name)).toEqual(['one']);
+});
+
+it('inlines a require alias from an earlier declaration that a kept declarator reads', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename,
+    projectRoot: '/app',
+    source: `var r = require("one"); var s = require("two"), x = r.x; module.exports = [s, x];`,
+    options: options({ dev: true, inlineRequires: true }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+
+  if (result.status === 'fallback') throw new Error(result.reason);
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+  expect(result.result.code).not.toMatch(/\b[rs]\s*=/);
+  expect(result.result.code).toMatch(/var x = require\(_dependencyMap\[\d\], "one"\)\.x;/);
+  expect(result.result.code).toMatch(
+    /module\.exports = \[require\(_dependencyMap\[\d\], "two"\), x\]/
+  );
+  expect(result.dependencies.map(({ name }) => name).sort()).toEqual(['one', 'two']);
+});
+
+it('inlines a require alias from a later declaration that a kept declarator reads', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename,
+    projectRoot: '/app',
+    source: `var s = require("two"), x = () => r.x; var r = require("one"); module.exports = [s, x];`,
+    options: options({ dev: true, inlineRequires: true }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+
+  if (result.status === 'fallback') throw new Error(result.reason);
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+  expect(result.result.code).not.toMatch(/\b[rs]\s*=/);
+  expect(result.result.code).toMatch(/var x = \(\) => require\(_dependencyMap\[\d\], "one"\)\.x;/);
+  expect(result.result.code).toMatch(
+    /module\.exports = \[require\(_dependencyMap\[\d\], "two"\), x\]/
+  );
+  expect(result.dependencies.map(({ name }) => name).sort()).toEqual(['one', 'two']);
 });
 
 it('does not share nonInlinedRequires between transforms', async () => {
