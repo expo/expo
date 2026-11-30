@@ -91,7 +91,10 @@ struct AudioUtils {
       options["AVURLAssetHTTPHeaderFieldsKey"] = headers
     }
     if #available(iOS 17.0, tvOS 17.0, *),
-      let mimeType = source.mimeType?.trimmingCharacters(in: .whitespacesAndNewlines),
+      let mimeType = source.mimeType?
+        .components(separatedBy: ";")
+        .first?
+        .trimmingCharacters(in: .whitespacesAndNewlines),
       !mimeType.isEmpty {
       options[AVURLAssetOverrideMIMETypeKey] = mimeType
     }
