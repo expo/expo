@@ -56,7 +56,8 @@ export type MenuAction = {
    * Icon to render beside the action label.
    *
    * - When an `SFSymbol` name (e.g. `'trash'`), or the name of a symbol or image in
-   *   the app's asset catalog, rendered on iOS only.
+   *   the app's asset catalog, rendered on iOS only. An SF Symbol with that name
+   *   takes precedence, like in `@react-native-menu/menu`.
    *   Not rendered on Android — pass an `ImageSourcePropType` instead to show an
    *   icon there.
    * - When an `ImageSourcePropType` (e.g. `require('./trash.xml')` or
