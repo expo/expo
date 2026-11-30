@@ -1194,7 +1194,7 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
             `${path.join(targetHeaderFilesPath, collidingHeaderFile)} and ` +
             `${path.join(targetHeaderFilesPath, sourceHeaderFile)} both map to ` +
             `${path.join('Headers', useSubdirectory ? moduleName : '', headerFile)}. ` +
-            `Headers in include/${moduleName}/ are copied to the top of Headers, so a header with ` +
+            `Headers in include/${moduleName}/ are copied without the ${moduleName}/ folder, so a header with ` +
             `the same path beside that folder collides. Rename or move one of them.`
         );
       }
