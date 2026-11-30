@@ -75,10 +75,11 @@ import kotlin.coroutines.resumeWithException
 import kotlin.coroutines.suspendCoroutine
 import kotlin.math.abs
 
+private class LocationWatch(val request: LocationRequest, val callback: LocationCallback)
+
 class LocationModule : Module(), SensorEventListener, ActivityEventListener {
   private var mGeofield: GeomagneticField? = null
-  private val mLocationCallbacks = HashMap<Int, LocationCallback>()
-  private val mLocationRequests = HashMap<Int, LocationRequest>()
+  private val mLocationWatches = HashMap<Int, LocationWatch>()
   private var mPendingLocationRequests = ArrayList<LocationActivityResultListener>()
   private lateinit var mContext: Context
   private lateinit var mSensorManager: SensorManager
@@ -529,8 +530,9 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
 
     if (requestId != null) {
       // Save location callback and request so we will be able to pause/resume receiving updates.
-      mLocationCallbacks[requestId] = locationCallback
-      mLocationRequests[requestId] = locationRequest
+      synchronized(mLocationWatches) {
+        mLocationWatches[requestId] = LocationWatch(locationRequest, locationCallback)
+      }
     }
 
     try {
@@ -721,32 +723,30 @@ class LocationModule : Module(), SensorEventListener, ActivityEventListener {
     if (Geocoder.isPresent() && !isMissingForegroundPermissions()) {
       mGeocoderPaused = true
     }
-    for (requestId in mLocationCallbacks.keys) {
-      pauseLocationUpdatesForRequest(requestId)
-    }
-  }
-
-  private fun pauseLocationUpdatesForRequest(requestId: Int) {
-    val locationCallback = mLocationCallbacks[requestId]
-    if (locationCallback != null) {
-      mLocationProvider.removeLocationUpdates(locationCallback)
+    synchronized(mLocationWatches) {
+      for (watch in mLocationWatches.values) {
+        mLocationProvider.removeLocationUpdates(watch.callback)
+      }
     }
   }
 
   private fun removeLocationUpdatesForRequest(requestId: Int) {
-    pauseLocationUpdatesForRequest(requestId)
-    mLocationCallbacks.remove(requestId)
-    mLocationRequests.remove(requestId)
+    synchronized(mLocationWatches) {
+      val watch = mLocationWatches.remove(requestId)
+      if (watch != null) {
+        mLocationProvider.removeLocationUpdates(watch.callback)
+      }
+    }
   }
 
   private fun resumeLocationUpdates() {
-    for (requestId in mLocationCallbacks.keys) {
-      val locationCallback = mLocationCallbacks[requestId] ?: return
-      val locationRequest = mLocationRequests[requestId] ?: return
-      try {
-        mLocationProvider.requestLocationUpdates(locationRequest, locationCallback, Looper.myLooper())
-      } catch (e: SecurityException) {
-        Log.e(TAG, "Error occurred while resuming location updates: $e")
+    synchronized(mLocationWatches) {
+      for (watch in mLocationWatches.values) {
+        try {
+          mLocationProvider.requestLocationUpdates(watch.request, watch.callback, Looper.myLooper())
+        } catch (e: SecurityException) {
+          Log.e(TAG, "Error occurred while resuming location updates: $e")
+        }
       }
     }
   }
