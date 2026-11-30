@@ -142,8 +142,12 @@ function productDependencyNamesOf(manifest) {
   const targetNames = new Set(targets.map((target) => target.name));
   return targets
     .flatMap((target) => target.dependencies ?? [])
-    .filter((dependency) => dependency.byName == null || !targetNames.has(dependency.byName[0]))
-    .map((dependency) => dependency.product?.[0] ?? dependency.byName?.[0]);
+    .filter(
+      (dependency) =>
+        dependency.product != null ||
+        (dependency.byName != null && !targetNames.has(dependency.byName[0]))
+    )
+    .map((dependency) => dependency.product?.[0] ?? dependency.byName[0]);
 }
 
 /**
@@ -487,7 +491,16 @@ function emitDirectPackage({
     ok: {
       packageDep: { name: manifest.name, path: link },
       productDeps: manifest.products.map((p) => ({ name: p.name, package: manifest.name })),
-      spmProductNames: placeholders.map((name) => RN_LIBRARY_PLACEHOLDERS[name].productName),
+      spmProductNames: [
+        ...new Set([
+          ...productDependencyNamesOf(manifest).filter(
+            (name) =>
+              !Object.hasOwn(HEADERS_STAND_INS, name) &&
+              !Object.hasOwn(RN_LIBRARY_PLACEHOLDERS, name)
+          ),
+          ...placeholders.map((name) => RN_LIBRARY_PLACEHOLDERS[name].productName),
+        ]),
+      ],
       partlyProvidedPackages: [],
     },
   };
