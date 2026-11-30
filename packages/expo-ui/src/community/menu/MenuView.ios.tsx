@@ -64,7 +64,7 @@ function renderAction(
     // headers, so we don't forward `imageColor` here. Leaf `Button`s below
     // tint via `.tint`, which does take effect.
     return (
-      <Menu key={key} label={title} systemImage={systemImage}>
+      <Menu key={key} label={label ?? title} systemImage={systemImage}>
         {children}
       </Menu>
     );
@@ -80,8 +80,7 @@ function renderAction(
     return (
       <Toggle
         key={key}
-        label={title}
-        systemImage={systemImage}
+        {...labelProps}
         isOn={state === 'on'}
         onIsOnChange={fire}
         modifiers={modifiers.length > 0 ? modifiers : undefined}
@@ -101,8 +100,7 @@ function renderAction(
   return (
     <Button
       key={key}
-      label={title}
-      systemImage={systemImage}
+      {...labelProps}
       role={attributes?.destructive ? 'destructive' : undefined}
       modifiers={modifiers.length > 0 ? modifiers : undefined}
       onPress={fire}
