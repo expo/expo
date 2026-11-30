@@ -944,6 +944,35 @@ test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED store
   );
 });
 
+test('getStateForDeclaredRoutes applies the params of a redirect to an existing tab', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 1,
+    routeNames: ['profile', 'private'],
+    routes: [
+      { key: 'profile-test', name: 'profile', params: { id: 'old' } },
+      { key: 'private-test', name: 'private' },
+    ],
+    history: [
+      { type: 'route', key: 'profile-test' },
+      { type: 'route', key: 'private-test' },
+    ],
+  };
+
+  const result = router.getStateForDeclaredRoutes(state, ['profile'], {
+    name: 'profile',
+    params: { id: 'new' },
+    redirect: true,
+  });
+
+  expect(result.index).toBe(0);
+  expect(result.routes).toEqual([{ key: 'profile-test', name: 'profile', params: { id: 'new' } }]);
+});
+
 test('falls back to the first surviving route in state order', () => {
   const router = TabRouter({});
   const options: RouterConfigOptions = {

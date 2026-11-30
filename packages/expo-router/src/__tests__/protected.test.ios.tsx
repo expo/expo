@@ -216,7 +216,7 @@ it('settles a queued push and prunes guarded history when a guard flips in the J
   expect(router.canGoBack()).toBe(false);
 });
 
-it('redirects a focused guarded route to the anchor and prunes guarded history in one flip', async () => {
+it('removes a focused guarded route and its guarded history in one flip', async () => {
   let setGuard: Dispatch<SetStateAction<boolean>>;
 
   await renderRouter(
@@ -261,10 +261,9 @@ it('redirects a focused guarded route to the anchor and prunes guarded history i
   expect(screen.getByTestId('home')).toBeVisible();
   expect(screen).toHavePathname('/home');
   expect(screen.getByTestId('is-navigating')).toHaveTextContent('false');
-  // The redirect replaces `secret` with `home`; the cleanup removes `vault` from history.
   expect(
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
-  ).toStrictEqual(['home', 'home']);
+  ).toStrictEqual(['home']);
 });
 
 it('redirects a guarded route to the anchor default during the initial load', async () => {
@@ -1095,7 +1094,7 @@ describe('all routes guarded', () => {
     consoleWarnSpy.mockRestore();
   });
 
-  it('renders nothing without crashing when every route is guarded from the start', async () => {
+  it('does not render the navigator when every route is guarded from the start', async () => {
     await renderRouter({
       _layout: function Layout() {
         return (
@@ -1118,14 +1117,12 @@ describe('all routes guarded', () => {
     expect(screen.queryByTestId('index')).toBeNull();
     expect(screen.queryByTestId('second')).toBeNull();
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'All routes in this navigator are protected. Ensure at least one route is accessible.'
+      'Every route of the navigator in "app/_layout" is protected, so the navigator renders nothing. Make at least one route accessible, or protect the layout in its parent layout.'
     );
-    // The navigator itself stays mounted (previously it rendered null when all
-    // its routes were guarded).
-    expect(JSON.stringify(screen.toJSON())).toContain('RNSScreenStack');
+    expect(JSON.stringify(screen.toJSON())).not.toContain('RNSScreenStack');
   });
 
-  it('keeps navigation state when all guards flip false and back to true', async () => {
+  it('starts the navigator fresh at its first route when all guards flip false and back to true', async () => {
     let setGuard: Dispatch<SetStateAction<boolean>>;
 
     await renderRouter({
@@ -1149,10 +1146,6 @@ describe('all routes guarded', () => {
     expect(screen.getByTestId('second')).toBeVisible();
     expect(screen).toHavePathname('/second');
 
-    const stateBefore = navigationRef.getRootState().routes[0]!.state!;
-    const focusedKeyBefore = stateBefore.routes[stateBefore.index!]!.key;
-
-    // Guard everything: content hides but the navigator must stay mounted.
     await act(() => {
       setGuard(false);
     });
@@ -1160,18 +1153,16 @@ describe('all routes guarded', () => {
     expect(screen.queryByTestId('index')).toBeNull();
     expect(screen.queryByTestId('second')).toBeNull();
 
-    // Restore access: the same navigation state is still there, not reinitialized.
     await act(() => {
       setGuard(true);
     });
 
-    expect(screen.getByTestId('second')).toBeVisible();
-    expect(screen).toHavePathname('/second');
-    const stateAfter = navigationRef.getRootState().routes[0]!.state!;
-    expect(stateAfter.routes[stateAfter.index!]!.key).toBe(focusedKeyBefore);
-    // Non-focused guarded history entries are pruned while the guard is down,
-    // so only the focused route survives the flip.
-    expect(stateAfter.routes).toHaveLength(1);
+    // The navigator unmounted while every route was blocked, so its state was reset.
+    expect(screen.getByTestId('index')).toBeVisible();
+    expect(screen).toHavePathname('/');
+    expect(
+      navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+    ).toStrictEqual(['index']);
   });
 
   it('redirects to the parent anchor when all nested guards flip false', async () => {
@@ -1235,7 +1226,7 @@ describe('all routes guarded', () => {
     expect(screen.queryByTestId('nested-index')).toBeNull();
     expect(screen).toHavePathname('/nested');
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'All routes in this navigator are protected. Ensure at least one route is accessible.'
+      'Every route of the navigator in "app/nested/_layout" is protected, so the navigator renders nothing. Make at least one route accessible, or protect the layout in its parent layout.'
     );
   });
 

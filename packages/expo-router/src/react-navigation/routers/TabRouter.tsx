@@ -15,6 +15,7 @@ import {
   type NavigationState,
   type ParamListBase,
   type Route,
+  type RouteReplacement,
   RouterActionHandling,
   type RouterBrowserHistoryAction,
 } from './types';
@@ -382,7 +383,8 @@ function tabRouterExtension({
   // Render and `ROUTE_NAMES_CHANGED` both use this, so the shown state and the stored state agree.
   const getStateForDeclaredRoutes = (
     inputState: TabNavigationState<ParamListBase>,
-    routeNames: string[]
+    routeNames: string[],
+    replacement?: RouteReplacement
   ): TabNavigationState<ParamListBase> => {
     const declaredRouteNames = new Set(routeNames);
     // A navigator without routes still needs its fallback route.
@@ -396,20 +398,35 @@ function tabRouterExtension({
       );
     }
     const state = ensureStateHistory(inputState, backBehavior, initialRouteName);
-    const routes = addFallbackRouteIfEmpty(
-      state.routes.filter((route) => routeNames.includes(route.name)),
-      routeNames,
-      initialRouteName,
-      nextKey
-    );
+    const survivingRoutes = state.routes.filter((route) => routeNames.includes(route.name));
+    const focusedKey = state.routes[state.index]?.key;
+    const focusedRouteRemoved = !survivingRoutes.some((route) => route.key === focusedKey);
+    const replacementTab =
+      focusedRouteRemoved && replacement && routeNames.includes(replacement.name)
+        ? addRouteIfMissing(survivingRoutes, replacement.name, () => ({
+            key: nextKey(replacement.name),
+            name: replacement.name,
+            params: replacement.params,
+          }))
+        : undefined;
+    // A redirect to an existing tab gives that tab the params of the redirect.
+    const redirectParams = replacement?.redirect ? replacement.params : undefined;
+    const replacementRoutes =
+      replacementTab && redirectParams
+        ? replacementTab.routes.map((route, index) =>
+            index === replacementTab.index ? { ...route, params: redirectParams } : route
+          )
+        : replacementTab?.routes;
+    const routes =
+      replacementRoutes ??
+      addFallbackRouteIfEmpty(survivingRoutes, routeNames, initialRouteName, nextKey);
 
     if (routes.length === 0) {
       return { ...state, routeNames, routes, index: -1, history: [] };
     }
 
-    const focusedKey = state.routes[state.index]?.key;
     const focusedIndex = routes.findIndex((route) => route.key === focusedKey);
-    const index = Math.max(focusedIndex, 0);
+    const index = replacementTab?.index ?? Math.max(focusedIndex, 0);
     const routeKeys = routes.map((route) => route.key);
     let history = state.history.filter(
       (item) => item.type !== 'route' || routeKeys.includes(item.key)
@@ -505,7 +522,7 @@ function tabRouterExtension({
             };
           }
 
-          const result = getStateForDeclaredRoutes(state, routeNames);
+          const result = getStateForDeclaredRoutes(state, routeNames, action.payload.replacement);
           return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 

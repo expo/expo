@@ -13,6 +13,7 @@ import {
   type NavigationState,
   type ParamListBase,
   type Route,
+  type RouteReplacement,
   RouterActionHandling,
   type RouterBrowserHistoryAction,
   type NavigationAction,
@@ -256,7 +257,8 @@ function stackRouterExtension({
   // Render and `ROUTE_NAMES_CHANGED` both use this, so the shown state and the stored state agree.
   const getStateForDeclaredRoutes = (
     state: StackNavigationState<ParamListBase>,
-    routeNames: string[]
+    routeNames: string[],
+    replacement?: RouteReplacement
   ): StackNavigationState<ParamListBase> => {
     const declaredRouteNames = new Set(routeNames);
     // A navigator without routes still needs its fallback route.
@@ -270,7 +272,18 @@ function stackRouterExtension({
       routeNames.includes(route.name)
     );
 
-    if (routes.length === 0 && routeNames.length > 0) {
+    const focusedRouteRemoved = !routeNames.includes(activeRoutes[state.index]?.name ?? '');
+    if (
+      replacement &&
+      routeNames.includes(replacement.name) &&
+      (routes.length === 0 || (replacement.redirect && focusedRouteRemoved))
+    ) {
+      routes.push({
+        key: nextKey(replacement.name),
+        name: replacement.name,
+        params: replacement.params,
+      });
+    } else if (routes.length === 0 && routeNames.length > 0) {
       const fallbackName =
         initialRouteName !== undefined && routeNames.includes(initialRouteName)
           ? initialRouteName
@@ -324,7 +337,7 @@ function stackRouterExtension({
             return { state, affectedRouteKey: activeRoutes[state.index]?.key };
           }
 
-          const result = getStateForDeclaredRoutes(state, routeNames);
+          const result = getStateForDeclaredRoutes(state, routeNames, action.payload.replacement);
           return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 
