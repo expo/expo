@@ -526,7 +526,7 @@ function resolveSpmDependencyFramework(depName, owner) {
     throw pluginError({
       what: `${owner.podName} links the Swift package ${depName}, but no ${depName}.xcframework was found. Searched: ${bases.join(', ')}.`,
       why: `The precompiled ${owner.podName} loads ${depName}.framework at launch, so the app would build and then crash with dyld "Library not loaded: @rpath/${depName}.framework/${depName}".`,
-      how: `Reinstall your JavaScript dependencies so the package that provides ${owner.podName} ships its prebuilds/spm-deps/${depName} folder, or build ${owner.podName} from source with ${BUILD_FROM_SOURCE_OPTION}. ${rerunSpmUpdate()}`,
+      how: `Reinstall your JavaScript dependencies so ${owner.packageName} ships its prebuilds/spm-deps/${depName} folder; in the Expo repository, build it for both flavors with the Expo prebuild pipeline (\`et prebuild ${owner.packageName}\`); or build ${owner.podName} from source with ${BUILD_FROM_SOURCE_OPTION}. ${rerunSpmUpdate()}`,
     });
   }
   for (const flavor of FLAVORS) {

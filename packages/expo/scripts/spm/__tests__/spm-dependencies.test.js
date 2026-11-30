@@ -86,6 +86,7 @@ function dependencyFile(baseDir, depName, flavor) {
 
 const consumer = (podName, moduleRoot, spmDependencies) => ({
   podName,
+  packageName: `${podName}-package`,
   moduleRoot,
   spmDependencies,
 });
@@ -160,6 +161,8 @@ describe('shared SwiftPM dependency frameworks', () => {
     expect(resolveLibavif).toThrow(/ExpoImage links the Swift package libavif/);
     expect(resolveLibavif).toThrow(overrideBase('libavif'));
     expect(resolveLibavif).toThrow(bundledBase(IMAGE_ROOT, 'libavif'));
+    expect(resolveLibavif).toThrow(/ExpoImage-package ships its prebuilds\/spm-deps\/libavif/);
+    expect(resolveLibavif).toThrow('et prebuild ExpoImage-package');
     expect(resolveLibavif).toThrow(/buildFromSource/);
   });
 

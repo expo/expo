@@ -869,8 +869,9 @@ function linkPasses(
   // RN takes them in the same flat array. They join before the interface tree is
   // built, so source modules compile against their headers too.
   const dependencyFrameworks = resolveSpmDependencyFrameworks(
-    precompiled.map(({ identity: { podName, moduleRoot, spmPackages } }) => ({
+    precompiled.map(({ identity: { podName, packageName, moduleRoot, spmPackages } }) => ({
       podName,
+      packageName,
       moduleRoot,
       spmDependencies: spmPackages.map((pkg) => pkg.productName),
     }))
