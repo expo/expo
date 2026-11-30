@@ -18,13 +18,7 @@ export async function startActivity(
   return { resultCode: -1 };
 }
 
-export async function startChooser(
-  activityAction: string,
-  params: object,
-  excludedComponents: object[]
-): Promise<IntentLauncherResult> {
-  return { resultCode: -1 };
-}
+export const startChooser = startActivity;
 
 export function openApplication(packageName: string): void {}
 
