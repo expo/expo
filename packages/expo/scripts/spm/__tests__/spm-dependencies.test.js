@@ -156,8 +156,11 @@ describe('shared SwiftPM dependency frameworks', () => {
     ).toEqual([]);
   });
 
-  it('declares nothing for a dependency with no artifact under any base', () => {
-    expect(resolveLibavif()).toEqual([]);
+  it('fails for a dependency with no artifact under any base, naming the module that links it', () => {
+    expect(resolveLibavif).toThrow(/ExpoImage links the Swift package libavif/);
+    expect(resolveLibavif).toThrow(overrideBase('libavif'));
+    expect(resolveLibavif).toThrow(bundledBase(IMAGE_ROOT, 'libavif'));
+    expect(resolveLibavif).toThrow(/buildFromSource/);
   });
 
   it('prefers the path override to the monorepo build tree', () => {
@@ -308,12 +311,15 @@ describe('shared SwiftPM dependency frameworks', () => {
     dependencyXcframework(bundledBase(lower, 'ZXingObjC'), 'ZXingObjC', 'debug');
     dependencyXcframework(bundledBase(lower, 'ZXingObjC'), 'ZXingObjC', 'release');
 
-    expect(
+    const resolve = () =>
       resolveSpmDependencyFrameworks([
         consumer('aPod', lower, ['ZXingObjC']),
         consumer('BPod', '/virtual/upper', ['ZXingObjC']),
-      ])
-    ).toEqual([]);
+      ]);
+
+    expect(resolve).toThrow(/BPod links the Swift package ZXingObjC/);
+    expect(resolve).toThrow(bundledBase('/virtual/upper', 'ZXingObjC'));
+    expect(resolve).not.toThrow(lower);
   });
 });
 
