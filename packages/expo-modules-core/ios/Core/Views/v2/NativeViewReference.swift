@@ -26,10 +26,10 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
       throw NativeViewReferenceMissingException((function: functionName, view: View._jsName))
     }
     let tag = this.getObject(in: runtime).getProperty(JavaScriptPropNameID.cached(runtime, "__nativeTag"))
-    guard tag.isNumber() else {
+    guard tag.isNumber(), let viewTag = Int(exactly: tag.getDouble()) else {
       throw NativeViewReferenceMissingException((function: functionName, view: View._jsName))
     }
-    self.tag = tag.getInt()
+    self.tag = viewTag
     self.functionName = functionName
     self.appContext = AppContext.from(runtime: runtime)
   }

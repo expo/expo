@@ -94,7 +94,7 @@ describe('createNativeViewComponent', () => {
     );
     const ref = createRef<any>();
     const ariaRef = createRef<any>();
-    await render(
+    const { unmount } = await render(
       <>
         <PlayerView ref={ref} title="Player" />
         <PlayerView ref={ariaRef} aria-hidden />
@@ -107,6 +107,30 @@ describe('createNativeViewComponent', () => {
     expect(ref.current.props.title).toBe('Player');
     expect(Object.getPrototypeOf(ariaRef.current)).toBe(Object.getPrototypeOf(ref.current));
     expect(ariaRef.current.props.accessibilityElementsHidden).toBe(true);
+
+    await unmount();
+    expect(ref.current).toBeNull();
+    expect(ariaRef.current).toBeNull();
+  });
+
+  it(`moves the host instance with the view functions to a new ref object`, async () => {
+    const functions = { play() {} };
+    const PlayerView = createNativeViewComponent(
+      'ViewManagerAdapter_ExpoTestCards_NewRefView',
+      'NewRefView',
+      {},
+      {},
+      functions
+    );
+    const firstRef = createRef<any>();
+    const secondRef = createRef<any>();
+    const { rerender } = await render(<PlayerView ref={firstRef} />);
+    const instance = firstRef.current;
+
+    await rerender(<PlayerView ref={secondRef} />);
+    expect(firstRef.current).toBeNull();
+    expect(secondRef.current).toBe(instance);
+    expect(secondRef.current.play).toBe(functions.play);
   });
 
   it(`passes the host instance with the view functions to a callback ref`, async () => {

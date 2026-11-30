@@ -563,7 +563,7 @@ struct ViewFunctionTests {
     appContext.moduleRegistry.register(moduleType: FunctionsCardsModule.self, name: nil)
     appContext.moduleRegistry.register(moduleType: NativeCardsModule.self, name: nil)
     await MainActor.run {
-      appContext.setHostWrapper(TestHostWrapper(views: [7: FunctionsCardView(frame: .zero)]))
+      appContext.setHostWrapper(TestHostWrapper(views: [7: FunctionsCardView(frame: .zero), 9: UIView(frame: .zero)]))
     }
     let runtime = try appContext.runtime
     try await runtime.execute {
@@ -623,7 +623,38 @@ struct ViewFunctionTests {
     let message = try await evalString(
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip(true).catch((error) => error.message)"
     )
-    #expect(message.contains("Cannot call the function 'flip' of the native view 'FunctionsCardView', because it isn't called on a mounted view"))
+    #expect(
+      message.contains(
+        "Cannot call the function 'flip' of the native view 'FunctionsCardView', because it isn't called on a mounted view"
+      )
+    )
+  }
+
+  @Test
+  func `rejects a tag that isn't an integer`() async throws {
+    let messages = try await evalString(
+      """
+      expo.modules.FunctionsCards.FunctionsCardView,
+        Promise.all(
+          [NaN, Infinity, 1e30, 7.5].map((tag) =>
+            members.flip.call({ __nativeTag: tag }, true).catch((error) => error.message)
+          )
+        ).then((messages) => messages.join('|'))
+      """
+    )
+    let parts = messages.split(separator: "|")
+    #expect(parts.count == 4)
+    for message in parts {
+      #expect(message.contains("isn't called on a mounted view"))
+    }
+  }
+
+  @Test
+  func `rejects a tag of a view of another type`() async throws {
+    let message = try await evalString(
+      "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 9 }, true).catch((error) => error.message)"
+    )
+    #expect(message.contains("because no mounted view of this type has the tag 9"))
   }
 
   @Test
