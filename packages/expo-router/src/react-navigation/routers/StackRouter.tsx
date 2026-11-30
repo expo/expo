@@ -272,7 +272,12 @@ function stackRouterExtension({
       routeNames.includes(route.name)
     );
 
-    if (routes.length === 0 && replacement && routeNames.includes(replacement.name)) {
+    const focusedRouteRemoved = !routeNames.includes(activeRoutes[state.index]?.name ?? '');
+    if (
+      replacement &&
+      routeNames.includes(replacement.name) &&
+      (routes.length === 0 || (replacement.redirect && focusedRouteRemoved))
+    ) {
       routes.push({
         key: nextKey(replacement.name),
         name: replacement.name,

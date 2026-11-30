@@ -12,13 +12,18 @@ import { useContextKey, useRouteNode } from '../Route';
 import { resolveHref } from '../link/href';
 import { isNativeTabTrigger, convertTabPropsToOptions } from '../native-tabs/NativeTabTrigger';
 import type { EventMapBase, NavigationState } from '../react-navigation/native';
-import type { Href, PickPartial } from '../types';
+import type { PickPartial } from '../types';
 import type { ScreenProps } from '../useScreens';
 import { useSortedScreens } from '../useScreens';
 import { shouldLinkExternally } from '../utils/url';
-import { isProtectedReactElement, Protected } from '../views/Protected';
+import { isProtectedReactElement, Protected, type ProtectedProps } from '../views/Protected';
 import { isScreen, Screen } from '../views/Screen';
-import { GuardContextProvider, normalizeRouteName, type GuardedRedirects } from './GuardContext';
+import {
+  GuardContextProvider,
+  isProtectedRedirectRoute,
+  normalizeRouteName,
+  type GuardedRedirects,
+} from './GuardContext';
 
 export function useFilterScreenChildren<
   TOptions extends object = Record<string, any>,
@@ -41,7 +46,11 @@ export function useFilterScreenChildren<
     const screens: (ScreenProps<TOptions, TState, TEventMap> & { name: string })[] = [];
     const guardedRedirects: GuardedRedirects = new Map();
 
-    function flattenChild(child: ReactNode, exclude = false, redirectTo?: Href) {
+    function flattenChild(
+      child: ReactNode,
+      exclude = false,
+      redirectTo?: ProtectedProps['redirectTo']
+    ) {
       if (isScreen(child, contextKey)) {
         screens.push(child.props as ScreenProps<TOptions, TState, TEventMap> & { name: string });
         if (exclude) {
@@ -66,6 +75,7 @@ export function useFilterScreenChildren<
         const protectedRedirectTo = child.props.redirectTo;
         if (
           protectedRedirectTo !== undefined &&
+          !isProtectedRedirectRoute(protectedRedirectTo) &&
           shouldLinkExternally(resolveHref(protectedRedirectTo))
         ) {
           throw new Error(

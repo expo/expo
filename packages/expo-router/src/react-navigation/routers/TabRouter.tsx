@@ -409,8 +409,16 @@ function tabRouterExtension({
             params: replacement.params,
           }))
         : undefined;
+    // A redirect to an existing tab gives that tab the params of the redirect.
+    const redirectParams = replacement?.redirect ? replacement.params : undefined;
+    const replacementRoutes =
+      replacementTab && redirectParams
+        ? replacementTab.routes.map((route, index) =>
+            index === replacementTab.index ? { ...route, params: redirectParams } : route
+          )
+        : replacementTab?.routes;
     const routes =
-      replacementTab?.routes ??
+      replacementRoutes ??
       addFallbackRouteIfEmpty(survivingRoutes, routeNames, initialRouteName, nextKey);
 
     if (routes.length === 0) {

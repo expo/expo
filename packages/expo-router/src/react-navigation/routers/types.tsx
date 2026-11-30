@@ -153,7 +153,13 @@ export type RouterConfigOptions = {
 };
 
 /** The route that takes the place of a removed focused route. */
-export type RouteReplacement = { name: string; params?: object };
+export type RouteReplacement = {
+  name: string;
+  params?: object;
+  // A redirect goes on top of the remaining routes of a stack. Without it, a stack focuses the
+  // route below the removed route.
+  redirect?: boolean;
+};
 
 /**
  * Type of the router. Should match the `type` property in state.

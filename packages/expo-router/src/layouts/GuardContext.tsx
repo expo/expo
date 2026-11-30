@@ -17,11 +17,12 @@ import {
 import type { RouteReplacement } from '../react-navigation/routers';
 import { getValidInitialRoute } from '../routeNode';
 import type { Href } from '../types';
+import type { ProtectedProps, ProtectedRedirectRoute } from '../views/Protected';
 import { BlockedRoutesContext, type BlockedRoutes } from './BlockedRoutesContext';
 
-// A guarded route without `redirectTo` maps to `undefined`. It is blocked: the navigator does not
-// declare it.
-export type GuardedRedirects = Map<string, Href | undefined>;
+// The `redirectTo` of the outermost failing guard of each guarded route. A route without
+// `redirectTo`, or with a route name of the navigator, is blocked: the navigator does not declare it.
+export type GuardedRedirects = Map<string, ProtectedProps['redirectTo']>;
 // The route that replaces a blocked route.
 export type GuardFallback = {
   name: string;
@@ -90,7 +91,7 @@ function computeGuardState(
   return {
     fallbacks,
     navigatorFallback,
-    resolvedGuards: resolveGuardRedirects(guardedRedirects),
+    resolvedGuards: resolveGuardRedirects(node, guardedRedirects),
     blockedRoutes: getBlockedRoutes(node, guardedRedirects, navigatorFallback),
   };
 }
@@ -100,9 +101,9 @@ function getBlockedRoutes(
   guardedRedirects: GuardedRedirects,
   navigatorFallback: GuardFallback | undefined
 ): BlockedRoutes | undefined {
-  const blockedNames = Array.from(guardedRedirects)
-    .filter(([, redirectTo]) => redirectTo === undefined)
-    .map(([name]) => normalizeRouteName(name));
+  const blockedNames = Array.from(guardedRedirects.keys()).filter((name) =>
+    isRouteBlocked(name, guardedRedirects, node)
+  );
   if (!blockedNames.length) {
     return undefined;
   }
@@ -112,10 +113,83 @@ function getBlockedRoutes(
   };
   const replacements = new Map<string, RouteReplacement | undefined>();
   for (const name of blockedNames) {
-    replacements.set(name, fallback);
-    replacements.set(`${name}/index`, fallback);
+    const replacement = resolveReplacement(name, node, guardedRedirects, fallback);
+    const normalizedName = normalizeRouteName(name);
+    replacements.set(normalizedName, replacement);
+    replacements.set(`${normalizedName}/index`, replacement);
   }
   return { contextKey: node.contextKey, replacements };
+}
+
+// Follows `redirectTo` route names until it reaches a route that is not blocked.
+function resolveReplacement(
+  blockedName: string,
+  node: RouteNode,
+  guardedRedirects: GuardedRedirects,
+  fallback: RouteReplacement | undefined
+): RouteReplacement | undefined {
+  const visited = [normalizeRouteName(blockedName)];
+  let target = getRedirectRoute(getGuardRedirect(blockedName, guardedRedirects), node);
+  while (target) {
+    const targetName = normalizeRouteName(target.name);
+    if (visited.includes(targetName)) {
+      throw new Error(
+        `The \`redirectTo\` route names of the \`Protected\` components in "app${getContextKey(node.contextKey)}/_layout" form a loop: ${[...visited, targetName].join(' -> ')}. ` +
+          'Change one `redirectTo` to a route that is not protected.'
+      );
+    }
+    if (!isRouteBlocked(target.name, guardedRedirects, node)) {
+      return { ...target, redirect: true };
+    }
+    visited.push(targetName);
+    target = getRedirectRoute(getGuardRedirect(target.name, guardedRedirects), node);
+  }
+  return fallback;
+}
+
+function getGuardRedirect(routeName: string, guardedRedirects: GuardedRedirects) {
+  return guardedRedirects.get(routeName) ?? guardedRedirects.get(normalizeRouteName(routeName));
+}
+
+export function isProtectedRedirectRoute(
+  redirectTo: NonNullable<ProtectedProps['redirectTo']>
+): redirectTo is ProtectedRedirectRoute {
+  return typeof redirectTo === 'object' && 'name' in redirectTo;
+}
+
+// The route of the navigator that `redirectTo` names. A string that is not a route name of the
+// navigator is an href.
+function getRedirectRoute(
+  redirectTo: ProtectedProps['redirectTo'],
+  node: RouteNode
+): RouteReplacement | undefined {
+  if (redirectTo === undefined) {
+    return undefined;
+  }
+  const name = isProtectedRedirectRoute(redirectTo)
+    ? redirectTo.name
+    : typeof redirectTo === 'string'
+      ? redirectTo
+      : undefined;
+  // An href object is a link, never a route name.
+  if (name === undefined) {
+    return undefined;
+  }
+  const route = node.children.find(
+    (child) => child.route === name || child.route === `${name}/index`
+  );
+  if (isProtectedRedirectRoute(redirectTo) && !route) {
+    throw new Error(
+      `The \`redirectTo\` of a \`Protected\` component in "app${getContextKey(node.contextKey)}/_layout" names the route "${redirectTo.name}", but the navigator has no route with this name. ` +
+        'Use the name of a route in the same layout, such as "index" or "profile/[id]".'
+    );
+  }
+  return (
+    route && {
+      name: route.route,
+      params: isProtectedRedirectRoute(redirectTo) ? redirectTo.params : undefined,
+    }
+  );
 }
 
 // Every route of the navigator is blocked, so the navigator does not render. Its stored state is
@@ -243,16 +317,28 @@ export function isRouteGuarded(routeName: string, guards: ReadonlyMap<string, un
   return guards.has(routeName) || guards.has(normalizeRouteName(routeName));
 }
 
-export function isRouteBlocked(routeName: string, guards: GuardedRedirects): boolean {
+export function isRouteBlocked(
+  routeName: string,
+  guards: GuardedRedirects,
+  node: RouteNode | null
+): boolean {
   const name = guards.has(routeName) ? routeName : normalizeRouteName(routeName);
-  return guards.has(name) && guards.get(name) === undefined;
+  if (!guards.has(name)) {
+    return false;
+  }
+  const redirectTo = guards.get(name);
+  return redirectTo === undefined || (node !== null && !!getRedirectRoute(redirectTo, node));
 }
 
-function resolveGuardRedirects(guardedRedirects: GuardedRedirects): ResolvedGuards {
+function resolveGuardRedirects(
+  node: RouteNode,
+  guardedRedirects: GuardedRedirects
+): ResolvedGuards {
   const resolvedGuards: ResolvedGuards = new Map();
   for (const [name, redirectTo] of guardedRedirects) {
-    if (redirectTo !== undefined) {
-      resolvedGuards.set(name, { type: 'redirect', href: redirectTo });
+    if (redirectTo !== undefined && !isRouteBlocked(name, guardedRedirects, node)) {
+      // A blocked route is not an href, so only an href reaches this point.
+      resolvedGuards.set(name, { type: 'redirect', href: redirectTo as Href });
     }
   }
   return resolvedGuards;

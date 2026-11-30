@@ -198,7 +198,7 @@ export function useSortedScreens<
     () =>
       sorted
         // A blocked route is not declared, so the navigator removes it in the same render.
-        .filter((value) => !isRouteBlocked(value.route.route, guardedRedirects))
+        .filter((value) => !isRouteBlocked(value.route.route, guardedRedirects, node))
         .map((value) =>
           routeToScreen(
             value.route,
@@ -207,7 +207,7 @@ export function useSortedScreens<
             value.routeSource
           )
         ),
-    [sorted, guardedRedirects]
+    [sorted, guardedRedirects, node]
   );
 }
 
