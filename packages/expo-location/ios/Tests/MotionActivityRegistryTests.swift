@@ -118,7 +118,7 @@ final class MotionActivityRegistryTests {
     let consumer = MotionActivityTaskConsumer()
     let task = FakeTask(consumer: consumer)
 
-    consumer.didRegisterTask(task)
+    (consumer as any EXTaskConsumerInterface).didRegisterTask(task)
 
     #expect(task.invocations.count == 1)
     #expect(task.invocations.first?.error is Exceptions.MotionActivityCompanionMissing)
@@ -131,7 +131,7 @@ final class MotionActivityRegistryTests {
     let consumer = MotionActivityTaskConsumer()
     let task = FakeTask(consumer: consumer)
 
-    consumer.didRegisterTask(task)
+    (consumer as any EXTaskConsumerInterface).didRegisterTask(task)
     let watch = try #require(provider.watches.first)
     watch.onActivity(["timestamp": 1])
     consumer.didUnregister()
