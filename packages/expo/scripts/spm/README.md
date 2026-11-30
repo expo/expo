@@ -204,12 +204,10 @@ these three rules, in this order:
    `EXDevClientNetworkInspector` only, with no compiler define. This is not
    available on `main` yet (see Known gaps).
 3. **Only a module built from source can honor the switch.** Use a generated
-   settings package. The plugin cannot generate settings packages yet. A Swift
-   reader imports Swift constants. C cannot read a Swift constant, so a C or
-   C++ reader gets macros that are generated from the same constants: a
-   constant with a `macro` field, in a `<name>C` target. The settings-package
-   generator, which is not on `main` yet, defines the exact shape. A settings
-   package holds no binary targets.
+   settings package (see Settings packages). A Swift reader imports Swift
+   constants. C cannot read a Swift constant, so a C or C++ reader gets macros
+   that are generated from the same constants: a constant with a `macro` field,
+   in a `<name>C` target. A settings package holds no binary targets.
 
 Every `autolinkWhen` switch and every rule 3 switch has a key in
 `ios/Podfile.properties.json`. Read the key through `readPodfileProperties` in
@@ -262,8 +260,9 @@ the part at runtime in one of these ways:
 The plugin does not follow the rules everywhere yet. This list is not complete:
 
 - These podspec switches set compiler flags and have no SwiftPM carrier:
-  `updatesNativeDebug`, `updatesCustomInit`, `updatesCopyEmbeddedAssets`,
-  `expo.sqlite.enableFTS`, and `expo.sqlite.customBuildFlags`.
+  `expo.sqlite.enableFTS` and `expo.sqlite.customBuildFlags`.
+- `updatesNativeDebug`, `updatesCustomInit`, and `updatesCopyEmbeddedAssets`
+  reach `ExpoUpdatesSettings`, but expo-updates does not read that package yet.
 - These rule 1 switches have no SwiftPM carrier: `expo.sqlite.useSQLCipher`,
   `expo.sqlite.withSQLiteVecExtension`, and
   `expo.updates.useThirdPartySQLitePod`.
@@ -287,6 +286,47 @@ The plugin does not follow the rules everywhere yet. This list is not complete:
 - A patched copy of a third-party package (see Patched third-party packages)
   makes SwiftPM print `Conflicting identity for <package>`. SwiftPM says that
   this warning will become an error in a future version.
+
+## Settings packages
+
+A podspec can pass settings to its module as compiler flags, from environment
+variables or `Podfile.properties.json`. A checked-in `Package.swift` cannot take
+flags from the app. Instead it depends on a settings package by path, such as
+`../ExpoUpdatesSettings`, and its sources read `public let` constants from that
+module. The plugin generates the package in `direct/`, next to the headers
+packages, and writes a file only when its contents change. A constant that the
+podspec sets only for Debug builds is declared inside `#if DEBUG`. In Release, a
+Bool constant is `false` and a String constant is not declared.
+
+`ExpoUpdatesSettings` holds the flags `EXUpdates.podspec` sets:
+
+- `nativeDebug`, Debug only: `EX_UPDATES_NATIVE_DEBUG=1`, or the
+  `updatesNativeDebug` property is `"true"`.
+- `customInit`: `EX_UPDATES_CUSTOM_INIT=1`, or `updatesCustomInit` is `"true"`.
+- `copyEmbeddedAssets`: `EX_UPDATES_COPY_EMBEDDED_ASSETS=1`, or
+  `updatesCopyEmbeddedAssets` is `"true"`.
+- `assertInvalidState`: `EX_UPDATES_ASSERT_INVALID_STATE` is `1` or `true`.
+- `usesDevClient`, Debug only: the dev client package is autolinked and
+  `nativeDebug` is off. The dev client package is `expo-dev-client`, or the one
+  the `expo.updates.devClientPackage` property names.
+
+The sync fails when a manifest depends on `ExpoUpdatesSettings` and
+`expo-updates` is not autolinked.
+
+## expo-updates build phase
+
+When `expo-updates` is autolinked, the plugin adds the app target build phase
+"Generate updates resources for expo-updates", as `EXUpdates.podspec` does.
+Before the app's sources compile, the phase finds the installed `expo-updates`
+and runs its `scripts/create-updates-resources-ios.sh` with
+`EX_UPDATES_ALLOW_NON_PODS=1`, because there is no Pods project. When
+`nativeDebug` is on, it also sets `FORCE_BUNDLING=1`, so a Debug build embeds
+the resources too. React Native writes the phase at `spm add` and `spm update`,
+so a change to that setting needs `spm update`.
+
+The script in `expo-updates` does not read `EX_UPDATES_ALLOW_NON_PODS` yet, so
+the phase has no effect until `expo-updates` adds that check, as
+`expo-constants` does in `get-app-config-ios.sh`.
 
 ## Unsupported modules
 

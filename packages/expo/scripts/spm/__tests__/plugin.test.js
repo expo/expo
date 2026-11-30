@@ -348,6 +348,40 @@ describe('the pure-Swift branch', () => {
   });
 });
 
+describe('the expo-updates script phase', () => {
+  captureConsole({ each: true });
+
+  afterEach(() => {
+    withPodfileProperties(makeTempDir('expo-spm-updates-phase-reset-'), null);
+    restoreModuleMocks();
+  });
+
+  /** Syncs ExpoModulesCore and the modules in `packages`, with `properties` in the Podfile properties. */
+  function updatesPhaseScript(packages, properties) {
+    const tmp = makeTempDir('expo-spm-updates-phase-');
+    const listed = [['expo-modules-core', 'ExpoModulesCore'], ...packages].map(
+      ([packageName, podName]) => [
+        packageName,
+        [[podName, pureSwiftModule(path.join(tmp, packageName), podName, spec())]],
+      ]
+    );
+    resolveExpoModules.mockReturnValue(modulesOf(listed));
+    withPodfileProperties(tmp, properties);
+    providerWrittenTo(path.join(tmp, 'out'));
+    const { scriptPhases } = runPlugin(tmp);
+    return scriptPhases.find((phase) => phase.id === 'expo-updates.resources')?.script ?? null;
+  }
+
+  it('forces bundling when the updatesNativeDebug Podfile property is on', () => {
+    expect(updatesPhaseScript([['expo-updates', 'EXUpdates']], null)).not.toContain(
+      'FORCE_BUNDLING=1'
+    );
+    expect(
+      updatesPhaseScript([['expo-updates', 'EXUpdates']], { updatesNativeDebug: 'true' })
+    ).toContain('export FORCE_BUNDLING=1');
+  });
+});
+
 describe('the module registry', () => {
   const logs = captureConsole({ each: true });
   let tmp;
@@ -1225,6 +1259,38 @@ describe('a module with a checked-in manifest', () => {
             },
           ],
         }),
+      })
+    );
+  });
+
+  it('is built from a manifest that depends only on the ExpoUpdatesSettings package', () => {
+    const result = sync({
+      precompiled: false,
+      manifest: JSON.stringify({
+        name: 'expo-haptics',
+        dependencies: [{ fileSystem: [{ identity: 'expoupdatessettings' }] }],
+        products: [
+          { name: 'ExpoHaptics', type: { library: ['automatic'] }, targets: ['ExpoHaptics'] },
+        ],
+        targets: [
+          {
+            name: 'ExpoHaptics',
+            type: 'regular',
+            path: 'ios',
+            dependencies: [{ product: ['ExpoUpdatesSettings', 'ExpoUpdatesSettings', null, null] }],
+          },
+        ],
+      }),
+    });
+    builtDirect(result);
+    expect(emitDirectPackage).toHaveBeenCalledWith(
+      expect.objectContaining({
+        settingsPackages: ['ExpoUpdatesSettings'],
+        settingsInputs: {
+          env: process.env,
+          podfileProperties: {},
+          autolinkedPackages: new Set(['expo-modules-core', 'expo-haptics']),
+        },
       })
     );
   });

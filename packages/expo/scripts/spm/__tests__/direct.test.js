@@ -18,6 +18,7 @@ const {
   emitDirectPackage,
   headersStandInsOf,
   rnLibraryPlaceholdersOf,
+  settingsPackagesOf,
 } = require('../direct');
 const { rerunSpmUpdate, thrownBy } = require('./helpers');
 
@@ -814,6 +815,89 @@ describe('emitDirectPackage', () => {
         `expo-haptics's Package.swift depends on RNWorkletsHeaders, but React Native linked no RNWorklets package at ${workletsLibLink}.`
       );
       expect(thrown.message).toContain('npx expo install react-native-worklets');
+      expect(thrown.message).toContain(rerunSpmUpdate);
+      expect(fs.existsSync(path.join(outDir, 'direct'))).toBe(false);
+    });
+  });
+
+  describe('with a settings package', () => {
+    const settingsProduct = {
+      product: ['ExpoUpdatesSettings', 'ExpoUpdatesSettings', null, null],
+    };
+    const settingsDir = () => path.join(outDir, 'direct', 'ExpoUpdatesSettings');
+    const settingsFile = (file) => fs.readFileSync(path.join(settingsDir(), file), 'utf8');
+    const settingsSource = () =>
+      settingsFile('Sources/ExpoUpdatesSettings/ExpoUpdatesSettings.swift');
+    const emitWithSettings = ({ autolinked = ['expo-updates'], env = {} } = {}) => {
+      const manifest = manifestDependingOn(settingsProduct);
+      return emitDirectPackage({
+        moduleRoot: path.join(root, 'expo-haptics'),
+        packageName: 'expo-haptics',
+        outDir,
+        headersXCFrameworks: {},
+        jsiHeadersPkgPath,
+        macrosPackageRoot,
+        settingsPackages: settingsPackagesOf(manifest),
+        settingsInputs: { env, podfileProperties: {}, autolinkedPackages: new Set(autolinked) },
+        manifest,
+      });
+    };
+
+    it('is found among the products a manifest depends on', () => {
+      expect(settingsPackagesOf(manifestDependingOn(settingsProduct))).toEqual([
+        'ExpoUpdatesSettings',
+      ]);
+      expect(
+        settingsPackagesOf(
+          manifestDependingOn({
+            product: ['ExpoModulesCoreHeaders', 'ExpoModulesCoreHeaders', null, null],
+          })
+        )
+      ).toEqual([]);
+    });
+
+    it('is written where the manifest finds it, at ../ExpoUpdatesSettings', () => {
+      emitWithSettings({ env: { EX_UPDATES_CUSTOM_INIT: '1' } });
+      expect(path.resolve(outDir, 'direct', 'expo-haptics', '../ExpoUpdatesSettings')).toBe(
+        settingsDir()
+      );
+      expect(settingsFile('Package.swift')).toContain(
+        '.library(name: "ExpoUpdatesSettings", targets: ["ExpoUpdatesSettings"]),'
+      );
+      expect(settingsSource()).toContain('public let customInit: Bool = true\n');
+      expect(settingsSource()).toContain('public let copyEmbeddedAssets: Bool = false\n');
+    });
+
+    it.each([
+      [['expo-updates', 'expo-dev-client'], 'true'],
+      [['expo-updates'], 'false'],
+    ])('with %j autolinked, sets usesDevClient to %s in Debug', (autolinked, value) => {
+      emitWithSettings({ autolinked });
+      expect(settingsSource()).toContain(
+        `#if DEBUG\npublic let usesDevClient: Bool = ${value}\n#else\npublic let usesDevClient: Bool = false\n#endif\n`
+      );
+    });
+
+    it('changes no file in it when emitted again with the same inputs', () => {
+      emitWithSettings();
+      const snapshot = () =>
+        fs
+          .readdirSync(settingsDir(), { recursive: true })
+          .sort()
+          .map((entry) => {
+            const stat = fs.lstatSync(path.join(settingsDir(), entry), { bigint: true });
+            return [entry, stat.ino, stat.mtimeNs];
+          });
+      const first = snapshot();
+      emitWithSettings();
+      expect(snapshot()).toEqual(first);
+    });
+
+    it('fails, writing no package, when expo-updates is not autolinked', () => {
+      const thrown = thrownBy(() => emitWithSettings({ autolinked: ['expo-dev-client'] }));
+      expect(thrown.message).toContain(
+        "expo-haptics's Package.swift depends on ExpoUpdatesSettings, but expo-updates is not autolinked."
+      );
       expect(thrown.message).toContain(rerunSpmUpdate);
       expect(fs.existsSync(path.join(outDir, 'direct'))).toBe(false);
     });
