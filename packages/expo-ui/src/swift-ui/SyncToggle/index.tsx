@@ -16,9 +16,9 @@ export interface SyncToggleProps extends CommonViewModifierProps {
    */
   label?: string;
   /**
-   * The name of the SF Symbol to display alongside the label.
+   * The name of the SF Symbol, or of a symbol or image in the app's asset catalog, to display alongside the label.
    */
-  systemImage?: SFSymbol;
+  systemImage?: SFSymbol | (string & {});
   /**
    * A worklet callback that runs synchronously on the UI thread when the toggle changes.
    * Must be marked with the `'worklet'` directive.
