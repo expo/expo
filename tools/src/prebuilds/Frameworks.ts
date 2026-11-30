@@ -1182,12 +1182,15 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
 
     const useSubdirectory = moduleName !== product.name;
     const headerSourcesByDestination = new Map<string, string>();
+    // macOS volumes are usually case-insensitive, so `Thing.h` and `thing.h` are one file.
+    const headerSourcesByCaseFoldedDestination = new Map<string, string>();
     for (const sourceHeaderFile of await collectHeadersRecursively(targetHeaderFilesPath)) {
       const headerFile =
         strippedModulePrefix && sourceHeaderFile.startsWith(strippedModulePrefix)
           ? sourceHeaderFile.slice(strippedModulePrefix.length)
           : sourceHeaderFile;
-      const collidingHeaderFile = headerSourcesByDestination.get(headerFile);
+      const caseFoldedHeaderFile = headerFile.toLowerCase();
+      const collidingHeaderFile = headerSourcesByCaseFoldedDestination.get(caseFoldedHeaderFile);
       if (collidingHeaderFile) {
         throw new Error(
           `Could not compose the Headers folder of ${product.name}: ` +
@@ -1198,6 +1201,7 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
             `the same path beside that folder collides. Rename or move one of them.`
         );
       }
+      headerSourcesByCaseFoldedDestination.set(caseFoldedHeaderFile, sourceHeaderFile);
       headerSourcesByDestination.set(headerFile, sourceHeaderFile);
     }
 
