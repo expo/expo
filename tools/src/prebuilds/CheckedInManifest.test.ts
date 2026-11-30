@@ -776,6 +776,22 @@ it('direct stand-ins: requires externalDependencies to list "expo-manifests/EXMa
   );
 });
 
+it('direct stand-ins: replaces EXStructuredHeadersHeaders with expo-structured-headers/EXStructuredHeaders', async () => {
+  const input = withHeadersStandIn('EXStructuredHeadersHeaders', [
+    'expo-structured-headers/EXStructuredHeaders',
+  ]);
+  assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [
+    'expo-structured-headers/EXStructuredHeaders',
+  ]);
+});
+
+it('direct stand-ins: requires externalDependencies to list "expo-structured-headers/EXStructuredHeaders"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('EXStructuredHeadersHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "expo-structured-headers\/EXStructuredHeaders", which the generated package/
+  );
+});
+
 for (const product of ['RNWorklets', 'RNScreens']) {
   it(`direct stand-ins: replaces ${product}Headers with ${product}`, async () => {
     const input = withHeadersStandIn(`${product}Headers`, [product]);
