@@ -72,16 +72,21 @@ export async function resolveLocalReactNativeArchitectureAsync(
   type: TestType,
   env: NodeJS.ProcessEnv = process.env,
   detectDeviceAbiAsync: () => Promise<string | null> = detectConnectedAndroidAbiAsync,
-  hostArch: string = process.arch
+  hostArch: string = process.arch,
+  buildOnly: boolean = false
 ): Promise<string | null> {
   if (env.CI || env.ORG_GRADLE_PROJECT_reactNativeArchitectures || type === 'spotless') {
     return null;
   }
+  const hostAbi = hostArch === 'arm64' ? 'arm64-v8a' : 'x86_64';
   if (type === 'instrumented') {
     const abi = await detectDeviceAbiAsync();
-    return abi && VALID_ANDROID_ABIS.has(abi) ? abi : null;
+    if (abi && VALID_ANDROID_ABIS.has(abi)) {
+      return abi;
+    }
+    return buildOnly ? hostAbi : null;
   }
-  return hostArch === 'arm64' ? 'arm64-v8a' : 'x86_64';
+  return hostAbi;
 }
 
 async function resolveBareExpoAndroidProjectsAsync(): Promise<Map<string, string[]>> {
@@ -230,6 +235,7 @@ export async function androidNativeUnitTests({
   since = 'main',
   dryRun = false,
   githubOutput = false,
+  buildOnly = false,
 }: {
   type: TestType;
   packages?: string;
@@ -237,6 +243,7 @@ export async function androidNativeUnitTests({
   since?: string;
   dryRun?: boolean;
   githubOutput?: boolean;
+  buildOnly?: boolean;
 }) {
   if (!type) {
     throw new Error(
@@ -245,6 +252,9 @@ export async function androidNativeUnitTests({
   }
   if (!testTypeSet.has(type)) {
     throw new Error(`Invalid type specified. type must be one of ${testTypes.join(',')}`);
+  }
+  if (buildOnly && type !== 'instrumented') {
+    throw new Error('--build-only is only supported with --type instrumented.');
   }
 
   const allPackages = await Packages.getListOfPackagesAsync();
@@ -352,34 +362,47 @@ export async function androidNativeUnitTests({
   }
 
   const gradleEnv: NodeJS.ProcessEnv = { ...process.env };
-  const localAbi = await resolveLocalReactNativeArchitectureAsync(type);
+  const localAbi = await resolveLocalReactNativeArchitectureAsync(
+    type,
+    process.env,
+    detectConnectedAndroidAbiAsync,
+    process.arch,
+    buildOnly
+  );
   if (localAbi) {
     gradleEnv.ORG_GRADLE_PROJECT_reactNativeArchitectures = localAbi;
     console.log(chalk.gray(`Using ORG_GRADLE_PROJECT_reactNativeArchitectures=${localAbi}`));
   }
 
   if (type === 'instrumented') {
-    const testCommand = 'connectedAndroidTest';
-    const uninstallTestCommand = 'uninstallDebugAndroidTest';
-    // A local emulator can still have test apps from an earlier run, so uninstall them before
-    // and after the tests. CI always starts a fresh emulator, where each uninstall is only an
-    // extra Gradle run.
-    const shouldUninstallTestApps = !process.env.CI;
-
-    if (shouldUninstallTestApps) {
-      await runGradlew(selection.gradleProjects, uninstallTestCommand, BARE_EXPO_DIR, gradleEnv);
-    }
-
-    // Build and test expo-modules-core in a separate invocation so `isExpoModulesCoreTests`
-    // in expo-modules-core/android/build.gradle does not duplicate fbjni.so in other modules.
     const coreProjects = selection.gradleProjects.filter((name) => name === 'expo-modules-core');
     const otherProjects = selection.gradleProjects.filter((name) => name !== 'expo-modules-core');
 
-    await runGradlew(coreProjects, testCommand, BARE_EXPO_DIR, gradleEnv);
-    await runGradlew(otherProjects, testCommand, BARE_EXPO_DIR, gradleEnv);
+    if (buildOnly) {
+      // Pre-build expo-modules-core first, then other modules so downstream APKs stay warm on
+      // disk for the emulator run (flipping only expo-modules-core at the end).
+      await runGradlew(coreProjects, 'assembleDebugAndroidTest', BARE_EXPO_DIR, gradleEnv);
+      await runGradlew(otherProjects, 'assembleDebugAndroidTest', BARE_EXPO_DIR, gradleEnv);
+    } else {
+      const testCommand = 'connectedAndroidTest';
+      const uninstallTestCommand = 'uninstallDebugAndroidTest';
+      // A local emulator can still have test apps from an earlier run, so uninstall them before
+      // and after the tests. CI always starts a fresh emulator, where each uninstall is only an
+      // extra Gradle run.
+      const shouldUninstallTestApps = !process.env.CI;
 
-    if (shouldUninstallTestApps) {
-      await runGradlew(selection.gradleProjects, uninstallTestCommand, BARE_EXPO_DIR, gradleEnv);
+      if (shouldUninstallTestApps) {
+        await runGradlew(selection.gradleProjects, uninstallTestCommand, BARE_EXPO_DIR, gradleEnv);
+      }
+
+      // Run other modules while their pre-built outputs are warm on disk, then expo-modules-core
+      // in a separate invocation so `isExpoModulesCoreTests` does not duplicate fbjni.so.
+      await runGradlew(otherProjects, testCommand, BARE_EXPO_DIR, gradleEnv);
+      await runGradlew(coreProjects, testCommand, BARE_EXPO_DIR, gradleEnv);
+
+      if (shouldUninstallTestApps) {
+        await runGradlew(selection.gradleProjects, uninstallTestCommand, BARE_EXPO_DIR, gradleEnv);
+      }
     }
   } else if (type === 'spotless') {
     const spotlessApplyCommand = 'spotlessApply';
@@ -471,6 +494,11 @@ export default (program: any) => {
       'main'
     )
     .option('--dry-run', '[optional] Print matching packages without running Gradle.', false)
+    .option(
+      '--build-only',
+      '[optional] Assemble instrumented test APKs without running them on an emulator (`--type instrumented` only).',
+      false
+    )
     .option(
       '--github-output',
       '[optional] Write resolved `has-packages` and `packages` values to `$GITHUB_OUTPUT`.',
