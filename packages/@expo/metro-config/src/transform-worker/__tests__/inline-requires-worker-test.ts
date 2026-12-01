@@ -1,8 +1,8 @@
 import type { JsTransformerConfig, JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import * as fs from 'fs';
 import { vol } from 'memfs';
+import { constants, runInNewContext } from 'node:vm';
 import type { NativePipeline } from 'noxcturnal';
-import { runInNewContext } from 'node:vm';
 
 jest.mock('fs');
 jest.unmock('metro-minify-terser');
@@ -345,3 +345,72 @@ it('avoids scoped source diagnostics when loader names are absent', async () => 
     ).toBe(2);
   }
 });
+
+it.each(['node', 'react-server'])(
+  'preserves unresolved server dependency calls in %s without Babel',
+  async (environment) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (const dev of [false, true]) {
+        for (const minify of [false, true]) {
+          for (const expression of [
+            'import(request)',
+            'require(request)',
+            '__prefetchImport(request)',
+            'require.unstable_importMaybeSync(request)',
+          ]) {
+            warn.mockClear();
+            const { babel, native } = await pair(
+              `module.exports = function(request) { return ${expression}; };`,
+              { dev, minify, inlineRequires: false, customTransformOptions: { environment } }
+            );
+            expect(native.dependencies).toEqual([]);
+            expect(babel.dependencies).toEqual([]);
+            expect(warn).toHaveBeenCalledWith(
+              expect.stringContaining('the module name is not statically known')
+            );
+            for (const result of [babel, native]) {
+              const module = { exports: undefined as unknown as (name: string) => any };
+              const load = Object.assign((name: string) => jest.requireActual(name), {
+                unstable_importMaybeSync: (name: string) => jest.requireActual(name),
+              });
+              const context = {
+                __prefetchImport: load,
+                __d: (factory: (...args: unknown[]) => void) =>
+                  factory(context, load, load, load, module, module.exports, []),
+              };
+              runInNewContext(result.output[0]!.data.code, context, {
+                importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+              });
+              const loaded = await module.exports('node:path');
+              expect(loaded.join('/a', 'b')).toBe('/a/b');
+            }
+            warn.mockClear();
+            const clientConfig = { ...config, unstable_noxcturnalTransformWorker: true };
+            await expect(
+              worker.transform(
+                clientConfig,
+                '/root',
+                'local/client.js',
+                Buffer.from(`module.exports = function(request) { return ${expression}; };`),
+                {
+                  dev,
+                  minify,
+                  type: 'module',
+                  inlinePlatform: false,
+                  inlineRequires: false,
+                  unstable_transformProfile: 'hermes-stable',
+                  platform: 'web',
+                  experimentalImportSupport: true,
+                }
+              )
+            ).rejects.toThrow();
+            expect(warn).not.toHaveBeenCalled();
+          }
+        }
+      }
+    } finally {
+      warn.mockRestore();
+    }
+  }
+);

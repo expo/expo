@@ -212,6 +212,15 @@ function isIgnoredDynamicImport(path: {
     .some((comment) => /@metro-ignore|webpackIgnore\s*:\s*true/.test(comment.value));
 }
 
+function warnUnresolvedServerDependency(input: NoxcturnalMetroTransformInput): boolean {
+  const environment = input.options.customTransformOptions?.environment;
+  if (environment !== 'node' && environment !== 'react-server') return false;
+  console.warn(
+    `Dynamic import in ${input.filename}: the module name is not statically known. This module may not work as intended when deployed to a runtime.`
+  );
+  return true;
+}
+
 const workerSelector = {
   route: 'NewExpression',
   where: { calleeName: { oneOf: ['Worker', 'SharedWorker'] } },
@@ -621,7 +630,8 @@ export function createMetroDependencyPlugin(
           const source = call.getChild('source', { filter: true });
           const sourceValue = source?.node.value;
           if (source?.node.type !== 'StringLiteral' || typeof sourceValue !== 'string') {
-            call.unsupported('dynamic-async-dependency');
+            if (!warnUnresolvedServerDependency(input))
+              call.unsupported('dynamic-async-dependency');
             return;
           }
           const name = sourceValue;
@@ -766,6 +776,10 @@ export function createMetroDependencyPlugin(
             arguments: {
               route: 'Expression|SpreadElement',
               fields: ['name', 'value', 'pattern', 'flags'],
+            },
+            callee: {
+              route: 'Identifier|MemberExpression',
+              children: { object: { route: 'Identifier' } },
             },
           },
         },
@@ -1019,6 +1033,18 @@ export function createMetroDependencyPlugin(
           if (asyncType) {
             if (callee === 'import' && isIgnoredDynamicImport(call)) return;
             if (call.node.argumentCount !== 1 || typeof call.node.staticArgument !== 'string') {
+              if (warnUnresolvedServerDependency(input)) {
+                if (
+                  callee === 'require.unstable_importMaybeSync' &&
+                  !collectOnly &&
+                  !state.disableModuleWrapping
+                )
+                  call
+                    .getChild('callee', { filter: true })
+                    ?.getChild('object', { filter: true })
+                    ?.replaceWith(state.requireName);
+                return;
+              }
               call.unsupported(`dynamic-${asyncType}-dependency`);
             }
             const name = call.node.staticArgument as string;
@@ -1092,6 +1118,11 @@ export function createMetroDependencyPlugin(
           }
           if (callee !== 'require' || call.node.calleeGlobal !== true) return;
           if (call.node.argumentCount !== 1 || typeof call.node.staticArgument !== 'string') {
+            if (warnUnresolvedServerDependency(input)) {
+              if (!collectOnly && !state.disableModuleWrapping)
+                call.getChild('callee', { filter: true })?.replaceWith(state.requireName);
+              return;
+            }
             if (
               input.config.dynamicDepsInPackages === 'throwAtRuntime' &&
               /(?:^|[/\\])node_modules[/\\]/.test(input.filename)
