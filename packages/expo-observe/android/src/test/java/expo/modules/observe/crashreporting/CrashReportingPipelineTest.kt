@@ -117,7 +117,6 @@ class CrashReportingPipelineTest {
       ) { sessionId, origin, report, logDetails ->
         attributeAndStoreCrashReport(
           sessionManager = sessionManager,
-          currentSessionId = currentSessionId,
           sessionId = sessionId,
           origin = origin,
           report = report,

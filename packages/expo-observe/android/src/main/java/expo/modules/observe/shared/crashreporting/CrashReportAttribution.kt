@@ -10,7 +10,6 @@ import expo.modules.observe.shared.storage.SessionManager
  */
 internal suspend fun attributeAndStoreCrashReport(
   sessionManager: SessionManager,
-  currentSessionId: String?,
   sessionId: String?,
   origin: CrashOrigin,
   report: CrashReport,
@@ -18,17 +17,16 @@ internal suspend fun attributeAndStoreCrashReport(
 ) {
   runCatching {
     // A null target stores the report as an orphan.
-    val target: String? = when {
-      // JVM file with a real session id → stored under that id.
-      sessionId != null -> sessionId.takeIf { sessionManager.getSessionRow(it) != null }
-      // Native crash (exit record) → attributed to the previous main session,
-      // unless that session already has a crash report, in which case it's stored
-      // as an orphan so the existing report isn't overwritten.
-      origin == CrashOrigin.EXIT_RECORD ->
-        sessionManager.getPreviousMainSessionId(currentSessionId)
+    val target: String? = when (origin) {
+      // JVM file with a real session id → stored under that id. An id-less file
+      // (a crash before the main session existed) → orphan.
+      CrashOrigin.JvmFile -> sessionId?.takeIf { sessionManager.getSessionRow(it) != null }
+      // Exit record → the session of the dead process, unless that session already
+      // has a crash report, in which case it's stored as an orphan so the existing
+      // report isn't overwritten.
+      is CrashOrigin.ExitRecord ->
+        sessionManager.getSessionIdForProcess(origin.pid, startedAtOrBefore = report.timestampBegin)
           ?.takeIf { sessionManager.getCrashReport(it) == null }
-      // id-less JVM file (a crash before the main session existed) → orphan.
-      else -> null
     }
     val payload = report.encodeToJsonString()
     if (target != null) {

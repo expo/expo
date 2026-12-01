@@ -1,6 +1,7 @@
 package expo.modules.observe.shared.storage
 
 import android.content.Context
+import android.os.Process
 import androidx.room.withTransaction
 import expo.modules.observe.shared.AppMetadata
 import expo.modules.observe.shared.AppMetricsPreferences
@@ -33,7 +34,8 @@ internal class SessionManager(
     sessionId: String,
     timestamp: String,
     metadata: AppMetadata? = null,
-    environment: String? = null
+    environment: String? = null,
+    processId: Int = Process.myPid()
   ) {
     val resolvedEnvironment = environment ?: AppMetricsPreferences.getEnvironment(context)
     val session = Session(
@@ -58,7 +60,8 @@ internal class SessionManager(
       expoSdkVersion = metadata?.expoSdkVersion,
       reactNativeVersion = metadata?.reactNativeVersion,
       clientVersion = metadata?.clientVersion,
-      languageTag = metadata?.languageTag
+      languageTag = metadata?.languageTag,
+      processId = processId
     )
     database?.sessionDao()?.insert(session)
   }
@@ -144,14 +147,11 @@ internal class SessionManager(
   suspend fun getSessionRow(id: String): Session? = database?.sessionDao()?.getById(id)
 
   /**
-   * The most recent main session other than `currentSessionId`, or `null` when
-   * none exists. Used to attribute crashes that carry no session id of their own
-   * (native crashes, lost crash files) to the session that most likely produced
-   * them — the previous process's. Android has no session `type` column yet, so
-   * every stored session is treated as main.
+   * The newest session of process `processId` that started at or before
+   * `startedAtOrBefore`, or `null` when that process never stored a session.
    */
-  suspend fun getPreviousMainSessionId(currentSessionId: String?): String? =
-    database?.sessionDao()?.getPreviousMainSessionId(currentSessionId)
+  suspend fun getSessionIdForProcess(processId: Int, startedAtOrBefore: String): String? =
+    database?.sessionDao()?.getSessionIdForProcess(processId, startedAtOrBefore)
 
   suspend fun getMetricsForSession(sessionId: String): List<Metric> =
     database?.metricDao()?.getMetricsForSession(sessionId) ?: emptyList()

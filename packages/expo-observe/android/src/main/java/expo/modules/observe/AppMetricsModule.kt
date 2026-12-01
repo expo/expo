@@ -343,7 +343,6 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           ) { sessionId, origin, report, logDetails ->
             attributeAndStoreCrashReport(
               sessionManager = sessionManager,
-              currentSessionId = mainSession.sessionId,
               sessionId = sessionId,
               origin = origin,
               report = report,

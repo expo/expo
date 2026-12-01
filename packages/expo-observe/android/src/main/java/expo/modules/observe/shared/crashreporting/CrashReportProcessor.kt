@@ -8,11 +8,12 @@ import java.lang.ref.WeakReference
 /**
  * Where a crash report came from. Lets the attribution callback treat an id-less
  * JVM file (a crash before the session existed → orphan) differently from an
- * id-less native record (attributable to the previous session).
+ * exit record (attributable to a session of the dead process).
  */
-internal enum class CrashOrigin {
-  JVM_FILE,
-  EXIT_RECORD
+internal sealed interface CrashOrigin {
+  data object JvmFile : CrashOrigin
+
+  data class ExitRecord(val pid: Int) : CrashOrigin
 }
 
 /**
@@ -99,7 +100,7 @@ internal class CrashReportProcessor(
 
       storeReport(
         file.sessionId,
-        CrashOrigin.JVM_FILE,
+        CrashOrigin.JvmFile,
         file.toCrashReport(ingestedAt, resolvedAppVersion),
         CrashLogDetails(exceptionType = file.exceptionClass, stackFrames = file.stackFrames)
       )
@@ -116,7 +117,7 @@ internal class CrashReportProcessor(
       }
       storeReport(
         null,
-        CrashOrigin.EXIT_RECORD,
+        CrashOrigin.ExitRecord(record.pid),
         record.toCrashReport(ingestedAt, resolvedAppVersion),
         CrashLogDetails()
       )
