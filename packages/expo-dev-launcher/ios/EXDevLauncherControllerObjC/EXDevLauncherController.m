@@ -7,10 +7,10 @@
 #import <React/RCTConstants.h>
 #import <React/RCTKeyCommands.h>
 
-#import <EXDevLauncher/EXDevLauncherController.h>
-#import <EXDevLauncher/EXDevLauncherManifestParser.h>
-#import <EXDevLauncher/EXDevLauncherRCTDevSettings.h>
-#import <EXDevLauncher/EXDevLauncherUpdatesHelper.h>
+#import "EXDevLauncherController.h"
+#import "EXDevLauncherManifestParser.h"
+#import "EXDevLauncherRCTDevSettings.h"
+#import "EXDevLauncherUpdatesHelper.h"
 
 #if __has_include(<EXDevLauncher/EXDevLauncher-Swift.h>)
 // For cocoapods framework, the generated swift header will be inside EXDevLauncher module

@@ -1,6 +1,6 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
-#import <EXDevLauncher/EXDevLauncherRCTDevSettings.h>
+#import "EXDevLauncherRCTDevSettings.h"
 
 @implementation EXDevLauncherRCTDevSettings
 

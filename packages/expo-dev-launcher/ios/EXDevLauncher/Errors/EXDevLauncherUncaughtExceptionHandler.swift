@@ -1,6 +1,9 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
 import Foundation
+#if canImport(EXDevLauncherObjC)
+import EXDevLauncherObjC
+#endif
 
 @objc
 public class EXDevLauncherUncaughtExceptionHandler: NSObject {

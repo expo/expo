@@ -5,6 +5,9 @@ import Foundation
 import AuthenticationServices
 import Network
 import EXDevMenu
+#if canImport(EXDevLauncherObjC)
+import EXDevLauncherObjC
+#endif
 
 private let selectedAccountKey = "expo-selected-account-id"
 

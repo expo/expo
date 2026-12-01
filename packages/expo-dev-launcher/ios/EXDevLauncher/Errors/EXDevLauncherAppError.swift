@@ -1,5 +1,9 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
+#if canImport(EXDevLauncherObjC)
+import EXDevLauncherObjC
+#endif
+
 @objc
 public class EXDevLauncherAppError: NSObject {
   let message: String
