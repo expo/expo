@@ -42,7 +42,11 @@ struct HangReportTests {
         startDate: windowStart.addingTimeInterval(60),
         endDate: windowStart.addingTimeInterval(120)
       )
-      let unfinished = makeMainSessionRow(id: "unfinished", startDate: windowStart.addingTimeInterval(300), endDate: nil)
+      let unfinished = makeMainSessionRow(
+        id: "unfinished",
+        startDate: windowStart.addingTimeInterval(300),
+        endDate: nil
+      )
 
       let report = makeHangReport(timestampBegin: windowStart, timestampEnd: windowEnd)
       #expect(report.findMatchingSession(in: [finished, unfinished]) == nil)
@@ -98,7 +102,9 @@ struct HangReportTests {
       try withTemporaryDatabase { database in
         let windowEnd = Date.now.addingTimeInterval(-60)
         let windowStart = windowEnd.addingTimeInterval(-3600)
-        try database.insert(session: makeMainSessionRow(id: "hung", startDate: windowStart, endDate: nil, processId: 100))
+        try database.insert(
+          session: makeMainSessionRow(id: "hung", startDate: windowStart, endDate: nil, processId: 100)
+        )
         let reports = [
           makeHangReport(timestampBegin: windowStart, timestampEnd: windowEnd, processId: 100),
           makeHangReport(timestampBegin: windowStart, timestampEnd: windowEnd, processId: 100),
@@ -111,6 +117,59 @@ struct HangReportTests {
         #expect(secondCursor == windowEnd)
         #expect(try database.getLogs(sessionId: "hung").count == 2)
       }
+    }
+
+    @Test
+    func `stores a payload that ends after the cursor`() throws {
+      try withTemporaryDatabase { database in
+        let firstEnd = Date.now.addingTimeInterval(-120)
+        let secondEnd = Date.now.addingTimeInterval(-60)
+        let windowStart = firstEnd.addingTimeInterval(-3600)
+        try database.insert(
+          session: makeMainSessionRow(id: "hung", startDate: windowStart, endDate: nil, processId: 100)
+        )
+        let first = makeHangReport(timestampBegin: windowStart, timestampEnd: firstEnd, processId: 100)
+        let second = makeHangReport(timestampBegin: windowStart, timestampEnd: secondEnd, processId: 100)
+
+        let cursor = MetricKitSubscriber.storeHangReports([first], in: database, after: nil, consentStart: nil)
+        let secondCursor = MetricKitSubscriber.storeHangReports(
+          [second],
+          in: database,
+          after: cursor,
+          consentStart: nil
+        )
+
+        #expect(secondCursor == secondEnd)
+        #expect(try database.getLogs(sessionId: "hung").count == 2)
+      }
+    }
+
+    @Test
+    func `keeps the cursor when the insert fails`() throws {
+      try withTemporaryDatabase { database in
+        let cursor = Date.now.addingTimeInterval(-120)
+        let windowEnd = Date.now.addingTimeInterval(-60)
+        let windowStart = windowEnd.addingTimeInterval(-3600)
+        try database.insert(
+          session: makeMainSessionRow(id: "hung", startDate: windowStart, endDate: nil, processId: 100)
+        )
+        try database.database.execute("DROP TABLE logs;")
+        let report = makeHangReport(timestampBegin: windowStart, timestampEnd: windowEnd, processId: 100)
+
+        let newCursor = MetricKitSubscriber.storeHangReports([report], in: database, after: cursor, consentStart: nil)
+
+        #expect(newCursor == cursor)
+      }
+    }
+
+    @Test
+    func `treats only a payload that ends after the cursor as new`() {
+      let cursor = Date.now
+
+      #expect(MetricKitSubscriber.isNewHangPayload(endingAt: cursor, after: nil))
+      #expect(!MetricKitSubscriber.isNewHangPayload(endingAt: cursor, after: cursor))
+      #expect(!MetricKitSubscriber.isNewHangPayload(endingAt: cursor.addingTimeInterval(-1), after: cursor))
+      #expect(MetricKitSubscriber.isNewHangPayload(endingAt: cursor.addingTimeInterval(1), after: cursor))
     }
 
     @Test
@@ -156,22 +215,24 @@ struct HangReportTests {
 }
 
 private func makeTree(_ threads: [(attributed: Bool?, symbol: String)]) -> CrashReport.CallStackTree {
-  return CrashReport.CallStackTree(callStacks: threads.map { thread in
-    CrashReport.CallStackTree.CallStack(
-      threadAttributed: thread.attributed,
-      callStackRootFrames: [
-        CrashReport.CallStackTree.Frame(
-          binaryName: nil,
-          binaryUUID: nil,
-          address: nil,
-          offsetIntoBinaryTextSegment: nil,
-          sampleCount: nil,
-          subFrames: nil,
-          symbol: thread.symbol
-        ),
-      ]
-    )
-  })
+  return CrashReport.CallStackTree(
+    callStacks: threads.map { thread in
+      CrashReport.CallStackTree.CallStack(
+        threadAttributed: thread.attributed,
+        callStackRootFrames: [
+          CrashReport.CallStackTree.Frame(
+            binaryName: nil,
+            binaryUUID: nil,
+            address: nil,
+            offsetIntoBinaryTextSegment: nil,
+            sampleCount: nil,
+            subFrames: nil,
+            symbol: thread.symbol
+          )
+        ]
+      )
+    }
+  )
 }
 
 private func makeHangReport(

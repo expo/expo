@@ -72,7 +72,7 @@ final class MetricKitSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
     after cursor: Date?,
     consentStart: Date? = ObserveConsent.consentStart
   ) -> Date? {
-    let newReports = hangReports.filter { report in cursor.map { report.timestampEnd > $0 } ?? true }
+    let newReports = hangReports.filter { isNewHangPayload(endingAt: $0.timestampEnd, after: cursor) }
     guard let newCursor = newReports.map(\.timestampEnd).max() else {
       return cursor
     }
@@ -83,7 +83,9 @@ final class MetricKitSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
         if let consentStart, report.timestampBegin < consentStart {
           return nil
         }
-        return report.findMatchingSession(in: mainSessions).map { LogRow.from(log: report.toLogRecord(), sessionId: $0.id) }
+        return report.findMatchingSession(in: mainSessions).map {
+          LogRow.from(log: report.toLogRecord(), sessionId: $0.id)
+        }
       }
       try database.insertAll(logs: logs)
     } catch {
@@ -91,6 +93,11 @@ final class MetricKitSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
       return cursor
     }
     return newCursor
+  }
+
+  /// A payload is new when it ends after the end of the newest stored payload.
+  static func isNewHangPayload(endingAt end: Date, after cursor: Date?) -> Bool {
+    return cursor.map { end > $0 } ?? true
   }
 
   // MARK: - MXMetricManagerSubscriber
@@ -109,7 +116,7 @@ final class MetricKitSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
     }
     // Skip replayed payloads here, so their hangs are not symbolicated again on every launch.
     let hangCursor = AppMetricsUserDefaults.lastStoredHangPayloadEnd
-    let newHangPayloads = payloads.filter { payload in hangCursor.map { payload.timeStampEnd > $0 } ?? true }
+    let newHangPayloads = payloads.filter { Self.isNewHangPayload(endingAt: $0.timeStampEnd, after: hangCursor) }
     let hangReports = newHangPayloads.flatMap { payload in
       return (payload.hangDiagnostics ?? []).map { diagnostic in
         return HangReport(diagnostic: diagnostic, payload: payload)
