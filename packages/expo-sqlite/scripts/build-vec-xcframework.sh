@@ -14,6 +14,13 @@ IOS_ARM64_SHA256=7d4c1ec45d5a3ec4b9214bb02dc7bc6abd90a89fc00b6b7dd629ee0fd903c10
 IOSSIMULATOR_ARM64_SHA256=4e4dcca2a4f374c2fa0f9fb15cf996a2349e6bd49ec40bd52a5f176dc3766506
 IOSSIMULATOR_X86_64_SHA256=46270c48a1d339e76e059285b787a75c921c544ea945bc3f96462ea1ffa7afa4
 
+for tool in otool lipo install_name_tool codesign xcodebuild; do
+  if ! command -v "$tool" > /dev/null; then
+    echo "error: $tool is missing. Install Xcode and select it with xcode-select, then run this script again." >&2
+    exit 1
+  fi
+done
+
 OUTPUT="$(cd "$(dirname "$0")/../ios" && pwd)/vec.xcframework"
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
@@ -24,7 +31,10 @@ download_dylib() {
   local asset="sqlite-vec-$VERSION-loadable-$target.tar.gz"
   local archive="$WORK_DIR/$asset"
 
-  curl --fail --silent --show-error --location --output "$archive" "$RELEASE_URL/$asset"
+  if ! curl --fail --silent --show-error --location --output "$archive" "$RELEASE_URL/$asset"; then
+    echo "error: Could not download $asset from $RELEASE_URL. Check the network connection and that the release still has this asset." >&2
+    exit 1
+  fi
   local actual_sha256
   actual_sha256="$(shasum -a 256 "$archive" | cut -d ' ' -f 1)"
   if [[ "$actual_sha256" != "$expected_sha256" ]]; then
@@ -66,6 +76,7 @@ make_framework() {
   else
     lipo -create "$@" -output "$framework/vec"
   fi
+  chmod 755 "$framework/vec"
   install_name_tool -id @rpath/vec.framework/vec "$framework/vec"
 
   cat > "$framework/Info.plist" <<EOF
@@ -113,3 +124,10 @@ xcodebuild -create-xcframework \
   -framework "$WORK_DIR/iphoneos/vec.framework" \
   -framework "$WORK_DIR/iphonesimulator/vec.framework" \
   -output "$OUTPUT"
+
+# xcodebuild writes AvailableLibraries in a random order. Fix the order so a rerun does not
+# change the committed Info.plist.
+plist_buddy=/usr/libexec/PlistBuddy
+if [[ "$("$plist_buddy" -c 'Print :AvailableLibraries:0:LibraryIdentifier' "$OUTPUT/Info.plist")" != ios-arm64_x86_64-simulator ]]; then
+  "$plist_buddy" -c 'Copy :AvailableLibraries:0 :AvailableLibraries:2' -c 'Delete :AvailableLibraries:0' "$OUTPUT/Info.plist"
+fi
