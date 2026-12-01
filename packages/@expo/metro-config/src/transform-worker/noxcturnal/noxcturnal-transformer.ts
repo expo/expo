@@ -33,7 +33,11 @@ import { createExpoDomComponentPlugin } from './plugins/expo-dom-component';
 import { createExpoInlineManifestPlugin } from './plugins/expo-inline-manifest';
 import { createExpoRouterServerExportsPlugin } from './plugins/expo-router-server-exports';
 import { createExpoUiPlugin } from './plugins/expo-ui';
-import { createExpoWidgetsPlugin, hasExpoWidgets } from './plugins/expo-widgets';
+import {
+  createExpoWidgetsPlugin,
+  createExpoWidgetPreparationPlugin,
+  hasExpoWidgets,
+} from './plugins/expo-widgets';
 import { createFixHermesV1AsyncArrowRestPatternPlugin } from './plugins/fix-hermes-v1-async-arrow-rest-pattern';
 import { createImportMetaPlugin } from './plugins/import-meta';
 import { createInlineRequiresPlugin } from './plugins/inline-requires';
@@ -839,11 +843,8 @@ function createPipeline(
   if (input.source.includes('@expo/ui') && /from\s*["']@expo\/ui["']/.test(input.source)) {
     addPlugin(`expo-ui:${options.platform ?? ''}`, () => createExpoUiPlugin(nox, options.platform));
   }
-  if (
-    input.source.includes('widget') &&
-    /^[\t ]*["']widget["']/m.test(input.source) &&
-    hasExpoWidgets(input.projectRoot)
-  ) {
+  const widgetsEnabled = hasExpoWidgets(input.projectRoot);
+  if (widgetsEnabled) {
     addPlugin('expo-widgets', () => createExpoWidgetsPlugin(nox));
   }
   if (
@@ -986,6 +987,20 @@ function createPipeline(
           ]
         : []),
       ...(native == null ? [] : [{ name: 'expo-language', native }]),
+      ...(widgetsEnabled
+        ? [
+            stableSourcePhase(
+              nox,
+              ['widget-preparation'],
+              [
+                stableSourcePlugin('widget-preparation', () =>
+                  createExpoWidgetPreparationPlugin(nox)
+                ),
+              ],
+              'expo-widget-preparation'
+            ),
+          ]
+        : []),
       // Type syntax must be erased before ordinary Expo visitors run. Besides
       // matching Babel's ordering, this lets the native language plan lower
       // the JavaScript emitted from TypeScript before Expo visitors observe it.
