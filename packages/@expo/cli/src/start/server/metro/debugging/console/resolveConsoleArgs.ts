@@ -76,9 +76,10 @@ const FORMAT_SPECIFIER = /%[sdifoO%]/;
  */
 export async function resolveConsoleArgsAsync(
   session: ConsoleSession,
-  args: RemoteObject[]
+  args: RemoteObject[],
+  breakLength = process.stdout.columns ?? 80
 ): Promise<string[]> {
-  const resolved = await Promise.all(args.map((arg) => resolveArgAsync(session, arg)));
+  const resolved = await Promise.all(args.map((arg) => resolveArgAsync(session, arg, breakLength)));
   const errorStacks = args.filter(isError).map((arg) => arg.description);
   const template = resolved[0];
   if (args.length > 1 && args[0]?.type === 'string' && FORMAT_SPECIFIER.test(template!)) {
@@ -90,12 +91,16 @@ export async function resolveConsoleArgsAsync(
   return [...resolved, ...errorStacks];
 }
 
-async function resolveArgAsync(session: ConsoleSession, arg: RemoteObject): Promise<string> {
+async function resolveArgAsync(
+  session: ConsoleSession,
+  arg: RemoteObject,
+  breakLength: number
+): Promise<string> {
   if (arg.type === 'string') {
     return String(arg.value);
   }
   if (arg.objectId == null) {
-    return arg.unserializableValue ?? inspectValue(arg.value);
+    return arg.unserializableValue ?? inspectValue(arg.value, breakLength);
   }
 
   try {
@@ -105,7 +110,7 @@ async function resolveArgAsync(session: ConsoleSession, arg: RemoteObject): Prom
     if (arg.type !== 'object') {
       return arg.description ?? arg.type;
     }
-    return inspectValue(revive(await serializeAsync(session, arg.objectId)));
+    return inspectValue(revive(await serializeAsync(session, arg.objectId)), breakLength);
   } catch {
     return arg.preview ? formatPreview(arg.preview) : (arg.description ?? arg.type);
   } finally {
@@ -181,11 +186,11 @@ function errorHeadline(stack: string): string {
   return firstFrame === -1 ? stack : stack.slice(0, firstFrame);
 }
 
-function inspectValue(value: unknown): string {
+function inspectValue(value: unknown, breakLength = process.stdout.columns ?? 80): string {
   return inspect(value, {
     colors: chalk.level > 0,
     depth: Infinity,
-    breakLength: process.stdout.columns ?? 80,
+    breakLength,
   });
 }
 

@@ -1,5 +1,5 @@
 import type { Terminal } from '@expo/metro/metro-core';
-import { stripVTControlCharacters } from 'node:util';
+import { format, stripVTControlCharacters } from 'node:util';
 
 import { stripAnsi } from '../../../../utils/ansi';
 import {
@@ -1033,7 +1033,36 @@ describe('EXPO_UNSTABLE_CDP_LOGS', () => {
   it('prints a console call read over CDP without formatting it again', () => {
     reporter.logDeviceConsole({ level: 'log', data: ['100%s', 'done'] });
 
-    expect(stripVTControlCharacters(terminal.log.mock.calls[0].join(' '))).toBe(' LOG  100%s done');
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      ' LOG    100%s done'
+    );
+  });
+
+  it('prefixes a console call with its device', () => {
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      'iPhone 18 Pro  LOG    hello'
+    );
+  });
+
+  it('indents continuation lines to the message column', () => {
+    reporter.logDeviceConsole({ level: 'warn', data: ['Parsed article {\n  words: 1\n}'] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' WARN   Parsed article {',
+      '          words: 1',
+      '        }',
+    ]);
+  });
+
+  it('wraps a long message under the message column', () => {
+    reporter.logDeviceConsole({ level: 'log', data: [Array(20).fill('word').join(' ')] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' LOG    word word word word word word word word word word word word word word',
+      '        word word word word word word',
+    ]);
   });
 
   it('drops the same log sent by a native app over the HMR socket', () => {

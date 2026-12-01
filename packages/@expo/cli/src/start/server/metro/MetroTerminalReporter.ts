@@ -6,6 +6,7 @@ import { calculateBundleProgressRatio } from '@expo/metro/metro/lib/bundleProgre
 import chalk from 'chalk';
 import path from 'path';
 import { format as utilFormat, stripVTControlCharacters } from 'util';
+import wrapAnsi from 'wrap-ansi';
 
 import { env } from '../../../utils/env';
 import { isInteractive, shouldReduceLogs } from '../../../utils/interactive';
@@ -42,6 +43,15 @@ type ClientLogLevel =
   | 'debug';
 
 const CDP_LOG_MODE = 'cdp';
+
+// Level chips are padded to the widest one, ` ERROR `, so messages start in one column.
+const LEVEL_CHIP_WIDTH = 7;
+const MIN_MESSAGE_WIDTH = 20;
+
+interface FormattedClientLog {
+  text: string;
+  messageColumn: number;
+}
 
 declare module '2g' {
   interface EventRegistry {
@@ -281,8 +291,8 @@ export class MetroTerminalReporter extends TerminalReporter {
   }
 
   /** Prints a console call read from a connected app over CDP. */
-  logDeviceConsole({ level, data }: { level: ClientLogLevel; data: string[] }): void {
-    this.update({ type: 'client_log', level, data, mode: CDP_LOG_MODE } as TerminalReportableEvent);
+  logDeviceConsole(log: { level: ClientLogLevel; data: string[]; device?: string }): void {
+    this.update({ type: 'client_log', mode: CDP_LOG_MODE, ...log } as TerminalReportableEvent);
   }
 
   shouldFilterBundleEvent(event: TerminalReportableEvent): boolean {
@@ -376,12 +386,13 @@ export class MetroTerminalReporter extends TerminalReporter {
     level?: ClientLogLevel;
     data: unknown[];
     mode?: string;
+    device?: string;
   }) {
     const { level = 'log' } = evt;
     // Apply printf-style format substitution (e.g. %s, %d) that browsers handle
     // natively in console methods but Node/Metro terminal logging does not.
     const data = evt.mode === CDP_LOG_MODE ? evt.data : applyConsoleFormatting(evt.data);
-    const platformTag = getPlatformTagForClientLog(evt.mode);
+    const platformTag = evt.device ?? getPlatformTagForClientLog(evt.mode);
     if (level === 'warn' || (level as string) === 'error') {
       let hasStack = false;
       const parsed = data.map((msg) => {
@@ -447,7 +458,7 @@ export class MetroTerminalReporter extends TerminalReporter {
               : symbolicated;
 
           event('client_log', { level, mode: evt.mode ?? null, data: symbolicated });
-          logLikeMetro(this.terminal.log.bind(this.terminal), level, platformTag, ...filtered);
+          this.#printClientLog(evt.mode, level, platformTag, filtered);
         })();
         return;
       }
@@ -455,7 +466,24 @@ export class MetroTerminalReporter extends TerminalReporter {
 
     event('client_log', { level, mode: evt.mode ?? null, data });
     // Overwrite the Metro terminal logging so we can improve the warnings, symbolicate stacks, and inject extra info.
-    logLikeMetro(this.terminal.log.bind(this.terminal), level, platformTag, ...data);
+    this.#printClientLog(evt.mode, level, platformTag, data);
+  }
+
+  #printClientLog(
+    mode: string | undefined,
+    level: ClientLogLevel,
+    platformTag: string | null,
+    data: unknown[]
+  ) {
+    const terminal = this.terminal;
+    if (mode !== CDP_LOG_MODE || isGroupLevel(level)) {
+      logLikeMetro(terminal.log.bind(terminal), level, platformTag, ...data);
+      return;
+    }
+    const formatted = formatClientLog(level, platformTag, data);
+    if (formatted) {
+      terminal.log('%s', formatted.text);
+    }
   }
 
   #captureLog(evt: TerminalReportableEvent) {
@@ -650,6 +678,47 @@ function isAppRegistryStartupMessage(body: any[]): boolean {
     (/^Running application "main" with appParams:/.test(body[0]) ||
       /^Running "main" with \{/.test(body[0]))
   );
+}
+
+function isGroupLevel(level: ClientLogLevel): boolean {
+  return level === 'group' || level === 'groupCollapsed' || level === 'groupEnd';
+}
+
+/**
+ * Formats a CDP log as `logLikeMetro` does, with its level chip padded, and its lines wrapped and
+ * indented to the message column.
+ *
+ * @returns `undefined` inside a collapsed group, which prints nothing.
+ */
+function formatClientLog(
+  level: ClientLogLevel,
+  platformTag: string | null,
+  data: unknown[]
+): FormattedClientLog | undefined {
+  let formatted: FormattedClientLog | undefined;
+  logLikeMetro(
+    (prefix: string, ...args: unknown[]) => {
+      const paddedPrefix =
+        prefix + ' '.repeat(Math.max(0, LEVEL_CHIP_WIDTH - levelChipWidth(level)));
+      const messageColumn = stripVTControlCharacters(paddedPrefix).length + 1;
+      const message = utilFormat(paddedPrefix, ...args).slice(paddedPrefix.length + 1);
+      const width = Math.max(MIN_MESSAGE_WIDTH, (process.stdout.columns ?? 80) - messageColumn);
+      const wrapped = message
+        .split('\n')
+        .map((line) => wrapAnsi(line, width, { hard: true, trim: false }).replace(/ +$/gm, ''))
+        .join('\n');
+      const text = `${paddedPrefix} ${wrapped.replaceAll('\n', '\n' + ' '.repeat(messageColumn))}`;
+      formatted = { text, messageColumn };
+    },
+    level,
+    platformTag,
+    ...data
+  );
+  return formatted;
+}
+
+function levelChipWidth(level: ClientLogLevel): number {
+  return ` ${level === 'trace' ? 'log' : level} `.length;
 }
 
 function isNativeHmrLogMode(mode: string | undefined): boolean {
