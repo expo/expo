@@ -37,24 +37,35 @@ internal object ObserveConsent {
   /** Reads the saved consent value, else the manifest value that the `expo-observe` config plugin writes. */
   @Synchronized
   fun load(context: Context) {
-    var savedConsent = AppMetricsPreferences.getObserveConsent(context)
-    if (savedConsent == GRANTED_AT_NEXT_LAUNCH) {
-      // Exit records from before this launch are from processes without consent, so the crash
-      // cursor skips them. Without that cursor, consent stays not granted until a later launch.
-      val isSaved = AppMetricsPreferences.saveObserveConsent(context, GRANTED, lastProcessedExitMillis = System.currentTimeMillis())
-      savedConsent = if (isSaved) {
-        GRANTED
-      } else {
-        NOT_GRANTED
+    hasRevoked = false
+    granted = try {
+      loadGranted(context)
+    } catch (e: Exception) {
+      Log.w(TAG, "[AppMetrics] Could not initialize Observe consent. Collection will retry on the next launch.", e)
+      false
+    }
+  }
+
+  private fun loadGranted(context: Context): Boolean {
+    val savedConsent = AppMetricsPreferences.getObserveConsent(context)
+    val deferredGrant = savedConsent == GRANTED_AT_NEXT_LAUNCH
+    if (!deferredGrant) {
+      if (!resolve(savedConsent, readManifestConsent(context))) {
+        return false
+      }
+      if (AppMetricsPreferences.hasLastProcessedExitTimestamp(context)) {
+        return true
       }
     }
-    granted = resolve(savedConsent, readManifestConsent(context))
-    hasRevoked = false
-    if (isGranted) {
-      // Consent from the manifest saves no crash cursor. Without one, no launch with consent has run, so
-      // the exit records from before this launch are from processes without consent.
-      AppMetricsPreferences.saveLastProcessedExitTimestampMillisIfMissing(context, System.currentTimeMillis())
+
+    // A grant after a revoke must skip exits since the revoke even if the old cursor survived.
+    val cutoff = readExitCutoff(ExitInfoProvider(ExitInfoProviderImpl(context)::readExitRecords))
+    val consent = if (deferredGrant) {
+      GRANTED
+    } else {
+      null
     }
+    return AppMetricsPreferences.saveObserveConsent(context, consent, lastProcessedExitMillis = cutoff)
   }
 
   internal data class Update(val changed: Boolean, val isSaved: Boolean)
@@ -81,7 +92,7 @@ internal object ObserveConsent {
       else -> AppMetricsPreferences.saveObserveConsent(
         context,
         GRANTED,
-        lastProcessedExitMillis = readExitRecords(exitInfoProvider).maxOfOrNull { it.timestampMillis } ?: 0L
+        lastProcessedExitMillis = readExitCutoff(exitInfoProvider)
       )
     }
     if (granted == isGranted || (granted && (hasRevoked || !isSaved))) {
@@ -96,9 +107,9 @@ internal object ObserveConsent {
     return Update(changed = true, isSaved = isSaved)
   }
 
-  private fun readExitRecords(exitInfoProvider: ExitInfoProvider) =
+  private fun readExitCutoff(exitInfoProvider: ExitInfoProvider): Long =
     try {
-      exitInfoProvider.getExitRecords()
+      exitInfoProvider.getExitRecords().maxOfOrNull { it.timestampMillis } ?: 0L
     } catch (e: Exception) {
       throw ExitRecordsUnavailableException(e)
     }

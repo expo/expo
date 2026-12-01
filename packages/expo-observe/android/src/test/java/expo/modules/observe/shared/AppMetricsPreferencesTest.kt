@@ -109,4 +109,15 @@ class AppMetricsPreferencesTest {
     AppMetricsPreferences.setLastProcessedExitTimestampMillis(context, 1_700_000_000_500)
     assertEquals(1_700_000_000_500, AppMetricsPreferences.getLastProcessedExitTimestampMillis(context))
   }
+
+  @Test
+  fun `saving only the exit cursor preserves the consent source`() {
+    assertTrue(AppMetricsPreferences.saveObserveConsent(context, null, lastProcessedExitMillis = 100))
+    assertEquals(100L, AppMetricsPreferences.getLastProcessedExitTimestampMillis(context))
+    assertNull(AppMetricsPreferences.getObserveConsent(context))
+
+    AppMetricsPreferences.saveObserveConsent(context, "not-granted")
+    assertTrue(AppMetricsPreferences.saveObserveConsent(context, null, lastProcessedExitMillis = 200))
+    assertEquals("not-granted", AppMetricsPreferences.getObserveConsent(context))
+  }
 }

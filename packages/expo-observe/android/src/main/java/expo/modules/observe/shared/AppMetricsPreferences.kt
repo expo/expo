@@ -33,13 +33,8 @@ internal object AppMetricsPreferences {
     preferences.putLong(context, KEY_LAST_PROCESSED_EXIT_MILLIS, millis)
   }
 
-  /** Saves `millis` as the crash cursor when no cursor is saved. */
-  internal fun saveLastProcessedExitTimestampMillisIfMissing(context: Context, millis: Long) {
-    val settings = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    if (!settings.contains(KEY_LAST_PROCESSED_EXIT_MILLIS)) {
-      settings.edit(commit = true) { putLong(KEY_LAST_PROCESSED_EXIT_MILLIS, millis) }
-    }
-  }
+  internal fun hasLastProcessedExitTimestamp(context: Context): Boolean =
+    context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).contains(KEY_LAST_PROCESSED_EXIT_MILLIS)
 
   fun getEnvironment(context: Context): String? =
     preferences.getString(context, KEY_ENVIRONMENT) ?: getDefaultEnvironment()
@@ -93,12 +88,12 @@ internal object AppMetricsPreferences {
     context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_OBSERVE_CONSENT, null)
 
   /**
-   * Saves the consent value, and the crash cursor when it is given, in one write. The cursor does
-   * not move back. Returns whether the values were written to disk.
+   * Saves the supplied consent and crash cursor in one write. Manifest consent supplies only a
+   * cursor so a later manifest can change consent. The cursor does not move back.
    */
   internal fun saveObserveConsent(
     context: Context,
-    consent: String,
+    consent: String?,
     lastProcessedExitMillis: Long? = null,
     keepOnFailure: Boolean = false
   ): Boolean {
@@ -106,7 +101,10 @@ internal object AppMetricsPreferences {
     val previousConsent = settings.getString(KEY_OBSERVE_CONSENT, null)
     val previousCursor = settings.getLong(KEY_LAST_PROCESSED_EXIT_MILLIS, 0L)
     val hasCursor = settings.contains(KEY_LAST_PROCESSED_EXIT_MILLIS)
-    val editor = settings.edit().putString(KEY_OBSERVE_CONSENT, consent)
+    val editor = settings.edit()
+    if (consent != null) {
+      editor.putString(KEY_OBSERVE_CONSENT, consent)
+    }
     if (lastProcessedExitMillis != null) {
       editor.putLong(KEY_LAST_PROCESSED_EXIT_MILLIS, maxOf(lastProcessedExitMillis, previousCursor))
     }
