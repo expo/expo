@@ -9,7 +9,10 @@ import type {
   PipelinePhase,
   PreflightPlan,
   PreflightTransforms,
+  Code,
+  NodePathView,
   PluginContext,
+  ScopedNodePath,
   TransformResult,
 } from 'noxcturnal';
 
@@ -23,7 +26,6 @@ import { getWebPreflightConfig } from './configs/web';
 import { getWebViewPreflightConfig } from './configs/webview';
 import { createCacheVaryMetadataPlugin } from './plugins/cache-vary';
 import { createCjsDetectionPlugin } from './plugins/cjs-detection';
-import { createClientServerDirectiveBoundaryPlugin } from './plugins/client-server-directive-boundary';
 import { createClientServerReferenceProxyPlugin } from './plugins/client-server-reference-proxy';
 import { createDeepReactNativeImportWarningsPlugin } from './plugins/deep-react-native-import-warnings';
 import { createDefinePlugin } from './plugins/define';
@@ -57,7 +59,6 @@ import { createReactDisplayNamePlugin } from './plugins/react-display-name';
 import { createReactNativeCodegenEligibilityPlugin } from './plugins/react-native-codegen';
 import { createReactNativeWebPlugin } from './plugins/react-native-web';
 import { createReactServerClientProxyPlugin } from './plugins/react-server-client-proxy';
-import { createReactServerDirectiveBoundaryPlugin } from './plugins/react-server-directive-boundary';
 import { createReactServerModuleActionsPlugin } from './plugins/react-server-module-actions';
 
 export type Noxcturnal = typeof import('noxcturnal');
@@ -73,17 +74,13 @@ export interface MetroDependencyShared {
   importedBindings?: Map<string, string>;
 }
 
-/** Boundary facts the server/client directive plugins share for one file.
+/** Boundary facts the React Server plugins share for one file.
  *
- * These plugins observe each other: the directive-boundary plugins must know
- * whether a proxy or module-level action was already emitted. Keeping that on
- * per-file plugin data rather than in a closure lets every plugin be defined once
- * and interned, so its plan and routes compile once for the process. */
+ * The environment-restricted plugins must know whether the file became a client proxy. Keeping
+ * that on per-file plugin data rather than in a closure lets every plugin be defined once and
+ * interned, so its plan and routes compile once for the process. */
 export interface ServerBoundaryShared {
   clientProxy: boolean;
-  moduleServerActions: boolean;
-  serverProxy: boolean;
-  handledDirectives: Set<number>;
 }
 
 export interface ExpoTransformPluginData {
@@ -96,6 +93,41 @@ export interface ExpoTransformPluginData {
 
 export function sortedUniqueCaptureNames(captures: readonly NodeView[]): string[] {
   return [...new Set(captures.map((capture) => String(capture.name)))].sort();
+}
+
+export const CONFLICTING_DIRECTIVES_ERROR =
+  'Could not compile the file: it has both a "use client" and a "use server" directive. Keep one directive, and move the other code to its own file.';
+
+/**
+ * Whether the local of `export { local }` or `export default local` in a "use server" file may be a
+ * React Server Function. Module namespace objects, types, and ambient declarations never are.
+ */
+export function isServerFunctionLocal(path: ScopedNodePath, name: string): boolean {
+  const binding = path.scope.getBinding(name);
+  if (!binding || binding.global) return true;
+  return (
+    binding.spaces.includes('value') &&
+    !binding.ambient &&
+    binding.importKind !== 'type' &&
+    binding.path?.node.type !== 'ImportNamespaceSpecifier'
+  );
+}
+
+/** The program bindings that an exported declaration declares, such as `a` and `c` in `const { a, b: [c] } = obj`. */
+export function getDeclaredNames(path: NodePathView, declaration: NodePathView): string[] {
+  return path.context
+    .query({ bindings: [{ declarationId: declaration.id }] })
+    .bindings.map(({ name }) => name);
+}
+
+/** Join code with a separator, keeping structured fragments. */
+export function joinCode(path: NodePathView, items: readonly Code[], separator = ', '): Code {
+  const strings = Object.assign(
+    items.length ? ['', ...items.slice(1).map(() => separator), ''] : [''],
+    { raw: [] as string[] }
+  );
+  strings.raw = [...strings];
+  return path.context.code.template(strings as unknown as TemplateStringsArray, ...items);
 }
 
 export interface MetroPseudoGlobals {
@@ -135,9 +167,6 @@ function createExpoTransformPluginData(
     cacheVary: [],
     serverBoundary: {
       clientProxy: false,
-      moduleServerActions: false,
-      serverProxy: false,
-      handledDirectives: new Set(),
     },
   };
 }
@@ -483,41 +512,11 @@ function getEarlyFallbackReason(
         return 'react-compiler-flow-source';
       }
     }
-    const directive = sourceFacts.directive;
-    if (
-      directive &&
-      !(
-        directive === 'dom' ||
-        directive === 'server' ||
-        (directive === 'client' &&
-          (options.customTransformOptions?.environment === 'react-server' ||
-            ((options.customTransformOptions?.environment == null ||
-              options.customTransformOptions?.environment === 'node') &&
-              !sourceFacts.hasActionableClientDirective)))
-      )
-    ) {
-      return 'expo-directive';
-    }
   }
   if (!input.isDefaultExpoTransformer) return 'custom-babel-transformer';
   if (input.hasNonDefaultBabelConfig) return 'non-default-babel-config';
   if (options.type === 'asset') return 'asset';
   if (!isSupportedJavaScriptSource(filename)) return 'unsupported-source-extension';
-  const directive = sourceFacts.directive;
-  if (
-    directive &&
-    !(
-      (directive === 'client' &&
-        (options.customTransformOptions?.environment == null ||
-          (options.customTransformOptions?.environment === 'node' &&
-            !sourceFacts.hasActionableClientDirective) ||
-          options.customTransformOptions?.environment === 'react-server')) ||
-      directive === 'dom' ||
-      directive === 'server'
-    )
-  ) {
-    return 'expo-directive';
-  }
   if (source.includes('worklet') && WORKLET_DIRECTIVE.test(source)) return 'worklets';
   if (mayAutoWorkletize(source)) {
     return 'worklets-candidate';
@@ -950,9 +949,6 @@ function createPipeline(
         stableSourcePlugin('react-server-module-actions', () =>
           createReactServerModuleActionsPlugin(nox)
         ),
-        stableSourcePlugin('react-server-directive-boundary', () =>
-          createReactServerDirectiveBoundaryPlugin(nox)
-        ),
         stableSourcePlugin('restricted-imports:client-only', () =>
           createEnvironmentRestrictedImportsPlugin(
             nox,
@@ -973,9 +969,6 @@ function createPipeline(
     : [
         stableSourcePlugin('client-server-reference-proxy', () =>
           createClientServerReferenceProxyPlugin(nox)
-        ),
-        stableSourcePlugin('client-server-directive-boundary', () =>
-          createClientServerDirectiveBoundaryPlugin(nox)
         ),
       ];
   // Apply defines before select discards ranges that may contain define edits.

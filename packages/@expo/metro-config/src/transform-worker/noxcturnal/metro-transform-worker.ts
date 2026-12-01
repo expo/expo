@@ -103,7 +103,6 @@ export function getNoxcturnalCacheKeyFiles(): readonly string[] {
     require.resolve('./metro-transform-worker'),
     require.resolve('./noxcturnal-transformer'),
     require.resolve('./plugins/cjs-detection'),
-    require.resolve('./plugins/client-server-directive-boundary'),
     require.resolve('./plugins/client-server-reference-proxy'),
     require.resolve('./plugins/deep-react-native-import-warnings'),
     require.resolve('./plugins/define'),
@@ -128,7 +127,6 @@ export function getNoxcturnalCacheKeyFiles(): readonly string[] {
     require.resolve('./plugins/react-native-codegen'),
     require.resolve('./plugins/react-native-web'),
     require.resolve('./plugins/react-server-client-proxy'),
-    require.resolve('./plugins/react-server-directive-boundary'),
     require.resolve('./plugins/react-server-module-actions'),
   ];
 }
