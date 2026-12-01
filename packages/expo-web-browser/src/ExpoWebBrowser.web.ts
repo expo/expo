@@ -66,6 +66,9 @@ export default {
         'Popup window was blocked by the browser or failed to open. This commonly occurs in in-app browsers or when not triggered by a user gesture.'
       );
     }
+    try {
+      handle.focus();
+    } catch {}
     return { type: WebBrowserResultType.OPENED };
   },
   dismissAuthSession() {
