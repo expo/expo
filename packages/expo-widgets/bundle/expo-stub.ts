@@ -2,45 +2,32 @@ import ExpoUI from './modules/expo-ui';
 
 const nativeModuleStubs: Record<string, any> = { ExpoUI };
 
-// The objects of `expo.packages`. List each view that `@expo/ui` registers for its package (a public `@ExpoView`).
+function createPackageStub(): Record<string, any> {
+  const cache: Record<string, React.ComponentType<any>> = {};
+  return new Proxy(cache, {
+    get(target, property, receiver) {
+      if (
+        typeof property !== 'string' ||
+        property === 'then' ||
+        property === '__esModule' ||
+        property === 'toJSON'
+      ) {
+        return undefined;
+      }
+      if (property in target) {
+        return Reflect.get(target, property, receiver);
+      }
+      const stub = createViewStub(property);
+      target[property] = stub;
+      return stub;
+    },
+  });
+}
+
+// The objects of `expo.packages`. Each property resolves to a cached view stub on first read so
+// `@expo/ui` views migrated to Expo Modules v2 work without maintaining a manual list here.
 const nativePackageStubs: Record<string, Record<string, any>> = {
-  '@expo/ui': {
-    AlertView: createViewStub('AlertView'),
-    ArrangementViewView: createViewStub('ArrangementViewView'),
-    BottomSheetView: createViewStub('BottomSheetView'),
-    ColorPickerView: createViewStub('ColorPickerView'),
-    ConcentricRectangleView: createViewStub('ConcentricRectangleView'),
-    ConfirmationDialogView: createViewStub('ConfirmationDialogView'),
-    ContentUnavailableView: createViewStub('ContentUnavailableView'),
-    ContextMenu: createViewStub('ContextMenu'),
-    ControlGroupView: createViewStub('ControlGroupView'),
-    DatePickerView: createViewStub('DatePickerView'),
-    DisclosureGroupView: createViewStub('DisclosureGroupView'),
-    FormView: createViewStub('FormView'),
-    GlassEffectContainerView: createViewStub('GlassEffectContainerView'),
-    GridRowView: createViewStub('GridRowView'),
-    GridView: createViewStub('GridView'),
-    GroupView: createViewStub('GroupView'),
-    LabeledContentView: createViewStub('LabeledContentView'),
-    LazyHStackView: createViewStub('LazyHStackView'),
-    LazyVStackView: createViewStub('LazyVStackView'),
-    ListView: createViewStub('ListView'),
-    MenuView: createViewStub('MenuView'),
-    NamespaceView: createViewStub('NamespaceView'),
-    NavigationLinkView: createViewStub('NavigationLinkView'),
-    NavigationSplitViewView: createViewStub('NavigationSplitViewView'),
-    NavigationStackView: createViewStub('NavigationStackView'),
-    PickerView: createViewStub('PickerView'),
-    PopoverView: createViewStub('PopoverView'),
-    ScrollViewComponent: createViewStub('ScrollViewComponent'),
-    SectionView: createViewStub('SectionView'),
-    SliderView: createViewStub('SliderView'),
-    StepperView: createViewStub('StepperView'),
-    SwipeActionsView: createViewStub('SwipeActionsView'),
-    SyncToggleView: createViewStub('SyncToggleView'),
-    ToggleView: createViewStub('ToggleView'),
-    ToolbarView: createViewStub('ToolbarView'),
-  },
+  '@expo/ui': createPackageStub(),
 };
 
 export function requireNativeModule(name: string) {
