@@ -511,7 +511,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     serverManifest: RoutesManifest<string>;
     manifest: ExpoRouterRuntimeManifest;
     renderAsync: (path: string, route: RouteNode, opts?: StaticRenderOptions) => Promise<string>;
-    executeLoaderAsync: (path: string, route: RouteNode) => Promise<Response | undefined>;
+    createLoaderExecutor: (
+      file: string
+    ) => (path: string, route: RouteNode) => Promise<Response | undefined>;
   }> {
     const { routerRoot } = this.instanceMetroOptions;
     assert(
@@ -539,7 +541,6 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       skipStaticParams: isExportingWithSSR,
     });
     const inflatedServerManifest = inflateManifest(serverManifest);
-    const loaderModules = new Map<string, Promise<any>>();
 
     return {
       serverManifest,
@@ -573,24 +574,24 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           output: 'static',
         });
       },
-      executeLoaderAsync: async (path, route) => {
-        const location = new URL(path, url);
+      createLoaderExecutor: (file) => {
+        let pendingRouteModule: Promise<any> | undefined;
 
-        const resolvedLoaderRoute = fromRuntimeManifestRoute(location.pathname, route, {
-          serverManifest: inflatedServerManifest,
-          appDir,
-        });
+        return async (path, route) => {
+          const location = new URL(path, url);
 
-        if (!resolvedLoaderRoute) {
-          return undefined;
-        }
+          const resolvedLoaderRoute = fromRuntimeManifestRoute(location.pathname, route, {
+            serverManifest: inflatedServerManifest,
+            appDir,
+          });
 
-        let pendingRouteModule = loaderModules.get(resolvedLoaderRoute.file);
-        if (!pendingRouteModule) {
-          pendingRouteModule = this.loadLoaderModuleAsync(resolvedLoaderRoute);
-          loaderModules.set(resolvedLoaderRoute.file, pendingRouteModule);
-        }
-        return this.executeLoaderModuleAsync(location, resolvedLoaderRoute, pendingRouteModule);
+          if (!resolvedLoaderRoute) {
+            return undefined;
+          }
+
+          pendingRouteModule ??= this.loadLoaderModuleAsync(file);
+          return this.executeLoaderModuleAsync(location, resolvedLoaderRoute, pendingRouteModule);
+        };
       },
     };
   }
@@ -1979,12 +1980,12 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     return this.executeLoaderModuleAsync(
       location,
       route,
-      this.loadLoaderModuleAsync(route),
+      this.loadLoaderModuleAsync(route.file),
       request
     );
   }
 
-  private loadLoaderModuleAsync(route: ResolvedLoaderRoute): Promise<any> {
+  private loadLoaderModuleAsync(file: string): Promise<any> {
     const { routerRoot } = this.instanceMetroOptions;
     assert(
       routerRoot != null,
@@ -1992,8 +1993,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     );
 
     const appDir = path.join(this.projectRoot, routerRoot);
-    let modulePath = route.file;
-    modulePath = path.isAbsolute(modulePath) ? modulePath : path.join(appDir, modulePath);
+    let modulePath = path.isAbsolute(file) ? file : path.join(appDir, file);
     modulePath = modulePath.replace(/\.(js|ts)x?$/, '');
 
     return this.ssrLoadModule<any>(modulePath, {

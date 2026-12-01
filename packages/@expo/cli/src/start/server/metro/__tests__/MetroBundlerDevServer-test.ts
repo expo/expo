@@ -412,7 +412,8 @@ describe('getStaticRenderFunctionAsync', () => {
     );
     devServer['ssrLoadModule'] = ssrLoadModule as unknown as (typeof devServer)['ssrLoadModule'];
 
-    const { executeLoaderAsync } = await devServer.getStaticRenderFunctionAsync();
+    const { createLoaderExecutor } = await devServer.getStaticRenderFunctionAsync();
+    const executeLoaderAsync = createLoaderExecutor('/app/posts/[postId].tsx');
     const runtimeRoute = { contextKey: './posts/[postId].tsx' } as any;
     const responses = await Promise.all([
       executeLoaderAsync('/posts/1', runtimeRoute),
