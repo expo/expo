@@ -27,8 +27,6 @@ Content-Type: application/json
 The examples below read the token from the `EXPO_TOKEN` environment variable. Keep this token in your CI secret store or server environment, not in client code.
 
 > **warning** Session responses can include controller credentials. Treat connection details as secrets: do not commit them, include them in logs, or expose them in a public response. Successful responses carry `Cache-Control: private, no-store` and `Pragma: no-cache`. Do not cache session responses.
->
-> Only the [get endpoint](#get-a-session) returns live connection details. Items from the [list endpoint](#list-sessions) do not include `remoteConfig`, so list output does not carry connection credentials. To connect, get one session by its ID.
 
 ## Create a session
 
@@ -211,7 +209,7 @@ An agent-device session that is ready returns connection details alongside its m
 
 `errors` lists why the session's job failed. It is an empty array when the job has no errors. Each error has an `errorCode`, a `message`, and a `docsUrl` that is `null` when no documentation page exists for the error. Check `errors` when `status` is `errored`.
 
-These fields are the same as the output of `eas simulator:get`. Only the get endpoint returns them.
+Only the get endpoint returns `artifacts` and `errors`.
 
 ### Session status
 
@@ -276,7 +274,7 @@ Returns the sessions of a project, newest first. Use it to find a session again,
 
 ### Query parameters
 
-Repeat a parameter to pass more than one value, such as `tags=checkout&tags=ios`.
+Repeat `tags`, `statuses`, `platforms`, or `types` to pass more than one value, such as `tags=checkout&tags=ios`.
 
 | Parameter   | Type          | Required | Description                                                                                                                                    |
 | ----------- | ------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
