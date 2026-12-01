@@ -20,6 +20,7 @@ internal data class ExitRecord(
   /** One of the `ActivityManager.RunningAppProcessInfo.IMPORTANCE_*` constants. */
   val importance: Int = ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE,
   val openTrace: () -> InputStream? = { null },
+  /** `ActivityManager.isLowMemoryKillReportSupported()` of the device. On the record, so tests can set it. */
   val isLowMemoryKillReportSupported: Boolean = true
 ) {
   /**
@@ -35,7 +36,7 @@ internal data class ExitRecord(
    * rather than a native crash). Also ANRs and low-memory kills. Every other
    * reason, such as a user-requested stop, is ignored.
    */
-  val isReported: Boolean
+  val isCrashOrSystemKill: Boolean
     get() = reason == ApplicationExitInfo.REASON_CRASH ||
       reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
       reason == ApplicationExitInfo.REASON_SIGNALED ||
@@ -47,10 +48,6 @@ internal data class ExitRecord(
       ApplicationExitInfo.REASON_LOW_MEMORY -> ExitKind.LOW_MEMORY
       else -> null
     }
-
-  // A device that does not report `REASON_LOW_MEMORY` records a low-memory kill as `SIGKILL`.
-  val mayBeUnreportedLowMemoryKill: Boolean
-    get() = reason == ApplicationExitInfo.REASON_SIGNALED && status == SIGKILL && !isLowMemoryKillReportSupported
 
   /** The main thread's frames from the ANR thread dump. Null for other reasons or when the dump is unreadable. */
   private fun anrMainThreadFrames(): List<String>? {
@@ -95,7 +92,6 @@ internal data class ExitRecord(
 
   companion object {
     private const val PID_TIME_WINDOW_MS = 1 * 60 * 1000L // 1 minute
-    private const val SIGKILL = 9
   }
 }
 

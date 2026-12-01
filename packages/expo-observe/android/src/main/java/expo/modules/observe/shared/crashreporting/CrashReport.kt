@@ -77,11 +77,35 @@ internal data class CrashReport(
       severity = Severity.INFO.rawValue
     )
 
-  private fun exceptionType(details: CrashLogDetails): String =
-    details.exceptionType ?: exitKind?.exceptionType ?: signal?.let(::signalName) ?: "NativeCrash"
+  private fun exceptionType(details: CrashLogDetails): String {
+    if (details.exceptionType != null) {
+      return details.exceptionType
+    }
+    if (exitKind != null) {
+      return exitKind.exceptionType
+    }
+    if (signal != null) {
+      return signalName(signal)
+    }
+    return "NativeCrash"
+  }
 
   private val exceptionMessage: String
-    get() = terminationReason ?: exceptionReason ?: exitKind?.defaultMessage ?: signal?.let(::signalName) ?: "Native crash"
+    get() {
+      if (terminationReason != null) {
+        return terminationReason
+      }
+      if (exceptionReason != null) {
+        return exceptionReason
+      }
+      if (exitKind != null) {
+        return exitKind.defaultMessage
+      }
+      if (signal != null) {
+        return signalName(signal)
+      }
+      return "Native crash"
+    }
 
   // A system kill is not a crash in the app's code, so it gets a lower severity.
   private val severity: Severity
