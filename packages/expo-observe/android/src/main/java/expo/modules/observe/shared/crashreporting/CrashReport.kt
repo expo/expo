@@ -4,11 +4,13 @@ import expo.modules.observe.shared.logevents.Severity
 import expo.modules.observe.shared.logevents.truncateToMaxLength
 import expo.modules.observe.shared.storage.LogRecord
 import expo.modules.observe.shared.utils.JsonAny
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 internal const val NATIVE_EXCEPTION_LOG_NAME = "native.exception"
+internal const val LOW_MEMORY_KILL_LOG_NAME = "native.low_memory_kill"
 
 @Serializable
 internal data class CrashReport(
@@ -32,29 +34,62 @@ internal data class CrashReport(
    * When this device processed the crash and constructed the report — the next
    * launch after the crash, not the crash moment itself.
    */
-  val ingestedAt: String
+  val ingestedAt: String,
+  /** Set when the system killed the app for a reason other than a crash. */
+  val exitKind: ExitKind? = null,
+  /** Whether the app was in the foreground or visible when the system killed it. Set with `exitKind`. */
+  val isForeground: Boolean? = null
 ) {
   fun toLogRecord(sessionId: String, details: CrashLogDetails = CrashLogDetails()): LogRecord {
     val attributes = buildMap<String, Any?> {
-      put("exception.type", details.exceptionType ?: signal?.let(::signalName) ?: "NativeCrash")
-      put("exception.message", terminationReason ?: exceptionReason ?: signal?.let(::signalName) ?: "Native crash")
+      put("exception.type", exceptionType(details))
+      put("exception.message", exceptionMessage)
       put("exception.stacktrace", renderStacktrace(details.stackFrames))
-      put("expo.error.source", "nativeCrash")
+      put("expo.error.source", exitKind?.errorSource ?: "nativeCrash")
       put("expo.error.is_fatal", true)
       signal?.let {
         put("expo.crash.signal", signalName(it))
         put("expo.crash.signal_number", it)
       }
       terminationReason?.let { put("expo.crash.termination_reason", it) }
+      if (details.noLowMemoryKillSupport) {
+        put("expo.crash.no_low_memory_kill_support", true)
+      }
     }
     return LogRecord(
       sessionId = sessionId,
       timestamp = timestampBegin,
       name = NATIVE_EXCEPTION_LOG_NAME,
-      severity = Severity.FATAL.rawValue,
+      severity = severity.rawValue,
       attributes = JsonAny.encodeMapToJsonString(attributes)
     )
   }
+
+  // Android kills background apps to free memory as part of the normal process lifecycle, so this is not a crash.
+  val isBackgroundLowMemoryKill: Boolean
+    get() = exitKind == ExitKind.LOW_MEMORY && isForeground == false
+
+  fun toLowMemoryKillLogRecord(sessionId: String): LogRecord =
+    LogRecord(
+      sessionId = sessionId,
+      timestamp = timestampBegin,
+      name = LOW_MEMORY_KILL_LOG_NAME,
+      severity = Severity.INFO.rawValue
+    )
+
+  private fun exceptionType(details: CrashLogDetails): String =
+    details.exceptionType ?: exitKind?.exceptionType ?: signal?.let(::signalName) ?: "NativeCrash"
+
+  private val exceptionMessage: String
+    get() = terminationReason ?: exceptionReason ?: exitKind?.defaultMessage ?: signal?.let(::signalName) ?: "Native crash"
+
+  // A system kill is not a crash in the app's code, so it gets a lower severity.
+  private val severity: Severity
+    get() = when {
+      exitKind == null -> Severity.FATAL
+      isForeground == true -> Severity.ERROR
+      else -> Severity.WARN
+    }
 
   private fun renderStacktrace(stackFrames: List<String>?): String? {
     val callStacks = callStackTree?.callStacks.orEmpty()
@@ -164,7 +199,18 @@ internal data class CrashReport(
   }
 }
 
+/** Why the system killed the app, when it was not a crash. */
+@Serializable
+internal enum class ExitKind(val errorSource: String, val exceptionType: String, val defaultMessage: String) {
+  @SerialName("anr")
+  ANR("anr", "ApplicationNotResponding", "The app did not respond"),
+
+  @SerialName("lowMemory")
+  LOW_MEMORY("lowMemoryKill", "LowMemoryKill", "The system killed the app to free memory")
+}
+
 internal data class CrashLogDetails(
   val exceptionType: String? = null,
-  val stackFrames: List<String>? = null
+  val stackFrames: List<String>? = null,
+  val noLowMemoryKillSupport: Boolean = false
 )
