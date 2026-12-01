@@ -2,6 +2,10 @@
 
 import ExpoModulesCore
 
+#if canImport(ExpoGLObjC)
+import ExpoGLObjC
+#endif
+
 internal final class GLView: ExpoView, EXGLContextDelegate {
   lazy var glContext: EXGLContext = {
     guard let fileSystem = appContext?.fileSystem else {

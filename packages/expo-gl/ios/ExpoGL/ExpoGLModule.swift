@@ -2,6 +2,10 @@
 
 import ExpoModulesCore
 
+#if canImport(ExpoGLObjC)
+import ExpoGLObjC
+#endif
+
 public final class ExpoGLModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ExpoGL")
