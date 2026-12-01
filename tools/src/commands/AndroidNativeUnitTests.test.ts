@@ -170,6 +170,16 @@ describe('resolveLocalReactNativeArchitectureAsync', () => {
       await resolveLocalReactNativeArchitectureAsync('instrumented', {}, async () => 'invalid'),
       null
     );
+    assert.equal(
+      await resolveLocalReactNativeArchitectureAsync(
+        'instrumented',
+        {},
+        async () => null,
+        'arm64',
+        true
+      ),
+      'arm64-v8a'
+    );
   });
 });
 
@@ -203,12 +213,18 @@ describe('ANDROID_INFRA_PATH_PATTERNS', () => {
     }
   });
 });
-
 describe('androidNativeUnitTests input validation', () => {
   it('rejects empty or comma-only --packages values', async () => {
     await assert.rejects(
       () => androidNativeUnitTests({ type: 'local', packages: ' , ', dryRun: true }),
       /`--packages` must contain at least one package name/
+    );
+  });
+
+  it('rejects --build-only for non-instrumented test types', async () => {
+    await assert.rejects(
+      () => androidNativeUnitTests({ type: 'local', buildOnly: true }),
+      /--build-only is only supported with --type instrumented/
     );
   });
 });
