@@ -2,4 +2,4 @@
 '@expo/cli': patch
 ---
 
-Prevent out-of-memory issue when exporting a static web app with a large number of data loaders.
+Fix out-of-memory error when exporting a static web app with many pages that use the same data loader.
