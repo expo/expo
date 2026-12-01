@@ -80,11 +80,15 @@ export function streamConsoleLogs({
         reporter.logDeviceConsole({ level, data: await resolved, device })
       );
     },
-    onReload(target) {
-      const device = labelDevice(target);
-      printed = printed.then(() => reporter.logDeviceDivider(device, 'App reloaded'));
-    },
+    onReload: (target) => printDivider(target, 'App reloaded'),
+    onDisplaced: (target) => printDivider(target, 'Logs moved to React Native DevTools'),
+    onResumed: (target) => printDivider(target, 'App reconnected'),
   });
+
+  function printDivider(target: ConsoleTarget, message: string) {
+    const device = labelDevice(target);
+    printed = printed.then(() => reporter.logDeviceDivider(device, message));
+  }
   setServerLogPrinter((level, data) => reporter.logServerConsole(level, data));
   reporter.setConsoleDevices(() =>
     [...watcher.targets.values()].map((target) => target.deviceName)
