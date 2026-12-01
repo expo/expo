@@ -2947,8 +2947,8 @@ importers:
         specifier: ^1.30.1
         version: 1.32.0
       noxcturnal:
-        specifier: ^0.1.14
-        version: 0.1.14
+        specifier: ^0.2.0
+        version: 0.2.0
       picomatch:
         specifier: ^4.0.4
         version: 4.0.7
@@ -8918,54 +8918,54 @@ packages:
     resolution: {integrity: sha512-nn5ozdjYQpUCZlWGuxcJY/KpxkWQs4DcbMCmKojjyrYDEAGy4Ce19NN4v5MduafTwJlbKc99UA8YhSVqq9yPZA==}
     engines: {node: '>=12.4.0'}
 
-  '@noxcturnal/noxcturnal-darwin-arm64@0.1.14':
-    resolution: {integrity: sha512-5g1fvtfmDsaDzNoqZicO7UKUUaGm9HOTJy30KNxXbSJRreLOQwK0fd0wuAA0OEbBgJSQAvVdAovpjT5HvYRIWw==}
+  '@noxcturnal/noxcturnal-darwin-arm64@0.2.0':
+    resolution: {integrity: sha512-KESE2r/VViv1/fwdcvDt1BL1LlD4uw/iOgo+lfTSlqC3Oeu0zhidGGH9idHnxaN/V27hDB4hn0z0CEUs9fkdhw==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [darwin]
 
-  '@noxcturnal/noxcturnal-darwin-x64@0.1.14':
-    resolution: {integrity: sha512-rnZ8LRa+rYOyHmPS2PpPgxRHaeU0zJZ7Ii8huuAMbADfJHGceGBU8SQYqd7+Vs1VwSUcxRm4BMC4+QL1IgdqrA==}
+  '@noxcturnal/noxcturnal-darwin-x64@0.2.0':
+    resolution: {integrity: sha512-86xmJ+JlhmI0lmHJecygcPNoUepncPHxKiSXQszKbscGVSq/TfyIszO9vbHYo28FJymA1yQVQAwran6W4y5ZnQ==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [darwin]
 
-  '@noxcturnal/noxcturnal-linux-arm64-gnu@0.1.14':
-    resolution: {integrity: sha512-9SZoiNaEKwFJ0V7cgpoCjHLh80fd8/wAJrbG1VWR8DJfkbVBvXhipTnxEISZ0LdidmthpVo0i2GiI6ToUdkmkg==}
+  '@noxcturnal/noxcturnal-linux-arm64-gnu@0.2.0':
+    resolution: {integrity: sha512-Nhb0slaFDc8cotZiNJ6ht0f2Yt4wXYZi+xbBNzJMpGbY68ennV/hTn/JN0p6jyQrx4weQzprsxJNtP2sZZ9bsQ==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@noxcturnal/noxcturnal-linux-arm64-musl@0.1.14':
-    resolution: {integrity: sha512-dxZXo7Xj00w8eeFac+ev/75lJd/62GSUIX4wwCN2yYn6r9Jrim3DJ6yKVZwmfqHDE0v55TZsif0/vdhNFxFXfQ==}
+  '@noxcturnal/noxcturnal-linux-arm64-musl@0.2.0':
+    resolution: {integrity: sha512-DeAR7uUGf8FQJE07+m7iuS/Xwxc+eHeN7hAdJ34IMIKiIKvyln2+jD9AQeo63FvbqucdrZNP2vHb3UleG4+wHg==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@noxcturnal/noxcturnal-linux-x64-gnu@0.1.14':
-    resolution: {integrity: sha512-ek3098/TS+Ma2vJUjzpIZnhU70lryFzFPEdKdQ5u+1w00QKvMg0teFa2mec1H8/ndK74/xYWy8e4d92Uz+s9Dg==}
+  '@noxcturnal/noxcturnal-linux-x64-gnu@0.2.0':
+    resolution: {integrity: sha512-315EZ7XFIm98/Lw5WSify4MQnSCLR0eXy8PPrLvTlo7eutyT28H7SAnQSGT6g58p52DgraemYDdyYBD5UwLbPQ==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@noxcturnal/noxcturnal-linux-x64-musl@0.1.14':
-    resolution: {integrity: sha512-qblXyvGhD5HoJSK32Q8YN6PnEz4GPXgr2KLgStpRG1oG8+BRPlrqZCaQRbQI5Bn3L8NZ+OjyGWhLEG1kgdzHBw==}
+  '@noxcturnal/noxcturnal-linux-x64-musl@0.2.0':
+    resolution: {integrity: sha512-olN9KE+8N5gwlhH+X6cUXlAUcvHhZgedDjlrNWSooL8Am/AdcKqqarfVbyx2vd57Xr6enFVd8Zmd1uH6RNrFTw==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@noxcturnal/noxcturnal-win32-arm64-msvc@0.1.14':
-    resolution: {integrity: sha512-K9Q82l32juE/p7Ca6p36rAWfNzORkCyoL0R2aDUq3tkYOmivu3xTewnxUwDLTzDIuLsMgb4niy5vrtr4IXdNXw==}
+  '@noxcturnal/noxcturnal-win32-arm64-msvc@0.2.0':
+    resolution: {integrity: sha512-79GvD6a9K8Kf2Lx6OZSdKewz6v9sh15ecWtxrEzMbECTATN8m52Zf8or2q9NBSI+g28jvM+jb+UC1/gVwoa8cw==}
     engines: {node: '>=18'}
     cpu: [arm64]
     os: [win32]
 
-  '@noxcturnal/noxcturnal-win32-x64-msvc@0.1.14':
-    resolution: {integrity: sha512-qiiOLLQUYnLZai3traWx90yzMLGZlkvwGNYMFkGw5MwnMifVgfl3Z3ooFiSYaVKjkTYqxBF9rOCvhFL6yXaoxA==}
+  '@noxcturnal/noxcturnal-win32-x64-msvc@0.2.0':
+    resolution: {integrity: sha512-nphUN5FhmDcNiDnxSNbJXYk/5WhwIW4JdpXH5TeTYdxE+XMSo1GMUbHf+rA9wIck1jihXBzF8PkywSQSfLsfdA==}
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
@@ -14067,8 +14067,8 @@ packages:
     resolution: {integrity: sha512-DlL+XwOy3NxAQ8xuC0okPgK46iuVNAK01YN7RueYBqqFeGsBjV9XmCAzAdgt+667bCl5kPh9EqKKDwnaPG1I7A==}
     engines: {node: '>=10'}
 
-  noxcturnal@0.1.14:
-    resolution: {integrity: sha512-dYhWwCVfxlxnyzkVvP6W+XXd7lKikl04YckNur8xV4IejmgYDPq2ykSvzA2zfYVaNgEvmWDceOVRFn3sjry69Q==}
+  noxcturnal@0.2.0:
+    resolution: {integrity: sha512-Arfuz3IKTCcjSbpLjCivpRoIRAVW3HVLSzJum2hDPH5tLmvyszGI+MXzl+hTRF/NUjnoupQJdIQshUXJlEdIOg==}
     engines: {node: '>=18'}
 
   npm-bundled@2.0.1:
@@ -18230,28 +18230,28 @@ snapshots:
 
   '@nolyfill/is-core-module@1.0.39': {}
 
-  '@noxcturnal/noxcturnal-darwin-arm64@0.1.14':
+  '@noxcturnal/noxcturnal-darwin-arm64@0.2.0':
     optional: true
 
-  '@noxcturnal/noxcturnal-darwin-x64@0.1.14':
+  '@noxcturnal/noxcturnal-darwin-x64@0.2.0':
     optional: true
 
-  '@noxcturnal/noxcturnal-linux-arm64-gnu@0.1.14':
+  '@noxcturnal/noxcturnal-linux-arm64-gnu@0.2.0':
     optional: true
 
-  '@noxcturnal/noxcturnal-linux-arm64-musl@0.1.14':
+  '@noxcturnal/noxcturnal-linux-arm64-musl@0.2.0':
     optional: true
 
-  '@noxcturnal/noxcturnal-linux-x64-gnu@0.1.14':
+  '@noxcturnal/noxcturnal-linux-x64-gnu@0.2.0':
     optional: true
 
-  '@noxcturnal/noxcturnal-linux-x64-musl@0.1.14':
+  '@noxcturnal/noxcturnal-linux-x64-musl@0.2.0':
     optional: true
 
-  '@noxcturnal/noxcturnal-win32-arm64-msvc@0.1.14':
+  '@noxcturnal/noxcturnal-win32-arm64-msvc@0.2.0':
     optional: true
 
-  '@noxcturnal/noxcturnal-win32-x64-msvc@0.1.14':
+  '@noxcturnal/noxcturnal-win32-x64-msvc@0.2.0':
     optional: true
 
   '@octokit/auth-token@3.0.4': {}
@@ -24047,19 +24047,19 @@ snapshots:
 
   normalize-url@6.1.0: {}
 
-  noxcturnal@0.1.14:
+  noxcturnal@0.2.0:
     dependencies:
       '@babel/code-frame': 7.29.7
       '@oxc-project/types': 0.154.0
     optionalDependencies:
-      '@noxcturnal/noxcturnal-darwin-arm64': 0.1.14
-      '@noxcturnal/noxcturnal-darwin-x64': 0.1.14
-      '@noxcturnal/noxcturnal-linux-arm64-gnu': 0.1.14
-      '@noxcturnal/noxcturnal-linux-arm64-musl': 0.1.14
-      '@noxcturnal/noxcturnal-linux-x64-gnu': 0.1.14
-      '@noxcturnal/noxcturnal-linux-x64-musl': 0.1.14
-      '@noxcturnal/noxcturnal-win32-arm64-msvc': 0.1.14
-      '@noxcturnal/noxcturnal-win32-x64-msvc': 0.1.14
+      '@noxcturnal/noxcturnal-darwin-arm64': 0.2.0
+      '@noxcturnal/noxcturnal-darwin-x64': 0.2.0
+      '@noxcturnal/noxcturnal-linux-arm64-gnu': 0.2.0
+      '@noxcturnal/noxcturnal-linux-arm64-musl': 0.2.0
+      '@noxcturnal/noxcturnal-linux-x64-gnu': 0.2.0
+      '@noxcturnal/noxcturnal-linux-x64-musl': 0.2.0
+      '@noxcturnal/noxcturnal-win32-arm64-msvc': 0.2.0
+      '@noxcturnal/noxcturnal-win32-x64-msvc': 0.2.0
 
   npm-bundled@2.0.1:
     dependencies:
