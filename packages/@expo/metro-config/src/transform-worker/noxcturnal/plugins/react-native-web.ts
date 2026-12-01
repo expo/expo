@@ -1,4 +1,10 @@
-import type { Code, CompositeFragment, DefinedNativePlugin, SourceFragment } from 'noxcturnal';
+import type {
+  Code,
+  CompositeFragment,
+  DefinedNativePlugin,
+  NodePathView,
+  SourceFragment,
+} from 'noxcturnal';
 
 import type { Noxcturnal } from '../noxcturnal-transformer';
 
@@ -93,7 +99,7 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
         },
         (importPath) => {
           if (!isRoot(importPath.node.source)) return;
-          const specifiers = importPath.getChildList('specifiers');
+          const specifiers = importPath.getChildList('specifiers', { filter: true });
           if (specifiers.length === 0) return;
           importPath.replaceWithMultiple(
             specifiers.map((specifier) => {
@@ -116,21 +122,25 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
           children: {
             specifiers: {
               route: 'ExportSpecifier',
-              fields: ['local', 'exported'],
+              fields: ['local', 'exported', 'exportedKind'],
             },
           },
         },
         (exportPath) => {
           if (!isRoot(exportPath.node.source)) return;
-          const specifiers = exportPath.getChildList('specifiers');
+          const specifiers = exportPath.getChildList('specifiers', { filter: true });
           if (specifiers.length === 0) return;
           exportPath.replaceWithMultiple(
             specifiers.map((specifier) => {
               const local = String(specifier.node.local);
-              const exported = String(specifier.node.exported);
+              const exported = exportPath.context.code.moduleExportName(
+                specifier.node.exported,
+                specifier.node.exportedKind
+              );
               const location = reactNativeWebLocation(local);
               return location
-                ? `export { default as ${exported} } from ${JSON.stringify(location)};`
+                ? exportPath.context.code
+                    .template`export { default as ${exported} } from ${exportPath.context.code.stringLiteral(location)};`
                 : `export { ${specifier.sourceText()} } from "react-native-web/dist/index";`;
             })
           );
@@ -170,7 +180,7 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
         },
         (declaration) => {
           const kind = declaration.node.kind;
-          const retained: { getSource(): SourceFragment }[] = [];
+          const retained: NodePathView[] = [];
           const replacements: Code[] = [];
           let changed = false;
 
