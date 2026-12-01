@@ -332,7 +332,7 @@
     "react-native-tab-view": "^4.3.0",
     "react-native-web": "0.22.0-canary-20261120-0e0a420",
     "react-native-worklets": "0.14.0",
-    "react-server-dom-webpack": "~19.0.8"
+    "react-server-dom-webpack": "~19.0.9"
   },
   "peerDependencies": {
     "@expo/log-box": "workspace:^",
