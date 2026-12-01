@@ -337,9 +337,10 @@ When `nativeDebug` is on, it also sets `FORCE_BUNDLING=1`, so a Debug build
 embeds the resources too. React Native writes the phase at `spm add` and `spm update`,
 so a change to that setting needs `spm update`.
 
-The script in `expo-updates` does not read `EX_UPDATES_ALLOW_NON_PODS` or
-`EX_UPDATES_RESOURCES_DEST` yet, so the phase has no effect until
-`expo-updates` reads both, as `expo-constants` does in `get-app-config-ios.sh`.
+To turn the phase off, set `"expo.updates.createUpdatesResources": "false"` in
+`ios/Podfile.properties.json`. It matches the Podfile global
+`$expo_updates_create_updates_resources` that CocoaPods apps use. Run
+`spm update` after a change.
 
 ## Unsupported modules
 
