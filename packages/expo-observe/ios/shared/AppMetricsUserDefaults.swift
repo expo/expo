@@ -1,3 +1,5 @@
+import Foundation
+
 /// Class that manages a custom `UserDefaults` database with `"dev.expo.app-metrics"` suite name.
 final class AppMetricsUserDefaults: UserDefaults {
   private static let suiteName = "dev.expo.app-metrics"

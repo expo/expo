@@ -1,5 +1,7 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
+import Foundation
+
 /// A single log event collected during a session. Records of this shape are
 /// persisted in the local storage and exposed to consumers (e.g. `expo-observe`)
 /// that decide how to dispatch or display them.

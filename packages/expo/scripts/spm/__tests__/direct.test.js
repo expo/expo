@@ -911,6 +911,66 @@ describe('emitDirectPackage', () => {
     });
   });
 
+  describe('with ExpoObserveSettings', () => {
+    const observeDir = () => path.join(outDir, 'direct', 'ExpoObserveSettings');
+    const observeFile = (file) => fs.readFileSync(path.join(observeDir(), file), 'utf8');
+    const observeSwift = () => observeFile('Sources/ExpoObserveSettings/ExpoObserveSettings.swift');
+    const observeHeader = () =>
+      observeFile('Sources/ExpoObserveSettingsC/include/ExpoObserveSettings/ExpoObserveSettings.h');
+    const versions = { 'expo-observe': '7.0.1', 'react-native': '0.88.0', expo: '58.0.0' };
+    const emitWithObserveSettings = (env = {}) => {
+      const manifest = manifestDependingOn({
+        product: ['ExpoObserveSettings', 'ExpoObserveSettings', null, null],
+      });
+      return emitDirectPackage({
+        moduleRoot: path.join(root, 'expo-haptics'),
+        packageName: 'expo-haptics',
+        outDir,
+        headersXCFrameworks: {},
+        jsiHeadersPkgPath,
+        macrosPackageRoot,
+        settingsPackages: settingsPackagesOf(manifest),
+        settingsInputs: {
+          env,
+          podfileProperties: {},
+          autolinkedPackages: new Set(['expo-observe']),
+          packageVersion: (packageName) => versions[packageName],
+          moduleVersion: (packageName) => versions[packageName],
+        },
+        manifest,
+      });
+    };
+
+    it('is written with its C header where the manifest finds it, at ../ExpoObserveSettings', () => {
+      emitWithObserveSettings();
+      expect(observeSwift()).toContain('public let EXPO_SDK_VERSION: String = "58.0.0"\n');
+      expect(observeHeader()).toContain('#define EXPO_SDK_VERSION "58.0.0"\n');
+    });
+
+    it('changes no file in it when emitted again with the same inputs', () => {
+      emitWithObserveSettings({ EAS_BUILD_ID: 'build-1' });
+      const snapshot = () =>
+        fs
+          .readdirSync(observeDir(), { recursive: true })
+          .sort()
+          .map((entry) => {
+            const stat = fs.lstatSync(path.join(observeDir(), entry), { bigint: true });
+            return [entry, stat.ino, stat.mtimeNs];
+          });
+      const first = snapshot();
+      emitWithObserveSettings({ EAS_BUILD_ID: 'build-1' });
+      expect(snapshot()).toEqual(first);
+    });
+
+    it('drops the EAS build id from both files when EAS_BUILD_ID is unset on the next sync', () => {
+      emitWithObserveSettings({ EAS_BUILD_ID: 'build-1' });
+      expect(observeHeader()).toContain('#define EXPO_EAS_BUILD_ID "build-1"\n');
+      emitWithObserveSettings();
+      expect(observeSwift()).not.toContain('EAS_BUILD_ID');
+      expect(observeHeader()).not.toContain('EAS_BUILD_ID');
+    });
+  });
+
   it('changes no file in the package when emitted again with the same inputs', () => {
     emit();
     const snapshot = () =>

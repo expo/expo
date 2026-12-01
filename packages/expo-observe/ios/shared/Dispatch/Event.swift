@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(ExpoObserveObjC)
+import ExpoObserveObjC
+#endif
 
 /// An object representing an event providing some app metrics and the information about the app and the device.
 /// In this form metrics and metadata are sent to the EAS endpoint.

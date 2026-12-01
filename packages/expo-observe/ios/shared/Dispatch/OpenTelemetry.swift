@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(ExpoObserveObjC)
+import ExpoObserveObjC
+#endif
 
 // MARK: -- Open Telemetry data classes
 

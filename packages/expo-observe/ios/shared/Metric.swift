@@ -1,5 +1,7 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
+import Foundation
+
 /// A struct that represents a single metric which consists of a category, name, value and its creation timestamp.
 /// Metrics stored in the local storage are of this form.
 struct Metric: Codable, Sendable {

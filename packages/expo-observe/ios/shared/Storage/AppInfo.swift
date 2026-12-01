@@ -1,6 +1,9 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
 import Foundation
+#if canImport(ExpoObserveObjC)
+import ExpoObserveObjC
+#endif
 
 /// Provides some basic information about the app.
 struct AppInfo: Codable, Equatable, Sendable {

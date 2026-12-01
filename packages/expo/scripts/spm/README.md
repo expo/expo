@@ -324,6 +324,33 @@ can also name a C symbol, such as a function. Its value is then written without
 quotes, and the sync fails when the value is not a C identifier. A constant that
 the podspec sets only for Debug builds cannot be a macro.
 
+`ExpoObserveSettings` holds the definitions `ExpoObserve.podspec` sets. Each one
+is a Swift String constant, and a String macro in
+`<ExpoObserveSettings/ExpoObserveSettings.h>`:
+
+- `EXPO_OBSERVE_VERSION`: the version in the `package.json` of `expo-observe`, in
+  the directory where autolinking found the module.
+- `REACT_NATIVE_VERSION`, `EXPO_SDK_VERSION`: the version in the `package.json`
+  of `react-native` and `expo` that the app resolves.
+- `EAS_BUILD_ID`, as macro `EXPO_EAS_BUILD_ID`: the `EAS_BUILD_ID` environment
+  variable. Neither is declared when the variable is unset or empty.
+
+The podspec passes these macros as raw tokens, so an Objective-C source
+stringizes a macro only when the header is missing.
+
+The sync fails when one of these `package.json` files is missing, is not valid
+JSON, or has no version. The files are watch paths, so a version change makes
+the next build sync.
+
+The sync reads `EAS_BUILD_ID` when it generates `ExpoObserveSettings`. React
+Native syncs the packages again only when a file changes, so a local rebuild
+keeps the old ID until the next sync. CocoaPods does the same: it reads the
+variable at `pod install`, and a rebuild without `pod install` keeps the old ID.
+An EAS build runs fresh, so it always holds the ID of that build.
+
+The sync fails when a manifest depends on `ExpoObserveSettings` and
+`expo-observe` is not autolinked.
+
 ## expo-updates build phase
 
 When `expo-updates` is autolinked, the plugin adds the app target build phase

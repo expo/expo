@@ -1,3 +1,5 @@
+import Foundation
+
 /// A struct containing some app launch information that can be used to detect whether:
 /// 1) it was a cold or warm launch, 2) the device was rebooted, 3) the app was updated.
 /// State of the previous app launch is stored in `AppMetricsUserDefaults.lastAppLaunchState`,

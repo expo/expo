@@ -122,8 +122,8 @@ public let LEVEL: Int = 3
     );
   });
 
-  // The shape a future ExpoObserveSettings needs: version strings, and a build id that is
-  // left out when its environment variable is unset.
+  // The shape ExpoObserveSettings needs: version strings, and a build id that is left out when
+  // its environment variable is unset.
   it('serves four String constants with one left out', () => {
     const env = { EAS_BUILD_ID: undefined };
     expect(
@@ -408,6 +408,130 @@ public let OFFSET: Int = -1
         expect(thrown.message).toContain(JSON.stringify(macro));
       }
     );
+  });
+});
+
+describe('ExpoObserveSettings', () => {
+  const versions = { 'expo-observe': '7.0.1', 'react-native': '0.88.0', expo: '58.0.0' };
+  const files = (env = {}, versionOf = versions) =>
+    settingsPackageFiles({
+      name: 'ExpoObserveSettings',
+      constants: SETTINGS_PACKAGES.ExpoObserveSettings.constants({
+        env,
+        podfileProperties: {},
+        autolinkedPackages: new Set(['expo-observe']),
+        packageVersion: (packageName) => versionOf[packageName],
+        moduleVersion: (packageName) => versionOf[packageName],
+      }),
+    });
+  const thrownBy = (fn) => {
+    try {
+      fn();
+    } catch (error) {
+      return error;
+    }
+    return null;
+  };
+  const swift = (env) => files(env)['Sources/ExpoObserveSettings/ExpoObserveSettings.swift'];
+  const header = (env, versionOf) =>
+    files(env, versionOf)[
+      'Sources/ExpoObserveSettingsC/include/ExpoObserveSettings/ExpoObserveSettings.h'
+    ];
+
+  it('belongs to expo-observe', () => {
+    expect(SETTINGS_PACKAGES.ExpoObserveSettings.packageName).toBe('expo-observe');
+  });
+
+  it('holds the versions ExpoObserve.podspec defines, in Swift and as C macros', () => {
+    expect(swift()).toBe(`${HEADER}
+public let EXPO_OBSERVE_VERSION: String = "7.0.1"
+public let REACT_NATIVE_VERSION: String = "0.88.0"
+public let EXPO_SDK_VERSION: String = "58.0.0"
+`);
+    expect(header()).toBe(`${HEADER}
+#pragma once
+
+#define EXPO_OBSERVE_VERSION "7.0.1"
+#define REACT_NATIVE_VERSION "0.88.0"
+#define EXPO_SDK_VERSION "58.0.0"
+`);
+  });
+
+  it('reads the expo-observe version from the module, and the others from the app', () => {
+    const constants = SETTINGS_PACKAGES.ExpoObserveSettings.constants({
+      env: {},
+      podfileProperties: {},
+      autolinkedPackages: new Set(['expo-observe']),
+      packageVersion: (packageName) => `app ${packageName}`,
+      moduleVersion: (packageName) => `module ${packageName}`,
+    });
+    expect(Object.fromEntries(constants.map(({ name, value }) => [name, value]))).toEqual({
+      EXPO_OBSERVE_VERSION: 'module expo-observe',
+      REACT_NATIVE_VERSION: 'app react-native',
+      EXPO_SDK_VERSION: 'app expo',
+      EAS_BUILD_ID: null,
+    });
+  });
+
+  it('holds the EAS build id from EAS_BUILD_ID, as EXPO_EAS_BUILD_ID in C', () => {
+    const env = { EAS_BUILD_ID: '4f0c9a5e-2b1d-4c7e-9a3f-0d8e6b5c1a27' };
+    expect(swift(env)).toContain(
+      'public let EAS_BUILD_ID: String = "4f0c9a5e-2b1d-4c7e-9a3f-0d8e6b5c1a27"\n'
+    );
+    expect(header(env)).toContain(
+      '#define EXPO_EAS_BUILD_ID "4f0c9a5e-2b1d-4c7e-9a3f-0d8e6b5c1a27"\n'
+    );
+  });
+
+  it.each([
+    ['a predefined macro name', 'ci/__LINE__', '"ci/__LINE__"'],
+    ['a quote and a backslash', 'ci"4\\2', '"ci\\"4\\\\2"'],
+  ])('holds an EAS build id with %s as the same string in Swift and C', (_, id, literal) => {
+    expect(header({ EAS_BUILD_ID: id })).toContain(`#define EXPO_EAS_BUILD_ID ${literal}\n`);
+    expect(swift({ EAS_BUILD_ID: id })).toContain(`public let EAS_BUILD_ID: String = ${literal}\n`);
+  });
+
+  it('holds an EAS build id with a trigraph as the same string in Swift and C', () => {
+    const env = { EAS_BUILD_ID: 'ci??/n' };
+    expect(header(env)).toContain('#define EXPO_EAS_BUILD_ID "ci?\\?/n"\n');
+    expect(swift(env)).toContain('public let EAS_BUILD_ID: String = "ci??/n"\n');
+  });
+
+  it('holds a prerelease version with a macro name in it as it is', () => {
+    expect(header({}, { ...versions, 'react-native': '1.2.3-YES' })).toContain(
+      '#define REACT_NATIVE_VERSION "1.2.3-YES"\n'
+    );
+  });
+
+  it('fails the sync on an EAS_BUILD_ID with a line break, naming the environment variable', () => {
+    const thrown = thrownBy(() => files({ EAS_BUILD_ID: 'build-1\n' }));
+    expect(isPluginError(thrown)).toBe(true);
+    expect(thrown.message).toContain(
+      'ExpoObserveSettings cannot define C macro EXPO_EAS_BUILD_ID as "build-1\\n", the value of the EAS_BUILD_ID environment variable, because it has a control character.'
+    );
+    expect(thrown.message).toContain(
+      'Remove the control character from the EAS_BUILD_ID environment variable.'
+    );
+    expect(thrown.message).toContain(spmUpdateCommand());
+  });
+
+  it('fails the sync on a version with a control character, naming its package.json', () => {
+    const thrown = thrownBy(() => files({}, { ...versions, expo: '58.0.0\t' }));
+    expect(isPluginError(thrown)).toBe(true);
+    expect(thrown.message).toContain(
+      'ExpoObserveSettings cannot define C macro EXPO_SDK_VERSION as "58.0.0\\t", the value of the "version" in the package.json of expo, because it has a control character.'
+    );
+    expect(thrown.message).toContain(
+      'Remove the control character from the "version" in the package.json of expo.'
+    );
+  });
+
+  it.each([
+    ['unset', {}],
+    ['empty', { EAS_BUILD_ID: '' }],
+  ])('leaves the EAS build id out when EAS_BUILD_ID is %s', (_, env) => {
+    expect(swift(env)).not.toContain('EAS_BUILD_ID');
+    expect(header(env)).not.toContain('EAS_BUILD_ID');
   });
 });
 

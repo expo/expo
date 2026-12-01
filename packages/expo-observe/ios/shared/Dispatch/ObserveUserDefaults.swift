@@ -1,5 +1,7 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
+import Foundation
+
 /// Snapshot of the last `configure(...)` payload.
 internal struct PersistedConfig: Codable {
   var dispatchingEnabled: Bool?

@@ -1,3 +1,5 @@
+import Foundation
+
 struct Frame: Sendable {
   let timestamp: TimeInterval
   let targetTimestamp: TimeInterval
