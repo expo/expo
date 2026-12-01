@@ -37,6 +37,7 @@ import type { GetStreamingContentOptions } from '@expo/router-server/build/serve
 import assert from 'assert';
 import chalk from 'chalk';
 import type { RouteNode } from 'expo-router/build/Route';
+import type { LoaderFunction } from 'expo-server';
 import {
   type RouteInfo,
   type RoutesManifest,
@@ -130,6 +131,8 @@ type SSRLoadModuleFunc = <T extends Record<string, any>>(
   specificOptions?: Partial<ExpoMetroOptions>,
   extras?: { hot?: boolean }
 ) => Promise<T>;
+
+type LoaderRouteModule = { loader?: LoaderFunction<unknown> };
 
 type ResolveMetadataFunction =
   typeof import('@expo/router-server/build/server/render').resolveMetadata;
@@ -575,7 +578,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         });
       },
       createLoaderExecutor: (file) => {
-        let pendingRouteModule: Promise<any> | undefined;
+        let pendingRouteModule: Promise<LoaderRouteModule> | undefined;
 
         return async (path, route) => {
           const location = new URL(path, url);
@@ -1985,7 +1988,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     );
   }
 
-  private loadLoaderModuleAsync(file: string): Promise<any> {
+  private loadLoaderModuleAsync(file: string): Promise<LoaderRouteModule> {
     const { routerRoot } = this.instanceMetroOptions;
     assert(
       routerRoot != null,
@@ -1996,7 +1999,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     let modulePath = path.isAbsolute(file) ? file : path.join(appDir, file);
     modulePath = modulePath.replace(/\.(js|ts)x?$/, '');
 
-    return this.ssrLoadModule<any>(modulePath, {
+    return this.ssrLoadModule<LoaderRouteModule>(modulePath, {
       environment: 'node',
       isLoaderBundle: true,
     });
@@ -2005,7 +2008,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
   private async executeLoaderModuleAsync(
     location: URL,
     route: ResolvedLoaderRoute,
-    pendingRouteModule: Promise<any>,
+    pendingRouteModule: Promise<LoaderRouteModule>,
     request?: ImmutableRequest
   ): Promise<Response | undefined> {
     const { exp } = getConfig(this.projectRoot);
