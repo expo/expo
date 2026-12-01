@@ -1,17 +1,12 @@
-import { requireOptionalNative } from 'expo';
-import type { ComponentType } from 'react';
-
 import { Slot } from '../SlotView';
+import { requireExpoUIView, withModifiers } from '../utils';
 import type { ContextMenuProps } from './types';
 
 export { type ContextMenuProps } from './types';
 
 type NativeMenuProps = ContextMenuProps;
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const MenuNativeView: ComponentType<NativeMenuProps> =
-  requireOptionalNative('@expo/ui')?.ContextMenu;
+const MenuNativeView = requireExpoUIView<NativeMenuProps>('ContextMenu');
 
 /**
  * Items visible inside the context menu. It could be `Section`, `Divider`, `Button`, `Toggle`, `Picker` or even `ContextMenu` itself for nested menus. Remember to use components from the `@expo/ui/swift-ui` library.
@@ -38,7 +33,7 @@ export function Preview(props: { children: React.ReactNode }) {
  * `ContextMenu` allows you to create a context menu, which can be used to provide additional options to the user.
  */
 function ContextMenu(props: ContextMenuProps) {
-  return <MenuNativeView {...props} />;
+  return <MenuNativeView {...withModifiers(props)} />;
 }
 
 ContextMenu.Trigger = Trigger;
