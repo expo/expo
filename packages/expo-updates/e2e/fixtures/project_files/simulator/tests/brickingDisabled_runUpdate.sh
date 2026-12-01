@@ -7,7 +7,7 @@ serve_manifest test-update-basic
 launch_app
 expect_update_string test
 tap setUpdateURLAndRequestHeadersOverride
-sleep 3
+expect_text overrideApplied true
 stop_app
 launch_app
 expect_update_string test-update-1

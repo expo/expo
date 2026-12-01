@@ -108,7 +108,7 @@ with:
 
 ### Tests in Expo Simulators
 
-The bricking measures disabled tests run on a device in Expo Simulators, not in a local simulator or emulator. You must be logged in to an Expo account with Expo Simulators access, and the account must have access to the `updates-e2e` EAS project.
+In CI, the bricking measures disabled tests run on a device in Expo Simulators, not in a local simulator or emulator. The Maestro flows of this suite stay for local runs. To run the Expo Simulators flows yourself, you must be logged in to an Expo account with Expo Simulators access, and the account must have access to the `updates-e2e` EAS project.
 
 Create the project with `./packages/expo-updates/e2e/setup/create-bricking-measures-disabled-eas-project.ts`, and generate the bundles as above. Then build the release app and run the suite:
 

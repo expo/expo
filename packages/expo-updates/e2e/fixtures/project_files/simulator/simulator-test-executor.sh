@@ -62,17 +62,18 @@ start_updates_server() {
     echo "Port $UPDATES_SERVER_PORT is already in use." >&2
     exit 1
   fi
-  MAESTRO_UPDATES_SERVER_PORT=$UPDATES_SERVER_PORT pnpm ts-node ./maestro/updates-server/start.ts \
-    > "$OUTPUT_DIR/updates-server.log" 2>&1 &
+  # Start ts-node directly, so UPDATES_SERVER_PID is the server process.
+  MAESTRO_UPDATES_SERVER_PORT=$UPDATES_SERVER_PORT ./node_modules/.bin/ts-node --transpile-only \
+    ./maestro/updates-server/start.ts > "$OUTPUT_DIR/updates-server.log" 2>&1 &
   UPDATES_SERVER_PID=$!
-  for _ in $(seq 1 60); do
-    if curl --silent --output /dev/null "http://localhost:$UPDATES_SERVER_PORT/"; then
+  for _ in $(seq 1 150); do
+    if curl --silent --fail --output /dev/null "http://localhost:$UPDATES_SERVER_PORT/health"; then
       return 0
     fi
     if ! kill -0 "$UPDATES_SERVER_PID" 2> /dev/null; then
       break
     fi
-    sleep 1
+    sleep 0.2
   done
   echo "The updates server did not start. Its log:" >&2
   cat "$OUTPUT_DIR/updates-server.log" >&2
