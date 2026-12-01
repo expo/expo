@@ -1852,7 +1852,16 @@ it('preserves development deep React Native import warnings', async () => {
   expect(
     result.result.code.match(/Deep imports from the 'react-native' package are deprecated/g)
   ).toHaveLength(4);
-  expect(result.result.code).toContain(`Source: ${candidate} 2:0`);
+  for (const [request, location] of [
+    ['react-native/Libraries/Components/View/View', '1:0'],
+    ['react-native/Libraries/Text/Text', '2:4'],
+    ['react-native/Libraries/Image/Image', '3:18'],
+    ['react-native/unstable-internals-do-not-use', '6:4'],
+  ]) {
+    expect(result.result.code).toContain(
+      `deprecated ('${request}'). Source: ${candidate} ${location}`
+    );
+  }
   expect(result.result.code).not.toContain(
     "deprecated ('react-native/Libraries/Core/InitializeCore')"
   );
