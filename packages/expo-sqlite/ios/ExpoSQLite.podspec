@@ -67,7 +67,7 @@ Pod::Spec.new do |s|
     'OTHER_SWIFT_FLAGS' => '$(inherited) ' + swift_flags,
   }
   s.source_files = "**/*.{c,h,m,swift}"
-  s.exclude_files = ['Tests', 'Benchmarks', 'vec.xcframework']
+  s.exclude_files = ['Tests', 'Benchmarks']
 
   s.test_spec 'Tests' do |test_spec|
     test_spec.dependency 'ExpoModulesTestCore'
