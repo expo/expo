@@ -266,7 +266,7 @@ For example, if your project does not have an **ios** directory in the root of y
 **Cross-platform arguments**
 
 - `--no-build-cache`: Clear the native cache before building. On iOS, this is the **derived data** directory. Cache clearing is useful for profiling your build times.
-- `--no-install`: Skip installing dependencies. On iOS, this will also skip running `npx pod-install` if the `dependencies` field in the project's **package.json** has changed.
+- `--no-install`: Skip installing dependencies. On iOS, this also skips running `npx pod-install` if the `dependencies` field in the project's **package.json** has changed.
 - `--no-bundler`: Skip starting the dev server. Enabled automatically if the dev server is already serving the app from a different process.
 - `-d, --device [device]`: Device name or ID to build the app on. You can pass `--device` without arguments to select a device from a list of available options. This supports connected devices as well as virtual devices. Use `--device generic` to build without targeting a specific device (build-only workflow).
 - `-o, --output <path>`: Directory to copy the built app binary to after the build completes. Useful for CI/CD pipelines or when you want the binary in a predictable location.
@@ -275,7 +275,7 @@ For example, if your project does not have an **ios** directory in the root of y
 
 #### Compiling Android
 
-Android apps can have multiple different **variants** which are defined in the project's **build.gradle** file. Variants can be selected with the `--variant` flag:
+Android apps can have multiple **variants**, defined in the project's **build.gradle** file. Select a variant with the `--variant` flag:
 
 ##### `debug` variant
 
@@ -409,7 +409,7 @@ You can configure the prefix for static assets by setting the `experiments.baseU
 }
 ```
 
-This will export the website with all resources prefixed with `/my-root`. For example, an image at **assets/image.png** will be expected to be hosted at **/my-root/assets/image.png**. The actual file will be located in the same file system location as the entire directory is expected to be hosted at `/my-root` on the server.
+This exports the website with all resources prefixed with `/my-root`. For example, the website loads an image at **assets/image.png** from **/my-root/assets/image.png**. The file stays in the same file system location, because you host the entire directory at `/my-root` on the server.
 
 Expo Router has built-in support for `baseUrl`. When using the `Link` and `router` APIs, the `baseUrl` will be automatically prepended to the URL.
 
@@ -466,7 +466,7 @@ You can export the JavaScript and assets for your web app using webpack by runni
 - `--dev`: Bundle in 'development' mode without minifying code or stripping the `__DEV__` boolean.
 - `-c, --clear`: Clear the bundler cache before exporting.
 
-This command will be disabled if your project is configured to use `metro` for bundling web projects in the [app config](/workflow/configuration/) with the `expo.web.bundler: 'metro'` field.
+This command is disabled when your [app config](/workflow/configuration/) sets `expo.web.bundler` to `'metro'`.
 
 ## Prebuild
 
