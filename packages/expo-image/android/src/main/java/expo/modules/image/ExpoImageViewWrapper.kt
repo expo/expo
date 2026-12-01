@@ -169,14 +169,18 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
 
   internal var allowDownscaling: Boolean = true
     set(value) {
+      if (field != value) {
+        shouldRerender = true
+      }
       field = value
-      shouldRerender = true
     }
 
   internal var decodeFormat: DecodeFormat = DecodeFormat.ARGB_8888
     set(value) {
+      if (field != value) {
+        shouldRerender = true
+      }
       field = value
-      shouldRerender = true
     }
 
   internal var autoplay: Boolean = true
