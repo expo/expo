@@ -20,6 +20,7 @@ import com.bumptech.glide.RequestManager
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import com.bumptech.glide.load.resource.bitmap.DownsampleStrategy
 import com.bumptech.glide.request.RequestOptions
+import com.bumptech.glide.request.target.Target
 import com.github.penfeizhou.animation.gif.GifDrawable
 import expo.modules.image.enums.ContentFit
 import expo.modules.image.enums.ImageCacheType
@@ -169,14 +170,18 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
 
   internal var allowDownscaling: Boolean = true
     set(value) {
+      if (field != value) {
+        shouldRerender = true
+      }
       field = value
-      shouldRerender = true
     }
 
   internal var decodeFormat: DecodeFormat = DecodeFormat.ARGB_8888
     set(value) {
+      if (field != value) {
+        shouldRerender = true
+      }
       field = value
-      shouldRerender = true
     }
 
   internal var autoplay: Boolean = true
@@ -649,6 +654,11 @@ class ExpoImageViewWrapper(context: Context, appContext: AppContext) : ExpoView(
           )
         }
         .downsample(downsampleStrategy)
+        .customize(`when` = !allowDownscaling) {
+          // Glide keys the memory cache by the requested size. Without downscaling, the image is decoded
+          // at its own size for any view, so every view of the same source can use one cache entry.
+          override(Target.SIZE_ORIGINAL)
+        }
         .addListener(GlideRequestListener(WeakReference(this)))
         .encodeQuality(100)
         .format(decodeFormat.toGlideFormat())

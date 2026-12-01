@@ -46,7 +46,7 @@
     "expo-sqlite": "workspace:*",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.89.0-rc.3",
+    "react-native": "0.89.0-rc.4",
     "react-native-gesture-handler": "~3.5.0",
     "react-native-pager-view": "^8.0.2",
     "react-native-safe-area-context": "~5.11.1",
@@ -57,10 +57,10 @@
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
-    "compression": "^1.8.0",
+    "compression": "^1.8.2",
     "esbuild": "^0.28.1",
     "express": "^5.1.0",
-    "morgan": "^1.11.0",
+    "morgan": "^1.12.1",
     "tailwindcss": "^3.3.5",
     "tiny": "^0.0.10",
     "workerd": "^1.20250807.0"

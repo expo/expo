@@ -27,10 +27,7 @@ export const PermalinkedSnippetHeader = withHeadingManager(
         <SnippetHeader
           {...snippetHeaderProps}
           title={
-            <LinkBase
-              href={'#' + heading.slug}
-              skipNextLink
-              className="text-inherit hocus:underline">
+            <LinkBase href={'#' + heading.slug} as="a" className="text-inherit hocus:underline">
               {title}
             </LinkBase>
           }
