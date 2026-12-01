@@ -682,8 +682,15 @@ function resolveHeadersStandIn({ packageName, productName }, precompiled, cacheD
  *   module declares.
  */
 function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expoPackages = null) {
-  const { moduleRoot, packageName, podName, iosDeploymentTarget, spmPackages, sources, podspec } =
-    identity;
+  const {
+    moduleRoot,
+    packageName,
+    productName,
+    iosDeploymentTarget,
+    spmPackages,
+    sources,
+    podspec,
+  } = identity;
   if (hasManifest) {
     const { json, manifest } = dumpManifest(moduleRoot, packageName);
     const standIns = headersStandInsOf(manifest);
@@ -721,7 +728,7 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
   return emitPureSwiftSourcePackage(
     {
       moduleRoot,
-      product: podName,
+      product: productName,
       iosDeploymentTarget,
       spmPackages,
       expoPackages: expoPackages ?? [],
@@ -1249,7 +1256,7 @@ function removeStalePureSwiftPackages(records, emitted, outDir) {
   const kept = new Set(emitted.map(({ emission }) => emission.packageDep.path));
   for (const { identity, linkedAs } of records.values()) {
     if (!identity.sources.pureSwift || linkedAs === 'pure-swift') continue;
-    const packageDir = path.join(outDir, 'expo-source', identity.podName);
+    const packageDir = path.join(outDir, 'expo-source', identity.productName);
     if (!kept.has(packageDir)) fs.rmSync(packageDir, { recursive: true, force: true });
   }
 }
@@ -1327,8 +1334,15 @@ function summarizeRecords(
 
   // What the resolved dependencies already carry is not uncovered, their subspecs
   // included. A pure-Swift module is emitted only once every Expo product it depends on is linked.
+  const providerPodNames = ({ npmPackage, productName }) =>
+    [...records.values()]
+      .map((r) => r.identity)
+      .filter((p) => p.packageName === npmPackage && p.productName === productName)
+      .map((p) => p.podName);
   const expoProductNames = ({ identity, linkedAs }) =>
-    linkedAs === 'pure-swift' ? identity.expoDependencies.map((dep) => dep.productName) : [];
+    linkedAs === 'pure-swift'
+      ? identity.expoDependencies.flatMap((dep) => [dep.productName, ...providerPodNames(dep)])
+      : [];
   const unmappedDeps = [...precompiled, ...emitted.filter((r) => r.linkedAs !== 'companion')]
     .map((record) => ({
       packageName: record.identity.packageName,

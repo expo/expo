@@ -1919,32 +1919,20 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     };
   }
 
-  it('fails the sync, saying the product name is wrong, when a package built from source does not export the product', () => {
-    const { thrown, manifestOf } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
+  it('names a package built from source after its product, so a module depending on that product links it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const { thrown, manifestOf } = syncPureSwift(tmp, [
       ['expo-provider', 'ProviderPod', [], 'PublicKit'],
       ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'PublicKit')]],
     ]);
 
-    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
-    expect(thrown.unsupported).toEqual([
-      expect.objectContaining({
-        podName: 'ExpoWidgets',
-        reason: 'unavailable-expo-dependency',
-        dependencies: [
-          {
-            ...dependsOn('expo-provider', 'PublicKit'),
-            inApp: true,
-            exportedProducts: ['ProviderPod'],
-          },
-        ],
-      }),
-    ]);
-    expect(manifestOf('ExpoWidgets')).toBeNull();
-    const report = printed(logs.error);
-    expect(report).toContain(
-      '"PublicKit" (expo-provider) is not a product of that package, which exports "ProviderPod".'
+    expect(thrown).toBeNull();
+    const sourceDir = path.join(tmp, 'out', 'expo', 'expo-source');
+    const manifest = manifestOf('ExpoWidgets');
+    expect(manifest).toContain(
+      `.package(name: "PublicKit", path: "${path.join(sourceDir, 'PublicKit')}"),`
     );
-    expect(report).not.toContain('not in the app');
+    expect(manifest).toContain('.product(name: "PublicKit", package: "PublicKit"),');
   });
 
   it('says the product name is wrong, not that the package is missing, when a precompiled package does not export the product', () => {
@@ -2159,6 +2147,22 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     expect(manifestOf('ExpoUI')).not.toBeNull();
   });
 
+  it('removes the package an earlier sync generated, named after its product, when its podspec linkage refuses it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const provider = ['expo-provider', 'ProviderPod', [], 'PublicKit'];
+    expect(syncPureSwift(tmp, [provider]).manifestOf('PublicKit')).not.toBeNull();
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [provider], {
+      podspecs: { ProviderPod: spec("  s.frameworks = 'Photos'") },
+      metadata: { ProviderPod: { sourceOnly: true } },
+    });
+
+    expect(thrown?.unsupported).toEqual([
+      expect.objectContaining({ podName: 'ProviderPod', reason: 'needs-manifest-for-linkage' }),
+    ]);
+    expect(manifestOf('PublicKit')).toBeNull();
+  });
+
   it('raises its iOS floor to that of a provider built from source', () => {
     const { thrown, manifestOf } = syncPureSwift(
       makeTempDir('expo-spm-expo-dependency-'),
@@ -2368,6 +2372,26 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
           ['expo-widgets', 'ExpoWidgets', [dependsOn('pkg-b', 'WidgetKit')]],
         ],
         { precompiled, podspecs: { ExpoWidgets: spec("  s.dependency 'WidgetKit'") } }
+      );
+
+      expect(thrown).toBeNull();
+      expect(printed(logs.warn)).not.toContain('no Swift Package Manager counterpart');
+    }
+  );
+
+  it.each([
+    ['built from source', []],
+    ['precompiled', ['PublicKit']],
+  ])(
+    'does not warn that a podspec dependency on the pod of a product it depends on, %s, has no SwiftPM counterpart',
+    (_, precompiled) => {
+      const { thrown } = syncPureSwift(
+        makeTempDir('expo-spm-expo-dependency-'),
+        [
+          ['expo-provider', 'ProviderPod', [], 'PublicKit'],
+          ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'PublicKit')]],
+        ],
+        { precompiled, podspecs: { ExpoWidgets: spec("  s.dependency 'ProviderPod'") } }
       );
 
       expect(thrown).toBeNull();
