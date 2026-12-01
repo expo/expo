@@ -127,7 +127,7 @@ internal fun TextFieldTextStyleRecord?.toTextStyle(context: Context?): TextStyle
     color = colorToComposeColorOrNull(color) ?: androidx.compose.ui.graphics.Color.Unspecified,
     fontSize = fontSize?.sp ?: TextUnit.Unspecified,
     fontWeight = fontWeight?.toComposeFontWeight(),
-    fontFamily = context?.let { resolveFontFamily(fontFamily, it) },
+    fontFamily = context?.let { resolveFontFamily(fontFamily, it, fontWeight?.toComposeFontWeight()) },
     letterSpacing = letterSpacing?.sp ?: TextUnit.Unspecified,
     lineHeight = lineHeight?.sp ?: TextUnit.Unspecified,
     textAlign = textAlign?.toComposeTextAlign() ?: TextAlign.Unspecified
