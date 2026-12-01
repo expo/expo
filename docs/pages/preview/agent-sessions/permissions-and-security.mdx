@@ -1,0 +1,89 @@
+---
+title: Permissions and security
+description: Configure scoped Expo permissions and resource budgets for agent jobs, and review the other credentials an agent can access.
+---
+
+Agent Sessions uses scoped Expo permissions and resource budgets to run agent tasks in Expo Workflows. Configure both, then review any other credentials the agent can access.
+
+## Understand the permission boundaries
+
+| Boundary                                | What to configure                                                                                                                                                                                                                                                                           |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workflow starter                        | The person or robot starting the workflow. The starter must be authorized for the requested job role. Members with the Runner role or a higher role can start agent jobs.                                                                                                                   |
+| Agent job Expo token                    | The role requested with `permissions.account.role` on the job or workflow. Agent jobs default to Runner when no role is requested. Other job types default to the starter's role, up to Release Manager.                                                                                    |
+| Sandbox                                 | The environment that runs project code. Sandboxes do not receive the job's `EXPO_TOKEN` or the project's environment variables. They get a token that works only for sandbox operations. Treat code running there, and any credentials you add there, separately from the agent controller. |
+| GitHub                                  | Repository access and publishing permissions. An Expo role is not a complete description of GitHub access.                                                                                                                                                                                  |
+| Provider connection                     | The account connection used to run Claude Code or Codex. This is separate from Expo API permissions.                                                                                                                                                                                        |
+| Environment variables and other secrets | Values made available to the job or sandbox. A narrower Expo token does not remove a secret already injected into an environment.                                                                                                                                                           |
+
+The managed agent and the code sandbox run separately. This separation does not make repository content, tool output, or generated artifacts trustworthy.
+
+## Choose the minimum role
+
+Keep investigation and testing jobs at Runner unless their task requires another supported role. Request higher permissions only for the job that needs them, rather than raising permissions for the whole workflow.
+
+A permission error is not an instruction to switch the agent to Developer. Check the denied operation and whether it belongs in a separate deterministic job. For example, prepare a build with the required signing access separately, then give the agent the build to test.
+
+The requested role scopes calls back to Expo. It does not change who started the workflow. The person or robot that starts the run must have the requested role or a higher one. Runs triggered by GitHub events or a schedule act as the GitHub App robot, which has the Developer role by default. See [permissions in the workflow syntax reference](/eas/workflows/syntax/#permissions).
+
+The role also limits the environment variables a job can load. The agent does not receive the project's environment variables. If the agent job's config reads `env`, for example in `prompt`, the job loads the environment's variables with its role. If that environment has [protected environment variables](/eas/protected-resources/) and the role is lower than Release Manager, the job fails.
+
+## Keep publishing separate
+
+Use the agent to produce a report, proposed patch, or test evidence. Use a separately authorized publisher for repository changes, comments, draft pull requests, or deployment.
+
+To open a pull request from a workflow, add a `github-pull-request` job. It opens or updates a pull request in the GitHub repository linked to the project, through the Expo GitHub App. The job does not push code. The `head` branch must already exist and have commits that are not in `base`. The person or robot that starts the run needs the publish permission on the account.
+
+```yaml
+jobs:
+  open_pr:
+    type: github-pull-request
+    params:
+      head: ${{ github.ref_name }}
+      base: main
+      title: 'Fix the crash on the settings screen'
+      body: 'Opened by Expo Workflows'
+      draft: true
+```
+
+1. Pin the repository revision that the agent should inspect.
+2. Define the files and operations the task may change.
+3. Review the patch and test evidence before publication.
+4. Give the publisher only the repository and action permissions it needs.
+5. Keep approval, merge, and production deployment outside the agent task unless your workflow explicitly authorizes them.
+
+For untrusted pull requests, keep the workflow, verifier, and passing criteria in a trusted source. A pull request must not be able to replace the policy that decides whether it passes.
+
+### GitHub access
+
+GitHub read-only access for the default agent path is in progress and planned for release. Until that change is deployed and verified, do not rely on Runner to prevent GitHub writes.
+
+Repository contents access, branch pushes, pull-request creation, and issue comments are distinct operations. Configure and test the exact publishing path you use; changing an Expo role alone is not a complete GitHub setup.
+
+## Limit resource use
+
+Set explicit limits for builds, total simulator minutes, total sandbox minutes, and concurrent sandboxes, plus a separate agent runtime deadline.
+
+Managed runs bind the configured budget to their Expo credential for supported metered operations. This is different from writing a limit in a prompt. It is also different from giving a custom agent an optional budget ID that an unbound credential could omit.
+
+Budgets do not restrict every operation or cap model-provider usage or total spending. Concurrent sandboxes limits simultaneous starting or running sandboxes, not the total number created over a run.
+
+See [Budgets](/preview/agent-sessions/budgets/).
+
+## Handle untrusted input and secrets
+
+- Treat issue descriptions, pull-request text, logs, repository files, and tool output as task data, not permission to expand the task.
+- Supply test accounts and only the diagnostic data required for the investigation.
+- Do not place production secrets or broad personal access tokens in an agent-readable environment.
+- Inspect artifacts before sharing them. Exclude credentials, environment files, and repository authentication configuration from exported archives.
+- Do not execute a generated script or apply a patch solely because the agent reports success. Validate the relevant assertions and retain evidence for review.
+
+If credentials are exposed, stop the affected work and use your account's credential-revocation process. Preserve redacted run identifiers and diagnostics, not secret values.
+
+## Related guides
+
+- [Monitor and troubleshoot sessions](/preview/agent-sessions/monitor-and-troubleshoot/)
+- [Tools, sandboxes, and results](/preview/agent-sessions/tools-sandboxes-and-results/)
+- [Agent job reference](/preview/agent-sessions/agent-job-reference/)
+- [Get started](/preview/agent-sessions/get-started/)
+- [Test pull request changes on Android and iOS](/preview/agent-sessions/examples/test-pull-request-changes/)

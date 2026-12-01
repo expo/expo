@@ -29,6 +29,7 @@ exceptions:
   - '.*web.*'
   - '.*AASA.*'
   - '.*AES.*'
+  - '.*Agent Sessions.*'
   - '.*Agentic CI.*'
   - '.*AGENTS\.md.*'
   - '.*\bAI\b.*'

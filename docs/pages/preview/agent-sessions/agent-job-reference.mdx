@@ -1,0 +1,100 @@
+---
+title: Agent job reference
+description: Parameters, resource limits, runtime limit, credentials, and outputs of the type agent workflow job.
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+
+Use an agent job to run Claude Code or Codex in a workflow on Expo Workflows. Provide a prompt, set a runtime limit, and limit the Expo resources the agent can use.
+
+## Prerequisites
+
+Complete [Get started](/preview/agent-sessions/get-started/) and connect the provider for the Expo account that owns your project. The connection must match `agent_kind`.
+
+## Example
+
+Save this workflow as **.eas/workflows/agent-tools.yml**. It asks the agent to describe available tools without starting builds, simulators, or sandboxes.
+
+```yaml .eas/workflows/agent-tools.yml
+name: Inspect agent tools
+
+jobs:
+  inspect_tools:
+    type: agent
+    params:
+      agent_kind: claude-code
+      prompt: |
+        List the Expo sandbox tools available to you and summarize what each does.
+        Do not create sandboxes, start builds, or use simulators.
+      max_duration_minutes: 5
+      limits:
+        builds: 0
+        simulator_minutes: 0
+        sandbox_minutes: 0
+        concurrent_sandboxes: 0
+```
+
+Use `agent_kind: codex` to run Codex instead. Then run:
+
+<Terminal cmd={['$ eas workflow:run .eas/workflows/agent-tools.yml']} />
+
+The resource limits in this example do not cap agent-provider usage or charges.
+
+## Parameters
+
+Pass these fields under `params`.
+
+| Parameter              | Type    | Description                                                                                                                                                                                                                                                  |
+| ---------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `agent_kind`           | string  | Required. The agent to run: `claude-code` or `codex`.                                                                                                                                                                                                        |
+| `prompt`               | string  | Required. Instructions for the agent, from 1 to 32,768 characters.                                                                                                                                                                                           |
+| `model`                | string  | Optional. The model the agent uses. Expo passes the value to the agent as is, so it must be a model name that the agent accepts. If you omit it or set it to an empty string, the agent uses its default model.                                              |
+| `effort`               | string  | Optional. The reasoning effort level the agent uses, for example `high`. Expo passes the value to the agent as is, so it must be a level that the agent and the model accept. If you omit it or set it to an empty string, the agent uses its default level. |
+| `max_duration_minutes` | integer | Optional. Maximum agent runtime in minutes. Must be positive. Defaults to the account maximum. See [Runtime limit](#runtime-limit).                                                                                                                          |
+| `limits`               | object  | Optional. Resource limits for the agent job. See [Resource limits](#resource-limits).                                                                                                                                                                        |
+
+### Resource limits
+
+Each field under `params.limits` is an optional nonnegative integer or `null`. Set a limit to `0` to deny that resource. Set it to `null` for no cap in this job's resource budget. If you omit a field, it uses its default. Account permissions and service limits still apply.
+
+| Field                  | Controls                                        | Default  |
+| ---------------------- | ----------------------------------------------- | -------- |
+| `builds`               | Total builds the agent may start.               | 10       |
+| `simulator_minutes`    | Total simulator usage, in minutes.              | No limit |
+| `sandbox_minutes`      | Total sandbox usage, in minutes.                | No limit |
+| `concurrent_sandboxes` | Sandboxes starting or running at the same time. | 3        |
+
+Minute limits apply across resources, not separately to each one. These limits do not set a model-token or dollar-spend cap, and they are not a budget for the entire workflow. See [Budgets](/preview/agent-sessions/budgets/) for reservations and remaining usage.
+
+### Runtime limit
+
+`max_duration_minutes` is separate from resource budgets. The agent is stopped if it does not finish within this duration.
+
+The value cannot exceed your account's job runtime limit minus 5 minutes for setup. This is normally 40 minutes on Free and 115 minutes on paid plans. If you omit the field, the agent can run for this maximum. If a run is rejected for exceeding this limit, use the maximum shown in the error message or choose a shorter duration.
+
+`max_duration_seconds` is no longer supported. A workflow that uses it fails validation. Use `max_duration_minutes` instead.
+
+## Credentials and project access
+
+Expo manages the scoped Expo credential used by the agent job and attaches its resource budget. You do not need to add a personal `EXPO_TOKEN` or provider token to the workflow YAML.
+
+The credential uses the Runner role by default. To request another role, set [`permissions.account.role`](/eas/workflows/syntax/#jobsjob_idpermissions) on the job or workflow. The person or robot that starts the run must have that role or a higher one. Members with the Runner role can start a workflow that has an agent job with the default role.
+
+The agent does not automatically receive a project checkout or inherit the project's environment variables. For tasks that need project files, include instructions for preparing the project in a sandbox.
+
+If the job's config reads `env`, for example in `prompt`, the job loads the environment's variables with its role. If that environment has [protected environment variables](/eas/protected-resources/) and the role is lower than Release Manager, the job fails.
+
+Prompt instructions are not enforced permissions. Use resource limits to restrict the resources they cover, and review the permissions and connections available to the job separately. See [Permissions and security](/preview/agent-sessions/permissions-and-security/).
+
+## Results
+
+Review the job logs for the agent's response and tool activity.
+
+Agent jobs set one output, `agent_run_id`, the ID of the agent run. Later jobs can read it with `${{ needs.<job_id>.outputs.agent_run_id }}`.
+
+## Troubleshooting
+
+- **No provider connection:** Connect the provider selected by `agent_kind` for the Expo account that owns the project.
+- **Resource operation is denied:** Check the corresponding limit and the account's permissions. A limit of `0` denies that resource.
+- **The agent times out:** Give it a smaller task or increase `max_duration_minutes` within the account's limit.
+- **Project files are missing:** Include project and sandbox setup in the prompt. The agent job does not start with a checkout.
