@@ -6,12 +6,22 @@ on:
     branches: [main]
     paths: &trigger_paths
       - .github/workflows/android-unit-tests.yml
-      - fastlane/**
+      - apps/bare-expo/android/**
+      - apps/bare-expo/modules/**
+      - apps/bare-expo/macrobenchmark/**
       - packages/**/android/**
-      - tools/**
+      - packages/expo-modules-autolinking/**
+      - packages/expo-modules-core/expo-module-gradle-plugin/**
+      - packages/expo-ktlint-rules/**
+      - tools/bin/expotools.js
+      - tools/src/commands/AndroidNativeUnitTests.ts
+      - tools/src/commands/NativeUnitTests.ts
+      - tools/src/AffectedPackages.ts
+      - tools/src/Packages.ts
+      - tools/src/Directories.ts
+      - tools/src/Utils.ts
       - pnpm-lock.yaml
       - '!packages/@expo/cli/**'
-      - '!tools/src/commands/GenerateDocsAPIData.ts'
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
     paths: *trigger_paths
@@ -32,10 +42,15 @@ jobs:
     timeout-minutes: 100
     env:
       ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
-      GRADLE_OPTS: -Dorg.gradle.jvmargs=-Xmx3072m -XX:MaxMetaspaceSize=1024m
+      GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx3072m -XX:MaxMetaspaceSize=1024m"'
     steps:
       - name: 👀 Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 100
+      - name: ⬇️ Fetch commits from base branch
+        run: git fetch origin ${{ github.base_ref }}:${{ github.base_ref }} --depth 100
+        if: github.event_name == 'pull_request'
       - name: 🧹 Cleanup GitHub Linux runner disk space
         uses: ./.github/actions/cleanup-linux-disk-space
       - name: 🔨 Install pnpm
@@ -68,12 +83,11 @@ jobs:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
       - name: 💅 Run Spotless lint check
-        working-directory: apps/bare-expo/android
-        run: ./gradlew spotlessCheck || { echo '::error Spotless lint failed. Run `./gradlew spotlessApply` from `apps/bare-expo/android` to automatically fix formatting.' && exit 1; }
+        run: pnpm expotools android-native-unit-tests --type spotless ${{ github.event_name == 'pull_request' && format('--affected --since {0}', github.base_ref) || '' }}
       - name: 🎸 Run native Android unit tests
         if: always()
         timeout-minutes: 30
-        run: pnpm expotools native-unit-tests --platform android
+        run: pnpm expotools native-unit-tests --platform android ${{ github.event_name == 'pull_request' && format('--affected --since {0}', github.base_ref) || '' }}
       - name: 💾 Save test results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
