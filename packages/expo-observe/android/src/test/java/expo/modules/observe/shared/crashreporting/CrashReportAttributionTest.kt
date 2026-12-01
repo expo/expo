@@ -194,6 +194,46 @@ class CrashReportAttributionTest {
     }
 
   @Test
+  fun `logs a background low-memory kill as an event without a crash report`() =
+    runTest {
+      sessionManager.startSessionWithIdAt("killed", "2026-06-12T09:00:00.000Z", processId = DEAD_PID)
+      val kill = CrashReport(
+        appVersion = "1.0.0",
+        timestampBegin = "2026-06-12T10:00:00.000Z",
+        ingestedAt = "2026-06-12T10:05:00.000Z",
+        exitKind = ExitKind.LOW_MEMORY,
+        isForeground = false
+      )
+
+      attributeAndStoreCrashReport(sessionManager, null, DEAD_PID, kill, metadata = metadata)
+
+      assertNull(sessionManager.getCrashReport("killed"))
+      assertEquals(0, orphanCount())
+      val log = sessionManager.getLogsForSession("killed").single()
+      assertEquals("native.low_memory_kill", log.name)
+      assertEquals("info", log.severity)
+    }
+
+  @Test
+  fun `does not log a background low-memory kill whose process has no session`() =
+    runTest {
+      sessionManager.startSessionWithIdAt("older", "2026-06-12T08:00:00.000Z", processId = 200)
+      val kill = CrashReport(
+        appVersion = "1.0.0",
+        timestampBegin = "2026-06-12T10:00:00.000Z",
+        ingestedAt = "2026-06-12T10:05:00.000Z",
+        exitKind = ExitKind.LOW_MEMORY,
+        isForeground = false
+      )
+
+      attributeAndStoreCrashReport(sessionManager, null, DEAD_PID, kill, metadata = metadata)
+
+      assertEquals(0, sessionManager.getLogsForSession("older").size)
+      assertEquals(0, orphanCount())
+      assertEquals(emptyList<Session>(), sessionsOfDeadProcess())
+    }
+
+  @Test
   fun `attributes an exit record to the last session of its process that started before the death`() =
     runTest {
       // The report's crash moment is 2026-06-12T10:00. A JS reload started a second session.
