@@ -16,24 +16,22 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
   /// Finds the view on the main actor and calls `body` with it. It throws when the view isn't mounted anymore.
   @MainActor
   public func call<Result>(_ body: @MainActor (View) async throws -> sending Result) async throws -> sending Result {
-    // The main thread can hold the view after the lookup, since the main thread releases it.
     let view = try withMountedView { $0 }
     return try await body(view)
   }
 
   /// Finds the view and calls `body` with it on the current thread, for example with the `nonisolated` members of the
-  /// view on the JavaScript thread. It throws when the view isn't mounted. The view stays mounted while `body` runs, so
-  /// keep `body` short.
+  /// view on the JavaScript thread. It throws when the view isn't mounted. The map of mounted views is locked only for
+  /// the lookup, so `body` can find a view again, and the main thread can mount and unmount views while `body` runs.
+  /// The view can unmount meanwhile, and `body` keeps it alive until it returns.
   public func withMountedView<Result>(_ body: (View) throws -> Result) throws -> Result {
     guard let appContext else {
       throw Exceptions.AppContextLost()
     }
-    return try appContext.mountedNativeViews.withView(tag: tag, ofType: View.self) { view in
-      guard let view else {
-        throw NativeViewNotFoundException((view: View._jsName, tag: tag))
-      }
-      return try body(view)
+    guard let view = appContext.mountedNativeViews.view(tag: tag, ofType: View.self) else {
+      throw NativeViewNotFoundException((view: View._jsName, tag: tag))
     }
+    return try body(view)
   }
 }
 
@@ -67,6 +65,6 @@ internal final class InvalidNativeViewReferenceException: GenericException<Strin
 
 internal final class NativeViewNotFoundException: GenericException<(view: String, tag: Int)>, @unchecked Sendable {
   override var reason: String {
-    "Cannot find a mounted native view '\(param.view)' with the tag \(param.tag). The view was probably unmounted. Use the view only while its component is mounted"
+    "Cannot find a mounted native view '\(param.view)' with the tag \(param.tag). The view isn't mounted yet, or it was already unmounted. Use the view only while its component is mounted"
   }
 }

@@ -36,6 +36,12 @@ open class ExpoNativeView: ExpoNativeViewObjC {
     fatalError("init(coder:) has not been implemented")
   }
 
+  /// The view deinitializes on the main thread, as UIKit views must, also when another thread releases the last
+  /// reference. For example, code on the JavaScript thread keeps the view in `NativeViewReference.withMountedView(_:)`,
+  /// and the main thread can unmount the view meanwhile. A subclass that has a `deinit` must make it `isolated deinit`
+  /// too.
+  isolated deinit {}
+
   /// Fabric sets the tag when it mounts the view, and sets it to 0 when it unmounts the view, on the main thread. So
   /// the view adds itself to the mounted views of its app context, or removes itself. `NativeViewReference` finds it
   /// there.

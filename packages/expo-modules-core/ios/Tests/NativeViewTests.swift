@@ -686,6 +686,18 @@ struct ViewFunctionTests {
   }
 
   @Test
+  func `finds the view again while a body runs`() throws {
+    let runtime = try runtime
+    let isSameView = try runtime.execute {
+      let view = try NativeViewReference<FunctionsCardView>.decode(runtime.eval("({ __nativeTag: 7 })"), in: runtime)
+      return try view.withMountedView { outer in
+        try view.withMountedView { inner in outer === inner }
+      }
+    }
+    #expect(isSameView)
+  }
+
+  @Test
   func `module function takes a view as an argument`() async throws {
     let result = try await evalString("expo.modules.FunctionsCards.flipCard({ __nativeTag: 7 }).then(String)")
     let flips = await MainActor.run { [card] in card.flips }
