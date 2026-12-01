@@ -406,6 +406,7 @@ export async function instantiateMetroAsync(
   address: ServerAddressInfo | null;
   middleware: any;
   messageSocket: MessageSocket;
+  reporter: MetroTerminalReporter;
 }> {
   const projectRoot = metroBundler.projectRoot;
   const getMetroBundler = () => metro.getBundler().getBundler();
@@ -695,6 +696,7 @@ export async function instantiateMetroAsync(
     middleware,
     messageSocket: messagesSocket,
     address,
+    reporter,
   };
 }
 

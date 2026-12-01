@@ -81,6 +81,7 @@ import { prependMiddleware } from '../middleware/mutations';
 import { createInfoHandler, createOpen } from '../middleware/openHandlers';
 import type { ServerNext, ServerRequest, ServerResponse } from '../middleware/server.types';
 import { startTypescriptTypeGenerationAsync } from '../type-generation/startTypescriptTypeGeneration';
+import type { MetroTerminalReporter } from './MetroTerminalReporter';
 import {
   createServerComponentsMiddleware,
   fileURLToFilePath,
@@ -190,6 +191,7 @@ export const event = events('devserver');
 
 export class MetroBundlerDevServer extends BundlerDevServer {
   private metro: MetroServer | null = null;
+  private terminalReporter: MetroTerminalReporter | null = null;
   private hmrServer: MetroHmrServer<MetroHmrClient> | null = null;
   private ssrHmrClients: Map<string, MetroHmrClient> = new Map();
   private loaderGraphListeners: Map<string, () => void> = new Map();
@@ -1384,7 +1386,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       exporting: !!options.isExporting,
     });
 
-    const { metro, hmrServer, address, server, middleware, messageSocket } =
+    const { metro, hmrServer, address, server, middleware, messageSocket, reporter } =
       await instantiateMetroAsync(this, parsedOptions, {
         isExporting: !!options.isExporting,
         exp,
@@ -1651,6 +1653,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       return originalClose((err?: Error) => {
         this.instance = null;
         this.metro = null;
+        this.terminalReporter = null;
         this.hmrServer = null;
         this.ssrHmrClients = new Map();
         for (const unlisten of this.loaderGraphListeners.values()) {
@@ -1663,6 +1666,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     };
 
     this.metro = metro;
+    this.terminalReporter = reporter;
     this.hmrServer = hmrServer;
     return {
       server,
@@ -1817,6 +1821,13 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     });
   }
 
+  public setTerminalMenu(message: string | null): void {
+    this.terminalReporter?.update(
+      message == null
+        ? { type: 'unstable_server_menu_cleared' }
+        : { type: 'unstable_server_menu_updated', message }
+    );
+  }
   public async startTypeScriptServices() {
     return startTypescriptTypeGenerationAsync({
       server: this.instance?.server,
