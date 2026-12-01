@@ -1,6 +1,6 @@
 'use strict';
 
-const { warnSQLiteProperties } = require('../sqlite-guard');
+const { warnSQLiteProperties, warnUnlinkedSQLiteVec } = require('../sqlite-guard');
 
 const guard = (podfileProperties, autolinkedPackages = ['expo-sqlite']) =>
   warnSQLiteProperties({ podfileProperties, autolinkedPackages: new Set(autolinkedPackages) });
@@ -52,11 +52,57 @@ describe('warnSQLiteProperties', () => {
     dropped.forEach((flag, index) => expect(messages[index]).toContain(`\`${flag}\``));
   });
 
-  it('warns that the sqlite-vec extension is not linked', () => {
+  it('leaves the sqlite-vec warning to warnUnlinkedSQLiteVec', () => {
     expect(() => guard({ 'expo.sqlite.withSQLiteVecExtension': 'true' })).not.toThrow();
+    expect(warn).not.toHaveBeenCalled();
+  });
+});
+
+describe('warnUnlinkedSQLiteVec', () => {
+  const VEC = { 'expo.sqlite.withSQLiteVecExtension': 'true' };
+  const sqlite = (linkedAs, settingsPackages = []) => ({
+    identity: { packageName: 'expo-sqlite' },
+    linkedAs,
+    settingsPackages,
+  });
+  const warnFor = (podfileProperties, linked, autolinkedPackages = ['expo-sqlite']) =>
+    warnUnlinkedSQLiteVec(
+      { podfileProperties, autolinkedPackages: new Set(autolinkedPackages) },
+      linked
+    );
+
+  it('does not warn when expo-sqlite is built from a manifest that depends on ExpoSQLiteConfig', () => {
+    warnFor(VEC, [sqlite('direct', ['ExpoSQLiteConfig'])]);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['links its precompiled artifact', [sqlite('precompiled')], 'precompiled'],
+    [
+      'builds it from a manifest that does not depend on ExpoSQLiteConfig',
+      [sqlite('manifest')],
+      'does not declare the ExpoSQLiteVec product',
+    ],
+    [
+      'does not build it as an Expo module',
+      [],
+      'so the app does not link its ExpoSQLiteVec product',
+    ],
+  ])('warns that sqlite-vec is not linked when the sync %s', (_, linked, why) => {
+    warnFor(VEC, linked);
     expect(warn).toHaveBeenCalledTimes(1);
     const [message] = warn.mock.calls[0];
     expect(message).toMatch(/^\[expo-spm-plugin\] WARNING: /);
     expect(message).toContain('expo.sqlite.withSQLiteVecExtension');
+    expect(message).toContain(why);
+    expect(message).not.toContain('ExpoSQLiteConfig');
+  });
+
+  it.each([
+    ['withSQLiteVecExtension is not "true"', {}, ['expo-sqlite']],
+    ['expo-sqlite is not autolinked', VEC, ['expo-crypto']],
+  ])('does not warn when %s', (_, podfileProperties, autolinked) => {
+    warnFor(podfileProperties, [], autolinked);
+    expect(warn).not.toHaveBeenCalled();
   });
 });

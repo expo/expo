@@ -971,6 +971,52 @@ describe('emitDirectPackage', () => {
         )
       ).toContain('#define EXPO_SQLITE_USE_SQLCIPHER 1\n');
     });
+
+    describe('for expo-sqlite', () => {
+      const sqliteManifest = {
+        name: 'expo-sqlite',
+        products: [{ name: 'ExpoSQLite' }, { name: 'ExpoSQLiteVec' }],
+        targets: [
+          {
+            name: 'ExpoSQLiteC',
+            type: 'regular',
+            dependencies: [{ product: ['ExpoSQLiteConfig', 'ExpoSQLiteConfig', null, null] }],
+          },
+        ],
+      };
+      const emitSQLite = (podfileProperties) =>
+        emitDirectPackage({
+          moduleRoot: path.join(root, 'expo-sqlite'),
+          packageName: 'expo-sqlite',
+          outDir,
+          headersXCFrameworks: {},
+          jsiHeadersPkgPath,
+          macrosPackageRoot,
+          settingsPackages: settingsPackagesOf(sqliteManifest),
+          settingsInputs: {
+            env: {},
+            podfileProperties,
+            autolinkedPackages: new Set(['expo-sqlite']),
+          },
+          manifest: sqliteManifest,
+        });
+      const productNames = (podfileProperties) =>
+        emitSQLite(podfileProperties).ok.productDeps.map(({ name }) => name);
+      const withVec = { 'expo.sqlite.withSQLiteVecExtension': 'true' };
+
+      it('links the ExpoSQLiteVec product only while withSQLiteVecExtension is "true"', () => {
+        expect(productNames(withVec)).toEqual(['ExpoSQLite', 'ExpoSQLiteVec']);
+        expect(productNames({})).toEqual(['ExpoSQLite']);
+      });
+
+      it('writes no binary into ExpoSQLiteConfig when withSQLiteVecExtension is "true"', () => {
+        emitSQLite(withVec);
+        expect(fs.readdirSync(path.join(outDir, 'direct', 'ExpoSQLiteConfig')).sort()).toEqual([
+          'Package.swift',
+          'Sources',
+        ]);
+      });
+    });
   });
 
   describe('with ExpoObserveSettings', () => {

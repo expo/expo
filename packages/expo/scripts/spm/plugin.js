@@ -131,7 +131,11 @@ const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
 const { swiftPMIdentity, swiftPackageProblem } = require('./swift-packages');
 const { updatesNativeDebug } = require('./settings-packages');
-const { guardSQLCipherBuild, warnSQLiteProperties } = require('./sqlite-guard');
+const {
+  guardSQLCipherBuild,
+  warnSQLiteProperties,
+  warnUnlinkedSQLiteVec,
+} = require('./sqlite-guard');
 
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
@@ -2188,8 +2192,10 @@ module.exports = function expoSpmPlugin(context) {
     ...summary.uncheckedConditions,
     ...summary.unexportedCompanions,
   ]);
+  const linked = [...precompiled, ...sourceModules.emitted];
+  warnUnlinkedSQLiteVec(settingsInputs, linked);
   try {
-    guardSQLCipherBuild(settingsInputs, [...precompiled, ...sourceModules.emitted]);
+    guardSQLCipherBuild(settingsInputs, linked);
   } catch (error) {
     // React Native's Xcode sync phase only warns about a failed sync and builds with the
     // packages already generated, which could build plain SQLite again. Without the source
