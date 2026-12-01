@@ -340,13 +340,14 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
             exitInfoProvider = ExitInfoProviderImpl(context),
             lastProcessedExitStore = PreferencesLastProcessedExitStore(context),
             appVersion = metadata?.appVersion
-          ) { sessionId, origin, report, logDetails ->
+          ) { sessionId, pid, report, logDetails ->
             attributeAndStoreCrashReport(
               sessionManager = sessionManager,
               sessionId = sessionId,
-              origin = origin,
+              pid = pid,
               report = report,
-              logDetails = logDetails
+              logDetails = logDetails,
+              metadata = metadata
             )
           }.process()
         }

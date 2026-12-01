@@ -1,15 +1,18 @@
 package expo.modules.observe.shared.crashreporting
 
+import expo.modules.observe.shared.AppMetadata
 import expo.modules.observe.shared.ObserveConsentGrantedRule
 import org.junit.Rule
 import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import expo.modules.observe.shared.storage.MetricsDatabase
+import expo.modules.observe.shared.storage.Session
 import expo.modules.observe.shared.storage.SessionManager
 import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -44,20 +47,21 @@ class CrashReportAttributionTest {
 
   private suspend fun attribute(
     sessionId: String?,
-    origin: CrashOrigin,
-    message: String = "boom"
+    message: String = "boom",
+    crashTimestamp: String = CRASH_TIME
   ) =
     attributeAndStoreCrashReport(
       sessionManager = sessionManager,
       sessionId = sessionId,
-      origin = origin,
-      report = report(message)
+      pid = DEAD_PID,
+      report = report(message, crashTimestamp),
+      metadata = metadata
     )
 
-  private fun report(message: String = "boom"): CrashReport =
+  private fun report(message: String = "boom", crashTimestamp: String = CRASH_TIME): CrashReport =
     CrashReport.fromThrowable(
       throwable = IllegalStateException(message),
-      crashTimestamp = "2026-06-12T10:00:00.000Z",
+      crashTimestamp = crashTimestamp,
       ingestedAt = "2026-06-12T10:05:00.000Z",
       appVersion = "1.0.0"
     )
@@ -71,6 +75,19 @@ class CrashReportAttributionTest {
   private suspend fun orphanCount(): Int =
     sessionManager.getAllCrashReports().count { it.sessionId == null }
 
+  // Sessions created for a crashed process have no other source than the crash.
+  private suspend fun sessionsOfDeadProcess(): List<Session> =
+    sessionManager.getInactiveSessions().map { it.session }.filter { it.processId == DEAD_PID }
+
+  private suspend fun assertCrashedProcessSession(message: String = "boom", crashTimestamp: String = CRASH_TIME) {
+    val session = sessionsOfDeadProcess().single { it.startTimestamp == crashTimestamp }
+    assertEquals(crashTimestamp, session.endTimestamp)
+    assertFalse(session.isActive)
+    assertEquals("2.0.0", session.appVersion)
+    assertEquals("java.lang.IllegalStateException: $message", storedMessage(session.id))
+    assertEquals(listOf("native.exception"), sessionManager.getLogsForSession(session.id).map { it.name })
+  }
+
   // region JVM crash files (embedded id)
 
   @Test
@@ -78,7 +95,7 @@ class CrashReportAttributionTest {
     runTest {
       sessionManager.startSessionWithIdAt("crashed-session", "2023-11-14T22:00:00.000Z")
 
-      attribute("crashed-session", CrashOrigin.JvmFile)
+      attribute("crashed-session")
 
       assertEquals("java.lang.IllegalStateException: boom", storedMessage("crashed-session"))
       assertEquals(listOf("native.exception"), sessionManager.getLogsForSession("crashed-session").map { it.name })
@@ -89,37 +106,29 @@ class CrashReportAttributionTest {
     runTest {
       sessionManager.startSessionWithIdAt("crashed-session", "2023-11-14T22:00:00.000Z")
 
-      attribute("crashed-session", CrashOrigin.JvmFile)
-      attribute("crashed-session", CrashOrigin.JvmFile)
+      attribute("crashed-session")
+      attribute("crashed-session")
 
       assertEquals(1, sessionManager.getLogsForSession("crashed-session").size)
     }
 
   @Test
-  fun `stores a file report as an orphan when its session row never persisted`() =
+  fun `creates the session that a file report names when its row never persisted`() =
     runTest {
-      // A crash whose session row never landed can't satisfy the FK, so it's
-      // stored unattributed rather than dropped.
-      attribute("never-persisted", CrashOrigin.JvmFile)
+      // An earlier process with the same pid died without ending its session. It is not the crashed process.
+      sessionManager.startSessionWithIdAt("earlier-process", "2026-06-12T08:00:00.000Z", processId = DEAD_PID)
 
-      assertNull(sessionManager.getCrashReport("never-persisted"))
-      assertEquals(1, orphanCount())
-      assertEquals(0, sessionManager.getLogsForSession("never-persisted").size)
-    }
+      attribute("never-persisted")
 
-  @Test
-  fun `stores an id-less file report as an orphan`() =
-    runTest {
-      // A crash before the main session existed carries no id.
-      attribute(null, CrashOrigin.JvmFile)
-
-      assertEquals(1, orphanCount())
-      assertEquals(0, sessionManager.getLogsForSession("current").size)
+      assertNull(sessionManager.getCrashReport("earlier-process"))
+      assertEquals("never-persisted", sessionsOfDeadProcess().single().id)
+      assertCrashedProcessSession()
+      assertEquals(0, orphanCount())
     }
 
   // endregion
 
-  // region Exit records (no id) → session of the dead process
+  // region Reports with no session id → session of the dead process
 
   @Test
   fun `attributes an exit record to the session of its process`() =
@@ -127,7 +136,7 @@ class CrashReportAttributionTest {
       sessionManager.startSessionWithIdAt("crashed", "2026-06-12T08:00:00.000Z", processId = DEAD_PID)
       sessionManager.startSessionWithIdAt("other-process", "2026-06-12T09:00:00.000Z", processId = 200)
 
-      attribute(null, exitRecord, message = "native")
+      attribute(null, message = "native")
 
       assertEquals("java.lang.IllegalStateException: native", storedMessage("crashed"))
       assertNull(sessionManager.getCrashReport("other-process"))
@@ -135,16 +144,39 @@ class CrashReportAttributionTest {
     }
 
   @Test
-  fun `orphans an exit record whose process has no session even when an older session exists`() =
+  fun `creates a session for an exit record whose process has no session even when an older session exists`() =
     runTest {
       // The dead process never wrote a session row. The older session belongs to
       // another process that already ended, so it must not get the crash.
       sessionManager.startSessionWithIdAt("older", "2026-06-12T08:00:00.000Z", processId = 200)
 
-      attribute(null, exitRecord)
+      attribute(null)
 
       assertNull(sessionManager.getCrashReport("older"))
       assertEquals(0, sessionManager.getLogsForSession("older").size)
+      assertCrashedProcessSession()
+      assertEquals(0, orphanCount())
+    }
+
+  @Test
+  fun `creates a separate session for a later death of a process with the same pid`() =
+    runTest {
+      attribute(null, message = "first")
+      attribute(null, message = "second", crashTimestamp = "2026-06-12T11:00:00.000Z")
+
+      assertCrashedProcessSession(message = "first")
+      assertCrashedProcessSession(message = "second", crashTimestamp = "2026-06-12T11:00:00.000Z")
+      assertEquals(0, orphanCount())
+    }
+
+  @Test
+  fun `does not create a second session when the same death is processed again`() =
+    runTest {
+      attribute(null)
+      attribute(null)
+
+      assertCrashedProcessSession()
+      // The second report resolves to the created session, which already has one.
       assertEquals(1, orphanCount())
     }
 
@@ -157,7 +189,7 @@ class CrashReportAttributionTest {
       // A reused pid in a later process.
       sessionManager.startSessionWithIdAt("later", "2026-06-12T11:00:00.000Z", processId = DEAD_PID)
 
-      attribute(null, exitRecord)
+      attribute(null)
 
       assertEquals("java.lang.IllegalStateException: boom", storedMessage("crashed"))
       assertNull(sessionManager.getCrashReport("first"))
@@ -165,11 +197,12 @@ class CrashReportAttributionTest {
     }
 
   @Test
-  fun `stores an exit record as an orphan when there are no sessions at all`() =
+  fun `creates a session for an exit record when there are no sessions at all`() =
     runTest {
-      attribute(null, exitRecord)
+      attribute(null)
 
-      assertEquals(1, orphanCount())
+      assertCrashedProcessSession()
+      assertEquals(0, orphanCount())
     }
 
   @Test
@@ -179,8 +212,8 @@ class CrashReportAttributionTest {
       // exit record resolving to "crashed" must not overwrite it.
       sessionManager.startSessionWithIdAt("crashed", "2026-06-12T09:00:00.000Z", processId = DEAD_PID)
 
-      attribute("crashed", CrashOrigin.JvmFile, message = "from file")
-      attribute(null, exitRecord, message = "from record")
+      attribute("crashed", message = "from file")
+      attribute(null, message = "from record")
 
       assertEquals("java.lang.IllegalStateException: from file", storedMessage("crashed"))
       // The exit record landed as a separate orphan, not overwriting "crashed".
@@ -198,13 +231,29 @@ class CrashReportAttributionTest {
 
       // Must not throw — a failed persist is logged and swallowed so it can't
       // crash the next launch.
-      attribute("crashed-session", CrashOrigin.JvmFile)
+      attribute("crashed-session")
     }
 
   // endregion
 
   private companion object {
     const val DEAD_PID = 100
-    val exitRecord = CrashOrigin.ExitRecord(pid = DEAD_PID)
+    const val CRASH_TIME = "2026-06-12T10:00:00.000Z"
+    val metadata = AppMetadata(
+      appName = "Test",
+      appIdentifier = "com.test.app",
+      appVersion = "2.0.0",
+      appBuildNumber = "2",
+      appUpdatesInfo = null,
+      appEasBuildId = null,
+      languageTag = null,
+      deviceOs = "Android",
+      deviceOsVersion = "14",
+      deviceModel = null,
+      deviceName = null,
+      expoSdkVersion = "56.0.0",
+      reactNativeVersion = "0.83.0",
+      clientVersion = null
+    )
   }
 }

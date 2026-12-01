@@ -221,6 +221,20 @@ class ObserveConsentTest {
   }
 
   @Test
+  fun `the first launch granted by the manifest reports only crashes from after the launch`() {
+    setManifestConsent("not-granted")
+    ObserveConsent.load(context)
+    val withoutConsent = crashRecord(System.currentTimeMillis() - 60_000)
+
+    // An app update changes the manifest value. The user never called `setConsent`.
+    setManifestConsent("granted")
+    ObserveConsent.load(context)
+    val afterLaunch = crashRecord(System.currentTimeMillis() + 1_000)
+
+    assertEquals(listOf(timestamp(afterLaunch)), reportedCrashTimes(listOf(withoutConsent, afterLaunch)))
+  }
+
+  @Test
   fun `the first grant with no exit records saves the cursor at 0`() {
     ObserveConsent.update(context, granted = false)
     ObserveConsent.load(context)
@@ -285,13 +299,14 @@ class ObserveConsentTest {
   @Test
   fun `a grant while consent is granted does not move the crash cursor`() {
     ObserveConsent.load(context)
-    val reported = crashRecord(3_000)
+    val launchTime = System.currentTimeMillis()
+    val reported = crashRecord(launchTime + 3_000)
     reportedCrashTimes(listOf(reported))
-    val unreported = crashRecord(9_000)
+    val unreported = crashRecord(launchTime + 9_000)
 
     ObserveConsent.update(context, granted = true, exitInfoProvider = { listOf(reported, unreported) })
 
-    assertEquals("3000", savedOnDisk()["lastProcessedExitMillis"])
+    assertEquals(reported.timestampMillis.toString(), savedOnDisk()["lastProcessedExitMillis"])
     assertEquals(listOf(timestamp(unreported)), reportedCrashTimes(listOf(reported, unreported)))
   }
 

@@ -33,6 +33,14 @@ internal object AppMetricsPreferences {
     preferences.putLong(context, KEY_LAST_PROCESSED_EXIT_MILLIS, millis)
   }
 
+  /** Saves `millis` as the crash cursor when no cursor is saved. */
+  internal fun saveLastProcessedExitTimestampMillisIfMissing(context: Context, millis: Long) {
+    val settings = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    if (!settings.contains(KEY_LAST_PROCESSED_EXIT_MILLIS)) {
+      settings.edit(commit = true) { putLong(KEY_LAST_PROCESSED_EXIT_MILLIS, millis) }
+    }
+  }
+
   fun getEnvironment(context: Context): String? =
     preferences.getString(context, KEY_ENVIRONMENT) ?: getDefaultEnvironment()
 

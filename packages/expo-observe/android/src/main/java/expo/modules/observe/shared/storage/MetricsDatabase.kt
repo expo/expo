@@ -283,13 +283,15 @@ internal interface SessionDao {
   @Query("SELECT * FROM sessions WHERE id IN (:ids)")
   suspend fun getByIds(ids: List<String>): List<Session>
 
-  // A JS reload starts a new session in the same process, so the newest one wins.
+  // A JS reload starts a new session in the same process, so the newest one wins. A session that
+  // ended before `aliveAt` belongs to an earlier process that had the same pid.
   @Query(
     "SELECT id FROM sessions " +
-      "WHERE processId = :processId AND startTimestamp <= :startedAtOrBefore " +
+      "WHERE processId = :processId AND startTimestamp <= :aliveAt " +
+      "AND (endTimestamp IS NULL OR endTimestamp >= :aliveAt) " +
       "ORDER BY startTimestamp DESC LIMIT 1"
   )
-  suspend fun getSessionIdForProcess(processId: Int, startedAtOrBefore: String): String?
+  suspend fun getSessionIdForProcess(processId: Int, aliveAt: String): String?
 
   @Query("UPDATE sessions SET isActive = 0, endTimestamp = :endTimestamp WHERE id = :id")
   suspend fun stopSessionAt(

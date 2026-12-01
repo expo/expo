@@ -648,6 +648,17 @@ class SessionManagerTest {
     }
 
   @Test
+  fun `getSessionIdForProcess skips a session that ended before the time`() =
+    runTest {
+      // An earlier process with the same pid. Its session ended before the second death.
+      sessionManager.startSessionWithIdAt("earlier-process", "2025-01-01T00:00:00.000Z", processId = 100)
+      database.sessionDao().stopSessionAt("earlier-process", "2025-01-01T01:00:00.000Z")
+
+      assertNull(sessionManager.getSessionIdForProcess(100, "2025-01-01T02:00:00.000Z"))
+      assertEquals("earlier-process", sessionManager.getSessionIdForProcess(100, "2025-01-01T01:00:00.000Z"))
+    }
+
+  @Test
   fun `getSessionIdForProcess returns null when the process has no session`() =
     runTest {
       sessionManager.startSessionWithIdAt("other-process", "2025-01-01T00:00:00.000Z", processId = 200)
