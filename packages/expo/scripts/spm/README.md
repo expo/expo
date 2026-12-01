@@ -127,6 +127,46 @@ remove the entry so the artifact is used. A module that only a pattern matches,
 ExpoModulesCore included, is linked precompiled in that case, and one warning
 names each such module and its entry.
 
+## Build switches
+
+A build switch is an app setting that changes what a module compiles, links or
+does. Under CocoaPods a podspec reads it and sets a compiler flag. SwiftPM has
+no podspec, so the switch must reach the module another way. Pick the carrier
+with this rule, in this order:
+
+1. **The switch adds or removes a dependency or a framework.** Use an
+   `autolinkWhen` condition on the product in `spm.config.json`. The plugin
+   then leaves the dependency out of the graph. Example: the barcode scanner in
+   `packages/expo-camera/spm.config.json`.
+2. **A precompiled module must honor the switch.** Write an Info.plist key with
+   the module's config plugin, and read it at runtime. A compiler flag cannot
+   change a framework that is already built. Example: the motion permission in
+   `packages/expo-sensors/ios/MotionPermissionRequester.swift`.
+3. **Only a module built from source can honor the switch.** Use a generated
+   settings package. A Swift reader imports Swift constants. A C or C++ reader
+   includes a C header, because C cannot read a Swift constant.
+
+Every switch has a key in `ios/Podfile.properties.json`. An environment
+variable with the name that the module documents overrides that key. Read both
+through `readPodfileProperties` in `app-target.js`, so CocoaPods and SwiftPM
+give the same result.
+
+### Known gaps
+
+The plugin does not follow the rule everywhere yet:
+
+- The plugin does not generate settings packages (rule 3).
+- `readPodfileProperties` does not apply environment overrides.
+- The plugin does not read the `EXPO_USE_PRECOMPILED_MODULES` or
+  `EXPO_IMAGE_DISABLE_LIBDAV1D` switch. CocoaPods reads both from the
+  environment.
+- In `ExpoImage.podspec`, the `expo-image.disable-libdav1d` key wins over
+  `EXPO_IMAGE_DISABLE_LIBDAV1D`. The rule gives the environment variable
+  priority.
+- The log-box switches have no `Podfile.properties.json` key.
+- The dev-client network inspector switch is a podspec compiler flag with no
+  SwiftPM carrier. When the dev launcher is precompiled, rule 2 applies.
+
 ## Unsupported modules
 
 A module the plugin cannot contribute aborts autolinking. Dropping it would not
