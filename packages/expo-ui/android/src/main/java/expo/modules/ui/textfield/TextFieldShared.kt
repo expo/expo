@@ -189,6 +189,7 @@ fun FunctionalComposableScope.rememberTextFieldCore(
   }
   focus.handle {
     focusRequester.requestFocus()
+    keyboardController?.show()
   }
   blur.handle {
     focusManager.clearFocus()
