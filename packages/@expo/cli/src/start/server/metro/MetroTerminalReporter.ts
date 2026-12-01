@@ -16,6 +16,8 @@ import {
   maybeSymbolicateAndFormatJSErrorStackLogAsync,
   parseErrorStringToObject,
 } from '../serverLogLikeMetro';
+import type { LiveLogLine } from './LiveLineTerminal';
+import { LiveLineTerminal } from './LiveLineTerminal';
 import { logWarning, TerminalReporter } from './TerminalReporter';
 import type {
   BuildPhase,
@@ -47,6 +49,12 @@ const CDP_LOG_MODE = 'cdp';
 // Level chips are padded to the widest one, ` ERROR `, so messages start in one column.
 const LEVEL_CHIP_WIDTH = 7;
 const MIN_MESSAGE_WIDTH = 20;
+
+interface RepeatedLog {
+  key: string;
+  count: number;
+  line: LiveLogLine;
+}
 
 interface FormattedClientLog {
   text: string;
@@ -469,6 +477,8 @@ export class MetroTerminalReporter extends TerminalReporter {
     this.#printClientLog(evt.mode, level, platformTag, data);
   }
 
+  #repeatedLog: RepeatedLog | null = null;
+
   #printClientLog(
     mode: string | undefined,
     level: ClientLogLevel,
@@ -477,13 +487,41 @@ export class MetroTerminalReporter extends TerminalReporter {
   ) {
     const terminal = this.terminal;
     if (mode !== CDP_LOG_MODE || isGroupLevel(level)) {
+      this.#repeatedLog = null;
       logLikeMetro(terminal.log.bind(terminal), level, platformTag, ...data);
       return;
     }
-    const formatted = formatClientLog(level, platformTag, data);
-    if (formatted) {
-      terminal.log('%s', formatted.text);
+    if (!(terminal instanceof LiveLineTerminal)) {
+      const formatted = formatClientLog(level, platformTag, data, 1);
+      if (formatted) {
+        terminal.log('%s', formatted.text);
+      }
+      return;
     }
+
+    const key = JSON.stringify([platformTag, level, data]);
+    const previous = this.#repeatedLog;
+    if (previous?.key === key) {
+      const formatted = formatClientLog(level, platformTag, data, previous.count + 1);
+      if (formatted && previous.line.update(formatted.text)) {
+        previous.count++;
+        return;
+      }
+    }
+
+    const formatted = formatClientLog(level, platformTag, data, 1);
+    if (!formatted) {
+      this.#repeatedLog = null;
+      return;
+    }
+    const repeated: RepeatedLog = {
+      key,
+      count: 1,
+      line: terminal.logLive(formatted.text, {
+        summary: () => formatRepeatSummary(repeated.count - 1, formatted.messageColumn),
+      }),
+    };
+    this.#repeatedLog = repeated;
   }
 
   #captureLog(evt: TerminalReportableEvent) {
@@ -685,17 +723,19 @@ function isGroupLevel(level: ClientLogLevel): boolean {
 }
 
 /**
- * Formats a CDP log as `logLikeMetro` does, with its level chip padded, and its lines wrapped and
- * indented to the message column.
+ * Formats a CDP log as `logLikeMetro` does, with its level chip padded, its lines wrapped and
+ * indented to the message column, and a repeat count badge.
  *
  * @returns `undefined` inside a collapsed group, which prints nothing.
  */
 function formatClientLog(
   level: ClientLogLevel,
   platformTag: string | null,
-  data: unknown[]
+  data: unknown[],
+  count: number
 ): FormattedClientLog | undefined {
   let formatted: FormattedClientLog | undefined;
+  const badge = count > 1 ? [formatRepeatBadge(level, count)] : [];
   logLikeMetro(
     (prefix: string, ...args: unknown[]) => {
       const paddedPrefix =
@@ -712,6 +752,7 @@ function formatClientLog(
     },
     level,
     platformTag,
+    ...badge,
     ...data
   );
   return formatted;
@@ -719,6 +760,24 @@ function formatClientLog(
 
 function levelChipWidth(level: ClientLogLevel): number {
   return ` ${level === 'trace' ? 'log' : level} `.length;
+}
+
+function formatRepeatBadge(level: ClientLogLevel, count: number): string {
+  const color =
+    level === 'error'
+      ? chalk.inverse.red
+      : level === 'warn'
+        ? chalk.inverse.yellow
+        : chalk.inverse.gray;
+  return color(` ${count} `);
+}
+
+function formatRepeatSummary(repeats: number, messageColumn: number): string | undefined {
+  if (repeats > 0) {
+    const summary = `↳ repeated ${repeats} more ${repeats === 1 ? 'time' : 'times'}`;
+    return ' '.repeat(messageColumn) + chalk.gray(summary);
+  }
+  return undefined;
 }
 
 function isNativeHmrLogMode(mode: string | undefined): boolean {
