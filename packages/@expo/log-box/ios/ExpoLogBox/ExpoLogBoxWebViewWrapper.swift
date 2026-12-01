@@ -1,6 +1,6 @@
 // Keep in sync with webview-wrapper.tsx
 // https://github.com/expo/expo/blob/main/packages/expo/src/dom/webview-wrapper.tsx
-#if canImport(UIKit) && (EXPO_UNSTABLE_LOG_BOX || canImport(ExpoLogBoxSettings))
+#if canImport(UIKit) && (EXPO_UNSTABLE_LOG_BOX || (canImport(ExpoLogBoxSettings) && !os(tvOS)))
 
 import UIKit
 import WebKit

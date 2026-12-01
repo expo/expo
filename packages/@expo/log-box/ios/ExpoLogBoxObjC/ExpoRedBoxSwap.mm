@@ -1,4 +1,4 @@
-#if !TARGET_OS_MACCATALYST && (EXPO_UNSTABLE_LOG_BOX || (SWIFT_PACKAGE && __has_include(<UIKit/UIKit.h>)))
+#if !TARGET_OS_MACCATALYST && (EXPO_UNSTABLE_LOG_BOX || (SWIFT_PACKAGE && !TARGET_OS_TV && __has_include(<UIKit/UIKit.h>)))
 
 #import <objc/runtime.h>
 #import <React/RCTBridgeModule.h>
