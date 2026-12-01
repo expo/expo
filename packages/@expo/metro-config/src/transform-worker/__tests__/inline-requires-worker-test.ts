@@ -290,6 +290,84 @@ it('supports quoted module import and export names through the complete worker',
       }
 });
 
+it('defers inlineRequires to reconciliation when graph optimization is enabled', async () => {
+  const results = await pair(
+    "var a=require('a'); module.exports.read=function(){return a.value;};",
+    { customTransformOptions: { optimize: 'true' } }
+  );
+  expect(results.native.output[0]!.data.code).toMatch(/var a\s*=\s*require/);
+  expect(execute(results.native)).toEqual(execute(results.babel));
+  expect(results.native.dependencies.map((d) => d.name)).toEqual(
+    results.babel.dependencies.map((d) => d.name)
+  );
+});
+
+it('keeps bare require references bound to the module loader', async () => {
+  for (const dev of [false, true])
+    for (const minify of [false, true]) {
+      const results = await pair(
+        "var a = require('a'); exports.read = function(){return [typeof require, require.cache, ({require}).require === require, a.value];};",
+        { dev, minify }
+      );
+      expect(execute(results.native, false)).toEqual(execute(results.babel, false));
+    }
+});
+
+it('preserves __proto__ shorthand as an own data property', async () => {
+  for (const [declaration, inlineRequires] of [["var __proto__=require('a');", true]] as const)
+    for (const minify of [false, true]) {
+      const source = `${declaration} exports.read=()=>{const object={__proto__};return [Object.hasOwn(object,'__proto__'),Object.getPrototypeOf(object)===Object.prototype,object.__proto__===__proto__];};`;
+      const { native } = await pair(source, { inlineRequires, minify });
+      const value = { marker: 1 };
+      const target = { value };
+      const module = { exports: {} as { read(): unknown } };
+      const load = () => target;
+      const context = {
+        module,
+        exports: module.exports,
+        __d: (factory: (...args: unknown[]) => void) =>
+          factory(
+            context,
+            load,
+            load,
+            load,
+            module,
+            module.exports,
+            native.dependencies.map((dep) => dep.name)
+          ),
+      };
+      runInNewContext(native.output[0]!.data.code, context);
+      expect({ declaration, inlineRequires, minify, result: module.exports.read() }).toEqual({
+        declaration,
+        inlineRequires,
+        minify,
+        result: [true, true, true],
+      });
+    }
+});
+
+it.each([
+  "var {value}=require('a');exports.read=()=>value;",
+  "var {value:renamed,fn}=require('a');exports.read=()=>[renamed,fn()];",
+  "var {value}=require('a'),next=value;exports.read=()=>next;",
+  "var {value}=require('a');exports.read=function(require){return value;};",
+  "var {value}=require('a');exports.read=()=>({value});",
+  "var {value}=require('a');value=4;exports.read=()=>value;",
+  "var root=require('a');root.value=1;var {value}=require('a');exports.read=()=>value;",
+])('matches Metro destructuring execution through the full worker: %s', async (source) => {
+  for (const dev of [false, true]) {
+    for (const minify of [false, true]) {
+      const results = await pair(source, { dev, minify });
+      expect(execute(results.native)).toEqual(execute(results.babel));
+      expect(results.native.dependencies.map((d) => [d.name, d.data.isESMImport])).toEqual(
+        results.babel.dependencies
+          .filter((d) => !d.name.startsWith('@babel/runtime/'))
+          .map((d) => [d.name, d.data.isESMImport])
+      );
+    }
+  }
+});
+
 it('avoids scoped source diagnostics when loader names are absent', async () => {
   const { native, pipeline } = await pair(
     "import {value} from 'a'; exports.read = function(){ return String(value); };",
