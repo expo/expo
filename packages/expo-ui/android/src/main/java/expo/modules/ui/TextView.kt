@@ -2,7 +2,6 @@ package expo.modules.ui
 
 import android.content.Context
 import android.graphics.Color
-import android.graphics.Typeface
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -149,7 +148,9 @@ fun resolveFontFamily(
     "monospace" -> FontFamily.Monospace
     "cursive" -> FontFamily.Cursive
     else -> {
-      val typeface = ReactFontManager.getInstance().getTypeface(name, Typeface.NORMAL, context.assets)
+      val weight = (fontWeight ?: FontWeight.Normal).weight
+      val italic = fontStyle == FontStyle.Italic
+      val typeface = ReactFontManager.getInstance().getTypeface(name, weight, italic, context.assets)
       FontFamily(typeface)
     }
   }
