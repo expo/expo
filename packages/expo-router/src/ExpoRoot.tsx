@@ -1,6 +1,14 @@
 'use client';
 
-import { type PropsWithChildren, Fragment, type ComponentType, useEffect, useMemo } from 'react';
+import {
+  type PropsWithChildren,
+  Fragment,
+  type ComponentType,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+} from 'react';
 import { Platform } from 'react-native';
 
 import { SafeAreaProvider } from './SafeAreaProvider';
@@ -11,7 +19,7 @@ import type { ExpoLinkingOptions } from './getLinkingConfig';
 import { setNavigationRef } from './global-state/navigationRef';
 import { RemovalPreventionProvider } from './global-state/removalPrevention';
 import { RouterConfigContext } from './global-state/routerConfigContext';
-import { RoutingQueueProvider } from './global-state/routingQueueContext';
+import { RoutingQueueProvider, RoutingRootContext } from './global-state/routingQueueContext';
 import { useRouterConfig } from './global-state/useStore';
 import { shouldAppendNotFound, shouldAppendSitemap } from './global-state/utils';
 import { LinkPreviewContextProvider } from './link/preview/LinkPreviewContext';
@@ -108,6 +116,16 @@ function ContextNavigator({
 
   const { routerConfig, rootComponent } = useRouterConfig(context, linking, serverUrl);
   const { linking: linkingConfig, routeNode } = routerConfig;
+  const root = use(RoutingRootContext);
+  const bindNavigationRef = useCallback(
+    (navigation: Parameters<typeof setNavigationRef>[0]) => {
+      if (navigation === null || (root && !root.claimImperativeBindings())) {
+        return;
+      }
+      return setNavigationRef(navigation);
+    },
+    [root]
+  );
 
   useDomComponentNavigation();
 
@@ -131,7 +149,7 @@ function ContextNavigator({
     <RouterConfigContext.Provider value={routerConfig}>
       <RemovalPreventionProvider>
         <UpstreamNavigationContainer
-          ref={setNavigationRef}
+          ref={bindNavigationRef}
           linking={linkingConfig as LinkingOptions<any>}>
           <WrapperComponent>
             <Content rootComponent={rootComponent} />

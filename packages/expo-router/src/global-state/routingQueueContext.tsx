@@ -3,6 +3,7 @@
 import {
   createContext,
   use,
+  useLayoutEffect,
   useMemo,
   useState,
   useTransition,
@@ -21,6 +22,40 @@ import type { NavigationTransitionMode } from './types';
 
 const EMPTY: QueuedRoutingIntent[] = [];
 let boundRouter: object | undefined;
+let nextRootOrdinal = 0;
+let activeRootOrdinal: number | undefined;
+
+class RoutingRoot {
+  private ordinal = 0;
+
+  register() {
+    // Keep the ordinal when Strict Mode re-runs layout effects.
+    if (this.ordinal === 0) {
+      this.ordinal = ++nextRootOrdinal;
+    }
+    return () => {
+      if (activeRootOrdinal === this.ordinal) {
+        activeRootOrdinal = undefined;
+      }
+    };
+  }
+
+  claimImperativeBindings() {
+    if (activeRootOrdinal !== undefined && this.ordinal < activeRootOrdinal) {
+      return false;
+    }
+    activeRootOrdinal = this.ordinal;
+    return true;
+  }
+}
+
+export const RoutingRootContext = createContext<RoutingRoot | null>(null);
+
+function RegisterRoutingRoot({ root }: { root: RoutingRoot }) {
+  useLayoutEffect(() => root.register(), [root]);
+  return null;
+}
+
 const throwMissingRoutingQueue = () => {
   throw new Error(
     'Attempted to navigate from a component rendered outside the Expo Router root. Render the component inside `ExpoRoot`. If this happened inside `ExpoRoot`, please report a bug at https://github.com/expo/expo/issues.'
@@ -40,6 +75,7 @@ export const PendingIntentsContext = createContext<QueuedRoutingIntent[]>(EMPTY)
 export const NavigationPendingContext = createContext(false);
 
 export function RoutingQueueProvider({ children }: PropsWithChildren) {
+  const [root] = useState(() => new RoutingRoot());
   const [queue, setQueue] = useState(EMPTY);
   const [isPending, startTransition] = useTransition();
   const [transitionMode, setTransitionMode] =
@@ -66,11 +102,15 @@ export function RoutingQueueProvider({ children }: PropsWithChildren) {
   );
 
   return (
-    <RoutingQueueApiContext.Provider value={api}>
-      <NavigationPendingContext.Provider value={isPending || queue.length > 0}>
-        <PendingIntentsContext.Provider value={queue}>{children}</PendingIntentsContext.Provider>
-      </NavigationPendingContext.Provider>
-    </RoutingQueueApiContext.Provider>
+    <RoutingRootContext.Provider value={root}>
+      {/* Register before the linking boundary can publish its imperative bindings. */}
+      <RegisterRoutingRoot root={root} />
+      <RoutingQueueApiContext.Provider value={api}>
+        <NavigationPendingContext.Provider value={isPending || queue.length > 0}>
+          <PendingIntentsContext.Provider value={queue}>{children}</PendingIntentsContext.Provider>
+        </NavigationPendingContext.Provider>
+      </RoutingQueueApiContext.Provider>
+    </RoutingRootContext.Provider>
   );
 }
 
@@ -94,11 +134,16 @@ export function ImperativeRoutingQueueBridge({
   enqueue,
   setTransitionMode,
 }: Pick<RoutingQueueApi, 'enqueue' | 'setTransitionMode'>) {
+  const root = use(RoutingRootContext);
   useClientLayoutEffect(() => {
     if (__DEV__ && boundRouter) {
       console.warn(
         'Your app mounted a second time while the first instance was still running. This can happen during an Android Activity relaunch when a configuration change is not listed in `android:configChanges`. Expo Router keeps working, but the app state may reset.'
       );
+    }
+
+    if (root && !root.claimImperativeBindings()) {
+      return;
     }
 
     const imperativeRouter = createImperativeRouter(enqueue, setTransitionMode);
@@ -113,7 +158,7 @@ export function ImperativeRoutingQueueBridge({
         Object.assign(router, unboundRouter);
       }
     };
-  }, [enqueue, setTransitionMode]);
+  }, [enqueue, root, setTransitionMode]);
 
   return null;
 }
