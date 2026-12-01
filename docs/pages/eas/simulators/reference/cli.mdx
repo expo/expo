@@ -269,7 +269,7 @@ After the session stops, download its saved app logs:
 
 <Terminal cmd={['$ eas simulator:logs --id <session-id> --output ./app-logs.ndjson']} />
 
-For each iOS device that writes app logs, Expo Simulators saves them as an **app-logs.ndjson** artifact. Each artifact holds only the app logs from the first 30 minutes of the session, up to 20 MiB. When a session has more than one device, the command asks you to select a file. In non-interactive mode, it stops with an error that lists the files. Pass `--artifact <index>` with a number from that list, starting at 1.
+For each iOS device that writes app logs, Expo Simulators saves them as an **app-logs.ndjson** artifact. Each artifact holds only the app logs from the first 30 minutes of the session, up to 20 MiB. When a session has more than one log file, the command asks you to select a file. In non-interactive mode, it stops with an error that lists the files. Pass `--artifact <index>` with a number from that list, starting at 1.
 
 Live logs are available for iOS sessions. After any session stops, `--output` downloads the logs that the session recorded. By default, an Android session records `emulator-output`, the output of the emulator process. To record logs from apps on the device, start the session with `--log-source device-logcat`. Expo Simulators keeps the newest 20 MiB of each Android log source, so the start of a long session can be missing.
 
