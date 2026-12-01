@@ -33,13 +33,11 @@ function actionId(action: MenuAction): string {
   return action.id ?? action.title;
 }
 
-// `image` names either an SF Symbol or an asset catalog image, and only the
-// native side can tell which. Like `@react-native-menu/menu`, the SF Symbol wins.
-function assetLabel(title: string, image: string | undefined): React.ReactElement | undefined {
-  if (!image || isSystemImage(image)) {
+function assetLabel(title: string, assetName: string | undefined): React.ReactElement | undefined {
+  if (!assetName) {
     return undefined;
   }
-  return <Label title={title} icon={<Image assetName={image} />} />;
+  return <Label title={title} icon={<Image assetName={assetName} />} />;
 }
 
 function makeEvent(action: MenuAction): NativeActionEvent {
@@ -54,11 +52,11 @@ function renderAction(
     return null;
   }
 
-  const { subactions, displayInline, state, attributes, image, imageColor, title } = action;
+  const { subactions, displayInline, state, attributes, image, imageAssetName, imageColor, title } =
+    action;
   const key = actionId(action);
-  const imageName = typeof image === 'string' && image !== '' ? image : undefined;
-  const label = assetLabel(title, imageName);
-  const systemImage = imageName && !label ? (imageName as SFSymbol) : undefined;
+  const label = assetLabel(title, imageAssetName);
+  const systemImage = !label && typeof image === 'string' ? image : undefined;
   const labelProps = label ? { children: label } : { label: title, systemImage };
   // `tint` is what SwiftUI's system `Menu` honors for an item's leading SF
   // Symbol, for both `Toggle` and `Button` items.
