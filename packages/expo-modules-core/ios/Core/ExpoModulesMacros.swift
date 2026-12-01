@@ -449,16 +449,21 @@ public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
 ///     }
 ///
 /// A UIKit view can also have `@JS` properties, which JavaScript reads and writes synchronously on the JavaScript
-/// thread, for example `ref.current.position`. The macro isolates such a property to `@JavaScriptActor`, unless it's
-/// `nonisolated`, so the property can't use the state of the view on the main actor. Keep its value in a `Mutex` that
-/// the view updates on the main thread, or in a stored property that only JavaScript uses:
+/// thread, for example `ref.current.position`, while the view uses them on the main actor:
+///
+/// - A `nonisolated` stored `var` is shared by the view and JavaScript. The macro keeps its value in a mutex (see
+///   `_MutexStored`), so its type must be `Sendable`.
+/// - A stored `var` isolated to `@JavaScriptActor` is used only by JavaScript, so it needs no lock.
+/// - The macro isolates a computed property or a `let` to `@JavaScriptActor`, unless it's `nonisolated`.
+///
+/// A stored `var` that is neither `nonisolated` nor `@JavaScriptActor` is an error, with a Fix-It for each.
 ///
 ///     @ExpoView<PlayerProps>
 ///     final class PlayerView: ExpoNativeView {
-///       private let positionStore = Mutex(0.0)
+///       @JS nonisolated var position = 0.0
 ///
-///       @JS var position: Double {
-///         positionStore.withLock { $0 }
+///       func didSeek(to time: Double) {
+///         position = time
 ///       }
 ///     }
 @attached(
@@ -469,3 +474,16 @@ public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
 @attached(extension, conformances: AnyNativeUIKitView, AnyNativeSwiftUIView)
 public macro ExpoView<Props: AnyViewProps>(_ name: String? = nil) =
   #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")
+
+/// Peer and accessor macro that `@ExpoView` adds to a `nonisolated` stored `@JS` property of a UIKit view. Don't write
+/// it. It keeps the value in a private `_Mutex`, named after the property with a `_` prefix, and makes the property
+/// computed, with an `init` accessor, a getter and a setter that take the lock. So the view and JavaScript can use the
+/// property on different threads. Each read and each write takes the lock once, so `position += 1` isn't atomic.
+@attached(peer, names: prefixed(_))
+@attached(accessor, names: named(init), named(get), named(set))
+public macro _MutexStored() = #externalMacro(module: "ExpoModulesMacros", type: "MutexStoredMacro")
+
+/// The mutex in which `@_MutexStored` keeps the value of a property. The generated code names this typealias, not
+/// `Mutex`: the `Mutex` of this module is deprecated from iOS 18, and the name `Mutex` is ambiguous in a file that also
+/// imports the Synchronization framework.
+public typealias _Mutex<Value: Sendable> = Mutex<Value>
