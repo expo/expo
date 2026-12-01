@@ -37,40 +37,35 @@ internal class SessionManager(
     environment: String? = null,
     processId: Int = Process.myPid()
   ) {
-    database?.sessionDao()?.insert(newSession(sessionId, timestamp, metadata, environment, processId))
+    val database = database ?: return
+    val resolvedEnvironment = environment ?: AppMetricsPreferences.getEnvironment(context)
+    val session = Session(
+      id = sessionId,
+      startTimestamp = timestamp,
+      isActive = true,
+      environment = resolvedEnvironment,
+      appName = metadata?.appName,
+      appIdentifier = metadata?.appIdentifier,
+      appVersion = metadata?.appVersion,
+      appBuildNumber = metadata?.appBuildNumber,
+      appUpdateId = metadata?.appUpdatesInfo?.updateId,
+      appUpdateRuntimeVersion = metadata?.appUpdatesInfo?.runtimeVersion,
+      appUpdateRequestHeaders = metadata?.appUpdatesInfo?.requestHeaders?.let {
+        Json.encodeToString(MapSerializer(String.serializer(), String.serializer()), it)
+      },
+      appEasBuildId = metadata?.appEasBuildId,
+      deviceOs = metadata?.deviceOs,
+      deviceOsVersion = metadata?.deviceOsVersion,
+      deviceModel = metadata?.deviceModel,
+      deviceName = metadata?.deviceName,
+      expoSdkVersion = metadata?.expoSdkVersion,
+      reactNativeVersion = metadata?.reactNativeVersion,
+      clientVersion = metadata?.clientVersion,
+      languageTag = metadata?.languageTag,
+      processId = processId
+    )
+    database.sessionDao().insert(session)
   }
-
-  private fun newSession(
-    sessionId: String,
-    timestamp: String,
-    metadata: AppMetadata?,
-    environment: String?,
-    processId: Int
-  ) = Session(
-    id = sessionId,
-    startTimestamp = timestamp,
-    isActive = true,
-    environment = environment ?: AppMetricsPreferences.getEnvironment(context),
-    appName = metadata?.appName,
-    appIdentifier = metadata?.appIdentifier,
-    appVersion = metadata?.appVersion,
-    appBuildNumber = metadata?.appBuildNumber,
-    appUpdateId = metadata?.appUpdatesInfo?.updateId,
-    appUpdateRuntimeVersion = metadata?.appUpdatesInfo?.runtimeVersion,
-    appUpdateRequestHeaders = metadata?.appUpdatesInfo?.requestHeaders?.let {
-      Json.encodeToString(MapSerializer(String.serializer(), String.serializer()), it)
-    },
-    appEasBuildId = metadata?.appEasBuildId,
-    deviceOs = metadata?.deviceOs,
-    deviceOsVersion = metadata?.deviceOsVersion,
-    deviceModel = metadata?.deviceModel,
-    deviceName = metadata?.deviceName,
-    expoSdkVersion = metadata?.expoSdkVersion,
-    reactNativeVersion = metadata?.reactNativeVersion,
-    clientVersion = metadata?.clientVersion,
-    languageTag = metadata?.languageTag,
-    processId = processId
-  )
 
   suspend fun stopSession(sessionId: String) {
     database?.sessionDao()?.stopSessionAt(
@@ -117,24 +112,11 @@ internal class SessionManager(
   }
 
   /**
-   * Stores a crash report and its log for `sessionId`, but only when the session
-   * has no report yet. Reprocessing the same crash must not add a second log.
-   */
-  suspend fun storeCrashReportIfNew(sessionId: String, payload: String, log: LogRecord) {
-    val database = database ?: return
-    database.withTransaction {
-      if (database.crashReportDao().getBySessionId(sessionId) == null) {
-        insertCrashReport(database, sessionId, payload, log)
-      }
-    }
-  }
-
-  /**
    * Stores a crash report and its log under the session of the crashed process: the session that
    * `sessionId` names, else the session of process `processId` that was alive at `crashTimestamp`.
    * When that session is not stored, first creates it as an ended session. Neither the JVM crash
    * file nor the OS exit record identifies the crashed build or update, so those fields stay empty.
-   * When the session already has a report, stores an orphan, so the first report is kept.
+   * A repeated file with an embedded session ID is ignored. A second report matched by PID is stored as an orphan.
    */
   suspend fun storeCrashReportForProcess(
     sessionId: String?,
@@ -171,25 +153,19 @@ internal class SessionManager(
           )
         )
       }
-      if (database.crashReportDao().getBySessionId(targetId) == null) {
-        insertCrashReport(database, targetId, payload, log(targetId))
-      } else {
-        database.crashReportDao().upsert(
-          CrashReportEntity(sessionId = null, payload = payload, createdAt = TimeUtils.getCurrentTimestampInISOFormat())
-        )
+      val reports = database.crashReportDao()
+      val reportSessionId = when {
+        reports.getBySessionId(targetId) == null -> targetId
+        sessionId == null -> null
+        else -> return@withTransaction
+      }
+      reports.upsert(
+        CrashReportEntity(sessionId = reportSessionId, payload = payload, createdAt = TimeUtils.getCurrentTimestampInISOFormat())
+      )
+      if (reportSessionId != null) {
+        database.logDao().insertAll(logsWithSession(listOf(log(reportSessionId)), reportSessionId))
       }
     }
-  }
-
-  private suspend fun insertCrashReport(database: MetricsDatabase, sessionId: String, payload: String, log: LogRecord) {
-    database.crashReportDao().upsert(
-      CrashReportEntity(
-        sessionId = sessionId,
-        payload = payload,
-        createdAt = TimeUtils.getCurrentTimestampInISOFormat()
-      )
-    )
-    database.logDao().insertAll(logsWithSession(listOf(log), sessionId))
   }
 
   suspend fun getCrashReport(sessionId: String): String? =
