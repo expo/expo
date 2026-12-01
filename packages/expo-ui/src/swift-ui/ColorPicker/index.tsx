@@ -1,9 +1,8 @@
-import { requireOptionalNative } from 'expo';
 import { useCallback } from 'react';
 import { type NativeSyntheticEvent, processColor } from 'react-native';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ColorPickerProps extends CommonViewModifierProps {
   /**
@@ -26,25 +25,18 @@ export interface ColorPickerProps extends CommonViewModifierProps {
 
 type onSelectionChangeEvent = NativeSyntheticEvent<{ value: string }>;
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const ColorPickerNativeView: React.ComponentType<
+const ColorPickerNativeView = requireExpoUIView<
   Omit<ColorPickerProps, 'selection' | 'onSelectionChange'> & {
     selection: ReturnType<typeof processColor>;
     onSelectionChange: (event: onSelectionChangeEvent) => void;
   }
-> = requireOptionalNative('@expo/ui')?.ColorPickerView;
+>('ColorPickerView');
 
 /**
  * Renders a `ColorPicker` component using SwiftUI.
  * @platform ios
  */
-export function ColorPicker({
-  selection,
-  onSelectionChange,
-  modifiers,
-  ...restProps
-}: ColorPickerProps) {
+export function ColorPicker({ selection, onSelectionChange, ...restProps }: ColorPickerProps) {
   const onNativeValueChanged = useCallback(
     (event: onSelectionChangeEvent) => {
       onSelectionChange?.(event.nativeEvent.value);
@@ -53,11 +45,9 @@ export function ColorPicker({
   );
   return (
     <ColorPickerNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+      {...withModifiers(restProps)}
       selection={processColor(selection || '')}
       onSelectionChange={onNativeValueChanged}
-      {...restProps}
     />
   );
 }

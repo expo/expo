@@ -1,7 +1,5 @@
-import { requireOptionalNative } from 'expo';
-
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface FormProps extends CommonViewModifierProps {
   /**
@@ -10,19 +8,8 @@ export interface FormProps extends CommonViewModifierProps {
   children: React.ReactNode;
 }
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const FormNativeView: React.ComponentType<FormProps> = requireOptionalNative('@expo/ui')?.FormView;
-
-function transformFormProps(props: FormProps): FormProps {
-  const { modifiers, ...restProps } = props;
-  return {
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...restProps,
-  };
-}
+const FormNativeView = requireExpoUIView<FormProps>('FormView');
 
 export function Form(props: FormProps) {
-  return <FormNativeView {...transformFormProps(props)} />;
+  return <FormNativeView {...withModifiers(props)} />;
 }

@@ -1,9 +1,8 @@
-import { requireOptionalNative } from 'expo';
 import { type ReactElement } from 'react';
 
 import { createLazyStackForEach } from '../LazyStackForEach';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface LazyHStackForEachProps<T> {
   /** Items to display. Replace the array when updating data. */
@@ -48,20 +47,10 @@ export interface LazyHStackProps extends CommonViewModifierProps {
   alignment?: 'top' | 'center' | 'bottom' | 'firstTextBaseline' | 'lastTextBaseline';
 }
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const LazyHStackNativeView: React.ComponentType<LazyHStackProps> =
-  requireOptionalNative('@expo/ui')?.LazyHStackView;
+const LazyHStackNativeView = requireExpoUIView<LazyHStackProps>('LazyHStackView');
 
 export function LazyHStack(props: LazyHStackProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <LazyHStackNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
-    />
-  );
+  return <LazyHStackNativeView {...withModifiers(props)} />;
 }
 
 /**

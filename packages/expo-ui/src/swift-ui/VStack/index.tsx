@@ -1,7 +1,7 @@
 import { requireNativeView } from 'expo';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface VStackProps extends CommonViewModifierProps {
   children: React.ReactNode;
@@ -27,12 +27,5 @@ const VStackNativeView: React.ComponentType<VStackProps> = requireNativeView(
 );
 
 export function VStack(props: VStackProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <VStackNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
-    />
-  );
+  return <VStackNativeView {...withModifiers(props)} />;
 }

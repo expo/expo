@@ -1,9 +1,8 @@
-import { requireOptionalNative } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 /**
  * Props of the `ConfirmationDialog` component.
@@ -37,10 +36,8 @@ type NativeConfirmationDialogProps = Omit<ConfirmationDialogProps, 'onIsPresente
   onIsPresentedChange?: (event: NativeSyntheticEvent<{ isPresented: boolean }>) => void;
 };
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const ConfirmationDialogNativeView: React.ComponentType<NativeConfirmationDialogProps> =
-  requireOptionalNative('@expo/ui')?.ConfirmationDialogView;
+const ConfirmationDialogNativeView =
+  requireExpoUIView<NativeConfirmationDialogProps>('ConfirmationDialogView');
 
 /**
  * The component visible all the time that triggers the confirmation dialog presentation.
@@ -69,7 +66,7 @@ function Message(props: { children: React.ReactNode }) {
  * @see https://developer.apple.com/documentation/swiftui/view/confirmationdialog(_:ispresented:titlevisibility:actions:message:)
  */
 function ConfirmationDialog(props: ConfirmationDialogProps) {
-  const { onIsPresentedChange, modifiers, children, ...restProps } = props;
+  const { onIsPresentedChange, children, ...restProps } = props;
 
   const handleIsPresentedChange = (event: NativeSyntheticEvent<{ isPresented: boolean }>) => {
     onIsPresentedChange?.(event.nativeEvent.isPresented);
@@ -77,9 +74,7 @@ function ConfirmationDialog(props: ConfirmationDialogProps) {
 
   return (
     <ConfirmationDialogNativeView
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      modifiers={modifiers}
-      {...restProps}
+      {...withModifiers(restProps)}
       onIsPresentedChange={handleIsPresentedChange}>
       {children}
     </ConfirmationDialogNativeView>

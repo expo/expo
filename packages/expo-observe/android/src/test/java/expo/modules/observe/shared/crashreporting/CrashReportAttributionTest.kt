@@ -1,6 +1,7 @@
 package expo.modules.observe.shared.crashreporting
 
 import expo.modules.observe.shared.AppMetadata
+import expo.modules.observe.shared.AppUpdatesInfo
 import expo.modules.observe.shared.ObserveConsentGrantedRule
 import org.junit.Rule
 import android.content.Context
@@ -83,7 +84,17 @@ class CrashReportAttributionTest {
     val session = sessionsOfDeadProcess().single { it.startTimestamp == crashTimestamp }
     assertEquals(crashTimestamp, session.endTimestamp)
     assertFalse(session.isActive)
-    assertEquals("2.0.0", session.appVersion)
+    assertNull(session.appVersion)
+    assertNull(session.appBuildNumber)
+    assertNull(session.appEasBuildId)
+    assertNull(session.expoSdkVersion)
+    assertNull(session.reactNativeVersion)
+    assertNull(session.appUpdateId)
+    assertNull(session.appUpdateRuntimeVersion)
+    assertNull(session.appUpdateRequestHeaders)
+    assertEquals(metadata.appIdentifier, session.appIdentifier)
+    assertEquals(metadata.deviceOsVersion, session.deviceOsVersion)
+    assertEquals(metadata.clientVersion, session.clientVersion)
     assertEquals("java.lang.IllegalStateException: $message", storedMessage(session.id))
     assertEquals(listOf("native.exception"), sessionManager.getLogsForSession(session.id).map { it.name })
   }
@@ -284,8 +295,8 @@ class CrashReportAttributionTest {
       appIdentifier = "com.test.app",
       appVersion = "2.0.0",
       appBuildNumber = "2",
-      appUpdatesInfo = null,
-      appEasBuildId = null,
+      appUpdatesInfo = AppUpdatesInfo("recovery-update", "2", mapOf("expo-channel-name" to "production")),
+      appEasBuildId = "recovery-build",
       languageTag = null,
       deviceOs = "Android",
       deviceOsVersion = "14",
@@ -293,7 +304,7 @@ class CrashReportAttributionTest {
       deviceName = null,
       expoSdkVersion = "56.0.0",
       reactNativeVersion = "0.83.0",
-      clientVersion = null
+      clientVersion = "1.0.0"
     )
   }
 }

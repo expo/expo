@@ -1,7 +1,5 @@
-import { requireOptionalNative } from 'expo';
-
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface GlassEffectContainerProps extends CommonViewModifierProps {
   /**
@@ -18,12 +16,10 @@ export interface GlassEffectContainerProps extends CommonViewModifierProps {
 
 type NativeGlassEffectContainerProps = GlassEffectContainerProps;
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const GlassEffectContainerNativeView: React.ComponentType<NativeGlassEffectContainerProps> =
-  requireOptionalNative('@expo/ui')?.GlassEffectContainerView;
+const GlassEffectContainerNativeView = requireExpoUIView<NativeGlassEffectContainerProps>(
+  'GlassEffectContainerView'
+);
 
 export function GlassEffectContainer(props: GlassEffectContainerProps) {
-  const eventProp = props.modifiers ? createViewModifierEventListener(props.modifiers) : undefined;
-  return <GlassEffectContainerNativeView {...props} {...eventProp} />;
+  return <GlassEffectContainerNativeView {...withModifiers(props)} />;
 }

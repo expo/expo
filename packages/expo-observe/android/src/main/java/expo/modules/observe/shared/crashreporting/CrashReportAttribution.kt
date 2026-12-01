@@ -27,13 +27,8 @@ internal suspend fun attributeAndStoreCrashReport(
       return@runCatching
     }
     val payload = report.encodeToJsonString()
-    if (sessionId != null && sessionManager.getSessionRow(sessionId) != null) {
-      sessionManager.storeCrashReportIfNew(sessionId, payload, report.toLogRecord(sessionId, logDetails))
-    } else {
-      // A crash of a process with no stored session gets a new session for that process.
-      sessionManager.storeCrashReportForProcess(sessionId, pid, report.timestampBegin, metadata, payload) {
-        report.toLogRecord(it, logDetails)
-      }
+    sessionManager.storeCrashReportForProcess(sessionId, pid, report.timestampBegin, metadata, payload) {
+      report.toLogRecord(it, logDetails)
     }
   }.onFailure {
     Log.e(TAG, "Failed to persist a crash report", it)
