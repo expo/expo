@@ -269,8 +269,17 @@ data class TextProps(
   val modifiers: ModifierList = emptyList()
 ) : ComposeProps, TextSpanStyle
 
-private fun AnnotatedString.Builder.appendSpans(spans: List<TextSpanRecord>, context: Context?) {
+private fun AnnotatedString.Builder.appendSpans(
+  spans: List<TextSpanRecord>,
+  context: Context?,
+  parentFontFamily: String?,
+  parentFontWeight: FontWeight?,
+  parentFontStyle: FontStyle?
+) {
   for (span in spans) {
+    val fontFamily = span.fontFamily ?: parentFontFamily
+    val fontWeight = span.fontWeight?.toComposeFontWeight() ?: parentFontWeight
+    val fontStyle = span.fontStyle?.toComposeFontStyle() ?: parentFontStyle
     val style = SpanStyle(
       color = colorToComposeColorOrNull(span.color) ?: androidx.compose.ui.graphics.Color.Unspecified,
       fontSize = span.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
