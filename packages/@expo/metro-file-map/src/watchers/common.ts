@@ -11,7 +11,8 @@
 import type { Stats } from 'fs';
 import path from 'path';
 
-import type { ChangeEventMetadata, WatcherIncludedFiles } from '../types';
+import hasIncludedExtension from '../lib/hasIncludedExtension';
+import type { ChangeEventMetadata, WatcherIncludedFiles, WatchmanClockSpec } from '../types';
 
 export const DELETE_EVENT = 'delete';
 export const TOUCH_EVENT = 'touch';
@@ -19,6 +20,11 @@ export const RECRAWL_EVENT = 'recrawl';
 export const ALL_EVENT = 'all';
 
 export interface WatcherOptions {
+  // Clocks captured by the crawl, keyed by absolute Watchman watch root.
+  // Only consumed by WatchmanWatcher, which subscribes `since` the clock for
+  // its root rather than a fresh one, so that changes made while the crawl
+  // result is applied and persisted are not missed.
+  readonly clocks?: Map<string, WatchmanClockSpec> | null;
   readonly included: WatcherIncludedFiles | null | undefined;
   readonly ignored: RegExp | null | undefined;
   readonly watchmanDeferStates: readonly string[];
@@ -30,9 +36,6 @@ export interface WatcherOptions {
  * Whether a watcher should report a change at the given relative path. Only
  * regular files are checked against `included`, and every file is included
  * when it is null.
- *
- * A file matches an extension when its basename ends with `.` followed by
- * that extension, so `.env` matches `env` and `foo.d.ts` matches `d.ts`.
  */
 export function isIncluded(
   type: 'f' | 'l' | 'd' | null | undefined,
@@ -48,15 +51,6 @@ export function isIncluded(
     included.basenames.has(basename) ||
     included.basenamePrefixes.some((prefix) => basename.startsWith(prefix))
   );
-}
-
-function hasIncludedExtension(extensions: ReadonlySet<string>, basename: string): boolean {
-  for (let i = basename.indexOf('.'); i !== -1; i = basename.indexOf('.', i + 1)) {
-    if (extensions.has(basename.slice(i + 1))) {
-      return true;
-    }
-  }
-  return false;
 }
 
 /**

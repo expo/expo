@@ -85,6 +85,8 @@ export const home = [
         makePage('agents/claude.mdx'),
         makePage('agents/codex.mdx'),
         makePage('agents/cursor.mdx'),
+        makePage('agents/devin.mdx'),
+        makePage('agents/grok-bot.mdx'),
         makePage('agents/grok.mdx'),
       ],
       {
@@ -648,6 +650,7 @@ export const eas = [
     makePage('eas/observe/ai-agents.mdx'),
     makePage('eas/observe/eas-update.mdx'),
     makePage('eas/observe/events.mdx'),
+    makePage('eas/observe/traces.mdx'),
     makePage('eas/observe/errors.mdx'),
     makePage('eas/observe/configuration.mdx'),
     makeGroup('Integrations', [

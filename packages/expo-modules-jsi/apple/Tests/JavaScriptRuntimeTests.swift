@@ -374,6 +374,43 @@ struct JavaScriptRuntimeTests {
     #expect(elapsed < .milliseconds(500))
   }
 
+  @Test
+  func `execute sync from run loop thread pumps run loop while waiting`() async throws {
+    let testRuntime = await TestRuntimeScheduler().makeRuntime()
+    let runtime = testRuntime.runtime
+    let pumped = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, any Error>) in
+      let thread = Thread {
+        nonisolated(unsafe) let runLoop = CFRunLoopGetCurrent()!
+        let mode = CFRunLoopMode.defaultMode!
+        let didPump = InlineRunFlag()
+        CFRunLoopPerformBlock(runLoop, mode.rawValue) {
+          defer { CFRunLoopStop(runLoop) }
+          do {
+            let value: Int = try runtime.execute { @JavaScriptActor in
+              // Schedule work on the caller's run loop while the caller is blocked inside `execute`.
+              let pumpedWhileWaiting = DispatchSemaphore(value: 0)
+              CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue) {
+                didPump.value = true
+                pumpedWhileWaiting.signal()
+              }
+              CFRunLoopWakeUp(runLoop)
+              // Returns only after the caller ran the block, so the result does not depend on timing.
+              _ = pumpedWhileWaiting.wait(timeout: .now() + 5)
+              return 42
+            }
+            #expect(value == 42)
+            continuation.resume(returning: didPump.value)
+          } catch {
+            continuation.resume(throwing: error)
+          }
+        }
+        CFRunLoopRunInMode(mode, 10, false)
+      }
+      thread.start()
+    }
+    #expect(pumped == true)
+  }
+
   // MARK: - Host objects
 
   @Test
@@ -439,6 +476,41 @@ struct JavaScriptRuntimeTests {
     hostObject.setProperty("value", value: 99)
     #expect(storedValue == 99)
     #expect(hostObject.getProperty("value").getInt() == 99)
+  }
+
+  @Test
+  func `host object setter does not mutate caller-owned value`() throws {
+    var received: [String] = []
+    let hostObject = runtime.createHostObject(
+      get: { _ in .undefined() },
+      set: { _, value in
+        received.append(try value.asString())
+      }
+    )
+
+    let value = JavaScriptValue(runtime, "hello")
+    try runtime.invokeHostObjectSetter(on: hostObject, propertyName: "greeting", value: value)
+    #expect(try value.asString() == "hello")
+
+    try runtime.invokeHostObjectSetter(on: hostObject, propertyName: "greeting", value: value)
+    #expect(try value.asString() == "hello")
+    #expect(received == ["hello", "hello"])
+  }
+
+  @Test
+  func `sync host function does not mutate caller-owned this value`() throws {
+    let fn = runtime.createFunction("readThis") { this, _ in
+      return this.copy()
+    }
+
+    let thisValue = JavaScriptValue(runtime, "receiver")
+    let first = try runtime.invokeHostFunction(fn, this: thisValue)
+    #expect(try first.asString() == "receiver")
+    #expect(try thisValue.asString() == "receiver")
+
+    let second = try runtime.invokeHostFunction(fn, this: thisValue)
+    #expect(try second.asString() == "receiver")
+    #expect(try thisValue.asString() == "receiver")
   }
 
   @Test

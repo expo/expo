@@ -1,8 +1,8 @@
 import { requireNativeView } from 'expo';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type Alignment, type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface BackgroundProps extends CommonViewModifierProps {
   children: React.ReactNode;
@@ -25,14 +25,5 @@ function BackgroundContent(props: { children: React.ReactNode }) {
 Background.Content = BackgroundContent;
 
 export function Background(props: BackgroundProps) {
-  const { modifiers, children, ...restProps } = props;
-
-  return (
-    <BackgroundNativeView
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      modifiers={modifiers}
-      {...restProps}>
-      {children}
-    </BackgroundNativeView>
-  );
+  return <BackgroundNativeView {...withModifiers(props)} />;
 }

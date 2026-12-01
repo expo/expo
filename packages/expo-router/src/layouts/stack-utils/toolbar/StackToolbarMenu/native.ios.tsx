@@ -23,6 +23,7 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = ({
   title,
   label,
   destructive,
+  disabled,
   children,
   icon,
   source,
@@ -36,7 +37,7 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = ({
 }) => {
   const identifier = useId();
 
-  const titleStyle = StyleSheet.flatten(style);
+  const titleStyle = StyleSheet.flatten(style) ?? undefined;
   const renderingMode = imageRenderingMode ?? (tintColor !== undefined ? 'template' : 'original');
   if (process.env.NODE_ENV !== 'production' && source) {
     console.warn(
@@ -55,6 +56,7 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = ({
       image={image}
       imageRenderingMode={renderingMode}
       destructive={destructive}
+      disabled={disabled}
       subtitle={subtitle}
       accessibilityLabel={accessibilityLabel}
       accessibilityHint={accessibilityHint}

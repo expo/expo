@@ -218,6 +218,25 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
   return &uiRuntime;
 }
 
+- (nullable id)workletRuntimeHandleWithRuntimePointer:(void *)runtimePointer
+                                        holderPointer:(const void *)holderPointer
+{
+  jsi::Runtime &rt = *reinterpret_cast<jsi::Runtime *>(runtimePointer);
+  const jsi::Value &holderValue = *reinterpret_cast<const jsi::Value *>(holderPointer);
+
+  if (!holderValue.isObject()) {
+    return nil;
+  }
+  std::shared_ptr<worklets::WorkletRuntime> workletRuntime =
+    worklets::getWorkletRuntimeFromHolder(rt, holderValue.getObject(rt));
+  if (!workletRuntime) {
+    return nil;
+  }
+  ExpoWorkletsRuntimeHandle *handle = [[ExpoWorkletsRuntimeHandle alloc] init];
+  handle->runtime = workletRuntime;
+  return handle;
+}
+
 - (void)scheduleWorkletWithRuntimeHandle:(id)runtimeHandle
                             serializable:(EXJavaScriptSerializable *)serializable
                                arguments:(NSArray *)arguments
@@ -270,6 +289,23 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
   workletRuntime->runSync([worklet, arguments](jsi::Runtime &rt) {
     callWorklet(rt, worklet, arguments);
   });
+}
+
+- (BOOL)runSyncWithRuntimeHandle:(id)runtimeHandle block:(NS_NOESCAPE void (^)(void *runtimePointer))block
+{
+  ExpoWorkletsRuntimeHandle *runtimeWrapper = runtimeHandleFromOpaqueHandle(runtimeHandle, @"lock");
+  if (!runtimeWrapper) {
+    return NO;
+  }
+  auto workletRuntime = runtimeWrapper->runtime.lock();
+  if (!workletRuntime) {
+    return NO;
+  }
+  // A reference, because copying the block to the lambda would copy it to the heap on each call.
+  workletRuntime->runSync([&block](jsi::Runtime &rt) {
+    block(&rt);
+  });
+  return YES;
 }
 
 @end

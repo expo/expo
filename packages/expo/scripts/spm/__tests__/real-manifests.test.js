@@ -8,12 +8,14 @@ const { makeTempDir, removeTempDirs } = require('./helpers');
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
 
+const REPO_FOLDERS = { '@expo/ui': 'expo-ui' };
+
 /**
  * Copies a repository package the way npm installs it: the package's `.npmignore` strips
  * `/ios/Tests/**`, so a manifest that excludes `Tests` names a directory that is not there.
  */
 function installLikeNpm(packageName, destination) {
-  const source = path.join(REPO_ROOT, 'packages', packageName);
+  const source = path.join(REPO_ROOT, 'packages', REPO_FOLDERS[packageName] ?? packageName);
   const moduleRoot = path.join(destination, 'node_modules', packageName);
   fs.cpSync(source, moduleRoot, {
     recursive: true,
@@ -30,7 +32,9 @@ afterEach(removeTempDirs);
 const CORE_ONLY = ['ExpoModulesCoreHeaders'];
 
 const DIRECT_MANIFESTS = [
+  ['@expo/ui', 'ExpoUI', ['ExpoModulesCoreHeaders', 'ExpoModulesWorkletsHeaders']],
   ['expo-age-range', 'ExpoAgeRange', CORE_ONLY],
+  ['expo-ai', 'ExpoAI', CORE_ONLY],
   ['expo-apple-authentication', 'ExpoAppleAuthentication', CORE_ONLY],
   ['expo-asset', 'ExpoAsset', CORE_ONLY],
   ['expo-background-fetch', 'ExpoBackgroundFetch', CORE_ONLY],
@@ -47,6 +51,7 @@ const DIRECT_MANIFESTS = [
   ['expo-linking', 'ExpoLinking', CORE_ONLY],
   ['expo-live-photo', 'ExpoLivePhoto', CORE_ONLY],
   ['expo-local-authentication', 'ExpoLocalAuthentication', CORE_ONLY],
+  ['expo-location', 'ExpoLocation', CORE_ONLY],
   ['expo-mail-composer', 'ExpoMailComposer', CORE_ONLY],
   ['expo-mesh-gradient', 'ExpoMeshGradient', CORE_ONLY],
   ['expo-network', 'ExpoNetwork', CORE_ONLY],
@@ -58,7 +63,6 @@ const DIRECT_MANIFESTS = [
   ['expo-status-bar', 'ExpoStatusBar', CORE_ONLY],
   ['expo-store-review', 'ExpoStoreReview', CORE_ONLY],
   ['expo-symbols', 'ExpoSymbols', CORE_ONLY],
-  ['expo-video-thumbnails', 'ExpoVideoThumbnails', CORE_ONLY],
   ['expo-web-browser', 'ExpoWebBrowser', CORE_ONLY],
 ];
 
@@ -105,9 +109,12 @@ it.each(DIRECT_MANIFESTS)(
       manifest,
     });
 
+    const swiftPackageName = packageName.startsWith('@')
+      ? packageName.slice(1).replace('/', '-')
+      : packageName;
     const link = path.join(outDir, 'direct', packageName);
-    expect(ok.packageDep).toEqual({ name: packageName, path: link });
-    expect(ok.productDeps).toEqual([{ name: productName, package: packageName }]);
+    expect(ok.packageDep).toEqual({ name: swiftPackageName, path: link });
+    expect(ok.productDeps).toEqual([{ name: productName, package: swiftPackageName }]);
     expect(fs.realpathSync(link)).toBe(fs.realpathSync(moduleRoot));
   },
   60_000

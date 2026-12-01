@@ -29,6 +29,11 @@ struct SharedObjectTests {
   }
 
   @Test
+  func `expo.SharedObject inherits the static members of expo.EventEmitter`() throws {
+    #expect(try runtime.eval("Object.getPrototypeOf(expo.SharedObject) === expo.EventEmitter").asBool() == true)
+  }
+
+  @Test
   func `has release function in prototype`() throws {
     let releaseFunction = try runtime.eval("expo.SharedObject.prototype.release")
     #expect(releaseFunction.kind == .function)
@@ -275,6 +280,26 @@ struct SharedObjectTests {
     #expect(try runtime.eval("callCount").asInt() == 0)
     #expect(try runtime.eval("sharedObject.listenerCount('e\\u0301')").asInt() == 0)
     #expect(try runtime.eval("sharedObject.listenerCount('\\u00e9')").asInt() == 1)
+  }
+
+  @Test
+  func `emits events to a listener that the EventEmitter prototype adds`() throws {
+    let jsObject = try runtime
+      .eval("sharedObject = new expo.modules.SharedObjectModule.SharedObjectExample()")
+      .asObject()
+
+    try runtime.eval(
+      """
+      callCount = 0;
+      expo.EventEmitter.prototype.addListener.call(sharedObject, 'ping', () => { callCount += 1 });
+      """
+    )
+
+    let nativeObject = appContext.sharedObjectRegistry.toNativeObject(jsObject)
+    nativeObject?.emit(event: "ping")
+
+    #expect(try runtime.eval("callCount").asInt() == 1)
+    #expect(try runtime.eval("sharedObject.listenerCount('ping')").asInt() == 1)
   }
 
   @Test

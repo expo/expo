@@ -3,7 +3,7 @@
 import ExpoModulesJSI
 import os
 
-public protocol AnySharedObject: AnyArgument, AnyObject {
+public protocol AnySharedObject: AnyJavaScriptClass, AnyArgument {
   var sharedObjectId: SharedObjectId { get }
 }
 
@@ -187,20 +187,34 @@ open class SharedObject: AnySharedObject {
     return unqualifiedTypeName(self)
   }
 
+  /// The class whose `@SharedObject` macro gives this class its JavaScript class: the class itself, or its nearest
+  /// superclass with the macro. `nil` when no class in the chain has the macro. Overridden by the `@SharedObject` macro
+  /// with the type of the class, written as its name, so a subclass without the macro inherits the value.
+  open class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+    return nil
+  }
+
+  /// The nearest superclass with the `@SharedObject` macro, whose JavaScript class the JavaScript class of this class
+  /// extends, or `nil` for the base `SharedObject` or `SharedRef` class. Overridden by the `@SharedObject` macro with
+  /// `super._jsClassType`, which skips the superclasses without the macro.
+  open class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+    return nil
+  }
+
   /// Binds the class's `@JS` members onto its JavaScript prototype. Overridden by the `@SharedObject`
-  /// macro; a `class func` (not a protocol requirement) so dispatch resolves per subclass.
+  /// macro; a `class func`, so a call through `AnyJavaScriptClass` resolves per subclass.
   @JavaScriptActor
-  open class func _decorateSharedObject(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+  open class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 
   /// Binds the class's `static` and `class` `@JS` members onto its JavaScript constructor. Overridden by
   /// the `@SharedObject` macro.
   @JavaScriptActor
-  open class func _decorateSharedObject(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+  open class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 
   /// Builds a native instance from the JS constructor arguments, or `nil` to use the DSL `Constructor`
   /// path. Overridden by the `@SharedObject` macro from the class's `@JS init`.
   @JavaScriptActor
-  open class func _constructSharedObject(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> SharedObject? {
+  open class func _constructInstance(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> (any AnyJavaScriptClass)? {
     return nil
   }
 }

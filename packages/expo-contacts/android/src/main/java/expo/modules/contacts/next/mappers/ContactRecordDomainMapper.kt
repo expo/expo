@@ -28,6 +28,7 @@ import expo.modules.contacts.next.domain.model.structuredpostal.operations.Exist
 import expo.modules.contacts.next.domain.model.website.WebsiteField
 import expo.modules.contacts.next.domain.model.website.operations.ExistingWebsite
 import expo.modules.contacts.next.domain.wrappers.*
+import expo.modules.contacts.next.intents.PickerField
 import expo.modules.contacts.next.mappers.domain.data.list.EmailMapper
 import expo.modules.contacts.next.mappers.domain.data.list.EventMapper
 import expo.modules.contacts.next.mappers.domain.data.list.NicknameMapper
@@ -124,6 +125,45 @@ class ContactRecordDomainMapper(imageByteArrayConverter: ImageByteArrayConverter
         -> null
       }
     }
+
+  fun toPickerFields(contactFields: Collection<ContactField>): Set<PickerField> =
+    contactFields.mapNotNull {
+      when (it) {
+        ContactField.FULL_NAME -> PickerField.DisplayName
+        ContactField.IS_FAVOURITE -> PickerField.Starred
+        ContactField.GIVEN_NAME,
+        ContactField.MIDDLE_NAME,
+        ContactField.FAMILY_NAME,
+        ContactField.PREFIX,
+        ContactField.SUFFIX,
+        ContactField.PHONETIC_GIVEN_NAME,
+        ContactField.PHONETIC_MIDDLE_NAME,
+        ContactField.PHONETIC_FAMILY_NAME
+        -> PickerField.StructuredName
+        ContactField.COMPANY,
+        ContactField.DEPARTMENT,
+        ContactField.JOB_TITLE,
+        ContactField.PHONETIC_COMPANY_NAME
+        -> PickerField.Organization
+        ContactField.EMAILS -> PickerField.Email
+        ContactField.PHONES -> PickerField.Phone
+        ContactField.ADDRESSES -> PickerField.StructuredPostal
+        ContactField.DATES -> PickerField.Event
+        ContactField.RELATIONS -> PickerField.Relation
+        ContactField.URL_ADDRESSES -> PickerField.Website
+        ContactField.EXTRA_NAMES -> PickerField.Nickname
+        ContactField.NOTE,
+        ContactField.IMAGE,
+        ContactField.THUMBNAIL,
+        ContactField.NICKNAME,
+        ContactField.MAIDEN_NAME,
+        ContactField.IM_ADDRESS,
+        ContactField.SOCIAL_PROFILES,
+        ContactField.BIRTHDAY,
+        ContactField.NON_GREGORIAN_BIRTHDAY
+        -> null
+      }
+    }.toSet()
 
   @Suppress("UNCHECKED_CAST")
   fun <TRecord : ExistingRecord, TModel : Extractable> toRecord(model: TModel): TRecord {

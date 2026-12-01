@@ -128,80 +128,38 @@ public final class ExpoUIModule: Module {
     // MARK: - Views that don't support common view modifiers
 
     View(SlotView.self)
-    View(NamespaceView.self)
-    View(GridRowView.self)
 
     // MARK: - Expo UI Views
 
-    ExpoUIView(AlertView.self)
-    ExpoUIView(BottomSheetView.self)
     ExpoUIView(ExpoUI.Button.self)
     ExpoUIView(ChartView.self)
-    ExpoUIView(ColorPickerView.self)
-    ExpoUIView(DatePickerView.self)
-    ExpoUIView(DisclosureGroupView.self)
-    ExpoUIView(ExpoUI.ContentUnavailableView.self)
-    ExpoUIView(ConfirmationDialogView.self)
-    ExpoUIView(ExpoUI.ContextMenu.self)
 
-    ExpoUIView(ControlGroupView.self)
-
-    ExpoUIView(MenuView.self)
-
-    ExpoUIView(NavigationStackView.self)
-    ExpoUIView(NavigationLinkView.self)
-    ExpoUIView(NavigationSplitViewView.self)
-    ExpoUIView(ArrangementViewView.self)
-    ExpoUIView(ToolbarView.self)
-
-    ExpoUIView(FormView.self)
     ExpoUIView(GaugeView.self)
-    ExpoUIView(GroupView.self)
     ExpoUIView(HStackView.self)
-    ExpoUIView(LazyHStackView.self)
-    ExpoUIView(LazyVStackView.self)
     ExpoUIView(ImageView.self)
     ExpoUIView(LabelView.self)
-    ExpoUIView(ListView.self)
     ExpoUIView(DataListForEachView.self)
     View(DataListForEachItemView.self)
     View(DataListForEachPoolView.self)
     ExpoUIView(ListForEachView.self)
 
-    ExpoUIView(PickerView.self)
-
     ExpoUIView(ExpoUI.ProgressView.self)
-    ExpoUIView(SectionView.self)
-
-    ExpoUIView(SliderView.self)
 
     ExpoUIView(SpacerView.self)
-    ExpoUIView(StepperView.self)
-    ExpoUIView(ToggleView.self)
     ExpoUIView(VStackView.self)
     ExpoUIView(ZStackView.self)
-    ExpoUIView(GlassEffectContainerView.self)
-    ExpoUIView(LabeledContentView.self)
-    ExpoUIView(ScrollViewComponent.self)
-    ExpoUIView(SwipeActionsView.self)
     ExpoUIView(RectangleView.self)
     ExpoUIView(RoundedRectangleView.self)
     ExpoUIView(EllipseView.self)
     ExpoUIView(UnevenRoundedRectangleView.self)
     ExpoUIView(CapsuleView.self)
     ExpoUIView(CircleView.self)
-    ExpoUIView(ConcentricRectangleView.self)
     ExpoUIView(DividerView.self)
-    ExpoUIView(PopoverView.self)
     ExpoUIView(OverlayView.self)
     ExpoUIView(BackgroundView.self)
     ExpoUIView(MaskView.self)
-    ExpoUIView(GridView.self)
     ExpoUIView(LinkView.self)
     ExpoUIView(TabView.self)
     ExpoUIView(Tab.self)
-
-    // Experimental SwiftUI state support to trigger synchronous state updates from UI worklet.
-    ExpoUIView(SyncToggleView.self)
   }
 }

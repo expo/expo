@@ -60,6 +60,9 @@ it('installs a local package tarball without network access', async () => {
   const offlineEnv = {
     EXPO_OFFLINE: '1',
     EXPO_NO_NEW_ARCH_COMPAT_CHECK: '1',
+    PNPM_CONFIG_OFFLINE: 'true',
+    // The online fixture install already verified the lockfile against supply-chain policies.
+    PNPM_CONFIG_TRUST_LOCKFILE: 'true',
     HTTP_PROXY: 'http://127.0.0.1:9',
     HTTPS_PROXY: 'http://127.0.0.1:9',
     NO_PROXY: '',
@@ -82,13 +85,9 @@ it('installs a local package tarball without network access', async () => {
     Object.assign(process.env, offlineEnv);
 
     await expect(
-      executeExpoAsync(
-        projectRoot,
-        ['install', `${tarball.name}@${tarball.packageReference}`, '--', '--config.offline=true'],
-        {
-          env: offlineEnv,
-        }
-      )
+      executeExpoAsync(projectRoot, ['install', `${tarball.name}@${tarball.packageReference}`], {
+        env: offlineEnv,
+      })
     ).resolves.toMatchObject({ exitCode: 0 });
 
     const pkg: any = await JsonFile.readAsync(path.resolve(projectRoot, 'package.json'));

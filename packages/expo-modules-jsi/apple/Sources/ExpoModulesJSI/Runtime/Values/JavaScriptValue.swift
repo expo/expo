@@ -52,7 +52,7 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
   /// initializer above, cloning every freshly returned value instead of taking it over.
   internal init(_ runtime: borrowing JavaScriptRuntime, copying pointee: borrowing facebook.jsi.Value) {
     self.runtimeHandle = runtime.handle
-    self.pointee = facebook.jsi.Value(runtime.pointee, pointee)
+    self.pointee = expo.copyValue(runtime.pointee, pointee)
   }
 
   /// Creates a boolean JS value.
@@ -172,6 +172,16 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
 
   // MARK: - Type checks
 
+  @usableFromInline
+  internal func isNullOrUndefined() -> Bool {
+    return pointee.isNull() || pointee.isUndefined()
+  }
+
+  @usableFromInline
+  internal func numberIfPresent() -> Double? {
+    return pointee.isNumber() ? pointee.getNumber() : nil
+  }
+
   public func isUndefined() -> Bool {
     return pointee.isUndefined()
   }
@@ -212,7 +222,7 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    return pointee.getObject(jsiRuntime).isArray(jsiRuntime)
+    return pointee.withBorrowedObject { $0.isArray(jsiRuntime) }
   }
 
   public func isFunction() -> Bool {
@@ -223,7 +233,7 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    return pointee.getObject(jsiRuntime).isFunction(jsiRuntime)
+    return pointee.withBorrowedObject { $0.isFunction(jsiRuntime) }
   }
 
   /// Whether the value is a thenable: an object with a callable `then`, such as a promise.
@@ -245,10 +255,18 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     guard pointee.isObject() else {
       return false
     }
-    guard let jsiRuntime else {
+    if expo.hasNativeTypedArraySupport() {
+      guard let jsiRuntime else {
+        FatalError.runtimeLost()
+      }
+      return expo.isTypedArrayValue(jsiRuntime, pointee)
+    }
+    guard let runtime = runtimeHandle?.unretainedRuntime else {
       FatalError.runtimeLost()
     }
-    return expo.isTypedArray(jsiRuntime, pointee.getObject(jsiRuntime))
+    return runtime._withUnsafeGuaranteedRef { runtime in
+      JavaScriptTypedArray.isTypedArrayFallback(pointee.getObject(runtime.pointee), in: runtime)
+    }
   }
 
   /// Checks whether the value is an `ArrayBuffer`.
@@ -260,7 +278,7 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
-    return pointee.getObject(jsiRuntime).isArrayBuffer(jsiRuntime)
+    return pointee.withBorrowedObject { $0.isArrayBuffer(jsiRuntime) }
   }
 
   /// Checks whether the value is an instance of a global class of the given name.
@@ -398,7 +416,7 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     }
     assert(isArray(), "Value is not an array")
     assert(runtime?.isOnOwningThread() ?? true, "A JavaScript value was copied off its runtime's JavaScript thread")
-    return JavaScriptArray(runtimeHandle, pointee.getObject(jsiRuntime).getArray(jsiRuntime))
+    return JavaScriptArray(runtimeHandle, expo.arrayFromValue(jsiRuntime, pointee))
   }
 
   /// Returns the value as a function, or asserts if not a function.
@@ -535,11 +553,10 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
   /// Throws `TypeError` if the value is not an object or not an `ArrayBuffer`.
   @JavaScriptActor
   public func asArrayBuffer() throws(TypeError) -> JavaScriptArrayBuffer {
-    let object = try asObject()
-    guard object.isArrayBuffer() else {
+    guard isArrayBuffer() else {
       throw TypeError(type: JavaScriptArrayBuffer.self)
     }
-    return object.getArrayBuffer()
+    return getArrayBuffer()
   }
 
   // MARK: - Serializing

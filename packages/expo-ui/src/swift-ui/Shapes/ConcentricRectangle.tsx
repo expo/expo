@@ -1,7 +1,5 @@
-import { requireNativeView } from 'expo';
-
-import { createViewModifierEventListener } from '../modifiers/utils';
 import type { CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export type CornerStyleConfig =
   | {
@@ -35,16 +33,9 @@ export const EdgeCornerStyle = {
   }),
 };
 
-const ConcentricRectangleNativeView: React.ComponentType<ConcentricRectangleProps> =
-  requireNativeView('ExpoUI', 'ConcentricRectangleView');
+const ConcentricRectangleNativeView =
+  requireExpoUIView<ConcentricRectangleProps>('ConcentricRectangleView');
 
 export function ConcentricRectangle(props: ConcentricRectangleProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <ConcentricRectangleNativeView
-      {...restProps}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-    />
-  );
+  return <ConcentricRectangleNativeView {...withModifiers(props)} />;
 }

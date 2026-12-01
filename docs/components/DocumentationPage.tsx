@@ -24,6 +24,7 @@ import { usePageApiVersion } from '~/providers/page-api-version';
 import versions from '~/public/static/constants/versions.json';
 import { PageMetadata } from '~/types/common';
 import { AskPageAILoading } from '~/ui/components/AskPageAI/AskPageAILoading';
+import { Breadcrumbs } from '~/ui/components/Breadcrumbs';
 import { Footer } from '~/ui/components/Footer';
 import { Header } from '~/ui/components/Header';
 import { InlineHelp } from '~/ui/components/InlineHelp';
@@ -408,6 +409,9 @@ export default function DocumentationPage({
                 </>
               )}
             </InlineHelp>
+          )}
+          {title && (
+            <Breadcrumbs trail={breadcrumbTrail} pathname={pathname} section={sidebarActiveGroup} />
           )}
           {title && (
             <PageHeader

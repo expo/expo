@@ -100,10 +100,18 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
 
   /// Returns `true` if the object is a typed array, such as `Uint8Array`.
   internal func isTypedArray() -> Bool {
-    guard let runtime else {
+    if expo.hasNativeTypedArraySupport() {
+      guard let jsiRuntime else {
+        FatalError.runtimeLost()
+      }
+      return expo.isTypedArray(jsiRuntime, pointee)
+    }
+    guard let runtime = runtimeHandle.unretainedRuntime else {
       FatalError.runtimeLost()
     }
-    return expo.isTypedArray(runtime.pointee, pointee)
+    return runtime._withUnsafeGuaranteedRef { runtime in
+      JavaScriptTypedArray.isTypedArrayFallback(pointee, in: runtime)
+    }
   }
 
   /// Returns the object as an array buffer, or asserts if not an array buffer.
@@ -179,23 +187,6 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     return try withUnowned(property, in: jsiRuntime, body)
   }
 
-  private func withUnowned<R>(
-    _ property: borrowing facebook.jsi.Value,
-    in jsiRuntime: facebook.jsi.IRuntime,
-    _ body: (borrowing JavaScriptUnownedValue) throws -> R
-  ) rethrows -> R {
-    // `withUnsafeBytes(of:)` rather than `withUnsafePointer(to:)`; see `JavaScriptValue.withUnsafePointee(_:)`.
-    return try withUnsafeBytes(of: property) { bytes in
-      guard let baseAddress = bytes.baseAddress else {
-        preconditionFailure(
-          "withUnsafeBytes(of:) gave an empty buffer for a jsi::Value, which can't happen for a non-zero-sized type"
-        )
-      }
-      let pointer = baseAddress.assumingMemoryBound(to: facebook.jsi.Value.self)
-      return try body(JavaScriptUnownedValue(jsiRuntime, pointer))
-    }
-  }
-
   /// Returns the property of the object with the given prop name id,
   /// or `undefined` value if the name is not a property of the object.
   public func getProperty(_ propName: JavaScriptPropNameID) -> JavaScriptValue {
@@ -241,7 +232,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     let count = propertyNames.size(jsiRuntime)
 
     return (0..<count).map { i in
-      return String(jsiString: propertyNames.getValueAtIndex(jsiRuntime, i).getString(jsiRuntime), in: jsiRuntime)
+      return String(jsiStringValue: propertyNames.getValueAtIndex(jsiRuntime, i), in: jsiRuntime)
     }
   }
 
@@ -258,7 +249,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     let count = propertyNames.size(jsiRuntime)
 
     for i in 0..<count {
-      let name = propertyNames.getValueAtIndex(jsiRuntime, i).getString(jsiRuntime)
+      let name = expo.stringAtIndex(jsiRuntime, propertyNames, i)
       let property = pointee.getProperty(jsiRuntime, name)
       let swiftName = String(jsiString: name, in: jsiRuntime)
       try withUnowned(property, in: jsiRuntime) { value in
@@ -924,12 +915,22 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
 
   /// Sets the internal native state property of this object, overwriting any old value.
   /// Creates a new shared_ptr to the object managed by state, which will live until the value at this property becomes unreachable.
-  /// - TODO: throw a type error if this object is a proxy or host object.
+  /// The engine refuses a frozen object, a Proxy and a host object. Use ``trySetNativeState(_:)`` for an object
+  /// that can be one of those.
   public func setNativeState<T: JavaScriptNativeState>(_ nativeState: T) {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
     expo.setNativeState(jsiRuntime, self.pointee, nativeState.acquireShared())
+  }
+
+  /// Sets the native state of this object, like ``setNativeState(_:)``. Returns `false` when the engine doesn't
+  /// allow it, for example when the object is frozen, a Proxy or a host object; the object then stays unchanged.
+  public func trySetNativeState<T: JavaScriptNativeState>(_ nativeState: T) -> Bool {
+    guard let jsiRuntime else {
+      FatalError.runtimeLost()
+    }
+    return expo.trySetNativeState(jsiRuntime, self.pointee, nativeState.acquireShared())
   }
 
   /// Sets the native state of this object only while its underlying C++ native state is alive, that is, while

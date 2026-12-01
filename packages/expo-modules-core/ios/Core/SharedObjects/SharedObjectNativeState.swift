@@ -8,9 +8,10 @@ import os
 /// `JavaScriptObject.getNativeState(as:)` without going through `SharedObjectRegistry`.
 ///
 /// The JS objects of the native object in all runtimes (for example the main runtime and the worklet UI runtime)
-/// share this native state and its C++ state. The C++ state is destroyed, and its releaser releases the native
-/// object, when the last of these JS objects is collected. The first JS object creates the C++ state. The others get
-/// this native state only while that C++ state is alive (`setNativeStateIfAlive`), so it has one C++ state.
+/// share this native state and its C++ state. The C++ state is destroyed when the last of these JS objects is
+/// collected, and then the deallocator of this native state releases the native object. The first JS object creates
+/// the C++ state. The others get this native state only while that C++ state is alive (`setNativeStateIfAlive`), so
+/// it has one C++ state.
 ///
 /// The native state keeps the JS object and the event listeners of the main runtime only, so it holds values of the
 /// main runtime only. The app context releases them before the main runtime is destroyed (see
@@ -25,6 +26,11 @@ import os
 internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecked Sendable {
   internal let native: SharedObject
 
+  /// The ID that the native object got with this native state. `release` and the `__expo_shared_object_id__` getter
+  /// read it. The registry sets the ID of the native object to 0 when it releases the object, but a JS object that
+  /// keeps the native state (for example a frozen one) still has this ID.
+  internal let objectId: SharedObjectId
+
   /// The main runtime of the app context. The JS object in that runtime is kept in `pairedObject`. JS objects in
   /// other runtimes are kept by those runtimes (see `PairedObjects`), so each runtime touches only its own JS
   /// objects, on its own thread.
@@ -38,9 +44,6 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
 
   /// The JS object paired with the native object in the main runtime, held weakly.
   private var pairedObject: JavaScriptWeakObject?
-
-  /// The listeners in the C++ state, which `expo.EventEmitter.prototype` methods called with a shared object add.
-  private let listeners: SharedObjectListeners
 
   private struct Flags {
     var isReleased = false
@@ -63,21 +66,15 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
     objectId: SharedObjectId,
     mainRuntimeId: JavaScriptRuntime.ID?,
     isPairedInOtherRuntime: Bool,
-    releaser: @escaping ObjectReleaser
+    releaser: @escaping (SharedObjectId) -> Void
   ) {
-    let listeners = SharedObjectListeners()
     self.native = native
+    self.objectId = objectId
     self.mainRuntimeId = mainRuntimeId
     self.flags = OSAllocatedUnfairLock(initialState: Flags(isPairedInOtherRuntime: isPairedInOtherRuntime))
-    self.listeners = listeners
-    super.init(primaryRuntimeId: mainRuntimeId) { context, deallocator in
-      return SharedObjectUtils.makeSharedObjectNativeStatePtr(
-        objectId: objectId,
-        releaser: releaser,
-        listeners: listeners,
-        context: context,
-        contextDeallocator: deallocator
-      )
+    super.init(primaryRuntimeId: mainRuntimeId)
+    setDeallocator { _ in
+      releaser(objectId)
     }
   }
 
@@ -107,7 +104,6 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
   /// before the runtime is destroyed, because a JS object of another runtime can keep the native state alive for
   /// longer.
   internal func releaseRuntimeValues() {
-    listeners.clear()
     removePrimaryListeners()
     pairedObject = nil
   }
@@ -135,7 +131,8 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
 
   @JavaScriptActor
   internal override func listeners(inOtherRuntime runtime: JavaScriptRuntime, creatingIfNeeded: Bool) -> EventListeners? {
-    return runtime.cached(pairedObjectsCacheKey, PairedObjects.init).listeners(for: self, creatingIfNeeded: creatingIfNeeded)
+    return runtime.cached(pairedObjectsCacheKey, PairedObjects.init)
+      .listeners(for: self, creatingIfNeeded: creatingIfNeeded, in: runtime)
   }
 
   @JavaScriptActor
@@ -290,12 +287,16 @@ private final class PairedObjects {
 
   /// Returns the listeners of the JS object of the native state, and creates them when `creatingIfNeeded` is `true`.
   /// Returns `nil` when the native state has no live JS object here.
-  func listeners(for nativeState: SharedObjectNativeState, creatingIfNeeded: Bool) -> EventListeners? {
+  func listeners(
+    for nativeState: SharedObjectNativeState,
+    creatingIfNeeded: Bool,
+    in runtime: JavaScriptRuntime
+  ) -> EventListeners? {
     guard let pairing = pairings[ObjectIdentifier(nativeState)], object(of: pairing, for: nativeState) != nil else {
       return nil
     }
     if pairing.listeners == nil && creatingIfNeeded {
-      pairing.listeners = EventListeners()
+      pairing.listeners = EventListeners(in: runtime)
     }
     return pairing.listeners
   }
