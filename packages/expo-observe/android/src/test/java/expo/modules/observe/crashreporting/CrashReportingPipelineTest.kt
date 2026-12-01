@@ -114,11 +114,11 @@ class CrashReportingPipelineTest {
           }
         },
         appVersion = "3.1.4"
-      ) { sessionId, origin, report, logDetails ->
+      ) { sessionId, pid, report, logDetails ->
         attributeAndStoreCrashReport(
           sessionManager = sessionManager,
           sessionId = sessionId,
-          origin = origin,
+          pid = pid,
           report = report,
           logDetails = logDetails
         )

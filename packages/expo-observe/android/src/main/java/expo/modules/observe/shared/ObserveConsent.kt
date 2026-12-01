@@ -50,6 +50,11 @@ internal object ObserveConsent {
     }
     granted = resolve(savedConsent, readManifestConsent(context))
     hasRevoked = false
+    if (isGranted) {
+      // Consent from the manifest saves no crash cursor. Without one, no launch with consent has run, so
+      // the exit records from before this launch are from processes without consent.
+      AppMetricsPreferences.saveLastProcessedExitTimestampMillisIfMissing(context, System.currentTimeMillis())
+    }
   }
 
   internal data class Update(val changed: Boolean, val isSaved: Boolean)
