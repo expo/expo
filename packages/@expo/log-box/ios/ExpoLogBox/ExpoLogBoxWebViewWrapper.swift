@@ -1,9 +1,12 @@
 // Keep in sync with webview-wrapper.tsx
 // https://github.com/expo/expo/blob/main/packages/expo/src/dom/webview-wrapper.tsx
-#if canImport(UIKit) && EXPO_UNSTABLE_LOG_BOX
+#if canImport(UIKit) && (EXPO_UNSTABLE_LOG_BOX || canImport(ExpoLogBoxSettings))
 
 import UIKit
 import WebKit
+#if canImport(ExpoLogBoxSettings)
+import ExpoLogBoxSettings
+#endif
 
 protocol ExpoLogBoxNativeActionsProtocol {
     func onReload() -> Void
@@ -96,7 +99,9 @@ class ExpoLogBoxWebViewWrapper: NSObject, WKScriptMessageHandler {
             forMainFrameOnly: true
         ))
         if #available(iOS 16.4, *) {
-#if EXPO_DEBUG_LOG_BOX || EXPO_DEVELOP_LOG_BOX
+#if canImport(ExpoLogBoxSettings)
+            webView.isInspectable = ExpoLogBoxSettings.debug || ExpoLogBoxSettings.develop
+#elseif EXPO_DEBUG_LOG_BOX || EXPO_DEVELOP_LOG_BOX
             webView.isInspectable = true
 #else
             webView.isInspectable = false

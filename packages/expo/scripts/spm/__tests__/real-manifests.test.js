@@ -285,3 +285,47 @@ describe('the motion-activity companion of the real expo-location', () => {
     );
   }, 60_000);
 });
+
+// @expo/log-box is linked at `direct/@expo/log-box`, so each package path in its manifest must
+// resolve from there to a package the plugin writes.
+it('links the real @expo/log-box with every package its manifest depends on beside it', () => {
+  const tmp = makeTempDir('spm-real-manifest-');
+  const moduleRoot = installLikeNpm('@expo/log-box', path.join(tmp, 'app'));
+  const { manifest } = dumpModuleManifest(moduleRoot, '@expo/log-box');
+  expect(headersStandInsOf(manifest)).toEqual(CORE_ONLY);
+  expect(settingsPackagesOf(manifest)).toEqual(['ExpoLogBoxSettings']);
+
+  const outDir = path.join(tmp, 'out');
+  const coreHeaders = path.join(tmp, 'headers', 'ExpoModulesCoreHeaders.xcframework');
+  fs.mkdirSync(coreHeaders, { recursive: true });
+  const macrosPackageRoot = path.join(tmp, 'app', 'node_modules', 'expo-modules-macros');
+  fs.mkdirSync(macrosPackageRoot, { recursive: true });
+  fs.writeFileSync(path.join(macrosPackageRoot, 'Package.swift'), '// swift-tools-version: 6.2\n');
+  emitDirectPackage({
+    moduleRoot,
+    packageName: '@expo/log-box',
+    outDir,
+    headersXCFrameworks: { ExpoModulesCoreHeaders: coreHeaders },
+    jsiHeadersPkgPath: path.join(outDir, 'ExpoModulesJSIHeaders'),
+    macrosPackageRoot,
+    settingsPackages: settingsPackagesOf(manifest),
+    settingsInputs: {
+      env: {},
+      podfileProperties: {},
+      autolinkedPackages: new Set(['@expo/log-box']),
+    },
+    manifest,
+  });
+
+  const link = path.join(outDir, 'direct', '@expo', 'log-box');
+  const dependencyPaths = manifest.dependencies.map(({ fileSystem: [{ path: resolved }] }) =>
+    path.resolve(link, path.relative(fs.realpathSync(moduleRoot), resolved))
+  );
+  expect(dependencyPaths).toEqual([
+    path.join(outDir, 'direct', 'ExpoModulesCoreHeaders'),
+    path.join(outDir, 'direct', 'ExpoLogBoxSettings'),
+  ]);
+  for (const dependencyPath of dependencyPaths) {
+    expect(fs.existsSync(path.join(dependencyPath, 'Package.swift'))).toBe(true);
+  }
+}, 60_000);

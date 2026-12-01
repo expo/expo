@@ -215,6 +215,153 @@ describe('the expo-updates resources phase', () => {
   });
 });
 
+describe('the @expo/log-box phases', () => {
+  const BUNDLE_ID = 'expo-log-box.bundle';
+  const RESOURCES_ID = 'expo-log-box.resources';
+  const logBoxPhases = (modules, options) =>
+    scriptPhasesForModules(modules, options).filter((p) => p.id.startsWith('expo-log-box.'));
+  const enabledWithBundle = { logBoxEnabled: true, logBoxBundleOnDemand: true };
+
+  it('are emitted when @expo/log-box is autolinked and enabled, the bundle phase only when it bundles on demand', () => {
+    const ids = (modules, options) => logBoxPhases(modules, options).map((p) => p.id);
+    expect(ids(['@expo/log-box'], { logBoxEnabled: true })).toEqual([RESOURCES_ID]);
+    expect(ids(['@expo/log-box'], enabledWithBundle)).toEqual([BUNDLE_ID, RESOURCES_ID]);
+    expect(ids(['expo'], enabledWithBundle)).toEqual([]);
+    expect(ids(['expo', '@expo/log-box'], { logBoxBundleOnDemand: true })).toEqual([]);
+  });
+
+  // ExpoLogBox.podspec runs both before its pod compiles, building the bundle before copying it.
+  it('run before the app target compiles, on every build', () => {
+    expect(logBoxPhases(['@expo/log-box'], enabledWithBundle)).toEqual([
+      expect.objectContaining({
+        id: BUNDLE_ID,
+        name: 'Build ExpoLogBox Bundle',
+        position: 'beforeCompile',
+        alwaysOutOfDate: true,
+      }),
+      expect.objectContaining({
+        id: RESOURCES_ID,
+        name: 'Prepare ExpoLogBox Resources',
+        position: 'beforeCompile',
+        alwaysOutOfDate: true,
+      }),
+    ]);
+  });
+
+  it('are valid bash with no host-specific path baked in', () => {
+    const phases = logBoxPhases(['@expo/log-box'], enabledWithBundle);
+    expect(phases).toHaveLength(2);
+    for (const { script } of phases) {
+      execFileSync('bash', ['-n'], { input: script });
+      expect(script).not.toMatch(/\/Users\//);
+      expect(script).not.toMatch(/node_modules/);
+    }
+  });
+
+  describe('launchers', () => {
+    let tmp;
+    let srcRoot;
+    let logBoxDir;
+    let targetBuildDir;
+
+    // As pnpm installs it: @expo/log-box is a dependency of expo, not of the app.
+    beforeEach(() => {
+      tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'expo-log-box-launcher-')));
+      const app = path.join(tmp, 'app');
+      srcRoot = path.join(app, 'ios');
+      fs.mkdirSync(srcRoot, { recursive: true });
+      const expoDir = path.join(app, 'node_modules', 'expo');
+      fs.mkdirSync(expoDir, { recursive: true });
+      fs.writeFileSync(path.join(expoDir, 'package.json'), JSON.stringify({ name: 'expo' }));
+      logBoxDir = path.join(expoDir, 'node_modules', '@expo', 'log-box');
+      fs.mkdirSync(path.join(logBoxDir, 'scripts'), { recursive: true });
+      fs.writeFileSync(
+        path.join(logBoxDir, 'package.json'),
+        JSON.stringify({ name: '@expo/log-box' })
+      );
+      fs.writeFileSync(path.join(logBoxDir, 'scripts', 'build-bundle.mjs'), '');
+      fs.writeFileSync(
+        path.join(logBoxDir, 'scripts', 'with-node.sh'),
+        '#!/bin/bash\necho "WITH_NODE=$0"\necho "ARGS=$*"\necho "NODE_BINARY=$NODE_BINARY"\n',
+        { mode: 0o755 }
+      );
+      const bundle = path.join(logBoxDir, 'dist', 'ExpoLogBox.bundle');
+      fs.mkdirSync(bundle, { recursive: true });
+      fs.writeFileSync(path.join(bundle, 'index.html'), '<html></html>\n');
+      targetBuildDir = path.join(tmp, 'build');
+    });
+
+    afterEach(() => {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    const runPhase = (id, env) =>
+      spawnSync(
+        'bash',
+        ['-c', logBoxPhases(['@expo/log-box'], enabledWithBundle).find((p) => p.id === id).script],
+        {
+          cwd: srcRoot,
+          encoding: 'utf8',
+          env: {
+            HOME: tmp,
+            PATH: process.env.PATH,
+            SRCROOT: srcRoot,
+            NODE_BINARY: process.execPath,
+            TARGET_BUILD_DIR: targetBuildDir,
+            UNLOCALIZED_RESOURCES_FOLDER_PATH: 'App.app',
+            CONFIGURATION: 'Debug',
+            ...env,
+          },
+        }
+      );
+    const copiedIndex = () =>
+      path.join(targetBuildDir, 'App.app', 'ExpoLogBox.bundle', 'index.html');
+
+    it("builds the bundle with the package's build-bundle.mjs through its with-node.sh", () => {
+      const result = runPhase(BUNDLE_ID);
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        `WITH_NODE=${path.join(logBoxDir, 'scripts', 'with-node.sh')}\n`
+      );
+      expect(result.stdout).toContain(
+        `ARGS=${path.join(logBoxDir, 'scripts', 'build-bundle.mjs')}\n`
+      );
+      expect(result.stdout).toContain(`NODE_BINARY=${process.execPath}\n`);
+    });
+
+    it("copies the bundle into the app's resources in Debug", () => {
+      const result = runPhase(RESOURCES_ID);
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(fs.readFileSync(copiedIndex(), 'utf8')).toBe('<html></html>\n');
+    });
+
+    it('copies nothing in Release', () => {
+      const result = runPhase(RESOURCES_ID, { CONFIGURATION: 'Release' });
+      expect(result.status).toBe(0);
+      expect(fs.existsSync(copiedIndex())).toBe(false);
+    });
+
+    it('does not resolve @expo/log-box in Release, as it copies nothing there', () => {
+      fs.rmSync(logBoxDir, { recursive: true });
+      const result = runPhase(RESOURCES_ID, { CONFIGURATION: 'Release' });
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+    });
+
+    it.each([[BUNDLE_ID], [RESOURCES_ID]])(
+      '%s fails with a clear error when @expo/log-box cannot be resolved',
+      (id) => {
+        fs.rmSync(logBoxDir, { recursive: true });
+        const result = runPhase(id);
+        expect(result.status).not.toBe(0);
+        expect(result.stderr).toContain('@expo/log-box could not be resolved');
+      }
+    );
+  });
+});
+
 describe('the ExpoModulesJSI build phase', () => {
   const JSI_BUILD_ID = 'expo-modules-jsi.build';
   const PACKAGE_SCRIPT = 'apple/scripts/build-swiftpm-app-phase.sh';

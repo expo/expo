@@ -399,6 +399,58 @@ describe('the expo-updates script phase', () => {
   });
 });
 
+describe('the @expo/log-box script phases', () => {
+  captureConsole({ each: true });
+  const savedEnv = process.env.EXPO_UNSTABLE_LOG_BOX;
+
+  afterEach(() => {
+    if (savedEnv === undefined) delete process.env.EXPO_UNSTABLE_LOG_BOX;
+    else process.env.EXPO_UNSTABLE_LOG_BOX = savedEnv;
+    restoreModuleMocks();
+  });
+
+  /** The ids of the @expo/log-box phases a sync emits, with `.bundle-on-demand` in its root or not. */
+  function logBoxPhaseIds({ unstableLogBox, bundleOnDemand = false }) {
+    if (unstableLogBox == null) delete process.env.EXPO_UNSTABLE_LOG_BOX;
+    else process.env.EXPO_UNSTABLE_LOG_BOX = unstableLogBox;
+    const tmp = makeTempDir('expo-spm-log-box-phases-');
+    const logBoxRoot = path.join(tmp, '@expo', 'log-box');
+    const listed = [
+      ['expo-modules-core', 'ExpoModulesCore'],
+      ['@expo/log-box', 'ExpoLogBox'],
+    ].map(([packageName, podName]) => [
+      packageName,
+      [
+        [
+          podName,
+          pureSwiftModule(
+            packageName === '@expo/log-box' ? logBoxRoot : path.join(tmp, packageName),
+            podName,
+            spec()
+          ),
+        ],
+      ],
+    ]);
+    if (bundleOnDemand) fs.writeFileSync(path.join(logBoxRoot, '.bundle-on-demand'), '');
+    resolveExpoModules.mockReturnValue(modulesOf(listed));
+    withPodfileProperties(tmp, null);
+    providerWrittenTo(path.join(tmp, 'out'));
+    return runPlugin(tmp)
+      .scriptPhases.map((phase) => phase.id)
+      .filter((id) => id.startsWith('expo-log-box.'));
+  }
+
+  it('adds them when EXPO_UNSTABLE_LOG_BOX is on, the bundle phase only for a root with .bundle-on-demand', () => {
+    expect(logBoxPhaseIds({ unstableLogBox: 'true' })).toEqual(['expo-log-box.resources']);
+    expect(logBoxPhaseIds({ unstableLogBox: '1', bundleOnDemand: true })).toEqual([
+      'expo-log-box.bundle',
+      'expo-log-box.resources',
+    ]);
+    expect(logBoxPhaseIds({ unstableLogBox: undefined, bundleOnDemand: true })).toEqual([]);
+    expect(logBoxPhaseIds({ unstableLogBox: '0', bundleOnDemand: true })).toEqual([]);
+  });
+});
+
 describe('the module registry', () => {
   const logs = captureConsole({ each: true });
   let tmp;
