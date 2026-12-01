@@ -1,55 +1,47 @@
 /**
- * The Podfile properties ExpoSQLite.podspec reads to change how SQLite is compiled. expo-sqlite's
- * checked-in Package.swift cannot read them, so SwiftPM always builds plain SQLite with the
- * podspec's default flags. A property that would change the stored data fails the sync; one that
- * only changes the binary is a warning.
+ * The Podfile properties of ExpoSQLite.podspec under Swift Package Manager. The ExpoSQLiteConfig
+ * settings package carries them into the build. This module warns about the properties it cannot
+ * honor, and fails the sync when SQLCipher is on but expo-sqlite is built without that package.
+ * The warnings are printed here, not where the package is generated: the plugin calls this once
+ * a sync, but can generate the package in more than one round.
  */
 
 'use strict';
 
-const fs = require('fs');
-const path = require('path');
-
-const { pluginError, rerunSpmUpdate } = require('./diagnostics');
+const { BUILD_FROM_SOURCE_OPTION, pluginError, rerunSpmUpdate } = require('./diagnostics');
+const { expoSQLiteConfig } = require('./settings-packages');
 
 const PACKAGE = 'expo-sqlite';
+const SETTINGS_PACKAGE = 'ExpoSQLiteConfig';
 const WARNING = '[expo-spm-plugin] WARNING:';
 
-function guardSQLiteProperties({ podfileProperties, autolinkedPackages }) {
+const UPDATE_EXPO_SQLITE =
+  'Update expo-sqlite to the version that matches expo with `npx expo install --fix`, or build this app with CocoaPods.';
+
+/** Why expo-sqlite builds plain SQLite, and what to do, by how the sync links it. */
+const PLAIN_SQLITE_ROUTES = {
+  precompiled: {
+    why: 'expo-sqlite is linked as a precompiled artifact, which is built with plain SQLite.',
+    how: `Add "expo-sqlite" to ${BUILD_FROM_SOURCE_OPTION} to build it from source, remove the local precompiled expo-sqlite artifact, or build this app with CocoaPods.`,
+  },
+  manifest: {
+    why: `The Package.swift of the installed expo-sqlite does not depend on ${SETTINGS_PACKAGE}, the package that carries the SQLCipher defines, so expo-sqlite is built with plain SQLite.`,
+    how: UPDATE_EXPO_SQLITE,
+  },
+  unlinked: {
+    why: `expo-sqlite is not built from its own Package.swift in this sync, so no ${SETTINGS_PACKAGE} carries the SQLCipher defines into its build.`,
+    how: UPDATE_EXPO_SQLITE,
+  },
+};
+
+function warnSQLiteProperties(inputs) {
+  const { podfileProperties, autolinkedPackages } = inputs;
   if (!autolinkedPackages.has(PACKAGE)) return;
-  // Compared as strings, as ExpoSQLite.podspec compares them.
-  const property = (name) => podfileProperties[`expo.sqlite.${name}`];
-
-  const refusals = [];
-  if (property('useSQLCipher') === 'true') {
-    refusals.push({
-      name: 'expo.sqlite.useSQLCipher',
-      reason:
-        'Swift Package Manager builds expo-sqlite with plain SQLite, not SQLCipher. `PRAGMA key` then has no effect, and the app stores its data unencrypted with no error.',
-    });
+  for (const warning of expoSQLiteConfig(inputs).warnings) {
+    console.warn(`${WARNING} ${warning}`);
   }
-  const customBuildFlags = property('customBuildFlags');
-  if (typeof customBuildFlags === 'string' && customBuildFlags.trim() !== '') {
-    refusals.push({
-      name: 'expo.sqlite.customBuildFlags',
-      reason: `Swift Package Manager cannot pass build flags to expo-sqlite, so the flags \`${customBuildFlags}\` would be dropped with no error.`,
-    });
-  }
-  if (refusals.length > 0) {
-    const names = refusals.map(({ name }) => `\`${name}\``).join(' and ');
-    throw pluginError({
-      what: `expo-sqlite cannot be built with Swift Package Manager, because Podfile.properties.json sets ${names}.`,
-      why: refusals.map(({ reason }) => reason).join(' '),
-      how: `Build this app with CocoaPods, or remove ${names} from ios/Podfile.properties.json (and the matching option of the expo-sqlite config plugin). ${rerunSpmUpdate()}`,
-    });
-  }
-
-  if (property('enableFTS') === 'false') {
-    console.warn(
-      `${WARNING} Podfile.properties.json sets \`expo.sqlite.enableFTS\` to "false", but Swift Package Manager builds expo-sqlite with full-text search (FTS3, FTS4 and FTS5) on. To leave full-text search out, build this app with CocoaPods. Otherwise, remove the property.`
-    );
-  }
-  if (property('withSQLiteVecExtension') === 'true') {
+  // Compared as a string, as ExpoSQLite.podspec compares it.
+  if (podfileProperties['expo.sqlite.withSQLiteVecExtension'] === 'true') {
     console.warn(
       `${WARNING} Podfile.properties.json sets \`expo.sqlite.withSQLiteVecExtension\` to "true", but Swift Package Manager does not link the sqlite-vec extension into expo-sqlite, so the app cannot load it. To use sqlite-vec, build this app with CocoaPods. Otherwise, remove the property.`
     );
@@ -57,22 +49,27 @@ function guardSQLiteProperties({ podfileProperties, autolinkedPackages }) {
 }
 
 /**
- * `guardSQLiteProperties` for a sync that generates its packages in `outDir`. When it refuses,
- * it first removes the expo-sqlite package the last good sync linked: React Native's Xcode sync
- * phase only warns about a failed sync and builds with the packages already generated, which
- * would build plain SQLite again. Without the link, the build fails at package resolution.
+ * Fails the sync when `expo.sqlite.useSQLCipher` is "true" and expo-sqlite is not built from a
+ * manifest that depends on ExpoSQLiteConfig. Any other route builds plain SQLite: `PRAGMA key`
+ * then succeeds, and the app stores its data unencrypted with no error.
+ *
+ * @param linked `{ identity, linkedAs, settingsPackages }` for each module the sync links.
  */
-function guardSQLiteSync(inputs, outDir) {
-  try {
-    guardSQLiteProperties(inputs);
-  } catch (error) {
-    removeDirectPackageLink(outDir, PACKAGE);
-    throw error;
+function guardSQLCipherBuild({ podfileProperties, autolinkedPackages }, linked) {
+  if (
+    !autolinkedPackages.has(PACKAGE) ||
+    podfileProperties['expo.sqlite.useSQLCipher'] !== 'true'
+  ) {
+    return;
   }
+  const sqlite = linked.find(({ identity }) => identity.packageName === PACKAGE);
+  if (sqlite?.settingsPackages?.includes(SETTINGS_PACKAGE)) return;
+  const route = PLAIN_SQLITE_ROUTES[sqlite?.linkedAs] ?? PLAIN_SQLITE_ROUTES.unlinked;
+  throw pluginError({
+    what: 'expo-sqlite cannot be built with SQLCipher, which `expo.sqlite.useSQLCipher` in Podfile.properties.json turns on.',
+    why: `${route.why} \`PRAGMA key\` would then succeed, and the app would store its data unencrypted with no error.`,
+    how: `${route.how} ${rerunSpmUpdate()}`,
+  });
 }
 
-function removeDirectPackageLink(outDir, packageName) {
-  fs.rmSync(path.join(outDir, 'direct', packageName), { recursive: true, force: true });
-}
-
-module.exports = { guardSQLiteProperties, guardSQLiteSync, removeDirectPackageLink };
+module.exports = { guardSQLCipherBuild, warnSQLiteProperties };

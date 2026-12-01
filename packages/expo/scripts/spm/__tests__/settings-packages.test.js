@@ -4,6 +4,7 @@ const { spmUpdateCommand } = require('../commands');
 const { isPluginError } = require('../diagnostics');
 const {
   SETTINGS_PACKAGES,
+  expoSQLiteConfig,
   settingsPackageFiles,
   updatesNativeDebug,
 } = require('../settings-packages');
@@ -634,5 +635,218 @@ describe('updatesNativeDebug', () => {
     expect(updatesNativeDebug({ env: {}, podfileProperties: { updatesNativeDebug: 'true' } })).toBe(
       true
     );
+  });
+});
+
+describe('ExpoSQLiteConfig', () => {
+  const HEADER_FILE = 'Sources/ExpoSQLiteConfigC/include/ExpoSQLiteConfig/ExpoSQLiteConfig.h';
+  const inputs = (podfileProperties) => ({
+    env: {},
+    podfileProperties,
+    autolinkedPackages: new Set(['expo-sqlite']),
+  });
+  const generate = (podfileProperties = {}) =>
+    settingsPackageFiles({
+      name: 'ExpoSQLiteConfig',
+      constants: SETTINGS_PACKAGES.ExpoSQLiteConfig.constants(inputs(podfileProperties)),
+    });
+  const header = (podfileProperties) => generate(podfileProperties)[HEADER_FILE];
+  const warnings = (podfileProperties) => expoSQLiteConfig(inputs(podfileProperties)).warnings;
+  const customFlags = (flags, properties = {}) => ({
+    ...properties,
+    'expo.sqlite.customBuildFlags': flags,
+  });
+
+  const headerOf = (defines) => `${HEADER}\n#pragma once\n\n${defines}`;
+  const BASE = `#define HAVE_USLEEP 1
+#define SQLITE_ENABLE_LOCKING_STYLE 0
+#define SQLITE_ENABLE_BYTECODE_VTAB 1
+#define SQLITE_TEMP_STORE 2
+#define SQLITE_ENABLE_SESSION 1
+#define SQLITE_ENABLE_PREUPDATE_HOOK 1
+#define SQLITE_ENABLE_MATH_FUNCTIONS 1
+#define SQLITE_ENABLE_API_ARMOR 1
+`;
+  const FTS = `#define SQLITE_ENABLE_FTS4 1
+#define SQLITE_ENABLE_FTS3_PARENTHESIS 1
+#define SQLITE_ENABLE_FTS5 1
+`;
+  const SQLCIPHER = `#define EXPO_SQLITE_USE_SQLCIPHER 1
+#define SQLITE_HAS_CODEC 1
+#define SQLCIPHER_CRYPTO_CC 1
+#define SQLITE_EXTRA_INIT sqlcipher_extra_init
+#define SQLITE_EXTRA_SHUTDOWN sqlcipher_extra_shutdown
+`;
+  const DEFAULT_HEADER = headerOf(`${BASE}${FTS}`);
+
+  it('belongs to expo-sqlite', () => {
+    expect(SETTINGS_PACKAGES.ExpoSQLiteConfig.packageName).toBe('expo-sqlite');
+  });
+
+  it('puts the header in ExpoSQLiteConfigC, a target of the ExpoSQLiteConfig product', () => {
+    const files = generate();
+    expect(Object.keys(files).sort()).toEqual([
+      'Package.swift',
+      'Sources/ExpoSQLiteConfig/ExpoSQLiteConfig.swift',
+      'Sources/ExpoSQLiteConfigC/ExpoSQLiteConfigC.c',
+      HEADER_FILE,
+    ]);
+    expect(files['Package.swift']).toContain(
+      '.library(name: "ExpoSQLiteConfig", targets: ["ExpoSQLiteConfig", "ExpoSQLiteConfigC"]),'
+    );
+  });
+
+  it("defines ExpoSQLite.podspec's default flags, in its order", () => {
+    expect(header()).toBe(DEFAULT_HEADER);
+    expect(warnings({})).toEqual([]);
+  });
+
+  it('names each Swift constant after its macro, so that a Swift keyword compiles too', () => {
+    const swift = generate(customFlags('-Dclass'))[
+      'Sources/ExpoSQLiteConfig/ExpoSQLiteConfig.swift'
+    ];
+    expect(swift).toContain('public let `HAVE_USLEEP`: Bool = true\n');
+    expect(swift).toContain('public let `SQLITE_TEMP_STORE`: Int = 2\n');
+    expect(swift).toContain('public let `class`: Bool = true\n');
+  });
+
+  it('leaves full-text search out when enableFTS is "false"', () => {
+    expect(header({ 'expo.sqlite.enableFTS': 'false' })).toBe(headerOf(BASE));
+  });
+
+  it.each([[false], ['FALSE'], ['true']])(
+    'keeps full-text search for enableFTS %p, as ExpoSQLite.podspec does',
+    (value) => {
+      expect(header({ 'expo.sqlite.enableFTS': value })).toBe(DEFAULT_HEADER);
+    }
+  );
+
+  // Package.swift defines NDEBUG for every build, so the header leaves it out.
+  it('switches to SQLCipher when useSQLCipher is "true", with the init functions unquoted', () => {
+    expect(header({ 'expo.sqlite.useSQLCipher': 'true' })).toBe(
+      headerOf(`${BASE}${FTS}${SQLCIPHER}`)
+    );
+  });
+
+  it.each([[true], ['TRUE'], ['false']])(
+    'reads useSQLCipher %p as off, as ExpoSQLite.podspec does',
+    (value) => {
+      expect(header({ 'expo.sqlite.useSQLCipher': value })).toBe(DEFAULT_HEADER);
+    }
+  );
+
+  it('adds a new define from -DNAME=VALUE last', () => {
+    expect(header(customFlags('-DSQLITE_MAX_VARIABLE_NUMBER=1234'))).toBe(
+      headerOf(`${BASE}${FTS}#define SQLITE_MAX_VARIABLE_NUMBER 1234\n`)
+    );
+  });
+
+  it('adds a new define from -DNAME as 1', () => {
+    expect(header(customFlags('-DFOO'))).toBe(headerOf(`${BASE}${FTS}#define FOO 1\n`));
+  });
+
+  it('replaces the value of a define in place, so it is defined once', () => {
+    expect(header(customFlags('-DSQLITE_TEMP_STORE=3'))).toBe(
+      DEFAULT_HEADER.replace('#define SQLITE_TEMP_STORE 2\n', '#define SQLITE_TEMP_STORE 3\n')
+    );
+    expect(header(customFlags('-DSQLITE_ENABLE_LOCKING_STYLE'))).toBe(
+      DEFAULT_HEADER.replace(
+        '#define SQLITE_ENABLE_LOCKING_STYLE 0\n',
+        '#define SQLITE_ENABLE_LOCKING_STYLE 1\n'
+      )
+    );
+  });
+
+  it('removes a define from -UNAME', () => {
+    expect(header(customFlags('-USQLITE_ENABLE_MATH_FUNCTIONS'))).toBe(
+      DEFAULT_HEADER.replace('#define SQLITE_ENABLE_MATH_FUNCTIONS 1\n', '')
+    );
+  });
+
+  it('ignores -UNAME for a name that is not defined', () => {
+    expect(header(customFlags('-USQLITE_OMIT_LOAD_EXTENSION'))).toBe(DEFAULT_HEADER);
+    expect(warnings(customFlags('-USQLITE_OMIT_LOAD_EXTENSION'))).toEqual([]);
+  });
+
+  it('defines a C identifier value unquoted, and a negative integer in parentheses', () => {
+    expect(
+      header(
+        customFlags('-DSQLITE_EXTRA_INIT=app_extra_init -DSQLITE_DEFAULT_CACHE_SIZE=-2000', {
+          'expo.sqlite.useSQLCipher': 'true',
+        })
+      )
+    ).toBe(
+      headerOf(
+        `${BASE}${FTS}${SQLCIPHER.replace('sqlcipher_extra_init', 'app_extra_init')}#define SQLITE_DEFAULT_CACHE_SIZE (-2000)\n`
+      )
+    );
+  });
+
+  it('applies the flags in order, split on any whitespace', () => {
+    expect(
+      header(
+        customFlags(' -DFOO=2\t-UFOO  -USQLITE_ENABLE_FTS5\n-DSQLITE_ENABLE_FTS5=0 -DFOO ', {
+          'expo.sqlite.enableFTS': 'false',
+        })
+      )
+    ).toBe(headerOf(`${BASE}#define SQLITE_ENABLE_FTS5 0\n#define FOO 1\n`));
+  });
+
+  it.each([
+    ['-O2'],
+    ['-Wall'],
+    ['-D'],
+    ['-U'],
+    ['-D=1'],
+    ['-D1ABC'],
+    ['-DA-B'],
+    ['-UA=1'],
+    ['-DX='],
+    ['-DX=1.5'],
+    ['-DX=(1<<20)'],
+    ['-DX=0x10'],
+    ['-DX=010'],
+    ['-DX=9007199254740993'],
+    ['-DX="1"'],
+    ["-DX='1'"],
+    ['-DX=\\1'],
+    ['-DSQLITE_TEMP_STORE=1.5'],
+  ])('drops %s with a warning that names it', (flag) => {
+    expect(header(customFlags(flag))).toBe(DEFAULT_HEADER);
+    const [warning, ...rest] = warnings(customFlags(flag));
+    expect(rest).toEqual([]);
+    expect(warning).toContain(`\`${flag}\``);
+    expect(warning).toContain('expo.sqlite.customBuildFlags');
+    expect(warning).toContain('a decimal integer or a C identifier');
+  });
+
+  it('drops both parts of a -D flag whose name is a separate token, and keeps the rest', () => {
+    const properties = customFlags('-D SQLITE_DEFAULT_MEMSTATUS -DSQLITE_MAX_LENGTH=1000');
+    expect(header(properties)).toBe(headerOf(`${BASE}${FTS}#define SQLITE_MAX_LENGTH 1000\n`));
+    const [first, second, ...rest] = warnings(properties);
+    expect(rest).toEqual([]);
+    expect(first).toContain('`-D`');
+    expect(second).toContain('`SQLITE_DEFAULT_MEMSTATUS`');
+  });
+
+  it.each([
+    ['-DEXPO_SQLITE_USE_SQLCIPHER', {}],
+    ['-DEXPO_SQLITE_USE_SQLCIPHER=0', {}],
+    ['-UEXPO_SQLITE_USE_SQLCIPHER', {}],
+    ['-DEXPO_SQLITE_USE_SQLCIPHER', { 'expo.sqlite.useSQLCipher': 'true' }],
+    ['-DEXPO_SQLITE_USE_SQLCIPHER=0', { 'expo.sqlite.useSQLCipher': 'true' }],
+    ['-UEXPO_SQLITE_USE_SQLCIPHER', { 'expo.sqlite.useSQLCipher': 'true' }],
+  ])('drops the reserved %s with a warning that names it, with %p', (flag, properties) => {
+    expect(header(customFlags(flag, properties))).toBe(header(properties));
+    const [warning, ...rest] = warnings(customFlags(flag, properties));
+    expect(rest).toEqual([]);
+    expect(warning).toContain(`\`${flag}\``);
+    expect(warning).toContain('reserved');
+    expect(warning).toContain('expo.sqlite.useSQLCipher');
+  });
+
+  it.each([[''], ['  '], [42], [null]])('adds no flag for customBuildFlags %p', (flags) => {
+    expect(header(customFlags(flags))).toBe(DEFAULT_HEADER);
+    expect(warnings(customFlags(flags))).toEqual([]);
   });
 });
