@@ -839,9 +839,7 @@ function createPipeline(
 ): NativePipeline {
   const { options } = input;
   const { sourceFacts } = pluginData;
-  const sourceDiagnostics = standalone
-    ? getMetroDependencyDiagnosticsPhase(nox, input)
-    : undefined;
+  const sourceDiagnostics = standalone ? getMetroDependencyDiagnosticsPhase(nox, input) : undefined;
   const baseProfile = getBaseProfile(input);
   const isHermesV1 = baseProfile === 'hermes-v1';
   const supportsModernSyntax = isHermesV1 || baseProfile === 'web';
