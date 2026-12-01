@@ -1046,6 +1046,24 @@ function createPipeline(
 }
 
 const metroModulePhases = new Map<string, PipelinePhase>();
+const metroEsmSourcePhases = new Map<boolean, PipelinePhase>();
+
+function getMetroEsmSourcePhase(
+  nox: Noxcturnal,
+  input: NoxcturnalMetroTransformInput
+): PipelinePhase {
+  const liveBindings = input.options.customTransformOptions?.liveBindings !== 'false';
+  let phase = metroEsmSourcePhases.get(liveBindings);
+  if (!phase) {
+    phase = nox.definePipelinePhase({
+      name: 'metro-esm-before-inline-requires',
+      plugins: [createMetroLiveBindingsPlugin(nox, liveBindings, true)],
+    });
+    metroEsmSourcePhases.set(liveBindings, phase);
+  }
+  return phase;
+}
+
 let metroScriptPhase: PipelinePhase | undefined;
 const metroBindingPreparationPhases = new Map<boolean, PipelinePhase>();
 
@@ -1160,6 +1178,7 @@ function createFullMetroPipeline(
     );
   }
   if (inlineRequires) {
+    if (isModule) sourcePhases.push(getMetroEsmSourcePhase(nox, input));
     sourcePhases.push(...getMetroInlineRequiresPhases(nox));
   }
   sourcePhases.push(
