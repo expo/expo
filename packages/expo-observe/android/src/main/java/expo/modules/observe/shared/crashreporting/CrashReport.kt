@@ -74,7 +74,7 @@ internal data class CrashReport(
       sessionId = sessionId,
       timestamp = timestampBegin,
       name = LOW_MEMORY_KILL_LOG_NAME,
-      severity = Severity.INFO.rawValue
+      severity = Severity.WARN.rawValue
     )
 
   private fun exceptionType(details: CrashLogDetails): String {
