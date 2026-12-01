@@ -219,6 +219,9 @@ export abstract class BundlerDevServer {
     return false;
   }
 
+  /** Shows a menu pinned under the terminal logs, or removes it when `message` is `null`. */
+  public setTerminalMenu(_message: string | null): void {}
+
   public abstract startTypeScriptServices(): Promise<void>;
 
   public async watchEnvironmentVariables(): Promise<void> {
