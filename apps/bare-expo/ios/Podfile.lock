@@ -4433,7 +4433,7 @@ SPEC CHECKSUMS:
   ExpoDomWebView: b2a6d681b9d34c23b1f584321386ca8da1d36afb
   ExpoFileSystem: f5536c9b2172dda07fec55c0b5ae46b6b225b435
   ExpoFont: 593353eb734e925cb9650bb35fe73cc0c7825575
-  ExpoGL: 79eb0ca61f7e13317fac3beec5bd6ce94587ac8c
+  ExpoGL: 8d805c59b7d77788bb9d261988ef537942e5fddb
   ExpoGlassEffect: 6594e055df1e0b88d34cc189ba0b21589adec6bf
   ExpoHaptics: c95d1e2162895e710b68dd912eec619900ebdf33
   ExpoHinge: 10aa4c293ba8b9a89c185b8a94db534df5cb4301

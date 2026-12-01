@@ -45,5 +45,6 @@ let package = Package(
       publicHeadersPath: "include"
     ),
   ],
-  swiftLanguageModes: [.v5]
+  swiftLanguageModes: [.v5],
+  cxxLanguageStandard: .cxx20
 )
