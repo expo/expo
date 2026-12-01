@@ -48,8 +48,8 @@ const LEVEL_BY_TYPE: Partial<Record<ConsoleApiType, DeviceConsoleLevel>> = {
   endGroup: 'groupEnd',
 };
 
-// A padded level chip and the space after it, which `MetroTerminalReporter` prints before each message.
-const LEVEL_CHIP_GUTTER = ' ERROR  '.length;
+// A level chip and the space after it, which `MetroTerminalReporter` prints before each message.
+const LEVEL_CHIP_GUTTER = ' ERR  '.length;
 
 /**
  * Prints the console output of each connected app, plus server code such as API routes, through the
