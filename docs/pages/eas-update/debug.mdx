@@ -19,15 +19,22 @@ This guide shows how to verify our configuration so that we can find the source 
 
 <br />
 
-> If we are not using Expo Build, our Deployments page will be empty. Follow the guide on [debugging configuration without Expo Build](/eas-update/debug/#configuration-without-expo-build) instead.
+> If we are not using Expo Build, our channels will not show any builds. Follow the guide on [debugging configuration without Expo Build](/eas-update/debug/#configuration-without-expo-build) instead.
 
-## Go to the Deployments page
+## Go to the over-the-air updates pages
 
-The Expo website has a [Deployments page](https://expo.dev/accounts/[account]/projects/[project]/deployments) that shows the current state of our app. The term _deployment_ refers to a group of builds and their corresponding updates. If we've made builds and updates with Expo Services, we can see our project's status on the website in the Deployments tab.
+The Expo website shows the current state of our app under **Over-the-air updates** in the project sidebar. This section has four pages:
+
+- [**Channels**](https://expo.dev/accounts/[account]/projects/[project]/channels): each channel, the branch it is linked to, and its builds and updates.
+- [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates): each published update, with its channel, runtime version, and platforms.
+- [**Branches**](https://expo.dev/accounts/[account]/projects/[project]/branches): each branch and its latest update.
+- [**Runtimes**](https://expo.dev/accounts/[account]/projects/[project]/runtimes): each runtime version. A runtime version's page has a **Native deployments** table.
+
+The term _deployment_ refers to a group of builds that have the same runtime version and channel, and the branch and updates that these builds receive. Each build's page on the [**Builds**](https://expo.dev/accounts/[account]/projects/[project]/builds) page also shows the runtime version and the channel of the build in the **Deployment** field.
 
 <ContentSpotlight
-  alt="Deployments tab"
-  src="/static/images/eas-update/deployments-website-tab.png"
+  alt="Over-the-air updates pages in the project sidebar"
+  src="/static/images/eas-update/over-the-air-updates-sidebar.png"
   className="max-w-[240px]"
 />
 
@@ -40,60 +47,54 @@ The following section describes common problems and how to fix them. Below is a 
 ### Unexpected channel
 
 <ContentSpotlight
-  alt="Deployment has unexpected channel"
-  src="/static/images/eas-update/deployments-wrong-channel.png"
+  alt="Deployment field on a build's page with the runtime version and the channel"
+  src="/static/images/eas-update/build-deployment-field.png"
   className="max-w-[600px]"
 />
 
-If the deployment channel is unexpected, it means our build was not built with the correct channel. To fix this, [configure our channel](#configure-channel) and rebuild our app.
+Open the build's page from the [**Builds**](https://expo.dev/accounts/[account]/projects/[project]/builds) page. The **Deployment** field shows the runtime version and the channel of the build. If the channel is unexpected, it means our build was not built with the correct channel. To fix this, [configure our channel](#configure-channel) and rebuild our app.
 
 ### Unexpected runtime version
 
 <ContentSpotlight
-  alt="Deployment has unexpected runtime version"
-  src="/static/images/eas-update/deployments-wrong-runtime.png"
+  alt="Runtime version page with a native deployment and no updates"
+  src="/static/images/eas-update/runtime-no-updates.png"
   className="max-w-[600px]"
 />
 
-If the deployment runtime version is unexpected, it means our build was not built with the correct runtime version. To fix this, [configure our runtime version](#configure-runtime-version) and rebuild our app.
+If the runtime version in the build's **Deployment** field is unexpected, it means our build was not built with the correct runtime version. On the [**Runtimes**](https://expo.dev/accounts/[account]/projects/[project]/runtimes) page, the page of that runtime version shows the build's deployment, but no updates. To fix this, [configure our runtime version](#configure-runtime-version) and rebuild our app.
 
 ### Unexpected branch
 
 <ContentSpotlight
-  alt="Deployment has unexpected branch"
-  src="/static/images/eas-update/deployments-wrong-branch.png"
+  alt="Channel–branch mapping on a channel's page with the branch the channel is linked to"
+  src="/static/images/eas-update/channel-unexpected-branch.png"
   className="max-w-[600px]"
 />
 
-If the deployment has an unexpected branch, we need to [map our channel to the correct branch](#map-channel-to-branch).
+Open the channel's page from the [**Channels**](https://expo.dev/accounts/[account]/projects/[project]/channels) page. The **Channel–branch mapping** section shows the branch that the channel is linked to. If the branch is unexpected, we need to [map our channel to the correct branch](#map-channel-to-branch).
 
 ### Missing updates
 
 <ContentSpotlight
-  alt="Deployment has no updates"
-  src="/static/images/eas-update/deployments-no-updates.png"
+  alt="Channel–branch mapping on a channel's page with a branch that has no updates"
+  src="/static/images/eas-update/channel-no-updates.png"
   className="max-w-[600px]"
 />
 
-The displayed deployment does not have any updates. To fix this, [publish an update to the branch](#publish-update). If an update was already published, check the [Updates page](https://expo.dev/accounts/[account]/projects/[project]/updates) to make sure it matches the runtime version of our build.
+If the branch in the **Channel–branch mapping** section shows **No updates yet**, builds on this channel use their embedded code and assets. To fix this, [publish an update to the branch](#publish-update). If an update was already published, check the [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates) page to make sure it matches the runtime version of our build.
 
 ### Missing branch
 
-<ContentSpotlight
-  alt="Deployment has no branch"
-  src="/static/images/eas-update/deployments-no-branch.png"
-  className="max-w-[600px]"
-/>
-
-The displayed deployment has the correct channel, but it is not linked to a branch. To fix this, [map the channel to the correct branch](#map-channel-to-branch).
+If our channel is not linked to a branch, builds on this channel do not receive updates. To fix this, [map the channel to the correct branch](#map-channel-to-branch).
 
 ### Missing deployment
 
-If our deployment is not displayed, it means our build is not configured properly for Expo Update. To fix this, [configure our channel](#configure-channel), [configure our runtime version](#configure-runtime-version) and verify our [general configuration](/eas-update/debug/#verifying-app-configuration). We'll need to rebuild our app after making these changes.
+If the **Native deployments** table on the page of our runtime version does not show our build's channel, it means our build is not configured properly for Expo Update. To fix this, [configure our channel](#configure-channel), [configure our runtime version](#configure-runtime-version) and verify our [general configuration](/eas-update/debug/#verifying-app-configuration). We'll need to rebuild our app after making these changes.
 
 ### Automatic roll back when an update crashes
 
-If everything looks correct on the Deployments page, but your app still shows the previous update or the code embedded with the build, your new update's code may be crashing. This can happen when this new update crashes before the root component renders after the app downloads and applies the new update.
+If everything looks correct on the over-the-air updates pages, but your app still shows the previous update or the code embedded with the build, your new update's code may be crashing. This can happen when this new update crashes before the root component renders after the app downloads and applies the new update.
 
 Expo Update is designed to automatically roll back to the previous update if it detects that a new update crashed shortly after launch. See [how Expo Update detects crashes and rolls back to a previous working version](/eas-update/error-recovery/#explaining-the-error-recovery-flow) for more information.
 
