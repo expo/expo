@@ -1647,3 +1647,120 @@ describe('tree shaking AST cleaning', () => {
     expect(() => JSON.parse(serialized)).not.toThrow();
   });
 });
+
+it('matches Babel inlineRequires behavior and application dependencies across worker options', async () => {
+  const { runInNewContext } = jest.requireActual<typeof import('node:vm')>('node:vm');
+  const noxcturnal = require('noxcturnal') as typeof import('noxcturnal');
+  const nativeTransform = jest.spyOn(noxcturnal, 'transform');
+  try {
+    let count = 0;
+    for (const minify of [true, false])
+      for (const experimentalImportSupport of [true])
+        for (const liveBindings of [true, false])
+          for (const dev of [true, false])
+            for (const ignored of [false, true])
+              for (const contents of [
+                "var r = require('a'), x = r.value; exports.read = function() { return x; };",
+                "var r = require('a'); exports.read = function(require) { return r.value; };",
+                "import {value} from 'a'; export function read() { return value; }",
+                "import item from 'a'; export function read() { return item.value; }",
+                "import * as item from 'a'; export function read() { return item.value; }",
+                "export * as ns from 'a'; export function read() { return exports.ns.value; }",
+                "import unused from 'a'; export function read() { return 7; }",
+                "import {value as require} from 'a'; export function read() { return require; }",
+              ]) {
+                const options = {
+                  ...baseTransformOptions,
+                  dev,
+                  minify,
+                  inlineRequires: true,
+                  nonInlinedRequires: ignored ? ['a'] : [],
+                  experimentalImportSupport,
+                  customTransformOptions: { liveBindings: String(liveBindings) },
+                };
+                const config = { ...baseConfig, unstable_noxcturnalTransformWorker: false };
+                const expected = await Transformer.transform(
+                  config,
+                  '/root',
+                  'local/file.js',
+                  Buffer.from(contents),
+                  { ...options, experimentalImportSupport: true }
+                );
+                const actual = await Transformer.transform(
+                  { ...config, unstable_noxcturnalTransformWorker: true } as typeof config,
+                  '/root',
+                  'local/file.js',
+                  Buffer.from(contents),
+                  options
+                );
+                const deps = (result: typeof actual) =>
+                  result.dependencies
+                    .filter((d) => !d.name.startsWith('@babel/runtime/'))
+                    .map(({ name, data }) => ({
+                      name,
+                      asyncType: data.asyncType,
+                      isESMImport: data.isESMImport,
+                      exportNames: data.exportNames,
+                      imports: (data as typeof data & { imports?: number }).imports,
+                      isOptional: !!data.isOptional,
+                    }));
+                const execute = (result: typeof actual) => {
+                  let value = 7;
+                  const target = {
+                    get value() {
+                      return value;
+                    },
+                  };
+                  const module = { exports: {} as { read(): unknown } };
+                  const names = result.dependencies.map((d) => d.name);
+                  const events: string[] = [];
+                  const load = (name: string) => {
+                    if (name.startsWith('@babel/runtime/'))
+                      return jest.requireActual(
+                        require.resolve(name, { paths: [require.resolve('babel-preset-expo')] })
+                      );
+                    events.push(name);
+                    return target;
+                  };
+                  const context = {
+                    module,
+                    exports: module.exports,
+                    __d: (factory: (...args: unknown[]) => void) =>
+                      factory(context, load, load, load, module, module.exports, names),
+                  };
+                  runInNewContext(result.output[0]!.data.code, context);
+                  const before = [...events];
+                  events.length = 0;
+                  const first = module.exports.read();
+                  const afterFirst = [...events];
+                  events.length = 0;
+                  value = 9;
+                  const second = module.exports.read();
+                  return { before, first, afterFirst, second, afterSecond: events };
+                };
+                count++;
+                expect(nativeTransform).toHaveBeenCalledTimes(count);
+                expect(nativeTransform.mock.results.at(-1)?.value.status).toBe('complete');
+                const expectedDeps = deps(expected),
+                  actualDeps = deps(actual);
+                const expectedRuntime = execute(expected),
+                  actualRuntime = execute(actual);
+                expect(expectedRuntime.first).toBe(7);
+                const scenario = {
+                  contents,
+                  dev,
+                  minify,
+                  experimentalImportSupport,
+                  liveBindings,
+                  ignored,
+                };
+                expect({ ...scenario, dependencies: actualDeps, runtime: actualRuntime }).toEqual({
+                  ...scenario,
+                  dependencies: expectedDeps,
+                  runtime: expectedRuntime,
+                });
+              }
+  } finally {
+    nativeTransform.mockRestore();
+  }
+});
