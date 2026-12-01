@@ -298,6 +298,8 @@ private fun AnnotatedString.Builder.appendSpans(spans: List<TextSpanRecord>, con
 fun FunctionalComposableScope.TextContent(props: TextProps) {
   // Start with typography style if provided, otherwise use default
   val baseStyle = props.typography?.toTextStyle() ?: TextStyle.Default
+  val fontWeight = props.fontWeight?.toComposeFontWeight() ?: baseStyle.fontWeight
+  val fontStyle = props.fontStyle?.toComposeFontStyle() ?: baseStyle.fontStyle
 
   // Merge base style with custom properties
   val mergedStyle = baseStyle.merge(
@@ -306,7 +308,7 @@ fun FunctionalComposableScope.TextContent(props: TextProps) {
       fontSize = props.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
       fontWeight = props.fontWeight?.toComposeFontWeight(),
       fontStyle = props.fontStyle?.toComposeFontStyle(),
-      fontFamily = appContext.reactContext?.let { resolveFontFamily(props.fontFamily, it) },
+      fontFamily = appContext.reactContext?.let { resolveFontFamily(props.fontFamily, it, fontWeight, fontStyle) },
       textDecoration = props.textDecoration?.toComposeTextDecoration(),
       letterSpacing = props.letterSpacing?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
       lineHeight = props.lineHeight?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
