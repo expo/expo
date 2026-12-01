@@ -132,8 +132,9 @@ internal class SessionManager(
   /**
    * Stores a crash report and its log under the session of the crashed process: the session that
    * `sessionId` names, else the session of process `processId` that was alive at `crashTimestamp`.
-   * When that session is not stored, first creates it as an ended session, with `metadata` from the
-   * current launch. When the session already has a report, stores an orphan, so the first report is kept.
+   * When that session is not stored, first creates it as an ended session. Neither the JVM crash
+   * file nor the OS exit record identifies the crashed build or update, so those fields stay empty.
+   * When the session already has a report, stores an orphan, so the first report is kept.
    */
   suspend fun storeCrashReportForProcess(
     sessionId: String?,
@@ -151,8 +152,24 @@ internal class SessionManager(
       // from an earlier process with the same pid.
       val targetId = sessionId ?: sessionDao.getSessionIdForProcess(processId, crashTimestamp) ?: createSessionId()
       if (sessionDao.getById(targetId) == null) {
-        val session = newSession(targetId, crashTimestamp, metadata, environment = null, processId)
-        sessionDao.insert(session.copy(endTimestamp = crashTimestamp, isActive = false))
+        sessionDao.insert(
+          Session(
+            id = targetId,
+            startTimestamp = crashTimestamp,
+            endTimestamp = crashTimestamp,
+            isActive = false,
+            environment = AppMetricsPreferences.getEnvironment(context),
+            appName = metadata?.appName,
+            appIdentifier = metadata?.appIdentifier,
+            deviceOs = metadata?.deviceOs,
+            deviceOsVersion = metadata?.deviceOsVersion,
+            deviceModel = metadata?.deviceModel,
+            deviceName = metadata?.deviceName,
+            clientVersion = metadata?.clientVersion,
+            languageTag = metadata?.languageTag,
+            processId = processId
+          )
+        )
       }
       if (database.crashReportDao().getBySessionId(targetId) == null) {
         insertCrashReport(database, targetId, payload, log(targetId))
