@@ -15,7 +15,7 @@ import {
 
 import { NavigationContainerRefContext } from '../react-navigation/core/NavigationContainerRefContext';
 import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
-import { navigationRef } from './navigationRef';
+import { setNavigationRef } from './navigationRef';
 import { createImperativeRouter, getDefaultTransitionMode, router, unboundRouter } from './router';
 import {
   markActionEnqueuedAndReturnId,
@@ -121,7 +121,9 @@ export function ImperativeRoutingQueueBridge({ queue }: { queue: RoutingQueueApi
 
     boundRootOrder = order;
     // The container provides the app's root navigation object with its route types erased.
-    navigationRef.current = (navigation ?? null) as typeof navigationRef.current;
+    const clearNavigationRef = setNavigationRef(
+      (navigation ?? null) as Parameters<typeof setNavigationRef>[0]
+    );
     // The exported router identity must stay stable, so the bridge mutates it in place.
     Object.assign(router, createImperativeRouter(enqueue, setTransitionMode));
 
@@ -129,7 +131,7 @@ export function ImperativeRoutingQueueBridge({ queue }: { queue: RoutingQueueApi
       // A newer root may own `router` now. An Android Activity relaunch unmounts the old root last.
       if (boundRootOrder === order) {
         boundRootOrder = 0;
-        navigationRef.current = null;
+        clearNavigationRef();
         Object.assign(router, unboundRouter);
       }
     };
