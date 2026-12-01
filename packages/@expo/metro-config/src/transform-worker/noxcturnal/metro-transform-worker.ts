@@ -49,6 +49,17 @@ export type NoxcturnalWorkerAttempt<Response> =
   | { status: 'complete'; response: Response }
   | { status: 'fallback' };
 
+function isNativeBabelFallbackReason(reason: string): boolean {
+  switch (reason.split(':').pop()) {
+    case 'react-native-codegen':
+    case 'worklets':
+    case 'worklets-candidate':
+      return true;
+    default:
+      return false;
+  }
+}
+
 export function isNoxcturnalTransformWorkerEnabled(config: JsTransformerConfig): boolean {
   return (
     (
@@ -69,6 +80,18 @@ export async function tryTransformJSWithNoxcturnal<
   state: NoxcturnalBabelState,
   hooks: NoxcturnalWorkerHooks<File, Context, Response>
 ): Promise<NoxcturnalWorkerAttempt<Response>> {
+  const exclusion = !state.isDefaultExpoTransformer
+    ? 'custom-babel-transformer'
+    : state.hasNonDefaultBabelConfig
+      ? 'non-default-babel-config'
+      : null;
+  if (exclusion) {
+    debugEvent('noxcturnal:fallback', {
+      file: debugEvent.path(file.filename),
+      reason: `full-metro:${exclusion}`,
+    });
+    return { status: 'fallback' };
+  }
   const nativeContext = { ...context, options: getNoxcturnalTransformOptions(context.options) };
   const doneFullNoxcturnal = debugEvent.span();
   const fullNoxcturnal = transformFileFullyWithNoxcturnalSync({
@@ -92,7 +115,7 @@ export async function tryTransformJSWithNoxcturnal<
       response: await hooks.completeFullTransform(file, nativeContext, fullNoxcturnal),
     };
   }
-  if (!/(?:^|:)(?:react-native-codegen|worklets|worklets-candidate)$/.test(fullNoxcturnal.reason)) {
+  if (!isNativeBabelFallbackReason(fullNoxcturnal.reason)) {
     throw new Error(
       `Noxcturnal could not transform ${file.filename}: ${fullNoxcturnal.reason}. This native transform is unsupported; report the limitation or explicitly disable unstable_noxcturnalTransformWorker.`
     );

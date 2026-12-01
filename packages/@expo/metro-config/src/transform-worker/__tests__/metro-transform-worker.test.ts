@@ -1777,3 +1777,148 @@ it('matches Babel inlineRequires behavior and application dependencies across wo
     nativeTransform.mockRestore();
   }
 });
+
+it.each(['async_hooks', 'buffer', 'crypto', 'util'])(
+  'executes extensionless native external module %s without Babel',
+  async (name) => {
+    const { runInNewContext } = jest.requireActual<typeof import('node:vm')>('node:vm');
+    const noxcturnal = require('noxcturnal') as typeof import('noxcturnal');
+    const nativeTransform = jest.spyOn(noxcturnal, 'transform');
+    try {
+      for (const dev of [false, true]) {
+        const result = await Transformer.transform(
+          baseConfig,
+          '/root',
+          `\0node:${name}`,
+          Buffer.from(`module.exports=$$require_external('node:${name}');`),
+          { ...baseTransformOptions, dev, platform: 'web', experimentalImportSupport: true }
+        );
+        expect(nativeTransform.mock.results.at(-1)!.value.status).toBe('complete');
+        expect(result.dependencies).toEqual([]);
+        const target = {};
+        const module = { exports: {} };
+        const external = jest.fn(() => target);
+        const context = {
+          $$require_external: external,
+          __d: (factory: (...args: unknown[]) => void) =>
+            factory(context, undefined, undefined, undefined, module, module.exports, []),
+        };
+        runInNewContext(result.output[0]!.data.code, context);
+        expect(module.exports).toBe(target);
+        expect(external).toHaveBeenCalledWith(`node:${name}`);
+      }
+    } finally {
+      nativeTransform.mockRestore();
+    }
+  }
+);
+
+it.each(['\0weak:42', '\0custom:module', '/root/local/module', '/root/local/module.es6'])(
+  'compiles JavaScript modules selected by Metro regardless of filename %s',
+  async (filename) => {
+    const { runInNewContext } = jest.requireActual<typeof import('node:vm')>('node:vm');
+    const result = await Transformer.transform(
+      baseConfig,
+      '/root',
+      filename,
+      Buffer.from('module.exports=__r(42);'),
+      { ...baseTransformOptions, dev: false, platform: 'web', experimentalImportSupport: true }
+    );
+    expect(result.dependencies).toEqual([]);
+    const target = {};
+    const module = { exports: {} };
+    const load = jest.fn(() => target);
+    const context = {
+      __r: load,
+      __d: (factory: (...args: unknown[]) => void) =>
+        factory(context, undefined, undefined, undefined, module, module.exports, []),
+    };
+    runInNewContext(result.output[0]!.data.code, context);
+    expect(module.exports).toBe(target);
+    expect(load).toHaveBeenCalledWith(42);
+  }
+);
+
+it('uses JavaScript JSX parsing for configured source extensions', async () => {
+  const transform = (filename: string) =>
+    Transformer.transform(
+      baseConfig,
+      '/root',
+      filename,
+      Buffer.from('module.exports=()=> <View />;'),
+      { ...baseTransformOptions, dev: false, platform: 'web', experimentalImportSupport: true }
+    );
+  const standard = await transform('/root/local/view.js');
+  const configured = await transform('/root/local/view.es6');
+  expect(configured.output[0]!.data.code).toEqual(standard.output[0]!.data.code);
+  expect(configured.dependencies).toEqual(standard.dependencies);
+});
+
+it.each(['custom config', 'custom transformer'])(
+  'uses Babel for application and dependency modules with a %s',
+  async (mode) => {
+    const { runInNewContext } = jest.requireActual<typeof import('node:vm')>('node:vm');
+    const noxcturnal = require('noxcturnal') as typeof import('noxcturnal');
+    const nativeTransform = jest.spyOn(noxcturnal, 'transform');
+    const transformer = require(
+      babelTransformerPath
+    ) as import('../../babel-transformer').ExpoBabelTransformer;
+    const transform = transformer.transform;
+    const customTransform = jest.fn((args: Parameters<typeof transform>[0]) =>
+      transform({
+        ...args,
+        plugins: [
+          ...(args.plugins ?? []),
+          () => ({
+            visitor: {
+              NumericLiteral(path: { node: { value: number } }) {
+                if (path.node.value === 41) path.node.value = 42;
+              },
+            },
+          }),
+        ],
+      })
+    );
+    const config = { ...baseConfig };
+    const options = { ...baseTransformOptions, dev: false, experimentalImportSupport: false };
+    let configSpy: jest.SpyInstance | undefined;
+    let transformSpy: jest.SpyInstance | undefined;
+    try {
+      if (mode === 'custom config') {
+        configSpy = jest.spyOn(transformer, 'isDefaultConfig').mockReturnValue(false);
+        transformSpy = jest.spyOn(transformer, 'transform').mockImplementation(customTransform);
+      } else {
+        config.babelTransformerPath = '/root/custom-transformer.js';
+        jest.doMock(config.babelTransformerPath, () => ({ transform: customTransform }), {
+          virtual: true,
+        });
+      }
+      for (const filename of ['local/custom.js', 'node_modules/example/custom.js']) {
+        const result = await Transformer.transform(
+          config,
+          '/root',
+          filename,
+          Buffer.from('export const answer = 41;'),
+          options
+        );
+        const module = { exports: {} as { answer?: number } };
+        const context = {
+          __d: (factory: (...args: unknown[]) => void) =>
+            factory(context, undefined, undefined, undefined, module, module.exports, []),
+        };
+        runInNewContext(result.output[0]!.data.code, context);
+        expect(module.exports.answer).toBe(42);
+      }
+      expect(nativeTransform).not.toHaveBeenCalled();
+      expect(customTransform).toHaveBeenCalledTimes(2);
+      for (const [args] of customTransform.mock.calls)
+        expect(args.options.experimentalImportSupport).toBe(false);
+      expect(options.experimentalImportSupport).toBe(false);
+    } finally {
+      configSpy?.mockRestore();
+      transformSpy?.mockRestore();
+      nativeTransform.mockRestore();
+      if (mode === 'custom transformer') jest.dontMock(config.babelTransformerPath);
+    }
+  }
+);

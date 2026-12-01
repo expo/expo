@@ -490,14 +490,6 @@ function isInExpoRouterAppDirectory(input: NoxcturnalTransformInput): boolean {
   return isPathInsideRoot(absoluteRouterRoot, resolveInputFilename(input));
 }
 
-function isSupportedJavaScriptSource(filename: string): boolean {
-  return (
-    /\.(?:[cm]?[jt]s|jsx|tsx)$/.test(filename) ||
-    filename.startsWith('\0polyfill:') ||
-    /(?:^|[/\\])[^/\\?]+\?ctx=[^/\\]+$/.test(filename)
-  );
-}
-
 function getEarlyFallbackReason(
   input: NoxcturnalTransformInput & NoxcturnalBabelConfig,
   allowProductionAppSource = false,
@@ -522,7 +514,6 @@ function getEarlyFallbackReason(
   if (!input.isDefaultExpoTransformer) return 'custom-babel-transformer';
   if (input.hasNonDefaultBabelConfig) return 'non-default-babel-config';
   if (options.type === 'asset') return 'asset';
-  if (!isSupportedJavaScriptSource(filename)) return 'unsupported-source-extension';
   if (source.includes('worklet') && WORKLET_DIRECTIVE.test(source)) return 'worklets';
   if (mayAutoWorkletize(source)) {
     return 'worklets-candidate';
@@ -641,7 +632,7 @@ function createProfilePreflight(
     options.customTransformOptions?.environment == null;
   const isTypeScript = /\.(?:[cm]?ts|tsx)$/.test(input.filename);
   const hasExplicitJsxExtension = /\.(?:jsx|tsx)$/.test(input.filename);
-  const allowsJsx = /\.(?:[cm]?js|jsx|tsx)$/.test(input.filename);
+  const allowsJsx = !isTypeScript || hasExplicitJsxExtension;
   // Every JSX form contains `<`. This is only a lossless prerequisite for
   // avoiding a native call; the native preflight decides from the parsed AST
   // whether JSX is actually present.
@@ -747,17 +738,12 @@ function parserMode(
   input: NoxcturnalTransformInput,
   sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source)
 ): 'auto' | 'jsx' | 'tsx' {
-  // Flow must first reach Noxcturnal's native Flow erasure. For otherwise plain
-  // JavaScript files, Babel accepts JSX regardless of whether the extension
-  // spells `.jsx`. JSX parsing is therefore an extension policy, not a
-  // source-text guess. TypeScript keeps Babel's `.ts`/`.tsx` distinction.
+  // Flow must first reach native Flow erasure. Metro's JavaScript inputs include
+  // virtual IDs and configured source extensions; Babel accepts JSX in those too.
+  // TypeScript keeps Babel's `.ts`/`.tsx` distinction.
   if (sourceFacts.hasFlowPragma) return 'auto';
   if (mayContainReactNativeCodegen(input.source)) return 'tsx';
-  return /\.(?:[cm]?js|jsx)$/.test(input.filename) ||
-    input.filename.startsWith('\0polyfill:') ||
-    /(?:^|[/\\])[^/\\?]+\?ctx=[^/\\]+$/.test(input.filename)
-    ? 'jsx'
-    : 'auto';
+  return /\.(?:[cm]?ts|tsx)$/.test(input.filename) ? 'auto' : 'jsx';
 }
 
 function fallbackReason(reason: string): string {
