@@ -341,7 +341,10 @@ function renderBuildFromSourceUnsupported({
   if (buildFromSourceAddedBecause != null) {
     return renderBlock(
       `error: Expo module "${packageName}" (pod ${podName}) must be built from source because ${buildFromSourceAddedBecause}, but Swift Package Manager cannot build it from source.`,
-      [blocker],
+      [
+        blocker,
+        `Expo adds this entry itself, so the app cannot change it. Report it at https://github.com/expo/expo/issues and include this error.`,
+      ],
       moduleRoot
     );
   }

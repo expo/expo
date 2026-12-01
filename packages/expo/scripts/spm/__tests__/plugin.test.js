@@ -6030,5 +6030,6 @@ describe('a precompiled expo-widgets whose widget extension references its sourc
     expect(error).toContain('build/generated/autolinking/expo/direct/expo-widgets');
     expect(error).not.toContain('listed in buildFromSource');
     expect(error).not.toContain('Remove "expo-widgets"');
+    expect(error).toContain('Report it at https://github.com/expo/expo/issues');
   });
 });
