@@ -7,6 +7,9 @@ import EXManifests
 import CoreGraphics
 import CoreMedia
 import Combine
+#if canImport(EXDevMenuObjC)
+import EXDevMenuObjC
+#endif
 
 /**
  Configuration options for customizing the dev menu appearance.

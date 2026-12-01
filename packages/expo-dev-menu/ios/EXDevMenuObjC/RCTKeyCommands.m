@@ -2,7 +2,7 @@
 
 #if TARGET_OS_OSX
 
-#import <EXDevMenu/RCTKeyCommands.h>
+#import "RCTKeyCommands.h"
 
 #pragma mark - RCTKeyCommand
 

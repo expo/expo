@@ -13,22 +13,19 @@
         "expo-manifests/EXManifests",
         "expo-dev-menu-interface/EXDevMenuInterface"
       ],
+      "swiftLanguageVersions": ["5"],
       "targets": [
         {
           "type": "objc",
-          "name": "EXDevMenu_ios_objc",
-          "path": "ios",
-          "pattern": "Interceptors/RCTKeyCommands.m",
-          "headerPattern": "{EXDevMenuAppInfo.h,Interceptors/RCTKeyCommands.h}",
+          "name": "EXDevMenuObjC",
+          "path": "ios/EXDevMenuObjC",
           "dependencies": ["Hermes", "React", "ReactNativeDependencies"],
-          "linkedFrameworks": ["Foundation"],
-          "includeDirectories": ["."]
+          "linkedFrameworks": ["Foundation"]
         },
         {
           "type": "swift",
           "name": "EXDevMenu",
           "path": "ios",
-          "pattern": "**/*.swift",
           "dependencies": [
             "Hermes",
             "React",
@@ -36,23 +33,21 @@
             "expo-modules-core/ExpoModulesCore",
             "expo-manifests/EXManifests",
             "expo-dev-menu-interface/EXDevMenuInterface",
-            "EXDevMenu_ios_objc"
+            "EXDevMenuObjC"
           ],
           "linkedFrameworks": ["Foundation", "UIKit", "SwiftUI", "Combine"],
           "resources": [{ "path": "ios/Assets.xcassets", "rule": "process" }]
         },
         {
           "type": "objc",
-          "name": "EXDevMenuAppInfo_ios_objc",
-          "path": "ios",
-          "pattern": "EXDevMenuAppInfo.m",
-          "headerPattern": "EXDevMenuAppInfo.h",
+          "name": "EXDevMenuAppInfoObjC",
+          "path": "ios/EXDevMenuAppInfoObjC",
           "dependencies": [
             "Hermes",
             "React",
             "ReactNativeDependencies",
             "expo-manifests/EXManifests",
-            "EXDevMenu_ios_objc",
+            "EXDevMenuObjC",
             "EXDevMenu"
           ],
           "linkedFrameworks": ["Foundation"],

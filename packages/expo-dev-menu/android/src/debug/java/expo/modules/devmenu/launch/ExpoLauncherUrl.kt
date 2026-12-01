@@ -5,7 +5,7 @@ import android.net.Uri
 /**
  * Parses the reserved `__expo_*` query params of a launch URL. A URL is a launcher command when it
  * carries any `__expo_*` param or its host is the legacy `expo-development-client`.
- * Keep in sync with `packages/expo-dev-menu/ios/Launch/ExpoLauncherURL.swift`.
+ * Keep in sync with `packages/expo-dev-menu/ios/EXDevMenu/Launch/ExpoLauncherURL.swift`.
  */
 class ExpoLauncherUrl(val url: Uri) {
   private val paramNames: Set<String> = if (url.isHierarchical) {
