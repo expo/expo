@@ -9,11 +9,11 @@ exports[`APISection expo-apple-authentication 1`] = `
   >
     Component
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#component"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -60,11 +60,11 @@ exports[`APISection expo-apple-authentication 1`] = `
           AppleAuthenticationButton
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationbutton"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -332,11 +332,11 @@ for more details.
         >
           AppleAuthenticationButtonProps
           <a
-            class="border border-solid rounded-full whitespace-nowrap border-button-quaternary bg-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 flex flex-row items-center gap-2 text-xs font-medium text-tertiary"
+            class="rounded-full border border-solid whitespace-nowrap label-sm border-button-quaternary bg-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 flex flex-row items-center gap-2 text-xs font-medium text-tertiary"
             href="#appleauthenticationbuttonprops"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -388,11 +388,11 @@ for more details.
               buttonStyle
             </code>
             <a
-              class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+              class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
               href="#buttonstyle"
             >
               <span
-                class="flex self-center text-inherit leading-none select-none"
+                class="flex self-center leading-none text-inherit select-none"
               >
                 <svg
                   aria-label="permalink"
@@ -469,11 +469,11 @@ for more details.
               buttonType
             </code>
             <a
-              class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+              class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
               href="#buttontype"
             >
               <span
-                class="flex self-center text-inherit leading-none select-none"
+                class="flex self-center leading-none text-inherit select-none"
               >
                 <svg
                   aria-label="permalink"
@@ -550,11 +550,11 @@ for more details.
               cornerRadius
             </code>
             <a
-              class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+              class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
               href="#cornerradius"
             >
               <span
-                class="flex self-center text-inherit leading-none select-none"
+                class="flex self-center leading-none text-inherit select-none"
               >
                 <svg
                   aria-label="permalink"
@@ -635,11 +635,11 @@ for more details.
               onPress
             </code>
             <a
-              class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+              class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
               href="#onpress"
             >
               <span
-                class="flex self-center text-inherit leading-none select-none"
+                class="flex self-center leading-none text-inherit select-none"
               >
                 <svg
                   aria-label="permalink"
@@ -735,11 +735,11 @@ in here.
               style
             </code>
             <a
-              class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+              class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
               href="#style"
             >
               <span
-                class="flex self-center text-inherit leading-none select-none"
+                class="flex self-center leading-none text-inherit select-none"
               >
                 <svg
                   aria-label="permalink"
@@ -877,11 +877,11 @@ properties.
         >
           Inherited props
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
             href="#inherited-props"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -942,11 +942,11 @@ properties.
   >
     Methods
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#methods"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -993,11 +993,11 @@ properties.
           formatFullName(fullName, formatStyle)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#formatfullnamefullname-formatstyle"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -1237,11 +1237,11 @@ properties.
           getCredentialStateAsync(user)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#getcredentialstateasyncuser"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -1527,11 +1527,11 @@ value depending on the state of the credential.
           isAvailableAsync()
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#isavailableasync"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -1674,11 +1674,11 @@ value depending on the state of the credential.
           refreshAsync(options)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#refreshasyncoptions"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -1928,11 +1928,11 @@ refresh operation.
           signInAsync(options)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#signinasyncoptions"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -2233,11 +2233,11 @@ sign-in operation.
           signOutAsync(options)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#signoutasyncoptions"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -2510,11 +2510,11 @@ sign-out operation.
   >
     Event subscriptions
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#event-subscriptions"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -2561,11 +2561,11 @@ sign-out operation.
           addRevokeListener(listener)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#addrevokelistenerlistener"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -2707,11 +2707,11 @@ sign-out operation.
   >
     Interfaces
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#interfaces"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -2758,11 +2758,11 @@ sign-out operation.
           Subscription
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#subscription"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -2813,11 +2813,11 @@ sign-out operation.
       >
         Subscription Methods
         <a
-          class="border border-solid rounded-full whitespace-nowrap border-button-quaternary bg-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 flex flex-row items-center gap-2 text-xs font-medium text-tertiary"
+          class="rounded-full border border-solid whitespace-nowrap label-sm border-button-quaternary bg-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 flex flex-row items-center gap-2 text-xs font-medium text-tertiary"
           href="#subscription-methods"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -2865,11 +2865,11 @@ sign-out operation.
             remove()
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
             href="#remove"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -2955,11 +2955,11 @@ After calling this function, the listener will no longer receive any events from
   >
     Types
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#types"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -3006,11 +3006,11 @@ After calling this function, the listener will no longer receive any events from
           AppleAuthenticationCredential
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationcredential"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -3595,11 +3595,11 @@ developers.
           AppleAuthenticationFullName
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationfullname"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -3964,11 +3964,11 @@ may be
           AppleAuthenticationFullNameFormatStyle
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationfullnameformatstyle"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -4154,11 +4154,11 @@ for more details.
           AppleAuthenticationRefreshOptions
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationrefreshoptions"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -4486,11 +4486,11 @@ OAuth 2.0 protocol
           AppleAuthenticationSignInOptions
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationsigninoptions"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -4838,11 +4838,11 @@ OAuth 2.0 protocol
           AppleAuthenticationSignOutOptions
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationsignoutoptions"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -5085,11 +5085,11 @@ OAuth 2.0 protocol
   >
     Enums
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#enums"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -5136,11 +5136,11 @@ OAuth 2.0 protocol
           AppleAuthenticationButtonStyle
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationbuttonstyle"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -5210,11 +5210,11 @@ OAuth 2.0 protocol
             WHITE
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#white"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -5279,11 +5279,11 @@ OAuth 2.0 protocol
             WHITE_OUTLINE
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#white_outline"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -5348,11 +5348,11 @@ OAuth 2.0 protocol
             BLACK
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#black"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -5418,11 +5418,11 @@ OAuth 2.0 protocol
           AppleAuthenticationButtonType
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationbuttontype"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -5492,11 +5492,11 @@ OAuth 2.0 protocol
             SIGN_IN
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#sign_in"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -5561,11 +5561,11 @@ OAuth 2.0 protocol
             CONTINUE
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#continue"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -5630,11 +5630,11 @@ OAuth 2.0 protocol
             SIGN_UP
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#sign_up"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -5737,11 +5737,11 @@ OAuth 2.0 protocol
           AppleAuthenticationCredentialState
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationcredentialstate"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -5865,11 +5865,11 @@ for more details.
             REVOKED
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#revoked"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -5927,11 +5927,11 @@ for more details.
             AUTHORIZED
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#authorized"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -5989,11 +5989,11 @@ for more details.
             NOT_FOUND
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#not_found"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6051,11 +6051,11 @@ for more details.
             TRANSFERRED
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#transferred"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6114,11 +6114,11 @@ for more details.
           AppleAuthenticationOperation
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationoperation"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -6169,11 +6169,11 @@ for more details.
             IMPLICIT
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#implicit"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6238,11 +6238,11 @@ for more details.
             LOGIN
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#login"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6300,11 +6300,11 @@ for more details.
             REFRESH
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#refresh"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6362,11 +6362,11 @@ for more details.
             LOGOUT
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#logout"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6425,11 +6425,11 @@ for more details.
           AppleAuthenticationScope
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationscope"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -6597,11 +6597,11 @@ for more details.
             FULL_NAME
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#full_name"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6659,11 +6659,11 @@ for more details.
             EMAIL
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#email"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6722,11 +6722,11 @@ for more details.
           AppleAuthenticationUserDetectionStatus
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#appleauthenticationuserdetectionstatus"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -6838,11 +6838,11 @@ for more details.
             UNSUPPORTED
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#unsupported"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6907,11 +6907,11 @@ for more details.
             UNKNOWN
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#unknown"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -6976,11 +6976,11 @@ for more details.
             LIKELY_REAL
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#likely_real"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -7040,11 +7040,11 @@ exports[`APISection expo-pedometer 1`] = `
   >
     Methods
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#methods"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -7091,11 +7091,11 @@ exports[`APISection expo-pedometer 1`] = `
           getPermissionsAsync()
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#getpermissionsasync"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -7210,11 +7210,11 @@ exports[`APISection expo-pedometer 1`] = `
           getStepCountAsync(start, end)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#getstepcountasyncstart-end"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -7641,11 +7641,11 @@ the previous days to be available.
           isAvailableAsync()
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#isavailableasync"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -7782,11 +7782,11 @@ available on this device.
           isRecordingAvailableAsync()
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#isrecordingavailableasync"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -7981,11 +7981,11 @@ historical step count data is available on this device.
           requestPermissionsAsync()
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#requestpermissionsasync"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -8100,11 +8100,11 @@ historical step count data is available on this device.
           subscribeRecordingAsync()
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#subscriberecordingasync"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -8156,7 +8156,7 @@ historical step count data is available on this device.
                 id="android-custom-icon"
               >
                 <path
-                  d="M17.0628 15.0729C16.5576 15.0729 16.1467 14.6604 16.1467 14.1536C16.1467 13.6469 16.5576 13.2347 17.0628 13.2347C17.5679 13.2347 17.9788 13.6469 17.9788 14.1536C17.9788 14.6604 17.5679 15.0729 17.0628 15.0729ZM6.93723 15.0729C6.43207 15.0729 6.02119 14.6604 6.02119 14.1536C6.02119 13.6469 6.43207 13.2347 6.93723 13.2347C7.44237 13.2347 7.85328 13.6469 7.85328 14.1536C7.85328 14.6604 7.44237 15.0729 6.93723 15.0729ZM17.3913 9.53698L19.2222 6.35591C19.3272 6.17307 19.2647 5.93953 19.0828 5.83394C18.9008 5.72865 18.6677 5.79129 18.5625 5.97383L16.7087 9.19516C15.2911 8.54613 13.6989 8.18462 12 8.18462C10.3011 8.18462 8.70897 8.54613 7.29134 9.19516L5.43754 5.97383C5.33229 5.79129 5.09919 5.72865 4.91723 5.83394C4.73527 5.93953 4.67254 6.17307 4.77779 6.35591L6.60868 9.53698C3.46482 11.2523 1.31459 14.4453 1.00003 18.2176H23C22.6851 14.4453 20.5349 11.2523 17.3913 9.53698Z"
+                  d="M17.0628 15.0729C16.5577 15.0729 16.1468 14.6604 16.1468 14.1536C16.1468 13.6469 16.5577 13.2347 17.0628 13.2347C17.568 13.2347 17.9789 13.6469 17.9789 14.1536C17.9789 14.6604 17.568 15.0729 17.0628 15.0729ZM6.93726 15.0729C6.4321 15.0729 6.02122 14.6604 6.02122 14.1536C6.02122 13.6469 6.4321 13.2347 6.93726 13.2347C7.44241 13.2347 7.85331 13.6469 7.85331 14.1536C7.85331 14.6604 7.4424 15.0729 6.93726 15.0729ZM17.3914 9.53698L19.2223 6.35591C19.3272 6.17307 19.2648 5.93953 19.0828 5.83394C18.9009 5.72865 18.6678 5.79129 18.5625 5.97383L16.7087 9.19516C15.2911 8.54613 13.6989 8.18462 12 8.18462C10.3011 8.18462 8.709 8.54613 7.29137 9.19516L5.43758 5.97383C5.33232 5.79129 5.09922 5.72865 4.91726 5.83394C4.7353 5.93953 4.67257 6.17307 4.77782 6.35591L6.60871 9.53698C3.46485 11.2523 1.31462 14.4453 1.00006 18.2176H23C22.6852 14.4453 20.5349 11.2523 17.3914 9.53698Z"
                   fill="currentColor"
                   id="Icon"
                 />
@@ -8345,11 +8345,11 @@ Data is only accessible while there is an active subscription.
           unsubscribeRecordingAsync()
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#unsubscriberecordingasync"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -8401,7 +8401,7 @@ Data is only accessible while there is an active subscription.
                 id="android-custom-icon"
               >
                 <path
-                  d="M17.0628 15.0729C16.5576 15.0729 16.1467 14.6604 16.1467 14.1536C16.1467 13.6469 16.5576 13.2347 17.0628 13.2347C17.5679 13.2347 17.9788 13.6469 17.9788 14.1536C17.9788 14.6604 17.5679 15.0729 17.0628 15.0729ZM6.93723 15.0729C6.43207 15.0729 6.02119 14.6604 6.02119 14.1536C6.02119 13.6469 6.43207 13.2347 6.93723 13.2347C7.44237 13.2347 7.85328 13.6469 7.85328 14.1536C7.85328 14.6604 7.44237 15.0729 6.93723 15.0729ZM17.3913 9.53698L19.2222 6.35591C19.3272 6.17307 19.2647 5.93953 19.0828 5.83394C18.9008 5.72865 18.6677 5.79129 18.5625 5.97383L16.7087 9.19516C15.2911 8.54613 13.6989 8.18462 12 8.18462C10.3011 8.18462 8.70897 8.54613 7.29134 9.19516L5.43754 5.97383C5.33229 5.79129 5.09919 5.72865 4.91723 5.83394C4.73527 5.93953 4.67254 6.17307 4.77779 6.35591L6.60868 9.53698C3.46482 11.2523 1.31459 14.4453 1.00003 18.2176H23C22.6851 14.4453 20.5349 11.2523 17.3913 9.53698Z"
+                  d="M17.0628 15.0729C16.5577 15.0729 16.1468 14.6604 16.1468 14.1536C16.1468 13.6469 16.5577 13.2347 17.0628 13.2347C17.568 13.2347 17.9789 13.6469 17.9789 14.1536C17.9789 14.6604 17.568 15.0729 17.0628 15.0729ZM6.93726 15.0729C6.4321 15.0729 6.02122 14.6604 6.02122 14.1536C6.02122 13.6469 6.4321 13.2347 6.93726 13.2347C7.44241 13.2347 7.85331 13.6469 7.85331 14.1536C7.85331 14.6604 7.4424 15.0729 6.93726 15.0729ZM17.3914 9.53698L19.2223 6.35591C19.3272 6.17307 19.2648 5.93953 19.0828 5.83394C18.9009 5.72865 18.6678 5.79129 18.5625 5.97383L16.7087 9.19516C15.2911 8.54613 13.6989 8.18462 12 8.18462C10.3011 8.18462 8.709 8.54613 7.29137 9.19516L5.43758 5.97383C5.33232 5.79129 5.09922 5.72865 4.91726 5.83394C4.7353 5.93953 4.67257 6.17307 4.77782 6.35591L6.60871 9.53698C3.46485 11.2523 1.31462 14.4453 1.00006 18.2176H23C22.6852 14.4453 20.5349 11.2523 17.3914 9.53698Z"
                   fill="currentColor"
                   id="Icon"
                 />
@@ -8583,11 +8583,11 @@ Unsubscribing will also reset the historical data that was collected.
           watchStepCount(callback)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#watchstepcountcallback"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -8673,7 +8673,7 @@ Unsubscribing will also reset the historical data that was collected.
                 >
                   <a
                     class="cursor-pointer decoration-0 hocus:opacity-80 font-normal text-link visited:text-link hocus:underline [&_code]:hocus:underline [&_b]:text-link [&_code]:text-link [&_em]:text-link [&_i]:text-link [&_span]:text-link [&_strong]:text-link"
-                    href="/versions/latest/sdk/pedometer#pedometerupdatecallbackresult"
+                    href="/versions/latest/sdk/pedometer/#pedometerupdatecallbackresult"
                   >
                     PedometerUpdateCallback
                   </a>
@@ -8860,11 +8860,11 @@ On Android, historical step counts require Play Services Recording API support a
   >
     Interfaces
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#interfaces"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -8911,11 +8911,11 @@ On Android, historical step counts require Play Services Recording API support a
           Subscription
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#subscription"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -8966,11 +8966,11 @@ On Android, historical step counts require Play Services Recording API support a
       >
         Subscription Methods
         <a
-          class="border border-solid rounded-full whitespace-nowrap border-button-quaternary bg-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 flex flex-row items-center gap-2 text-xs font-medium text-tertiary"
+          class="rounded-full border border-solid whitespace-nowrap label-sm border-button-quaternary bg-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 flex flex-row items-center gap-2 text-xs font-medium text-tertiary"
           href="#subscription-methods"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -9018,11 +9018,11 @@ On Android, historical step counts require Play Services Recording API support a
             remove()
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
             href="#remove"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -9108,11 +9108,11 @@ After calling this function, the listener will no longer receive any events from
   >
     Types
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#types"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -9159,11 +9159,11 @@ After calling this function, the listener will no longer receive any events from
           PedometerResult
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#pedometerresult"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -9293,11 +9293,11 @@ After calling this function, the listener will no longer receive any events from
           PedometerUpdateCallback(result)
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#pedometerupdatecallbackresult"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -9463,11 +9463,11 @@ After calling this function, the listener will no longer receive any events from
           PermissionExpiration
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#permissionexpiration"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -9566,11 +9566,11 @@ After calling this function, the listener will no longer receive any events from
           PermissionResponse
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#permissionresponse"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -9784,7 +9784,7 @@ in order to enable/disable the permission.
                 >
                   <a
                     class="cursor-pointer decoration-0 hocus:opacity-80 font-normal text-link visited:text-link hocus:underline [&_code]:hocus:underline [&_b]:text-link [&_code]:text-link [&_em]:text-link [&_i]:text-link [&_span]:text-link [&_strong]:text-link"
-                    href="/versions/latest/sdk/expo#permissionstatus"
+                    href="/versions/latest/sdk/expo/#permissionstatus"
                   >
                     PermissionStatus
                   </a>
@@ -9817,11 +9817,11 @@ in order to enable/disable the permission.
   >
     Enums
     <a
-      class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
+      class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex size-6.25 min-w-6.25 justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100"
       href="#enums"
     >
       <span
-        class="flex self-center text-inherit leading-none select-none"
+        class="flex self-center leading-none text-inherit select-none"
       >
         <svg
           aria-label="permalink"
@@ -9868,11 +9868,11 @@ in order to enable/disable the permission.
           PermissionStatus
         </code>
         <a
-          class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
+          class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5"
           href="#permissionstatus"
         >
           <span
-            class="flex self-center text-inherit leading-none select-none"
+            class="flex self-center leading-none text-inherit select-none"
           >
             <svg
               aria-label="permalink"
@@ -9923,11 +9923,11 @@ in order to enable/disable the permission.
             DENIED
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#denied"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -9992,11 +9992,11 @@ in order to enable/disable the permission.
             GRANTED
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#granted"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
@@ -10061,11 +10061,11 @@ in order to enable/disable the permission.
             UNDETERMINED
           </code>
           <a
-            class="border border-solid rounded-full font-medium items-center whitespace-nowrap gap-2 text-sm border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none hocus:bg-button-quaternary-hover active:scale-98 relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
+            class="items-center gap-2 rounded-full border border-solid whitespace-nowrap label-sm font-medium border-button-quaternary bg-button-quaternary text-button-quaternary shadow-none active:scale-98 hocus:bg-button-quaternary-hover relative my-auto inline-flex justify-center p-0 transition-all duration-default invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-visible:visible group-focus-visible:opacity-100 size-5.5 min-w-5.5 font-medium!"
             href="#undetermined"
           >
             <span
-              class="flex self-center text-inherit leading-none select-none"
+              class="flex self-center leading-none text-inherit select-none"
             >
               <svg
                 aria-label="permalink"
