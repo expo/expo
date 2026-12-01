@@ -356,6 +356,23 @@ function getPopupFeaturesString(options?: WebBrowserWindowFeatures | string): st
   });
 }
 
+// `window.open()` returns `null` when `noopener` or `noreferrer` is set, even if the popup opened.
+// Boolean feature values follow https://html.spec.whatwg.org/multipage/nav-history-apis.html#concept-window-open-features-parse-boolean
+export function hasNoOpenerFeature(features: string): boolean {
+  return features.split(',').some((feature) => {
+    const [name = '', value = ''] = feature.split('=');
+    const key = name.trim().toLowerCase();
+    if (key !== 'noopener' && key !== 'noreferrer') {
+      return false;
+    }
+    const normalized = value.trim().toLowerCase();
+    if (normalized === '' || normalized === 'yes' || normalized === 'true') {
+      return true;
+    }
+    return (parseInt(normalized, 10) || 0) !== 0;
+  });
+}
+
 export function featureObjectToString(features: Record<string, any>): string {
   return Object.keys(features).reduce<string>((prev, current) => {
     let value = features[current];
