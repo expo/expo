@@ -218,6 +218,9 @@ export interface MetroLiveBindingsState {
   modules: Map<string, MetroLiveModule>;
   moduleOrder: MetroLiveModule[];
   importedBindings: Map<string, string>;
+  legacyImports: string[];
+  legacyDefaultExports: string[];
+  legacyExportAll: boolean;
   exportStatements: string[];
   deferredExports: (
     | { kind: 'specifier'; local: string; exported: string }
@@ -348,6 +351,7 @@ export interface NoxcturnalMetroTransformInput extends NoxcturnalTransformInput 
     allowOptionalDependencies: boolean | { exclude: string[] };
     asyncRequireModulePath: string;
     globalPrefix: string;
+    dynamicDepsInPackages?: 'reject' | 'throwAtRuntime';
     unstable_compactOutput: boolean;
     unstable_dependencyMapReservedName?: string | null;
     unstable_disableNormalizePseudoGlobals?: boolean;
@@ -1056,16 +1060,22 @@ function createPipeline(
 
 const metroModulePhases = new Map<string, PipelinePhase>();
 let metroScriptPhase: PipelinePhase | undefined;
-let metroEsmGlobalsPhase: PipelinePhase | undefined;
+const metroBindingPreparationPhases = new Map<boolean, PipelinePhase>();
 
-function getMetroEsmGlobalsPhase(nox: Noxcturnal): PipelinePhase {
-  if (metroEsmGlobalsPhase) return metroEsmGlobalsPhase;
-  metroEsmGlobalsPhase = nox.definePipelinePhase({
-    name: 'metro-esm-pseudo-global-renames',
-    editEffect: 'bindings',
-    plugins: [createMetroEsmGlobalsPlugin(nox)],
-  });
-  return metroEsmGlobalsPhase;
+function getMetroBindingPreparationPhase(nox: Noxcturnal, collectOnly: boolean): PipelinePhase {
+  let phase = metroBindingPreparationPhases.get(collectOnly);
+  if (!phase) {
+    phase = nox.definePipelinePhase({
+      name: `metro-module-bindings:${collectOnly}`,
+      editEffect: collectOnly ? 'none' : 'bindings',
+      plugins: [
+        stableSourcePlugin('cjs-detection', () => createCjsDetectionPlugin(nox)),
+        ...(!collectOnly ? [createMetroEsmGlobalsPlugin(nox)] : []),
+      ],
+    });
+    metroBindingPreparationPhases.set(collectOnly, phase);
+  }
+  return phase;
 }
 
 function getMetroModulePhase(nox: Noxcturnal, input: NoxcturnalMetroTransformInput): PipelinePhase {
@@ -1084,7 +1094,6 @@ function getMetroModulePhase(nox: Noxcturnal, input: NoxcturnalMetroTransformInp
       stableSourcePlugin(`eligibility:${supportsModernSyntax}:native-esm`, () =>
         createNativeEsmEligibilityPlugin(nox, supportsModernSyntax)
       ),
-      stableSourcePlugin('cjs-detection', () => createCjsDetectionPlugin(nox)),
       createMetroDependencyPlugin(nox),
       createMetroLiveBindingsPlugin(nox, liveBindings),
     ],
@@ -1155,10 +1164,13 @@ function createFullMetroPipeline(
   }
   return createMetroOutputPipeline(nox, input, [
     ...sourcePhases,
-    ...(input.options.type === 'module' &&
-    input.options.experimentalImportSupport === true &&
-    !pluginData.collectOnly
-      ? [getMetroEsmGlobalsPhase(nox)]
+    ...(input.options.type === 'module'
+      ? [
+          getMetroBindingPreparationPhase(
+            nox,
+            pluginData.collectOnly || input.options.experimentalImportSupport !== true
+          ),
+        ]
       : []),
     input.options.type === 'script' ? getMetroScriptPhase(nox) : getMetroModulePhase(nox, input),
   ]);
