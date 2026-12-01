@@ -52,7 +52,11 @@ export type RenderRscArgs = {
   onError?: (err: unknown) => void;
 };
 
-type ResolveClientEntry = (id: string, server: boolean) => { id: string; chunks: string[] };
+type ResolveClientEntry = (
+  id: string,
+  server: boolean,
+  name: string
+) => { id: string; chunks: string[] };
 
 type RenderRscOpts = {
   isExporting: boolean;
@@ -96,7 +100,7 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
     });
     // We'll augment the file path with the incoming RSC request which will forward the metro props required to make a cache hit, e.g. platform=web&...
     // This is similar to how we handle lazy bundling.
-    const resolved = resolveClientEntry(filePath, isServer);
+    const resolved = resolveClientEntry(filePath, isServer, name);
     return { id: resolved.id, chunks: resolved.chunks, name, async: true };
   }
 

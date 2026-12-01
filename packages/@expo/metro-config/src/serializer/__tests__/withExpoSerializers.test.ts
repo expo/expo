@@ -620,7 +620,7 @@ it('adds graph references to object results of a fallback serializer', async () 
   );
   const result = (await serializer(entry, premodules, graph, options)) as any;
   expect(result).toMatchObject({ code: 'code', map: '' });
-  expect(result.metadata.reactServerReferences).toEqual(['file:///app/index.js']);
+  expect(result.metadata.reactServerExportNames).toEqual({ 'file:///app/index.js': ['save'] });
 });
 
 it.each([false, true])('normalizes legacy server maps (inline: %s)', async (inlineSourceMap) => {
@@ -3073,6 +3073,7 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: ['file:///app/other.js'],
+        reactServerExportNames: {},
         reactServerReferences: [],
         loaderReferences: [],
         requires: [],
@@ -3135,6 +3136,7 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: ['file:///app/other.js', 'file:///app/second.js'],
+        reactServerExportNames: {},
         reactServerReferences: [],
         loaderReferences: [],
         requires: [],
@@ -3200,6 +3202,10 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: [],
+        reactServerExportNames: {
+          'file:///app/index.js': ['_$$INLINE_ACTION'],
+          'file:///app/server-actions.js': ['foo'],
+        },
         reactServerReferences: [
           // This appears because we include a server action in the file.
           'file:///app/index.js',
@@ -3229,6 +3235,10 @@ describe('serializes', () => {
       expect(result.metadata).toEqual({
         expoDomComponentReferences: [],
         reactClientReferences: [],
+        reactServerExportNames: {
+          'file:///app/index.js': ['_$$INLINE_ACTION'],
+          'file:///app/server-actions.js': ['foo'],
+        },
         reactServerReferences: ['file:///app/index.js', 'file:///app/server-actions.js'],
         loaderReferences: [],
       });

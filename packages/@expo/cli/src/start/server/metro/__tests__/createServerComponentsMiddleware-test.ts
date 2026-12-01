@@ -6,8 +6,11 @@ function setup() {
   const ssrLoadModuleContents = jest.fn(async (file: string) => ({
     metadata:
       file === '/app/actions.ts'
-        ? ({ reactServerReferences: ['file:///app/actions.ts'] } as any)
-        : ({ reactServerReferences: [] } as any),
+        ? ({
+            reactServerReferences: ['file:///app/actions.ts'],
+            reactServerExportNames: { 'file:///app/actions.ts': ['save'] },
+          } as any)
+        : ({ reactServerReferences: [], reactServerExportNames: {} } as any),
     evaluate,
   }));
   const middleware = createServerComponentsMiddleware('/app', {
@@ -29,7 +32,10 @@ function setup() {
         {
           type: 'js',
           filename: 'actions.js',
-          metadata: { reactServerReferences: [] },
+          metadata: {
+            reactServerReferences: [],
+            reactServerExportNames: { [`file://${file}`]: ['save'] },
+          },
         },
       ],
     })) as any,
@@ -93,17 +99,43 @@ it('checks every chunk that loads the same module', async () => {
   expect(test.evaluate).not.toHaveBeenCalled();
 });
 
-it('evaluates the bundle of a registered file', async () => {
+it('requires only the exports that the loaded bundle registered', async () => {
   const test = setup();
   const { id, chunks } = await test.resolve('./actions.ts');
   await test.load(chunks[0]!);
   expect(test.ssrLoadModuleContents.mock.calls[0]![0]).toBe('/app/actions.ts');
   expect(test.evaluate).toHaveBeenCalledWith({ hot: true });
-  expect(test.require(id, moduleExports)).toBe(moduleExports);
+  expect(test.require(id, moduleExports)).toEqual({ save: moduleExports.save });
+});
+
+it('checks each export of a loaded file without bundling it again', async () => {
+  const test = setup();
+  const first = await test.resolve('./actions.ts');
+  await test.load(first.chunks[0]!);
+  const second = await test.resolve('./actions.ts');
+  expect(second).toEqual(first);
+  expect(test.require(second.id, moduleExports)).not.toHaveProperty('unregistered');
+  expect(test.ssrLoadModuleContents).toHaveBeenCalledTimes(1);
 });
 
 it('rejects a server reference that is required before its file loads', async () => {
   const test = setup();
   const { id } = await test.resolve('./actions.ts');
   expect(() => test.require(id, moduleExports)).toThrow(/registered by the compiler/);
+});
+
+it('writes the registered export names into the production manifest', async () => {
+  const { middleware } = setup();
+  const files = new Map();
+  const { manifest } = await middleware.exportServerActionsAsync(
+    {
+      platform: 'web',
+      entryPoints: ['/app/actions.ts'],
+    },
+    files
+  );
+  expect(manifest).toEqual({ './actions.ts': ['/app/actions.ts', 'actions.js', ['save']] });
+  expect(files.get('_expo/rsc/web/action-manifest.js').contents).toBe(
+    'module.exports = ' + JSON.stringify(manifest)
+  );
 });
