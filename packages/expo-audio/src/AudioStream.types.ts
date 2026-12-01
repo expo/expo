@@ -121,6 +121,11 @@ export declare class AudioStream extends SharedObject<AudioStreamEvents> {
   /**
    * Begins capturing audio from the microphone.
    * Requires microphone permission — call `requestRecordingPermissionsAsync()` first.
+   *
+   * > **warning** On iOS, `start()` sets the audio session category to `record` with the `measurement` mode.
+   * This replaces any category that [`setAudioModeAsync`](#audiosetaudiomodeasyncmode) set.
+   * The `record` category silences audio playback, so audio players make no sound while the stream runs.
+   * The category stays after `stop()`. To play audio again, call `setAudioModeAsync` after `stop()`.
    */
   start(): Promise<void>;
 
