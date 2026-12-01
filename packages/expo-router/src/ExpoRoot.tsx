@@ -1,14 +1,6 @@
 'use client';
 
-import {
-  type PropsWithChildren,
-  Fragment,
-  type ComponentType,
-  use,
-  useCallback,
-  useEffect,
-  useMemo,
-} from 'react';
+import { type PropsWithChildren, Fragment, type ComponentType, useEffect, useMemo } from 'react';
 import { Platform } from 'react-native';
 
 import { SafeAreaProvider } from './SafeAreaProvider';
@@ -16,10 +8,9 @@ import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from './
 import { useDomComponentNavigation } from './domComponents/useDomComponentNavigation';
 import { NavigationContainer as UpstreamNavigationContainer } from './fork/NavigationContainer';
 import type { ExpoLinkingOptions } from './getLinkingConfig';
-import { setNavigationRef } from './global-state/navigationRef';
 import { RemovalPreventionProvider } from './global-state/removalPrevention';
 import { RouterConfigContext } from './global-state/routerConfigContext';
-import { RoutingQueueProvider, RoutingRootContext } from './global-state/routingQueueContext';
+import { RoutingQueueProvider } from './global-state/routingQueueContext';
 import { useRouterConfig } from './global-state/useStore';
 import { shouldAppendNotFound, shouldAppendSitemap } from './global-state/utils';
 import { LinkPreviewContextProvider } from './link/preview/LinkPreviewContext';
@@ -116,16 +107,6 @@ function ContextNavigator({
 
   const { routerConfig, rootComponent } = useRouterConfig(context, linking, serverUrl);
   const { linking: linkingConfig, routeNode } = routerConfig;
-  const root = use(RoutingRootContext);
-  const bindNavigationRef = useCallback(
-    (navigation: Parameters<typeof setNavigationRef>[0]) => {
-      if (navigation === null || (root && !root.claimImperativeBindings())) {
-        return;
-      }
-      return setNavigationRef(navigation);
-    },
-    [root]
-  );
 
   useDomComponentNavigation();
 
@@ -148,9 +129,7 @@ function ContextNavigator({
   return (
     <RouterConfigContext.Provider value={routerConfig}>
       <RemovalPreventionProvider>
-        <UpstreamNavigationContainer
-          ref={bindNavigationRef}
-          linking={linkingConfig as LinkingOptions<any>}>
+        <UpstreamNavigationContainer linking={linkingConfig as LinkingOptions<any>}>
           <WrapperComponent>
             <Content rootComponent={rootComponent} />
           </WrapperComponent>

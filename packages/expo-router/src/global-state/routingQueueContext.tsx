@@ -3,15 +3,19 @@
 import {
   createContext,
   use,
-  useLayoutEffect,
+  useInsertionEffect,
   useMemo,
+  useRef,
   useState,
   useTransition,
   type PropsWithChildren,
+  type RefObject,
   type TransitionStartFunction,
 } from 'react';
 
+import { NavigationContainerRefContext } from '../react-navigation/core/NavigationContainerRefContext';
 import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
+import { navigationRef } from './navigationRef';
 import { createImperativeRouter, getDefaultTransitionMode, router, unboundRouter } from './router';
 import {
   markActionEnqueuedAndReturnId,
@@ -21,40 +25,8 @@ import {
 import type { NavigationTransitionMode } from './types';
 
 const EMPTY: QueuedRoutingIntent[] = [];
-let boundRouter: object | undefined;
-let nextRootOrdinal = 0;
-let activeRootOrdinal: number | undefined;
-
-class RoutingRoot {
-  private ordinal = 0;
-
-  register() {
-    // Keep the ordinal when Strict Mode re-runs layout effects.
-    if (this.ordinal === 0) {
-      this.ordinal = ++nextRootOrdinal;
-    }
-    return () => {
-      if (activeRootOrdinal === this.ordinal) {
-        activeRootOrdinal = undefined;
-      }
-    };
-  }
-
-  claimImperativeBindings() {
-    if (activeRootOrdinal !== undefined && this.ordinal < activeRootOrdinal) {
-      return false;
-    }
-    activeRootOrdinal = this.ordinal;
-    return true;
-  }
-}
-
-export const RoutingRootContext = createContext<RoutingRoot | null>(null);
-
-function RegisterRoutingRoot({ root }: { root: RoutingRoot }) {
-  useLayoutEffect(() => root.register(), [root]);
-  return null;
-}
+let nextMountOrder = 0;
+let boundRootOrder = 0;
 
 const throwMissingRoutingQueue = () => {
   throw new Error(
@@ -63,6 +35,7 @@ const throwMissingRoutingQueue = () => {
 };
 
 export type RoutingQueueApi = {
+  mountOrder: RefObject<number>;
   enqueue: (intent: RoutingIntent) => void;
   dequeue: (processed: QueuedRoutingIntent[]) => void;
   startTransition: TransitionStartFunction;
@@ -75,13 +48,18 @@ export const PendingIntentsContext = createContext<QueuedRoutingIntent[]>(EMPTY)
 export const NavigationPendingContext = createContext(false);
 
 export function RoutingQueueProvider({ children }: PropsWithChildren) {
-  const [root] = useState(() => new RoutingRoot());
+  const mountOrder = useRef(0);
+  // Record mount order before a child layout effect can bind the router, even if linking suspends.
+  useInsertionEffect(() => {
+    mountOrder.current = ++nextMountOrder;
+  }, []);
   const [queue, setQueue] = useState(EMPTY);
   const [isPending, startTransition] = useTransition();
   const [transitionMode, setTransitionMode] =
     useState<NavigationTransitionMode>(getDefaultTransitionMode);
   const api = useMemo<RoutingQueueApi>(
     () => ({
+      mountOrder,
       // Each enqueue has its own identity, including repeated uses of the same intent object.
       enqueue: (intent) => {
         const queued = { ...intent, actionId: markActionEnqueuedAndReturnId() };
@@ -102,15 +80,11 @@ export function RoutingQueueProvider({ children }: PropsWithChildren) {
   );
 
   return (
-    <RoutingRootContext.Provider value={root}>
-      {/* Register before the linking boundary can publish its imperative bindings. */}
-      <RegisterRoutingRoot root={root} />
-      <RoutingQueueApiContext.Provider value={api}>
-        <NavigationPendingContext.Provider value={isPending || queue.length > 0}>
-          <PendingIntentsContext.Provider value={queue}>{children}</PendingIntentsContext.Provider>
-        </NavigationPendingContext.Provider>
-      </RoutingQueueApiContext.Provider>
-    </RoutingRootContext.Provider>
+    <RoutingQueueApiContext.Provider value={api}>
+      <NavigationPendingContext.Provider value={isPending || queue.length > 0}>
+        <PendingIntentsContext.Provider value={queue}>{children}</PendingIntentsContext.Provider>
+      </NavigationPendingContext.Provider>
+    </RoutingQueueApiContext.Provider>
   );
 }
 
@@ -130,35 +104,36 @@ export function useSetRoutingTransitionMode() {
   return api.setTransitionMode;
 }
 
-export function ImperativeRoutingQueueBridge({
-  enqueue,
-  setTransitionMode,
-}: Pick<RoutingQueueApi, 'enqueue' | 'setTransitionMode'>) {
-  const root = use(RoutingRootContext);
+export function ImperativeRoutingQueueBridge({ queue }: { queue: RoutingQueueApi }) {
+  const { enqueue, setTransitionMode, mountOrder } = queue;
+  const navigation = use(NavigationContainerRefContext);
   useClientLayoutEffect(() => {
-    if (__DEV__ && boundRouter) {
+    if (__DEV__ && boundRootOrder) {
       console.warn(
         'Your app mounted a second time while the first instance was still running. This can happen during an Android Activity relaunch when a configuration change is not listed in `android:configChanges`. Expo Router keeps working, but the app state may reset.'
       );
     }
 
-    if (root && !root.claimImperativeBindings()) {
+    const order = mountOrder.current;
+    if (order < boundRootOrder) {
       return;
     }
 
-    const imperativeRouter = createImperativeRouter(enqueue, setTransitionMode);
-    boundRouter = imperativeRouter;
+    boundRootOrder = order;
+    // The container provides the app's root navigation object with its route types erased.
+    navigationRef.current = (navigation ?? null) as typeof navigationRef.current;
     // The exported router identity must stay stable, so the bridge mutates it in place.
-    Object.assign(router, imperativeRouter);
+    Object.assign(router, createImperativeRouter(enqueue, setTransitionMode));
 
     return () => {
       // A newer root may own `router` now. An Android Activity relaunch unmounts the old root last.
-      if (boundRouter === imperativeRouter) {
-        boundRouter = undefined;
+      if (boundRootOrder === order) {
+        boundRootOrder = 0;
+        navigationRef.current = null;
         Object.assign(router, unboundRouter);
       }
     };
-  }, [enqueue, root, setTransitionMode]);
+  }, [enqueue, mountOrder, navigation, setTransitionMode]);
 
   return null;
 }
