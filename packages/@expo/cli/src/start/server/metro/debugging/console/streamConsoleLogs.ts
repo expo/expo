@@ -19,6 +19,7 @@ export type DeviceConsoleLevel =
 
 interface DeviceConsoleReporter {
   logDeviceConsole(log: { level: DeviceConsoleLevel; data: string[]; device?: string }): void;
+  logDeviceDivider(device: string, message: string): void;
   logServerConsole(level: DeviceConsoleLevel, data: unknown[]): void;
   labelSource(key: string, name: string): string;
   setConsoleDevices(getNames: () => string[]): void;
@@ -78,6 +79,10 @@ export function streamConsoleLogs({
       printed = printed.then(async () =>
         reporter.logDeviceConsole({ level, data: await resolved, device })
       );
+    },
+    onReload(target) {
+      const device = labelDevice(target);
+      printed = printed.then(() => reporter.logDeviceDivider(device, 'App reloaded'));
     },
   });
   setServerLogPrinter((level, data) => reporter.logServerConsole(level, data));

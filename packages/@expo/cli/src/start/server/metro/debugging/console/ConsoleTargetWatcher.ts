@@ -10,6 +10,7 @@ interface ConsoleTargetWatcherOptions {
   serverBaseUrl: string;
   deviceSocketServer: WebSocketServer;
   onEntry(entry: ConsoleEntry): void;
+  onReload?(target: ConsoleTarget): void;
   enableIntervalMs?: number;
 }
 
@@ -41,6 +42,7 @@ export function watchConsoleTargets({
   serverBaseUrl,
   deviceSocketServer,
   onEntry,
+  onReload,
   enableIntervalMs = 5000,
 }: ConsoleTargetWatcherOptions): ConsoleTargetWatcher {
   const sessions = new Map<string, ConsoleSession>();
@@ -70,6 +72,7 @@ export function watchConsoleTargets({
       serverBaseUrl,
       seenUntil: seenUntilByDevice.get(target.logicalDeviceId) ?? startedAt,
       onEntry,
+      onReload: () => onReload?.(target),
       onClose() {
         seenUntilByDevice.set(target.logicalDeviceId, session.seenUntil);
         if (sessions.get(target.id) === session) {
