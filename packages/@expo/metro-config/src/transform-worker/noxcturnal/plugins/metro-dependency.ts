@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import type { DefinedNativePlugin, NativeNodePath } from 'noxcturnal';
+import type { DefinedNativePlugin, DefinedVisitor, NativeNodePath } from 'noxcturnal';
 import { isStatementType } from 'noxcturnal';
 
 import type { AsyncDependencyType, Dependency } from '../../collect-dependencies';
@@ -244,71 +244,109 @@ function dependencyDiagnosticKey(
 }
 
 /** Source diagnostics belong to a dependency request, never to a later node identity. */
-export function createMetroDependencyDiagnosticsPlugin(nox: Noxcturnal): DefinedNativePlugin {
+export function createMetroDependencyDiagnosticsPlugin(
+  nox: Noxcturnal,
+  kinds: { imports: boolean; requires: boolean; workers: boolean }
+): DefinedNativePlugin<Set<number>> {
+  type DiagnosticPath = Pick<NativeNodePath, 'id' | 'context' | 'getLocation'>;
   const record = (
-    path: Pick<NativeNodePath, 'context' | 'getLocation'>,
+    path: DiagnosticPath,
+    seen: Set<number>,
     name: string,
     isESMImport: boolean,
     asyncType: AsyncDependencyType | null = null
   ) => {
     const { input, dependencyDiagnostics } = expoPluginData(path.context);
     // A parser adapter may have printed a different input. Such coordinates cannot frame the source.
-    if (path.context.source !== input.source) return;
+    if (path.context.source !== input.source || seen.has(path.id)) return;
+    seen.add(path.id);
     const key = dependencyDiagnosticKey(name, isESMImport, asyncType);
     const locations = dependencyDiagnostics.get(key) ?? [];
     locations.push(path.getLocation());
     dependencyDiagnostics.set(key, locations);
   };
-  return nox.defineNativePlugin({
-    name: 'metro-source-dependency-diagnostics',
-    editEffect: 'none',
-    visitors: [
+  const recordEsm = (path: DiagnosticPath & { node: { source?: unknown } }, seen: Set<number>) => {
+    if (typeof path.node.source === 'string') record(path, seen, path.node.source, true);
+  };
+  const visitors: DefinedVisitor<Set<number>>[] = [];
+  if (kinds.imports) {
+    visitors.push(
       nox.defineVisitor(
-        'ImportDeclaration',
         {
-          fields: ['source', 'importKind'],
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' }, specifierCount: { equals: 0 } },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' } },
+          children: {
+            specifiers: { route: 'ImportDefaultSpecifier|ImportNamespaceSpecifier' },
+          },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' } },
           children: {
             specifiers: {
-              route: 'ImportSpecifier|ImportDefaultSpecifier|ImportNamespaceSpecifier',
-              fields: ['importKind'],
+              route: 'ImportSpecifier',
+              where: { importKind: { equals: 'value' } },
             },
           },
         },
-        (path) => {
-          if (path.node.importKind === 'type') return;
-          const specifiers = path.getChildList('specifiers', { filter: true });
-          if (
-            specifiers.length &&
-            specifiers.every(
-              (specifier) =>
-                specifier.node.type === 'ImportSpecifier' && specifier.node.importKind === 'type'
-            )
-          )
-            return;
-          record(path, path.node.source, true);
-        }
+        { fields: ['source'] },
+        recordEsm
       ),
       nox.defineVisitor(
-        'ExportNamedDeclaration|ExportAllDeclaration',
-        {
-          fields: ['source', 'exportKind'],
-          children: { specifiers: { route: 'ExportSpecifier', fields: ['exportKind'] } },
-        },
-        (path) => {
-          if (typeof path.node.source !== 'string' || path.node.exportKind === 'type') return;
-          const specifiers = path.getChildList('specifiers', { filter: true });
-          if (
-            specifiers.length &&
-            specifiers.every((specifier) => specifier.node.exportKind === 'type')
-          )
-            return;
-          record(path, path.node.source, true);
-        }
+        { route: 'ExportAllDeclaration', where: { exportKind: { equals: 'value' } } },
+        { fields: ['source'] },
+        recordEsm
       ),
+      nox.defineVisitor(
+        {
+          route: 'ExportNamedDeclaration',
+          where: { exportKind: { equals: 'value' }, specifierCount: { equals: 0 } },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ExportNamedDeclaration',
+          where: { exportKind: { equals: 'value' } },
+          children: {
+            specifiers: {
+              route: 'ExportSpecifier',
+              where: { exportKind: { equals: 'value' } },
+            },
+          },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        { route: 'ImportExpression', children: { source: { route: 'StringLiteral' } } },
+        { fields: ['staticArgument'] },
+        (path, seen: Set<number>) => {
+          if (typeof path.node.staticArgument === 'string')
+            record(path, seen, path.node.staticArgument, true, 'async');
+        }
+      )
+    );
+  }
+  if (kinds.requires) {
+    visitors.push(
       nox.defineVisitor(
         'CallExpression',
         {
-          fields: ['calleePath', 'calleeGlobal', 'staticArgument', 'argumentCount'],
+          fields: ['calleePath', 'staticArgument', 'argumentCount'],
           where: {
             calleePath: {
               oneOf: [
@@ -322,54 +360,51 @@ export function createMetroDependencyDiagnosticsPlugin(nox: Noxcturnal): Defined
             },
             calleeGlobal: { equals: true },
           },
-          children: { arguments: { route: 'Expression|SpreadElement', fields: ['value'] } },
         },
-        (path) => {
-          const first = path.getChildList('arguments', { filter: true })[0];
-          const name =
-            first?.node.type === 'StringLiteral' ? first.node.value : path.node.staticArgument;
-          if (!path.node.calleeGlobal || typeof name !== 'string') return;
+        (path, seen: Set<number>) => {
+          const name = path.node.staticArgument;
+          if (typeof name !== 'string') return;
           switch (path.node.calleePath) {
             case 'require':
-              if (path.node.argumentCount === 1) record(path, name, false);
+              if (path.node.argumentCount === 1) record(path, seen, name, false);
               break;
             case 'require.context':
-              record(path, name, false);
+              record(path, seen, name, false);
               break;
             case 'require.resolveWeak':
-              record(path, name, false, 'weak');
+              record(path, seen, name, false, 'weak');
               break;
             case 'require.unstable_resolveWorker':
-              record(path, name, false, 'worker');
+              record(path, seen, name, false, 'worker');
               break;
             case '__prefetchImport':
-              record(path, name, true, 'prefetch');
+              record(path, seen, name, true, 'prefetch');
               break;
             case 'require.unstable_importMaybeSync':
-              record(path, name, true, 'maybeSync');
+              record(path, seen, name, true, 'maybeSync');
               break;
           }
         }
-      ),
-      nox.defineVisitor(workerSelector, workerContract, (path) => {
+      )
+    );
+  }
+  if (kinds.workers) {
+    visitors.push(
+      nox.defineVisitor(workerSelector, workerContract, (path, seen: Set<number>) => {
         if (path.scope.hasBinding(String(path.node.calleeName)) || path.scope.hasBinding('URL'))
           return;
         const source = path
           .getChildList('arguments', { filter: true })[0]
           ?.getChildList('arguments', { filter: true })[0];
-        if (source) record(path, source.node.value, false, 'worker');
-      }),
-      nox.defineVisitor(
-        'ImportExpression',
-        {
-          children: { source: { route: 'StringLiteral', fields: ['value'] } },
-        },
-        (path) => {
-          const source = path.getChild('source', { filter: true });
-          if (source) record(path, source.node.value, true, 'async');
-        }
-      ),
-    ],
+        if (source) record(path, seen, source.node.value, false, 'worker');
+      })
+    );
+  }
+  return nox.defineNativePlugin<Set<number>>({
+    name: 'metro-source-dependency-diagnostics',
+    editEffect: 'none',
+    createState: () => new Set(),
+    visitors,
   });
 }
 

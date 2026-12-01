@@ -1,6 +1,7 @@
 import type { JsTransformerConfig, JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import * as fs from 'fs';
 import { vol } from 'memfs';
+import type { NativePipeline } from 'noxcturnal';
 
 jest.mock('fs');
 jest.unmock('metro-minify-terser');
@@ -66,7 +67,7 @@ async function pair(
     const native = await run(true);
     expect(nativeTransform).toHaveBeenCalledTimes(1);
     expect(nativeTransform.mock.results.at(-1)!.value.status).toBe('complete');
-    return { babel, native };
+    return { babel, native, pipeline: nativeTransform.mock.calls[0]![2] as NativePipeline };
   } finally {
     nativeTransform.mockRestore();
   }
@@ -113,3 +114,59 @@ it.each([
     }
   }
 );
+
+it('avoids scoped source diagnostics when loader names are absent', async () => {
+  const { native, pipeline } = await pair(
+    "import {value} from 'a'; exports.read = function(){ return String(value); };",
+    { inlineRequires: false, dev: false }
+  );
+  const phase = pipeline.phases.find((phase) =>
+    phase.name.startsWith('metro-source-dependency-diagnostics')
+  )!;
+  expect(phase).toBeDefined();
+  const routes = phase
+    .plugins!.flatMap((plugin) => plugin.visitors ?? [])
+    .map((visitor) => visitor.route);
+  expect(routes).not.toContain('CallExpression');
+  expect(routes).not.toContain('NewExpression');
+  expect(
+    phase
+      .plugins!.flatMap((plugin) => plugin.visitors ?? [])
+      .every((visitor) => !visitor.contract.children)
+  ).toBe(true);
+  expect(
+    native.dependencies.find((dependency) => dependency.name === 'a')!.data.locs[0]!.start.line
+  ).toBe(1);
+  for (const [source, filename] of [
+    [
+      "import {type T} from 'a';\nimport item, {value} from 'a'; export const answer=[item,value];",
+      'local/file.ts',
+    ],
+    ["export {type T} from 'a';\nexport {value} from 'a';", 'local/file.ts'],
+    ["function f(require){return require('a');}\nmodule.exports=require('a');", 'local/file.js'],
+  ] as const) {
+    const { native } = await pair(source, { inlineRequires: false, dev: false }, {}, filename);
+    const locations = native.dependencies.find((dependency) => dependency.name === 'a')!.data.locs;
+    expect(locations).toHaveLength(1);
+    expect(locations[0]!.start.line).toBe(2);
+  }
+  const constant = await pair('export const answer = 42;', { inlineRequires: false, dev: false });
+  expect(
+    constant.pipeline.phases.some((phase) =>
+      phase.name.startsWith('metro-source-dependency-diagnostics')
+    )
+  ).toBe(false);
+  for (const source of [
+    String.raw`module.exports = \u0072equire('a');`,
+    String.raw`module.exports = new Work\u0065r(new U\u0052L('a', 'https://expo.dev'));`,
+  ]) {
+    const { native } = await pair(`// header\n${source}`, {
+      inlineRequires: false,
+      dev: false,
+      platform: 'web',
+    });
+    expect(
+      native.dependencies.find((dependency) => dependency.name === 'a')!.data.locs[0]!.start.line
+    ).toBe(2);
+  }
+});

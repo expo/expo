@@ -790,7 +790,7 @@ function getMetroInlineRequiresPhase(nox: Noxcturnal): PipelinePhase {
   }));
 }
 
-const metroDependencyDiagnosticsPhases = new Map<boolean, PipelinePhase>();
+const metroDependencyDiagnosticsPhases = new Map<string, PipelinePhase>();
 
 function needsDeepImportWarnings(input: NoxcturnalTransformInput): boolean {
   return (
@@ -803,18 +803,30 @@ function needsDeepImportWarnings(input: NoxcturnalTransformInput): boolean {
 function getMetroDependencyDiagnosticsPhase(
   nox: Noxcturnal,
   input: NoxcturnalTransformInput
-): PipelinePhase {
+): PipelinePhase | undefined {
   const warnings = needsDeepImportWarnings(input);
-  let phase = metroDependencyDiagnosticsPhases.get(warnings);
+  // These signals only disable subscriptions. Escaped identifiers remain candidates,
+  // and native AST/scope checks still decide which requests receive diagnostics.
+  const escaped = input.source.includes('\\u');
+  const kinds = {
+    imports: escaped || input.source.includes('import') || input.source.includes('from'),
+    requires:
+      escaped || input.source.includes('require') || input.source.includes('__prefetchImport'),
+    workers: escaped || (input.source.includes('Worker') && input.source.includes('URL')),
+  };
+  const dependencies = kinds.imports || kinds.requires || kinds.workers;
+  if (!dependencies && !warnings) return;
+  const key = `${warnings}:${kinds.imports}:${kinds.requires}:${kinds.workers}`;
+  let phase = metroDependencyDiagnosticsPhases.get(key);
   if (!phase) {
     phase = nox.definePipelinePhase({
-      name: `metro-source-dependency-diagnostics:${warnings}`,
+      name: `metro-source-dependency-diagnostics:${key}`,
       plugins: [
-        createMetroDependencyDiagnosticsPlugin(nox),
+        ...(dependencies ? [createMetroDependencyDiagnosticsPlugin(nox, kinds)] : []),
         ...(warnings ? [createDeepReactNativeImportWarningsPlugin(nox)] : []),
       ],
     });
-    metroDependencyDiagnosticsPhases.set(warnings, phase);
+    metroDependencyDiagnosticsPhases.set(key, phase);
   }
   return phase;
 }
@@ -827,6 +839,9 @@ function createPipeline(
 ): NativePipeline {
   const { options } = input;
   const { sourceFacts } = pluginData;
+  const sourceDiagnostics = includeModuleEligibility
+    ? getMetroDependencyDiagnosticsPhase(nox, input)
+    : undefined;
   const baseProfile = getBaseProfile(input);
   const isHermesV1 = baseProfile === 'hermes-v1';
   const supportsModernSyntax = isHermesV1 || baseProfile === 'web';
@@ -991,7 +1006,7 @@ function createPipeline(
               plugins: [reactNativeCodegenEligibility],
             },
           ]),
-      ...(includeModuleEligibility ? [getMetroDependencyDiagnosticsPhase(nox, input)] : []),
+      ...(sourceDiagnostics ? [sourceDiagnostics] : []),
       ...(reactCompiler == null ? [] : [{ name: 'react-compiler', native: reactCompiler }]),
       ...(includeServerExportsPhase
         ? [
@@ -1122,7 +1137,8 @@ function createFullMetroPipeline(
   const sourcePhases = [...createPipeline(nox, input, pluginData, false).phases];
   if (input.options.type === 'module' || needsDeepImportWarnings(input)) {
     const position = sourcePhases[0]?.name === 'react-native-codegen-eligibility' ? 1 : 0;
-    sourcePhases.splice(position, 0, getMetroDependencyDiagnosticsPhase(nox, input));
+    const diagnostics = getMetroDependencyDiagnosticsPhase(nox, input);
+    if (diagnostics) sourcePhases.splice(position, 0, diagnostics);
   }
   if (!input.options.dev) {
     sourcePhases.push({
