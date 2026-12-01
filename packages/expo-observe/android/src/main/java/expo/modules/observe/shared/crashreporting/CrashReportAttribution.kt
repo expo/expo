@@ -20,6 +20,12 @@ internal suspend fun attributeAndStoreCrashReport(
   metadata: AppMetadata? = null
 ) {
   runCatching {
+    if (report.isBackgroundLowMemoryKill) {
+      sessionManager.getSessionIdForProcess(pid, aliveAt = report.timestampBegin)?.let {
+        sessionManager.addLogs(listOf(report.toLowMemoryKillLogRecord(it)), it)
+      }
+      return@runCatching
+    }
     val payload = report.encodeToJsonString()
     if (sessionId != null && sessionManager.getSessionRow(sessionId) != null) {
       sessionManager.storeCrashReportIfNew(sessionId, payload, report.toLogRecord(sessionId, logDetails))

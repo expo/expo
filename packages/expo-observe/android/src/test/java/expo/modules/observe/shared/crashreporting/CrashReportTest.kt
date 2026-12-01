@@ -140,6 +140,75 @@ class CrashReportTest {
   }
 
   @Test
+  fun `builds an error log for an ANR in the foreground`() {
+    val report = CrashReport(
+      terminationReason = "Input dispatching timed out",
+      appVersion = "1.2.3",
+      timestampBegin = crashTimestamp,
+      ingestedAt = ingestedAt,
+      exitKind = ExitKind.ANR,
+      isForeground = true
+    )
+
+    val log = report.toLogRecord("session", CrashLogDetails(stackFrames = listOf("at a.B.c(B.java:1)")))
+    val attributes = requireNotNull(JsonAny.decodeJsonStringToMap(requireNotNull(log.attributes)))
+
+    assertEquals("native.exception", log.name)
+    assertEquals("error", log.severity)
+    assertEquals("ApplicationNotResponding", attributes["exception.type"])
+    assertEquals("Input dispatching timed out", attributes["exception.message"])
+    assertEquals("at a.B.c(B.java:1)", attributes["exception.stacktrace"])
+    assertEquals("anr", attributes["expo.error.source"])
+    assertEquals(true, attributes["expo.error.is_fatal"])
+  }
+
+  @Test
+  fun `builds a warning log for an ANR outside the foreground`() {
+    val report = CrashReport(
+      appVersion = "1.2.3",
+      timestampBegin = crashTimestamp,
+      ingestedAt = ingestedAt,
+      exitKind = ExitKind.ANR,
+      isForeground = false
+    )
+
+    assertEquals("warn", report.toLogRecord("session").severity)
+  }
+
+  @Test
+  fun `builds an error log for a low-memory kill in the foreground`() {
+    val report = CrashReport(
+      appVersion = "1.2.3",
+      timestampBegin = crashTimestamp,
+      ingestedAt = ingestedAt,
+      exitKind = ExitKind.LOW_MEMORY,
+      isForeground = true
+    )
+
+    val log = report.toLogRecord("session")
+    val attributes = requireNotNull(JsonAny.decodeJsonStringToMap(requireNotNull(log.attributes)))
+
+    assertEquals("error", log.severity)
+    assertEquals("LowMemoryKill", attributes["exception.type"])
+    assertEquals("The system killed the app to free memory", attributes["exception.message"])
+    assertEquals("lowMemoryKill", attributes["expo.error.source"])
+  }
+
+  @Test
+  fun `marks a crash from a device that does not report low-memory kills`() {
+    val report = CrashReport(signal = 9, appVersion = "1.2.3", timestampBegin = crashTimestamp, ingestedAt = ingestedAt)
+
+    val log = report.toLogRecord("session", CrashLogDetails(noLowMemoryKillSupport = true))
+    val attributes = requireNotNull(JsonAny.decodeJsonStringToMap(requireNotNull(log.attributes)))
+
+    assertEquals(true, attributes["expo.crash.no_low_memory_kill_support"])
+    assertNull(
+      JsonAny.decodeJsonStringToMap(requireNotNull(report.toLogRecord("session").attributes))
+        ?.get("expo.crash.no_low_memory_kill_support")
+    )
+  }
+
+  @Test
   fun `renders at most fifty attributed stack frames and reports the omitted count`() {
     val report = CrashReport(
       exceptionReason = "boom",
