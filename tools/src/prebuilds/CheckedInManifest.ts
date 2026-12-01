@@ -1384,7 +1384,12 @@ export async function resolveCheckedInHeaderDirectoriesAsync(
             `Add that directory with the public headers of the target, or fix publicHeadersPath on target "${target.name}" in Package.swift.`
           );
     }
-    directories.set(target.name, directory);
+    // Headers under include/<ModuleName>/ match the layout of the generated include directory
+    // (SPMGenerator.getHeaderFilesPath); collecting from its parent would nest them in the framework.
+    const moduleName = environmentForTarget(product, target.name)?.moduleName ?? product.name;
+    const moduleDirectory = path.join(directory, moduleName);
+    const moduleStat = await fs.stat(moduleDirectory).catch(() => null);
+    directories.set(target.name, moduleStat?.isDirectory() ? moduleDirectory : directory);
   }
   return directories;
 }

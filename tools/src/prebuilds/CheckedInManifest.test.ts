@@ -1443,6 +1443,20 @@ it('header directories: frameworks copy the public headers from the sources, not
   assert.deepEqual(fs.readdirSync(path.join(xcframework, 'Headers')), ['Thing.h']);
 });
 
+it('header directories: frameworks copy headers from an include/<module name> directory flat', async () => {
+  const input = cFixture('include', { 'native/include/Fixture/Thing.h': 'int thing(void);' });
+  const xcframework = path.join(input.root, 'Fixture.xcframework');
+
+  const { headerFiles } = await collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+    input.pkg,
+    input.product,
+    xcframework
+  );
+
+  assert.deepEqual(headerFiles, ['Thing.h']);
+  assert.deepEqual(fs.readdirSync(path.join(xcframework, 'Headers')), ['Thing.h']);
+});
+
 it('header directories: rejects a C target with no publicHeadersPath and no include/ directory', async () => {
   const input = cFixture();
   const missingPath = path.join(fs.realpathSync.native(input.root), 'native/include');
