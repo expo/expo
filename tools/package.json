@@ -58,7 +58,7 @@
     "recursive-omit-by": "^2.0.0",
     "semver": "^7.7.4",
     "strip-ansi": "^6.0.0",
-    "tar": "^7.5.22",
+    "tar": "^8.0.0",
     "terminal-link": "^2.1.1",
     "tinyglobby": "^0.2.15",
     "typedoc": "^0.28.20"
