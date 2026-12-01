@@ -36,7 +36,7 @@ export function createReactServerModuleActionsPlugin(
     editEffect: 'bindings',
     contract: {
       queries: [{ captures: [{ functionId: 0 }] }],
-      metadata: { writes: ['reactServerActions', 'reactServerReference'] },
+      metadata: { writes: ['reactServerExportNames', 'reactServerReference'] },
     },
     createState: (context) => {
       const input = expoPluginInput(context);
@@ -471,7 +471,7 @@ export { ${name} as default };`);
             : ''
         }${state.hoists.length > 0 ? `${state.hoists.join('\n')}\n` : ''}`
       );
-      context.metadata.set('reactServerActions', payload);
+      context.metadata.set('reactServerExportNames', payload.names);
       context.metadata.set(
         'reactServerReference',
         pathToFileURL(resolveInputFilename(state.input)).href
