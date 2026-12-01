@@ -133,7 +133,12 @@ enum class TextLineBreakType(val value: String) : Enumerable {
   }
 }
 
-fun resolveFontFamily(name: String?, context: Context): FontFamily? {
+fun resolveFontFamily(
+  name: String?,
+  context: Context,
+  fontWeight: FontWeight? = null,
+  fontStyle: FontStyle? = null
+): FontFamily? {
   if (name == null) {
     return null
   }
