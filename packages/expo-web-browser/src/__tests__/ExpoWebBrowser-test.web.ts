@@ -1,4 +1,9 @@
-import ExpoWebBrowser, { normalizeUrl, featureObjectToString } from '../ExpoWebBrowser.web';
+import ExpoWebBrowser, {
+  normalizeUrl,
+  featureObjectToString,
+  hasNoOpenerFeature,
+} from '../ExpoWebBrowser.web';
+import type { WebBrowserWindowFeatures } from '../WebBrowser.types';
 
 describe(normalizeUrl, () => {
   it(`normalizes url`, async () => {
@@ -54,10 +59,58 @@ describe('openBrowserAsync', () => {
     });
   });
 
+  it(`returns opened when focus() throws`, async () => {
+    window.open = jest.fn(
+      () =>
+        ({
+          closed: false,
+          focus: () => {
+            throw new Error('cross-origin');
+          },
+        }) as unknown as Window
+    );
+    await expect(ExpoWebBrowser.openBrowserAsync('https://expo.dev')).resolves.toEqual({
+      type: 'opened',
+    });
+  });
+
+  it(`returns opened when noopener or noreferrer is set, because window.open returns null then`, async () => {
+    window.open = jest.fn(() => null);
+    const cases: (WebBrowserWindowFeatures | string)[] = [
+      { noopener: true },
+      { noreferrer: true },
+      'noopener=yes',
+    ];
+    for (const windowFeatures of cases) {
+      await expect(
+        ExpoWebBrowser.openBrowserAsync('https://expo.dev', { windowFeatures })
+      ).resolves.toEqual({ type: 'opened' });
+    }
+  });
+
+  it(`still throws ERR_WEB_BROWSER_BLOCKED when noopener is false`, async () => {
+    window.open = jest.fn(() => null);
+    await expect(
+      ExpoWebBrowser.openBrowserAsync('https://expo.dev', { windowFeatures: { noopener: false } })
+    ).rejects.toMatchObject({ code: 'ERR_WEB_BROWSER_BLOCKED' });
+  });
+
   it(`throws ERR_WEB_BROWSER_BLOCKED when the popup is closed right away`, async () => {
     window.open = jest.fn(() => ({ closed: true, focus: jest.fn() }) as unknown as Window);
     await expect(ExpoWebBrowser.openBrowserAsync('https://expo.dev')).rejects.toMatchObject({
       code: 'ERR_WEB_BROWSER_BLOCKED',
     });
+  });
+});
+
+describe('hasNoOpenerFeature', () => {
+  it(`follows the HTML boolean feature rules`, () => {
+    expect(hasNoOpenerFeature('width=10,noopener=yes')).toBe(true);
+    expect(hasNoOpenerFeature('NoReferrer=true')).toBe(true);
+    expect(hasNoOpenerFeature('noopener=1')).toBe(true);
+    expect(hasNoOpenerFeature('noopener=')).toBe(true);
+    expect(hasNoOpenerFeature('noopener=no,noreferrer=false')).toBe(false);
+    expect(hasNoOpenerFeature('noopener=0')).toBe(false);
+    expect(hasNoOpenerFeature('width=10,height=20')).toBe(false);
   });
 });
