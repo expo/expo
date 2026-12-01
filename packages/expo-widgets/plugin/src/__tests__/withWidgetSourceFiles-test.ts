@@ -71,4 +71,40 @@ describe(withWidgetSourceFiles, () => {
       expect(existing).not.toContain('if #available(iOS 27.0, *)');
     }
   );
+
+  it('publishes a short timeline window for configured widgets', async () => {
+    const widget: WidgetConfig = {
+      name: 'Example',
+      displayName: 'Example',
+      description: 'Example widget',
+      ios: {
+        supportedFamilies: [WidgetFamily.systemSmall],
+        configuration: { title: 'Example', parameters: {} },
+      },
+    };
+    const config = withWidgetSourceFiles(
+      { name: 'test', slug: 'test' },
+      {
+        widgets: [widget],
+        targetName: 'Widgets',
+        groupIdentifier: 'group.test',
+        onFilesGenerated: () => {},
+      }
+    );
+    await compileModsAsync(config, {
+      projectRoot,
+      platforms: ['ios'],
+      assertMissingModProviders: false,
+    });
+    const source = fs.readFileSync(
+      path.join(projectRoot, 'ios', 'Widgets', 'Example.swift'),
+      'utf8'
+    );
+
+    expect(source).toContain('private let timelineWindowSize = 3');
+    expect(source).toContain('let startIndex = entries.lastIndex(where: { $0.date <= now })');
+    expect(source).toContain(
+      'let policy: TimelineReloadPolicy = endIndex < entries.count ? .atEnd : .never'
+    );
+  });
 });
