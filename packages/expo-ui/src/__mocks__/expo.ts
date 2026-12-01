@@ -10,12 +10,9 @@ export function findNativeViewProps(viewName: string) {
   return call?.[1];
 }
 
-export const isSystemImage = jest.fn((_name: string) => true);
-
 export const requireNativeModule = jest.fn(() => ({
   // The Android `Host` reads the Material palette on render.
   getMaterialColors: jest.fn(() => ({})),
-  isSystemImage,
 }));
 
 function createMockNativeView(viewName: string) {
