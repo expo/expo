@@ -2152,7 +2152,7 @@ importers:
         version: 1.8.0
       '@expo/ws-tunnel':
         specifier: ^2.0.1
-        version: 2.0.1(ws@8.19.0)
+        version: 2.0.1(ws@8.23.0)
       '@expo/xcpretty':
         specifier: ^4.4.6
         version: 4.4.6
@@ -2268,8 +2268,8 @@ importers:
         specifier: ^7.0.0
         version: 7.0.0
       ws:
-        specifier: ^8.12.1
-        version: 8.19.0
+        specifier: ^8.23.0
+        version: 8.23.0
     devDependencies:
       '@babel/core':
         specifier: ^7.20.0
@@ -2563,8 +2563,8 @@ importers:
         specifier: ^8.5.4
         version: 8.18.1
       ws:
-        specifier: ^8.18.0
-        version: 8.19.0
+        specifier: ^8.23.0
+        version: 8.23.0
 
   packages/@expo/dom-webview:
     dependencies:
@@ -16159,8 +16159,8 @@ packages:
       utf-8-validate:
         optional: true
 
-  ws@8.19.0:
-    resolution: {integrity: sha512-blAT2mjOEIi0ZzruJfIhb3nps74PRWTCz1IjglWEEpQl5XS/UNama6u2/rjFkDDouqr4L67ry+1aGIALViWjDg==}
+  ws@8.23.0:
+    resolution: {integrity: sha512-wCkmX8QMOrKjgO8HW2WyDbTSGeqkocxgDzS9iR79rEAexty6/2qzilx3Ag8Tqf9ykop3irLKle0MtVn5qjVnoQ==}
     engines: {node: '>=10.0.0'}
     peerDependencies:
       bufferutil: ^4.0.1
@@ -17495,7 +17495,7 @@ snapshots:
   '@expo/mcp-tunnel@0.2.4(@modelcontextprotocol/sdk@1.32.2(zod@3.25.76))':
     dependencies:
       '@modelcontextprotocol/sdk': 1.32.2(zod@3.25.76)
-      ws: 8.19.0
+      ws: 8.23.0
       zod: 3.25.76
       zod-to-json-schema: 3.25.2(zod@3.25.76)
     transitivePeerDependencies:
@@ -17649,9 +17649,9 @@ snapshots:
       react: 19.3.0
       react-native: 0.89.0-rc.4(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
 
-  '@expo/ws-tunnel@2.0.1(ws@8.19.0)':
+  '@expo/ws-tunnel@2.0.1(ws@8.23.0)':
     dependencies:
-      ws: 8.19.0
+      ws: 8.23.0
 
   '@expo/xcpretty@4.4.6':
     dependencies:
@@ -21628,7 +21628,7 @@ snapshots:
       glob: 11.0.3
       jimp-compact: 0.16.1
       resolve-from: 5.0.0
-      ws: 8.19.0
+      ws: 8.23.0
       xml2js: 0.6.2
       zod: 3.25.76
       zx: 8.8.5
@@ -23006,7 +23006,7 @@ snapshots:
       whatwg-encoding: 3.1.1
       whatwg-mimetype: 4.0.0
       whatwg-url: 14.2.0
-      ws: 8.19.0
+      ws: 8.23.0
       xml-name-validator: 5.0.0
     transitivePeerDependencies:
       - bufferutil
@@ -26400,7 +26400,7 @@ snapshots:
 
   ws@7.5.10: {}
 
-  ws@8.19.0: {}
+  ws@8.23.0: {}
 
   xcode@4.0.0:
     dependencies:

@@ -56,7 +56,7 @@
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
     "@types/ws": "^8.5.4",
-    "ws": "^8.18.0"
+    "ws": "^8.23.0"
   },
   "peerDependencies": {
     "expo": "*",

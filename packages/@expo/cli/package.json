@@ -112,7 +112,7 @@
     "tinyglobby": "^0.2.15",
     "toqr": "^0.1.1",
     "wrap-ansi": "^7.0.0",
-    "ws": "^8.12.1"
+    "ws": "^8.23.0"
   },
   "devDependencies": {
     "@babel/core": "^7.20.0",
