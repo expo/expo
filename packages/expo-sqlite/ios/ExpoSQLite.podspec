@@ -59,10 +59,6 @@ Pod::Spec.new do |s|
   # Consistent SQLite build flags for Swift module exposing from the umbrella header
   swift_flags = sqlite_cflags.split(' ').map { |flag| "-Xcc #{flag}" }.join(' ')
 
-  if podfile_properties['expo.sqlite.withSQLiteVecExtension'] == 'true'
-    swift_flags += ' -DWITH_SQLITE_VEC'
-  end
-
   # Swift/Objective-C compatibility
   s.static_framework = true
   s.pod_target_xcconfig = {
@@ -71,7 +67,7 @@ Pod::Spec.new do |s|
     'OTHER_SWIFT_FLAGS' => '$(inherited) ' + swift_flags,
   }
   s.source_files = "**/*.{c,h,m,swift}"
-  s.exclude_files = ['Tests', 'Benchmarks']
+  s.exclude_files = ['Tests', 'Benchmarks', 'vec.xcframework']
 
   s.test_spec 'Tests' do |test_spec|
     test_spec.dependency 'ExpoModulesTestCore'

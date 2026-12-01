@@ -31,11 +31,11 @@ struct SQLiteModuleTests {
 
   @Test
   func `bundles no extensions unless the build enables them`() {
-    #if WITH_SQLITE_VEC
-    #expect(module.bundledExtensions.keys.sorted() == ["sqlite-vec"])
-    #else
-    #expect(module.bundledExtensions.isEmpty)
-    #endif
+    if Bundle(identifier: "sqlite-vec") != nil {
+      #expect(module.bundledExtensions.keys.sorted() == ["sqlite-vec"])
+    } else {
+      #expect(module.bundledExtensions.isEmpty)
+    }
   }
 
   @Test
