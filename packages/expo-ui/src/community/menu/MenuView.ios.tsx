@@ -1,6 +1,4 @@
-import { requireNativeModule } from 'expo';
 import * as React from 'react';
-import type { SFSymbol } from 'sf-symbols-typescript';
 
 import { Button } from '../../swift-ui/Button';
 import { ContextMenu } from '../../swift-ui/ContextMenu';
@@ -14,20 +12,6 @@ import { Toggle } from '../../swift-ui/Toggle';
 import { disabled as disabledModifier, tint as tintModifier } from '../../swift-ui/modifiers';
 import type { ModifierConfig } from '../../types';
 import type { MenuAction, MenuComponentProps, MenuComponentRef, NativeActionEvent } from './types';
-
-const ExpoUI = requireNativeModule('ExpoUI');
-
-const systemImageCache = new Map<string, boolean>();
-
-function isSystemImage(name: string): boolean {
-  const cached = systemImageCache.get(name);
-  if (cached !== undefined) {
-    return cached;
-  }
-  const result: boolean = ExpoUI.isSystemImage(name);
-  systemImageCache.set(name, result);
-  return result;
-}
 
 function actionId(action: MenuAction): string {
   return action.id ?? action.title;
