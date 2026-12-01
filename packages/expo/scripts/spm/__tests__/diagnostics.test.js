@@ -19,6 +19,8 @@ const {
   renderPartlyProvidedPackageWarning,
   renderExtraPodsWarning,
   renderBuildFromSourceFallbackWarning,
+  collectPodfileOnlySettings,
+  renderPodfileOnlySettingsWarning,
 } = require('../diagnostics');
 const { spmUpdateCommand } = require('../commands');
 const { resolvePodIdentities, uncoveredPod } = require('../plugin');
@@ -1522,5 +1524,128 @@ describe('a module with only some pods precompiled', () => {
     expect(report).toContain('sourceOnly');
     expect(report).not.toContain('expotools.js prebuild');
     expect(report).toMatch(/^ {2}1\. To build it from source instead/m);
+  });
+});
+
+describe('CocoaPods-only settings', () => {
+  const collect = ({ podfileProperties = {}, env = {}, podfileContents = null } = {}) =>
+    collectPodfileOnlySettings({ podfileProperties, env, podfileContents });
+
+  it.each([
+    [
+      'ios.useFrameworks',
+      { podfileProperties: { 'ios.useFrameworks': 'static' } },
+      'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+    ],
+    [
+      'a non-empty ios.forceStaticLinking',
+      { podfileProperties: { 'ios.forceStaticLinking': '["ExpoCamera"]' } },
+      'ios.forceStaticLinking = ["ExpoCamera"] (ios/Podfile.properties.json)',
+    ],
+    [
+      'an unparseable ios.forceStaticLinking',
+      { podfileProperties: { 'ios.forceStaticLinking': 'ExpoCamera' } },
+      'ios.forceStaticLinking = ExpoCamera (ios/Podfile.properties.json)',
+    ],
+    [
+      'ios.buildReactNativeFromSource',
+      { podfileProperties: { 'ios.buildReactNativeFromSource': 'true' } },
+      'ios.buildReactNativeFromSource = "true" (ios/Podfile.properties.json)',
+    ],
+    [
+      'USE_FRAMEWORKS',
+      { env: { USE_FRAMEWORKS: 'dynamic' } },
+      'USE_FRAMEWORKS = "dynamic" (environment variable)',
+    ],
+    [
+      'a brownfield target that inherits everything',
+      {
+        podfileContents:
+          "target 'App' do\n  target 'Brownfield' do\n    inherit! :complete\n  end\nend\n",
+      },
+      'brownfield framework target (ios/Podfile, added by expo-brownfield)',
+    ],
+    [
+      'a brownfield symbol-mangling step',
+      {
+        podfileContents:
+          'post_install do |installer|\n  ExpoBrownfield::Mangle.run!(installer)\nend\n',
+      },
+      'brownfield framework target (ios/Podfile, added by expo-brownfield)',
+    ],
+    [
+      'the react-native-google-maps pod',
+      {
+        podfileContents:
+          "# @generated begin react-native-maps - expo prebuild\npod 'react-native-google-maps'\n",
+      },
+      'react-native-google-maps pod (ios/Podfile, added for react-native-maps)',
+    ],
+  ])('lists %s', (_, input, line) => {
+    expect(collect(input)).toEqual([line]);
+  });
+
+  it('lists each setting the app has set', () => {
+    expect(
+      collect({
+        podfileProperties: {
+          'ios.useFrameworks': 'static',
+          'ios.buildReactNativeFromSource': 'true',
+        },
+        env: { USE_FRAMEWORKS: 'static' },
+        podfileContents: 'inherit! :complete\n# @generated begin react-native-maps\n',
+      })
+    ).toHaveLength(5);
+  });
+
+  it.each([
+    ['nothing is set', {}],
+    ['ios.useFrameworks is empty', { podfileProperties: { 'ios.useFrameworks': '' } }],
+    ['ios.forceStaticLinking is "[]"', { podfileProperties: { 'ios.forceStaticLinking': '[]' } }],
+    [
+      'ios.buildReactNativeFromSource is "false"',
+      { podfileProperties: { 'ios.buildReactNativeFromSource': 'false' } },
+    ],
+    ['USE_FRAMEWORKS is empty', { env: { USE_FRAMEWORKS: '' } }],
+    [
+      'the Podfile sets none of them',
+      { podfileContents: "target 'App' do\n  use_expo_modules!\nend\n" },
+    ],
+  ])('lists nothing when %s', (_, input) => {
+    expect(collect(input)).toEqual([]);
+  });
+
+  it('renders one setting', () => {
+    expect(
+      renderPodfileOnlySettingsWarning([
+        'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+      ])
+    ).toBe(
+      [
+        'warning: This app sets 1 CocoaPods-only setting. It has no effect when the app builds with Swift Package Manager:',
+        '      ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+        '  Only the CocoaPods Podfile reads it. Remove it, or keep this app on CocoaPods if you need it.',
+      ].join('\n')
+    );
+  });
+
+  it('renders several settings', () => {
+    expect(
+      renderPodfileOnlySettingsWarning([
+        'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+        'USE_FRAMEWORKS = "static" (environment variable)',
+      ])
+    ).toBe(
+      [
+        'warning: This app sets 2 CocoaPods-only settings. They have no effect when the app builds with Swift Package Manager:',
+        '      ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+        '      USE_FRAMEWORKS = "static" (environment variable)',
+        '  Only the CocoaPods Podfile reads them. Remove them, or keep this app on CocoaPods if you need them.',
+      ].join('\n')
+    );
+  });
+
+  it('renders nothing for no settings', () => {
+    expect(renderPodfileOnlySettingsWarning([])).toBe('');
   });
 });

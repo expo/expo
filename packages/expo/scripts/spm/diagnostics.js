@@ -930,6 +930,64 @@ function renderExtraPodsWarning(pods) {
   ].join('\n');
 }
 
+/** expo-build-properties always writes this key, as `"[]"` when nothing is listed. */
+function isForceStaticLinkingSet(value) {
+  if (typeof value !== 'string' || value.length === 0) return false;
+  try {
+    const parsed = JSON.parse(value);
+    return !Array.isArray(parsed) || parsed.length > 0;
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * Settings the app has set that only the CocoaPods Podfile reads, one display line each.
+ *
+ * @param podfileContents the app's Podfile text, or null when there is none.
+ */
+function collectPodfileOnlySettings({ podfileProperties, env, podfileContents }) {
+  const settings = [];
+  const fromProperties = '(ios/Podfile.properties.json)';
+  const useFrameworks = podfileProperties['ios.useFrameworks'];
+  if (typeof useFrameworks === 'string' && useFrameworks.length > 0) {
+    settings.push(`ios.useFrameworks = ${JSON.stringify(useFrameworks)} ${fromProperties}`);
+  }
+  const forceStaticLinking = podfileProperties['ios.forceStaticLinking'];
+  if (isForceStaticLinkingSet(forceStaticLinking)) {
+    settings.push(`ios.forceStaticLinking = ${forceStaticLinking} ${fromProperties}`);
+  }
+  if (podfileProperties['ios.buildReactNativeFromSource'] === 'true') {
+    settings.push(`ios.buildReactNativeFromSource = "true" ${fromProperties}`);
+  }
+  if (env.USE_FRAMEWORKS) {
+    settings.push(`USE_FRAMEWORKS = ${JSON.stringify(env.USE_FRAMEWORKS)} (environment variable)`);
+  }
+  if (podfileContents != null) {
+    if (
+      podfileContents.includes('inherit! :complete') ||
+      podfileContents.includes('ExpoBrownfield::Mangle.run!')
+    ) {
+      settings.push('brownfield framework target (ios/Podfile, added by expo-brownfield)');
+    }
+    if (podfileContents.includes('# @generated begin react-native-maps')) {
+      settings.push('react-native-google-maps pod (ios/Podfile, added for react-native-maps)');
+    }
+  }
+  return settings;
+}
+
+function renderPodfileOnlySettingsWarning(settings) {
+  if (!settings.length) return '';
+  const one = settings.length === 1;
+  const pronoun = one ? 'it' : 'them';
+  return [
+    `warning: This app sets ${settings.length} CocoaPods-only ${one ? 'setting' : 'settings'}. ${one ? 'It has' : 'They have'} no effect when the app builds with Swift Package Manager:`,
+    ...settings.map((setting) => `      ${setting}`),
+    `  Only the CocoaPods Podfile reads ${pronoun}. Remove ${pronoun}, or keep this app on CocoaPods if you need ${pronoun}.`,
+  ].join('\n');
+}
+
 /**
  * Modules a buildFromSource pattern matched that are linked precompiled, because Swift
  * Package Manager cannot build them from source.
@@ -1004,6 +1062,8 @@ module.exports = {
   renderRootConflictWarning,
   renderPartlyProvidedPackageWarning,
   renderExtraPodsWarning,
+  collectPodfileOnlySettings,
+  renderPodfileOnlySettingsWarning,
   renderBuildFromSourceFallbackWarning,
   reportUnsupported,
   USE_PRECOMPILED_MODULES_PROPERTY,
