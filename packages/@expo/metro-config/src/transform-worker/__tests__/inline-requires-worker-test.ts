@@ -1,6 +1,7 @@
 import type { JsTransformerConfig, JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import * as fs from 'fs';
 import { vol } from 'memfs';
+import { constants, runInNewContext } from 'node:vm';
 import type { NativePipeline } from 'noxcturnal';
 
 jest.mock('fs');
@@ -72,6 +73,42 @@ async function pair(
     nativeTransform.mockRestore();
   }
 }
+type Result = Awaited<ReturnType<typeof worker.transform>>;
+function execute(result: Result, globalRequire = true) {
+  let value = 7;
+  const loads: string[] = [];
+  const target = {
+    fn(this: unknown) {
+      return this == null ? 7 : -1;
+    },
+    get value() {
+      return value;
+    },
+  };
+  const module = { exports: {} as { read(): unknown } };
+  const names = result.dependencies.map((dependency) => dependency.name);
+  const load = (name: string) => {
+    if (name.startsWith('@babel/runtime/'))
+      return jest.requireActual(
+        require.resolve(name, { paths: [require.resolve('babel-preset-expo')] })
+      );
+    loads.push(name);
+    return target;
+  };
+  const context = {
+    module,
+    exports: module.exports,
+    ...(globalRequire ? { require: load } : {}),
+    __d: (factory: (...args: unknown[]) => void) =>
+      factory(context, load, load, load, module, module.exports, names),
+  };
+  runInNewContext(result.output[0]!.data.code, context);
+  const before = [...loads];
+  const first = module.exports.read();
+  value = 9;
+  const second = module.exports.read();
+  return { before, first, second, loads };
+}
 it.each([
   ["var r = require('a');\nexports.read = function(){return r.value;};", 1],
   ["import {value} from 'a'; const x = value; export function read(){return x;}", 1],
@@ -114,6 +151,144 @@ it.each([
     }
   }
 );
+
+it('emits native unwrapped ESM imports without Metro wrapper names', async () => {
+  for (const inlineRequires of [false]) {
+    for (const liveBindings of [true, false]) {
+      for (const source of [
+        "import {value} from 'a'; exports.read = function(){return value;};",
+        "import item from 'a'; exports.read = function(){return item.value;};",
+        "import * as item from 'a'; exports.read = function(){return item.value;};",
+        "import {value} from 'a'; exports.read = function(){var require=1;return value+require+value;};",
+      ]) {
+        const results = await pair(
+          source,
+          { inlineRequires, customTransformOptions: { liveBindings: String(liveBindings) } },
+          { unstable_disableModuleWrapping: true }
+        );
+        expect(execute(results.native).first).toBe(source.includes('var require') ? 15 : 7);
+        expect(results.native.output[0]!.data.code).not.toMatch(/_dependencyMap|_require\(/);
+        expect(results.native.dependencies.map((dep) => [dep.name, dep.data.isESMImport])).toEqual([
+          ['a', true],
+        ]);
+      }
+    }
+  }
+});
+
+it('keeps generated interop helpers distinct from authored helper names', async () => {
+  for (const [binding, importStatement] of [
+    ['_interopDefault', "import item from 'a';"],
+    ['_interopNamespace', "import * as item from 'a';"],
+  ]) {
+    const results = await pair(
+      `${importStatement} function ${binding}(){return 1;} export function read(){return item.value + ${binding}();}`,
+      { inlineRequires: false }
+    );
+    expect(execute(results.native).first).toBe(8);
+  }
+});
+
+it.each([
+  "exports.read=()=>require.resolveWeak('a');",
+  "exports.read=()=>require.unstable_resolveWorker('a');",
+  "exports.read=()=>require.unstable_importMaybeSync('a');",
+  "exports.read=()=>import('a');",
+  "exports.read=()=>new Worker(new URL('a','https://example.test'));",
+])('keeps unwrapped dependency expressions free of wrapper parameters: %s', async (source) => {
+  const { native } = await pair(
+    source,
+    { inlineRequires: false },
+    { unstable_disableModuleWrapping: true }
+  );
+  expect(native.output[0]!.data.code).not.toMatch(/_dependencyMap|_require\(/);
+});
+
+it.each(['(fn)()', '((fn))()', '(fn)`hello`', 'fn?.()'])(
+  'preserves unbound imported calls in dependency source: %s',
+  async (expression) => {
+    const source = `import {fn} from 'a'; export function read(){return ${expression};}`;
+    for (const inlineRequires of [false]) {
+      const results = await pair(source, { inlineRequires }, {}, 'node_modules/example/index.js');
+      expect(execute(results.native).first).toBe(7);
+      if (!expression.includes('`') && !expression.includes('?.')) {
+        expect(execute(results.native)).toEqual(execute(results.babel));
+      }
+    }
+  }
+);
+
+it('keeps authored CommonJS export detection stable across inlining and pseudo-global normalization', async () => {
+  for (const [source, expected] of [
+    ["import {value} from 'a'; export function read(){return value;}", false],
+    ["exports.read=()=>require('a').value;", true],
+    ['const exports={};exports.read=()=>1;', false],
+    ['const module={exports:{}};module.exports.read=()=>1;', false],
+  ] as const)
+    for (const inlineRequires of [false])
+      for (const minify of [false, true]) {
+        const { native } = await pair(source, { inlineRequires, minify });
+        expect(native.output[0]!.data.hasCjsExports).toBe(expected);
+      }
+});
+
+it('retains unused authored import side effects without an explicit fold policy', async () => {
+  for (const dev of [false, true])
+    for (const inlineRequires of [false]) {
+      const { native } = await pair("import unused from 'a'; exports.read=()=>42;", {
+        dev,
+        inlineRequires,
+      });
+      expect(execute(native).before).toEqual(['a']);
+      expect(execute(native).first).toBe(42);
+    }
+});
+
+it('supports quoted module import and export names through the complete worker', async () => {
+  for (const source of [
+    "import {'a-b' as value} from 'a'; exports.read=()=>value;",
+    "const value=7;export {value as 'a-b'};exports.read=()=>exports['a-b'];",
+    "const value=7;export {value as '__proto__'};exports.read=()=>exports['__proto__'];",
+  ])
+    for (const inlineRequires of [false])
+      for (const liveBindings of [false, true]) {
+        const native = await worker.transform(
+          { ...config, ...{ unstable_noxcturnalTransformWorker: true } },
+          '/root',
+          'local/file.js',
+          Buffer.from(source),
+          {
+            dev: true,
+            inlinePlatform: false,
+            inlineRequires,
+            experimentalImportSupport: true,
+            minify: false,
+            platform: 'android',
+            type: 'module',
+            unstable_transformProfile: 'hermes-stable',
+            customTransformOptions: { liveBindings: String(liveBindings) },
+          }
+        );
+        const module = { exports: {} as { read(): unknown } };
+        const load = () => ({ 'a-b': 7 });
+        const context = {
+          module,
+          exports: module.exports,
+          __d: (factory: (...args: unknown[]) => void) =>
+            factory(
+              context,
+              load,
+              load,
+              load,
+              module,
+              module.exports,
+              native.dependencies.map((dep) => dep.name)
+            ),
+        };
+        runInNewContext(native.output[0]!.data.code, context);
+        expect(module.exports.read()).toBe(7);
+      }
+});
 
 it('avoids scoped source diagnostics when loader names are absent', async () => {
   const { native, pipeline } = await pair(
@@ -170,3 +345,72 @@ it('avoids scoped source diagnostics when loader names are absent', async () => 
     ).toBe(2);
   }
 });
+
+it.each(['node', 'react-server'])(
+  'preserves unresolved server dependency calls in %s without Babel',
+  async (environment) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      for (const dev of [false, true]) {
+        for (const minify of [false, true]) {
+          for (const expression of [
+            'import(request)',
+            'require(request)',
+            '__prefetchImport(request)',
+            'require.unstable_importMaybeSync(request)',
+          ]) {
+            warn.mockClear();
+            const { babel, native } = await pair(
+              `module.exports = function(request) { return ${expression}; };`,
+              { dev, minify, inlineRequires: false, customTransformOptions: { environment } }
+            );
+            expect(native.dependencies).toEqual([]);
+            expect(babel.dependencies).toEqual([]);
+            expect(warn).toHaveBeenCalledWith(
+              expect.stringContaining('the module name is not statically known')
+            );
+            for (const result of [babel, native]) {
+              const module = { exports: undefined as unknown as (name: string) => any };
+              const load = Object.assign((name: string) => jest.requireActual(name), {
+                unstable_importMaybeSync: (name: string) => jest.requireActual(name),
+              });
+              const context = {
+                __prefetchImport: load,
+                __d: (factory: (...args: unknown[]) => void) =>
+                  factory(context, load, load, load, module, module.exports, []),
+              };
+              runInNewContext(result.output[0]!.data.code, context, {
+                importModuleDynamically: constants.USE_MAIN_CONTEXT_DEFAULT_LOADER,
+              });
+              const loaded = await module.exports('node:path');
+              expect(loaded.join('/a', 'b')).toBe('/a/b');
+            }
+            warn.mockClear();
+            const clientConfig = { ...config, unstable_noxcturnalTransformWorker: true };
+            await expect(
+              worker.transform(
+                clientConfig,
+                '/root',
+                'local/client.js',
+                Buffer.from(`module.exports = function(request) { return ${expression}; };`),
+                {
+                  dev,
+                  minify,
+                  type: 'module',
+                  inlinePlatform: false,
+                  inlineRequires: false,
+                  unstable_transformProfile: 'hermes-stable',
+                  platform: 'web',
+                  experimentalImportSupport: true,
+                }
+              )
+            ).rejects.toThrow();
+            expect(warn).not.toHaveBeenCalled();
+          }
+        }
+      }
+    } finally {
+      warn.mockRestore();
+    }
+  }
+);
