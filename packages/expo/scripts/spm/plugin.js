@@ -62,10 +62,12 @@ const {
 } = require('./classify');
 const { configureSpmUpdateCommand, spmUpdateCommand } = require('./commands');
 const {
+  appSwiftPackageCollisionError,
   classifyUnsupported,
   collectDuplicatePods,
   collectPodfileOnlySettings,
   collectRootConflicts,
+  invalidAppSwiftPackagesError,
   isPluginError,
   pluginError,
   realPathOrSelf,
@@ -81,6 +83,7 @@ const {
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
   unmappedPodDependencies,
+  APP_SWIFT_PACKAGES_PROPERTY,
   USE_PRECOMPILED_MODULES_PROPERTY,
 } = require('./diagnostics');
 const {
@@ -114,10 +117,13 @@ const {
   emitExpoModulesJSIHeadersPackage,
   emitPureSwiftSourcePackage,
   emitSourceManifestPackage,
+  swiftPMIdentity,
+  JSI_HEADERS,
 } = require('./manifests');
 const { readPrebuiltMetadata } = require('./metadata');
 const { linkPatchedPackages } = require('./patched-packages');
 const { readPodspecFacts } = require('./podspec');
+const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
 
 const CORE_POD = 'ExpoModulesCore';
@@ -1433,6 +1439,7 @@ function summarizeRecords(
 
   return {
     packageDependencies: emitted.map((r) => r.emission.packageDep),
+    localPackages: emitted.flatMap((r) => r.emission.localPackages),
     ...gateProducts(emitted, autolinkConditions, autolinkGate),
     pending,
     uncheckedConditions: unchecked.refusals,
@@ -1623,6 +1630,159 @@ function readAppPodfile(iosDir) {
   }
 }
 
+// The SemVer 2.0.0 regular expression from https://semver.org.
+const EXACT_SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+// React Native writes Swift package URLs and product names into Package.swift without escaping them.
+const UNESCAPED_SWIFT_STRING = /^[^"\\\x00-\x1F\x7F-\x9F]+$/;
+// Git's scp-like syntax, [user@]host:path: no `/` before the first `:`, and no `//` after it.
+const SCP_STYLE_GIT_URL = /^[^/:]+:(?!\/\/).+$/;
+const SWIFT_PACKAGE_KEYS = new Set(['url', 'version', 'products']);
+const UNSAFE_CHARACTERS = 'a double quote, a backslash or a control character';
+const EXACT_VERSION_REASON = 'React Native pins each Swift package to one exact version';
+
+/** Why one `apple.swiftPackages` entry is unusable, or null when it is usable. */
+function swiftPackageProblem(entry) {
+  if (entry == null || typeof entry !== 'object' || Array.isArray(entry)) return 'is not an object';
+  const unknownKey = Object.keys(entry).find((key) => !SWIFT_PACKAGE_KEYS.has(key));
+  if (unknownKey != null) return `has the unknown key "${unknownKey}"`;
+  if (typeof entry.url !== 'string' || entry.url.length === 0) return 'has no `url`';
+  if (!UNESCAPED_SWIFT_STRING.test(entry.url)) {
+    return `has a \`url\` that contains ${UNSAFE_CHARACTERS}`;
+  }
+  if (/\s/.test(entry.url)) {
+    return `has the url ${JSON.stringify(entry.url)}, which contains whitespace`;
+  }
+  if (!SCP_STYLE_GIT_URL.test(entry.url) && !URL.canParse(entry.url)) {
+    return `has the url ${JSON.stringify(entry.url)}, which is neither a URL such as "https://github.com/owner/repo.git" nor a Git SSH address such as "git@github.com:owner/repo.git"`;
+  }
+  if (swiftPMIdentity(entry.url) === '') {
+    return `has the url ${JSON.stringify(entry.url)}, which ends without a package name`;
+  }
+  if (typeof entry.version !== 'string') {
+    return `has no \`version\` string. ${EXACT_VERSION_REASON}`;
+  }
+  if (!EXACT_SEMVER.test(entry.version)) {
+    return `has the version ${JSON.stringify(entry.version)}, which is not an exact version. ${EXACT_VERSION_REASON}`;
+  }
+  if (!Array.isArray(entry.products) || entry.products.length === 0) return 'lists no `products`';
+  const isProductName = (product) =>
+    typeof product === 'string' && UNESCAPED_SWIFT_STRING.test(product);
+  if (!entry.products.every(isProductName)) {
+    return `lists a product that is not a string, is empty, or contains ${UNSAFE_CHARACTERS}`;
+  }
+  return null;
+}
+
+/**
+ * The Swift packages the app declares in Podfile.properties.json, each with the identity Swift
+ * Package Manager resolves its URL to. They are checked as strictly as expo-build-properties checks
+ * `ios.swiftPackages`, because the file can also be edited by hand.
+ */
+function readAppSwiftPackages(podfileProperties, propertiesPath) {
+  const value = podfileProperties[APP_SWIFT_PACKAGES_PROPERTY];
+  if (value === undefined) return [];
+  if (typeof value !== 'string') {
+    throw invalidAppSwiftPackagesError(propertiesPath, 'it is not a string of JSON');
+  }
+  let entries;
+  try {
+    entries = JSON.parse(value);
+  } catch (error) {
+    throw invalidAppSwiftPackagesError(propertiesPath, `it is not valid JSON (${error.message})`, {
+      cause: error,
+    });
+  }
+  if (!Array.isArray(entries)) {
+    throw invalidAppSwiftPackagesError(propertiesPath, 'it is not a list');
+  }
+  entries.forEach((entry, index) => {
+    const problem = swiftPackageProblem(entry);
+    if (problem != null) {
+      throw invalidAppSwiftPackagesError(propertiesPath, `entry ${index + 1} ${problem}`);
+    }
+  });
+  return entries.map(({ url, version, products }) => ({
+    url,
+    version,
+    products,
+    identity: swiftPMIdentity(url),
+  }));
+}
+
+/**
+ * The packages React Native declares from folders in `outputDir`, by the name of each folder or
+ * symbolic link: under `packages`, the package it generated for each of the app's own modules and
+ * for npm libraries without a Package.swift, and under `libs`, a symbolic link to the package of
+ * each library that ships one. React Native's `main` in scripts/spm/generate-spm-autolinking.js
+ * writes and prunes both folders before it calls `invokePlugins`.
+ */
+function reactNativeOutputPackages(outputDir) {
+  return ['packages', 'libs'].flatMap((folder) => {
+    const dir = path.join(outputDir, folder);
+    if (!fs.existsSync(dir)) return [];
+    return fs
+      .readdirSync(dir)
+      .map((name) => ({ name, path: path.join(dir, name) }))
+      .filter((entry) => {
+        const stats = fs.lstatSync(entry.path);
+        return stats.isDirectory() || stats.isSymbolicLink();
+      });
+  });
+}
+
+/**
+ * The package and product dependencies that link the app's Swift packages. React Native keeps the
+ * first package of each name and drops the rest without a word, and Swift Package Manager resolves
+ * one identity to one package, so a package whose identity is already taken fails the sync here.
+ * Each package in the graph takes its name and the SwiftPM identity of its URL or path.
+ *
+ * @param reactNativePackages `{ name, path }` for each package React Native's sync declares
+ *   besides those `react` describes, with `xcframeworks` set on its xcframework package.
+ * @param expoPackages `{ name, path }` for each package this sync emits or reaches by path, `name`
+ *   null when the package is declared without one.
+ */
+function appSwiftPackageDependencies(appPackages, { react, reactNativePackages, expoPackages }) {
+  const owners = new Map();
+  const key = (name) => name.toLowerCase().normalize('NFC');
+  const claim = (name, owner) => {
+    if (!owners.has(key(name))) owners.set(key(name), owner);
+  };
+  const claimPackage = ({ name, url, path: location, xcframeworks }, kind) => {
+    const owner = { kind, name, location: url ?? location, xcframeworks };
+    if (owner.location != null) {
+      claim(swiftPMIdentity(owner.location), { ...owner, by: 'identity' });
+    }
+    if (name != null) claim(name, { ...owner, by: 'name' });
+  };
+  if (react != null) {
+    const { name, url, path: location } = react.packageRef;
+    const xcframeworks = location != null;
+    claimPackage({ name, url, xcframeworks }, 'react-native-package');
+    if (xcframeworks) claimPackage({ name, path: location, xcframeworks }, 'react-native-declared');
+    for (const product of react.products) {
+      claimPackage({ name: product.package }, 'react-native-declared');
+    }
+  }
+  for (const pkg of reactNativePackages) claimPackage(pkg, 'react-native-declared');
+  for (const pkg of expoPackages) claimPackage(pkg, 'expo');
+  for (const pkg of appPackages) {
+    const owner = owners.get(key(pkg.identity));
+    if (owner != null) throw appSwiftPackageCollisionError(pkg, owner);
+    owners.set(key(pkg.identity), { kind: 'app', by: 'identity', location: pkg.url });
+  }
+  return {
+    packageDependencies: appPackages.map(({ identity, url, version }) => ({
+      name: identity,
+      url,
+      version,
+    })),
+    productDependencies: appPackages.flatMap(({ identity, products }) =>
+      products.map((product) => ({ name: product, package: identity }))
+    ),
+  };
+}
+
 module.exports = function expoSpmPlugin(context) {
   const { autolinking, react, outputDir } = context;
   // `context.appRoot` is the Xcode project dir (`<app>/ios`); the autolinking
@@ -1637,6 +1797,7 @@ module.exports = function expoSpmPlugin(context) {
   // Read once so gating and registry agree.
   const appTarget = resolveAppTarget(context.appRoot);
   const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
+  const appSwiftPackages = readAppSwiftPackages(podfileProperties, appTarget.podfilePropertiesPath);
   const matchListedEntries = buildFromSourceMatcher(
     buildFromSource,
     addedBuildFromSource(buildFromSource, context.appRoot)
@@ -1875,6 +2036,21 @@ module.exports = function expoSpmPlugin(context) {
     })),
     outDir
   );
+  const appDependencies =
+    appSwiftPackages.length === 0
+      ? { packageDependencies: [], productDependencies: [] }
+      : appSwiftPackageDependencies(appSwiftPackages, {
+          react,
+          reactNativePackages: [
+            ...reactNativeSyncPackages({ outputDir, appRoot: context.appRoot, react }),
+            ...reactNativeOutputPackages(outputDir),
+          ],
+          expoPackages: [
+            ...summary.packageDependencies,
+            ...summary.localPackages,
+            ...(jsiHeadersPkgPath != null ? [{ name: JSI_HEADERS, path: jsiHeadersPkgPath }] : []),
+          ],
+        });
 
   // ExpoModulesProvider.swift — the module registry. Written to a stable path and
   // returned in `generatedSources`; the APP target must compile it (add it to the app's
@@ -1936,8 +2112,16 @@ module.exports = function expoSpmPlugin(context) {
   }
 
   return {
-    packageDependencies: [...summary.packageDependencies, ...patched.packageDependencies],
-    productDependencies: [...summary.productDependencies, ...patched.productDependencies],
+    packageDependencies: [
+      ...summary.packageDependencies,
+      ...patched.packageDependencies,
+      ...appDependencies.packageDependencies,
+    ],
+    productDependencies: [
+      ...summary.productDependencies,
+      ...patched.productDependencies,
+      ...appDependencies.productDependencies,
+    ],
     generatedSources,
     flavoredFrameworks,
     watchPaths: watchPaths(identities, appTarget),

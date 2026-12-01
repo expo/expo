@@ -1293,6 +1293,12 @@ describe('extra CocoaPods dependencies', () => {
     expect(report).toContain('keep this app on CocoaPods');
   });
 
+  it('points at ios.swiftPackages in expo-build-properties as the Swift Package Manager route', () => {
+    expect(report).toContain('`ios.swiftPackages`');
+    expect(report).toContain('expo-build-properties');
+    expect(report).not.toContain('to your Xcode project');
+  });
+
   it('renders nothing when the app declares none', () => {
     expect(renderExtraPodsWarning([])).toBe('');
   });

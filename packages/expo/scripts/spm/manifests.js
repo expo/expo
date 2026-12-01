@@ -618,6 +618,27 @@ function spmPackageIdentity(pkg) {
 }
 
 /**
+ * The identity Swift Package Manager compares packages by, for a package URL or path, as
+ * `swift package dump-package` reports it: the last `/`-separated component once one trailing
+ * slash is dropped, without a lowercase `.git` suffix, in lowercase. The path of a `file://` URL
+ * or an absolute path is normalized first, as SwiftPM does for a local package: `.` and `..`
+ * segments are resolved and repeated and trailing slashes dropped. An scp-style URL without a
+ * slash, such as `git@host:repo.git`, is not split at its colon. The result is in Unicode NFC,
+ * because Swift compares strings by canonical equivalence, so SwiftPM treats two spellings of
+ * "café" as one identity. `spmPackageIdentity` keeps the repository name's case for the product
+ * references it names.
+ */
+function swiftPMIdentity(location) {
+  const localPath = location.startsWith('file://') ? location.slice('file://'.length) : location;
+  const normalized = localPath.startsWith('/') ? path.posix.resolve(localPath) : location;
+  const trimmed = normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
+  const lastComponent = trimmed.slice(trimmed.lastIndexOf('/') + 1);
+  return (lastComponent.endsWith('.git') ? lastComponent.slice(0, -'.git'.length) : lastComponent)
+    .toLowerCase()
+    .normalize('NFC');
+}
+
+/**
  * `.package(url:)` for a package a checked-in manifest declares or one from
  * `documentedPackage`. Only a dumped package has a range, and only a documented one
  * has `from`, which `dump-package` widens into a range. `.package(name:path:)` for an
@@ -870,7 +891,8 @@ function withoutSatisfiedProducts(manifest, satisfiedDependencies) {
  * Render `manifest` against Expo's binary-free framework interface tree, with RN's
  * invariant React products injected and its floor raised to the minimum, and write it
  * to `<outDir>/expo-source/<name>` beside a `root` symlink to the real module source,
- * so target `path:`s resolve to real files. Returns what React Native links from it.
+ * so target `path:`s resolve to real files. Returns what React Native links from it, and in
+ * `localPackages` the Expo package it depends on by path, as `{ name, path }`.
  */
 function emitPackage(
   manifest,
@@ -886,7 +908,11 @@ function emitPackage(
     satisfiedDependencies = new Set(),
   }
 ) {
-  const { targetDeps, pkgDeps } = sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath);
+  const { targetDeps, pkgDeps, localPackages } = sourceDependencies(
+    react,
+    codegenPkgPath,
+    jsiHeadersPkgPath
+  );
   const { manifest: linked, partlyProvidedPackages } = withoutSatisfiedProducts(
     manifest,
     satisfiedDependencies
@@ -914,6 +940,7 @@ function emitPackage(
       spmProductNames: manifest.spmProductNames,
       partlyProvidedPackages,
       iosDeploymentTarget,
+      localPackages,
     },
   };
 }
@@ -932,13 +959,15 @@ const JSI_LINK = 'ExpoModulesJSILink';
 function sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath) {
   const targetDeps = react != null ? reactProductDependencies(react) : [];
   const pkgDeps = react != null ? reactPackageDeclarations(react, codegenPkgPath) : [];
+  const localPackages = [];
   if (jsiHeadersPkgPath != null) {
     targetDeps.push(`.product(name: "${JSI_HEADERS}", package: "${JSI_HEADERS}")`);
     pkgDeps.push(
       `.package(name: "${JSI_HEADERS}", path: "${escapeSwiftString(jsiHeadersPkgPath)}")`
     );
+    localPackages.push({ name: JSI_HEADERS, path: jsiHeadersPkgPath });
   }
-  return { targetDeps, pkgDeps };
+  return { targetDeps, pkgDeps, localPackages };
 }
 
 /**
@@ -1053,10 +1082,12 @@ module.exports = {
   renderSourceManifest,
   pureSwiftManifest,
   spmPackageIdentity,
+  swiftPMIdentity,
   documentedPackage,
   packageDeclaration,
   raiseFloor,
   emitSourceManifestPackage,
   emitPureSwiftSourcePackage,
   emitExpoModulesJSIHeadersPackage,
+  JSI_HEADERS,
 };

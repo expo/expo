@@ -462,7 +462,9 @@ function emitStandInPackage(directDir, name, headersXCFramework, packageRoots, r
 
 /**
  * Wire one module through its own checked-in manifest. Returns the emission shape
- * `manifests.js#emitPackage` returns, so the plugin links it like any manifest package.
+ * `manifests.js#emitPackage` returns, so the plugin links it like any manifest package, plus
+ * `localPackages`: `{ name, path }` for each package the module reaches by path that the plugin
+ * does not hand React Native.
  *
  * @param headersXCFrameworks the headers xcframework of each stand-in to emit, by stand-in
  *   name: every one `headersStandInsOf(manifest)` lists.
@@ -493,7 +495,7 @@ function emitDirectPackage({
   minimumIosDeploymentTarget,
   manifest,
 }) {
-  const directDir = emitDirectNeighbours({
+  const { directDir, localPackages } = emitDirectNeighbours({
     dependent: packageName,
     builtFrom: 'its own Package.swift',
     outDir,
@@ -526,8 +528,19 @@ function emitDirectPackage({
         ]),
       ],
       partlyProvidedPackages: [],
+      localPackages: [...localPackages, ...declaredLocalPackages(manifest)],
     },
   };
+}
+
+/** `{ name, path }` for each package a dumped manifest declares by path, `name` null if unnamed. */
+function declaredLocalPackages(manifest) {
+  return (manifest.dependencies ?? []).flatMap((dependency) =>
+    (dependency.fileSystem ?? []).map((declared) => ({
+      name: declared.nameForTargetDependencyResolutionOnly ?? null,
+      path: declared.path,
+    }))
+  );
 }
 
 /**
@@ -552,7 +565,7 @@ function emitCompanionPackage({
   reactNativeLibsDir,
   minimumIosDeploymentTarget,
 }) {
-  const directDir = emitDirectNeighbours({
+  const { directDir, localPackages } = emitDirectNeighbours({
     dependent: companion.name,
     builtFrom: `a Package.swift generated from ${packageName}'s spm.config.json`,
     outDir,
@@ -582,13 +595,15 @@ function emitCompanionPackage({
       productDeps: [{ name: companion.name, package: companion.name }],
       spmProductNames: [],
       partlyProvidedPackages: [],
+      localPackages,
     },
   };
 }
 
 /**
  * Writes `<outDir>/direct` with the stand-ins in `headersXCFrameworks` and the `placeholders`,
- * once every package they need is known to exist. Returns that directory.
+ * once every package they need is known to exist. Returns that directory, and `localPackages`:
+ * the packages written there, with each package and React Native library link they depend on.
  *
  * @param dependent the package that depends on them, as errors name it.
  * @param builtFrom the Package.swift `dependent` is built from, as errors describe it.
@@ -634,6 +649,16 @@ function emitDirectNeighbours({
   const directDir = path.join(outDir, 'direct');
   fs.mkdirSync(directDir, { recursive: true });
   const packageRoots = { [JSI_HEADERS]: jsiHeadersPkgPath, [MACROS_PACKAGE]: macrosPackageRoot };
+  const localPackages = [
+    ...standIns.map((name) => ({ name, path: path.join(directDir, name) })),
+    ...[...packages]
+      .filter((name) => packageRoots[name] != null)
+      .map((name) => ({ name, path: packageRoots[name] })),
+    ...Object.entries(libraryLinks).flatMap(([name, libraryLink]) => [
+      { name, path: path.join(directDir, name) },
+      { name: RN_LIBRARY_PLACEHOLDERS[name].productName, path: libraryLink },
+    ]),
+  ];
   const reactDependencies = {
     packages: react != null ? reactPackageDeclarations(react, codegenPkgPath) : [],
     products: react != null ? reactProductDependencies(react) : [],
@@ -644,7 +669,7 @@ function emitDirectNeighbours({
   for (const [name, libraryLink] of Object.entries(libraryLinks)) {
     emitRNLibraryPlaceholder(directDir, name, libraryLink, minimumIosDeploymentTarget);
   }
-  return directDir;
+  return { directDir, localPackages };
 }
 
 /**

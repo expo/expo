@@ -1,4 +1,5 @@
 import { validate, type JSONSchema } from '@expo/schema-utils';
+import path from 'path';
 import semver from 'semver';
 
 /**
@@ -450,6 +451,29 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
   extraPods?: ExtraIosPodDependency[];
 
   /**
+   * Add Swift packages to the app target.
+   *
+   * This applies only when the app builds with Swift Package Manager instead of CocoaPods.
+   * Each package is pinned to its exact `version`, and each product in `products` is linked
+   * into the app.
+   *
+   * Removing this option keeps the packages that an earlier prebuild wrote. To drop every package,
+   * set `[]`.
+   *
+   * @example
+   * ```json
+   * [
+   *   {
+   *     "url": "https://github.com/apple/swift-collections.git",
+   *     "version": "1.1.4",
+   *     "products": ["Collections"]
+   *   }
+   * ]
+   * ```
+   */
+  swiftPackages?: IosSwiftPackageDependency[];
+
+  /**
    * Enable C++ compiler cache for iOS builds.
    *
    * This speeds up compiling C++ code by caching the results of previous compilations.
@@ -585,6 +609,37 @@ export interface ExtraIosPodDependency {
 }
 
 /**
+ * Interface representing a Swift package that the app links when it builds with Swift Package Manager.
+ * @platform ios
+ */
+export interface IosSwiftPackageDependency {
+  /**
+   * URL of the package's Git repository.
+   * @example
+   * ```
+   * https://github.com/apple/swift-collections.git
+   * ```
+   */
+  url: string;
+  /**
+   * Exact version of the package. Version ranges are not supported.
+   * @example
+   * ```
+   * 1.1.4
+   * ```
+   */
+  version: string;
+  /**
+   * Names of the package's products that are linked into the app.
+   * @example
+   * ```
+   * ['Collections', 'DequeModule']
+   * ```
+   */
+  products: string[];
+}
+
+/**
  * Interface representing available configuration for Android Gradle plugin [`PackagingOptions`](https://developer.android.com/reference/tools/gradle-api/7.0/com/android/build/api/dsl/PackagingOptions).
  * @platform android
  */
@@ -671,6 +726,20 @@ export interface PluginConfigTypeAndroidQueriesData {
    */
   mimeType?: string;
 }
+
+// The SemVer 2.0.0 regular expression from https://semver.org.
+const EXACT_SEMVER =
+  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
+
+// React Native writes Swift package URLs and product names into Package.swift without escaping them.
+const UNSAFE_SWIFT_CHARACTER = /["\\\x00-\x1F\x7F-\x9F]/;
+const UNSAFE_CHARACTERS = 'a double quote, a backslash or a control character';
+
+// Git's scp-like syntax, [user@]host:path: no `/` before the first `:`, and no `//` after it.
+const SCP_STYLE_GIT_URL = /^[^/:]+:(?!\/\/).+$/;
+
+const EXACT_VERSION =
+  'React Native pins each Swift package to one exact version. Use an exact version such as "1.2.3".';
 
 const schema: JSONSchema<PluginConfigType> = {
   title: 'expo-build-properties',
@@ -855,6 +924,22 @@ const schema: JSONSchema<PluginConfigType> = {
           },
           nullable: true,
         },
+        // `swiftPackageProblem` checks the url, the version and the product names, with messages
+        // that a schema error cannot give.
+        swiftPackages: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['url', 'products'],
+            properties: {
+              url: { type: 'string' },
+              version: {},
+              products: { type: 'array', items: { type: 'string' } },
+            },
+            additionalProperties: false,
+          },
+          nullable: true,
+        },
         buildReactNativeFromSource: { type: 'boolean', nullable: true },
         reactNativeReleaseLevel: {
           type: 'string',
@@ -925,6 +1010,67 @@ function maybeThrowInvalidVersions(config: PluginConfigType) {
   }
 }
 
+/**
+ * The name Swift Package Manager derives for the package at `location`: the last component of its
+ * normalized path, without `.git`. It must match `swiftPMIdentity` in expo's
+ * scripts/spm/manifests.js, which lowercases this name into the package's identity.
+ */
+function swiftPMPackageName(location: string): string {
+  const localPath = location.startsWith('file://') ? location.slice('file://'.length) : location;
+  const normalized = localPath.startsWith('/') ? path.posix.resolve(localPath) : location;
+  const trimmed = normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
+  const lastComponent = trimmed.slice(trimmed.lastIndexOf('/') + 1);
+  return lastComponent.endsWith('.git') ? lastComponent.slice(0, -'.git'.length) : lastComponent;
+}
+
+/**
+ * Why the Swift package at `field` is unusable, or null when it is usable. The checks and their
+ * order match `swiftPackageProblem` in expo's scripts/spm/plugin.js, which reads the packages back.
+ */
+function swiftPackageProblem(
+  field: string,
+  { url, version, products }: { url: string; version: unknown; products: string[] }
+): string | null {
+  if (UNSAFE_SWIFT_CHARACTER.test(url)) {
+    return `\`${field}.url\` contains ${UNSAFE_CHARACTERS}. React Native writes the URL into Package.swift without escaping it. Use a URL without these characters.`;
+  }
+  const urlIs = `\`${field}.url\` is ${JSON.stringify(url)}`;
+  if (/\s/.test(url)) {
+    return `${urlIs}, which contains whitespace. Swift Package Manager fetches each package from its URL, and a URL cannot contain whitespace. Remove the whitespace, or encode each space as "%20".`;
+  }
+  if (!SCP_STYLE_GIT_URL.test(url) && !URL.canParse(url)) {
+    return `${urlIs}, which is neither a URL nor a Git SSH address. Swift Package Manager fetches each package from its URL. Use a URL such as "https://github.com/owner/repo.git" or a Git SSH address such as "git@github.com:owner/repo.git".`;
+  }
+  if (swiftPMPackageName(url) === '') {
+    return `${urlIs}, which ends without a package name. Swift Package Manager names each package by the last component of its URL. End the URL with the repository name, such as "https://github.com/owner/repo.git".`;
+  }
+  if (typeof version !== 'string') {
+    return `\`${field}.version\` is missing or is not a string. ${EXACT_VERSION}`;
+  }
+  if (!EXACT_SEMVER.test(version)) {
+    return `\`${field}.version\` is ${JSON.stringify(version)}, which is not an exact version. ${EXACT_VERSION}`;
+  }
+  if (products.length === 0) {
+    return `\`${field}.products\` is empty. React Native links only the listed products into the app, so the package would add nothing. List at least one product the package declares, such as "Collections".`;
+  }
+  const unusable = products.findIndex(
+    (product) => product === '' || UNSAFE_SWIFT_CHARACTER.test(product)
+  );
+  if (unusable !== -1) {
+    return `\`${field}.products[${unusable}]\` is empty or contains ${UNSAFE_CHARACTERS}. React Native writes each product name into Package.swift without escaping it. Use the name of a product the package declares, such as "Collections".`;
+  }
+  return null;
+}
+
+function maybeThrowInvalidSwiftPackages(config: PluginConfigType) {
+  config.ios?.swiftPackages?.forEach((swiftPackage, index) => {
+    const problem = swiftPackageProblem(`ios.swiftPackages[${index}]`, swiftPackage);
+    if (problem != null) {
+      throw new Error(problem);
+    }
+  });
+}
+
 /** Handle deprecated enableProguardInReleaseBuilds */
 const fixupDeprecatedEnableProguardInReleaseBuilds = (config: unknown) => {
   if (
@@ -950,6 +1096,7 @@ export function validateConfig(config: unknown): PluginConfigType {
   fixupDeprecatedEnableProguardInReleaseBuilds(config);
   validate(schema, config);
   maybeThrowInvalidVersions(config);
+  maybeThrowInvalidSwiftPackages(config);
 
   if (
     config.android?.enableShrinkResourcesInReleaseBuilds === true &&
