@@ -1,9 +1,11 @@
 import * as babel from '@babel/core';
-import { inlineRequiresPlugin } from '@expo/metro/metro-transform-plugins';
+import { inlineRequiresPlugin, importExportPlugin } from '@expo/metro/metro-transform-plugins';
 import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import { runInNewContext } from 'node:vm';
 import * as nox from 'noxcturnal';
 
+import { importExportLiveBindingsPlugin } from '../../../transform-plugins/importExportLiveBindings';
+import { transformFileFullyWithNoxcturnalSync } from '../../noxcturnal/noxcturnal-transformer';
 import { createInlineRequiresPhases } from '../../noxcturnal/plugins/inline-requires';
 
 const cases = [
@@ -126,6 +128,123 @@ it('matches Metro output across alias and boundary cases', () => {
     );
     if (result.status !== 'complete') throw new Error(result.reason);
     expect({ name, code: canonical(result.code) }).toEqual({ name, code: canonical(expected) });
+  }
+});
+
+it('matches Babel load timing through ESM lowering in development and production', () => {
+  for (const liveBindings of [true, false]) {
+    for (const dev of [true, false]) {
+      for (const [name, source, eagerLoads] of [
+        ['named import', "import { value } from 'a'; export function read() { return value; }", 0],
+        [
+          'default import',
+          "import value from 'a'; export function read() { return value.value; }",
+          1,
+        ],
+        [
+          'namespace import',
+          "import * as ns from 'a'; export function read() { return ns.value; }",
+          1,
+        ],
+        ['named re-export', "export { value } from 'a'; export function read() { return 7; }", 0],
+        [
+          'default re-export',
+          "export { default as value } from 'a'; export function read() { return 7; }",
+          1,
+        ],
+        ['namespace re-export', "export * as ns from 'a'; export function read() { return 7; }", 1],
+        ['export all', "export * from 'a'; export function read() { return 7; }", 1],
+        ['side-effect import', "import 'a'; export function read() { return 7; }", 1],
+        [
+          'CommonJS alias',
+          "var a = require('a'); exports.read = function() { return a.value; };",
+          0,
+        ],
+      ] as const) {
+        const native = transformFileFullyWithNoxcturnalSync({
+          source,
+          filename: '/app/file.js',
+          projectRoot: '/app',
+          isDefaultExpoTransformer: true,
+          options: {
+            dev,
+            inlinePlatform: false,
+            customTransformOptions: { liveBindings: String(liveBindings) },
+            experimentalImportSupport: true,
+            inlineRequires: true,
+            minify: false,
+            platform: 'android',
+            type: 'module',
+            unstable_transformProfile: 'hermes-stable',
+          },
+          config: {
+            allowOptionalDependencies: false,
+            asyncRequireModulePath: 'metro-runtime',
+            globalPrefix: '',
+            unstable_compactOutput: false,
+          },
+        });
+        if (native.status !== 'complete') throw new Error(native.reason);
+        const reference = babel.transformSync(source, {
+          babelrc: false,
+          configFile: false,
+          plugins: [
+            [
+              liveBindings ? importExportLiveBindingsPlugin : importExportPlugin,
+              { importDefault: '_importDefault', importAll: '_importAll' },
+            ],
+            [inlineRequiresPlugin, { inlineableCalls: ['_importDefault', '_importAll'] }],
+          ],
+        })!.code!;
+        const execute = (code: string, dependencies: string[] = []) => {
+          let loads = 0;
+          const module = { exports: {} as { read(): number } };
+          const context = {
+            module,
+            exports: module.exports,
+            _importDefault: () => {
+              loads++;
+              return { value: 7 };
+            },
+            _importAll: () => {
+              loads++;
+              return { value: 7 };
+            },
+            require: () => {
+              loads++;
+              return { value: 7 };
+            },
+            __d: (factory: (...args: unknown[]) => void) =>
+              factory(
+                context,
+                context.require,
+                context.require,
+                context.require,
+                module,
+                module.exports,
+                dependencies
+              ),
+          };
+          runInNewContext(code, context);
+          const before = loads;
+          const value = module.exports.read();
+          return { before, value, after: loads };
+        };
+        const expected = execute(reference);
+        if (liveBindings) expect(expected.before).toBe(eagerLoads);
+        expect(expected.value).toBe(7);
+        const actual = execute(
+          native.result.code,
+          native.dependencies.map((dependency) => dependency.name)
+        );
+        expect({ name, dev, liveBindings, ...actual }).toEqual({
+          name,
+          dev,
+          liveBindings,
+          ...expected,
+        });
+      }
+    }
   }
 });
 
