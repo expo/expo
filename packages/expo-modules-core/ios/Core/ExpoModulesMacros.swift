@@ -403,7 +403,7 @@ public macro ViewProps() =
 public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
   #externalMacro(module: "ExpoModulesMacros", type: "ViewPropsMacro")
 
-/// Member + extension macro applied to a view of Expo Modules v2: an `ExpoNativeView` subclass or a SwiftUI view
+/// Member, member attribute and extension macro applied to a view of Expo Modules v2: an `ExpoNativeView` subclass or a SwiftUI view
 /// struct. It binds the view to its `@ViewProps` type, which is the generic argument, and conforms it to
 /// `AnyNativeUIKitView` or `AnyNativeSwiftUIView`. The module registers the view with `@ExpoModule(views:)`.
 ///
@@ -447,10 +447,25 @@ public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
 ///         ...
 ///       }
 ///     }
+///
+/// A UIKit view can also have `@JS` properties, which JavaScript reads and writes synchronously on the JavaScript
+/// thread, for example `ref.current.position`. The macro isolates such a property to `@JavaScriptActor`, unless it's
+/// `nonisolated`, so the property can't use the state of the view on the main actor. Keep its value in a `Mutex` that
+/// the view updates on the main thread, or in a stored property that only JavaScript uses:
+///
+///     @ExpoView<PlayerProps>
+///     final class PlayerView: ExpoNativeView {
+///       private let positionStore = Mutex(0.0)
+///
+///       @JS var position: Double {
+///         positionStore.withLock { $0 }
+///       }
+///     }
 @attached(
   member,
   names: named(Props), named(_jsName), named(props), named(children), named(appContext), named(init),
   named(_hasJSMembers), named(_decorateView), named(_assertTypesConformance))
+@attached(memberAttribute)
 @attached(extension, conformances: AnyNativeUIKitView, AnyNativeSwiftUIView)
 public macro ExpoView<Props: AnyViewProps>(_ name: String? = nil) =
   #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")
