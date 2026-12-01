@@ -2,6 +2,7 @@ import type { ConfigAPI, PluginObj, PluginPass } from '@babel/core';
 import type { Props as SplashProps } from 'expo-splash-screen/plugin';
 import type { ExpoConfig, ProjectConfig } from 'expo/config';
 
+import { addCacheVary } from '../cache-vary';
 import { getIsReactServer, getPlatform, getPossibleProjectRoot } from '../common';
 
 const debug = require('debug')('expo:babel:inline-manifest');
@@ -209,6 +210,10 @@ export function expoInlineManifestPlugin(
         const manifest = getExpoAppManifest(state.projectRoot);
         if (manifest !== null) {
           parent.replaceWith(t.stringLiteral(manifest));
+          // The manifest comes from `APP_MANIFEST` or from the Expo config. Metro's cache key has
+          // neither. `@expo/cli` sets the fingerprint of the Expo config before it starts Metro.
+          addCacheVary(state, { scheme: 'env', name: 'APP_MANIFEST' });
+          addCacheVary(state, { scheme: 'env', name: '__EXPO_APP_CONFIG_FINGERPRINT' });
         }
       },
     },
