@@ -46,6 +46,7 @@ const DIRECT_MANIFESTS = [
   ['expo-battery', 'ExpoBattery', CORE_ONLY],
   ['expo-blur', 'ExpoBlur', CORE_ONLY],
   ['expo-brightness', 'ExpoBrightness', CORE_ONLY],
+  ['expo-camera', ['ExpoCamera', 'ExpoCameraBarcodeScanning'], CORE_ONLY],
   ['expo-cellular', 'ExpoCellular', CORE_ONLY],
   ['expo-document-picker', 'ExpoDocumentPicker', CORE_ONLY],
   ['expo-font', 'ExpoFont', CORE_ONLY],
@@ -82,7 +83,7 @@ const CHECKED_IN_MANIFESTS = [
 // SwiftPM does rather than a recorded dump of them.
 it.each(DIRECT_MANIFESTS)(
   'links the real %s, installed from npm, directly through its checked-in Package.swift',
-  (packageName, productName, standIns) => {
+  (packageName, productNames, standIns) => {
     const tmp = makeTempDir('spm-real-manifest-');
     const moduleRoot = installLikeNpm(packageName, path.join(tmp, 'app'));
     const iosEntries = fs.readdirSync(path.join(moduleRoot, 'ios'));
@@ -120,7 +121,9 @@ it.each(DIRECT_MANIFESTS)(
       : packageName;
     const link = path.join(outDir, 'direct', packageName);
     expect(ok.packageDep).toEqual({ name: swiftPackageName, path: link });
-    expect(ok.productDeps).toEqual([{ name: productName, package: swiftPackageName }]);
+    expect(ok.productDeps).toEqual(
+      [productNames].flat().map((name) => ({ name, package: swiftPackageName }))
+    );
     expect(fs.realpathSync(link)).toBe(fs.realpathSync(moduleRoot));
   },
   60_000
