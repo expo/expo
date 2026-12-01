@@ -159,7 +159,5 @@ public final class ExpoUIModule: Module {
     ExpoUIView(BackgroundView.self)
     ExpoUIView(MaskView.self)
     ExpoUIView(LinkView.self)
-    ExpoUIView(TabView.self)
-    ExpoUIView(Tab.self)
   }
 }
