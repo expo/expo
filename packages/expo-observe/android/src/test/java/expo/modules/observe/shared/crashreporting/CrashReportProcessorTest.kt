@@ -376,7 +376,7 @@ class CrashReportProcessorTest {
     }
 
   @Test
-  fun `flags a SIGKILL on a device that does not report low-memory kills`() =
+  fun `flags every exit record from a device that does not report low-memory kills`() =
     runTest {
       exitRecords += exitRecord(
         reason = ApplicationExitInfo.REASON_SIGNALED,
@@ -384,14 +384,20 @@ class CrashReportProcessorTest {
         isLowMemoryKillReportSupported = false
       )
       exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_CRASH_NATIVE,
+        status = 11,
+        timestampMillis = 1_700_000_001_000,
+        isLowMemoryKillReportSupported = false
+      )
+      exitRecords += exitRecord(
         reason = ApplicationExitInfo.REASON_SIGNALED,
         status = 9,
-        timestampMillis = 1_700_000_001_000
+        timestampMillis = 1_700_000_002_000
       )
 
       processor().process()
 
-      assertEquals(listOf(true, false), storeCalls.map { it.logDetails.noLowMemoryKillSupport })
+      assertEquals(listOf(true, true, false), storeCalls.map { it.logDetails.noLowMemoryKillSupport })
     }
 
   @Test

@@ -102,14 +102,14 @@ internal class CrashReportProcessor(
     // never describe the same death. `consumedRecordKeys` only suppresses a
     // record already covered by a richer JVM file above.
     for (record in newRecords) {
-      if (record.key in consumedRecordKeys || !record.isReported) {
+      if (record.key in consumedRecordKeys || !record.isCrashOrSystemKill) {
         continue
       }
       storeReport(
         null,
         record.pid,
         record.toCrashReport(ingestedAt, resolvedAppVersion),
-        CrashLogDetails(noLowMemoryKillSupport = record.mayBeUnreportedLowMemoryKill)
+        CrashLogDetails(noLowMemoryKillSupport = !record.isLowMemoryKillReportSupported)
       )
     }
   }
