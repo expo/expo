@@ -123,6 +123,7 @@ function classifyUnsupported({ pending, coreAvailable }) {
       refusals,
       buildFromSourceEntry,
       buildFromSourceSetting,
+      buildFromSourceAddedBecause,
       precompiledIncomplete,
       ...subject
     }) => {
@@ -134,7 +135,14 @@ function classifyUnsupported({ pending, coreAvailable }) {
       const reason = precompiledIncomplete
         ? 'build-from-source-fallback-incomplete'
         : 'build-from-source-unsupported';
-      return { ...subject, reason, buildFromSourceEntry, buildFromSourceSetting, cause };
+      return {
+        ...subject,
+        reason,
+        buildFromSourceEntry,
+        buildFromSourceSetting,
+        buildFromSourceAddedBecause,
+        cause,
+      };
     }
   );
 }
@@ -324,13 +332,23 @@ function renderBuildFromSourceUnsupported({
   packageName,
   moduleRoot,
   buildFromSourceEntry,
+  buildFromSourceAddedBecause,
   cause,
 }) {
+  const blocker =
+    SOURCE_BUILD_BLOCKERS[cause.reason]?.(cause) ??
+    `The plugin found no way to build it from source with Swift Package Manager (reason: ${cause.reason}).`;
+  if (buildFromSourceAddedBecause != null) {
+    return renderBlock(
+      `error: Expo module "${packageName}" (pod ${podName}) must be built from source because ${buildFromSourceAddedBecause}, but Swift Package Manager cannot build it from source.`,
+      [blocker],
+      moduleRoot
+    );
+  }
   return renderBlock(
     `error: Expo module "${packageName}" (pod ${podName}) is listed in buildFromSource, but Swift Package Manager cannot build it from source.`,
     [
-      SOURCE_BUILD_BLOCKERS[cause.reason]?.(cause) ??
-        `The plugin found no way to build it from source with Swift Package Manager (reason: ${cause.reason}).`,
+      blocker,
       `Remove "${buildFromSourceEntry}" from ${BUILD_FROM_SOURCE_OPTION}, or narrow it so it no longer matches ${podName} or ${packageName}. The module's precompiled XCFramework is then used. ${rerunSpmUpdate()}`,
     ],
     moduleRoot

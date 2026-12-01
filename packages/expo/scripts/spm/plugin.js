@@ -417,8 +417,12 @@ function buildPhaseJsiRoot(appRoot) {
  * that must match the whole pod name or npm package name. An exact entry wins over a pattern.
  * An exact entry for ExpoModulesCore fails the sync, because every source package compiles
  * against the precompiled one; a pattern matching it leaves it precompiled.
+ *
+ * @param added exact entries the plugin adds, by entry, to why it added them. A match on one
+ *   carries that reason as `addedBecause`.
  */
-function buildFromSourceMatcher(patterns) {
+function buildFromSourceMatcher(userPatterns, added = new Map()) {
+  const patterns = [...userPatterns, ...added.keys()];
   const entries = patterns.map((pattern) => {
     try {
       return { pattern, expression: new RegExp(`^${pattern}$`) };
@@ -435,7 +439,7 @@ function buildFromSourceMatcher(patterns) {
   });
   const matchFor = ({ podName, packageName }) => {
     const exact = patterns.find((pattern) => pattern === podName || pattern === packageName);
-    if (exact != null) return { entry: exact, exact: true };
+    if (exact != null) return { entry: exact, exact: true, addedBecause: added.get(exact) };
     const pattern = entries.find(
       ({ expression }) => expression.test(podName) || expression.test(packageName)
     )?.pattern;
@@ -1113,6 +1117,7 @@ function summarizeRecords(
       ...uncoveredPod(identity, ...refusalsFor(identity)),
       buildFromSourceEntry: buildFromSource?.entry,
       buildFromSourceSetting: buildFromSource?.fromSetting,
+      buildFromSourceAddedBecause: buildFromSource?.addedBecause,
       precompiledIncomplete: buildFromSource?.precompiledIncomplete,
     }));
 
@@ -1188,21 +1193,21 @@ const WIDGETS_PACKAGE = 'expo-widgets';
 const WIDGETS_PACKAGE_REFERENCE = 'build/generated/autolinking/expo/direct/expo-widgets';
 
 /**
- * Fails the sync when expo-widgets is linked precompiled and an Xcode project references its
- * source package: only `emitDirectPackage` writes that folder, so Xcode could not resolve the
- * widget extension's ExpoWidgets product. The config plugin runs before the route is known.
+ * The `buildFromSource` entries the app needs but did not write, each with why it was added:
+ * expo-widgets when an Xcode project under `xcodeRoot` references its source package. The
+ * expo-widgets config plugin adds that reference before the route is known, and only the
+ * source route generates that package.
  */
-function assertWidgetsReferenceResolves(precompiled, xcodeRoot) {
-  const widgets = precompiled.find((r) => r.identity.packageName === WIDGETS_PACKAGE);
-  if (widgets == null) return;
+function addedBuildFromSource(buildFromSource, xcodeRoot) {
+  if (buildFromSource.includes(WIDGETS_PACKAGE)) return new Map();
   const projects = xcodeProjectsContaining(xcodeRoot, WIDGETS_PACKAGE_REFERENCE);
-  if (projects.length === 0) return;
-  const source = frameworkSource(widgets.framework);
-  throw pluginError({
-    what: `${projects.join(', ')} links its widget extension against the Swift package at ${WIDGETS_PACKAGE_REFERENCE}, but ${WIDGETS_PACKAGE} is linked precompiled, so that package is not generated.`,
-    why: `The package is generated only when ${WIDGETS_PACKAGE} is built from source. A precompiled ExpoWidgets.xcframework${source != null ? ` from ${describeSource(source)}` : ''} takes its place, and Xcode then cannot resolve the ExpoWidgets product of the widget extension.`,
-    how: `Add "${WIDGETS_PACKAGE}" to ${BUILD_FROM_SOURCE_OPTION}. ${rerunSpmUpdate()}`,
-  });
+  if (projects.length === 0) return new Map();
+  return new Map([
+    [
+      WIDGETS_PACKAGE,
+      `${projects.join(', ')} links its widget extension against the Swift package at ${WIDGETS_PACKAGE_REFERENCE}, which only a build from source generates`,
+    ],
+  ]);
 }
 
 /**
@@ -1291,7 +1296,10 @@ module.exports = function expoSpmPlugin(context) {
   // Read once so gating and registry agree.
   const appTarget = resolveAppTarget(context.appRoot);
   const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
-  const matchListedEntries = buildFromSourceMatcher(buildFromSource);
+  const matchListedEntries = buildFromSourceMatcher(
+    buildFromSource,
+    addedBuildFromSource(buildFromSource, context.appRoot)
+  );
   const precompiledModulesOff = precompiledModulesOffBy(podfileProperties);
   const matchBuildFromSource =
     precompiledModulesOff != null
@@ -1394,7 +1402,6 @@ module.exports = function expoSpmPlugin(context) {
     coreAvailable,
     sourceModules,
   } = passes;
-  assertWidgetsReferenceResolves(precompiled, context.appRoot);
   const mixedModules =
     coreRecord &&
     mixedSourcesReport(
