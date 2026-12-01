@@ -3,6 +3,11 @@
 import ExpoModulesCore
 import UIKit
 
+enum VerticalBarBehavior: String, Enumerable {
+  case automatic
+  case disabled
+}
+
 public final class StatusBarModule: Module {
   private var stopObservingVerticalBarEdgeChanges: (() -> Void)?
 
@@ -23,7 +28,11 @@ public final class StatusBarModule: Module {
       #if canImport(UIKit, _version: 9127.0.85)
       if #available(iOS 27.1, tvOS 27.1, *) {
         DispatchQueue.main.async {
-          VerticalBarBehaviorOverride.set(behavior)
+          ExpoRootViewController.isVerticalBarDisabled = behavior == .disabled
+          let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+          for window in scenes.flatMap(\.windows) {
+            window.rootViewController?.setNeedsUpdateOfVerticalBarConfiguration()
+          }
         }
       }
       #endif
