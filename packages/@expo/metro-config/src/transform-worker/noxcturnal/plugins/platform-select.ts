@@ -1,18 +1,16 @@
 import type { DefinedNativePlugin } from 'noxcturnal';
 
 import type { Noxcturnal } from '../noxcturnal-transformer';
-import { createPlatformBindingChecker } from './platform-binding';
+import { isPlatformBinding } from './platform-binding';
 
 export function createPlatformSelectPlugin(
   nox: Noxcturnal,
   platform: string | null | undefined
 ): DefinedNativePlugin {
-  const { isPlatformBinding, visitor } = createPlatformBindingChecker(nox);
   return nox.defineNativePlugin({
     name: 'expo-minify-platform-select',
     contract: { syntax: { anyOf: ['CallExpression'] } },
     visitors: [
-      visitor,
       nox.defineVisitor(
         {
           route: 'CallExpression',
@@ -22,7 +20,7 @@ export function createPlatformSelectPlugin(
         {
           ancestry: { mode: 'findParent' },
           scope: true,
-          controlFlow: ['dynamic-subscriptions', 'skip'],
+          controlFlow: ['skip'],
           children: {
             callee: { route: 'Expression', fields: ['memberPath', 'name'] },
             arguments: {
@@ -39,11 +37,7 @@ export function createPlatformSelectPlugin(
         },
         (call) => {
           const callee = call.getChild('callee');
-          if (
-            !callee?.matchesPattern('Platform.select') ||
-            !isPlatformBinding(call.scope, call.context)
-          )
-            return;
+          if (!callee?.matchesPattern('Platform.select') || !isPlatformBinding(call.scope)) return;
           const argument = call.getChildList('arguments')[0];
           if (!argument?.is('ObjectExpression')) return;
           const properties = argument.getChildList('properties');
