@@ -2,6 +2,7 @@ import type { JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import path from 'node:path';
 import type {
   DefinedNativePlugin,
+  SourceLocation,
   NodeView,
   NativePipeline,
   NativeTransformResult,
@@ -41,7 +42,10 @@ import {
 import { createFixHermesV1AsyncArrowRestPatternPlugin } from './plugins/fix-hermes-v1-async-arrow-rest-pattern';
 import { createImportMetaPlugin } from './plugins/import-meta';
 import { createInlineRequiresPlugin } from './plugins/inline-requires';
-import { createMetroDependencyPlugin } from './plugins/metro-dependency';
+import {
+  createMetroDependencyPlugin,
+  createMetroDependencyDiagnosticsPlugin,
+} from './plugins/metro-dependency';
 import type { MetroDependencyState } from './plugins/metro-dependency';
 import { createMetroEsmGlobalsPlugin } from './plugins/metro-esm-globals';
 import { createMetroLiveBindingsPlugin } from './plugins/metro-live-bindings';
@@ -85,6 +89,7 @@ export interface ServerBoundaryShared {
 export interface ExpoTransformPluginData {
   input: NoxcturnalTransformInput;
   sourceFacts: NoxcturnalSourceFacts;
+  dependencyDiagnostics: Map<string, SourceLocation[]>;
   serverBoundary: ServerBoundaryShared;
   cacheVary: CacheVaryDim[];
 }
@@ -126,6 +131,7 @@ function createExpoTransformPluginData(
   return {
     input,
     sourceFacts,
+    dependencyDiagnostics: new Map(),
     cacheVary: [],
     serverBoundary: {
       clientProxy: false,
@@ -784,6 +790,35 @@ function getMetroInlineRequiresPhase(nox: Noxcturnal): PipelinePhase {
   }));
 }
 
+const metroDependencyDiagnosticsPhases = new Map<boolean, PipelinePhase>();
+
+function needsDeepImportWarnings(input: NoxcturnalTransformInput): boolean {
+  return (
+    input.options.dev &&
+    !isNodeModule(input.filename) &&
+    String(input.options.customTransformOptions?.disableDeepImportWarnings ?? 'false') !== 'true'
+  );
+}
+
+function getMetroDependencyDiagnosticsPhase(
+  nox: Noxcturnal,
+  input: NoxcturnalTransformInput
+): PipelinePhase {
+  const warnings = needsDeepImportWarnings(input);
+  let phase = metroDependencyDiagnosticsPhases.get(warnings);
+  if (!phase) {
+    phase = nox.definePipelinePhase({
+      name: `metro-source-dependency-diagnostics:${warnings}`,
+      plugins: [
+        createMetroDependencyDiagnosticsPlugin(nox),
+        ...(warnings ? [createDeepReactNativeImportWarningsPlugin(nox)] : []),
+      ],
+    });
+    metroDependencyDiagnosticsPhases.set(warnings, phase);
+  }
+  return phase;
+}
+
 function createPipeline(
   nox: Noxcturnal,
   input: NoxcturnalTransformInput,
@@ -871,13 +906,6 @@ function createPipeline(
   ) {
     addPlugin('development-public-env', () => createDevelopmentPublicEnvPlugin(nox));
   }
-  const needsDeepImportWarnings =
-    options.dev &&
-    !isNodeModule(input.filename) &&
-    String(options.customTransformOptions?.disableDeepImportWarnings ?? 'false') !== 'true';
-  if (needsDeepImportWarnings && input.source.includes('react-native/')) {
-    addPlugin('deep-import-warnings', () => createDeepReactNativeImportWarningsPlugin(nox));
-  }
   if (
     String(options.customTransformOptions?.transformImportMeta) !== 'false' &&
     input.source.includes('import.meta')
@@ -963,6 +991,7 @@ function createPipeline(
               plugins: [reactNativeCodegenEligibility],
             },
           ]),
+      ...(includeModuleEligibility ? [getMetroDependencyDiagnosticsPhase(nox, input)] : []),
       ...(reactCompiler == null ? [] : [{ name: 'react-compiler', native: reactCompiler }]),
       ...(includeServerExportsPhase
         ? [
@@ -1091,6 +1120,10 @@ function createFullMetroPipeline(
   pluginData: MetroTransformPluginData
 ): NativePipeline {
   const sourcePhases = [...createPipeline(nox, input, pluginData, false).phases];
+  if (input.options.type === 'module' || needsDeepImportWarnings(input)) {
+    const position = sourcePhases[0]?.name === 'react-native-codegen-eligibility' ? 1 : 0;
+    sourcePhases.splice(position, 0, getMetroDependencyDiagnosticsPhase(nox, input));
+  }
   if (!input.options.dev) {
     sourcePhases.push({
       name: 'metro-optimization',
