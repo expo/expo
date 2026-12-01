@@ -8,6 +8,7 @@ import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import androidx.appcompat.view.ContextThemeWrapper
 import com.google.android.material.color.MaterialColors
+import java.util.concurrent.ConcurrentHashMap
 
 class ExpoRouterModule : Module() {
   private val context: Context
@@ -22,6 +23,14 @@ class ExpoRouterModule : Module() {
 
     Function("Material3DynamicColor") { name: String, scheme: String ->
       dynamicColor(name, scheme)
+    }
+
+    Function("getReloadURL") { appURL: String ->
+      reloadURLs[appURL]
+    }
+
+    Function("setReloadURL") { appURL: String, url: String ->
+      reloadURLs[appURL] = url
     }
   }
 
@@ -76,6 +85,8 @@ class ExpoRouterModule : Module() {
   }
 
   companion object {
+    private val reloadURLs = ConcurrentHashMap<String, String>()
+
     fun colorToHex(color: Int): String {
       return String.format("#%02x%02x%02x", Color.red(color), Color.green(color), Color.blue(color))
     }
