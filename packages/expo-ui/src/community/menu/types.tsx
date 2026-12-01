@@ -65,8 +65,9 @@ export type MenuAction = {
    */
   image?: SFSymbol | ImageSourcePropType;
   /**
-   * iOS only. The name of an image or symbol set in the app's asset catalog.
-   * Takes precedence over `image` on iOS.
+   * The name of an image or symbol set in the app's asset catalog.
+   * Takes precedence over `image`.
+   * @platform ios
    */
   imageAssetName?: string;
   /**
