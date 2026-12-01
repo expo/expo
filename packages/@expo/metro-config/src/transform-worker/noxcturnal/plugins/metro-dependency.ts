@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { DefinedNativePlugin, NativeNodePath } from 'noxcturnal';
+import type { DefinedNativePlugin, DefinedVisitor, NativeNodePath } from 'noxcturnal';
 import { isStatementType } from 'noxcturnal';
 
 import type { AsyncDependencyType, Dependency } from '../../collect-dependencies';
 import {
   metroPluginData,
+  expoPluginData,
   type Noxcturnal,
   type NoxcturnalMetroTransformInput,
 } from '../noxcturnal-transformer';
@@ -206,6 +207,205 @@ function isIgnoredDynamicImport(path: {
   return path
     .getComments('inner')
     .some((comment) => /@metro-ignore|webpackIgnore\s*:\s*true/.test(comment.value));
+}
+
+const workerSelector = {
+  route: 'NewExpression',
+  where: { calleeName: { oneOf: ['Worker', 'SharedWorker'] } },
+  children: {
+    arguments: {
+      route: 'NewExpression',
+      index: 0,
+      children: {
+        callee: { route: 'Identifier', where: { name: { equals: 'URL' } } },
+        arguments: { route: 'StringLiteral', index: 0 },
+      },
+    },
+  },
+} as const;
+const workerContract = {
+  fields: ['calleeName'],
+  scope: true,
+  children: {
+    callee: { route: 'Identifier' },
+    arguments: {
+      route: 'NewExpression',
+      children: { arguments: { route: 'StringLiteral', fields: ['value'] } },
+    },
+  },
+} as const;
+
+function dependencyDiagnosticKey(
+  name: string,
+  isESMImport: boolean,
+  asyncType: AsyncDependencyType | null = null
+): string {
+  return JSON.stringify([name, isESMImport, asyncType]);
+}
+
+/** Source diagnostics belong to a dependency request, never to a later node identity. */
+export function createMetroDependencyDiagnosticsPlugin(
+  nox: Noxcturnal,
+  kinds: { imports: boolean; requires: boolean; workers: boolean }
+): DefinedNativePlugin<Set<number>> {
+  type DiagnosticPath = Pick<NativeNodePath, 'id' | 'context' | 'getLocation'>;
+  const record = (
+    path: DiagnosticPath,
+    seen: Set<number>,
+    name: string,
+    isESMImport: boolean,
+    asyncType: AsyncDependencyType | null = null
+  ) => {
+    const { input, dependencyDiagnostics } = expoPluginData(path.context);
+    // A parser adapter may have printed a different input. Such coordinates cannot frame the source.
+    if (path.context.source !== input.source || seen.has(path.id)) return;
+    seen.add(path.id);
+    const key = dependencyDiagnosticKey(name, isESMImport, asyncType);
+    const locations = dependencyDiagnostics.get(key) ?? [];
+    locations.push(path.getLocation());
+    dependencyDiagnostics.set(key, locations);
+  };
+  const recordEsm = (path: DiagnosticPath & { node: { source?: unknown } }, seen: Set<number>) => {
+    if (typeof path.node.source === 'string') record(path, seen, path.node.source, true);
+  };
+  const visitors: DefinedVisitor<Set<number>>[] = [];
+  if (kinds.imports) {
+    visitors.push(
+      nox.defineVisitor(
+        {
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' }, specifierCount: { equals: 0 } },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' } },
+          children: {
+            specifiers: { route: 'ImportDefaultSpecifier|ImportNamespaceSpecifier' },
+          },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' } },
+          children: {
+            specifiers: {
+              route: 'ImportSpecifier',
+              where: { importKind: { equals: 'value' } },
+            },
+          },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        { route: 'ExportAllDeclaration', where: { exportKind: { equals: 'value' } } },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ExportNamedDeclaration',
+          where: { exportKind: { equals: 'value' }, specifierCount: { equals: 0 } },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ExportNamedDeclaration',
+          where: { exportKind: { equals: 'value' } },
+          children: {
+            specifiers: {
+              route: 'ExportSpecifier',
+              where: { exportKind: { equals: 'value' } },
+            },
+          },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        { route: 'ImportExpression', children: { source: { route: 'StringLiteral' } } },
+        { fields: ['staticArgument'] },
+        (path, seen: Set<number>) => {
+          if (typeof path.node.staticArgument === 'string')
+            record(path, seen, path.node.staticArgument, true, 'async');
+        }
+      )
+    );
+  }
+  if (kinds.requires) {
+    visitors.push(
+      nox.defineVisitor(
+        'CallExpression',
+        {
+          fields: ['calleePath', 'staticArgument', 'argumentCount'],
+          where: {
+            calleePath: {
+              oneOf: [
+                'require',
+                'require.context',
+                'require.resolveWeak',
+                'require.unstable_resolveWorker',
+                '__prefetchImport',
+                'require.unstable_importMaybeSync',
+              ],
+            },
+            calleeGlobal: { equals: true },
+          },
+        },
+        (path, seen: Set<number>) => {
+          const name = path.node.staticArgument;
+          if (typeof name !== 'string') return;
+          switch (path.node.calleePath) {
+            case 'require':
+              if (path.node.argumentCount === 1) record(path, seen, name, false);
+              break;
+            case 'require.context':
+              record(path, seen, name, false);
+              break;
+            case 'require.resolveWeak':
+              record(path, seen, name, false, 'weak');
+              break;
+            case 'require.unstable_resolveWorker':
+              record(path, seen, name, false, 'worker');
+              break;
+            case '__prefetchImport':
+              record(path, seen, name, true, 'prefetch');
+              break;
+            case 'require.unstable_importMaybeSync':
+              record(path, seen, name, true, 'maybeSync');
+              break;
+          }
+        }
+      )
+    );
+  }
+  if (kinds.workers) {
+    visitors.push(
+      nox.defineVisitor(workerSelector, workerContract, (path, seen: Set<number>) => {
+        if (path.scope.hasBinding(String(path.node.calleeName)) || path.scope.hasBinding('URL'))
+          return;
+        const source = path
+          .getChildList('arguments', { filter: true })[0]
+          ?.getChildList('arguments', { filter: true })[0];
+        if (source) record(path, seen, source.node.value, false, 'worker');
+      })
+    );
+  }
+  return nox.defineNativePlugin<Set<number>>({
+    name: 'metro-source-dependency-diagnostics',
+    editEffect: 'none',
+    createState: () => new Set(),
+    visitors,
+  });
 }
 
 function registerCommonJsDependency(
@@ -861,6 +1061,14 @@ export function createMetroDependencyPlugin(
             ...dependency,
             data: Object.freeze({
               ...dependency.data,
+              locs:
+                metroPluginData(context).dependencyDiagnostics.get(
+                  dependencyDiagnosticKey(
+                    dependency.name,
+                    dependency.data.isESMImport,
+                    dependency.data.asyncType
+                  )
+                ) ?? [],
               ...(exportNameSet ? { exportNames: [...exportNameSet] } : {}),
               imports,
             }),

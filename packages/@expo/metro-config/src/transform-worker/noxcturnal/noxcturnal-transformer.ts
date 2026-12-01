@@ -2,6 +2,7 @@ import type { JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import path from 'node:path';
 import type {
   DefinedNativePlugin,
+  SourceLocation,
   NodeView,
   NativePipeline,
   NativeTransformResult,
@@ -41,7 +42,10 @@ import {
 import { createFixHermesV1AsyncArrowRestPatternPlugin } from './plugins/fix-hermes-v1-async-arrow-rest-pattern';
 import { createImportMetaPlugin } from './plugins/import-meta';
 import { createInlineRequiresPlugin } from './plugins/inline-requires';
-import { createMetroDependencyPlugin } from './plugins/metro-dependency';
+import {
+  createMetroDependencyPlugin,
+  createMetroDependencyDiagnosticsPlugin,
+} from './plugins/metro-dependency';
 import type { MetroDependencyState } from './plugins/metro-dependency';
 import { createMetroEsmGlobalsPlugin } from './plugins/metro-esm-globals';
 import { createMetroLiveBindingsPlugin } from './plugins/metro-live-bindings';
@@ -85,6 +89,7 @@ export interface ServerBoundaryShared {
 export interface ExpoTransformPluginData {
   input: NoxcturnalTransformInput;
   sourceFacts: NoxcturnalSourceFacts;
+  dependencyDiagnostics: Map<string, SourceLocation[]>;
   serverBoundary: ServerBoundaryShared;
   cacheVary: CacheVaryDim[];
 }
@@ -126,6 +131,7 @@ function createExpoTransformPluginData(
   return {
     input,
     sourceFacts,
+    dependencyDiagnostics: new Map(),
     cacheVary: [],
     serverBoundary: {
       clientProxy: false,
@@ -784,6 +790,47 @@ function getMetroInlineRequiresPhase(nox: Noxcturnal): PipelinePhase {
   }));
 }
 
+const metroDependencyDiagnosticsPhases = new Map<string, PipelinePhase>();
+
+function needsDeepImportWarnings(input: NoxcturnalTransformInput): boolean {
+  return (
+    input.options.dev &&
+    !isNodeModule(input.filename) &&
+    String(input.options.customTransformOptions?.disableDeepImportWarnings ?? 'false') !== 'true'
+  );
+}
+
+function getMetroDependencyDiagnosticsPhase(
+  nox: Noxcturnal,
+  input: NoxcturnalTransformInput
+): PipelinePhase | undefined {
+  const warnings = needsDeepImportWarnings(input);
+  // These signals only disable subscriptions. Escaped identifiers remain candidates,
+  // and native AST/scope checks still decide which requests receive diagnostics.
+  const escaped = input.source.includes('\\u');
+  const kinds = {
+    imports: escaped || input.source.includes('import') || input.source.includes('from'),
+    requires:
+      escaped || input.source.includes('require') || input.source.includes('__prefetchImport'),
+    workers: escaped || (input.source.includes('Worker') && input.source.includes('URL')),
+  };
+  const dependencies = kinds.imports || kinds.requires || kinds.workers;
+  if (!dependencies && !warnings) return;
+  const key = `${warnings}:${kinds.imports}:${kinds.requires}:${kinds.workers}`;
+  let phase = metroDependencyDiagnosticsPhases.get(key);
+  if (!phase) {
+    phase = nox.definePipelinePhase({
+      name: `metro-source-dependency-diagnostics:${key}`,
+      plugins: [
+        ...(dependencies ? [createMetroDependencyDiagnosticsPlugin(nox, kinds)] : []),
+        ...(warnings ? [createDeepReactNativeImportWarningsPlugin(nox)] : []),
+      ],
+    });
+    metroDependencyDiagnosticsPhases.set(key, phase);
+  }
+  return phase;
+}
+
 function createPipeline(
   nox: Noxcturnal,
   input: NoxcturnalTransformInput,
@@ -792,6 +839,9 @@ function createPipeline(
 ): NativePipeline {
   const { options } = input;
   const { sourceFacts } = pluginData;
+  const sourceDiagnostics = includeModuleEligibility
+    ? getMetroDependencyDiagnosticsPhase(nox, input)
+    : undefined;
   const baseProfile = getBaseProfile(input);
   const isHermesV1 = baseProfile === 'hermes-v1';
   const supportsModernSyntax = isHermesV1 || baseProfile === 'web';
@@ -870,13 +920,6 @@ function createPipeline(
     sourceFacts.hasPublicEnv
   ) {
     addPlugin('development-public-env', () => createDevelopmentPublicEnvPlugin(nox));
-  }
-  const needsDeepImportWarnings =
-    options.dev &&
-    !isNodeModule(input.filename) &&
-    String(options.customTransformOptions?.disableDeepImportWarnings ?? 'false') !== 'true';
-  if (needsDeepImportWarnings && input.source.includes('react-native/')) {
-    addPlugin('deep-import-warnings', () => createDeepReactNativeImportWarningsPlugin(nox));
   }
   if (
     String(options.customTransformOptions?.transformImportMeta) !== 'false' &&
@@ -963,6 +1006,7 @@ function createPipeline(
               plugins: [reactNativeCodegenEligibility],
             },
           ]),
+      ...(sourceDiagnostics ? [sourceDiagnostics] : []),
       ...(reactCompiler == null ? [] : [{ name: 'react-compiler', native: reactCompiler }]),
       ...(includeServerExportsPhase
         ? [
@@ -1091,6 +1135,11 @@ function createFullMetroPipeline(
   pluginData: MetroTransformPluginData
 ): NativePipeline {
   const sourcePhases = [...createPipeline(nox, input, pluginData, false).phases];
+  if (input.options.type === 'module' || needsDeepImportWarnings(input)) {
+    const position = sourcePhases[0]?.name === 'react-native-codegen-eligibility' ? 1 : 0;
+    const diagnostics = getMetroDependencyDiagnosticsPhase(nox, input);
+    if (diagnostics) sourcePhases.splice(position, 0, diagnostics);
+  }
   if (!input.options.dev) {
     sourcePhases.push({
       name: 'metro-optimization',
