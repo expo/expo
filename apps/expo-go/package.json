@@ -111,7 +111,9 @@
         "../../node_modules"
       ],
       "exclude": [
-        "@expo/home"
+        "@expo/home",
+        "@react-native/community-cli-plugin",
+        "@react-native/popup-menu-android"
       ]
     }
   }
