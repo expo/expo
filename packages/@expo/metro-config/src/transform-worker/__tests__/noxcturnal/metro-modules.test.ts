@@ -66,10 +66,6 @@ function canonicalModuleBody(
     const factoryBody = statement.expression.arguments[0].body;
     file.program.body = factoryBody.body;
     file.program.directives = factoryBody.directives;
-    // The language preflight owns module strictness; this oracle runs only the ESM plugin.
-    file.program.directives = file.program.directives.filter(
-      (directive) => directive.value.value !== 'use strict'
-    );
     babel.traverse(file, {
       CallExpression(path) {
         const argument = path.node.arguments[0];
@@ -798,8 +794,8 @@ it('inlines stable top-level require aliases before native dependency collection
   expect(result).toMatchObject({ status: 'complete' });
   if (result.status !== 'complete') return;
   expect(result.result.code).not.toMatch(/\bone\s*=/);
-  expect(result.result.code).toContain('var kept = 2;');
-  expect(result.result.code.match(/require\(_dependencyMap\[0\], "one"\)/g)).toHaveLength(2);
+  expect(result.result.code).toMatch(/var\s+kept = 2;/);
+  expect(result.result.code.match(/_require\(_dependencyMap\[0\], "one"\)/g)).toHaveLength(2);
   expect(result.dependencies.map(({ name }) => name)).toEqual(['one']);
 });
 
@@ -879,7 +875,7 @@ it.each([
   ['destructuring target', '({ value: binding.value } = source);'],
   ['for-in target', 'for (binding.value in source) break;'],
   ['for-of target', 'for (binding.value of source) break;'],
-] as const)('does not inline an alias used by a %s', async (_name, mutation) => {
+] as const)('matches Metro by inlining an alias used by a %s', async (_name, mutation) => {
   const result = await transformFileFullyWithNoxcturnal({
     filename,
     projectRoot: '/app',
@@ -891,11 +887,11 @@ it.each([
 
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toMatch(/var binding = _?require/);
+  expect(result.result.code).not.toMatch(/\bvar binding\s*=/);
   expect(result.dependencies.map(({ name }) => name)).toEqual(['one']);
 });
 
-it('retains a mutated root while inlining an alias used only as its computed key', async () => {
+it('inlines a mutated root and an alias used only as its computed key', async () => {
   const result = await transformFileFullyWithNoxcturnal({
     filename,
     projectRoot: '/app',
@@ -907,9 +903,9 @@ it('retains a mutated root while inlining an alias used only as its computed key
 
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toMatch(/var binding = _?require/);
+  expect(result.result.code).not.toMatch(/\bvar binding\s*=/);
   expect(result.result.code).not.toMatch(/\bkey\s*=/);
-  expect(result.result.code).toMatch(/binding\[_?require/);
+  expect(result.result.code).toMatch(/require.*\[.*require/s);
   expect(result.dependencies.map(({ name }) => name)).toEqual(['one', 'key']);
 });
 

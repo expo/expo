@@ -41,7 +41,7 @@ import {
 } from './plugins/expo-widgets';
 import { createFixHermesV1AsyncArrowRestPatternPlugin } from './plugins/fix-hermes-v1-async-arrow-rest-pattern';
 import { createImportMetaPlugin } from './plugins/import-meta';
-import { createInlineRequiresPlugin } from './plugins/inline-requires';
+import { createInlineRequiresPhases } from './plugins/inline-requires';
 import {
   createMetroDependencyPlugin,
   createMetroDependencyDiagnosticsPlugin,
@@ -759,7 +759,7 @@ function fallbackReason(reason: string): string {
 
 const stableSourcePlugins = new Map<string, DefinedNativePlugin<any>>();
 const stableSourcePhases = new Map<string, PipelinePhase>();
-let metroInlineRequiresPhase: PipelinePhase | undefined;
+let metroInlineRequiresPhases: readonly PipelinePhase[] | undefined;
 
 function stableSourcePlugin(
   key: string,
@@ -786,12 +786,8 @@ function stableSourcePhase(
   return phase;
 }
 
-function getMetroInlineRequiresPhase(nox: Noxcturnal): PipelinePhase {
-  return (metroInlineRequiresPhase ??= nox.definePipelinePhase({
-    name: 'metro-inline-requires',
-    requiresPrintedInput: true,
-    plugins: [createInlineRequiresPlugin(nox)],
-  }));
+function getMetroInlineRequiresPhases(nox: Noxcturnal): readonly PipelinePhase[] {
+  return (metroInlineRequiresPhases ??= createInlineRequiresPhases(nox));
 }
 
 const metroDependencyDiagnosticsPhases = new Map<string, PipelinePhase>();
@@ -839,11 +835,11 @@ function createPipeline(
   nox: Noxcturnal,
   input: NoxcturnalTransformInput,
   pluginData: ExpoTransformPluginData,
-  includeModuleEligibility = true
+  standalone = true
 ): NativePipeline {
   const { options } = input;
   const { sourceFacts } = pluginData;
-  const sourceDiagnostics = includeModuleEligibility
+  const sourceDiagnostics = standalone
     ? getMetroDependencyDiagnosticsPhase(nox, input)
     : undefined;
   const baseProfile = getBaseProfile(input);
@@ -857,7 +853,7 @@ function createPipeline(
   };
   // The complete Metro path folds the two read-only policy plugins into its
   // existing dependency batch. The isolated source-pipeline test adapter needs them here.
-  if (includeModuleEligibility) {
+  if (standalone) {
     if (options.experimentalImportSupport) {
       addPlugin(`eligibility:${supportsModernSyntax}:native-esm`, () =>
         createNativeEsmEligibilityPlugin(nox, supportsModernSyntax)
@@ -1053,7 +1049,7 @@ function createPipeline(
       // matching Babel's ordering, this lets the native language plan lower
       // the JavaScript emitted from TypeScript before Expo visitors observe it.
       ...sourcePhases,
-      ...(options.inlineRequires ? [getMetroInlineRequiresPhase(nox)] : []),
+      ...(standalone && options.inlineRequires ? getMetroInlineRequiresPhases(nox) : []),
     ],
   });
 }
@@ -1143,8 +1139,10 @@ function createFullMetroPipeline(
   input: NoxcturnalMetroTransformInput,
   pluginData: MetroTransformPluginData
 ): NativePipeline {
+  const inlineRequires = input.options.inlineRequires && !pluginData.collectOnly;
+  const isModule = input.options.type === 'module';
   const sourcePhases = [...createPipeline(nox, input, pluginData, false).phases];
-  if (input.options.type === 'module' || needsDeepImportWarnings(input)) {
+  if (isModule || needsDeepImportWarnings(input)) {
     const position = sourcePhases[0]?.name === 'react-native-codegen-eligibility' ? 1 : 0;
     const diagnostics = getMetroDependencyDiagnosticsPhase(nox, input);
     if (diagnostics) sourcePhases.splice(position, 0, diagnostics);
@@ -1162,18 +1160,21 @@ function createFullMetroPipeline(
       },
     });
   }
-  return createMetroOutputPipeline(nox, input, [
-    ...sourcePhases,
-    ...(input.options.type === 'module'
-      ? [
-          getMetroBindingPreparationPhase(
-            nox,
-            pluginData.collectOnly || input.options.experimentalImportSupport !== true
-          ),
-        ]
-      : []),
-    input.options.type === 'script' ? getMetroScriptPhase(nox) : getMetroModulePhase(nox, input),
-  ]);
+  if (isModule) {
+    sourcePhases.push(
+      getMetroBindingPreparationPhase(
+        nox,
+        pluginData.collectOnly || input.options.experimentalImportSupport !== true
+      )
+    );
+  }
+  if (inlineRequires) {
+    sourcePhases.push(...getMetroInlineRequiresPhases(nox));
+  }
+  sourcePhases.push(
+    input.options.type === 'script' ? getMetroScriptPhase(nox) : getMetroModulePhase(nox, input)
+  );
+  return createMetroOutputPipeline(nox, input, sourcePhases);
 }
 
 function createMetroOutputPipeline(
