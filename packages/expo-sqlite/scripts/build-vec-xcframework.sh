@@ -5,6 +5,9 @@ set -euo pipefail
 
 VERSION=0.1.7-alpha.2
 SHORT_VERSION=0.1.7
+# The iOS platform in ExpoSQLite.podspec. The release binaries declare minimums as low as
+# iOS 5.0, which App Store validation rejects in an embedded framework's Info.plist.
+DEPLOYMENT_TARGET=16.4
 RELEASE_URL="https://github.com/asg017/sqlite-vec/releases/download/v$VERSION"
 
 IOS_ARM64_SHA256=7d4c1ec45d5a3ec4b9214bb02dc7bc6abd90a89fc00b6b7dd629ee0fd903c10c
@@ -50,7 +53,12 @@ make_framework() {
   shift 2
 
   local min_os
-  min_os="$(for dylib in "$@"; do min_os_version "$dylib"; done | sort -t . -k 1,1n -k 2,2n | tail -n 1)"
+  min_os="$(
+    {
+      echo "$DEPLOYMENT_TARGET"
+      for dylib in "$@"; do min_os_version "$dylib"; done
+    } | sort -t . -k 1,1n -k 2,2n | tail -n 1
+  )"
 
   mkdir -p "$framework"
   if [[ $# -eq 1 ]]; then

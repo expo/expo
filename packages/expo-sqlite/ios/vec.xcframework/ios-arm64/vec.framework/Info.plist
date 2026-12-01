@@ -19,6 +19,6 @@
     <string>iPhoneOS</string>
   </array>
   <key>MinimumOSVersion</key>
-  <string>7.0</string>
+  <string>16.4</string>
 </dict>
 </plist>
