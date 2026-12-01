@@ -24,7 +24,7 @@ internal object MetricsConstants {
 
 @Database(
   entities = [Metric::class, LogRecord::class, Session::class, CrashReportEntity::class, Span::class],
-  version = 18,
+  version = 19,
   exportSchema = false
 )
 internal abstract class MetricsDatabase : RoomDatabase() {
@@ -93,7 +93,9 @@ internal data class Session(
   val reactNativeVersion: String? = null,
   val clientVersion: String? = null,
   // Other
-  val languageTag: String? = null
+  val languageTag: String? = null,
+  // Process that started the session. Used to attribute OS exit records.
+  val processId: Int? = null
 )
 
 @Entity(
@@ -281,14 +283,13 @@ internal interface SessionDao {
   @Query("SELECT * FROM sessions WHERE id IN (:ids)")
   suspend fun getByIds(ids: List<String>): List<Session>
 
-  // The most recent session other than `:currentSessionId` (null matches all
-  // rows, so it returns the latest of any).
+  // A JS reload starts a new session in the same process, so the newest one wins.
   @Query(
     "SELECT id FROM sessions " +
-      "WHERE :currentSessionId IS NULL OR id != :currentSessionId " +
+      "WHERE processId = :processId AND startTimestamp <= :startedAtOrBefore " +
       "ORDER BY startTimestamp DESC LIMIT 1"
   )
-  suspend fun getPreviousMainSessionId(currentSessionId: String?): String?
+  suspend fun getSessionIdForProcess(processId: Int, startedAtOrBefore: String): String?
 
   @Query("UPDATE sessions SET isActive = 0, endTimestamp = :endTimestamp WHERE id = :id")
   suspend fun stopSessionAt(

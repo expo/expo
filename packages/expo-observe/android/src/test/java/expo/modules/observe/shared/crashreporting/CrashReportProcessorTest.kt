@@ -116,7 +116,7 @@ class CrashReportProcessorTest {
 
       val call = storeCalls.single()
       assertEquals("crashed-session", call.sessionId)
-      assertEquals(CrashOrigin.JVM_FILE, call.origin)
+      assertEquals(CrashOrigin.JvmFile, call.origin)
       assertEquals("java.lang.IllegalStateException: boom", call.report.exceptionReason)
       assertEquals("1.2.3", call.report.appVersion)
       assertEquals("java.lang.IllegalStateException", call.logDetails.exceptionType)
@@ -134,7 +134,7 @@ class CrashReportProcessorTest {
 
       val call = storeCalls.single()
       assertNull(call.sessionId)
-      assertEquals(CrashOrigin.JVM_FILE, call.origin)
+      assertEquals(CrashOrigin.JvmFile, call.origin)
     }
 
   @Test
@@ -268,7 +268,7 @@ class CrashReportProcessorTest {
       processor().process()
 
       assertEquals(listOf("from-file", null), storeCalls.map { it.sessionId })
-      assertEquals(listOf(CrashOrigin.JVM_FILE, CrashOrigin.EXIT_RECORD), storeCalls.map { it.origin })
+      assertEquals(listOf(CrashOrigin.JvmFile, CrashOrigin.ExitRecord(pid = 456)), storeCalls.map { it.origin })
     }
 
   // endregion
@@ -288,7 +288,7 @@ class CrashReportProcessorTest {
 
       val call = storeCalls.single()
       assertNull(call.sessionId)
-      assertEquals(CrashOrigin.EXIT_RECORD, call.origin)
+      assertEquals(CrashOrigin.ExitRecord(pid = 123), call.origin)
       assertEquals(11, call.report.signal)
       assertEquals("Native crash in libhermes", call.report.terminationReason)
       assertNull(call.report.exceptionReason)
@@ -335,7 +335,7 @@ class CrashReportProcessorTest {
 
       val call = storeCalls.single()
       assertNull(call.sessionId)
-      assertEquals(CrashOrigin.EXIT_RECORD, call.origin)
+      assertEquals(CrashOrigin.ExitRecord(pid = 123), call.origin)
       assertEquals(11, call.report.signal)
       assertEquals("Signal 11 (SIGSEGV)", call.report.terminationReason)
     }
