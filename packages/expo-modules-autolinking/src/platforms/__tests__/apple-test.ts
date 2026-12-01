@@ -14,6 +14,7 @@ import {
 } from '../apple/apple';
 import * as moduleScanner from '../apple/moduleScanner';
 import type { PackageClass, ScannedPackageClasses } from '../apple/moduleScanner';
+import { PodfilePropertiesError } from '../apple/podfileProperties';
 
 afterEach(() => {
   vol.reset();
@@ -836,6 +837,22 @@ describe(resolveExtraBuildDependenciesAsync, () => {
   it('should return null if Podfile.properties.json not found', async () => {
     const extraBuildDeps = await resolveExtraBuildDependenciesAsync('/app/macos');
     expect(extraBuildDeps).toBe(null);
+  });
+
+  it('rejects in strict mode when apple.extraPods is not valid JSON', async () => {
+    vol.fromJSON({ 'Podfile.properties.json': `{"apple.extraPods": "[{ name }]"}` }, '/app/ios');
+
+    await expect(resolveExtraBuildDependenciesAsync('/app/ios', { strict: true })).rejects.toThrow(
+      PodfilePropertiesError
+    );
+  });
+
+  it('rejects in strict mode when Podfile.properties.json is not valid JSON', async () => {
+    vol.fromJSON({ 'Podfile.properties.json': `{"apple.extraPods": [{ name }]}` }, '/app/ios');
+
+    await expect(resolveExtraBuildDependenciesAsync('/app/ios', { strict: true })).rejects.toThrow(
+      PodfilePropertiesError
+    );
   });
 });
 

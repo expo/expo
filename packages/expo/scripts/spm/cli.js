@@ -35,7 +35,13 @@ function runAutolinking(appRoot, args) {
  * autolinking option, read from the same output CocoaPods reads it from.
  */
 function resolveExpoModules(appRoot) {
-  const parsed = runAutolinking(appRoot, ['resolve', '--platform', 'apple', '--json']);
+  const parsed = runAutolinking(appRoot, [
+    'resolve',
+    '--platform',
+    'apple',
+    '--json',
+    '--strict-podfile-properties',
+  ]);
   if (Array.isArray(parsed)) {
     return { modules: parsed, extraDependencies: [], buildFromSource: [] };
   }
@@ -101,6 +107,7 @@ function generateModulesProvider({
         '--swift-module-name',
         `${podName}=${moduleName}`,
       ]),
+      '--strict-podfile-properties',
       // Variadic: everything after it is read as a package name, so it goes last.
       '--packages',
       ...moduleNames,

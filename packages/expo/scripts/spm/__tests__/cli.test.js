@@ -36,6 +36,10 @@ describe('generateModulesProvider', () => {
     expect(valueOf(argv, '--target-platform')).toBe('ios');
   });
 
+  it('asks the generator to refuse an unusable Podfile properties file', () => {
+    expect(argvFor({})).toContain('--strict-podfile-properties');
+  });
+
   it('passes the app target name, entitlements and Podfile properties when resolved', () => {
     const argv = argvFor({
       targetName: 'minimalswiftpm',
@@ -133,6 +137,12 @@ describe('resolveExpoModules', () => {
       extraDependencies,
       buildFromSource: [],
     });
+  });
+
+  it('asks the resolver to refuse unusable extra pods', () => {
+    resolve({ modules: [] });
+    const [, argv] = execFileSync.mock.calls[0];
+    expect(argv).toContain('--strict-podfile-properties');
   });
 
   // Every caller reads `extraDependencies.length`, so it is an array in every shape

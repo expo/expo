@@ -9,6 +9,7 @@
 'use strict';
 
 const { IOSConfig } = require('@expo/config-plugins');
+const autolinking = require('expo-modules-autolinking/exports');
 const fs = require('fs');
 const path = require('path');
 
@@ -216,26 +217,12 @@ function resolveAppTarget(appRoot) {
  */
 function readPodfileProperties(propertiesPath) {
   if (typeof propertiesPath !== 'string' || propertiesPath.length === 0) return {};
-  let properties;
   try {
-    properties = JSON.parse(fs.readFileSync(propertiesPath, 'utf8'));
+    return autolinking.readPodfileProperties(propertiesPath, { strict: true });
   } catch (error) {
-    if (error.code === 'ENOENT') return {};
-    throw unusablePropertiesError(propertiesPath, error.message, { cause: error });
+    if (!(error instanceof autolinking.PodfilePropertiesError)) throw error;
+    throw unusablePropertiesError(error.propertiesPath, error.reason, { cause: error.cause });
   }
-  if (properties == null || typeof properties !== 'object' || Array.isArray(properties)) {
-    throw unusablePropertiesError(
-      propertiesPath,
-      `it holds ${describeType(properties)}, not an object`
-    );
-  }
-  return properties;
-}
-
-/** Type only: JSON.stringify can overflow on a deep payload. */
-function describeType(payload) {
-  if (payload === null) return 'null';
-  return Array.isArray(payload) ? 'an array' : `a ${typeof payload}`;
 }
 
 function unusablePropertiesError(propertiesPath, reason, options) {
