@@ -2,4 +2,4 @@
 'expo-observe': patch
 ---
 
-[Android] Keep Observe inactive when a consent grant cannot read the app's exit history or save its crash cutoff.
+[Android] Restore the previous consent and crash cutoff when a preferences write fails.

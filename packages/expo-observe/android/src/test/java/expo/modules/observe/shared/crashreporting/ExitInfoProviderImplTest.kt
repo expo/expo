@@ -5,10 +5,7 @@ import android.app.Application
 import android.app.ApplicationExitInfo
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
-import io.mockk.every
-import io.mockk.mockk
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertThrows
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -72,19 +69,6 @@ class ExitInfoProviderImplTest {
     val records = ExitInfoProviderImpl(context).getExitRecords()
 
     assertEquals(listOf(1), records.map { it.pid })
-  }
-
-  @Test
-  @Config(manifest = Config.NONE, sdk = [30])
-  fun `a missing ActivityManager fails the strict read and leaves best effort reads empty`() {
-    val provider = ExitInfoProviderImpl(
-      mockk {
-        every { getSystemService(ActivityManager::class.java) } returns null
-      }
-    )
-
-    assertThrows(IllegalStateException::class.java) { provider.readExitRecords() }
-    assertEquals(emptyList<ExitRecord>(), provider.getExitRecords())
   }
 
   @Test
