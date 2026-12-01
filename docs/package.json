@@ -148,7 +148,7 @@
     "unist-builder": "^4.0.0",
     "unist-util-visit": "^5.1.0",
     "user-agent-data-types": "^0.4.2",
-    "wrangler": "^4.63.0"
+    "wrangler": "^4.169.1"
   },
   "browserslist": [
     ">0.3%",
