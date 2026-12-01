@@ -285,7 +285,7 @@ private fun AnnotatedString.Builder.appendSpans(
       fontSize = span.fontSize?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
       fontWeight = span.fontWeight?.toComposeFontWeight(),
       fontStyle = span.fontStyle?.toComposeFontStyle(),
-      fontFamily = context?.let { resolveFontFamily(span.fontFamily, it) },
+      fontFamily = context?.let { resolveFontFamily(fontFamily, it, fontWeight, fontStyle) },
       textDecoration = span.textDecoration?.toComposeTextDecoration(),
       letterSpacing = span.letterSpacing?.sp ?: androidx.compose.ui.unit.TextUnit.Unspecified,
       background = colorToComposeColorOrNull(span.background) ?: androidx.compose.ui.graphics.Color.Unspecified,
@@ -293,7 +293,7 @@ private fun AnnotatedString.Builder.appendSpans(
     )
     if (span.children != null) {
       withStyle(style) {
-        appendSpans(span.children, context)
+        appendSpans(span.children, context, fontFamily, fontWeight, fontStyle)
       }
     } else {
       withStyle(style) {
@@ -332,7 +332,7 @@ fun FunctionalComposableScope.TextContent(props: TextProps) {
   val textValue = if (props.spans != null) {
     val context = appContext.reactContext
     buildAnnotatedString {
-      appendSpans(props.spans, context)
+      appendSpans(props.spans, context, props.fontFamily, fontWeight, fontStyle)
     }
   } else {
     AnnotatedString(props.text)
