@@ -60,6 +60,9 @@ export default {
     const { windowName = '_blank', windowFeatures } = browserParams;
     const features = getPopupFeaturesString(windowFeatures);
     const handle = window.open(url, windowName, features);
+    if (hasNoOpenerFeature(features)) {
+      return { type: WebBrowserResultType.OPENED };
+    }
     if (!handle || handle.closed) {
       throw new CodedError(
         'ERR_WEB_BROWSER_BLOCKED',
