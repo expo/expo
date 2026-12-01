@@ -1090,8 +1090,8 @@ describe('a module with a checked-in manifest', () => {
    * Syncs expo-haptics (pod ExpoHaptics) with a checked-in manifest that depends on the
    * ExpoModulesCore headers when `onCoreHeaders`, an artifact when `precompiled`, the app's
    * `buildFromSource` patterns, `spmConfig` as its spm.config.json, `podfileProperties` as
-   * the app's Podfile.properties.json, and `podfile` as its Podfile. `manifest` replaces that
-   * dumped manifest.
+   * the app's Podfile.properties.json, `podfile` as its Podfile, and `flags` as the
+   * autolinking flags every resolved module carries. `manifest` replaces that dumped manifest.
    */
   function sync({
     onCoreHeaders,
@@ -1101,6 +1101,7 @@ describe('a module with a checked-in manifest', () => {
     manifest,
     podfileProperties = null,
     podfile = null,
+    flags,
   }) {
     const tmp = makeTempDir('expo-spm-direct-rule-');
     withPodfileProperties(tmp, podfileProperties);
@@ -1113,8 +1114,10 @@ describe('a module with a checked-in manifest', () => {
     runDumpPackage.mockReturnValue(
       manifest ?? dumpedManifest('expo-haptics', 'ExpoHaptics', { onCoreHeaders })
     );
+    const resolved = modulesOf([coreAt(core), ['expo-haptics', [['ExpoHaptics', podspecDir]]]]);
     resolveExpoModules.mockReturnValue({
-      ...modulesOf([coreAt(core), ['expo-haptics', [['ExpoHaptics', podspecDir]]]]),
+      ...resolved,
+      modules: resolved.modules.map((module) => (flags ? { ...module, flags } : module)),
       ...(buildFromSource != null ? { buildFromSource } : {}),
     });
     resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
@@ -1343,15 +1346,23 @@ describe('a module with a checked-in manifest', () => {
   describe('CocoaPods-only settings', () => {
     const podfileOnlyWarnings = () =>
       logs.warn.mock.calls.map(([text]) => text).filter((text) => text.includes('CocoaPods-only'));
-    const savedUseFrameworks = process.env.USE_FRAMEWORKS;
+    const envNames = [
+      'USE_FRAMEWORKS',
+      'USE_CCACHE',
+      'EXPO_USE_COMMUNITY_AUTOLINKING',
+      'EXPO_USE_SOURCE',
+    ];
+    const savedEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
 
     beforeEach(() => {
-      delete process.env.USE_FRAMEWORKS;
+      for (const name of envNames) delete process.env[name];
     });
 
     afterEach(() => {
-      if (savedUseFrameworks === undefined) delete process.env.USE_FRAMEWORKS;
-      else process.env.USE_FRAMEWORKS = savedUseFrameworks;
+      for (const name of envNames) {
+        if (savedEnv[name] === undefined) delete process.env[name];
+        else process.env[name] = savedEnv[name];
+      }
     });
 
     it('warns about each one the app sets', () => {
@@ -1368,6 +1379,15 @@ describe('a module with a checked-in manifest', () => {
           'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
           'USE_FRAMEWORKS = "dynamic" (environment variable)',
           'react-native-google-maps pod (ios/Podfile, added for react-native-maps)',
+        ]),
+      ]);
+    });
+
+    it('warns about the autolinking flags the resolved modules carry', () => {
+      sync({ onCoreHeaders: true, precompiled: true, flags: { inhibit_warnings: true } });
+      expect(podfileOnlyWarnings()).toEqual([
+        renderPodfileOnlySettingsWarning([
+          'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
         ]),
       ]);
     });

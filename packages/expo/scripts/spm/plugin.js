@@ -1459,6 +1459,7 @@ module.exports = function expoSpmPlugin(context) {
     podfileProperties,
     env: process.env,
     podfileContents: readAppPodfile(context.appRoot),
+    autolinkingFlags: modules.find((m) => m.flags && Object.keys(m.flags).length > 0)?.flags,
   });
   if (podfileOnlySettings.length > 0) {
     console.warn(renderPodfileOnlySettingsWarning(podfileOnlySettings));

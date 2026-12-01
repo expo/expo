@@ -1528,8 +1528,13 @@ describe('a module with only some pods precompiled', () => {
 });
 
 describe('CocoaPods-only settings', () => {
-  const collect = ({ podfileProperties = {}, env = {}, podfileContents = null } = {}) =>
-    collectPodfileOnlySettings({ podfileProperties, env, podfileContents });
+  const collect = ({
+    podfileProperties = {},
+    env = {},
+    podfileContents = null,
+    autolinkingFlags = null,
+  } = {}) =>
+    collectPodfileOnlySettings({ podfileProperties, env, podfileContents, autolinkingFlags });
 
   it.each([
     [
@@ -1581,6 +1586,47 @@ describe('CocoaPods-only settings', () => {
       },
       'react-native-google-maps pod (ios/Podfile, added for react-native-maps)',
     ],
+    [
+      'a JavaScript engine other than Hermes',
+      { podfileProperties: { 'expo.jsEngine': 'jsc' } },
+      'expo.jsEngine = "jsc" (ios/Podfile.properties.json)',
+    ],
+    [
+      'apple.ccacheEnabled',
+      { podfileProperties: { 'apple.ccacheEnabled': 'true' } },
+      'apple.ccacheEnabled = "true" (ios/Podfile.properties.json)',
+    ],
+    ['USE_CCACHE', { env: { USE_CCACHE: '1' } }, 'USE_CCACHE = "1" (environment variable)'],
+    [
+      'only USE_CCACHE when apple.ccacheEnabled is also set',
+      { env: { USE_CCACHE: '1' }, podfileProperties: { 'apple.ccacheEnabled': 'true' } },
+      'USE_CCACHE = "1" (environment variable)',
+    ],
+    [
+      'EXPO_USE_COMMUNITY_AUTOLINKING',
+      { env: { EXPO_USE_COMMUNITY_AUTOLINKING: '1' } },
+      'EXPO_USE_COMMUNITY_AUTOLINKING = "1" (environment variable)',
+    ],
+    [
+      'EXPO_USE_SOURCE',
+      { env: { EXPO_USE_SOURCE: '1' } },
+      'EXPO_USE_SOURCE = "1" (environment variable)',
+    ],
+    [
+      'an EXPO_USE_SOURCE that starts with a non-zero integer',
+      { env: { EXPO_USE_SOURCE: ' 2yes' } },
+      'EXPO_USE_SOURCE = " 2yes" (environment variable)',
+    ],
+    [
+      'expo.updates.useThirdPartySQLitePod',
+      { podfileProperties: { 'expo.updates.useThirdPartySQLitePod': 'true' } },
+      'expo.updates.useThirdPartySQLitePod = "true" (ios/Podfile.properties.json)',
+    ],
+    [
+      'the autolinking flags',
+      { autolinkingFlags: { inhibit_warnings: true } },
+      'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
+    ],
   ])('lists %s', (_, input, line) => {
     expect(collect(input)).toEqual([line]);
   });
@@ -1624,7 +1670,7 @@ describe('CocoaPods-only settings', () => {
       [
         'warning: This app sets 1 CocoaPods-only setting. It has no effect when the app builds with Swift Package Manager:',
         '      ios.useFrameworks = "static" (ios/Podfile.properties.json)',
-        '  Only the CocoaPods Podfile reads it. Remove it, or keep this app on CocoaPods if you need it.',
+        '  Only the CocoaPods install reads it. Remove it, or keep this app on CocoaPods if you need it.',
       ].join('\n')
     );
   });
@@ -1640,7 +1686,7 @@ describe('CocoaPods-only settings', () => {
         'warning: This app sets 2 CocoaPods-only settings. They have no effect when the app builds with Swift Package Manager:',
         '      ios.useFrameworks = "static" (ios/Podfile.properties.json)',
         '      USE_FRAMEWORKS = "static" (environment variable)',
-        '  Only the CocoaPods Podfile reads them. Remove them, or keep this app on CocoaPods if you need them.',
+        '  Only the CocoaPods install reads them. Remove them, or keep this app on CocoaPods if you need them.',
       ].join('\n')
     );
   });

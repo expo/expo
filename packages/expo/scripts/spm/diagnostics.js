@@ -942,11 +942,12 @@ function isForceStaticLinkingSet(value) {
 }
 
 /**
- * Settings the app has set that only the CocoaPods Podfile reads, one display line each.
+ * Settings the app has set that only the CocoaPods install reads, one display line each.
  *
  * @param podfileContents the app's Podfile text, or null when there is none.
+ * @param autolinkingFlags the `expo.autolinking` flags from package.json, if any.
  */
-function collectPodfileOnlySettings({ podfileProperties, env, podfileContents }) {
+function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, autolinkingFlags }) {
   const settings = [];
   const fromProperties = '(ios/Podfile.properties.json)';
   const useFrameworks = podfileProperties['ios.useFrameworks'];
@@ -974,7 +975,39 @@ function collectPodfileOnlySettings({ podfileProperties, env, podfileContents })
       settings.push('react-native-google-maps pod (ios/Podfile, added for react-native-maps)');
     }
   }
+  const jsEngine = podfileProperties['expo.jsEngine'];
+  if (typeof jsEngine === 'string' && jsEngine.length > 0 && jsEngine !== 'hermes') {
+    settings.push(`expo.jsEngine = ${JSON.stringify(jsEngine)} ${fromProperties}`);
+  }
+  // The Podfile lets USE_CCACHE override apple.ccacheEnabled whenever the variable is set.
+  if (env.USE_CCACHE !== undefined) {
+    if (env.USE_CCACHE === '1') {
+      settings.push('USE_CCACHE = "1" (environment variable)');
+    }
+  } else if (podfileProperties['apple.ccacheEnabled'] === 'true') {
+    settings.push(`apple.ccacheEnabled = "true" ${fromProperties}`);
+  }
+  if (env.EXPO_USE_COMMUNITY_AUTOLINKING === '1') {
+    settings.push('EXPO_USE_COMMUNITY_AUTOLINKING = "1" (environment variable)');
+  }
+  if (isRubyTruthyInteger(env.EXPO_USE_SOURCE)) {
+    settings.push(
+      `EXPO_USE_SOURCE = ${JSON.stringify(env.EXPO_USE_SOURCE)} (environment variable)`
+    );
+  }
+  if (podfileProperties['expo.updates.useThirdPartySQLitePod'] === 'true') {
+    settings.push(`expo.updates.useThirdPartySQLitePod = "true" ${fromProperties}`);
+  }
+  if (autolinkingFlags != null && Object.keys(autolinkingFlags).length > 0) {
+    settings.push(`expo.autolinking flags = ${JSON.stringify(autolinkingFlags)} (package.json)`);
+  }
   return settings;
+}
+
+/** Mirrors Ruby's `value.to_i != 0`, which reads only a leading integer. */
+function isRubyTruthyInteger(value) {
+  const leadingInteger = typeof value === 'string' ? value.match(/^\s*[+-]?\d+/) : null;
+  return leadingInteger != null && parseInt(leadingInteger[0], 10) !== 0;
 }
 
 function renderPodfileOnlySettingsWarning(settings) {
@@ -984,7 +1017,7 @@ function renderPodfileOnlySettingsWarning(settings) {
   return [
     `warning: This app sets ${settings.length} CocoaPods-only ${one ? 'setting' : 'settings'}. ${one ? 'It has' : 'They have'} no effect when the app builds with Swift Package Manager:`,
     ...settings.map((setting) => `      ${setting}`),
-    `  Only the CocoaPods Podfile reads ${pronoun}. Remove ${pronoun}, or keep this app on CocoaPods if you need ${pronoun}.`,
+    `  Only the CocoaPods install reads ${pronoun}. Remove ${pronoun}, or keep this app on CocoaPods if you need ${pronoun}.`,
   ].join('\n');
 }
 
