@@ -1,9 +1,10 @@
 import type { WebSocketServer } from 'ws';
 
+import { setServerLogPrinter } from '../../../serverLogLikeMetro';
 import { watchConsoleTargets } from './ConsoleTargetWatcher';
 import type { ConsoleTargetWatcher } from './ConsoleTargetWatcher';
 import { resolveConsoleArgsAsync } from './resolveConsoleArgs';
-import type { CallFrame, ConsoleApiType, ConsoleEntry } from './types';
+import type { CallFrame, ConsoleApiType, ConsoleEntry, ConsoleTarget } from './types';
 
 export type DeviceConsoleLevel =
   | 'trace'
@@ -17,7 +18,11 @@ export type DeviceConsoleLevel =
   | 'debug';
 
 interface DeviceConsoleReporter {
-  logDeviceConsole(log: { level: DeviceConsoleLevel; data: string[] }): void;
+  logDeviceConsole(log: { level: DeviceConsoleLevel; data: string[]; device?: string }): void;
+  logServerConsole(level: DeviceConsoleLevel, data: unknown[]): void;
+  labelSource(key: string, name: string): string;
+  setConsoleDevices(getNames: () => string[]): void;
+  deviceColumnWidth(): number;
 }
 
 interface StreamConsoleLogsOptions {
@@ -42,15 +47,23 @@ const LEVEL_BY_TYPE: Partial<Record<ConsoleApiType, DeviceConsoleLevel>> = {
   endGroup: 'groupEnd',
 };
 
-/** Prints the console output of each connected app through the terminal reporter. */
+// A padded level chip and the space after it, which `MetroTerminalReporter` prints before each message.
+const LEVEL_CHIP_GUTTER = ' ERROR  '.length;
+
+/**
+ * Prints the console output of each connected app, plus server code such as API routes, through the
+ * terminal reporter.
+ */
 export function streamConsoleLogs({
   serverBaseUrl,
   deviceSocketServer,
   reporter,
 }: StreamConsoleLogsOptions): ConsoleTargetWatcher {
   let printed = Promise.resolve();
+  const labelDevice = (target: ConsoleTarget) =>
+    reporter.labelSource(target.logicalDeviceId, target.deviceName);
 
-  return watchConsoleTargets({
+  const watcher = watchConsoleTargets({
     serverBaseUrl,
     deviceSocketServer,
     onEntry(entry) {
@@ -58,19 +71,28 @@ export function streamConsoleLogs({
       if (!level) {
         return;
       }
-      const resolved = resolveLogDataAsync(entry, level);
+      const device = labelDevice(entry.target);
+      const deviceColumn = reporter.deviceColumnWidth();
+      const gutter = (deviceColumn && deviceColumn + 1) + LEVEL_CHIP_GUTTER;
+      const resolved = resolveLogDataAsync(entry, level, (process.stdout.columns ?? 80) - gutter);
       printed = printed.then(async () =>
-        reporter.logDeviceConsole({ level, data: await resolved })
+        reporter.logDeviceConsole({ level, data: await resolved, device })
       );
     },
   });
+  setServerLogPrinter((level, data) => reporter.logServerConsole(level, data));
+  reporter.setConsoleDevices(() =>
+    [...watcher.targets.values()].map((target) => target.deviceName)
+  );
+  return watcher;
 }
 
 async function resolveLogDataAsync(
   entry: ConsoleEntry,
-  level: DeviceConsoleLevel
+  level: DeviceConsoleLevel,
+  breakLength: number
 ): Promise<string[]> {
-  const data = await resolveConsoleArgsAsync(entry.session, entry.args);
+  const data = await resolveConsoleArgsAsync(entry.session, entry.args, breakLength);
   const hasErrorStack = entry.args.some((arg) => arg.subtype === 'error');
   if (level === 'error' && !hasErrorStack && entry.callFrames.length) {
     data.push(formatCallSiteStack(entry.callFrames));
