@@ -167,7 +167,7 @@ Save start options and control actions in a JSON file, then pass the file to `--
 
 Each key in `start` is the name of a `simulator:start` flag without the dashes, such as `device`, `type`, or `build-id`. The file cannot set `import`, `json`, or `non-interactive`. Flags that you pass on the command line replace the values in the file.
 
-After the session is ready, EAS CLI runs the `actions` in order and stops at the first action that fails. Actions use [`simulator:control`](#simulatorcontrol), so they work only on iOS. On Android, `simulator:start` rejects a file that contains actions. Start options in the file work on both platforms.
+After the session is ready, EAS CLI runs the `actions` in order. If an action fails, EAS CLI skips the remaining actions and stops the session. Actions use [`simulator:control`](#simulatorcontrol), so they work only on iOS. On Android, `simulator:start` rejects a file that contains actions. Start options in the file work on both platforms.
 
 ### Browser preview links
 
