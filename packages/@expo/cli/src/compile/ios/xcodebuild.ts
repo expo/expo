@@ -43,6 +43,15 @@ export async function buildAsync(
         `Failed to build iOS project. Could not run "xcodebuild" (${error.code}).`
       );
     }
+    const setupError = await spawnAsync('xcodebuild', ['-version']).then(
+      () => null,
+      (versionError) => versionError
+    );
+    if (setupError) {
+      throw new CommandError(
+        `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
+      );
+    }
     throw new CommandError(
       `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.`
     );

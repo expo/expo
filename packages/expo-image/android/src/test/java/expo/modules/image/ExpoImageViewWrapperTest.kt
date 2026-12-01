@@ -8,12 +8,15 @@ import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.core.view.isVisible
+import expo.modules.image.records.DecodeFormat
 import expo.modules.image.records.ImageTransition
 import expo.modules.kotlin.AppContext
 import io.mockk.every
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -52,6 +55,28 @@ class ExpoImageViewWrapperTest {
     val imageView = wrapper.imageViews().single()
     assertSame(drawable, imageView.drawable)
     assertEquals(1f, imageView.alpha)
+  }
+
+  @Test
+  fun loadsTheImageAgainOnlyWhenAllowDownscalingChanges() {
+    val wrapper = createWrapper()
+
+    wrapper.allowDownscaling = true
+    assertFalse(wrapper.shouldRerender)
+
+    wrapper.allowDownscaling = false
+    assertTrue(wrapper.shouldRerender)
+  }
+
+  @Test
+  fun loadsTheImageAgainOnlyWhenDecodeFormatChanges() {
+    val wrapper = createWrapper()
+
+    wrapper.decodeFormat = DecodeFormat.ARGB_8888
+    assertFalse(wrapper.shouldRerender)
+
+    wrapper.decodeFormat = DecodeFormat.RGB_565
+    assertTrue(wrapper.shouldRerender)
   }
 
   private fun createWrapper(): ExpoImageViewWrapper {

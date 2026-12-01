@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import { RootPathUtils } from '../../lib/RootPathUtils';
+import hasIncludedExtension from '../../lib/hasIncludedExtension';
 import normalizePathSeparatorsToPosix from '../../lib/normalizePathSeparatorsToPosix';
 import type { FallbackFilesystem, FileMetadata, IgnoreMatcher } from '../../types';
 
@@ -59,13 +60,7 @@ export default function createFallbackFilesystem(
 ): FallbackFilesystem {
   const { rootPathUtils, extensions, ignore, includeSymlinks } = opts;
 
-  const exts = extensions.reduce(
-    (acc, ext) => {
-      acc[ext] = true;
-      return acc;
-    },
-    {} as Record<string, true | undefined>
-  );
+  const exts = new Set(extensions);
 
   function readdir(
     normalPath: string,
@@ -112,8 +107,7 @@ export default function createFallbackFilesystem(
           } catch {}
         }
       } else if (entry.isFile()) {
-        const ext = path.extname(name).slice(1);
-        if (exts[ext] && !result.has(name)) {
+        if (hasIncludedExtension(exts, name) && !result.has(name)) {
           result.set(name, [null, null, 0, null, 0, null]);
         }
       }
@@ -169,8 +163,7 @@ export default function createFallbackFilesystem(
         }
       } else if (stat.isFile()) {
         // Check extension — symlinks bypass this check (same as node crawler)
-        const ext = path.extname(absolutePath).slice(1);
-        if (!exts[ext]) {
+        if (!hasIncludedExtension(exts, path.basename(absolutePath))) {
           return null;
         } else {
           return [stat.mtime.getTime(), stat.size, 0, null, 0, null];

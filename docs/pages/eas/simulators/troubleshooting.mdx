@@ -103,12 +103,6 @@ If **.env.eas-simulator** has no connection details, agent-device can use a loca
 
 Run `eas simulator:exec npx agent-device@latest open <app>`. In a remote session, the **Session state** path starts with **/home/expo/** on Android or **/Users/expo/** on iOS. A path under your own home directory means that the agent controls a local device. See [How EAS CLI and agents select an Expo Simulators session](/eas/simulators/how-it-works/agent-targeting/).
 
-### `DEVICE_NOT_FOUND` when you select a second device
-
-The agent-device `--device` flag accepts a device name only. To select a device by its unique device identifier (UDID), use `--udid <UDID>` instead. To control a second device, also pass a separate `--session <name>`. See [Use a second device in the same session](/eas/simulators/reference/devices/#use-a-second-device-in-the-same-session). List the device names:
-
-<Terminal cmd={['$ eas simulator:exec npx agent-device@latest devices --platform ios']} />
-
 ### Argent returns `401 Unauthorized` after `argent link`
 
 `argent link` without `--yes` keeps the old token when the URL is already linked. Link again with `--yes`:

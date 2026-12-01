@@ -4,6 +4,7 @@ import { type ReactElement } from 'react';
 import { useItemKeys } from '../../recycling/useRecycledRows';
 import { type ViewEvent } from '../../types';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 import { DataListForEach, NativeSlot, type ListForEachProps } from './DataListForEach';
 
 export { type ListForEachProps };
@@ -80,7 +81,7 @@ export function ListForEach<T>(props: ListForEachProps<T> | ListForEachElementsP
 function ChildrenListForEach({ children, onDelete, onMove, ...props }: ListForEachElementsProps) {
   return (
     <ListForEachNativeView
-      {...props}
+      {...withModifiers(props)}
       deleteEnabled={!!onDelete}
       moveEnabled={!!onMove}
       onDelete={onDelete ? ({ nativeEvent }) => onDelete(nativeEvent.indices) : undefined}

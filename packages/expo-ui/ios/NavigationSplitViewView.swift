@@ -66,25 +66,31 @@ internal enum NavigationSplitViewColumnOptions: String, Enumerable {
   }
 }
 
-internal final class NavigationSplitViewProps: UIBaseViewProps {
-  @Field var columnVisibility: NavigationSplitViewVisibilityOptions?
-  @Field var preferredCompactColumn: NavigationSplitViewColumnOptions?
-  var onColumnVisibilityChange = EventDispatcher()
-  var onPreferredCompactColumnChange = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct NavigationSplitViewProps {
+  var columnVisibility: NavigationSplitViewVisibilityOptions?
+  var preferredCompactColumn: NavigationSplitViewColumnOptions?
+  var onColumnVisibilityChange: (NavigationSplitViewVisibilityChangeEvent) -> Void
+  var onPreferredCompactColumnChange: (NavigationSplitViewColumnChangeEvent) -> Void
 }
 
-internal struct NavigationSplitViewView: ExpoSwiftUI.View {
-  @ObservedObject var props: NavigationSplitViewProps
+@Record
+struct NavigationSplitViewVisibilityChangeEvent {
+  var visibility: NavigationSplitViewVisibilityOptions = .automatic
+}
 
+@Record
+struct NavigationSplitViewColumnChangeEvent {
+  var column: NavigationSplitViewColumnOptions = .sidebar
+}
+
+@ExpoView<NavigationSplitViewProps>
+public struct NavigationSplitViewView: View {
   // Only used while the matching prop is unset. While it is set, JS is the sole source
   // of truth, so it stays in control of the columns and can refuse a change the user
   // made by dragging.
   @State private var uncontrolledVisibility: NavigationSplitViewVisibilityOptions = .automatic
   @State private var uncontrolledCompactColumn: NavigationSplitViewColumnOptions = .sidebar
-
-  init(props: NavigationSplitViewProps) {
-    self.props = props
-  }
 
   private var columnVisibilityBinding: Binding<NavigationSplitViewVisibility> {
     let props = props
@@ -99,7 +105,7 @@ internal struct NavigationSplitViewView: ExpoSwiftUI.View {
         if props.columnVisibility == nil {
           uncontrolled.wrappedValue = resolved
         }
-        props.onColumnVisibilityChange(["visibility": resolved.rawValue])
+        props.onColumnVisibilityChange(NavigationSplitViewVisibilityChangeEvent(visibility: resolved))
       }
     )
   }
@@ -118,13 +124,18 @@ internal struct NavigationSplitViewView: ExpoSwiftUI.View {
         if props.preferredCompactColumn == nil {
           uncontrolled.wrappedValue = resolved
         }
-        props.onPreferredCompactColumnChange(["column": resolved.rawValue])
+        props.onPreferredCompactColumnChange(NavigationSplitViewColumnChangeEvent(column: resolved))
       }
     )
   }
 
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+  }
+
   @ViewBuilder
-  var body: some View {
+  private var content: some View {
     if #available(iOS 17.0, tvOS 17.0, *) {
       if let contentColumn {
         NavigationSplitView(
@@ -167,14 +178,14 @@ internal struct NavigationSplitViewView: ExpoSwiftUI.View {
   }
 
   private var sidebarColumn: SlotView? {
-    props.children?.slot("sidebar")
+    children.slot("sidebar")
   }
 
   private var contentColumn: SlotView? {
-    props.children?.slot("content")
+    children.slot("content")
   }
 
   private var detailColumn: SlotView? {
-    props.children?.slot("detail")
+    children.slot("detail")
   }
 }

@@ -131,22 +131,8 @@ public final class ExpoUIModule: Module {
 
     // MARK: - Expo UI Views
 
-    ExpoUIView(AlertView.self)
-    ExpoUIView(BottomSheetView.self)
     ExpoUIView(ExpoUI.Button.self)
     ExpoUIView(ChartView.self)
-    ExpoUIView(DatePickerView.self)
-    ExpoUIView(ConfirmationDialogView.self)
-    ExpoUIView(ExpoUI.ContextMenu.self)
-
-    ExpoUIView(ControlGroupView.self)
-
-    ExpoUIView(MenuView.self)
-
-    ExpoUIView(NavigationStackView.self)
-    ExpoUIView(NavigationSplitViewView.self)
-    ExpoUIView(ArrangementViewView.self)
-    ExpoUIView(ToolbarView.self)
 
     ExpoUIView(GaugeView.self)
     ExpoUIView(HStackView.self)
@@ -157,14 +143,11 @@ public final class ExpoUIModule: Module {
     View(DataListForEachPoolView.self)
     ExpoUIView(ListForEachView.self)
 
-    ExpoUIView(PickerView.self)
-
     ExpoUIView(ExpoUI.ProgressView.self)
 
     ExpoUIView(SpacerView.self)
     ExpoUIView(VStackView.self)
     ExpoUIView(ZStackView.self)
-    ExpoUIView(SwipeActionsView.self)
     ExpoUIView(RectangleView.self)
     ExpoUIView(RoundedRectangleView.self)
     ExpoUIView(EllipseView.self)
@@ -172,15 +155,11 @@ public final class ExpoUIModule: Module {
     ExpoUIView(CapsuleView.self)
     ExpoUIView(CircleView.self)
     ExpoUIView(DividerView.self)
-    ExpoUIView(PopoverView.self)
     ExpoUIView(OverlayView.self)
     ExpoUIView(BackgroundView.self)
     ExpoUIView(MaskView.self)
     ExpoUIView(LinkView.self)
     ExpoUIView(TabView.self)
     ExpoUIView(Tab.self)
-
-    // Experimental SwiftUI state support to trigger synchronous state updates from UI worklet.
-    ExpoUIView(SyncToggleView.self)
   }
 }
