@@ -236,7 +236,7 @@ function asHermesPromise(promise: Promise<unknown>, index: number) {
 test.each(NODE_PARITY_CASES)('prints %s as Node does', async (_name, create) => {
   const session = createSession({ '1': create() });
 
-  expect(await resolveConsoleArgsAsync(session, [object('1')])).toEqual([
+  expect(await resolveConsoleArgsAsync(session, [object('1')], 80)).toEqual([
     formatWithOptions({ breakLength: 80 }, expected(create())),
   ]);
 });
@@ -255,7 +255,7 @@ test('prints a nested error with its stack and its cause', async () => {
   const error = new TypeError('bad', { cause: new Error('root') });
   const session = createSession({ '1': { error } });
 
-  expect(await resolveConsoleArgsAsync(session, [object('1')])).toEqual([
+  expect(await resolveConsoleArgsAsync(session, [object('1')], 80)).toEqual([
     formatWithOptions({ breakLength: 80 }, { error }),
   ]);
 });

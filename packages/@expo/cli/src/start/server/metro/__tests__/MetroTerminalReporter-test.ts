@@ -1,5 +1,6 @@
 import type { Terminal } from '@expo/metro/metro-core';
-import { stripVTControlCharacters } from 'node:util';
+import chalk from 'chalk';
+import { format, stripVTControlCharacters } from 'node:util';
 
 import { stripAnsi } from '../../../../utils/ansi';
 import {
@@ -7,6 +8,7 @@ import {
   parseErrorStringToObject,
 } from '../../serverLogLikeMetro';
 import {
+  createSourceLabeler,
   event,
   extractCodeFrame,
   formatUsingNodeStandardLibraryError,
@@ -1058,6 +1060,7 @@ describe('EXPO_UNSTABLE_CDP_LOGS', () => {
   beforeEach(() => {
     process.env.EXPO_UNSTABLE_CDP_LOGS = '1';
     terminal.log.mockReset();
+    reporter.setConsoleDevices(() => []);
   });
 
   afterEach(() => {
@@ -1067,12 +1070,124 @@ describe('EXPO_UNSTABLE_CDP_LOGS', () => {
   it('prints a console call read over CDP without formatting it again', () => {
     reporter.logDeviceConsole({ level: 'log', data: ['100%s', 'done'] });
 
-    expect(stripVTControlCharacters(terminal.log.mock.calls[0].join(' '))).toBe(' LOG  100%s done');
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      ' LOG    100%s done'
+    );
+  });
+
+  it('prefixes a console call with its device when several devices are connected', () => {
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro', 'Pixel 10a']);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'Pixel 10a' });
+
+    expect(
+      terminal.log.mock.calls.map((call) => stripVTControlCharacters(format(...call)))
+    ).toEqual(['iPhone 18 Pro  LOG    hello', 'Pixel 10a      LOG    hello']);
+  });
+
+  it('labels server logs in the device column', () => {
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+
+    reporter.logServerConsole('log', ['GET /api/articles %d', 200, { cached: true }]);
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      'Server         LOG    GET /api/articles 200 { cached: true }'
+    );
+  });
+
+  it('omits the device while a single device is connected', () => {
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(' LOG    hello');
+  });
+
+  it('labels web and DOM logs in the device column', () => {
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'web' } as any);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+    reporter._log({ type: 'client_log', level: 'warn', data: ['hello'], mode: 'dom' } as any);
+
+    expect(
+      terminal.log.mock.calls.map((call) => stripVTControlCharacters(format(...call)))
+    ).toEqual([
+      'Web            LOG    hello',
+      'iPhone 18 Pro  LOG    hello',
+      'DOM            WARN   hello',
+    ]);
+  });
+
+  it('indents continuation lines to the message column', () => {
+    reporter.logDeviceConsole({ level: 'warn', data: ['Parsed article {\n  words: 1\n}'] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' WARN   Parsed article {',
+      '          words: 1',
+      '        }',
+    ]);
+  });
+
+  it('wraps a long message under the message column', () => {
+    reporter.logDeviceConsole({ level: 'log', data: [Array(20).fill('word').join(' ')] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' LOG    word word word word word word word word word word word word word word',
+      '        word word word word word word',
+    ]);
+  });
+
+  it('starts a wrapped line at the message column when the line before fills the width', () => {
+    reporter.logDeviceConsole({ level: 'log', data: ['x'.repeat(72) + ' tail'] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' LOG    ' + 'x'.repeat(72),
+      '        tail',
+    ]);
   });
 
   it('drops the same log sent by a native app over the HMR socket', () => {
     reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'NOBRIDGE' } as any);
 
     expect(terminal.log).not.toHaveBeenCalled();
+  });
+});
+
+describe(createSourceLabeler, () => {
+  const originalLevel = chalk.level;
+
+  beforeAll(() => {
+    chalk.level = 1;
+  });
+
+  afterAll(() => {
+    chalk.level = originalLevel;
+  });
+
+  it('labels the first source plainly and each later source in the next color', () => {
+    const labelSource = createSourceLabeler();
+
+    expect(labelSource('a', 'iPhone 18 Pro')).toBe('iPhone 18 Pro');
+    expect(labelSource('static:Web', 'Web')).toBe(chalk.cyan('Web'));
+    expect(labelSource('c', 'Pixel 10a')).toBe(chalk.magenta('Pixel 10a'));
+    expect(labelSource('a', 'iPhone 18 Pro')).toBe('iPhone 18 Pro');
+  });
+
+  it('gives two sources with the same name different colors', () => {
+    const labelSource = createSourceLabeler();
+
+    labelSource('a', 'iPhone 18 Pro');
+
+    expect(labelSource('b', 'iPhone 18 Pro')).toBe(chalk.cyan('iPhone 18 Pro'));
+  });
+
+  it('repeats the colors after the last one', () => {
+    const labelSource = createSourceLabeler();
+
+    const labels = ['a', 'b', 'c', 'd', 'e', 'f'].map((key) => labelSource(key, key));
+
+    expect(labels[5]).toBe(chalk.cyan('f'));
   });
 });

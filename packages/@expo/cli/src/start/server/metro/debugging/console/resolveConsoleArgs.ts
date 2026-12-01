@@ -14,16 +14,14 @@ const SERIALIZE_TIMEOUT_MS = 500;
  */
 export async function resolveConsoleArgsAsync(
   session: ConsoleSession,
-  args: RemoteObject[]
+  args: RemoteObject[],
+  breakLength = process.stdout.columns ?? 80
 ): Promise<string[]> {
   // Each value is boxed, so a revived promise is printed rather than awaited.
   const boxes = await Promise.all(args.map((arg) => resolveArgAsync(session, arg)));
   const values = boxes.map((box) => box.value);
   const errorStacks = args.filter(isError).map((arg) => arg.description);
-  const text = formatWithOptions(
-    { colors: chalk.level > 0, breakLength: process.stdout.columns ?? 80 },
-    ...values
-  );
+  const text = formatWithOptions({ colors: chalk.level > 0, breakLength }, ...values);
   return [text, ...errorStacks];
 }
 
