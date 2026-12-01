@@ -77,7 +77,16 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
     buildConfig,
   } = entries as (EntriesDev & { loadModule: never; buildConfig: never }) | EntriesPrd;
 
+  function assertServerFunctionsEnabled() {
+    if (!opts.isExporting && !process.env.EXPO_UNSTABLE_SERVER_FUNCTIONS) {
+      throw new Error('Experimental support for React Server Functions is not enabled');
+    }
+  }
+
   function resolveRequest(isServer: boolean, encodedId: string) {
+    if (isServer) {
+      assertServerFunctionsEnabled();
+    }
     const [
       // File is the on-disk location of the module, this is injected during the "use client" transformation (babel).
       file,
@@ -193,6 +202,26 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
     });
   };
 
+  const actionId = decodeActionId(input);
+  if (actionId) {
+    assertServerFunctionsEnabled();
+  }
+  // NOTE(@kitten): Reject before decodeReply, which loads modules for server references in any body.
+  // CSRF preflight checks
+  // - Enforces Sec-Fetch-Site isn't "cross-site"
+  // - Otherwise, we enforce expo-platform to enforce preflight
+  if (actionId || body) {
+    const request = actionId ? `Server action "${actionId}"` : `Server request "${input}"`;
+    const fetchSite = args.headers?.['sec-fetch-site'];
+    if (args.method !== 'POST') {
+      throw new Error(`${request} rejected: Invalid method`);
+    } else if (fetchSite === 'cross-site') {
+      throw new Error(`${request} rejected: Cross-site request`);
+    } else if (!fetchSite && !args.headers?.['expo-platform']) {
+      throw new Error(`${request} rejected: Missing required header`);
+    }
+  }
+
   let decodedBody: unknown | undefined = args.decodedBody;
   if (body) {
     const bodyStr = await streamToString(body);
@@ -205,26 +234,7 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
     }
   }
 
-  const actionId = decodeActionId(input);
-  // CSRF preflight checks
-  // - Enforces Sec-Fetch-Site isn't "cross-site"
-  // - Otherwise, we enforce expo-platform to enforce preflight
-  const fetchSite = args.headers?.['sec-fetch-site'];
-  if (actionId && args.method !== 'POST') {
-    throw new Error(`Server action "${actionId}" rejected: Invalid method`);
-  } else if (actionId && fetchSite === 'cross-site') {
-    throw new Error(`Server action "${actionId}" rejected: Cross-site request`);
-  } else if (actionId && !fetchSite && !args.headers?.['expo-platform']) {
-    throw new Error(`Server action "${actionId}" rejected: Missing required header`);
-  } else if (actionId) {
-    if (
-      !opts.isExporting &&
-      // @ts-ignore
-      !process.env.EXPO_UNSTABLE_SERVER_FUNCTIONS
-    ) {
-      throw new Error('Experimental support for React Server Functions is not enabled');
-    }
-
+  if (actionId) {
     const actionArgs = Array.isArray(decodedBody) ? decodedBody : [];
     const chunkInfo = serverConfig[actionId];
     if (!chunkInfo) {
