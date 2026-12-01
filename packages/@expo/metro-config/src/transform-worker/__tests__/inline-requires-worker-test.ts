@@ -109,7 +109,6 @@ function execute(result: Result, globalRequire = true) {
   const second = module.exports.read();
   return { before, first, second, loads };
 }
-
 it('avoids captures of real runtime helpers and dependency maps after ESM inlining', async () => {
   for (const name of ['require', 'r', 'd', 'i', 'a'])
     for (const liveBindings of [true, false])
@@ -138,7 +137,58 @@ it('folds before Metro module lowering without dropping import side effects', as
     results.babel.dependencies.map((d) => d.name)
   );
 });
-
+it('ignores the Babel compiler selector without mutating native caller options', async () => {
+  for (const source of [
+    "import {value} from 'a'; export default value; export function read(){return exports.default;}",
+    "import {value} from 'a'; export function read(){return value;}",
+    "import item from 'a'; export function read(){return item.value;}",
+    "var a = require('a'); exports.read = function(){return a.value;};",
+    "import {value} from 'a'; export function read(){var require=1;return value+require;}",
+  ]) {
+    for (const liveBindings of [true, false]) {
+      const yes = await pair(source, {
+        experimentalImportSupport: true,
+        customTransformOptions: { liveBindings: String(liveBindings) },
+      });
+      const no = await pair(source, {
+        experimentalImportSupport: false,
+        customTransformOptions: { liveBindings: String(liveBindings) },
+      });
+      expect(no.native.dependencies).toEqual(yes.native.dependencies);
+      expect(no.native.output).toEqual(yes.native.output);
+      expect(execute(no.native)).toEqual(execute(yes.native));
+    }
+  }
+  const options = Object.freeze({
+    dev: true,
+    inlinePlatform: false,
+    inlineRequires: true,
+    experimentalImportSupport: false,
+    minify: false,
+    platform: 'android',
+    type: 'module',
+    unstable_transformProfile: 'hermes-stable',
+  }) as JsTransformOptions;
+  await worker.transform(
+    { ...config, ...{ unstable_noxcturnalTransformWorker: true } },
+    '/root',
+    'local/file.js',
+    Buffer.from('exports.read = () => typeof require;'),
+    options
+  );
+  expect(options.experimentalImportSupport).toBe(false);
+});
+it('uses native Metro global handling regardless of the Babel selector', async () => {
+  const results = await pair(
+    'function global() {} module.exports.read = function(){return global.name;};',
+    { experimentalImportSupport: false }
+  );
+  const enabled = await pair(
+    'function global() {} module.exports.read = function(){return global.name;};',
+    { experimentalImportSupport: true }
+  );
+  expect(execute(results.native)).toEqual(execute(enabled.native));
+});
 it('defers inlineRequires to reconciliation when graph optimization is enabled', async () => {
   const results = await pair(
     "var a=require('a'); module.exports.read=function(){return a.value;};",
@@ -150,6 +200,7 @@ it('defers inlineRequires to reconciliation when graph optimization is enabled',
     results.babel.dependencies.map((d) => d.name)
   );
 });
+
 it.each([
   ["var r = require('a');\nexports.read = function(){return r.value;};", 1],
   ["import {value} from 'a'; const x = value; export function read(){return x;}", 1],
@@ -193,6 +244,41 @@ it.each([
   }
 );
 
+it.each([false, true])(
+  'classifies native dependencies by request semantics with inlineRequires=%s',
+  async (inlineRequires) => {
+    for (const [source, expected] of [
+      [String.raw`import {value} from './a\u002db'; export const answer=value;`, [['./a-b', true]]],
+      [
+        "import {value} from './a-b'; const x=value; export function read(){return x;}",
+        [['./a-b', true]],
+      ],
+      ['export const view=<div/>;', [['react/jsx-runtime', false]]],
+      ["// 'react/jsx-runtime'\nexport const view=<div/>;", [['react/jsx-runtime', false]]],
+      [
+        "import {jsx} from 'react/jsx-runtime'; export const view=[jsx,<div/>];",
+        [
+          ['react/jsx-runtime', false],
+          ['react/jsx-runtime', true],
+        ],
+      ],
+      [
+        "const runtime=require('react/jsx-runtime'); export const view=[runtime,<div/>];",
+        [['react/jsx-runtime', false]],
+      ],
+    ] as const) {
+      const { native } = await pair(source, { inlineRequires, dev: false });
+      const actual = native.dependencies
+        .map((dep) => [dep.name, dep.data.isESMImport])
+        .sort((a, b) => Number(a[1]) - Number(b[1]));
+      expect({ source, dependencies: actual }).toEqual({ source, dependencies: expected });
+      expect(new Set(native.dependencies.map((dep) => dep.data.key)).size).toBe(
+        native.dependencies.length
+      );
+    }
+  }
+);
+
 it('keeps bare require references bound to the module loader', async () => {
   for (const dev of [false, true])
     for (const minify of [false, true]) {
@@ -204,8 +290,31 @@ it('keeps bare require references bound to the module loader', async () => {
     }
 });
 
+it.each(
+  [false, true].flatMap((inlineRequires) =>
+    [
+      'export const view = <div />;',
+      '// hello\nexport const view = <div />;',
+      "// 'react/jsx-runtime'\nexport const view = <div />;",
+      '/* hello */ export const view = <div />;',
+      "export const name = 'other'; export const view = <div />;",
+      "export const name = 'react/jsx-runtime'; export const view = <div />;",
+    ].map((source) => ({ inlineRequires, source }))
+  )
+)(
+  'omits invented authored ranges for injected JSX: $inlineRequires $source',
+  async ({ inlineRequires, source }) => {
+    const results = await pair(source, { inlineRequires, dev: false });
+    const runtime = results.native.dependencies.find(
+      (dependency) => dependency.name === 'react/jsx-runtime'
+    )!;
+    expect(runtime.data.isESMImport).toBe(false);
+    expect(runtime.data.locs).toEqual([]);
+  }
+);
+
 it('emits native unwrapped ESM imports without Metro wrapper names', async () => {
-  for (const inlineRequires of [false, true]) {
+  for (const inlineRequires of [true, false]) {
     for (const liveBindings of [true, false]) {
       for (const source of [
         "import {value} from 'a'; exports.read = function(){return value;};",
@@ -234,11 +343,147 @@ it('keeps generated interop helpers distinct from authored helper names', async 
     ['_interopNamespace', "import * as item from 'a';"],
   ]) {
     const results = await pair(
-      `${importStatement} function ${binding}(){return 1;} export function read(){return item.value + ${binding}();}`,
-      { inlineRequires: false }
+      `${importStatement} function ${binding}(){return 1;} export function read(){return item.value + ${binding}();}`
     );
     expect(execute(results.native).first).toBe(8);
   }
+});
+
+it('normalizes the native selector through graph completion and keeps custom liveBindings independent', async () => {
+  for (const source of [
+    "import {value} from 'a'; export const answer=value;",
+    "var a=require('a'); exports.read=()=>a.value;",
+  ]) {
+    const options = {
+      experimentalImportSupport: false,
+      customTransformOptions: { optimize: 'true' },
+    };
+    const run = (experimentalImportSupport: boolean) =>
+      worker.transform(
+        { ...config, ...{ unstable_noxcturnalTransformWorker: true } },
+        '/root',
+        'local/file.js',
+        Buffer.from(source),
+        {
+          dev: true,
+          inlinePlatform: false,
+          inlineRequires: true,
+          minify: false,
+          platform: 'android',
+          type: 'module',
+          unstable_transformProfile: 'hermes-stable',
+          ...options,
+          experimentalImportSupport,
+        }
+      );
+    const off = await run(false);
+    const on = await run(true);
+    expect(off.dependencies).toEqual(on.dependencies);
+    expect(off.output).toEqual(on.output);
+  }
+});
+
+it('reports unsupported native syntax without invoking a Babel fallback', async () => {
+  const source = 'export const dep = require(moduleName);';
+  const options = {
+    dev: true,
+    inlinePlatform: false,
+    inlineRequires: true,
+    experimentalImportSupport: false,
+    minify: false,
+    platform: 'android',
+    type: 'module',
+    unstable_transformProfile: 'hermes-stable',
+  } as JsTransformOptions;
+  await expect(
+    worker.transform(
+      { ...config, ...{ unstable_noxcturnalTransformWorker: true } },
+      '/root',
+      'local/file.js',
+      Buffer.from(source),
+      options
+    )
+  ).rejects.toThrow('dynamic-require');
+  expect(options.experimentalImportSupport).toBe(false);
+});
+
+it('resolves authored ESM aliases and CommonJS calls through their package export conditions', async () => {
+  const root = '/root/node_modules/conditional';
+  const manifest = {
+    name: 'conditional',
+    exports: { import: './import.js', require: './require.js' },
+  };
+  fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(`${root}/package.json`, JSON.stringify(manifest));
+  fs.writeFileSync(`${root}/import.js`, "module.exports={value:'import'};");
+  fs.writeFileSync(`${root}/require.js`, "module.exports={value:'require'};");
+  const {
+    ModuleResolver,
+  } = require('@expo/metro/metro/node-haste/DependencyGraph/ModuleResolution');
+  const resolver = new ModuleResolver({
+    projectRoot: '/root',
+    assetExts: new Set(),
+    sourceExts: ['js'],
+    mainFields: ['main'],
+    preferNativePlatform: false,
+    nodeModulesPaths: [],
+    disableHierarchicalLookup: false,
+    extraNodeModules: {},
+    getHasteModulePath: () => null,
+    getHastePackagePath: () => null,
+    resolveAsset: () => null,
+    doesFileExist: (file: string) => fs.existsSync(file),
+    fileSystemLookup: (file: string) => {
+      try {
+        const stat = fs.statSync(file);
+        return { exists: true, type: stat.isDirectory() ? 'd' : 'f', realPath: file };
+      } catch {
+        return { exists: false };
+      }
+    },
+    getPackage: (file: string) => (file === `${root}/package.json` ? manifest : null),
+    getPackageForModule: (file: string) =>
+      file === root || file.startsWith(`${root}/`)
+        ? {
+            rootPath: root,
+            packageJson: manifest,
+            packageRelativePath: file.slice(root.length + 1),
+          }
+        : null,
+    unstable_conditionNames: [],
+    unstable_conditionsByPlatform: {},
+    unstable_enablePackageExports: true,
+    reporter: { update: () => {} },
+  });
+  const source =
+    "import {value} from 'conditional'; export const answer=value; export function read(){return [answer,require('conditional').value];}";
+  for (const experimentalImportSupport of [false, true])
+    for (const inlineRequires of [false, true]) {
+      const { native } = await pair(source, {
+        experimentalImportSupport,
+        inlineRequires,
+        dev: false,
+      });
+      const ids = native.dependencies.map(
+        (dependency) =>
+          resolver.resolveDependency('/root/local/file.js', dependency, false, 'android', {
+            dev: false,
+          }).filePath
+      );
+      expect(new Set(ids)).toEqual(new Set([`${root}/import.js`, `${root}/require.js`]));
+      const module = { exports: {} as { read(): unknown } };
+      const load = (file: string) => ({
+        value: file === `${root}/import.js` ? 'import' : 'require',
+      });
+      const context = {
+        module,
+        exports: module.exports,
+        __d: (factory: (...args: unknown[]) => void) =>
+          factory(context, load, load, load, module, module.exports, ids),
+      };
+      runInNewContext(native.output[0]!.data.code, context);
+      expect(module.exports.read()).toEqual(['import', 'require']);
+    }
 });
 
 it.each([
@@ -248,11 +493,7 @@ it.each([
   "exports.read=()=>import('a');",
   "exports.read=()=>new Worker(new URL('a','https://example.test'));",
 ])('keeps unwrapped dependency expressions free of wrapper parameters: %s', async (source) => {
-  const { native } = await pair(
-    source,
-    { inlineRequires: false },
-    { unstable_disableModuleWrapping: true }
-  );
+  const { native } = await pair(source, {}, { unstable_disableModuleWrapping: true });
   expect(native.output[0]!.data.code).not.toMatch(/_dependencyMap|_require\(/);
 });
 
@@ -378,6 +619,36 @@ it('supports quoted module import and export names through the complete worker',
         runInNewContext(native.output[0]!.data.code, context);
         expect(module.exports.read()).toBe(7);
       }
+});
+
+it('rejects malformed require candidates before inlining can erase argument effects', async () => {
+  for (const source of [
+    "var unused=require('a',sideEffect());exports.read=()=>42;",
+    "var a=require('a',a);exports.read=()=>42;",
+    "var a=require('a',b),b=require('b',a);exports.read=()=>42;",
+    "var a=require('a',b);var b=require('b');exports.read=()=>42;",
+    "var unused=require(require.resolve('a',sideEffect()));exports.read=()=>42;",
+  ])
+    for (const inlineRequires of [false, true]) {
+      await expect(
+        worker.transform(
+          { ...config, ...{ unstable_noxcturnalTransformWorker: true } },
+          '/root',
+          'local/file.js',
+          Buffer.from(source),
+          {
+            dev: true,
+            inlinePlatform: false,
+            inlineRequires,
+            experimentalImportSupport: true,
+            minify: false,
+            platform: 'android',
+            type: 'module',
+            unstable_transformProfile: 'hermes-stable',
+          }
+        )
+      ).rejects.toThrow('dynamic-require');
+    }
 });
 
 it.each([
