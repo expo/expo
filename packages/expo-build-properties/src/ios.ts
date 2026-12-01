@@ -95,8 +95,27 @@ export const withIosInfoPlist: ConfigPlugin<PluginConfigType> = (config, props) 
   if (reactNativeReleaseLevel) {
     config = withIosReactNativeReleaseLevel(config, { reactNativeReleaseLevel });
   }
+  config = withIosNetworkInspector(config, {
+    networkInspector: props.ios?.networkInspector ?? true,
+  });
 
   return config;
+};
+
+// A prebuilt expo-dev-launcher ignores the `EX_DEV_CLIENT_NETWORK_INSPECTOR` compile flag,
+// so it reads this key at runtime.
+const withIosNetworkInspector: ConfigPlugin<{ networkInspector: boolean }> = (
+  config,
+  { networkInspector }
+) => {
+  return withInfoPlist(config, (config) => {
+    if (networkInspector) {
+      delete config.modResults.EXDevClientNetworkInspector;
+    } else {
+      config.modResults.EXDevClientNetworkInspector = false;
+    }
+    return config;
+  });
 };
 
 const withIosReactNativeReleaseLevel: ConfigPlugin<{

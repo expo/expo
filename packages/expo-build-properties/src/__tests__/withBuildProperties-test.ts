@@ -1,7 +1,8 @@
-import type { AndroidConfig, ExportedConfig } from 'expo/config-plugins';
+import type { AndroidConfig, ExportedConfig, InfoPlist } from 'expo/config-plugins';
 import {
   WarningAggregator,
   withGradleProperties,
+  withInfoPlist,
   withPodfileProperties,
 } from 'expo/config-plugins';
 
@@ -14,6 +15,7 @@ jest.mock('expo/config-plugins', () => {
   return {
     ...plugins,
     withDangerousMod: jest.fn().mockImplementation((config) => config),
+    withInfoPlist: jest.fn().mockImplementation((config) => config),
     WarningAggregator: { addWarningIOS: jest.fn() },
   };
 });
@@ -662,5 +664,30 @@ describe('ios.enableSceneSupport', () => {
       'ios.enableSceneSupport',
       expect.stringContaining('no longer required')
     );
+  });
+});
+
+describe('ios.networkInspector', () => {
+  async function compileInfoPlistAsync(pluginProps: PluginConfigType, infoPlist: InfoPlist = {}) {
+    const { modResults } = await compileMockModWithResultsAsync<InfoPlist, PluginConfigType>(
+      {},
+      { plugin: withBuildProperties, pluginProps, mod: withInfoPlist, modResults: infoPlist }
+    );
+    return modResults;
+  }
+
+  it('sets EXDevClientNetworkInspector to false when disabled', async () => {
+    const infoPlist = await compileInfoPlistAsync({ ios: { networkInspector: false } });
+    expect(infoPlist.EXDevClientNetworkInspector).toBe(false);
+  });
+
+  it.each([
+    ['enabled', { ios: { networkInspector: true } }],
+    ['unset', {}],
+  ])('removes an existing EXDevClientNetworkInspector when %s', async (_, pluginProps) => {
+    const infoPlist = await compileInfoPlistAsync(pluginProps, {
+      EXDevClientNetworkInspector: false,
+    });
+    expect(infoPlist).not.toHaveProperty('EXDevClientNetworkInspector');
   });
 });

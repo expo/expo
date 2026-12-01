@@ -3,6 +3,20 @@
 import ExpoModulesCore
 import React
 
+/**
+ Reads the `EXDevClientNetworkInspector` Info.plist key that expo-build-properties writes.
+ A prebuilt dev launcher is compiled with the inspector on, so this key is how an app turns it off.
+ */
+@objc(EXDevLauncherNetworkInspectorSettings)
+public final class DevLauncherNetworkInspectorSettings: NSObject {
+  static let infoPlistKey = "EXDevClientNetworkInspector"
+
+  @objc
+  public static func isEnabled(infoDictionary: [String: Any]?) -> Bool {
+    return infoDictionary?[infoPlistKey] as? Bool ?? true
+  }
+}
+
 #if DEBUG && EX_DEV_CLIENT_NETWORK_INSPECTOR
 
 var isHookInstalled = false

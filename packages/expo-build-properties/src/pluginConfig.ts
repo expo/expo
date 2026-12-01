@@ -422,6 +422,9 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
   /**
    * Enable the Network Inspector.
    *
+   * When `false`, this also sets the `EXDevClientNetworkInspector` key in **Info.plist** to `false`,
+   * so a prebuilt `expo-dev-launcher` turns the Network Inspector off too.
+   *
    * @default true
    */
   networkInspector?: boolean;
