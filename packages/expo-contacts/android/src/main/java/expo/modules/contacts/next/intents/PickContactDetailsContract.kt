@@ -8,7 +8,10 @@ import android.provider.ContactsPickerSessionContract
 import expo.modules.kotlin.activityresult.AppContextActivityResultContract
 import java.io.Serializable
 
-data class PickContactDetailsInput(val mimeTypes: ArrayList<String>) : Serializable
+data class PickContactDetailsInput(
+  val mimeTypes: ArrayList<String>,
+  val allowsMultipleSelection: Boolean
+) : Serializable
 
 class PickContactDetailsContract : AppContextActivityResultContract<PickContactDetailsInput, Uri?> {
   override fun createIntent(context: Context, input: PickContactDetailsInput): Intent {
@@ -17,6 +20,7 @@ class PickContactDetailsContract : AppContextActivityResultContract<PickContactD
       ContactsPickerSessionContract.EXTRA_PICK_CONTACTS_REQUESTED_DATA_FIELDS,
       input.mimeTypes
     )
+    intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, input.allowsMultipleSelection)
     return intent
   }
 

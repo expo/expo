@@ -391,6 +391,16 @@ class ContactsNextModule : Module() {
         }
       }
 
+      StaticAsyncFunction("pickMultipleDetails") Coroutine { fields: Set<ContactField> ->
+        val formatter = SkipFormatter(fields)
+        val details = contactPickingGuard.run {
+          Contact.pickMultipleDetails(contactDetailsPicker, fields)
+        }
+        details.map {
+          formatter.format(it)
+        }
+      }
+
       StaticAsyncFunction("getAll") Coroutine { contactQueryOptions: ContactQueryOptions? ->
         Contact.getAll(contactRepository, contactFactory, contactQueryOptions)
       }

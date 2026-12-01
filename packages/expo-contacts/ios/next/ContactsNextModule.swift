@@ -395,6 +395,10 @@ public class ContactsNextModule: Module {
         return try formDelegate.pickDetails(fields: fields, promise: promise)
       }.runOnQueue(.main)
 
+      StaticAsyncFunction("pickMultipleDetails") { (fields: [ContactField], promise: Promise) in
+        return try formDelegate.pickMultipleDetails(fields: fields, promise: promise)
+      }.runOnQueue(.main)
+
       StaticAsyncFunction("presentAccessPicker") { (promise: Promise) in
         return try formDelegate.presentAccessPicker(promise: promise)
       }.runOnQueue(.main)
