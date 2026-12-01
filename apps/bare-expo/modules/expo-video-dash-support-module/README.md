@@ -28,7 +28,7 @@ It registers a `VideoAssetTransportProvider` at module startup and uses it to tr
 
 ## Android
 
-ExoPlayer plays DASH itself, so on Android the module shows the `VideoDataSourceProvider` hook instead. `CustomSchemeDataSourceProvider` handles `expo-video-https://` sources: it returns a `ResolvingDataSource` that reads each request over HTTPS. NCL's video source list has an Android-only entry, "Big Buck Bunny (custom scheme provider)", that plays through it.
+ExoPlayer plays DASH itself, so on Android the module shows the `VideoDataSourceProvider` hook instead. `CustomSchemeDataSourceProvider` handles `expo-video-https://` sources: it returns a load plan with a `ResolvingDataSource` that reads each request over HTTPS. NCL's video source list has an Android-only entry, "Big Buck Bunny (custom scheme provider)", that plays through it.
 
 ## Files
 

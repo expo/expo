@@ -192,10 +192,14 @@ fun buildExpoVideoMediaSource(
   context: Context,
   videoSource: VideoSource
 ): MediaSource {
-  // A source a registered provider handles loads through its factory, without the disk cache.
-  VideoDataSourceRegistry.resolveDataSourceFactory(videoSource)?.let { providerFactory ->
-    return buildMediaSourceFactory(context, providerFactory)
-      .createMediaSource(videoSource.toMediaItem(context))
+  // A source a registered provider handles loads through its plan, without the built-in cache.
+  VideoDataSourceRegistry.resolveLoadPlan(context, videoSource)?.let { plan ->
+    val mediaItem = videoSource.toMediaItem(context).let { item ->
+      plan.reportedContentTypeHint?.let { contentType ->
+        item.buildUpon().setMimeType(contentType.toMimeTypeString()).build()
+      } ?: item
+    }
+    return buildMediaSourceFactory(context, plan.dataSourceFactory).createMediaSource(mediaItem)
   }
   val dataSourceFactory = if (videoSource.useCaching) {
     buildCacheDataSourceFactory(context, videoSource)

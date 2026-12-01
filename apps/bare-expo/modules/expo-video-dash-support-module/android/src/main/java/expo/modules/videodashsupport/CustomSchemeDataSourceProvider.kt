@@ -1,11 +1,12 @@
 package expo.modules.videodashsupport
 
+import android.content.Context
 import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.datasource.DataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.ResolvingDataSource
 import expo.modules.video.transport.VideoDataSourceDescriptor
+import expo.modules.video.transport.VideoDataSourceLoadPlan
 import expo.modules.video.transport.VideoDataSourceProvider
 
 /**
@@ -21,14 +22,15 @@ class CustomSchemeDataSourceProvider(
   override val identifier = PROVIDER_ID
   override val priority = 500
 
-  override fun makeDataSourceFactory(source: VideoDataSourceDescriptor): DataSource.Factory? {
+  override fun makeLoadPlan(source: VideoDataSourceDescriptor, context: Context): VideoDataSourceLoadPlan? {
     if (source.uri.scheme != SCHEME) {
       return null
     }
     onMatch(source)
-    return ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { dataSpec ->
+    val httpsFactory = ResolvingDataSource.Factory(DefaultHttpDataSource.Factory()) { dataSpec ->
       dataSpec.withUri(dataSpec.uri.buildUpon().scheme("https").build())
     }
+    return VideoDataSourceLoadPlan(httpsFactory)
   }
 
   companion object {
