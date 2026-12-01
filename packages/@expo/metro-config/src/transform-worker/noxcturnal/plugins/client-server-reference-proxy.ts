@@ -25,7 +25,7 @@ export function createClientServerReferenceProxyPlugin(
     name: 'expo-client-server-reference-proxy',
     editEffect: 'bindings',
     contract: {
-      metadata: { writes: ['proxyExports', 'reactServerReference'] },
+      metadata: { writes: ['reactServerExportNames', 'reactServerReference'] },
     },
     createState: (context) => {
       const boundary = serverBoundary(context);
@@ -172,7 +172,7 @@ export function createClientServerReferenceProxyPlugin(
         );
       }
       context.editor.overwrite(0, context.source.length, proxy.join('\n'), 'sourceless');
-      context.metadata.set('proxyExports', exports);
+      context.metadata.set('reactServerExportNames', exports);
       context.metadata.set(
         'reactServerReference',
         pathToFileURL(resolveInputFilename(state.input)).href
