@@ -101,19 +101,19 @@ sealed interface EnableLocationServicesResult {
   object ResolutionPending : EnableLocationServicesResult
 }
 
-interface UpdatesSession<Parameters> {
+interface UpdatesSource<Parameters> {
   fun startUpdates(parameters: Parameters, onUpdate: (WatchEvent) -> Unit)
   fun stopUpdates()
   fun isSubscribed(): Boolean
   fun canDeliverUpdates(): Boolean
 }
 
-typealias PositionUpdatesSession = UpdatesSession<WatchPositionParameters>
+typealias PositionUpdatesSource = UpdatesSource<WatchPositionParameters>
 
 interface LocationProvider {
   val name: String
   suspend fun getPosition(options: GetCurrentPositionOptions): ProviderResult<Position>
-  fun watchPosition(): ProviderResult<PositionUpdatesSession>
+  fun watchPosition(): ProviderResult<PositionUpdatesSource>
 
   // Prompt user to enable location services.
   // The caller guarantees the location services are turned off, so there is no reason to check the

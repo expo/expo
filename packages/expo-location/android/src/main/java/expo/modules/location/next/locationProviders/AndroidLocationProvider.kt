@@ -137,11 +137,11 @@ class AndroidLocationProvider(
     return ProviderResult.Available(currentPosition)
   }
 
-  override fun watchPosition(): ProviderResult<PositionUpdatesSession> {
+  override fun watchPosition(): ProviderResult<PositionUpdatesSource> {
     if (getValidSystemProviders(context, locationManager).isEmpty()) {
       return ProviderResult.Unavailable
     }
-    return ProviderResult.Available(AndroidPositionUpdatesSession(context, locationManager, jsLogger))
+    return ProviderResult.Available(AndroidPositionUpdatesSource(context, locationManager, jsLogger))
   }
 
   override fun getLocationTaskConsumerClass(): ProviderResult<Class<out TaskConsumer>> {
@@ -167,11 +167,11 @@ class AndroidLocationProvider(
   }
 }
 
-private class AndroidPositionUpdatesSession(
+private class AndroidPositionUpdatesSource(
   private val context: Context,
   private val locationManager: LocationManager,
   private val jsLogger: Logger?
-) : PositionUpdatesSession, BroadcastReceiver() {
+) : PositionUpdatesSource, BroadcastReceiver() {
   private class SessionConfig(val parameters: WatchPositionParameters, val onUpdate: (WatchEvent) -> Unit)
   private class SessionState(val listener: LocationListenerCompat, val provider: String)
 

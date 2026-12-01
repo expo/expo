@@ -43,7 +43,7 @@ import expo.modules.location.next.locationProviders.GmsLocationProvider
 import expo.modules.location.next.locationProviders.LocationPriority
 import expo.modules.location.next.locationProviders.LocationProvider
 import expo.modules.location.next.locationProviders.ProviderResult
-import expo.modules.location.next.locationProviders.UpdatesSession
+import expo.modules.location.next.locationProviders.UpdatesSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import java.lang.ref.WeakReference
@@ -111,7 +111,7 @@ class LocationModuleNext : Module() {
     }
   }
 
-  private fun <Parameters> registerWatch(parameters: Parameters, source: UpdatesSession<Parameters>): PausableWatchSession<Parameters> = synchronized(watchSessions) {
+  private fun <Parameters> registerWatch(parameters: Parameters, source: UpdatesSource<Parameters>): PausableWatchSession<Parameters> = synchronized(watchSessions) {
     val pausableSession = PausableWatchSession(parameters, source, shouldWatchersRun())
     watchSessions.add(WeakReference(pausableSession))
     return@synchronized pausableSession
@@ -241,7 +241,7 @@ class LocationModuleNext : Module() {
       val filter = validatedHeadingFilter(degrees ?: DEFAULT_HEADING_FILTER)
       val parameters = WatchHeadingParameters(filter)
       val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
-      val source = HeadingUpdatesSession(sensorManager)
+      val source = HeadingUpdatesSource(sensorManager)
       if (!source.canDeliverUpdates()) {
         throw HeadingUnavailableException()
       }

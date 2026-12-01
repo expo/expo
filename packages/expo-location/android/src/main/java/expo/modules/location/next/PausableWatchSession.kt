@@ -6,7 +6,7 @@ import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.sharedobjects.SharedObject
 import expo.modules.kotlin.types.OptimizedRecord
-import expo.modules.location.next.locationProviders.UpdatesSession
+import expo.modules.location.next.locationProviders.UpdatesSource
 
 @OptimizedRecord
 class WatchError(
@@ -36,7 +36,7 @@ class WatchStatus(
 
 class PausableWatchSession<Parameters>(
   initialParameters: Parameters,
-  private val source: UpdatesSession<Parameters>,
+  private val source: UpdatesSource<Parameters>,
   private var areUpdatesAllowed: Boolean
 ) {
 
