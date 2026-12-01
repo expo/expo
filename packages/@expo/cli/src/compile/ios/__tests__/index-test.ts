@@ -105,6 +105,7 @@ it('builds the app for the simulator', async () => {
       '-hideShellScriptEnvironment',
       'COCOAPODS_PARALLEL_CODE_SIGN=true',
       'COMPILER_INDEX_STORE_ENABLE=NO',
+      'ARCHS=$(NATIVE_ARCH)',
     ],
     { stdio: 'inherit', env: expect.objectContaining({ RCT_NO_LAUNCH_PACKAGER: 'true' }) }
   );
