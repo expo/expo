@@ -23,6 +23,8 @@ let watcher: ConsoleTargetWatcher;
 let pages: object[];
 let pagesTimer: ReturnType<typeof setInterval>;
 let startedAt: number;
+let deviceClockSkewMs: number;
+let deviceClockFails: boolean;
 
 function page() {
   return { id: '1', title: 'com.example (iPhone)', app: 'com.example' };
@@ -48,10 +50,33 @@ function nextDebuggerSocket(): Promise<{ socket: WebSocket; origin?: string; url
   );
 }
 
-function nextMessage(socket: WebSocket): Promise<{ method: string }> {
-  return new Promise((resolve) =>
-    socket.once('message', (data) => resolve(JSON.parse(data.toString())))
-  );
+function nextMessage(socket: WebSocket): Promise<{ id: number; method: string }> {
+  return new Promise((resolve) => {
+    const onMessage = (data: unknown) => {
+      const message = JSON.parse(String(data));
+      if (message.method !== 'Runtime.evaluate') {
+        socket.off('message', onMessage);
+        resolve(message);
+      }
+    };
+    socket.on('message', onMessage);
+  });
+}
+
+function answerDeviceClock(socket: WebSocket) {
+  socket.on('message', (data) => {
+    const message = JSON.parse(data.toString());
+    if (message.method !== 'Runtime.evaluate') {
+      return;
+    }
+    socket.send(
+      JSON.stringify(
+        deviceClockFails
+          ? { id: message.id, error: { message: 'Paused' } }
+          : { id: message.id, result: { result: { value: Date.now() + deviceClockSkewMs } } }
+      )
+    );
+  });
 }
 
 function connectDevice() {
@@ -80,7 +105,10 @@ function watch(
 
 beforeEach(async () => {
   pages = [];
+  deviceClockSkewMs = 0;
+  deviceClockFails = false;
   debuggerSocketServer = new WebSocketServer({ noServer: true });
+  debuggerSocketServer.on('connection', answerDeviceClock);
   deviceSocketServer = new WebSocketServer({ noServer: true });
   server = createServer();
   server.on('upgrade', (request, socket, head) =>
@@ -160,19 +188,20 @@ test('reports console calls, without host notices or calls replayed from an earl
   watch({ onEntry: (entry) => entries.push(entry) });
 
   const first = await nextDebuggerSocket();
+  await nextMessage(first.socket);
   first.socket.send(consoleCall(-1000));
   first.socket.send(consoleCall(1, { context: 'main#InstanceAgent' }));
   first.socket.send(consoleCall(2));
   first.socket.send(consoleCall(3));
-  await nextMessage(first.socket);
+  await new Promise((resolve) => setTimeout(resolve, 20));
 
   const reconnected = nextDebuggerSocket();
   first.socket.close();
   const second = await reconnected;
+  await nextMessage(second.socket);
   second.socket.send(consoleCall(2));
   second.socket.send(consoleCall(3));
   second.socket.send(consoleCall(4));
-  await nextMessage(second.socket);
   await new Promise((resolve) => setTimeout(resolve, 20));
 
   expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([2, 3, 4]);
@@ -219,4 +248,55 @@ test('gives way to another debugger until its device reconnects', async () => {
 
   await reconnected;
   expect(onResumed).toHaveBeenCalledWith(expect.objectContaining({ deviceName: 'iPhone' }));
+});
+
+async function replay(calls: string[]) {
+  const { socket } = await nextDebuggerSocket();
+  const enable = await nextMessage(socket);
+  calls.forEach((call) => socket.send(call));
+  socket.send(JSON.stringify({ id: enable.id, result: {} }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  return socket;
+}
+
+test('compares replayed calls with the start of the CLI on the device clock', async () => {
+  pages = [page()];
+  deviceClockSkewMs = -60_000;
+  const entries: ConsoleEntry[] = [];
+  watch({ onEntry: (entry) => entries.push(entry) });
+
+  await replay([consoleCall(-60_500), consoleCall(-59_500)]);
+
+  expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([-59_500]);
+  expect(event).toHaveBeenCalledWith('console_clock_offset', {
+    device: 'iPhone',
+    offsetMs: expect.any(Number),
+  });
+});
+
+test('reports a live call whatever its timestamp', async () => {
+  pages = [page()];
+  const entries: ConsoleEntry[] = [];
+  watch({ onEntry: (entry) => entries.push(entry) });
+
+  const socket = await replay([]);
+  socket.send(consoleCall(-5000));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([-5000]);
+});
+
+test('reports every replayed call when the app does not report its clock', async () => {
+  pages = [page()];
+  deviceClockFails = true;
+  const entries: ConsoleEntry[] = [];
+  watch({ onEntry: (entry) => entries.push(entry) });
+
+  await replay([consoleCall(-1000), consoleCall(1)]);
+
+  expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([-1000, 1]);
+  expect(event).toHaveBeenCalledWith('console_clock_failed', {
+    device: 'iPhone',
+    error: expect.any(Error),
+  });
 });
