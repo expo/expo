@@ -198,7 +198,7 @@ class CrashReportAttributionTest {
       assertEquals(0, orphanCount())
       val log = sessionManager.getLogsForSession("killed").single()
       assertEquals("native.low_memory_kill", log.name)
-      assertEquals("info", log.severity)
+      assertEquals("warn", log.severity)
     }
 
   @Test
