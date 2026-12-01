@@ -1239,9 +1239,7 @@ it('extracts no-capture inline arrow server actions natively', async () => {
       supportsStaticESM: true,
     } as babel.TransformCaller,
   });
-  const babelMetadata = babelResult?.metadata as
-    | { reactServerActions?: { id: string; names: string[] } }
-    | undefined;
+  const babelMetadata = babelResult?.metadata as { reactServerExportNames?: string[] } | undefined;
 
   if (result.status === 'fallback') throw new Error(result.reason);
   expect(result.status).toBe('complete');
@@ -1249,7 +1247,9 @@ it('extracts no-capture inline arrow server actions natively', async () => {
   expect(result.result.code).toContain('registerServerReference');
   expect(result.result.code).toMatch(/_\$\$INLINE_ACTION/);
   expect(result.result.code).not.toContain('"use server"');
-  expect(result.result.metadata.reactServerActions).toEqual(babelMetadata?.reactServerActions);
+  expect(result.result.metadata.reactServerExportNames).toEqual(
+    babelMetadata?.reactServerExportNames
+  );
 });
 
 it('extracts no-capture inline function-expression server actions natively', async () => {
@@ -1468,14 +1468,16 @@ it("matches Babel's module-level React Server action registrations", async () =>
   });
   const babelMetadata = babelResult?.metadata as
     | {
-        reactServerActions?: { id: string; names: string[] };
+        reactServerExportNames?: string[];
         reactServerReference?: string;
       }
     | undefined;
 
   expect(native.status).toBe('complete');
   if (native.status !== 'complete') return;
-  expect(native.result.metadata.reactServerActions).toEqual(babelMetadata?.reactServerActions);
+  expect(native.result.metadata.reactServerExportNames).toEqual(
+    babelMetadata?.reactServerExportNames
+  );
   expect(native.result.metadata.reactServerReference).toBe(babelMetadata?.reactServerReference);
   expect(native.result.code).toContain('registerServerReference');
   expect(native.result.code).toContain('./actions/server.ts');
@@ -1538,10 +1540,7 @@ it.each([
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
   expect(result.result.code).toContain('registerServerReference');
-  expect(result.result.metadata.reactServerActions).toEqual({
-    id: './actions/default.ts',
-    names: ['default'],
-  });
+  expect(result.result.metadata.reactServerExportNames).toEqual(['default']);
 });
 
 it('registers the same anonymous server action that it exports by default', async () => {

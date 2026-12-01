@@ -721,12 +721,14 @@ it("matches Babel's client-side server reference proxy", async () => {
     } as babel.TransformCaller,
   });
   const babelMetadata = babelResult?.metadata as
-    | { proxyExports?: string[]; reactServerReference?: string }
+    | { reactServerExportNames?: string[]; reactServerReference?: string }
     | undefined;
 
   expect(native.status).toBe('complete');
   if (native.status !== 'complete') return;
-  expect(native.result.metadata.proxyExports).toEqual(babelMetadata?.proxyExports);
+  expect(native.result.metadata.reactServerExportNames).toEqual(
+    babelMetadata?.reactServerExportNames
+  );
   expect(native.result.metadata.reactServerReference).toBe(babelMetadata?.reactServerReference);
   expect(native.result.code).toContain('createServerReference');
   expect(native.result.code).toContain('./actions/save.ts#save');
@@ -843,10 +845,9 @@ it.each(['one', '"one"', '["one"]'])(
     expect(() => babel.parseSync(result.result.code, { sourceType: 'script' })).not.toThrow();
     expect(result.result.code).toContain('registerServerReference');
     expect(result.result.code).toContain('.bind(null,');
-    expect(result.result.metadata.reactServerActions).toEqual({
-      id: './actions.ts',
-      names: [expect.stringContaining('$$INLINE_ACTION')],
-    });
+    expect(result.result.metadata.reactServerExportNames).toEqual([
+      expect.stringContaining('$$INLINE_ACTION'),
+    ]);
   }
 );
 
