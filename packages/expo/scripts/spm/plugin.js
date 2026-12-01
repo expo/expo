@@ -2074,7 +2074,10 @@ module.exports = function expoSpmPlugin(context) {
 
   const scriptPhases = scriptPhasesForModules(
     modules.map((m) => m.packageName),
-    { updatesNativeDebug: updatesNativeDebug(settingsInputs) }
+    {
+      updatesNativeDebug: updatesNativeDebug(settingsInputs),
+      podfileProperties: settingsInputs.podfileProperties,
+    }
   );
   if (scriptPhases.length > 0) {
     console.log(

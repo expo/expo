@@ -380,6 +380,14 @@ describe('the expo-updates script phase', () => {
       updatesPhaseScript([['expo-updates', 'EXUpdates']], { updatesNativeDebug: 'true' })
     ).toContain('export FORCE_BUNDLING=1');
   });
+
+  it('is left out when the expo.updates.createUpdatesResources Podfile property is false', () => {
+    expect(
+      updatesPhaseScript([['expo-updates', 'EXUpdates']], {
+        'expo.updates.createUpdatesResources': 'false',
+      })
+    ).toBeNull();
+  });
 });
 
 describe('the module registry', () => {
