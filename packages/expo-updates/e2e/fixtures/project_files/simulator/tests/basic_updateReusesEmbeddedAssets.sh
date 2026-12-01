@@ -6,7 +6,7 @@ before_each
 serve_manifest test-update-for-asset-deletion
 launch_app
 expect_values updateString=test
-sleep 5
+expect_values --timeout 30000 state.isUpdatePending=true
 expect_js "The app requested only the bundle and the asset that is not embedded" \
   "api.staticFileCount() == 2"
 stop_app

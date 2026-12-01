@@ -4,7 +4,7 @@ before_each
 serve_manifest test-update-with-multiple-assets
 launch_app
 expect_values updateString=test
-sleep 3
+expect_values --timeout 30000 state.isUpdatePending=true
 expect_js "The app requested 4 static files" "api.staticFileCount() == 4"
 stop_app
 launch_app

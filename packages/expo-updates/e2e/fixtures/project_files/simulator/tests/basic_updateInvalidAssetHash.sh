@@ -4,7 +4,8 @@ before_each
 serve_manifest test-update-with-invalid-asset-hash
 launch_app
 expect_values updateString=test
-sleep 3
+js "api.waitForStaticFiles(4, 30000)" > /dev/null
+expect_values --timeout 30000 state.isStartupProcedureRunning=false
 expect_js "The app requested 4 static files" "api.staticFileCount() == 4"
 stop_app
 launch_app

@@ -165,6 +165,7 @@ before_each() {
   restart_updates_server
   printf '{}' > "$FLOW_STATE_FILE"
   COPIED_TEXT=""
+  # shellcheck disable=SC2034 # The flows read SERVED_UPDATE_ID.
   SERVED_UPDATE_ID=""
 }
 

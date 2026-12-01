@@ -31,6 +31,19 @@ function logEntries() {
   return JSON.parse(get('log-entries'));
 }
 
+// Usage: waitFor(PATH, PARAMS). Calls a wait-for-* endpoint of the updates server, which responds
+// when its condition is true, and returns the parsed response. PARAMS skips undefined values.
+function waitFor(path, params) {
+  const query = Object.entries(params)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}=${value}`)
+    .join('&');
+  return JSON.parse(get(query ? `${path}?${query}` : path));
+}
+
+// The wait-for-* endpoints consume the value they return, unless consume is false.
+const consumeParam = (consume) => (consume === false ? false : undefined);
+
 const api = {
   lastRequestHeaders: () => JSON.parse(get('last-request-headers')),
   lastAssetRequestHeaders: () => JSON.parse(get('last-asset-request-headers')),
@@ -39,6 +52,12 @@ const api = {
     logEntries().filter((entry) => entry.level === level && entry.code === code),
   serveManifest,
   staticFileCount: () => JSON.parse(get('static-file-count')).count,
+  waitForLogEntries: (timeout, consume) =>
+    waitFor('wait-for-log-entries', { timeout, consume: consumeParam(consume) }),
+  waitForStaticFiles: (count, timeout) =>
+    waitFor('wait-for-static-files', { count, timeout }).count,
+  waitForUpdateRequest: (timeout, consume) =>
+    waitFor('wait-for-update-request', { timeout, consume: consumeParam(consume) }),
 };
 
 const output = stateFile && fs.existsSync(stateFile) ? JSON.parse(fs.readFileSync(stateFile)) : {};

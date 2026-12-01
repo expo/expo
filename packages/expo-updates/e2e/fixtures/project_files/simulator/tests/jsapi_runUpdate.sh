@@ -6,7 +6,7 @@ downloaded_update_id=$SERVED_UPDATE_ID
 launch_app
 expect_values updateString=test isEmbeddedLaunch=true
 expect_app_js updateID "The embedded update runs" "copiedText != '$downloaded_update_id'"
-sleep 3
+expect_values --timeout 30000 state.isUpdatePending=true
 stop_app
 launch_app
 expect_values updateString=test-update-1
@@ -24,7 +24,7 @@ downloaded_update_id=$SERVED_UPDATE_ID
 tap checkForUpdate
 expect_values "availableUpdateID=$downloaded_update_id"
 tap downloadUpdate
-expect_values state.isUpdatePending=true
+expect_values --timeout 30000 "state.downloadedManifest.id=$downloaded_update_id"
 stop_app
 launch_app
 expect_values "updateID=$downloaded_update_id"

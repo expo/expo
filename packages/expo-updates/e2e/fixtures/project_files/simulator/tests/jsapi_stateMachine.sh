@@ -16,7 +16,6 @@ expect_values updateString=test \
 # After checkForUpdate, an update is available but not downloaded.
 serve_manifest test-update-basic
 update_id=$SERVED_UPDATE_ID
-sleep 0.5
 tap checkForUpdate
 expect_values state.isUpdatePending=false \
   state.isUpdateAvailable=true \
@@ -26,7 +25,7 @@ expect_values state.isUpdatePending=false \
 
 # After downloadUpdate, the update is downloaded but not launched.
 tap downloadUpdate
-expect_values state.isUpdatePending=true \
+expect_values --timeout 30000 state.isUpdatePending=true \
   state.isUpdateAvailable=true \
   "state.latestManifest.id=$update_id" \
   "state.downloadedManifest.id=$update_id" \
@@ -54,7 +53,6 @@ expect_app_js nativeInterfaceState.launchedUpdateId "The downloaded update runs"
 # shellcheck disable=SC2119 # No query: restart with the default server settings.
 restart_updates_server
 serve_manifest test-rollback
-sleep 0.5
 tap checkForUpdate
 expect_values state.isUpdatePending=false \
   state.isUpdateAvailable=true \

@@ -6,7 +6,7 @@
 before_each
 serve_manifest test-update-with-multiple-assets
 launch_app
-sleep 3
+expect_values --timeout 30000 state.isUpdatePending=true
 stop_app
 launch_app
 expect_values updateString=test-update-2
@@ -17,7 +17,7 @@ expect_values numAssetFiles=0
 stop_app
 launch_app
 expect_values updateString=test-update-2
-sleep 3
+expect_values --timeout 30000 state.isStartupProcedureRunning=false
 tap readAssetFiles
 expect_app_js numAssetFiles "The app restored the asset files" "parseInt(copiedText, 10) > 2"
 stop_app

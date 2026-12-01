@@ -6,11 +6,12 @@
 
 before_each
 launch_app
-sleep 3
 expect_values updateString=test
+js "api.waitForUpdateRequest(15000)" > /dev/null
+expect_values --timeout 30000 state.isStartupProcedureRunning=false
 serve_manifest test-update-basic
 tap downloadUpdate
-expect_values state.isUpdatePending=true
+expect_values --timeout 30000 state.isUpdatePending=true
 tap reload
-expect_values updateString=test-update-1
+expect_values --timeout 30000 updateString=test-update-1
 stop_app
