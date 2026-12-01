@@ -3,6 +3,7 @@ import type { JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import {
   defineNativePlugin,
   defineNativePipeline,
@@ -1888,6 +1889,43 @@ it.each([
     expect(result.result.code).toContain('exports.App = App');
     expect(result.result.code).not.toContain('type Props');
     expect(result.result.code).not.toContain('<View');
+
+    const requireFromApp = createRequire(
+      path.join(__dirname, '../../../../../../../apps/minimal-tester/package.json')
+    );
+    const React = requireFromApp('react');
+    const { renderToStaticMarkup } = requireFromApp('react-dom/server');
+    const dependencyMap = result.dependencies.map(({ name }) => name);
+    const loaded: string[] = [];
+    const load = (name: string) => {
+      expect(dependencyMap).toContain(name);
+      loaded.push(name);
+      return name.startsWith('@babel/runtime/')
+        ? requireFromBabelPresetExpo(name)
+        : requireFromApp(name);
+    };
+    const module = { exports: {} as Record<string, any> };
+    runInNewContext(result.result.code, {
+      View: 'span',
+      __d(factory: Function) {
+        factory(
+          globalThis,
+          load,
+          (name: string) => {
+            const value = load(name);
+            return value?.__esModule ? value.default : value;
+          },
+          load,
+          module,
+          module.exports,
+          dependencyMap
+        );
+      },
+    });
+    expect(loaded).toContain('react/compiler-runtime');
+    expect(renderToStaticMarkup(React.createElement(module.exports.App, { value: 'Ada' }))).toBe(
+      '<span>Ada</span>'
+    );
   }
 );
 
