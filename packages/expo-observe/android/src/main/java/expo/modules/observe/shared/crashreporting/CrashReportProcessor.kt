@@ -6,17 +6,6 @@ import expo.modules.observe.shared.utils.TimeUtils
 import java.lang.ref.WeakReference
 
 /**
- * Where a crash report came from. Lets the attribution callback treat an id-less
- * JVM file (a crash before the session existed → orphan) differently from an
- * exit record (attributable to a session of the dead process).
- */
-internal sealed interface CrashOrigin {
-  data object JvmFile : CrashOrigin
-
-  data class ExitRecord(val pid: Int) : CrashOrigin
-}
-
-/**
  * Stores the timestamp of the newest OS exit record already turned into a crash
  * report, so each launch only processes records newer than it.
  */
@@ -49,7 +38,7 @@ internal class CrashReportProcessor(
   private val appVersion: String?,
   private val storeReport: suspend (
     sessionId: String?,
-    origin: CrashOrigin,
+    pid: Int,
     report: CrashReport,
     logDetails: CrashLogDetails
   ) -> Unit
@@ -75,8 +64,9 @@ internal class CrashReportProcessor(
     // Durability gap: if the process dies between a `delete(file)` above and this
     // `set`, the cursor never advances, so the next launch reprocesses that
     // record — but its JVM file is gone, so the death resurfaces once as a bare
-    // EXIT_RECORD orphan. Narrow (needs a second crash on the launch path) and
-    // bounded to a single duplicate, so we accept it rather than add a journal.
+    // exit record. It becomes an orphan, or a second report when the file created
+    // a session for its process. Narrow (needs a second crash on the launch path)
+    // and bounded to a single duplicate, so we accept it rather than add a journal.
     val newCursor = allRecords.maxOfOrNull { it.timestampMillis } ?: cursor
     lastProcessedExitStore.set(maxOf(newCursor, cursor))
   }
@@ -100,7 +90,7 @@ internal class CrashReportProcessor(
 
       storeReport(
         file.sessionId,
-        CrashOrigin.JvmFile,
+        file.pid,
         file.toCrashReport(ingestedAt, resolvedAppVersion),
         CrashLogDetails(exceptionType = file.exceptionClass, stackFrames = file.stackFrames)
       )
@@ -117,7 +107,7 @@ internal class CrashReportProcessor(
       }
       storeReport(
         null,
-        CrashOrigin.ExitRecord(record.pid),
+        record.pid,
         record.toCrashReport(ingestedAt, resolvedAppVersion),
         CrashLogDetails(noLowMemoryKillSupport = record.mayBeUnreportedLowMemoryKill)
       )

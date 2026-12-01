@@ -1,44 +1,39 @@
 package expo.modules.observe.shared.crashreporting
 
 import android.util.Log
+import expo.modules.observe.shared.AppMetadata
 import expo.modules.observe.shared.TAG
 import expo.modules.observe.shared.storage.SessionManager
 
 /**
  * Attributes a crash report to a session and persists it. Failures are logged and
  * swallowed so a bad report can't crash the next launch.
+ *
+ * `sessionId` is the session that a JVM crash file names, or null. `pid` is the process that died.
  */
 internal suspend fun attributeAndStoreCrashReport(
   sessionManager: SessionManager,
   sessionId: String?,
-  origin: CrashOrigin,
+  pid: Int,
   report: CrashReport,
-  logDetails: CrashLogDetails = CrashLogDetails()
+  logDetails: CrashLogDetails = CrashLogDetails(),
+  metadata: AppMetadata? = null
 ) {
   runCatching {
-    // The session of the process that died. Null when that process never stored a session.
-    val processSessionId = (origin as? CrashOrigin.ExitRecord)?.let {
-      sessionManager.getSessionIdForProcess(it.pid, startedAtOrBefore = report.timestampBegin)
-    }
     if (report.isBackgroundLowMemoryKill) {
-      processSessionId?.let { sessionManager.addLogs(listOf(report.toLowMemoryKillLogRecord(it)), it) }
+      sessionManager.getSessionIdForProcess(pid, aliveAt = report.timestampBegin)?.let {
+        sessionManager.addLogs(listOf(report.toLowMemoryKillLogRecord(it)), it)
+      }
       return@runCatching
     }
-    // A null target stores the report as an orphan.
-    val target: String? = when (origin) {
-      // JVM file with a real session id → stored under that id. An id-less file
-      // (a crash before the main session existed) → orphan.
-      CrashOrigin.JvmFile -> sessionId?.takeIf { sessionManager.getSessionRow(it) != null }
-      // Exit record → the session of the dead process, unless that session already
-      // has a crash report, in which case it's stored as an orphan so the existing
-      // report isn't overwritten.
-      is CrashOrigin.ExitRecord -> processSessionId?.takeIf { sessionManager.getCrashReport(it) == null }
-    }
     val payload = report.encodeToJsonString()
-    if (target != null) {
-      sessionManager.storeCrashReportIfNew(target, payload, report.toLogRecord(target, logDetails))
+    if (sessionId != null && sessionManager.getSessionRow(sessionId) != null) {
+      sessionManager.storeCrashReportIfNew(sessionId, payload, report.toLogRecord(sessionId, logDetails))
     } else {
-      sessionManager.setCrashReport(null, payload)
+      // Like iOS, a crash of a process with no stored session gets a new session for that process.
+      sessionManager.storeCrashReportForProcess(sessionId, pid, report.timestampBegin, metadata, payload) {
+        report.toLogRecord(it, logDetails)
+      }
     }
   }.onFailure {
     Log.e(TAG, "Failed to persist a crash report", it)

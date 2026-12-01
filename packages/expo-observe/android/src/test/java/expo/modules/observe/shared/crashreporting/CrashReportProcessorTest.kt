@@ -51,16 +51,16 @@ class CrashReportProcessorTest {
 
   private data class StoreCall(
     val sessionId: String?,
-    val origin: CrashOrigin,
+    val pid: Int,
     val report: CrashReport,
     val logDetails: CrashLogDetails
   )
 
   private val storeCalls = mutableListOf<StoreCall>()
 
-  private val storeReport: suspend (String?, CrashOrigin, CrashReport, CrashLogDetails) -> Unit =
-    { sessionId, origin, report, logDetails ->
-      storeCalls += StoreCall(sessionId, origin, report, logDetails)
+  private val storeReport: suspend (String?, Int, CrashReport, CrashLogDetails) -> Unit =
+    { sessionId, pid, report, logDetails ->
+      storeCalls += StoreCall(sessionId, pid, report, logDetails)
     }
 
   @Before
@@ -123,7 +123,7 @@ class CrashReportProcessorTest {
 
       val call = storeCalls.single()
       assertEquals("crashed-session", call.sessionId)
-      assertEquals(CrashOrigin.JvmFile, call.origin)
+      assertEquals(123, call.pid)
       assertEquals("java.lang.IllegalStateException: boom", call.report.exceptionReason)
       assertEquals("1.2.3", call.report.appVersion)
       assertEquals("java.lang.IllegalStateException", call.logDetails.exceptionType)
@@ -133,15 +133,15 @@ class CrashReportProcessorTest {
   @Test
   fun `hands an id-less crash file to the callback with a null session id`() =
     runTest {
-      // A crash before the session was created carries no id — the callback
-      // turns it into an orphan.
+      // A crash before the session was created carries no id. The callback
+      // finds the session by the process ID.
       writeCrashFile(sessionId = null)
 
       processor().process()
 
       val call = storeCalls.single()
       assertNull(call.sessionId)
-      assertEquals(CrashOrigin.JvmFile, call.origin)
+      assertEquals(123, call.pid)
     }
 
   @Test
@@ -275,7 +275,7 @@ class CrashReportProcessorTest {
       processor().process()
 
       assertEquals(listOf("from-file", null), storeCalls.map { it.sessionId })
-      assertEquals(listOf(CrashOrigin.JvmFile, CrashOrigin.ExitRecord(pid = 456)), storeCalls.map { it.origin })
+      assertEquals(listOf(123, 456), storeCalls.map { it.pid })
     }
 
   // endregion
@@ -295,7 +295,7 @@ class CrashReportProcessorTest {
 
       val call = storeCalls.single()
       assertNull(call.sessionId)
-      assertEquals(CrashOrigin.ExitRecord(pid = 123), call.origin)
+      assertEquals(123, call.pid)
       assertEquals(11, call.report.signal)
       assertEquals("Native crash in libhermes", call.report.terminationReason)
       assertNull(call.report.exceptionReason)
@@ -345,7 +345,7 @@ class CrashReportProcessorTest {
 
       val call = storeCalls.single()
       assertNull(call.sessionId)
-      assertEquals(CrashOrigin.ExitRecord(pid = 123), call.origin)
+      assertEquals(123, call.pid)
       assertEquals(ExitKind.ANR, call.report.exitKind)
       assertEquals(true, call.report.isForeground)
       assertNull(call.report.signal)
@@ -445,7 +445,7 @@ class CrashReportProcessorTest {
 
       val call = storeCalls.single()
       assertNull(call.sessionId)
-      assertEquals(CrashOrigin.ExitRecord(pid = 123), call.origin)
+      assertEquals(123, call.pid)
       assertEquals(11, call.report.signal)
       assertEquals("Signal 11 (SIGSEGV)", call.report.terminationReason)
     }
