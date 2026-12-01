@@ -2369,6 +2369,27 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     expect(manifestOf('ExpoWidgets')).toContain('platforms: [.iOS("17.0")],');
   });
 
+  it('raises its iOS floor to that of a precompiled provider, which it declares no package for', () => {
+    const { thrown, manifestOf } = syncPureSwift(
+      makeTempDir('expo-spm-expo-dependency-'),
+      [
+        ['expo-provider', 'ExpoProvider'],
+        ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'ExpoProvider')]],
+      ],
+      {
+        precompiled: ['ExpoProvider'],
+        metadata: {
+          ExpoProvider: { iosDeploymentTarget: '17.0' },
+          ExpoWidgets: { iosDeploymentTarget: '16.4' },
+        },
+      }
+    );
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('ExpoWidgets')).toContain('platforms: [.iOS("17.0")],');
+    expect(manifestOf('ExpoWidgets')).not.toContain('ExpoProvider"');
+  });
+
   it.each(['precompiled', 'pure-Swift'])(
     'fails the sync for it, and declares nothing, when the %s product it depends on is gated off',
     (route) => {

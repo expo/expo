@@ -460,6 +460,22 @@ describe('emitDirectPackage', () => {
     expect(ok.spmProductNames).toEqual(['SDWebImageWebPCoder', 'SDWebImage']);
   });
 
+  it('gives its dependents the iOS floor its manifest declares', () => {
+    const { ok } = emitDirectPackage({
+      moduleRoot: path.join(root, 'expo-haptics'),
+      packageName: 'expo-haptics',
+      outDir,
+      headersXCFrameworks: { ExpoModulesCoreHeaders: coreHeadersXCFramework },
+      jsiHeadersPkgPath,
+      macrosPackageRoot,
+      react: null,
+      codegenPkgPath: null,
+      minimumIosDeploymentTarget: '16.4',
+      manifest: { ...hapticsManifest, iosDeploymentTarget: '17.0' },
+    });
+    expect(ok.iosDeploymentTarget).toBe('17.0');
+  });
+
   describe('with the ExpoModulesWorklets headers', () => {
     let workletsHeadersXCFramework;
     let workletsPkgDir;
@@ -1092,6 +1108,19 @@ let package = Package(
     emit({ ...workletsAdapter, platforms: [] }, null);
     expect(companionManifest()).toContain('    platforms: [.iOS("15.1")],\n');
   });
+
+  it.each([
+    [['iOS("17.0")'], '16.4', '17.0'],
+    [['iOS("15.1")'], '16.4', '16.4'],
+    [[], null, '15.1'],
+  ])(
+    'gives its dependents the iOS floor it declares, for platforms %j and Expo floor %s',
+    (platforms, minimumIosDeploymentTarget, floor) => {
+      const { ok } = emit({ ...workletsAdapter, platforms }, minimumIosDeploymentTarget);
+      expect(ok.iosDeploymentTarget).toBe(floor);
+      expect(companionManifest()).toContain(`    platforms: [.iOS("${floor}")],\n`);
+    }
+  );
 
   it('reaches the target sources through a relative link', () => {
     emit();
