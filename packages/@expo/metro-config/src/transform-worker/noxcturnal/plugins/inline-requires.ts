@@ -12,6 +12,24 @@ import type {
 import { expoPluginData } from '../noxcturnal-transformer';
 import type { Noxcturnal } from '../noxcturnal-transformer';
 
+const aliasIdContract = {
+  route: 'Identifier|ObjectPattern',
+  fields: ['name'],
+  children: {
+    properties: {
+      route: 'BindingProperty|BindingRestElement',
+      fields: ['computed'],
+      children: {
+        key: { route: 'Identifier|StringLiteral|NumericLiteral', fields: ['name', 'value'] },
+        value: {
+          route: 'Identifier|ObjectPattern|ArrayPattern|AssignmentPattern',
+          fields: ['name'],
+        },
+      },
+    },
+  },
+} as const;
+
 const declarationContract = {
   ancestry: { mode: 'findParent' },
   fields: ['kind'],
@@ -20,7 +38,7 @@ const declarationContract = {
   children: {
     declarations: {
       route: 'VariableDeclarator',
-      children: { id: { route: 'Identifier', fields: ['name'] }, init: { route: 'Expression' } },
+      children: { id: aliasIdContract, init: { route: 'Expression' } },
     },
   },
 } as const;
@@ -135,7 +153,7 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
               children: {
                 declarations: {
                   route: 'VariableDeclarator',
-                  children: { id: { route: 'Identifier', fields: ['name'] } },
+                  children: { id: aliasIdContract },
                 },
               },
             },
@@ -147,6 +165,12 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
             for (const declarator of declaration.getChildList('declarations', { filter: true })) {
               const id = declarator.getChild('id', { filter: true });
               if (id?.node.type === 'Identifier') state.names.add(id.node.name);
+              else if (id?.node.type === 'ObjectPattern') {
+                for (const property of id.getChildList('properties', { filter: true })) {
+                  const value = property.getChild('value', { filter: true });
+                  if (value?.node.type === 'Identifier') state.names.add(value.node.name);
+                }
+              }
             }
           }
           if (!state.names.size) program.stop();
@@ -265,6 +289,7 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
       ),
     ],
     post(context, state) {
+      let referenceOrder: Map<number, number> | undefined;
       const membersAssigned = new Map<string, Set<string>>();
       const renamed = new Set<string>();
       const removed = new Set<string>();
@@ -316,9 +341,31 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
         for (const declarator of declarators) {
           const id = declarator.getChild('id', { filter: true });
           const init = declarator.getChild('init', { filter: true });
-          if (id?.node.type !== 'Identifier' || !init) continue;
+          if (!id || !init) continue;
+          const aliases: { name: string; key?: string }[] = [];
+          if (id.node.type === 'Identifier') aliases.push({ name: id.node.name });
+          else {
+            const properties = id.getChildList('properties', { filter: true });
+            for (const property of properties) {
+              const key = property.getChild('key', { filter: true });
+              const value = property.getChild('value', { filter: true });
+              if (
+                property.node.type !== 'BindingProperty' ||
+                property.node.computed ||
+                value?.node.type !== 'Identifier' ||
+                (key?.node.type !== 'Identifier' && key?.node.type !== 'StringLiteral')
+              )
+                break;
+              aliases.push({
+                name: value.node.name,
+                key: key.node.type === 'Identifier' ? key.node.name : key.node.value,
+              });
+            }
+            if (!properties.length || aliases.length !== properties.length) continue;
+          }
           const facts = expression(init.id);
           const member = facts?.kind === 'member';
+          if (id.node.type === 'ObjectPattern' && member) continue;
           const call = member ? child(facts, 'object') : facts;
           const calleeNode = child(call, 'calleeId');
           const callee = calleeNode?.kind === 'identifier' ? calleeNode.name : undefined;
@@ -365,17 +412,32 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
             (propertyName == null || membersAssigned.get(moduleName)?.has(propertyName))
           )
             continue;
-          const name = id.node.name;
-          const binding = getBinding(state, declaration.scope, name);
+          const bindings = aliases.map((alias) => ({
+            ...alias,
+            binding: getBinding(state, declaration.scope, alias.name),
+          }));
           if (
-            !binding ||
-            binding.references.some((ref) => ref.write) ||
-            (state.declarationsByBinding.get(binding.declaration?.id ?? -1) ?? 0) > 1
+            bindings.some(
+              ({ key, binding }) =>
+                !binding ||
+                binding.references.some((ref) => ref.write) ||
+                (state.declarationsByBinding.get(binding.declaration?.id ?? -1) ?? 0) > 1 ||
+                (key != null && membersAssigned.get(moduleName)?.has(key))
+            )
           )
             continue;
-          const references = binding.references.map((reference) => ({
-            path: state.references.get(reference.id)!,
-          }));
+          const references = bindings.flatMap(({ key, binding }) =>
+            binding!.references.map((reference) => ({
+              path: state.references.get(reference.id)!,
+              key,
+            }))
+          );
+          if (id.node.type === 'ObjectPattern') {
+            const order = (referenceOrder ??= new Map(
+              [...state.references.keys()].map((id, index) => [id, index])
+            ));
+            references.sort((a, b) => order.get(a.path?.id)! - order.get(b.path?.id)!);
+          }
           for (const { path } of references) {
             let objectId = path.id;
             let parent = path.parentPath;
@@ -388,6 +450,7 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
               assignment = assignment.parentPath;
             const member = parent && state.expressions.get(parent.id);
             if (
+              id.node.type === 'Identifier' &&
               member?.kind === 'member' &&
               assignment?.type === 'AssignmentExpression' &&
               member.object === objectId &&
@@ -410,8 +473,9 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
                 'JSXMemberExpression',
               ].includes(path.parentPath?.type ?? '')
           );
-          if (validReferences.length === references.length) removed.add(name);
-          for (const { path } of validReferences) {
+          if (validReferences.length !== references.length) continue;
+          for (const { name } of aliases) removed.add(name);
+          for (const { path, key } of validReferences) {
             let shadow = path.scope.getBinding(callee!);
             while (shadow?.scope && shadow.scopeId != null) {
               if (!renamed.has(`${shadow.scopeId}:${callee}`)) {
@@ -425,7 +489,13 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
               }
               shadow = shadow.scope.parent?.getBinding(callee!) ?? null;
             }
-            const copy = cloneInitializer(init);
+            const initializer = cloneInitializer(init);
+            const copy: Code =
+              key == null
+                ? initializer
+                : nox.isBindingIdentifier(key)
+                  ? context.code.template`(${initializer}).${key}`
+                  : context.code.template`(${initializer})[${context.code.stringLiteral(key)}]`;
             let replacement: Code = context.code.template`(${copy})`;
             const parent = path.parentPath;
             if (parent?.node.type === 'ObjectProperty' && parent.node.shorthand === true) {
@@ -434,7 +504,15 @@ function createInlineRequiresPlugin(nox: Noxcturnal): DefinedNativePlugin<Inline
             }
             path.replaceWith(replacement);
             snapshots.set(path.id, copy);
-            inlined.set(path.id, freeze(facts!));
+            inlined.set(
+              path.id,
+              key == null
+                ? freeze(facts!)
+                : {
+                    kind: 'member',
+                    children: { object: freeze(facts!), propertyId: { kind: 'string', name: key } },
+                  }
+            );
           }
         }
       }
@@ -465,7 +543,7 @@ export function createInlineRequiresPhases(nox: Noxcturnal): readonly PipelinePh
               route: 'VariableDeclarator',
               children: {
                 init: { route: 'Expression' },
-                id: { route: 'Identifier', fields: ['name'] },
+                id: aliasIdContract,
               },
             },
           },
@@ -475,8 +553,14 @@ export function createInlineRequiresPhases(nox: Noxcturnal): readonly PipelinePh
           const selected = declarators.filter((declarator) => {
             const id = declarator.getChild('id', { filter: true });
             return (
-              id?.node.type === 'Identifier' &&
-              removed.has(id.node.name) &&
+              id != null &&
+              (id.node.type === 'Identifier'
+                ? removed.has(id.node.name)
+                : id.getChildList('properties', { filter: true }).length > 0 &&
+                  id.getChildList('properties', { filter: true }).every((property) => {
+                    const value = property.getChild('value', { filter: true });
+                    return value?.node.type === 'Identifier' && removed.has(value.node.name);
+                  })) &&
               declarator.getChild('init', { filter: true }) != null
             );
           });

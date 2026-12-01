@@ -346,6 +346,28 @@ it('preserves __proto__ shorthand as an own data property', async () => {
     }
 });
 
+it.each([
+  "var {value}=require('a');exports.read=()=>value;",
+  "var {value:renamed,fn}=require('a');exports.read=()=>[renamed,fn()];",
+  "var {value}=require('a'),next=value;exports.read=()=>next;",
+  "var {value}=require('a');exports.read=function(require){return value;};",
+  "var {value}=require('a');exports.read=()=>({value});",
+  "var {value}=require('a');value=4;exports.read=()=>value;",
+  "var root=require('a');root.value=1;var {value}=require('a');exports.read=()=>value;",
+])('matches Metro destructuring execution through the full worker: %s', async (source) => {
+  for (const dev of [false, true]) {
+    for (const minify of [false, true]) {
+      const results = await pair(source, { dev, minify });
+      expect(execute(results.native)).toEqual(execute(results.babel));
+      expect(results.native.dependencies.map((d) => [d.name, d.data.isESMImport])).toEqual(
+        results.babel.dependencies
+          .filter((d) => !d.name.startsWith('@babel/runtime/'))
+          .map((d) => [d.name, d.data.isESMImport])
+      );
+    }
+  }
+});
+
 it('avoids scoped source diagnostics when loader names are absent', async () => {
   const { native, pipeline } = await pair(
     "import {value} from 'a'; exports.read = function(){ return String(value); };",

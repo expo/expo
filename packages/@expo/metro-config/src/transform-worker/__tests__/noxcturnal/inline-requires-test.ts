@@ -187,3 +187,49 @@ it('keeps the runtime require reachable through multiple shadowing scopes', () =
   runInNewContext(transformed.code, context);
   expect(context.result).toBe(17);
 });
+
+it.each([
+  ["var {x,y:z}=require('a');use(x,z);"],
+  ["var {'1':x,'':empty,café}=require('a');use(x,empty,café);"],
+  ["var {x:a,y:a}=require('a');use(a);"],
+  ["var {x}=require('a').value;use(x);"],
+  ["var {x}=require('a');var x;use(x);"],
+  ["var {x}=require('a');try{}catch(x){}use(x);"],
+  ["var a=require('a');(a).x=1;var {x,y}=require('a');use(x,y);"],
+  ["var {'a-b':x,default:y,__proto__:p}=require('a');use(x,y,p);"],
+  ["var {x,y}=require('a');use(y,x,y);"],
+  ["var {x}=require(require.resolve('a'));use(x);"],
+  ["var {x}=require('a'),y=x;use(y);"],
+  ["var {x}=require('a');function f(require){return {x};}"],
+  ["var {x}=require('a');"],
+  ["var {x}=require('ignored');use(x);"],
+  ["var {x}=require('@babel/runtime/helpers/a');use(x);"],
+  ["function require(){}var {x}=require('a');use(x);"],
+  ["function f(){var {x}=require('a');return x;}"],
+  ["var {x,y}=require('a');x=2;use(y);"],
+  ["var {x,y}=require('a');use(x);export {y};"],
+  ["var {x,A}=require('a');use(x,<A/>);"],
+  ["var a=require('a');a.x=1;var {x,y}=require('a');use(x,y);"],
+  ["var {x=1}=require('a');use(x);"],
+  ["var {x,...rest}=require('a');use(x,rest);"],
+  ["var {[key]:x}=require('a');use(x);"],
+  ["var {'x':{y}}=require('a');use(y);"],
+  ["var {1:x}=require('a');use(x);"],
+  ["var {}=require('a');"],
+  ["var [x]=require('a');use(x);"],
+])('matches Metro 0.88 destructuring eligibility and atomic inlining: %s', (source) => {
+  const expected = babel.transformSync(source, {
+    parserOpts: { plugins: ['jsx'] },
+    babelrc: false,
+    configFile: false,
+    plugins: [[inlineRequiresPlugin, { ignoredRequires: ['ignored'] }]],
+  })!.code!;
+  const actual = nox.transform(
+    source,
+    '/app/destructuring.js',
+    nox.defineNativePipeline({ phases: createInlineRequiresPhases(nox) }),
+    { parser: 'jsx', pluginData: { input: { options: { nonInlinedRequires: ['ignored'] } } } }
+  );
+  if (actual.status !== 'complete') throw new Error(actual.reason);
+  expect(canonical(actual.code)).toBe(canonical(expected));
+});
