@@ -51,7 +51,6 @@ import {
 import type { MetroDependencyState } from './plugins/metro-dependency';
 import { createMetroEsmGlobalsPlugin } from './plugins/metro-esm-globals';
 import { createMetroLiveBindingsPlugin } from './plugins/metro-live-bindings';
-import { createModuleEligibilityPlugin } from './plugins/module-eligibility';
 import { createNativeEsmEligibilityPlugin } from './plugins/native-esm-eligibility';
 import { createPlatformSelectPlugin } from './plugins/platform-select';
 import { createProcessEnvPlugin } from './plugins/process-env';
@@ -391,6 +390,13 @@ export interface NoxcturnalMetroTransformInput extends NoxcturnalTransformInput 
   };
 }
 
+/** The native compiler always lowers ESM; this selector only chooses Babel transforms. */
+export function getNoxcturnalTransformOptions(options: JsTransformOptions): JsTransformOptions {
+  return options.experimentalImportSupport === true
+    ? options
+    : { ...options, experimentalImportSupport: true };
+}
+
 let noxcturnal: Noxcturnal | undefined;
 
 function loadNoxcturnal(): Noxcturnal {
@@ -697,6 +703,7 @@ function createProfilePreflight(
         : undefined,
     jsxImportSource: hasExplicitJsxExtension || mayContainJsx ? 'react' : undefined,
     helpers: helperPolicy(input),
+    injectedDependencies: 'require',
     // Metro's dependency pass still needs ordinary string literals. Compacting at
     // this boundary can turn them into template literals, so output compaction
     // remains a later consumer concern.
@@ -720,6 +727,7 @@ function createReactCompilerPreflight(input: NoxcturnalTransformInput): Prefligh
     return null;
   }
   return {
+    injectedDependencies: 'require',
     reactCompiler: {
       compilationMode: 'infer',
       panicThreshold: 'none',
@@ -851,15 +859,9 @@ function createPipeline(
   // The complete Metro path folds the two read-only policy plugins into its
   // existing dependency batch. The isolated source-pipeline test adapter needs them here.
   if (standalone) {
-    if (options.experimentalImportSupport) {
-      addPlugin(`eligibility:${supportsModernSyntax}:native-esm`, () =>
-        createNativeEsmEligibilityPlugin(nox, supportsModernSyntax)
-      );
-    } else {
-      addPlugin(`eligibility:${supportsModernSyntax}:module-query`, () =>
-        createModuleEligibilityPlugin(nox, supportsModernSyntax)
-      );
-    }
+    addPlugin(`eligibility:${supportsModernSyntax}:native-esm`, () =>
+      createNativeEsmEligibilityPlugin(nox, supportsModernSyntax)
+    );
     addPlugin('cjs-detection', () => createCjsDetectionPlugin(nox));
   }
   if (isHermesV1 && sourceFacts.hasAsync && sourceFacts.hasSpread) {
@@ -1087,7 +1089,7 @@ function getMetroModulePhase(nox: Noxcturnal, input: NoxcturnalMetroTransformInp
   const baseProfile = getBaseProfile(input);
   const supportsModernSyntax = baseProfile === 'hermes-v1' || baseProfile === 'web';
   const liveBindings = input.options.customTransformOptions?.liveBindings !== 'false';
-  const key = `${supportsModernSyntax}:${input.options.experimentalImportSupport === true}:${liveBindings}`;
+  const key = `${supportsModernSyntax}:${liveBindings}`;
   const cached = metroModulePhases.get(key);
   if (cached) return cached;
   const phase = nox.definePipelinePhase({
@@ -1170,12 +1172,7 @@ function createFullMetroPipeline(
     });
   }
   if (isModule) {
-    sourcePhases.push(
-      getMetroBindingPreparationPhase(
-        nox,
-        pluginData.collectOnly || input.options.experimentalImportSupport !== true
-      )
-    );
+    sourcePhases.push(getMetroBindingPreparationPhase(nox, pluginData.collectOnly));
   }
   if (inlineRequires) {
     if (isModule) sourcePhases.push(getMetroEsmSourcePhase(nox, input));
@@ -1214,6 +1211,7 @@ function createMetroOutputPipeline(
 export function transformFileFullyWithNoxcturnalSync(
   input: NoxcturnalMetroTransformInput & NoxcturnalBabelConfig
 ): NoxcturnalMetroTransformAttempt {
+  input = { ...input, options: getNoxcturnalTransformOptions(input.options) };
   const sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source);
   const earlyReason = getEarlyFallbackReason(input, true, sourceFacts);
   if (earlyReason) return { status: 'fallback', reason: earlyReason };
@@ -1316,6 +1314,7 @@ export async function transformFileFullyWithNoxcturnal(
 export function transformNodeModuleWithNoxcturnalSync(
   input: NoxcturnalTransformInput & NoxcturnalBabelConfig
 ): NoxcturnalTransformAttempt {
+  input = { ...input, options: getNoxcturnalTransformOptions(input.options) };
   const sourceFacts = input.sourceFacts ?? createNoxcturnalSourceFacts(input.source);
   const earlyReason = getEarlyFallbackReason(input, true, sourceFacts);
   if (earlyReason) return { status: 'fallback', reason: earlyReason };

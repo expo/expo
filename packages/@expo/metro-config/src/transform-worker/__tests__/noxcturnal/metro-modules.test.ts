@@ -2144,19 +2144,19 @@ module.exports = run;`;
   expect(full.status).toBe('complete');
 });
 
-it('falls back for ESM when Metro import support is disabled', async () => {
-  const result = await transformNodeModuleWithNoxcturnal({
-    filename,
-    projectRoot: '/app',
-    source: `import value from 'pkg'; export default value;`,
-    options: options({ experimentalImportSupport: false }),
-    isDefaultExpoTransformer: true,
-  });
-
-  expect(result).toEqual({
-    status: 'fallback',
-    reason: 'expo-metro-eligibility:esm-requires-babel-module-transform',
-  });
+it('uses native ESM lowering independently of the Babel import-support selector', async () => {
+  const run = (experimentalImportSupport: boolean) =>
+    transformNodeModuleWithNoxcturnal({
+      filename,
+      projectRoot: '/app',
+      source: `import value from 'pkg'; export default value;`,
+      options: options({ experimentalImportSupport }),
+      isDefaultExpoTransformer: true,
+    });
+  const disabled = await run(false);
+  const enabled = await run(true);
+  expect(disabled.status).toBe('complete');
+  expect(disabled).toEqual(enabled);
 });
 
 it.each([

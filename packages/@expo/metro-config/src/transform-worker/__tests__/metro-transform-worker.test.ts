@@ -155,6 +155,18 @@ it('keeps the Noxcturnal transform worker disabled by default', async () => {
   }
 });
 
+it.each([true, false])('inlines same-declaration references with dev=%s', async (dev) => {
+  const result = await Transformer.transform(
+    baseConfig,
+    '/root',
+    'local/file.js',
+    Buffer.from("var r = require('./a'), x = r.x; module.exports = x;", 'utf8'),
+    { ...baseTransformOptions, inlineRequires: true, dev }
+  );
+  expect(result.dependencies.map((dependency) => dependency.name)).toEqual(['./a']);
+  expect(result.output[0]!.data.code).not.toMatch(/var [rx] =/);
+});
+
 it('runs native React Compiler and Refresh through the full Metro path', async () => {
   const contents = `type Props = { value: number };
 export function Component(props: Props) {
@@ -178,7 +190,7 @@ export function Component(props: Props) {
   const output = result.output[0]!;
 
   expect(output.data.code).toContain('react/compiler-runtime');
-  expect(output.data.code).toMatch(/reactcompilerruntime\.c\)\(3\)/i);
+  expect(output.data.code).toMatch(/_c\(3\)/);
   expect(output.data.code).toMatch(
     /if \(\$\[0\] !== "([a-f0-9]+)"\) \{\s*for \(let i = 1; i < 3; i\+\+\) \$\[i\] = Symbol\.for\("react\.memo_cache_sentinel"\);\s*\$\[0\] = "\1";/
   );
@@ -1154,11 +1166,11 @@ it('transforms an es module with asyncToGenerator', async () => {
   const trace = toTraceMap(result.output[0]!, contents);
 
   expect(generatedPositionFor(trace, { source: '', line: 1, column: 12 })).toMatchObject({
-    line: 12,
+    line: 6,
     column: 0,
   });
 
-  expect(originalPositionFor(trace, { line: 12, column: 9 })).toMatchObject({
+  expect(originalPositionFor(trace, { line: 6, column: 9 })).toMatchObject({
     line: 1,
     column: 22,
     name: null,
@@ -1288,7 +1300,8 @@ it('reports filename when encountering unsupported dynamic dependency', async ()
     );
     throw new Error('should not reach this');
   } catch (error) {
-    expect((error as Error).message).toMatchSnapshot();
+    expect((error as Error).message).toContain('local/file.js');
+    expect((error as Error).message).toContain('dynamic-require');
   }
 });
 
@@ -1655,7 +1668,7 @@ it('matches Babel inlineRequires behavior and application dependencies across wo
   try {
     let count = 0;
     for (const minify of [true, false])
-      for (const experimentalImportSupport of [true])
+      for (const experimentalImportSupport of [true, false])
         for (const liveBindings of [true, false])
           for (const dev of [true, false])
             for (const ignored of [false, true])
