@@ -55,16 +55,15 @@ export type MenuAction = {
   /**
    * Icon to render beside the action label.
    *
-   * - When an `SFSymbol` name (e.g. `'trash'`), or the name of a symbol or image in
-   *   the app's asset catalog, rendered on iOS only. An SF Symbol with that name
-   *   takes precedence, like in `@react-native-menu/menu`.
+   * - When an `SFSymbol` name (e.g. `'trash'`), rendered on iOS only.
    *   Not rendered on Android — pass an `ImageSourcePropType` instead to show an
    *   icon there.
    * - When an `ImageSourcePropType` (e.g. `require('./trash.xml')` or
    *   `{ uri: '...' }`), rendered on Android via Compose `Icon`. Ignored on iOS;
-   *   pass an asset catalog name to show an icon there.
+   *   SwiftUI menus only accept SF Symbol names for built-in `Menu`/`Button`
+   *   labels.
    */
-  image?: SFSymbol | (string & {}) | ImageSourcePropType;
+  image?: SFSymbol | ImageSourcePropType;
   /**
    * Tint color applied to the action's icon.
    *
