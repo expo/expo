@@ -34,6 +34,17 @@ struct HangReportTests {
     }
 
     @Test
+    func `matches the hung session when an earlier session has no end`() {
+      let windowEnd = Date.now
+      let windowStart = windowEnd.addingTimeInterval(-3600)
+      let killed = makeMainSessionRow(id: "killed", startDate: windowStart.addingTimeInterval(-7200), endDate: nil)
+      let hung = makeMainSessionRow(id: "hung", startDate: windowStart.addingTimeInterval(-60), endDate: nil)
+
+      let report = makeHangReport(timestampBegin: windowStart, timestampEnd: windowEnd)
+      #expect(report.findMatchingSession(in: [hung, killed])?.id == "hung")
+    }
+
+    @Test
     func `matches nothing when the process is unknown and several sessions are in the window`() {
       let windowEnd = Date.now
       let windowStart = windowEnd.addingTimeInterval(-3600)

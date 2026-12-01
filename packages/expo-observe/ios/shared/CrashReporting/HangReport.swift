@@ -18,7 +18,17 @@ struct HangReport: Sendable {
       let sameProcess = intersecting.filter { $0.processId == processId }
       return sameProcess.max(by: { $0.startTimestamp < $1.startTimestamp })
     }
-    return intersecting.count == 1 ? intersecting.first : nil
+    // A session gets an end only when the app terminates normally. A session of a process that was
+    // killed has no end, so it ended no later than the start of the next main session.
+    let payloadBegin = timestampBegin.ISO8601Format()
+    let candidates = intersecting.filter { session in
+      guard session.endTimestamp == nil else {
+        return true
+      }
+      let nextStart = mainSessions.map(\.startTimestamp).filter { $0 > session.startTimestamp }.min()
+      return nextStart.map { $0 >= payloadBegin } ?? true
+    }
+    return candidates.count == 1 ? candidates.first : nil
   }
 
   func toLogRecord() -> LogRecord {
