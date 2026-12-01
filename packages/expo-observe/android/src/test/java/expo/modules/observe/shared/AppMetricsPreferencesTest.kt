@@ -2,6 +2,7 @@ package expo.modules.observe.shared
 
 import org.junit.Rule
 import android.content.Context
+import android.content.SharedPreferences
 import androidx.test.core.app.ApplicationProvider
 import expo.modules.observe.shared.networkrequests.NetworkTracesConfiguration
 import io.mockk.every
@@ -108,5 +109,35 @@ class AppMetricsPreferencesTest {
   fun `last processed exit timestamp round-trips`() {
     AppMetricsPreferences.setLastProcessedExitTimestampMillis(context, 1_700_000_000_500)
     assertEquals(1_700_000_000_500, AppMetricsPreferences.getLastProcessedExitTimestampMillis(context))
+  }
+
+  @Test
+  fun `saving only the exit cursor preserves the consent source`() {
+    assertTrue(AppMetricsPreferences.saveObserveConsent(context, null, lastProcessedExitMillis = 100))
+    assertEquals(100L, AppMetricsPreferences.getLastProcessedExitTimestampMillis(context))
+    assertNull(AppMetricsPreferences.getObserveConsent(context))
+
+    AppMetricsPreferences.saveObserveConsent(context, "not-granted")
+    assertTrue(AppMetricsPreferences.saveObserveConsent(context, null, lastProcessedExitMillis = 200))
+    assertEquals("not-granted", AppMetricsPreferences.getObserveConsent(context))
+  }
+
+  @Test
+  fun `a failed consent commit restores the previous consent and cursor`() {
+    val settings = context.getSharedPreferences("dev.expo.app-metrics", Context.MODE_PRIVATE)
+    val listener = SharedPreferences.OnSharedPreferenceChangeListener { prefs, key ->
+      if (key == "lastProcessedExitMillis" && prefs.contains(key)) {
+        throw IllegalStateException("commit listener failed")
+      }
+    }
+    settings.registerOnSharedPreferenceChangeListener(listener)
+    try {
+      assertThrows(IllegalStateException::class.java) {
+        AppMetricsPreferences.saveObserveConsent(context, "granted", lastProcessedExitMillis = 15_000)
+      }
+    } finally {
+      settings.unregisterOnSharedPreferenceChangeListener(listener)
+    }
+    assertTrue(settings.all.isEmpty())
   }
 }

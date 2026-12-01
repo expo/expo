@@ -85,12 +85,12 @@ internal object AppMetricsPreferences {
     context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_OBSERVE_CONSENT, null)
 
   /**
-   * Saves the consent value, and the crash cursor when it is given, in one write. The cursor does
-   * not move back. Returns whether the values were written to disk.
+   * Saves the supplied consent and crash cursor in one write. Manifest consent supplies only a
+   * cursor so a later manifest can change consent. The cursor does not move back.
    */
   internal fun saveObserveConsent(
     context: Context,
-    consent: String,
+    consent: String?,
     lastProcessedExitMillis: Long? = null,
     keepOnFailure: Boolean = false
   ): Boolean {
@@ -98,29 +98,33 @@ internal object AppMetricsPreferences {
     val previousConsent = settings.getString(KEY_OBSERVE_CONSENT, null)
     val previousCursor = settings.getLong(KEY_LAST_PROCESSED_EXIT_MILLIS, 0L)
     val hasCursor = settings.contains(KEY_LAST_PROCESSED_EXIT_MILLIS)
-    val editor = settings.edit().putString(KEY_OBSERVE_CONSENT, consent)
+    val editor = settings.edit()
+    if (consent != null) {
+      editor.putString(KEY_OBSERVE_CONSENT, consent)
+    }
     if (lastProcessedExitMillis != null) {
       editor.putLong(KEY_LAST_PROCESSED_EXIT_MILLIS, maxOf(lastProcessedExitMillis, previousCursor))
     }
-    if (editor.commit()) {
-      return true
-    }
-    if (!keepOnFailure) {
-      // `commit` keeps the values in memory when the disk write fails, and the next write of this
-      // file saves them. So the earlier values go back.
-      settings.edit(commit = true) {
-        if (previousConsent != null) {
-          putString(KEY_OBSERVE_CONSENT, previousConsent)
-        } else {
-          remove(KEY_OBSERVE_CONSENT)
-        }
-        if (hasCursor) {
-          putLong(KEY_LAST_PROCESSED_EXIT_MILLIS, previousCursor)
-        } else {
-          remove(KEY_LAST_PROCESSED_EXIT_MILLIS)
+    var saved = false
+    try {
+      saved = editor.commit()
+      return saved
+    } finally {
+      if (!saved && !keepOnFailure) {
+        // A failed commit can leave its values in memory for a later write to persist.
+        settings.edit(commit = true) {
+          if (previousConsent != null) {
+            putString(KEY_OBSERVE_CONSENT, previousConsent)
+          } else {
+            remove(KEY_OBSERVE_CONSENT)
+          }
+          if (hasCursor) {
+            putLong(KEY_LAST_PROCESSED_EXIT_MILLIS, previousCursor)
+          } else {
+            remove(KEY_LAST_PROCESSED_EXIT_MILLIS)
+          }
         }
       }
     }
-    return false
   }
 }

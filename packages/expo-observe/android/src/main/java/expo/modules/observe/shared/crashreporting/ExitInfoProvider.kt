@@ -94,7 +94,7 @@ internal class ExitInfoProviderImpl(private val context: Context) : ExitInfoProv
 
   @RequiresApi(Build.VERSION_CODES.R)
   private fun queryExitRecords(): List<ExitRecord> {
-    val activityManager = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
+    val activityManager = checkNotNull(context.getSystemService(ActivityManager::class.java)) { "ActivityManager is unavailable" }
     val processName = Application.getProcessName()
     return activityManager
       .getHistoricalProcessExitReasons(context.packageName, NO_PID_FILTER, NO_MAX)
