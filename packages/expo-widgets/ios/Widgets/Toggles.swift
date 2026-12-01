@@ -2,7 +2,10 @@ import SwiftUI
 import ExpoModulesCore
 import ExpoUI
 
-final class ToggleProps: ExpoUI.ToggleProps {
+final class ToggleProps: UIBaseViewProps {
+  @Field var isOn: Bool?
+  @Field var label: String?
+  @Field var systemImage: String?
   @Field var source: String?
   @Field var target: String?
   @Field var entryIndex: Int?
@@ -23,6 +26,24 @@ struct WidgetToggleView: ExpoSwiftUI.View {
         environmentString: props.environmentString
       )
     ) {
+      if let label = props.label {
+        if let systemImage = props.systemImage {
+          Label(title: { Text(label) }, icon: { Image(systemName: systemImage) })
+        } else {
+          Text(label)
+        }
+      } else {
+        Children()
+      }
+    }
+  }
+}
+
+struct StaticToggleView: ExpoSwiftUI.View {
+  @ObservedObject var props: ToggleProps
+
+  var body: some View {
+    SwiftUI.Toggle(isOn: .constant(props.isOn ?? false)) {
       if let label = props.label {
         if let systemImage = props.systemImage {
           Label(title: { Text(label) }, icon: { Image(systemName: systemImage) })

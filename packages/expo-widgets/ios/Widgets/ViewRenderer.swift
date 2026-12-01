@@ -86,7 +86,7 @@ struct WidgetsViewRenderer {
           toggleProps.environmentString = environmentString
         }
       } else {
-        return renderWithModifiers(ExpoUI.ToggleView.self, ExpoUI.ToggleProps.self, updateProps: updateChildren)
+        return renderWithModifiers(StaticToggleView.self, ToggleProps.self, updateProps: updateChildren)
       }
     case "react.fragment":
       return renderWithModifiers(FragmentView.self, FragmentProps.self, updateProps: updateChildren)
