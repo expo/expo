@@ -50,10 +50,6 @@ Pod::Spec.new do |s|
     other_c_flags += ' -DUSE_HERMES'
   end
   base_swift_flags = "$(inherited) -enable-upcoming-feature ImportObjcForwardDeclarations"
-  other_swift_flags = base_swift_flags
-  unless ENV['EX_DEV_CLIENT_NETWORK_INSPECTOR'] == 'false'
-    other_swift_flags += ' -DEX_DEV_CLIENT_NETWORK_INSPECTOR'
-  end
 
   s.xcconfig = {
     'GCC_PREPROCESSOR_DEFINITIONS' => "EX_DEV_LAUNCHER_VERSION=#{s.version}",
@@ -87,7 +83,6 @@ Pod::Spec.new do |s|
     'DEFINES_MODULE' => 'YES',
     'OTHER_CFLAGS[config=*Debug*]' => other_c_flags,
     'OTHER_SWIFT_FLAGS' => base_swift_flags,
-    'OTHER_SWIFT_FLAGS[config=*Debug*]' => other_swift_flags,
     'HEADER_SEARCH_PATHS' => header_search_paths.join(' '),
     "CLANG_CXX_LANGUAGE_STANDARD" => "c++20",
   }

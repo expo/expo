@@ -102,8 +102,8 @@ export const withIosInfoPlist: ConfigPlugin<PluginConfigType> = (config, props) 
   return config;
 };
 
-// A prebuilt expo-dev-launcher ignores the `EX_DEV_CLIENT_NETWORK_INSPECTOR` compile flag,
-// so it reads this key at runtime.
+// expo-dev-launcher reads this key at runtime on every iOS build. The
+// `EX_DEV_CLIENT_NETWORK_INSPECTOR` Podfile property is kept for older versions of expo-dev-launcher.
 const withIosNetworkInspector: ConfigPlugin<{ networkInspector: boolean }> = (
   config,
   { networkInspector }

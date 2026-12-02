@@ -3,4 +3,4 @@
 'expo-dev-launcher': patch
 ---
 
-[iOS] Turn off the Network Inspector of a prebuilt `expo-dev-launcher` when `ios.networkInspector` is `false`. `expo-build-properties` now also sets `EXDevClientNetworkInspector` to `false` in **Info.plist**, and `expo-dev-launcher` reads that key at runtime.
+[iOS] Compile the Network Inspector into every Debug build of `expo-dev-launcher`. The `EXDevClientNetworkInspector` key in **Info.plist** turns it off at runtime. `expo-build-properties` sets that key to `false` when `ios.networkInspector` is `false`. The `EX_DEV_CLIENT_NETWORK_INSPECTOR` environment variable and Podfile property no longer change the iOS build.

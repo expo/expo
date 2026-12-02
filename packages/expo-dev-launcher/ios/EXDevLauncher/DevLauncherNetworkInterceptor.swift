@@ -5,7 +5,7 @@ import React
 
 /**
  Reads the `EXDevClientNetworkInspector` Info.plist key that expo-build-properties writes.
- A prebuilt dev launcher is compiled with the inspector on, so this key is how an app turns it off.
+ This key is the only switch for the inspector: when it is missing or `true`, a Debug build turns the inspector on.
  */
 @objc(EXDevLauncherNetworkInspectorSettings)
 public final class DevLauncherNetworkInspectorSettings: NSObject {
@@ -17,7 +17,7 @@ public final class DevLauncherNetworkInspectorSettings: NSObject {
   }
 }
 
-#if DEBUG && EX_DEV_CLIENT_NETWORK_INSPECTOR
+#if DEBUG
 
 var isHookInstalled = false
 
