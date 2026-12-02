@@ -98,7 +98,7 @@ extension EventDispatcher {
     guard let target = eventTarget(forEvent: event) else {
       return
     }
-    if target.kind == .sharedObjectInManyRuntimes {
+    if target.isInManyRuntimes {
       let sharedPayload = SharedEventPayload(payload)
       target.dispatchToAllRuntimes(event: event, payloadType: P.self) { runtime in
         return try P.encode(sharedPayload.value, in: runtime)
@@ -130,7 +130,7 @@ extension EventDispatcher {
     guard let target = eventTarget(forEvent: event) else {
       return
     }
-    if target.kind == .sharedObjectInManyRuntimes {
+    if target.isInManyRuntimes {
       let sharedPayload = SharedEventPayload(payload)
       target.dispatchToAllRuntimes(event: event, payloadType: P.self) { runtime in
         return try JavaScriptValue.encoding(in: runtime) { slot in
@@ -312,8 +312,10 @@ extension EventDispatcher {
   internal func eventTarget(forEvent event: String) -> EventTargetReference? {
     let lookup: EventTargetLookup = withLock {
       switch target {
-      case .some(.module(let holder, let scheduler)):
-        return .found(EventTargetReference(object: holder, scheduler: scheduler, kind: .module))
+      case .some(.module(let nativeState)):
+        // The listening runtimes of the native state are behind this lock too.
+        let kind: EventTargetReference.Kind = nativeState.hasListeningRuntimesUnderLock ? .moduleInManyRuntimes : .module
+        return .found(EventTargetReference(object: nativeState, scheduler: nativeState.scheduler, kind: kind))
       case .some(.sharedObject(let nativeState)):
         guard let scheduler = nativeState.mainRuntimeScheduler else {
           return .runtimeLost(emitterType: type(of: nativeState.native))
@@ -342,16 +344,19 @@ extension EventDispatcher {
 
   // MARK: - Targets
 
-  /// Sends the events of the module to its JavaScript object through the holder, on the given runtime. The
-  /// holder owns the module, which owns this dispatcher, so the holder calls `endModuleTarget(_:)` to end the cycle.
-  internal func setModuleTarget(_ holder: ModuleHolder, runtime: JavaScriptRuntime) {
-    replaceTarget(with: .module(holder, runtime.scheduler))
+  /// Sends the events of the module to the listeners of the JavaScript objects that have the given native state: the
+  /// module object of the main runtime, and of each attached runtime that has listeners. The native state keeps the
+  /// module object of the main runtime, so the holder ends the target with `endModuleTarget(holderId:)` before that
+  /// runtime is destroyed or when the registry drops the holder.
+  internal func setModuleTarget(_ nativeState: ModuleEventEmitterNativeState) {
+    replaceTarget(with: .module(nativeState))
   }
 
-  /// Stops sending events through the holder, unless the target is another holder already.
-  internal func endModuleTarget(_ holder: ModuleHolder) {
+  /// Stops sending the events of the module to the native state that the holder with the given ID made, unless the
+  /// target is another native state already.
+  internal func endModuleTarget(holderId: UInt64) {
     let oldTarget: EventTarget? = withLock {
-      guard moduleHolderUnderLock === holder else {
+      guard moduleNativeStateUnderLock?.holderId == holderId else {
         return nil
       }
       return target.take()
@@ -360,10 +365,10 @@ extension EventDispatcher {
     _ = consume oldTarget
   }
 
-  /// The holder that the events of the module go through, or `nil` when the module has no JavaScript object.
-  internal var moduleHolder: ModuleHolder? {
+  /// The native state that the events of the module go to, or `nil` when the module has no module object.
+  internal var moduleNativeState: ModuleEventEmitterNativeState? {
     return withLock {
-      return moduleHolderUnderLock
+      return moduleNativeStateUnderLock
     }
   }
 
@@ -410,12 +415,12 @@ extension EventDispatcher {
     _ = consume replacement
   }
 
-  /// The holder of the module target. Use it only under the lock. A `switch` borrows the target, while `if case`
+  /// The native state of the module target. Use it only under the lock. A `switch` borrows the target, while `if case`
   /// would consume it, which a stored property of a class doesn't allow.
-  private var moduleHolderUnderLock: ModuleHolder? {
+  private var moduleNativeStateUnderLock: ModuleEventEmitterNativeState? {
     switch target {
-    case .some(.module(let holder, _)):
-      return holder
+    case .some(.module(let nativeState)):
+      return nativeState
     case .some(.sharedObject):
       return nil
     case .none:
@@ -436,7 +441,7 @@ extension EventDispatcher {
   }
 
   /// Runs `body` under the lock of this dispatcher. It guards the target, and the listening runtimes of the native
-  /// state of a shared object.
+  /// state of the target.
   internal func withLock<R: ~Copyable>(_ body: () -> R) -> R {
     return EventDispatcherLock.withLock(for: self, body)
   }
@@ -452,8 +457,8 @@ private enum EventTargetLookup {
 /// What an event dispatcher of a module or a shared object sends events to. Non-copyable, so a target is only moved:
 /// a copy would retain and release its references, also under the locks that end a pair.
 internal enum EventTarget: ~Copyable {
-  /// The holder of a module with a JavaScript object, and the scheduler of the runtime of that object.
-  case module(ModuleHolder, JavaScriptRuntime.Scheduler)
+  /// The native state of the module objects of a module. It keeps the scheduler of the main runtime.
+  case module(ModuleEventEmitterNativeState)
 
   /// The native state of a paired shared object. It keeps the scheduler of the main runtime.
   case sharedObject(SharedObjectNativeState)
@@ -463,9 +468,9 @@ internal enum EventTarget: ~Copyable {
 /// in the closure context without an allocation of its own.
 ///
 /// It never keeps the emitter itself alive. An emitter can emit from its `deinit`, for example a shared object that
-/// stops its work there, and a strong reference to it that outlives `deinit` crashes. A shared object is reached through
-/// its native state and a module through its holder: both own the emitter, and they end the target before the emitter
-/// can be in `deinit`.
+/// stops its work there, and a strong reference to it that outlives `deinit` crashes. Both are reached through the
+/// native state of their JavaScript objects. The native state of a shared object owns it, and the registry ends the
+/// target before the shared object can be in `deinit`. The native state of a module keeps the module weakly.
 ///
 /// Frozen, because with library evolution inlinable code can't create a value of a type whose layout isn't fixed. The
 /// objects are typed as `AnyObject`, because declarations that inlinable code uses can't name an SPI type or an
@@ -480,9 +485,12 @@ internal struct EventTargetReference: @unchecked Sendable {
     case sharedObject
     /// A shared object that has listeners in runtimes other than the main runtime too.
     case sharedObjectInManyRuntimes
+    /// A module that has listeners in runtimes other than the main runtime too. Keep it last: inlined code in other
+    /// binaries compares the tags of the cases above.
+    case moduleInManyRuntimes
   }
 
-  /// A `ModuleHolder` or a `SharedObjectNativeState`.
+  /// A `ModuleEventEmitterNativeState` or a `SharedObjectNativeState`.
   @usableFromInline
   internal let object: AnyObject
 
@@ -497,6 +505,12 @@ internal struct EventTargetReference: @unchecked Sendable {
     self.object = object
     self.scheduler = scheduler
     self.kind = kind
+  }
+
+  /// Whether the emitter has listeners in runtimes other than the main runtime too.
+  @inlinable
+  internal var isInManyRuntimes: Bool {
+    return kind == .moduleInManyRuntimes || kind == .sharedObjectInManyRuntimes
   }
 
   private var runtimeScheduler: JavaScriptRuntime.Scheduler {
@@ -530,8 +544,8 @@ internal struct EventTargetReference: @unchecked Sendable {
   /// The type of the module or the shared object, for warnings.
   internal var emitterType: Any.Type {
     switch kind {
-    case .module:
-      return type(of: unsafeDowncast(object, to: ModuleHolder.self).module)
+    case .module, .moduleInManyRuntimes:
+      return unsafeDowncast(object, to: ModuleEventEmitterNativeState.self).moduleType
     case .sharedObject, .sharedObjectInManyRuntimes:
       return type(of: unsafeDowncast(object, to: SharedObjectNativeState.self).native)
     }
@@ -540,8 +554,8 @@ internal struct EventTargetReference: @unchecked Sendable {
   /// The app context of the module or the shared object.
   internal var appContext: AppContext? {
     switch kind {
-    case .module:
-      return unsafeDowncast(object, to: ModuleHolder.self).appContext
+    case .module, .moduleInManyRuntimes:
+      return unsafeDowncast(object, to: ModuleEventEmitterNativeState.self).appContext
     case .sharedObject, .sharedObjectInManyRuntimes:
       return unsafeDowncast(object, to: SharedObjectNativeState.self).native.appContext
     }
@@ -552,8 +566,8 @@ internal struct EventTargetReference: @unchecked Sendable {
   @usableFromInline
   internal func dispatch(event: String, payload: borrowing JavaScriptValue, in runtime: JavaScriptRuntime) {
     switch kind {
-    case .module:
-      unsafeDowncast(object, to: ModuleHolder.self).dispatchEvent(event: event, payload: payload, in: runtime)
+    case .module, .moduleInManyRuntimes:
+      unsafeDowncast(object, to: ModuleEventEmitterNativeState.self).dispatchEvent(event: event, payload: payload, in: runtime)
     case .sharedObject, .sharedObjectInManyRuntimes:
       unsafeDowncast(object, to: SharedObjectNativeState.self).dispatchEvent(event: event, payload: payload, in: runtime)
     }
@@ -575,16 +589,16 @@ internal struct EventTargetReference: @unchecked Sendable {
     dispatch(event: event, payload: jsPayload, in: runtime)
   }
 
-  /// Sends an event to the listeners of a shared object in all runtimes, on the thread of each runtime: the main
-  /// runtime and the other runtimes that have listeners. `encode` converts the payload in a runtime, in another runtime
-  /// only when the event has listeners there.
+  /// Sends an event to the listeners of a module or a shared object in all runtimes, on the thread of each runtime: the
+  /// main runtime and the other runtimes that have listeners. `encode` converts the payload in a runtime, in another
+  /// runtime only when the event has listeners there.
   @usableFromInline
   internal func dispatchToAllRuntimes(
     event: String,
     payloadType: Any.Type,
     encode: @escaping @JavaScriptActor @Sendable (JavaScriptRuntime) throws -> JavaScriptValue
   ) {
-    let nativeState = unsafeDowncast(object, to: SharedObjectNativeState.self)
+    let nativeState = unsafeDowncast(object, to: EventEmitterNativeState.self)
     for scheduler in nativeState.listeningRuntimeSchedulers() {
       scheduler.schedule { runtime in
         do {
@@ -604,7 +618,7 @@ internal struct EventTargetReference: @unchecked Sendable {
         warnPayloadNotEncoded(event: event, payloadType: payloadType, error: error)
         return
       }
-      nativeState.dispatchEvent(event: event, payload: payload, in: runtime)
+      self.dispatch(event: event, payload: payload, in: runtime)
     }
   }
 }

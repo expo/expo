@@ -20,6 +20,23 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
   @exclusivity(unchecked)
   private var primaryListeners: EventListeners?
 
+  /// The schedulers of the runtimes other than the primary runtime that have listeners, by runtime ID. A native event
+  /// goes to each of them. Use it only under the lock of `eventDispatcher`, so that the dispatcher reads whether it is
+  /// empty under the lock that it takes for its target.
+  @exclusivity(unchecked)
+  private var listeningRuntimes: [JavaScriptRuntime.ID: JavaScriptRuntime.Scheduler] = [:]
+
+  /// The event dispatcher that sends the native events of the emitter. Its lock guards `listeningRuntimes`. It is `nil`
+  /// for an object of `expo.EventEmitter`, which has no native events and listeners only in its own runtime.
+  internal var eventDispatcher: EventDispatcher? {
+    return nil
+  }
+
+  /// Whether the native events of the emitter still go to the listeners. A released shared object sends none.
+  internal var acceptsEvents: Bool {
+    return true
+  }
+
   /// Creates a native state with a plain C++ state, for a JS object in the given runtime.
   internal init(primaryRuntimeId: JavaScriptRuntime.ID?) {
     self.primaryRuntimeId = primaryRuntimeId
@@ -58,9 +75,100 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
     return runtime.pairedObjects.listeners(for: self, creatingIfNeeded: creatingIfNeeded, in: runtime)
   }
 
+  /// Whether the runtime is the primary runtime of this native state.
+  internal final func isPrimaryRuntime(_ runtime: JavaScriptRuntime) -> Bool {
+    return runtime.id == primaryRuntimeId
+  }
+
   /// Called after the runtime got its first listener of any event (`hasListeners` is `true`), or lost its last one.
+  /// Records whether a runtime other than the primary runtime has listeners, so that the native events go there too.
   @JavaScriptActor
-  internal func listenersDidChange(in runtime: JavaScriptRuntime, hasListeners: Bool) {}
+  internal final func listenersDidChange(in runtime: JavaScriptRuntime, hasListeners: Bool) {
+    guard runtime.id != primaryRuntimeId, let eventDispatcher else {
+      return
+    }
+    let scheduler = hasListeners ? runtime.scheduler : nil
+    let removedScheduler: JavaScriptRuntime.Scheduler? = eventDispatcher.withLock {
+      if let scheduler {
+        listeningRuntimes[runtime.id] = scheduler
+        return nil
+      }
+      return listeningRuntimes.removeValue(forKey: runtime.id)
+    }
+    withExtendedLifetime(removedScheduler) {}
+  }
+
+  /// Whether a runtime other than the primary runtime has listeners. Call it only under the lock of `eventDispatcher`.
+  internal final var hasListeningRuntimesUnderLock: Bool {
+    return !listeningRuntimes.isEmpty
+  }
+
+  /// Returns the schedulers of the runtimes other than the primary runtime that have listeners. Forgets the runtimes
+  /// that are gone.
+  internal final func listeningRuntimeSchedulers() -> [JavaScriptRuntime.Scheduler] {
+    guard let eventDispatcher else {
+      return []
+    }
+    return eventDispatcher.withLock {
+      if listeningRuntimes.values.contains(where: { !$0.mayBeAlive }) {
+        listeningRuntimes = listeningRuntimes.filter { _, scheduler in
+          return scheduler.mayBeAlive
+        }
+      }
+      return Array(listeningRuntimes.values)
+    }
+  }
+
+  /// Removes the JS objects and the listeners that the runtimes with listeners, other than the primary runtime, keep
+  /// for this native state, on the thread of each runtime. Call it when the native events stop going to the JS objects
+  /// of this native state: a shared object is released, or a module releases its module object. A JS object that has
+  /// no native state anymore can't remove its listeners, and a listener that captures its JS object would keep both
+  /// until the runtime is destroyed.
+  internal final func releaseOtherRuntimeValues() {
+    guard let eventDispatcher else {
+      return
+    }
+    let schedulers = eventDispatcher.withLock {
+      defer {
+        listeningRuntimes.removeAll()
+      }
+      return Array(listeningRuntimes.values)
+    }
+    for scheduler in schedulers {
+      // The task holds the native state, so no new native state gets its identifier before the task runs.
+      scheduler.schedule { runtime in
+        self.removeValues(inOtherRuntime: runtime)
+      }
+    }
+  }
+
+  /// Calls the listeners of the event in a runtime other than the primary runtime with the payload that `encode`
+  /// creates, and the JS object in that runtime as `this`. It converts the payload only when the event has listeners
+  /// there.
+  @JavaScriptActor
+  internal final func dispatchEvent(
+    event: String,
+    inOtherRuntime runtime: JavaScriptRuntime,
+    encode: () throws -> JavaScriptValue
+  ) throws {
+    guard acceptsEvents else {
+      return
+    }
+    // One read of the paired objects gives both the JS object and its listeners.
+    let hasListeners = try withJavaScriptObject(inOtherRuntime: runtime) { target, listeners in
+      guard let listeners, !listeners.isEmpty else {
+        return false
+      }
+      if let eventListeners = listeners.listeners(of: event) {
+        EventListeners.call(eventListeners, this: target, payload: try encode(), in: runtime)
+      }
+      return true
+    }
+    if hasListeners != true {
+      // The JS object of the runtime was collected with its listeners, so the runtime doesn't need the events anymore.
+      listenersDidChange(in: runtime, hasListeners: false)
+    }
+  }
 
   /// Called after `emitter`, a JS object in `runtime`, got the first listener of the event (`isListening` is `true`),
   /// or lost the last one. `eventValue` is the event name as a JS string. It calls the observing functions of the JS
