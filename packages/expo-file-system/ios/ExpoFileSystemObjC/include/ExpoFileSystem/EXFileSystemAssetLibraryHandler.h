@@ -1,5 +1,5 @@
 
-#import <ExpoFileSystem/EXFileSystemHandler.h>
+#import "EXFileSystemHandler.h"
 
 @interface EXFileSystemAssetLibraryHandler : NSObject <EXFileSystemHandler>
 

@@ -64,7 +64,7 @@ open class SchedulerModule: Module {
       if trigger is UNCalendarNotificationTrigger {
         if let calendarTrigger = trigger as? UNCalendarNotificationTrigger,
           let nextTriggerDate = calendarTrigger.nextTriggerDate() {
-          promise.resolve(nextTriggerDate.timeIntervalSince1970 * 1000)
+          promise.resolve((nextTriggerDate.timeIntervalSince1970 * 1000).rounded(.down))
         } else {
           promise.resolve(nil)
         }
@@ -73,7 +73,7 @@ open class SchedulerModule: Module {
       if trigger is UNTimeIntervalNotificationTrigger {
         if let timeIntervalTrigger = trigger as? UNTimeIntervalNotificationTrigger,
           let nextTriggerDate = timeIntervalTrigger.nextTriggerDate() {
-          promise.resolve(nextTriggerDate.timeIntervalSince1970 * 1000)
+          promise.resolve((nextTriggerDate.timeIntervalSince1970 * 1000).rounded(.down))
         } else {
           promise.resolve(nil)
         }

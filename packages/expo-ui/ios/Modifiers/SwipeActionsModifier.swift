@@ -17,36 +17,36 @@ internal enum SwipeActionsEdge: String, Enumerable {
   }
 }
 
-internal final class SwipeActionsViewProps: UIBaseViewProps {
-}
-
 private struct SwipeActionsSlot {
   let edge: SwipeActionsEdge
   let allowsFullSwipe: Bool
   let view: SlotView
 }
 
-internal struct SwipeActionsView: ExpoSwiftUI.View {
-  @ObservedObject var props: SwipeActionsViewProps
+@ExpoView<ExpoUIViewProps>
+public struct SwipeActionsView: View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props, appContext: appContext)
+  }
 
-  var body: some View {
-    let child = props.children?.withoutSlots().first
+  @ViewBuilder
+  private var content: some View {
+    let child = children.withoutSlots().first
 #if os(tvOS)
     if let child {
-      let view: any View = child.childView
-      AnyView(view)
+      child
     }
 #else
     if let child {
-      let view: any View = child.childView
-      contentWithSwipeActions(AnyView(view))
+      contentWithSwipeActions(child)
     }
 #endif
   }
 
 #if !os(tvOS)
   @ViewBuilder
-  private func contentWithSwipeActions(_ content: AnyView) -> some View {
+  private func contentWithSwipeActions<Content: View>(_ content: Content) -> some View {
     let leading = actionSlot(for: .leading)
     let trailing = actionSlot(for: .trailing)
 
@@ -75,15 +75,14 @@ internal struct SwipeActionsView: ExpoSwiftUI.View {
 #endif
 
   private func actionSlot(for edge: SwipeActionsEdge) -> SwipeActionsSlot? {
-    props.children?
-      .compactMap { $0.childView as? SlotView }
+    children
+      .slots("actions")
       .compactMap(parseActionSlot)
       .first { $0.edge == edge }
   }
 
   private func parseActionSlot(_ slot: SlotView) -> SwipeActionsSlot? {
-    guard slot.props.name == "actions",
-          let edgeName = slot.extra("edge", as: String.self),
+    guard let edgeName = slot.extra("edge", as: String.self),
           let edge = SwipeActionsEdge(rawValue: edgeName) else {
       return nil
     }

@@ -414,7 +414,7 @@ export class Package {
   async hasNativeTestsAsync(platform: Platform): Promise<boolean> {
     if (platform === 'android') {
       const results = await Promise.all(
-        ['src/test', 'src/testDebug', 'src/androidTest'].map((dir) =>
+        ['src/test', 'src/testDebug'].map((dir) =>
           fs.pathExists(path.join(this.path, this.androidSubdirectory, dir))
         )
       );

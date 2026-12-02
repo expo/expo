@@ -15,7 +15,7 @@ An Expo Simulators **session** is one remote device that runs for a limited time
 | --------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Remote device   | A stock Android Emulator or iOS Simulator. It starts blank unless you give an application source.                |
 | Controller      | agent-device, Argent, or Appium. It receives device actions. A `web-preview-only` session has no controller.     |
-| Browser preview | A live stream of the device that people can see in a desktop browser and, on iOS, control.                       |
+| Browser preview | A live stream of the device that people can see and control in a desktop browser.                                |
 | Session record  | The ID, name, tags, status, timestamps, activity events, and artifacts. You can read it after the session stops. |
 
 Select **Open preview** on the session page on expo.dev to open the browser preview in a new tab.
@@ -70,7 +70,7 @@ The **Create new simulator** dialog on the **Simulator sessions** page has these
 - Metro URL
 - Launch arguments and tags, under **Advanced options**
 
-The dialog does not set a maximum duration, an idle timeout, or local egress. Use EAS CLI or the REST API for the duration and idle limits, and EAS CLI for local egress. To create a session, you need the Developer role or higher.
+The dialog sets an idle timeout, 15 minutes by default. It does not set a maximum duration or local egress. Use EAS CLI, the REST API, or a create session link to set the maximum duration. Use EAS CLI for local egress. To create a session, you need the Developer role or higher.
 
 ## The session page
 

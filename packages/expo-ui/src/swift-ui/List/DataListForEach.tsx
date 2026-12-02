@@ -7,8 +7,8 @@ import {
   type WindowChangeEvent,
 } from '../../recycling/useRecycledRows';
 import { type ViewEvent } from '../../types';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface ListForEachProps<T> extends CommonViewModifierProps {
   /** Called with deleted indices from this group's `data` array. */
@@ -79,7 +79,6 @@ export function DataListForEach<T>({
   children: renderItem,
   overscanCount,
   estimatedItemSize = 64,
-  modifiers,
   onDelete,
   onMove,
   ...props
@@ -96,9 +95,7 @@ export function DataListForEach<T>({
 
   return (
     <NativeList
-      {...props}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+      {...withModifiers(props)}
       deleteEnabled={!!onDelete}
       moveEnabled={!!onMove}
       onDelete={

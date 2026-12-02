@@ -91,6 +91,7 @@ private fun String?.toKeyboardType(): KeyboardType = when (this) {
   "ascii" -> KeyboardType.Ascii
   "uri" -> KeyboardType.Uri
   "numberPassword" -> KeyboardType.NumberPassword
+  "passwordVisible" -> KeyboardType.PasswordVisible
   else -> KeyboardType.Text
 }
 
@@ -127,7 +128,7 @@ internal fun TextFieldTextStyleRecord?.toTextStyle(context: Context?): TextStyle
     color = colorToComposeColorOrNull(color) ?: androidx.compose.ui.graphics.Color.Unspecified,
     fontSize = fontSize?.sp ?: TextUnit.Unspecified,
     fontWeight = fontWeight?.toComposeFontWeight(),
-    fontFamily = context?.let { resolveFontFamily(fontFamily, it) },
+    fontFamily = context?.let { resolveFontFamily(fontFamily, it, fontWeight?.toComposeFontWeight()) },
     letterSpacing = letterSpacing?.sp ?: TextUnit.Unspecified,
     lineHeight = lineHeight?.sp ?: TextUnit.Unspecified,
     textAlign = textAlign?.toComposeTextAlign() ?: TextAlign.Unspecified

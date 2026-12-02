@@ -3,6 +3,7 @@
 #import "EXTestNewComponentDescriptor.h"
 
 #import <ExpoModulesCore/NewComponentDescriptor.h>
+#import <ExpoModulesCore/NewComponentRegistry.h>
 #import <ExpoModulesCore/ObjCPropsDecoder.h>
 
 #include <memory>
@@ -54,6 +55,21 @@ static folly::dynamic dynamicPropsFromDictionary(NSDictionary<NSString *, id> *p
   return self;
 }
 
+- (instancetype)initWithViewClass:(Class)viewClass
+{
+  if (self = [super init]) {
+    _contextContainer = std::make_shared<react::ContextContainer>();
+    auto provider = views::componentDescriptorProvider(viewClass);
+    _flavor = std::static_pointer_cast<const views::NewComponentFlavor>(provider.flavor);
+    _descriptor = provider.constructor(react::ComponentDescriptorParameters{
+      .eventDispatcher = {},
+      .contextContainer = _contextContainer,
+      .flavor = provider.flavor,
+    });
+  }
+  return self;
+}
+
 - (nullable id)updateWithRuntime:(void *)runtime props:(const void *)props
 {
   auto &jsiRuntime = *static_cast<jsi::Runtime *>(runtime);
@@ -85,6 +101,11 @@ static folly::dynamic dynamicPropsFromDictionary(NSDictionary<NSString *, id> *p
 - (void)reset
 {
   _props = nullptr;
+}
+
+- (NSString *)componentName
+{
+  return @(_descriptor->getComponentName());
 }
 
 - (float)opacity

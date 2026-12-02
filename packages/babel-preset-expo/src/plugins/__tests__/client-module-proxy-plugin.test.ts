@@ -57,9 +57,10 @@ it(`asserts that use client and use server cannot be used together`, () => {
   expect(() => babel.transform(sourceCode, options)).toThrowErrorMatchingSnapshot();
 });
 
-function transformClient(sourceCode: string) {
+function transformClient(sourceCode: string, filename = DEF_OPTIONS.filename) {
   const options = {
     ...DEF_OPTIONS,
+    filename,
     caller: getCaller({ ...ENABLED_CALLER, isReactServer: false, platform: 'ios' }),
   };
 
@@ -68,7 +69,10 @@ function transformClient(sourceCode: string) {
 
   return {
     code: results.code,
-    metadata: results.metadata as unknown as { proxyExports?: string[] },
+    metadata: results.metadata as unknown as {
+      proxyExports?: string[];
+      reactServerExportNames?: string[];
+    },
   };
 }
 
@@ -83,7 +87,10 @@ function transformReactServer(sourceCode: string) {
 
   return {
     code: results.code,
-    metadata: results.metadata as unknown as { proxyExports?: string[] },
+    metadata: results.metadata as unknown as {
+      proxyExports?: string[];
+      reactServerExportNames?: string[];
+    },
   };
 }
 
@@ -102,13 +109,82 @@ describe('use server', () => {
     `;
 
     const res = transformClient(sourceCode);
-    expect(res.metadata.proxyExports).toEqual(['greet', 'default']);
+    expect(res.metadata.reactServerExportNames).toEqual(['greet', 'default']);
     expect(res.code).toMatchInlineSnapshot(`
       "import { createServerReference } from 'react-server-dom-webpack/client';
       import { callServerRSC } from 'expo-router/rsc/internal';
       export var greet = createServerReference("./unknown#greet", callServerRSC);
       export default createServerReference("./unknown#default", callServerRSC);"
     `);
+  });
+  it(`skips type-only exports of React Server Function references`, () => {
+    const res = transformClient(`
+    "use server";
+    export type { Options } from './options';
+    type Result = number;
+    export type { Result };
+    export async function save() {}
+    `);
+    expect(res.metadata.reactServerExportNames).toEqual(['save']);
+  });
+  it.each([
+    [
+      'type-only imports',
+      `import type { A } from './a'; import { type B } from './a'; import type C from './a'; export { A, B, C };`,
+      '/unknown.ts',
+    ],
+    [
+      'namespaces',
+      `export * as a from './a'; import * as b from './a'; export { b };`,
+      '/unknown.ts',
+    ],
+    ['default namespaces', `import * as a from './a'; export default a;`, '/unknown.ts'],
+    [
+      'types and ambient declarations',
+      `type A = 1; interface B {} declare const c: number; declare function d(): void; export { A, B, c, d };`,
+      '/unknown.ts',
+    ],
+    ['Flow types', `type A = number; export { A };`, '/unknown.js'],
+  ])(`skips exports of %s, which are never React Server Functions`, (_name, source, filename) => {
+    const res = transformClient(
+      `"use server"; ${source} export async function save() {}`,
+      filename
+    );
+    expect(res.metadata.reactServerExportNames).toEqual(['save']);
+  });
+  it(`creates React Server Function references for export names that are not identifiers`, () => {
+    const res = transformClient(
+      `"use server"; const a = async () => {}; export { a as "a-b", a as if, a as "*" };`
+    );
+    expect(res.metadata.reactServerExportNames).toEqual(['a-b', 'if', '*']);
+    expect(res.code).toMatchInlineSnapshot(`
+      "import { createServerReference } from 'react-server-dom-webpack/client';
+      import { callServerRSC } from 'expo-router/rsc/internal';
+      var _reference = createServerReference("./unknown#a-b", callServerRSC);
+      export { _reference as "a-b" };
+      var _reference2 = createServerReference("./unknown#if", callServerRSC);
+      export { _reference2 as "if" };
+      var _reference3 = createServerReference("./unknown#*", callServerRSC);
+      export { _reference3 as "*" };"
+    `);
+  });
+  it(`skips exports inside TypeScript namespaces, which are not module exports`, () => {
+    const res = transformClient(
+      `"use server"; declare namespace action { export const x: number } async function action() {} export { action };`,
+      '/unknown.ts'
+    );
+    expect(res.metadata.reactServerExportNames).toEqual(['action']);
+  });
+  it(`creates React Server Function references for enum and namespace exports`, () => {
+    const res = transformClient(
+      `"use server"; export enum A { B } export namespace C { export const x = 1; }`,
+      '/unknown.ts'
+    );
+    expect(res.metadata.reactServerExportNames).toEqual(['A', 'C']);
+  });
+  it(`creates React Server Function references for destructured exports`, () => {
+    const res = transformClient(`"use server"; export const { a, b: [c] } = obj;`);
+    expect(res.metadata.reactServerExportNames).toEqual(['a', 'c']);
   });
   it(`asserts when using re-export for server function references`, () => {
     const sourceCode = `

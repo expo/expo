@@ -1,4 +1,5 @@
 import ExpoModulesCore
+import ExpoModulesTestCore
 import Foundation
 #if !LANGUAGE_MODELS_INTEGRATION_RUNNER
 @testable import ExpoAI
@@ -283,8 +284,7 @@ internal enum LanguageModelNativeChecks {
     try fixture.startPendingTool(requestId: "paused")
     try await fixture.wait("globalThis.last !== undefined")
     let request = await capture.next()
-    try fixture.pauseScheduler()
-    try await fixture.waitForQueuedCallback()
+    fixture.pauseScheduler()
 
     // Preserve queued callbacks while the JS thread is busy longer than the
     // former watchdog. Lack of scheduler progress is not runtime destruction.
@@ -311,8 +311,7 @@ internal enum LanguageModelNativeChecks {
     try await fixture.wait("globalThis.last !== undefined")
     let request = await capture.next()
     let session = try fixture.nativeSession()
-    try fixture.pauseScheduler()
-    try await fixture.waitForQueuedCallback()
+    fixture.pauseScheduler()
 
     // Cancellation/disposal must settle native work without needing an answer
     // from the JS scheduler. The JS promise can settle once dispatch resumes.
@@ -346,8 +345,7 @@ internal enum LanguageModelNativeChecks {
 
     // Unregistering invokes Expo's existing module-destruction hook. Native
     // cancellation does not require the JavaScript scheduler to make progress.
-    try fixture.pauseScheduler()
-    try await fixture.waitForQueuedCallback()
+    fixture.pauseScheduler()
     fixture.destroyModule()
     try require(request.pendingCount == 0, "Module teardown left a callback pending")
     fixture.resumeScheduler()
@@ -470,109 +468,29 @@ private final class HistoryBackend: LanguageModelBackend, @unchecked Sendable {
   }
 }
 
-// These small synthetic runtime hosts live for the test process. AppContext adopts
-// their Hermes pointers and queued core callbacks may retain adopted wrappers even
-// after context.destroy. Keeping the owners valid is required by that API; this
-// fixture tests context/scheduler teardown, not Hermes-owner destruction or leaks.
-private final class HermesTestHost: @unchecked Sendable {
-  let owner = ExpoRuntime()
-  private struct State {
-    var isOpen = true
-    var isPaused = false
-    var callbacks: [CallbackBlock] = []
-  }
-  private let state = Mutex(State())
-
-  func close() {
-    state.withLock { state in
-      state.isOpen = false
-      state.callbacks.removeAll()
-    }
-  }
-
-  func pause() { state.withLock { $0.isPaused = true } }
-
-  func resume() {
-    state.withLock { $0.isPaused = false }
-    DispatchQueue.main.async { self.drain() }
-  }
-
-  var queuedCount: Int { state.withLock { $0.callbacks.count } }
-
-  func enqueue(_ callback: @escaping @convention(block) () -> Void) {
-    state.withLock { state in
-      if state.isOpen { state.callbacks.append(CallbackBlock(callback)) }
-    }
-    DispatchQueue.main.async { self.drain() }
-  }
-
-  private func drain() {
-    while let callback = state.withLock({ state -> CallbackBlock? in
-      guard state.isOpen, !state.isPaused, !state.callbacks.isEmpty else { return nil }
-      return state.callbacks.removeFirst()
-    }) {
-      callback.value?()
-      drainMicrotasks()
-    }
-  }
-
-  /// Runs the promise reactions that the last task queued, like React Native does after each task.
-  func drainMicrotasks() {
-    JavaScriptActor.assumeIsolated {
-      try? owner.drainMicrotasks()
-    }
-  }
-}
-
-private final class CallbackBlock: @unchecked Sendable {
-  var value: (@convention(block) () -> Void)?
-  init(_ value: @escaping @convention(block) () -> Void) {
-    self.value = value
-  }
-  deinit { value = nil }
-}
-
-private typealias ScheduleFunction = @convention(c) (UnsafeMutableRawPointer, Int32, @escaping @convention(block) () -> Void) -> Void
-private let dispatchToMain: ScheduleFunction = { handle, _, callback in
-  let host = Unmanaged<HermesTestHost>.fromOpaque(handle).takeUnretainedValue()
-  host.enqueue(callback)
-}
-
-/// Owns real Hermes + ExpoRuntime and a serial host scheduler. The injected backend
+/// Owns an app context with a real Hermes runtime on a JavaScript thread of its own. The injected backend
 /// replaces only model inference; class conversion, events and promises are Expo's.
 @MainActor
 private final class BridgeFixture {
-  private static var processHosts: [HermesTestHost] = []
-  let context: AppContext
-  private var hosts: [HermesTestHost] = []
+  let context = TestAppContext()
 
   init(backend: any LanguageModelBackend = BridgeBackend()) {
-    Thread.current.name = "com.facebook.react.runtime.JavaScript"
-    context = AppContext()
-    installRuntime()
     context.moduleRegistry.register(module: ExpoAIModule(appContext: context, backend: backend), name: nil)
   }
 
-  private func installRuntime() {
-    let host = HermesTestHost()
-    Self.processHosts.append(host)
-    hosts.append(host)
-    host.owner.withUnsafePointee { pointer in
-      context.setRuntime(pointer, scheduler: Unmanaged.passUnretained(host).toOpaque(), dispatch: unsafeBitCast(dispatchToMain, to: UnsafeRawPointer.self))
-    }
-  }
-
   func evaluate(_ script: String) throws {
-    try JavaScriptActor.assumeIsolated { _ = try context.runtime.eval(script) }
-    hosts.last?.drainMicrotasks()
+    let runtime = try context.runtime
+    try runtime.execute { _ = try runtime.eval(script) }
   }
 
   func boolean(_ script: String) throws -> Bool {
-    try JavaScriptActor.assumeIsolated { try context.runtime.eval(script).asBool() }
+    let runtime = try context.runtime
+    return try runtime.execute { try runtime.eval(script).asBool() }
   }
 
   func string(_ script: String) throws -> String {
-    try JavaScriptActor.assumeIsolated { try context.runtime.eval(script).asString() }
+    let runtime = try context.runtime
+    return try runtime.execute { try runtime.eval(script).asString() }
   }
 
   func wait(_ condition: String) async throws {
@@ -598,21 +516,14 @@ private final class BridgeFixture {
   }
 
   func nativeSession() throws -> LanguageModelSession {
-    try JavaScriptActor.assumeIsolated {
-      let object = try context.runtime.eval("session").asObject()
+    let runtime = try context.runtime
+    return try runtime.execute {
+      let object = try runtime.eval("session").asObject()
       guard let session = try SharedObject.native(from: object) as? LanguageModelSession else {
         throw LanguageModelException("ERR_TEST_FAILED", "The JS session did not resolve to its native SharedObject")
       }
       return session
     }
-  }
-
-  func waitForQueuedCallback() async throws {
-    for _ in 0..<200 {
-      if hosts.last?.queuedCount ?? 0 > 0 { return }
-      try await Task.sleep(for: .milliseconds(10))
-    }
-    throw LanguageModelException("ERR_TEST_FAILED", "No callback reached the paused JS scheduler")
   }
 
   func verifySessionReuse() async throws {
@@ -632,17 +543,7 @@ private final class BridgeFixture {
   }
 
   func destroyModule() { context.moduleRegistry.unregister(moduleName: "ExpoAI") }
-  func pauseScheduler() throws {
-    hosts.last?.pause()
-    // Queue an explicit sentinel so the fixture does not depend on production
-    // liveness checks scheduling callbacks. Resuming drains it in FIFO order.
-    try JavaScriptActor.assumeIsolated { try context.runtime.schedule {} }
-  }
-  func resumeScheduler() { hosts.last?.resume() }
-  func stopScheduler() { hosts.forEach { $0.close() } }
-  func close() {
-    destroyModule()
-    context.destroy()
-    stopScheduler()
-  }
+  func pauseScheduler() { context.pauseJavaScriptThread() }
+  func resumeScheduler() { context.resumeJavaScriptThread() }
+  func close() { destroyModule() }
 }

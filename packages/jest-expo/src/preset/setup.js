@@ -280,9 +280,20 @@ function attemptLookup(moduleName) {
   }
 }
 
-// TODO(@kitten): This is an invalid dependency chain
-jest.doMock('expo-modules-core', () => {
-  const ExpoModulesCore = jest.requireActual('expo-modules-core');
+// Mock the copy of expo-modules-core that `expo` loads.
+function resolveThroughExpo(request) {
+  try {
+    return require.resolve(request, {
+      paths: [path.dirname(require.resolve('expo/package.json'))],
+    });
+  } catch {
+    return request;
+  }
+}
+const expoModulesCorePath = resolveThroughExpo('expo-modules-core');
+
+jest.doMock(expoModulesCorePath, () => {
+  const ExpoModulesCore = jest.requireActual(expoModulesCorePath);
 
   const { EventEmitter, NativeModule, SharedObject } = globalThis.expo;
 
@@ -380,7 +391,9 @@ jest.doMock('expo-modules-core', () => {
 });
 
 // Installs web implementations of the global.expo object for all platforms to polyfill APIs that are normally installed through JSI.
-require('expo-modules-core/src/polyfill/dangerous-internal').installExpoGlobalPolyfill();
+require(
+  resolveThroughExpo('expo-modules-core/src/polyfill/dangerous-internal')
+).installExpoGlobalPolyfill();
 
 // `expo/fetch` defines `class FetchResponse extends ExpoFetchModule.NativeResponse`
 // at module load — provide stub classes so tests that transitively import fetch
@@ -422,6 +435,9 @@ globalThis.expo.modules.ExpoUI = {
     setWorklet() {}
   },
 };
+
+// Older `expo-modules-core` versions do not define `globalThis.expo.packages` in `installExpoGlobalPolyfill`.
+globalThis.expo.packages ??= {};
 
 // `@expo/ui` reads its views of the Expo Modules API 2.0 from its package object, which only iOS has.
 // Like native, the mock creates the component of a view with `expo.__createNativeViewComponent`.

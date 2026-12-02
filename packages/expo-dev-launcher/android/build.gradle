@@ -135,5 +135,5 @@ dependencies {
   testImplementation "com.google.truth:truth:1.4.5"
   testImplementation 'com.squareup.okhttp3:mockwebserver:4.9.2'
   testImplementation 'io.mockk:mockk:1.12.3'
-  testImplementation "org.robolectric:robolectric:4.16"
+  testImplementation "org.robolectric:robolectric:4.18.1"
 }

@@ -83,6 +83,12 @@ extension ExpoSwiftUI {
     public func `as`<Content: AnyNativeSwiftUIView>(_ type: Content.Type) -> NativeChild<Content>? {
       return base.as(type)
     }
+
+    /// Returns the child as a SwiftUI view of `ExpoSwiftUI.View` of the given type, or `nil` when it's another view.
+    @MainActor
+    public func `as`<Content: ExpoSwiftUI.View>(_ type: Content.Type) -> Content? {
+      return base.childView as? Content
+    }
   }
 
   /// A child that is a SwiftUI view of Expo Modules v2 of a known type, which `Child.as(_:)` returns. As a view, it
