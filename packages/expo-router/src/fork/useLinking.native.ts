@@ -2,6 +2,7 @@ import { type RefObject, use, useCallback, useEffect, useEffectEvent } from 'rea
 import { Linking } from 'react-native';
 
 import {
+  completeNavigationState,
   completeParsedState,
   createSeededRootState,
 } from '../global-state/createSeededNavigationState';
@@ -9,6 +10,7 @@ import { getRouteSegmentsFromState } from '../global-state/getRouteInfoFromState
 import { RouterConfigContext } from '../global-state/routerConfigContext';
 import { useEnqueueRoutingIntent } from '../global-state/routingQueueContext';
 import { withLoadedLayouts } from '../layoutAnchor';
+import { getDevReloadNavigationState } from '../link/devReload';
 import {
   type LinkingOptions,
   getStateFromPath as getStateFromPathDefault,
@@ -100,6 +102,14 @@ export function useLinking(
   });
 
   const getInitialState = useCallback(() => {
+    const routeNode = routerConfig?.routeNode;
+    if (process.env.NODE_ENV === 'development') {
+      const devReloadState = getDevReloadNavigationState();
+      if (devReloadState && routeNode) {
+        return withLoadedLayouts(() => completeNavigationState(devReloadState, routeNode));
+      }
+    }
+
     const url = getInitialURL();
     const createInitialState = (url: string | null | undefined) => {
       const shouldParseURL = url && (!filter || filter(url));
@@ -107,7 +117,6 @@ export function useLinking(
         ? getStateFromPath(getInitialPath(prefixes, url), config)
         : undefined;
 
-      const routeNode = routerConfig?.routeNode;
       return routeNode
         ? withLoadedLayouts(() => createSeededRootState(parsedState, routeNode))
         : completeParsedState(parsedState, ROOT_CHAIN);

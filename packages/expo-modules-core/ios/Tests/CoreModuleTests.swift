@@ -99,4 +99,18 @@ struct CoreModuleTests {
   func `reloadAppAsync is a function on the core object`() throws {
     #expect(try runtime.eval("typeof expo.reloadAppAsync").asString() == "function")
   }
+
+  @Test
+  func `getDevReloadState returns null for a key that was never set`() throws {
+    #expect(try runtime.eval("expo.getDevReloadState('never-set')").isNull())
+  }
+
+  @Test
+  func `getDevReloadState returns the value set by an earlier runtime`() throws {
+    try runtime.eval("expo.setDevReloadState('route', '/profile/1')")
+
+    let reloadedRuntime = try AppContext.create().runtime
+
+    #expect(try reloadedRuntime.eval("expo.getDevReloadState('route')").asString() == "/profile/1")
+  }
 }

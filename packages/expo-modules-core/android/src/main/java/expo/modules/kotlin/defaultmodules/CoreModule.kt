@@ -19,10 +19,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 
 class CoreModule : Module() {
   private val context: Context
     get() = appContext.reactContext ?: throw Exceptions.AppContextLost()
+
+  private val bundleKey: String
+    get() = appContext.runtime.reactContext?.sourceURL ?: ""
 
   override fun definition() = ModuleDefinition {
     Property("expoModulesCoreVersion") {
@@ -103,6 +107,19 @@ class CoreModule : Module() {
       reactDelegate.reload()
     }
 
+    Function("getDevReloadState") { key: String ->
+      if (!BuildConfig.DEBUG) {
+        return@Function null
+      }
+      return@Function devReloadState[bundleKey]?.get(key)
+    }
+
+    Function("setDevReloadState") { key: String, value: String ->
+      if (BuildConfig.DEBUG) {
+        devReloadState.getOrPut(bundleKey) { ConcurrentHashMap() }[key] = value
+      }
+    }
+
     Function("installOnUIRuntime") { uiRuntimeHolder: JavaScriptObject ->
       if (!WorkletsSoLoader.isAvailable) {
         throw IllegalStateException(
@@ -125,5 +142,9 @@ class CoreModule : Module() {
         }
       }
     }
+  }
+
+  companion object {
+    private val devReloadState = ConcurrentHashMap<String, ConcurrentHashMap<String, String>>()
   }
 }
