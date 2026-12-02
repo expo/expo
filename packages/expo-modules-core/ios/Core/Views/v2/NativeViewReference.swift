@@ -58,7 +58,10 @@ extension NativeViewReference: JavaScriptDecodable {
     guard value.isObject() else {
       throw InvalidNativeViewReferenceException(View._jsName)
     }
-    let tag = value.getObject(in: runtime).getProperty(JavaScriptPropNameID.cached(runtime, "__nativeTag"))
+    let nativeTag = runtime.coreRuntimeCache.nativeTagPropName {
+      JavaScriptPropNameID(runtime, string: "__nativeTag")
+    }
+    let tag = value.getObject(in: runtime).getProperty(nativeTag)
     guard tag.isNumber(), let viewTag = Int(exactly: tag.getDouble()) else {
       throw InvalidNativeViewReferenceException(View._jsName)
     }

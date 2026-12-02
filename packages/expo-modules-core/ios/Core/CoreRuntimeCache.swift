@@ -23,6 +23,17 @@ internal final class CoreRuntimeCache {
 
   private var cachedEventEmitterPropNames: EventEmitterPropNames?
   private var cachedBaseSharedObjectPrototypes: BaseSharedObjectPrototypes?
+  private var cachedNativeTagPropName: JavaScriptPropNameID?
+
+  /// Returns the name of the `__nativeTag` property of a host instance, which `make` creates on the first call.
+  func nativeTagPropName(_ make: () -> JavaScriptPropNameID) -> JavaScriptPropNameID {
+    if let name = cachedNativeTagPropName {
+      return name
+    }
+    let name = make()
+    cachedNativeTagPropName = name
+    return name
+  }
 
   /// Returns the property names that the event emitter reads, which `make` creates on the first call.
   func eventEmitterPropNames(_ make: () -> EventEmitterPropNames) -> EventEmitterPropNames {
