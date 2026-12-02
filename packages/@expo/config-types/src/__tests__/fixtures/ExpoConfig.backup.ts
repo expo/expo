@@ -400,6 +400,10 @@ export interface IOS {
    */
   requireFullScreen?: boolean;
   /**
+   * If true, `npx expo prebuild` sets up iOS dependencies with CocoaPods instead of Swift Package Manager. Swift Package Manager is the default. After you change this value, run `npx expo prebuild --clean` to regenerate the **ios** directory.
+   */
+  useCocoaPods?: boolean;
+  /**
    * Configuration to force the app to always use the light or dark user-interface appearance, such as "dark mode", or make it automatically adapt to the system preferences. If not provided, defaults to `light`.
    */
   userInterfaceStyle?: 'light' | 'dark' | 'automatic';
