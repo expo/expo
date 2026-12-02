@@ -23,7 +23,7 @@ const path = require('path');
 
 const { runDumpPackage } = require('./cli');
 const { pluginError, rerunSpmUpdate } = require('./diagnostics');
-const { raiseFloor } = require('./manifests');
+const { dumpedIosFloor, raiseFloor } = require('./manifests');
 const { reactPackageDeclarations, reactProductDependencies } = require('./react-descriptor');
 
 const JSI_HEADERS = 'ExpoModulesJSIHeaders';
@@ -534,7 +534,7 @@ function emitDirectPackage({
       ],
       partlyProvidedPackages: [],
       localPackages: [...localPackages, ...declaredLocalPackages(manifest)],
-      iosDeploymentTarget: manifest.iosDeploymentTarget,
+      iosDeploymentTarget: dumpedIosFloor(manifest),
     },
   };
 }

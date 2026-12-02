@@ -471,7 +471,13 @@ describe('emitDirectPackage', () => {
       react: null,
       codegenPkgPath: null,
       minimumIosDeploymentTarget: '16.4',
-      manifest: { ...hapticsManifest, iosDeploymentTarget: '17.0' },
+      manifest: {
+        ...hapticsManifest,
+        platforms: [
+          { platformName: 'macos', version: '13.0' },
+          { platformName: 'ios', version: '17.0' },
+        ],
+      },
     });
     expect(ok.iosDeploymentTarget).toBe('17.0');
   });
