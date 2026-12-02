@@ -425,9 +425,6 @@ async function isSwiftPMSupportedAsync(projectRoot: string): Promise<boolean> {
   return !(Number(major) === 0 && Number(minor) >= 1 && Number(minor) < 88);
 }
 
-// `ios.useCocoaPods` is not in the generated ExpoConfig schema yet.
-type AppConfig = ExpoConfig & { ios?: ExpoConfig['ios'] & { useCocoaPods?: boolean } };
-
 /**
  * Sanitize a template (or example) with expected `package.json` properties and files. Sets
  * `ios.useCocoaPods` with `cocoapods`, or when the React Native version cannot use Swift Package
@@ -461,7 +458,7 @@ export async function sanitizeTemplateAsync(
   }
 
   const forceCocoaPods = cocoapods || !(await isSwiftPMSupportedAsync(projectRoot));
-  const defaultConfig: AppConfig = {
+  const defaultConfig: ExpoConfig = {
     name: projectName,
     slug: projectName,
     ...(forceCocoaPods && { ios: { useCocoaPods: true } }),
@@ -470,7 +467,7 @@ export async function sanitizeTemplateAsync(
   const appFile = new JsonFile(path.join(projectRoot, 'app.json'), {
     default: {},
   });
-  const appContent = (await appFile.readAsync()) as AppConfig | Record<'expo', AppConfig>;
+  const appContent = (await appFile.readAsync()) as ExpoConfig | Record<'expo', ExpoConfig>;
   const appJson = deepMerge(
     appContent,
     'expo' in appContent ? { expo: defaultConfig } : defaultConfig

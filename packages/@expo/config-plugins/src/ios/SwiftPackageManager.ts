@@ -5,7 +5,5 @@ import type { ExpoConfig } from '@expo/config-types';
  * `ios.useCocoaPods` is `true`.
  */
 export function isSwiftPMEnabled(config: Pick<ExpoConfig, 'experiments' | 'ios'>): boolean {
-  // `ios.useCocoaPods` is not in the generated ExpoConfig schema yet.
-  const ios: (ExpoConfig['ios'] & { useCocoaPods?: unknown }) | undefined = config.ios;
-  return ios?.useCocoaPods !== true;
+  return config.ios?.useCocoaPods !== true;
 }
