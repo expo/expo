@@ -21,11 +21,11 @@ This guide shows how to verify your configuration so that you can find the sourc
 
 > If you are not using Expo Build, your channels do not show any builds. Follow the guide on [debugging configuration without Expo Build](/eas-update/debug/#configuration-without-expo-build) instead.
 
-## Go to the over-the-air updates pages
+## Go to the Over-the-air updates pages
 
 The Expo dashboard shows the current state of your app under **Over-the-air updates** in the project sidebar. This section has four pages:
 
-- [**Channels**](https://expo.dev/accounts/[account]/projects/[project]/channels): each channel, the branch it is linked to, and its builds and updates.
+- [**Channels**](https://expo.dev/accounts/[account]/projects/[project]/channels): each channel, its status, and the branch it is linked to.
 - [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates): each published update, with its channel, runtime version, and platforms.
 - [**Branches**](https://expo.dev/accounts/[account]/projects/[project]/branches): each branch and its latest update.
 - [**Runtimes**](https://expo.dev/accounts/[account]/projects/[project]/runtimes): each runtime version. A runtime version's page has a **Native deployments** table.
@@ -86,11 +86,11 @@ If the branch in the **Channel–branch mapping** section shows **No updates yet
 
 ### Missing branch
 
-If your channel is not linked to a branch, builds on this channel do not receive updates. To fix this, [map the channel to the correct branch](#map-channel-to-branch).
+If your channel is not linked to a branch, builds on this channel do not receive updates. On the channel's page, the **Channel–branch mapping** section shows **No branches are mapped to this channel**. To fix this, [map the channel to the correct branch](#map-channel-to-branch).
 
 ### Missing deployment
 
-If the **Native deployments** table on the page of your runtime version does not show your build's channel, your build does not have the correct Expo Update configuration. To fix this, [configure your channel](#configure-channel), [configure your runtime version](#configure-runtime-version) and verify your [general configuration](/eas-update/debug/#verifying-app-configuration). You'll need to rebuild your app after making these changes.
+If the **Native deployments** table on the page of your runtime version does not show your build's channel, your build does not have the correct Expo Update configuration. To fix this, [configure your channel](#configure-channel), [configure your runtime version](#configure-runtime-version), and verify your [general configuration](/eas-update/debug/#verifying-app-configuration). You'll need to rebuild your app after making these changes.
 
 ### Automatic roll back when an update crashes
 
@@ -143,7 +143,7 @@ Then, you can run a command like `eas build --profile preview` to create a build
 
 ### Configure runtime version
 
-To verify your runtime version, you make sure your app config (**app.json**/**app.config.js**) has a `runtimeVersion` property:
+To verify your runtime version, make sure your app config (**app.json**/**app.config.js**) has a `runtimeVersion` property:
 
 ```json app.json
 {
@@ -178,7 +178,7 @@ To create and publish an update, you can run the following command:
 
 <Terminal cmd={['$ eas update']} />
 
-After publishing, the output will display the branch and the runtime version. This information can help you verify that you're creating an update with the configuration you expect.
+After publishing, the output displays the branch and the runtime version. This information can help you verify that you're creating an update with the configuration you expect.
 
 ## General strategies
 
@@ -249,7 +249,7 @@ In each, you expect to see configuration for the Expo Update URL and the runtime
 
 ### Configuration without Expo Build
 
-If you aren't using Expo Build, this section will walk through debugging the state of Expo Update in your project. You'll need to look at multiple spots in the system. Below is a diagram of how Expo Update works and the spots that are useful to inspect when finding the root cause of an issue. In the sections following, you'll inspect and verify these spots and more.
+If you aren't using Expo Build, this section walks through debugging the state of Expo Update in your project. You'll need to look at multiple spots in the system. Below is a diagram of how Expo Update works and the spots that are useful to inspect when finding the root cause of an issue. In the sections following, you'll inspect and verify these spots and more.
 
 <ContentSpotlight alt="Map of debugging spots" src="/static/images/eas-update/debug-map.png" />
 
@@ -300,11 +300,11 @@ If the channel is not linked to the branch you expect, you can change the link w
 
 #### Verify the update
 
-Every branch contains a list of updates. When a build makes a call for an update, Expo Update finds the channel of the build, then the branch linked to that channel. Once the branch is found, Expo Update will return the most recent compatible update on that branch. A build and an update are compatible when they share the same runtime version and platform.
+Every branch contains a list of updates. When a build makes a call for an update, Expo Update finds the channel of the build, then the branch linked to that channel. Once the branch is found, Expo Update returns the most recent compatible update on that branch. A build and an update are compatible when they share the same runtime version and platform.
 
 To inspect which updates are on a branch, you can go to the [Branches page](https://expo.dev/accounts/[account]/projects/[project]/branches) and choose your branch of interest.
 
-The Branch Detail page will show you a list of updates and their runtime versions and platforms. From this list, you should be able to figure out which update should apply to a given build, by matching the build's runtime version and platform to update's runtime version and platform. The most recent update that is compatible will be available for a build to download and execute.
+The Branch Detail page shows you a list of updates and their runtime versions and platforms. From this list, you should be able to figure out which update should apply to a given build, by matching the build's runtime version and platform to update's runtime version and platform. The most recent update that is compatible will be available for a build to download and execute.
 
 <ContentSpotlight
   alt="List of updates on the branch detail page"
@@ -353,7 +353,7 @@ When you publish an update with Expo Update, Expo Update creates a manifest that
 
 Inside your project's app config (**app.json**/**app.config.json**), the URL you can GET is under `updates.url`.
 
-This `url` is Expo Update's "https://u.expo.dev" domain, followed by the project's ID on Expo servers. If you go to the URL directly, you'll see an error about missing a header. You can view a manifest by adding three query parameters to the URL: `runtime-version`, `channel-name`, and `platform`. If you published an update with a runtime version of `1.0.0`, a channel of `production` and a platform of `android`, the full URL you could visit would be similar to this:
+This `url` is Expo Update's "https://u.expo.dev" domain, followed by the project's ID on Expo servers. If you go to the URL directly, you'll see an error about missing a header. You can view a manifest by adding three query parameters to the URL: `runtime-version`, `channel-name`, and `platform`. If you published an update with a runtime version of `1.0.0`, a channel of `production`, and a platform of `android`, the full URL you could visit would be similar to this:
 
 ```text
 https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production&platform=android
@@ -361,11 +361,11 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
 
 ### Viewing network requests
 
-Another way to identify the root cause of an issue is to look at the network requests that the app is making to Expo servers, then viewing the responses. We recommend using a program like [Proxyman](https://proxyman.com/) or [Charles Proxy](https://www.charlesproxy.com/) to watch network requests from your app.
+Another way to identify the root cause of an issue is to look at the network requests that the app is making to Expo servers, then viewing the responses. Use a program like [Proxyman](https://proxyman.com/) or [Charles Proxy](https://www.charlesproxy.com/) to watch network requests from your app.
 
 With either program, you'll need to follow their instructions for installing an SSL certificate, so that the program can decode HTTPS requests. Once that's set up in a simulator or on an actual device, you can open your app and watch requests.
 
-The requests you're interested in are from https://u.expo.dev and https://assets.eascdn.net. Responses from https://u.expo.dev will contain an update manifest, which specifies which assets the app will need to fetch to run the update. Responses from https://assets.eascdn.net will contain assets, like images, font files, and so on, that are required for the update to run.
+The requests you're interested in are from https://u.expo.dev and https://assets.eascdn.net. Responses from https://u.expo.dev contain an update manifest, which specifies which assets the app will need to fetch to run the update. Responses from https://assets.eascdn.net contain assets, like images, font files, and so on, that are required for the update to run.
 
 When inspecting the request to https://u.expo.dev, you can look for the following request headers:
 
@@ -451,7 +451,7 @@ When you publish an update with Expo Update, it creates a **/dist** directory in
 
 ### Viewing all assets included in an update
 
-It may be helpful to see which assets are included in your update bundle. You can see a list of named assets from the [Updates Detail](https://expo.dev/accounts/[account]/projects/[project]/updates) page:
+It may be helpful to see which assets are included in your update bundle. Open an update group from the [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates) page, then open its Android or iOS update to see the list of named assets:
 
 <ContentSpotlight alt="Asset list" src="/static/images/eas-update/asset-list.png" />
 
