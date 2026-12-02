@@ -25,8 +25,7 @@ let package = Package(
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders"),
         .product(name: "EASClientHeaders", package: "EASClientHeaders")
       ],
-      path: "ios",
-      exclude: ["ExpoInsights.podspec", "ExpoInsightsObjC"]
+      path: "ios/ExpoInsights"
     ),
     .target(
       name: "ExpoInsightsObjC",
