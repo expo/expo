@@ -332,6 +332,16 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         // The processor builds the reports; `attributeAndStoreCrashReport` owns
         // the session attribution and storage.
         scope.launch {
+          // The exit records are filtered by process name, but the crash cutoff comes from the
+          // main process, so a secondary process could report crashes from before consent.
+          if (!ObserveConsent.isMainProcess(context)) {
+            Log.w(
+              TAG,
+              "[AppMetrics] React Native runs in a secondary process, so Observe does not report " +
+                "crashes from this process. Run React Native in the main process to get crash reports."
+            )
+            return@launch
+          }
           if (!ObserveConsent.isGranted) {
             return@launch
           }
@@ -340,14 +350,15 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
             exitInfoProvider = ExitInfoProviderImpl(context),
             lastProcessedExitStore = PreferencesLastProcessedExitStore(context),
             appVersion = metadata?.appVersion
-          ) { sessionId, origin, report, logDetails ->
+          ) { sessionId, pid, report, logDetails ->
             attributeAndStoreCrashReport(
               sessionManager = sessionManager,
-              currentSessionId = mainSession.sessionId,
               sessionId = sessionId,
-              origin = origin,
+              currentSessionId = mainSession.sessionId,
+              pid = pid,
               report = report,
-              logDetails = logDetails
+              logDetails = logDetails,
+              metadata = metadata
             )
           }.process()
         }
@@ -406,7 +417,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           mainSession.stop()
         }
         // The session has ended; stop stamping it onto crashes. A crash after
-        // this is captured as an orphan rather than misattributed
+        // this gets a new session rather than being misattributed
         if (JvmCrashHandler.currentSessionId == mainSession.sessionId) {
           JvmCrashHandler.currentSessionId = null
         }
