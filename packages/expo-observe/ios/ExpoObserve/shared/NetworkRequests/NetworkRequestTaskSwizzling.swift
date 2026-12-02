@@ -105,7 +105,7 @@ enum NetworkRequestTaskSwizzling {
   /// setState/metrics callbacks then short-circuit on `context.replayedByDevLauncher`.
   ///
   /// The literal must match `REQUEST_ID` in
-  /// `packages/expo-modules-core/ios/DevTools/ExpoRequestInterceptorProtocol.swift`. The value
+  /// `packages/expo-modules-core/ios/ExpoModulesCore/DevTools/ExpoRequestInterceptorProtocol.swift`. The value
   /// is internal to that file (no public symbol); duplicating the string is the same trick the
   /// expo-observe header constant uses. Keep them in sync.
   fileprivate static let devLauncherRequestIdKey = "ExpoRequestInterceptorProtocol.requestId"
