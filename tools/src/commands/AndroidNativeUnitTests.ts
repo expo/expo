@@ -381,8 +381,12 @@ export async function androidNativeUnitTests({
     if (buildOnly) {
       // Pre-build expo-modules-core first, then other modules so downstream APKs stay warm on
       // disk for the emulator run (flipping only expo-modules-core at the end).
-      await runGradlew(coreProjects, 'assembleDebugAndroidTest', BARE_EXPO_DIR, gradleEnv);
-      await runGradlew(otherProjects, 'assembleDebugAndroidTest', BARE_EXPO_DIR, gradleEnv);
+      await runGradlew(coreProjects, 'assembleDebugAndroidTest', BARE_EXPO_DIR, gradleEnv, {
+        nativeUnitTests: true,
+      });
+      await runGradlew(otherProjects, 'assembleDebugAndroidTest', BARE_EXPO_DIR, gradleEnv, {
+        nativeUnitTests: true,
+      });
     } else {
       const testCommand = 'connectedAndroidTest';
       const uninstallTestCommand = 'uninstallDebugAndroidTest';
@@ -392,16 +396,24 @@ export async function androidNativeUnitTests({
       const shouldUninstallTestApps = !process.env.CI;
 
       if (shouldUninstallTestApps) {
-        await runGradlew(selection.gradleProjects, uninstallTestCommand, BARE_EXPO_DIR, gradleEnv);
+        await runGradlew(selection.gradleProjects, uninstallTestCommand, BARE_EXPO_DIR, gradleEnv, {
+          nativeUnitTests: true,
+        });
       }
 
       // Run other modules while their pre-built outputs are warm on disk, then expo-modules-core
       // in a separate invocation so `isExpoModulesCoreTests` does not duplicate fbjni.so.
-      await runGradlew(otherProjects, testCommand, BARE_EXPO_DIR, gradleEnv);
-      await runGradlew(coreProjects, testCommand, BARE_EXPO_DIR, gradleEnv);
+      await runGradlew(otherProjects, testCommand, BARE_EXPO_DIR, gradleEnv, {
+        nativeUnitTests: true,
+      });
+      await runGradlew(coreProjects, testCommand, BARE_EXPO_DIR, gradleEnv, {
+        nativeUnitTests: true,
+      });
 
       if (shouldUninstallTestApps) {
-        await runGradlew(selection.gradleProjects, uninstallTestCommand, BARE_EXPO_DIR, gradleEnv);
+        await runGradlew(selection.gradleProjects, uninstallTestCommand, BARE_EXPO_DIR, gradleEnv, {
+          nativeUnitTests: true,
+        });
       }
     }
   } else if (type === 'spotless') {
@@ -434,10 +446,24 @@ export async function androidNativeUnitTests({
     }
   } else {
     const testCommand = 'testDebugUnitTest';
-    await runGradlew(selection.gradleProjects, testCommand, BARE_EXPO_DIR, gradleEnv);
+    await runGradlew(selection.gradleProjects, testCommand, BARE_EXPO_DIR, gradleEnv, {
+      nativeUnitTests: true,
+    });
   }
 
   console.log(chalk.green('Finished android unit tests successfully.'));
+}
+
+export function buildGradleArgs(
+  gradleProjects: string[],
+  testCommand: string,
+  options: { nativeUnitTests?: boolean } = {}
+): string[] {
+  return [
+    '--build-cache',
+    ...(options.nativeUnitTests ? ['-Pexpo.nativeUnitTests=true'] : []),
+    ...gradleProjects.map((project) => `:${project}:${testCommand}`),
+  ];
 }
 
 async function runRootGradlew(task: string, cwd: string, env: NodeJS.ProcessEnv) {
@@ -448,16 +474,13 @@ async function runGradlew(
   gradleProjects: string[],
   testCommand: string,
   cwd: string,
-  env: NodeJS.ProcessEnv
+  env: NodeJS.ProcessEnv,
+  options: { nativeUnitTests?: boolean } = {}
 ) {
   if (!gradleProjects.length) {
     return;
   }
-  await execGradlew(
-    ['--build-cache', ...gradleProjects.map((project) => `:${project}:${testCommand}`)],
-    cwd,
-    env
-  );
+  await execGradlew(buildGradleArgs(gradleProjects, testCommand, options), cwd, env);
 }
 
 async function execGradlew(args: string[], cwd: string, env: NodeJS.ProcessEnv) {

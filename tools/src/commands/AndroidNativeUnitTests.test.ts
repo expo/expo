@@ -8,6 +8,7 @@ import { Package } from '../Packages';
 import {
   ANDROID_INFRA_PATH_PATTERNS,
   androidNativeUnitTests,
+  buildGradleArgs,
   resolveLocalReactNativeArchitectureAsync,
   selectAndroidTestPackagesAsync,
 } from './AndroidNativeUnitTests';
@@ -226,5 +227,18 @@ describe('androidNativeUnitTests input validation', () => {
       () => androidNativeUnitTests({ type: 'local', buildOnly: true }),
       /--build-only is only supported with --type instrumented/
     );
+  });
+});
+
+describe('buildGradleArgs', () => {
+  it('includes -Pexpo.nativeUnitTests=true only when requested', () => {
+    assert.deepEqual(
+      buildGradleArgs(['expo-haptics'], 'testDebugUnitTest', { nativeUnitTests: true }),
+      ['--build-cache', '-Pexpo.nativeUnitTests=true', ':expo-haptics:testDebugUnitTest']
+    );
+    assert.deepEqual(buildGradleArgs(['expo-haptics'], 'spotlessCheck'), [
+      '--build-cache',
+      ':expo-haptics:spotlessCheck',
+    ]);
   });
 });
