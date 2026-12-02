@@ -706,6 +706,7 @@ function dumpFailureDetail(error) {
 
 module.exports = {
   HEADERS_STAND_INS,
+  RN_LIBRARY_PLACEHOLDERS,
   companionPackage,
   dumpModuleManifest,
   emitCompanionPackage,
