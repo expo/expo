@@ -39,6 +39,7 @@ jobs:
       message: string # optional
       refresh_ad_hoc_provisioning_profile: boolean # optional
     hooks:
+      after_checkout: step[] # optional - steps to run after the build checks out your project.
       before_install_node_modules: step[] # optional - steps to run before the build installs dependencies.
       after_install_node_modules: step[] # optional - steps to run after the build installs dependencies.
 ```
@@ -82,6 +83,7 @@ You can reference the following outputs in subsequent jobs:
 
 The following hooks are supported for the Build job:
 
+- `after_checkout`: steps to run after the build checks out your project.
 - `before_install_node_modules`: steps to run before the build installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the build installs your project's dependencies.
 
