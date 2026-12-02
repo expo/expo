@@ -1,5 +1,5 @@
 ---
-'expo-router': patch
+'expo-router': minor
 ---
 
-Remove a screen and its route in the same render when a `Protected` guard without `redirectTo` fails, so no empty screen shows, and keep the state of the screen below it.
+Remove a protected screen and its route in the same render when its guard fails, and accept a route name of the same navigator in the `redirectTo` prop of `Protected`.

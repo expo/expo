@@ -15,7 +15,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## Overview
 
-Protected screens allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to navigate to a protected screen, they will be redirected to the anchor route (usually the index screen) or the first available screen in the stack. If a screen becomes protected while it is active, the screen below it in the stack is shown. If no screen is below it, the anchor route or the first available screen is shown.
+Protected screens allow you to prevent users from accessing certain routes using client-side navigation. By default, if a user tries to open a protected screen, Expo Router opens the anchor route (usually the index screen) or the first available screen. If the active screen becomes protected, the stack returns to the nearest available screen below it. If none remains, Expo Router opens the anchor route or the first available screen.
 
 <FileTree
   files={[
@@ -55,21 +55,6 @@ In this example, the `/private` route is inaccessible because the `guard` is fal
 Additionally, if the user is on `/private/page` and the `guard` condition changes to **false**, they will be redirected automatically.
 
 When a screen's **guard** is changed from **true** to **false**, all of its history entries will be removed from the navigation history.
-
-## What happens when a guard changes
-
-When a `guard` without `redirectTo` changes to **false**, the navigator removes the protected screens in the same update. The removed screen does not render again, and no empty screen shows.
-
-- In a stack, the screen below the removed screen is shown, and it keeps its state. If no screen is left, the navigator shows a new anchor route or the first available screen.
-- In tabs, the anchor tab or the first available tab gets focus, and the tab button of the protected screen is removed. Give this fallback route a tab. If it has no tab, the navigator shows nothing for one update, then moves to the first visible tab.
-- A preload of a protected route, for example from `Link` with `prefetch`, does nothing.
-- If every route of a navigator is protected, the navigator renders nothing. If the layout is in a parent stack with a screen below it, the parent stack goes back to that screen. Otherwise, a parent navigator shows its own anchor route when it has one. The nested layout is empty for one update before this happens, and this happens only when the layout has focus. When access returns, the navigator starts again at its anchor route.
-
-Some values update one render later:
-
-- Hooks that read the current route, such as `usePathname`, return the removed route in the first render of the screen that replaces it.
-- If a handler changes a guard and then navigates, the guard change applies first. For example, a `router.push` goes on top of the screen that replaced the removed screen.
-- `usePreventRemove` cannot stop a guard from removing a screen.
 
 ## Multiple protected screens
 
@@ -186,12 +171,6 @@ export function AppLayout() {
 }
 ```
 
-When the guard changes to **false**, the navigator replaces the protected screen with **login** in the same update. In a stack, **login** goes on top of the remaining screens. In tabs, the **login** tab gets focus. A navigation to **private** opens **login** instead.
-
-To pass params, use an object with the route name, for example `redirectTo={{ name: 'profile/[id]', params: { id: '1' } }}`. The params go to the target route. They cannot select a screen of a navigator inside the target route. If the target route is also protected with a route name `redirectTo`, the router follows that `redirectTo` too. A loop of route names throws an error.
-
-> **info** A string that is not a route name of the same navigator, such as `/login`, is a link. A protected screen with a link `redirectTo` stays in the navigator and redirects to the link after it renders, so an empty screen can show for a short time. Use a route name when the target is in the same navigator.
-
 When protected screens are nested, the outermost guard that fails decides the redirect. If that guard has no `redirectTo`, the router uses the [default redirect](#use-the-default-redirect), even if an inner guard has a `redirectTo`.
 
 ```tsx src/app/_layout.tsx
@@ -203,8 +182,8 @@ const isSubscribed = false;
 export default function AppLayout() {
   return (
     <Stack>
-      <Stack.Protected guard={isLoggedIn} redirectTo="/login">
-        <Stack.Protected guard={isSubscribed} redirectTo="/upgrade">
+      <Stack.Protected guard={isLoggedIn} redirectTo="login">
+        <Stack.Protected guard={isSubscribed} redirectTo="upgrade">
           <Stack.Screen name="premium" />
         </Stack.Protected>
       </Stack.Protected>
@@ -216,7 +195,7 @@ export default function AppLayout() {
 }
 ```
 
-In this example, both guards fail, so the router redirects **premium** to **login**. If you set `isLoggedIn` to `true`, only the inner guard fails, so the router redirects to **upgrade**. If you remove `redirectTo` from the outer `Stack.Protected` and both guards fail, the router uses the default redirect and ignores `/upgrade`.
+In this example, both guards fail, so the router redirects **premium** to **login**. If you set `isLoggedIn` to `true`, only the inner guard fails, so the router redirects to **upgrade**. If you remove `redirectTo` from the outer `Stack.Protected` and both guards fail, the router uses the default redirect and ignores `upgrade`.
 
 ## Tabs and Drawer
 
@@ -253,3 +232,10 @@ Navigators created with `createStandardRouterNavigator` or `integrateWithRouter`
 ## Static rendering considerations
 
 Protected screens are evaluated on the client side only. During static site generation, no HTML files are created for protected routes. However, if users know the URLs of these routes, they can still request the corresponding HTML or JavaScript files directly. Protected screens are not a replacement for server-side authentication or access control.
+
+## Limitations
+
+- On the first render of the replacement screen, route hooks such as `usePathname` can still return the values of the removed screen.
+- If a handler changes a guard and then navigates, the guard change applies first. For example, if the handler then calls `router.push('/settings')`, the stack places the settings screen above the replacement screen.
+- `usePreventRemove` cannot stop a guard from removing a screen.
+- In a tab navigator, declare a tab for the replacement route. Otherwise, the navigator briefly shows no screen before it switches to the first visible tab, if one is available.
