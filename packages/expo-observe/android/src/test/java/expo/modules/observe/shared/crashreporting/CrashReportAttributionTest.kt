@@ -205,7 +205,7 @@ class CrashReportAttributionTest {
         isForeground = false
       )
 
-      attributeAndStoreCrashReport(sessionManager, null, DEAD_PID, kill, metadata = metadata)
+      attributeAndStoreCrashReport(sessionManager, null, null, DEAD_PID, kill, metadata = metadata)
 
       assertNull(sessionManager.getCrashReport("killed"))
       assertEquals(0, orphanCount())
@@ -226,7 +226,7 @@ class CrashReportAttributionTest {
         isForeground = false
       )
 
-      attributeAndStoreCrashReport(sessionManager, null, DEAD_PID, kill, metadata = metadata)
+      attributeAndStoreCrashReport(sessionManager, null, null, DEAD_PID, kill, metadata = metadata)
 
       assertEquals(0, sessionManager.getLogsForSession("older").size)
       assertEquals(0, orphanCount())
