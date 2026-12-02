@@ -216,6 +216,35 @@ it('settles a queued push and prunes guarded history when a guard flips in the J
   expect(router.canGoBack()).toBe(false);
 });
 
+it('shows an accessible screen when the stack anchor is protected on first render', async () => {
+  const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+  try {
+    await renderRouter({
+      _layout: {
+        unstable_settings: { anchor: 'secret' },
+        default: () => (
+          <Stack>
+            <Stack.Protected guard={false}>
+              <Stack.Screen name="secret" />
+            </Stack.Protected>
+            <Stack.Screen name="index" />
+          </Stack>
+        ),
+      },
+      index: () => <Text testID="index">index</Text>,
+      secret: () => <Text testID="secret">secret</Text>,
+    });
+
+    expect(screen.getByTestId('index')).toBeVisible();
+    expect(warnSpy).toHaveBeenCalledWith(
+      'Expo Router skipped the anchor "secret" in "./_layout.js" because its guard was false on first render. Use an anchor that is accessible on first render.'
+    );
+  } finally {
+    warnSpy.mockRestore();
+  }
+});
+
 it('removes a focused guarded route and its guarded history in one flip', async () => {
   let setGuard: Dispatch<SetStateAction<boolean>>;
 
