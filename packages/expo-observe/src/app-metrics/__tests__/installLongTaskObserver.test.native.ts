@@ -4,6 +4,7 @@ export {};
 const mockAppMetrics = {
   reportLongTask: jest.fn(),
 };
+const disconnect = jest.fn();
 
 type EntryListCallback = (list: { getEntries: () => { duration: number }[] }) => void;
 
@@ -20,6 +21,8 @@ class MockPerformanceObserver {
   observe(options: unknown) {
     observedOptions.push(options);
   }
+
+  disconnect = disconnect;
 }
 
 beforeEach(() => {
@@ -79,25 +82,36 @@ describe('setLongTaskThreshold', () => {
     expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(1200);
   });
 
-  it('turns off long task reports when the threshold is cleared', () => {
+  it('disconnects the observer when the threshold is cleared and reinstalls it when set', () => {
     const module = loadModule();
     module.setLongTaskThreshold(500);
+    const firstObserverCallback = observerCallback;
     module.setLongTaskThreshold(undefined);
     emitLongTasks(10_000);
     expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalledTimes(1);
+
+    module.setLongTaskThreshold(1000);
+    expect(observerCallback).not.toBe(firstObserverCallback);
+    expect(observedOptions).toHaveLength(2);
+    emitLongTasks(1200);
+    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(1200);
   });
 
-  it.each([0, 1, 50, -1, NaN])('warns and turns off long task reports for %p', (value) => {
-    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-    const module = loadModule();
-    module.setLongTaskThreshold(500);
-    module.setLongTaskThreshold(value);
-    emitLongTasks(10_000);
-    expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`longTaskThreshold`'));
-    warn.mockRestore();
-  });
+  it.each([0, 1, 50, -1, NaN, Infinity, '500ms', {}])(
+    'warns and turns off long task reports for %p',
+    (value) => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      const module = loadModule();
+      module.setLongTaskThreshold(500);
+      module.setLongTaskThreshold(value as number);
+      emitLongTasks(10_000);
+      expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('`longTaskThreshold`'));
+      warn.mockRestore();
+    }
+  );
 
   it('does nothing when the runtime has no PerformanceObserver', () => {
     delete (globalThis as any).PerformanceObserver;
