@@ -57,11 +57,11 @@
     },
     "./src/uuid": {
       "types": {
-        "expo-source": "./src/uuid/index.ts",
-        "default": "./build/uuid/index.d.ts"
+        "expo-source": "./src/uuid/uuid.ts",
+        "default": "./build/uuid/uuid.d.ts"
       },
-      "expo-source": "./src/uuid/index.ts",
-      "default": "./build/uuid/index.js"
+      "expo-source": "./src/uuid/uuid.ts",
+      "default": "./build/uuid/uuid.js"
     },
     "./package.json": "./package.json"
   },
