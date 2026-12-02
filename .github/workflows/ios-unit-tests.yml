@@ -106,7 +106,10 @@ jobs:
         run: ccache -z
       - name: 📦 Install node modules
         if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: 🏗️ Build expotools and native build scripts
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
+        run: pnpm turbo build --filter=expotools... --filter=@expo/fingerprint... --filter=@expo/cli...
         env:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
