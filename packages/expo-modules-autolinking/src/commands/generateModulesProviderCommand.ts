@@ -65,8 +65,10 @@ export function parseSwiftModuleName(
   value: string,
   swiftModuleNamesByPod: Map<string, string> | undefined
 ): Map<string, string> {
-  const [podName, moduleName, ...rest] = value.split('=');
-  if (!podName || !moduleName || rest.length) {
+  const separator = value.indexOf('=');
+  const podName = value.slice(0, separator);
+  const moduleName = value.slice(separator + 1);
+  if (separator === -1 || !podName || !moduleName) {
     throw new InvalidOptionArgumentError(
       'Pass the pod name and the name of the SwiftPM target it builds as, in the form <podName>=<targetName>. For example: ProviderPod=PublicKit.'
     );

@@ -151,7 +151,13 @@ describe(parseSwiftModuleName, () => {
     );
   });
 
-  it.each(['ProviderPod', '=PublicKit', 'ProviderPod=', '=', 'ProviderPod=PublicKit=Other'])(
+  it('takes everything after the first `=` as the target name', () => {
+    expect(parseSwiftModuleName('ProviderPod=Public=Kit', undefined)).toEqual(
+      new Map([['ProviderPod', 'Public=Kit']])
+    );
+  });
+
+  it.each(['ProviderPod', '=PublicKit', 'ProviderPod=', '=', '==PublicKit'])(
     'rejects %p, which is not in the <podName>=<targetName> form',
     (value) => {
       expect(() => parseSwiftModuleName(value, undefined)).toThrow('<podName>=<targetName>');

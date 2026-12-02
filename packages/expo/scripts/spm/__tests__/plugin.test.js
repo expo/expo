@@ -2008,6 +2008,20 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     expect(removed).not.toContain(path.join(tmp, 'out', 'expo', 'expo-source', 'kit'));
   });
 
+  // `ſ` lowercases to itself, yet a case-insensitive file system folds `ſcripts` to `Scripts`.
+  it('keeps the package named after its product when the pod name is a case alias of it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const rmSync = jest.spyOn(fs, 'rmSync');
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [['expo-scripts', 'ſcripts', [], 'Scripts']]);
+    const removed = rmSync.mock.calls.map(([target]) => target);
+    rmSync.mockRestore();
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('Scripts')).not.toBeNull();
+    expect(removed).not.toContain(path.join(tmp, 'out', 'expo', 'expo-source', 'ſcripts'));
+  });
+
   it('registers the module of a pod named like its product under the Swift module of the pod', () => {
     const { thrown } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
       ['expo-provider', 'ProviderPod'],

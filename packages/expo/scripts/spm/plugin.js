@@ -1254,8 +1254,9 @@ function removeDiscardedEmissions(emittedByRound) {
  * @param emitted `sourceModules.emitted` of the last round of `linkPasses`, whose packages stay.
  */
 function removeStalePureSwiftPackages(records, emitted, outDir) {
-  // Compared ignoring case: on a case-insensitive file system, `kit` is the package `Kit`.
-  const kept = new Set(emitted.map(({ emission }) => emission.packageDep.path.toLowerCase()));
+  // Compared by the directory on disk, not by name: a case-insensitive file system folds `kit`
+  // to `Kit`, and also `ſcripts` to `Scripts`, which no lowercasing matches.
+  const kept = new Set(emitted.map(({ emission }) => diskIdentity(emission.packageDep.path)));
   for (const { identity, linkedAs } of records.values()) {
     const packageNames = new Set();
     // Earlier syncs named a pure-Swift package after the pod.
@@ -1265,11 +1266,18 @@ function removeStalePureSwiftPackages(records, emitted, outDir) {
     }
     for (const packageName of packageNames) {
       const packageDir = path.join(outDir, 'expo-source', packageName);
-      if (!kept.has(packageDir.toLowerCase())) {
+      const packageIdentity = diskIdentity(packageDir);
+      if (packageIdentity && !kept.has(packageIdentity)) {
         fs.rmSync(packageDir, { recursive: true, force: true });
       }
     }
   }
+}
+
+/** The device and inode of `dir`, which every name that reaches it shares, or `null` if it is absent. */
+function diskIdentity(dir) {
+  const stat = fs.statSync(dir, { bigint: true, throwIfNoEntry: false });
+  return stat ? `${stat.dev}:${stat.ino}` : null;
 }
 
 /**
