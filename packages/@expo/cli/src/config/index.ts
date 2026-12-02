@@ -37,6 +37,9 @@ export const expoConfig: Command = async (argv) => {
 
   return (async () => {
     const projectRoot = getProjectRoot(args);
+    // Consume the caller's opt-in before loading project env or running app config subprocesses.
+    const useIpc = process.env.__EXPO_CONFIG_IPC === '1' && !!process.send;
+    delete process.env.__EXPO_CONFIG_IPC;
     loadEnvFiles(projectRoot, {
       mode: getConfigEnvMode(),
       silent: args['--json'],
@@ -45,6 +48,7 @@ export const expoConfig: Command = async (argv) => {
     // Load the config module after the help prompt so `npx expo config -h` shows as fast as possible.
     const { configAsync } = await import('./configAsync.js');
     return configAsync(projectRoot, {
+      useIpc,
       full: args['--full'],
       json: args['--json'],
       type: args['--type'],

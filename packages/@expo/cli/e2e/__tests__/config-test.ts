@@ -1,8 +1,10 @@
 import fs from 'fs/promises';
+import { fork } from 'node:child_process';
+import { once } from 'node:events';
 import path from 'path';
 
 import { executeExpoAsync } from '../utils/expo';
-import { projectRoot, getRoot, getLoadedModulesAsync } from './utils';
+import { bin, projectRoot, getRoot, getLoadedModulesAsync } from './utils';
 
 const originalForceColor = process.env.FORCE_COLOR;
 
@@ -47,6 +49,33 @@ it('runs `npx expo config --help`', async () => {
         -h, --help                               Usage info
     "
   `);
+});
+
+it('returns config over IPC when app config writes to stdout', async () => {
+  const cwd = getRoot('config-ipc');
+  await fs.mkdir(cwd, { recursive: true });
+  await fs.writeFile(path.join(cwd, 'package.json'), '{}');
+  await fs.writeFile(
+    path.join(cwd, 'app.config.js'),
+    "require('node:fs').writeSync(1, 'config diagnostic'); module.exports = { name: 'ipc', slug: 'ipc' };"
+  );
+
+  const child = fork(bin, ['config', '--json'], {
+    cwd,
+    env: { ...process.env, __EXPO_CONFIG_IPC: '1' },
+    silent: true,
+  });
+  const messages: unknown[] = [];
+  child.on('message', (message) => messages.push(message));
+  let stdout = '';
+  child.stdout!.on('data', (chunk) => {
+    stdout += chunk;
+  });
+  expect((await once(child, 'close'))[0]).toBe(0);
+  expect(messages).toEqual([
+    { type: 'expo:config', config: expect.objectContaining({ slug: 'ipc' }) },
+  ]);
+  expect(stdout).toBe('config diagnostic');
 });
 
 it('runs `npx expo config --json`', async () => {
