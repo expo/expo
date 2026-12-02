@@ -4,14 +4,17 @@ import { use } from 'react';
 // TODO(@ubax) - RN Migration: remove this dependency and just add this function to our codebase
 import { isValidElementType } from 'react-is';
 
-import { type RouteNode, useRouteNode } from '../../Route';
+import { useRouteNode } from '../../Route';
 import { useComponent } from '../../fork/useComponent';
-import { createSeededNavigationState } from '../../global-state/createSeededNavigationState';
 import { type RouterRegistryEntry, useRegisterRouter } from '../../global-state/routerRegistry';
 import { useEnqueueRoutingIntent } from '../../global-state/routingQueueContext';
 import { findStateByKey, resetNavigatorState } from '../../global-state/stateUtils';
-import { BlockedRoutesContext } from '../../layouts/BlockedRoutesContext';
-import { findRouteNodeByName } from '../../routeNode';
+import {
+  getFocusedReplacement,
+  redirectBlockedNavigation,
+  seedNewRouteStates,
+  useBlockedReplacements,
+} from '../../layouts/blockedRoutes';
 import useLatestCallback from '../../utils/useLatestCallback';
 import {
   type DefaultRouterOptions,
@@ -24,7 +27,6 @@ import {
   type RouterFactory,
   isActionHandled,
 } from '../routers';
-import { getChainFromRouteKey } from '../routers/stateKeys';
 import { Group } from './Group';
 import { NavigationBuilderContext } from './NavigationBuilderContext';
 import { NavigationHelpersContext } from './NavigationHelpersContext';
@@ -354,19 +356,8 @@ export function useNavigationBuilder<
   const committedState = (
     isForeignType ? resetNavigatorState(treeState, router.type) : treeState
   ) as State;
-  const blockedRoutes = use(BlockedRoutesContext);
-  const replacements =
-    blockedRoutes && blockedRoutes.contextKey === routeNode?.contextKey
-      ? blockedRoutes.replacements
-      : undefined;
-  // The route that takes the place of the focused route when a guard removed it.
-  const getFocusedReplacement = (navigatorState: NavigationState) => {
-    const focusedName = navigatorState.routes[navigatorState.index]?.name;
-    return focusedName !== undefined && !routeNames.includes(focusedName)
-      ? replacements?.get(focusedName)
-      : undefined;
-  };
-  const replacement = getFocusedReplacement(committedState);
+  const replacements = useBlockedReplacements(routeNode?.contextKey);
+  const replacement = getFocusedReplacement(committedState, routeNames, replacements);
   const replacementKey = JSON.stringify(replacement);
   const state = React.useMemo(() => {
     const declaredState = router.getStateForDeclaredRoutes(committedState, routeNames, replacement);
@@ -387,7 +378,10 @@ export function useNavigationBuilder<
         current,
         {
           type: 'ROUTE_NAMES_CHANGED',
-          payload: { routeNames, replacement: getFocusedReplacement(current) },
+          payload: {
+            routeNames,
+            replacement: getFocusedReplacement(current, routeNames, replacements),
+          },
         },
         config
       );
@@ -400,35 +394,11 @@ export function useNavigationBuilder<
       }
     }
 
-    const blockedRouteName = getNavigationRouteName(action);
-    if (
-      blockedRouteName === undefined ||
-      routeNames.includes(blockedRouteName) ||
-      !replacements?.has(blockedRouteName)
-    ) {
-      return router.getStateForAction(current, action, config);
-    }
-    const blockedReplacement = replacements.get(blockedRouteName);
-    if (action.type === 'PRELOAD' || !blockedReplacement) {
-      // Handled with no change, so a parent navigator does not take the action and show the
-      // blocked route.
-      return { state: current, affectedRouteKey: current.routes[current.index]?.key };
-    }
-    // The same kind of navigation runs on the replacement. The nested state and the path of the
-    // blocked route do not apply to it. The action names a route, so its payload is an object.
-    const {
-      state: _blockedState,
-      path: _blockedPath,
-      ...payload
-    } = action.payload as { state?: unknown; path?: unknown };
-    return router.getStateForAction(
-      current,
-      {
-        ...action,
-        payload: { ...payload, name: blockedReplacement.name, params: blockedReplacement.params },
-      },
-      config
-    );
+    const redirected = redirectBlockedNavigation(action, routeNames, replacements);
+    // Handled with no change, so a parent navigator does not show the blocked route.
+    return redirected === null
+      ? { state: current, affectedRouteKey: current.routes[current.index]?.key }
+      : router.getStateForAction(current, redirected, config);
   });
   const emitter = useEventEmitter<EventMapCore<State>>((e) => {
     const routeNames = [];
@@ -620,56 +590,4 @@ export function useNavigationBuilder<
     descriptors,
     NavigationContent,
   };
-}
-
-// Actions whose `payload.name` is the route to open. Other actions keep their payload.
-const NAVIGATION_ACTION_TYPES = new Set([
-  'NAVIGATE',
-  'PUSH',
-  'REPLACE',
-  'JUMP_TO',
-  'POP_TO',
-  'PRELOAD',
-]);
-
-function getNavigationRouteName(action: NavigationAction): string | undefined {
-  if (!NAVIGATION_ACTION_TYPES.has(action.type)) {
-    return undefined;
-  }
-  const payload = action.payload;
-  return typeof payload === 'object' &&
-    payload !== null &&
-    'name' in payload &&
-    typeof payload.name === 'string'
-    ? payload.name
-    : undefined;
-}
-
-// A route that render adds, such as a fallback route, gets the same nested state that the stored
-// state gets when the reducer completes it. Without it, a nested navigator has no state to mount.
-function seedNewRouteStates<State extends NavigationState>(
-  state: State,
-  committedState: State,
-  routeNode: RouteNode | null
-): State {
-  if (state === committedState || !routeNode) {
-    return state;
-  }
-  const committedKeys = new Set(committedState.routes.map((route) => route.key));
-  let seeded = false;
-  const routes = state.routes.map((route) => {
-    if (committedKeys.has(route.key) || 'state' in route) {
-      return route;
-    }
-    const childNode = findRouteNodeByName(routeNode, route.name);
-    if (!childNode?.children.length) {
-      return route;
-    }
-    seeded = true;
-    return {
-      ...route,
-      state: createSeededNavigationState(undefined, childNode, getChainFromRouteKey(route.key)),
-    };
-  });
-  return seeded ? { ...state, routes } : state;
 }
