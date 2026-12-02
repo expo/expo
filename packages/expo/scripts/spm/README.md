@@ -162,6 +162,7 @@ these three rules, in this order:
    depends on a target of a sibling product (another product of the same
    package), list that dependency in `spm.config.json`. Example:
    `ExpoCameraBarcodeScanning` lists `ExpoCamera` in its target dependencies.
+
 2. **A precompiled module must honor the switch.** Write an Info.plist key with
    the module's config plugin, and read it at runtime. A compiler flag cannot
    change a framework that is already built. Example: the motion permission in
