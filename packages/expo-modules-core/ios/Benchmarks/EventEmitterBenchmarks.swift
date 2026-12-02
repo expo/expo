@@ -72,6 +72,23 @@ extension Benchmarks {
   }
 
   @Test
+  func `emit: Int payload with a listener of another event in another runtime`() async throws {
+    try await eventBenchmarkCase { module, runtime in
+      // The attached runtime has a listener of `ping` only, so each emit of `count` runs a task there that finds no
+      // listener of the event.
+      let otherRuntime = JavaScriptRuntime()
+      try module.appContext?.attach(runtime: otherRuntime)
+      try otherRuntime.eval("expo.modules.EventBenchmarkModule.addListener('ping', () => {})")
+      try benchmark("emit: Int payload with a listener of another event in another runtime", runtime: runtime) {
+        iterations in
+        for index in 0..<iterations {
+          module.emit(event: "count", payload: index)
+        }
+      }
+    }
+  }
+
+  @Test
   func `emit: Int payload through @Event`() async throws {
     try await eventBenchmarkCase { module, runtime in
       try benchmark("emit: Int payload through @Event", runtime: runtime) { iterations in
