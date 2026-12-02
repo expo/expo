@@ -9,11 +9,11 @@ let package = Package(
   products: [
     .library(
       name: "ExpoModulesCore",
-      targets: ["ExpoModulesCore_common_cpp", "ExpoModulesCore_ios_objc", "ExpoModulesCore"]
+      targets: ["ExpoModulesCore_common_cpp", "ExpoModulesCoreObjC", "ExpoModulesCore"]
     ),
     .library(
       name: "ExpoModulesWorklets",
-      targets: ["ExpoModulesWorklets_ios_objc", "ExpoModulesWorklets"]
+      targets: ["ExpoModulesWorkletsObjC", "ExpoModulesWorklets"]
     ),
     .library(name: "ExpoModulesWorkletsAdapter", targets: ["ExpoModulesWorkletsAdapter"]),
   ],
@@ -25,24 +25,24 @@ let package = Package(
       publicHeadersPath: "include"
     ),
     .target(
-      name: "ExpoModulesCore_ios_objc",
+      name: "ExpoModulesCoreObjC",
       dependencies: ["ExpoModulesCore_common_cpp"],
       path: "ios/ExpoModulesCoreObjC",
       publicHeadersPath: "include"
     ),
     .target(
       name: "ExpoModulesCore",
-      dependencies: ["ExpoModulesCore_ios_objc", "ExpoModulesCore_common_cpp"],
+      dependencies: ["ExpoModulesCoreObjC", "ExpoModulesCore_common_cpp"],
       path: "ios/ExpoModulesCore"
     ),
     .target(
-      name: "ExpoModulesWorklets_ios_objc",
+      name: "ExpoModulesWorkletsObjC",
       path: "ios/ExpoModulesWorkletsObjC",
       publicHeadersPath: "include"
     ),
     .target(
       name: "ExpoModulesWorklets",
-      dependencies: ["ExpoModulesWorklets_ios_objc"],
+      dependencies: ["ExpoModulesWorkletsObjC"],
       path: "ios/ExpoModulesWorklets"
     ),
     .target(
