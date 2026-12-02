@@ -53,8 +53,12 @@ for pkg in "${PACKAGES[@]}"; do
       echo "Error: cannot find packages/$pkg/spm.config.json, so the headers xcframeworks of $pkg cannot be checked. This script takes folder names under packages/: pass $folder, not $pkg." >&2
       exit 2
     fi
-    echo "Skipping $pkg: external package; this check covers packages/ only."
-    continue
+    if [ -f "$REPO_ROOT/packages/expo-modules-autolinking/external-configs/ios/$pkg/spm.config.json" ]; then
+      echo "Skipping $pkg: external package; this check covers packages/ only."
+      continue
+    fi
+    echo "Error: cannot check the headers xcframeworks of $pkg: it is not a folder under packages/ with an spm.config.json, and not an external package in packages/expo-modules-autolinking/external-configs/ios/. Check the spelling, or leave out a package that has no spm.config.json." >&2
+    exit 2
   fi
 
   npm_name=$(jq -r --arg dir "$pkg" '.name // $dir' "$REPO_ROOT/packages/$pkg/package.json")
