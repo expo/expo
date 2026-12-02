@@ -36,7 +36,8 @@ let package = Package(
       ],
       path: "ios/EXUpdates",
       // EXUpdates.h and BSPatch/ (which EXUpdates.podspec writes) serve CocoaPods only.
-      exclude: ["EXUpdates.h", "BSPatch", "ASN1Decoder/README.md"]
+      exclude: ["EXUpdates.h", "BSPatch", "ASN1Decoder/README.md"],
+      resources: [.copy("../PrivacyInfo.xcprivacy")]
     ),
     .target(
       name: "EXUpdatesObjC",
