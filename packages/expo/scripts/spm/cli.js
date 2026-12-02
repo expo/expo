@@ -60,8 +60,8 @@ function prebuiltMetadata(appRoot) {
  * `--target-name` and `--podfile-properties-file-path` only have an effect together: inline
  * modules are registered by looking the target name up in the properties file.
  *
- * `swiftModuleNamesByPod` names the Swift module of each pod that is not built as a module named
- * after the pod.
+ * `swiftModuleNamesByPod` names the SwiftPM target of each pod that is not built as a target named
+ * after the pod. Autolinking derives the Swift module name from it.
  */
 function generateModulesProvider({
   appRoot,
