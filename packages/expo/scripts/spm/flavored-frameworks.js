@@ -514,7 +514,8 @@ function assertDistinctFlavoredFrameworks(frameworks) {
  * Each flavor walks all candidates, so a partial monorepo build cannot shadow a complete
  * bundled copy (as precompiled_modules.rb).
  */
-function resolveSpmDependencyFramework(depName, owner) {
+function resolveSpmDependencyFramework(depName, owner, variant) {
+  const packageLabel = variant == null ? depName : `${depName}-${variant}`;
   const bases = spmDependencyBaseDirs(depName, owner.moduleRoot);
   const flavors = {};
   for (const flavor of FLAVORS) {
@@ -524,9 +525,9 @@ function resolveSpmDependencyFramework(depName, owner) {
   const resolved = FLAVORS.filter((flavor) => flavors[flavor] != null);
   if (resolved.length === 0) {
     throw pluginError({
-      what: `${owner.podName} links the Swift package ${depName}, but no ${depName}.xcframework was found. Searched: ${bases.join(', ')}.`,
+      what: `${owner.podName} links the Swift package ${packageLabel}, but no ${depName}.xcframework was found for it. Searched: ${bases.join(', ')}.`,
       why: `The precompiled ${owner.podName} loads ${depName}.framework at launch, so the app would build and then crash with dyld "Library not loaded: @rpath/${depName}.framework/${depName}".`,
-      how: `Reinstall your JavaScript dependencies so ${owner.packageName} ships its prebuilds/spm-deps/${depName} folder; in the Expo repository, build it for both flavors with the Expo prebuild pipeline (\`et prebuild ${owner.packageName}\`); or build ${owner.podName} from source with ${BUILD_FROM_SOURCE_OPTION}. ${rerunSpmUpdate()}`,
+      how: `Reinstall your JavaScript dependencies so ${owner.packageName} ships its prebuilds/spm-deps/${packageLabel} folder; in the Expo repository, build it for both flavors with the Expo prebuild pipeline (\`et prebuild ${owner.packageName}\`); or build ${owner.podName} from source with ${BUILD_FROM_SOURCE_OPTION}. ${rerunSpmUpdate()}`,
     });
   }
   for (const flavor of FLAVORS) {
@@ -565,9 +566,10 @@ function resolveSpmDependencyFrameworks(consumers) {
       }
     }
   }
-  return [...owners.keys()]
-    .sort()
-    .map((depName) => resolveSpmDependencyFramework(depName, owners.get(depName)));
+  return [...owners.keys()].sort().map((depName) => {
+    const owner = owners.get(depName);
+    return resolveSpmDependencyFramework(depName, owner, owner.spmDependencyVariants?.[depName]);
+  });
 }
 
 function copyFileIfLarger(source, destination) {

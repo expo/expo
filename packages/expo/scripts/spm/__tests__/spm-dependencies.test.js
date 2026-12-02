@@ -166,6 +166,19 @@ describe('shared SwiftPM dependency frameworks', () => {
     expect(resolveLibavif).toThrow(/buildFromSource/);
   });
 
+  it('names the selected variant of a dependency with no artifact', () => {
+    const resolve = () =>
+      resolveSpmDependencyFrameworks([
+        {
+          ...consumer('ExpoImage', IMAGE_ROOT, ['libavif']),
+          spmDependencyVariants: { libavif: 'core' },
+        },
+      ]);
+
+    expect(resolve).toThrow(/ExpoImage links the Swift package libavif-core/);
+    expect(resolve).toThrow(/ships its prebuilds\/spm-deps\/libavif-core folder/);
+  });
+
   it('prefers the path override to the monorepo build tree', () => {
     const flavors = bothFlavors(overrideBase('libavif'), 'libavif');
     bothFlavors(monorepoBase('libavif'), 'libavif');
