@@ -338,9 +338,9 @@ embeds the resources too. React Native writes the phase at `spm add` and `spm up
 so a change to that setting needs `spm update`.
 
 To turn the phase off, set `"expo.updates.createUpdatesResources": "false"` in
-`ios/Podfile.properties.json`. It matches the Podfile global
-`$expo_updates_create_updates_resources` that CocoaPods apps use. Run
-`spm update` after a change.
+`ios/Podfile.properties.json`. CocoaPods reads the same key. When the key is
+absent, CocoaPods falls back to the Podfile global
+`$expo_updates_create_updates_resources`. Run `spm update` after a change.
 
 ## Unsupported modules
 

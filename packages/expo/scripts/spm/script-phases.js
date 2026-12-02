@@ -180,7 +180,7 @@ const SCRIPT_PHASES = [
   },
   {
     packageName: 'expo-updates',
-    // The Podfile's `$expo_updates_create_updates_resources = false` turns the podspec's phase off.
+    // EXUpdates.podspec reads the same key, so one setting turns the phase off in both builds.
     enabled: ({ podfileProperties }) =>
       podfileProperties['expo.updates.createUpdatesResources'] !== 'false',
     phase: ({ updatesNativeDebug }) => ({

@@ -133,7 +133,13 @@ Pod::Spec.new do |s|
     s.source_files = "#{s.name}/**/*.{h,m,swift}", "EXUpdates/BSPatch/*.{c}"
   end
 
-  if $expo_updates_create_updates_resources != false
+  # The Podfile global is kept for existing Podfiles that set it.
+  create_updates_resources = if podfile_properties.key?('expo.updates.createUpdatesResources')
+    podfile_properties['expo.updates.createUpdatesResources'] != 'false'
+  else
+    $expo_updates_create_updates_resources != false
+  end
+  if create_updates_resources
     # `bash -l -c` re-parses its argument as a fresh command line, so the script path has to stay
     # quoted through that second round of parsing - otherwise a project path containing a space is
     # word-split and the phase fails.

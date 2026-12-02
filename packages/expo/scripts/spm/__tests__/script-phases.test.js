@@ -88,7 +88,7 @@ describe('the expo-updates resources phase', () => {
     expect(ids).toEqual([APP_CONFIG_ID, UPDATES_ID]);
   });
 
-  // The SwiftPM counterpart of the Podfile's `$expo_updates_create_updates_resources = false`.
+  // EXUpdates.podspec reads the same `expo.updates.createUpdatesResources` key under CocoaPods.
   it('is left out when Podfile.properties.json turns off the update resources', () => {
     const withProperties = (podfileProperties) =>
       updatesPhase(['expo-updates'], { podfileProperties });
