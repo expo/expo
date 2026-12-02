@@ -10,7 +10,7 @@
     "ios": "expo run:ios",
     "eas:build": "./scripts/eas-build.sh",
     "lint": "expo lint",
-    "test:e2e:device": "e2e run"
+    "test:e2e:device": "E2E_TELEMETRY_DISABLED=1 e2e run"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
