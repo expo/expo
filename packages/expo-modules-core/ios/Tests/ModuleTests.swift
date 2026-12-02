@@ -335,6 +335,56 @@ struct ModuleTests {
     }
 
     @Test
+    func `destroying the app context before the release of an unregistered module removes its listeners in an attached runtime`()
+      throws
+    {
+      let attachedRuntime = try addListenerInAttachedRuntime()
+
+      // The release that the unregistration schedules on the JavaScript thread of the main runtime doesn't run.
+      appContext.pauseJavaScriptThread()
+      appContext.moduleRegistry.unregister(moduleName: "ListeningModule")
+      appContext.destroy()
+
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try attachedRuntime.eval("attachedModule.listenerCount('number')").asInt() == 0)
+    }
+
+    @Test
+    func `a module object that JS keeps after the module is unregistered doesn't start the events of the module`() throws {
+      _ = try runtime.eval("keptModule = expo.modules.ListeningModule")
+      let module = try #require(module)
+      appContext.moduleRegistry.unregister(moduleName: "ListeningModule")
+      try waitForScheduledWork(in: try runtime)
+
+      try runtime.eval("keptModule.addListener('number', () => {})")
+      #expect(module.startedEvents.isEmpty)
+    }
+
+    @Test
+    func `unregistering a module that a package also has keeps sending its events`() throws {
+      appContext.packageRegistry.register(package: ExpoPackage(modules: [ListeningModule.self]), named: "listening")
+      try addListenerInMainRuntime()
+      let module = try #require(module)
+      appContext.moduleRegistry.unregister(moduleName: "ListeningModule")
+      try waitForScheduledWork(in: try runtime)
+
+      module.emit(event: "number", payload: 5)
+      try waitForScheduledWork(in: try runtime)
+      #expect(try runtime.eval("mainReceived.join()").asString() == "5")
+    }
+
+    @Test
+    func `adding a listener to a frozen module object of an attached runtime throws`() throws {
+      let attachedRuntime = try appContext.addRuntime()
+      try attachedRuntime.eval("frozenModule = Object.freeze(expo.modules.ListeningModule)")
+      _ = try runtime.eval("expo.modules.ListeningModule")
+
+      #expect(throws: (any Error).self) {
+        try attachedRuntime.eval("frozenModule.addListener('number', () => {})")
+      }
+    }
+
+    @Test
     func `a listener in an attached runtime doesn't start the events of the module`() throws {
       _ = try addListenerInAttachedRuntime()
       #expect(module?.startedEvents.isEmpty == true)

@@ -72,6 +72,15 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     return holders
   }
 
+  /// Whether a package has the holder. It doesn't create the package registry.
+  internal func packageRegistryHas(_ holder: ModuleHolder) -> Bool {
+    return isPackageRegistryInitialized && packageRegistry.moduleHolders.contains { $0 === holder }
+  }
+
+  /// The holders that the module registry dropped, until the release that each of them scheduled on the JavaScript
+  /// thread runs (see `ModuleHolder.endEventTarget()`).
+  internal let droppedModuleHolders = Mutex<[ModuleHolder]>([])
+
   /**
    The legacy module registry with modules written in the old-fashioned way.
    */
@@ -936,6 +945,16 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 
     for module in allModuleHolders {
       module.releaseJavaScriptObject()
+    }
+    // The scheduled release of a dropped holder doesn't run after the runtime is gone.
+    let droppedHolders = droppedModuleHolders.withLock { holders in
+      defer {
+        holders.removeAll()
+      }
+      return holders
+    }
+    for holder in droppedHolders {
+      holder.releaseJavaScriptObject()
     }
   }
 

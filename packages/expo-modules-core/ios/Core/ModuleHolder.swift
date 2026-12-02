@@ -171,16 +171,21 @@ public final class ModuleHolder {
 
   /// Gives `object` the native state of the module objects when `object` is the module object of an attached runtime
   /// that the runtime built before the main runtime built its own, so the events of the module reach its listeners.
-  /// Returns `nil` when `object` is not such a module object, or when the main runtime has no module object yet.
+  /// Returns `nil` when `object` is not such a module object, when the main runtime has no module object yet, or when
+  /// the engine doesn't allow a native state on `object`, for example a frozen object.
   @JavaScriptActor
   static func joinModuleNativeState(
     _ object: borrowing JavaScriptObject,
     in runtime: JavaScriptRuntime
   ) -> EventEmitterNativeState? {
+    let moduleObjects = runtime.coreRuntimeCache.moduleObjects.objects
+    guard !moduleObjects.isEmpty else {
+      return nil
+    }
     // Strict equality runs no JavaScript, unlike a read of a property of `object`.
     let objectValue = object.asValue()
     var holderId: UInt64?
-    for (id, ref) in runtime.coreRuntimeCache.moduleObjects.objects {
+    for (id, ref) in moduleObjects {
       guard let candidate = ref.withUnwrappedValue({ $0.asValue() }) else {
         continue
       }
@@ -194,7 +199,7 @@ public final class ModuleHolder {
       let holder = AppContext.from(runtime: runtime)?.allModuleHolders.first(where: { $0.holderId == holderId }),
       let nativeState = (holder.module as? BaseModule)?._eventDispatcher.moduleNativeState,
       !nativeState.isPrimaryRuntime(runtime),
-      object.setNativeStateIfAlive(nativeState)
+      object.trySetNativeState(nativeState)
     else {
       return nil
     }
@@ -222,18 +227,38 @@ public final class ModuleHolder {
 
   /// Stops sending the events of the module to this holder's module objects, and releases the values that their native
   /// state keeps in each runtime on the thread of that runtime. The registry calls it when it drops this holder,
-  /// because the app context releases the module objects of registered holders only, and the module object of an
-  /// attached runtime can keep the native state alive after the main runtime is gone.
+  /// because the module object of an attached runtime can keep the native state alive after the main runtime is gone.
+  /// A holder that a package also has stays in use, so it doesn't change.
   func endEventTarget() {
-    (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId)
-    guard let scheduler = try? appContext?.runtime.scheduler else {
+    if let appContext, appContext.packageRegistryHas(self) {
       return
     }
+    (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId)
+    guard let appContext, let scheduler = try? appContext.runtime.scheduler else {
+      return
+    }
+    // The app context also releases the holder if the runtime is destroyed before the task runs.
+    appContext.droppedModuleHolders.withLock { $0.append(self) }
+
     // The registry no longer has this holder, and the task uses it only on the JavaScript thread.
     nonisolated(unsafe) let holder = self
     scheduler.schedule { _ in
-      holder.releaseJavaScriptObject()
+      holder.releaseDroppedJavaScriptObject()
     }
+  }
+
+  /// Releases the module object of a holder that the registry dropped. JS can keep that object, so it loses the native
+  /// state too. A listener that JS adds to it later then gets a native state of its own, and doesn't start the events of
+  /// the unregistered module.
+  @JavaScriptActor
+  private func releaseDroppedJavaScriptObject() {
+    appContext?.droppedModuleHolders.withLock { holders in
+      holders.removeAll { $0 === self }
+    }
+    if javaScriptObject != nil {
+      javaScriptObject!.unsetNativeState()
+    }
+    releaseJavaScriptObject()
   }
 
   // MARK: JavaScript Module Object
