@@ -5031,6 +5031,71 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
     }
   );
 
+  // expo-camera's default setup: the scanner property is unset, so CocoaPods links the
+  // scanner, as its own XCFramework beside ExpoCamera's.
+  describe('a gated companion with its own XCFramework, of a precompiled module', () => {
+    const zxing = {
+      url: 'https://github.com/zxingify/zxingify-objc.git',
+      productName: 'ZXingObjC',
+      version: { revision: '510db5f6ed293bf2f9e1905d3b8268c502f3fb55' },
+    };
+    const scannerFrameworks = ['ExpoCamera', 'ExpoCameraBarcodeScanning'];
+
+    const runScanner = (options = {}) => {
+      const camera = cameraCompanion({ precompiled: scannerFrameworks });
+      camera.metadata.ExpoCameraBarcodeScanning.spmPackages = [zxing];
+      return run({ ...camera, ...options });
+    };
+    const frameworkNames = (result) => result.flavoredFrameworks.map((f) => f.frameworkName);
+
+    beforeEach(() => {
+      resolveSpmDependencyFrameworks.mockImplementation((consumers) =>
+        consumers.some((consumer) => consumer.spmDependencies.includes('ZXingObjC'))
+          ? [{ id: 'zxingobjc', frameworkName: 'ZXingObjC' }]
+          : []
+      );
+    });
+
+    afterEach(restoreModuleMocks);
+
+    it('is linked precompiled with its SwiftPM dependencies when the condition is met', () => {
+      const { result, thrown } = runScanner();
+
+      expect(thrown).toBeNull();
+      expect(frameworkNames(result)).toEqual(
+        expect.arrayContaining(['ExpoCamera', 'ExpoCameraBarcodeScanning', 'ZXingObjC'])
+      );
+      expect(resolveSpmDependencyFrameworks).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          {
+            podName: 'ExpoCameraBarcodeScanning',
+            packageName: 'expo-camera',
+            moduleRoot: path.join(tmp, 'expo-camera'),
+            spmDependencies: ['ZXingObjC'],
+          },
+        ])
+      );
+      expect(printed(logs.log)).toMatch(
+        /paired runtime frameworks \(\d+\): [^\n]*ExpoCameraBarcodeScanning/
+      );
+      expect(logs.error).not.toHaveBeenCalled();
+    });
+
+    it('is named when it comes from another place than ExpoModulesCore', () => {
+      frameworkSource.mockImplementation(({ frameworkName }) => ({
+        kind: frameworkName === 'ExpoCameraBarcodeScanning' ? 'env' : 'bundled',
+        dir: `/abs/${frameworkName}`,
+      }));
+
+      const { thrown } = runScanner();
+
+      expect(thrown).toBeNull();
+      expect(printed(logs.warn)).toContain(
+        'ExpoCameraBarcodeScanning (expo-camera) comes from EXPO_PRECOMPILED_MODULES_PATH'
+      );
+    });
+  });
+
   // The app cannot switch a pod or npm package gate off, so refusing such a companion
   // would block every app that installs what it names.
   it.each(
