@@ -1915,6 +1915,34 @@ it('rejects a sibling library product that shares a target with another library 
   });
 });
 
+it('rejects a multi-target sibling library product that shares a later target with another library product', async () => {
+  const input = fixture(
+    `.target(name: "Main", dependencies: ["Sibling"], path: "ios"),
+     .target(name: "Sibling", dependencies: ["SiblingObjC"], path: "sibling"),
+     .target(name: "SiblingObjC", path: "sibling-objc"),
+     .target(name: "Extra", path: "extra")`,
+    {
+      'ios/Main.swift': 'public let value = 1',
+      'sibling/Sibling.swift': 'public let sibling = 1',
+      'sibling-objc/SiblingObjC.m': 'int siblingObjC(void) { return 1; }',
+      'extra/Extra.swift': 'public let extra = 1',
+    },
+    {
+      otherProducts:
+        '.library(name: "Sibling", targets: ["Sibling", "SiblingObjC"]), .library(name: "Extra", targets: ["Extra", "SiblingObjC"])',
+    }
+  );
+  (input.product.targets[0] as SourceTarget).dependencies = ['Sibling'];
+  await assert.rejects(resolve(input.root, input.product, new Set(['Sibling'])), (error: Error) => {
+    assertManifestDiagnostic(
+      error,
+      /: library products "Sibling" and "Extra" both list this target, .*\. Remove "SiblingObjC" from the targets of \.library\(name: "Sibling"\), and add it to the dependencies of a target that "Sibling" lists if that product uses it\.$/,
+      'SiblingObjC'
+    );
+    return true;
+  });
+});
+
 it('links the target of a sibling product as the sibling binary', async () => {
   const input = fixtureDependingOnSiblingProduct();
   fs.mkdirSync(path.join(input.pkg.buildPath, 'output/debug/xcframeworks/Sibling.xcframework'), {
