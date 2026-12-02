@@ -243,31 +243,27 @@ const SCRIPT_PHASES = [
   },
   {
     packageName: '@expo/log-box',
-    phase: ({ logBoxEnabled, logBoxBundleOnDemand }) =>
-      logBoxEnabled && logBoxBundleOnDemand
-        ? {
-            id: 'expo-log-box.bundle',
-            name: 'Build ExpoLogBox Bundle',
-            script: LOG_BOX_BUNDLE_SCRIPT,
-            position: 'beforeCompile',
-            // The package directory is known only at build time, so the phase cannot declare
-            // the podspec's input and output; build-bundle.mjs skips a bundle that exists.
-            alwaysOutOfDate: true,
-          }
-        : null,
+    enabled: ({ logBoxEnabled, logBoxBundleOnDemand }) => logBoxEnabled && logBoxBundleOnDemand,
+    phase: {
+      id: 'expo-log-box.bundle',
+      name: 'Build ExpoLogBox Bundle',
+      script: LOG_BOX_BUNDLE_SCRIPT,
+      position: 'beforeCompile',
+      // The package directory is known only at build time, so the phase cannot declare
+      // the podspec's input and output; build-bundle.mjs skips a bundle that exists.
+      alwaysOutOfDate: true,
+    },
   },
   {
     packageName: '@expo/log-box',
-    phase: ({ logBoxEnabled }) =>
-      logBoxEnabled
-        ? {
-            id: 'expo-log-box.resources',
-            name: 'Prepare ExpoLogBox Resources',
-            script: LOG_BOX_RESOURCES_SCRIPT,
-            position: 'beforeCompile',
-            alwaysOutOfDate: true,
-          }
-        : null,
+    enabled: ({ logBoxEnabled }) => logBoxEnabled,
+    phase: {
+      id: 'expo-log-box.resources',
+      name: 'Prepare ExpoLogBox Resources',
+      script: LOG_BOX_RESOURCES_SCRIPT,
+      position: 'beforeCompile',
+      alwaysOutOfDate: true,
+    },
   },
 ];
 
@@ -297,9 +293,7 @@ function scriptPhasesForModules(
   const options = { updatesNativeDebug, podfileProperties, logBoxEnabled, logBoxBundleOnDemand };
   return SCRIPT_PHASES.filter(
     ({ packageName, enabled }) => modules.has(packageName) && (enabled?.(options) ?? true)
-  )
-    .map(({ phase }) => (typeof phase === 'function' ? phase(options) : phase))
-    .filter((phase) => phase != null);
+  ).map(({ phase }) => (typeof phase === 'function' ? phase(options) : phase));
 }
 
 module.exports = { scriptPhasesForModules, APP_CONFIG_PHASE_ID, APP_CONFIG_OUTPUT };
