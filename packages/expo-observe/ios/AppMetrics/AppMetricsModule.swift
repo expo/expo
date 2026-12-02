@@ -298,6 +298,7 @@ internal struct JsErrorReport {
   var stacktrace: String?
   var componentStack: String?
   var isFatal: Bool = false
+  var durationMs: Double?
 
   func toErrorReport() -> ErrorReport {
     return ErrorReport(
@@ -306,7 +307,8 @@ internal struct JsErrorReport {
       message: message,
       stacktrace: stacktrace,
       componentStack: componentStack,
-      isFatal: isFatal
+      isFatal: isFatal,
+      durationMs: durationMs
     )
   }
 }

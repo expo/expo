@@ -1,8 +1,10 @@
+import { JS_THREAD_TRIGGERS } from '@/components/hangTriggers.shared';
 import type { HangTrigger } from '@/components/hangTriggers.types';
 import CrashTester from '@/modules/crash-tester';
 
-export const HANG_TRIGGERS: HangTrigger[] =
-  CrashTester == null
+export const HANG_TRIGGERS: HangTrigger[] = [
+  ...JS_THREAD_TRIGGERS,
+  ...(CrashTester == null
     ? []
     : [
         {
@@ -21,4 +23,5 @@ export const HANG_TRIGGERS: HangTrigger[] =
           description: 'May cause a low-memory kill, reported on the next launch',
           run: () => CrashTester?.fillNativeMemory?.(),
         },
-      ];
+      ]),
+];
