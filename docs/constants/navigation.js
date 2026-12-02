@@ -459,6 +459,7 @@ export const general = [
         makePage('troubleshooting/windows-long-paths.mdx'),
         makePage('troubleshooting/expo-go-version-mismatch.mdx'),
         makePage('troubleshooting/expo-go-sign-in-required.mdx'),
+        makePage('troubleshooting/development-server-connection.mdx'),
         makePage('troubleshooting/react-native-version-mismatch.mdx'),
         makePage('troubleshooting/proxies.mdx'),
       ]),
