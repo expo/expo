@@ -332,6 +332,16 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         // The processor builds the reports; `attributeAndStoreCrashReport` owns
         // the session attribution and storage.
         scope.launch {
+          // The exit records are filtered by process name, but the crash cutoff comes from the
+          // main process, so a secondary process could report crashes from before consent.
+          if (!ObserveConsent.isMainProcess(context)) {
+            Log.w(
+              TAG,
+              "[AppMetrics] React Native runs in a secondary process, so Observe does not report " +
+                "crashes from this process. Run React Native in the main process to get crash reports."
+            )
+            return@launch
+          }
           if (!ObserveConsent.isGranted) {
             return@launch
           }
