@@ -1,7 +1,5 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
-import UIKit
-
 /// The mounted UIKit views of Expo Modules API 2.0 in an app context, by their React tag. It has no views of Expo
 /// Modules API 1.0 or of React Native. `NativeViewReference` finds its view here. Fabric's component view registry can
 /// be read only on the main thread. This map can be read on any thread, so `NativeViewReference` finds a view the same
