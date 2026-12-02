@@ -11,7 +11,7 @@ export const HANG_TRIGGERS: HangTrigger[] = [
           title: 'Block main thread for 10 s',
           description:
             'Tap the screen during the block. In the ANR dialog, choose "Close app" and relaunch',
-          run: () => CrashTester?.blockMainThread?.(10),
+          run: () => CrashTester?.blockMainThread(10),
         },
         {
           title: 'Exhaust Java heap',
