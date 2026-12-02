@@ -1248,27 +1248,34 @@ function removeDiscardedEmissions(emittedByRound) {
 
 /**
  * Removes the package an earlier sync generated for each pure-Swift module, where this sync
- * refused the module or linked it another way.
+ * refused the module or linked it another way, and each package an earlier sync named after a
+ * pod whose product is named otherwise.
  *
  * @param emitted `sourceModules.emitted` of the last round of `linkPasses`, whose packages stay.
  */
 function removeStalePureSwiftPackages(records, emitted, outDir) {
-  const kept = new Set(emitted.map(({ emission }) => emission.packageDep.path));
+  // Compared ignoring case: on a case-insensitive file system, `kit` is the package `Kit`.
+  const kept = new Set(emitted.map(({ emission }) => emission.packageDep.path.toLowerCase()));
   for (const { identity, linkedAs } of records.values()) {
-    if (!identity.sources.pureSwift) continue;
-    // Earlier syncs named the package after the pod.
-    const packageNames = new Set([identity.podName]);
-    if (linkedAs !== 'pure-swift') packageNames.add(identity.productName);
+    const packageNames = new Set();
+    // Earlier syncs named a pure-Swift package after the pod.
+    if (identity.podName !== identity.productName) packageNames.add(identity.podName);
+    if (identity.sources.pureSwift && linkedAs !== 'pure-swift') {
+      packageNames.add(identity.productName);
+    }
     for (const packageName of packageNames) {
       const packageDir = path.join(outDir, 'expo-source', packageName);
-      if (!kept.has(packageDir)) fs.rmSync(packageDir, { recursive: true, force: true });
+      if (!kept.has(packageDir.toLowerCase())) {
+        fs.rmSync(packageDir, { recursive: true, force: true });
+      }
     }
   }
 }
 
 /**
- * The Swift module of each pod that SwiftPM builds under its product name, by pod name: a
+ * The product name of each pod that SwiftPM builds under its product name, by pod name: a
  * precompiled framework or a pure-Swift package is named after the product, not the pod.
+ * Autolinking turns each product name into the Swift module name SwiftPM gives it.
  */
 function swiftModuleNamesByPod(records) {
   return new Map(
@@ -1278,7 +1285,7 @@ function swiftModuleNamesByPod(records) {
           (linkedAs === 'precompiled' || linkedAs === 'pure-swift') &&
           identity.podName !== identity.productName
       )
-      .map(({ identity }) => [identity.podName, identity.productName.replace(/[^a-zA-Z0-9]/g, '_')])
+      .map(({ identity }) => [identity.podName, identity.productName])
   );
 }
 

@@ -62,10 +62,22 @@ export function getSwiftModuleNames(
   if (swiftModuleNames && swiftModuleNames.length && !hasPodModuleNames) {
     return swiftModuleNames;
   }
-  // by default, non-alphanumeric characters in the pod name are replaced by _ in the module name
-  return pods.map(
-    (pod) => swiftModuleNamesByPod.get(pod.podName) ?? pod.podName.replace(/[^a-zA-Z0-9]/g, '_')
-  );
+  return pods.map((pod) => {
+    const givenName = swiftModuleNamesByPod.get(pod.podName);
+    if (givenName != null) {
+      return swiftPMModuleName(givenName);
+    }
+    // by default, non-alphanumeric characters in the pod name are replaced by _ in the module name
+    return pod.podName.replace(/[^a-zA-Z0-9]/g, '_');
+  });
+}
+
+/**
+ * The name of the Swift module SwiftPM builds for a target: every character that can't be in an
+ * identifier becomes `_`, and so does a leading digit, so `3DKit` builds as `_DKit`.
+ */
+function swiftPMModuleName(targetName: string): string {
+  return targetName.replace(/[^\p{L}\p{Nd}_]/gu, '_').replace(/^\p{Nd}/u, '_');
 }
 
 /**

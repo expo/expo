@@ -1951,14 +1951,14 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     );
   });
 
-  it('registers the module of a pod under the Swift module SwiftPM names after its product', () => {
+  it('registers the module of a pod under its product name as it is, for autolinking to turn into a Swift module name', () => {
     const { thrown } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
       ['expo-provider', 'ProviderPod', [], 'Public-Kit'],
     ]);
 
     expect(thrown).toBeNull();
     expect(generateModulesProvider.mock.calls[0][0].swiftModuleNamesByPod).toEqual(
-      new Map([['ProviderPod', 'Public_Kit']])
+      new Map([['ProviderPod', 'Public-Kit']])
     );
   });
 
@@ -1975,6 +1975,37 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     expect(thrown).toBeNull();
     expect(manifestOf('PublicKit')).not.toBeNull();
     expect(fs.existsSync(podNamedDir)).toBe(false);
+  });
+
+  it('removes the package an earlier sync named after the pod, once the module is linked precompiled and is no longer pure Swift', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const podNamedDir = path.join(tmp, 'out', 'expo', 'expo-source', 'ProviderPod');
+    fs.mkdirSync(podNamedDir, { recursive: true });
+    fs.writeFileSync(path.join(podNamedDir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    const sourceDir = path.join(tmp, 'expo-provider', 'ios');
+    fs.mkdirSync(sourceDir, { recursive: true });
+    fs.writeFileSync(path.join(sourceDir, 'Provider.mm'), '// objc++\n');
+
+    const { thrown } = syncPureSwift(tmp, [['expo-provider', 'ProviderPod', [], 'PublicKit']], {
+      precompiled: ['PublicKit'],
+    });
+
+    expect(thrown).toBeNull();
+    expect(fs.existsSync(podNamedDir)).toBe(false);
+  });
+
+  // On a case-insensitive file system, `expo-source/kit` is the package just emitted as `Kit`.
+  it('keeps the package named after its product when the pod name differs from it only in case', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const rmSync = jest.spyOn(fs, 'rmSync');
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [['expo-kit', 'kit', [], 'Kit']]);
+    const removed = rmSync.mock.calls.map(([target]) => target);
+    rmSync.mockRestore();
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('Kit')).not.toBeNull();
+    expect(removed).not.toContain(path.join(tmp, 'out', 'expo', 'expo-source', 'kit'));
   });
 
   it('registers the module of a pod named like its product under the Swift module of the pod', () => {

@@ -141,6 +141,22 @@ describe(getSwiftModuleNames, () => {
     ]);
   });
 
+  it.each([
+    ['Public-Kit', 'Public_Kit'],
+    ['Kit.v2', 'Kit_v2'],
+    ['3DKit', '_DKit'],
+    ['42', '_2'],
+    ['Café', 'Café'],
+  ])(
+    'turns the name %p given for a pod into the Swift module %p, as SwiftPM does',
+    (given, swift) => {
+      const pods = [{ podName: 'ProviderPod', podspecDir: '/path/to/pod' }];
+      expect(getSwiftModuleNames(pods, undefined, new Map([['ProviderPod', given]]))).toEqual([
+        swift,
+      ]);
+    }
+  );
+
   it('prefers the Swift module name given for a pod over the module config', () => {
     const pods = [{ podName: 'ProviderPod', podspecDir: '/path/to/pod' }];
     const swiftModuleNamesByPod = new Map([['ProviderPod', 'PublicKit']]);
@@ -1012,6 +1028,32 @@ describe(generateModulesProviderAsync, () => {
     expect(content).toContain('import PublicKit\n');
     expect(content).not.toContain('ProviderPod');
     expect(moduleClasses).toContain('(module: PublicKit::ProviderModule.self, name: nil)');
+  });
+
+  it('imports and qualifies a module under the Swift module SwiftPM makes of a product name that starts with a digit', async () => {
+    const name = 'expo-provider';
+    const pkgDir = '/app/node_modules/expo-provider';
+    vol.fromJSON({ 'ios/ProviderPod.podspec': '' }, pkgDir);
+    const resolved = await resolveModuleAsync(
+      name,
+      {
+        name,
+        path: pkgDir,
+        version: '0.0.1',
+        config: new ExpoModuleConfig({ platforms: ['apple'] }),
+      },
+      {
+        scannedModules: scannedClasses({ [name]: ['ProviderModule'] }),
+        swiftModuleNamesByPod: new Map([['ProviderPod', '3DKit']]),
+      }
+    );
+
+    await generateModulesProviderAsync([resolved!], targetPath, null, params);
+
+    const { content, moduleClasses } = readProvider();
+    expect(content).toContain('import _DKit\n');
+    expect(content).not.toContain('3DKit');
+    expect(moduleClasses).toContain('(module: _DKit::ProviderModule.self, name: nil)');
   });
 
   it('lists the debug-only packages only in the debug configuration', async () => {
