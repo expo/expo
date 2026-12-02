@@ -23,8 +23,7 @@ let package = Package(
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders"),
         .product(name: "RNScreensHeaders", package: "RNScreensHeaders"),
       ],
-      path: "ios",
-      exclude: ["ExpoRouter.podspec", "Tests"]
+      path: "ios/ExpoRouter"
     )
   ],
   swiftLanguageModes: [.v5]

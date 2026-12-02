@@ -36,7 +36,7 @@ Pod::Spec.new do |s|
     'OTHER_SWIFT_FLAGS' => "$(inherited) #{compiler_flags}",
   }
 
-  s.exclude_files = 'Tests/**/*'
+  s.exclude_files = 'ExpoRouterTests/**/*'
 
   if !$ExpoUseSources&.include?(package['name']) && ENV['EXPO_USE_SOURCE'].to_i == 0 && File.exist?("#{s.name}.xcframework") && Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.10.0')
     s.source_files = "**/*.h"
@@ -48,6 +48,6 @@ Pod::Spec.new do |s|
   s.test_spec 'Tests' do |test_spec|
     # ExpoModulesCore requires React-hermes or React-jsc in tests, add ExpoModulesTestCore for the underlying dependencies
     test_spec.dependency 'ExpoModulesTestCore'
-    test_spec.source_files = 'Tests/**/*.{m,swift}'
+    test_spec.source_files = 'ExpoRouterTests/**/*.{m,swift}'
   end
 end

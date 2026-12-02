@@ -32,7 +32,7 @@ Run focused package scripts from `packages/expo-router` as needed:
 - Do not compute expected values. Do not use `includes()`, ternaries, or `if` in a test body. Split the cases into separate tests and assert literal values, for example `toBe(true)` and `toBe(false)`.
 - Assert whole messages with `toHaveBeenCalledWith('<full message>')`, not `expect.stringContaining(...)`.
 - Restore spies and mocks after tests. Explain non-obvious mock call indices close to their assertions.
-- For Swift changes, tests in `ios/Tests/` use Swift Testing (`@Test`/`@Suite`, `#expect`/`#require`). Run `et native-unit-tests --packages expo-router -p ios` when relevant. See [native test tooling](../../tools/src/commands/IosNativeUnitTests.ts).
+- For Swift changes, tests in `ios/ExpoRouterTests/` use Swift Testing (`@Test`/`@Suite`, `#expect`/`#require`). Run `et native-unit-tests --packages expo-router -p ios` when relevant. See [native test tooling](../../tools/src/commands/IosNativeUnitTests.ts).
 
 ## Code style
 
