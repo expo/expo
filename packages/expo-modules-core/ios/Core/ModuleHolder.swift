@@ -76,7 +76,6 @@ public final class ModuleHolder {
     self.module = module
     self.definition = ModuleHolder.buildDefinition(for: module)
     self.nativeViewTypes = ModuleHolder.nativeViewTypes(of: module, definitionViews: definition.views)
-    (module as? BaseModule)?.holder = self
     post(event: .moduleCreate)
   }
 
@@ -184,11 +183,18 @@ public final class ModuleHolder {
 
   @JavaScriptActor
   func releaseJavaScriptObject() {
+    endEventTarget()
     // The native state keeps the listeners, values of the runtime that is going away. The module object can't use it
     // after that either.
     eventEmitterState?.removePrimaryListeners()
     eventEmitterState = nil
     javaScriptObject = nil
+  }
+
+  /// Stops sending the events of the module through this holder. While the event dispatcher of the module sends them
+  /// through this holder, it keeps this holder alive, so the registry calls it when it drops this holder.
+  func endEventTarget() {
+    (module as? BaseModule)?._eventDispatcher.endModuleTarget(self)
   }
 
   // MARK: JavaScript Module Object
@@ -230,6 +236,7 @@ public final class ModuleHolder {
       )
       object.setNativeState(eventEmitterState)
       self.eventEmitterState = eventEmitterState
+      (module as? BaseModule)?._eventDispatcher.setModuleTarget(self, runtime: try appContext.runtime)
 
       return object
     } catch {
