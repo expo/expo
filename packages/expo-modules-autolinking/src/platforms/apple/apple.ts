@@ -309,7 +309,17 @@ export async function coreSupportsPackagesAsync(
   if (!corePath) {
     return false;
   }
-  return !!(await fileExistsAsync(path.join(corePath, 'ios', 'Core', 'ExpoPackage.swift')));
+  // A core from before the per-target folder layout keeps the file in `ios/Core`.
+  const candidates = [
+    path.join(corePath, 'ios', 'ExpoModulesCore', 'Core', 'ExpoPackage.swift'),
+    path.join(corePath, 'ios', 'Core', 'ExpoPackage.swift'),
+  ];
+  for (const candidate of candidates) {
+    if (await fileExistsAsync(candidate)) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**
