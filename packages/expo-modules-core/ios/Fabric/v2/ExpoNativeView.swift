@@ -43,18 +43,18 @@ open class ExpoNativeView: ExpoNativeViewObjC {
   isolated deinit {}
 
   /// Fabric sets the tag when it mounts the view, and sets it to 0 when it unmounts the view, on the main thread. So
-  /// the view adds itself to the mounted views of its app context, or removes itself. `NativeViewReference` finds it
-  /// there.
+  /// the view adds itself to the `NativeViewRegistry` of its app context, or removes itself. `NativeViewReference`
+  /// finds it there.
   public final override var tag: Int {
     didSet {
-      guard tag != oldValue, let mountedViews = appContext?.mountedNativeViews else {
+      guard tag != oldValue, let registry = appContext?.nativeViewRegistry else {
         return
       }
       if oldValue != 0 {
-        mountedViews.remove(self, tag: oldValue)
+        registry.remove(self, tag: oldValue)
       }
       if tag != 0 {
-        mountedViews.add(self, tag: tag)
+        registry.add(self, tag: tag)
       }
     }
   }

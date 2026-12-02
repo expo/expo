@@ -591,7 +591,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   // MARK: - Mounting views
 
   /// The mounted UIKit views of Expo Modules API 2.0 in this app context, by their React tag.
-  internal let mountedNativeViews = MountedNativeViews()
+  internal let nativeViewRegistry = NativeViewRegistry()
 
   /// The app context whose host is mounting views right now. It's set by `SurfacePresenterObserver`.
   @MainActor

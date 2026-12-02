@@ -6,7 +6,7 @@ import ExpoModulesJSI
 /// the view's ref in JavaScript, for example `ref.current`. The binding of a view function that `@ExpoView`
 /// generates decodes it from the JavaScript `this` of the call. A `@JS` function can also take it as an argument.
 /// Call ``call(_:)`` to use the view on the main actor, or ``withMountedView(_:)`` to use its `nonisolated` members on
-/// the JavaScript thread. Both find the view by its tag in the same map of mounted views.
+/// the JavaScript thread. Both find the view by its tag in the `NativeViewRegistry` of the app context.
 public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
   /// The React tag of the view.
   public let tag: Int
@@ -21,14 +21,14 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
   }
 
   /// Finds the view and calls `body` with it on the current thread, for example with the `nonisolated` members of the
-  /// view on the JavaScript thread. It throws when the view isn't mounted. The map of mounted views is locked only for
+  /// view on the JavaScript thread. It throws when the view isn't mounted. The `NativeViewRegistry` is locked only for
   /// the lookup, so `body` can find a view again, and the main thread can mount and unmount views while `body` runs.
   /// The view can unmount meanwhile, and `body` keeps it alive until it returns.
   public func withMountedView<Result>(_ body: (View) throws -> Result) throws -> Result {
     guard let appContext else {
       throw Exceptions.AppContextLost()
     }
-    guard let view = appContext.mountedNativeViews.view(tag: tag, ofType: View.self) else {
+    guard let view = appContext.nativeViewRegistry.mountedView(tag: tag, ofType: View.self) else {
       throw NativeViewNotFoundException((view: View._jsName, tag: tag))
     }
     return try body(view)
