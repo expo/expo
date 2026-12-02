@@ -58,7 +58,7 @@ jobs:
         with:
           type: other
           name: router-tester-e2e-ios
-          path: .e2e
+          path: apps/router-tester/.e2e/**/*
 
   e2e_android:
     name: Test on Expo Simulators (Android)
@@ -77,4 +77,4 @@ jobs:
         with:
           type: other
           name: router-tester-e2e-android
-          path: .e2e
+          path: apps/router-tester/.e2e/**/*
