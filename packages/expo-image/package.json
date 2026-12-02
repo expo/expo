@@ -55,7 +55,7 @@
     "@types/react": "~19.3.0",
     "expo": "workspace:*",
     "expo-observe": "workspace:*",
-    "react-native-web": "0.22.0-canary-20261120-0e0a420"
+    "react-native-web": "0.22.0-canary-20261202-18668de"
   },
   "peerDependencies": {
     "expo": "*",
