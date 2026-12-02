@@ -671,6 +671,19 @@ describe('ExpoLogBoxSettings', () => {
   it.each([['0'], ['false'], ['yes'], ['']])('reads %j as off', (value) => {
     expect(values({ EXPO_UNSTABLE_LOG_BOX: value }).enabled).toBe(false);
   });
+
+  // ExpoRedBoxSwap.mm reads the same define under CocoaPods and SwiftPM.
+  it.each([
+    [{ EXPO_UNSTABLE_LOG_BOX: 'true' }, '1'],
+    [{}, '0'],
+  ])('defines only EXPO_UNSTABLE_LOG_BOX as a C macro, for %j as %s', (env, value) => {
+    const header = settingsPackageFiles({ name: 'ExpoLogBoxSettings', constants: constants(env) })[
+      'Sources/ExpoLogBoxSettingsC/include/ExpoLogBoxSettings/ExpoLogBoxSettings.h'
+    ];
+    expect(header.split('\n').filter((line) => line.startsWith('#define'))).toEqual([
+      `#define EXPO_UNSTABLE_LOG_BOX ${value}`,
+    ]);
+  });
 });
 
 describe('logBoxEnabled', () => {

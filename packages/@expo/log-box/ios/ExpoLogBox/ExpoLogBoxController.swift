@@ -8,12 +8,6 @@ import ExpoLogBoxSettings
 #endif
 
 @objc public class ExpoLogBoxScreenProvider: NSObject {
-#if canImport(ExpoLogBoxSettings)
-    /// Whether the app is built with the log box. A Swift package always compiles it, so the
-    /// RedBox swap asks this before it swaps.
-    @objc public static var isEnabled: Bool { ExpoLogBoxSettings.enabled }
-#endif
-
     @objc public static func makeHostingController(message: String?, stack: [RCTJSStackFrame]?, bundleURL: URL?) -> UIViewController {
         return ExpoLogBoxController(message: message, stack:stack, bundleURL: bundleURL)
     }

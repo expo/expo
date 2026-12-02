@@ -1,4 +1,8 @@
-#if !TARGET_OS_MACCATALYST && (EXPO_UNSTABLE_LOG_BOX || (SWIFT_PACKAGE && !TARGET_OS_TV && __has_include(<UIKit/UIKit.h>)))
+#if SWIFT_PACKAGE
+#import <ExpoLogBoxSettings/ExpoLogBoxSettings.h>
+#endif
+
+#if !TARGET_OS_MACCATALYST && EXPO_UNSTABLE_LOG_BOX && (!SWIFT_PACKAGE || (!TARGET_OS_TV && __has_include(<UIKit/UIKit.h>)))
 
 #import <objc/runtime.h>
 #import <React/RCTBridgeModule.h>
@@ -7,7 +11,6 @@
 #import <React/RCTUtils.h>
 #if SWIFT_PACKAGE
 // Defined in ExpoLogBoxSwiftBridge.m.
-extern "C" BOOL ExpoLogBoxIsEnabled(void);
 extern "C" UIViewController *ExpoLogBoxMakeHostingController(NSString *message,
                                                              NSArray<RCTJSStackFrame *> *stack,
                                                              NSURL *bundleURL);
@@ -25,12 +28,6 @@ extern "C" UIViewController *ExpoLogBoxMakeHostingController(NSString *message,
 @implementation RCTRedBox (WithExpoLogBox)
 
 + (void)load {
-#if SWIFT_PACKAGE
-  // A Swift package always compiles this file, so the build setting decides at run time.
-  if (!ExpoLogBoxIsEnabled()) {
-    return;
-  }
-#endif
   static dispatch_once_t onceToken;
   dispatch_once(&onceToken, ^{
     Class classs = [self class];

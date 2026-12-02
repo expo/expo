@@ -35,6 +35,7 @@ let package = Package(
       dependencies: [
         "ExpoLogBox",
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders"),
+        .product(name: "ExpoLogBoxSettings", package: "ExpoLogBoxSettings"),
       ],
       path: "ios/ExpoLogBoxObjC",
       // No public headers (an RCTRedBox +load swizzle) — point at an empty dir so

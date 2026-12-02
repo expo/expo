@@ -312,7 +312,12 @@ function logBoxEnabled({ env }) {
 /** The defines ExpoLogBox.podspec sets, under the names its Swift sources read. */
 function expoLogBoxSettings(inputs) {
   return [
-    { name: 'enabled', type: 'Bool', value: logBoxEnabled(inputs) },
+    {
+      name: 'enabled',
+      type: 'Bool',
+      value: logBoxEnabled(inputs),
+      macro: 'EXPO_UNSTABLE_LOG_BOX',
+    },
     { name: 'develop', type: 'Bool', value: envTrue(inputs.env, 'EXPO_DEVELOP_LOG_BOX') },
     { name: 'debug', type: 'Bool', value: envTrue(inputs.env, 'EXPO_DEBUG_LOG_BOX') },
   ];
