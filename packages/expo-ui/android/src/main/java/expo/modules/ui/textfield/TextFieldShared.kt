@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -188,8 +189,9 @@ fun FunctionalComposableScope.rememberTextFieldCore(
     selection.value = mapOf("start" to text.length, "end" to text.length)
   }
   focus.handle {
-    focusRequester.requestFocus()
-    keyboardController?.show()
+    if (focusRequester.requestFocus(FocusDirection.Enter)) {
+      keyboardController?.show()
+    }
   }
   blur.handle {
     focusManager.clearFocus()
