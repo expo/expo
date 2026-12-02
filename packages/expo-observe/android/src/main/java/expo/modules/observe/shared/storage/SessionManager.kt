@@ -201,10 +201,10 @@ internal class SessionManager(
 
   /**
    * The newest session of process `processId` that was alive at `aliveAt`, or `null` when that
-   * process never stored a session.
+   * process never stored a session. Never returns `currentSessionId`.
    */
-  suspend fun getSessionIdForProcess(processId: Int, aliveAt: String): String? =
-    database?.sessionDao()?.getSessionIdForProcess(processId, aliveAt, currentSessionId = null)
+  suspend fun getSessionIdForProcess(processId: Int, aliveAt: String, currentSessionId: String? = null): String? =
+    database?.sessionDao()?.getSessionIdForProcess(processId, aliveAt, currentSessionId)
 
   suspend fun getMetricsForSession(sessionId: String): List<Metric> =
     database?.metricDao()?.getMetricsForSession(sessionId) ?: emptyList()

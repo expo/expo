@@ -666,6 +666,14 @@ class SessionManagerTest {
       assertNull(sessionManager.getSessionIdForProcess(100, "2025-01-01T02:00:00.000Z"))
     }
 
+  @Test
+  fun `getSessionIdForProcess skips the current session`() =
+    runTest {
+      sessionManager.startSessionWithIdAt("current", "2025-01-01T00:00:00.000Z", processId = 100)
+
+      assertNull(sessionManager.getSessionIdForProcess(100, "2025-01-01T02:00:00.000Z", currentSessionId = "current"))
+    }
+
   // endregion
 
   private fun createTestMetadata(
