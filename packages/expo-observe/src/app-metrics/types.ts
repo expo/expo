@@ -438,18 +438,16 @@ export type NetworkRequestCompletedEvent = {
 };
 
 /**
- * Declares which requests a `NetworkRequestObserver` should emit events for. The filter is
- * evaluated natively, before the request payload crosses into JS, so requests that don't match
- * never materialize a `requestStarted`/`requestCompleted` event.
- *
- * Only request attributes that are known the moment a request starts are supported, so a request
- * that matches always emits both its `requestStarted` and `requestCompleted` events as a pair —
- * the filter decision never changes between the two.
+ * Conditions on a network request. The conditions are evaluated natively.
  *
  * A field left unset (`undefined` or `null`) places no constraint on that dimension. A field set
  * to an empty array allows nothing through it, so it drops every request. Different fields combine
  * with AND (host **and** method must match); entries within a single field combine with OR (any
  * listed host matches). A filter with no fields set, or a `null` filter, matches every request.
+ *
+ * `NetworkRequestObserver` uses only `hosts` and `methods`, because it decides when a request
+ * starts. So a request that matches always emits both its `requestStarted` and `requestCompleted`
+ * events.
  */
 export type NetworkRequestFilter = {
   /**
@@ -462,6 +460,34 @@ export type NetworkRequestFilter = {
    * Allowed HTTP methods (`GET`, `POST`, …), compared case-insensitively.
    */
   methods?: string[] | null;
+  /**
+   * Matches requests that failed when `true`, and requests that did not fail when `false`.
+   *
+   * A request failed when it ended with a status code of 400 or more, or with an error (for example,
+   * a timeout or no connection). A request that the app canceled did not fail, unless it already
+   * received a failure status code. Pass `statusCodes` to choose which status codes count as a
+   * failure, for example `{ statusCodes: [429, [500, 599]] }`. A number is one status code, and a
+   * pair is an inclusive range. A request that ended with an error still failed when its status
+   * code is not in the list.
+   *
+   * This field does not change the status of the recorded span: a request with a status code of 400
+   * or more is still an error span.
+   */
+  failed?: boolean | { statusCodes: (number | [number, number])[] };
+  /**
+   * Matches requests whose total duration is greater than this number of milliseconds.
+   */
+  slowerThanMs?: number;
+  /**
+   * Matches requests that do not match this filter.
+   *
+   * @example
+   * ```ts
+   * // Requests to the CDN that did not fail:
+   * { hosts: ['cdn.example.com'], not: { failed: true } }
+   * ```
+   */
+  not?: NetworkRequestFilter;
 };
 
 /**
@@ -480,7 +506,7 @@ export type NetworkRequestObserverEvents = {
  *
  * Subscribe to events via `addListener`/`removeListener` (inherited from the SharedObject base).
  *
- * Pass a `NetworkRequestFilter` to only receive events for matching requests; the filter is
+ * Pass `hosts` and `methods` to only receive events for matching requests; the filter is
  * applied natively so non-matching payloads never cross into JS. Omit it (or pass `null`) to
  * observe every request.
  *
@@ -497,14 +523,14 @@ export type NetworkRequestObserverEvents = {
  * ```
  */
 export declare class NetworkRequestObserver extends SharedObject<NetworkRequestObserverEvents> {
-  constructor(filter?: NetworkRequestFilter | null);
+  constructor(filter?: Pick<NetworkRequestFilter, 'hosts' | 'methods'> | null);
 
   /**
    * Replaces the active filter. Pass `null` to observe every request. The change applies
    * atomically: events already mid-flight are emitted under either the old or the new filter,
    * never a partially-applied mix.
    */
-  setFilter(filter: NetworkRequestFilter | null): void;
+  setFilter(filter: Pick<NetworkRequestFilter, 'hosts' | 'methods'> | null): void;
 }
 
 /**
@@ -541,9 +567,32 @@ export type NetworkTracesConfig = {
    */
   enabled: boolean;
   /**
-   * Only requests matching the filter are recorded. An omitted filter records every request.
+   * The include and exclude rules. An omitted list records every request.
    */
-  filter?: NetworkRequestFilter | null;
+  filter?: NetworkRequestFilterRuleConfig[];
+};
+
+/**
+ * Normalized form of `NetworkRequestFilterRule`.
+ * @hidden
+ */
+export type NetworkRequestFilterRuleConfig = {
+  exclude: boolean;
+  filters: NetworkRequestFilterConfig[];
+};
+
+/**
+ * Normalized form of `NetworkRequestFilter`. `failed: { statusCodes }` becomes `failed: true` and
+ * `statusCodes` ranges.
+ * @hidden
+ */
+export type NetworkRequestFilterConfig = {
+  hosts?: string[] | null;
+  methods?: string[] | null;
+  failed?: boolean;
+  statusCodes?: { min: number; max: number }[];
+  slowerThanMs?: number;
+  not?: NetworkRequestFilterConfig;
 };
 
 /**

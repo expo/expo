@@ -58,7 +58,8 @@ internal data class NetworkRequest(
   /**
    * Whether the request ended because the caller canceled it (`Call.isCanceled()` at capture
    * time). Cancellations are recorded as spans but are not errors, per the OTel conventions:
-   * RN apps abort requests routinely (`AbortController`, prefetch aborts).
+   * RN apps abort requests routinely (`AbortController`, prefetch aborts). A failure status the
+   * server already returned still makes the request an error.
    */
   val canceled: Boolean = false,
 
@@ -189,6 +190,22 @@ internal data class NetworkRequest(
       }
     }
   }
+}
+
+/**
+ * Whether the request failed: it ended with a failure status, or it was not canceled and ended
+ * with an error. `statusCodes` lists the failure statuses; `null` means every status of 400 or more.
+ *
+ * Without `statusCodes`, this is the span error status rule, so the `failed` filter field and the
+ * span status cannot disagree.
+ */
+internal fun NetworkRequest.isFailed(statusCodes: List<IntRange>? = null): Boolean {
+  val failureStatus = statusCode?.let { code ->
+    statusCodes?.any { code in it } ?: (code >= 400)
+  } ?: false
+  // A cancellation is not a failure, per the conventions, but a failure status still wins: a
+  // request canceled while reading a 500 was answered with a 500.
+  return failureStatus || (!canceled && (errorDescription != null || errorType != null))
 }
 
 /**

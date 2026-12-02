@@ -7,6 +7,12 @@ import AppMetrics, {
   startSpan,
   withSpan,
 } from './app-metrics';
+import type {
+  NetworkRequestFilter,
+  NetworkRequestFilterConfig,
+  NetworkRequestFilterRuleConfig,
+  NetworkTracesConfig,
+} from './app-metrics/types';
 import { initRouterIntegration } from './integrations/expo-router/init';
 import { isRouterInstalled } from './integrations/expo-router/router';
 import {
@@ -18,6 +24,7 @@ import { isReactNavigationInstalled } from './integrations/react-navigation/reac
 import { reportCaughtError } from './reportCaughtError';
 import { reportFeedback } from './reportFeedback';
 import type {
+  NetworkRequestFilterRule,
   ObserveConfig,
   ObserveConsent,
   ObserveFeedback,
@@ -30,26 +37,104 @@ import type {
  * shape the native producer persists. `configure` is a full replacement, so an absent
  * `networkTraces` resets to the default: disabled, no filter.
  */
-function networkTracesConfigFromOption(networkTraces: ObserveConfig['networkTraces']) {
+function networkTracesConfigFromOption(
+  networkTraces: ObserveConfig['networkTraces']
+): NetworkTracesConfig {
   const option = networkTraces ?? false;
   if (typeof option === 'boolean') {
     return { enabled: option };
   }
-  if (__DEV__) {
-    // Hosts are compared against the URL's host, so a full URL or a host:port pair matches
-    // nothing and silently records zero traces.
-    const malformed = option.filter?.hosts?.filter((host) => /[/:]/.test(host));
-    if (malformed?.length) {
-      console.warn(
-        `[expo-observe] \`networkTraces.filter.hosts\` expects bare hostnames, but got ${malformed.join(', ')}. ` +
-          'These match no request, so nothing will be recorded for them. Use "api.myapp.com" rather than "https://api.myapp.com/".'
-      );
-    }
-  }
   // The object form records by default: passing a filter means "record these", so `enabled`
   // only has to be spelled out to turn recording off while keeping the filter configured.
   const enabled = option.enabled ?? true;
-  return option.filter != null ? { enabled, filter: option.filter } : { enabled };
+  if (option.filter == null) {
+    return { enabled };
+  }
+  // The object form is one include rule, so native code gets only one shape.
+  const rules: NetworkRequestFilterRule[] = Array.isArray(option.filter)
+    ? option.filter
+    : [{ include: option.filter }];
+  return { enabled, filter: rules.flatMap(networkRequestFilterRuleConfig) };
+}
+
+function networkRequestFilterRuleConfig(
+  rule: NetworkRequestFilterRule
+): NetworkRequestFilterRuleConfig[] {
+  const filters = rule.include ?? rule.exclude;
+  if (filters == null || (rule.include != null && rule.exclude != null)) {
+    if (__DEV__) {
+      console.warn(
+        `[expo-observe] Each rule in \`networkTraces.filter\` needs exactly one of \`include\` and \`exclude\`, but got ${JSON.stringify(rule)}. ` +
+          'This rule is ignored. Split it into an include rule and an exclude rule.'
+      );
+    }
+    return [];
+  }
+  return [
+    {
+      exclude: rule.exclude != null,
+      filters: (Array.isArray(filters) ? filters : [filters]).map(networkRequestFilterConfig),
+    },
+  ];
+}
+
+function networkRequestFilterConfig(filter: NetworkRequestFilter): NetworkRequestFilterConfig {
+  if (__DEV__) {
+    warnIfNetworkRequestFilterIsInvalid(filter);
+  }
+  const config: NetworkRequestFilterConfig = {};
+  if (filter.hosts !== undefined) {
+    config.hosts = filter.hosts;
+  }
+  if (filter.methods !== undefined) {
+    config.methods = filter.methods;
+  }
+  if (typeof filter.failed === 'boolean') {
+    config.failed = filter.failed;
+  } else if (filter.failed != null) {
+    config.failed = true;
+    config.statusCodes = filter.failed.statusCodes.map((code) =>
+      typeof code === 'number' ? { min: code, max: code } : { min: code[0], max: code[1] }
+    );
+  }
+  // Native code persists the config as JSON, which can't hold NaN or Infinity. So NaN is left
+  // out, and the infinities become bounds that match every request (-1) or none.
+  if (filter.slowerThanMs != null && !Number.isNaN(filter.slowerThanMs)) {
+    config.slowerThanMs = Math.min(Math.max(filter.slowerThanMs, -1), Number.MAX_VALUE);
+  }
+  if (filter.not != null) {
+    config.not = networkRequestFilterConfig(filter.not);
+  }
+  return config;
+}
+
+function warnIfNetworkRequestFilterIsInvalid(filter: NetworkRequestFilter) {
+  // Hosts are compared against the URL's host, so a full URL or a host:port pair never matches.
+  const malformed = filter.hosts?.filter((host) => /[/:]/.test(host));
+  if (malformed?.length) {
+    console.warn(
+      `[expo-observe] \`networkTraces.filter.hosts\` expects bare hostnames, but got ${malformed.join(', ')}. ` +
+        'These match no request. Use "api.myapp.com" rather than "https://api.myapp.com/".'
+    );
+  }
+  const statusCodes = typeof filter.failed === 'object' ? filter.failed?.statusCodes : undefined;
+  const invalidCodes = statusCodes?.filter((code) => {
+    const [min, max] = typeof code === 'number' ? [code, code] : code;
+    return min < 100 || max > 599 || min > max;
+  });
+  if (invalidCodes?.length) {
+    console.warn(
+      `[expo-observe] \`networkTraces.filter.failed.statusCodes\` expects status codes from 100 to 599 and ranges with the lower code first, but got ${JSON.stringify(invalidCodes)}. ` +
+        'A reversed range matches no status code. Write a range as [lowest, highest].'
+    );
+  }
+  const { slowerThanMs } = filter;
+  if (slowerThanMs != null && !(Number.isFinite(slowerThanMs) && slowerThanMs >= 0)) {
+    console.warn(
+      `[expo-observe] \`networkTraces.filter.slowerThanMs\` expects a finite duration of 0 or more milliseconds, but got ${slowerThanMs}. ` +
+        'A negative duration or NaN matches every request, and Infinity matches none. Pass a finite number of 0 or more.'
+    );
+  }
 }
 
 function warnIfErrorSampleRateIsLower({ sampleRate, errorSampleRate }: ObserveConfig) {

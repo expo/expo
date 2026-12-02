@@ -46,6 +46,7 @@ import expo.modules.observe.shared.logevents.withDisplayNameAttribute
 import expo.modules.observe.shared.memory.MemoryMetricsManager
 import expo.modules.observe.shared.memory.MemoryUsageSnapshot
 import expo.modules.observe.shared.networkrequests.NetworkRequestFilter
+import expo.modules.observe.shared.networkrequests.NetworkRequestFilterRule
 import expo.modules.observe.shared.networkrequests.NetworkRequestMonitor
 import expo.modules.observe.shared.networkrequests.NetworkRequestPersistence
 import expo.modules.observe.shared.networkrequests.NetworkTracesConfiguration
@@ -256,8 +257,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
       Function("setNetworkTracesConfig") { config: NetworkTracesConfigParam ->
         val configuration = NetworkTracesConfiguration(
           enabled = config.enabled,
-          hosts = config.filter?.hosts,
-          methods = config.filter?.methods
+          filter = config.filter?.map { it.toRule() }
         )
         // Persisted before the hop, so a configure racing startup is either read from
         // preferences by the installing producer or applied to the live one below.
@@ -632,9 +632,21 @@ internal data class MetricAttributes(
 @OptimizedRecord
 internal data class NetworkTracesConfigParam(
   @Field val enabled: Boolean = true,
-  @Field val filter: JsNetworkRequestFilter? = null
+  @Field val filter: List<JsNetworkRequestFilterRule>? = null
 ) : Record
 
+@OptimizedRecord
+internal data class JsNetworkRequestFilterRule(
+  @Field val exclude: Boolean = false,
+  @Field val filters: List<JsNetworkRequestFilterConfig> = emptyList()
+) : Record {
+  fun toRule() = NetworkRequestFilterRule(exclude = exclude, filters = filters.map { it.toFilter() })
+}
+
+/**
+ * The filter of `NetworkRequestObserver`. It has only the fields that the observer uses, so it
+ * ignores the other `NetworkRequestFilter` fields instead of failing to convert them.
+ */
 @OptimizedRecord
 internal data class JsNetworkRequestFilter(
   @Field val hosts: List<String>? = null,
@@ -642,6 +654,31 @@ internal data class JsNetworkRequestFilter(
 ) : Record {
   fun toFilter() = NetworkRequestFilter(hosts = hosts, methods = methods)
 }
+
+@OptimizedRecord
+internal data class JsNetworkRequestFilterConfig(
+  @Field val hosts: List<String>? = null,
+  @Field val methods: List<String>? = null,
+  @Field val failed: Boolean? = null,
+  @Field val statusCodes: List<JsStatusCodeRange>? = null,
+  @Field val slowerThanMs: Double? = null,
+  @Field val not: JsNetworkRequestFilterConfig? = null
+) : Record {
+  fun toFilter(): NetworkRequestFilter = NetworkRequestFilter(
+    hosts = hosts,
+    methods = methods,
+    failed = failed,
+    statusCodes = statusCodes?.map { it.min..it.max },
+    slowerThanMs = slowerThanMs,
+    not = not?.toFilter()
+  )
+}
+
+@OptimizedRecord
+internal data class JsStatusCodeRange(
+  @Field val min: Int = 0,
+  @Field val max: Int = 0
+) : Record
 
 @OptimizedRecord
 internal data class JsErrorReport(

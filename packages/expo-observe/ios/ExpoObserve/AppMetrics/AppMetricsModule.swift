@@ -7,6 +7,23 @@ public final class AppMetricsModule: Module, UpdatesStateChangeListener {
   var isConsentGranted: @Sendable () -> Bool = { ObserveConsent.isGranted }
   var subscription: UpdatesStateChangeSubscription?
 
+  @JS
+  func setNetworkTracesConfig(_ config: NetworkTracesConfigParam) {
+    let configuration = NetworkTracesConfiguration(
+      enabled: config.enabled,
+      filter: config.filter?.map { $0.toRule() }
+    )
+    // Persisted before the hop, so a configure racing startup is either read from
+    // `UserDefaults` by the installing producer or applied to the live one below.
+    AppMetricsUserDefaults.networkTracesConfiguration = configuration
+    AppMetricsActor.isolated {
+      // Re-read rather than captured: actor hops are unordered, so two rapid calls could
+      // otherwise apply out of order. Android captures, since its queue is a single thread.
+      let latest = AppMetricsUserDefaults.networkTracesConfiguration ?? NetworkTracesConfiguration()
+      NetworkRequestMonitor.shared.persistence?.setConfiguration(latest)
+    }
+  }
+
   public func definition() -> ModuleDefinition {
     let isConsentGranted = self.isConsentGranted
 
@@ -62,23 +79,6 @@ public final class AppMetricsModule: Module, UpdatesStateChangeListener {
 
     Function("setGlobalAttributes") { (attributes: [String: Any]?) in
       GlobalAttributes.set(attributes)
-    }
-
-    Function("setNetworkTracesConfig") { (config: NetworkTracesConfigParam) in
-      let configuration = NetworkTracesConfiguration(
-        enabled: config.enabled,
-        hosts: config.filter?.hosts,
-        methods: config.filter?.methods
-      )
-      // Persisted before the hop, so a configure racing startup is either read from
-      // `UserDefaults` by the installing producer or applied to the live one below.
-      AppMetricsUserDefaults.networkTracesConfiguration = configuration
-      AppMetricsActor.isolated {
-        // Re-read rather than captured: actor hops are unordered, so two rapid calls could
-        // otherwise apply out of order. Android captures, since its queue is a single thread.
-        let latest = AppMetricsUserDefaults.networkTracesConfiguration ?? NetworkTracesConfiguration()
-        NetworkRequestMonitor.shared.persistence?.setConfiguration(latest)
-      }
     }
 
     AsyncFunction("getAppStartupTimesAsync") {
@@ -285,9 +285,21 @@ private func storedSession(id: String) throws -> StoredSession? {
 @Record
 internal struct NetworkTracesConfigParam {
   var enabled: Bool = true
-  var filter: JsNetworkRequestFilter?
+  var filter: [JsNetworkRequestFilterRule]?
 }
 
+@Record
+internal struct JsNetworkRequestFilterRule {
+  var exclude: Bool = false
+  var filters: [JsNetworkRequestFilterConfig] = []
+
+  func toRule() -> NetworkRequestFilterRule {
+    return NetworkRequestFilterRule(exclude: exclude, filters: filters.map { $0.toFilter() })
+  }
+}
+
+/// The filter of `NetworkRequestObserver`. It has only the fields that the observer uses, so it
+/// ignores the other `NetworkRequestFilter` fields instead of failing to convert them.
 @Record
 internal struct JsNetworkRequestFilter {
   var hosts: [String]?
@@ -295,6 +307,39 @@ internal struct JsNetworkRequestFilter {
 
   func toFilter() -> NetworkRequestFilter {
     return NetworkRequestFilter(hosts: hosts, methods: methods)
+  }
+}
+
+/// A class, because `not` holds the same type and a struct can't store itself.
+@Record
+internal final class JsNetworkRequestFilterConfig {
+  var hosts: [String]?
+  var methods: [String]?
+  var failed: Bool?
+  var statusCodes: [JsStatusCodeRange]?
+  var slowerThanMs: Double?
+  var not: JsNetworkRequestFilterConfig?
+
+  func toFilter() -> NetworkRequestFilter {
+    return NetworkRequestFilter(
+      hosts: hosts,
+      methods: methods,
+      failed: failed,
+      statusCodes: statusCodes?.compactMap { $0.toRange() },
+      slowerThanMs: slowerThanMs,
+      not: not?.toFilter()
+    )
+  }
+}
+
+@Record
+internal struct JsStatusCodeRange {
+  var min: Int
+  var max: Int
+
+  /// `nil` when `min` is above `max`, which a `ClosedRange` can't hold.
+  func toRange() -> ClosedRange<Int>? {
+    return min <= max ? min...max : nil
   }
 }
 
