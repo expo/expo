@@ -86,6 +86,10 @@ struct ExpoModulesTests {
       try runtime.eval("Object.getPrototypeOf(expo.NativeModule.prototype) === expo.SharedObject.prototype").asBool()
         == true
     )
+    #expect(
+      try runtime.eval("Object.prototype.toString.call(expo.modules.\(testModuleName))").asString()
+        == "[object NativeModule]"
+    )
   }
 
   @Test
