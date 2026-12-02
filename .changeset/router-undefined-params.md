@@ -2,4 +2,4 @@
 'expo-router': patch
 ---
 
-Fix a screen that keeps its old params after `setParams` sets a param to `undefined`.
+Fix a reused screen that can keep its old params after navigation when an old param is `undefined`.
