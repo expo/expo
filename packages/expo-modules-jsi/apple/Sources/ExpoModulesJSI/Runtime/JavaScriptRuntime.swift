@@ -530,29 +530,6 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     return createHostFunction(nil, function)
   }
 
-  /// Variant of ``HostFunctionClosure`` for host functions that return `undefined` to JS. It gets neither
-  /// the result slot nor the runtime, and it skips writing the result.
-  public typealias VoidFunctionClosure =
-    @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer
-    ) throws -> Void
-
-  /// Creates a synchronous host function from a ``VoidFunctionClosure``.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func createFunction(_ name: String, _ function: sending @escaping VoidFunctionClosure) -> JavaScriptFunction {
-    return createHostFunction(name) {
-      (
-        this: borrowing JavaScriptUnownedValue,
-        arguments: consuming JavaScriptValuesBuffer,
-        result: borrowing JavaScriptValue.Slot,
-        runtime: borrowing JavaScriptRuntime
-      ) in
-      try function(this, arguments)
-    }
-  }
-
   /// Creates a host function from a ``HostFunctionClosure``, which every other closure type is adapted
   /// to. A function without a name gets an empty one.
   @JavaScriptActor
@@ -570,25 +547,30 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   }
 
   /// The synchronous decode phase of an async host function, passed to ``createAsyncFunction(_:_:)``.
-  /// It takes the same `this` and arguments as ``HostFunctionClosure`` and returns the function's
-  /// asynchronous body (``AsyncFunctionBody``). Decode `this` and the arguments here and capture
-  /// only decoded values in the returned body: both parameters are valid only for the host call, so
-  /// nothing JSI-owned may cross the asynchronous boundary. Promote `this` with
+  /// It takes the same `this`, arguments and runtime as ``HostFunctionClosure`` and returns the
+  /// function's asynchronous body (``AsyncFunctionBody``). Decode `this` and the arguments here and
+  /// capture only decoded values in the returned body: `this` and the arguments are valid only for the
+  /// host call, so nothing JSI-owned may cross the asynchronous boundary. Promote `this` with
   /// ``JavaScriptUnownedValue/copied(in:)`` when an owning value is needed.
-  public typealias AsyncFunctionClosure =
+  ///
+  /// Like ``HostFunctionClosure``, the closure gets the runtime, and so does the body that it returns, so
+  /// neither needs to capture the runtime.
+  public typealias AsyncHostFunctionClosure =
     @JavaScriptActor (
       _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer
+      _ arguments: consuming JavaScriptValuesBuffer,
+      _ runtime: borrowing JavaScriptRuntime
     ) throws -> AsyncFunctionBody
 
-  /// The asynchronous body returned by ``AsyncFunctionClosure``. Its return value resolves the
-  /// promise that the host function returned to JS.
-  public typealias AsyncFunctionBody = @JavaScriptActor () async throws -> JavaScriptValue
+  /// The asynchronous body returned by ``AsyncHostFunctionClosure``. It gets the runtime when it starts
+  /// on the JavaScript thread, so a body that is scheduled but never runs doesn't keep the runtime. Its
+  /// return value resolves the promise that the host function returned to JS.
+  public typealias AsyncFunctionBody = @JavaScriptActor (_ runtime: JavaScriptRuntime) async throws -> JavaScriptValue
 
-  /// Creates an asynchronous host function from the given ``AsyncFunctionClosure``.
+  /// Creates an asynchronous host function from the given ``AsyncHostFunctionClosure``.
   /// - Returns: A JavaScript function represented as a `JavaScriptFunction` that returns a promise.
   @JavaScriptActor
-  public func createAsyncFunction(_ name: String, _ function: sending @escaping AsyncFunctionClosure)
+  public func createAsyncFunction(_ name: String, _ function: sending @escaping AsyncHostFunctionClosure)
     -> JavaScriptFunction
   {
     return createHostFunction(name) { this, arguments, slot, runtime in
@@ -597,13 +579,13 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       do {
         // Decode phase: runs synchronously within the host function call, so the arguments
         // buffer passes straight through from the JS caller instead of being copied into the task.
-        let body = try function(this, arguments)
+        let body = try function(this, arguments, runtime)
 
         // Switch to asynchronous context.
-        runtime.schedule {
+        runtime.scheduler.schedule { runtime in
           // Invoke the asynchronous body and resolve/reject the promise.
           do {
-            let result = try await body()
+            let result = try await body(runtime)
             promise.resolve(result)
           } catch {
             promise.reject(error)
