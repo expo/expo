@@ -92,6 +92,26 @@ describe('setLongTaskThreshold', () => {
     expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(1200);
   });
 
+  it.each([0, false as const])('turns off long task reports for %p', (value) => {
+    const module = loadModule();
+    module.installLongTaskObserver();
+    module.setLongTaskThreshold(value);
+    emitLongTasks(10_000);
+    expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
+  });
+
+  it.each([1, 50, -1, NaN])('warns and turns off long task reports for %p', (value) => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const module = loadModule();
+    module.installLongTaskObserver();
+    module.setLongTaskThreshold(value);
+    emitLongTasks(10_000);
+    expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('`longTaskThreshold`'));
+    warn.mockRestore();
+  });
+
   it('goes back to 500 ms when the threshold is cleared', () => {
     const module = loadModule();
     module.installLongTaskObserver();

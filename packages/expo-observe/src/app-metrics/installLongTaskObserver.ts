@@ -1,18 +1,32 @@
 import AppMetrics from './module';
 
 const DEFAULT_LONG_TASK_THRESHOLD_MS = 500;
+// React Native sends a `longtask` entry only for a task of at least this duration.
+const MIN_LONG_TASK_DURATION_MS = 50;
 
 let installed = false;
-let thresholdMs = DEFAULT_LONG_TASK_THRESHOLD_MS;
+// `null` turns off long task reports.
+let thresholdMs: number | null = DEFAULT_LONG_TASK_THRESHOLD_MS;
 
 /**
  * Sets the minimum long task duration that is reported, in milliseconds. Pass `null` or `undefined`
- * to go back to the default of 500 ms. Called by `Observe.configure`.
+ * to go back to the default of 500 ms. Pass `0` or `false` to turn off long task reports. Called by
+ * `Observe.configure`.
  *
  * @internal
  */
-export function setLongTaskThreshold(value: number | null | undefined): void {
-  thresholdMs = value ?? DEFAULT_LONG_TASK_THRESHOLD_MS;
+export function setLongTaskThreshold(value: number | false | null | undefined): void {
+  value ??= DEFAULT_LONG_TASK_THRESHOLD_MS;
+  if (value === false || value === 0) {
+    thresholdMs = null;
+  } else if (!(value > MIN_LONG_TASK_DURATION_MS)) {
+    console.warn(
+      `[expo-observe] Long task reports are turned off, because \`longTaskThreshold\` is ${value}. The value must be above ${MIN_LONG_TASK_DURATION_MS}, because React Native reports only tasks of at least ${MIN_LONG_TASK_DURATION_MS} ms. Set a value above ${MIN_LONG_TASK_DURATION_MS}, or set \`false\` to turn off long task reports without this warning.`
+    );
+    thresholdMs = null;
+  } else {
+    thresholdMs = value;
+  }
 }
 
 /**
@@ -40,7 +54,7 @@ export function installLongTaskObserver(): void {
 
   new PerformanceObserver((list) => {
     for (const entry of list.getEntries()) {
-      if (entry.duration <= thresholdMs) {
+      if (thresholdMs === null || entry.duration <= thresholdMs) {
         continue;
       }
       AppMetrics.reportLongTask(entry.duration);
