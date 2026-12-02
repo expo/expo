@@ -407,7 +407,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           mainSession.stop()
         }
         // The session has ended; stop stamping it onto crashes. A crash after
-        // this is captured as an orphan rather than misattributed
+        // this gets a new session rather than being misattributed
         if (JvmCrashHandler.currentSessionId == mainSession.sessionId) {
           JvmCrashHandler.currentSessionId = null
         }

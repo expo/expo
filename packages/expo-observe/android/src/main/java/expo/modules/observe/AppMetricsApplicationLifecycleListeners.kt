@@ -35,7 +35,7 @@ internal class AppMetricsApplicationLifecycleListeners : ApplicationLifecycleLis
     // system spins up lazily (when JS first touches a module), and a crash
     // during startup would otherwise be missed entirely. The session id is null
     // until the module creates its main session (see `JvmCrashHandler.currentSessionId`),
-    // so a crash before then is captured as an orphan rather than misattributed.
+    // so a crash before then gets a new session rather than being misattributed.
     JvmCrashHandler.install(CrashFileWriter.forContext(application))
     // Install the OkHttp factory hook as early as possible - before React Native lazily caches
     // its client. See `OkHttpClientProviderHook` for the race we're trying to win.
