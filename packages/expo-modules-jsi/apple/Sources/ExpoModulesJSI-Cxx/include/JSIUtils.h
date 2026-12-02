@@ -861,6 +861,61 @@ inline bool createDeferredPromiseTriple(
   });
 }
 
+/**
+ Creates a JS `Error` value with the given UTF-8 message, skipping `jsi::JSError`'s eager `.stack`
+ and `.message` C++ string readback on RN 0.86+. Never throws into Swift.
+ */
+inline jsi::Value createErrorValue(
+  jsi::IRuntime &runtime,
+  const uint8_t *_Nonnull messageUtf8,
+  size_t messageLength
+) noexcept {
+#if EXPO_JSI_HAS_RN_086
+  try {
+    return runtime.createError(jsi::String::createFromUtf8(runtime, messageUtf8, messageLength));
+  } catch (...) {
+    try {
+      return jsi::Value(jsi::String::createFromUtf8(runtime, messageUtf8, messageLength));
+    } catch (...) {
+      return jsi::Value::undefined();
+    }
+  }
+#else
+  try {
+    std::string message = messageLength == 0
+      ? std::string()
+      : std::string(reinterpret_cast<const char *>(messageUtf8), messageLength);
+    return jsi::Value(runtime, jsi::JSError(runtime, std::move(message)).value());
+  } catch (...) {
+    return jsi::Value::undefined();
+  }
+#endif
+}
+
+/**
+ Creates a JS `Error` value with the given UTF-8 message and attaches a string `code` property.
+ Never throws into Swift.
+ */
+inline jsi::Value createErrorValueWithCode(
+  jsi::IRuntime &runtime,
+  const uint8_t *_Nonnull messageUtf8,
+  size_t messageLength,
+  const jsi::PropNameID &codeKey,
+  const uint8_t *_Nonnull codeUtf8,
+  size_t codeLength
+) noexcept {
+  jsi::Value errorValue = createErrorValue(runtime, messageUtf8, messageLength);
+  if (codeLength > 0 && errorValue.isObject()) {
+    try {
+      Borrowed<jsi::Object> errorObject(errorValue);
+      jsi::Value codeValue(jsi::String::createFromUtf8(runtime, codeUtf8, codeLength));
+      errorObject->setProperty(runtime, codeKey, std::move(codeValue));
+    } catch (...) {
+    }
+  }
+  return errorValue;
+}
+
 // MARK: - Memory pressure
 
 /**

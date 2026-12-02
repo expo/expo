@@ -339,6 +339,44 @@ struct JavaScriptPromiseTests {
   }
 
   @Test
+  func `reject promise with JavaScriptThrowable preserves message and code`() async throws {
+    struct CodedError: JavaScriptThrowable {
+      var message: String
+      var code: String
+    }
+
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let codedPromise = try JavaScriptPromise(runtime)
+      codedPromise.reject(CodedError(message: "coded failure", code: "ERR_CODED"))
+
+      let codedError = await #expect(throws: JavaScriptError.self) {
+        _ = try await codedPromise.await()
+      }
+      let thrownCoded = try #require(codedError)
+      try await runtime.execute {
+        let obj = thrownCoded.toValue().getObject()
+        #expect(obj.getProperty("message").getString() == "coded failure")
+        #expect(obj.getProperty("code").getString() == "ERR_CODED")
+        #expect(thrownCoded.toValue().is("Error") == true)
+      }
+
+      let messageOnlyPromise = try JavaScriptPromise(runtime)
+      messageOnlyPromise.reject(CodedError(message: "plain failure", code: ""))
+
+      let plainError = await #expect(throws: JavaScriptError.self) {
+        _ = try await messageOnlyPromise.await()
+      }
+      let thrownPlain = try #require(plainError)
+      try await runtime.execute {
+        let obj = thrownPlain.toValue().getObject()
+        #expect(obj.getProperty("message").getString() == "plain failure")
+        #expect(obj.getProperty("code").isUndefined() == true)
+        #expect(thrownPlain.toValue().is("Error") == true)
+      }
+    }
+  }
+
+  @Test
   func `deferred promise handles reentrant custom Promise constructor and delayed executor calls`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
       var innerPromiseRef: JavaScriptPromise.Ref?
@@ -1637,7 +1675,7 @@ struct JavaScriptPromiseTests {
   @Test
   func `throwing or non-callable custom resolver falls back to rejecter without leaking CppError`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
-      // Throwing resolver rejects via rejecter.
+      // Throwing resolver rejects with the resolver's error.
       try runtime.eval(
         """
         const NativePromise = globalThis.Promise;
@@ -1650,9 +1688,14 @@ struct JavaScriptPromiseTests {
       )
       let throwingResolverPromise = try JavaScriptPromise(runtime)
       throwingResolverPromise.resolve(1)
-      await #expect(throws: JavaScriptError.self) {
+      let resolverError = await #expect(throws: JavaScriptError.self) {
         _ = try await throwingResolverPromise.await()
       }
+      let thrownResolver = try #require(resolverError)
+      let resolverMessage = try await runtime.execute {
+        thrownResolver.toValue().getObject().getProperty("message").getString()
+      }
+      #expect(resolverMessage == "resolver boom")
 
       // Non-callable resolver rejects via rejecter.
       let nonCallablePromise = try await runtime.execute {
@@ -1702,6 +1745,72 @@ struct JavaScriptPromiseTests {
   }
 
   @Test
+  func `reject promise with non-ASCII and empty JavaScriptThrowable fields and throwing code setter`() async throws {
+    struct CodedError: JavaScriptThrowable {
+      var message: String
+      var code: String
+    }
+
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let unicodePromise = try JavaScriptPromise(runtime)
+      unicodePromise.reject(CodedError(message: "błąd 🚀", code: "ERR_ŻÓŁĆ"))
+      let unicodeError = try #require(
+        await #expect(throws: JavaScriptError.self) {
+          _ = try await unicodePromise.await()
+        }
+      )
+      try await runtime.execute {
+        let obj = unicodeError.toValue().getObject()
+        #expect(obj.getProperty("message").getString() == "błąd 🚀")
+        #expect(obj.getProperty("code").getString() == "ERR_ŻÓŁĆ")
+      }
+
+      let emptyPromise = try await runtime.execute {
+        let promise = try JavaScriptPromise(runtime)
+        promise.reject(CodedError(message: "", code: ""))
+        return UncheckedSendable(value: promise)
+      }
+      let emptyError = try #require(
+        await #expect(throws: JavaScriptError.self) {
+          _ = try await emptyPromise.value.await()
+        }
+      )
+      try await runtime.execute {
+        let obj = emptyError.toValue().getObject()
+        #expect(obj.getProperty("message").getString() == "")
+        #expect(obj.getProperty("code").isUndefined() == true)
+      }
+
+      // Throwing setter on `Error.prototype.code` must stay contained inside `createErrorValueWithCode`.
+      let setterPromise = try await runtime.execute {
+        try runtime.eval(
+          """
+          Object.defineProperty(Error.prototype, 'code', {
+            configurable: true,
+            set() { throw new Error('setter boom'); }
+          });
+          """
+        )
+        let promise = try JavaScriptPromise(runtime)
+        promise.reject(CodedError(message: "with bad setter", code: "ERR_SETTER"))
+        return UncheckedSendable(value: promise)
+      }
+      let setterError = try #require(
+        await #expect(throws: JavaScriptError.self) {
+          _ = try await setterPromise.value.await()
+        }
+      )
+      let sum = try await runtime.execute {
+        let obj = setterError.toValue().getObject()
+        #expect(obj.getProperty("message").getString() == "with bad setter")
+        #expect(obj.getProperty("code").isUndefined() == true)
+        return try runtime.eval("delete Error.prototype.code; 1 + 1").getInt()
+      }
+      #expect(sum == 2)
+    }
+  }
+
+  @Test
   func `deferred promise slots reject cross-runtime and second executor invocations`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtimeA in
       let runtimeB = JavaScriptRuntime()
@@ -1739,6 +1848,42 @@ struct JavaScriptPromiseTests {
       let promise = try JavaScriptPromise(runtimeA)
       promise.resolve(42)
       #expect(try await promise.await().getInt() == 42)
+    }
+  }
+
+  @Test
+  func `async function throwing a CppError rejects with the original JS error object`() async throws {
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      try runtime.eval(
+        """
+        globalThis.throwTagged = function () {
+          const e = new Error('inner boom');
+          e.code = 'ERR_INNER';
+          throw e;
+        };
+        """
+      )
+      let throwTagged = try runtime.global().getPropertyAsFunction("throwTagged").ref()
+      let fn = runtime.createAsyncFunction("failingAsync") { _, _, _ in
+        _ = try throwTagged.withUnwrappedValue { try $0.call() }
+        return { _ in .undefined() }
+      }
+      runtime.global().setProperty("failingAsync", value: fn)
+
+      let value = try await runtime.evalAsync(
+        """
+        failingAsync().then(
+          () => null,
+          (e) => [e instanceof Error, e.message, e.code]
+        )
+        """
+      ).ref()
+      try await runtime.execute {
+        let result = try value.take().getArray()
+        #expect(result[0].getBool() == true)
+        #expect(result[1].getString() == "inner boom")
+        #expect(result[2].getString() == "ERR_INNER")
+      }
     }
   }
 }
