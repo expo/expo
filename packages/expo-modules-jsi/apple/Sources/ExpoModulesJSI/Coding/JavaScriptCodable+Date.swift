@@ -70,9 +70,12 @@ internal final class DateFunctions {
 
 @JavaScriptActor
 private func dateFunctions(in runtime: borrowing JavaScriptRuntime) throws -> DateFunctions {
-  return try runtime.cached(JavaScriptRuntime.CacheKeys.date) {
-    return try DateFunctions(in: runtime)
+  if let functions = runtime.cache.dateFunctions {
+    return functions
   }
+  let functions = try DateFunctions(in: runtime)
+  runtime.cache.dateFunctions = functions
+  return functions
 }
 
 /// Parses a JS string with `Date.parse`. Returns `NaN` for a string that the runtime can't parse.
@@ -96,7 +99,27 @@ internal func javaScriptDateMilliseconds(
   in runtime: borrowing JavaScriptRuntime
 ) throws -> Double? {
   let functions = try dateFunctions(in: runtime)
-  let object = value.getObject(in: runtime)
+  return try javaScriptDateMilliseconds(of: value.getObject(in: runtime), functions: functions)
+}
+
+/// Returns the time value of `object` when it is a JS `Date`, or `nil` when it is not. A runtime without the `Date`
+/// global has no dates.
+@JavaScriptActor
+internal func javaScriptDateMilliseconds(
+  ofObject object: borrowing JavaScriptObject,
+  in runtime: borrowing JavaScriptRuntime
+) throws -> Double? {
+  guard let functions = try? dateFunctions(in: runtime) else {
+    return nil
+  }
+  return try javaScriptDateMilliseconds(of: object, functions: functions)
+}
+
+@JavaScriptActor
+private func javaScriptDateMilliseconds(
+  of object: borrowing JavaScriptObject,
+  functions: DateFunctions
+) throws -> Double? {
   guard object.instanceOf(functions.constructor) else {
     return nil
   }

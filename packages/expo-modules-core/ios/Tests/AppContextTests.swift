@@ -69,6 +69,52 @@ struct AppContextTests {
     #expect(try !hasSideTable(runtime.handle))
   }
 
+  // MARK: - from(runtime:) cache
+
+  @Test
+  func `from(runtime:) finds an app context that prepares the runtime after a miss`() {
+    let runtime = JavaScriptRuntime()
+    #expect(AppContext.from(runtime: runtime) == nil)
+
+    let coreObject = runtime.createObject()
+    coreObject.setNativeState(AppContext.NativeState(appContext: appContext, ownsLifecycle: false))
+    runtime.global().defineProperty(globalCoreObjectPropertyName, value: coreObject, options: [.enumerable])
+
+    #expect(AppContext.from(runtime: runtime) === appContext)
+  }
+
+  @Test
+  func `from(runtime:) returns nil after the found app context is released`() {
+    let runtime = JavaScriptRuntime()
+    do {
+      // An app context that owns its runtime isn't pinned by its native state.
+      let appContext = AppContext.create()
+      let coreObject = runtime.createObject()
+      coreObject.setNativeState(AppContext.NativeState(appContext: appContext, ownsLifecycle: false))
+      runtime.global().defineProperty(globalCoreObjectPropertyName, value: coreObject, options: [.enumerable])
+      #expect(AppContext.from(runtime: runtime) === appContext)
+    }
+    #expect(AppContext.from(runtime: runtime) == nil)
+  }
+
+  @Test
+  func `the cache in the runtime doesn't pin the app context`() throws {
+    weak var weakAppContext: AppContext?
+    let runtime = JavaScriptRuntime()
+    do {
+      let appContext = AppContext()
+      weakAppContext = appContext
+      let coreObject = runtime.createObject()
+      coreObject.setNativeState(AppContext.NativeState(appContext: appContext, ownsLifecycle: false))
+      runtime.global().defineProperty(globalCoreObjectPropertyName, value: coreObject, options: [.enumerable])
+      #expect(AppContext.from(runtime: runtime) === appContext)
+    }
+    // Only the native state pins the app context, so the app context goes away with it.
+    try runtime.global().getPropertyAsObject(globalCoreObjectPropertyName).unsetNativeState()
+    runtime.collectGarbage { weakAppContext == nil }
+    #expect(weakAppContext == nil)
+  }
+
   // MARK: - moduleProviderClassNames
 
   @Test

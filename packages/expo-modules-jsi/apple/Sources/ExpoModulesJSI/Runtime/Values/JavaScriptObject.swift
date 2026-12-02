@@ -1140,13 +1140,16 @@ internal final class DefinePropertyFunction {
 /// JavaScript thread like every other JSI call, which is where the runtime's cache is isolated.
 private func definePropertyFunction(in runtime: JavaScriptRuntime) -> DefinePropertyFunction {
   return JavaScriptActor.assumeIsolated {
-    runtime.cached(JavaScriptRuntime.CacheKeys.reflectDefineProperty) {
-      do {
-        let function = try runtime.global().getPropertyAsObject("Reflect").getPropertyAsFunction("defineProperty")
-        return DefinePropertyFunction(function, in: runtime)
-      } catch {
-        FatalError.definePropertyUnavailable(error)
-      }
+    if let function = runtime.cache.definePropertyFunction {
+      return function
+    }
+    do {
+      let function = try runtime.global().getPropertyAsObject("Reflect").getPropertyAsFunction("defineProperty")
+      let definePropertyFunction = DefinePropertyFunction(function, in: runtime)
+      runtime.cache.definePropertyFunction = definePropertyFunction
+      return definePropertyFunction
+    } catch {
+      FatalError.definePropertyUnavailable(error)
     }
   }
 }

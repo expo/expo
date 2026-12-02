@@ -97,6 +97,20 @@ extension JSIBenchmarks {
       }
     }
   }
+
+  /// Checks whether a returned value is a promise, as an async `JavaScriptCallback` call does with the result of
+  /// the JS function.
+  @Test
+  func `check a promise for then`() async throws {
+    try await benchmarkCase { runtime in
+      let jsPromise = try runtime.eval("Promise.resolve(42)")
+      try benchmark("JavaScriptValue.isThenable(): promise", runtime: runtime) { iterations in
+        for _ in 0..<iterations {
+          _ = jsPromise.isThenable()
+        }
+      }
+    }
+  }
 }
 
 private struct PromiseBenchmarkError: Error {}

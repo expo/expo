@@ -175,7 +175,7 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
     self.longLivedState = LongLivedState(lock: runtime.scheduler.promiseStateLock, isDeferred: false)
     // Reject a non-thenable here rather than at the first `await()`, which is where the `then`
     // callbacks are actually installed (see `deferredPromiseForAwait()`).
-    _ = try object.getPropertyAsFunction(.cached(runtime, "then"))
+    _ = try object.getPropertyAsFunction(runtime.commonValues.thenPropName)
     longLivedState.object = object.asValue()
     // Register only after validation succeeds, so a failed initializer doesn't leave the state pinned
     // in the collection until teardown. Owns the promise's JSI values from here until teardown (see
@@ -463,7 +463,7 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
       let onRejectedRef = onRejected.ref()
       switch longLivedState.object {
       case .some(let object):
-        try object.getObject().callFunction(.cached(runtime, "then"), arguments: onFulfilledRef, onRejectedRef)
+        try object.getObject().callFunction(runtime.commonValues.thenPropName, arguments: onFulfilledRef, onRejectedRef)
       case .none:
         throw JavaScriptCallback.RuntimeLostError()
       }
@@ -497,7 +497,7 @@ extension JavaScriptRuntime {
         """
       ).getFunction()
     }
-    return try withCached(CacheKeys.deferredPromiseFactory, makeFactory) { (factory: borrowing JavaScriptFunction) in
+    return try withCachedFunction(.deferredPromiseFactory, makeFactory) { (factory: borrowing JavaScriptFunction) in
       return try factory.call().getArray()
     }
   }
