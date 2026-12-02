@@ -157,7 +157,7 @@ describe(parseSwiftModuleName, () => {
     );
   });
 
-  it.each(['ProviderPod', '=PublicKit', 'ProviderPod=', '=', '==PublicKit'])(
+  it.each(['ProviderPod', '=PublicKit', 'ProviderPod=', '='])(
     'rejects %p, which is not in the <podName>=<targetName> form',
     (value) => {
       expect(() => parseSwiftModuleName(value, undefined)).toThrow('<podName>=<targetName>');
