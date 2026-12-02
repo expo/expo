@@ -35,9 +35,9 @@ export function configure(configuration: NetworkConfiguration): void {
 /**
  * Gets the device's current network connection state.
  *
- * On web, `navigator.connection.type` is not available on browsers. So if there is an active
- * network connection, the field `type` returns `NetworkStateType.UNKNOWN`. Otherwise, it returns
- * `NetworkStateType.NONE`.
+ * On web, the field `type` comes from `navigator.connection.type`. Most browsers do not have this
+ * property. In these browsers, the field `type` returns `NetworkStateType.UNKNOWN` if there is an
+ * active network connection. Otherwise, it returns `NetworkStateType.NONE`.
  *
  * When [`configure()`](#networkconfigureconfiguration) sets a `reachabilityUrl`, this function
  * sends a new request to that URL and waits for the result. Listeners receive the new state.
