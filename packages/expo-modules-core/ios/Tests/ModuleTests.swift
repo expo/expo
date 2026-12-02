@@ -151,6 +151,20 @@ struct ModuleTests {
       detached.emit(event: "ignored", payload: ["key": "value"])
       detached.emit(event: "ignored", payload: .undefined())
     }
+
+    @Test
+    func `unregistering a module that doesn't inherit BaseModule removes the listeners of its module object`() throws {
+      appContext.moduleRegistry.register(module: RootListeningModule(appContext: appContext), name: nil)
+      try runtime.eval(
+        """
+        rootModule = expo.modules.RootListeningModule;
+        rootModule.addListener('number', () => {});
+        """
+      )
+
+      appContext.moduleRegistry.unregister(moduleName: "RootListeningModule")
+      #expect(try runtime.eval("rootModule.listenerCount('number')").asInt() == 0)
+    }
   }
 
   /// The events of a module in a runtime that the app context attaches, like the worklets UI runtime. The attached
@@ -174,26 +188,29 @@ struct ModuleTests {
       return appContext.moduleRegistry.get(moduleWithName: "ListeningModule") as? ListeningModule
     }
 
-    /// Builds the module object of the main runtime, as an app does first, and adds a runtime whose module object has
-    /// a listener of `number` that records the payloads in `received`.
+    /// Builds the module object of the main runtime, as an app does first, and adds a runtime whose module object,
+    /// `attachedModule`, has a listener of `number` that records the payloads in `received`.
     private func addListenerInAttachedRuntime() throws -> JavaScriptRuntime {
       _ = try runtime.eval("expo.modules.ListeningModule")
       let attachedRuntime = try appContext.addRuntime()
       try attachedRuntime.eval(
         """
         received = [];
-        subscription = expo.modules.ListeningModule.addListener('number', (value) => { received.push(value) });
+        attachedModule = expo.modules.ListeningModule;
+        subscription = attachedModule.addListener('number', (value) => { received.push(value) });
         """
       )
       return attachedRuntime
     }
 
-    /// Adds a listener of `number` in the main runtime that records the payloads in `mainReceived`.
+    /// Adds a listener of `number` to `mainModule`, the module object of the main runtime, that records the payloads
+    /// in `mainReceived`.
     private func addListenerInMainRuntime() throws {
       try runtime.eval(
         """
         mainReceived = [];
-        expo.modules.ListeningModule.addListener('number', (value) => { mainReceived.push(value) });
+        mainModule = expo.modules.ListeningModule;
+        mainModule.addListener('number', (value) => { mainReceived.push(value) });
         """
       )
     }
@@ -279,6 +296,18 @@ struct ModuleTests {
     }
 
     @Test
+    func `unregistering the module removes its listeners in the main runtime and an attached runtime`() throws {
+      try addListenerInMainRuntime()
+      let attachedRuntime = try addListenerInAttachedRuntime()
+
+      appContext.moduleRegistry.unregister(moduleName: "ListeningModule")
+      try waitForScheduledWork(in: try runtime)
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try runtime.eval("mainModule.listenerCount('number')").asInt() == 0)
+      #expect(try attachedRuntime.eval("attachedModule.listenerCount('number')").asInt() == 0)
+    }
+
+    @Test
     func `a listener in an attached runtime doesn't start the events of the module`() throws {
       _ = try addListenerInAttachedRuntime()
       #expect(module?.startedEvents.isEmpty == true)
@@ -297,6 +326,11 @@ private final class TestModule: Module {
     Events("test event", "ping", "number")
   }
 }
+
+/// A macro module that doesn't inherit `Module`, so it conforms to `AnyModule` through the extension that the
+/// `@ExpoModule` macro adds.
+@ExpoModule
+private final class RootListeningModule {}
 
 /// A module that records the events that got their first listener.
 private final class ListeningModule: Module {

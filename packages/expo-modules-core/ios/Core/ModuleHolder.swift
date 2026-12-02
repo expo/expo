@@ -190,15 +190,19 @@ public final class ModuleHolder {
     javaScriptObject = nil
   }
 
-  /// Stops sending the events of the module to the native state of this holder's module object. The registry calls it
-  /// when it drops this holder. While the event dispatcher of the module keeps that native state, the native state
-  /// keeps the module object, so the module object is released on the thread of its runtime.
+  /// Stops sending the events of the module to this holder's module objects, and releases the values that their native
+  /// state keeps in each runtime on the thread of that runtime. The registry calls it when it drops this holder,
+  /// because the app context releases the module objects of registered holders only, and the module object of an
+  /// attached runtime can keep the native state alive after the main runtime is gone.
   func endEventTarget() {
-    guard let nativeState = (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId) else {
+    _ = (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId)
+    guard let scheduler = try? appContext?.runtime.scheduler else {
       return
     }
-    nativeState.scheduler.schedule { _ in
-      nativeState.releaseModuleObject()
+    // The registry no longer has this holder, and the task uses it only on the JavaScript thread.
+    nonisolated(unsafe) let holder = self
+    scheduler.schedule { _ in
+      holder.releaseJavaScriptObject()
     }
   }
 
@@ -422,11 +426,6 @@ internal final class ModuleEventEmitterNativeState: EventEmitterNativeState, @un
   /// Keeps the module object of the main runtime. Call it on the thread of the main runtime.
   internal func setModuleObject(_ object: consuming JavaScriptObject) {
     moduleObject = consume object
-  }
-
-  /// Releases the module object of the main runtime. Call it on the thread of that runtime.
-  internal func releaseModuleObject() {
-    moduleObject = nil
   }
 
   /// Removes the listeners and the module object of the main runtime. Call it on the thread of the main runtime before
