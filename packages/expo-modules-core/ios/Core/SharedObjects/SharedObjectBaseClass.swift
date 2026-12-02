@@ -17,8 +17,7 @@ extension SharedObject {
     in runtime: JavaScriptRuntime,
     releaser: @escaping @Sendable (SharedObjectId) -> Void
   ) throws -> JavaScriptFunction {
-    let sharedObjectClass = try runtime.createClass(name: "SharedObject", inheriting: eventEmitterClass) { this, _ in
-      return this
+    let sharedObjectClass = try runtime.createClass(name: "SharedObject", inheriting: eventEmitterClass) { _, _, _, _ in
     }
     let prototype = try sharedObjectClass.asObject().getPropertyAsObject("prototype")
 

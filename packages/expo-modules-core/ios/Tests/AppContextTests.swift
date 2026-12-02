@@ -53,6 +53,22 @@ struct AppContextTests {
     #expect(weakAppContext != nil)
   }
 
+  // A `weak` reference to the runtime gives it a side table, and then every retain and release of the runtime takes
+  // the slow path. Host functions get the runtime as an argument, and other code that must not keep the runtime alive
+  // holds `runtime.handle`. This test fails when preparing the runtime references it weakly.
+  @Test
+  func `preparing the runtime does not give it a side table`() throws {
+    // `hasSideTable` must see the side table that a `weak` reference creates, or the checks below would pass
+    // for any object.
+    let probe = SideTableProbe()
+    #expect(!hasSideTable(probe))
+    weak var weakProbe = probe
+    #expect(hasSideTable(probe))
+    _ = weakProbe
+    #expect(try !hasSideTable(runtime))
+    #expect(try !hasSideTable(runtime.handle))
+  }
+
   // MARK: - moduleProviderClassNames
 
   @Test
@@ -525,4 +541,14 @@ private final class ObjectIdentifiers: @unchecked Sendable {
     let identifier = object.map(ObjectIdentifier.init)
     lock.withLock { _ = identifiers.insert(identifier) }
   }
+}
+
+private final class SideTableProbe {}
+
+/// Whether the object has a side table, which a `weak` reference to it creates and which stays for the rest of its
+/// life. Reads an ABI detail of 64-bit platforms: the top two bits of the reference count word, `UseSlowRC` and
+/// `SideTableMark`, are both set. `JavaScriptRuntimeTests.swift` in `expo-modules-jsi` has the same function.
+private func hasSideTable(_ object: AnyObject) -> Bool {
+  let referenceCountBits = Unmanaged.passUnretained(object).toOpaque().load(fromByteOffset: 8, as: UInt64.self)
+  return referenceCountBits >> 62 == 0b11
 }

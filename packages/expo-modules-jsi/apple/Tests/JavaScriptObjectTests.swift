@@ -542,8 +542,8 @@ struct JavaScriptObjectTests {
     @JavaScriptActor
     func `set property with sync function closure`() throws {
       let object = JavaScriptObject(runtime)
-      object.setProperty("double") { this, arguments in
-        return JavaScriptValue(self.runtime, arguments[0].getInt() * 2)
+      object.setProperty("double") { _, arguments, result, runtime in
+        result.emplace(JavaScriptValue(runtime, arguments[0].getInt() * 2))
       }
       let fn = try object.getPropertyAsFunction("double")
       #expect(try fn.call(arguments: 21).getInt() == 42)
@@ -1019,8 +1019,8 @@ struct JavaScriptObjectTests {
   func `defineProperty with a symbol and a descriptor object defines an accessor`() throws {
     let object = runtime.createObject()
     let descriptor = runtime.createObject()
-    descriptor.setProperty("get") { this, arguments in
-      return JavaScriptValue(self.runtime, "Cache")
+    descriptor.setProperty("get") { _, _, result, runtime in
+      result.emplace(JavaScriptValue(runtime, "Cache"))
     }
     object.defineProperty(try JavaScriptSymbol.wellKnown(runtime, .toStringTag), descriptor: descriptor)
     runtime.global().setProperty("obj", object)

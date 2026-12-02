@@ -504,9 +504,9 @@ struct JavaScriptPromiseTests {
       // A thenable whose `then` records where the engine called it from, then fulfills right away
       // so the `await()` below completes and the recorded answer can be read.
       let thenable = runtime.createObject()
-      let then = runtime.createFunction("then") { _, arguments in
+      let then = runtime.createFunction("then") { _, arguments, result, runtime in
         installedOnJavaScriptThread.value = runtime.isOnJavaScriptThread()
-        return try arguments[0].getFunction().call(arguments: 42)
+        result.emplace(try arguments[0].getFunction().call(arguments: 42))
       }
       thenable.setProperty("then", value: then.asValue())
       return UncheckedSendable(value: try JavaScriptPromise(runtime, thenable))
@@ -818,11 +818,11 @@ struct JavaScriptPromiseTests {
       )
       let rawPromise = try runtime.global().getPropertyAsObject("rawPromise")
       let originalThen = try rawPromise.getPropertyAsFunction("then").ref()
-      let wrappedThen = runtime.createFunction("then") { this, arguments in
+      let wrappedThen = runtime.createFunction("then") { this, arguments, result, runtime in
         thenCallCount.increment()
         defer { thenInstalled.signal() }
         let fn = originalThen.withUnwrappedValue { $0.asValue().getFunction() }!
-        return try fn.call(this: this.getObject(), arguments: arguments)
+        result.emplace(try fn.call(this: this.getObject(in: runtime), arguments: arguments))
       }
       rawPromise.setProperty("then", value: wrappedThen.asValue())
       let promise = try JavaScriptPromise(runtime, rawPromise)
@@ -897,9 +897,8 @@ struct JavaScriptPromiseTests {
     let promise = try await testRuntime.scheduler.runIsolated {
       let runtime = testRuntime.runtime!
       let thenable = runtime.createObject()
-      let then = runtime.createFunction("then") { _, _ in
+      let then = runtime.createFunction("then") { _, _, _, _ in
         thenInstalled.signal()
-        return .undefined()
       }
       thenable.setProperty("then", value: then.asValue())
       return UncheckedSendable(value: try JavaScriptPromise(runtime, thenable))

@@ -28,16 +28,15 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `create function`() {
-    let fn = runtime.createFunction("function name") { this, arguments in
-      return .undefined()
+    let fn = runtime.createFunction("function name") { _, _, _, _ in
     }
     #expect(fn.asValue().isFunction() == true)
   }
 
   @Test
   func `host function returns a fresh string`() throws {
-    let fn = runtime.createFunction("greet") { [runtime] _, _ in
-      return JavaScriptValue(runtime, "hello")
+    let fn = runtime.createFunction("greet") { _, _, result, runtime in
+      result.emplace(JavaScriptValue(runtime, "hello"))
     }
     runtime.global().setProperty("greet", value: fn)
     #expect(try runtime.eval("greet() + ' ' + greet()").getString() == "hello hello")
@@ -48,8 +47,8 @@ struct JavaScriptRuntimeTests {
     // The same instance is returned on every call, so the host call must copy the engine handle
     // instead of moving it out: the captured value has to stay valid for the next call.
     let shared = JavaScriptValue(runtime, "shared")
-    let fn = runtime.createFunction("shared") { _, _ in
-      return shared.copy()
+    let fn = runtime.createFunction("shared") { _, _, result, _ in
+      result.emplace(shared.copy())
     }
     runtime.global().setProperty("shared", value: fn)
     #expect(try runtime.eval("shared() + ' ' + shared()").getString() == "shared shared")
@@ -60,8 +59,8 @@ struct JavaScriptRuntimeTests {
   func `host function returns an object it keeps`() throws {
     let kept = runtime.createObject()
     kept.setProperty("answer", value: 42)
-    let fn = runtime.createFunction("kept") { _, _ in
-      return kept.asValue()
+    let fn = runtime.createFunction("kept") { _, _, result, _ in
+      result.emplace(kept.asValue())
     }
     runtime.global().setProperty("kept", value: fn)
     #expect(try runtime.eval("kept().answer + kept().answer").getInt() == 84)
@@ -99,8 +98,8 @@ struct JavaScriptRuntimeTests {
     let testRuntime = await TestRuntimeScheduler().makeRuntime()
     let runtime = testRuntime.runtime
     try await testRuntime.scheduler.runIsolated {
-      let isOnJavaScriptThread = runtime.createFunction("isOnJavaScriptThread") { _, _ in
-        return JavaScriptValue(runtime, runtime.isOnJavaScriptThread())
+      let isOnJavaScriptThread = runtime.createFunction("isOnJavaScriptThread") { _, _, result, runtime in
+        result.emplace(JavaScriptValue(runtime, runtime.isOnJavaScriptThread()))
       }
       runtime.global().setProperty("isOnJavaScriptThread", value: isOnJavaScriptThread.asValue())
     }
@@ -509,8 +508,8 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `sync host function does not mutate caller-owned this value`() throws {
-    let fn = runtime.createFunction("readThis") { this, _ in
-      return this.copy()
+    let fn = runtime.createFunction("readThis") { this, _, result, runtime in
+      result.emplace(this.copied(in: runtime))
     }
 
     let thisValue = JavaScriptValue(runtime, "receiver")
@@ -901,7 +900,7 @@ struct JavaScriptRuntimeTests {
       var description: String { "something went wrong" }
     }
 
-    let fn = runtime.createFunction("failing") { this, arguments in
+    let fn = runtime.createFunction("failing") { _, _, _, _ in
       throw TestError()
     }
 
@@ -922,7 +921,7 @@ struct JavaScriptRuntimeTests {
       var description: String { "custom error message" }
     }
 
-    let fn = runtime.createFunction("throwIt") { this, arguments in
+    let fn = runtime.createFunction("throwIt") { _, _, _, _ in
       throw TestError()
     }
 
@@ -943,8 +942,8 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `non-throwing host function does not trigger error`() throws {
-    let fn = runtime.createFunction("ok") { this, arguments in
-      return JavaScriptValue(self.runtime, 42)
+    let fn = runtime.createFunction("ok") { _, _, result, runtime in
+      result.emplace(JavaScriptValue(runtime, 42))
     }
 
     runtime.global().setProperty("ok", value: fn.asValue())
@@ -956,10 +955,14 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `host function results of primitive kinds reach JavaScript unchanged`() throws {
-    runtime.global().setProperty("yes", value: runtime.createFunction("yes") { _, _ in .true() }.asValue())
-    runtime.global().setProperty("no", value: runtime.createFunction("no") { _, _ in .false() }.asValue())
-    runtime.global().setProperty("nothing", value: runtime.createFunction("nothing") { _, _ in .null() }.asValue())
-    runtime.global().setProperty("half", value: runtime.createFunction("half") { _, _ in .number(0.5) }.asValue())
+    let yes = runtime.createFunction("yes") { _, _, result, _ in result.emplace(.true()) }
+    let no = runtime.createFunction("no") { _, _, result, _ in result.emplace(.false()) }
+    let nothing = runtime.createFunction("nothing") { _, _, result, _ in result.emplace(.null()) }
+    let half = runtime.createFunction("half") { _, _, result, _ in result.emplace(.number(0.5)) }
+    runtime.global().setProperty("yes", value: yes.asValue())
+    runtime.global().setProperty("no", value: no.asValue())
+    runtime.global().setProperty("nothing", value: nothing.asValue())
+    runtime.global().setProperty("half", value: half.asValue())
     let result = try runtime.eval("[yes() === true, no() === false, nothing() === null, half() === 0.5]").getArray()
     #expect(result[0].getBool() == true)
     #expect(result[1].getBool() == true)
@@ -1270,11 +1273,10 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `create class and construct instance`() throws {
-    let klass = try runtime.createClass(name: "Point") { this, arguments in
-      let obj = this.getObject()
+    let klass = try runtime.createClass(name: "Point") { this, arguments, _, runtime in
+      let obj = this.getObject(in: runtime)
       obj.setProperty("x", value: arguments[0])
       obj.setProperty("y", value: arguments[1])
-      return this
     }
 
     let instance = try klass.callAsConstructor(10, 20)
@@ -1283,15 +1285,30 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test
+  func `new returns the object that the class constructor writes into the result slot`() throws {
+    let klass = try runtime.createClass(name: "Replaced") { _, _, result, runtime in
+      let replacement = runtime.createObject()
+      replacement.setProperty("isReplacement", value: true)
+      result.emplace(replacement)
+    }
+    runtime.global().setProperty("Replaced", value: klass.asValue())
+
+    let result = try runtime.eval(
+      "const instance = new Replaced(); [instance.isReplacement, instance instanceof Replaced]"
+    ).getArray()
+
+    #expect(result[0].getBool() == true)
+    #expect(result[1].getBool() == false)
+  }
+
+  @Test
   func `create class with inheritance`() throws {
-    let baseClass = try runtime.createClass(name: "Base") { this, arguments in
-      this.getObject().setProperty("base", value: true)
-      return this
+    let baseClass = try runtime.createClass(name: "Base") { this, _, _, runtime in
+      this.getObject(in: runtime).setProperty("base", value: true)
     }
 
-    let childClass = try runtime.createClass(name: "Child", inheriting: baseClass) { this, arguments in
-      this.getObject().setProperty("child", value: true)
-      return this
+    let childClass = try runtime.createClass(name: "Child", inheriting: baseClass) { this, _, _, runtime in
+      this.getObject(in: runtime).setProperty("child", value: true)
     }
 
     let instance = try childClass.callAsConstructor()
@@ -1300,9 +1317,8 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `create class is callable from JavaScript`() throws {
-    let klass = try runtime.createClass(name: "Greeter") { this, arguments in
-      this.getObject().setProperty("name", value: arguments[0])
-      return this
+    let klass = try runtime.createClass(name: "Greeter") { this, arguments, _, runtime in
+      this.getObject(in: runtime).setProperty("name", value: arguments[0])
     }
 
     runtime.global().setProperty("Greeter", value: klass.asValue())
@@ -1313,8 +1329,7 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `created class has correct name`() throws {
-    let klass = try runtime.createClass(name: "MyClass") { this, arguments in
-      return this
+    let klass = try runtime.createClass(name: "MyClass") { _, _, _, _ in
     }
 
     #expect(klass.asObject().getProperty("name").getString() == "MyClass")
@@ -1322,13 +1337,11 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `classes from the shared factory are independent`() throws {
-    let first = try runtime.createClass(name: "First") { this, _ in
-      this.getObject().setProperty("kind", value: "first")
-      return this
+    let first = try runtime.createClass(name: "First") { this, _, _, runtime in
+      this.getObject(in: runtime).setProperty("kind", value: "first")
     }
-    let second = try runtime.createClass(name: "Second") { this, _ in
-      this.getObject().setProperty("kind", value: "second")
-      return this
+    let second = try runtime.createClass(name: "Second") { this, _, _, runtime in
+      this.getObject(in: runtime).setProperty("kind", value: "second")
     }
     runtime.global().setProperty("First", value: first.asValue())
     runtime.global().setProperty("Second", value: second.asValue())
@@ -1347,27 +1360,27 @@ struct JavaScriptRuntimeTests {
   @Test
   func `create class throws on invalid name with special characters`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "bad); evil(") { this, _ in this }
+      _ = try runtime.createClass(name: "bad); evil(") { _, _, _, _ in }
     }
   }
 
   @Test
   func `create class throws on empty name`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "") { this, _ in this }
+      _ = try runtime.createClass(name: "") { _, _, _, _ in }
     }
   }
 
   @Test
   func `create class throws on name starting with digit`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "1Foo") { this, _ in this }
+      _ = try runtime.createClass(name: "1Foo") { _, _, _, _ in }
     }
   }
 
   @Test
   func `create class accepts valid identifier with dollar and underscore`() throws {
-    let klass = try runtime.createClass(name: "$_Foo123") { this, _ in this }
+    let klass = try runtime.createClass(name: "$_Foo123") { _, _, _, _ in }
     #expect(klass.asObject().getProperty("name").getString() == "$_Foo123")
   }
 
@@ -1561,9 +1574,8 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `drainMicrotasks called from a microtask leaves the rest of the queue for later`() throws {
-    let drain = runtime.createFunction("drain") { [runtime] _, _ in
+    let drain = runtime.createFunction("drain") { _, _, _, runtime in
       try runtime.drainMicrotasks()
-      return .undefined()
     }
     runtime.global().setProperty("drain", value: drain)
     try runtime.eval(
@@ -1630,6 +1642,50 @@ struct JavaScriptRuntimeTests {
     let survives = weakObject.lock()?.getProperty("survives").getBool()
     #expect(survives == true)
   }
+
+  // MARK: - Side table
+
+  // A `weak` reference to the runtime or its handle gives that object a side table, and then every retain and release
+  // of the object takes the slow path. Host functions get the runtime as an argument, and other code that must not
+  // keep the runtime alive holds `runtime.handle`. This test uses the APIs that keep the runtime or its handle, on a
+  // runtime with a host scheduler, so it fails when one of them references either object weakly.
+  @Test
+  func `using the runtime gives it and its handle no side table`() async throws {
+    let testRuntime = await TestRuntimeScheduler().makeRuntime()
+    try await testRuntime.run { runtime in
+      let add = runtime.createFunction("add") { _, arguments, result, _ in
+        result.emplace(number: arguments[0].getDouble() + arguments[1].getDouble())
+      }
+      runtime.global().setProperty("add", value: add)
+      let point = try runtime.createClass(name: "Point") { _, _, _, _ in
+      }
+      runtime.global().setProperty("Point", value: point)
+      let hostObject = runtime.createHostObject(get: { _ in .undefined() })
+      runtime.global().setProperty("hostObject", value: hostObject.asValue())
+      try runtime.eval("add(1, 2); new Point(); hostObject.value")
+
+      // Scoped, so the promise schedules its release before `execute` below, which then waits until the
+      // release ran on the scheduler's thread.
+      do {
+        let promise = try JavaScriptPromise(runtime)
+        promise.resolve(1.0)
+        // `await()` resumes off the JavaScript thread, so the result is released from another thread.
+        _ = try await promise.await()
+      }
+      try await runtime.execute {
+        _ = runtime.createObject()
+      }
+    }
+    // `hasSideTable` must see the side table that a `weak` reference creates, or the checks below would pass
+    // for any object.
+    let probe = SideTableProbe()
+    #expect(!hasSideTable(probe))
+    weak var weakProbe = probe
+    #expect(hasSideTable(probe))
+    _ = weakProbe
+    #expect(!hasSideTable(testRuntime.runtime))
+    #expect(!hasSideTable(testRuntime.runtime.handle))
+  }
 }
 
 /// Returns the CPU time the calling thread spent in `body`, in seconds.
@@ -1687,4 +1743,14 @@ private func isRuntimeLostError(_ body: () throws -> Int) -> Bool {
   } catch {
     return error is JavaScriptCallback.RuntimeLostError
   }
+}
+
+private final class SideTableProbe {}
+
+/// Whether the object has a side table, which a `weak` reference to it creates and which stays for the rest of its
+/// life. Reads an ABI detail of 64-bit platforms: the top two bits of the reference count word, `UseSlowRC` and
+/// `SideTableMark`, are both set. `AppContextTests.swift` in `expo-modules-core` has the same function.
+private func hasSideTable(_ object: AnyObject) -> Bool {
+  let referenceCountBits = Unmanaged.passUnretained(object).toOpaque().load(fromByteOffset: 8, as: UInt64.self)
+  return referenceCountBits >> 62 == 0b11
 }

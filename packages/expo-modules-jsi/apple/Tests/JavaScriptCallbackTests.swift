@@ -282,9 +282,9 @@ struct JavaScriptCallbackThreadingTests {
   private func makeRecordingCallback(_ testRuntime: TestRuntime, flag: ThreadFlag) async throws -> JavaScriptCallback {
     return try await testRuntime.scheduler.runIsolated {
       let runtime = testRuntime.runtime
-      let function = runtime.createFunction("record") { _, _ in
+      let function = runtime.createFunction("record") { _, _, result, runtime in
         flag.value = runtime.isOnJavaScriptThread()
-        return JavaScriptValue(runtime, 42)
+        result.emplace(JavaScriptValue(runtime, 42))
       }
       return try function.asValue().withUnownedValue(in: runtime) { unownedValue in
         try JavaScriptCallback.decode(unownedValue, in: runtime)
@@ -445,9 +445,8 @@ struct JavaScriptCallbackThreadingTests {
       runtimes.owningRuntime = owningRuntime
       runtimes.runtime = runtime
       runtimes.weakRuntime = runtime
-      runtime.global().setProperty("onSubscribe") { _, _ in
+      runtime.global().setProperty("onSubscribe") { _, _, _, _ in
         subscriptionsContinuation.yield()
-        return .undefined()
       }
       // The promise never settles, so the call stays suspended for good. Its `then` reports when
       // `invokeAsync` subscribes to it, the last step the call runs on the JavaScript thread.

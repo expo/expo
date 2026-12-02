@@ -141,8 +141,8 @@ struct EventEmitterTests {
     var receivedEventName: String?
     let eventName = "testEvent"
     let eventNameValue = JavaScriptValue(try runtime, eventName)
-    let listenerA = try runtime.createFunction("listenerA") { _, _ in .undefined() }
-    let listenerB = try runtime.createFunction("listenerB") { _, _ in .undefined() }
+    let listenerA = try runtime.createFunction("listenerA") { _, _, _, _ in }
+    let listenerB = try runtime.createFunction("listenerB") { _, _, _, _ in }
     let observer = try setupEventObserver(runtime: runtime, functionName: "startObserving") { arguments in
       receivedEventName = try arguments[0].asString()
       calls = calls + 1
@@ -161,7 +161,7 @@ struct EventEmitterTests {
     var receivedEventName: String?
     let eventName = "testEvent"
     let eventNameValue = JavaScriptValue(try runtime, eventName)
-    let listener = try runtime.createFunction("listener") { _, _ in .undefined() }
+    let listener = try runtime.createFunction("listener") { _, _, _, _ in }
     let observer = try setupEventObserver(runtime: runtime, functionName: "stopObserving") { arguments in
       receivedEventName = try arguments[0].asString()
       calls = calls + 1
@@ -181,7 +181,7 @@ struct EventEmitterTests {
     var receivedEventName: String?
     let eventName = "testEvent"
     let eventNameValue = JavaScriptValue(try runtime, eventName)
-    let listener = try runtime.createFunction("listener") { _, _ in .undefined() }
+    let listener = try runtime.createFunction("listener") { _, _, _, _ in }
     let observer = try setupEventObserver(runtime: runtime, functionName: "stopObserving") { arguments in
       receivedEventName = try arguments[0].asString()
       calls = calls + 1
@@ -460,9 +460,8 @@ private func setupEventObserver(
   callback: @escaping (_ arguments: consuming JavaScriptValuesBuffer) throws -> Void
 ) throws -> EventObserver {
   let emitter = try runtime.eval("new expo.EventEmitter()").asObject()
-  let observingFunction = runtime.createFunction(functionName) { [callback] this, arguments in
+  let observingFunction = runtime.createFunction(functionName) { [callback] _, arguments, _, _ in
     try callback(arguments)
-    return .undefined()
   }
 
   emitter.setProperty(functionName, value: observingFunction)

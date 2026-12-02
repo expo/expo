@@ -440,8 +440,8 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         throw JavaScriptCallback.RuntimeLostError()
       }
       let deferredPromise = DeferredPromise()
-      let onFulfilled = runtime.createFunction { [weak longLivedState, weak deferredPromise] this, arguments in
-        guard let deferredPromise else { return .undefined() }
+      let onFulfilled = runtime.createFunction { [weak longLivedState, weak deferredPromise] _, arguments, _, _ in
+        guard let deferredPromise else { return }
         // Both refs are made here, on the JavaScript thread: the copy for later `await()` calls clones
         // the value, and the refs let `DeferredPromise` carry it off the JavaScript thread.
         let value: JavaScriptValue = arguments.count > 0 ? arguments[0] : .undefined()
@@ -449,16 +449,14 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         let settled = DeferredPromise.SettledValue(handOut: value.ref(), kept: kept)
         longLivedState?.settledValue = settled
         deferredPromise.resolve(settled)
-        return .undefined()
       }
-      let onRejected = runtime.createFunction { [weak deferredPromise] this, arguments in
-        guard let deferredPromise else { return .undefined() }
+      let onRejected = runtime.createFunction { [weak deferredPromise] _, arguments, _, runtime in
+        guard let deferredPromise else { return }
         // Wrap the rejection value into a `JavaScriptError` here, on the JavaScript thread,
         // since building the error touches the runtime.
         let reason: JavaScriptValue = arguments.count > 0 ? arguments[0] : .undefined()
         let error = JavaScriptError(runtime, value: reason)
         deferredPromise.reject(error)
-        return .undefined()
       }
       // Parameter packs take copyable elements only, so the callbacks travel as refs.
       let onFulfilledRef = onFulfilled.ref()
