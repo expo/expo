@@ -17,8 +17,7 @@
         {
           "type": "swift",
           "name": "ExpoCamera",
-          "path": "ios",
-          "exclude": ["barcode-scanning/**"],
+          "path": "ios/ExpoCamera",
           "dependencies": [
             "ReactNativeDependencies",
             "React",
@@ -52,7 +51,7 @@
         {
           "type": "swift",
           "name": "ExpoCameraBarcodeScanning",
-          "path": "ios/barcode-scanning",
+          "path": "ios/ExpoCameraBarcodeScanning",
           "dependencies": ["ExpoCamera", "ZXingObjC"]
         }
       ]

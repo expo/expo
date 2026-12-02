@@ -23,13 +23,7 @@ let package = Package(
       dependencies: [
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders")
       ],
-      path: "ios",
-      exclude: [
-        "ExpoCamera.podspec",
-        "ExpoCameraBarcodeScanning.podspec",
-        "barcode-scanning",
-        "Tests",
-      ]
+      path: "ios/ExpoCamera"
     ),
     .target(
       name: "ExpoCameraBarcodeScanning",
@@ -37,7 +31,7 @@ let package = Package(
         "ExpoCamera",
         .product(name: "ZXingObjC", package: "zxingify-objc"),
       ],
-      path: "ios/barcode-scanning"
+      path: "ios/ExpoCameraBarcodeScanning"
     ),
   ],
   swiftLanguageModes: [.v5]

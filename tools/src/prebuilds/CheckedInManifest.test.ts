@@ -3101,7 +3101,7 @@ it('expo-sensors resolves its real direct manifest against its real sources', as
 
 it('expo-camera resolves each of its two products to only its own target', async () => {
   for (const productName of ['ExpoCamera', 'ExpoCameraBarcodeScanning']) {
-    const { targets } = await resolveRealPackage('expo-camera', productName);
+    const { packagePath, targets } = await resolveRealPackage('expo-camera', productName);
     assert.deepEqual(
       targets.map((target) => target.name),
       [productName]
@@ -3111,12 +3111,15 @@ it('expo-camera resolves each of its two products to only its own target', async
       assert.ok(targets[0].dependencies.includes('ZXingObjC'));
     } else {
       const [target] = targets;
+      const siblingDirectories = ['ExpoCameraBarcodeScanning', 'ExpoCameraTests'].map(
+        (directory) => path.join(fs.realpathSync.native(packagePath), 'ios', directory) + path.sep
+      );
       assert.deepEqual(
-        listCheckedInTargetInputs(target)
-          .map((file) => path.relative(target.sourceRoot, file))
-          .filter((file) => file.startsWith(`barcode-scanning${path.sep}`)),
+        listCheckedInTargetInputs(target).filter((file) =>
+          siblingDirectories.some((directory) => file.startsWith(directory))
+        ),
         [],
-        'ExpoCamera must leave the barcode-scanning sources to ExpoCameraBarcodeScanning'
+        'ExpoCamera must leave the barcode-scanning and test sources out of its target'
       );
     }
   }
