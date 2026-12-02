@@ -37,6 +37,7 @@ import expo.modules.observe.shared.logevents.FeedbackScale
 import expo.modules.observe.shared.logevents.MAX_EVENT_NAME_LENGTH
 import expo.modules.observe.shared.logevents.RESERVED_EVENT_NAME_PREFIX
 import expo.modules.observe.shared.logevents.Severity
+import expo.modules.observe.shared.logevents.longTaskLogRecord
 import expo.modules.observe.shared.logevents.sanitizeLogEventAttributes
 import expo.modules.observe.shared.logevents.validateDisplayName
 import expo.modules.observe.shared.logevents.validateEventBody
@@ -468,6 +469,16 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           scope.launch {
             mainSession.addLogs(listOf(report.toLogRecord(mainSession.sessionId)))
           }
+        }
+      }
+
+      Function("reportLongTask") { durationMs: Double ->
+        if (!ObserveConsent.isGranted) {
+          return@Function
+        }
+        val record = longTaskLogRecord(mainSession.sessionId, durationMs)
+        scope.launch {
+          mainSession.addLogs(listOf(record))
         }
       }
 

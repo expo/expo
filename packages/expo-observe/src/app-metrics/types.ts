@@ -720,6 +720,14 @@ export interface ExpoAppMetricsModuleType {
   }): void;
 
   /**
+   * Records a long task on the JavaScript thread as a `js.long_task` log event at `warn` severity.
+   * The duration is recorded as the `expo.long_task.duration_ms` attribute.
+   *
+   * @private This API is unstable and may change without notice.
+   */
+  reportLongTask(durationMs: number): void;
+
+  /**
    * Records user feedback as an `expo.feedback` log event. `expo-observe` validates the feedback
    * before it calls this function.
    *

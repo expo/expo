@@ -180,6 +180,14 @@ public final class AppMetricsModule: Module, UpdatesStateChangeListener {
       }
     }
 
+    Function("reportLongTask") { (durationMs: Double) in
+      guard isConsentGranted() else { return }
+      let record = longTaskLogRecord(durationMs: durationMs)
+      AppMetricsActor.isolated {
+        AppMetrics.mainSession.receiveLog(record)
+      }
+    }
+
     Function("reportFeedback") { (report: JsFeedbackReport) in
       guard isConsentGranted() else { return }
       let record = report.toFeedbackReport().toLogRecord()
