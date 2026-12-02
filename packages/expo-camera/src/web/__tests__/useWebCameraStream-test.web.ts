@@ -93,6 +93,49 @@ describe(useWebCameraStream, () => {
     expect(onMountError).toHaveBeenCalledTimes(1);
     expect(onCameraReady).not.toHaveBeenCalled();
   });
+
+  it('requests 1920x1080 ideal constraints by default and respects pictureSize', async () => {
+    const video = createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA);
+    await renderCameraStream(video);
+
+    expect(Utils.getPreferredStreamDevice).toHaveBeenCalledWith(
+      'front',
+      { ideal: 1920 },
+      { ideal: 1080 }
+    );
+
+    jest.clearAllMocks();
+    const applyConstraints = jest.fn().mockResolvedValue(undefined);
+    jest.mocked(Utils.getPreferredStreamDevice).mockResolvedValue({
+      id: 'stream-2',
+      getTracks: () => [{ getSettings: () => ({ deviceId: 'stream-2', facingMode: 'user' }) }],
+      getVideoTracks: () => [{ applyConstraints }],
+    } as unknown as MediaStream);
+
+    const ref = { current: video };
+    const { rerender } = await renderHook(
+      ({ pictureSize }: { pictureSize?: string }) =>
+        useWebCameraStream(ref, 'back', { pictureSize }, {}),
+      { initialProps: { pictureSize: '3840x2160' } }
+    );
+
+    await waitFor(() => {
+      expect(Utils.getPreferredStreamDevice).toHaveBeenCalledWith(
+        'back',
+        { ideal: 3840 },
+        { ideal: 2160 }
+      );
+    });
+
+    await act(async () => {
+      rerender({ pictureSize: '1280x720' });
+    });
+
+    expect(applyConstraints).toHaveBeenCalledWith({
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+    });
+  });
 });
 
 describe(Utils.isVideoReadyForCapture, () => {

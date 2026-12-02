@@ -10,6 +10,11 @@ import type {
 import * as Utils from './WebCameraUtils';
 import { FacingModeToCameraType } from './WebConstants';
 
+const DEFAULT_PICTURE_SIZE = {
+  width: { ideal: 1920 },
+  height: { ideal: 1080 },
+};
+
 const VALID_SETTINGS_KEYS = [
   'autoFocus',
   'flashMode',
@@ -54,6 +59,13 @@ export function useWebCameraStream(
 } {
   const isStartingCamera = React.useRef<boolean | null>(false);
   const activeStreams = React.useRef<MediaStream[]>([]);
+  const preferredSize = React.useMemo(
+    () => Utils.parsePictureSize(settings.pictureSize) ?? DEFAULT_PICTURE_SIZE,
+    [settings.pictureSize]
+  );
+  const preferredSizeRef = React.useRef(preferredSize);
+  preferredSizeRef.current = preferredSize;
+  const appliedPictureSize = React.useRef<string | undefined>(settings.pictureSize);
   const capabilities = React.useRef<WebCameraSettings>({
     autoFocus: 'continuous',
     flashMode: 'off',
@@ -78,7 +90,8 @@ export function useWebCameraStream(
 
   const getStreamDeviceAsync = React.useCallback(async (): Promise<MediaStream | null> => {
     try {
-      return await Utils.getPreferredStreamDevice(preferredType);
+      const { width, height } = preferredSizeRef.current;
+      return await Utils.getPreferredStreamDevice(preferredType, width, height);
     } catch (nativeEvent: any) {
       if (__DEV__) {
         console.warn(`Error requesting UserMedia for type "${preferredType}":`, nativeEvent);
@@ -157,6 +170,20 @@ export function useWebCameraStream(
     settings.whiteBalance,
     settings.zoom,
   ]);
+
+  React.useEffect(() => {
+    if (settings.pictureSize === appliedPictureSize.current) {
+      return;
+    }
+    appliedPictureSize.current = settings.pictureSize;
+    const track = stream?.getVideoTracks?.()[0];
+    if (!track || typeof track.applyConstraints !== 'function') {
+      return;
+    }
+    track.applyConstraints(preferredSize).catch((error) => {
+      if (__DEV__) console.warn('Failed to apply pictureSize constraints', error);
+    });
+  }, [settings.pictureSize, preferredSize, stream]);
 
   const onCameraReadyRef = React.useRef(onCameraReady);
   onCameraReadyRef.current = onCameraReady;
