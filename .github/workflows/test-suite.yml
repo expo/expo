@@ -509,6 +509,11 @@ jobs:
           - name: ♻️ Restore caches
             uses: ./.github/actions/expo-caches
             id: expo-caches
+          - name: 📥 Pre-install emulator system image
+            run: |
+              SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+              { yes || true; } | "$SDKMANAGER" --licenses > /dev/null
+              "$SDKMANAGER" --install "emulator" "platforms;android-${{ matrix.api-level }}" "system-images;android-${{ matrix.api-level }};google_apis;x86_64" --channel=0 > /dev/null
       - name: 📦 Install node modules
         run: pnpm install --frozen-lockfile
         env:
