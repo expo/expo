@@ -145,10 +145,14 @@ function getCommittedChangedFiles(repoRoot: string, scmBase: string): string[] {
     cwd: repoRoot,
     encoding: 'utf8',
   }).trim();
-  const stdout = execFileSync('git', ['diff', '-z', '--name-only', `${mergeBase}...HEAD`], {
-    cwd: repoRoot,
-    encoding: 'utf8',
-  });
+  const stdout = execFileSync(
+    'git',
+    ['diff', '-z', '--no-renames', '--name-only', `${mergeBase}...HEAD`],
+    {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    }
+  );
   return stdout.split('\0').filter(Boolean);
 }
 

@@ -18,8 +18,9 @@ export type AffectedPackagesOptions = {
    */
   includeUncommitted?: boolean;
   /**
-   * Repo-relative paths ignored when they appear only in the working tree. Committed
-   * changes to these paths are still checked against `infraPathPatterns`.
+   * Repo-relative paths ignored by `getChangedFilesAsync` (and therefore `infraPathPatterns`)
+   * when they appear only in the working tree; this does not filter `turbo ls --affected`.
+   * Committed changes to these paths are still checked against `infraPathPatterns`.
    */
   ignoredUncommittedPaths?: Iterable<string>;
 };
@@ -103,7 +104,13 @@ export async function getChangedFilesAsync({
     await spawnAsync('git', ['merge-base', scmBase, 'HEAD'], { cwd })
   ).stdout.trim();
   const committed = splitNulRecords(
-    (await spawnAsync('git', ['diff', '-z', '--name-only', `${mergeBase}...HEAD`], { cwd })).stdout
+    (
+      await spawnAsync(
+        'git',
+        ['diff', '-z', '--no-renames', '--name-only', `${mergeBase}...HEAD`],
+        { cwd }
+      )
+    ).stdout
   );
   if (!includeUncommitted) {
     return { mergeBase, changedFiles: committed };

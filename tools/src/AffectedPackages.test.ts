@@ -16,6 +16,7 @@ async function createTempGitRepo(): Promise<string> {
   git(dir, 'init', '-b', 'main');
   git(dir, 'config', 'user.email', 'test@expo.dev');
   git(dir, 'config', 'user.name', 'Test');
+  git(dir, 'config', 'commit.gpgsign', 'false');
   await fs.mkdir(path.join(dir, 'apps/bare-expo/ios'), { recursive: true });
   await fs.mkdir(path.join(dir, 'packages/expo-ui/ios'), { recursive: true });
   await fs.writeFile(path.join(dir, 'apps/bare-expo/ios/Podfile.lock'), 'initial\n');

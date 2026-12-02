@@ -10,20 +10,38 @@ import { checkAffectedIosUnitTests } from './IosUnitTestsAffected';
 describe('checkAffectedIosUnitTests', () => {
   const repoRoot = Directories.getExpoRepositoryRootDir();
 
-  it('returns shouldRun=false for packages with no iOS test_spec and no tested dependents', () => {
-    const hapticsResult = checkAffectedIosUnitTests({
-      repoRoot,
-      changedFiles: ['packages/expo-haptics/ios/HapticsModule.swift'],
-    });
-    assert.equal(hapticsResult.shouldRun, false);
-    assert.equal(hapticsResult.reason, 'no-ios-tests');
+  it('returns shouldRun=false for packages with no iOS test_spec and no tested dependents', async () => {
+    const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'expotools-ios-no-tests-'));
+    try {
+      await fs.mkdir(path.join(tmp, 'packages/pkg-untested/ios'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmp, 'packages/pkg-untested/package.json'),
+        JSON.stringify({ name: 'pkg-untested' })
+      );
+      await fs.writeFile(
+        path.join(tmp, 'packages/pkg-untested/ios/PkgUntested.podspec'),
+        `Pod::Spec.new do |s|\n  s.name = 'PkgUntested'\nend\n`
+      );
 
-    const blurResult = checkAffectedIosUnitTests({
-      repoRoot,
-      changedFiles: ['packages/expo-blur/ios/BlurView.swift'],
-    });
-    assert.equal(blurResult.shouldRun, false);
-    assert.equal(blurResult.reason, 'no-ios-tests');
+      await fs.mkdir(path.join(tmp, 'packages/pkg-other-tested/ios'), { recursive: true });
+      await fs.writeFile(
+        path.join(tmp, 'packages/pkg-other-tested/package.json'),
+        JSON.stringify({ name: 'pkg-other-tested' })
+      );
+      await fs.writeFile(
+        path.join(tmp, 'packages/pkg-other-tested/ios/PkgOtherTested.podspec'),
+        `Pod::Spec.new do |s|\n  s.test_spec 'Tests' do |t|\n  end\nend\n`
+      );
+
+      const result = checkAffectedIosUnitTests({
+        repoRoot: tmp,
+        changedFiles: ['packages/pkg-untested/ios/View.swift'],
+      });
+      assert.equal(result.shouldRun, false);
+      assert.equal(result.reason, 'no-ios-tests');
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true });
+    }
   });
 
   it('returns shouldRun=true for packages with iOS test_specs and their dependents', () => {
