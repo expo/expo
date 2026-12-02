@@ -33,30 +33,21 @@ let package = Package(
     .target(
       name: "ExpoModulesCore",
       dependencies: ["ExpoModulesCore_ios_objc", "ExpoModulesCore_common_cpp"],
-      path: "ios",
-      exclude: [
-        "Benchmarks",
-        "ExpoModulesCoreObjC",
-        "Tests",
-        "Worklets",
-        "WorkletsAdapter",
-        "WorkletsTests",
-      ]
+      path: "ios/ExpoModulesCore"
     ),
     .target(
       name: "ExpoModulesWorklets_ios_objc",
-      path: "ios/Worklets/ExpoModulesWorkletsObjC",
+      path: "ios/ExpoModulesWorkletsObjC",
       publicHeadersPath: "include"
     ),
     .target(
       name: "ExpoModulesWorklets",
       dependencies: ["ExpoModulesWorklets_ios_objc"],
-      path: "ios/Worklets",
-      exclude: ["ExpoModulesWorkletsObjC"]
+      path: "ios/ExpoModulesWorklets"
     ),
     .target(
       name: "ExpoModulesWorkletsAdapter",
-      path: "ios/WorkletsAdapter",
+      path: "ios/ExpoModulesWorkletsAdapter",
       publicHeadersPath: "include"
     ),
   ],

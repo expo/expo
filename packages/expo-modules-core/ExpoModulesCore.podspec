@@ -119,24 +119,24 @@ Pod::Spec.new do |s|
   s.header_dir     = 'ExpoModulesCore'
   # The other files in `common/cpp` are for Android only. iOS implements them in Swift.
   s.source_files = 'ios/**/*.{h,m,mm,swift,cpp}', 'common/cpp/fabric/**/*.cpp', 'common/cpp/include/**/*.h'
-  s.exclude_files = ['ios/Tests', 'ios/Benchmarks', 'ios/Worklets', 'ios/WorkletsTests', 'ios/WorkletsAdapter']
+  s.exclude_files = ['ios/ExpoModulesCoreTests', 'ios/ExpoModulesCoreBenchmarks', 'ios/ExpoModulesWorklets', 'ios/ExpoModulesWorkletsObjC', 'ios/ExpoModulesWorkletsTests', 'ios/ExpoModulesWorkletsAdapter']
   s.compiler_flags = compiler_flags
   s.private_header_files = ['ios/**/*+Private.h', 'ios/**/Swift.h']
 
   s.test_spec 'Tests' do |test_spec|
     test_spec.dependency 'ExpoModulesTestCore'
 
-    test_spec.source_files = 'ios/Tests/**/*.{h,m,mm,swift}'
+    test_spec.source_files = 'ios/ExpoModulesCoreTests/**/*.{h,m,mm,swift}'
 
     # The Obj-C++ tests include React renderer headers, which need the library's folly
     # config. It reaches them through the library's `compiler_flags`, which test specs
     # inherit and CocoaPods applies per-file to C-family sources.
     #
     # SWIFT_OBJC_BRIDGING_HEADER: a test target has no module for its own Obj-C sources,
-    # so the Swift tests see the Obj-C test doubles (`ios/Tests/Mocks`) through the
+    # so the Swift tests see the Obj-C test doubles (`ios/ExpoModulesCoreTests/Mocks`) through the
     # bridging header.
     test_spec.pod_target_xcconfig = {
-      'SWIFT_OBJC_BRIDGING_HEADER' => '$(PODS_TARGET_SRCROOT)/ios/Tests/Tests-Bridging-Header.h'
+      'SWIFT_OBJC_BRIDGING_HEADER' => '$(PODS_TARGET_SRCROOT)/ios/ExpoModulesCoreTests/Tests-Bridging-Header.h'
     }
   end
 
@@ -144,9 +144,9 @@ Pod::Spec.new do |s|
   s.test_spec 'Benchmarks' do |test_spec|
     test_spec.dependency 'ExpoModulesTestCore'
     # The descriptor benchmarks run `NewComponentDescriptor` through the test double that the tests use.
-    test_spec.source_files = 'ios/Benchmarks/**/*.{h,swift}', 'ios/Tests/Mocks/EXTestNewComponentDescriptor.{h,mm}'
+    test_spec.source_files = 'ios/ExpoModulesCoreBenchmarks/**/*.{h,swift}', 'ios/ExpoModulesCoreTests/Mocks/EXTestNewComponentDescriptor.{h,mm}'
     test_spec.pod_target_xcconfig = {
-      'SWIFT_OBJC_BRIDGING_HEADER' => '$(PODS_TARGET_SRCROOT)/ios/Benchmarks/Benchmarks-Bridging-Header.h'
+      'SWIFT_OBJC_BRIDGING_HEADER' => '$(PODS_TARGET_SRCROOT)/ios/ExpoModulesCoreBenchmarks/Benchmarks-Bridging-Header.h'
     }
   end
 end

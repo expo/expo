@@ -4,4 +4,4 @@
 // module for its own Obj-C sources, so they cross over through this bridging header (see
 // `SWIFT_OBJC_BRIDGING_HEADER` in the podspec's `Benchmarks` test spec).
 
-#import "../Tests/Mocks/EXTestNewComponentDescriptor.h"
+#import "../ExpoModulesCoreTests/Mocks/EXTestNewComponentDescriptor.h"
