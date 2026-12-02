@@ -568,7 +568,11 @@ function resolveSpmDependencyFrameworks(consumers) {
   }
   return [...owners.keys()].sort().map((depName) => {
     const owner = owners.get(depName);
-    return resolveSpmDependencyFramework(depName, owner, owner.spmDependencyVariants?.[depName]);
+    const { spmDependencyVariants = {} } = owner;
+    const variant = Object.hasOwn(spmDependencyVariants, depName)
+      ? spmDependencyVariants[depName]
+      : undefined;
+    return resolveSpmDependencyFramework(depName, owner, variant);
   });
 }
 
