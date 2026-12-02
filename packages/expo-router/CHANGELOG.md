@@ -1,5 +1,16 @@
 # Changelog
 
+## 58.0.34
+
+### Patch Changes
+
+- Use the active navigation theme background color in `ExperimentalStackView` instead of hardcoded `'white'`. ([#54455](https://github.com/expo/expo/pull/54455) by [@samuelbadru](https://github.com/samuelbadru))
+- Fix `Stack.Toolbar` and other composition header items disappearing briefly when switching back to a tab or screen hidden with `activityEnabled`. ([#53856](https://github.com/expo/expo/pull/53856) by [@huntie](https://github.com/huntie))
+- Keep imperative navigation working after an Android Activity relaunch when the old root finishes loading its initial link late. ([#54636](https://github.com/expo/expo/pull/54636) by [@Ubax](https://github.com/Ubax))
+- Updated dependencies. ([#54715](https://github.com/expo/expo/pull/54715), [#54753](https://github.com/expo/expo/pull/54753))
+  - expo-server@58.1.1
+  - @expo/metro-runtime@58.0.18
+
 ## 58.0.33
 
 ### Patch Changes

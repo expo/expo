@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.12
+
+### Patch Changes
+
+- [iOS] Fix `ContactsSortOrder.UserDefault` throwing `ArgumentCastException` in `Contact.getAll` and `Contact.getAllDetails`. The Swift enum raw value was `useDefault` instead of `userDefault`. ([#54679](https://github.com/expo/expo/pull/54679) by [@dileepapeiris](https://github.com/dileepapeiris))
+
 ## 58.0.11
 
 ### Patch Changes

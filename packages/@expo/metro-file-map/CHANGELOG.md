@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.8
+
+### Patch Changes
+
+- Crawl dotfiles such as `.env` that have a listed extension, and match multi-part extensions such as `d.ts` in Watchman crawls. ([#54460](https://github.com/expo/expo/pull/54460) by [@robhogan](https://github.com/robhogan))
+
 ## 58.0.7
 
 ### Patch Changes

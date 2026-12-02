@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.18
+
+### Patch Changes
+
+- [Internal] Add a `resolveModuleExports` option to the React Server Components renderer to filter the module exports that `__webpack_require__` returns. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+
 ## 58.0.17
 
 ### Patch Changes

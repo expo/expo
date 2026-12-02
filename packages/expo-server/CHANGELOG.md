@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.1.1
+
+### Patch Changes
+
+- Fix ESM entry points and adapters so Node.js can import them and load CommonJS API routes. ([#54715](https://github.com/expo/expo/pull/54715) by [@kitten](https://github.com/kitten))
+
 ## 58.1.0
 
 ### Minor Changes

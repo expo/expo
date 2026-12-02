@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.28
+
+### Patch Changes
+
+- Register the exports of `"use server"` files as React does: register only exports that are functions, after the module body runs, and support re-exported, destructured, class, enum, namespace, and default expression exports. Namespace and type exports are no longer Server Function references, and client references support export names that are not identifiers. ([#54693](https://github.com/expo/expo/pull/54693) by [@kitten](https://github.com/kitten))
+
 ## 58.0.27
 
 No changes in this release.

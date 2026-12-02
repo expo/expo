@@ -1,5 +1,26 @@
 # Changelog
 
+## 58.0.25
+
+### Patch Changes
+
+- [Internal] Record `reactServerExportNames` serializer metadata and pass this on to `resolveClientEntry` for RSC rendering. ([#54754](https://github.com/expo/expo/pull/54754) by [@kitten](https://github.com/kitten))
+- Upgrade Metro to 0.88.1 (`@expo/metro@~58.1.0`). Expo's default Metro config sets `transformer.unstable_shareTransformResults: false`, since Metro's new shared transform results don't work with Expo's CSS and tree shaking yet. It also sets `resolver.unstable_resolveExportsFromPackageRoot` and `resolver.unstable_applyBrowserSpecAfterExports` to `false`, which opts out of Metro 0.88's breaking changes to package resolution. Custom resolvers still get `context.redirectModulePath` and `context.doesFileExist`, `resolver.emptyModulePath` stays a file path, and a config that uses `expo/metro-config` still works under `react-native start` with React Native's Metro 0.87. ([#54404](https://github.com/expo/expo/pull/54404) by [@robhogan](https://github.com/robhogan))
+- Fix original source locations for dependency errors and deep React Native import warnings while reducing unnecessary source analysis in Noxcturnal. ([#54637](https://github.com/expo/expo/pull/54637) by [@kitten](https://github.com/kitten))
+- Support `inlineRequires` for ESM imports in Noxcturnal while preserving import timing, interop, and live bindings. ([#54643](https://github.com/expo/expo/pull/54643) by [@kitten](https://github.com/kitten))
+- Fix CommonJS `inlineRequires` in Noxcturnal, including same-declaration aliases and Metro 0.88.1 object destructuring. ([#54642](https://github.com/expo/expo/pull/54642) by [@kitten](https://github.com/kitten))
+- Fix quoted module names, imported calls, helper name collisions, unwrapped dependencies, and server dynamic dependency handling in Noxcturnal. ([#54640](https://github.com/expo/expo/pull/54640) by [@kitten](https://github.com/kitten))
+- Use consistent native module options and compiler-injected require calls in Noxcturnal while preserving Babel for custom configurations, custom transformers, React Native codegen, and worklets. ([#54644](https://github.com/expo/expo/pull/54644) by [@kitten](https://github.com/kitten))
+- Update Noxcturnal to version 0.2.0. ([#54633](https://github.com/expo/expo/pull/54633) by [@kitten](https://github.com/kitten))
+- Update Noxcturnal to 0.2.1 to reduce repeated parsing and retained analysis data. ([#54687](https://github.com/expo/expo/pull/54687) by [@kitten](https://github.com/kitten))
+- Update Noxcturnal to 0.2.2 to fix parsing of dotfile module names. ([#54710](https://github.com/expo/expo/pull/54710) by [@kitten](https://github.com/kitten))
+- Record the export names of `"use server"` files under the `reactServerExportNames` metadata key in Noxcturnal, as `babel-preset-expo` does. ([#54693](https://github.com/expo/expo/pull/54693) by [@kitten](https://github.com/kitten))
+- [Internal] Use semantic import binding facts for native Platform transforms instead of replaying import visitors. ([#54650](https://github.com/expo/expo/pull/54650) by [@kitten](https://github.com/kitten))
+- Compile `"use server"` and `"use client"` files natively in Noxcturnal, with the same results as Babel: register only exports that are functions, after the module body runs, and support re-exported, destructured, class, enum, namespace, and default expression exports. Files with both directives, and restricted `server-only` and `client-only` imports, now fail with the same errors as Babel. ([#54694](https://github.com/expo/expo/pull/54694) by [@kitten](https://github.com/kitten))
+- Scope React Server Function middleware in the dev-server to React Server `"use server"` target functions or files. Other RSC requests are now rejected. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+- Fix quoted export names when rewriting React Native exports for web. ([#54651](https://github.com/expo/expo/pull/54651) by [@kitten](https://github.com/kitten))
+- Fix serialized widget JSX runtime references when generated helper names collide with authored bindings. ([#54654](https://github.com/expo/expo/pull/54654) by [@kitten](https://github.com/kitten))
+
 ## 58.0.24
 
 ### Patch Changes
