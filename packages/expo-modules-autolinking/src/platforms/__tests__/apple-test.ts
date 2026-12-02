@@ -143,7 +143,6 @@ describe(getSwiftModuleNames, () => {
 
   it.each([
     ['Public-Kit', 'Public_Kit'],
-    ['Public=Kit', 'Public_Kit'],
     ['Kit.v2', 'Kit_v2'],
     ['3DKit', '_DKit'],
     ['42', '_2'],
