@@ -354,8 +354,18 @@ async function generatePackageListFileContentAsync(
     .concat(...modulesToImport.map((module) => module.swiftModuleNames))
     .filter(Boolean);
 
+  // The `packages` property references the debug-only package exports by type, in Debug only.
   const debugOnlySwiftModules = ([] as string[])
-    .concat(...debugOnlyModules.map((module) => module.swiftModuleNames))
+    .concat(
+      ...debugOnlyModules
+        .filter(
+          (module) =>
+            module.expoModules?.length ||
+            module.expoSharedObjects?.length ||
+            module.expoViews?.length
+        )
+        .map((module) => module.swiftModuleNames)
+    )
     .filter(Boolean);
 
   let modulesClassNames = ([] as ModuleIosConfig[])
@@ -369,9 +379,6 @@ async function generatePackageListFileContentAsync(
     addToPackage(packages, LOCAL_PACKAGE_NAME, { modules: inlineModules.expoModules });
   }
 
-  const debugOnlyModulesClassNames = ([] as ModuleIosConfig[])
-    .concat(...debugOnlyModules.map((module) => module.modules))
-    .filter(Boolean);
   const debugOnlyPackages = groupByPackage(debugOnlyModules);
   const supportsPackages = await coreSupportsPackagesAsync(params.corePath);
 
@@ -379,16 +386,15 @@ async function generatePackageListFileContentAsync(
     ...modulesToImport.map((module) => module.appDelegateSubscribers)
   );
 
-  const debugOnlyAppDelegateSubscribers = ([] as string[]).concat(
-    ...debugOnlyModules.map((module) => module.appDelegateSubscribers)
-  );
-
   const reactDelegateHandlerModules = modulesToImport.filter(
     (module) => !!module.reactDelegateHandlers.length
   );
 
-  const debugOnlyReactDelegateHandlerModules = debugOnlyModules.filter(
-    (module) => !!module.reactDelegateHandlers.length
+  const hasDebugOnlyLookups = debugOnlyModules.some(
+    (module) =>
+      module.modules.length ||
+      module.appDelegateSubscribers.length ||
+      module.reactDelegateHandlers.length
   );
 
   return `/**
@@ -404,21 +410,21 @@ ${generateDebugOnlyImportList(debugOnlySwiftModules)}
 @objc(${className})
 internal class ${className}: ModulesProvider {
 ${supportsPackages ? generatePackagesProperty(packages, debugOnlyPackages) : ''}  public override func getModuleClasses() -> [ExpoModuleTupleType] {
-${generateModuleClasses(modulesClassNames, debugOnlyModulesClassNames)}
+${generateModuleClasses(modulesClassNames, debugOnlyModules)}
   }
 
   public override func getAppDelegateSubscribers() -> [ExpoAppDelegateSubscriber.Type] {
-${generateClasses(appDelegateSubscribers, debugOnlyAppDelegateSubscribers)}
+${generateClasses(appDelegateSubscribers, debugOnlyModules)}
   }
 
   public override func getReactDelegateHandlers() -> [ExpoReactDelegateHandlerTupleType] {
-${generateReactDelegateHandlers(reactDelegateHandlerModules, debugOnlyReactDelegateHandlerModules)}
+${generateReactDelegateHandlers(reactDelegateHandlerModules, debugOnlyModules)}
   }
 
   public override func getAppCodeSignEntitlements() -> AppCodeSignEntitlements {
     return AppCodeSignEntitlements.from(json: #"${JSON.stringify(entitlements)}"#)
   }
-}
+${hasDebugOnlyLookups ? `\n${lookUpDebugOnlyClassFunction}` : ''}}
 `;
 }
 
@@ -439,20 +445,77 @@ function generateDebugOnlyImportList(swiftModules: string[]): string {
   );
 }
 
+/**
+ * Formats a Swift expression that finds a debug-only class by its runtime name, as an optional of the given type.
+ * The provider can't reference the class: in Release, a debug-only package built with SwiftPM is an empty
+ * framework with the same Swift module, and a reference to its class fails to link. An unqualified class is looked
+ * up in each Swift module of the package.
+ */
+function formatClassLookup(className: string, swiftModuleNames: string[], type: string): string {
+  const [swiftModuleName, name] = splitQualifiedClassName(className);
+  const candidateModuleNames = swiftModuleName ? [swiftModuleName] : swiftModuleNames;
+  const runtimeNames = candidateModuleNames.length
+    ? candidateModuleNames.map((moduleName) => `${moduleName}.${name}`)
+    : [name];
+  const names = runtimeNames.map((runtimeName) => `"${runtimeName}"`).join(', ');
+  return `lookUpDebugOnlyClass([${names}], as: ${type}.self)`;
+}
+
+/**
+ * The class is bound as `AnyClass` before the cast to `T`: a direct `NSClassFromString(name) as? T` with
+ * `T` = `ExpoAppDelegateSubscriber.Type` crashes swift-frontend 6.4.2 with -O ("Instruction does not dominate all uses").
+ */
+const lookUpDebugOnlyClassFunction = `${indent}private func lookUpDebugOnlyClass<T>(_ names: [String], as type: T.Type) -> T? {
+${indent.repeat(2)}for name in names {
+${indent.repeat(3)}if let foundClass: AnyClass = NSClassFromString(name), let found = foundClass as? T {
+${indent.repeat(4)}return found
+${indent.repeat(3)}}
+${indent.repeat(2)}}
+${indent.repeat(2)}return nil
+${indent}}
+`;
+
+interface DebugOnlyEntry {
+  lookup: string;
+  /** The array element, made of the class that the lookup `found`. */
+  entry: string;
+}
+
+function formatReturnOfEntries(
+  variableName: string,
+  arrayType: string,
+  commonEntries: string,
+  debugOnlyEntries: DebugOnlyEntry[]
+): string {
+  if (!debugOnlyEntries.length) {
+    return `${indent.repeat(2)}return ${commonEntries}`;
+  }
+  const appends = debugOnlyEntries.map(
+    ({ lookup, entry }) =>
+      `${indent.repeat(2)}if let found = ${lookup} {\n${indent.repeat(3)}${variableName}.append(${entry})\n${indent.repeat(2)}}`
+  );
+  return [
+    `${indent.repeat(2)}var ${variableName}: ${arrayType} = ${commonEntries}`,
+    ...appends,
+    `${indent.repeat(2)}return ${variableName}`,
+  ].join('\n');
+}
+
 function generateModuleClasses(
   modules: ModuleIosConfig[],
-  debugOnlyModules: ModuleIosConfig[]
+  debugOnlyModules: ModuleDescriptorIos[]
 ): string {
-  const commonClassNames = formatArrayOfModuleTuples(modules);
-  if (debugOnlyModules.length > 0) {
-    return wrapInDebugConfigurationCheck(
-      2,
-      `return ${formatArrayOfModuleTuples(modules.concat(debugOnlyModules))}`,
-      `return ${commonClassNames}`
-    );
-  } else {
-    return `${indent.repeat(2)}return ${commonClassNames}`;
-  }
+  return formatReturnOfEntries(
+    'moduleClasses',
+    '[ExpoModuleTupleType]',
+    formatArrayOfModuleTuples(modules),
+    debugOnlyModules.flatMap(({ modules, swiftModuleNames }) =>
+      modules.map((module) => ({
+        lookup: formatClassLookup(module.class, swiftModuleNames, 'AnyModule.Type'),
+        entry: `(module: found, name: ${module.name ? `"${module.name}"` : 'nil'})`,
+      }))
+    )
+  );
 }
 
 /**
@@ -574,17 +637,18 @@ function formatPackages(packages: Map<string, PackageExports>): string {
   return `[${entries.join(',')}\n${indent.repeat(2)}]`;
 }
 
-function generateClasses(classNames: string[], debugOnlyClassName: string[]): string {
-  const commonClassNames = formatArrayOfClassNames(classNames);
-  if (debugOnlyClassName.length > 0) {
-    return wrapInDebugConfigurationCheck(
-      2,
-      `return ${formatArrayOfClassNames(classNames.concat(debugOnlyClassName))}`,
-      `return ${commonClassNames}`
-    );
-  } else {
-    return `${indent.repeat(2)}return ${commonClassNames}`;
-  }
+function generateClasses(classNames: string[], debugOnlyModules: ModuleDescriptorIos[]): string {
+  return formatReturnOfEntries(
+    'subscribers',
+    '[ExpoAppDelegateSubscriber.Type]',
+    formatArrayOfClassNames(classNames),
+    debugOnlyModules.flatMap(({ appDelegateSubscribers, swiftModuleNames }) =>
+      appDelegateSubscribers.map((className) => ({
+        lookup: formatClassLookup(className, swiftModuleNames, 'ExpoAppDelegateSubscriber.Type'),
+        entry: 'found',
+      }))
+    )
+  );
 }
 
 /**
@@ -606,16 +670,17 @@ function generateReactDelegateHandlers(
   module: ModuleDescriptorIos[],
   debugOnlyModules: ModuleDescriptorIos[]
 ): string {
-  const commonModules = formatArrayOfReactDelegateHandler(module);
-  if (debugOnlyModules.length > 0) {
-    return wrapInDebugConfigurationCheck(
-      2,
-      `return ${formatArrayOfReactDelegateHandler(module.concat(debugOnlyModules))}`,
-      `return ${commonModules}`
-    );
-  } else {
-    return `${indent.repeat(2)}return ${commonModules}`;
-  }
+  return formatReturnOfEntries(
+    'handlers',
+    '[ExpoReactDelegateHandlerTupleType]',
+    formatArrayOfReactDelegateHandler(module),
+    debugOnlyModules.flatMap(({ packageName, reactDelegateHandlers, swiftModuleNames }) =>
+      reactDelegateHandlers.map((className) => ({
+        lookup: formatClassLookup(className, swiftModuleNames, 'ExpoReactDelegateHandler.Type'),
+        entry: `(packageName: "${packageName}", handler: found)`,
+      }))
+    )
+  );
 }
 
 /**
