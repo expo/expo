@@ -52,3 +52,16 @@ describe('TextInput secureTextEntry', () => {
     });
   });
 });
+
+describe('TextInput visible-password', () => {
+  it('tells the keyboard the field is a password and keeps the text visible', async () => {
+    await render(<TextInput keyboardType="visible-password" autoCorrect />);
+
+    const props = findNativeViewProps('BasicTextFieldView');
+    expect(props?.keyboardOptions).toMatchObject({
+      keyboardType: 'password',
+      autoCorrectEnabled: false,
+    });
+    expect(props?.visualTransformation).toBeUndefined();
+  });
+});

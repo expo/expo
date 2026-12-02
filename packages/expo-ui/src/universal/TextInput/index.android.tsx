@@ -58,7 +58,6 @@ function mapKeyboardType(value: KeyboardTypeOptions): TextFieldKeyboardType {
     case 'name-phone-pad':
     case 'twitter':
     case 'web-search':
-    case 'visible-password':
       return 'text';
     default:
       return 'text';
@@ -147,12 +146,13 @@ export function TextInput({
 
   // `visualTransformation` only masks the text. The keyboard reads the keyboard type,
   // so a secure field also needs a password type.
-  const resolvedKeyboardType = secureTextEntry
+  const passwordField = secureTextEntry || keyboardType === 'visible-password';
+  const resolvedKeyboardType = passwordField
     ? mapSecureKeyboardType(keyboardType)
     : keyboardType
       ? mapKeyboardType(keyboardType)
       : undefined;
-  const resolvedAutoCorrect = secureTextEntry ? false : autoCorrect;
+  const resolvedAutoCorrect = passwordField ? false : autoCorrect;
 
   const keyboardOptions =
     resolvedKeyboardType || autoCapitalize || resolvedAutoCorrect !== undefined || returnKeyType
