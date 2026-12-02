@@ -1,6 +1,7 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
 import ExpoModulesJSI
+import Foundation
 import Testing
 
 @Suite
@@ -31,6 +32,15 @@ struct JavaScriptArrayTests {
     #expect(try array.getValue(at: 2).getBool() == true)
     #expect(try array.getValue(at: 3).isNull() == true)
     #expect(try array.getValue(at: 4).isObject() == true)
+  }
+
+  @Test
+  func `create array from items encodes them with their JavaScriptEncodable conformances`() throws {
+    let array = try JavaScriptArray(runtime, items: Date(timeIntervalSince1970: 0), Int64(1) << 60)
+    let describe = try runtime.eval("(items) => (items[0] instanceof Date) + ' ' + typeof items[1]").getFunction()
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(array.takeValue(), at: 0)
+    #expect(try describe.call(arguments: arguments).getString() == "true bigint")
   }
 
   // MARK: - Length Property Tests

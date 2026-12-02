@@ -277,6 +277,7 @@ public struct JavaScriptValuesBuffer: JavaScriptType, ~Copyable {
   ///
   /// Parameter packs accept copyable types only. To fill a buffer with a `JavaScriptValue` or another
   /// non-copyable value, allocate it with ``allocate(in:capacity:)`` and move the values in with ``emplace(_:at:)``.
+  @inlinable
   @JavaScriptActor
   public static func allocate<each T: JavaScriptEncodable>(
     in runtime: JavaScriptRuntime,

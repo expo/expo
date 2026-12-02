@@ -226,7 +226,8 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
     expo.setValueAtIndex(runtime.pointee, pointee, index, encoded.pointee)
   }
 
-  /// Sets the element at the specified index to `value`, without a clone into an owned value.
+  /// Sets the element at the specified index to `value`. Unlike the generic overload, it borrows `value`, so the
+  /// caller keeps it, and it is not isolated to `JavaScriptActor`.
   ///
   /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds
   public func set(value: borrowing JavaScriptValue, at index: Int) throws {

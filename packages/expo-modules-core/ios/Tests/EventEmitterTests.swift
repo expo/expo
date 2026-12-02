@@ -140,7 +140,6 @@ struct EventEmitterTests {
     var calls: Int = 0
     var receivedEventName: String?
     let eventName = "testEvent"
-    let eventNameValue = JavaScriptValue(try runtime, eventName)
     let listenerA = try runtime.createFunction("listenerA") { _, _, _, _ in }
     let listenerB = try runtime.createFunction("listenerB") { _, _, _, _ in }
     let observer = try setupEventObserver(runtime: runtime, functionName: "startObserving") { arguments in

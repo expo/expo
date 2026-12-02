@@ -16,6 +16,13 @@ struct JavaScriptValuesBufferTests {
   }
 
   @Test
+  func `allocate with values throws for an unsafe integer`() {
+    #expect(throws: UnsafeIntegerException.self) {
+      _ = try JavaScriptValuesBuffer.allocate(in: runtime, with: "first", Int.max)
+    }
+  }
+
+  @Test
   func `copying accepts runtime-free values`() throws {
     let buffer = JavaScriptValuesBuffer.copying(
       in: runtime,

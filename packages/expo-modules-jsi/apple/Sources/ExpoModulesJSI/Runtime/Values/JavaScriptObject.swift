@@ -749,6 +749,10 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   // MARK: - Calling owned functions
 
   /// Compact form of `object.getPropertyAsFunction(functionName).call(this: object, arguments: ...)`.
+  ///
+  /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
+  /// get the function with ``getPropertyAsFunction(_:)`` and call it with a ``JavaScriptValuesBuffer``.
+  @inlinable
   @discardableResult
   @JavaScriptActor
   public func callFunction<each T: JavaScriptEncodable>(_ functionName: String, arguments: repeat each T) throws
@@ -758,6 +762,10 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   }
 
   /// Compact form of `object.getPropertyAsFunction(functionName).call(this: object, arguments: ...)`.
+  ///
+  /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
+  /// get the function with ``getPropertyAsFunction(_:)`` and call it with a ``JavaScriptValuesBuffer``.
+  @inlinable
   @discardableResult
   @JavaScriptActor
   public func callFunction<each T: JavaScriptEncodable>(

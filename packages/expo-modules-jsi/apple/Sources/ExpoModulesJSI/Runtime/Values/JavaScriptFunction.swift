@@ -111,30 +111,22 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
   ///
   /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
   /// call ``call(this:arguments:)`` with a ``JavaScriptValuesBuffer``.
+  @inlinable
   @discardableResult
   @JavaScriptActor
   public func call<each T: JavaScriptEncodable>(this: borrowing JavaScriptObject, arguments: repeat each T) throws
     -> JavaScriptValue
   {
-    guard let runtime else {
-      FatalError.runtimeLost()
-    }
     var count = 0
     for _ in repeat each arguments {
       count += 1
     }
-    return try JavaScriptValuesBuffer.withEmplacedValues(
-      count: count,
-      in: runtime,
-      emplacing: { buffer, runtime in
-        var index = 0
-        for argument in repeat each arguments {
-          try buffer.emplace(argument, at: index, in: runtime)
-          index += 1
-        }
+    return try call(this: this, argumentCount: count) { buffer, runtime in
+      var index = 0
+      for argument in repeat each arguments {
+        try buffer.emplace(argument, at: index, in: runtime)
+        index += 1
       }
-    ) { arguments in
-      return try call(this: this, arguments: arguments)
     }
   }
 
@@ -177,6 +169,25 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
       emplacing: emplacing
     ) { arguments in
       return try call(arguments: arguments)
+    }
+  }
+
+  /// Calls the function like ``call(argumentCount:emplacing:)``, with the given `this` object.
+  @usableFromInline
+  internal func call(
+    this: borrowing JavaScriptObject,
+    argumentCount: Int,
+    emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void
+  ) throws -> JavaScriptValue {
+    guard let runtime else {
+      FatalError.runtimeLost()
+    }
+    return try JavaScriptValuesBuffer.withEmplacedValues(
+      count: argumentCount,
+      in: runtime,
+      emplacing: emplacing
+    ) { arguments in
+      return try call(this: this, arguments: arguments)
     }
   }
 
@@ -287,25 +298,36 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
   ///
   /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
   /// call ``callAsConstructor(_:)`` with a ``JavaScriptValuesBuffer``.
+  @inlinable
   @JavaScriptActor
   public func callAsConstructor<each T: JavaScriptEncodable>(_ arguments: repeat each T) throws -> JavaScriptValue {
-    guard let runtime else {
-      FatalError.runtimeLost()
-    }
     var count = 0
     for _ in repeat each arguments {
       count += 1
     }
-    return try JavaScriptValuesBuffer.withEmplacedValues(
-      count: count,
-      in: runtime,
-      emplacing: { buffer, runtime in
-        var index = 0
-        for argument in repeat each arguments {
-          try buffer.emplace(argument, at: index, in: runtime)
-          index += 1
-        }
+    return try callAsConstructor(argumentCount: count) { buffer, runtime in
+      var index = 0
+      for argument in repeat each arguments {
+        try buffer.emplace(argument, at: index, in: runtime)
+        index += 1
       }
+    }
+  }
+
+  /// Calls the function as a constructor with `argumentCount` arguments, which the `emplacing` closure
+  /// moves into the buffer as in ``call(argumentCount:emplacing:)``.
+  @usableFromInline
+  internal func callAsConstructor(
+    argumentCount: Int,
+    emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void
+  ) throws -> JavaScriptValue {
+    guard let runtime else {
+      FatalError.runtimeLost()
+    }
+    return try JavaScriptValuesBuffer.withEmplacedValues(
+      count: argumentCount,
+      in: runtime,
+      emplacing: emplacing
     ) { arguments in
       return try callAsConstructor(arguments)
     }

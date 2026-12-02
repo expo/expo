@@ -103,6 +103,18 @@ struct JavaScriptFunctionTests {
   }
 
   @Test
+  func `call function throws for an unsafe integer argument and does not call the function`() throws {
+    let runtime = JavaScriptRuntime()
+    try runtime.eval("globalThis.called = false")
+    let fn = try runtime.eval("(function(a, b) { globalThis.called = true; })").getFunction()
+
+    #expect(throws: UnsafeIntegerException.self) {
+      try fn.call(arguments: "first", Int.max)
+    }
+    #expect(try runtime.eval("called").getBool() == false)
+  }
+
+  @Test
   func `call function that returns object`() throws {
     let runtime = JavaScriptRuntime()
     try runtime.eval("globalThis.makeObj = function(x) { return { value: x }; };")
