@@ -134,38 +134,51 @@ internal class SessionManager(
       // from an earlier process with the same pid.
       val targetId = sessionId ?: sessionDao.getSessionIdForProcess(processId, crashTimestamp) ?: createSessionId()
       if (sessionDao.getById(targetId) == null) {
-        sessionDao.insert(
-          Session(
-            id = targetId,
-            startTimestamp = crashTimestamp,
-            endTimestamp = crashTimestamp,
-            isActive = false,
-            environment = AppMetricsPreferences.getEnvironment(context),
-            appName = metadata?.appName,
-            appIdentifier = metadata?.appIdentifier,
-            deviceOs = metadata?.deviceOs,
-            deviceOsVersion = metadata?.deviceOsVersion,
-            deviceModel = metadata?.deviceModel,
-            deviceName = metadata?.deviceName,
-            clientVersion = metadata?.clientVersion,
-            languageTag = metadata?.languageTag,
-            processId = processId
-          )
-        )
+        createNewSessionForCrashReport(sessionDao, targetId, processId, crashTimestamp, metadata)
       }
-      val reports = database.crashReportDao()
+      val reportsDao = database.crashReportDao()
       val reportSessionId = when {
-        reports.getBySessionId(targetId) == null -> targetId
+        // The session has no report yet, so the report goes to it.
+        reportsDao.getBySessionId(targetId) == null -> targetId
+        // Matched by pid only. The existing report can be from the same death, so store an orphan instead of overwriting it.
         sessionId == null -> null
+        // The file names a session that already has a report, so this file was processed before.
         else -> return@withTransaction
       }
-      reports.upsert(
+      reportsDao.upsert(
         CrashReportEntity(sessionId = reportSessionId, payload = payload, createdAt = TimeUtils.getCurrentTimestampInISOFormat())
       )
       if (reportSessionId != null) {
         database.logDao().insertAll(logsWithSession(listOf(log(reportSessionId)), reportSessionId))
       }
     }
+  }
+
+  private suspend fun createNewSessionForCrashReport(
+    sessionDao: SessionDao,
+    sessionId: String,
+    processId: Int,
+    crashTimestamp: String,
+    metadata: AppMetadata?
+  ) {
+    sessionDao.insert(
+      Session(
+        id = sessionId,
+        startTimestamp = crashTimestamp,
+        endTimestamp = crashTimestamp,
+        isActive = false,
+        environment = AppMetricsPreferences.getEnvironment(context),
+        appName = metadata?.appName,
+        appIdentifier = metadata?.appIdentifier,
+        deviceOs = metadata?.deviceOs,
+        deviceOsVersion = metadata?.deviceOsVersion,
+        deviceModel = metadata?.deviceModel,
+        deviceName = metadata?.deviceName,
+        clientVersion = metadata?.clientVersion,
+        languageTag = metadata?.languageTag,
+        processId = processId
+      )
+    )
   }
 
   suspend fun getCrashReport(sessionId: String): String? =
