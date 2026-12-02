@@ -22,6 +22,7 @@ To manage sessions without EAS CLI, use the [Expo Simulators REST API](/eas/simu
 | Command                                            | Purpose                                                                         |
 | -------------------------------------------------- | ------------------------------------------------------------------------------- |
 | [`simulator:availability`](#simulatoravailability) | Check whether the current project's account can use Expo Simulators             |
+| [`simulator:devices`](#simulatordevices)           | List the devices Expo suggests and the `--device` value for each                |
 | [`simulator:start`](#simulatorstart)               | Create a session and wait for its controller configuration                      |
 | [`simulator`](#simulatorstart)                     | Same command as `simulator:start`                                               |
 | [`simulator:control`](#simulatorcontrol)           | Run a supported device action on a running iOS session                          |
@@ -38,6 +39,12 @@ To manage sessions without EAS CLI, use the [Expo Simulators REST API](/eas/simu
 <Terminal cmd={['$ eas simulator:availability --json']} />
 
 The `--json` flag is optional. It prints a stable, machine-readable result for agents and automation; omit it for human-readable output. The JSON object contains `available` and `accountName`. When the account does not have access, it also contains `billingUrl`, the URL of the account's billing page. This command does not create a session or consume simulator usage.
+
+## `simulator:devices`
+
+<Terminal cmd={['$ eas simulator:devices --platform android']} />
+
+List the devices Expo suggests for a session. For each device, the output shows its name and the value to pass to `simulator:start --device`. It marks the default device for each platform. Omit `--platform` to list both platforms. With `--json`, the output is an object keyed by platform, and each device has `identifier`, `displayName`, and `isDefault`.
 
 ## `simulator:start`
 
@@ -102,7 +109,7 @@ Important flags:
 | `-p, --platform`            | `android` or `ios`. Required in non-interactive mode; prompted for in an interactive terminal                                                                                                                                                                                                                                                             |
 | `--name`                    | Human-readable session name shown by `simulator:list`, `simulator:get`, and expo.dev                                                                                                                                                                                                                                                                      |
 | `--tag`                     | Label that groups sessions, such as one tag for each app variant. Repeat the flag for multiple tags. Stored in lowercase                                                                                                                                                                                                                                  |
-| `--device`                  | Android virtual device hardware profile, or iOS Simulator name or unique device identifier (UDID). The runner chooses a device when omitted                                                                                                                                                                                                               |
+| `--device`                  | Android virtual device hardware profile, or iOS Simulator name or unique device identifier (UDID). The runner chooses a device when omitted. Run `simulator:devices` to see the suggested values                                                                                                                                                          |
 | `--system-image`            | Android SDK system image package, such as `system-images;android-35-ext15;google_apis_playstore;x86_64`. Android only. Quote the value because it contains semicolons. Omit it to use the runner default. See [Devices](/eas/simulators/reference/devices/).                                                                                              |
 | `--build-id`                | Expo Build to install and launch before the session is ready                                                                                                                                                                                                                                                                                              |
 | `--build-fingerprint`       | Fingerprint hash of an Expo Build. Installs the most recent finished build with this fingerprint that the simulator can install                                                                                                                                                                                                                           |
