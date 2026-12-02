@@ -431,6 +431,23 @@ describe('emitDirectPackage', () => {
     ]);
   });
 
+  it('names the third-party products the manifest depends on as provided, and no headers stand-in', () => {
+    const { ok } = emitDirectPackage({
+      moduleRoot: path.join(root, 'expo-haptics'),
+      packageName: 'expo-haptics',
+      outDir,
+      headersXCFrameworks: { ExpoModulesCoreHeaders: coreHeadersXCFramework },
+      jsiHeadersPkgPath,
+      macrosPackageRoot,
+      manifest: manifestDependingOn(
+        { product: ['ExpoModulesCoreHeaders', 'ExpoModulesCoreHeaders', null, null] },
+        { product: ['SDWebImageWebPCoder', 'SDWebImageWebPCoder', null, null] },
+        { byName: ['SDWebImage', null] }
+      ),
+    });
+    expect(ok.spmProductNames).toEqual(['SDWebImageWebPCoder', 'SDWebImage']);
+  });
+
   describe('with the ExpoModulesWorklets headers', () => {
     let workletsHeadersXCFramework;
     let workletsPkgDir;
