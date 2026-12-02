@@ -1561,17 +1561,21 @@ function writeWidgetsXcconfig(records, flavoredFrameworks, xcodeRoot) {
  * expo-module.config.json, which drive the generated packages and module
  * resolution; the registry's app-target inputs — app groups come from the
  * entitlements file, inline-module registration from Podfile.properties.json;
- * and `versionSources`, the package.json files settings packages read versions from.
+ * and `extraPaths`, such as the package.json files settings packages read versions from.
  * Known gap: repointing CODE_SIGN_ENTITLEMENTS at a different file is not noticed,
  * because that would mean watching project.pbxproj — which RN rewrites during the
  * sync itself.
  */
-function watchPaths(identities, { entitlementPath, podfilePropertiesPath }, versionSources) {
+function watchPaths(
+  identities,
+  { entitlementPath, podfilePropertiesPath },
+  { extraPaths = [] } = {}
+) {
   const moduleRoots = new Set([...identities.values()].map((identity) => identity.moduleRoot));
   return [
     ...collectWatchPaths([...moduleRoots]),
     ...[entitlementPath, podfilePropertiesPath].filter((p) => p != null),
-    ...versionSources,
+    ...extraPaths,
   ];
 }
 
@@ -2179,7 +2183,7 @@ module.exports = function expoSpmPlugin(context) {
     ],
     generatedSources,
     flavoredFrameworks,
-    watchPaths: watchPaths(identities, appTarget, versionSources),
+    watchPaths: watchPaths(identities, appTarget, { extraPaths: versionSources }),
     scriptPhases,
   };
 };

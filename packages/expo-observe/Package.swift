@@ -28,8 +28,7 @@ let package = Package(
         .product(name: "EASClientHeaders", package: "EASClientHeaders"),
         .product(name: "EXUpdatesInterfaceHeaders", package: "EXUpdatesInterfaceHeaders"),
       ],
-      path: "ios",
-      exclude: ["ExpoObserve.podspec", "ExpoObserveObjC", "Tests"],
+      path: "ios/ExpoObserve",
       resources: [.copy("PrivacyInfo.xcprivacy")]
     ),
     .target(
