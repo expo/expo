@@ -98,4 +98,28 @@ struct RecordDecodingTests {
     #expect(filter.hosts == ["expo.dev"])
     #expect(filter.methods == ["GET", "POST"])
   }
+
+  @Test
+  func `a filter rule decodes nested not filters and status code ranges`() throws {
+    let runtime = try appContext.runtime
+    let value = try runtime.eval(
+      """
+      ({
+        exclude: true,
+        filters: [{
+          hosts: ['cdn.expo.dev'],
+          not: { failed: true, statusCodes: [{ min: 500, max: 599 }, { min: 9, max: 1 }], not: { slowerThanMs: 50 } },
+        }],
+      })
+      """
+    )
+    let rule = try JsNetworkRequestFilterRule.decode(value, in: runtime).toRule()
+    #expect(rule.exclude)
+    let filter = try #require(rule.filters.first)
+    #expect(filter.hosts == ["cdn.expo.dev"])
+    #expect(filter.not?.failed == true)
+    // A range with min above max can't be a `ClosedRange`, so it is skipped.
+    #expect(filter.not?.statusCodes == [500...599])
+    #expect(filter.not?.not?.slowerThanMs == 50)
+  }
 }

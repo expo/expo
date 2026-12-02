@@ -42,7 +42,7 @@ internal class NetworkRequestPersistence(
     // Checked before dispatching: a request the policy excludes costs nothing beyond this. A
     // `hosts` list does parse the URL here, on the dispatcher thread, which is the price of
     // deciding before the hop.
-    if (!configuration.allows(request.url, request.method)) {
+    if (!configuration.allows(request)) {
       return
     }
     // Converts on the writer's scope, not here: this runs on an OkHttp dispatcher thread for
@@ -69,7 +69,7 @@ internal class NetworkRequestPersistence(
     // converting up to 200 requests there would be the most expensive place to do it.
     writer.writeAll(onComplete) {
       requests.mapNotNull { request ->
-        request.takeIf { policy.allows(it.url, it.method) }?.toSpan(sessionId)
+        request.takeIf { policy.allows(it) }?.toSpan(sessionId)
       }
     }
   }
@@ -144,7 +144,7 @@ internal fun NetworkRequest.toSpan(sessionId: String): Span? {
     attributes.put("error.type", value)
   }
 
-  val failed = !canceled && (errorDescription != null || errorType != null || httpErrorStatus)
+  val failed = isFailed()
   // A deliberate deviation: the conventions model redirects as resent spans
   // (`http.request.resend_count`), but this pipeline records one span per chain.
   val events = JSONArray()
