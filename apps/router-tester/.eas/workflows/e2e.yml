@@ -48,7 +48,6 @@ jobs:
     env:
       E2E_IOS_BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
       E2E_FEATURE: ${{ inputs.feature || 'all' }}
-      E2E_TELEMETRY_DISABLED: '1'
     steps:
       - uses: eas/checkout
       - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
@@ -67,7 +66,6 @@ jobs:
     env:
       E2E_ANDROID_BUILD_ID: ${{ needs.build_android.outputs.build_id }}
       E2E_FEATURE: ${{ inputs.feature || 'all' }}
-      E2E_TELEMETRY_DISABLED: '1'
     steps:
       - uses: eas/checkout
       - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
