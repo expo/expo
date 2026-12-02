@@ -536,6 +536,24 @@ private final class FunctionsCardView: ExpoNativeView {
   @JS var summary: String {
     return "\(note) at \(position)"
   }
+
+  // It runs synchronously on the JavaScript thread, so it can read the property that the view keeps in a mutex.
+  @JS nonisolated func currentPosition() -> Double {
+    return position
+  }
+
+  // It runs synchronously on the JavaScript thread too, so it can use the state that only JavaScript uses and the
+  // runtime.
+  @JS @JavaScriptActor func details(in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptObject {
+    let details = runtime.createObject()
+    try details.setProperty("note", encoding: note)
+    return details
+  }
+
+  // It returns a promise. The binding calls it from the JavaScript thread, without the main actor.
+  @JS nonisolated func waitForPosition() async -> Double {
+    return position
+  }
 }
 
 @ExpoModule("FunctionsCards", views: [FunctionsCardView.self])
@@ -550,6 +568,32 @@ private final class FunctionsCardsModule: Module {
 /// A value that can't be copied, as a body of `NativeViewReference` can return.
 private struct NoncopyableTag: ~Copyable, Sendable {
   let tag: Int
+}
+
+/// Keeps the main thread busy from its initialization until `release()`, or for 10 seconds.
+private final class MainThreadBlocker: @unchecked Sendable {
+  private let started = DispatchSemaphore(value: 0)
+  private let released = DispatchSemaphore(value: 0)
+  private let finished = DispatchSemaphore(value: 0)
+  private var timedOut = false
+
+  init() {
+    // On the main thread, this would wait forever.
+    dispatchPrecondition(condition: .notOnQueue(.main))
+    DispatchQueue.main.async { [self] in
+      started.signal()
+      timedOut = released.wait(timeout: .now() + 10) == .timedOut
+      finished.signal()
+    }
+    started.wait()
+  }
+
+  /// Releases the main thread, and returns whether it stayed busy until now.
+  func release() -> Bool {
+    released.signal()
+    finished.wait()
+    return !timedOut
+  }
 }
 
 /// Calls the `@JS` functions of a view through the object that core passes to the component factory, with an
@@ -614,7 +658,7 @@ struct ViewFunctionTests {
     let withoutFunctions = try runtime.execute {
       try runtime.eval("expo.modules.NativeCards.NativeCardView, members === undefined").asBool()
     }
-    #expect(names == "flip,currentTitle,position,note,summary")
+    #expect(names == "flip,currentTitle,currentPosition,details,waitForPosition,position,note,summary")
     #expect(withoutFunctions)
   }
 
@@ -797,6 +841,65 @@ struct ViewFunctionTests {
     let result = try await view.call { view in NoncopyableTag(tag: view.tag) }
     let tag = result.tag
     #expect(tag == 7)
+  }
+
+  @Test
+  func `calls nonisolated and JavaScript actor functions synchronously`() async throws {
+    await MainActor.run { [card] in card.position = 42 }
+    let runtime = try runtime
+    let result = try await runtime.execute {
+      try runtime.eval(
+        """
+        expo.modules.FunctionsCards.FunctionsCardView;
+        (() => {
+          const card = Object.setPrototypeOf({ __nativeTag: 7 }, members);
+          card.note = 'paused';
+          return `${card.currentPosition()} ${card.details().note}`;
+        })()
+        """
+      ).asString()
+    }
+    #expect(result == "42 paused")
+  }
+
+  @Test
+  func `throws when JavaScript calls a nonisolated function of an unmounted view`() async throws {
+    await MainActor.run { [card] in card.tag = 0 }
+    let runtime = try runtime
+    let message = try await runtime.execute {
+      try runtime.eval(
+        """
+        expo.modules.FunctionsCards.FunctionsCardView;
+        (() => {
+          try {
+            return String(members.currentPosition.call({ __nativeTag: 7 }));
+          } catch (error) {
+            return error.message;
+          }
+        })()
+        """
+      ).asString()
+    }
+    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 7) because it isn't mounted"))
+  }
+
+  @Test
+  func `resolves a nonisolated async function while the main thread is busy`() async throws {
+    await MainActor.run { [card] in card.position = 42 }
+    // A detached task never runs on the main thread. This test can, since the JavaScript actor runs a job on the
+    // thread that enqueues it.
+    let blocker = await Task.detached { MainThreadBlocker() }.value
+    let position: String
+    do {
+      position = try await evalString(
+        "expo.modules.FunctionsCards.FunctionsCardView, members.waitForPosition.call({ __nativeTag: 7 }).then(String)"
+      )
+    } catch {
+      _ = blocker.release()
+      throw error
+    }
+    #expect(blocker.release())
+    #expect(position == "42")
   }
 
   @Test

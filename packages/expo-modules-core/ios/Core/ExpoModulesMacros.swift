@@ -437,14 +437,26 @@ public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
 ///     }
 ///
 /// A UIKit view can have `@JS` functions, which JavaScript calls on the ref of the view, for example
-/// `ref.current.flip()`. Each function returns a promise: the arguments decode on the JavaScript thread, the
+/// `ref.current.flip()`. A function returns a promise: the arguments decode on the JavaScript thread, the
 /// function runs on the main actor, and the result encodes on the JavaScript thread. So the types of the arguments
 /// and the result must be `Sendable`.
 ///
+/// The binding calls a `nonisolated` or `@JavaScriptActor` function from the JavaScript thread instead, as for a
+/// function of a module, without the main actor. A synchronous one runs on the JavaScript thread and returns its
+/// result. An `async` one returns a promise, and Swift decides where it continues, as for an `async` function of a
+/// module. Such a function can use only the state of the view that is safe off the main actor, such as a `nonisolated`
+/// stored property. A call to a view that isn't mounted throws, or rejects the promise of an `async` function.
+///
 ///     @ExpoView<CardProps>
 ///     final class CardView: ExpoNativeView {
+///       @JS nonisolated var position = 0.0
+///
 ///       @JS func flip(animated: Bool) {
 ///         ...
+///       }
+///
+///       @JS nonisolated func currentPosition() -> Double {
+///         return position
 ///       }
 ///     }
 ///
