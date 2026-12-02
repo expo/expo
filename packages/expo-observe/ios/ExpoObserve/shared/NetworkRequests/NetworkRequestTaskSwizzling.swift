@@ -60,8 +60,8 @@ import ObjectiveC
 /// ## Dev-launcher interop
 ///
 /// When expo-dev-launcher's network inspector is active (Debug builds, unless the
-/// `EXDevClientNetworkInspector` Info.plist key is false), `ExpoRequestInterceptorProtocol` runs every user-facing fetch through a replay on its
-/// own private `URLSession`. The user-facing fetch produces two `__NSCFLocalSessionTask` instances:
+/// `EXDevClientNetworkInspector` Info.plist key is false), `ExpoRequestInterceptorProtocol` runs
+/// every user-facing fetch through a replay on its own private `URLSession`. The user-facing fetch produces two `__NSCFLocalSessionTask` instances:
 ///
 /// - an **outer** task on the caller's `URLSession`, which fires `resume` first but whose metrics
 ///   are degraded (the URLProtocol short-circuits the real network).
