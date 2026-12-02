@@ -32,6 +32,8 @@ import { IS_METRO_BUNDLE_ERROR_SYMBOL, logMetroError } from './metroErrorInterfa
 import { event } from './rscEvents';
 import { getServerEntryArtifact, persistServerArtifacts } from './serverArtifacts';
 
+type ServerActionManifestEntry = [metroId: string, chunk: string, exportNames: string[]];
+
 type SSRLoadModuleArtifactsFunc = (
   filePath: string,
   specificOptions?: Partial<ExpoMetroOptions>
@@ -161,11 +163,11 @@ export function createServerComponentsMiddleware(
     files: ExportAssetMap
   ): Promise<{
     clientBoundaries: string[];
-    manifest: Record<string, [string, string]>;
+    manifest: Record<string, ServerActionManifestEntry>;
   }> {
     const uniqueEntryPoints = [...new Set(entryPoints)];
     // TODO: Support multiple entry points in a single split server bundle...
-    const manifest: Record<string, [string, string]> = {};
+    const manifest: Record<string, ServerActionManifestEntry> = {};
     const nestedClientBoundaries: string[] = [];
     const nestedServerBoundaries: string[] = [];
     const processedEntryPoints = new Set<string>();
@@ -219,7 +221,11 @@ export function createServerComponentsMiddleware(
       // Match babel plugin.
       const publicModuleId = './' + toPosixPath(path.relative(projectRoot, entryPoint));
 
-      manifest[publicModuleId] = [String(relativeName), outputName];
+      const names =
+        getServerEntryArtifact(contents.artifacts).metadata.reactServerExportNames?.[
+          url.pathToFileURL(entryPoint).href
+        ] ?? [];
+      manifest[publicModuleId] = [String(relativeName), outputName, names];
     }
 
     async function processEntryPoints(entryPoints: string[], recursions = 0) {
@@ -342,18 +348,19 @@ export function createServerComponentsMiddleware(
     return entries;
   }
 
-  type ServerReference = { file: string; href: string; registered?: boolean };
-  // Server references by chunk and by module id. Loading the chunk records whether its bundle
-  // registers server functions for the file, and requiring the module needs that record.
+  type ServerReference = { file: string; href: string; exportNames?: string[] };
+  // Server references by chunk and by module id. Loading the chunk keeps the export names that its
+  // bundle registers, and requiring the module exposes only those exports.
   const serverReferenceChunks = new Map<string, ServerReference>();
   const serverReferenceModules = new Map<string, ServerReference>();
 
-  function assertServerReference({ file, registered }: ServerReference): void {
-    if (!registered) {
+  function assertServerExportNames({ file, exportNames }: ServerReference): string[] {
+    if (!exportNames) {
       throw new Error(
         `Could not call a server function in "${file}": the file has no server functions registered by the compiler. Add a "use server" directive to the file or to the function.`
       );
     }
+    return exportNames;
   }
 
   function getResolveClientEntry(context: {
@@ -577,9 +584,12 @@ export function createServerComponentsMiddleware(
           const serverReference = serverReferenceChunks.get(urlFragment);
           if (serverReference) {
             const { metadata } = contents;
-            serverReference.registered =
-              metadata?.reactServerReferences?.includes(serverReference.href) ?? false;
-            assertServerReference(serverReference);
+            serverReference.exportNames = metadata?.reactServerReferences?.includes(
+              serverReference.href
+            )
+              ? (metadata.reactServerExportNames?.[serverReference.href] ?? [])
+              : undefined;
+            assertServerExportNames(serverReference);
           }
           return contents.evaluate({ hot: true });
         },
@@ -589,8 +599,14 @@ export function createServerComponentsMiddleware(
           if (!serverReference) {
             return moduleExports;
           }
-          assertServerReference(serverReference);
-          return moduleExports;
+          const allExports = moduleExports as Record<string, unknown>;
+          const registeredExports: Record<string, unknown> = {};
+          for (const name of assertServerExportNames(serverReference)) {
+            if (Object.hasOwn(allExports, name)) {
+              registeredExports[name] = allExports[name];
+            }
+          }
+          return registeredExports;
         },
       }
     );
