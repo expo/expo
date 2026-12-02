@@ -397,6 +397,14 @@ module Expo
           @claimed_vendored_frameworks.add(dep_name)
 
           source_path = shared_spm_dep_xcframework_path(dep_name, owner_info, build_flavor)
+          variant = owner_info.dig(:spm_dependency_variants, dep_name)
+          if source_path.nil? && variant
+            property = variant.dig('when', 'podfileProperty')
+            raise "[Expo-precompiled] #{dep_name} has no #{build_flavor} XCFramework for its \"#{variant['name']}\" variant, which #{owner_name} links. " \
+              "The \"#{property}\" property in Podfile.properties.json selects that variant, and the default #{dep_name} cannot stand in for it: it links what that property turns off, so the app would fail at launch with dyld 'Library not loaded'. " \
+              "Rebuild the precompiled modules with the Expo prebuild pipeline, which builds each variant. Otherwise, remove \"#{property}\" from Podfile.properties.json, or set \"EXPO_USE_PRECOMPILED_MODULES\" to \"false\" there to build the modules from source. " \
+              "Searched: #{shared_spm_dep_source_base_candidates(dep_name, owner_info).join(', ')}."
+          end
           owner_pod_dir = File.join(installer.sandbox.root, owner_name)
           unless source_path && File.directory?(owner_pod_dir)
             unresolved << dep_name
@@ -1704,8 +1712,9 @@ module Expo
             .select { |t| t['type'] != 'framework' && !t['path']&.start_with?('.build/') }
             .map { |t| { name: t['name'], path: t['path'] } }
 
-          spm_dependency_frameworks = (product['spmPackages'] || []).map { |pkg| pkg['productName'] }.compact
-          spm_dependency_versions = spm_package_versions(product['spmPackages'])
+          linked_variants = linked_spm_package_variants(product['spmPackages'])
+          spm_dependency_frameworks = linked_variants.keys
+          spm_dependency_versions = spm_package_versions(product['spmPackages']).slice(*spm_dependency_frameworks)
 
           @pod_lookup_map[pod_name] = {
             type: :external,
@@ -1718,6 +1727,7 @@ module Expo
             targets: targets,
             spm_dependency_frameworks: spm_dependency_frameworks,
             spm_dependency_versions: spm_dependency_versions,
+            spm_dependency_variants: linked_variants.compact,
             prebuilt_dependency_pods: prebuilt_dependency_pods(product['externalDependencies']),
             autolink_when: product['autolinkWhen']
           }
@@ -1731,6 +1741,22 @@ module Expo
         (spm_packages || []).each_with_object({}) do |pkg, h|
           version = pkg['version'].is_a?(Hash) ? pkg['version']['exact'] : pkg['version']
           h[pkg['productName']] = version if pkg['productName'] && version
+        end
+      end
+
+      # Returns { productName => variant config or nil } for the spmPackages the app links under its
+      # Podfile properties. Mirrors selectSpmPackages in packages/expo/scripts/spm/autolink-gate.js,
+      # which the SwiftPM plugin applies to the same spm.config.json.
+      def linked_spm_package_variants(spm_packages)
+        properties = read_podfile_properties(nil)
+        (spm_packages || []).each_with_object({}) do |pkg, linked|
+          next unless pkg['productName']
+          next if pkg['autolinkWhen'] && !companion_autolink_condition_met?(pkg['autolinkWhen'], properties)
+
+          variant = (pkg['variants'] || []).find do |candidate|
+            properties[candidate.dig('when', 'podfileProperty')] == candidate.dig('when', 'value')
+          end
+          linked[pkg['productName']] = variant
         end
       end
 
@@ -1788,8 +1814,9 @@ module Expo
           .select { |t| t['type'] != 'framework' && !t['path']&.start_with?('.build/') }
           .map { |t| { name: t['name'], path: t['path'] } }
 
-        spm_dependency_frameworks = (product['spmPackages'] || []).map { |pkg| pkg['productName'] }.compact
-        spm_dependency_versions = spm_package_versions(product['spmPackages'])
+        linked_variants = linked_spm_package_variants(product['spmPackages'])
+        spm_dependency_frameworks = linked_variants.keys
+        spm_dependency_versions = spm_package_versions(product['spmPackages']).slice(*spm_dependency_frameworks)
 
         {
           type: type,
@@ -1802,6 +1829,7 @@ module Expo
           targets: targets,
           spm_dependency_frameworks: spm_dependency_frameworks,
           spm_dependency_versions: spm_dependency_versions,
+          spm_dependency_variants: linked_variants.compact,
           prebuilt_dependency_pods: prebuilt_dependency_pods(product['externalDependencies']),
           autolink_when: product['autolinkWhen']
         }
@@ -2199,10 +2227,12 @@ module Expo
       # a shared SPM dep. Ordered: EXPO_PRECOMPILED_MODULES_PATH override, monorepo
       # .spm-deps, then the consumer-side npm-bundled location.
       def shared_spm_dep_source_base_candidates(dep_name, pod_info)
+        variant = pod_info&.dig(:spm_dependency_variants, dep_name)
+        dir_name = variant ? "#{dep_name}-#{variant['name']}" : dep_name
         candidates = []
-        candidates << File.join(custom_modules_path, SHARED_SPM_DEPS_SOURCE_DIR, dep_name) if custom_modules_path
-        candidates << File.join(memoized_repo_root, 'packages', 'precompile', PRECOMPILE_BUILD_DIR, SHARED_SPM_DEPS_SOURCE_DIR, dep_name) if memoized_repo_root
-        candidates << File.join(pod_info[:package_root], BUNDLED_SHARED_SPM_DEPS_SUBPATH, dep_name) if pod_info && pod_info[:package_root]
+        candidates << File.join(custom_modules_path, SHARED_SPM_DEPS_SOURCE_DIR, dir_name) if custom_modules_path
+        candidates << File.join(memoized_repo_root, 'packages', 'precompile', PRECOMPILE_BUILD_DIR, SHARED_SPM_DEPS_SOURCE_DIR, dir_name) if memoized_repo_root
+        candidates << File.join(pod_info[:package_root], BUNDLED_SHARED_SPM_DEPS_SUBPATH, dir_name) if pod_info && pod_info[:package_root]
         candidates
       end
 
