@@ -20,8 +20,8 @@ const UPDATE_EXPO_SQLITE =
   'Update expo-sqlite to the version that matches expo with `npx expo install --fix`, or build this app with CocoaPods.';
 
 /**
- * Why expo-sqlite is built without a setting, and what to do, by how the sync links it: `why` it
- * builds plain SQLite, and `vecWhy` it does not link sqlite-vec.
+ * Why expo-sqlite is built without ExpoSQLiteConfig or its ExpoSQLiteVec product, and what to do,
+ * by how the sync links it: `why` it builds plain SQLite, and `vecWhy` it does not link sqlite-vec.
  */
 const PLAIN_SQLITE_ROUTES = {
   precompiled: {
