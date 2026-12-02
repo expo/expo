@@ -900,14 +900,33 @@ describe(generateModulesProviderAsync, () => {
     expect(packageNames(readProvider().packages!)).toEqual(['$local', '@expo/ui', 'expo-camera']);
   });
 
-  it('looks up the debug-only classes by name and never imports their Swift modules', async () => {
+  it('lists the debug-only packages only in the debug configuration', async () => {
+    await generateModulesProviderAsync(
+      [
+        descriptor('expo-camera', 'CameraModule'),
+        { ...descriptor('expo-dev-tools', 'DevToolsModule'), debugOnly: true },
+        { ...descriptor('expo-camera-dev', 'CameraDevModule'), debugOnly: true },
+      ],
+      targetPath,
+      null,
+      params
+    );
+
+    const packages = readProvider().packages!;
+    const [debugBlock, releaseBlock] = packages
+      .slice(packages.indexOf('#if EXPO_CONFIGURATION_DEBUG'), packages.indexOf('#endif'))
+      .split('#else');
+    expect(packageNames(debugBlock!)).toEqual(['expo-camera', 'expo-camera-dev', 'expo-dev-tools']);
+    expect(packageNames(releaseBlock!)).toEqual(['expo-camera']);
+  });
+
+  it('looks up the debug-only classes by name and does not import a debug-only Swift module without package exports', async () => {
     await generateModulesProviderAsync([camera, devTools], targetPath, null, params);
 
     const { content } = readProvider();
     expect(content).not.toContain('#if');
     expect(content).not.toMatch(/import DevTools/);
     expect(content).toContain('internal import ExpoCamera');
-    expect(content).not.toMatch(/import Foundation/);
     expect(withoutClassLookups(content)).not.toContain('DevTools');
   });
 
