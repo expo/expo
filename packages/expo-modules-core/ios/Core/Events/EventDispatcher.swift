@@ -353,22 +353,16 @@ extension EventDispatcher {
   }
 
   /// Stops sending the events of the module to the native state that the holder with the given ID made, unless the
-  /// target is another native state already. Returns that native state.
-  internal func endModuleTarget(holderId: UInt64) -> ModuleEventEmitterNativeState? {
+  /// target is another native state already.
+  internal func endModuleTarget(holderId: UInt64) {
     let oldTarget: EventTarget? = withLock {
       guard moduleNativeStateUnderLock?.holderId == holderId else {
         return nil
       }
       return target.take()
     }
-    switch consume oldTarget {
-    case .some(.module(let nativeState)):
-      return nativeState
-    case .some(.sharedObject):
-      return nil
-    case .none:
-      return nil
-    }
+    // The old target can be deallocated here, so it is released after the lock is unlocked.
+    _ = consume oldTarget
   }
 
   /// The native state that the events of the module go to, or `nil` when the module has no module object.

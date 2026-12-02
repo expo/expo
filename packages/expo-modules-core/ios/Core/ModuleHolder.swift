@@ -132,14 +132,11 @@ public final class ModuleHolder {
     return definition.getLegacyConstants()
   }
 
+  /// Lends the module object of the main runtime for the duration of `body`, or returns `nil` when the holder hasn't
+  /// built it.
   @JavaScriptActor
   func withEventTarget<R>(_ body: (borrowing JavaScriptObject) throws -> R) rethrows -> R? {
-    if javaScriptObject == nil {
-      javaScriptObject = createJavaScriptModuleObject()
-    }
-    // Creating the object can still fail (e.g. the app context has been destroyed), in which case
-    // there is nothing to emit to and we behave like `getJavaScriptValue()` by returning `nil`.
-    if javaScriptObject == nil {
+    guard javaScriptObject != nil else {
       return nil
     }
     return try body(javaScriptObject!)
@@ -172,6 +169,39 @@ public final class ModuleHolder {
     }
   }
 
+  /// Gives `object` the native state of the module objects when `object` is the module object of an attached runtime
+  /// that the runtime built before the main runtime built its own, so the events of the module reach its listeners.
+  /// Returns `nil` when `object` is not such a module object, or when the main runtime has no module object yet.
+  @JavaScriptActor
+  static func joinModuleNativeState(
+    _ object: borrowing JavaScriptObject,
+    in runtime: JavaScriptRuntime
+  ) -> EventEmitterNativeState? {
+    // Strict equality runs no JavaScript, unlike a read of a property of `object`.
+    let objectValue = object.asValue()
+    var holderId: UInt64?
+    for (id, ref) in runtime.coreRuntimeCache.moduleObjects.objects {
+      guard let candidate = ref.withUnwrappedValue({ $0.asValue() }) else {
+        continue
+      }
+      if candidate.isEqual(to: objectValue) {
+        holderId = id
+        break
+      }
+    }
+    guard
+      let holderId,
+      let holder = AppContext.from(runtime: runtime)?.allModuleHolders.first(where: { $0.holderId == holderId }),
+      let nativeState = (holder.module as? BaseModule)?._eventDispatcher.moduleNativeState,
+      !nativeState.isPrimaryRuntime(runtime),
+      object.setNativeStateIfAlive(nativeState)
+    else {
+      return nil
+    }
+    nativeState.setJavaScriptObject(object, inOtherRuntime: runtime)
+    return nativeState
+  }
+
   /// Calls the listeners of the event with the payload and the module object as `this`. A module without a module
   /// object has no listeners, so the object isn't built for the event.
   @JavaScriptActor
@@ -181,7 +211,7 @@ public final class ModuleHolder {
 
   @JavaScriptActor
   func releaseJavaScriptObject() {
-    _ = (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId)
+    (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId)
     // The native state keeps the listeners and the module object, values of the runtime that is going away. The
     // module object can't use it after that either.
     eventEmitterState?.releaseRuntimeValues()
@@ -195,7 +225,7 @@ public final class ModuleHolder {
   /// because the app context releases the module objects of registered holders only, and the module object of an
   /// attached runtime can keep the native state alive after the main runtime is gone.
   func endEventTarget() {
-    _ = (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId)
+    (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId)
     guard let scheduler = try? appContext?.runtime.scheduler else {
       return
     }
@@ -308,7 +338,8 @@ public final class ModuleHolder {
     object.defineProperty("__expo_module_name__", value: name, options: [])
 
     // The module objects of all runtimes share the native state of the main runtime's module object, so the events of
-    // the module reach the listeners here too. Without a module object in the main runtime, the events have no target.
+    // the module reach the listeners here too. When the main runtime has no module object yet, this object joins the
+    // native state when it gets its first listener (see `joinModuleNativeState(_:in:)`).
     if let nativeState = (module as? BaseModule)?._eventDispatcher.moduleNativeState,
       object.setNativeStateIfAlive(nativeState)
     {

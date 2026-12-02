@@ -73,7 +73,8 @@ open class BaseModule {
 
 extension BaseModule: EventEmitter {
   /**
-   Lends the module's JavaScript object for the duration of `body`.
+   Lends the module's JavaScript object for the duration of `body`, or returns `nil` when the module has no JavaScript
+   object.
    */
   @JavaScriptActor
   public func withEventTarget<R>(_ body: (borrowing JavaScriptObject) throws -> R) rethrows -> R? {

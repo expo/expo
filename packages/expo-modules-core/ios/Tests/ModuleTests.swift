@@ -153,6 +153,14 @@ struct ModuleTests {
     }
 
     @Test
+    func `withEventTarget returns nil until the module has a module object`() throws {
+      #expect(module?.withEventTarget { _ in true } == nil)
+
+      _ = try runtime.eval("expo.modules.TestModule")
+      #expect(module?.withEventTarget { _ in true } == true)
+    }
+
+    @Test
     func `unregistering a module that doesn't inherit BaseModule removes the listeners of its module object`() throws {
       appContext.moduleRegistry.register(module: RootListeningModule(appContext: appContext), name: nil)
       try runtime.eval(
@@ -249,6 +257,25 @@ struct ModuleTests {
       module?.emit(event: "number", payload: 5)
       try waitForScheduledWork(in: attachedRuntime)
       #expect(try attachedRuntime.eval("thisIsModule").asBool() == true)
+    }
+
+    @Test
+    func `an attached runtime that builds its module object first gets the events after the main runtime builds its own`()
+      throws
+    {
+      let attachedRuntime = try appContext.addRuntime()
+      try attachedRuntime.eval("attachedModule = expo.modules.ListeningModule")
+      _ = try runtime.eval("expo.modules.ListeningModule")
+      try attachedRuntime.eval(
+        """
+        received = [];
+        attachedModule.addListener('number', (value) => { received.push(value) });
+        """
+      )
+
+      module?.emit(event: "number", payload: 5)
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try attachedRuntime.eval("received.join()").asString() == "5")
     }
 
     @Test
