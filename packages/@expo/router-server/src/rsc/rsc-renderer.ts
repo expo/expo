@@ -210,8 +210,8 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
   // CSRF preflight checks
   // - Enforces Sec-Fetch-Site isn't "cross-site"
   // - Otherwise, we enforce expo-platform to enforce preflight
+  const request = actionId ? `Server action "${actionId}"` : `Server request "${input}"`;
   if (actionId || body) {
-    const request = actionId ? `Server action "${actionId}"` : `Server request "${input}"`;
     const fetchSite = args.headers?.['sec-fetch-site'];
     if (args.method !== 'POST') {
       throw new Error(`${request} rejected: Invalid method`);
@@ -224,13 +224,20 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
 
   let decodedBody: unknown | undefined = args.decodedBody;
   if (body) {
-    const bodyStr = await streamToString(body);
+    const contentLength = parseContentLength(args.headers?.['content-length'], request);
+    if (contentLength !== undefined && contentLength > MAX_BODY_SIZE) {
+      throw createBodyTooLargeError(request);
+    }
+    const response = new Response(limitBody(body, request), {
+      headers: contentType ? { 'content-type': contentType } : undefined,
+    });
     if (typeof contentType === 'string' && contentType.startsWith('multipart/form-data')) {
-      // XXX This doesn't support streaming unlike busboy
-      const formData = parseFormData(bodyStr, contentType);
-      decodedBody = await decodeReply(formData, serverConfig);
-    } else if (bodyStr) {
-      decodedBody = await decodeReply(bodyStr, serverConfig);
+      decodedBody = await decodeReply(await readFormData(response), serverConfig);
+    } else {
+      const bodyStr = await response.text();
+      if (bodyStr) {
+        decodedBody = await decodeReply(bodyStr, serverConfig);
+      }
     }
   }
 
@@ -271,54 +278,40 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
   }
 }
 
-// TODO is this correct? better to use a library?
-const parseFormData = (body: string, contentType: string) => {
-  const boundary = contentType.split('boundary=')[1];
-  const parts = body.split(`--${boundary}`);
-  const formData = new FormData();
-  for (const part of parts) {
-    if (part.trim() === '' || part === '--') continue;
-    const [rawHeaders, content] = part.split('\r\n\r\n', 2);
-    const headers = rawHeaders!.split('\r\n').reduce(
-      (acc, currentHeader) => {
-        const [key, value] = currentHeader.split(': ');
-        acc[key!.toLowerCase()] = value!;
-        return acc;
-      },
-      {} as Record<string, string>
+// NOTE(@kitten): Matches the default Server Action body limit of Next.js.
+const MAX_BODY_SIZE = 1024 * 1024;
+
+const createBodyTooLargeError = (request: string) =>
+  new Error(
+    `${request} rejected: Request body exceeds the ${MAX_BODY_SIZE} byte limit. Send less data in each React Server Function call.`
+  );
+
+const parseContentLength = (value: string | undefined, request: string): number | undefined => {
+  if (value === undefined) {
+    return undefined;
+  } else if (!/^\d+$/.test(value)) {
+    throw new Error(
+      `${request} rejected: Invalid Content-Length header. The header must be a non-negative integer.`
     );
-    const contentDisposition = headers['content-disposition'];
-    const nameMatch = /name="([^"]+)"/.exec(contentDisposition!);
-    const filenameMatch = /filename="([^"]+)"/.exec(contentDisposition!);
-    if (nameMatch) {
-      const name = nameMatch[1];
-      if (filenameMatch) {
-        const filename = filenameMatch[1];
-        const type = headers['content-type'] || 'application/octet-stream';
-        const blob = new Blob([content!], { type });
-        formData.append(name!, blob, filename);
-      } else {
-        formData.append(name!, content!.trim());
-      }
-    }
   }
-  return formData;
+  return parseInt(value, 10);
 };
 
-const streamToString = async (stream: ReadableStream): Promise<string> => {
-  const decoder = new TextDecoder();
-  const reader = stream.getReader();
-  const outs: string[] = [];
-  let result: ReadableStreamReadResult<unknown>;
-  do {
-    result = await reader.read();
-    if (result.value) {
-      if (!(result.value instanceof Uint8Array)) {
-        throw new Error('Unexpected buffer type');
-      }
-      outs.push(decoder.decode(result.value, { stream: true }));
-    }
-  } while (!result.done);
-  outs.push(decoder.decode());
-  return outs.join('');
+const readFormData = async (response: Response): Promise<FormData> =>
+  (await response.formData()) as unknown as FormData;
+
+const limitBody = (stream: ReadableStream<Uint8Array>, request: string) => {
+  let size = 0;
+  return stream.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        size += chunk.byteLength;
+        if (size > MAX_BODY_SIZE) {
+          controller.error(createBodyTooLargeError(request));
+        } else {
+          controller.enqueue(chunk);
+        }
+      },
+    })
+  );
 };
