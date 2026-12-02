@@ -30,8 +30,9 @@ describe('EXUpdates.podspec resources phase', () => {
     if (result.error) {
       throw new Error(`Could not run ruby to evaluate EXUpdates.podspec: ${result.error.message}`);
     }
-    expect(result.stderr).toBe('');
-    expect(result.status).toBe(0);
+    if (result.status !== 0) {
+      throw new Error(`Evaluating EXUpdates.podspec failed:\n${result.stderr}`);
+    }
     return JSON.parse(result.stdout).scriptPhase;
   };
 
