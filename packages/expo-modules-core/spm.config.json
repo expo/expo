@@ -29,7 +29,7 @@
         },
         {
           "type": "cpp",
-          "name": "ExpoModulesCore_ios_objc",
+          "name": "ExpoModulesCoreObjC",
           "dependencies": [
             "Hermes",
             "React",
@@ -55,7 +55,7 @@
             "ReactNativeDependencies",
             "expo-modules-jsi/ExpoModulesJSI",
             "ExpoModulesCore_common_cpp",
-            "ExpoModulesCore_ios_objc"
+            "ExpoModulesCoreObjC"
           ],
           "linkedFrameworks": [
             "Foundation",
@@ -83,7 +83,7 @@
       "targets": [
         {
           "type": "cpp",
-          "name": "ExpoModulesWorklets_ios_objc",
+          "name": "ExpoModulesWorkletsObjC",
           "moduleName": "ExpoModulesWorklets",
           "dependencies": [
             "Hermes",
@@ -104,7 +104,7 @@
             "ReactNativeDependencies",
             "expo-modules-jsi/ExpoModulesJSI",
             "ExpoModulesCore",
-            "ExpoModulesWorklets_ios_objc"
+            "ExpoModulesWorkletsObjC"
           ],
           "linkedFrameworks": ["Foundation", "UIKit"]
         }

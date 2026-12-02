@@ -335,7 +335,7 @@ export const buildXcodeBuildArgs = (
   }
 
   // Trailing '/' ensures directory-boundary matching — without it, a target named
-  // "ExpoModulesCore" would also match "ExpoModulesCore_ios_objc" as a string prefix.
+  // "ExpoModulesCore" would also match "ExpoModulesCoreObjC" as a string prefix.
   const cTargetPrefixMaps = targetPrefixMaps.map(
     ({ from, to }) => `-fdebug-prefix-map=${from}/=${to}/`
   );

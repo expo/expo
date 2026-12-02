@@ -1442,7 +1442,7 @@ const copySwiftModuleInterfacesAsync = async (
 
 /**
  * Rewrites references to internal SPM target modules in a `.swiftinterface` so they name the
- * product module instead (e.g., ExpoModulesCore_ios_objc -> ExpoModulesCore). Internal targets
+ * product module instead (e.g., ExpoModulesCoreObjC -> ExpoModulesCore). Internal targets
  * only exist while the product is built; consumers can only see the product module.
  *
  * @param content Contents of the .swiftinterface file
@@ -1501,7 +1501,7 @@ const fixSwiftInterfaceModuleReferencesAsync = async (
 /**
  * Post-processes a generated ProductName-Swift.h header to remove or fix internal SPM
  * module imports. The generated header may contain @import statements for internal SPM
- * target modules (e.g., @import ExpoModulesCore_ios_objc) that don't exist when the
+ * target modules (e.g., @import ExpoModulesCoreObjC) that don't exist when the
  * framework is consumed via CocoaPods.
  *
  * @param swiftHeaderPath Path to the ProductName-Swift.h file

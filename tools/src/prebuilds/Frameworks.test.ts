@@ -315,8 +315,8 @@ describe('rewriteInternalTargetModuleReferences', () => {
         podName: 'ExpoModulesCore',
         platforms: ['iOS(.v15)'],
         targets: [
-          { type: 'swift', name: 'ExpoModulesCore', path: 'ios' },
-          { type: 'objc', name: 'ExpoModulesCore_ios_objc', path: 'ios/ObjC' },
+          { type: 'swift', name: 'ExpoModulesCore', path: 'ios/ExpoModulesCore' },
+          { type: 'objc', name: 'ExpoModulesCoreObjC', path: 'ios/ExpoModulesCoreObjC' },
         ],
       },
     ],
@@ -325,7 +325,7 @@ describe('rewriteInternalTargetModuleReferences', () => {
   it('rewrites module selector references, keeping the `::` separator', () => {
     assert.equal(
       rewriteInternalTargetModuleReferences(
-        'public func register(_ registry: ExpoModulesCore_ios_objc::EXModuleRegistry)',
+        'public func register(_ registry: ExpoModulesCoreObjC::EXModuleRegistry)',
         CORE_CONFIG
       ),
       'public func register(_ registry: ExpoModulesCore::EXModuleRegistry)'
@@ -335,7 +335,7 @@ describe('rewriteInternalTargetModuleReferences', () => {
   it('rewrites dot-qualified references, keeping the `.` separator', () => {
     assert.equal(
       rewriteInternalTargetModuleReferences(
-        'public func register(_ registry: ExpoModulesCore_ios_objc.EXModuleRegistry)',
+        'public func register(_ registry: ExpoModulesCoreObjC.EXModuleRegistry)',
         CORE_CONFIG
       ),
       'public func register(_ registry: ExpoModulesCore.EXModuleRegistry)'
@@ -344,8 +344,8 @@ describe('rewriteInternalTargetModuleReferences', () => {
 
   it('rewrites both separators in the same interface, each keeping its own', () => {
     const contents = [
-      'public var registry: ExpoModulesCore_ios_objc::EXModuleRegistry',
-      'public var legacyRegistry: ExpoModulesCore_ios_objc.EXModuleRegistry',
+      'public var registry: ExpoModulesCoreObjC::EXModuleRegistry',
+      'public var legacyRegistry: ExpoModulesCoreObjC.EXModuleRegistry',
     ].join('\n');
 
     assert.equal(
@@ -358,10 +358,9 @@ describe('rewriteInternalTargetModuleReferences', () => {
   });
 
   it('rewrites imports of the internal target to the product module', () => {
-    const contents = [
-      '@_exported import ExpoModulesCore_ios_objc',
-      'import ExpoModulesCore_ios_objc',
-    ].join('\n');
+    const contents = ['@_exported import ExpoModulesCoreObjC', 'import ExpoModulesCoreObjC'].join(
+      '\n'
+    );
 
     assert.equal(
       rewriteInternalTargetModuleReferences(contents, CORE_CONFIG),
