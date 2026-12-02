@@ -68,7 +68,7 @@ export function parseSwiftModuleName(
   const [podName, moduleName, ...rest] = value.split('=');
   if (!podName || !moduleName || rest.length) {
     throw new InvalidOptionArgumentError(
-      'Pass the pod name and the name of the Swift module it builds as, in the form <podName>=<moduleName>. For example: ProviderPod=PublicKit.'
+      'Pass the pod name and the name of the SwiftPM target it builds as, in the form <podName>=<targetName>. For example: ProviderPod=PublicKit.'
     );
   }
   return new Map(swiftModuleNamesByPod).set(podName, moduleName);
@@ -98,8 +98,8 @@ export function generateModulesProviderCommand(cli: commander.CommanderStatic) {
     .option('--app-root <path>', 'Path to the app root directory.')
     .option('--podfile-properties-file-path <path>', 'Path to the Podfile properties file.')
     .option(
-      '--swift-module-name <podName=moduleName>',
-      'Name of the Swift module a pod builds as, when it differs from the pod name. Repeat it for each pod. Takes precedence over `apple.swiftModuleName` in the module config.',
+      '--swift-module-name <podName=targetName>',
+      'Name of the SwiftPM target a pod builds as, when it differs from the pod name. The Swift module name is derived from it as SwiftPM does. Repeat it for each pod. Takes precedence over `apple.swiftModuleName` in the module config.',
       parseSwiftModuleName
     )
     .action(
