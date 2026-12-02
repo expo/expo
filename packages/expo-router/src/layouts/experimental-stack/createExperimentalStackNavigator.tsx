@@ -24,7 +24,7 @@ export interface ExperimentalStackNavigatorCreateProps {
    * Removes the routes with these names from the stack.
    *
    * @deprecated A failing `Protected` guard without `redirectTo`, or with a route name
-   * `redirectTo`, removes its routes in the same render. This prop will be removed in SDK 60.
+   * `redirectTo`, removes its routes in the same render. This prop will be removed in the future.
    */
   removeRoutes: (routeNames: string[]) => void;
   subscribePopToTopOnParentTabPress: () => (() => void) | undefined;

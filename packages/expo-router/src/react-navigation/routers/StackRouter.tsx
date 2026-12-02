@@ -57,7 +57,7 @@ export type StackActionType =
   | {
       /**
        * @deprecated A failing `Protected` guard without `redirectTo`, or with a route name
-       * `redirectTo`, removes its routes in the same render. This action will be removed in SDK 60.
+       * `redirectTo`, removes its routes in the same render. This action will be removed in the future.
        */
       type: 'REMOVE_ROUTES';
       payload: { routeNames: string[] };
