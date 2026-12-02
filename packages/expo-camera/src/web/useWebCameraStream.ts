@@ -26,17 +26,25 @@ const VALID_SETTINGS_KEYS = [
 ] as const;
 
 function useLoadedVideo(video: HTMLVideoElement | null, onLoaded: () => void) {
+  const onLoadedRef = React.useRef(onLoaded);
+  onLoadedRef.current = onLoaded;
+
   React.useEffect(() => {
-    if (video) {
-      video.addEventListener('loadedmetadata', () => {
-        // without this async block the constraints aren't properly applied to the camera,
-        // this means that if you were to turn on the torch and swap to the front camera,
-        // then swap back to the rear camera the torch setting wouldn't be applied.
-        requestAnimationFrame(() => {
-          onLoaded();
-        });
-      });
+    if (!video) {
+      return;
     }
+    const handleLoadedMetadata = () => {
+      // without this async block the constraints aren't properly applied to the camera,
+      // this means that if you were to turn on the torch and swap to the front camera,
+      // then swap back to the rear camera the torch setting wouldn't be applied.
+      requestAnimationFrame(() => {
+        onLoadedRef.current();
+      });
+    };
+    video.addEventListener('loadedmetadata', handleLoadedMetadata);
+    return () => {
+      video.removeEventListener('loadedmetadata', handleLoadedMetadata);
+    };
   }, [video]);
 }
 

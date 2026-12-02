@@ -93,6 +93,56 @@ describe(useWebCameraStream, () => {
     expect(onMountError).toHaveBeenCalledTimes(1);
     expect(onCameraReady).not.toHaveBeenCalled();
   });
+
+  it('syncs track capabilities on the active stream after switching cameras', async () => {
+    const firstStream = createStream('stream-front');
+    const secondStream = createStream('stream-back');
+    jest
+      .mocked(Utils.getPreferredStreamDevice)
+      .mockResolvedValueOnce(firstStream)
+      .mockResolvedValueOnce(secondStream);
+
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0);
+      return 0;
+    });
+
+    const video = createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA);
+    const ref = { current: video };
+    const { rerender, unmount } = await renderHook(
+      ({ facing }: { facing: 'front' | 'back' }) => useWebCameraStream(ref, facing, {}, {}),
+      { initialProps: { facing: 'front' } }
+    );
+
+    await waitFor(() => {
+      expect(Utils.setVideoSource).toHaveBeenCalledWith(video, firstStream);
+    });
+
+    await act(async () => {
+      rerender({ facing: 'back' });
+    });
+
+    await waitFor(() => {
+      expect(Utils.setVideoSource).toHaveBeenCalledWith(video, secondStream);
+    });
+
+    jest.mocked(Utils.syncTrackCapabilities).mockClear();
+    await act(async () => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+
+    expect(Utils.syncTrackCapabilities).toHaveBeenCalledWith(
+      'back',
+      secondStream,
+      expect.any(Object)
+    );
+
+    unmount();
+    jest.mocked(Utils.syncTrackCapabilities).mockClear();
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(Utils.syncTrackCapabilities).not.toHaveBeenCalled();
+    raf.mockRestore();
+  });
 });
 
 describe(Utils.isVideoReadyForCapture, () => {
