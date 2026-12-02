@@ -1,6 +1,11 @@
 import { vol } from 'memfs';
 
-import { PodfilePropertiesError, readExtraPods, readPodfileProperties } from '../podfileProperties';
+import {
+  PodfilePropertiesError,
+  readExtraPods,
+  readJsonArrayProperty,
+  readPodfileProperties,
+} from '../podfileProperties';
 
 const propertiesPath = '/app/ios/Podfile.properties.json';
 
@@ -97,5 +102,55 @@ describe(readExtraPods, () => {
     it('returns the parsed value, or null for invalid JSON, in lenient mode', () => {
       expect(readExtraPods(properties)).toEqual(lenientResult);
     });
+  });
+});
+
+describe(readJsonArrayProperty, () => {
+  const key = 'apple.swiftPackages';
+
+  it.each([
+    ['a number', 42, /the "apple\.swiftPackages" key holds a number, not a JSON string/],
+    ['invalid JSON', '[{ name }]', /the "apple\.swiftPackages" key is not valid JSON: /],
+    [
+      'a non-array',
+      '{"name":"test"}',
+      /the "apple\.swiftPackages" key holds an object, not an array/,
+    ],
+  ])('throws for %s in strict mode, naming the key', (_, value, reason) => {
+    expect(() =>
+      readJsonArrayProperty({ [key]: value }, key, { strict: true, propertiesPath })
+    ).toThrow(
+      expect.objectContaining({
+        name: 'PodfilePropertiesError',
+        propertiesPath,
+        reason: expect.stringMatching(reason),
+      })
+    );
+  });
+
+  it('keeps the JSON error as the cause', () => {
+    expect.assertions(1);
+    try {
+      readJsonArrayProperty({ [key]: '[' }, key, { strict: true });
+    } catch (error) {
+      expect((error as Error).cause).toBeInstanceOf(SyntaxError);
+    }
+  });
+
+  it('advises fixing the config key when one is given', () => {
+    expect(() =>
+      readJsonArrayProperty({ [key]: '{}' }, key, { strict: true, configKey: 'ios.swiftPackages' })
+    ).toThrow(
+      'Its "apple.swiftPackages" value was probably edited by hand or written by another tool. ' +
+        'Fix `ios.swiftPackages` in the expo-build-properties config and re-run `npx expo prebuild`.'
+    );
+  });
+
+  it('advises fixing the value in the file without a config key', () => {
+    const read = () => readJsonArrayProperty({ [key]: '{}' }, key, { strict: true });
+
+    expect(read).toThrow(/Its "apple\.swiftPackages" value was probably edited by hand/);
+    expect(read).toThrow(/Fix the "apple\.swiftPackages" value in the file/);
+    expect(read).not.toThrow(/expo-build-properties/);
   });
 });

@@ -13,7 +13,11 @@ import type { ModuleDescriptor, SupportedPlatform } from './types';
 export * from './types';
 export * from './autolinking';
 export * from './platforms';
-export { PodfilePropertiesError, readPodfileProperties } from './platforms/apple/podfileProperties';
+export {
+  PodfilePropertiesError,
+  readJsonArrayProperty,
+  readPodfileProperties,
+} from './platforms/apple/podfileProperties';
 
 export {
   type ResolutionResult,

@@ -12,6 +12,20 @@ interface ReadOptions {
   strict?: boolean;
 }
 
+interface ReadPropertyOptions extends ReadOptions {
+  /** The file the properties came from, named in errors. */
+  propertiesPath?: string;
+  /** The expo-build-properties option that writes the property, named in errors as the fix. */
+  configKey?: string;
+}
+
+interface PodfilePropertiesErrorOptions extends ErrorOptions {
+  /** The property whose value cannot be used. Without it, the error is about the whole file. */
+  key?: string;
+  /** The expo-build-properties option that writes `key`. */
+  configKey?: string;
+}
+
 /** The Podfile properties file exists but its contents cannot be used. */
 export class PodfilePropertiesError extends Error {
   override readonly name = 'PodfilePropertiesError';
@@ -19,18 +33,27 @@ export class PodfilePropertiesError extends Error {
   constructor(
     readonly propertiesPath: string,
     readonly reason: string,
-    { isExtraPodsError = false, ...options }: ErrorOptions & { isExtraPodsError?: boolean } = {}
+    { key, configKey, ...options }: PodfilePropertiesErrorOptions = {}
   ) {
     super(
       `${propertiesPath} could not be read as Podfile properties (${reason}). ` +
-        (isExtraPodsError
-          ? `Its "${APPLE_EXTRA_BUILD_DEPS_KEY}" value was probably edited by hand or written by another tool. ` +
-            'Fix `ios.extraPods` in the expo-build-properties config and re-run `npx expo prebuild`.'
-          : 'The file was probably edited by hand or written by another tool. ' +
-            'Restore the file to one JSON object of properties. If the project uses prebuild, `npx expo prebuild` writes it again.'),
+        (key ? keyAdvice(key, configKey) : fileAdvice),
       options
     );
   }
+}
+
+const fileAdvice =
+  'The file was probably edited by hand or written by another tool. ' +
+  'Restore the file to one JSON object of properties. If the project uses prebuild, `npx expo prebuild` writes it again.';
+
+function keyAdvice(key: string, configKey: string | undefined): string {
+  return (
+    `Its "${key}" value was probably edited by hand or written by another tool. ` +
+    (configKey
+      ? `Fix \`${configKey}\` in the expo-build-properties config and re-run \`npx expo prebuild\`.`
+      : `Fix the "${key}" value in the file. If the project uses prebuild, re-run \`npx expo prebuild\` instead.`)
+  );
 }
 
 /**
@@ -67,46 +90,69 @@ export function readPodfileProperties(
 }
 
 /**
- * Reads the extra pods that `expo-build-properties` writes to `apple.extraPods` as a JSON string.
- * Returns null when the key is unset. Without `strict`, invalid JSON returns null and any other
- * parsed value is returned as is. With `strict`, both throw a `PodfilePropertiesError` for
+ * Reads a property that holds an array as a JSON string. Returns null when the key is unset.
+ * Without `strict`, invalid JSON returns null and any other parsed value is returned as is. With
+ * `strict`, a value that is not a JSON string of an array throws a `PodfilePropertiesError` for
  * `propertiesPath`.
  */
-export function readExtraPods(
+export function readJsonArrayProperty(
   properties: PodfileProperties,
-  {
-    strict = false,
-    propertiesPath = APPLE_PROPERTIES_FILE,
-  }: ReadOptions & { propertiesPath?: string } = {}
-): ExtraDependencies | null {
-  const value = properties[APPLE_EXTRA_BUILD_DEPS_KEY];
+  key: string,
+  options: ReadPropertyOptions & { strict: true }
+): unknown[] | null;
+export function readJsonArrayProperty(
+  properties: PodfileProperties,
+  key: string,
+  options?: ReadPropertyOptions
+): unknown;
+export function readJsonArrayProperty(
+  properties: PodfileProperties,
+  key: string,
+  { strict = false, propertiesPath = APPLE_PROPERTIES_FILE, configKey }: ReadPropertyOptions = {}
+): unknown {
+  const value = properties[key];
   if (!value) {
     return null;
   }
   const invalid = (reason: string, options?: ErrorOptions) =>
-    new PodfilePropertiesError(
-      propertiesPath,
-      `the "${APPLE_EXTRA_BUILD_DEPS_KEY}" key ${reason}`,
-      { ...options, isExtraPodsError: true }
-    );
+    new PodfilePropertiesError(propertiesPath, `the "${key}" key ${reason}`, {
+      ...options,
+      key,
+      configKey,
+    });
   if (strict && typeof value !== 'string') {
     throw invalid(`holds ${describeType(value)}, not a JSON string`);
   }
-  let extraPods: unknown;
+  let parsed: unknown;
   try {
-    extraPods = JSON.parse(String(value));
+    parsed = JSON.parse(String(value));
   } catch (error) {
     if (!strict) {
       return null;
     }
     throw invalid(`is not valid JSON: ${(error as Error).message}`, { cause: error });
   }
-  if (strict && !Array.isArray(extraPods)) {
-    throw invalid(`holds ${describeType(extraPods)}, not an array`);
+  if (strict && !Array.isArray(parsed)) {
+    throw invalid(`holds ${describeType(parsed)}, not an array`);
   }
   // Unchecked without `strict`: CocoaPods fails loudly on a value that is not an array, where
   // null would drop it silently.
-  return extraPods as ExtraDependencies;
+  return parsed;
+}
+
+/** Reads the extra pods that `expo-build-properties` writes to `apple.extraPods`. */
+export function readExtraPods(
+  properties: PodfileProperties,
+  {
+    strict = false,
+    propertiesPath = APPLE_PROPERTIES_FILE,
+  }: Omit<ReadPropertyOptions, 'configKey'> = {}
+): ExtraDependencies | null {
+  return readJsonArrayProperty(properties, APPLE_EXTRA_BUILD_DEPS_KEY, {
+    strict,
+    propertiesPath,
+    configKey: 'ios.extraPods',
+  }) as ExtraDependencies | null;
 }
 
 function isPlainObject(value: unknown): value is PodfileProperties {
