@@ -22,7 +22,6 @@ let package = Package(
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders")
       ],
       path: "ios/ExpoLocalization",
-      sources: ["LocalizationModule.swift", "LocalizationRecords.swift"],
       resources: [.copy("PrivacyInfo.xcprivacy")]
     )
   ],
