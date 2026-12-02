@@ -33,14 +33,20 @@ export function getStartMode(programFilename: string): StartMode {
 export interface MaestroFlowParams {
   appId: string;
   e2eDir: string;
+  platform: 'android' | 'ios';
 }
+
+type TestCase = string | { name: string; platforms: ('android' | 'ios')[] };
 
 export async function createMaestroFlowAsync({
   appId,
   e2eDir,
+  platform,
 }: MaestroFlowParams): Promise<string> {
   const inputFile = await import('../../e2e/TestSuite-test.native.js');
-  const testCases = inputFile.TESTS as string[];
+  const testCases = (inputFile.TESTS as TestCase[])
+    .filter((testCase) => typeof testCase === 'string' || testCase.platforms.includes(platform))
+    .map((testCase) => (typeof testCase === 'string' ? testCase : testCase.name));
   const MAESTRO_GENERATED_FLOW = 'maestro-generated.yaml';
   const workflowFile = path.join(e2eDir, MAESTRO_GENERATED_FLOW);
 
