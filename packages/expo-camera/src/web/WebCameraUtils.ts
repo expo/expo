@@ -212,6 +212,24 @@ export function compareStreams(a: MediaStream | null, b: MediaStream | null): bo
   return settingsA.deviceId === settingsB.deviceId;
 }
 
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  imageType: ImageType,
+  quality: number
+): Promise<Blob | null> {
+  if (typeof canvas.toBlob !== 'function') {
+    return Promise.resolve(null);
+  }
+  const format = ImageTypeFormat[imageType];
+  return new Promise((resolve) => {
+    if (imageType === 'jpg') {
+      canvas.toBlob((blob) => resolve(blob), format, quality);
+    } else {
+      canvas.toBlob((blob) => resolve(blob), format);
+    }
+  });
+}
+
 export function capture(
   video: HTMLVideoElement,
   settings: MediaTrackSettings,
@@ -231,6 +249,41 @@ export function capture(
 
   config.onPictureSaved?.(capturedPicture);
   return capturedPicture;
+}
+
+export async function captureAsync(
+  video: HTMLVideoElement,
+  settings: MediaTrackSettings,
+  config: CameraPictureOptions
+): Promise<CameraCapturedPicture> {
+  const useBlobUrl = config.base64 === false && typeof URL?.createObjectURL === 'function';
+
+  if (useBlobUrl) {
+    const options = ensureCameraPictureOptions(config);
+    const canvas = captureImageContext(video, options);
+    const blob = await canvasToBlob(
+      canvas,
+      options.imageType!,
+      options.quality ?? DEFAULT_QUALITY
+    );
+    if (blob) {
+      const { width, height } =
+        video.videoWidth > 0 && video.videoHeight > 0
+          ? getImageSize(video.videoWidth, video.videoHeight, options.scale ?? 1)
+          : { width: settings.width ?? 0, height: settings.height ?? 0 };
+      const capturedPicture: CameraCapturedPicture = {
+        uri: URL.createObjectURL(blob),
+        width,
+        height,
+        format: options.imageType ?? 'png',
+        exif: settings,
+      };
+      config.onPictureSaved?.(capturedPicture);
+      return capturedPicture;
+    }
+  }
+
+  return capture(video, settings, config);
 }
 
 export async function syncTrackCapabilities(
