@@ -627,7 +627,7 @@ struct ViewFunctionTests {
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip(true).catch((error) => error.message)"
     )
     #expect(
-      message.contains("Expected the native view 'FunctionsCardView', but got a value that isn't a mounted view")
+      message.contains("Expected the native view 'FunctionsCardView', but got a value that isn't the ref of a view")
     )
   }
 
@@ -646,7 +646,7 @@ struct ViewFunctionTests {
     let parts = messages.split(separator: "|")
     #expect(parts.count == 4)
     for message in parts {
-      #expect(message.contains("but got a value that isn't a mounted view"))
+      #expect(message.contains("but got a value that isn't the ref of a view"))
     }
   }
 
@@ -655,7 +655,7 @@ struct ViewFunctionTests {
     let message = try await evalString(
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 9 }, true).catch((error) => error.message)"
     )
-    #expect(message.contains("Cannot find a mounted native view 'FunctionsCardView' with the tag 9"))
+    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 9) because it isn't mounted"))
   }
 
   @Test
@@ -663,7 +663,7 @@ struct ViewFunctionTests {
     let message = try await evalString(
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 8 }, true).catch((error) => error.message)"
     )
-    #expect(message.contains("Cannot find a mounted native view 'FunctionsCardView' with the tag 8"))
+    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 8) because it isn't mounted"))
   }
 
   @Test
@@ -672,7 +672,7 @@ struct ViewFunctionTests {
     let message = try await evalString(
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 7 }, true).catch((error) => error.message)"
     )
-    #expect(message.contains("Cannot find a mounted native view 'FunctionsCardView' with the tag 7"))
+    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 7) because it isn't mounted"))
   }
 
   @Test

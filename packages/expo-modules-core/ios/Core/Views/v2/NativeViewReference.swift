@@ -59,12 +59,17 @@ extension NativeViewReference: JavaScriptDecodable {
 
 internal final class InvalidNativeViewReferenceException: GenericException<String>, @unchecked Sendable {
   override var reason: String {
-    "Expected the native view '\(param)', but got a value that isn't a mounted view. Use the value of the ref of the view, for example 'ref.current'"
+    "Expected the native view '\(param)', but got a value that isn't the ref of a view. Use the value of the ref of the view, for example 'ref.current'"
   }
 }
 
 internal final class NativeViewNotFoundException: GenericException<(view: String, tag: Int)>, @unchecked Sendable {
   override var reason: String {
-    "Cannot find a mounted native view '\(param.view)' with the tag \(param.tag). The view isn't mounted yet, or it was already unmounted. Use the view only while its component is mounted"
+    """
+    Cannot find the native view '\(param.view)' (tag \(param.tag)) because it isn't mounted on the main thread. The \
+    main thread mounts a new view after React runs the effects of the render that adds it, so a call from \
+    'useLayoutEffect' or 'useEffect' of that render fails. A call after the view unmounts fails too. Call this \
+    function after the view mounts, for example from an event handler
+    """
   }
 }
