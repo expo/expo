@@ -9,7 +9,7 @@ import os from 'node:os';
 import { afterEach, describe, it } from 'node:test';
 import path from 'path';
 
-import type { SPMProduct } from './SPMConfig.types';
+import type { SPMConfig, SPMProduct } from './SPMConfig.types';
 import {
   findInternalTargetModuleReferences,
   getInternalTargetNames,
@@ -17,6 +17,30 @@ import {
 } from './Verifier';
 
 const FRAMEWORK_NAME = 'ExpoModulesCore';
+
+const CORE_PACKAGE_CONFIG: SPMConfig = {
+  products: [
+    {
+      name: 'ExpoModulesCore',
+      podName: 'ExpoModulesCore',
+      platforms: ['iOS(.v15)'],
+      targets: [
+        { type: 'cpp', name: 'ExpoModulesCore_common_cpp' },
+        { type: 'cpp', name: 'ExpoModulesCoreObjC' },
+        { type: 'swift', name: 'ExpoModulesCore' },
+      ],
+    },
+    {
+      name: 'ExpoModulesWorklets',
+      podName: 'ExpoModulesWorklets',
+      platforms: ['iOS(.v15)'],
+      targets: [
+        { type: 'cpp', name: 'ExpoModulesWorkletsObjC' },
+        { type: 'swift', name: 'ExpoModulesWorklets' },
+      ],
+    },
+  ],
+};
 
 describe('getInternalTargetNames', () => {
   it('names the C, C++ and ObjC targets, but not Swift targets or binary frameworks', () => {
@@ -34,7 +58,7 @@ describe('getInternalTargetNames', () => {
     };
 
     assert.deepEqual(
-      getInternalTargetNames(product),
+      getInternalTargetNames({ products: [product] }),
       new Set(['ExpoModulesCore_common_cpp', 'ExpoModulesCoreObjC', 'ExpoModulesCoreLegacy'])
     );
   });
@@ -50,7 +74,41 @@ describe('getInternalTargetNames', () => {
       ],
     };
 
-    assert.deepEqual(getInternalTargetNames(product), new Set(['RNScreens_common_cpp']));
+    assert.deepEqual(
+      getInternalTargetNames({ products: [product] }),
+      new Set(['RNScreens_common_cpp'])
+    );
+  });
+
+  it('names the internal targets of every product in the package', () => {
+    assert.deepEqual(
+      getInternalTargetNames(CORE_PACKAGE_CONFIG),
+      new Set(['ExpoModulesCore_common_cpp', 'ExpoModulesCoreObjC', 'ExpoModulesWorkletsObjC'])
+    );
+  });
+
+  it('does not name a target that has the name of another product in the package', () => {
+    const config: SPMConfig = {
+      products: [
+        {
+          name: 'ExpoFoo',
+          podName: 'ExpoFoo',
+          platforms: ['iOS(.v15)'],
+          targets: [
+            { type: 'objc', name: 'ExpoFooObjC' },
+            { type: 'swift', name: 'ExpoFoo' },
+          ],
+        },
+        {
+          name: 'ExpoFooObjC',
+          podName: 'ExpoFooObjC',
+          platforms: ['iOS(.v15)'],
+          targets: [{ type: 'objc', name: 'ExpoFooObjC' }],
+        },
+      ],
+    };
+
+    assert.deepEqual(getInternalTargetNames(config), new Set());
   });
 });
 
@@ -119,6 +177,17 @@ describe('findInternalTargetModuleReferences', () => {
         'public var registry: ExpoModulesCoreObjC::EXModuleRegistry',
         FRAMEWORK_NAME,
         new Set(['ExpoModulesCoreObjC'])
+      ),
+      [{ module: 'ExpoModulesCoreObjC', count: 1, separators: ['::'] }]
+    );
+  });
+
+  it("reports another product's internal target that the interface names", () => {
+    assert.deepEqual(
+      findInternalTargetModuleReferences(
+        'public var registry: ExpoModulesCoreObjC::EXModuleRegistry',
+        'ExpoModulesWorklets',
+        getInternalTargetNames(CORE_PACKAGE_CONFIG)
       ),
       [{ module: 'ExpoModulesCoreObjC', count: 1, separators: ['::'] }]
     );
