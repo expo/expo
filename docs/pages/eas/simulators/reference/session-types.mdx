@@ -50,7 +50,6 @@ Notes:
 
 - The start flags are `--build-id`, `--build-fingerprint`, `--application-archive-url`, `--expo-go`, `--launch-arg`, and `--open-url`. To connect an Appium client, see [Run Appium tests on a remote Android Emulator or iOS Simulator](/eas/simulators/works-with/appium/).
 - Controller activity from agent-device, Argent, or Appium resets the idle timer. Browser input in the preview also resets it. Watching the preview does not count as activity. For a session that a person only watches, for example while the app plays a video or an animation, set `--max-duration-minutes` instead of `--max-idle-time-minutes`. See [How long an Expo Simulators session runs](/eas/simulators/how-it-works/session-lifetime/).
-- Expo Simulators rejects an idle timeout for an Android `web-preview-only` session and does not create the session.
 
 ## Choose a session type
 
