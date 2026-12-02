@@ -731,7 +731,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     try installer.installExpoModulesHostObject(isMainRuntime: isMainRuntime)
 
     // Install the packages host object as the `global.expo.packages`.
-    try installer.installExpoPackagesHostObject()
+    try installer.installExpoPackagesHostObject(isMainRuntime: isMainRuntime)
 
     // Install `global.expo.SharedObject.__resolveInWorklet`.
     try installSharedObjectResolver(in: runtime, isMainRuntime: isMainRuntime)

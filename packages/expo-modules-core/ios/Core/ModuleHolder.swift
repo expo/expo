@@ -158,14 +158,13 @@ public final class ModuleHolder {
   @JavaScriptActor
   func getJavaScriptValue(inAttachedRuntime runtime: JavaScriptRuntime) -> JavaScriptValue? {
     let cache = runtime.coreRuntimeCache
-    // The registry can replace the module under the same name, so the cached object is only used for this holder.
-    if let entry = cache.moduleObjects.objects[name], entry.holderId == holderId {
-      return entry.object.withUnwrappedValue { $0.asValue() }
+    if let object = cache.moduleObjects.objects[holderId] {
+      return object.withUnwrappedValue { $0.asValue() }
     }
     do {
       let object = try createJavaScriptModuleObject(in: runtime)
       let value = object.asValue()
-      cache.moduleObjects.objects[name] = ModuleObjects.Entry(holderId: holderId, object: object.ref())
+      cache.moduleObjects.objects[holderId] = object.ref()
       return value
     } catch {
       log.error("Building the module object failed: \(error)")
@@ -385,14 +384,9 @@ internal final class ModuleEventEmitterNativeState: EventEmitterNativeState, @un
   }
 }
 
-/// The module objects that a runtime other than the main runtime caches, by module name.
+/// The module objects that a runtime other than the main runtime caches, by the ID of their holder. A key is not the
+/// module name: modules of different packages can have the same name, and the registry can replace a module under
+/// the same name.
 internal struct ModuleObjects {
-  struct Entry {
-    /// The ID of the holder that the object was built for.
-    let holderId: UInt64
-    /// The module object.
-    let object: JavaScriptObject.Ref
-  }
-
-  var objects: [String: Entry] = [:]
+  var objects: [UInt64: JavaScriptObject.Ref] = [:]
 }
