@@ -187,11 +187,14 @@ export type ObserveConfig = {
   errorHandlingEnabled?: boolean;
   /**
    * Long tasks on the JavaScript thread that last longer than this many milliseconds are reported
-   * as `js.long_task` warnings.
+   * as `js.long_task` warnings. Long tasks are not reported when this option is not set.
    *
-   * @default 500
+   * @example
+   * ```ts
+   * Observe.configure({ longTaskThreshold: 500 });
+   * ```
    */
-  longTaskThreshold?: number | false;
+  longTaskThreshold?: number;
   /**
    * Opt in to per-integration behavior. See the [Expo Router](/eas/observe/integrations/expo-router/)
    * and [React Navigation](/eas/observe/integrations/react-navigation/) integrations, or

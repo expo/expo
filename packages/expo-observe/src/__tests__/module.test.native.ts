@@ -247,7 +247,7 @@ describe('module Proxy', () => {
     expect(mockSetLongTaskThreshold).toHaveBeenCalledWith(1000);
   });
 
-  it('resets the long task threshold when configure omits longTaskThreshold', () => {
+  it('clears the long task threshold when configure omits longTaskThreshold', () => {
     const Observe = loadModule();
     Observe.configure({ environment: 'test' });
     expect(mockSetLongTaskThreshold).toHaveBeenCalledTimes(1);

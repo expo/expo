@@ -44,66 +44,53 @@ function emitLongTasks(...durations: number[]) {
   observerCallback!({ getEntries: () => durations.map((duration) => ({ duration })) });
 }
 
-describe('installLongTaskObserver', () => {
-  it('observes long task entries', () => {
-    loadModule().installLongTaskObserver();
+describe('setLongTaskThreshold', () => {
+  it('observes long task entries after a threshold is set', () => {
+    loadModule().setLongTaskThreshold(500);
     expect(observedOptions).toEqual([{ type: 'longtask' }]);
   });
 
-  it('reports a long task over 500 ms with its duration', () => {
-    loadModule().installLongTaskObserver();
+  it('reports a long task over the threshold with its duration', () => {
+    loadModule().setLongTaskThreshold(500);
     emitLongTasks(812.4);
     expect(mockAppMetrics.reportLongTask).toHaveBeenCalledTimes(1);
     expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(812.4);
   });
 
-  it('does not report a long task of 500 ms or less', () => {
-    loadModule().installLongTaskObserver();
+  it('does not report a long task at or under the threshold', () => {
+    loadModule().setLongTaskThreshold(500);
     emitLongTasks(120, 500);
     expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
   });
 
-  it('installs only once', () => {
+  it('installs the observer only once', () => {
     const module = loadModule();
-    module.installLongTaskObserver();
-    module.installLongTaskObserver();
+    module.setLongTaskThreshold(500);
+    module.setLongTaskThreshold(1000);
     expect(observedOptions).toHaveLength(1);
   });
 
-  it('does nothing when the runtime has no PerformanceObserver', () => {
-    delete (globalThis as any).PerformanceObserver;
-    expect(() => loadModule().installLongTaskObserver()).not.toThrow();
-  });
-
-  it('does nothing when the runtime does not support long task entries', () => {
-    MockPerformanceObserver.supportedEntryTypes = ['mark', 'measure'];
-    loadModule().installLongTaskObserver();
-    expect(observedOptions).toHaveLength(0);
-  });
-});
-
-describe('setLongTaskThreshold', () => {
-  it('reports only long tasks over the new threshold', () => {
+  it('reports only long tasks over a new threshold', () => {
     const module = loadModule();
-    module.installLongTaskObserver();
+    module.setLongTaskThreshold(500);
     module.setLongTaskThreshold(1000);
     emitLongTasks(812, 1200);
     expect(mockAppMetrics.reportLongTask).toHaveBeenCalledTimes(1);
     expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(1200);
   });
 
-  it.each([0, false as const])('turns off long task reports for %p', (value) => {
+  it('turns off long task reports when the threshold is cleared', () => {
     const module = loadModule();
-    module.installLongTaskObserver();
-    module.setLongTaskThreshold(value);
+    module.setLongTaskThreshold(500);
+    module.setLongTaskThreshold(undefined);
     emitLongTasks(10_000);
     expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
   });
 
-  it.each([1, 50, -1, NaN])('warns and turns off long task reports for %p', (value) => {
+  it.each([0, 1, 50, -1, NaN])('warns and turns off long task reports for %p', (value) => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     const module = loadModule();
-    module.installLongTaskObserver();
+    module.setLongTaskThreshold(500);
     module.setLongTaskThreshold(value);
     emitLongTasks(10_000);
     expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
@@ -112,13 +99,14 @@ describe('setLongTaskThreshold', () => {
     warn.mockRestore();
   });
 
-  it('goes back to 500 ms when the threshold is cleared', () => {
-    const module = loadModule();
-    module.installLongTaskObserver();
-    module.setLongTaskThreshold(1000);
-    module.setLongTaskThreshold(undefined);
-    emitLongTasks(500, 501);
-    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledTimes(1);
-    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(501);
+  it('does nothing when the runtime has no PerformanceObserver', () => {
+    delete (globalThis as any).PerformanceObserver;
+    expect(() => loadModule().setLongTaskThreshold(500)).not.toThrow();
+  });
+
+  it('does nothing when the runtime does not support long task entries', () => {
+    MockPerformanceObserver.supportedEntryTypes = ['mark', 'measure'];
+    loadModule().setLongTaskThreshold(500);
+    expect(observedOptions).toHaveLength(0);
   });
 });

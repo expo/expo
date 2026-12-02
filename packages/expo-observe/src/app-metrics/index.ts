@@ -1,5 +1,4 @@
 import { installErrorHandler } from './installErrorHandler';
-import { installLongTaskObserver } from './installLongTaskObserver';
 
 export { default } from './module';
 export { setErrorHandlerEnabled } from './installErrorHandler';
@@ -17,7 +16,6 @@ export { startSpan, withSpan, recordSpan } from './spans';
 export * from './types';
 export * from './useNetworkRequestObserver';
 
-// Install the unhandled-JS-error handler and the long task observer as soon as this module is
-// imported, so capture is live as early as the app pulls the module in. Idempotent.
+// Install the unhandled-JS-error handler as soon as this module is imported, so capture is
+// live as early as the app pulls the module in. Idempotent.
 installErrorHandler();
-installLongTaskObserver();

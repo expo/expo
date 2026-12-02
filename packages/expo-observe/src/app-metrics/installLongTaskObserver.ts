@@ -1,45 +1,39 @@
 import AppMetrics from './module';
 
-const DEFAULT_LONG_TASK_THRESHOLD_MS = 500;
 // React Native sends a `longtask` entry only for a task of at least this duration.
 const MIN_LONG_TASK_DURATION_MS = 50;
 
 let installed = false;
 // `null` turns off long task reports.
-let thresholdMs: number | null = DEFAULT_LONG_TASK_THRESHOLD_MS;
+let thresholdMs: number | null = null;
 
 /**
- * Sets the minimum long task duration that is reported, in milliseconds. Pass `null` or `undefined`
- * to go back to the default of 500 ms. Pass `0` or `false` to turn off long task reports. Called by
- * `Observe.configure`.
+ * Sets the minimum long task duration that is reported, in milliseconds, and installs the long task
+ * observer on the first valid value. Pass `null` or `undefined` to turn off long task reports.
+ * Called by `Observe.configure`.
  *
  * @internal
  */
-export function setLongTaskThreshold(value: number | false | null | undefined): void {
-  value ??= DEFAULT_LONG_TASK_THRESHOLD_MS;
-  if (value === false || value === 0) {
+export function setLongTaskThreshold(value: number | null | undefined): void {
+  if (value == null) {
     thresholdMs = null;
-  } else if (!(value > MIN_LONG_TASK_DURATION_MS)) {
+  } else if (Number.isNaN(value) || value <= MIN_LONG_TASK_DURATION_MS) {
     console.warn(
-      `[expo-observe] Long task reports are turned off, because \`longTaskThreshold\` is ${value}. The value must be above ${MIN_LONG_TASK_DURATION_MS}, because React Native reports only tasks of at least ${MIN_LONG_TASK_DURATION_MS} ms. Set a value above ${MIN_LONG_TASK_DURATION_MS}, or set \`false\` to turn off long task reports without this warning.`
+      `[expo-observe] Long task reports are turned off, because \`longTaskThreshold\` is ${value}. The value must be above ${MIN_LONG_TASK_DURATION_MS}, because React Native reports only tasks of at least ${MIN_LONG_TASK_DURATION_MS} ms. Set a value above ${MIN_LONG_TASK_DURATION_MS}, or remove \`longTaskThreshold\` to turn off long task reports without this warning.`
     );
     thresholdMs = null;
   } else {
     thresholdMs = value;
+    installLongTaskObserver();
   }
 }
 
 /**
  * Reports each `longtask` performance entry longer than the threshold as a `js.long_task` warning.
  * React Native sends an entry only after the task ends and without a stack, so a permanent freeze
- * is never reported.
- *
- * Idempotent: only the first call installs. Called automatically when the app-metrics module
- * is imported.
- *
- * @private
+ * is never reported. Only the first call installs.
  */
-export function installLongTaskObserver(): void {
+function installLongTaskObserver(): void {
   if (installed) {
     return;
   }
