@@ -28,3 +28,20 @@ pnpm test:e2e:device
 ```
 
 Find the test report in `.e2e/report.json`. Run `pnpm exec e2e doctor` to check the local runner and device setup.
+
+## Run the native E2E suite on EAS
+
+Members of the Router Tester EAS project with the Developer role or higher can run **Router Tester E2E** from the project's Workflows dashboard. The project must be connected to the Expo monorepo with `apps/router-tester` as the base directory.
+
+Run the workflow from `apps/router-tester` with the EAS CLI.
+
+```bash
+# Run the full suite on both platforms
+eas workflow:run .eas/workflows/e2e.yml
+# Run only the Stack feature on iOS
+eas workflow:run .eas/workflows/e2e.yml -F feature=stack -F platform=ios
+```
+
+Omit `platform` to test both platforms. Each test declares its supported platforms. For a feature that runs on one platform, select that platform when you start the workflow. The daily run starts at 07:00 UTC on the repository's default branch and runs the full suite.
+
+Each job tests the embedded-JavaScript build from the same workflow run. The Expo Simulators provider uses the workflow's built-in Expo token. The suite needs no model credentials. Find the JSON report, JUnit XML, traces, and any failure recordings under **Artifacts** on the workflow run.
