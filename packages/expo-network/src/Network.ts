@@ -2,11 +2,34 @@ import { type EventSubscription, UnavailabilityError } from 'expo';
 import { useEffect, useState } from 'react';
 
 import ExpoNetwork from './ExpoNetwork';
-import type { NetworkState, NetworkStateEvent } from './Network.types';
+import type { NetworkConfiguration, NetworkState, NetworkStateEvent } from './Network.types';
+import * as NetworkStateStore from './NetworkStateStore';
 
-export { type NetworkState, type NetworkStateEvent, NetworkStateType } from './Network.types';
+export {
+  type NetworkConfiguration,
+  type NetworkState,
+  type NetworkStateEvent,
+  NetworkStateType,
+} from './Network.types';
 
-const onNetworkStateEventName = 'onNetworkStateChanged';
+/**
+ * Sets the configuration of the library. Call this function when your app starts.
+ *
+ * When the configuration has a `reachabilityUrl`, the library sends a request to that URL to find
+ * the value of `isInternetReachable`. The library sends a request when the network state changes,
+ * when you call [`getNetworkStateAsync()`](#networkgetnetworkstateasync), and at regular intervals
+ * while a listener or the [`useNetworkState()`](#networkusenetworkstate) hook is active.
+ *
+ * @example
+ * ```ts
+ * Network.configure({
+ *   reachabilityUrl: 'https://example.com/health',
+ * });
+ * ```
+ */
+export function configure(configuration: NetworkConfiguration): void {
+  NetworkStateStore.configure(configuration);
+}
 
 // @needsAudit
 /**
@@ -15,6 +38,9 @@ const onNetworkStateEventName = 'onNetworkStateChanged';
  * On web, `navigator.connection.type` is not available on browsers. So if there is an active
  * network connection, the field `type` returns `NetworkStateType.UNKNOWN`. Otherwise, it returns
  * `NetworkStateType.NONE`.
+ *
+ * When [`configure()`](#networkconfigureconfiguration) sets a `reachabilityUrl`, this function
+ * sends a new request to that URL and waits for the result. Listeners receive the new state.
  * @return A `Promise` that fulfils with a `NetworkState` object.
  *
  * @example
@@ -32,7 +58,7 @@ export async function getNetworkStateAsync(): Promise<NetworkState> {
   if (!ExpoNetwork.getNetworkStateAsync) {
     throw new UnavailabilityError('expo-network', 'getNetworkStateAsync');
   }
-  return await ExpoNetwork.getNetworkStateAsync();
+  return await NetworkStateStore.getStateAsync();
 }
 
 // @needsAudit
@@ -95,7 +121,7 @@ export async function isAirplaneModeEnabledAsync(): Promise<boolean> {
 export function addNetworkStateListener(
   listener: (event: NetworkStateEvent) => void
 ): EventSubscription {
-  return ExpoNetwork.addListener(onNetworkStateEventName, listener);
+  return NetworkStateStore.addListener(listener);
 }
 
 // @needsAudit
@@ -115,7 +141,7 @@ export function useNetworkState(): NetworkState {
   const [networkState, setNetworkState] = useState<NetworkState>({});
 
   useEffect(() => {
-    getNetworkStateAsync().then(setNetworkState);
+    NetworkStateStore.getLatestStateAsync().then(setNetworkState);
     const listener = addNetworkStateListener((networkState) => setNetworkState(networkState));
     return () => listener.remove();
   }, []);

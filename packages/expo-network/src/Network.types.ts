@@ -17,8 +17,12 @@ export type NetworkState = {
    * internet access (`NET_CAPABILITY_VALIDATED`), and a usable connection state. VPN connections
    * also require non-zero downstream bandwidth. On iOS, this value will always be the same as
    * `isConnected`.
+   *
+   * When [`configure()`](#networkconfigureconfiguration) sets a `reachabilityUrl`, this value is the
+   * result of the request to that URL on all platforms. It is `null` while the first request is in
+   * progress.
    */
-  isInternetReachable?: boolean;
+  isInternetReachable?: boolean | null;
   /**
    * If the active network connection is expensive to use, for example a metered connection, mobile
    * data, or a personal hotspot. This field is `false` when there is no active network connection.
@@ -27,6 +31,48 @@ export type NetworkState = {
    * that do not support the Network Information API.
    */
   isConnectionExpensive?: boolean;
+};
+
+/**
+ * The configuration for [`configure()`](#networkconfigureconfiguration).
+ */
+export type NetworkConfiguration = {
+  /**
+   * The URL that the library requests to find if the internet is reachable. The library sends no
+   * requests when this value is not set.
+   *
+   * On web, the server must allow cross-origin requests from your website.
+   */
+  reachabilityUrl?: string;
+  /**
+   * The HTTP method of the request.
+   * @default 'HEAD'
+   */
+  reachabilityMethod?: 'HEAD' | 'GET';
+  /**
+   * The HTTP headers of the request.
+   */
+  reachabilityHeaders?: Record<string, string>;
+  /**
+   * A function that receives the response and returns if the internet is reachable. The default
+   * function returns `true` for a response with a status in the range 200-299.
+   */
+  reachabilityTest?: (response: Response) => boolean | Promise<boolean>;
+  /**
+   * The time in milliseconds after which a request with no response fails.
+   * @default 15000
+   */
+  reachabilityRequestTimeout?: number;
+  /**
+   * The time in milliseconds between requests when the internet is reachable.
+   * @default 60000
+   */
+  reachabilityLongTimeout?: number;
+  /**
+   * The time in milliseconds between requests when the internet is not reachable.
+   * @default 5000
+   */
+  reachabilityShortTimeout?: number;
 };
 
 // @needsAudit
