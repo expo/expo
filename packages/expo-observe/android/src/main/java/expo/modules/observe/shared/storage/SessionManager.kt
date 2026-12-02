@@ -113,13 +113,15 @@ internal class SessionManager(
 
   /**
    * Stores a crash report and its log under the session of the crashed process: the session that
-   * `sessionId` names, else the session of process `processId` that was alive at `crashTimestamp`.
+   * `sessionId` names, else the session of process `processId` that was alive at `crashTimestamp`
+   * and is not `currentSessionId`.
    * When that session is not stored, first creates it as an ended session. Neither the JVM crash
    * file nor the OS exit record identifies the crashed build or update, so those fields stay empty.
    * A repeated file with an embedded session ID is ignored. A second report matched by PID is stored as an orphan.
    */
   suspend fun storeCrashReportForProcess(
     sessionId: String?,
+    currentSessionId: String?,
     processId: Int,
     crashTimestamp: String,
     metadata: AppMetadata?,
@@ -132,7 +134,7 @@ internal class SessionManager(
       val sessionDao = database.sessionDao()
       // A session that `sessionId` names is from the crashed process. A session found by the pid can be
       // from an earlier process with the same pid.
-      val targetId = sessionId ?: sessionDao.getSessionIdForProcess(processId, crashTimestamp) ?: createSessionId()
+      val targetId = sessionId ?: sessionDao.getSessionIdForProcess(processId, crashTimestamp, currentSessionId) ?: createSessionId()
       if (sessionDao.getById(targetId) == null) {
         createNewSessionForCrashReport(sessionDao, targetId, processId, crashTimestamp, metadata)
       }
@@ -202,7 +204,7 @@ internal class SessionManager(
    * process never stored a session.
    */
   suspend fun getSessionIdForProcess(processId: Int, aliveAt: String): String? =
-    database?.sessionDao()?.getSessionIdForProcess(processId, aliveAt)
+    database?.sessionDao()?.getSessionIdForProcess(processId, aliveAt, currentSessionId = null)
 
   suspend fun getMetricsForSession(sessionId: String): List<Metric> =
     database?.metricDao()?.getMetricsForSession(sessionId) ?: emptyList()

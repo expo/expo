@@ -2,6 +2,7 @@ package expo.modules.observe.shared
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.core.os.bundleOf
 import androidx.test.core.app.ApplicationProvider
@@ -61,6 +62,7 @@ class ObserveConsentTest {
   fun tearDown() {
     unmockkAll()
     setUp()
+    shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).applicationInfo!!.metaData = null
     ObserveConsent.load(context)
   }
 
@@ -103,7 +105,6 @@ class ObserveConsentTest {
     assertTrue(ObserveConsent.isLoaded)
     assertFalse(ObserveConsent.isGranted)
 
-    // Last, so `tearDown` grants consent for the other tests.
     setManifestConsent("granted")
     ObserveConsent.load(context)
     assertTrue(ObserveConsent.isGranted)
@@ -243,6 +244,27 @@ class ObserveConsentTest {
     assertFalse(ObserveConsent.isGranted)
   }
 
+  @Test
+  @Config(manifest = Config.NONE, sdk = [30])
+  fun `a secondary process does not save the crash cursor or end a deferred grant`() {
+    // Only the main process can read the exit records of the main process.
+    val secondaryProcess = object : ContextWrapper(context) {
+      override fun getApplicationInfo() = ApplicationInfo(context.applicationInfo).apply { processName = "other" }
+    }
+    historicalCrash(System.currentTimeMillis())
+
+    ObserveConsent.load(secondaryProcess)
+    assertFalse(ObserveConsent.isGranted)
+    assertTrue(savedOnDisk().isEmpty())
+
+    ObserveConsent.load(context)
+    ObserveConsent.update(context, granted = false)
+    ObserveConsent.update(context, granted = true)
+    ObserveConsent.load(secondaryProcess)
+    assertFalse(ObserveConsent.isGranted)
+    assertEquals("granted-at-next-launch", savedConsent())
+  }
+
   private fun historicalCrash(timestamp: Long): ExitRecord {
     val info = ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder()
       .setProcessName(Application.getProcessName())
@@ -263,6 +285,7 @@ class ObserveConsentTest {
       every { getSharedPreferences(any(), any()) } answers { context.getSharedPreferences(firstArg(), secondArg()) }
       every { packageManager } returns context.packageManager
       every { packageName } returns context.packageName
+      every { applicationInfo } returns context.applicationInfo
       every { getSystemService(ActivityManager::class.java) } returns activityManager
     }
 

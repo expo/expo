@@ -1,7 +1,9 @@
 package expo.modules.observe.shared
 
+import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
 import expo.modules.observe.shared.crashreporting.CrashFileFormat
@@ -58,6 +60,12 @@ internal object ObserveConsent {
       }
     }
 
+    // The exit records are filtered by process name, so a secondary process would save a cutoff that
+    // misses the crashes of the main process. Collection waits for the main process to save it.
+    if (!isMainProcess(context)) {
+      return false
+    }
+
     // The exit records that exist now are from processes without consent, so the cursor skips them.
     // The cutoff is the newest record time, not the current time: a record can be later than the
     // current time, for example after the device clock moved back.
@@ -108,6 +116,11 @@ internal object ObserveConsent {
     hasRevoked = hasRevoked || !granted
     return Update(changed = true, isSaved = isSaved)
   }
+
+  // `Application.getProcessName` needs API 28. Below API 30 there are no exit records to read.
+  private fun isMainProcess(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+      Application.getProcessName() == (context.applicationInfo.processName ?: context.packageName)
 
   private fun readExitCutoff(exitInfoProvider: ExitInfoProvider): Long =
     try {

@@ -49,11 +49,13 @@ class CrashReportAttributionTest {
   private suspend fun attribute(
     sessionId: String?,
     message: String = "boom",
-    crashTimestamp: String = CRASH_TIME
+    crashTimestamp: String = CRASH_TIME,
+    currentSessionId: String? = null
   ) =
     attributeAndStoreCrashReport(
       sessionManager = sessionManager,
       sessionId = sessionId,
+      currentSessionId = currentSessionId,
       pid = DEAD_PID,
       report = report(message, crashTimestamp),
       metadata = metadata
@@ -205,6 +207,20 @@ class CrashReportAttributionTest {
       assertEquals("java.lang.IllegalStateException: boom", storedMessage("crashed"))
       assertNull(sessionManager.getCrashReport("first"))
       assertNull(sessionManager.getCrashReport("later"))
+    }
+
+  @Test
+  fun `does not attribute an exit record to the current session when it reuses the pid`() =
+    runTest {
+      // After a reboot the new process can reuse the pid, and a clock that moved back can put its
+      // start before the earlier death.
+      sessionManager.startSessionWithIdAt("current", "2026-06-12T09:00:00.000Z", processId = DEAD_PID)
+
+      attribute(null, currentSessionId = "current")
+
+      assertNull(sessionManager.getCrashReport("current"))
+      assertCrashedProcessSession()
+      assertEquals(0, orphanCount())
     }
 
   @Test

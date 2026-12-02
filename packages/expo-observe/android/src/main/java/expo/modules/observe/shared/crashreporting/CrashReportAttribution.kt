@@ -10,10 +10,12 @@ import expo.modules.observe.shared.storage.SessionManager
  * swallowed so a bad report can't crash the next launch.
  *
  * `sessionId` is the session that a JVM crash file names, or null. `pid` is the process that died.
+ * `currentSessionId` is the session of the running process, which never gets a past crash.
  */
 internal suspend fun attributeAndStoreCrashReport(
   sessionManager: SessionManager,
   sessionId: String?,
+  currentSessionId: String?,
   pid: Int,
   report: CrashReport,
   logDetails: CrashLogDetails = CrashLogDetails(),
@@ -21,7 +23,7 @@ internal suspend fun attributeAndStoreCrashReport(
 ) {
   runCatching {
     val payload = report.encodeToJsonString()
-    sessionManager.storeCrashReportForProcess(sessionId, pid, report.timestampBegin, metadata, payload) {
+    sessionManager.storeCrashReportForProcess(sessionId, currentSessionId, pid, report.timestampBegin, metadata, payload) {
       report.toLogRecord(it, logDetails)
     }
   }.onFailure {
