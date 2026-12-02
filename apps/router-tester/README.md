@@ -31,15 +31,15 @@ Find the test report in `.e2e/report.json`. Run `pnpm exec e2e doctor` to check 
 
 ## Run the native E2E suite on EAS
 
-Members of the Router Tester EAS project with the Developer role or higher can run **Router Tester E2E** from the project's Workflows dashboard. The project must be connected to the Expo monorepo with `apps/router-tester` as the base directory.
+Once the workflow is on `main`, members of the Router Tester EAS project with the Developer role or higher can run **Router Tester E2E** from the project's Workflows dashboard. The project must be connected to the Expo monorepo with `apps/router-tester` as the base directory.
 
-Run the workflow from `apps/router-tester` with the EAS CLI.
+Run the workflow from `apps/router-tester` with the EAS CLI. Pass `--ref` with a pushed branch or commit so EAS checks out that revision from GitHub and skips the local monorepo upload.
 
 ```bash
-# Run the full suite on both platforms
-eas workflow:run .eas/workflows/e2e.yml
-# Run only the Stack feature on iOS
-eas workflow:run .eas/workflows/e2e.yml -F feature=stack -F platform=ios
+# Run the full suite on both platforms from main
+eas workflow:run .eas/workflows/e2e.yml --ref main
+# Run only the Stack feature on iOS from a pushed branch
+eas workflow:run .eas/workflows/e2e.yml --ref my-pushed-branch -F feature=stack -F platform=ios
 ```
 
 Omit `platform` to test both platforms. Each test declares its supported platforms. For a feature that runs on one platform, select that platform when you start the workflow. The daily run starts at 07:00 UTC on the repository's default branch and runs the full suite.
