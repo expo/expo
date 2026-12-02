@@ -267,7 +267,7 @@ function useWarnLinkRedirects(contextKey: string | undefined, resolvedGuards: Re
       warnedLinkRedirects.add(warningKey);
       console.warn(
         `The \`redirectTo\` "${href}" of a \`Protected\` component in "app${getContextKey(contextKey)}/_layout" is a link. ` +
-          'A link in `redirectTo` is deprecated and will be removed in SDK 60, because the protected screen shows empty until the redirect runs. ' +
+          'A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
           'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
       );
     }
