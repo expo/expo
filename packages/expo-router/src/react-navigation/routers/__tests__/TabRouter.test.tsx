@@ -909,6 +909,7 @@ test('ROUTE_NAMES_CHANGED adds the fallback route to a navigator that has no rou
 
   expect(result.index).toBe(0);
   expect(result.routes).toEqual([{ key: 'home:tab-1', name: 'home' }]);
+  expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual(result);
 });
 
 test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED stores', () => {

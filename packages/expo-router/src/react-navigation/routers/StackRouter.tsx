@@ -262,7 +262,7 @@ function stackRouterExtension({
     // A navigator without routes still needs its fallback route.
     const hasFallback = state.routes.length > 0 || routeNames.length === 0;
     if (hasFallback && state.routes.every((route) => declaredRouteNames.has(route.name))) {
-      return state;
+      return isArrayEqual(state.routeNames, routeNames) ? state : { ...state, routeNames };
     }
     const { activeRoutes, preloadedRoutes } = getStackRoutes(state);
     const routes = activeRoutes.filter((route) => routeNames.includes(route.name));
@@ -324,7 +324,7 @@ function stackRouterExtension({
             return { state, affectedRouteKey: activeRoutes[state.index]?.key };
           }
 
-          const result = { ...getStateForDeclaredRoutes(state, routeNames), routeNames };
+          const result = getStateForDeclaredRoutes(state, routeNames);
           return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 
