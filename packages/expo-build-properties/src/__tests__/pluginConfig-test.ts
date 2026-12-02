@@ -158,7 +158,7 @@ describe(validateConfig, () => {
       expect(() => {
         validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, version }] } });
       }).toThrow(
-        `\`ios.swiftPackages[0].version\` is "${version}", which is not an exact version. React Native pins each Swift package to one exact version. Use an exact version such as "1.2.3".`
+        `\`ios.swiftPackages[0]\` has the version "${version}", which is not an exact version. React Native pins each Swift package to one exact version.`
       );
     }
     const { products: _, ...withoutProducts } = swiftPackage;
@@ -167,13 +167,11 @@ describe(validateConfig, () => {
     }).toThrow();
     expect(() => {
       validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, products: [] }] } });
-    }).toThrow(
-      '`ios.swiftPackages[0].products` is empty. React Native links only the listed products into the app, so the package would add nothing. List at least one product the package declares, such as "Collections".'
-    );
+    }).toThrow('`ios.swiftPackages[0]` lists no `products`.');
     expect(() => {
       validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, products: [''] }] } });
     }).toThrow(
-      '`ios.swiftPackages[0].products[0]` is empty or contains a double quote, a backslash or a control character.'
+      '`ios.swiftPackages[0]` lists a product that is not a string, is empty, or contains a double quote, a backslash or a control character.'
     );
     expect(() => {
       validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, url: '' }] } });
@@ -210,7 +208,7 @@ describe(validateConfig, () => {
           },
         })
       ).toThrow(
-        '`ios.swiftPackages[0].version` is missing or is not a string. React Native pins each Swift package to one exact version. Use an exact version such as "1.2.3".'
+        '`ios.swiftPackages[0]` has no `version` string. React Native pins each Swift package to one exact version.'
       );
     }
   });
@@ -228,7 +226,7 @@ describe(validateConfig, () => {
     }
     for (const url of ['https://[broken/Kit.git', 'github.com/acme/Kit.git']) {
       expect(() => validateConfig(withUrl(url))).toThrow(
-        `\`ios.swiftPackages[0].url\` is "${url}", which is neither a URL nor a Git SSH address. Swift Package Manager fetches each package from its URL. Use a URL such as "https://github.com/owner/repo.git" or a Git SSH address such as "git@github.com:owner/repo.git".`
+        `\`ios.swiftPackages[0]\` has the url "${url}", which is neither a URL such as "https://github.com/owner/repo.git" nor a Git SSH address such as "git@github.com:owner/repo.git".`
       );
     }
   });
@@ -242,25 +240,19 @@ describe(validateConfig, () => {
     }
     for (const url of ['/vendor/Kit.git', '/vendor/a:b/Kit.git']) {
       expect(() => validateConfig(withUrl(url))).toThrow(
-        `\`ios.swiftPackages[0].url\` is "${url}", which is neither a URL nor a Git SSH address.`
+        `\`ios.swiftPackages[0]\` has the url "${url}", which is neither a URL`
       );
     }
   });
 
   it.each([
-    [
-      'https://127.0.0.1/Kit With Spaces.git',
-      'which contains whitespace. Swift Package Manager fetches each package from its URL, and a URL cannot contain whitespace. Remove the whitespace, or encode each space as "%20".',
-    ],
-    [
-      'https://example.com//',
-      'which ends without a package name. Swift Package Manager names each package by the last component of its URL. End the URL with the repository name, such as "https://github.com/owner/repo.git".',
-    ],
+    ['https://127.0.0.1/Kit With Spaces.git', 'which contains whitespace.'],
+    ['https://example.com//', 'which ends without a package name.'],
     ['https://github.com/acme/.git', 'which ends without a package name.'],
   ])('should reject the url %s in ios.swiftPackages', (url, problem) => {
     expect(() =>
       validateConfig({ ios: { swiftPackages: [{ url, version: '1.2.3', products: ['Kit'] }] } })
-    ).toThrow(`\`ios.swiftPackages[0].url\` is "${url}", ${problem}`);
+    ).toThrow(`\`ios.swiftPackages[0]\` has the url "${url}", ${problem}`);
   });
 
   it('should reject characters in ios.swiftPackages that Package.swift cannot hold unescaped', () => {
@@ -270,10 +262,10 @@ describe(validateConfig, () => {
     const url = 'https://github.com/apple/swift-collections.git';
     for (const unsafe of ['"', '\\', '\n', '\u0000', '\u007f']) {
       expect(() => validateConfig(withPackage(`${url}${unsafe}`, 'Collections'))).toThrow(
-        '`ios.swiftPackages[0].url` contains a double quote, a backslash or a control character. React Native writes the URL into Package.swift without escaping it. Use a URL without these characters.'
+        '`ios.swiftPackages[0]` has a `url` that contains a double quote, a backslash or a control character.'
       );
       expect(() => validateConfig(withPackage(url, `Collections${unsafe}`))).toThrow(
-        '`ios.swiftPackages[0].products[0]` is empty or contains a double quote, a backslash or a control character. React Native writes each product name into Package.swift without escaping it. Use the name of a product the package declares, such as "Collections".'
+        '`ios.swiftPackages[0]` lists a product that is not a string, is empty, or contains a double quote, a backslash or a control character.'
       );
     }
   });

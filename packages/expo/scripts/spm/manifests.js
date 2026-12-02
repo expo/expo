@@ -618,27 +618,6 @@ function spmPackageIdentity(pkg) {
 }
 
 /**
- * The identity Swift Package Manager compares packages by, for a package URL or path, as
- * `swift package dump-package` reports it: the last `/`-separated component once one trailing
- * slash is dropped, without a lowercase `.git` suffix, in lowercase. The path of a `file://` URL
- * or an absolute path is normalized first, as SwiftPM does for a local package: `.` and `..`
- * segments are resolved and repeated and trailing slashes dropped. An scp-style URL without a
- * slash, such as `git@host:repo.git`, is not split at its colon. The result is in Unicode NFC,
- * because Swift compares strings by canonical equivalence, so SwiftPM treats two spellings of
- * "café" as one identity. `spmPackageIdentity` keeps the repository name's case for the product
- * references it names.
- */
-function swiftPMIdentity(location) {
-  const localPath = location.startsWith('file://') ? location.slice('file://'.length) : location;
-  const normalized = localPath.startsWith('/') ? path.posix.resolve(localPath) : location;
-  const trimmed = normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
-  const lastComponent = trimmed.slice(trimmed.lastIndexOf('/') + 1);
-  return (lastComponent.endsWith('.git') ? lastComponent.slice(0, -'.git'.length) : lastComponent)
-    .toLowerCase()
-    .normalize('NFC');
-}
-
-/**
  * `.package(url:)` for a package a checked-in manifest declares or one from
  * `documentedPackage`. Only a dumped package has a range, and only a documented one
  * has `from`, which `dump-package` widens into a range. `.package(name:path:)` for an
@@ -1082,7 +1061,6 @@ module.exports = {
   renderSourceManifest,
   pureSwiftManifest,
   spmPackageIdentity,
-  swiftPMIdentity,
   documentedPackage,
   packageDeclaration,
   raiseFloor,

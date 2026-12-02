@@ -1,5 +1,5 @@
 import { validate, type JSONSchema } from '@expo/schema-utils';
-import path from 'path';
+import { WarningAggregator } from 'expo/config-plugins';
 import semver from 'semver';
 
 /**
@@ -727,20 +727,6 @@ export interface PluginConfigTypeAndroidQueriesData {
   mimeType?: string;
 }
 
-// The SemVer 2.0.0 regular expression from https://semver.org.
-const EXACT_SEMVER =
-  /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+([0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*))?$/;
-
-// React Native writes Swift package URLs and product names into Package.swift without escaping them.
-const UNSAFE_SWIFT_CHARACTER = /["\\\x00-\x1F\x7F-\x9F]/;
-const UNSAFE_CHARACTERS = 'a double quote, a backslash or a control character';
-
-// Git's scp-like syntax, [user@]host:path: no `/` before the first `:`, and no `//` after it.
-const SCP_STYLE_GIT_URL = /^[^/:]+:(?!\/\/).+$/;
-
-const EXACT_VERSION =
-  'React Native pins each Swift package to one exact version. Use an exact version such as "1.2.3".';
-
 const schema: JSONSchema<PluginConfigType> = {
   title: 'expo-build-properties',
   type: 'object',
@@ -924,8 +910,6 @@ const schema: JSONSchema<PluginConfigType> = {
           },
           nullable: true,
         },
-        // `swiftPackageProblem` checks the url, the version and the product names, with messages
-        // that a schema error cannot give.
         swiftPackages: {
           type: 'array',
           items: {
@@ -1010,63 +994,56 @@ function maybeThrowInvalidVersions(config: PluginConfigType) {
   }
 }
 
-/**
- * The name Swift Package Manager derives for the package at `location`: the last component of its
- * normalized path, without `.git`. It must match `swiftPMIdentity` in expo's
- * scripts/spm/manifests.js, which lowercases this name into the package's identity.
- */
-function swiftPMPackageName(location: string): string {
-  const localPath = location.startsWith('file://') ? location.slice('file://'.length) : location;
-  const normalized = localPath.startsWith('/') ? path.posix.resolve(localPath) : location;
-  const trimmed = normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
-  const lastComponent = trimmed.slice(trimmed.lastIndexOf('/') + 1);
-  return lastComponent.endsWith('.git') ? lastComponent.slice(0, -'.git'.length) : lastComponent;
+const SWIFT_PACKAGE_CHECKS = 'expo/scripts/spm/swift-packages';
+
+interface SwiftPackageChecks {
+  /** Why the entry is unusable, as a clause such as "lists no `products`", or null. */
+  swiftPackageProblem(entry: unknown): string | null;
+}
+
+/** Null when the installed expo predates the checks. */
+function loadSwiftPackageChecks(): SwiftPackageChecks | null {
+  try {
+    return require(SWIFT_PACKAGE_CHECKS);
+  } catch (error) {
+    if (isSwiftPackageChecksNotFound(error)) {
+      return null;
+    }
+    throw error;
+  }
 }
 
 /**
- * Why the Swift package at `field` is unusable, or null when it is usable. The checks and their
- * order match `swiftPackageProblem` in expo's scripts/spm/plugin.js, which reads the packages back.
+ * Node names the module it could not find on the first line of the message: the request, or the
+ * file that expo's `./scripts/*` export maps the request to. A module that the checks themselves
+ * require is not this one, and its error is rethrown.
  */
-function swiftPackageProblem(
-  field: string,
-  { url, version, products }: { url: string; version: unknown; products: string[] }
-): string | null {
-  if (UNSAFE_SWIFT_CHARACTER.test(url)) {
-    return `\`${field}.url\` contains ${UNSAFE_CHARACTERS}. React Native writes the URL into Package.swift without escaping it. Use a URL without these characters.`;
+function isSwiftPackageChecksNotFound(error: unknown): boolean {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  if (code !== 'MODULE_NOT_FOUND' || typeof message !== 'string') {
+    return false;
   }
-  const urlIs = `\`${field}.url\` is ${JSON.stringify(url)}`;
-  if (/\s/.test(url)) {
-    return `${urlIs}, which contains whitespace. Swift Package Manager fetches each package from its URL, and a URL cannot contain whitespace. Remove the whitespace, or encode each space as "%20".`;
-  }
-  if (!SCP_STYLE_GIT_URL.test(url) && !URL.canParse(url)) {
-    return `${urlIs}, which is neither a URL nor a Git SSH address. Swift Package Manager fetches each package from its URL. Use a URL such as "https://github.com/owner/repo.git" or a Git SSH address such as "git@github.com:owner/repo.git".`;
-  }
-  if (swiftPMPackageName(url) === '') {
-    return `${urlIs}, which ends without a package name. Swift Package Manager names each package by the last component of its URL. End the URL with the repository name, such as "https://github.com/owner/repo.git".`;
-  }
-  if (typeof version !== 'string') {
-    return `\`${field}.version\` is missing or is not a string. ${EXACT_VERSION}`;
-  }
-  if (!EXACT_SEMVER.test(version)) {
-    return `\`${field}.version\` is ${JSON.stringify(version)}, which is not an exact version. ${EXACT_VERSION}`;
-  }
-  if (products.length === 0) {
-    return `\`${field}.products\` is empty. React Native links only the listed products into the app, so the package would add nothing. List at least one product the package declares, such as "Collections".`;
-  }
-  const unusable = products.findIndex(
-    (product) => product === '' || UNSAFE_SWIFT_CHARACTER.test(product)
-  );
-  if (unusable !== -1) {
-    return `\`${field}.products[${unusable}]\` is empty or contains ${UNSAFE_CHARACTERS}. React Native writes each product name into Package.swift without escaping it. Use the name of a product the package declares, such as "Collections".`;
-  }
-  return null;
+  const missing = /^Cannot find module '([^']+)'/.exec(message)?.[1]?.replaceAll('\\', '/');
+  return missing === SWIFT_PACKAGE_CHECKS || !!missing?.endsWith(`/${SWIFT_PACKAGE_CHECKS}.js`);
 }
 
 function maybeThrowInvalidSwiftPackages(config: PluginConfigType) {
-  config.ios?.swiftPackages?.forEach((swiftPackage, index) => {
-    const problem = swiftPackageProblem(`ios.swiftPackages[${index}]`, swiftPackage);
+  const swiftPackages = config.ios?.swiftPackages;
+  if (!swiftPackages?.length) {
+    return;
+  }
+  const checks = loadSwiftPackageChecks();
+  if (checks == null) {
+    WarningAggregator.addWarningIOS(
+      'swiftPackages',
+      'The entries in `ios.swiftPackages` were not checked, because the installed expo package has no expo/scripts/spm/swift-packages module. Upgrade expo to the version that matches expo-build-properties.'
+    );
+    return;
+  }
+  swiftPackages.forEach((swiftPackage, index) => {
+    const problem = checks.swiftPackageProblem(swiftPackage);
     if (problem != null) {
-      throw new Error(problem);
+      throw new Error(`\`ios.swiftPackages[${index}]\` ${problem}.`);
     }
   });
 }
