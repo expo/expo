@@ -12,7 +12,8 @@ internal final class CoreRuntimeCache {
   /// `AppContext.NativeState`).
   weak var appContext: AppContext?
 
-  /// The JS objects that a runtime other than the main runtime pairs with native objects, and their event listeners.
+  /// The JS objects that this runtime pairs with the native states of event emitters whose primary runtime is another
+  /// runtime, and their event listeners.
   let pairedObjects = PairedObjects()
 
   /// The module objects of a runtime other than the main runtime.

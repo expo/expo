@@ -7,8 +7,9 @@
 ///
 /// A JS object of `expo.EventEmitter` gets one when JS adds its first listener. A module object gets a subclass when
 /// it is built, and a shared object gets a subclass when it is paired. The JS objects of a shared object in all
-/// runtimes share one native state. Its primary runtime is the main runtime, and the subclass keeps the listeners of
-/// the other runtimes (see `listeners(inOtherRuntime:creatingIfNeeded:)`).
+/// runtimes share one native state. Its primary runtime is the main runtime. The listeners of a runtime other than the
+/// primary runtime are kept by that runtime, together with the JS object of the native state there (see
+/// `PairedObjects`).
 ///
 /// `@unchecked Sendable`: the listeners of a runtime are used only on the thread of that runtime.
 internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendable {
@@ -50,11 +51,11 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
     return listeners(inOtherRuntime: runtime, creatingIfNeeded: true)
   }
 
-  /// Returns the listeners of a runtime other than the primary runtime. This class keeps no listeners of other runtimes,
-  /// so it returns `nil`.
+  /// Returns the listeners of a runtime other than the primary runtime, and creates them when `creatingIfNeeded` is
+  /// `true`. Returns `nil` when the native state has no live JS object in that runtime.
   @JavaScriptActor
-  internal func listeners(inOtherRuntime runtime: JavaScriptRuntime, creatingIfNeeded: Bool) -> EventListeners? {
-    return nil
+  private func listeners(inOtherRuntime runtime: JavaScriptRuntime, creatingIfNeeded: Bool) -> EventListeners? {
+    return runtime.pairedObjects.listeners(for: self, creatingIfNeeded: creatingIfNeeded, in: runtime)
   }
 
   /// Called after the runtime got its first listener of any event (`hasListeners` is `true`), or lost its last one.
@@ -100,6 +101,40 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
   /// that runtime, or while the runtime is destroyed, because it releases the listener functions.
   internal func removePrimaryListeners() {
     primaryListeners = nil
+  }
+
+  // MARK: - Other runtimes
+
+  /// Records `jsObject`, which has this native state, as the JS object of this native state in `runtime`, a runtime
+  /// other than the primary runtime. That runtime keeps it weakly, together with its listeners.
+  @JavaScriptActor
+  internal final func setJavaScriptObject(_ jsObject: borrowing JavaScriptObject, inOtherRuntime runtime: JavaScriptRuntime) {
+    runtime.pairedObjects.set(jsObject, for: self)
+  }
+
+  /// Returns the JS object of this native state in `runtime`, a runtime other than the primary runtime, or `nil` when
+  /// it has none there or the object was garbage-collected.
+  @JavaScriptActor
+  internal final func javaScriptObject(inOtherRuntime runtime: JavaScriptRuntime) -> JavaScriptObject? {
+    return runtime.pairedObjects.object(for: self)
+  }
+
+  /// Calls `body` with the live JS object of this native state in `runtime`, a runtime other than the primary runtime,
+  /// and its listeners, and returns what `body` returns. Returns `nil` without calling `body` when there is no live JS
+  /// object there.
+  @JavaScriptActor
+  internal final func withJavaScriptObject<R>(
+    inOtherRuntime runtime: JavaScriptRuntime,
+    _ body: (borrowing JavaScriptObject, EventListeners?) throws -> R
+  ) rethrows -> R? {
+    return try runtime.pairedObjects.withObject(for: self, body)
+  }
+
+  /// Removes the JS object of this native state in `runtime`, a runtime other than the primary runtime, and its
+  /// listeners. Call it on the thread of that runtime.
+  @JavaScriptActor
+  internal final func removeValues(inOtherRuntime runtime: JavaScriptRuntime) {
+    runtime.pairedObjects.remove(self)
   }
 }
 
@@ -349,5 +384,103 @@ internal final class JavaScriptEventListener {
   // Like a `JavaScriptValue`, a listener must be released while its runtime exists.
   deinit {
     destroyJSEventListener(pointer)
+  }
+}
+
+/// The JS objects that a runtime pairs with the native states of event emitters whose primary runtime is another
+/// runtime, and their event listeners. Each runtime keeps its own in its cache, so they are used only on the thread of
+/// that runtime and are released together with the runtime.
+internal final class PairedObjects {
+  /// The JS object of a native state, held weakly, and its event listeners.
+  private final class Pairing {
+    let object: JavaScriptWeakObject.Ref
+    var listeners: EventListeners?
+
+    init(object: JavaScriptWeakObject.Ref) {
+      self.object = object
+    }
+  }
+
+  private var pairings: [ObjectIdentifier: Pairing] = [:]
+
+  /// The number of objects above which `set(_:for:)` removes the objects that were garbage-collected, together with
+  /// their listeners.
+  private var pruneThreshold = 64
+
+  func set(_ jsObject: borrowing JavaScriptObject, for nativeState: EventEmitterNativeState) {
+    if pairings.count >= pruneThreshold {
+      pairings = pairings.filter { _, pairing in
+        return pairing.object.withValue { $0?.lock() != nil } ?? false
+      }
+      pruneThreshold = max(64, pairings.count * 2)
+    }
+    pairings[ObjectIdentifier(nativeState)] = Pairing(object: jsObject.createWeak().ref())
+  }
+
+  /// Removes the JS object of the native state and its listeners.
+  func remove(_ nativeState: EventEmitterNativeState) {
+    pairings[ObjectIdentifier(nativeState)] = nil
+  }
+
+  func object(for nativeState: EventEmitterNativeState) -> JavaScriptObject? {
+    guard let pairing = pairings[ObjectIdentifier(nativeState)] else {
+      return nil
+    }
+    return object(of: pairing, for: nativeState)
+  }
+
+  /// Calls `body` with the live JS object of the native state and its listeners, and returns what `body` returns.
+  /// Returns `nil` without calling `body` when the native state has no live JS object here.
+  func withObject<R>(
+    for nativeState: EventEmitterNativeState,
+    _ body: (borrowing JavaScriptObject, EventListeners?) throws -> R
+  ) rethrows -> R? {
+    guard
+      let pairing = pairings[ObjectIdentifier(nativeState)],
+      let object = object(of: pairing, for: nativeState)
+    else {
+      return nil
+    }
+    return try body(object, pairing.listeners)
+  }
+
+  /// Returns the listeners of the JS object of the native state, and creates them when `creatingIfNeeded` is `true`.
+  /// Returns `nil` when the native state has no live JS object here.
+  func listeners(
+    for nativeState: EventEmitterNativeState,
+    creatingIfNeeded: Bool,
+    in runtime: JavaScriptRuntime
+  ) -> EventListeners? {
+    guard let pairing = pairings[ObjectIdentifier(nativeState)], object(of: pairing, for: nativeState) != nil else {
+      return nil
+    }
+    if pairing.listeners == nil && creatingIfNeeded {
+      pairing.listeners = EventListeners(in: runtime)
+    }
+    return pairing.listeners
+  }
+
+  private func object(of pairing: Pairing, for nativeState: EventEmitterNativeState) -> JavaScriptObject? {
+    guard let jsObject = pairing.object.withValue({ $0?.lock() }) else {
+      return nil
+    }
+    // A new native state can get the identifier of a deallocated one, so check that the JS object
+    // still holds this native state.
+    guard jsObject.getNativeState(as: EventEmitterNativeState.self) === nativeState else {
+      return nil
+    }
+    return jsObject
+  }
+}
+
+extension JavaScriptRuntime {
+  /// The JS objects that this runtime pairs with the native states of event emitters. A native event reads them on
+  /// every call, so the runtime's cache is read without a retain.
+  @JavaScriptActor
+  fileprivate var pairedObjects: PairedObjects {
+    if let cache = unretainedCoreRuntimeCache {
+      return cache._withUnsafeGuaranteedRef { $0.pairedObjects }
+    }
+    return coreRuntimeCache.pairedObjects
   }
 }
