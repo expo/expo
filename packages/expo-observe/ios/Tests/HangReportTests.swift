@@ -91,6 +91,31 @@ struct HangReportTests {
       let attributes = try #require(report.toLogRecord().attributes?.value as? [String: Any])
       #expect(attributes["exception.stacktrace"] as? String == "first")
     }
+
+    @Test
+    func `renders the innermost frame first`() throws {
+      let root = makeFrame("main", subFrames: [makeFrame("run", subFrames: [makeFrame("sleep")])])
+      let report = makeHangReport(callStackTree: makeTree(rootFrames: [root]))
+
+      let attributes = try #require(report.toLogRecord().attributes?.value as? [String: Any])
+      #expect(attributes["exception.stacktrace"] as? String == "sleep\nrun\nmain")
+    }
+
+    @Test
+    func `renders only the most sampled branch`() throws {
+      let root = makeFrame(
+        "main",
+        sampleCount: 10,
+        subFrames: [
+          makeFrame("idle", sampleCount: 2),
+          makeFrame("busy", sampleCount: 8, subFrames: [makeFrame("work", sampleCount: 8)]),
+        ]
+      )
+      let report = makeHangReport(callStackTree: makeTree(rootFrames: [root]))
+
+      let attributes = try #require(report.toLogRecord().attributes?.value as? [String: Any])
+      #expect(attributes["exception.stacktrace"] as? String == "work\nbusy\nmain")
+    }
   }
 
   #if !os(tvOS)
@@ -219,19 +244,31 @@ private func makeTree(_ threads: [(attributed: Bool?, symbol: String)]) -> Crash
     callStacks: threads.map { thread in
       CrashReport.CallStackTree.CallStack(
         threadAttributed: thread.attributed,
-        callStackRootFrames: [
-          CrashReport.CallStackTree.Frame(
-            binaryName: nil,
-            binaryUUID: nil,
-            address: nil,
-            offsetIntoBinaryTextSegment: nil,
-            sampleCount: nil,
-            subFrames: nil,
-            symbol: thread.symbol
-          )
-        ]
+        callStackRootFrames: [makeFrame(thread.symbol)]
       )
     }
+  )
+}
+
+private func makeTree(rootFrames: [CrashReport.CallStackTree.Frame]) -> CrashReport.CallStackTree {
+  return CrashReport.CallStackTree(
+    callStacks: [CrashReport.CallStackTree.CallStack(threadAttributed: true, callStackRootFrames: rootFrames)]
+  )
+}
+
+private func makeFrame(
+  _ symbol: String,
+  sampleCount: Int? = nil,
+  subFrames: [CrashReport.CallStackTree.Frame]? = nil
+) -> CrashReport.CallStackTree.Frame {
+  return CrashReport.CallStackTree.Frame(
+    binaryName: nil,
+    binaryUUID: nil,
+    address: nil,
+    offsetIntoBinaryTextSegment: nil,
+    sampleCount: sampleCount,
+    subFrames: subFrames,
+    symbol: symbol
   )
 }
 

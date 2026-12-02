@@ -25,7 +25,7 @@ struct HangReport: Sendable {
     let callStacks = callStackTree?.callStacks ?? []
     // Without an attributed thread, take the first one instead of mixing frames from several threads.
     let hungThread = callStacks.first { $0.threadAttributed == true } ?? callStacks.first
-    let selected = hungThread.map { CrashReport.collectFrames(in: [$0]) }
+    let selected = hungThread.map(Self.heaviestStack)
     var attributes: [String: Any] = [
       "exception.type": "AppHang",
       // A fixed message, so that the dashboard groups hangs by their stack, not by their duration.
@@ -44,6 +44,21 @@ struct HangReport: Sendable {
       severity: .error,
       timestamp: timestampEnd.ISO8601Format()
     )
+  }
+
+  /// A hang stack is a tree of samples, unlike a crash stack: the roots are the outermost frames and
+  /// the sub-frames are their callees. Follows the most sampled callee down to one real stack, and
+  /// returns it innermost frame first, the same order as a crash.
+  private static func heaviestStack(
+    of callStack: CrashReport.CallStackTree.CallStack
+  ) -> (frames: [CrashReport.CallStackTree.Frame], total: Int) {
+    var path: [CrashReport.CallStackTree.Frame] = []
+    var callees = callStack.callStackRootFrames ?? []
+    while let frame = callees.max(by: { ($0.sampleCount ?? 0) < ($1.sampleCount ?? 0) }) {
+      path.append(frame)
+      callees = frame.subFrames ?? []
+    }
+    return (Array(path.reversed().prefix(CrashReport.maxLogStackFrames)), path.count)
   }
 }
 

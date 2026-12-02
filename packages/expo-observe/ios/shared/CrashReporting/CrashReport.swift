@@ -12,7 +12,7 @@ struct CrashReport: Codable, Sendable {
   ///
   /// A crash that started in JS spends most of its stack inside the Hermes interpreter before it
   /// reaches our code, so a smaller limit cuts off the part you want.
-  private static let maxLogStackFrames = 50
+  static let maxLogStackFrames = 50
   private static let maxLogStacktraceLength = 65_536
 
   /// Mach exception type (e.g. EXC_BAD_ACCESS, EXC_CRASH).
@@ -186,7 +186,9 @@ struct CrashReport: Codable, Sendable {
   ///
   /// We stop collecting at `maxLogStackFrames`, so anything past that shows up as the gap between
   /// `frames.count` and `total`.
-  static func collectFrames(in callStacks: [CallStackTree.CallStack]) -> (frames: [CallStackTree.Frame], total: Int) {
+  private static func collectFrames(
+    in callStacks: [CallStackTree.CallStack]
+  ) -> (frames: [CallStackTree.Frame], total: Int) {
     var frames: [CallStackTree.Frame] = []
     var totalFrames = 0
     for callStack in callStacks {
