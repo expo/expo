@@ -1,0 +1,167 @@
+{
+  "packages/@expo/dom-webview/Package.swift": {
+    "ExpoDomWebView": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-age-range/Package.swift": {
+    "ExpoAgeRange": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-app-integrity/Package.swift": {
+    "ExpoAppIntegrity": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-app-intents/Package.swift": {
+    "ExpoAppIntents": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-apple-authentication/Package.swift": {
+    "ExpoAppleAuthentication": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-asset/Package.swift": {
+    "ExpoAsset": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-background-fetch/Package.swift": {
+    "ExpoBackgroundFetch": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-background-task/Package.swift": {
+    "ExpoBackgroundTask": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-battery/Package.swift": {
+    "ExpoBattery": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-blob/Package.swift": {
+    "ExpoBlob": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-blur/Package.swift": {
+    "ExpoBlur": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-brightness/Package.swift": {
+    "ExpoBrightness": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-brownfield/Package.swift": {
+    "ExpoBrownfield": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-calendar/Package.swift": {
+    "ExpoCalendar": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-cellular/Package.swift": {
+    "ExpoCellular": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-clipboard/Package.swift": {
+    "ExpoClipboard": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-contacts/Package.swift": {
+    "ExpoContacts": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-crypto/Package.swift": {
+    "ExpoCrypto": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-dev-menu-interface/Package.swift": {
+    "EXDevMenuInterface": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-document-picker/Package.swift": {
+    "ExpoDocumentPicker": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-file-system/Package.swift": {
+    "ExpoFileSystem": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-font/Package.swift": {
+    "ExpoFont": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-glass-effect/Package.swift": {
+    "ExpoGlassEffect": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-haptics/Package.swift": {
+    "ExpoHaptics": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-hinge/Package.swift": {
+    "ExpoHinge": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-image-picker/Package.swift": {
+    "ExpoImagePicker": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-keep-awake/Package.swift": {
+    "ExpoKeepAwake": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-linear-gradient/Package.swift": {
+    "ExpoLinearGradient": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-linking/Package.swift": {
+    "ExpoLinking": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-live-photo/Package.swift": {
+    "ExpoLivePhoto": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-local-authentication/Package.swift": {
+    "ExpoLocalAuthentication": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-location/Package.swift": {
+    "ExpoLocation": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-mail-composer/Package.swift": {
+    "ExpoMailComposer": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-maps/Package.swift": {
+    "ExpoMaps": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-media-session/Package.swift": {
+    "ExpoMediaSession": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-mesh-gradient/Package.swift": {
+    "ExpoMeshGradient": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-network/Package.swift": {
+    "ExpoNetwork": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-print/Package.swift": {
+    "ExpoPrint": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-screen-capture/Package.swift": {
+    "ExpoScreenCapture": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-screen-orientation/Package.swift": {
+    "ExpoScreenOrientation": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-secure-store/Package.swift": {
+    "ExpoSecureStore": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-sensors/Package.swift": {
+    "ExpoSensors": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-sharing/Package.swift": {
+    "ExpoSharing": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-sms/Package.swift": {
+    "ExpoSMS": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-speech/Package.swift": {
+    "ExpoSpeech": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-splash-screen/Package.swift": {
+    "ExpoSplashScreen": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-status-bar/Package.swift": {
+    "ExpoStatusBar": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-store-review/Package.swift": {
+    "ExpoStoreReview": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-symbols/Package.swift": {
+    "ExpoSymbols": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-tracking-transparency/Package.swift": {
+    "ExpoTrackingTransparency": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-ui/Package.swift": {
+    "ExpoUI": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-updates-interface/Package.swift": {
+    "EXUpdatesInterface": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-video/Package.swift": {
+    "ExpoVideo": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo-web-browser/Package.swift": {
+    "ExpoWebBrowser": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  },
+  "packages/expo/Package.swift": {
+    "ExpoTests": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+  }
+}

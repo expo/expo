@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 
-// Fails when a checked-in packages/**/Package.swift does not load in SwiftPM or uses unsafeFlags,
-// which SwiftPM refuses in a version-pinned dependency.
+// Fails when a checked-in packages/**/Package.swift does not load in SwiftPM, uses unsafeFlags,
+// which SwiftPM refuses in a version-pinned dependency, or has a target outside ios/<target name>
+// that LAYOUT_EXCEPTIONS does not list.
 // Run: node tools/scripts/check-spm-manifests.cjs
 // Another checkout: --repo <dir> (default: the checkout holding this script).
 const { execFile, execFileSync } = require('node:child_process');
@@ -11,6 +12,7 @@ const path = require('node:path');
 const { promisify, parseArgs } = require('node:util');
 
 const EXCLUDED = new Set(['packages/expo-modules-jsi/apple/Package.swift']);
+const LAYOUT_EXCEPTIONS = 'tools/scripts/spm-manifest-layout-exceptions.json';
 
 function manifestPaths(repo) {
   return execFileSync(
@@ -39,6 +41,42 @@ function targetsWithUnsafeFlags(dump) {
     .map((target) => target.name);
 }
 
+/** A binary target has no source folder. */
+function targetsOutsideOwnFolder(dump) {
+  return dump.targets.filter(
+    (target) => target.type !== 'binary' && target.path !== `ios/${target.name}`
+  );
+}
+
+const isPlainObject = (value) =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+
+/** `{ [manifest]: { [target]: reason } }`; a missing file lists nothing. */
+function readLayoutExceptions(repo) {
+  let exceptions;
+  try {
+    exceptions = JSON.parse(fs.readFileSync(path.join(repo, LAYOUT_EXCEPTIONS), 'utf8'));
+  } catch (error) {
+    if (error.code === 'ENOENT') return {};
+    exitWithInvalidExceptions(error.message);
+  }
+  if (!isPlainObject(exceptions)) exitWithInvalidExceptions('the top level is not an object');
+  for (const [manifest, targets] of Object.entries(exceptions)) {
+    if (!isPlainObject(targets)) {
+      exitWithInvalidExceptions(`the value of "${manifest}" is not an object of target reasons`);
+    }
+  }
+  return exceptions;
+}
+
+function exitWithInvalidExceptions(detail) {
+  console.error(
+    `Unable to read ${LAYOUT_EXCEPTIONS}: ${detail}. ` +
+      'Fix the file so it is JSON shaped as { "<manifest path>": { "<target>": "<reason>" } }.'
+  );
+  process.exit(1);
+}
+
 /**
  * An SDKROOT that names an iOS SDK breaks manifest compilation. SwiftPM writes a lock file per
  * scratch path into TMPDIR, so TMPDIR points into the scratch folder that the run deletes.
@@ -48,8 +86,8 @@ function swiftEnv(tmpdir) {
   return tmpdir ? { ...env, TMPDIR: tmpdir } : env;
 }
 
-/** Returns the failure message for a manifest, or undefined when it passes. */
-async function checkManifest(repo, manifest, scratch, index) {
+/** Returns the failure lines for a manifest; empty when it passes. */
+async function checkManifest(repo, manifest, scratch, index, layoutExceptions) {
   let dump;
   try {
     const { stdout } = await promisify(execFile)(
@@ -66,18 +104,37 @@ async function checkManifest(repo, manifest, scratch, index) {
     );
     dump = JSON.parse(stdout);
   } catch (error) {
-    return (
-      `does not load: ${firstErrorLine(error.stderr ?? error.message)}. ` +
-      `Fix the manifest; run \`swift package dump-package\` in ${path.dirname(manifest)} to see the full error`
-    );
+    return [
+      `${manifest}: does not load: ${firstErrorLine(error.stderr ?? error.message)}. ` +
+        `Fix the manifest; run \`swift package dump-package\` in ${path.dirname(manifest)} to see the full error`,
+    ];
   }
+  const failures = [];
   const unsafe = targetsWithUnsafeFlags(dump);
   if (unsafe.length) {
-    return (
-      `uses unsafeFlags in target ${unsafe.join(', ')}; SwiftPM refuses them in a version-pinned dependency. ` +
-      'Replace them with a typed setting such as define(), headerSearchPath() or linkedFramework()'
+    failures.push(
+      `${manifest}: uses unsafeFlags in target ${unsafe.join(', ')}; SwiftPM refuses them in a version-pinned dependency. ` +
+        'Replace them with a typed setting such as define(), headerSearchPath() or linkedFramework()'
     );
   }
+  const outside = targetsOutsideOwnFolder(dump);
+  for (const { name, path: targetPath } of outside) {
+    if (Object.hasOwn(layoutExceptions, name)) continue;
+    failures.push(
+      `${manifest}: target ${name} is in ${targetPath ?? '(default path)'}; ` +
+        `move its files to ios/${name} and set path: "ios/${name}", or record an exception in ${LAYOUT_EXCEPTIONS}`
+    );
+  }
+  for (const name of Object.keys(layoutExceptions)) {
+    if (outside.some((target) => target.name === name)) continue;
+    const state = dump.targets.some((target) => target.name === name)
+      ? `is in ios/${name}`
+      : 'does not exist';
+    failures.push(
+      `${manifest}: target ${name} ${state} but has an exception in ${LAYOUT_EXCEPTIONS}; delete its entry`
+    );
+  }
+  return failures;
 }
 
 function ensureSwift() {
@@ -99,15 +156,22 @@ async function main() {
   ensureSwift();
 
   const manifests = manifestPaths(repo);
-  const failures = [];
+  const layoutExceptions = readLayoutExceptions(repo);
+  const failures = Object.keys(layoutExceptions)
+    .filter((manifest) => !manifests.includes(manifest))
+    .map(
+      (manifest) =>
+        `${manifest}: is not a checked SwiftPM manifest but has exceptions in ${LAYOUT_EXCEPTIONS}; delete its entry`
+    );
   const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'check-spm-manifests-'));
   let next = 0;
   async function worker() {
     while (next < manifests.length) {
       const index = next++;
       const manifest = manifests[index];
-      const failure = await checkManifest(repo, manifest, scratch, index);
-      if (failure) failures.push(`${manifest}: ${failure}`);
+      failures.push(
+        ...(await checkManifest(repo, manifest, scratch, index, layoutExceptions[manifest] ?? {}))
+      );
     }
   }
   try {
@@ -117,7 +181,7 @@ async function main() {
   }
 
   for (const failure of failures.sort()) console.error(failure);
-  console.log(`Checked ${manifests.length} SwiftPM manifests: ${failures.length} failed.`);
+  console.log(`Checked ${manifests.length} SwiftPM manifests: ${failures.length} problems.`);
   if (failures.length) process.exitCode = 1;
 }
 
