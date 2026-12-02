@@ -1,6 +1,7 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
 import ExpoModulesJSI
+import ExpoModulesTestCore
 import Testing
 
 @testable import ExpoModulesCore
@@ -509,5 +510,229 @@ struct PackageViewComponentTests {
   func `app context registers the views of packages`() {
     let views = appContext.packageRegistry.views.map { "\($0.packageName) \(unqualifiedTypeName($0.viewType))" }
     #expect(views.sorted() == ["@expo/cards NativeCardView", "fancy-cards RenamedCardView", "other-cards OtherCardView"])
+  }
+}
+
+// MARK: - View functions
+
+@ExpoView<NativeCardProps>
+private final class FunctionsCardView: ExpoNativeView {
+  private(set) var flips: [Bool] = []
+
+  @JS func flip(animated: Bool) {
+    flips.append(animated)
+  }
+
+  @JS func currentTitle() async -> String {
+    return props.title
+  }
+}
+
+@ExpoModule("FunctionsCards", views: [FunctionsCardView.self])
+private final class FunctionsCardsModule: Module {
+  @JS func flipCard(_ card: NativeViewReference<FunctionsCardView>) async throws {
+    try await card.call { view in
+      view.flip(animated: false)
+    }
+  }
+}
+
+/// A value that can't be copied, as a body of `NativeViewReference` can return.
+private struct NoncopyableTag: ~Copyable, Sendable {
+  let tag: Int
+}
+
+/// Calls the `@JS` functions of a view through the object that core passes to the component factory, with an
+/// object that has `__nativeTag` in place of the host instance of a mounted view. A view mounts and unmounts when its
+/// tag changes on the main thread, as Fabric sets it.
+@Suite
+@JavaScriptActor
+struct ViewFunctionTests {
+  let appContext: TestAppContext
+  /// The view mounted with the tag 7.
+  private let card: FunctionsCardView
+  var runtime: ExpoRuntime {
+    get throws {
+      try appContext.runtime
+    }
+  }
+
+  init() async throws {
+    let appContext = TestAppContext()
+    self.appContext = appContext
+    appContext.moduleRegistry.register(moduleType: FunctionsCardsModule.self, name: nil)
+    appContext.moduleRegistry.register(moduleType: NativeCardsModule.self, name: nil)
+    card = await MainActor.run {
+      // The views get the app context that is mounting views when they're created.
+      let previous = AppContext.mountingAppContext
+      AppContext.mountingAppContext = appContext
+      defer {
+        AppContext.mountingAppContext = previous
+      }
+      let card = FunctionsCardView(frame: .zero)
+      card.tag = 7
+      // A mounted view of another type.
+      NativeCardView(frame: .zero).tag = 9
+      return card
+    }
+    let runtime = try appContext.runtime
+    try await runtime.execute {
+      try runtime.eval(
+        """
+        expo.__createNativeViewComponent = (name, displayName, validAttributes, directEventTypes, members) => {
+          globalThis.members = members;
+          return function NativeView() {};
+        };
+        """
+      )
+    }
+  }
+
+  /// Evaluates the source on the JavaScript thread and returns the string that it, or its promise, gives.
+  private func evalString(_ source: String) async throws -> String {
+    let runtime = try runtime
+    let result = try await runtime.evalAsync(source).ref()
+    return try await runtime.execute { try result.take().asString() }
+  }
+
+  @Test
+  func `factory gets the members of a view that has them`() throws {
+    let runtime = try runtime
+    let names = try runtime.execute {
+      try runtime.eval("expo.modules.FunctionsCards.FunctionsCardView, Object.keys(members).join(',')").asString()
+    }
+    let withoutFunctions = try runtime.execute {
+      try runtime.eval("expo.modules.NativeCards.NativeCardView, members === undefined").asBool()
+    }
+    #expect(names == "flip,currentTitle")
+    #expect(withoutFunctions)
+  }
+
+  @Test
+  func `calls the function on the view with the tag of this`() async throws {
+    let result = try await evalString(
+      "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 7 }, true).then(String)"
+    )
+    let flips = await MainActor.run { [card] in card.flips }
+    #expect(result == "undefined")
+    #expect(flips == [true])
+  }
+
+  @Test
+  func `resolves with the result of an async function`() async throws {
+    let title = try await evalString(
+      "expo.modules.FunctionsCards.FunctionsCardView, members.currentTitle.call({ __nativeTag: 7 })"
+    )
+    #expect(title == "Untitled")
+  }
+
+  @Test
+  func `rejects when this is not a view`() async throws {
+    let message = try await evalString(
+      "expo.modules.FunctionsCards.FunctionsCardView, members.flip(true).catch((error) => error.message)"
+    )
+    #expect(
+      message.contains("Expected the native view 'FunctionsCardView', but got a value that isn't the ref of a view")
+    )
+  }
+
+  @Test
+  func `rejects a tag that isn't an integer`() async throws {
+    let messages = try await evalString(
+      """
+      expo.modules.FunctionsCards.FunctionsCardView,
+        Promise.all(
+          [NaN, Infinity, 1e30, 7.5].map((tag) =>
+            members.flip.call({ __nativeTag: tag }, true).catch((error) => error.message)
+          )
+        ).then((messages) => messages.join('|'))
+      """
+    )
+    let parts = messages.split(separator: "|")
+    #expect(parts.count == 4)
+    for message in parts {
+      #expect(message.contains("but got a value that isn't the ref of a view"))
+    }
+  }
+
+  @Test
+  func `rejects a tag of a view of another type`() async throws {
+    let message = try await evalString(
+      "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 9 }, true).catch((error) => error.message)"
+    )
+    #expect(message.contains("Expected the native view 'FunctionsCardView', but got the ref of a 'NativeCardView' view (tag 9)"))
+  }
+
+  @Test
+  func `rejects when no view has the tag`() async throws {
+    let message = try await evalString(
+      "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 8 }, true).catch((error) => error.message)"
+    )
+    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 8) because it isn't mounted"))
+  }
+
+  @Test
+  func `rejects a call after the view unmounts`() async throws {
+    await MainActor.run { [card] in card.tag = 0 }
+    let message = try await evalString(
+      "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 7 }, true).catch((error) => error.message)"
+    )
+    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 7) because it isn't mounted"))
+  }
+
+  @Test
+  func `finds the mounted view on the JavaScript thread`() throws {
+    let runtime = try runtime
+    let found = try runtime.execute {
+      let view = try NativeViewReference<FunctionsCardView>.decode(runtime.eval("({ __nativeTag: 7 })"), in: runtime)
+      return try view.withMountedView { ObjectIdentifier($0) }
+    }
+    #expect(found == ObjectIdentifier(card))
+  }
+
+  @Test
+  func `finds the view again while a body runs`() throws {
+    let runtime = try runtime
+    let isSameView = try runtime.execute {
+      let view = try NativeViewReference<FunctionsCardView>.decode(runtime.eval("({ __nativeTag: 7 })"), in: runtime)
+      return try view.withMountedView { outer in
+        try view.withMountedView { inner in outer === inner }
+      }
+    }
+    #expect(isSameView)
+  }
+
+  @Test
+  func `returns a noncopyable value from the body on the JavaScript thread`() throws {
+    let runtime = try runtime
+    let found = try runtime.execute {
+      let view = try NativeViewReference<FunctionsCardView>.decode(runtime.eval("({ __nativeTag: 7 })"), in: runtime)
+      let object = try view.withMountedView { _ in
+        let object = runtime.createObject()
+        object.setProperty("found", value: true)
+        return object
+      }
+      return object.getProperty("found").getBool()
+    }
+    #expect(found)
+  }
+
+  @Test
+  func `returns a noncopyable value from the body on the main actor`() async throws {
+    let runtime = try runtime
+    let view = try await runtime.execute {
+      try NativeViewReference<FunctionsCardView>.decode(runtime.eval("({ __nativeTag: 7 })"), in: runtime)
+    }
+    let result = try await view.call { view in NoncopyableTag(tag: view.tag) }
+    let tag = result.tag
+    #expect(tag == 7)
+  }
+
+  @Test
+  func `module function takes a view as an argument`() async throws {
+    let result = try await evalString("expo.modules.FunctionsCards.flipCard({ __nativeTag: 7 }).then(String)")
+    let flips = await MainActor.run { [card] in card.flips }
+    #expect(result == "undefined")
+    #expect(flips == [false])
   }
 }

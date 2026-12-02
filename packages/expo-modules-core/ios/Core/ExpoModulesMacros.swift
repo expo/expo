@@ -435,7 +435,22 @@ public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
 ///         }
 ///       }
 ///     }
-@attached(member, names: named(Props), named(_jsName), named(props), named(children), named(appContext), named(init))
+///
+/// A UIKit view can have `@JS` functions, which JavaScript calls on the ref of the view, for example
+/// `ref.current.flip()`. Each function returns a promise: the arguments decode on the JavaScript thread, the
+/// function runs on the main actor, and the result encodes on the JavaScript thread. So the types of the arguments
+/// and the result must be `Sendable`.
+///
+///     @ExpoView<CardProps>
+///     final class CardView: ExpoNativeView {
+///       @JS func flip(animated: Bool) {
+///         ...
+///       }
+///     }
+@attached(
+  member,
+  names: named(Props), named(_jsName), named(props), named(children), named(appContext), named(init),
+  named(_hasJSMembers), named(_decorateView), named(_assertTypesConformance))
 @attached(extension, conformances: AnyNativeUIKitView, AnyNativeSwiftUIView)
 public macro ExpoView<Props: AnyViewProps>(_ name: String? = nil) =
   #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")
