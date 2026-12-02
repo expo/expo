@@ -338,7 +338,7 @@ export async function loadMetroConfigAsync(
 
   if (!reduceLogs && serverActionsEnabled) {
     Log.warn(
-      `React Server Functions (beta) are enabled. Route rendering mode: ${exp.experiments?.reactServerComponentRoutes ? 'server' : 'client'}`
+      `Experimental React Server Functions are enabled. Route rendering mode: ${exp.experiments?.reactServerComponentRoutes ? 'server' : 'client'}`
     );
   }
 
