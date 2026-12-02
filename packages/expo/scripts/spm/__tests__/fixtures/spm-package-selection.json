@@ -209,6 +209,97 @@
     ]
   },
   {
+    "name": "leaves out a package gated on an installed pod",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podName": "ExampleInstalledPod"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out a package gated on an installed npm package",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "npmPackage": "example-installed-package"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out a package gated on an installed pod even when its property would link it",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podName": "ExampleInstalledPod",
+          "podfileProperty": "example.disable-gated",
+          "disabledValue": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.disable-gated": "false"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
     "name": "selects a variant whose property is set to its equals",
     "spmPackages": [
       {

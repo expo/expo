@@ -1751,10 +1751,14 @@ module Expo
         properties = read_podfile_properties(nil)
         (spm_packages || []).each_with_object({}) do |pkg, linked|
           next unless pkg['productName']
-          next if pkg['autolinkWhen'] && !companion_autolink_condition_met?(pkg['autolinkWhen'], properties)
+          if (condition = pkg['autolinkWhen'])
+            # selectSpmPackages reads no pod or npm package, so a condition naming one is never met.
+            property = condition['podfileProperty'] unless condition['podName'] || condition['npmPackage']
+            next unless property && properties[property] != condition['disabledValue']
+          end
 
           variant = (pkg['variants'] || []).find do |candidate|
-            properties[candidate.dig('when', 'podfileProperty')] == candidate.dig('when', 'value')
+            properties[candidate.dig('when', 'podfileProperty')] == candidate.dig('when', 'equals')
           end
           linked[pkg['productName']] = variant
         end

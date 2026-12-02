@@ -77,7 +77,7 @@ const expoImageLikeConfig = {
           variants: [
             {
               name: 'core',
-              when: { podfileProperty: 'expo-image.disable-libdav1d', value: 'true' },
+              when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
             },
           ],
         },
