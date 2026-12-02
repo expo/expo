@@ -127,10 +127,10 @@ Pod::Spec.new do |s|
   s.vendor_bsdiff_src!
 
   if !ex_updates_native_debug && !$ExpoUseSources&.include?(package['name']) && ENV['EXPO_USE_SOURCE'].to_i == 0 && File.exist?("#{s.name}.xcframework") && Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.10.0')
-    s.source_files = "#{s.name}/**/*.h", "EXUpdates/BSPatch/*.{c,h}"
+    s.source_files = "#{s.name}/**/*.h", "EXUpdatesObjC/**/*.h", "EXUpdates/BSPatch/*.{c,h}"
     s.vendored_frameworks = "#{s.name}.xcframework"
   else
-    s.source_files = "#{s.name}/**/*.{h,m,swift}", "EXUpdates/BSPatch/*.{c}"
+    s.source_files = "#{s.name}/**/*.{h,m,swift}", "EXUpdatesObjC/**/*.{h,m}", "EXUpdates/BSPatch/*.{c}"
   end
 
   # The Podfile global is kept for existing Podfiles that set it.
@@ -167,10 +167,10 @@ Pod::Spec.new do |s|
     s.resource_bundles = {'EXUpdates_privacy' => ['PrivacyInfo.xcprivacy']}
   end
 
-  s.exclude_files = 'Tests/'
+  s.exclude_files = 'EXUpdatesTests/'
   s.test_spec 'Tests' do |test_spec|
-    test_spec.source_files = 'Tests/*.{h,m,swift}'
-    test_spec.resources = 'Tests/Support/**/*'
+    test_spec.source_files = 'EXUpdatesTests/*.{h,m,swift}'
+    test_spec.resources = 'EXUpdatesTests/Support/**/*'
 
     # ExpoModulesCore requires React-hermes or React-jsc in tests, add ExpoModulesTestCore for the underlying dependencies
     test_spec.dependency 'ExpoModulesTestCore'

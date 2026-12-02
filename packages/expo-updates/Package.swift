@@ -36,7 +36,7 @@ let package = Package(
       ],
       path: "ios/EXUpdates",
       // EXUpdates.h and BSPatch/ (which EXUpdates.podspec writes) serve CocoaPods only.
-      exclude: ["EXUpdatesObjC", "EXUpdates.h", "BSPatch", "ASN1Decoder/README.md"]
+      exclude: ["EXUpdates.h", "BSPatch", "ASN1Decoder/README.md"]
     ),
     .target(
       name: "EXUpdatesObjC",
@@ -44,7 +44,7 @@ let package = Package(
         "EXUpdatesBSPatchVendor",
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders")
       ],
-      path: "ios/EXUpdates/EXUpdatesObjC",
+      path: "ios/EXUpdatesObjC",
       publicHeadersPath: "include"
     ),
     .target(
