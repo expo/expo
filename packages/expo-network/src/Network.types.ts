@@ -93,28 +93,33 @@ export enum NetworkStateType {
    * mobile connection when setting an upstream connection for tethering.
    * @platform android
    * @platform ios
+   * @platform web
    */
   CELLULAR = 'CELLULAR',
   /**
    * Active network connection over Wi-Fi.
    * @platform android
    * @platform ios
+   * @platform web
    */
   WIFI = 'WIFI',
   /**
    * Active network connection over Bluetooth.
    * @platform android
+   * @platform web
    */
   BLUETOOTH = 'BLUETOOTH',
   /**
    * Active network connection over Ethernet.
    * @platform android
    * @platform ios
+   * @platform web
    */
   ETHERNET = 'ETHERNET',
   /**
    * Active network connection over WiMAX.
    * @platform android
+   * @platform web
    */
   WIMAX = 'WIMAX',
   /**
@@ -125,6 +130,7 @@ export enum NetworkStateType {
   /**
    * Active network connection over other network connection types.
    * @platform android
+   * @platform web
    */
   OTHER = 'OTHER',
 }
