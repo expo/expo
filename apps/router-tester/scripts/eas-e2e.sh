@@ -8,11 +8,6 @@ case "$platform" in
   *) echo "Unknown E2E platform: $platform" >&2; exit 1 ;;
 esac
 
-if [[ "$platform" == ios && ( -z "${E2E_IOS_BUILD_ID:-}" || -z "${EXPO_TOKEN:-}" ) ]]; then
-  echo "The iOS E2E job needs a build ID from this workflow and an Expo Workflows token." >&2
-  exit 1
-fi
-
 args=(--target "$platform" --reporter list,junit --trace on --video retain-on-failure)
 if [[ "$feature" != all ]]; then
   if [[ ! "$feature" =~ ^[a-z0-9][a-z0-9-]*$ || ! -f "e2e/$feature.e2e.ts" ]]; then

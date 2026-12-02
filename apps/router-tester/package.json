@@ -37,7 +37,6 @@
     "sf-symbols-typescript": "^2.0.0"
   },
   "devDependencies": {
-    "@e2e-dev/eas": "0.3.7",
     "@e2e-dev/mobile": "0.13.0",
     "@types/react": "~19.3.0",
     "e2e": "0.26.0"

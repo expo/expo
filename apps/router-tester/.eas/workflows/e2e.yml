@@ -42,15 +42,25 @@ jobs:
       profile: e2e
 
   e2e_ios:
-    name: Test on Expo Simulators (iOS)
+    name: Test on iOS simulator
     needs: [build_ios]
-    runs_on: linux-medium
+    runs_on: macos-medium
+    image: macos-tahoe-26.6-xcode-27.1
     env:
-      E2E_IOS_BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
       E2E_FEATURE: ${{ inputs.feature || 'all' }}
     steps:
       - uses: eas/checkout
       - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
+      - uses: eas/download_build
+        id: download_build
+        with:
+          build_id: ${{ needs.build_ios.outputs.build_id }}
+          extensions: [app]
+      - name: Boot iOS simulator and install Router Tester
+        run: |
+          simulator=$(xcrun simctl list devices available -j | jq -er '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          xcrun simctl bootstatus "$simulator" -b
+          xcrun simctl install "$simulator" "${{ steps.download_build.outputs.artifact_path }}"
       - run: bash ./scripts/eas-e2e.sh ios
       - uses: eas/upload_artifact
         if: ${{ always() }}
@@ -75,9 +85,7 @@ jobs:
           extensions: [apk]
       - uses: eas/start_android_emulator
       - name: Install Router Tester
-        env:
-          APK_PATH: ${{ steps.download_build.outputs.artifact_path }}
-        run: adb install "$APK_PATH"
+        run: adb install "${{ steps.download_build.outputs.artifact_path }}"
       - run: bash ./scripts/eas-e2e.sh android
       - uses: eas/upload_artifact
         if: ${{ always() }}

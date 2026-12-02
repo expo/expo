@@ -44,4 +44,4 @@ eas workflow:run .eas/workflows/e2e.yml --ref my-pushed-branch -F feature=stack 
 
 Omit `platform` to test both platforms. Each test declares its supported platforms. For a feature that runs on one platform, select that platform when you start the workflow. The daily run starts at 07:00 UTC on the repository's default branch and runs the full suite.
 
-Each job tests the embedded-JavaScript build from the same workflow run. The iOS job uses Expo Simulators with the workflow's built-in Expo token. The Android job installs the APK on an emulator running on its EAS worker. The suite needs no model credentials. Find the JSON report, JUnit XML, traces, and any failure recordings under **Artifacts** on the workflow run.
+Each job downloads the embedded-JavaScript build from the same workflow run. The iOS job installs the app on a simulator on a macOS worker. The Android job installs the APK on an emulator on a Linux worker. The suite needs no model credentials. Find the JSON report, JUnit XML, traces, and any failure recordings under **Artifacts** on the workflow run.

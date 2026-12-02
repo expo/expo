@@ -1,22 +1,12 @@
-import { expoSimulators } from '@e2e-dev/eas';
 import { mobile } from '@e2e-dev/mobile';
 import type { E2EConfig } from 'e2e';
 
 const app = { bundleId: 'dev.expo.routertester' };
-const iosBuildId = process.env.E2E_IOS_BUILD_ID;
 
 export default {
   tests: 'e2e/**/*.e2e.ts',
   targets: [
-    {
-      name: 'ios',
-      engine: mobile({
-        platform: 'ios',
-        device: iosBuildId ? expoSimulators({ buildId: iosBuildId }) : undefined,
-        videoTouches: iosBuildId ? false : undefined,
-      }),
-      app,
-    },
+    { name: 'ios', engine: mobile({ platform: 'ios' }), app },
     { name: 'android', engine: mobile({ platform: 'android' }), app },
   ],
   workers: 1,
