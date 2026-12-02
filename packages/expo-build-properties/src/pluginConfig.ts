@@ -996,6 +996,9 @@ function maybeThrowInvalidVersions(config: PluginConfigType) {
 
 const SWIFT_PACKAGE_CHECKS = 'expo/scripts/spm/swift-packages';
 
+const FIX_SWIFT_PACKAGE_ENTRY =
+  'Fix this entry in the expo-build-properties config: each entry needs a `url` (an https, ssh, or git@host:path address), an exact `version` such as "1.2.3", and a non-empty `products` list.';
+
 interface SwiftPackageChecks {
   /** Why the entry is unusable, as a clause such as "lists no `products`", or null. */
   swiftPackageProblem(entry: unknown): string | null;
@@ -1043,7 +1046,7 @@ function maybeThrowInvalidSwiftPackages(config: PluginConfigType) {
   swiftPackages.forEach((swiftPackage, index) => {
     const problem = checks.swiftPackageProblem(swiftPackage);
     if (problem != null) {
-      throw new Error(`\`ios.swiftPackages[${index}]\` ${problem}.`);
+      throw new Error(`\`ios.swiftPackages[${index}]\` ${problem}. ${FIX_SWIFT_PACKAGE_ENTRY}`);
     }
   });
 }

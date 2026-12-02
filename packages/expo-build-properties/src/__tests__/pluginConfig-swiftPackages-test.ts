@@ -13,6 +13,9 @@ const swiftPackage = {
   products: ['Collections'],
 };
 
+const FIX_ENTRY =
+  'Fix this entry in the expo-build-properties config: each entry needs a `url` (an https, ssh, or git@host:path address), an exact `version` such as "1.2.3", and a non-empty `products` list.';
+
 const moduleNotFound = (message: string) =>
   Object.assign(new Error(message), { code: 'MODULE_NOT_FOUND' });
 
@@ -50,7 +53,7 @@ describe('ios.swiftPackages checks from expo', () => {
 
     expect(problem).not.toBeNull();
     expect(() => validateConfig({ ios: { swiftPackages: [swiftPackage, entry] } })).toThrow(
-      new Error(`\`ios.swiftPackages[1]\` ${problem}.`)
+      new Error(`\`ios.swiftPackages[1]\` ${problem}. ${FIX_ENTRY}`)
     );
   });
 
