@@ -244,13 +244,31 @@ class ObserveConsentTest {
     assertFalse(ObserveConsent.isGranted)
   }
 
+  // Only the main process can read the exit records of the main process.
+  private val secondaryProcess = object : ContextWrapper(context) {
+    override fun getApplicationInfo() = ApplicationInfo(context.applicationInfo).apply { processName = "other" }
+  }
+
+  @Test
+  @Config(manifest = Config.NONE, sdk = [30])
+  fun `a first grant in a secondary process waits for the next launch of the main process`() {
+    setManifestConsent("not-granted")
+    ObserveConsent.load(secondaryProcess)
+    val beforeGrant = historicalCrash(System.currentTimeMillis())
+
+    val update = ObserveConsent.update(secondaryProcess, granted = true)
+
+    assertEquals(ObserveConsent.Update(changed = false, isSaved = true), update)
+    assertFalse(ObserveConsent.isGranted)
+    assertEquals(mapOf("observeConsent" to "granted-at-next-launch"), savedOnDisk())
+    ObserveConsent.load(context)
+    assertTrue(ObserveConsent.isGranted)
+    assertEquals(beforeGrant.timestampMillis.toString(), savedOnDisk()["lastProcessedExitMillis"])
+  }
+
   @Test
   @Config(manifest = Config.NONE, sdk = [30])
   fun `a secondary process waits for the main process to save the crash cursor or end a deferred grant`() {
-    // Only the main process can read the exit records of the main process.
-    val secondaryProcess = object : ContextWrapper(context) {
-      override fun getApplicationInfo() = ApplicationInfo(context.applicationInfo).apply { processName = "other" }
-    }
     historicalCrash(System.currentTimeMillis())
 
     ObserveConsent.load(secondaryProcess)
@@ -346,6 +364,7 @@ class ObserveConsentTest {
     val failingQuery = mockk<Context> {
       every { getSharedPreferences(any(), any()) } answers { context.getSharedPreferences(firstArg(), secondArg()) }
       every { packageName } returns context.packageName
+      every { applicationInfo } returns context.applicationInfo
       every { getSystemService(ActivityManager::class.java) } returns mockk {
         every { getHistoricalProcessExitReasons(any(), any(), any()) } throws IllegalStateException("system server")
       }

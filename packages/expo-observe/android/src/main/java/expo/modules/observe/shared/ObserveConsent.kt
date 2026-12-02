@@ -82,6 +82,7 @@ internal object ObserveConsent {
 
   /**
    * Saves the value and changes the gate. A grant after a revoke changes it only at the next launch.
+   * A grant in a secondary process changes it only at the next launch of the main process.
    * When the save fails, a revoke still closes the gate, but a grant changes nothing: the next
    * launch would read the earlier value. A first grant that cannot read the exit records throws
    * and saves nothing.
@@ -92,11 +93,13 @@ internal object ObserveConsent {
     granted: Boolean,
     exitInfoProvider: ExitInfoProvider = ExitInfoProvider(ExitInfoProviderImpl(context)::readExitRecords)
   ): Update {
+    // Only the main process can save the crash cutoff, see `loadGranted`.
+    val deferGrant = granted && !isGranted && (hasRevoked || !isMainProcess(context))
     val isSaved = when {
       // A failed revoke keeps its value in memory, so a later write of the file saves it.
       !granted -> AppMetricsPreferences.saveObserveConsent(context, NOT_GRANTED, keepOnFailure = true)
       isGranted -> AppMetricsPreferences.saveObserveConsent(context, GRANTED)
-      hasRevoked -> AppMetricsPreferences.saveObserveConsent(context, GRANTED_AT_NEXT_LAUNCH)
+      deferGrant -> AppMetricsPreferences.saveObserveConsent(context, GRANTED_AT_NEXT_LAUNCH)
       // The exit records that exist now are from before the grant, so the crash cursor skips them.
       // In the same write as the consent, so no launch reads `granted` without the cursor.
       else -> AppMetricsPreferences.saveObserveConsent(
@@ -105,7 +108,7 @@ internal object ObserveConsent {
         lastProcessedExitMillis = readExitCutoff(exitInfoProvider)
       )
     }
-    if (granted == isGranted || (granted && (hasRevoked || !isSaved))) {
+    if (granted == isGranted || (granted && (deferGrant || !isSaved))) {
       return Update(changed = false, isSaved = isSaved)
     }
     if (granted) {
@@ -169,7 +172,8 @@ internal object ObserveConsent {
   private const val GRANTED = "granted"
   private const val NOT_GRANTED = "not-granted"
 
-  // Saved by a grant after a revoke. The next launch saves `GRANTED` in its place.
+  // Saved by a grant after a revoke or in a secondary process. The next launch of the main process
+  // saves `GRANTED` in its place.
   private const val GRANTED_AT_NEXT_LAUNCH = "granted-at-next-launch"
 }
 
