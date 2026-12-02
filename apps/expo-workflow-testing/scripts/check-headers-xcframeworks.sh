@@ -24,10 +24,36 @@ BUILD_DIR="$REPO_ROOT/packages/precompile/.build"
 FOUND=()
 MISSING=()
 
-for pkg in "$@"; do
+folder_of_npm_name() {
+  local package_json
+  for package_json in "$REPO_ROOT"/packages/*/package.json; do
+    if [ "$(jq -r '.name // empty' "$package_json")" = "$1" ]; then
+      basename "$(dirname "$package_json")"
+      return
+    fi
+  done
+}
+
+# `et prebuild` also builds unbuilt dependencies (expo-modules-core pulls in expo-modules-jsi),
+# so check every package that has build output, not only the ones passed in.
+PACKAGES=("$@")
+for config in "$REPO_ROOT"/packages/*/spm.config.json; do
+  dir=$(basename "$(dirname "$config")")
+  name=$(jq -r --arg dir "$dir" '.name // $dir' "$REPO_ROOT/packages/$dir/package.json")
+  if [ -d "$BUILD_DIR/$name/output" ] && [[ " $* " != *" $dir "* ]]; then
+    PACKAGES+=("$dir")
+  fi
+done
+
+for pkg in "${PACKAGES[@]}"; do
   config="$REPO_ROOT/packages/$pkg/spm.config.json"
   if [ ! -f "$config" ]; then
-    echo "Skipping $pkg: no packages/$pkg/spm.config.json."
+    folder=$(folder_of_npm_name "$pkg")
+    if [ -n "$folder" ]; then
+      echo "Error: cannot find packages/$pkg/spm.config.json, so the headers xcframeworks of $pkg cannot be checked. This script takes folder names under packages/: pass $folder, not $pkg." >&2
+      exit 2
+    fi
+    echo "Skipping $pkg: external package; this check covers packages/ only."
     continue
   fi
 
