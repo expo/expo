@@ -1,5 +1,5 @@
 #import <ExpoModulesCore/ExpoModulesCore.h>
-#import <Expo/EXAppDefinesLoader.h>
-#import <Expo/ExpoReactNativeFactory.h>
-#import <Expo/EXBundleConfiguration.h>
-#import <Expo/RCTAppDelegateUmbrella.h>
+#import "EXAppDefinesLoader.h"
+#import "ExpoReactNativeFactory.h"
+#import "EXBundleConfiguration.h"
+#import "RCTAppDelegateUmbrella.h"
