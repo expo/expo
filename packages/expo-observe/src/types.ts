@@ -187,12 +187,16 @@ export type ObserveConfig = {
   errorHandlingEnabled?: boolean;
   /**
    * Long tasks on the JavaScript thread that last longer than this many milliseconds are reported
-   * as `js.long_task` warnings. Long tasks are not reported when this option is not set.
+   * as `js.long_task` warnings. Long tasks are not reported when this option is not set. The value
+   * must be above 50.
    *
    * @example
    * ```ts
    * Observe.configure({ longTaskThreshold: 500 });
    * ```
+   *
+   * @platform android
+   * @platform ios
    */
   longTaskThreshold?: number;
   /**
