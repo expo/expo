@@ -31,6 +31,9 @@ public final class ModuleHolder {
   /// The ID for the next created holder.
   private static let nextHolderId = Mutex<UInt64>(0)
 
+  /// Whether the destruction hooks of the module ran.
+  private let didDestroyModule = Mutex(false)
+
   /// A process-wide unique ID of the holder. Module objects cached by attached runtimes are tied to it.
   private let holderId: UInt64 = ModuleHolder.nextHolderId.withLock { id in
     defer { id += 1 }
@@ -237,6 +240,10 @@ public final class ModuleHolder {
     guard let appContext, let scheduler = try? appContext.runtime.scheduler else {
       return
     }
+    // The task below keeps the holder alive, so the module is destroyed now, when the registry drops it. The hooks run
+    // before the task is scheduled, so they don't run while the JavaScript thread releases the module object.
+    destroyModule()
+
     // The app context also releases the holder if the runtime is destroyed before the task runs.
     appContext.droppedModuleHolders.withLock { $0.append(self) }
 
@@ -245,6 +252,21 @@ public final class ModuleHolder {
     scheduler.schedule { _ in
       holder.releaseDroppedJavaScriptObject()
     }
+  }
+
+  /// Calls the destruction hooks of the module, `willDestroy()` and `OnDestroy`, unless they already ran.
+  private func destroyModule() {
+    let didDestroy = didDestroyModule.withLock { didDestroy in
+      defer {
+        didDestroy = true
+      }
+      return didDestroy
+    }
+    guard !didDestroy else {
+      return
+    }
+    module.willDestroy()
+    post(event: .moduleDestroy)
   }
 
   /// Releases the module object of a holder that the registry dropped. JS can keep that object, so it loses the native
@@ -408,8 +430,7 @@ public final class ModuleHolder {
   // MARK: Deallocation
 
   deinit {
-    module.willDestroy()
-    post(event: .moduleDestroy)
+    destroyModule()
   }
 
   // MARK: - Exceptions
