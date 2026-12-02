@@ -127,18 +127,12 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
     for scheduler in schedulers {
       // The task holds the native state, so no new native state gets its identifier before the task runs.
       scheduler.schedule { runtime in
-        runtime.pairedObjects.remove(self)
+        self.removeValues(inOtherRuntime: runtime)
       }
     }
   }
 
   // MARK: - Listeners in other runtimes
-
-  @JavaScriptActor
-  internal override func listeners(inOtherRuntime runtime: JavaScriptRuntime, creatingIfNeeded: Bool) -> EventListeners? {
-    return runtime.pairedObjects
-      .listeners(for: self, creatingIfNeeded: creatingIfNeeded, in: runtime)
-  }
 
   @JavaScriptActor
   internal override func listenersDidChange(in runtime: JavaScriptRuntime, hasListeners: Bool) {
@@ -187,7 +181,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
       return
     }
     // One read of the paired objects gives both the JS object and its listeners.
-    let hasListeners = try runtime.pairedObjects.withObject(for: self) { target, listeners in
+    let hasListeners = try withJavaScriptObject(inOtherRuntime: runtime) { target, listeners in
       guard let listeners, !listeners.isEmpty else {
         return false
       }
@@ -210,7 +204,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
       return
     }
     JavaScriptActor.assumeIsolated {
-      runtime.pairedObjects.set(jsObject, for: self)
+      setJavaScriptObject(jsObject, inOtherRuntime: runtime)
     }
   }
 
@@ -228,7 +222,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
       }
     }
     return JavaScriptActor.assumeIsolated {
-      return runtime.pairedObjects.object(for: self)
+      return javaScriptObject(inOtherRuntime: runtime)
     }
   }
 
@@ -248,105 +242,7 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
       return nil
     }
     SharedObjectRegistry.setUpJavaScriptObject(jsObject, of: native)
-    runtime.pairedObjects.set(jsObject, for: self)
+    setJavaScriptObject(jsObject, inOtherRuntime: runtime)
     return jsObject
-  }
-}
-
-/// The JS objects that a runtime other than the main runtime pairs with native objects, and their event listeners.
-/// Each runtime keeps its own in its cache, so they are used only on the thread of that runtime and are
-/// released together with the runtime.
-internal final class PairedObjects {
-  /// The JS object of a native object, held weakly, and its event listeners.
-  private final class Pairing {
-    let object: JavaScriptWeakObject.Ref
-    var listeners: EventListeners?
-
-    init(object: JavaScriptWeakObject.Ref) {
-      self.object = object
-    }
-  }
-
-  private var pairings: [ObjectIdentifier: Pairing] = [:]
-
-  /// The number of objects above which `set(_:for:)` removes the objects that were garbage-collected, together with
-  /// their listeners.
-  private var pruneThreshold = 64
-
-  func set(_ jsObject: borrowing JavaScriptObject, for nativeState: SharedObjectNativeState) {
-    if pairings.count >= pruneThreshold {
-      pairings = pairings.filter { _, pairing in
-        return pairing.object.withValue { $0?.lock() != nil } ?? false
-      }
-      pruneThreshold = max(64, pairings.count * 2)
-    }
-    pairings[ObjectIdentifier(nativeState)] = Pairing(object: jsObject.createWeak().ref())
-  }
-
-  /// Removes the JS object of the native state and its listeners.
-  func remove(_ nativeState: SharedObjectNativeState) {
-    pairings[ObjectIdentifier(nativeState)] = nil
-  }
-
-  func object(for nativeState: SharedObjectNativeState) -> JavaScriptObject? {
-    guard let pairing = pairings[ObjectIdentifier(nativeState)] else {
-      return nil
-    }
-    return object(of: pairing, for: nativeState)
-  }
-
-  /// Calls `body` with the live JS object of the native state and its listeners, and returns what `body` returns.
-  /// Returns `nil` without calling `body` when the native state has no live JS object here.
-  func withObject<R>(
-    for nativeState: SharedObjectNativeState,
-    _ body: (borrowing JavaScriptObject, EventListeners?) throws -> R
-  ) rethrows -> R? {
-    guard
-      let pairing = pairings[ObjectIdentifier(nativeState)],
-      let object = object(of: pairing, for: nativeState)
-    else {
-      return nil
-    }
-    return try body(object, pairing.listeners)
-  }
-
-  /// Returns the listeners of the JS object of the native state, and creates them when `creatingIfNeeded` is `true`.
-  /// Returns `nil` when the native state has no live JS object here.
-  func listeners(
-    for nativeState: SharedObjectNativeState,
-    creatingIfNeeded: Bool,
-    in runtime: JavaScriptRuntime
-  ) -> EventListeners? {
-    guard let pairing = pairings[ObjectIdentifier(nativeState)], object(of: pairing, for: nativeState) != nil else {
-      return nil
-    }
-    if pairing.listeners == nil && creatingIfNeeded {
-      pairing.listeners = EventListeners(in: runtime)
-    }
-    return pairing.listeners
-  }
-
-  private func object(of pairing: Pairing, for nativeState: SharedObjectNativeState) -> JavaScriptObject? {
-    guard let jsObject = pairing.object.withValue({ $0?.lock() }) else {
-      return nil
-    }
-    // A new native state can get the identifier of a deallocated one, so check that the JS object
-    // still holds this native state.
-    guard jsObject.getNativeState(as: SharedObjectNativeState.self) === nativeState else {
-      return nil
-    }
-    return jsObject
-  }
-}
-
-extension JavaScriptRuntime {
-  /// The JS objects that this runtime pairs with native objects. Native `emit` reads them on every call, so the
-  /// runtime's cache is read without a retain.
-  @JavaScriptActor
-  fileprivate var pairedObjects: PairedObjects {
-    if let cache = unretainedCoreRuntimeCache {
-      return cache._withUnsafeGuaranteedRef { $0.pairedObjects }
-    }
-    return coreRuntimeCache.pairedObjects
   }
 }
