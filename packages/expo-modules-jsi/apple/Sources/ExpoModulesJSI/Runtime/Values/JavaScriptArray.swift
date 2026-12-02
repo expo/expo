@@ -106,20 +106,57 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
   ///
   /// - Note: Parameter packs accept copyable types only. To fill an array with non-copyable values, or
   ///   from a Swift collection of values, create it with `init(_:length:)` and set the elements.
+  @inlinable
   @JavaScriptActor
   public init<each T: JavaScriptEncodable>(_ runtime: borrowing JavaScriptRuntime, items: repeat each T) throws {
-    var length: Int = 0
+    // Inlinable, so the encodes specialize for the item types in the caller's module.
+    var count = 0
     for _ in repeat each items {
-      length += 1
+      count += 1
     }
-
-    self.init(runtime, length: length)
-    var index: Int = 0
-
-    for item in repeat each items {
-      try set(value: item, at: index)
-      index += 1
+    try self.init(runtime, count: count) { buffer, runtime in
+      var index = 0
+      for item in repeat each items {
+        try buffer.emplace(item, at: index, in: runtime)
+        index += 1
+      }
     }
+  }
+
+  /// Creates an array of `count` elements, which the `emplacing` closure moves into a buffer on the stack, as in
+  /// ``JavaScriptFunction/call(argumentCount:emplacing:)``. The elements then go into the array together, with one
+  /// engine call on React Native 0.86 and later.
+  @usableFromInline
+  internal init(
+    _ runtime: borrowing JavaScriptRuntime,
+    count: Int,
+    emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    guard count > 0 else {
+      self.init(runtime, length: 0)
+      return
+    }
+    let jsiRuntime = runtime.pointee
+    let array = expo.createArrayForPushing(jsiRuntime, count)
+    try withUnsafeTemporaryAllocation(of: facebook.jsi.Value.self, capacity: count) { storage in
+      // The isolated closure below runs synchronously on this thread.
+      nonisolated(unsafe) let values = storage.baseAddress!
+      // The slots hold `undefined` first, so they stay valid to destroy when an encode throws.
+      for index in 0..<count {
+        expo.emplaceUndefined(values + index)
+      }
+      do {
+        try JavaScriptActor.assumeIsolated {
+          try emplacing(JavaScriptValuesBuffer(copy runtime, start: values, count: count), runtime)
+        }
+      } catch {
+        expo.destroyValues(values, count)
+        throw error
+      }
+      // `pushValues` destroys the values after it adds them to the array.
+      expo.pushValues(jsiRuntime, array, 0, values, count)
+    }
+    self.init(runtime, array)
   }
 
   /// The length of the JavaScript array, equivalent to the `length` property in JavaScript.
@@ -213,17 +250,36 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
   ///   - value: The value to set, encoded with its `JavaScriptEncodable` conformance
   ///   - index: The zero-based index where the value should be set
   /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds, or the error of the encode
+  @inlinable
   @JavaScriptActor
   public func set<T: JavaScriptEncodable & ~Copyable>(value: consuming T, at index: Int) throws {
-    guard let runtime else {
+    // Inlinable, so the encode specializes in the caller's module. The closure can't consume a captured
+    // value, so the value moves out of an optional, as in `JavaScriptObject.setProperty(_:encoding:)`.
+    var pending: T? = .some(value)
+    try set(at: index) { slot, runtime in
+      try T.encode(pending.take()!, into: slot, in: runtime)
+    }
+  }
+
+  /// Sets the element at `index` to the value that `encode` writes into a temporary slot, so a number, a
+  /// boolean or a string never becomes a ``JavaScriptValue``. See ``JavaScriptObject/setProperty(_:encodingWith:)``.
+  ///
+  /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds, or the error of `encode`
+  @usableFromInline
+  internal func set(
+    at index: Int,
+    encodingWith encode: @JavaScriptActor (borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    guard let jsiRuntime, let runtime = runtimeHandle.unretainedRuntime else {
       FatalError.runtimeLost()
     }
     let length = self.length
     guard (0..<length).contains(index) else {
       throw Errors.indexOutOfRange(index: index, length: length)
     }
-    let encoded = try T.encode(value, in: runtime)
-    expo.setValueAtIndex(runtime.pointee, pointee, index, encoded.pointee)
+    try withEncodedValue(encode, in: runtime) { value in
+      expo.setValueAtIndex(jsiRuntime, pointee, index, value)
+    }
   }
 
   /// Sets the element at the specified index to `value`. Unlike the generic overload, it borrows `value`, so the
