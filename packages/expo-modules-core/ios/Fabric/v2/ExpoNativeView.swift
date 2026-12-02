@@ -14,6 +14,9 @@
 ///
 /// The view is the Fabric component view itself, so it has no wrapper view and takes React Native's view
 /// styles, such as the background, borders and transforms.
+// `@MainActor` is explicit because, when the class inherits it from UIKit, Swift 6.3 writes the `isolated deinit`
+// as `@preconcurrency isolated deinit` in the module interface, and then can't read that interface back.
+@MainActor
 @objc(ExpoNativeView)
 open class ExpoNativeView: ExpoNativeViewObjC {
   /// The app context that the view belongs to.
