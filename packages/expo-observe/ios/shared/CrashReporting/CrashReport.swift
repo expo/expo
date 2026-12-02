@@ -74,8 +74,7 @@ struct CrashReport: Codable, Sendable {
   ///
   /// Without a process ID:
   ///
-  /// 1. Treat each session as the interval `[startDate, endDate ?? .distantFuture]` and
-  /// pick sessions that intersect the payload window. Among those, prefer the one
+  /// 1. Pick sessions that intersect the payload window. Among those, prefer the one
   /// that never finished (`endDate == nil`) — an unfinished main session is a strong
   /// signal of a crash. Otherwise pick the intersecting session with the latest start time.
   /// 2. If nothing intersects *and* the window is zero-width (Xcode-simulated payloads
@@ -318,19 +317,20 @@ struct CrashReport: Codable, Sendable {
   }
 }
 
-/// Main sessions whose `[start, end ?? now]` interval overlaps the payload window. A session with no
-/// end is still active, so it overlaps anything in its future.
+/// Main sessions that overlap the payload window. A session without an end timestamp
+/// cannot extend past the next main session's start.
 func sessions(_ mainSessions: [SessionRow], intersectingFrom begin: Date, to end: Date) -> [SessionRow] {
   let payloadBegin = begin.ISO8601Format()
   let payloadEnd = end.ISO8601Format()
+  let latestStartBeforePayload = mainSessions.lazy.map(\.startTimestamp).filter { $0 < payloadBegin }.max()
   return mainSessions.filter { session in
     guard session.startTimestamp <= payloadEnd else {
       return false
     }
-    guard let sessionEnd = session.endTimestamp else {
-      return true
+    if let sessionEnd = session.endTimestamp {
+      return sessionEnd >= payloadBegin
     }
-    return sessionEnd >= payloadBegin
+    return latestStartBeforePayload.map { session.startTimestamp >= $0 } ?? true
   }
 }
 

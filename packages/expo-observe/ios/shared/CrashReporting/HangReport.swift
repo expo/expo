@@ -25,7 +25,10 @@ struct HangReport: Sendable {
     let callStacks = callStackTree?.callStacks ?? []
     // Without an attributed thread, take the first one instead of mixing frames from several threads.
     let hungThread = callStacks.first { $0.threadAttributed == true } ?? callStacks.first
-    let selected = hungThread.map(Self.heaviestStack)
+    let selected = hungThread.map { thread in
+      let stack = Self.heaviestStack(of: thread)
+      return (frames: CrashReportSymbolicator.symbolicate(stack.frames), total: stack.total)
+    }
     var attributes: [String: Any] = [
       "exception.type": "AppHang",
       // A fixed message, so that the dashboard groups hangs by their stack, not by their duration.
@@ -46,17 +49,23 @@ struct HangReport: Sendable {
     )
   }
 
-  /// A hang stack is a tree of samples, unlike a crash stack: the roots are the outermost frames and
-  /// the sub-frames are their callees. Follows the most sampled callee down to one real stack, and
-  /// returns it innermost frame first, the same order as a crash.
+  /// MetricKit puts the outermost frames at the roots of a hang tree.
   private static func heaviestStack(
     of callStack: CrashReport.CallStackTree.CallStack
   ) -> (frames: [CrashReport.CallStackTree.Frame], total: Int) {
     var path: [CrashReport.CallStackTree.Frame] = []
-    var callees = callStack.callStackRootFrames ?? []
-    while let frame = callees.max(by: { ($0.sampleCount ?? 0) < ($1.sampleCount ?? 0) }) {
+    var nextFrame = callStack.callStackRootFrames?.max(by: { ($0.sampleCount ?? 0) < ($1.sampleCount ?? 0) })
+    while let frame = nextFrame {
       path.append(frame)
-      callees = frame.subFrames ?? []
+      let callees = frame.subFrames ?? []
+      nextFrame = callees.max(by: { ($0.sampleCount ?? 0) < ($1.sampleCount ?? 0) })
+      if let frameSamples = frame.sampleCount, let calleeSamples = nextFrame?.sampleCount {
+        let counts = callees.compactMap(\.sampleCount)
+        // MetricKit counts callee samples in the caller's sample count.
+        if counts.count == callees.count && frameSamples - counts.reduce(0, +) > calleeSamples {
+          break
+        }
+      }
     }
     return (Array(path.reversed().prefix(CrashReport.maxLogStackFrames)), path.count)
   }
@@ -68,11 +77,10 @@ import MetricKit
 extension HangReport {
   init(diagnostic: MXHangDiagnostic, payload: MXDiagnosticPayload) {
     self.hangDuration = diagnostic.hangDuration.converted(to: .seconds).value
-    let decodedTree = try? JSONDecoder().decode(
+    self.callStackTree = try? JSONDecoder().decode(
       CrashReport.CallStackTree.self,
       from: diagnostic.callStackTree.jsonRepresentation()
     )
-    self.callStackTree = decodedTree.map(CrashReportSymbolicator.symbolicate)
     if #available(iOS 17.0, *) {
       // MetricKit uses -1 when it does not know the process ID.
       let pid = diagnostic.metaData.pid

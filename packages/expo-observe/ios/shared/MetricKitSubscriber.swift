@@ -114,7 +114,7 @@ final class MetricKitSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
         return CrashReport(diagnostic: diagnostic, payload: payload)
       }
     }
-    // Skip replayed payloads here, so their hangs are not symbolicated again on every launch.
+    // Skip replayed payloads before decoding their hang stacks.
     let hangCursor = AppMetricsUserDefaults.lastStoredHangPayloadEnd
     let newHangPayloads = payloads.filter { Self.isNewHangPayload(endingAt: $0.timeStampEnd, after: hangCursor) }
     let hangReports = newHangPayloads.flatMap { payload in
@@ -127,11 +127,13 @@ final class MetricKitSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
         return
       }
       Self.storeCrashReports(crashReports, in: database)
-      AppMetricsUserDefaults.lastStoredHangPayloadEnd = Self.storeHangReports(
-        hangReports,
-        in: database,
-        after: AppMetricsUserDefaults.lastStoredHangPayloadEnd
-      )
+      if !hangReports.isEmpty {
+        let currentCursor = AppMetricsUserDefaults.lastStoredHangPayloadEnd
+        let newCursor = Self.storeHangReports(hangReports, in: database, after: currentCursor)
+        if newCursor != currentCursor {
+          AppMetricsUserDefaults.lastStoredHangPayloadEnd = newCursor
+        }
+      }
     }
   }
 }

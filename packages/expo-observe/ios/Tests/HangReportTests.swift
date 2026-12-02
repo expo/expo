@@ -34,6 +34,25 @@ struct HangReportTests {
     }
 
     @Test
+    func `ignores an earlier session without an end timestamp`() {
+      let windowEnd = Date.now
+      let windowStart = windowEnd.addingTimeInterval(-3600)
+      let killed = makeMainSessionRow(
+        id: "killed",
+        startDate: windowStart.addingTimeInterval(-7200),
+        endDate: nil,
+        processId: 100
+      )
+      let hung = makeMainSessionRow(id: "hung", startDate: windowStart.addingTimeInterval(-60), endDate: nil)
+
+      let report = makeHangReport(timestampBegin: windowStart, timestampEnd: windowEnd)
+      #expect(report.findMatchingSession(in: [hung, killed])?.id == "hung")
+
+      let reusedPID = makeHangReport(timestampBegin: windowStart, timestampEnd: windowEnd, processId: 100)
+      #expect(reusedPID.findMatchingSession(in: [hung, killed]) == nil)
+    }
+
+    @Test
     func `matches nothing when the process is unknown and several sessions are in the window`() {
       let windowEnd = Date.now
       let windowStart = windowEnd.addingTimeInterval(-3600)
@@ -115,6 +134,15 @@ struct HangReportTests {
 
       let attributes = try #require(report.toLogRecord().attributes?.value as? [String: Any])
       #expect(attributes["exception.stacktrace"] as? String == "work\nbusy\nmain")
+    }
+
+    @Test
+    func `keeps a frame with more self samples than its hottest callee`() throws {
+      let root = makeFrame("busy", sampleCount: 100, subFrames: [makeFrame("helper", sampleCount: 2)])
+      let report = makeHangReport(callStackTree: makeTree(rootFrames: [root]))
+
+      let attributes = try #require(report.toLogRecord().attributes?.value as? [String: Any])
+      #expect(attributes["exception.stacktrace"] as? String == "busy")
     }
   }
 
