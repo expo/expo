@@ -60,15 +60,24 @@ jobs:
           path: apps/router-tester/.e2e/**/*
 
   e2e_android:
-    name: Test on Expo Simulators (Android)
+    name: Test on Android emulator
     needs: [build_android]
-    runs_on: linux-medium
+    runs_on: linux-medium-nested-virtualization
     env:
-      E2E_ANDROID_BUILD_ID: ${{ needs.build_android.outputs.build_id }}
       E2E_FEATURE: ${{ inputs.feature || 'all' }}
     steps:
       - uses: eas/checkout
       - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
+      - uses: eas/download_build
+        id: download_build
+        with:
+          build_id: ${{ needs.build_android.outputs.build_id }}
+          extensions: [apk]
+      - uses: eas/start_android_emulator
+      - name: Install Router Tester
+        env:
+          APK_PATH: ${{ steps.download_build.outputs.artifact_path }}
+        run: adb install "$APK_PATH"
       - run: bash ./scripts/eas-e2e.sh android
       - uses: eas/upload_artifact
         if: ${{ always() }}

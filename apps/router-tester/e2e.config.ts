@@ -4,7 +4,6 @@ import type { E2EConfig } from 'e2e';
 
 const app = { bundleId: 'dev.expo.routertester' };
 const iosBuildId = process.env.E2E_IOS_BUILD_ID;
-const androidBuildId = process.env.E2E_ANDROID_BUILD_ID;
 
 export default {
   tests: 'e2e/**/*.e2e.ts',
@@ -18,15 +17,7 @@ export default {
       }),
       app,
     },
-    {
-      name: 'android',
-      engine: mobile({
-        platform: 'android',
-        device: androidBuildId ? expoSimulators({ buildId: androidBuildId }) : undefined,
-        videoTouches: androidBuildId ? false : undefined,
-      }),
-      app,
-    },
+    { name: 'android', engine: mobile({ platform: 'android' }), app },
   ],
   workers: 1,
   retries: 0,
