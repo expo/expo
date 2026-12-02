@@ -1627,6 +1627,21 @@ describe('CocoaPods-only settings', () => {
       { autolinkingFlags: { inhibit_warnings: true } },
       'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
     ],
+    [
+      'EXPO_USE_PRECOMPILED_MODULES',
+      { env: { EXPO_USE_PRECOMPILED_MODULES: '1' } },
+      'EXPO_USE_PRECOMPILED_MODULES = "1" (environment variable)',
+    ],
+    [
+      'EXPO_IMAGE_DISABLE_LIBDAV1D',
+      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
+      'EXPO_IMAGE_DISABLE_LIBDAV1D = "1" (environment variable)',
+    ],
+    [
+      'an EXPO_IMAGE_DISABLE_LIBDAV1D of "true"',
+      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: 'true' } },
+      'EXPO_IMAGE_DISABLE_LIBDAV1D = "true" (environment variable)',
+    ],
   ])('lists %s', (_, input, line) => {
     expect(collect(input)).toEqual([line]);
   });

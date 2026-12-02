@@ -1351,6 +1351,8 @@ describe('a module with a checked-in manifest', () => {
       'USE_CCACHE',
       'EXPO_USE_COMMUNITY_AUTOLINKING',
       'EXPO_USE_SOURCE',
+      'EXPO_USE_PRECOMPILED_MODULES',
+      'EXPO_IMAGE_DISABLE_LIBDAV1D',
     ];
     const savedEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
 

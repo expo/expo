@@ -1001,6 +1001,23 @@ function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, a
   if (autolinkingFlags != null && Object.keys(autolinkingFlags).length > 0) {
     settings.push(`expo.autolinking flags = ${JSON.stringify(autolinkingFlags)} (package.json)`);
   }
+  // The Swift Package Manager plugin reads this setting only from ios/Podfile.properties.json.
+  const usePrecompiledModules = env.EXPO_USE_PRECOMPILED_MODULES;
+  if (typeof usePrecompiledModules === 'string' && usePrecompiledModules.length > 0) {
+    settings.push(
+      `EXPO_USE_PRECOMPILED_MODULES = ${JSON.stringify(usePrecompiledModules)} (environment variable)`
+    );
+  }
+  // ExpoImage.podspec lets expo-image.disable-libdav1d override the variable.
+  const disableLibdav1d = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
+  if (
+    (disableLibdav1d === '1' || disableLibdav1d === 'true') &&
+    podfileProperties['expo-image.disable-libdav1d'] == null
+  ) {
+    settings.push(
+      `EXPO_IMAGE_DISABLE_LIBDAV1D = ${JSON.stringify(disableLibdav1d)} (environment variable)`
+    );
+  }
   return settings;
 }
 
