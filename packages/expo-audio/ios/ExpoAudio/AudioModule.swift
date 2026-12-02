@@ -130,7 +130,9 @@ public class AudioModule: Module {
 
     // swiftlint:disable:next closure_body_length
     Class(AudioPlayer.self) {
-      Constructor { (source: AudioSource?, updateInterval: Double, keepAudioSessionActive: Bool, preferredForwardBufferDuration: Double, allowsExternalPlayback: Bool) -> AudioPlayer in
+      Constructor { (source: AudioSource?, updateInterval: Double, keepAudioSessionActive: Bool, preferredForwardBufferDuration: Double, allowsExternalPlayback: Bool, _: Bool?) -> AudioPlayer in
+        // `enableConstantBitrateSeeking` is an Android-only concern. AVPlayer seeks
+        // ADTS and MP3 progressive sources natively without configuration.
         let avPlayer: AVPlayer
         if let uri = source?.uri?.absoluteString, let cachedPlayer = self.registry.removePreloadedPlayer(forKey: uri) {
           avPlayer = cachedPlayer
@@ -305,7 +307,7 @@ public class AudioModule: Module {
     }
 
     Class(AudioPlaylist.self) {
-      Constructor { (sources: [AudioSource], updateInterval: Double, loopMode: LoopMode) -> AudioPlaylist in
+      Constructor { (sources: [AudioSource], updateInterval: Double, loopMode: LoopMode, _: Bool?) -> AudioPlaylist in
         // Keep one slot per source, nil where an item can't be created, so playerItems stays aligned with sources.
         let items = sources.map { AudioUtils.createAVPlayerItem(from: $0) }
         let avQueuePlayer = AVQueuePlayer(items: items.compactMap { $0 })
