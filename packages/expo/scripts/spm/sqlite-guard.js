@@ -20,8 +20,8 @@ const UPDATE_EXPO_SQLITE =
   'Update expo-sqlite to the version that matches expo with `npx expo install --fix`, or build this app with CocoaPods.';
 
 /**
- * Why expo-sqlite is built without ExpoSQLiteConfig, and what to do, by how the sync links it:
- * `why` it then builds plain SQLite, and `vecWhy` it then does not link sqlite-vec.
+ * Why expo-sqlite is built without a setting, and what to do, by how the sync links it: `why` it
+ * builds plain SQLite, and `vecWhy` it does not link sqlite-vec.
  */
 const PLAIN_SQLITE_ROUTES = {
   precompiled: {
@@ -50,23 +50,19 @@ function warnSQLiteProperties(inputs) {
 }
 
 /**
- * The route expo-sqlite is built by when it is built without ExpoSQLiteConfig, as
- * PLAIN_SQLITE_ROUTES describes it, or null when it is built with that package.
- *
- * @param linked `{ identity, linkedAs, settingsPackages }` for each module the sync links.
+ * expo-sqlite's record in `linked`, or undefined when the sync does not link it, and its route
+ * as PLAIN_SQLITE_ROUTES describes it.
  */
-function routeWithoutSettingsPackage(linked) {
+function linkedSQLite(linked) {
   const sqlite = linked.find(({ identity }) => identity.packageName === PACKAGE);
-  if (sqlite?.settingsPackages?.includes(SETTINGS_PACKAGE)) return null;
-  return PLAIN_SQLITE_ROUTES[sqlite?.linkedAs] ?? PLAIN_SQLITE_ROUTES.unlinked;
+  return { sqlite, route: PLAIN_SQLITE_ROUTES[sqlite?.linkedAs] ?? PLAIN_SQLITE_ROUTES.unlinked };
 }
 
 /**
- * Warns when `expo.sqlite.withSQLiteVecExtension` is "true" and expo-sqlite is not built from a
- * manifest that depends on ExpoSQLiteConfig: an older manifest does not declare the ExpoSQLiteVec
- * product either, which links sqlite-vec into the app.
+ * Warns when `expo.sqlite.withSQLiteVecExtension` is "true" and the sync does not link
+ * expo-sqlite's ExpoSQLiteVec product, which links sqlite-vec into the app.
  *
- * @param linked `{ identity, linkedAs, settingsPackages }` for each module the sync links.
+ * @param linked `{ identity, linkedAs, emission }` for each module the sync links.
  */
 function warnUnlinkedSQLiteVec({ podfileProperties, autolinkedPackages }, linked) {
   // Compared as a string, as ExpoSQLite.podspec compares it.
@@ -76,8 +72,8 @@ function warnUnlinkedSQLiteVec({ podfileProperties, autolinkedPackages }, linked
   ) {
     return;
   }
-  const route = routeWithoutSettingsPackage(linked);
-  if (route == null) return;
+  const { sqlite, route } = linkedSQLite(linked);
+  if (sqlite?.emission?.productDeps.some(({ name }) => name === VEC_PRODUCT)) return;
   console.warn(
     `${WARNING} Podfile.properties.json sets \`expo.sqlite.withSQLiteVecExtension\` to "true", but the app cannot load the sqlite-vec extension. ${route.vecWhy} ${route.how} ${rerunSpmUpdate()} If the app does not use sqlite-vec, remove the property.`
   );
@@ -97,8 +93,8 @@ function guardSQLCipherBuild({ podfileProperties, autolinkedPackages }, linked) 
   ) {
     return;
   }
-  const route = routeWithoutSettingsPackage(linked);
-  if (route == null) return;
+  const { sqlite, route } = linkedSQLite(linked);
+  if (sqlite?.settingsPackages?.includes(SETTINGS_PACKAGE)) return;
   throw pluginError({
     what: 'expo-sqlite cannot be built with SQLCipher, which `expo.sqlite.useSQLCipher` in Podfile.properties.json turns on.',
     why: `${route.why} \`PRAGMA key\` would then succeed, and the app would store its data unencrypted with no error.`,

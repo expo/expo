@@ -34,14 +34,16 @@ const MACROS_PACKAGE = 'expo-modules-macros';
 const LEGACY_STUBS_DIR = '.stubs';
 
 /**
- * The manifest products the app links only when a Podfile property turns them on, by product
- * name, each with a predicate on `settingsInputs`. SwiftPM builds and embeds a product only when
- * the app depends on it, so leaving one out keeps its binary out of the app.
+ * The manifest products the app links only when a Podfile property turns them on, by npm package
+ * and product name, each with a predicate on `settingsInputs`. SwiftPM builds and embeds a product
+ * only when the app depends on it, so leaving one out keeps its binary out of the app.
  */
 const OPT_IN_PRODUCTS = {
-  // Compared as a string, as ExpoSQLite.podspec compares it.
-  ExpoSQLiteVec: (settingsInputs) =>
-    settingsInputs?.podfileProperties['expo.sqlite.withSQLiteVecExtension'] === 'true',
+  'expo-sqlite': {
+    // Compared as a string, as ExpoSQLite.podspec compares it.
+    ExpoSQLiteVec: (settingsInputs) =>
+      settingsInputs?.podfileProperties['expo.sqlite.withSQLiteVecExtension'] === 'true',
+  },
 };
 
 /**
@@ -549,7 +551,7 @@ function emitDirectPackage({
     ok: {
       packageDep: { name: manifest.name, path: link },
       productDeps: manifest.products
-        .filter(({ name }) => OPT_IN_PRODUCTS[name]?.(settingsInputs) ?? true)
+        .filter(({ name }) => OPT_IN_PRODUCTS[packageName]?.[name]?.(settingsInputs) ?? true)
         .map((p) => ({ name: p.name, package: manifest.name })),
       spmProductNames: [
         ...new Set([
