@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.0.16
+
+### Patch Changes
+
+- [iOS] Fix a crash on the first transfer that uses a background session: `UploadTask`, `File.upload()` and the legacy `downloadAsync`, `uploadAsync`, `createUploadTask` and `createDownloadResumable`. ([#54441](https://github.com/expo/expo/pull/54441) by [@apptekstudios](https://github.com/apptekstudios))
+- Fix `new File()`, `new Directory()` and `Paths.document` throwing `this.validatePath is not a function` on web. They now log the "not supported on web" warning like the rest of the web module, so a file created at the top of a root layout no longer breaks `expo export` or the eager bundle of an iOS or Android build when `web.output` is `server` or `static`. ([#54726](https://github.com/expo/expo/pull/54726) by [@izbari](https://github.com/izbari))
+
 ## 58.0.15
 
 ### Patch Changes

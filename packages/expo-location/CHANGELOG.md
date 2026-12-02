@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.0.24
+
+### Patch Changes
+
+- [Android] Fix a `ConcurrentModificationException` when a position watch is added or removed while the app moves between the foreground and the background, and resume the remaining watches when one of them is gone. ([#54518](https://github.com/expo/expo/pull/54518) by [@HubertBer](https://github.com/HubertBer))
+- [Android] Stop the location foreground service and its notification when `stopLocationUpdatesAsync` runs after the OS restarts the app. ([#52699](https://github.com/expo/expo/pull/52699) by [@itisrmk](https://github.com/itisrmk))
+
 ## 58.0.23
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # Changelog
 
+## 58.0.25
+
+### Patch Changes
+
+- Scope React Server Functions to exports registered as `"use server"` and record them in the action manifest. Calls to other exports are rejected and filtered. ([#54754](https://github.com/expo/expo/pull/54754) by [@kitten](https://github.com/kitten))
+- Move CSRF and flag checks ahead of body decoding for RSC renderer. ([#54756](https://github.com/expo/expo/pull/54756) by [@kitten](https://github.com/kitten))
+- [Internal] Record `reactServerExportNames` serializer metadata and pass this on to `resolveClientEntry` for RSC rendering. ([#54754](https://github.com/expo/expo/pull/54754) by [@kitten](https://github.com/kitten))
+- [Internal] Add a `resolveModuleExports` option to the React Server Components renderer to filter the module exports that `__webpack_require__` returns. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+- [Internal] Use Web standard body decoding for RSC and enforce a 1 MiB body limit. ([#54758](https://github.com/expo/expo/pull/54758) by [@kitten](https://github.com/kitten))
+- Scope React Server Function middleware in the dev-server to React Server `"use server"` target functions or files. Other RSC requests are now rejected. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+
 ## 58.0.24
 
 ### Patch Changes
