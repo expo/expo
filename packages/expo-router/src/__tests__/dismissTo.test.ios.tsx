@@ -1,5 +1,6 @@
 import { screen, act } from '@testing-library/react-native';
 
+import { useLocalSearchParams } from '../hooks';
 import { router } from '../imperative-api';
 import Stack from '../layouts/StackClient';
 import { renderRouter } from '../testing-library';
@@ -503,4 +504,25 @@ it('pushes a dynamic route with different params in a nested stack when a screen
   expect(groupStack.routes[1]!.params).toEqual({ id: '1' });
   expect(groupStack.routes[2]!.params).toEqual({ id: '2' });
   expect(groupStack.index).toBe(2);
+});
+
+it('should pass new params to a screen that has an undefined param', async () => {
+  let params: object = {};
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => null,
+    a: function A() {
+      params = useLocalSearchParams();
+      return null;
+    },
+    b: () => null,
+  });
+
+  await act(() => router.push('/a?old=1'));
+  await act(() => router.setParams({ old: undefined }));
+  await act(() => router.push('/b'));
+  await act(() => router.dismissTo('/a?fresh=2'));
+
+  expect(screen).toHavePathname('/a');
+  expect(params).toStrictEqual({ fresh: '2' });
 });
