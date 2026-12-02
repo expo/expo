@@ -14,17 +14,9 @@ const fs = require('fs');
 const path = require('path');
 
 const { pluginError, rerunSpmUpdate } = require('./diagnostics');
+const { spmPackageIdentity } = require('./manifests');
 
 const STAMP_FILE = '.expo-patched';
-
-/** The package's identity, as SwiftPM derives it: the last URL path component, without `.git`. */
-function repoName(url) {
-  return url
-    .replace(/\/+$/, '')
-    .split(/[/:]/)
-    .pop()
-    .replace(/\.git$/, '');
-}
 
 function gitClone(url, version, destination) {
   execFileSync(
@@ -116,7 +108,7 @@ function linkPatchedPackages(modules, outDir, { clone = gitClone } = {}) {
   for (const { packageName, spmPackages } of modules) {
     for (const pkg of spmPackages) {
       if (!pkg.manifestPatches?.length || typeof pkg.version?.exact !== 'string') continue;
-      const name = repoName(pkg.url);
+      const name = spmPackageIdentity(pkg);
       if (linked.has(name)) continue;
       linked.add(name);
       const target = path.join(outDir, 'patched', name);
@@ -128,4 +120,4 @@ function linkPatchedPackages(modules, outDir, { clone = gitClone } = {}) {
   return { packageDependencies, productDependencies };
 }
 
-module.exports = { linkPatchedPackages };
+module.exports = { linkPatchedPackages, patchManifest };

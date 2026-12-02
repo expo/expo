@@ -3,7 +3,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const { linkPatchedPackages } = require('../patched-packages');
+const { linkPatchedPackages, patchManifest } = require('../patched-packages');
 const { makeGitRepo, makeTempDir, removeTempDirs, thrownBy } = require('./helpers');
 
 afterAll(removeTempDirs);
@@ -157,5 +157,26 @@ describe('linkPatchedPackages', () => {
     expect(fs.readFileSync(path.join(packageDependencies[0].path, 'Package.swift'), 'utf8')).toBe(
       'exclude: ["dav1d/src/arm/32", "dav1d/tools"]\n'
     );
+  });
+});
+
+// tools/src/prebuilds/SPMBuild.test.ts runs the same cases against the prebuild copy of this rule.
+describe('patchManifest', () => {
+  const fixtures = path.join(__dirname, 'fixtures', 'manifest-patches');
+  const input = fs.readFileSync(path.join(fixtures, 'input.Package.swift'), 'utf8');
+  const cases = JSON.parse(fs.readFileSync(path.join(fixtures, 'cases.json'), 'utf8'));
+
+  it.each(cases)('$name', ({ manifestPatches, expected, error }) => {
+    const patch = () =>
+      patchManifest(input, {
+        packageName: 'expo-image',
+        name: 'libdav1d-Xcode',
+        pkg: { ...dav1d, manifestPatches },
+      });
+    if (error) {
+      expect(patch).toThrow(/does not contain/);
+    } else {
+      expect(patch()).toBe(fs.readFileSync(path.join(fixtures, expected), 'utf8'));
+    }
   });
 });
