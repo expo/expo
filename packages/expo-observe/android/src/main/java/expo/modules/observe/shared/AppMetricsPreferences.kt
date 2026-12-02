@@ -88,14 +88,28 @@ internal object AppMetricsPreferences {
     context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).getString(KEY_OBSERVE_CONSENT, null)
 
   /**
-   * Saves the supplied consent and crash cursor in one write. Manifest consent supplies only a
-   * cursor so a later manifest can change consent. The cursor does not move back.
+   * Saves the consent value, and the crash cursor when it is given, in one write. The cursor does
+   * not move back. Returns whether the values were written to disk.
    */
   internal fun saveObserveConsent(
     context: Context,
-    consent: String?,
+    consent: String,
     lastProcessedExitMillis: Long? = null,
     keepOnFailure: Boolean = false
+  ): Boolean = save(context, consent, lastProcessedExitMillis, keepOnFailure)
+
+  /**
+   * Saves only the crash cursor, so consent from the manifest stays unsaved and a later manifest
+   * can change it. The cursor does not move back. Returns whether the cursor was written to disk.
+   */
+  internal fun saveExitCutoff(context: Context, millis: Long): Boolean =
+    save(context, consent = null, lastProcessedExitMillis = millis, keepOnFailure = false)
+
+  private fun save(
+    context: Context,
+    consent: String?,
+    lastProcessedExitMillis: Long?,
+    keepOnFailure: Boolean
   ): Boolean {
     val settings = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
     val previousConsent = settings.getString(KEY_OBSERVE_CONSENT, null)

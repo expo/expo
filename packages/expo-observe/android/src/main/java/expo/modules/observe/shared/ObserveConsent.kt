@@ -58,14 +58,16 @@ internal object ObserveConsent {
       }
     }
 
-    // A grant after a revoke must skip exits since the revoke even if the old cursor survived.
+    // The exit records that exist now are from processes without consent, so the cursor skips them.
+    // The cutoff is the newest record time, not the current time: a record can be later than the
+    // current time, for example after the device clock moved back.
     val cutoff = readExitCutoff(ExitInfoProvider(ExitInfoProviderImpl(context)::readExitRecords))
-    val consent = if (deferredGrant) {
-      GRANTED
+    return if (deferredGrant) {
+      // A grant after a revoke must skip exits since the revoke even if the old cursor survived.
+      AppMetricsPreferences.saveObserveConsent(context, GRANTED, lastProcessedExitMillis = cutoff)
     } else {
-      null
+      AppMetricsPreferences.saveExitCutoff(context, cutoff)
     }
-    return AppMetricsPreferences.saveObserveConsent(context, consent, lastProcessedExitMillis = cutoff)
   }
 
   internal data class Update(val changed: Boolean, val isSaved: Boolean)

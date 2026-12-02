@@ -111,13 +111,13 @@ class AppMetricsPreferencesTest {
   }
 
   @Test
-  fun `saving only the exit cursor preserves the consent source`() {
-    assertTrue(AppMetricsPreferences.saveObserveConsent(context, null, lastProcessedExitMillis = 100))
+  fun `saving the exit cutoff preserves the consent source`() {
+    assertTrue(AppMetricsPreferences.saveExitCutoff(context, 100))
     assertEquals(100L, AppMetricsPreferences.getLastProcessedExitTimestampMillis(context))
     assertNull(AppMetricsPreferences.getObserveConsent(context))
 
     AppMetricsPreferences.saveObserveConsent(context, "not-granted")
-    assertTrue(AppMetricsPreferences.saveObserveConsent(context, null, lastProcessedExitMillis = 200))
+    assertTrue(AppMetricsPreferences.saveExitCutoff(context, 200))
     assertEquals("not-granted", AppMetricsPreferences.getObserveConsent(context))
   }
 }
