@@ -352,8 +352,8 @@ class CrashReportProcessorTest {
       assertEquals("Input dispatching timed out", call.report.terminationReason)
       assertEquals(
         listOf(
-          "at java.lang.Thread.sleep(Native method)",
-          "at com.example.MainActivity.onClick(MainActivity.kt:42)"
+          "java.lang.Thread.sleep(Native method)",
+          "com.example.MainActivity.onClick(MainActivity.kt:42)"
         ),
         call.report.callStackTree?.callStacks?.single()?.callStackRootFrames?.map { it.symbol }
       )
@@ -376,7 +376,7 @@ class CrashReportProcessorTest {
     }
 
   @Test
-  fun `flags every exit record from a device that does not report low-memory kills`() =
+  fun `flags only a SIGKILL from a device that does not report low-memory kills`() =
     runTest {
       exitRecords += exitRecord(
         reason = ApplicationExitInfo.REASON_SIGNALED,
@@ -384,20 +384,25 @@ class CrashReportProcessorTest {
         isLowMemoryKillReportSupported = false
       )
       exitRecords += exitRecord(
-        reason = ApplicationExitInfo.REASON_CRASH_NATIVE,
+        reason = ApplicationExitInfo.REASON_SIGNALED,
         status = 11,
         timestampMillis = 1_700_000_001_000,
         isLowMemoryKillReportSupported = false
       )
       exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_ANR,
+        timestampMillis = 1_700_000_002_000,
+        isLowMemoryKillReportSupported = false
+      )
+      exitRecords += exitRecord(
         reason = ApplicationExitInfo.REASON_SIGNALED,
         status = 9,
-        timestampMillis = 1_700_000_002_000
+        timestampMillis = 1_700_000_003_000
       )
 
       processor().process()
 
-      assertEquals(listOf(true, true, false), storeCalls.map { it.logDetails.noLowMemoryKillSupport })
+      assertEquals(listOf(true, false, false, false), storeCalls.map { it.logDetails.noLowMemoryKillSupport })
     }
 
   @Test

@@ -42,6 +42,10 @@ internal data class ExitRecord(
       reason == ApplicationExitInfo.REASON_SIGNALED ||
       exitKind != null
 
+  // Without low-memory kill reports, the system records a low-memory kill as a plain SIGKILL.
+  val mayBeUnreportedLowMemoryKill: Boolean
+    get() = !isLowMemoryKillReportSupported && reason == ApplicationExitInfo.REASON_SIGNALED && status == SIGKILL
+
   val isForeground: Boolean
     get() = importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
       importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
@@ -93,6 +97,7 @@ internal data class ExitRecord(
 
   companion object {
     private const val PID_TIME_WINDOW_MS = 1 * 60 * 1000L // 1 minute
+    private const val SIGKILL = 9
   }
 }
 

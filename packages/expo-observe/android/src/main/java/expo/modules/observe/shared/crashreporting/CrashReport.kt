@@ -230,7 +230,7 @@ internal enum class ExitKind(val errorSource: String, val exceptionType: String,
   @SerialName("anr")
   ANR("anr", "ApplicationNotResponding", "The app did not respond"),
 
-  @SerialName("lowMemory")
+  @SerialName("lowMemoryKill")
   LOW_MEMORY("lowMemoryKill", "LowMemoryKill", "The system killed the app to free memory")
 }
 

@@ -21,10 +21,12 @@ internal object AnrTrace {
         if (trimmed.isEmpty()) {
           break
         }
-        // `|` lines hold thread state, not frames.
-        if (!trimmed.startsWith("|")) {
-          frames += trimmed
+        // `|` lines hold thread state and `-` lines hold lock details, not frames.
+        if (trimmed.startsWith("|") || trimmed.startsWith("-")) {
+          continue
         }
+        // Drop the prefix so Java frames match `StackTraceElement.toString()` of JVM crashes.
+        frames += trimmed.removePrefix("at ")
       }
     }
     return frames.ifEmpty { null }

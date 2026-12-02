@@ -312,7 +312,7 @@ export type CrashReport = {
    * Why the system killed the app, when it was not a crash.
    * @platform android
    */
-  exitKind?: 'anr' | 'lowMemory' | null;
+  exitKind?: 'anr' | 'lowMemoryKill' | null;
   /**
    * Whether the app was in the foreground or visible when it died. Set when the OS exit record
    * is available.

@@ -6,7 +6,7 @@ import org.junit.Test
 
 class AnrTraceTest {
   @Test
-  fun `returns the frames of the main thread only`() {
+  fun `returns the main thread frames in the JVM crash format`() {
     val trace = """
       ----- pid 4321 at 2026-06-12 10:00:00.000000000+0000 -----
       Cmd line: com.example
@@ -30,9 +30,8 @@ class AnrTraceTest {
     assertEquals(
       listOf(
         "native: #00 pc 000a1 /apex/com.android.runtime/lib64/bionic/libc.so (nanosleep+8)",
-        "at java.lang.Thread.sleep(Native method)",
-        "- sleeping on <0x0a1> (a java.lang.Object)",
-        "at com.example.MainActivity.onClick(MainActivity.kt:42)"
+        "java.lang.Thread.sleep(Native method)",
+        "com.example.MainActivity.onClick(MainActivity.kt:42)"
       ),
       AnrTrace.mainThreadFrames(trace.byteInputStream())
     )

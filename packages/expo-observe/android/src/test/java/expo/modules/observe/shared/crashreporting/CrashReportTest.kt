@@ -150,14 +150,14 @@ class CrashReportTest {
       isForeground = true
     )
 
-    val log = report.toLogRecord("session", CrashLogDetails(stackFrames = listOf("at a.B.c(B.java:1)")))
+    val log = report.toLogRecord("session", CrashLogDetails(stackFrames = listOf("a.B.c(B.java:1)")))
     val attributes = requireNotNull(JsonAny.decodeJsonStringToMap(requireNotNull(log.attributes)))
 
     assertEquals("native.exception", log.name)
     assertEquals("error", log.severity)
     assertEquals("ApplicationNotResponding", attributes["exception.type"])
     assertEquals("Input dispatching timed out", attributes["exception.message"])
-    assertEquals("at a.B.c(B.java:1)", attributes["exception.stacktrace"])
+    assertEquals("a.B.c(B.java:1)", attributes["exception.stacktrace"])
     assertEquals("anr", attributes["expo.error.source"])
     assertEquals(true, attributes["expo.error.is_fatal"])
   }
@@ -237,7 +237,7 @@ class CrashReportTest {
     val lowMemory = report.copy(exitKind = ExitKind.LOW_MEMORY).encodeToJsonString()
 
     assertEquals("anr", Json.parseToJsonElement(anr).jsonObject["exitKind"]?.jsonPrimitive?.content)
-    assertEquals("lowMemory", Json.parseToJsonElement(lowMemory).jsonObject["exitKind"]?.jsonPrimitive?.content)
+    assertEquals("lowMemoryKill", Json.parseToJsonElement(lowMemory).jsonObject["exitKind"]?.jsonPrimitive?.content)
     assertEquals(ExitKind.LOW_MEMORY, CrashReport.decodeFromJsonString(lowMemory)?.exitKind)
   }
 

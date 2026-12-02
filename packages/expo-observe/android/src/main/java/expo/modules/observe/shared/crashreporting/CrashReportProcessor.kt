@@ -109,7 +109,7 @@ internal class CrashReportProcessor(
         null,
         record.pid,
         record.toCrashReport(ingestedAt, resolvedAppVersion),
-        CrashLogDetails(noLowMemoryKillSupport = !record.isLowMemoryKillReportSupported)
+        CrashLogDetails(noLowMemoryKillSupport = record.mayBeUnreportedLowMemoryKill)
       )
     }
   }
