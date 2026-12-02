@@ -70,13 +70,22 @@ const sampleScan = {
     ],
     enums: [],
     unions: [],
+    views: [],
   },
   stats: { durationMs: 1.5, filesParsed: 1, filesScanned: 3 },
 };
 
 const emptyScan = {
   schemaVersion: SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION,
-  exports: { records: [], sharedObjects: [], classes: [], modules: [], enums: [], unions: [] },
+  exports: {
+    records: [],
+    sharedObjects: [],
+    classes: [],
+    modules: [],
+    enums: [],
+    unions: [],
+    views: [],
+  },
   stats: { durationMs: 0.5, filesParsed: 0, filesScanned: 0 },
 };
 
@@ -140,6 +149,7 @@ describe(generateTypes, () => {
       records: 1,
       enums: 0,
       unions: 0,
+      views: 0,
     });
     expect(result.stats).toEqual(sampleScan.stats);
     expect(result.warnings).toEqual([
@@ -334,6 +344,7 @@ describe(generateTypes, () => {
       records: 0,
       enums: 0,
       unions: 0,
+      views: 0,
     });
     expect(fs.existsSync(outputPath)).toBe(false);
   });

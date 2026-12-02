@@ -513,4 +513,50 @@ export declare class Player extends SharedObject<PlayerEvents> {
       expect.objectContaining({ kind: 'changed', file: FILE, location: 'Player.play' }),
     ]);
   });
+
+  it('keeps the comments of the members of a view type that extends a React Native type', () => {
+    const previous = generated(`/** A video player view. */
+export type PlayerRef = HostInstance & {
+  /** Starts playback. */
+  play(): Promise<void>;
+};
+
+export type PlayerProps = ViewProps & {
+  /** The playback volume, from 0 to 1. */
+  volume?: number;
+  ref?: React.Ref<PlayerRef>;
+};
+`);
+    const source = generated(`export type PlayerRef = HostInstance & {
+  play(): Promise<void>;
+  pause(): Promise<void>;
+};
+
+export type PlayerProps = ViewProps & {
+  volume?: number;
+  muted?: boolean;
+  ref?: React.Ref<PlayerRef>;
+};
+`);
+
+    const result = preserveDocComments(source, previous, FILE);
+
+    expect(result.warnings).toEqual([]);
+    expect(result.source).toBe(
+      generated(`/** A video player view. */
+export type PlayerRef = HostInstance & {
+  /** Starts playback. */
+  play(): Promise<void>;
+  pause(): Promise<void>;
+};
+
+export type PlayerProps = ViewProps & {
+  /** The playback volume, from 0 to 1. */
+  volume?: number;
+  muted?: boolean;
+  ref?: React.Ref<PlayerRef>;
+};
+`)
+    );
+  });
 });
