@@ -66,9 +66,13 @@ function guardSQLiteSync(inputs, outDir) {
   try {
     guardSQLiteProperties(inputs);
   } catch (error) {
-    fs.rmSync(path.join(outDir, 'direct', PACKAGE), { recursive: true, force: true });
+    removeDirectPackageLink(outDir, PACKAGE);
     throw error;
   }
 }
 
-module.exports = { guardSQLiteProperties, guardSQLiteSync };
+function removeDirectPackageLink(outDir, packageName) {
+  fs.rmSync(path.join(outDir, 'direct', packageName), { recursive: true, force: true });
+}
+
+module.exports = { guardSQLiteProperties, guardSQLiteSync, removeDirectPackageLink };
