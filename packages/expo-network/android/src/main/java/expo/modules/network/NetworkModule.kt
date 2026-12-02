@@ -64,6 +64,7 @@ class NetworkModule : Module() {
               putString("type", NetworkStateType.NONE.value)
               putBoolean("isInternetReachable", false)
               putBoolean("isConnected", false)
+              putBoolean("isConnectionExpensive", false)
             }
             sendEvent(NETWORK_STATE_EVENT_NAME, result)
           } else {
@@ -198,6 +199,7 @@ class NetworkModule : Module() {
         putString("type", connectionType?.value ?: NetworkStateType.NONE.value)
         putBoolean("isInternetReachable", isInternetReachable)
         putBoolean("isConnected", connectionType != null && connectionType.isDefined)
+        putBoolean("isConnectionExpensive", network != null && connectivityManager.isActiveNetworkMetered)
       }
       return result
     } catch (e: Exception) {
@@ -205,6 +207,7 @@ class NetworkModule : Module() {
         putString("type", NetworkStateType.UNKNOWN.value)
         putBoolean("isInternetReachable", false)
         putBoolean("isConnected", false)
+        putBoolean("isConnectionExpensive", false)
       }
       return result
     }

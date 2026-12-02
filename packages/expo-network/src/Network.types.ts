@@ -19,6 +19,14 @@ export type NetworkState = {
    * `isConnected`.
    */
   isInternetReachable?: boolean;
+  /**
+   * If the active network connection is expensive to use, for example a metered connection, mobile
+   * data, or a personal hotspot. This field is `false` when there is no active network connection.
+   *
+   * On web, this is the value of `navigator.connection.saveData`. It is `undefined` in browsers
+   * that do not support the Network Information API.
+   */
+  isConnectionExpensive?: boolean;
 };
 
 // @needsAudit

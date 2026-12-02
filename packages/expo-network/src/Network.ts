@@ -24,6 +24,7 @@ const onNetworkStateEventName = 'onNetworkStateChanged';
  * //   type: NetworkStateType.CELLULAR,
  * //   isConnected: true,
  * //   isInternetReachable: true,
+ * //   isConnectionExpensive: true,
  * // }
  * ```
  */
