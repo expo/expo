@@ -4,7 +4,7 @@ import ExpoModulesCore
 import PhotosUI
 
 @ViewProps
-internal struct LivePhotoViewProps {
+public struct LivePhotoViewProps {
   var source: LivePhotoAsset?
   var isMuted = true
   var contentFit: ContentFit = .contain
@@ -18,11 +18,11 @@ internal struct LivePhotoViewProps {
 }
 
 @ExpoView<LivePhotoViewProps>
-internal final class LivePhotoView: ExpoNativeView, PHLivePhotoViewDelegate {
+public final class LivePhotoView: ExpoNativeView, PHLivePhotoViewDelegate {
   let livePhotoView: PHLivePhotoView
   var gestureRecognizer: UIGestureRecognizer
 
-  override init(frame: CGRect) {
+  public override init(frame: CGRect) {
     livePhotoView = PHLivePhotoView()
     gestureRecognizer = livePhotoView.playbackGestureRecognizer
 
@@ -35,7 +35,11 @@ internal final class LivePhotoView: ExpoNativeView, PHLivePhotoViewDelegate {
     self.addSubview(livePhotoView)
   }
 
-  func didUpdateProps(_ diff: LivePhotoViewProps.Diff) {
+  // Explicit, because Swift writes the implicit `deinit` of a public subclass of `ExpoNativeView` without `isolated`
+  // in the module interface, and then can't verify the interface of the prebuilt framework.
+  isolated deinit {}
+
+  public func didUpdateProps(_ diff: LivePhotoViewProps.Diff) {
     if diff.changed(.isMuted) {
       livePhotoView.isMuted = props.isMuted
     }
@@ -86,14 +90,17 @@ internal final class LivePhotoView: ExpoNativeView, PHLivePhotoViewDelegate {
 
   // MARK: - PHLivePhotoViewDelegate
 
-  func livePhotoView(
+  public func livePhotoView(
     _ livePhotoView: PHLivePhotoView,
     willBeginPlaybackWith playbackStyle: PHLivePhotoViewPlaybackStyle
   ) {
     props.onPlaybackStart()
   }
 
-  func livePhotoView(_ livePhotoView: PHLivePhotoView, didEndPlaybackWith playbackStyle: PHLivePhotoViewPlaybackStyle) {
+  public func livePhotoView(
+    _ livePhotoView: PHLivePhotoView,
+    didEndPlaybackWith playbackStyle: PHLivePhotoViewPlaybackStyle
+  ) {
     props.onPlaybackStop()
   }
 }
