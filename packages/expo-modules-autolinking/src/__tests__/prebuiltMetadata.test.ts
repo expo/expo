@@ -738,6 +738,48 @@ describe('resolvePrebuiltMetadataAsync', () => {
     expect(warnings[0]).toContain('spm.config.json');
   });
 
+  it('warns with the cause and the fix about a config that is not valid JSON', async () => {
+    const configPath = '/app/node_modules/expo-modules-core/spm.config.json';
+    vol.writeFileSync(configPath, '{ "products": [');
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document).not.toHaveProperty('ExpoModulesCore');
+    const warnings = warningsAbout(configPath);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^\[prebuilt-metadata\] Could not read .*spm\.config\.json/);
+    expect(warnings[0]).toContain('is not valid JSON');
+    expect(warnings[0]).toContain('Fix the JSON syntax');
+  });
+
+  it('warns with the read error, not a JSON error, about a config it cannot read', async () => {
+    const configPath = '/app/node_modules/expo-modules-core/spm.config.json';
+    vol.rmSync(configPath);
+    vol.mkdirSync(configPath);
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document).not.toHaveProperty('ExpoModulesCore');
+    const warnings = warningsAbout(configPath);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^\[prebuilt-metadata\] Could not read .*spm\.config\.json/);
+    expect(warnings[0]).toContain('EISDIR');
+    expect(warnings[0]).not.toContain('not valid JSON');
+  });
+
+  it('warns with the cause and the fix about a config whose products it cannot process', async () => {
+    const configPath = '/app/node_modules/expo-modules-core/spm.config.json';
+    vol.writeFileSync(configPath, '{ "products": 5 }');
+
+    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    const warnings = warningsAbout(configPath);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^\[prebuilt-metadata\] Could not process .*spm\.config\.json/);
+    expect(warnings[0]).toContain('left out of the prebuilt metadata');
+    expect(warnings[0]).toContain('Make `products` an array of objects');
+  });
+
   it('warns about the entries it skips and no others', async () => {
     await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 

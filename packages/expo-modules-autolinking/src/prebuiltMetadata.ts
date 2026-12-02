@@ -221,14 +221,34 @@ async function findAppPackagesAsync(
   });
 }
 
+function warnPrebuiltMetadata(what: string, why: string, next: string) {
+  const sentences = [what, why, next].map((part) => part.trimEnd().replace(/\.$/, ''));
+  console.warn(`[prebuilt-metadata] ${sentences.join('. ')}.`);
+}
+
 function readJsonFile(filePath: string): any | null {
   if (!fs.existsSync(filePath)) {
     return null;
   }
+  let contents: string;
   try {
-    return JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    contents = fs.readFileSync(filePath, 'utf8');
   } catch (error) {
-    console.warn(`[prebuilt-metadata] Failed to read ${filePath}: ${error}`);
+    warnPrebuiltMetadata(
+      `Could not read ${filePath}`,
+      `Reading the file failed (${error}), so the prebuilt metadata skips it`,
+      'Check that the path is a readable file, then run the command again'
+    );
+    return null;
+  }
+  try {
+    return JSON.parse(contents);
+  } catch (error) {
+    warnPrebuiltMetadata(
+      `Could not read ${filePath}`,
+      `The file is not valid JSON (${error}), so the prebuilt metadata skips it`,
+      'Fix the JSON syntax in the file, then run the command again'
+    );
     return null;
   }
 }
@@ -334,10 +354,10 @@ function warnSkippedSpmPackage(
   configPath: string,
   problem: string
 ) {
-  console.warn(
-    `[prebuilt-metadata] The SPM package ${label} of ${podName} in ${configPath} ${problem}, so it is left out of the metadata ` +
-      'and a SwiftPM build does not link it, even where CocoaPods does. ' +
-      'Give the entry a url, a productName, and exactly one version requirement, and no packageName.'
+  warnPrebuiltMetadata(
+    `The SPM package ${label} of ${podName} in ${configPath} ${problem}`,
+    'It is left out of the metadata, so a SwiftPM build does not link it, even where CocoaPods does',
+    'Give the entry a url, a productName, and exactly one version requirement, and no packageName'
   );
 }
 
@@ -406,12 +426,12 @@ function warnUnreadableAutolinkWhen(
   problems: string[],
   hasSubject: boolean
 ) {
-  console.warn(
-    `[prebuilt-metadata] The autolinkWhen condition of ${podName} in ${configPath} ${problems.join(' and ')}. ` +
-      (hasSubject
-        ? 'The rest of the condition still decides the gate.'
-        : 'A condition naming no subject is never met, so the product is left out of the build.') +
-      ' Check the condition for a typo.'
+  warnPrebuiltMetadata(
+    `The autolinkWhen condition of ${podName} in ${configPath} ${problems.join(' and ')}`,
+    hasSubject
+      ? 'The rest of the condition still decides the gate'
+      : 'A condition naming no subject is never met, so the product is left out of the build',
+    'Check the condition for a typo, and use only podName, npmPackage, podfileProperty, and disabledValue, and give podName, npmPackage, and podfileProperty string values'
   );
 }
 
@@ -488,7 +508,11 @@ function addProducts(
       };
     }
   } catch (error) {
-    console.warn(`[prebuilt-metadata] Failed to process ${configPath}: ${error}`);
+    warnPrebuiltMetadata(
+      `Could not process ${configPath}: ${error}`,
+      'The config does not have the expected shape, so its products are left out of the prebuilt metadata',
+      'Make `products` an array of objects'
+    );
   }
 }
 
