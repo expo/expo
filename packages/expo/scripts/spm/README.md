@@ -313,6 +313,17 @@ Bool constant is `false` and a String constant is not declared.
 The sync fails when a manifest depends on `ExpoUpdatesSettings` and
 `expo-updates` is not autolinked.
 
+A settings package can also hold C macros for Objective-C sources. It then has a
+second target, `<name>C`, in the same product. Its public header is
+`<name>/<name>.h`. A String macro is a C string literal that holds the same
+string as the Swift constant. The sync fails on a String macro value with a
+control character, such as a line break.
+
+A Bool macro is `1` or `0`, and an Int macro is a decimal number. A String macro
+can also name a C symbol, such as a function. Its value is then written without
+quotes, and the sync fails when the value is not a C identifier. A constant that
+the podspec sets only for Debug builds cannot be a macro.
+
 ## expo-updates build phase
 
 When `expo-updates` is autolinked, the plugin adds the app target build phase

@@ -1,5 +1,7 @@
 'use strict';
 
+const { spmUpdateCommand } = require('../commands');
+const { isPluginError } = require('../diagnostics');
 const {
   SETTINGS_PACKAGES,
   settingsPackageFiles,
@@ -93,8 +95,30 @@ public let HOST: String = "localhost"
     expect(() => source([{ name: 'flag', type: 'Bool', value: '1' }])).toThrow(
       'flag of ExampleSettings must be a Bool'
     );
-    expect(() => source([{ name: 'text', type: 'Int', value: 1 }])).toThrow(
-      'text of ExampleSettings must be a Bool or a String'
+    expect(() => source([{ name: 'text', type: 'Double', value: 1 }])).toThrow(
+      'text of ExampleSettings must be a Bool, an Int or a String.'
+    );
+  });
+
+  it('declares an Int constant, and a debugOnly Int only in Debug builds', () => {
+    expect(
+      source([
+        { name: 'COUNT', type: 'Int', value: 2 },
+        { name: 'OFFSET', type: 'Int', value: -1 },
+        { name: 'LEVEL', type: 'Int', value: 3, debugOnly: true },
+      ])
+    ).toBe(`${HEADER}
+public let COUNT: Int = 2
+public let OFFSET: Int = -1
+#if DEBUG
+public let LEVEL: Int = 3
+#endif
+`);
+  });
+
+  it.each([[1.5], ['2'], [2 ** 53], [NaN]])('fails on an Int value %p', (value) => {
+    expect(() => source([{ name: 'COUNT', type: 'Int', value }])).toThrow(
+      'COUNT of ExampleSettings must be an Int.'
     );
   });
 
@@ -117,6 +141,236 @@ public let REACT_NATIVE_VERSION: String = "0.88.0"
 public let EXPO_SDK_VERSION: String = "56.0.0"
 public let EXPO_OBSERVE_VERSION: String = "1.0.0"
 `);
+  });
+
+  describe('with C macros', () => {
+    const HEADER_PATH = 'Sources/ExampleSettingsC/include/ExampleSettings/ExampleSettings.h';
+    const filesOf = (constants) => settingsPackageFiles({ name: 'ExampleSettings', constants });
+    const thrownBy = (fn) => {
+      try {
+        fn();
+      } catch (error) {
+        return error;
+      }
+      return null;
+    };
+
+    const files = filesOf([
+      { name: 'VERSION', type: 'String', value: '1.2.3-beta.1+7', macro: 'EXAMPLE_VERSION' },
+      { name: 'enabled', type: 'Bool', value: true },
+      { name: 'MISSING', type: 'String', value: undefined, macro: 'EXAMPLE_MISSING' },
+    ]);
+
+    it('adds a C target to the product, with a source file and a public header', () => {
+      expect(Object.keys(files).sort()).toEqual([
+        'Package.swift',
+        'Sources/ExampleSettings/ExampleSettings.swift',
+        'Sources/ExampleSettingsC/ExampleSettingsC.c',
+        HEADER_PATH,
+      ]);
+      expect(files['Package.swift']).toBe(`// swift-tools-version: 6.0
+${HEADER}import PackageDescription
+
+let package = Package(
+    name: "ExampleSettings",
+    products: [
+        .library(name: "ExampleSettings", targets: ["ExampleSettings", "ExampleSettingsC"]),
+    ],
+    targets: [
+        .target(name: "ExampleSettings"),
+        .target(name: "ExampleSettingsC"),
+    ]
+)
+`);
+    });
+
+    const header = (value) =>
+      filesOf([
+        {
+          name: 'ID',
+          type: 'String',
+          value,
+          macro: 'EXAMPLE_ID',
+          source: 'the EXAMPLE_ID environment variable',
+        },
+      ])[HEADER_PATH];
+
+    // A raw-token value would be macro-expanded where a source reads it: `__LINE__` becomes a
+    // line number. A string literal is not expanded.
+    it('defines each macro constant as a C string literal, leaving out a missing one', () => {
+      expect(files[HEADER_PATH]).toBe(
+        `${HEADER}
+#pragma once
+
+#define EXAMPLE_VERSION "1.2.3-beta.1+7"
+`
+      );
+    });
+
+    it.each([['1.0 beta'], ["a'b"], ['a,b'], ['a//b'], ['a/*b'], ['ci/__LINE__'], ['YES'], ['']])(
+      'defines a macro value %j as it is',
+      (value) => {
+        expect(header(value)).toContain(`#define EXAMPLE_ID "${value}"\n`);
+      }
+    );
+
+    it('escapes quotes and backslashes in a macro value, as in the Swift constant', () => {
+      const files = filesOf([{ name: 'ID', type: 'String', value: 'a"b\\c', macro: 'EXAMPLE_ID' }]);
+      expect(files[HEADER_PATH]).toContain('#define EXAMPLE_ID "a\\"b\\\\c"\n');
+      expect(files['Sources/ExampleSettings/ExampleSettings.swift']).toContain(
+        'public let ID: String = "a\\"b\\\\c"\n'
+      );
+    });
+
+    // Under a strict C standard, such as -std=c17, the preprocessor replaces a trigraph before it
+    // reads the string: `??/` is a backslash. Swift has no trigraphs, and no `\?` escape.
+    it.each([
+      ['a trigraph', 'a??=b', 'a?\\?=b'],
+      ['a run of question marks', 'a???/b', 'a?\\?\\?/b'],
+    ])('escapes %s in a macro value, but not in the Swift constant', (_, value, escaped) => {
+      const files = filesOf([{ name: 'ID', type: 'String', value, macro: 'EXAMPLE_ID' }]);
+      expect(files[HEADER_PATH]).toContain(`#define EXAMPLE_ID "${escaped}"\n`);
+      expect(files['Sources/ExampleSettings/ExampleSettings.swift']).toContain(
+        `public let ID: String = "${value}"\n`
+      );
+    });
+
+    it.each([['a\nb'], ['a\rb'], ['a\tb'], ['a\u0000b'], ['a\u007fb'], ['a\u0085b']])(
+      'fails the sync on a macro value %j with a control character',
+      (value) => {
+        const thrown = thrownBy(() => header(value));
+        expect(isPluginError(thrown)).toBe(true);
+        expect(thrown.message).toContain(
+          `ExampleSettings cannot define C macro EXAMPLE_ID as ${JSON.stringify(value)}, the value of the EXAMPLE_ID environment variable, because it has a control character.`
+        );
+        expect(thrown.message).toContain(
+          'Remove the control character from the EXAMPLE_ID environment variable.'
+        );
+        expect(thrown.message).toContain(spmUpdateCommand());
+      }
+    );
+
+    it('defines a Bool macro as 1 or 0', () => {
+      expect(
+        filesOf([
+          { name: 'on', type: 'Bool', value: true, macro: 'EXAMPLE_ON' },
+          { name: 'off', type: 'Bool', value: false, macro: 'EXAMPLE_OFF' },
+        ])[HEADER_PATH]
+      ).toBe(`${HEADER}
+#pragma once
+
+#define EXAMPLE_ON 1
+#define EXAMPLE_OFF 0
+`);
+    });
+
+    it('defines an Int macro as a decimal, with a negative value in parentheses', () => {
+      const files = filesOf([
+        { name: 'COUNT', type: 'Int', value: 2, macro: 'EXAMPLE_COUNT' },
+        { name: 'OFFSET', type: 'Int', value: -1, macro: 'EXAMPLE_OFFSET' },
+      ]);
+      expect(files[HEADER_PATH]).toBe(`${HEADER}
+#pragma once
+
+#define EXAMPLE_COUNT 2
+#define EXAMPLE_OFFSET (-1)
+`);
+      expect(files['Sources/ExampleSettings/ExampleSettings.swift']).toBe(`${HEADER}
+public let COUNT: Int = 2
+public let OFFSET: Int = -1
+`);
+    });
+
+    it('defines a String macro of the identifier form unquoted, and the Swift constant quoted', () => {
+      const files = filesOf([
+        {
+          name: 'extraInit',
+          type: 'String',
+          value: 'sqlcipher_extra_init',
+          macro: 'SQLITE_EXTRA_INIT',
+          macroForm: 'identifier',
+        },
+      ]);
+      expect(files[HEADER_PATH]).toContain('#define SQLITE_EXTRA_INIT sqlcipher_extra_init\n');
+      expect(files['Sources/ExampleSettings/ExampleSettings.swift']).toContain(
+        'public let extraInit: String = "sqlcipher_extra_init"\n'
+      );
+    });
+
+    it.each([['1init'], ['extra-init'], ['extra init'], [''], ['a\nb']])(
+      'fails the sync on an identifier macro value %j that is not a C identifier',
+      (value) => {
+        const thrown = thrownBy(() =>
+          filesOf([
+            {
+              name: 'extraInit',
+              type: 'String',
+              value,
+              macro: 'SQLITE_EXTRA_INIT',
+              macroForm: 'identifier',
+              source: 'the sqliteExtraInit property',
+            },
+          ])
+        );
+        expect(isPluginError(thrown)).toBe(true);
+        expect(thrown.message).toContain(
+          `ExampleSettings cannot define C macro SQLITE_EXTRA_INIT as ${JSON.stringify(value)}, the value of the sqliteExtraInit property, because it is not a C identifier.`
+        );
+        expect(thrown.why).toMatch(/letters, digits and underscores/);
+        expect(thrown.message).toContain('Change the sqliteExtraInit property to a C identifier.');
+        expect(thrown.message).toContain(spmUpdateCommand());
+      }
+    );
+
+    it.each([
+      ['a Bool', { type: 'Bool', value: true, macroForm: 'identifier' }],
+      ['an Int', { type: 'Int', value: 1, macroForm: 'identifier' }],
+      ['another form', { type: 'String', value: 'x', macroForm: 'raw' }],
+    ])('fails on a macroForm of %s', (_, constant) => {
+      const thrown = thrownBy(() => filesOf([{ name: 'ID', macro: 'EXAMPLE_ID', ...constant }]));
+      expect(thrown).toBeInstanceOf(Error);
+      expect(isPluginError(thrown)).toBe(false);
+      expect(thrown.message).toContain(
+        `ID of ExampleSettings has macroForm ${JSON.stringify(constant.macroForm)}, but only a String macro can have a macroForm`
+      );
+    });
+
+    it('fails on a macroForm with no macro', () => {
+      expect(() =>
+        filesOf([{ name: 'ID', type: 'String', value: 'x', macroForm: 'identifier' }])
+      ).toThrow('ID of ExampleSettings has macroForm "identifier" but no macro.');
+    });
+
+    it('fails on two constants with the same macro', () => {
+      expect(() =>
+        filesOf([
+          { name: 'A', type: 'Bool', value: true, macro: 'EXAMPLE_ID' },
+          { name: 'B', type: 'Int', value: 1, macro: 'EXAMPLE_ID' },
+        ])
+      ).toThrow('B of ExampleSettings has macro "EXAMPLE_ID", which A already defines.');
+    });
+
+    it.each([
+      ['a Bool', { type: 'Bool', value: true }],
+      ['an Int', { type: 'Int', value: 1 }],
+      ['a String', { type: 'String', value: 'x' }],
+      ['a String with no value', { type: 'String', value: undefined }],
+    ])('fails on a debugOnly macro of %s', (_, constant) => {
+      expect(() =>
+        filesOf([{ name: 'ID', macro: 'EXAMPLE_ID', debugOnly: true, ...constant }])
+      ).toThrow('ID of ExampleSettings can be a C macro only when it is set in every build.');
+    });
+
+    it.each([['1MACRO'], ['EXAMPLE-ID'], ['EXAMPLE ID'], ['']])(
+      'fails on a macro name %j that is not a C identifier',
+      (macro) => {
+        const thrown = thrownBy(() => filesOf([{ name: 'ID', type: 'String', value: 'x', macro }]));
+        expect(thrown).toBeInstanceOf(Error);
+        expect(isPluginError(thrown)).toBe(false);
+        expect(thrown.message).toContain('ID of ExampleSettings');
+        expect(thrown.message).toContain(JSON.stringify(macro));
+      }
+    );
   });
 });
 
