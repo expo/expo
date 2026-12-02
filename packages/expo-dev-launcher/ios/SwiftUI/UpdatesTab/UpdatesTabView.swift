@@ -6,19 +6,22 @@ struct UpdatesTabView: View {
   @EnvironmentObject var viewModel: DevLauncherViewModel
 
   var body: some View {
-    ScrollView {
-      Group {
-        if !viewModel.isLoggedIn {
+    Group {
+      if !viewModel.isLoggedIn {
+        ScrollView {
           NotSignedInView()
             .padding()
-        } else if !viewModel.structuredBuildInfo.usesEASUpdates {
+            .maxContentWidth()
+        }
+      } else if !viewModel.structuredBuildInfo.usesEASUpdates {
+        ScrollView {
           NotUsingUpdatesView()
             .padding()
-        } else {
-          UpdatesListView()
+            .maxContentWidth()
         }
+      } else {
+        BranchesListView()
       }
-      .maxContentWidth()
     }
     #if os(tvOS)
     .background()
