@@ -1,7 +1,8 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
-import Testing
 import ExpoModulesJSI
+import ExpoModulesTestCore
+import Testing
 
 @testable import ExpoModulesCore
 
@@ -100,24 +101,6 @@ struct ModuleTests {
     }
 
     @Test
-    func `emits to listeners in an attached runtime`() throws {
-      // The app builds the module object of the main runtime first.
-      _ = try runtime.eval("expo.modules.TestModule")
-      let attachedRuntime = JavaScriptRuntime()
-      try appContext.attach(runtime: attachedRuntime)
-      try attachedRuntime.eval(
-        """
-        result = null;
-        expo.modules.TestModule.addListener('number', (payload) => { result = payload });
-        """
-      )
-
-      module?.emit(event: "number", payload: 42)
-
-      #expect(try attachedRuntime.eval("result").asInt() == 42)
-    }
-
-    @Test
     func `routes each event to its own listeners`() throws {
       try runtime.eval(
         """
@@ -169,6 +152,141 @@ struct ModuleTests {
       detached.emit(event: "ignored", payload: .undefined())
     }
   }
+
+  /// The events of a module in a runtime that the app context attaches, like the worklets UI runtime. The attached
+  /// runtime has its own thread.
+  @Suite("Events in attached runtimes")
+  @JavaScriptActor
+  struct AttachedRuntimeEventsTests {
+    let appContext: TestAppContext
+    var runtime: ExpoRuntime {
+      get throws {
+        try appContext.runtime
+      }
+    }
+
+    init() {
+      appContext = TestAppContext()
+      appContext.moduleRegistry.register(moduleType: ListeningModule.self, name: nil)
+    }
+
+    private var module: ListeningModule? {
+      return appContext.moduleRegistry.get(moduleWithName: "ListeningModule") as? ListeningModule
+    }
+
+    /// Builds the module object of the main runtime, as an app does first, and adds a runtime whose module object has
+    /// a listener of `number` that records the payloads in `received`.
+    private func addListenerInAttachedRuntime() throws -> JavaScriptRuntime {
+      _ = try runtime.eval("expo.modules.ListeningModule")
+      let attachedRuntime = try appContext.addRuntime()
+      try attachedRuntime.eval(
+        """
+        received = [];
+        subscription = expo.modules.ListeningModule.addListener('number', (value) => { received.push(value) });
+        """
+      )
+      return attachedRuntime
+    }
+
+    /// Adds a listener of `number` in the main runtime that records the payloads in `mainReceived`.
+    private func addListenerInMainRuntime() throws {
+      try runtime.eval(
+        """
+        mainReceived = [];
+        expo.modules.ListeningModule.addListener('number', (value) => { mainReceived.push(value) });
+        """
+      )
+    }
+
+    /// Waits until the runtime has run the work that was scheduled on it before.
+    private func waitForScheduledWork(in runtime: JavaScriptRuntime) throws {
+      try runtime.execute {}
+    }
+
+    @Test
+    func `listeners in the main runtime and an attached runtime get a native event once each`() throws {
+      try addListenerInMainRuntime()
+      let attachedRuntime = try addListenerInAttachedRuntime()
+
+      module?.emit(event: "number", payload: 5)
+      module?.emit(event: "number", payload: 6)
+      try waitForScheduledWork(in: try runtime)
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try runtime.eval("mainReceived.join()").asString() == "5,6")
+      #expect(try attachedRuntime.eval("received.join()").asString() == "5,6")
+    }
+
+    @Test
+    func `a listener in an attached runtime gets the module object of that runtime as this`() throws {
+      _ = try runtime.eval("expo.modules.ListeningModule")
+      let attachedRuntime = try appContext.addRuntime()
+      try attachedRuntime.eval(
+        """
+        thisIsModule = null;
+        expo.modules.ListeningModule.addListener('number', function () {
+          thisIsModule = this === expo.modules.ListeningModule;
+        });
+        """
+      )
+
+      module?.emit(event: "number", payload: 5)
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try attachedRuntime.eval("thisIsModule").asBool() == true)
+    }
+
+    @Test
+    func `a listener removed in an attached runtime doesn't get native events`() throws {
+      let attachedRuntime = try addListenerInAttachedRuntime()
+      try attachedRuntime.eval("subscription.remove()")
+
+      module?.emit(event: "number", payload: 5)
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try attachedRuntime.eval("received.length").asInt() == 0)
+      #expect(module?._eventDispatcher.moduleNativeState?.listeningRuntimeSchedulers().isEmpty == true)
+    }
+
+    @Test
+    func `a native event with a dictionary payload reaches only the main runtime`() throws {
+      try addListenerInMainRuntime()
+      let attachedRuntime = try addListenerInAttachedRuntime()
+
+      let payload: [String: Any] = ["value": 5]
+      module?.emit(event: "number", payload: payload)
+      try waitForScheduledWork(in: try runtime)
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try runtime.eval("mainReceived[0].value").asInt() == 5)
+      #expect(try attachedRuntime.eval("received.length").asInt() == 0)
+    }
+
+    @Test
+    func `releasing the module object removes the listeners in an attached runtime`() throws {
+      let attachedRuntime = try addListenerInAttachedRuntime()
+
+      appContext.moduleRegistry.get(moduleHolderForName: "ListeningModule")?.releaseJavaScriptObject()
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try attachedRuntime.eval("expo.modules.ListeningModule.listenerCount('number')").asInt() == 0)
+    }
+
+    @Test
+    func `an unregistered module doesn't send events to an attached runtime`() throws {
+      let attachedRuntime = try addListenerInAttachedRuntime()
+      let module = try #require(module)
+      appContext.moduleRegistry.unregister(moduleName: "ListeningModule")
+
+      module.emit(event: "number", payload: 5)
+      try waitForScheduledWork(in: attachedRuntime)
+      #expect(try attachedRuntime.eval("received.length").asInt() == 0)
+    }
+
+    @Test
+    func `a listener in an attached runtime doesn't start the events of the module`() throws {
+      _ = try addListenerInAttachedRuntime()
+      #expect(module?.startedEvents.isEmpty == true)
+
+      try runtime.eval("expo.modules.ListeningModule.addListener('number', () => {})")
+      #expect(module?.startedEvents == ["number"])
+    }
+  }
 }
 
 // MARK: - Test Helpers
@@ -177,5 +295,19 @@ private final class TestModule: Module {
   func definition() -> ModuleDefinition {
     Name("TestModule")
     Events("test event", "ping", "number")
+  }
+}
+
+/// A module that records the events that got their first listener.
+private final class ListeningModule: Module {
+  var startedEvents: [String] = []
+
+  override func didStartListening(event: String) {
+    startedEvents.append(event)
+  }
+
+  func definition() -> ModuleDefinition {
+    Name("ListeningModule")
+    Events("number")
   }
 }
