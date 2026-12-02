@@ -3,7 +3,7 @@ import type { LayoutChangeEvent } from 'react-native';
 import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
 import View from 'react-native-web/dist/exports/View';
 
-import { asWebStyle, generatePrimaryColorScale, globalCss } from '../webUtils';
+import { generatePrimaryColorScale, globalCss, type WebStyle } from '../webUtils';
 import type { UniversalHostProps } from './types';
 
 const styles = StyleSheet.create({
@@ -88,7 +88,7 @@ export function Host({
           shouldMatchContents
             ? styles.matchContents
             : useViewportSizeMeasurement && styles.matchViewport,
-          asWebStyle(style),
+          style as WebStyle,
         ]}
         {...rest}>
         {children}

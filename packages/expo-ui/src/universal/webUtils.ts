@@ -8,8 +8,6 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { unstable_createElement } from 'react-native-web';
-import type { ViewStyle as WebViewStyle } from 'react-native-web/dist/exports/View/types.js';
-import type { GenericStyleProp } from 'react-native-web/dist/types';
 
 type Simplify<T> = { [K in keyof T]: T[K] };
 type Merge<A, B> = Simplify<Omit<A, keyof B> & B>;
@@ -24,9 +22,7 @@ type WebComponentProps<T extends ElementType> = Merge<
   }
 >;
 
-// The React Native `ColorValue` also allows `OpaqueColorValue`, which react-native-web does not type.
-export const asWebStyle = (style: StyleProp<ImageStyle | TextStyle | ViewStyle>) =>
-  style as GenericStyleProp<WebViewStyle>;
+export type { ViewStyle as WebStyle } from 'react-native-web/dist/exports/View/types.js';
 
 export const createWebComponent =
   <T extends ElementType>(type: T) =>

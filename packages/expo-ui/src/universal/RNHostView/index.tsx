@@ -3,7 +3,7 @@ import View from 'react-native-web/dist/exports/View';
 
 import { resolveMatchContents } from '../../utils/matchContents';
 import { useUniversalLifecycle } from '../hooks';
-import { asWebStyle } from '../webUtils';
+import type { WebStyle } from '../webUtils';
 import type { RNHostViewProps } from './types';
 
 const styles = StyleSheet.create({
@@ -38,7 +38,7 @@ export function RNHostView({
       style={[
         horizontal ? styles.fitWidth : styles.fillWidth,
         vertical ? styles.fitHeight : styles.fillHeight,
-        asWebStyle(style),
+        style as WebStyle,
         hidden && styles.hidden,
       ]}>
       {children}
