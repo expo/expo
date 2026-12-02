@@ -9,7 +9,7 @@ import ts from 'typescript';
 
 const cwd = process.cwd();
 
-const VALID_FORMATS = new Set(['esm', 'cjs', 'script']);
+const VALID_FORMATS = new Set(['esm', 'mjs', 'cjs', 'script']);
 const SOURCE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx']);
 const ASSET_EXTENSIONS = new Set(['.css', '.json']);
 
@@ -41,7 +41,7 @@ function parseTargets(positionals) {
     }
 
     if (!VALID_FORMATS.has(format)) {
-      console.error(`Invalid format "${format}" in "${arg}". Expected "esm", "cjs", or "script".`);
+      console.error(`Invalid format "${format}" in "${arg}". Expected "esm", "mjs", "cjs", or "script".`);
       process.exit(1);
     }
 
@@ -113,7 +113,9 @@ async function transformSources(files, srcDir, outDir, format, writeFileIfChange
       ? { type: 'commonjs', lazy: true, ignoreDynamic: true, importInterop: 'swc', exportInteropAnnotation: true }
       : format === 'script'
         ? { type: 'commonjs', strict: true, ignoreDynamic: true, strictMode: false, noInterop: true }
-        : { type: 'es6' };
+        : format === 'mjs'
+          ? { type: 'es6', resolveFully: true, outFileExtension: 'mjs' }
+          : { type: 'es6' };
 
   await Promise.all(
     files.map(async (file) => {
@@ -121,11 +123,13 @@ async function transformSources(files, srcDir, outDir, format, writeFileIfChange
       const sourceText = await fs.promises.readFile(sourcePath, 'utf-8');
 
       const result = await transform(sourceText, {
-        filename: file,
+        filename: format === 'mjs' ? sourcePath : file,
+        sourceFileName: format === 'mjs' ? file : undefined,
         isModule: 'unknown',
         sourceMaps: true,
         module: moduleConfig,
         jsc: {
+          baseUrl: format === 'mjs' ? srcDir : undefined,
           target: 'esnext',
           parser: file.endsWith('.ts') || file.endsWith('.tsx')
             ? { syntax: 'typescript', tsx: file.endsWith('.tsx'), dynamicImport: true }
@@ -143,7 +147,7 @@ async function transformSources(files, srcDir, outDir, format, writeFileIfChange
         },
       });
 
-      const outFile = path.join(outDir, file.replace(/\.[jt]sx?$/, '.js'));
+      const outFile = path.join(outDir, file.replace(/\.[jt]sx?$/, format === 'mjs' ? '.mjs' : '.js'));
 
       let code = result.code;
       if (result.map) {
