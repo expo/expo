@@ -1,7 +1,18 @@
+import commander from 'commander';
 import { vol } from 'memfs';
 
+import { findModulesAsync } from '../../autolinking/findModules';
+import { resolveModulesAsync } from '../../autolinking/resolveModules';
 import type { ModuleDescriptorIos, SearchResults } from '../../types';
-import { findPackagesMissingScannedModules } from '../generateModulesProviderCommand';
+import {
+  findPackagesMissingScannedModules,
+  generateModulesProviderCommand,
+  parseSwiftModuleName,
+} from '../generateModulesProviderCommand';
+
+jest.mock('../../autolinking/findModules');
+jest.mock('../../autolinking/resolveModules');
+jest.mock('../../autolinking/generatePackageList');
 
 function descriptor(partial: Partial<ModuleDescriptorIos>): ModuleDescriptorIos {
   return {
@@ -126,5 +137,56 @@ describe(findPackagesMissingScannedModules, () => {
     expect(
       findPackagesMissingScannedModules([], [descriptor({})], false, searchResultsFor({}))
     ).toEqual([]);
+  });
+});
+
+describe(parseSwiftModuleName, () => {
+  it('collects the repeated values into Swift module names by pod name', () => {
+    const first = parseSwiftModuleName('ProviderPod=PublicKit', undefined);
+    expect(parseSwiftModuleName('expo-ui=ExpoUI', first)).toEqual(
+      new Map([
+        ['ProviderPod', 'PublicKit'],
+        ['expo-ui', 'ExpoUI'],
+      ])
+    );
+  });
+
+  it.each(['ProviderPod', '=PublicKit', 'ProviderPod=', '=', 'ProviderPod=PublicKit=Other'])(
+    'rejects %p, which is not in the <podName>=<moduleName> form',
+    (value) => {
+      expect(() => parseSwiftModuleName(value, undefined)).toThrow('<podName>=<moduleName>');
+    }
+  );
+});
+
+describe(generateModulesProviderCommand, () => {
+  it('resolves the modules with the Swift module names given for the pods', async () => {
+    vol.fromJSON({ '/app/package.json': '{}' });
+    jest.mocked(findModulesAsync).mockResolvedValue({});
+    jest.mocked(resolveModulesAsync).mockResolvedValue([]);
+    const cli = new commander.Command().exitOverride() as commander.CommanderStatic;
+    generateModulesProviderCommand(cli);
+
+    await cli.parseAsync(
+      [
+        'generate-modules-provider',
+        '--project-root',
+        '/app',
+        '--target',
+        '/app/ExpoModulesProvider.swift',
+        '--swift-module-name',
+        'ProviderPod=PublicKit',
+        '--swift-module-name',
+        'expo-ui=ExpoUI',
+      ],
+      { from: 'user' }
+    );
+
+    expect(jest.mocked(resolveModulesAsync).mock.calls[0]?.[2]?.swiftModuleNamesByPod).toEqual(
+      new Map([
+        ['ProviderPod', 'PublicKit'],
+        ['expo-ui', 'ExpoUI'],
+      ])
+    );
   });
 });

@@ -1255,10 +1255,31 @@ function removeDiscardedEmissions(emittedByRound) {
 function removeStalePureSwiftPackages(records, emitted, outDir) {
   const kept = new Set(emitted.map(({ emission }) => emission.packageDep.path));
   for (const { identity, linkedAs } of records.values()) {
-    if (!identity.sources.pureSwift || linkedAs === 'pure-swift') continue;
-    const packageDir = path.join(outDir, 'expo-source', identity.productName);
-    if (!kept.has(packageDir)) fs.rmSync(packageDir, { recursive: true, force: true });
+    if (!identity.sources.pureSwift) continue;
+    // Earlier syncs named the package after the pod.
+    const packageNames = new Set([identity.podName]);
+    if (linkedAs !== 'pure-swift') packageNames.add(identity.productName);
+    for (const packageName of packageNames) {
+      const packageDir = path.join(outDir, 'expo-source', packageName);
+      if (!kept.has(packageDir)) fs.rmSync(packageDir, { recursive: true, force: true });
+    }
   }
+}
+
+/**
+ * The Swift module of each pod that SwiftPM builds under its product name, by pod name: a
+ * precompiled framework or a pure-Swift package is named after the product, not the pod.
+ */
+function swiftModuleNamesByPod(records) {
+  return new Map(
+    [...records.values()]
+      .filter(
+        ({ identity, linkedAs }) =>
+          (linkedAs === 'precompiled' || linkedAs === 'pure-swift') &&
+          identity.podName !== identity.productName
+      )
+      .map(({ identity }) => [identity.podName, identity.productName.replace(/[^a-zA-Z0-9]/g, '_')])
+  );
 }
 
 /**
@@ -1753,6 +1774,7 @@ module.exports = function expoSpmPlugin(context) {
       targetName: appTarget.targetName,
       entitlementPath: appTarget.entitlementPath,
       podfilePropertiesPath: appTarget.podfilePropertiesPath,
+      swiftModuleNamesByPod: swiftModuleNamesByPod(records),
     });
   } catch (error) {
     throw new Error(

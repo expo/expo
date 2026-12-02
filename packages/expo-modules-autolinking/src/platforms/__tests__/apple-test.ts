@@ -129,6 +129,28 @@ describe(getSwiftModuleNames, () => {
     const pods = [{ podName: 'expo-test.2', podspecDir: '/path/to/pod' }];
     expect(getSwiftModuleNames(pods, undefined)).toEqual(['expo_test_2']);
   });
+
+  it('uses the Swift module name given for a pod', () => {
+    const pods = [
+      { podName: 'ProviderPod', podspecDir: '/path/to/provider' },
+      { podName: 'expo-other', podspecDir: '/path/to/other' },
+    ];
+    expect(getSwiftModuleNames(pods, undefined, new Map([['ProviderPod', 'PublicKit']]))).toEqual([
+      'PublicKit',
+      'expo_other',
+    ]);
+  });
+
+  it('prefers the Swift module name given for a pod over the module config', () => {
+    const pods = [{ podName: 'ProviderPod', podspecDir: '/path/to/pod' }];
+    const swiftModuleNamesByPod = new Map([['ProviderPod', 'PublicKit']]);
+    expect(getSwiftModuleNames(pods, ['ProviderKit'], swiftModuleNamesByPod)).toEqual([
+      'PublicKit',
+    ]);
+    expect(getSwiftModuleNames(pods, ['ProviderKit'], new Map([['OtherPod', 'Other']]))).toEqual([
+      'ProviderKit',
+    ]);
+  });
 });
 
 describe(scanNativeModulesAsync, () => {
@@ -413,6 +435,39 @@ describe(resolveModuleAsync, () => {
     expect(result?.modules).toEqual([{ name: null, class: 'CalendarNextModule' }]);
   });
 
+  it('qualifies the scanned classes when the Swift module names given for the pods override the config', async () => {
+    const name = 'expo-calendar';
+    const pkgDir = path.join('node_modules', name);
+
+    vol.fromJSON({ 'ios/ExpoCalendar.podspec': '', 'next/ExpoCalendarNext.podspec': '' }, pkgDir);
+
+    const result = await resolveModuleAsync(
+      name,
+      {
+        name: '',
+        path: pkgDir,
+        version: '0.0.1',
+        config: new ExpoModuleConfig({
+          platforms: ['apple'],
+          apple: { swiftModuleName: ['Calendar', 'CalendarNext'] },
+        }),
+      },
+      {
+        scannedModules: scannedClasses({
+          [name]: [
+            {
+              name: 'CalendarNextModule',
+              file: path.resolve(pkgDir, 'next/CalendarNextModule.swift'),
+            },
+          ],
+        }),
+        swiftModuleNamesByPod: new Map([['ExpoCalendarNext', 'CalendarNextKit']]),
+      }
+    );
+
+    expect(result?.modules).toEqual([{ name: null, class: 'CalendarNextKit::CalendarNextModule' }]);
+  });
+
   it('finds the pod of a scanned class when the package path is a symlink', async () => {
     const name = 'expo-calendar';
     const realDir = path.resolve('store', name);
@@ -621,6 +676,39 @@ describe(resolveModuleAsync, () => {
     );
 
     expect(result?.expoModules).toEqual([{ name: null, class: 'ExpoClipboard.ClipboardModule' }]);
+  });
+
+  it('qualifies and matches the classes with the Swift module name given for the pod', async () => {
+    const name = 'expo-provider';
+    const pkgDir = path.join('node_modules', name);
+
+    vol.fromJSON({ 'ios/ProviderPod.podspec': '' }, pkgDir);
+
+    const result = await resolveModuleAsync(
+      name,
+      {
+        name: '',
+        path: pkgDir,
+        version: '0.0.1',
+        config: new ExpoModuleConfig({
+          platforms: ['apple'],
+          apple: {
+            swiftModuleName: 'ProviderKit',
+            modules: ['PublicKit::ProviderModule', 'ProviderSettingsModule'],
+          },
+        }),
+      },
+      {
+        scannedModules: scannedClasses({ [name]: ['ProviderModule', 'ProviderSettingsModule'] }),
+        swiftModuleNamesByPod: new Map([['ProviderPod', 'PublicKit']]),
+      }
+    );
+
+    expect(result?.swiftModuleNames).toEqual(['PublicKit']);
+    expect(result?.expoModules).toEqual([
+      { name: null, class: 'PublicKit::ProviderModule' },
+      { name: null, class: 'PublicKit::ProviderSettingsModule' },
+    ]);
   });
 
   it('should contain coreFeature field', async () => {
@@ -898,6 +986,32 @@ describe(generateModulesProviderAsync, () => {
     );
 
     expect(packageNames(readProvider().packages!)).toEqual(['$local', '@expo/ui', 'expo-camera']);
+  });
+
+  it('imports and qualifies a module with the Swift module name given for its pod', async () => {
+    const name = 'expo-provider';
+    const pkgDir = '/app/node_modules/expo-provider';
+    vol.fromJSON({ 'ios/ProviderPod.podspec': '' }, pkgDir);
+    const resolved = await resolveModuleAsync(
+      name,
+      {
+        name,
+        path: pkgDir,
+        version: '0.0.1',
+        config: new ExpoModuleConfig({ platforms: ['apple'] }),
+      },
+      {
+        scannedModules: scannedClasses({ [name]: ['ProviderModule'] }),
+        swiftModuleNamesByPod: new Map([['ProviderPod', 'PublicKit']]),
+      }
+    );
+
+    await generateModulesProviderAsync([resolved!], targetPath, null, params);
+
+    const { content, moduleClasses } = readProvider();
+    expect(content).toContain('import PublicKit\n');
+    expect(content).not.toContain('ProviderPod');
+    expect(moduleClasses).toContain('(module: PublicKit::ProviderModule.self, name: nil)');
   });
 
   it('lists the debug-only packages only in the debug configuration', async () => {

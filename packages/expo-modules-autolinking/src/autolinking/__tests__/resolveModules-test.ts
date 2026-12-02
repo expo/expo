@@ -42,6 +42,20 @@ describe(resolveModulesAsync, () => {
     );
   });
 
+  it('hands the Swift module names by pod to resolveModuleAsync through extraOutput', async () => {
+    const swiftModuleNamesByPod = new Map([['ProviderPod', 'PublicKit']]);
+    const resolveModuleAsync = jest.fn().mockResolvedValue({ packageName: 'expo-clipboard' });
+    mockGetLinkingImplementation.mockReturnValue({ resolveModuleAsync } as unknown as ReturnType<
+      typeof getLinkingImplementationForPlatform
+    >);
+
+    await resolveModulesAsync(searchResults, autolinkingOptions, { swiftModuleNamesByPod });
+
+    expect(resolveModuleAsync.mock.calls[0]?.[2]?.swiftModuleNamesByPod).toEqual(
+      new Map([['ProviderPod', 'PublicKit']])
+    );
+  });
+
   it('scans for the scan platform while resolving for the umbrella platform', async () => {
     const scanNativeModulesAsync = jest.fn().mockResolvedValue({});
     mockGetLinkingImplementation.mockReturnValue({

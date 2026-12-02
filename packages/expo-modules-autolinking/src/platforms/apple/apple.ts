@@ -55,13 +55,17 @@ async function findPodspecFiles(revision: PackageRevision): Promise<string[]> {
 
 export function getSwiftModuleNames(
   pods: ModuleIosPodspecInfo[],
-  swiftModuleNames: string[] | undefined
+  swiftModuleNames: string[] | undefined,
+  swiftModuleNamesByPod: ReadonlyMap<string, string> = new Map()
 ): string[] {
-  if (swiftModuleNames && swiftModuleNames.length) {
+  const hasPodModuleNames = pods.some((pod) => swiftModuleNamesByPod.has(pod.podName));
+  if (swiftModuleNames && swiftModuleNames.length && !hasPodModuleNames) {
     return swiftModuleNames;
   }
   // by default, non-alphanumeric characters in the pod name are replaced by _ in the module name
-  return pods.map((pod) => pod.podName.replace(/[^a-zA-Z0-9]/g, '_'));
+  return pods.map(
+    (pod) => swiftModuleNamesByPod.get(pod.podName) ?? pod.podName.replace(/[^a-zA-Z0-9]/g, '_')
+  );
 }
 
 /**
@@ -184,6 +188,7 @@ export async function resolveModuleAsync(
   extraOutput: {
     flags?: Record<string, any>;
     scannedModules?: ScannedPackageClasses | null;
+    swiftModuleNamesByPod?: ReadonlyMap<string, string>;
   }
 ): Promise<ModuleDescriptorIos | null> {
   const podspecFiles = await findPodspecFiles(revision);
@@ -196,7 +201,12 @@ export async function resolveModuleAsync(
     podspecDir: path.dirname(path.join(revision.path, podspecFile)),
   }));
 
-  const swiftModuleNames = getSwiftModuleNames(pods, revision.config?.appleSwiftModuleNames());
+  const configSwiftModuleNames = revision.config?.appleSwiftModuleNames() ?? [];
+  const swiftModuleNames = getSwiftModuleNames(
+    pods,
+    configSwiftModuleNames,
+    extraOutput.swiftModuleNamesByPod
+  );
   const coreFeatures = revision.config?.coreFeatures() ?? [];
 
   const configModules =
@@ -207,7 +217,8 @@ export async function resolveModuleAsync(
   const qualify = await createClassNameQualifierAsync(
     pods,
     swiftModuleNames,
-    !revision.config?.appleSwiftModuleNames().length
+    !configSwiftModuleNames.length ||
+      pods.some((pod) => extraOutput.swiftModuleNamesByPod?.has(pod.podName))
   );
   const qualifyScanned = ({ name, file }: PackageClass) => qualify(name, file);
 

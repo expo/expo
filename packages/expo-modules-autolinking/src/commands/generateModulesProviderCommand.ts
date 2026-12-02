@@ -1,5 +1,5 @@
 import type commander from 'commander';
-import { Option } from 'commander';
+import { InvalidOptionArgumentError, Option } from 'commander';
 import fs from 'fs';
 
 import { findModulesAsync } from '../autolinking/findModules';
@@ -18,6 +18,7 @@ interface GenerateModulesProviderArguments extends AutolinkingCommonArguments {
   packages?: string[] | null;
   targetPlatform?: SupportedPlatform;
   appRoot?: string;
+  swiftModuleName?: Map<string, string>;
 }
 
 type PartialPodfileProperties = {
@@ -60,6 +61,19 @@ export function findPackagesMissingScannedModules(
   return packagesMissingModules;
 }
 
+export function parseSwiftModuleName(
+  value: string,
+  swiftModuleNamesByPod: Map<string, string> | undefined
+): Map<string, string> {
+  const [podName, moduleName, ...rest] = value.split('=');
+  if (!podName || !moduleName || rest.length) {
+    throw new InvalidOptionArgumentError(
+      'Pass the pod name and the name of the Swift module it builds as, in the form <podName>=<moduleName>. For example: ProviderPod=PublicKit.'
+    );
+  }
+  return new Map(swiftModuleNamesByPod).set(podName, moduleName);
+}
+
 export function generateModulesProviderCommand(cli: commander.CommanderStatic) {
   return registerAutolinkingArguments(cli.command('generate-modules-provider [searchPaths...]'))
     .option(
@@ -83,6 +97,11 @@ export function generateModulesProviderCommand(cli: commander.CommanderStatic) {
     )
     .option('--app-root <path>', 'Path to the app root directory.')
     .option('--podfile-properties-file-path <path>', 'Path to the Podfile properties file.')
+    .option(
+      '--swift-module-name <podName=moduleName>',
+      'Name of the Swift module a pod builds as, when it differs from the pod name. Repeat it for each pod. Takes precedence over `apple.swiftModuleName` in the module config.',
+      parseSwiftModuleName
+    )
     .action(
       async (searchPaths: string[] | null, commandArguments: GenerateModulesProviderArguments) => {
         const platform = commandArguments.platform ?? 'apple';
@@ -106,6 +125,7 @@ export function generateModulesProviderCommand(cli: commander.CommanderStatic) {
             scanNativeModules: true,
             scanPlatform: commandArguments.targetPlatform,
             onScanResult: (succeeded) => (scanSucceeded = succeeded),
+            swiftModuleNamesByPod: commandArguments.swiftModuleName,
           }
         );
 

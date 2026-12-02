@@ -59,6 +59,9 @@ function prebuiltMetadata(appRoot) {
  *
  * `--target-name` and `--podfile-properties-file-path` only have an effect together: inline
  * modules are registered by looking the target name up in the properties file.
+ *
+ * `swiftModuleNamesByPod` names the Swift module of each pod that is not built as a module named
+ * after the pod.
  */
 function generateModulesProvider({
   appRoot,
@@ -67,6 +70,7 @@ function generateModulesProvider({
   targetName = null,
   entitlementPath = null,
   podfilePropertiesPath = null,
+  swiftModuleNamesByPod = new Map(),
 }) {
   // `--packages` is variadic and the CLI rejects it without a value, so an app that
   // autolinks nothing (everything excluded) must not reach the generator at all.
@@ -93,6 +97,10 @@ function generateModulesProvider({
       ...(podfilePropertiesPath != null
         ? ['--podfile-properties-file-path', podfilePropertiesPath]
         : []),
+      ...[...swiftModuleNamesByPod].flatMap(([podName, moduleName]) => [
+        '--swift-module-name',
+        `${podName}=${moduleName}`,
+      ]),
       // Variadic: everything after it is read as a package name, so it goes last.
       '--packages',
       ...moduleNames,
