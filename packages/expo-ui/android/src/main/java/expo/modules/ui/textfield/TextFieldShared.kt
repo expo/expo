@@ -91,6 +91,7 @@ private fun String?.toKeyboardType(): KeyboardType = when (this) {
   "ascii" -> KeyboardType.Ascii
   "uri" -> KeyboardType.Uri
   "numberPassword" -> KeyboardType.NumberPassword
+  "passwordVisible" -> KeyboardType.PasswordVisible
   else -> KeyboardType.Text
 }
 
