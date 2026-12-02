@@ -117,3 +117,32 @@ describe('expo-sqlite source selection', () => {
     assert.ok(files.length > 0, 'expo-sqlite must still contribute Swift sources');
   });
 });
+
+describe('dev tools source selection', () => {
+  for (const [packageName, targetName] of [
+    ['expo-dev-menu', 'EXDevMenu'],
+    ['expo-dev-launcher', 'EXDevLauncher'],
+  ]) {
+    it(`keeps ios/${targetName}Tests out of the ${packageName} framework sources`, async () => {
+      const packagePath = path.join(getExpoRepositoryRootDir(), 'packages', packageName);
+      const config: SPMConfig = await fs.readJson(path.join(packagePath, 'spm.config.json'));
+      const target = config.products
+        .flatMap(({ targets }) => targets)
+        .filter((candidate) => candidate.type === 'swift')
+        .find(({ name }) => name === targetName);
+      assert.ok(target?.path, `${packageName} must declare a ${targetName} target with a path`);
+
+      const files = await glob(target.pattern ?? '**/*.swift', {
+        expandDirectories: false,
+        cwd: path.join(packagePath, target.path),
+        ignore: getTargetExcludePatterns(target),
+      });
+
+      assert.deepEqual(
+        files.filter((file) => file.startsWith(`${targetName}Tests/`)),
+        []
+      );
+      assert.ok(files.length > 0, `${packageName} must still contribute Swift sources`);
+    });
+  }
+});

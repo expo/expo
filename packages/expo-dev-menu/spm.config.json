@@ -26,6 +26,7 @@
           "type": "swift",
           "name": "EXDevMenu",
           "path": "ios",
+          "exclude": ["EXDevMenuTests/**"],
           "dependencies": [
             "Hermes",
             "React",
