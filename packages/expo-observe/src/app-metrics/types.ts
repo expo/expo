@@ -255,8 +255,9 @@ export type CallStackTree = {
  *   exist for JVM exceptions).
  * - Android native crashes: `signal` and `terminationReason` from the OS exit
  *   record; no call stack.
- * - Android ANRs and low-memory kills: `exitKind`, `isForeground`, and
- *   `terminationReason` from the OS exit record.
+ * - Android ANRs and foreground low-memory kills: `exitKind`, `isForeground`,
+ *   and `terminationReason` from the OS exit record (plus `callStackTree` for
+ *   ANRs when a trace is available).
  */
 export type CrashReport = {
   /**
@@ -313,8 +314,8 @@ export type CrashReport = {
    */
   exitKind?: 'anr' | 'lowMemory' | null;
   /**
-   * Whether the app was in the foreground or visible when the system killed it. Set with
-   * `exitKind`.
+   * Whether the app was in the foreground or visible when it died. Set when the OS exit record
+   * is available.
    * @platform android
    */
   isForeground?: boolean | null;

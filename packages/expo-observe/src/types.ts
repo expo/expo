@@ -45,6 +45,7 @@ export type ObserveMetricName =
 export type ObserveEventName =
   | 'js.exception'
   | 'native.exception'
+  | 'native.low_memory_kill'
   | 'expo.feedback'
   | 'reanimated.warning'
   | 'expo-image.oversized'

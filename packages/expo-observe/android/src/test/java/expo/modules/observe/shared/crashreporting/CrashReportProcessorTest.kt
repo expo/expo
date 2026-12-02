@@ -401,9 +401,9 @@ class CrashReportProcessorTest {
     }
 
   @Test
-  fun `drops an empty system description`() =
+  fun `drops a blank system description`() =
     runTest {
-      exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_LOW_MEMORY, description = "")
+      exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_LOW_MEMORY, description = "  ")
 
       processor().process()
 
@@ -434,6 +434,31 @@ class CrashReportProcessorTest {
       processor().process()
 
       assertEquals(false, storeCalls.single().report.isForeground)
+    }
+
+  @Test
+  fun `sets the foreground flag on a crash`() =
+    runTest {
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_SIGNALED,
+        status = 9,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+      )
+
+      processor().process()
+
+      assertEquals(false, storeCalls.single().report.isForeground)
+    }
+
+  @Test
+  fun `takes the foreground flag of a crash file from its matching record`() =
+    runTest {
+      writeCrashFile()
+      exitRecords += exitRecord(importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
+
+      processor().process()
+
+      assertEquals(true, storeCalls.single().report.isForeground)
     }
 
   @Test

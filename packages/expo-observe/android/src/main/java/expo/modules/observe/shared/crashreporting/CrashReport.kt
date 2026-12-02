@@ -37,7 +37,7 @@ internal data class CrashReport(
   val ingestedAt: String,
   /** Set when the system killed the app for a reason other than a crash. */
   val exitKind: ExitKind? = null,
-  /** Whether the app was in the foreground or visible when the system killed it. Set with `exitKind`. */
+  /** Whether the app was in the foreground or visible when it died. Set when the OS exit record is available. */
   val isForeground: Boolean? = null
 ) {
   fun toLogRecord(sessionId: String, details: CrashLogDetails = CrashLogDetails()): LogRecord {
@@ -52,6 +52,7 @@ internal data class CrashReport(
         put("expo.crash.signal_number", it)
       }
       terminationReason?.let { put("expo.crash.termination_reason", it) }
+      isForeground?.let { put("expo.crash.is_foreground", it) }
       if (details.noLowMemoryKillSupport) {
         put("expo.crash.no_low_memory_kill_support", true)
       }

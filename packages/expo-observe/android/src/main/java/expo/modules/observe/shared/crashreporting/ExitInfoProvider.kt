@@ -42,6 +42,10 @@ internal data class ExitRecord(
       reason == ApplicationExitInfo.REASON_SIGNALED ||
       exitKind != null
 
+  val isForeground: Boolean
+    get() = importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+      importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+
   private val exitKind: ExitKind?
     get() = when (reason) {
       ApplicationExitInfo.REASON_ANR -> ExitKind.ANR
@@ -76,17 +80,14 @@ internal data class ExitRecord(
       } else {
         null
       },
-      // A low-memory kill can come with an empty description.
-      terminationReason = description?.ifEmpty { null },
+      // A low-memory kill can come with a blank description.
+      terminationReason = description?.ifBlank { null },
       callStackTree = anrMainThreadFrames()?.let(CallStackTreeBuilder::fromSymbols),
       appVersion = appVersion,
       timestampBegin = crashTimestamp,
       ingestedAt = ingestedAt,
       exitKind = exitKind,
-      isForeground = exitKind?.let {
-        importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
-          importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
-      }
+      isForeground = isForeground
     )
   }
 

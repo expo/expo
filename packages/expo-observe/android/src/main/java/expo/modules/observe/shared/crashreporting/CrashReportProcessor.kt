@@ -91,7 +91,7 @@ internal class CrashReportProcessor(
       storeReport(
         file.sessionId,
         file.pid,
-        file.toCrashReport(ingestedAt, resolvedAppVersion),
+        file.toCrashReport(ingestedAt, resolvedAppVersion).copy(isForeground = matchingRecord?.isForeground),
         CrashLogDetails(exceptionType = file.exceptionClass, stackFrames = file.stackFrames)
       )
       crashFileReader.delete(file)

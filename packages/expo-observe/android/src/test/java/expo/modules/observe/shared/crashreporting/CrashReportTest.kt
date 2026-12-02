@@ -209,6 +209,39 @@ class CrashReportTest {
   }
 
   @Test
+  fun `adds the foreground flag to the exception log when it is known`() {
+    fun attributesFor(isForeground: Boolean?) = requireNotNull(
+      JsonAny.decodeJsonStringToMap(
+        requireNotNull(
+          CrashReport(
+            signal = 9,
+            appVersion = "1.2.3",
+            timestampBegin = crashTimestamp,
+            ingestedAt = ingestedAt,
+            isForeground = isForeground
+          ).toLogRecord("session").attributes
+        )
+      )
+    )
+
+    assertEquals(true, attributesFor(true)["expo.crash.is_foreground"])
+    assertEquals(false, attributesFor(false)["expo.crash.is_foreground"])
+    assertFalse(attributesFor(null).containsKey("expo.crash.is_foreground"))
+  }
+
+  @Test
+  fun `encodes the exit kind with the names the JavaScript type uses`() {
+    val report = CrashReport(appVersion = "1.2.3", timestampBegin = crashTimestamp, ingestedAt = ingestedAt)
+
+    val anr = report.copy(exitKind = ExitKind.ANR).encodeToJsonString()
+    val lowMemory = report.copy(exitKind = ExitKind.LOW_MEMORY).encodeToJsonString()
+
+    assertEquals("anr", Json.parseToJsonElement(anr).jsonObject["exitKind"]?.jsonPrimitive?.content)
+    assertEquals("lowMemory", Json.parseToJsonElement(lowMemory).jsonObject["exitKind"]?.jsonPrimitive?.content)
+    assertEquals(ExitKind.LOW_MEMORY, CrashReport.decodeFromJsonString(lowMemory)?.exitKind)
+  }
+
+  @Test
   fun `renders at most fifty attributed stack frames and reports the omitted count`() {
     val report = CrashReport(
       exceptionReason = "boom",
