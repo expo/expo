@@ -10,7 +10,7 @@ let package = Package(
     .iOS("16.4")
   ],
   products: [
-    .library(name: "ExpoLocation", targets: ["ExpoLocation", "ExpoLocationObjC"]),
+    .library(name: "ExpoLocation", targets: ["ExpoLocation"]),
     .library(
       name: "ExpoLocationMotionActivity",
       targets: ["ExpoLocationMotionActivity", "ExpoLocationMotionActivityObjC"]

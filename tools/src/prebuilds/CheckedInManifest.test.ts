@@ -3124,3 +3124,20 @@ it('expo-camera resolves each of its two products to only its own target', async
     }
   }
 });
+
+it('expo-location links ExpoLocation into ExpoLocationMotionActivity instead of building it again', async () => {
+  const location = await resolveRealPackage('expo-location', 'ExpoLocation');
+  assert.deepEqual(location.targets.map((target) => target.name).sort(), [
+    'ExpoLocation',
+    'ExpoLocationObjC',
+  ]);
+  const motionActivity = await resolveRealPackage('expo-location', 'ExpoLocationMotionActivity');
+  assert.deepEqual(motionActivity.targets.map((target) => target.name).sort(), [
+    'ExpoLocationMotionActivity',
+    'ExpoLocationMotionActivityObjC',
+  ]);
+  const swiftTarget = motionActivity.targets.find(
+    (target) => target.name === 'ExpoLocationMotionActivity'
+  );
+  assert.ok(swiftTarget?.dependencies.includes('ExpoLocation'));
+});
