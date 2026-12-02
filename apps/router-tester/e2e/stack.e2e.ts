@@ -15,9 +15,8 @@ test(
       const alert = await client.command.alert({ ...selection, action: 'get' });
       if (
         alert.launchConfirmationPrompt === true &&
-        alert.message === 'Open in “Router Tester”?' &&
-        Array.isArray(alert.items) &&
-        alert.items.includes('Open')
+        typeof alert.message === 'string' &&
+        alert.message.includes('Router Tester')
       ) {
         await device.alert('accept');
       }
@@ -29,6 +28,7 @@ test(
     await back.tap();
 
     await expect(screen.getByTestId('e2e-push-details')).toBeVisible();
+    await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: false');
     await screen.getByTestId('e2e-go-home').tap();
 
     await expect(screen.getByTestId('e2e-router-tester-home')).toHaveText('Current Path: /');
