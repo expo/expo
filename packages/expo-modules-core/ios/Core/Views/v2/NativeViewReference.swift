@@ -43,7 +43,7 @@ extension NativeViewReference: JavaScriptDecodable {
   /// Reads the tag of the view from `__nativeTag` of the host instance. It throws when the value isn't a host
   /// instance, for example when JavaScript calls a view function without the ref.
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Self
   {
     guard value.isObject() else {
