@@ -180,6 +180,8 @@ Some agents prefer to append `.md` to a URL rather than negotiate via headers. T
 
 The first two rules preserve the canonical `index.md` paths for each page. The third rule rewrites `/<slug>.md` to the file the build actually wrote at `/<slug>/index.md`. This allows agents to fetch markdown content with a `.md` suffix, which is a common convention for markdown files.
 
+A markdown file cannot hold a `<link rel="canonical">` tag, so the worker sends `Link: <canonical URL>; rel="canonical"` with each `.md` copy of a page. It reads that URL from the page's HTML, so a versioned page's markdown names the same `/versions/latest/` URL as its HTML. A `.md` file without an HTML page, such as an upgrade helper pair, gets no canonical. This tells search engines that the markdown is a copy of the page, not a page of its own.
+
 ### 4. Discovery hint in HTML
 
 Every page renders a discovery link in `<head>`:

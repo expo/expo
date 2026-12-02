@@ -56,6 +56,25 @@ function listsHtml(accept) {
   return accept.split(",").some(entry => entry.split(";")[0].trim().toLowerCase() === "text/html");
 }
 
+async function pageCanonicalAsync(env, url) {
+  const pagePath = url.pathname.replace(/(?:\/index)?\.md$/, "/");
+  const page = await env.ASSETS.fetch(new Request(new URL(pagePath, url)));
+  if (!page.ok || !(page.headers.get("Content-Type") || "").includes("text/html")) {
+    await page.body?.cancel();
+    return null;
+  }
+  let canonical = null;
+  await new HTMLRewriter()
+    .on('link[rel="canonical"]', {
+      element(link) {
+        canonical ??= link.getAttribute("href");
+      },
+    })
+    .transform(page)
+    .arrayBuffer();
+  return canonical;
+}
+
 function upgradeHelperPairPath(url) {
   if (!/^\/bare\/upgrade\/?$/.test(url.pathname)) return null;
 
@@ -117,6 +136,13 @@ export default {
 
     if (wantsMarkdown) {
       const passthrough = await env.ASSETS.fetch(request);
+      if (directMarkdown && passthrough.ok) {
+        const canonical = await pageCanonicalAsync(env, url).catch(() => null);
+        if (!canonical) return passthrough;
+        const response = new Response(passthrough.body, passthrough);
+        response.headers.append("Link", `<${canonical}>; rel="canonical"`);
+        return response;
+      }
       if (
         (directMarkdown && passthrough.status !== 404) ||
         (passthrough.status >= 300 && passthrough.status < 400)
