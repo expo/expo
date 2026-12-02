@@ -262,6 +262,7 @@ export function useNavigationBuilder<
 ) {
   useRegisterNavigator();
   const routeNode = useRouteNode();
+  const replacements = useBlockedReplacements(routeNode?.contextKey);
   const enqueue = useEnqueueRoutingIntent();
 
   const {
@@ -277,30 +278,49 @@ export function useNavigationBuilder<
 
   const routeConfigs = getRouteConfigsFromChildren<State, ScreenOptions, EventMap>(children);
 
-  const router = useLazyValue<Router<State, any>>(() => {
+  const { router, anchorWarning } = useLazyValue<{
+    router: Router<State, any>;
+    anchorWarning: string | undefined;
+  }>(() => {
+    let initialRouteName = rest.initialRouteName;
+    let anchorWarning: string | undefined;
     if (
-      rest.initialRouteName != null &&
-      routeConfigs.every((config) => config.props.name !== rest.initialRouteName)
+      initialRouteName != null &&
+      routeConfigs.every((config) => config.props.name !== initialRouteName)
     ) {
-      throw new Error(
-        `Couldn't find a screen named '${rest.initialRouteName}' to use as 'initialRouteName'.`
-      );
+      if (!replacements?.has(initialRouteName)) {
+        throw new Error(
+          `Couldn't find a screen named '${initialRouteName}' to use as 'initialRouteName'.`
+        );
+      }
+
+      anchorWarning =
+        `Expo Router skipped the anchor "${initialRouteName}" in "${routeNode?.contextKey}" because its guard was false on first render. ` +
+        'Use an anchor that is accessible on first render.';
+      initialRouteName = undefined;
     }
 
-    const original = createRouter(rest as unknown as RouterOptions);
+    // The navigator options omit builder props but retain the router-specific options.
+    const original = createRouter({ ...(rest as unknown as RouterOptions), initialRouteName });
 
     if (UNSTABLE_router != null) {
       const overrides = UNSTABLE_router(original);
 
       // TODO(@ubax): Remove the UNSTABLE_router prop
       return {
-        ...original,
-        ...overrides,
+        router: { ...original, ...overrides },
+        anchorWarning,
       };
     }
 
-    return original;
+    return { router: original, anchorWarning };
   });
+
+  React.useEffect(() => {
+    if (__DEV__ && anchorWarning !== undefined) {
+      console.warn(anchorWarning);
+    }
+  }, [anchorWarning]);
 
   const screens = routeConfigs.reduce<
     Record<string, ScreenConfigWithParent<State, ScreenOptions, EventMap>>
@@ -356,7 +376,6 @@ export function useNavigationBuilder<
   const committedState = (
     isForeignType ? resetNavigatorState(treeState, router.type) : treeState
   ) as State;
-  const replacements = useBlockedReplacements(routeNode?.contextKey);
   const replacement = getFocusedReplacement(committedState, routeNames, replacements);
   const replacementKey = JSON.stringify(replacement);
   const state = React.useMemo(() => {
