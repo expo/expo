@@ -54,12 +54,13 @@ export function GuardContextProvider({
     () => computeGuardState(node, guardedRedirects, params, parentFallbacks),
     [node, node?.children, node?.contextKey, params, parentFallbacks, guardConfigurationKey]
   );
+  // A route with an href `redirectTo` stays declared and renders its redirect.
+  const areAllRoutesBlocked = !!blockedRoutes && !navigatorFallback && !resolvedGuards.size;
 
   return (
     <GuardFallbackContext value={fallbacks}>
       <GuardContext value={resolvedGuards}>
-        {/* A route with an href `redirectTo` stays declared and renders its redirect. */}
-        {blockedRoutes && !navigatorFallback && !resolvedGuards.size ? (
+        {areAllRoutesBlocked ? (
           <AllRoutesBlocked contextKey={blockedRoutes.contextKey} parentFallback={fallbacks[0]} />
         ) : (
           <BlockedRoutesContext value={blockedRoutes}>{children}</BlockedRoutesContext>
@@ -67,6 +68,44 @@ export function GuardContextProvider({
       </GuardContext>
     </GuardFallbackContext>
   );
+}
+
+// Every route of the navigator is blocked, so the navigator does not render. Its stored state is
+// reset when it unmounts. A parent stack pops this layout to the screen below it; otherwise the
+// owner of the fallback replaces this layout with the fallback.
+function AllRoutesBlocked({
+  contextKey,
+  parentFallback,
+}: {
+  contextKey: string;
+  parentFallback: GuardFallback | undefined;
+}) {
+  const navigation = use(NavigationContext);
+  const route = use(NavigationRouteContext);
+  const isFocused = useIsFocused();
+  const isPreview = useIsPreview();
+  useEffect(() => {
+    if (!isFocused || isPreview) {
+      return;
+    }
+    const parentState = navigation?.getState();
+    const routeIndex = parentState?.routes.findIndex((item) => item.key === route?.key) ?? -1;
+    if (navigation && route && parentState?.type === 'stack' && routeIndex > 0) {
+      navigation.dispatch({
+        ...StackActions.pop(),
+        source: route.key,
+        target: parentState.key,
+      });
+    } else if (parentFallback && navigation) {
+      dispatchReplaceWithGuardFallback(navigation, parentFallback);
+    } else if (__DEV__) {
+      console.warn(
+        `Every route of the navigator in "app${getContextKey(contextKey)}/_layout" is protected, so the navigator renders nothing. ` +
+          'Make at least one route accessible, or protect the layout in its parent layout.'
+      );
+    }
+  }, [contextKey, isFocused, isPreview, navigation, parentFallback, route?.key]);
+  return null;
 }
 
 function computeGuardState(
@@ -83,7 +122,11 @@ function computeGuardState(
   }
 
   const navigatorFallback = getNavigatorFallback(node, guardedRedirects, params);
-  const inheritedFallbacks = removeFallbacksTargetingNavigator(parentFallbacks, node);
+  // Drop the parent fallbacks that point at this layout. Route identity is required because
+  // pathless groups can share the same visible URL.
+  const inheritedFallbacks = parentFallbacks.filter(
+    (fallback) => fallback.targetRouteContextKey !== node.contextKey
+  );
   const fallbacks = navigatorFallback
     ? [navigatorFallback, ...inheritedFallbacks]
     : inheritedFallbacks;
@@ -119,6 +162,19 @@ function getBlockedRoutes(
     replacements.set(`${normalizedName}/index`, replacement);
   }
   return { contextKey: node.contextKey, replacements };
+}
+
+export function isRouteBlocked(
+  routeName: string,
+  guards: GuardedRedirects,
+  node: RouteNode | null
+): boolean {
+  const name = guards.has(routeName) ? routeName : normalizeRouteName(routeName);
+  if (!guards.has(name)) {
+    return false;
+  }
+  const redirectTo = guards.get(name);
+  return redirectTo === undefined || (node !== null && !!getRedirectRoute(redirectTo, node));
 }
 
 // Follows `redirectTo` route names until it reaches a route that is not blocked.
@@ -192,40 +248,6 @@ function getRedirectRoute(
   );
 }
 
-// Every route of the navigator is blocked, so the navigator does not render. Its stored state is
-// reset when it unmounts. A parent stack pops this layout to the screen below it; otherwise the
-// owner of the fallback replaces this layout with the fallback.
-function AllRoutesBlocked({
-  contextKey,
-  parentFallback,
-}: {
-  contextKey: string;
-  parentFallback: GuardFallback | undefined;
-}) {
-  const navigation = use(NavigationContext);
-  const route = use(NavigationRouteContext);
-  const isFocused = useIsFocused();
-  const isPreview = useIsPreview();
-  useEffect(() => {
-    if (!isFocused || isPreview) {
-      return;
-    }
-    const parentState = navigation?.getState();
-    const routeIndex = parentState?.routes.findIndex((item) => item.key === route?.key) ?? -1;
-    if (navigation && route && parentState?.type === 'stack' && routeIndex > 0) {
-      navigation.dispatch({ ...StackActions.pop(), source: route.key, target: parentState.key });
-    } else if (parentFallback && navigation) {
-      dispatchReplaceWithGuardFallback(navigation, parentFallback);
-    } else if (__DEV__) {
-      console.warn(
-        `Every route of the navigator in "app${getContextKey(contextKey)}/_layout" is protected, so the navigator renders nothing. ` +
-          'Make at least one route accessible, or protect the layout in its parent layout.'
-      );
-    }
-  }, [contextKey, isFocused, isPreview, navigation, parentFallback, route?.key]);
-  return null;
-}
-
 export function useResolvedGuard({
   routeName,
 }: {
@@ -263,7 +285,10 @@ export function dispatchReplaceInNavigator(
 ) {
   // Stack, tab, and drawer routers handle `REPLACE`. The target stops other navigators that have
   // a route with the same name from handling it.
-  navigation.dispatch({ ...StackActions.replace(name, params), target: navigatorKey });
+  navigation.dispatch({
+    ...StackActions.replace(name, params),
+    target: navigatorKey,
+  });
 }
 
 export function normalizeRouteName(routeName: string): string {
@@ -288,14 +313,6 @@ function getNavigatorFallback(
   };
 }
 
-function removeFallbacksTargetingNavigator(
-  fallbacks: GuardFallback[],
-  node: RouteNode
-): GuardFallback[] {
-  // Route identity is required because pathless groups can share the same visible URL.
-  return fallbacks.filter((fallback) => fallback.targetRouteContextKey !== node.contextKey);
-}
-
 function findDefaultRedirectRouteInNavigator(
   node: RouteNode,
   guardedRedirects: GuardedRedirects
@@ -315,19 +332,6 @@ function findDefaultRedirectRouteInNavigator(
 
 export function isRouteGuarded(routeName: string, guards: ReadonlyMap<string, unknown>): boolean {
   return guards.has(routeName) || guards.has(normalizeRouteName(routeName));
-}
-
-export function isRouteBlocked(
-  routeName: string,
-  guards: GuardedRedirects,
-  node: RouteNode | null
-): boolean {
-  const name = guards.has(routeName) ? routeName : normalizeRouteName(routeName);
-  if (!guards.has(name)) {
-    return false;
-  }
-  const redirectTo = guards.get(name);
-  return redirectTo === undefined || (node !== null && !!getRedirectRoute(redirectTo, node));
 }
 
 function resolveGuardRedirects(
