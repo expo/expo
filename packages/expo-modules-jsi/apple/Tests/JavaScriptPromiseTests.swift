@@ -964,11 +964,8 @@ private final class ThreadCounter: @unchecked Sendable {
   }
 }
 
-nonisolated(unsafe) private var heldPromiseSchedulerTasks: [() -> Void] = []
+nonisolated(unsafe) private var heldPromiseSchedulerTasks: [HostTask] = []
 
-private let holdPromiseSchedulerTask:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { _, _, callback in
-    heldPromiseSchedulerTasks.append(callback)
-  }
+private let holdPromiseSchedulerTask: HostDispatchTask = { _, _, task, performAction in
+  heldPromiseSchedulerTasks.append(HostTask(task, performAction))
+}
