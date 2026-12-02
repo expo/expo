@@ -45,6 +45,9 @@ function installLongTaskObserver(): void {
     return;
   }
   const longTaskObserver = new PerformanceObserver((list) => {
+    if (observer !== longTaskObserver) {
+      return;
+    }
     for (const entry of list.getEntries()) {
       if (thresholdMs === null || entry.duration <= thresholdMs) {
         continue;

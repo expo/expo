@@ -94,6 +94,8 @@ describe('setLongTaskThreshold', () => {
     module.setLongTaskThreshold(1000);
     expect(observerCallback).not.toBe(firstObserverCallback);
     expect(observedOptions).toHaveLength(2);
+    firstObserverCallback!({ getEntries: () => [{ duration: 10_000 }] });
+    expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
     emitLongTasks(1200);
     expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(1200);
   });
