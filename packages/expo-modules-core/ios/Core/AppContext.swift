@@ -624,33 +624,35 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 
   /**
    Sets the JavaScript runtime from raw pointers. Called by `ExpoReactNativeFactory`
-   when React Native initializes the runtime. When `scheduler` and `dispatch`
+   when React Native initializes the runtime. When `scheduler` and `dispatchTask`
    are both provided, `JavaScriptRuntime.schedule(...)` / `.execute(...)` dispatch
    onto the JS thread through them. When either is `nil`, the runtime falls back
    to a synchronous no-op scheduler — callers can detect this via
    `JavaScriptRuntime.supportsAsyncScheduling`.
 
-   `scheduler` is an opaque handle that `dispatch` understands; the factories pass
+   `scheduler` is an opaque handle that `dispatchTask` understands; the factories pass
    a handle created by `expo::createReactSchedulerHandle` that references the React
    runtime scheduler weakly (see `EXReactSchedulerDispatch.h`).
 
-   `dispatch` is a raw pointer to a C function with signature
-   `void (*)(void *scheduler, int priority, void (^callback)())` — cast back
-   to the typed pointer inside `ExpoModulesJSI`. It's typed as `UnsafeRawPointer`
-   here rather than `@convention(c)` so the symbol can cross the Objective-C
-   bridge without needing a Swift-typed entry point.
+   `dispatchTask` is a raw pointer to a C function with signature
+   `void (*)(void *scheduler, int priority, void *task, void (*performAction)(void *task, int action))`,
+   such as `expo::dispatchOnReactScheduler` — cast back to the typed pointer inside
+   `ExpoModulesJSI`, which describes the contract of the task in
+   `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)`. It's typed as
+   `UnsafeRawPointer` here rather than `@convention(c)` so the symbol can cross the
+   Objective-C bridge without needing a Swift-typed entry point.
    */
   @objc
   public func setRuntime(
     _ runtimePointer: UnsafeMutableRawPointer,
     scheduler: UnsafeMutableRawPointer?,
-    dispatch: UnsafeRawPointer?
+    dispatchTask: UnsafeRawPointer?
   ) {
-    if let scheduler, let dispatch {
+    if let scheduler, let dispatchTask {
       _runtime = ExpoRuntime(
         unsafePointer: runtimePointer,
         scheduler: scheduler,
-        dispatch: dispatch
+        dispatchTask: dispatchTask
       )
     } else {
       _runtime = ExpoRuntime(unsafePointer: runtimePointer)

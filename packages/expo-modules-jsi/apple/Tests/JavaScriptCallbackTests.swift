@@ -439,7 +439,7 @@ struct JavaScriptCallbackThreadingTests {
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
           scheduler: scheduler.opaquePointer,
-          dispatch: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
         )
       }
       runtimes.owningRuntime = owningRuntime

@@ -7,7 +7,7 @@ import Foundation
 /// `JavaScriptRuntime` treats the thread it was created on as its JavaScript thread.
 internal final class TestJavaScriptThread: @unchecked Sendable {
   private let condition = NSCondition()
-  private var operations: [@convention(block) () -> Void] = []
+  private var operations: [() -> Void] = []
   private var isStopping = false
   private var isPaused = false
   private var isRunningOperation = false
@@ -37,7 +37,7 @@ internal final class TestJavaScriptThread: @unchecked Sendable {
 
   /// Drops the operation once the thread is stopping, like React Native's host drops work after the
   /// React instance destroyed its scheduler.
-  func schedule(_ operation: @escaping @convention(block) () -> Void) {
+  func schedule(_ operation: @escaping () -> Void) {
     condition.lock()
     guard !isStopping else {
       condition.unlock()

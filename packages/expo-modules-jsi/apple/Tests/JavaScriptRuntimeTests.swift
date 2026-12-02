@@ -192,7 +192,7 @@ struct JavaScriptRuntimeTests {
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
           scheduler: scheduler.opaquePointer,
-          dispatch: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
         )
       }
     }
@@ -231,7 +231,7 @@ struct JavaScriptRuntimeTests {
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
           scheduler: scheduler.opaquePointer,
-          dispatch: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
         )
       }
       // Queued behind this block, so it runs after the runtime below is gone.
@@ -269,6 +269,16 @@ struct JavaScriptRuntimeTests {
       }
     }
     #expect(blockingResults == [true, true])
+    await testRuntime.tearDown()
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `execute returns the result when the host keeps a copy of the task`() async throws {
+    let testRuntime = await ReleasableTestRuntime(dispatch: copyOnTestRuntime)
+    let runtime = try #require(testRuntime.runtime)
+
+    // Called off the runtime's JavaScript thread, so the call schedules a task that the host copies.
+    #expect(try await runtime.execute { 1 } == 1)
     await testRuntime.tearDown()
   }
 
@@ -1225,7 +1235,7 @@ struct JavaScriptRuntimeTests {
           unsafePointer: pointer,
           // Opaque scheduler handle, never dereferenced by `holdSchedulerTask`.
           scheduler: UnsafeMutableRawPointer(bitPattern: 0x1)!,
-          dispatch: unsafeBitCast(holdSchedulerTask, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(holdSchedulerTask, to: UnsafeRawPointer.self)
         )
       }
       // The body deliberately captures nothing: a captured runtime wrapper would outlive the
@@ -1644,17 +1654,14 @@ private final class InlineRunFlag: @unchecked Sendable {
 /// Tasks captured by `holdSchedulerTask` instead of being executed, emulating a React
 /// `RuntimeScheduler` that is torn down with work still queued (the #47716 reload scenario).
 /// Safe without synchronization: the dispatch always runs synchronously on the test's thread.
-nonisolated(unsafe) private var heldSchedulerTasks: [() -> Void] = []
+nonisolated(unsafe) private var heldSchedulerTasks: [HostTask] = []
 
-/// A `dispatch` trampoline for `JavaScriptRuntime.init(unsafePointer:scheduler:dispatch:)` that
+/// A `dispatchTask` trampoline for `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)` that
 /// holds the scheduled tasks instead of running them, so a test controls when (and whether) they
-/// are released. Matches `expo.RuntimeScheduler.ScheduleFn`.
-private let holdSchedulerTask:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { _, _, callback in
-    heldSchedulerTasks.append(callback)
-  }
+/// are released. Matches `expo.RuntimeScheduler.DispatchTask`.
+private let holdSchedulerTask: HostDispatchTask = { _, _, task, performAction in
+  heldSchedulerTasks.append(HostTask(task, performAction))
+}
 
 /// Runs `body` on a freshly spawned synchronous thread and bridges the result back into the
 /// async test. The thread has a real run loop, which the cross-thread `execute` path pumps.
