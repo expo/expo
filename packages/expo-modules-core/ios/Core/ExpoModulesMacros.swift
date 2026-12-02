@@ -403,8 +403,8 @@ public macro ViewProps() =
 public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
   #externalMacro(module: "ExpoModulesMacros", type: "ViewPropsMacro")
 
-/// Member, member attribute and extension macro applied to a view of Expo Modules v2: an `ExpoNativeView` subclass or a SwiftUI view
-/// struct. It binds the view to its `@ViewProps` type, which is the generic argument, and conforms it to
+/// Member, member attribute and extension macro applied to a view of Expo Modules v2: an `ExpoNativeView` subclass or
+/// a SwiftUI view struct. It binds the view to its `@ViewProps` type, which is the generic argument, and conforms it to
 /// `AnyNativeUIKitView` or `AnyNativeSwiftUIView`. The module registers the view with `@ExpoModule(views:)`.
 ///
 /// The view's name defaults to the type name; pass `@ExpoView<Props>("CustomName")` to override it.
