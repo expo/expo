@@ -758,7 +758,7 @@ struct ViewFunctionTests {
         """
       ).asString()
     }
-    #expect(message.contains("Cannot find a mounted native view 'FunctionsCardView' with the tag 7"))
+    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 7) because it isn't mounted"))
   }
 
   @Test
