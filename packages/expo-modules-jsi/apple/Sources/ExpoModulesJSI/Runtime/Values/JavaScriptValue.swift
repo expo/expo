@@ -243,7 +243,8 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     return pointee.withBorrowedObject { $0.isFunction(jsiRuntime) }
   }
 
-  /// Whether the value is a thenable: an object with a callable `then`, such as a promise.
+  /// Whether the value is a thenable: an object with a callable `then`, such as a promise. A value whose
+  /// `then` getter throws is not a thenable.
   @JavaScriptActor
   public func isThenable() -> Bool {
     // A value without a runtime is a primitive, so it can't be a thenable.
@@ -255,9 +256,17 @@ public struct JavaScriptValue: JavaScriptType, Sendable, ~Copyable {
     }
     return runtime._withUnsafeGuaranteedRef { runtime in
       let jsiRuntime = runtime.pointee
+      let commonValues = runtime.commonValues
+      var then = facebook.jsi.Value.undefined()
       // `then` is read from the borrowed object, without a clone of its handle.
-      let then = pointee.withBorrowedObject { $0.getProperty(jsiRuntime, runtime.commonValues.thenPropName.pointee) }
-      return then.isObject() && then.withBorrowedObject { $0.isFunction(jsiRuntime) }
+      let succeeded = pointee.withBorrowedObject {
+        expo.getFunctionProperty(jsiRuntime, $0, commonValues.thenPropName.pointee, &then)
+      }
+      guard succeeded else {
+        discardCppError()
+        return false
+      }
+      return !then.isUndefined()
     }
   }
 

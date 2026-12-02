@@ -267,6 +267,40 @@ struct JavaScriptPromiseTests {
   }
 
   @Test
+  func `awaiting a wrapped thenable reads its then getter once`() async throws {
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let thenable = try runtime.eval(
+        """
+        globalThis.thenReads = 0;
+        ({
+          get then() {
+            thenReads += 1;
+            if (thenReads > 1) {
+              throw new Error('then was read again');
+            }
+            return (resolve) => resolve(42);
+          }
+        })
+        """
+      )
+      let promise = try JavaScriptPromise(runtime, thenable.getObject())
+      #expect(try await promise.await().getInt() == 42)
+      let reads = try await runtime.execute { try runtime.eval("thenReads").getInt() }
+      #expect(reads == 1)
+    }
+  }
+
+  @Test
+  func `creating a promise throws when the Promise constructor doesn't call its executor`() throws {
+    let runtime = JavaScriptRuntime()
+    _ = try runtime.eval("globalThis.Promise = function (executor) { this.executor = executor; }")
+    #expect(throws: (any Error).self) {
+      _ = try JavaScriptPromise(runtime)
+    }
+    #expect(runtime.longLivedObjects.count == 0)
+  }
+
+  @Test
   func `wrapped promise setup throws when then is unavailable`() throws {
     let runtime = JavaScriptRuntime()
     let promiseValue = try runtime.eval(
@@ -283,6 +317,70 @@ struct JavaScriptPromiseTests {
     // A failed initializer must not leave its state registered, or it would pin the promise object
     // in the collection until teardown even though no `JavaScriptPromise` escaped.
     #expect(runtime.longLivedObjects.count == 0)
+  }
+
+  @Test
+  func `wrapped promise setup throws cleanly when then getter throws`() throws {
+    let runtime = JavaScriptRuntime()
+    let thenableValue = try runtime.eval(
+      """
+      const obj = {};
+      Object.defineProperty(obj, 'then', {
+        get() { throw new Error('getter boom'); }
+      });
+      obj;
+      """
+    )
+
+    #expect(throws: Error.self) {
+      _ = try JavaScriptPromise(runtime, thenableValue.getObject())
+    }
+    #expect(runtime.longLivedObjects.count == 0)
+  }
+
+  @Test
+  func `deferred promise handles reentrant custom Promise constructor and delayed executor calls`() async throws {
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      var innerPromiseRef: JavaScriptPromise.Ref?
+      let makeInner = runtime.createFunction("makeInner") { _, _, result, runtime in
+        let inner = try JavaScriptPromise(runtime)
+        result.emplace(inner.asValue())
+        innerPromiseRef = inner.ref()
+      }
+      runtime.global().setProperty("makeInner", value: makeInner)
+
+      try runtime.eval(
+        """
+        const NativePromise = globalThis.Promise;
+        let depth = 0;
+        globalThis.savedExecutor = null;
+        globalThis.Promise = function CustomPromise(executor) {
+          depth++;
+          try {
+            if (depth === 1) {
+              globalThis.savedExecutor = executor;
+              globalThis.innerJsPromise = makeInner();
+            }
+            return new NativePromise(executor);
+          } finally {
+            depth--;
+          }
+        };
+        """
+      )
+
+      let outer = try JavaScriptPromise(runtime)
+      // Calling the saved executor after construction returned must be a safe no-op.
+      _ = try runtime.eval("globalThis.savedExecutor(() => {}, () => {})")
+
+      outer.resolve(1)
+      let innerRef = try #require(innerPromiseRef)
+      let inner: JavaScriptPromise = try innerRef.take()
+      inner.resolve(2)
+
+      #expect(try await outer.await().getInt() == 1)
+      #expect(try await inner.await().getInt() == 2)
+    }
   }
 
   @Test
@@ -1450,6 +1548,197 @@ struct JavaScriptPromiseTests {
       await #expect(throws: JavaScriptCallback.RuntimeLostError.self) {
         _ = try await promise.value.await()
       }
+    }
+  }
+
+  @Test
+  func `resolving with a thenable whose then getter reads isDeferred does not trap`() throws {
+    let runtime = JavaScriptRuntime()
+    let promiseRef = try JavaScriptPromise(runtime).ref()
+    var seenDeferred: Bool?
+    let checkDeferred = runtime.createFunction("checkDeferred") { _, _, _, _ in
+      seenDeferred = promiseRef.withUnwrappedValue { $0.isDeferred }
+    }
+    runtime.global().setProperty("checkDeferred", value: checkDeferred)
+    let thenable = try runtime.eval(
+      """
+      ({
+        get then() {
+          checkDeferred();
+          return undefined;
+        }
+      })
+      """
+    )
+
+    promiseRef.withUnwrappedValue { $0.resolve(thenable.copy()) }
+    #expect(seenDeferred == false)
+  }
+
+  @Test
+  func `throwing custom rejecter does not leak CppError into subsequent JSI calls`() throws {
+    struct TestError: Error {}
+    let runtime = JavaScriptRuntime()
+    try runtime.eval(
+      """
+      const NativePromise = globalThis.Promise;
+      globalThis.Promise = function ThrowingRejectPromise(executor) {
+        executor(() => {}, () => { throw new Error('rejecter boom'); });
+        return new NativePromise(() => {});
+      };
+      """
+    )
+
+    let promise = try JavaScriptPromise(runtime)
+    promise.reject(TestError())
+
+    // Must not surface the discarded rejecter exception from thread-local CppError storage.
+    #expect(try runtime.eval("1 + 1").getInt() == 2)
+  }
+
+  @Test
+  func `deferred promise construction rejects non-function Promise and recovers from throwing constructor`()
+    async throws
+  {
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      try runtime.eval(
+        """
+        globalThis.SavedNativePromise = globalThis.Promise;
+        globalThis.Promise = {};
+        """
+      )
+      #expect(throws: Error.self) {
+        _ = try JavaScriptPromise(runtime)
+      }
+      #expect(runtime.longLivedObjects.count == 0)
+
+      // Custom constructor that invokes executor and then throws must restore slots and register nothing.
+      try runtime.eval(
+        """
+        globalThis.Promise = function ThrowingPromise(executor) {
+          executor(() => {}, () => {});
+          throw new Error('ctor boom');
+        };
+        """
+      )
+      #expect(throws: Error.self) {
+        _ = try JavaScriptPromise(runtime)
+      }
+      #expect(runtime.longLivedObjects.count == 0)
+
+      // Restoring Promise must allow subsequent deferred promises to capture their own handles cleanly.
+      try runtime.eval("globalThis.Promise = globalThis.SavedNativePromise;")
+      let promise = try JavaScriptPromise(runtime)
+      promise.resolve(7)
+      #expect(try await promise.await().getInt() == 7)
+    }
+  }
+
+  @Test
+  func `throwing or non-callable custom resolver falls back to rejecter without leaking CppError`() async throws {
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      // Throwing resolver rejects via rejecter.
+      try runtime.eval(
+        """
+        const NativePromise = globalThis.Promise;
+        globalThis.Promise = function (executor) {
+          return new NativePromise((_, reject) => {
+            executor(() => { throw new Error('resolver boom'); }, reject);
+          });
+        };
+        """
+      )
+      let throwingResolverPromise = try JavaScriptPromise(runtime)
+      throwingResolverPromise.resolve(1)
+      await #expect(throws: JavaScriptError.self) {
+        _ = try await throwingResolverPromise.await()
+      }
+
+      // Non-callable resolver rejects via rejecter.
+      let nonCallablePromise = try await runtime.execute {
+        try runtime.eval(
+          """
+          const NativePromise2 = globalThis.Promise;
+          globalThis.Promise = function (executor) {
+            return new NativePromise2((_, reject) => {
+              executor(123, reject);
+            });
+          };
+          """
+        )
+        let promise = try JavaScriptPromise(runtime)
+        promise.resolve(1)
+        return UncheckedSendable(value: promise)
+      }
+      await #expect(throws: JavaScriptError.self) {
+        _ = try await nonCallablePromise.value.await()
+      }
+
+      // Both resolver and rejecter throwing must not poison TLS CppError for subsequent JSI calls.
+      let bothThrowingPromise = try await runtime.execute {
+        try runtime.eval(
+          """
+          globalThis.Promise = function (executor) {
+            executor(
+              () => { throw new Error('res boom'); },
+              () => { throw new Error('rej boom'); }
+            );
+            return {};
+          };
+          """
+        )
+        let promise = try JavaScriptPromise(runtime)
+        promise.resolve(1)
+        return UncheckedSendable(value: promise)
+      }
+      // Runs on the FIFO scheduler after the queued `resolve(1)` and its throwing rejecter fallback.
+      let sum = try await runtime.execute {
+        return try runtime.eval("1 + 1").getInt()
+      }
+      let isStillDeferred = bothThrowingPromise.value.isDeferred
+      #expect(!isStillDeferred)
+      #expect(sum == 2)
+    }
+  }
+
+  @Test
+  func `deferred promise slots reject cross-runtime and second executor invocations`() async throws {
+    try await TestRuntimeScheduler().makeRuntime().run { runtimeA in
+      let runtimeB = JavaScriptRuntime()
+      try runtimeB.eval(
+        """
+        const NativeB = globalThis.Promise;
+        globalThis.savedExecutorB = null;
+        globalThis.Promise = function (executor) {
+          globalThis.savedExecutorB = executor;
+          return new NativeB(executor);
+        };
+        """
+      )
+      _ = try JavaScriptPromise(runtimeB)
+
+      let invokeOtherRuntimeExecutor = runtimeA.createFunction("invokeOtherRuntimeExecutor") { _, _, _, _ in
+        _ = try runtimeB.eval("globalThis.savedExecutorB(() => {}, () => {})")
+      }
+      runtimeA.global().setProperty("invokeOtherRuntimeExecutor", value: invokeOtherRuntimeExecutor)
+
+      try runtimeA.eval(
+        """
+        const NativeA = globalThis.Promise;
+        globalThis.Promise = function (executor) {
+          // Cross-runtime call before the real executor runs must be ignored.
+          invokeOtherRuntimeExecutor();
+          const p = new NativeA(executor);
+          // A second invocation on the same runtime must not overwrite captured handles.
+          executor(() => {}, () => {});
+          return p;
+        };
+        """
+      )
+
+      let promise = try JavaScriptPromise(runtimeA)
+      promise.resolve(42)
+      #expect(try await promise.await().getInt() == 42)
     }
   }
 }

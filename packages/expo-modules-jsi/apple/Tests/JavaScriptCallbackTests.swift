@@ -221,6 +221,16 @@ struct JavaScriptCallbackTests {
   }
 
   @Test
+  func `invokeAsync throws the error of a then getter that throws`() async throws {
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let callback = try callback("() => ({ get then() { throw new Error('then getter') } })", in: runtime)
+      await #expect(throws: (any Error).self) {
+        try await callback.invokeAsync()
+      }
+    }
+  }
+
+  @Test
   func `invokeAsync rethrows a promise rejection`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
       let callback = try callback("async () => { throw new Error('rejected') }", in: runtime)

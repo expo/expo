@@ -19,6 +19,13 @@ internal func capturingCppErrors<R: ~Copyable>(_ block: () throws -> R) throws -
   return result
 }
 
+/// Drops the error that a C++ helper stored when it returned `false`, so that it doesn't reach a later
+/// call on this thread.
+@inline(__always)
+internal func discardCppError() {
+  _ = getCurrentCppError()
+}
+
 /// Throws the error that a C++ helper stored when it returned `false`.
 @inline(__always)
 internal func throwCppErrorUnlessSucceeded(_ succeeded: Bool) throws {
