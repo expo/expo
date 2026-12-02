@@ -628,7 +628,8 @@ internal data class JsErrorReport(
   @Field val message: String = "",
   @Field val stacktrace: String? = null,
   @Field val componentStack: String? = null,
-  @Field val isFatal: Boolean = false
+  @Field val isFatal: Boolean = false,
+  @Field val durationMs: Double? = null
 ) : Record {
   fun toErrorReport() = ErrorReport(
     source = ErrorSource.valueOf(source.name),
@@ -636,7 +637,8 @@ internal data class JsErrorReport(
     message = message,
     stacktrace = stacktrace,
     componentStack = componentStack,
-    isFatal = isFatal
+    isFatal = isFatal,
+    durationMs = durationMs
   )
 }
 
@@ -645,7 +647,8 @@ internal enum class JsErrorSource(val rawValue: String) : Enumerable {
   GLOBAL("global"),
   ERROR_BOUNDARY("errorBoundary"),
   REPORTED_BY_USER("reportedByUser"),
-  INTEGRATION("integration")
+  INTEGRATION("integration"),
+  LONG_TASK("longTask")
 }
 
 @OptimizedRecord
