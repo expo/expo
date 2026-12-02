@@ -482,11 +482,12 @@ internal struct EventTargetReference: @unchecked Sendable {
   @usableFromInline
   internal enum Kind {
     case module
-    /// A module that has listeners in runtimes other than the main runtime too.
-    case moduleInManyRuntimes
     case sharedObject
     /// A shared object that has listeners in runtimes other than the main runtime too.
     case sharedObjectInManyRuntimes
+    /// A module that has listeners in runtimes other than the main runtime too. Keep it last: inlined code in other
+    /// binaries compares the tags of the cases above.
+    case moduleInManyRuntimes
   }
 
   /// A `ModuleEventEmitterNativeState` or a `SharedObjectNativeState`.
