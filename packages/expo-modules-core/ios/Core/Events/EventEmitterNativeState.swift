@@ -466,7 +466,7 @@ internal final class PairedObjects {
     }
     // A new native state can get the identifier of a deallocated one, so check that the JS object
     // still holds this native state.
-    guard jsObject.getNativeState(as: EventEmitterNativeState.self) === nativeState else {
+    guard jsObject.getNativeState() === nativeState else {
       return nil
     }
     return jsObject
