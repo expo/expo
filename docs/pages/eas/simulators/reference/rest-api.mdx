@@ -116,6 +116,7 @@ Returns `200 OK` with the new session's metadata:
     "buildId": "f9609423-5072-4ea2-a0a5-c345eedf2c2a",
     "applicationArchiveUrl": null,
     "platform": "ios",
+    "deviceIdentifier": "iPhone 17",
     "status": "new",
     "remoteConfig": null,
     "publicPreview": false,
@@ -132,6 +133,8 @@ Returns `200 OK` with the new session's metadata:
 Save `data.id` and set it as `SESSION_ID` for the remaining examples. `url` links to the session page on expo.dev. It is not the live browser preview URL.
 
 `buildId` contains the supplied build ID. `applicationArchiveUrl` contains the supplied archive URL or the resolved Expo Go archive URL. It is `null` when using `buildId`. Optional values such as `name`, `packageVersion`, and `maxIdleTimeMinutes` are `null` when omitted.
+
+`deviceIdentifier` is the device the session uses. When you omit it in the request, it is the default device: `iPhone 17` on iOS and `medium_phone` on Android. Sessions created before this field was added can return `null`.
 
 The response's `maxDurationMinutes` matches the requested session duration. A request for 30 minutes returns `30`.
 
@@ -177,6 +180,7 @@ An agent-device session that is ready returns connection details alongside its m
     "buildId": "f9609423-5072-4ea2-a0a5-c345eedf2c2a",
     "applicationArchiveUrl": null,
     "platform": "ios",
+    "deviceIdentifier": "iPhone 17",
     "status": "in-progress",
     "remoteConfig": {
       "agentDeviceRemoteSessionUrl": "https://controller.example.com",
@@ -323,6 +327,7 @@ Returns `200 OK` with a page of sessions and a cursor for the next page:
         "buildId": "f9609423-5072-4ea2-a0a5-c345eedf2c2a",
         "applicationArchiveUrl": null,
         "platform": "ios",
+        "deviceIdentifier": "iPhone 17",
         "status": "in-progress",
         "publicPreview": false,
         "maxDurationMinutes": 30,
