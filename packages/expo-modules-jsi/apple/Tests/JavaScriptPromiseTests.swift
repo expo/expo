@@ -923,9 +923,13 @@ struct JavaScriptPromiseTests {
 
   @Test
   func `resolve with JavaScriptValue releases value on teardown if task is dropped`() async throws {
-    let testRuntime = await ReleasableTestRuntime(dispatch: holdPromiseSchedulerTask)
+    let holder = HeldTaskScheduler()
+    let testRuntime = await ReleasableTestRuntime(
+      schedulerPointer: holder.opaquePointer,
+      dispatch: holdOnTestRuntime
+    )
     defer {
-      heldPromiseSchedulerTasks.removeAll()
+      holder.dropAll()
     }
     let (promise, isCollected) = try await testRuntime.scheduler.runIsolated {
       let runtime = testRuntime.runtime!
@@ -945,8 +949,508 @@ struct JavaScriptPromiseTests {
     #expect(isCollected)
     await testRuntime.tearDown()
     // Dropping the held closure after the runtime is gone must not touch a freed runtime.
-    heldPromiseSchedulerTasks.removeAll()
+    holder.dropAll()
     withExtendedLifetime(promise) {}
+    withExtendedLifetime(holder) {}
+  }
+
+  @Test
+  func `resolve with a JavaScriptRef releases its value on teardown if the task is dropped`() async throws {
+    let holder = HeldTaskScheduler()
+    let testRuntime = await ReleasableTestRuntime(
+      schedulerPointer: holder.opaquePointer,
+      dispatch: holdOnTestRuntime
+    )
+    defer {
+      holder.dropAll()
+    }
+    let (promise, isCollected) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime!
+      let promise = try JavaScriptPromise(runtime)
+      let weakObject: JavaScriptWeakObject
+      do {
+        let object = runtime.createObject()
+        weakObject = object.createWeak()
+        // A `JavaScriptRef` goes through the `JavaScriptRepresentable` overload.
+        promise.resolve(object.asValue().ref())
+      }
+      runtime.longLivedObjects.clear()
+      let isCollected = { weakObject.lock() == nil }
+      runtime.collectGarbage(until: isCollected)
+      return (UncheckedSendable(value: promise), isCollected())
+    }
+    #expect(isCollected)
+    await testRuntime.tearDown()
+    holder.dropAll()
+    withExtendedLifetime(promise) {}
+    withExtendedLifetime(holder) {}
+  }
+
+  @Test
+  func `reject with an error that holds a JavaScript error releases it on teardown if the task is dropped`()
+    async throws
+  {
+    let holder = HeldTaskScheduler()
+    let testRuntime = await ReleasableTestRuntime(
+      schedulerPointer: holder.opaquePointer,
+      dispatch: holdOnTestRuntime
+    )
+    defer {
+      holder.dropAll()
+    }
+    let (promise, isCollected) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime!
+      let promise = try JavaScriptPromise(runtime)
+      let weakObject: JavaScriptWeakObject
+      do {
+        let object = runtime.createObject()
+        weakObject = object.createWeak()
+        // The JavaScript error is the cause of another error, as a module exception can hold it.
+        promise.reject(WrappingError(cause: JavaScriptError(runtime, value: object.asValue())))
+      }
+      runtime.longLivedObjects.clear()
+      let isCollected = { weakObject.lock() == nil }
+      runtime.collectGarbage(until: isCollected)
+      return (UncheckedSendable(value: promise), isCollected())
+    }
+    #expect(isCollected)
+    await testRuntime.tearDown()
+    holder.dropAll()
+    withExtendedLifetime(promise) {}
+    withExtendedLifetime(holder) {}
+  }
+
+  @Test
+  func `the teardown sweep releases the error of an awaited rejected promise`() async throws {
+    // Same guarantee for rejections: `DeferredPromise` caches the `JavaScriptError` (`jsi::JSError`),
+    // so `allowRelease()` must release it via `releaseOnTeardown()` before the runtime goes away.
+    let testRuntime = await TestRuntimeScheduler().makeRuntime()
+    let (promise, weakObject) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime
+      let promise = try JavaScriptPromise(runtime)
+      let object = runtime.createObject()
+      let weakObject = object.createWeak()
+      promise.reject(JavaScriptError(runtime, value: object.asValue()))
+      return (UncheckedSendable(value: promise), UncheckedSendable(value: weakObject))
+    }
+
+    do {
+      _ = try await promise.value.await()
+    } catch {
+      // Drop the caught `JavaScriptError` on the JS thread so only `DeferredPromise` could still pin it.
+      let caught = error
+      try await testRuntime.scheduler.runIsolated {
+        _ = caught
+      }
+    }
+
+    let isCollected = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime
+      runtime.longLivedObjects.clear()
+      let isCollected = { weakObject.value.lock() == nil }
+      runtime.collectGarbage(until: isCollected)
+      return isCollected()
+    }
+    #expect(isCollected)
+  }
+
+  @Test
+  func `queued on-thread resolves with JS objects do not crash when runtime tears down before tasks drop`() throws {
+    let holder = HeldTaskScheduler()
+    try withExtendedLifetime(holder) {
+      var promise: JavaScriptPromise?
+      do {
+        let baseRuntime = JavaScriptRuntime()
+        let schedulerRuntime = baseRuntime.withUnsafePointee { pointer in
+          JavaScriptRuntime(
+            unsafePointer: pointer,
+            scheduler: holder.opaquePointer,
+            dispatchTask: unsafeBitCast(holdOnTestRuntime, to: UnsafeRawPointer.self)
+          )
+        }
+        let deferred = try JavaScriptPromise(schedulerRuntime)
+        // Queue two pointer-bearing JS objects on the JS thread, so `PendingSettlePayloads` holds one in its
+        // slot and one in its overflow array before Hermes is destroyed.
+        deferred.resolve(schedulerRuntime.createObject().asValue())
+        deferred.resolve(schedulerRuntime.createObject().asValue())
+        #expect(holder.count == 2)
+        promise = consume deferred
+      }
+      // Hermes is now destroyed; dropping the queued closures and the wrapper must not touch freed memory.
+      holder.dropAll()
+      #expect(promise?.isDeferred == false)
+      promise = nil
+    }
+  }
+
+  @Test
+  func `queued off-thread resolve with a JS object does not crash when runtime tears down before task drops`() throws {
+    let holder = HeldTaskScheduler()
+    try withExtendedLifetime(holder) {
+      var promiseBox: UncheckedSendable<JavaScriptPromise>?
+      do {
+        let baseRuntime = JavaScriptRuntime()
+        let schedulerRuntime = baseRuntime.withUnsafePointee { pointer in
+          JavaScriptRuntime(
+            unsafePointer: pointer,
+            scheduler: holder.opaquePointer,
+            dispatchTask: unsafeBitCast(holdOnTestRuntime, to: UnsafeRawPointer.self)
+          )
+        }
+        let box = UncheckedSendable(value: try JavaScriptPromise(schedulerRuntime))
+        let objectRef = schedulerRuntime.createObject().asValue().ref()
+        let queued = DispatchSemaphore(value: 0)
+        Thread.detachNewThread {
+          if let value = objectRef.take() {
+            box.value.resolve(value)
+          }
+          queued.signal()
+        }
+        queued.wait()
+        #expect(holder.count == 1)
+        promiseBox = box
+      }
+      // Hermes is now destroyed; `allowRelease()` must have released the off-thread ref first.
+      holder.dropAll()
+      #expect(promiseBox?.value.isDeferred == false)
+      promiseBox = nil
+    }
+  }
+
+  @Test
+  func `queued on-thread and off-thread rejects with JSI errors do not crash on teardown`() throws {
+    let holder = HeldTaskScheduler()
+    try withExtendedLifetime(holder) {
+      var onThreadBox: UncheckedSendable<JavaScriptPromise>?
+      var offThreadBox: UncheckedSendable<JavaScriptPromise>?
+      var cppErrorBox: UncheckedSendable<JavaScriptPromise>?
+      do {
+        let baseRuntime = JavaScriptRuntime()
+        let schedulerRuntime = baseRuntime.withUnsafePointee { pointer in
+          JavaScriptRuntime(
+            unsafePointer: pointer,
+            scheduler: holder.opaquePointer,
+            dispatchTask: unsafeBitCast(holdOnTestRuntime, to: UnsafeRawPointer.self)
+          )
+        }
+        let onThreadPromise = UncheckedSendable(value: try JavaScriptPromise(schedulerRuntime))
+        let offThreadPromise = UncheckedSendable(value: try JavaScriptPromise(schedulerRuntime))
+        let cppErrorPromise = UncheckedSendable(value: try JavaScriptPromise(schedulerRuntime))
+        do {
+          let onThreadError = JavaScriptError(schedulerRuntime, value: schedulerRuntime.createObject().asValue())
+          onThreadPromise.value.reject(onThreadError)
+
+          // The thread takes the error out before it signals, so it doesn't keep the error after the runtime
+          // is gone.
+          let offThreadError = ErrorHandOff(
+            JavaScriptError(schedulerRuntime, value: schedulerRuntime.createObject().asValue())
+          )
+          let queued = DispatchSemaphore(value: 0)
+          Thread.detachNewThread {
+            if let error = offThreadError.take() {
+              offThreadPromise.value.reject(error)
+            }
+            queued.signal()
+          }
+          queued.wait()
+
+          // `JavaScriptFunction.call()` throws `expo.CppError` directly (not `JavaScriptError`).
+          let thrower = try schedulerRuntime.eval("(() => { throw new Error('cpp boom'); })").getFunction()
+          var caughtCppError: (any Error)?
+          do {
+            _ = try thrower.call()
+          } catch {
+            caughtCppError = error
+          }
+          let cppError = try #require(caughtCppError)
+          #expect(!(cppError is JavaScriptError))
+          cppErrorPromise.value.reject(cppError)
+        }
+        #expect(holder.count == 3)
+        onThreadBox = onThreadPromise
+        offThreadBox = offThreadPromise
+        cppErrorBox = cppErrorPromise
+      }
+      // Hermes is now destroyed; dropping the queued rejection closures must not run `~JSError()` on freed memory.
+      holder.dropAll()
+      #expect(onThreadBox?.value.isDeferred == false)
+      #expect(offThreadBox?.value.isDeferred == false)
+      #expect(cppErrorBox?.value.isDeferred == false)
+      onThreadBox = nil
+      offThreadBox = nil
+      cppErrorBox = nil
+    }
+  }
+
+  @Test
+  func `duplicate on-thread resolves untrack and release overflow JS object values`() async throws {
+    let testRuntime = await TestRuntimeScheduler().makeRuntime()
+    let (promise, weakSecond) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime
+      let promise = try JavaScriptPromise(runtime)
+      let first = runtime.createObject()
+      first.setProperty("id", value: 1)
+      let second = runtime.createObject()
+      second.setProperty("id", value: 2)
+      let weakSecond = second.createWeak()
+      // Both calls queue on the JS thread before the first settle runs, exercising overflow tracking.
+      promise.resolve(first.asValue())
+      promise.resolve(second.asValue())
+      return (UncheckedSendable(value: promise), UncheckedSendable(value: weakSecond))
+    }
+
+    let awaited = try await promise.value.await().ref()
+    let (firstId, secondCollected) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime
+      let id = try awaited.take().getObject().getProperty("id").getInt()
+      let isCollected = { weakSecond.value.lock() == nil }
+      runtime.collectGarbage(until: isCollected)
+      return (id, isCollected())
+    }
+    #expect(firstId == 1)
+    #expect(secondCollected)
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `teardown sweep marks non-owning wrapper scheduler dead when wrapper outlives Hermes`() async throws {
+    var nonOwning: JavaScriptRuntime?
+    var promise: JavaScriptPromise?
+    do {
+      let baseRuntime = JavaScriptRuntime()
+      let wrapper = baseRuntime.withUnsafePointee { pointer in
+        JavaScriptRuntime(unsafePointer: pointer)
+      }
+      promise = try JavaScriptPromise(wrapper)
+      nonOwning = wrapper
+    }
+    // `baseRuntime` (Hermes) is now destroyed while `nonOwning` is still referenced.
+    let deadWrapper = try #require(nonOwning)
+
+    // Still on the creation thread: inline JS-thread scheduler guards must reject work even though
+    // `deadWrapper.handle` stays attached until `deadWrapper` deallocates.
+    func checkInlineGuards(_ wrapper: JavaScriptRuntime) {
+      #expect(throws: JavaScriptCallback.RuntimeLostError.self) {
+        _ = try wrapper.execute { () throws -> Int in
+          1
+        }
+      }
+      let flag = ThreadFlag()
+      wrapper.runOrSchedule {
+        flag.value = true
+      }
+      wrapper.schedule {
+        flag.value = true
+      }
+      #expect(flag.value == nil)
+    }
+    checkInlineGuards(deadWrapper)
+
+    await #expect(throws: JavaScriptCallback.RuntimeLostError.self) {
+      _ = try await deadWrapper.execute { () async throws -> Int in
+        1
+      }
+    }
+    await #expect(throws: JavaScriptCallback.RuntimeLostError.self) {
+      _ = try await promise?.await()
+    }
+    promise = nil
+    nonOwning = nil
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `teardown sweep releases settled handles when a custom thenable invokes callbacks twice`() async throws {
+    // Fulfilled twice while a second `await()` keeps a strong reference to `firstSettled.kept`
+    // in a held scheduler task across teardown.
+    do {
+      let holder = HeldTaskScheduler()
+      let testRuntime = await ReleasableTestRuntime(
+        schedulerPointer: holder.opaquePointer,
+        dispatch: holdOnTestRuntime
+      )
+      defer {
+        holder.dropAll()
+      }
+      let (promise, weakFirst) = try await testRuntime.scheduler.runIsolated {
+        let runtime = testRuntime.runtime!
+        let first = runtime.createObject()
+        first.setProperty("tag", value: "first")
+        let second = runtime.createObject()
+        second.setProperty("tag", value: "second")
+        let weakFirst = first.createWeak().ref()
+        let firstRef = first.asValue().ref()
+        let secondRef = second.asValue().ref()
+        let thenable = runtime.createObject()
+        let then = runtime.createFunction("then") { _, arguments, _, _ in
+          _ = try arguments[0].getFunction().call(arguments: firstRef)
+          _ = try arguments[0].getFunction().call(arguments: secondRef)
+          firstRef.release()
+          secondRef.release()
+        }
+        thenable.setProperty("then", value: then.asValue())
+        return (UncheckedSendable(value: try JavaScriptPromise(runtime, thenable)), weakFirst)
+      }
+
+      // First `await()` queues `then` installation on `holder`; flush it on the JS thread.
+      let firstAwait = Task.detached {
+        try await promise.value.await().ref()
+      }
+      let installQueued = await testRuntime.scheduler.run {
+        let queued = holder.waitUntilCount(1)
+        holder.runAll()
+        return queued
+      }
+      try #require(installQueued)
+      let awaited = try await firstAwait.value
+
+      // Second `await()` queues a clone task on `holder` that retains `firstSettled.kept`.
+      let secondAwait = Task.detached {
+        try await promise.value.await().ref()
+      }
+      let cloneQueued = await testRuntime.scheduler.run {
+        holder.waitUntilCount(1)
+      }
+      try #require(cloneQueued)
+
+      let (tag, isCollected) = try await testRuntime.scheduler.runIsolated {
+        let runtime = testRuntime.runtime!
+        let tag = try awaited.take().getObject().getProperty("tag").getString()
+        runtime.longLivedObjects.clear()
+        let isCollected = {
+          weakFirst.withUnwrappedValue { $0.lock() == nil } ?? false
+        }
+        runtime.collectGarbage(until: isCollected)
+        let result = isCollected()
+        weakFirst.release()
+        return (tag, result)
+      }
+      #expect(tag == "first")
+      #expect(isCollected)
+
+      await testRuntime.tearDown()
+      holder.dropAll()
+      await #expect(throws: JavaScriptCallback.RuntimeLostError.self) {
+        _ = try await secondAwait.value
+      }
+      withExtendedLifetime(holder) {}
+    }
+
+    // Rejected then fulfilled: the ignored fulfillment must not retain its value.
+    do {
+      let testRuntime = await TestRuntimeScheduler().makeRuntime()
+      let (promise, weakIgnored) = try await testRuntime.scheduler.runIsolated {
+        let runtime = testRuntime.runtime
+        let reason = runtime.createObject()
+        let ignored = runtime.createObject()
+        let weakIgnored = ignored.createWeak()
+        let reasonRef = reason.asValue().ref()
+        let ignoredRef = ignored.asValue().ref()
+        let thenable = runtime.createObject()
+        let then = runtime.createFunction("then") { _, arguments, _, _ in
+          _ = try arguments[1].getFunction().call(arguments: reasonRef)
+          _ = try arguments[0].getFunction().call(arguments: ignoredRef)
+          reasonRef.release()
+          ignoredRef.release()
+        }
+        thenable.setProperty("then", value: then.asValue())
+        return (
+          UncheckedSendable(value: try JavaScriptPromise(runtime, thenable)),
+          UncheckedSendable(value: weakIgnored)
+        )
+      }
+
+      do {
+        _ = try await promise.value.await()
+      } catch {
+        let caught = error
+        try await testRuntime.scheduler.runIsolated {
+          _ = caught
+        }
+      }
+
+      let collectedBeforeSweep = try await testRuntime.scheduler.runIsolated {
+        let runtime = testRuntime.runtime
+        let isCollected = { weakIgnored.value.lock() == nil }
+        runtime.collectGarbage(until: isCollected)
+        return isCollected()
+      }
+      #expect(collectedBeforeSweep)
+    }
+
+    // Rejected twice
+    do {
+      let testRuntime = await TestRuntimeScheduler().makeRuntime()
+      let (promise, weakFirst) = try await testRuntime.scheduler.runIsolated {
+        let runtime = testRuntime.runtime
+        let first = runtime.createObject()
+        let second = runtime.createObject()
+        let weakFirst = first.createWeak()
+        let firstRef = first.asValue().ref()
+        let secondRef = second.asValue().ref()
+        let thenable = runtime.createObject()
+        let then = runtime.createFunction("then") { _, arguments, _, _ in
+          _ = try arguments[1].getFunction().call(arguments: firstRef)
+          _ = try arguments[1].getFunction().call(arguments: secondRef)
+        }
+        thenable.setProperty("then", value: then.asValue())
+        return (UncheckedSendable(value: try JavaScriptPromise(runtime, thenable)), UncheckedSendable(value: weakFirst))
+      }
+
+      do {
+        _ = try await promise.value.await()
+      } catch {
+        let caught = error
+        try await testRuntime.scheduler.runIsolated {
+          _ = caught
+        }
+      }
+
+      let isCollected = try await testRuntime.scheduler.runIsolated {
+        let runtime = testRuntime.runtime
+        runtime.longLivedObjects.clear()
+        let isCollected = { weakFirst.value.lock() == nil }
+        runtime.collectGarbage(until: isCollected)
+        return isCollected()
+      }
+      #expect(isCollected)
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `awaiting a promise after the teardown sweep throws RuntimeLostError`() async throws {
+    // First await after sweep
+    do {
+      let runtime = JavaScriptRuntime()
+      let promise = try JavaScriptPromise(runtime)
+      runtime.longLivedObjects.clear()
+      await #expect(throws: JavaScriptCallback.RuntimeLostError.self) {
+        _ = try await promise.await()
+      }
+    }
+
+    // Second await on an already-rejected promise after sweep
+    do {
+      let testRuntime = await TestRuntimeScheduler().makeRuntime()
+      let promise = try await testRuntime.scheduler.runIsolated {
+        let runtime = testRuntime.runtime
+        let promise = try JavaScriptPromise(runtime)
+        promise.reject(JavaScriptError(runtime, message: "boom"))
+        return UncheckedSendable(value: promise)
+      }
+      do {
+        _ = try await promise.value.await()
+      } catch {
+        let caught = error
+        try await testRuntime.scheduler.runIsolated {
+          _ = caught
+        }
+      }
+      try await testRuntime.scheduler.runIsolated {
+        testRuntime.runtime.longLivedObjects.clear()
+      }
+      await #expect(throws: JavaScriptCallback.RuntimeLostError.self) {
+        _ = try await promise.value.await()
+      }
+    }
   }
 }
 
@@ -963,8 +1467,7 @@ private final class ThreadCounter: @unchecked Sendable {
   }
 }
 
-nonisolated(unsafe) private var heldPromiseSchedulerTasks: [HostTask] = []
-
-private let holdPromiseSchedulerTask: HostDispatchTask = { _, _, task, performAction in
-  heldPromiseSchedulerTasks.append(HostTask(task, performAction))
+/// An error that holds another error, as a module exception holds its cause.
+private struct WrappingError: Error {
+  let cause: any Error
 }

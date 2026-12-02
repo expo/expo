@@ -961,6 +961,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       // deallocates, and the sweep must still call `allowRelease()` on survivors. Holding the
       // collection keeps it alive for the sweep; it does not retain the runtime.
       let longLivedObjects = self.longLivedObjects
+      let scheduler = self.scheduler
       let nativeState = JavaScriptNativeState()
       nativeState.setDeallocator { [handle] nativeState in
         // Hermes runs this on its finalizer thread while the JavaScript thread waits in the runtime's
@@ -969,6 +970,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         // values. A path that could drop this state while the runtime still runs JavaScript would
         // have to hop to the JavaScript thread first.
         JavaScriptActor.assumeIsolated {
+          scheduler.markRuntimeGone()
           longLivedObjects.clear()
           // Also flush the cached `jsi::PropNameID`s and the cache: a non-owning wrapper can outlive its
           // runtime (e.g. captured by a task abandoned on reload) and would otherwise destroy them against
