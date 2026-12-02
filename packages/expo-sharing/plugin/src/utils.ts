@@ -7,5 +7,5 @@ export function getTemplateFilesPath(platform: 'android' | 'ios') {
 
 export function getSharedFilesPath() {
   const packagePath = path.dirname(require.resolve('expo-sharing/package.json'));
-  return path.join(packagePath, '/ios/shared');
+  return path.join(packagePath, '/ios/ExpoSharing/shared');
 }
