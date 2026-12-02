@@ -229,7 +229,7 @@ extension JavaScriptSymbol: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptSymbol
   {
     return try value.asSymbol(in: runtime)

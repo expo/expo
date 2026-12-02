@@ -245,7 +245,7 @@ struct JavaScriptObjectTests {
   func `defineLazyProperty passes the object that the property is read from`() throws {
     let prototype = runtime.createObject()
     prototype.defineLazyProperty("size", options: [.enumerable]) {
-      (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> Int in
+      (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> Int in
       let state = try this.asObject(in: runtime).getNativeState(as: SizeNativeState.self)
       return try #require(state).size
     }
@@ -268,7 +268,7 @@ struct JavaScriptObjectTests {
       @JavaScriptActor
       func install(on object: borrowing JavaScriptObject) {
         object.defineLazyProperty("info", options: [.enumerable]) {
-          [self] (this: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
+          [self] (this: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) -> JavaScriptValue in
           try JavaScriptValue.encodeAnyDictionary(self.info, in: runtime)
         }
       }
@@ -896,12 +896,12 @@ struct JavaScriptObjectTests {
   }
 
   @Test
-  func `decodes from an unowned value`() throws {
+  func `decodes from a borrowed value`() throws {
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("({ answer: 42 })").ref(), 42)
-    let object = try JavaScriptObject.decode(buffer.unownedValue(at: 0), in: runtime)
+    let object = try JavaScriptObject.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(object.getProperty("answer").getInt() == 42)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try JavaScriptObject.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try JavaScriptObject.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 
@@ -969,7 +969,7 @@ struct JavaScriptObjectTests {
     let object = runtime.createObject()
     object.setProperty(try JavaScriptSymbol.wellKnown(runtime, .iterator)) {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -987,12 +987,12 @@ struct JavaScriptObjectTests {
     let object = runtime.createObject()
     object.setProperty(try JavaScriptSymbol.for(runtime, "app.greet")) {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
       ) in
-      let name = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+      let name = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
       try String.encode("hello \(name)", into: result, in: runtime)
     }
     runtime.global().setProperty("obj", object)
@@ -1022,7 +1022,7 @@ struct JavaScriptObjectTests {
     )
     function.setProperty(try JavaScriptSymbol.wellKnown(runtime, .hasInstance)) {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime

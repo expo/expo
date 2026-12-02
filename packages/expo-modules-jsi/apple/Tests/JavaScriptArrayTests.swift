@@ -576,16 +576,16 @@ struct JavaScriptArrayTests {
   }
 
   @Test
-  func `decodes from an unowned value`() throws {
+  func `decodes from a borrowed value`() throws {
     let buffer = JavaScriptValuesBuffer.allocate(
       in: runtime,
       with: try runtime.eval("[1, 2, 3]").ref(),
       try runtime.eval("({ length: 3 })").ref()
     )
-    let array = try JavaScriptArray.decode(buffer.unownedValue(at: 0), in: runtime)
+    let array = try JavaScriptArray.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(array.length == 3)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try JavaScriptArray.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try JavaScriptArray.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 

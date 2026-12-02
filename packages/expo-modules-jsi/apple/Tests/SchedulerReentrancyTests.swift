@@ -114,8 +114,8 @@ struct SchedulerReentrancyTests {
     let registeredCounts = try await testRuntime.scheduler.runIsolated {
       let runtime = try #require(testRuntime.runtime)
       let value = try runtime.eval("(() => {})")
-      let callback = try value.withUnownedValue(in: runtime) { unownedValue in
-        try JavaScriptCallback.decode(unownedValue, in: runtime)
+      let callback = try value.withBorrowedValue(in: runtime) { borrowedValue in
+        try JavaScriptCallback.decode(borrowedValue, in: runtime)
       }
       let before = runtime.longLivedObjects.count
       testHostSchedulerLock.acquire()

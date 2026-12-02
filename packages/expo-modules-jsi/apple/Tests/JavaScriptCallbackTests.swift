@@ -62,8 +62,8 @@ struct JavaScriptCallbackTests {
 
   private func callback(_ source: String, in runtime: JavaScriptRuntime) throws -> JavaScriptCallback {
     let value = try runtime.eval(source)
-    return try value.withUnownedValue(in: runtime) { unownedValue in
-      try JavaScriptCallback.decode(unownedValue, in: runtime)
+    return try value.withBorrowedValue(in: runtime) { borrowedValue in
+      try JavaScriptCallback.decode(borrowedValue, in: runtime)
     }
   }
 
@@ -85,8 +85,8 @@ struct JavaScriptCallbackTests {
   func `decodeIfPresent returns nil for undefined and null`() throws {
     for source in ["undefined", "null"] {
       let value = try runtime.eval(source)
-      let callback = try value.withUnownedValue(in: runtime) { unownedValue in
-        try JavaScriptCallback.decodeIfPresent(unownedValue, in: runtime)
+      let callback = try value.withBorrowedValue(in: runtime) { borrowedValue in
+        try JavaScriptCallback.decodeIfPresent(borrowedValue, in: runtime)
       }
       #expect(callback == nil)
     }
@@ -95,8 +95,8 @@ struct JavaScriptCallbackTests {
   @Test
   func `decodeIfPresent wraps a function`() throws {
     let value = try runtime.eval("() => {}")
-    let callback = try value.withUnownedValue(in: runtime) { unownedValue in
-      try JavaScriptCallback.decodeIfPresent(unownedValue, in: runtime)
+    let callback = try value.withBorrowedValue(in: runtime) { borrowedValue in
+      try JavaScriptCallback.decodeIfPresent(borrowedValue, in: runtime)
     }
     #expect(callback != nil)
   }
@@ -286,8 +286,8 @@ struct JavaScriptCallbackThreadingTests {
         flag.value = runtime.isOnJavaScriptThread()
         result.emplace(JavaScriptValue(runtime, 42))
       }
-      return try function.asValue().withUnownedValue(in: runtime) { unownedValue in
-        try JavaScriptCallback.decode(unownedValue, in: runtime)
+      return try function.asValue().withBorrowedValue(in: runtime) { borrowedValue in
+        try JavaScriptCallback.decode(borrowedValue, in: runtime)
       }
     }
   }
@@ -317,8 +317,8 @@ struct JavaScriptCallbackThreadingTests {
     do {
       let callback = try await testRuntime.scheduler.runIsolated {
         let runtime = testRuntime.runtime
-        return try runtime.eval("(a, b) => a + b").withUnownedValue(in: runtime) { unownedValue in
-          try JavaScriptCallback.decode(unownedValue, in: runtime)
+        return try runtime.eval("(a, b) => a + b").withBorrowedValue(in: runtime) { borrowedValue in
+          try JavaScriptCallback.decode(borrowedValue, in: runtime)
         }
       }
       let result: Int = try await withCheckedThrowingContinuation { continuation in
@@ -356,8 +356,8 @@ struct JavaScriptCallbackThreadingTests {
     do {
       let callback = try await testRuntime.scheduler.runIsolated {
         let runtime = testRuntime.runtime
-        return try runtime.eval("async () => 5").withUnownedValue(in: runtime) { unownedValue in
-          try JavaScriptCallback.decode(unownedValue, in: runtime)
+        return try runtime.eval("async () => 5").withBorrowedValue(in: runtime) { borrowedValue in
+          try JavaScriptCallback.decode(borrowedValue, in: runtime)
         }
       }
       // A promise settles through an actor off the JavaScript thread, but the decode must not.
@@ -371,8 +371,8 @@ struct JavaScriptCallbackThreadingTests {
   private func makeCallback(_ testRuntime: ReleasableTestRuntime, _ source: String) async throws -> JavaScriptCallback {
     return try await testRuntime.scheduler.runIsolated {
       let runtime = testRuntime.runtime!
-      return try runtime.eval(source).withUnownedValue(in: runtime) { unownedValue in
-        try JavaScriptCallback.decode(unownedValue, in: runtime)
+      return try runtime.eval(source).withBorrowedValue(in: runtime) { borrowedValue in
+        try JavaScriptCallback.decode(borrowedValue, in: runtime)
       }
     }
   }
@@ -460,8 +460,8 @@ struct JavaScriptCallbackThreadingTests {
           return promise;
         }
         """
-      return try runtime.eval(source).withUnownedValue(in: runtime) { unownedValue in
-        try JavaScriptCallback.decode(unownedValue, in: runtime)
+      return try runtime.eval(source).withBorrowedValue(in: runtime) { borrowedValue in
+        try JavaScriptCallback.decode(borrowedValue, in: runtime)
       }
     }
 
@@ -544,8 +544,8 @@ struct JavaScriptCallbackGeneratedCodeTests {
 
   private func callback(_ source: String, in runtime: JavaScriptRuntime) throws -> JavaScriptCallback {
     let value = try runtime.eval(source)
-    return try value.withUnownedValue(in: runtime) { unownedValue in
-      try JavaScriptCallback.decode(unownedValue, in: runtime)
+    return try value.withBorrowedValue(in: runtime) { borrowedValue in
+      try JavaScriptCallback.decode(borrowedValue, in: runtime)
     }
   }
 
