@@ -526,6 +526,16 @@ private final class FunctionsCardView: ExpoNativeView {
   @JS func currentTitle() async -> String {
     return props.title
   }
+
+  // The view sets it on the main thread, and JavaScript reads and writes it on the JavaScript thread.
+  @JS nonisolated var position = 0.0
+
+  // Only JavaScript uses it, so it needs no lock.
+  @JS @JavaScriptActor var note = ""
+
+  @JS var summary: String {
+    return "\(note) at \(position)"
+  }
 }
 
 @ExpoModule("FunctionsCards", views: [FunctionsCardView.self])
@@ -604,7 +614,7 @@ struct ViewFunctionTests {
     let withoutFunctions = try runtime.execute {
       try runtime.eval("expo.modules.NativeCards.NativeCardView, members === undefined").asBool()
     }
-    #expect(names == "flip,currentTitle")
+    #expect(names == "flip,currentTitle,position,note,summary")
     #expect(withoutFunctions)
   }
 
@@ -688,6 +698,67 @@ struct ViewFunctionTests {
       return try view.withMountedView { ObjectIdentifier($0) }
     }
     #expect(found == ObjectIdentifier(card))
+  }
+
+  @Test
+  func `shares a nonisolated stored property between the view and JavaScript`() async throws {
+    await MainActor.run { [card] in card.position = 42 }
+    let runtime = try runtime
+    let fromJavaScript = try await runtime.execute {
+      try runtime.eval(
+        """
+        expo.modules.FunctionsCards.FunctionsCardView;
+        globalThis.card = Object.setPrototypeOf({ __nativeTag: 7 }, members);
+        card.position
+        """
+      ).asDouble()
+    }
+    try await runtime.execute {
+      _ = try runtime.eval("card.position = 0.5")
+    }
+    let fromView = await MainActor.run { [card] in card.position }
+    #expect(fromJavaScript == 42)
+    #expect(fromView == 0.5)
+  }
+
+  @Test
+  func `reads a computed property and writes a property that only JavaScript uses`() throws {
+    let runtime = try runtime
+    let summary = try runtime.execute {
+      try runtime.eval(
+        """
+        expo.modules.FunctionsCards.FunctionsCardView;
+        (() => {
+          const card = Object.setPrototypeOf({ __nativeTag: 7 }, members);
+          card.note = 'paused';
+          return card.summary;
+        })()
+        """
+      ).asString()
+    }
+    #expect(summary == "paused at 0.0")
+    #expect(card.note == "paused")
+  }
+
+  @Test
+  func `throws when JavaScript reads a property of an unmounted view`() async throws {
+    await MainActor.run { [card] in card.tag = 0 }
+    let runtime = try runtime
+    let message = try await runtime.execute {
+      try runtime.eval(
+        """
+        expo.modules.FunctionsCards.FunctionsCardView;
+        (() => {
+          try {
+            return String(Object.setPrototypeOf({ __nativeTag: 7 }, members).position);
+          } catch (error) {
+            return error.message;
+          }
+        })()
+        """
+      ).asString()
+    }
+    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 7) because it isn't mounted"))
   }
 
   @Test
