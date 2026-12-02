@@ -71,12 +71,11 @@ jobs:
             with:
               bundler-cache: true
               ruby-version: 3.4.11
-          - name: 🧹 Reset simulators
+          # Every job starts with simulators that were never booted, so they don't need an erase.
+          - name: 📱 List simulators and run Xcode first launch
             if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
             run: |
               xcrun simctl list devices --json
-              xcrun simctl erase all
-              xcrun simctl shutdown all
               sudo xcodebuild -runFirstLaunch
           - name: 🔨 Setup Node
             if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
