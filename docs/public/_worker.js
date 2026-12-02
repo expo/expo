@@ -56,6 +56,39 @@ function listsHtml(accept) {
   return accept.split(",").some(entry => entry.split(";")[0].trim().toLowerCase() === "text/html");
 }
 
+const PAGE_RANGES = ["text/html", "text/markdown", "text/*", "*/*"];
+
+const NOT_ACCEPTABLE =
+  "This page is available as text/html and text/markdown only. Send an Accept header that includes one of them.";
+
+function acceptsPage(accept) {
+  return accept.split(",").some(entry => {
+    const [type, ...params] = entry.split(";");
+    if (!PAGE_RANGES.includes(type.trim().toLowerCase())) return false;
+    const quality = params.map(param => param.split("=")).find(([key]) => key.trim().toLowerCase() === "q");
+    return !quality || Number(quality[1]) > 0;
+  });
+}
+
+function notAcceptable(request, url, page, accept) {
+  const links = {
+    html: `${url.origin}${url.pathname}`,
+    markdown: `${url.origin}${url.pathname.replace(/\/+$/, "") || "/index"}.md`,
+  };
+  const json = prefersType(accept, "application/json");
+  const headers = new Headers(page.headers);
+  for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) {
+    headers.delete(name);
+  }
+  headers.set("Content-Type", json ? "application/json; charset=utf-8" : "text/plain; charset=utf-8");
+  headers.append("Vary", "Accept");
+  page.body?.cancel().catch(() => {});
+  const body = json
+    ? JSON.stringify({ error: { status: 406, code: "not_acceptable", message: NOT_ACCEPTABLE }, links })
+    : `${NOT_ACCEPTABLE}\n\ntext/html: ${links.html}\ntext/markdown: ${links.markdown}\n`;
+  return new Response(request.method === "HEAD" ? null : body, { status: 406, headers });
+}
+
 function upgradeHelperPairPath(url) {
   if (!/^\/bare\/upgrade\/?$/.test(url.pathname)) return null;
 
@@ -156,6 +189,15 @@ export default {
           },
         });
       }
+    }
+    if (
+      htmlResponse.ok &&
+      (htmlResponse.headers.get("Content-Type") || "").includes("text/html") &&
+      !offersMarkdown &&
+      accept.trim() &&
+      !acceptsPage(accept)
+    ) {
+      return notAcceptable(request, url, htmlResponse, accept);
     }
     const response = new Response(htmlResponse.body, htmlResponse);
     response.headers.append("Vary", "Accept");

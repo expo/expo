@@ -168,6 +168,8 @@ Every published page is served in two formats: HTML for browsers, and markdown f
 curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-environment/
 ```
 
+When the `Accept` header names no type the site serves, such as `application/json`, the worker answers a page request with `406 Not Acceptable`. The response body lists the page's HTML and markdown URLs, as JSON when the request asked for JSON. A request without an `Accept` header gets the HTML.
+
 ### 3. Sibling `.md` URLs via `_redirects`
 
 Some agents prefer to append `.md` to a URL rather than negotiate via headers. Three rules in `public/_redirects` handle that:
