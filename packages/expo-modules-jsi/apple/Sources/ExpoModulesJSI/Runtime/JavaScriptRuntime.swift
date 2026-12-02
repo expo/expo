@@ -574,31 +574,33 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     -> JavaScriptFunction
   {
     return createHostFunction(name) { this, arguments, slot, runtime in
-      let promise = try JavaScriptPromise(runtime)
+      let settler = PromiseSettler(in: runtime)
+      let promiseValue = try settler.createPromise(in: runtime)
 
       do {
         // Decode phase: runs synchronously within the host function call, so the arguments
         // buffer passes straight through from the JS caller instead of being copied into the task.
         let body = try function(this, arguments, runtime)
 
+        settler.register(in: runtime)
         // Switch to asynchronous context.
         runtime.scheduler.schedule { runtime in
           // Invoke the asynchronous body and resolve/reject the promise.
           do {
             let result = try await body(runtime)
-            promise.resolve(result)
+            settler.resolve(result)
           } catch {
-            promise.reject(error)
+            settler.reject(error)
           }
         }
       } catch {
         // Match JavaScript's async-function semantics: an error thrown before the first
         // suspension still rejects the returned promise instead of throwing synchronously.
-        promise.reject(error)
+        settler.rejectSynchronously(error, in: runtime)
       }
 
       // Always return a promise in async functions
-      slot.emplace(promise.asValue())
+      slot.emplace(promiseValue)
     }
   }
 
