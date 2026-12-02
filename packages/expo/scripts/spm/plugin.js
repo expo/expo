@@ -1749,7 +1749,11 @@ module.exports = function expoSpmPlugin(context) {
   // us that root directly.
   const appRoot = context.projectRoot;
   configureSpmUpdateCommand({ appRoot, reactNativeRoot: appReactNativeRoot(context, appRoot) });
-  const { modules, extraDependencies, buildFromSource = [] } = resolveExpoModules(appRoot);
+  const {
+    modules,
+    extraDependencies,
+    buildFromSource = [],
+  } = resolveExpoModules(appRoot, context.appRoot);
   // Read once so gating and registry agree.
   const appTarget = resolveAppTarget(context.appRoot);
   const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);

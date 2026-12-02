@@ -125,7 +125,7 @@ describe('resolveExpoModules', () => {
   const resolve = (payload) => {
     execFileSync.mockClear();
     execFileSync.mockReturnValue(JSON.stringify(payload));
-    return resolveExpoModules('/app');
+    return resolveExpoModules('/app', '/app/ios');
   };
 
   it('returns the resolved modules and the extra pods declared beside them', () => {
@@ -143,6 +143,15 @@ describe('resolveExpoModules', () => {
     resolve({ modules: [] });
     const [, argv] = execFileSync.mock.calls[0];
     expect(argv).toContain('--strict-podfile-properties');
+  });
+
+  it('reads Podfile.properties.json from the native project, not the app package root', () => {
+    execFileSync.mockClear();
+    execFileSync.mockReturnValue(JSON.stringify({ modules: [] }));
+    resolveExpoModules('/app', '/app/ios');
+    const [, argv, options] = execFileSync.mock.calls[0];
+    expect(valueOf(argv, '--project-root')).toBe('/app/ios');
+    expect(options).toMatchObject({ cwd: '/app' });
   });
 
   // Every caller reads `extraDependencies.length`, so it is an array in every shape

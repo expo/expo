@@ -404,6 +404,12 @@ describe('the module registry', () => {
     ]);
   });
 
+  it('resolves modules from the app package and Podfile properties from its ios dir', () => {
+    run();
+
+    expect(resolveExpoModules).toHaveBeenCalledWith(path.dirname(appIosDir), appIosDir);
+  });
+
   it('fails the sync when generation throws, instead of warning past it', () => {
     generateModulesProvider.mockImplementation(() => {
       throw new Error('expo-modules-autolinking exited with code 1');

@@ -33,14 +33,20 @@ function runAutolinking(appRoot, args) {
  * `resolve --platform apple --json`: {modules, extraDependencies, buildFromSource}, all
  * always arrays (older CLIs return the bare array). `buildFromSource` is the app's
  * autolinking option, read from the same output CocoaPods reads it from.
+ *
+ * `resolve` reads Podfile.properties.json from its project root, so `nativeRoot` (the
+ * ios dir CocoaPods runs it from) is passed as `--project-root`. Modules still resolve
+ * from the app's package.json, found by walking up from there.
  */
-function resolveExpoModules(appRoot) {
+function resolveExpoModules(appRoot, nativeRoot) {
   const parsed = runAutolinking(appRoot, [
     'resolve',
     '--platform',
     'apple',
     '--json',
     '--strict-podfile-properties',
+    '--project-root',
+    nativeRoot,
   ]);
   if (Array.isArray(parsed)) {
     return { modules: parsed, extraDependencies: [], buildFromSource: [] };
