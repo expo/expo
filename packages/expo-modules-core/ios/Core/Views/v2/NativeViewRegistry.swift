@@ -32,10 +32,10 @@ internal final class NativeViewRegistry: Sendable {
     }
   }
 
-  /// The mounted view of the given type that has the tag, or `nil` when there is none.
-  func mountedView<View>(tag: Int, ofType type: View.Type) -> View? {
+  /// The mounted view that has the tag, or `nil` when there is none.
+  func mountedView(tag: Int) -> ExpoNativeView? {
     return views.withLock { views in
-      views[tag] as? View
+      views[tag]
     }
   }
 }

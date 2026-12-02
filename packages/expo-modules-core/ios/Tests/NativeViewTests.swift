@@ -537,6 +537,11 @@ private final class FunctionsCardsModule: Module {
   }
 }
 
+/// A value that can't be copied, as a body of `NativeViewReference` can return.
+private struct NoncopyableTag: ~Copyable, Sendable {
+  let tag: Int
+}
+
 /// Calls the `@JS` functions of a view through the object that core passes to the component factory, with an
 /// object that has `__nativeTag` in place of the host instance of a mounted view. A view mounts and unmounts when its
 /// tag changes on the main thread, as Fabric sets it.
@@ -655,7 +660,7 @@ struct ViewFunctionTests {
     let message = try await evalString(
       "expo.modules.FunctionsCards.FunctionsCardView, members.flip.call({ __nativeTag: 9 }, true).catch((error) => error.message)"
     )
-    #expect(message.contains("Cannot find the native view 'FunctionsCardView' (tag 9) because it isn't mounted"))
+    #expect(message.contains("Expected the native view 'FunctionsCardView', but got the ref of a 'NativeCardView' view (tag 9)"))
   }
 
   @Test
@@ -695,6 +700,32 @@ struct ViewFunctionTests {
       }
     }
     #expect(isSameView)
+  }
+
+  @Test
+  func `returns a noncopyable value from the body on the JavaScript thread`() throws {
+    let runtime = try runtime
+    let found = try runtime.execute {
+      let view = try NativeViewReference<FunctionsCardView>.decode(runtime.eval("({ __nativeTag: 7 })"), in: runtime)
+      let object = try view.withMountedView { _ in
+        let object = runtime.createObject()
+        object.setProperty("found", value: true)
+        return object
+      }
+      return object.getProperty("found").getBool()
+    }
+    #expect(found)
+  }
+
+  @Test
+  func `returns a noncopyable value from the body on the main actor`() async throws {
+    let runtime = try runtime
+    let view = try await runtime.execute {
+      try NativeViewReference<FunctionsCardView>.decode(runtime.eval("({ __nativeTag: 7 })"), in: runtime)
+    }
+    let result = try await view.call { view in NoncopyableTag(tag: view.tag) }
+    let tag = result.tag
+    #expect(tag == 7)
   }
 
   @Test

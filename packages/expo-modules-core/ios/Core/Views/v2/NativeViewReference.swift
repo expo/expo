@@ -13,23 +13,32 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
 
   private weak let appContext: AppContext?
 
-  /// Finds the view on the main actor and calls `body` with it. It throws when the view isn't mounted anymore.
+  /// Finds the view on the main actor and calls `body` with it. It throws when the view isn't mounted anymore, or when
+  /// the view with the tag isn't a `View`.
   @MainActor
-  public func call<Result>(_ body: @MainActor (View) async throws -> sending Result) async throws -> sending Result {
+  public func call<Result: ~Copyable>(
+    _ body: @MainActor (View) async throws -> sending Result
+  ) async throws -> sending Result {
     let view = try withMountedView { $0 }
     return try await body(view)
   }
 
   /// Finds the view and calls `body` with it on the current thread, for example with the `nonisolated` members of the
-  /// view on the JavaScript thread. It throws when the view isn't mounted. The `NativeViewRegistry` is locked only for
-  /// the lookup, so `body` can find a view again, and the main thread can mount and unmount views while `body` runs.
-  /// The view can unmount meanwhile, and `body` keeps it alive until it returns.
-  public func withMountedView<Result>(_ body: (View) throws -> Result) throws -> Result {
+  /// view on the JavaScript thread. It throws when the view isn't mounted, or when the view with the tag isn't a
+  /// `View`. The `NativeViewRegistry` is locked only for the lookup, so `body` can find a view again, and the main
+  /// thread can mount and unmount views while `body` runs. The view can unmount meanwhile, and `body` keeps it alive
+  /// until it returns.
+  public func withMountedView<Result: ~Copyable>(_ body: (View) throws -> Result) throws -> Result {
     guard let appContext else {
       throw Exceptions.AppContextLost()
     }
-    guard let view = appContext.nativeViewRegistry.mountedView(tag: tag, ofType: View.self) else {
+    guard let mountedView = appContext.nativeViewRegistry.mountedView(tag: tag) else {
       throw NativeViewNotFoundException((view: View._jsName, tag: tag))
+    }
+    guard let view = mountedView as? View else {
+      let mountedType = type(of: mountedView)
+      let mountedName = (mountedType as? any AnyNativeView.Type)?._jsName ?? String(describing: mountedType)
+      throw NativeViewTypeMismatchException((expected: View._jsName, actual: mountedName, tag: tag))
     }
     return try body(view)
   }
@@ -67,9 +76,20 @@ internal final class NativeViewNotFoundException: GenericException<(view: String
   override var reason: String {
     """
     Cannot find the native view '\(param.view)' (tag \(param.tag)) because it isn't mounted on the main thread. The \
-    main thread mounts a new view after React runs the effects of the render that adds it, so a call from \
-    'useLayoutEffect' or 'useEffect' of that render fails. A call after the view unmounts fails too. Call this \
-    function after the view mounts, for example from an event handler
+    main thread mounts a new view after React runs the effects of the render that adds it, so using the view from \
+    'useLayoutEffect' or 'useEffect' of that render fails, and so does using it after it unmounts. Use the view after \
+    it mounts, for example from an event handler
+    """
+  }
+}
+
+internal final class NativeViewTypeMismatchException:
+  GenericException<(expected: String, actual: String, tag: Int)>, @unchecked Sendable
+{
+  override var reason: String {
+    """
+    Expected the native view '\(param.expected)', but got the ref of a '\(param.actual)' view (tag \(param.tag)). Use \
+    the ref of a '\(param.expected)' view
     """
   }
 }
