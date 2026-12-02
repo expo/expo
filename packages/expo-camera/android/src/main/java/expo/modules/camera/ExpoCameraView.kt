@@ -721,8 +721,6 @@ class ExpoCameraView(
   }
 
   fun setShouldScanBarcodes(shouldScanBarcodes: Boolean) {
-    // React Native can send this prop again with an update of another prop, for example from
-    // Reanimated animated props.
     if (this.shouldScanBarcodes == shouldScanBarcodes) {
       return
     }
