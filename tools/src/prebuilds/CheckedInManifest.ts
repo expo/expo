@@ -1095,27 +1095,56 @@ export async function resolveCheckedInManifestAsync(
       );
     }
   }
-  /** Whether et prebuild links a sibling product's binary in place of a dependency on target
-   * `name`. Throws when a sibling product builds that target but is not exactly
-   * `.library(name: name, targets: [name])`. */
-  const linksAsSiblingProduct = (dependent: string, name: string): boolean => {
-    const siblingName = siblingProductNames.has(name)
-      ? name
-      : libraryProducts.find(
-          (candidate) =>
-            siblingProductNames.has(candidate.name) && candidate.targets?.includes(name)
-        )?.name;
-    if (siblingName === undefined || !declaredByName.has(name)) return false;
+  // A sibling product builds into its binary the targets its library lists and the targets those
+  // reach, up to a target that another library lists and so builds into that library's binary.
+  const listedByLibraries = new Set(
+    libraryProducts.flatMap((candidate) => candidate.targets ?? [])
+  );
+  const siblingByTarget = new Map<string, string>();
+  for (const sibling of libraryProducts) {
+    if (!siblingProductNames.has(sibling.name)) continue;
+    const ownTargets = new Map(
+      [...regularByName].filter(
+        ([name]) => !listedByLibraries.has(name) || sibling.targets?.includes(name)
+      )
+    );
+    for (const target of reachableRegularTargets(sibling.targets ?? [], ownTargets)) {
+      if (!siblingByTarget.has(target.name)) siblingByTarget.set(target.name, sibling.name);
+    }
+  }
+  /** The sibling product whose binary et prebuild links in place of a dependency on target `name`,
+   * or undefined when no sibling product builds that target. Throws when the dependency cannot
+   * stand for the sibling's binary. */
+  const siblingLinkedBy = (dependent: string, name: string): string | undefined => {
+    if (!declaredByName.has(name)) return undefined;
+    const siblingName = siblingByTarget.get(name) ?? (siblingProductNames.has(name) ? name : null);
+    if (siblingName == null) return undefined;
     const sibling = libraryProducts.find((candidate) => candidate.name === siblingName);
-    if (siblingName === name && isDeepStrictEqual(sibling?.targets, [name])) return true;
+    const listsProductTarget = sibling?.targets?.includes(siblingName) ?? false;
+    if (listsProductTarget && name === siblingName) return siblingName;
     const declared = sibling
       ? `.library(name: "${siblingName}", targets: [${(sibling.targets ?? []).map((target) => JSON.stringify(target)).join(', ')}])`
       : `no library product named "${siblingName}"`;
+    const dependOnSibling =
+      name === siblingName ? '' : `, and depend on "${siblingName}" instead of "${name}"`;
+    if (!listsProductTarget) {
+      throw manifestError(
+        product.name,
+        dependent,
+        `it depends on target "${name}" of "${siblingName}", another product in spm.config.json, but Package.swift declares ${declared}. et prebuild builds "${siblingName}" as its own binary and links that binary in place of a dependency on target "${siblingName}", so the library "${siblingName}" must list a target with its own name.`,
+        sibling
+          ? `Add ${name === siblingName ? `"${siblingName}"` : `a target named "${siblingName}"`} to the targets of .library(name: "${siblingName}") in Package.swift${dependOnSibling}.`
+          : `Declare .library(name: "${siblingName}", targets: ["${siblingName}"]) in Package.swift${dependOnSibling}.`
+      );
+    }
+    const reachedOnly = sibling?.targets?.includes(name)
+      ? ''
+      : `, whose targets depend on "${name}"`;
     throw manifestError(
       product.name,
       dependent,
-      `it depends on target "${name}" of "${siblingName}", another product in spm.config.json, but Package.swift declares ${declared}. et prebuild builds "${siblingName}" as its own binary and links it in place of the dependency, which keeps every target in one binary only when Package.swift declares .library(name: "${siblingName}", targets: ["${siblingName}"]) and the dependency names that target.`,
-      `Declare .library(name: "${siblingName}", targets: ["${siblingName}"]) in Package.swift${siblingName === name ? '' : `, and depend on "${siblingName}" instead of "${name}"`}.`
+      `it depends on target "${name}" of "${siblingName}", another product in spm.config.json, but Package.swift declares ${declared}${reachedOnly}. et prebuild builds "${name}" into the binary of "${siblingName}" and links that binary only in place of a dependency on target "${siblingName}", so this dependency would build "${name}" into a second binary.`,
+      `Update the dependencies of target "${dependent}" in Package.swift${dependOnSibling}.`
     );
   };
   const reachable = new Set<string>();
@@ -1139,7 +1168,7 @@ export async function resolveCheckedInManifestAsync(
       if (dependency.product) continue;
       const dependencyTargetName = dependencyName(dependency);
       // A sibling product links as its own prebuilt binary, so its sources must not be built again.
-      if (dependencyTargetName && linksAsSiblingProduct(target.name, dependencyTargetName)) {
+      if (dependencyTargetName && siblingLinkedBy(target.name, dependencyTargetName)) {
         if (
           !environmentForTarget(product, target.name)?.dependencies?.includes(dependencyTargetName)
         ) {
@@ -1171,6 +1200,15 @@ export async function resolveCheckedInManifestAsync(
           `it names unknown dependency "${dependencyTargetName ?? JSON.stringify(dependency)}", which the generated package cannot resolve.`,
           'Declare a regular target or list the dependency in externalDependencies or spmPackages in spm.config.json.'
         );
+      }
+    }
+  }
+  // spm.config.json can link a sibling product that no manifest edge reaches, even one that shares
+  // its name with a regular target, because this product does not build that target.
+  for (const name of reachable) {
+    for (const dependency of environmentForTarget(product, name)?.dependencies ?? []) {
+      if (siblingProductNames.has(dependency) && !reachable.has(dependency)) {
+        siblingProductDependencies.add(dependency);
       }
     }
   }
@@ -1380,7 +1418,9 @@ export async function resolveCheckedInManifestAsync(
       .map(dependencyName)
       .filter((name): name is string => name != null && reachable.has(name));
     const configDependencies = (config?.dependencies ?? []).filter(
-      (dependency) => !regularByName.has(dependency) && !configSourceTargetNames.has(dependency)
+      (dependency) =>
+        siblingProductDependencies.has(dependency) ||
+        (!regularByName.has(dependency) && !configSourceTargetNames.has(dependency))
     );
     const unresolvable = configDependencies.find(
       (dependency) => !resolvableConfigDependencies.has(dependency)

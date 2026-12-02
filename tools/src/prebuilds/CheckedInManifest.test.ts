@@ -1604,13 +1604,6 @@ it('rejects a dependency on the target of a sibling product that spm.config.json
 
 for (const [label, dependency, siblingProduct, declared, nextStep] of [
   [
-    'lists a second target',
-    'Sibling',
-    '.library(name: "Sibling", targets: ["Sibling", "Helper"])',
-    /declares \.library\(name: "Sibling", targets: \["Sibling", "Helper"\]\)\./,
-    /Declare \.library\(name: "Sibling", targets: \["Sibling"\]\) in Package\.swift\.$/,
-  ],
-  [
     'lists the dependency as its second target',
     'Helper',
     '.library(name: "Sibling", targets: ["Sibling", "Helper"])',
@@ -1697,6 +1690,184 @@ it('rejects a library product that lists a target another library product lists'
       return true;
     });
   }
+});
+
+/** expo-location's shape: each library lists a Swift target named after the product and an ObjC
+ * companion, and Fixture's Swift target depends on `dependency` of sibling product "Sibling". */
+function fixtureWithMultiTargetSibling(dependency = 'Sibling') {
+  const input = fixture(
+    `.target(name: "Sibling", dependencies: ["SiblingObjC", "SiblingHelper"], path: "sibling"),
+     .target(name: "SiblingObjC", path: "sibling-objc"),
+     .target(name: "SiblingHelper", path: "sibling-helper"),
+     .target(name: "Main", dependencies: ["${dependency}"], path: "ios"),
+     .target(name: "MainObjC", dependencies: ["Main"], path: "objc")`,
+    {
+      'sibling/Sibling.swift': 'public let sibling = 1',
+      'sibling-objc/SiblingObjC.m': 'int siblingObjC(void) { return 1; }',
+      'sibling-helper/SiblingHelper.swift': 'public let helper = 1',
+      'ios/Main.swift': 'public let value = 1',
+      'objc/MainObjC.m': 'int mainObjC(void) { return 1; }',
+    },
+    {
+      members: '"Main", "MainObjC"',
+      otherProducts: '.library(name: "Sibling", targets: ["Sibling", "SiblingObjC"])',
+    }
+  );
+  input.product.targets = [
+    { type: 'swift', name: 'Main', dependencies: [dependency] },
+    { type: 'objc', name: 'MainObjC', dependencies: ['Main'] },
+  ];
+  const sibling: SPMProduct = {
+    name: 'Sibling',
+    podName: 'Sibling',
+    platforms: ['macOS(.v11)'],
+    targets: [
+      { type: 'swift', name: 'Sibling', dependencies: ['SiblingObjC'] },
+      { type: 'objc', name: 'SiblingObjC' },
+    ],
+  };
+  input.pkg.getSwiftPMConfiguration = () => ({ products: [sibling, input.product] });
+  return { ...input, sibling };
+}
+
+it('resolves each product of a package whose sibling library lists several targets', async () => {
+  const input = fixtureWithMultiTargetSibling();
+  const targets = await resolve(input.root, input.product, new Set(['Sibling']));
+  assert.deepEqual(
+    targets.map((target) => target.name),
+    ['Main', 'MainObjC']
+  );
+  assert.ok(targets[0].dependencies.includes('Sibling'));
+  assert.deepEqual(
+    (await resolve(input.root, input.sibling, new Set(['Fixture']))).map((target) => target.name),
+    ['Sibling', 'SiblingObjC', 'SiblingHelper']
+  );
+});
+
+for (const [label, dependency] of [
+  ['lists', 'SiblingObjC'],
+  ['reaches', 'SiblingHelper'],
+] as const) {
+  it(`rejects a dependency on a target that a sibling product ${label} but is not named after it`, async () => {
+    const input = fixtureWithMultiTargetSibling(dependency);
+    await assert.rejects(
+      resolve(input.root, input.product, new Set(['Sibling'])),
+      (error: Error) => {
+        assertManifestDiagnostic(
+          error,
+          new RegExp(
+            `: it depends on target "${dependency}" of "Sibling", another product in spm\\.config\\.json, .*\\. Update the dependencies of target "Main" in Package\\.swift, and depend on "Sibling" instead of "${dependency}"\\.$`
+          ),
+          'Main'
+        );
+        return true;
+      }
+    );
+  });
+}
+
+for (const [label, siblingProduct, dependency, nextStep] of [
+  [
+    'lists no target named after the product',
+    '.library(name: "Sibling", targets: ["SiblingCore", "SiblingObjC"])',
+    'SiblingCore',
+    /\. Add a target named "Sibling" to the targets of \.library\(name: "Sibling"\) in Package\.swift, and depend on "Sibling" instead of "SiblingCore"\.$/,
+  ],
+  [
+    'only reaches the target named after the product',
+    '.library(name: "Sibling", targets: ["SiblingCore", "SiblingObjC"])',
+    'Sibling',
+    /\. Add "Sibling" to the targets of \.library\(name: "Sibling"\) in Package\.swift\.$/,
+  ],
+] as const) {
+  it(`rejects a dependency on a sibling library that ${label}`, async () => {
+    const input = fixture(
+      `.target(name: "SiblingCore", dependencies: ["Sibling"], path: "core"),
+       .target(name: "SiblingObjC", path: "sibling-objc"),
+       .target(name: "Sibling", path: "sibling"),
+       .target(name: "Main", dependencies: ["${dependency}"], path: "ios")`,
+      {
+        'core/SiblingCore.swift': 'public let core = 1',
+        'sibling-objc/SiblingObjC.m': 'int siblingObjC(void) { return 1; }',
+        'sibling/Sibling.swift': 'public let sibling = 1',
+        'ios/Main.swift': 'public let value = 1',
+      },
+      { otherProducts: siblingProduct }
+    );
+    (input.product.targets[0] as SourceTarget).dependencies = [dependency];
+    await assert.rejects(
+      resolve(input.root, input.product, new Set(['Sibling'])),
+      (error: Error) => {
+        assertManifestDiagnostic(
+          error,
+          new RegExp(
+            `: it depends on target "${dependency}" of "Sibling", another product in spm\\.config\\.json, but Package\\.swift declares \\.library\\(name: "Sibling", targets: \\["SiblingCore", "SiblingObjC"\\]\\)\\.`
+          ),
+          'Main'
+        );
+        assert.match(error.message, nextStep);
+        return true;
+      }
+    );
+  });
+}
+
+/** expo-modules-core's shape: Worklets and Adapter use the Fixture product only through
+ * spm.config.json, and Package.swift declares no edge from their targets to it. */
+function fixtureWithConfigOnlySiblings() {
+  const input = fixture(
+    `.target(name: "FixtureObjC", path: "objc"),
+     .target(name: "Fixture", dependencies: ["FixtureObjC"], path: "ios"),
+     .target(name: "WorkletsObjC", path: "worklets-objc"),
+     .target(name: "Worklets", dependencies: ["WorkletsObjC"], path: "worklets"),
+     .target(name: "Adapter", path: "adapter")`,
+    {
+      'objc/FixtureObjC.m': 'int fixtureObjC(void) { return 1; }',
+      'ios/Fixture.swift': 'public let value = 1',
+      'worklets-objc/WorkletsObjC.m': 'int workletsObjC(void) { return 1; }',
+      'worklets/Worklets.swift': 'public let worklets = 1',
+      'adapter/Adapter.m': 'int adapter(void) { return 1; }',
+    },
+    {
+      members: '"FixtureObjC", "Fixture"',
+      otherProducts: `.library(name: "Worklets", targets: ["WorkletsObjC", "Worklets"]),
+        .library(name: "Adapter", targets: ["Adapter"])`,
+    }
+  );
+  input.product.targets = [
+    { type: 'objc', name: 'FixtureObjC' },
+    { type: 'swift', name: 'Fixture', dependencies: ['FixtureObjC'] },
+  ];
+  const product = (name: string, targets: SPMProduct['targets']): SPMProduct => ({
+    name,
+    podName: name,
+    platforms: ['macOS(.v11)'],
+    targets,
+  });
+  const worklets = product('Worklets', [
+    { type: 'objc', name: 'WorkletsObjC', dependencies: ['Fixture'] },
+    { type: 'swift', name: 'Worklets', dependencies: ['Fixture', 'WorkletsObjC'] },
+  ]);
+  const adapter = product('Adapter', [
+    { type: 'objc', name: 'Adapter', dependencies: ['Fixture', 'Worklets'] },
+  ]);
+  input.pkg.getSwiftPMConfiguration = () => ({ products: [input.product, worklets, adapter] });
+  return { ...input, worklets, adapter };
+}
+
+it('links a sibling product that only spm.config.json lists, though a regular target shares its name', async () => {
+  const input = fixtureWithConfigOnlySiblings();
+  const dependenciesOf = async (product: SPMProduct) =>
+    Object.fromEntries(
+      (await resolve(input.root, product, getSiblingProductNames(input.pkg, product))).map(
+        (target) => [target.name, target.dependencies]
+      )
+    );
+  assert.deepEqual(await dependenciesOf(input.worklets), {
+    WorkletsObjC: ['Fixture'],
+    Worklets: ['WorkletsObjC', 'Fixture'],
+  });
+  assert.deepEqual(await dependenciesOf(input.adapter), { Adapter: ['Fixture', 'Worklets'] });
 });
 
 it('links the target of a sibling product as the sibling binary', async () => {
