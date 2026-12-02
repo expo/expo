@@ -37,6 +37,7 @@ import expo.modules.observe.shared.logevents.FeedbackScale
 import expo.modules.observe.shared.logevents.MAX_EVENT_NAME_LENGTH
 import expo.modules.observe.shared.logevents.RESERVED_EVENT_NAME_PREFIX
 import expo.modules.observe.shared.logevents.Severity
+import expo.modules.observe.shared.logevents.longTaskLogRecord
 import expo.modules.observe.shared.logevents.sanitizeLogEventAttributes
 import expo.modules.observe.shared.logevents.validateDisplayName
 import expo.modules.observe.shared.logevents.validateEventBody
@@ -471,6 +472,16 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         }
       }
 
+      Function("reportLongTask") { durationMs: Double ->
+        if (!ObserveConsent.isGranted) {
+          return@Function
+        }
+        val record = longTaskLogRecord(mainSession.sessionId, durationMs)
+        scope.launch {
+          mainSession.addLogs(listOf(record))
+        }
+      }
+
       Function("reportFeedback") { report: JsFeedbackReport ->
         if (!ObserveConsent.isGranted) {
           return@Function
@@ -639,8 +650,7 @@ internal data class JsErrorReport(
   @Field val message: String = "",
   @Field val stacktrace: String? = null,
   @Field val componentStack: String? = null,
-  @Field val isFatal: Boolean = false,
-  @Field val durationMs: Double? = null
+  @Field val isFatal: Boolean = false
 ) : Record {
   fun toErrorReport() = ErrorReport(
     source = ErrorSource.valueOf(source.name),
@@ -648,8 +658,7 @@ internal data class JsErrorReport(
     message = message,
     stacktrace = stacktrace,
     componentStack = componentStack,
-    isFatal = isFatal,
-    durationMs = durationMs
+    isFatal = isFatal
   )
 }
 
@@ -658,8 +667,7 @@ internal enum class JsErrorSource(val rawValue: String) : Enumerable {
   GLOBAL("global"),
   ERROR_BOUNDARY("errorBoundary"),
   REPORTED_BY_USER("reportedByUser"),
-  INTEGRATION("integration"),
-  LONG_TASK("longTask")
+  INTEGRATION("integration")
 }
 
 @OptimizedRecord

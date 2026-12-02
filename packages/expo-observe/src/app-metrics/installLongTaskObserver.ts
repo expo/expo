@@ -16,7 +16,7 @@ export function setLongTaskThreshold(value: number | null | undefined): void {
 }
 
 /**
- * Reports each `longtask` performance entry longer than the threshold as a `js.exception` warning.
+ * Reports each `longtask` performance entry longer than the threshold as a `js.long_task` warning.
  * React Native sends an entry only after the task ends and without a stack, so a permanent freeze
  * is never reported.
  *
@@ -43,14 +43,7 @@ export function installLongTaskObserver(): void {
       if (entry.duration <= thresholdMs) {
         continue;
       }
-      AppMetrics.reportError({
-        source: 'longTask',
-        type: 'LongTask',
-        // A fixed message, so that the dashboard groups all long tasks together.
-        message: 'A long task blocked the JavaScript thread',
-        isFatal: false,
-        durationMs: entry.duration,
-      });
+      AppMetrics.reportLongTask(entry.duration);
     }
   }).observe({ type: 'longtask' });
 }

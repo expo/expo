@@ -180,6 +180,14 @@ public final class AppMetricsModule: Module, UpdatesStateChangeListener {
       }
     }
 
+    Function("reportLongTask") { (durationMs: Double) in
+      guard isConsentGranted() else { return }
+      let record = longTaskLogRecord(durationMs: durationMs)
+      AppMetricsActor.isolated {
+        AppMetrics.mainSession.receiveLog(record)
+      }
+    }
+
     Function("reportFeedback") { (report: JsFeedbackReport) in
       guard isConsentGranted() else { return }
       let record = report.toFeedbackReport().toLogRecord()
@@ -298,7 +306,6 @@ internal struct JsErrorReport {
   var stacktrace: String?
   var componentStack: String?
   var isFatal: Bool = false
-  var durationMs: Double?
 
   func toErrorReport() -> ErrorReport {
     return ErrorReport(
@@ -307,8 +314,7 @@ internal struct JsErrorReport {
       message: message,
       stacktrace: stacktrace,
       componentStack: componentStack,
-      isFatal: isFatal,
-      durationMs: durationMs
+      isFatal: isFatal
     )
   }
 }

@@ -44,6 +44,7 @@ export type ObserveMetricName =
  */
 export type ObserveEventName =
   | 'js.exception'
+  | 'js.long_task'
   | 'native.exception'
   | 'native.low_memory_kill'
   | 'expo.feedback'
@@ -186,7 +187,7 @@ export type ObserveConfig = {
   errorHandlingEnabled?: boolean;
   /**
    * Long tasks on the JavaScript thread that last longer than this many milliseconds are reported
-   * as `js.exception` warnings. The value is compared with the duration of the whole task, as
+   * as `js.long_task` warnings. The value is compared with the duration of the whole task, as
    * React Native reports it. React Native reports only tasks that block the JavaScript thread for
    * at least 50 ms without a break, so a smaller value has no effect.
    *

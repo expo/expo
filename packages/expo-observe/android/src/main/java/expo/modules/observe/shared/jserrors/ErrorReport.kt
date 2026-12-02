@@ -17,8 +17,7 @@ internal data class ErrorReport(
   val message: String = "",
   val stacktrace: String? = null,
   val componentStack: String? = null,
-  val isFatal: Boolean = false,
-  val durationMs: Double? = null
+  val isFatal: Boolean = false
 ) {
   /** Builds the `js.exception` log event for the live path. */
   fun toLogRecord(sessionId: String): LogRecord =
@@ -29,17 +28,8 @@ internal data class ErrorReport(
       message = message,
       stacktrace = stacktrace,
       componentStack = componentStack,
-      isFatal = isFatal,
-      severity = severity,
-      durationMs = durationMs
+      isFatal = isFatal
     )
-
-  private val severity: Severity
-    get() = when {
-      isFatal -> Severity.FATAL
-      source == ErrorSource.LONG_TASK -> Severity.WARN
-      else -> Severity.ERROR
-    }
 
   /**
    * Snapshots this report for durable on-disk storage, capturing the session it belongs to and the
@@ -64,8 +54,7 @@ internal enum class ErrorSource(val rawValue: String) {
   GLOBAL("global"),
   ERROR_BOUNDARY("errorBoundary"),
   REPORTED_BY_USER("reportedByUser"),
-  INTEGRATION("integration"),
-  LONG_TASK("longTask")
+  INTEGRATION("integration")
 }
 
 /**
@@ -81,15 +70,14 @@ internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
     stacktrace = stacktrace,
     componentStack = null,
     isFatal = true,
-    severity = Severity.FATAL,
     timestamp = timestamp
   )
 
 /**
  * Builds a `js.exception` log event following OpenTelemetry's exception-in-logs convention. The error
  * rides as `exception.*` attributes, while `expo.error.*` carries the bits OTel has no field for (the
- * capture source and whether the error was fatal). Shared by the live and ingested-fatal paths so
- * both events keep the same shape.
+ * capture source and whether the error was fatal). Fatal errors log at `fatal` severity, the rest at
+ * `error`. Shared by the live and ingested-fatal paths so both events keep the same shape.
  *
  * Absent `type`/`stacktrace` are kept as explicit `null` rather than omitted, so every `js.exception`
  * event carries the same attribute keys. The React component stack only exists for error-boundary
@@ -104,8 +92,6 @@ private fun makeExceptionLogRecord(
   stacktrace: String?,
   componentStack: String?,
   isFatal: Boolean,
-  severity: Severity,
-  durationMs: Double? = null,
   timestamp: String = TimeUtils.getCurrentTimestampInISOFormat()
 ): LogRecord {
   val attributes = buildMap {
@@ -117,15 +103,18 @@ private fun makeExceptionLogRecord(
     if (componentStack != null) {
       put("expo.error.component_stack", componentStack)
     }
-    if (durationMs != null) {
-      put("expo.long_task.duration_ms", durationMs)
-    }
   }
   return LogRecord(
     sessionId = sessionId,
     timestamp = timestamp,
     name = JS_EXCEPTION_LOG_NAME,
-    severity = severity.rawValue,
+    severity = (
+      if (isFatal) {
+        Severity.FATAL
+      } else {
+        Severity.ERROR
+      }
+      ).rawValue,
     attributes = JsonAny.encodeMapToJsonString(attributes)
   )
 }

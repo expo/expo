@@ -14,7 +14,7 @@ export const JS_THREAD_TRIGGERS: HangTrigger[] = [
   },
   {
     title: 'Block JS thread for 1 s',
-    description: 'js.exception warning with source longTask',
+    description: 'js.long_task warning',
     run: () => blockJSThread(1000),
   },
 ];

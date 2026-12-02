@@ -39,8 +39,7 @@ class JsRecordConversionTest {
         message = "boom",
         stacktrace = "at f (app.js:1:1)",
         componentStack = "at Boom (App.tsx:1:1)",
-        isFatal = true,
-        durationMs = 750.0
+        isFatal = true
       ).toErrorReport()
 
       assertEquals(
@@ -50,8 +49,7 @@ class JsRecordConversionTest {
           message = "boom",
           stacktrace = "at f (app.js:1:1)",
           componentStack = "at Boom (App.tsx:1:1)",
-          isFatal = true,
-          durationMs = 750.0
+          isFatal = true
         ),
         report
       )

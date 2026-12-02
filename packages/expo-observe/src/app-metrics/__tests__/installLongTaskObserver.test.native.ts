@@ -2,7 +2,7 @@
 export {};
 
 const mockAppMetrics = {
-  reportError: jest.fn(),
+  reportLongTask: jest.fn(),
 };
 
 type EntryListCallback = (list: { getEntries: () => { duration: number }[] }) => void;
@@ -50,23 +50,17 @@ describe('installLongTaskObserver', () => {
     expect(observedOptions).toEqual([{ type: 'longtask' }]);
   });
 
-  it('reports a long task over 500 ms as a long task error with its duration', () => {
+  it('reports a long task over 500 ms with its duration', () => {
     loadModule().installLongTaskObserver();
     emitLongTasks(812.4);
-    expect(mockAppMetrics.reportError).toHaveBeenCalledTimes(1);
-    expect(mockAppMetrics.reportError).toHaveBeenCalledWith({
-      source: 'longTask',
-      type: 'LongTask',
-      message: 'A long task blocked the JavaScript thread',
-      isFatal: false,
-      durationMs: 812.4,
-    });
+    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledTimes(1);
+    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(812.4);
   });
 
   it('does not report a long task of 500 ms or less', () => {
     loadModule().installLongTaskObserver();
     emitLongTasks(120, 500);
-    expect(mockAppMetrics.reportError).not.toHaveBeenCalled();
+    expect(mockAppMetrics.reportLongTask).not.toHaveBeenCalled();
   });
 
   it('installs only once', () => {
@@ -94,10 +88,8 @@ describe('setLongTaskThreshold', () => {
     module.installLongTaskObserver();
     module.setLongTaskThreshold(1000);
     emitLongTasks(812, 1200);
-    expect(mockAppMetrics.reportError).toHaveBeenCalledTimes(1);
-    expect(mockAppMetrics.reportError).toHaveBeenCalledWith(
-      expect.objectContaining({ durationMs: 1200 })
-    );
+    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledTimes(1);
+    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(1200);
   });
 
   it('goes back to 500 ms when the threshold is cleared', () => {
@@ -106,9 +98,7 @@ describe('setLongTaskThreshold', () => {
     module.setLongTaskThreshold(1000);
     module.setLongTaskThreshold(undefined);
     emitLongTasks(500, 501);
-    expect(mockAppMetrics.reportError).toHaveBeenCalledTimes(1);
-    expect(mockAppMetrics.reportError).toHaveBeenCalledWith(
-      expect.objectContaining({ durationMs: 501 })
-    );
+    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledTimes(1);
+    expect(mockAppMetrics.reportLongTask).toHaveBeenCalledWith(501);
   });
 });
