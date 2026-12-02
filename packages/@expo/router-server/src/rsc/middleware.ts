@@ -105,7 +105,7 @@ export async function renderRscWithImportsAsync(
 
           if (actionManifestFile == null) {
             throw new Error(
-              `Could not find file in server action manifest: ${file}. ${JSON.stringify(actionManifest)}`
+              `Could not call a server function in "${file}": the file has no server functions registered by the compiler.`
             );
           }
 

@@ -373,6 +373,15 @@ config.serializer.customSerializer = async (...args) => {
       const payload = await response.text();
       expect(payload).toContain('mapped action error');
       if (sourceMaps) expect(payload).toMatch(/\(\/actions\.ts:4:\d+\)/);
+      const missing = await server.fetchAsync('/_flight/web/ACTION_./missing.ts/action.txt', {
+        method: 'POST',
+        headers: { 'expo-platform': 'web' },
+        body: '[]',
+      });
+      expect(missing.status).toBe(500);
+      const missingText = await missing.text();
+      expect(missingText).toContain('Could not call a server function in "./missing.ts"');
+      expect(missingText).not.toContain('./actions.ts');
     }
   });
 });

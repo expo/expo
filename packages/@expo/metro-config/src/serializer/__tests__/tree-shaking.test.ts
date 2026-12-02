@@ -1198,7 +1198,6 @@ it(`removes unused exports`, async () => {
             "/app/math.js",
           ],
           "paths": {},
-          "reactClientReferences": [],
           "reactServerReferences": [],
           "requires": [],
         },
