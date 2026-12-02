@@ -5,7 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 import { getMetroServerRoot } from '@expo/config/paths';
-import type { SerialAsset } from '@expo/metro-config/build/serializer/serializerAssets';
+import type {
+  ModuleReferences,
+  SerialAsset,
+} from '@expo/metro-config/build/serializer/serializerAssets';
 import { resolveRouterModule, type RouterModule } from '@expo/router-server/build/rsc/router';
 import type { EntriesDev } from '@expo/router-server/build/rsc/server';
 import assert from 'assert';
@@ -34,6 +37,15 @@ type SSRLoadModuleArtifactsFunc = (
   specificOptions?: Partial<ExpoMetroOptions>
 ) => Promise<{ artifacts: SerialAsset[]; src: string }>;
 
+type SSRLoadModuleContentsFunc = (
+  filePath: string,
+  specificOptions?: Partial<ExpoMetroOptions>
+) => Promise<{
+  metadata?: ModuleReferences;
+  /** Runs the bundle in the server runtime. `hot` registers it for SSR HMR. */
+  evaluate<T extends Record<string, any>>(extras?: { hot?: boolean }): T;
+}>;
+
 type SSRLoadModuleFunc = <T extends Record<string, any>>(
   filePath: string | null,
   specificOptions?: Partial<ExpoMetroOptions>,
@@ -51,6 +63,7 @@ export function createServerComponentsMiddleware(
     instanceMetroOptions,
     ssrLoadModule,
     ssrLoadModuleArtifacts,
+    ssrLoadModuleContents,
     useClientRouter,
     createModuleId,
     routerOptions,
@@ -60,6 +73,7 @@ export function createServerComponentsMiddleware(
     instanceMetroOptions: Partial<ExpoMetroOptions>;
     ssrLoadModule: SSRLoadModuleFunc;
     ssrLoadModuleArtifacts: SSRLoadModuleArtifactsFunc;
+    ssrLoadModuleContents: SSRLoadModuleContentsFunc;
     useClientRouter: boolean;
     createModuleId: (
       filePath: string,
@@ -328,6 +342,20 @@ export function createServerComponentsMiddleware(
     return entries;
   }
 
+  type ServerReference = { file: string; href: string; registered?: boolean };
+  // Server references by chunk and by module id. Loading the chunk records whether its bundle
+  // registers server functions for the file, and requiring the module needs that record.
+  const serverReferenceChunks = new Map<string, ServerReference>();
+  const serverReferenceModules = new Map<string, ServerReference>();
+
+  function assertServerReference({ file, registered }: ServerReference): void {
+    if (!registered) {
+      throw new Error(
+        `Could not call a server function in "${file}": the file has no server functions registered by the compiler. Add a "use server" directive to the file or to the function.`
+      );
+    }
+  }
+
   function getResolveClientEntry(context: {
     platform: string;
     engine?: 'hermes' | null;
@@ -430,11 +458,19 @@ export function createServerComponentsMiddleware(
 
       // Return relative URLs to help Android fetch from wherever it was loaded from since it doesn't support localhost.
       const chunkName = clientReferenceUrl.pathname + clientReferenceUrl.search;
+      const id = String(createModuleId(filePath, { platform: context.platform, environment }));
+      if (!isServer) {
+        return { id, chunks: [chunkName] };
+      }
 
-      return {
-        id: String(createModuleId(filePath, { platform: context.platform, environment })),
-        chunks: [chunkName],
-      };
+      let serverReference = serverReferenceModules.get(id);
+      if (!serverReference) {
+        serverReference = { file, href: url.pathToFileURL(filePath).href };
+        serverReferenceModules.set(id, serverReference);
+      }
+      // NOTE(@kitten): Chunk URLs vary by more options than module ids, so every URL is registered.
+      serverReferenceChunks.set(chunkName, serverReference);
+      return { id, chunks: [chunkName] };
     };
   }
 
@@ -534,15 +570,27 @@ export function createServerComponentsMiddleware(
           event('load_server_module', { urlFragment });
 
           const options = getMetroOptionsFromUrl(urlFragment);
-
-          return ssrLoadModule(
+          const contents = await ssrLoadModuleContents(
             path.join(serverRoot, options.mainModuleName),
-
-            options,
-            {
-              hot: true,
-            }
+            options
           );
+          const serverReference = serverReferenceChunks.get(urlFragment);
+          if (serverReference) {
+            const { metadata } = contents;
+            serverReference.registered =
+              metadata?.reactServerReferences?.includes(serverReference.href) ?? false;
+            assertServerReference(serverReference);
+          }
+          return contents.evaluate({ hot: true });
+        },
+        // NOTE(@kitten): React caches chunk loads but requires the module for every reference.
+        resolveModuleExports(id, moduleExports) {
+          const serverReference = serverReferenceModules.get(id);
+          if (!serverReference) {
+            return moduleExports;
+          }
+          assertServerReference(serverReference);
+          return moduleExports;
         },
       }
     );

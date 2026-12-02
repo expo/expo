@@ -41,13 +41,28 @@ export type SerialAsset = {
   };
 };
 
-export function getModuleReferences(modules: Iterable<Module>) {
+export type ModuleReferences = {
+  expoDomComponentReferences: string[];
+  reactServerReferences: string[];
+  loaderReferences: string[];
+  /** Server bundles only. */
+  reactClientReferences?: string[];
+};
+
+export function getModuleReferences(
+  modules: Iterable<Module>,
+  isServer: boolean
+): ModuleReferences {
   const dependencies = [...modules];
-  return {
+  const references = {
     expoDomComponentReferences: collectOutputReferences(dependencies, 'expoDomComponentReference'),
-    reactClientReferences: collectOutputReferences(dependencies, 'reactClientReference'),
     reactServerReferences: collectOutputReferences(dependencies, 'reactServerReference'),
     loaderReferences: collectOutputReferences(dependencies, 'loaderReference'),
+  };
+  if (!isServer) return references;
+  return {
+    ...references,
+    reactClientReferences: collectOutputReferences(dependencies, 'reactClientReference'),
   };
 }
 

@@ -59,6 +59,8 @@ type RenderRscOpts = {
   entries: EntriesDev;
   resolveClientEntry: ResolveClientEntry;
   loadServerModuleRsc: (url: string) => Promise<any>;
+  /** Maps the exports that `__webpack_require__` returns for a module id. */
+  resolveModuleExports?: (id: string, moduleExports: unknown) => unknown;
 };
 
 export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promise<ReadableStream> {
@@ -118,6 +120,8 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
 
   // @ts-ignore: Not part of global types. This is added to support server actions loading more actions.
   global[`${__METRO_GLOBAL_PREFIX__}__loadBundleAsync`] = opts.loadServerModuleRsc;
+  // @ts-ignore: Not part of global types. `__webpack_require__` passes module exports through this.
+  global[`${__METRO_GLOBAL_PREFIX__}__resolveModuleExports`] = opts.resolveModuleExports;
 
   const renderWithContext = async (
     context: Record<string, unknown> | undefined,
