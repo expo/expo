@@ -100,6 +100,24 @@ struct ModuleTests {
     }
 
     @Test
+    func `emits to listeners in an attached runtime`() throws {
+      // The app builds the module object of the main runtime first.
+      _ = try runtime.eval("expo.modules.TestModule")
+      let attachedRuntime = JavaScriptRuntime()
+      try appContext.attach(runtime: attachedRuntime)
+      try attachedRuntime.eval(
+        """
+        result = null;
+        expo.modules.TestModule.addListener('number', (payload) => { result = payload });
+        """
+      )
+
+      module?.emit(event: "number", payload: 42)
+
+      #expect(try attachedRuntime.eval("result").asInt() == 42)
+    }
+
+    @Test
     func `routes each event to its own listeners`() throws {
       try runtime.eval(
         """

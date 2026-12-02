@@ -1,5 +1,5 @@
 internal import React
-import ExpoModulesJSI
+@_spi(Internal) import ExpoModulesJSI
 
 /// Holds a reference to the module instance and caches its definition.
 public final class ModuleHolder {
@@ -76,6 +76,7 @@ public final class ModuleHolder {
     self.module = module
     self.definition = ModuleHolder.buildDefinition(for: module)
     self.nativeViewTypes = ModuleHolder.nativeViewTypes(of: module, definitionViews: definition.views)
+    (module as? BaseModule)?.holder = self
     post(event: .moduleCreate)
   }
 
@@ -175,26 +176,30 @@ public final class ModuleHolder {
   /// object has no listeners, so the object isn't built for the event.
   @JavaScriptActor
   func dispatchEvent(event: String, payload: borrowing JavaScriptValue, in runtime: JavaScriptRuntime) {
-    guard let eventListeners = eventEmitterState?.listeners(in: runtime)?.listeners(of: event) else {
-      return
-    }
-    EventListeners.call(eventListeners, this: javaScriptObject!, payload: payload, in: runtime)
+    eventEmitterState?.dispatchEvent(event: event, payload: payload, in: runtime)
   }
 
   @JavaScriptActor
   func releaseJavaScriptObject() {
-    endEventTarget()
-    // The native state keeps the listeners, values of the runtime that is going away. The module object can't use it
-    // after that either.
-    eventEmitterState?.removePrimaryListeners()
+    _ = (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId)
+    // The native state keeps the listeners and the module object, values of the runtime that is going away. The
+    // module object can't use it after that either.
+    eventEmitterState?.releaseRuntimeValues()
+    eventEmitterState?.releaseOtherRuntimeValues()
     eventEmitterState = nil
     javaScriptObject = nil
   }
 
-  /// Stops sending the events of the module through this holder. While the event dispatcher of the module sends them
-  /// through this holder, it keeps this holder alive, so the registry calls it when it drops this holder.
+  /// Stops sending the events of the module to the native state of this holder's module object. The registry calls it
+  /// when it drops this holder. While the event dispatcher of the module keeps that native state, the native state
+  /// keeps the module object, so the module object is released on the thread of its runtime.
   func endEventTarget() {
-    (module as? BaseModule)?._eventDispatcher.endModuleTarget(self)
+    guard let nativeState = (module as? BaseModule)?._eventDispatcher.endModuleTarget(holderId: holderId) else {
+      return
+    }
+    nativeState.scheduler.schedule { _ in
+      nativeState.releaseModuleObject()
+    }
   }
 
   // MARK: JavaScript Module Object
@@ -232,11 +237,13 @@ public final class ModuleHolder {
         module: module,
         appContext: appContext,
         eventObservers: eventObservers,
-        runtimeId: try appContext.runtime.id
+        runtime: try appContext.runtime,
+        holderId: holderId
       )
       object.setNativeState(eventEmitterState)
+      eventEmitterState.setModuleObject(object.asValue().getObject())
       self.eventEmitterState = eventEmitterState
-      (module as? BaseModule)?._eventDispatcher.setModuleTarget(self, runtime: try appContext.runtime)
+      (module as? BaseModule)?._eventDispatcher.setModuleTarget(eventEmitterState)
 
       return object
     } catch {
@@ -295,6 +302,14 @@ public final class ModuleHolder {
 
     // Give the module object a name like in the main runtime. It's used for compatibility reasons, see `EventEmitter.ts`.
     object.defineProperty("__expo_module_name__", value: name, options: [])
+
+    // The module objects of all runtimes share the native state of the main runtime's module object, so the events of
+    // the module reach the listeners here too. Without a module object in the main runtime, the events have no target.
+    if let nativeState = (module as? BaseModule)?._eventDispatcher.moduleNativeState,
+      object.setNativeStateIfAlive(nativeState)
+    {
+      nativeState.setJavaScriptObject(object, inOtherRuntime: runtime)
+    }
     return object
   }
 
@@ -352,19 +367,83 @@ public final class ModuleHolder {
   }
 }
 
-/// The native state of a module object in the main runtime. Instead of the observing functions of the JS object, it
-/// calls the listening hooks of the module, `didStartListening(event:)` and `didStopListening(event:)`, and the
-/// `OnStartObserving` and `OnStopObserving` definitions.
+/// The native state of the module objects of a module, and the target of the native events of the module. Its primary
+/// runtime is the main runtime. The module objects of attached runtimes share it, so the events reach their listeners
+/// too. In the main runtime, instead of the observing functions of the JS object, it calls the listening hooks of the
+/// module, `didStartListening(event:)` and `didStopListening(event:)`, and the `OnStartObserving` and `OnStopObserving`
+/// definitions.
 internal final class ModuleEventEmitterNativeState: EventEmitterNativeState, @unchecked Sendable {
   private weak var module: AnyModule?
-  private weak var appContext: AppContext?
+  internal private(set) weak var appContext: AppContext?
   private let eventObservers: EventObservers?
 
-  init(module: AnyModule, appContext: AppContext, eventObservers: EventObservers?, runtimeId: JavaScriptRuntime.ID) {
+  /// The event dispatcher of the module. It keeps this native state as its target while the holder has a module object.
+  private let moduleEventDispatcher: EventDispatcher?
+
+  /// The scheduler of the main runtime, which the events of the module go to.
+  internal let scheduler: JavaScriptRuntime.Scheduler
+
+  /// The ID of the holder that made this native state, so the holder ends only its own target.
+  internal let holderId: UInt64
+
+  /// The module object of the main runtime, which the listeners there get as `this`. Used only on the thread of the
+  /// main runtime. The holder releases it before that runtime is destroyed (see `releaseRuntimeValues()`).
+  @exclusivity(unchecked)
+  private var moduleObject: JavaScriptObject?
+
+  init(
+    module: AnyModule,
+    appContext: AppContext,
+    eventObservers: EventObservers?,
+    runtime: JavaScriptRuntime,
+    holderId: UInt64
+  ) {
     self.module = module
     self.appContext = appContext
     self.eventObservers = eventObservers
-    super.init(primaryRuntimeId: runtimeId)
+    self.moduleEventDispatcher = (module as? BaseModule)?._eventDispatcher
+    self.scheduler = runtime.scheduler
+    self.holderId = holderId
+    super.init(primaryRuntimeId: runtime.id)
+  }
+
+  internal override var eventDispatcher: EventDispatcher? {
+    return moduleEventDispatcher
+  }
+
+  /// The type of the module, for warnings.
+  internal var moduleType: Any.Type {
+    guard let module else {
+      return ModuleEventEmitterNativeState.self
+    }
+    return type(of: module)
+  }
+
+  /// Keeps the module object of the main runtime. Call it on the thread of the main runtime.
+  internal func setModuleObject(_ object: consuming JavaScriptObject) {
+    moduleObject = consume object
+  }
+
+  /// Releases the module object of the main runtime. Call it on the thread of that runtime.
+  internal func releaseModuleObject() {
+    moduleObject = nil
+  }
+
+  /// Removes the listeners and the module object of the main runtime. Call it on the thread of the main runtime before
+  /// the runtime is destroyed, because the module object of an attached runtime can keep this native state alive for
+  /// longer.
+  internal func releaseRuntimeValues() {
+    removePrimaryListeners()
+    moduleObject = nil
+  }
+
+  /// Calls the listeners of the event in the main runtime with the payload and the module object as `this`.
+  @JavaScriptActor
+  internal func dispatchEvent(event: String, payload: borrowing JavaScriptValue, in runtime: JavaScriptRuntime) {
+    guard let eventListeners = listeners(in: runtime)?.listeners(of: event), moduleObject != nil else {
+      return
+    }
+    EventListeners.call(eventListeners, this: moduleObject!, payload: payload, in: runtime)
   }
 
   @JavaScriptActor
@@ -374,7 +453,13 @@ internal final class ModuleEventEmitterNativeState: EventEmitterNativeState, @un
     eventValue: borrowing JavaScriptBorrowedValue,
     isListening: Bool,
     in runtime: JavaScriptRuntime
-  ) {
+  ) throws {
+    // The listeners of an attached runtime don't start the module's events. That runtime calls the observing functions
+    // of its module object, as it did before the module objects shared this native state.
+    guard isPrimaryRuntime(runtime) else {
+      try super.listeningDidChange(emitter, event: event, eventValue: eventValue, isListening: isListening, in: runtime)
+      return
+    }
     if isListening {
       module?.didStartListening(event: event)
     } else {
