@@ -91,7 +91,7 @@ internal class CrashReportProcessor(
       storeReport(
         file.sessionId,
         file.pid,
-        file.toCrashReport(ingestedAt, resolvedAppVersion),
+        file.toCrashReport(ingestedAt, resolvedAppVersion).copy(isForeground = matchingRecord?.isForeground),
         CrashLogDetails(exceptionType = file.exceptionClass, stackFrames = file.stackFrames)
       )
       crashFileReader.delete(file)
@@ -102,14 +102,14 @@ internal class CrashReportProcessor(
     // never describe the same death. `consumedRecordKeys` only suppresses a
     // record already covered by a richer JVM file above.
     for (record in newRecords) {
-      if (record.key in consumedRecordKeys || !record.isStandaloneCrash) {
+      if (record.key in consumedRecordKeys || !record.isCrashOrSystemKill) {
         continue
       }
       storeReport(
         null,
         record.pid,
         record.toCrashReport(ingestedAt, resolvedAppVersion),
-        CrashLogDetails()
+        CrashLogDetails(noLowMemoryKillSupport = record.mayBeUnreportedLowMemoryKill)
       )
     }
   }

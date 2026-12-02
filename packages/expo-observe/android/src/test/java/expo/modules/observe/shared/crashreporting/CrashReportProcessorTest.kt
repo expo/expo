@@ -1,6 +1,7 @@
 package expo.modules.observe.shared.crashreporting
 
 import expo.modules.observe.shared.ObserveConsentGrantedRule
+import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -96,13 +97,19 @@ class CrashReportProcessorTest {
     status: Int = 0,
     timestampMillis: Long = 1_700_000_000_500,
     pid: Int = 123,
-    description: String? = null
+    description: String? = null,
+    importance: Int = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
+    trace: String? = null,
+    isLowMemoryKillReportSupported: Boolean = true
   ): ExitRecord = ExitRecord(
     reason = reason,
     status = status,
     description = description,
     timestampMillis = timestampMillis,
-    pid = pid
+    pid = pid,
+    importance = importance,
+    openTrace = { trace?.byteInputStream() },
+    isLowMemoryKillReportSupported = isLowMemoryKillReportSupported
   )
 
   // region JVM crash files
@@ -309,15 +316,154 @@ class CrashReportProcessorTest {
     }
 
   @Test
-  fun `ignores exit reasons outside the crash allowlist`() =
+  fun `ignores exit reasons outside the allowlist`() =
     runTest {
-      exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_ANR)
-      exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_LOW_MEMORY)
       exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_USER_REQUESTED)
+      exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_EXIT_SELF)
 
       processor().process()
 
       assertTrue(storeCalls.isEmpty())
+    }
+
+  @Test
+  fun `stores the main thread frames of a foreground ANR in the report`() =
+    runTest {
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_ANR,
+        description = "Input dispatching timed out",
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
+        trace = """
+          "main" prio=5 tid=1 Sleeping
+            | group="main" sCount=1
+            at java.lang.Thread.sleep(Native method)
+            at com.example.MainActivity.onClick(MainActivity.kt:42)
+        """.trimIndent()
+      )
+
+      processor().process()
+
+      val call = storeCalls.single()
+      assertNull(call.sessionId)
+      assertEquals(123, call.pid)
+      assertEquals(ExitKind.ANR, call.report.exitKind)
+      assertEquals(true, call.report.isForeground)
+      assertNull(call.report.signal)
+      assertEquals("Input dispatching timed out", call.report.terminationReason)
+      assertEquals(
+        listOf(
+          "java.lang.Thread.sleep(Native method)",
+          "com.example.MainActivity.onClick(MainActivity.kt:42)"
+        ),
+        call.report.callStackTree?.callStacks?.single()?.callStackRootFrames?.map { it.symbol }
+      )
+    }
+
+  @Test
+  fun `hands a background low-memory kill to the callback without a stack`() =
+    runTest {
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_LOW_MEMORY,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+      )
+
+      processor().process()
+
+      val call = storeCalls.single()
+      assertEquals(ExitKind.LOW_MEMORY, call.report.exitKind)
+      assertEquals(false, call.report.isForeground)
+      assertNull(call.report.callStackTree)
+    }
+
+  @Test
+  fun `flags only a SIGKILL from a device that does not report low-memory kills`() =
+    runTest {
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_SIGNALED,
+        status = 9,
+        isLowMemoryKillReportSupported = false
+      )
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_SIGNALED,
+        status = 11,
+        timestampMillis = 1_700_000_001_000,
+        isLowMemoryKillReportSupported = false
+      )
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_ANR,
+        timestampMillis = 1_700_000_002_000,
+        isLowMemoryKillReportSupported = false
+      )
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_SIGNALED,
+        status = 9,
+        timestampMillis = 1_700_000_003_000
+      )
+
+      processor().process()
+
+      assertEquals(listOf(true, false, false, false), storeCalls.map { it.logDetails.noLowMemoryKillSupport })
+    }
+
+  @Test
+  fun `drops a blank system description`() =
+    runTest {
+      exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_LOW_MEMORY, description = "  ")
+
+      processor().process()
+
+      assertNull(storeCalls.single().report.terminationReason)
+    }
+
+  @Test
+  fun `treats a visible app as in the foreground`() =
+    runTest {
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_LOW_MEMORY,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+      )
+
+      processor().process()
+
+      assertEquals(true, storeCalls.single().report.isForeground)
+    }
+
+  @Test
+  fun `treats an ANR with an unknown app state as not in the foreground`() =
+    runTest {
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_ANR,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE
+      )
+
+      processor().process()
+
+      assertEquals(false, storeCalls.single().report.isForeground)
+    }
+
+  @Test
+  fun `sets the foreground flag on a crash`() =
+    runTest {
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_SIGNALED,
+        status = 9,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+      )
+
+      processor().process()
+
+      assertEquals(false, storeCalls.single().report.isForeground)
+    }
+
+  @Test
+  fun `takes the foreground flag of a crash file from its matching record`() =
+    runTest {
+      writeCrashFile()
+      exitRecords += exitRecord(importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND)
+
+      processor().process()
+
+      assertEquals(true, storeCalls.single().report.isForeground)
     }
 
   @Test
