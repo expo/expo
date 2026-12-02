@@ -246,7 +246,7 @@ class ObserveConsentTest {
 
   @Test
   @Config(manifest = Config.NONE, sdk = [30])
-  fun `a secondary process does not save the crash cursor or end a deferred grant`() {
+  fun `a secondary process waits for the main process to save the crash cursor or end a deferred grant`() {
     // Only the main process can read the exit records of the main process.
     val secondaryProcess = object : ContextWrapper(context) {
       override fun getApplicationInfo() = ApplicationInfo(context.applicationInfo).apply { processName = "other" }
@@ -257,7 +257,13 @@ class ObserveConsentTest {
     assertFalse(ObserveConsent.isGranted)
     assertTrue(savedOnDisk().isEmpty())
 
-    ObserveConsent.load(context)
+    // The main process saves the cutoff while the secondary process waits. The waiting process keeps it.
+    AppMetricsPreferences.saveExitCutoff(context, 5_000)
+    deleteStoredDataIfNotGranted(secondaryProcess)
+    assertEquals(mapOf("lastProcessedExitMillis" to "5000"), savedOnDisk())
+    ObserveConsent.load(secondaryProcess)
+    assertTrue(ObserveConsent.isGranted)
+
     ObserveConsent.update(context, granted = false)
     ObserveConsent.update(context, granted = true)
     ObserveConsent.load(secondaryProcess)

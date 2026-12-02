@@ -118,7 +118,7 @@ internal object ObserveConsent {
   }
 
   // `Application.getProcessName` needs API 28. Below API 30 there are no exit records to read.
-  private fun isMainProcess(context: Context): Boolean =
+  internal fun isMainProcess(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
       Application.getProcessName() == (context.applicationInfo.processName ?: context.packageName)
 
@@ -194,6 +194,16 @@ internal inline fun <T> writeCrashFileIfGranted(write: () -> T): T? {
     return write()
   } finally {
     lock.unlock()
+  }
+}
+
+/**
+ * Deletes the stored data at a launch without consent. A secondary process can wait for the main
+ * process to save the crash cutoff, so only the main process deletes.
+ */
+internal fun deleteStoredDataIfNotGranted(context: Context) {
+  if (!ObserveConsent.isGranted && ObserveConsent.isMainProcess(context)) {
+    deleteStoredData(context)
   }
 }
 

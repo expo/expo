@@ -13,7 +13,7 @@ import expo.modules.observe.shared.ObserveConsent
 import expo.modules.observe.shared.appstartup.AppStartupManager
 import expo.modules.observe.shared.crashreporting.CrashFileWriter
 import expo.modules.observe.shared.crashreporting.JvmCrashHandler
-import expo.modules.observe.shared.deleteStoredData
+import expo.modules.observe.shared.deleteStoredDataIfNotGranted
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class AppMetricsApplicationLifecycleListeners : ApplicationLifecycleListener {
@@ -22,9 +22,7 @@ internal class AppMetricsApplicationLifecycleListeners : ApplicationLifecycleLis
     // Set before the main session starts: the session reads these values when it builds its row.
     configureAppMetricsHost(application)
     ObserveConsent.load(application)
-    if (!ObserveConsent.isGranted) {
-      deleteStoredData(application)
-    }
+    deleteStoredDataIfNotGranted(application)
     ReactMarker.addListener { name, _, _ ->
       when (name) {
         ReactMarkerConstants.RUN_JS_BUNDLE_START -> AppStartupManager.markBundleLoadStart()

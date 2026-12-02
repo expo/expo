@@ -284,8 +284,8 @@ internal interface SessionDao {
   suspend fun getByIds(ids: List<String>): List<Session>
 
   // A JS reload starts a new session in the same process, so the newest one wins. A session that
-  // ended before `aliveAt` belongs to an earlier process that had the same pid. The running process
-  // can reuse the pid after a reboot, so its session is never a match.
+  // ended before `aliveAt` belongs to an earlier process that had the same pid. After a reboot, the
+  // running process can reuse the pid while the clock is behind, so its session is never a match.
   @Query(
     "SELECT id FROM sessions " +
       "WHERE processId = :processId AND startTimestamp <= :aliveAt " +
