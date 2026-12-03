@@ -2327,7 +2327,7 @@ Below is a list of built-in functions you can use in your workflow steps.
 
 #### `eas/checkout`
 
-Checks out your project source files into the job's working directory. In a custom job, the working directory is empty until this step runs. A step that runs before it cannot find files such as **package.json**.
+Checks out your project source files into the job's working directory. In a custom job, the working directory is empty until this step runs. A step that runs before `eas/checkout` cannot find files such as **package.json**.
 
 ```yaml
 jobs:
