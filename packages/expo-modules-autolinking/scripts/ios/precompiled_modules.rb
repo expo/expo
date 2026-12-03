@@ -402,7 +402,7 @@ module Expo
             property = variant.dig('when', 'podfileProperty')
             raise "[Expo-precompiled] #{dep_name} has no #{build_flavor} XCFramework for its \"#{variant['name']}\" variant, which #{owner_name} links. " \
               "The \"#{property}\" property in Podfile.properties.json selects that variant, and the default #{dep_name} cannot stand in for it: it links what that property turns off, so the app would fail at launch with dyld 'Library not loaded'. " \
-              "Rebuild the precompiled modules with the Expo prebuild pipeline, which builds each variant. Otherwise, remove \"#{property}\" from Podfile.properties.json, or set \"EXPO_USE_PRECOMPILED_MODULES\" to \"false\" there to build the modules from source. " \
+              "Reinstall your JavaScript dependencies so #{owner_info[:npm_package]} ships its prebuilds/spm-deps/#{dep_name}-#{variant['name']} folder; in the Expo repository, build it with the Expo prebuild pipeline (`et prebuild #{owner_info[:npm_package]}`). Otherwise, remove \"#{property}\" from Podfile.properties.json, or set \"EXPO_USE_PRECOMPILED_MODULES\" to \"false\" there to build the modules from source. " \
               "Searched: #{shared_spm_dep_source_base_candidates(dep_name, owner_info).join(', ')}."
           end
           owner_pod_dir = File.join(installer.sandbox.root, owner_name)

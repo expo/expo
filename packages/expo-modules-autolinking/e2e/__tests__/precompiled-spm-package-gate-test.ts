@@ -199,6 +199,10 @@ function rubyAvailable(): boolean {
     expect(result.error).toMatch(/libavif has no debug XCFramework for its "core" variant/);
     expect(result.error).toContain('"expo-image.disable-libdav1d"');
     expect(result.error).toContain('EXPO_USE_PRECOMPILED_MODULES');
+    expect(result.error).toContain(
+      'Reinstall your JavaScript dependencies so expo-image ships its prebuilds/spm-deps/libavif-core folder'
+    );
+    expect(result.error).toContain('`et prebuild expo-image`');
     expect(result.error).toContain(join(result.spmDepsDir, 'libavif-core'));
   });
 });
