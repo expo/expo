@@ -192,6 +192,20 @@ internal data class NetworkRequest(
 }
 
 /**
+ * Whether the request failed: it was not canceled, and it ended with an error or with a failure
+ * status. `statusCodes` lists the failure statuses; `null` means every status of 400 or more.
+ *
+ * Without `statusCodes`, this is the span error status rule, so the `failed` filter field and the
+ * span status cannot disagree.
+ */
+internal fun NetworkRequest.isFailed(statusCodes: List<IntRange>? = null): Boolean {
+  val failureStatus = statusCode?.let { code ->
+    statusCodes?.any { code in it } ?: (code >= 400)
+  } ?: false
+  return !canceled && (errorDescription != null || errorType != null || failureStatus)
+}
+
+/**
  * Lightweight snapshot emitted when a request begins, before any response or timing data exists.
  * Shares its `id` with the corresponding completion-time `NetworkRequest`, so JS subscribers can
  * correlate the two events.
