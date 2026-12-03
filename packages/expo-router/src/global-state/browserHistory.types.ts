@@ -16,7 +16,7 @@ export const browserHistoryTraversal = Symbol('browserHistoryTraversal');
 
 export type BrowserHistoryResetAction = NavigationAction & {
   [browserHistoryTraversal]?: {
-    sourceId: string;
+    sourceVisit: number;
     destination: BrowserHistoryEntry;
     path: string;
   };
@@ -29,6 +29,7 @@ export type BrowserHistory = {
   // Random per page load, so an id stored before a reload never matches a new entry.
   idPrefix: string;
   entrySeq: number;
+  visit: number;
 };
 
 /** A browser command produced by the reducer and run after commit. */

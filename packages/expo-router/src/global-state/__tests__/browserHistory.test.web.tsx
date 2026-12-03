@@ -67,6 +67,7 @@ function history(states: NavigationState[], index = states.length - 1): BrowserH
     index,
     idPrefix: 'p',
     entrySeq: states.length,
+    visit: 0,
   };
 }
 
@@ -89,7 +90,13 @@ test('starts tracking the current browser entry', () => {
   const state = stack(['a']);
 
   expect(createBrowserHistory(state, config)).toEqual({
-    history: { entries: [{ id: 'p:0', path: '/a', state }], index: 0, idPrefix: 'p', entrySeq: 1 },
+    history: {
+      entries: [{ id: 'p:0', path: '/a', state }],
+      index: 0,
+      idPrefix: 'p',
+      entrySeq: 1,
+      visit: 0,
+    },
     events: [{ type: 'browser-history', op: 'replace', entryId: 'p:0', path: '/a' }],
   });
 });
@@ -106,6 +113,7 @@ test('pushes an entry and drops forward entries when instructed to push', () => 
     index: 1,
     idPrefix: 'p',
     entrySeq: 3,
+    visit: 0,
   });
   expect(result.events).toEqual([
     { type: 'browser-history', op: 'push', entryId: 'p:2', path: '/c' },
@@ -229,7 +237,7 @@ describe('restore', () => {
             payload: first,
             target: first.key,
             [browserHistoryTraversal]: {
-              sourceId: 'p:1',
+              sourceVisit: 0,
               destination: current.entries[0],
               path: '/a',
             },
@@ -366,6 +374,7 @@ describe('restore', () => {
       index: 1,
       idPrefix: 'p',
       entrySeq: 2,
+      visit: 0,
     });
     expect(restored.events).toEqual([
       { type: 'browser-history', op: 'replace', entryId: 'p:1', path: '/a' },
@@ -413,6 +422,7 @@ describe('restore', () => {
       index: 0,
       idPrefix: 'p',
       entrySeq: 1,
+      visit: 0,
     };
 
     routeInfoSpy.mockClear();

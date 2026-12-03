@@ -36,6 +36,7 @@ export function createBrowserHistory(
       index: 0,
       idPrefix: config.browserHistoryIdPrefix,
       entrySeq: 1,
+      visit: 0,
     },
     events: [createReplaceEvent(id, path)],
   };
@@ -198,7 +199,7 @@ function restoreTrackedEntry<Result extends { state: NavigationState }>(
 ): BrowserHistoryRestore<Result> {
   const trackedIndex = history.entries.indexOf(trackedEntry);
   const traversal = {
-    sourceId: history.entries[history.index]!.id,
+    sourceVisit: history.visit,
     destination: trackedEntry,
     path: change.path,
   };
