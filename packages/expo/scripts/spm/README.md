@@ -150,7 +150,7 @@ these three rules, in this order:
      it only for a product that the module's checked-in `Package.swift`
      exports, and leaves that product out of the graph when the condition is
      not met. Example: the barcode scanner in
-     `packages/expo-camera/spm.config.json` (see Known gaps).
+     `packages/expo-camera/spm.config.json`.
    - **`autolinkWhen` and `variants` on an `spmPackages` entry.** Use them to
      leave out a whole Swift package, or to swap it for a build with other
      patches. Example: when `expo-image.disable-libdav1d` is `"true"`,
@@ -216,7 +216,7 @@ the part at runtime in one of these ways:
 - **The host looks up a class by name.** Use it when the host defines a
   protocol, and the optional part exposes one class that implements it under a
   fixed Objective-C name. Example: `BarcodeScanner.discoverProvider()` in
-  `packages/expo-camera/ios/Current/BarcodeScanner.swift` calls
+  `packages/expo-camera/ios/ExpoCamera/Current/BarcodeScanner.swift` calls
   `NSClassFromString("ExpoCameraZXingProvider")`.
 - **The optional part registers itself from Objective-C `+load`.** Use it when
   the host keeps a registry and must not know the class name of the part.
@@ -246,9 +246,6 @@ The plugin does not follow the rules everywhere yet. This list is not complete:
   checked-in `packages/expo-location/Package.swift` sets no define. So with
   `motionUsagePermission: false`, a SwiftPM build keeps the CoreMotion code,
   but the config plugin removes `NSMotionUsageDescription`.
-- expo-camera has no checked-in `Package.swift`, so the plugin cannot link the
-  barcode scanner. The sync fails unless `expo.camera.barcode-scanner-enabled`
-  is `"false"`.
 - `readPodfileProperties` reads no environment variable.
 - The plugin does not read the `EXPO_USE_PRECOMPILED_MODULES` or
   `expo-image.disable-libdav1d` switch: not the key, and not the environment
