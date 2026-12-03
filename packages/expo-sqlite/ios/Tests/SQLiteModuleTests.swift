@@ -33,6 +33,7 @@ struct SQLiteModuleTests {
   func `bundles no extensions unless the build enables them`() {
     if Bundle(identifier: "sqlite-vec") != nil {
       #expect(module.bundledExtensions.keys.sorted() == ["sqlite-vec"])
+      #expect(module.bundledExtensions["sqlite-vec"]?["libPath"].flatMap { $0 } != nil)
     } else {
       #expect(module.bundledExtensions.isEmpty)
     }
