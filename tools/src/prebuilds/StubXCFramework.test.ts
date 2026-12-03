@@ -11,7 +11,11 @@ import type { SPMPackageSource } from './ExternalPackage';
 import { Frameworks } from './Frameworks';
 import type { BuildFlavor } from './Prebuilder.types';
 import type { SPMProduct } from './SPMConfig.types';
-import { makeStubXCFrameworkAsync, RELEASE_STUB_INFO_PLIST_KEY } from './StubXCFramework';
+import {
+  makeStubXCFrameworkAsync,
+  readLoadCommand,
+  RELEASE_STUB_INFO_PLIST_KEY,
+} from './StubXCFramework';
 import { createContext, createRequest } from './pipeline/Context';
 import { composeStep, verifyStep } from './pipeline/ProductSteps';
 import type { UnitStatus } from './pipeline/Types';
@@ -525,5 +529,32 @@ describe('Release stub setting of a monorepo package', () => {
         return true;
       }
     );
+  });
+});
+
+describe('readLoadCommand', () => {
+  it('reads every field of its load command when otool prints more lines in it', () => {
+    const otoolOutput = [
+      'Load command 3',
+      '          cmd LC_ID_DYLIB',
+      '      cmdsize 56',
+      `         name ${INSTALL_NAME} (offset 24)`,
+      '   time stamp 1 Thu Jan  1 01:00:01 1970',
+      '      extra field 1',
+      '      extra field 2',
+      '      extra field 3',
+      '      current version 1.0.0',
+      'compatibility version 1.0.0',
+      'Load command 4',
+      '          cmd LC_LOAD_DYLIB',
+      '      cmdsize 56',
+      '         name /usr/lib/libSystem.B.dylib (offset 24)',
+    ].join('\n');
+    const fields = readLoadCommand(otoolOutput, 'LC_ID_DYLIB', NAME, 'arm64');
+    assert.deepEqual(fields, {
+      name: INSTALL_NAME,
+      'current version': '1.0.0',
+      'compatibility version': '1.0.0',
+    });
   });
 });

@@ -234,7 +234,7 @@ async function writeStubBinaryAsync(
   await xcrunAsync(['lipo', '-create', ...thinBinaries, '-output', outputBinary]);
 }
 
-function readLoadCommand(
+export function readLoadCommand(
   otoolOutput: string,
   command: 'LC_ID_DYLIB' | 'LC_BUILD_VERSION',
   binary: string,
@@ -250,7 +250,10 @@ function readLoadCommand(
     );
   }
   const fields: Record<string, string> = {};
-  for (const line of lines.slice(start + 1, start + 8)) {
+  for (const line of lines.slice(start + 1)) {
+    if (line.startsWith('Load command')) {
+      break;
+    }
     const match =
       line.trim().match(/^name\s+(.+?)\s+\(offset \d+\)$/) ??
       line.trim().match(/^(platform|minos|current version|compatibility version)\s+(\S+)$/);
