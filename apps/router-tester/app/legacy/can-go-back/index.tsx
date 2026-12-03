@@ -10,14 +10,8 @@ export default function Index() {
         Go Home
       </Link>
       <CanGoBackStatus />
-      <Link testID="e2e-push-details" href="/legacy/can-go-back/details">
-        Push details
-      </Link>
       <Link testID="e2e-push-tabs-second" href="/legacy/can-go-back/tabs/second">
         Push tabs (second tab)
-      </Link>
-      <Link testID="e2e-push-modal" href="/legacy/can-go-back/modal">
-        Push modal
       </Link>
     </View>
   );
