@@ -459,16 +459,19 @@ function buildFromSourceMatcher(patterns) {
  * order.
  *
  * @param matchBuildFromSource `buildFromSourceMatcher`'s result.
- * @param fallbackPods the matching pattern by pod name, for each pod linked precompiled though
- *   a pattern matches it.
+ * @param fallbackPods the match by pod name, for each pod linked precompiled though a pattern
+ *   or the precompiled-modules setting matches it.
  */
+/** An exact entry outranks a pattern, which outranks the precompiled-modules setting. */
+const matchRank = (match) => (match.exact ? 2 : match.fromSetting == null ? 1 : 0);
+
 function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource, fallbackPods) {
   const matchesByPod = new Map();
   for (const identity of identities.values()) {
     if (fallbackPods.has(identity.podName)) continue;
     const match = matchBuildFromSource(identity);
     const known = matchesByPod.get(identity.podName);
-    if (match != null && (known == null || (match.exact && !known.exact))) {
+    if (match != null && (known == null || matchRank(match) > matchRank(known))) {
       matchesByPod.set(identity.podName, match);
     }
   }
@@ -491,8 +494,10 @@ function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource
     const framework = resolveFlavoredFramework({ ...lookup, cacheDir });
     if (framework == null) {
       if (fallbackPods.has(identity.podName)) {
-        const entry = fallbackPods.get(identity.podName);
-        record.buildFromSource = { entry, exact: false, precompiledIncomplete: true };
+        record.buildFromSource = {
+          ...fallbackPods.get(identity.podName),
+          precompiledIncomplete: true,
+        };
       }
       continue;
     }
@@ -917,7 +922,7 @@ function linkPasses(
           const { packageName, productName } = HEADERS_STAND_INS[standIn];
           const match = matchBuildFromSource({ podName: productName, packageName });
           if (match?.exact === false && !fallbackPods.has(productName)) {
-            standInFallbacks.set(productName, match.entry);
+            standInFallbacks.set(productName, match);
             resolvedHeadersXCFrameworks.set(standIn, null);
           } else {
             resolvedHeadersXCFrameworks.set(
@@ -1030,6 +1035,7 @@ function summarizeRecords(
     .map(({ identity, buildFromSource }) => ({
       ...uncoveredPod(identity, ...refusalsFor(identity)),
       buildFromSourceEntry: buildFromSource?.entry,
+      buildFromSourceSetting: buildFromSource?.fromSetting,
       precompiledIncomplete: buildFromSource?.precompiledIncomplete,
     }));
 
@@ -1188,7 +1194,7 @@ module.exports = function expoSpmPlugin(context) {
   const matchBuildFromSource =
     podfileProperties[USE_PRECOMPILED_MODULES_PROPERTY] === 'false'
       ? (identity) =>
-          matchListedEntries(identity) ?? { entry: USE_PRECOMPILED_MODULES_PROPERTY, exact: false }
+          matchListedEntries(identity) ?? { exact: false, fromSetting: 'podfile-property' }
       : matchListedEntries;
   const metadata = readPrebuiltMetadata(appRoot);
   const autolinkedRoots = collectAutolinkedRoots(autolinking);
@@ -1250,14 +1256,14 @@ module.exports = function expoSpmPlugin(context) {
   // route, the products already satisfied, the interface tree), so the passes run again until
   // no other pod falls back. Transitional: needed until every Expo module, ExpoModulesCore
   // included, has a checked-in Package.swift that SwiftPM can build from source.
-  const fallbackEntries = new Map();
+  const fallbackMatches = new Map();
   const coreMatch = matchBuildFromSource({ podName: CORE_POD, packageName: CORE_PACKAGE });
-  if (coreMatch != null) fallbackEntries.set(CORE_POD, coreMatch.entry);
+  if (coreMatch != null) fallbackMatches.set(CORE_POD, coreMatch);
   const emittedByRound = [];
   let passes;
   let fallingBack;
   do {
-    passes = linkPasses(fallbackEntries, passOptions);
+    passes = linkPasses(fallbackMatches, passOptions);
     emittedByRound.push(passes.sourceModules.emitted);
     // A round that left out a direct module waiting for headers decided the other routes
     // without it, so only the products of those headers fall back before the next.
@@ -1269,10 +1275,10 @@ module.exports = function expoSpmPlugin(context) {
               (r) =>
                 r.linkedAs == null &&
                 r.buildFromSource?.exact === false &&
-                !fallbackEntries.has(r.identity.podName)
+                !fallbackMatches.has(r.identity.podName)
             )
-            .map(({ identity, buildFromSource }) => [identity.podName, buildFromSource.entry]);
-    for (const [podName, entry] of fallingBack) fallbackEntries.set(podName, entry);
+            .map(({ identity, buildFromSource }) => [identity.podName, buildFromSource]);
+    for (const [podName, match] of fallingBack) fallbackMatches.set(podName, match);
   } while (fallingBack.length > 0);
   removeDiscardedEmissions(emittedByRound);
   const {
@@ -1331,15 +1337,13 @@ module.exports = function expoSpmPlugin(context) {
   // The property asks for every module that can be built from source. ExpoModulesCore never can,
   // so a warning that it stays precompiled would tell the user nothing.
   const fellBack = precompiled
-    .filter((r) => fallbackEntries.has(r.identity.podName))
+    .filter((r) => fallbackMatches.has(r.identity.podName))
     .map(({ identity: { podName, packageName } }) => ({
       podName,
       packageName,
-      entry: fallbackEntries.get(podName),
+      ...fallbackMatches.get(podName),
     }))
-    .filter(
-      ({ podName, entry }) => podName !== CORE_POD || entry !== USE_PRECOMPILED_MODULES_PROPERTY
-    );
+    .filter(({ podName, fromSetting }) => podName !== CORE_POD || fromSetting == null);
   if (fellBack.length > 0) {
     console.warn(renderBuildFromSourceFallbackWarning(fellBack));
   }

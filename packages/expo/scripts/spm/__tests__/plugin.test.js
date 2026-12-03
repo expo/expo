@@ -1496,7 +1496,12 @@ describe('a module without a checked-in manifest that a buildFromSource pattern 
     expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
     expect(fallbackWarnings(logs)).toEqual([
       renderBuildFromSourceFallbackWarning([
-        { podName: 'ExpoMixed', packageName: 'expo-mixed', entry: 'EXPO_USE_PRECOMPILED_MODULES' },
+        {
+          podName: 'ExpoMixed',
+          packageName: 'expo-mixed',
+          exact: false,
+          fromSetting: 'podfile-property',
+        },
       ]),
     ]);
     expect(fallbackWarnings(logs)[0]).toContain('EXPO_USE_PRECOMPILED_MODULES is "false"');
@@ -1840,6 +1845,21 @@ describe.each([
         buildFromSourceEntry: 'alias-one',
       }),
     ]);
+  });
+
+  it('names the buildFromSource pattern, not EXPO_USE_PRECOMPILED_MODULES, when both match', () => {
+    const { thrown } = syncWithoutManifest(makeTempDir('expo-spm-forced-alias-'), {
+      sources: 'mixed',
+      precompiled: true,
+      buildFromSource: ['alias-o.*'],
+      packageNames,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('ExpoMixed (alias-');
+    expect(warning).toContain('matched by "alias-o.*"');
+    expect(warning).not.toContain('EXPO_USE_PRECOMPILED_MODULES');
   });
 });
 

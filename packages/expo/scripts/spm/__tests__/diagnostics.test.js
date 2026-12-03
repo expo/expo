@@ -19,7 +19,6 @@ const {
   renderPartlyProvidedPackageWarning,
   renderExtraPodsWarning,
   renderBuildFromSourceFallbackWarning,
-  USE_PRECOMPILED_MODULES_PROPERTY,
 } = require('../diagnostics');
 const { spmUpdateCommand } = require('../commands');
 const { resolvePodIdentities, uncoveredPod } = require('../plugin');
@@ -322,7 +321,11 @@ describe('a pod buildFromSource names that cannot be built from source', () => {
       const [refusal] = classify(incomplete);
       expect(
         renderUnsupportedReport([
-          { ...refusal, buildFromSourceEntry: USE_PRECOMPILED_MODULES_PROPERTY },
+          {
+            ...refusal,
+            buildFromSourceEntry: undefined,
+            buildFromSourceSetting: 'podfile-property',
+          },
         ])
       ).toBe(
         [
@@ -378,7 +381,8 @@ describe('modules a buildFromSource pattern matches that are linked precompiled 
   const fromProperty = (podName, packageName) => ({
     podName,
     packageName,
-    entry: USE_PRECOMPILED_MODULES_PROPERTY,
+    exact: false,
+    fromSetting: 'podfile-property',
   });
 
   it('names EXPO_USE_PRECOMPILED_MODULES, not a buildFromSource entry, when the Podfile property matched', () => {
@@ -401,7 +405,7 @@ describe('modules a buildFromSource pattern matches that are linked precompiled 
       'Swift Package Manager cannot build 2 Expo modules from source, so they are linked precompiled though EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json: ExpoMixed (expo-mixed), ExpoThird (expo-third).'
     );
     expect(text).toContain('narrow "expo-.*" so that');
-    expect(text).not.toContain(`"${USE_PRECOMPILED_MODULES_PROPERTY}"`);
+    expect(text).not.toContain('"undefined"');
   });
 });
 
