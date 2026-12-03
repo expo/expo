@@ -249,7 +249,9 @@ function productAutolinkCondition(autolinkConditions, moduleRoot, productName) {
  * The gated products autolinking never resolves as a pod, by real package root: companions
  * such as expo-camera's barcode scanner, which a checked-in manifest links or
  * `linkPrecompiledCompanions` links from its own XCFramework, and expo-modules-core's
- * worklets adapter, whose package `linkGeneratedCompanions` generates.
+ * worklets adapter, whose package `linkGeneratedCompanions` generates. A sourceOnly product
+ * with no targets is no companion: only its module's checked-in manifest declares it, and
+ * CocoaPods' `register_companion_pods` skips it the same way.
  */
 function indexGatedCompanions(metadata, resolvedPodNames) {
   const byRoot = new Map();
@@ -257,6 +259,7 @@ function indexGatedCompanions(metadata, resolvedPodNames) {
     const { packageRoot, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget } =
       record;
     if (autolinkWhen == null || packageRoot == null || resolvedPodNames.has(podName)) continue;
+    if (sourceOnly && isManifestOnlyProduct(spmConfigProduct(packageRoot, productName))) continue;
     const root = realPathOrSelf(path.resolve(packageRoot));
     byRoot.set(root, [
       ...(byRoot.get(root) ?? []),
@@ -1171,6 +1174,10 @@ function spmConfigProduct(moduleRoot, productName) {
   } catch {
     return null;
   }
+}
+
+function isManifestOnlyProduct(product) {
+  return product != null && (product.targets ?? []).length === 0;
 }
 
 /** `dumpModuleManifest`, run at most once per real module root. */

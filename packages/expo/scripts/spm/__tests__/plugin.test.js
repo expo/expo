@@ -1908,6 +1908,61 @@ describe('expo-sqlite when expo.sqlite.useSQLCipher is "true"', () => {
   });
 });
 
+describe('precompiled expo-sqlite when expo.sqlite.withSQLiteVecExtension is "true"', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(restoreModuleMocks);
+
+  // ExpoSQLiteVec has no podspec and no XCFramework of its own: only expo-sqlite's checked-in
+  // manifest declares it, so a precompiled expo-sqlite leaves it out, as before the gate existed.
+  it('warns that sqlite-vec is not linked, and does not fail the sync', () => {
+    const tmp = makeTempDir('expo-spm-sqlite-vec-');
+    withPodfileProperties(tmp, { 'expo.sqlite.withSQLiteVecExtension': 'true' });
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const moduleRoot = path.join(tmp, 'expo-sqlite');
+    const podspecDir = pureSwiftModule(moduleRoot, 'ExpoSQLite', spec());
+    const vecProduct = {
+      name: 'ExpoSQLiteVec',
+      podName: 'ExpoSQLiteVec',
+      sourceOnly: true,
+      targets: [],
+      autolinkWhen: { podfileProperty: 'expo.sqlite.withSQLiteVecExtension', enabledValue: 'true' },
+    };
+    fs.writeFileSync(
+      path.join(moduleRoot, 'spm.config.json'),
+      JSON.stringify({ products: [vecProduct] })
+    );
+    prebuiltMetadata.mockReturnValue({
+      ExpoSQLiteVec: metadataEntry(moduleRoot, 'ExpoSQLiteVec', {
+        sourceOnly: true,
+        autolinkWhen: vecProduct.autolinkWhen,
+      }),
+    });
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-sqlite', [['ExpoSQLite', podspecDir]]]])
+    );
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      ['ExpoModulesCore', 'ExpoSQLite'].includes(frameworkName)
+        ? { id: frameworkName, frameworkName }
+        : null
+    );
+    providerWrittenTo(path.join(tmp, 'out'));
+
+    const thrown = thrownBy(() =>
+      runPlugin(tmp, { autolinking: { dependencies: { 'expo-sqlite': { root: moduleRoot } } } })
+    );
+
+    expect(thrown).toBeNull();
+    const vecWarnings = logs.warn.mock.calls
+      .map(([message]) => String(message))
+      .filter((message) => message.includes('expo.sqlite.withSQLiteVecExtension'));
+    expect(vecWarnings).toHaveLength(1);
+    expect(vecWarnings[0]).toContain(
+      'expo-sqlite is linked as a precompiled artifact, which does not link sqlite-vec.'
+    );
+  });
+});
+
 /**
  * Syncs ExpoMixed (pod) with `sources` of 'mixed', 'pure-swift' or 'pure-swift with podspec
  * linkage' and no checked-in manifest, listed by each of `packageNames` (default
