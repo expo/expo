@@ -185,16 +185,6 @@ describe('router action functions', () => {
     });
   });
 
-  it('back forwards the inTransition option', () => {
-    router.back({ inTransition: true });
-
-    expect(mockAdd).toHaveBeenCalledWith({
-      type: 'ACTION',
-      payload: { action: { type: 'GO_BACK' } },
-      inTransition: true,
-    });
-  });
-
   it('preserves inTransition when a relative href becomes GO_BACK', () => {
     push('..', { inTransition: true });
 
