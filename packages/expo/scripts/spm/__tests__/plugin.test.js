@@ -2683,6 +2683,7 @@ describe('a debug-only module', () => {
       'build the pairs with `node tools/bin/expotools.js prebuild expo-dev-tool expo-dev-other`'
     );
   });
+
   it.each([
     ['has no ExpoReleaseStub key', ''],
     ['sets ExpoReleaseStub to false', '\t<key>ExpoReleaseStub</key>\n\t<false/>\n'],
