@@ -1,9 +1,10 @@
 import * as Linking from 'expo-linking';
-import { createElement, useEffect } from 'react';
+import { createElement, use, useEffect, useRef } from 'react';
 
 import { extractExpoPathFromURL } from './fork/extractPathFromURL';
 import { cleanPath } from './fork/getStateFromPath-forks';
 import type { RedirectConfig } from './getRoutesCore';
+import { RouterConfigContext } from './global-state/routerConfigContext';
 import type { StoreRedirects } from './global-state/types';
 import { matchDynamicName, matchGroupName } from './matchers';
 import { escapeStringRegexp } from './utils/escapeStringRegexp';
@@ -104,25 +105,38 @@ export function getRedirectModule(redirectConfig: RedirectConfig) {
   return {
     default: function RedirectComponent() {
       const path = require('./hooks').useRouteInfo().pathnameWithParams;
-
+      const routerConfig = use(RouterConfigContext);
+      const opened = useRef(false);
       const isExternal = shouldLinkExternally(redirectConfig.destination);
-
-      useEffect(() => {
-        if (isExternal) {
-          let href = redirectConfig.destination;
-          if (href.startsWith('//') && process.env.EXPO_OS !== 'web') {
-            href = `https:${href}`;
-          }
-
-          Linking.openURL(href);
-        }
-      }, []);
+      const href = isExternal ? redirectConfig.destination : convertRedirect(path, redirectConfig);
+      let externalHref: string | undefined;
 
       if (isExternal) {
-        return null;
+        externalHref = href;
+      } else if (process.env.EXPO_OS === 'web') {
+        const resolved = resolveRedirects(href, routerConfig?.redirects);
+        if (typeof resolved !== 'string') {
+          externalHref = resolved.externalHref;
+        }
       }
 
-      const href = convertRedirect(path, redirectConfig);
+      useEffect(() => {
+        if (!externalHref || opened.current) {
+          return;
+        }
+
+        // Strict Mode can replay the effect for the same visit.
+        opened.current = true;
+        if (process.env.EXPO_OS === 'web') {
+          window.location.replace(externalHref);
+        } else {
+          Linking.openURL(externalHref.startsWith('//') ? `https:${externalHref}` : externalHref);
+        }
+      }, [externalHref]);
+
+      if (externalHref) {
+        return null;
+      }
 
       return createElement(require('./link/Link').Redirect, {
         href,
