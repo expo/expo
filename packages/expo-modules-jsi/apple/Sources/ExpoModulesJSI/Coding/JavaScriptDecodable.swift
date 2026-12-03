@@ -14,13 +14,13 @@ public protocol JavaScriptDecodable: ~Copyable {
   /// Decodes an owning `JavaScriptValue` into `Self`.
   ///
   /// Defaulted (see the extension below) to borrow the value and decode it through the
-  /// `JavaScriptUnownedValue` overload, so a conformer may implement just that one. A conformer must
+  /// `JavaScriptBorrowedValue` overload, so a conformer may implement just that one. A conformer must
   /// implement at least one of the two overloads: each default forwards to the other, so with neither
   /// implemented a decode recurses until the stack overflows.
   @JavaScriptActor
   static func decode(_ value: borrowing JavaScriptValue, in runtime: borrowing JavaScriptRuntime) throws -> Self
 
-  /// Decodes a non-owning `JavaScriptUnownedValue` into `Self` without copying the underlying
+  /// Decodes a non-owning `JavaScriptBorrowedValue` into `Self` without copying the underlying
   /// `jsi::Value`.
   ///
   /// This is the argument-decode fast path: the value borrows the argument the
@@ -29,7 +29,7 @@ public protocol JavaScriptDecodable: ~Copyable {
   /// only the owning overload; types that can read straight from the borrowed value implement it to
   /// stay zero-copy.
   @JavaScriptActor
-  static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self
+  static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws -> Self
 
   /// The kinds of JavaScript value `decode` can accept.
   ///
@@ -42,14 +42,14 @@ public protocol JavaScriptDecodable: ~Copyable {
 }
 
 extension JavaScriptDecodable where Self: ~Copyable {
-  /// Default owning decode: borrow the value and forward to the unowned overload, so a conformer that
+  /// Default owning decode: borrow the value and forward to the borrowed overload, so a conformer that
   /// implements only that one decodes owning values without a copy.
   @JavaScriptActor
   @inlinable
   public static func decode(_ value: borrowing JavaScriptValue, in runtime: borrowing JavaScriptRuntime) throws -> Self
   {
-    return try value.withUnownedValue(in: runtime) { unownedValue in
-      return try decode(unownedValue, in: runtime)
+    return try value.withBorrowedValue(in: runtime) { borrowedValue in
+      return try decode(borrowedValue, in: runtime)
     }
   }
 
@@ -61,7 +61,7 @@ extension JavaScriptDecodable where Self: ~Copyable {
   /// (library-evolution) boundary instead of dispatching through the prebuilt binary.
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Self
   {
     return try decode(value.copied(in: runtime), in: runtime)

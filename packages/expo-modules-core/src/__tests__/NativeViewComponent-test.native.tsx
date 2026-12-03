@@ -79,6 +79,91 @@ describe('createNativeViewComponent', () => {
     expect(ariaRef.current.props.accessibilityElementsHidden).toBe(true);
   });
 
+  it(`adds the view functions to the ref next to the host methods`, async () => {
+    const functions = {
+      play(this: object) {
+        return this;
+      },
+    };
+    const PlayerView = createNativeViewComponent(
+      'ViewManagerAdapter_ExpoTestCards_FunctionsView',
+      'FunctionsView',
+      { title: true },
+      {},
+      functions
+    );
+    const ref = createRef<any>();
+    const ariaRef = createRef<any>();
+    const { unmount } = await render(
+      <>
+        <PlayerView ref={ref} title="Player" />
+        <PlayerView ref={ariaRef} aria-hidden />
+      </>
+    );
+
+    // A native function finds its view by the `__nativeTag` of `this`, the host instance.
+    expect(ref.current.play()).toBe(ref.current);
+    expect(typeof ref.current.measure).toBe('function');
+    expect(ref.current.props.title).toBe('Player');
+    expect(Object.getPrototypeOf(ariaRef.current)).toBe(Object.getPrototypeOf(ref.current));
+    expect(ariaRef.current.props.accessibilityElementsHidden).toBe(true);
+
+    await unmount();
+    expect(ref.current).toBeNull();
+    expect(ariaRef.current).toBeNull();
+  });
+
+  it(`moves the host instance with the view functions to a new ref object`, async () => {
+    const functions = { play() {} };
+    const PlayerView = createNativeViewComponent(
+      'ViewManagerAdapter_ExpoTestCards_NewRefView',
+      'NewRefView',
+      {},
+      {},
+      functions
+    );
+    const firstRef = createRef<any>();
+    const secondRef = createRef<any>();
+    const { rerender } = await render(<PlayerView ref={firstRef} />);
+    const instance = firstRef.current;
+
+    await rerender(<PlayerView ref={secondRef} />);
+    expect(firstRef.current).toBeNull();
+    expect(secondRef.current).toBe(instance);
+    expect(secondRef.current.play).toBe(functions.play);
+  });
+
+  it(`passes the host instance with the view functions to a callback ref`, async () => {
+    const functions = { play() {} };
+    const PlayerView = createNativeViewComponent(
+      'ViewManagerAdapter_ExpoTestCards_CallbackRefView',
+      'CallbackRefView',
+      {},
+      {},
+      functions
+    );
+    const instances: any[] = [];
+    const cleanups: any[] = [];
+    const { unmount } = await render(
+      <>
+        <PlayerView ref={(instance: any) => instances.push(instance)} />
+        <PlayerView
+          ref={(instance: any) => {
+            cleanups.push(instance);
+            return () => cleanups.push('cleanup');
+          }}
+        />
+      </>
+    );
+    expect(instances).toHaveLength(1);
+    expect(instances[0].play).toBe(functions.play);
+    expect(cleanups[0].play).toBe(functions.play);
+
+    await unmount();
+    expect(instances).toEqual([instances[0], null]);
+    expect(cleanups).toEqual([cleanups[0], 'cleanup']);
+  });
+
   it(`passes a shared object prop to native as the object`, () => {
     const getViewConfig = jest.spyOn(NativeComponentRegistry, 'get');
     createNativeViewComponent(

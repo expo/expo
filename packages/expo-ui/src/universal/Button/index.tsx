@@ -1,7 +1,9 @@
-import { Pressable, StyleSheet, Text } from 'react-native';
+import Pressable from 'react-native-web/dist/exports/Pressable';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import Text from 'react-native-web/dist/exports/Text';
 
 import { useFocusVisible, useUniversalLifecycle } from '../hooks';
-import { colors, durations, easings, shadows } from '../webUtils';
+import { colors, durations, easings, shadows, type WebStyle } from '../webUtils';
 import type { ButtonProps } from './types';
 
 const buttonStyles = StyleSheet.create({
@@ -100,7 +102,7 @@ export function Button({
           variant === 'text' && buttonStyles.pressedText,
         ],
 
-        style,
+        style as WebStyle,
 
         focusVisible && buttonStyles.focused,
         hidden && buttonStyles.hidden,

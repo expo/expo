@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import type { DefinedNativePlugin } from 'noxcturnal';
 
 import {
+  CONFLICTING_DIRECTIVES_ERROR,
   expoPluginInput,
   resolveInputFilename,
   serverBoundary,
@@ -32,8 +33,6 @@ export function createReactServerClientProxyPlugin(
     createState: (context) => {
       const boundary = serverBoundary(context);
       boundary.clientProxy = false;
-      boundary.moduleServerActions = false;
-      boundary.handledDirectives.clear();
       return {
         input: expoPluginInput(context),
         boundary,
@@ -63,7 +62,7 @@ export function createReactServerClientProxyPlugin(
           state.server = directives.has('use server');
           state.boundary.clientProxy = state.enabled;
           if (state.enabled && state.server) {
-            program.unsupported('conflicting-client-server-directives');
+            throw program.buildCodeFrameError(CONFLICTING_DIRECTIVES_ERROR);
           }
         }
       ),

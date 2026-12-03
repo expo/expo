@@ -1,9 +1,10 @@
-import { ConfigPlugin, withXcodeProject, type XcodeProject } from 'expo/config-plugins';
+import { ConfigPlugin, IOSConfig, withXcodeProject, type XcodeProject } from 'expo/config-plugins';
 import * as path from 'path';
 
 import { addBuildPhases } from './addBuildPhases';
 import { addPbxGroup } from './addPbxGroup';
 import { addProductFile } from './addProductFile';
+import { addSwiftPackageManagerLinking } from './addSwiftPackageManagerLinking';
 import { addTargetDependency } from './addTargetDependency';
 import { addToPbxNativeTargetSection } from './addToPbxNativeTargetSection';
 import { addToPbxProjectSection } from './addToPbxProjectSection';
@@ -106,6 +107,10 @@ const withTargetXcodeProject: ConfigPlugin<TargetXcodeProjectProps> = (
       targetName,
       widgetFiles: relativePaths,
     });
+
+    if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(config)) {
+      addSwiftPackageManagerLinking(xcodeProject, { targetUuid: target.uuid });
+    }
 
     return config;
   });

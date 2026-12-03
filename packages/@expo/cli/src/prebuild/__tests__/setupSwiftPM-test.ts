@@ -1,4 +1,3 @@
-import type { ExpoConfig } from '@expo/config';
 import { IOSConfig } from '@expo/config-plugins';
 import spawnAsync from '@expo/spawn-async';
 import { vol } from 'memfs';
@@ -7,12 +6,7 @@ import path from 'path';
 
 import { Log } from '../../log';
 import { logNewSection } from '../../utils/ora';
-import {
-  assertNoSwiftPMMarker,
-  getSwiftPMMarkerPath,
-  isSwiftPMEnabled,
-  setupSwiftPMAsync,
-} from '../setupSwiftPM';
+import { assertNoSwiftPMMarker, getSwiftPMMarkerPath, setupSwiftPMAsync } from '../setupSwiftPM';
 
 jest.mock('../../log');
 jest.mock('../../utils/ora');
@@ -220,22 +214,6 @@ describe(getSwiftPMMarkerPath, () => {
     vol.mkdirSync(`${projectRoot}/ios/Pods`, { recursive: true });
     vol.writeFileSync(`${projectRoot}/ios/Pods/.spm-injected.json`, '{}');
     expect(getSwiftPMMarkerPath(projectRoot)).toBeNull();
-  });
-});
-
-describe(isSwiftPMEnabled, () => {
-  const configWithExperiments = (experiments: object) =>
-    ({ name: 'App', slug: 'app', experiments }) as ExpoConfig;
-
-  it(`returns true when experiments.swiftPackageManager is true`, () => {
-    expect(isSwiftPMEnabled(configWithExperiments({ swiftPackageManager: true }))).toBe(true);
-  });
-
-  it(`returns false when experiments.swiftPackageManager is not exactly true`, () => {
-    expect(isSwiftPMEnabled({ name: 'App', slug: 'app' })).toBe(false);
-    expect(isSwiftPMEnabled(configWithExperiments({}))).toBe(false);
-    expect(isSwiftPMEnabled(configWithExperiments({ swiftPackageManager: false }))).toBe(false);
-    expect(isSwiftPMEnabled(configWithExperiments({ swiftPackageManager: 'true' }))).toBe(false);
   });
 });
 

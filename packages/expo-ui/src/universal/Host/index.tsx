@@ -1,7 +1,9 @@
 import { useMemo } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import View from 'react-native-web/dist/exports/View';
 
-import { generatePrimaryColorScale, globalCss } from '../webUtils';
+import { generatePrimaryColorScale, globalCss, type WebStyle } from '../webUtils';
 import type { UniversalHostProps } from './types';
 
 const styles = StyleSheet.create({
@@ -68,6 +70,7 @@ export function Host({
       <View
         dataSet={dataSet}
         dir={dir}
+        // @ts-expect-error - react-native-web passes its own LayoutEvent, not LayoutChangeEvent
         onLayout={(event: LayoutChangeEvent) => {
           onLayout?.(event);
 
@@ -85,7 +88,7 @@ export function Host({
           shouldMatchContents
             ? styles.matchContents
             : useViewportSizeMeasurement && styles.matchViewport,
-          style,
+          style as WebStyle,
         ]}
         {...rest}>
         {children}

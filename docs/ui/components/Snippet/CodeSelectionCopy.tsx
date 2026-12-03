@@ -1,3 +1,4 @@
+import { copyToClipboardAsync } from '@expo/styleguide';
 import { ClipboardIcon } from '@expo/styleguide-icons/outline/ClipboardIcon';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -144,7 +145,7 @@ export function CodeSelectionCopy() {
     if (!text.trim()) {
       return;
     }
-    void navigator.clipboard?.writeText(text);
+    void copyToClipboardAsync(text);
     setCopied(true);
     setAnnouncement('');
     window.requestAnimationFrame(() => {

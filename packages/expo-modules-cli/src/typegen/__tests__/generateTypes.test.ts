@@ -49,6 +49,7 @@ const sampleScan = {
         properties: [],
       },
     ],
+    classes: [],
     modules: [
       {
         name: 'MyModule',
@@ -69,13 +70,22 @@ const sampleScan = {
     ],
     enums: [],
     unions: [],
+    views: [],
   },
   stats: { durationMs: 1.5, filesParsed: 1, filesScanned: 3 },
 };
 
 const emptyScan = {
   schemaVersion: SUPPORTED_SCAN_EXPORTS_SCHEMA_VERSION,
-  exports: { records: [], sharedObjects: [], modules: [], enums: [], unions: [] },
+  exports: {
+    records: [],
+    sharedObjects: [],
+    classes: [],
+    modules: [],
+    enums: [],
+    unions: [],
+    views: [],
+  },
   stats: { durationMs: 0.5, filesParsed: 0, filesScanned: 0 },
 };
 
@@ -125,7 +135,7 @@ describe(generateTypes, () => {
 
     const result = await generateTypes({ packageDir, outputPath, scannerPath });
 
-    expect(readScannerArgs()).toEqual(['scan-exports', packageDir]);
+    expect(readScannerArgs()).toEqual(['scan-exports', '--', packageDir]);
     expect(result.outcome).toEqual({ kind: 'written', outputPath });
     expect(result.declarations.map((d) => `${d.kind} ${d.name}`)).toEqual([
       'record Options',
@@ -135,9 +145,11 @@ describe(generateTypes, () => {
     expect(result.counts).toEqual({
       modules: 1,
       sharedObjects: 1,
+      classes: 0,
       records: 1,
       enums: 0,
       unions: 0,
+      views: 0,
     });
     expect(result.stats).toEqual(sampleScan.stats);
     expect(result.warnings).toEqual([
@@ -328,9 +340,11 @@ describe(generateTypes, () => {
     expect(result.counts).toEqual({
       modules: 0,
       sharedObjects: 0,
+      classes: 0,
       records: 0,
       enums: 0,
       unions: 0,
+      views: 0,
     });
     expect(fs.existsSync(outputPath)).toBe(false);
   });

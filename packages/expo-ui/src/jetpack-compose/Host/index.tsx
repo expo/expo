@@ -59,8 +59,17 @@ export interface HostProps extends PrimitiveBaseProps {
   seedColor?: ColorValue;
 
   /**
+   * Contrast level of the palette that `seedColor` generates, from `-1` to `1`.
+   * `0` is the standard contrast, `0.5` is medium contrast, and `1` is high contrast.
+   * Negative values reduce the contrast. Values outside the range are clamped.
+   * Has no effect without `seedColor`.
+   * @default 0
+   */
+  contrastLevel?: number;
+
+  /**
    * Material 3 color roles that replace the matching roles of the palette from
-   * `colorScheme` and `seedColor`. Roles you omit keep their palette value.
+   * `colorScheme`, `seedColor`, and `contrastLevel`. Roles you omit keep their palette value.
    * The overrides theme Compose children and are returned by `useMaterialColors()`
    * in the same `#RRGGBBAA` form as the other roles.
    */
@@ -107,6 +116,7 @@ export function Host(props: HostProps) {
     layoutDirection,
     colorScheme,
     seedColor,
+    contrastLevel,
     colorOverrides,
     ref,
     children,
@@ -126,9 +136,9 @@ export function Host(props: HostProps) {
     [overridesKey]
   );
   const palette = useMemo(() => {
-    const basePalette = getMaterialColors({ scheme: resolvedScheme, seedColor });
+    const basePalette = getMaterialColors({ scheme: resolvedScheme, seedColor, contrastLevel });
     return normalizedOverrides ? { ...basePalette, ...normalizedOverrides } : basePalette;
-  }, [resolvedScheme, seedColor, normalizedOverrides]);
+  }, [resolvedScheme, seedColor, contrastLevel, normalizedOverrides]);
   const hostRef = useTextInputHostRef();
   const mergedRef = useMergeRefs(ref, hostRef);
   useWarnIfNestedHost('Jetpack Compose');
@@ -147,6 +157,7 @@ export function Host(props: HostProps) {
           }
           colorScheme={schemeString}
           seedColor={seedColor}
+          contrastLevel={contrastLevel}
           colorOverrides={normalizedOverrides}
           onLayoutContent={onLayoutContent}
           layoutDirection={

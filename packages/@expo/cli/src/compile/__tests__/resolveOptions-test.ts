@@ -28,4 +28,12 @@ describe(resolveOutputDir, () => {
 
     expect(resolveOutputDir('/app', 'build')).toBe('/app/android/app/build/outputs/apk/debug');
   });
+
+  it(`rejects an --output-dir that can't be created`, () => {
+    vol.fromJSON({ '/app/build': '' });
+
+    expect(() => resolveOutputDir('/app', 'build/out')).toThrow(
+      'Could not create the output directory /app/build/out (ENOTDIR).'
+    );
+  });
 });

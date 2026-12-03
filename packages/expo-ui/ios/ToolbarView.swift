@@ -3,8 +3,6 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal final class ToolbarViewProps: UIBaseViewProps {}
-
 private struct ToolbarContentView: View {
   @ObservedObject var props: SlotViewProps
   let content: SlotView
@@ -42,15 +40,16 @@ private struct ToolbarItemLayer: View {
   }
 }
 
-internal struct ToolbarView: ExpoSwiftUI.View {
-  @ObservedObject var props: ToolbarViewProps
-
-  init(props: ToolbarViewProps) {
-    self.props = props
+@ExpoView<ExpoUIViewProps>
+public struct ToolbarView: View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props, appContext: appContext)
   }
 
-  var body: some View {
-    if let content = props.children?.slot("content") {
+  @ViewBuilder
+  private var content: some View {
+    if let content = children.slot("content") {
       ToolbarContentView(props: content.props, content: content, base: AnyView(baseContent))
     } else {
       baseContent
@@ -59,10 +58,7 @@ internal struct ToolbarView: ExpoSwiftUI.View {
 
   @ViewBuilder
   private var baseContent: some View {
-    ForEach(props.children?.withoutSlots() ?? [], id: \.id) { child in
-      let view: any View = child.childView
-      AnyView(view)
-    }
+    ForEach(children.withoutSlots()) { $0 }
   }
 }
 

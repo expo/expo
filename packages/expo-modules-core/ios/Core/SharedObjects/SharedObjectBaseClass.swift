@@ -17,14 +17,13 @@ extension SharedObject {
     in runtime: JavaScriptRuntime,
     releaser: @escaping @Sendable (SharedObjectId) -> Void
   ) throws -> JavaScriptFunction {
-    let sharedObjectClass = try runtime.createClass(name: "SharedObject", inheriting: eventEmitterClass) { this, _ in
-      return this
+    let sharedObjectClass = try runtime.createClass(name: "SharedObject", inheriting: eventEmitterClass) { _, _, _, _ in
     }
     let prototype = try sharedObjectClass.asObject().getPropertyAsObject("prototype")
 
     let release = runtime.createFunction("release") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         _: consuming JavaScriptValuesBuffer,
         _: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -44,7 +43,7 @@ extension SharedObject {
     // This property should be deprecated, but it's still used when passing as a view prop.
     let getObjectId = runtime.createFunction("get") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         _: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime

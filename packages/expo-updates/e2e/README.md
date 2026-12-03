@@ -1,6 +1,27 @@
-## E2E test setup
+## Fast local runner (recommended)
 
-These instructions are for the E2E (enabled) tests.
+With a single iOS simulator or Android emulator running, run from the Expo repo root:
+
+```bash
+# First run: creates $TMPDIR/expo-updates-e2e/enabled/updates-e2e, generates bundles for ios, builds debug, and runs Maestro
+./packages/expo-updates/e2e/run-local.ts --platform ios
+
+# Re-run a single flow in seconds (reuses Pods/DerivedData/Gradle/bundles, syncs fixtures in-place)
+./packages/expo-updates/e2e/run-local.ts --platform ios --flow basic_reload.yml --skip-build
+
+# Run another suite (startup, error-recovery, custom-init, fingerprint, disabled, bricking-measures-disabled, dev-client)
+./packages/expo-updates/e2e/run-local.ts --platform android --suite startup --config release
+
+# Full clean recreate, or one-shot run that deletes the project directory afterward
+./packages/expo-updates/e2e/run-local.ts --platform ios --clean
+./packages/expo-updates/e2e/run-local.ts --platform ios --cleanup
+```
+
+`run-local.ts` defaults all environment variables, uses prebuilt React Native frameworks on iOS (`pnpm ios:pod-install`), compiles only the connected emulator's ABI on Android, and keeps `packages/expo-updates` clean in git by installing `E2ETestModule` as a local module in the generated app.
+
+## Manual E2E test setup
+
+These instructions are for the E2E (enabled) tests if you want to run each step manually.
 
 - Create a script to set up the environment and remove any previous build, as in the example below.
 
@@ -33,8 +54,8 @@ mkdir $WORKING_DIR_ROOT
 - Execute this command to generate the bundles used by the test server:
 
 ```bash
-# it will generate android and iOS bundles.
-pnpm generate-test-update-bundles
+# Pass ios or android to generate bundles for one platform only.
+pnpm generate-test-update-bundles ios
 ```
 
 - To run iOS tests:
@@ -43,7 +64,7 @@ pnpm generate-test-update-bundles
   - Execute these commands:
 
 ```bash
-npx pod-install
+pnpm ios:pod-install
 pnpm maestro:ios:debug:build
 ./maestro/maestro-test-executor.sh ./maestro/tests/updates-e2e-enabled.yml ios debug
 ```
@@ -84,6 +105,24 @@ with:
 ./maestro/maestro-test-executor.sh ./maestro/tests/basic_updateRetention.yml android debug
 # Or use ios instead of android.
 ```
+
+### Tests in Expo Simulators
+
+In CI, the enabled and bricking measures disabled tests run on a device in Expo Simulators, not in a local simulator or emulator. The Maestro flows of these suites stay for local runs. To run the Expo Simulators flows yourself, you must be logged in to an Expo account with Expo Simulators access, and the account must have access to the `updates-e2e` EAS project.
+
+Create the project and generate the bundles as above. For the bricking measures disabled tests, create the project with `./packages/expo-updates/e2e/setup/create-bricking-measures-disabled-eas-project.ts`. Then build the app and run a suite:
+
+```bash
+pnpm ios:pod-install # iOS only
+pnpm maestro:ios:debug:build # or maestro:ios:release:build, maestro:android:debug:build, maestro:android:release:build
+./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-enabled.txt ios debug
+# Or use android instead of ios, and release instead of debug.
+# The bricking measures disabled suite is ./simulator/tests/updates-e2e-bricking-measures-disabled.txt, in release.
+```
+
+The executor starts the updates server, starts a session, and stops both when the suite ends. The device reaches the updates server on this machine through the local egress tunnel of the session. Logs, and a screenshot on failure, are in `simulator/output`.
+
+To run one flow, make a suite file that lists only that flow, for example `basic_updateRetention.sh`, and pass it to the executor.
 
 ## Updates API test project:
 

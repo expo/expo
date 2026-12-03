@@ -197,14 +197,15 @@ public class AsyncFunctionDefinition<Args, FirstArgType, ReturnType>: AnyAsyncFu
     // It seems to be safe to capture a strong reference to `self` here. This is needed for detached functions, that are not part of the module definition.
     // Module definitions are held in memory anyway, but detached definitions (returned by other functions) are not, so we need to capture them here.
     // It will be deallocated when that JS host function is garbage-collected by the JS VM.
-    let function = try appContext.runtime.createFunction(name) { [weak appContext, self] this, arguments in
+    let function = try appContext.runtime.createFunction(name) {
+      [weak appContext, self] this, arguments, slot, runtime in
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }
-      let promise = try JavaScriptPromise(appContext.runtime)
+      let promise = try JavaScriptPromise(runtime)
       let promiseValue = promise.asValue()
 
-      self.call(appContext, this: this, arguments: arguments) { [promise] result in
+      self.call(appContext, this: this.copied(in: runtime), arguments: arguments) { [promise] result in
         switch consume result {
         case .success(let value):
           promise.resolve(value)
@@ -212,7 +213,7 @@ public class AsyncFunctionDefinition<Args, FirstArgType, ReturnType>: AnyAsyncFu
           promise.reject(error)
         }
       }
-      return promiseValue
+      slot.emplace(promiseValue)
     }
     return function.asObject()
   }

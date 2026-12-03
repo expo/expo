@@ -53,7 +53,9 @@ NewComponentDescriptor::NewComponentDescriptor(const react::ComponentDescriptorP
   if (componentFlavor().decoder == nullptr) {
     throw std::invalid_argument("expo::views::NewComponentFlavor requires a decoder");
   }
+}
 
+void NewComponentDescriptor::buildPropIndexes() const {
   propNames_ = componentFlavor().decoder->propNames();
   propIndexes_.reserve(propNames_.size());
   for (size_t index = 0; index < propNames_.size(); index++) {
@@ -141,9 +143,8 @@ react::Props::Shared NewComponentDescriptor::cloneProps(
   }
 
   // Props without a runtime come as `folly::dynamic`.
-  // TODO: Decode the view's props too, without converting `folly::dynamic` values.
   const auto dynamicProps = static_cast<folly::dynamic>(rawProps);
-  std::vector<std::string_view> skippedNames;
+  std::vector<std::pair<size_t, const folly::dynamic *>> dynamicValues;
 
   for (const auto &[key, value] : dynamicProps.items()) {
     const auto &name = key.getString();
@@ -152,11 +153,13 @@ react::Props::Shared NewComponentDescriptor::cloneProps(
     setBaseViewProp(*newProps, context, hash, name.c_str(), react::RawValue(value));
 
     if (const auto index = propIndex(hash, name)) {
-      skippedNames.emplace_back(propNames_[*index]);
+      dynamicValues.emplace_back(*index, &value);
     }
   }
-  if (!skippedNames.empty()) {
-    decoder.didSkipProps(skippedNames);
+  // Without values of the view's props, for example in an animation of style props, the copy keeps the decoded
+  // props of `sourceProps` and no runtime is needed.
+  if (!dynamicValues.empty()) {
+    newProps->decodedProps = decoder.decodeDynamicValues(dynamicValues, sourceProps.decodedProps);
   }
   return newProps;
 #else
@@ -183,19 +186,24 @@ DecodedProps NewComponentDescriptor::decodeProps(const react::RawProps &rawProps
     return decoder.decode(jsiProps->runtime, jsiProps->value, previous);
   }
 
-  // TODO: Decode these props too, without converting `folly::dynamic` values.
+  // Props without a runtime come as `folly::dynamic`.
   const auto dynamicProps = static_cast<folly::dynamic>(rawProps);
-  std::vector<std::string_view> propNames;
-  propNames.reserve(dynamicProps.size());
-  for (const auto &key : dynamicProps.keys()) {
-    propNames.emplace_back(key.getString());
+  std::vector<std::pair<size_t, const folly::dynamic *>> dynamicValues;
+  for (const auto &[key, value] : dynamicProps.items()) {
+    const auto &name = key.getString();
+    if (const auto index = propIndex(RAW_PROPS_KEY_HASH(name), name)) {
+      dynamicValues.emplace_back(*index, &value);
+    }
   }
-  decoder.didSkipProps(propNames);
-  return previous;
+  if (dynamicValues.empty()) {
+    return previous;
+  }
+  return decoder.decodeDynamicValues(dynamicValues, previous);
 }
 #endif
 
 std::optional<size_t> NewComponentDescriptor::propIndex(react::RawPropsPropNameHash hash, std::string_view name) const {
+  std::call_once(propIndexesOnce_, [this] { buildPropIndexes(); });
   auto entry = std::lower_bound(
     propIndexes_.begin(),
     propIndexes_.end(),

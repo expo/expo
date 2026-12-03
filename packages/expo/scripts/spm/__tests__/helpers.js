@@ -1,8 +1,10 @@
 'use strict';
 
+const { execFileSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pathToFileURL } = require('url');
 
 const { spmUpdateCommand } = require('../commands');
 
@@ -84,8 +86,41 @@ function thrownBy(fn) {
   }
 }
 
+/**
+ * A git repository at `<parent>/<name>.git` holding `files`, by path, with its one commit
+ * tagged `tag`. Returns its file:// URL, which a shallow clone accepts.
+ */
+function makeGitRepo(parent, name, tag, files) {
+  const dir = path.join(parent, `${name}.git`);
+  fs.mkdirSync(dir, { recursive: true });
+  for (const [file, content] of Object.entries(files)) {
+    fs.writeFileSync(path.join(dir, file), content);
+  }
+  // Isolated from the developer's git config: signing or hooks there would break the commit.
+  const git = (...args) =>
+    execFileSync('git', args, {
+      cwd: dir,
+      stdio: 'pipe',
+      env: {
+        ...process.env,
+        GIT_CONFIG_GLOBAL: '/dev/null',
+        GIT_CONFIG_NOSYSTEM: '1',
+        GIT_AUTHOR_NAME: 'test',
+        GIT_AUTHOR_EMAIL: 'test@example.com',
+        GIT_COMMITTER_NAME: 'test',
+        GIT_COMMITTER_EMAIL: 'test@example.com',
+      },
+    });
+  git('init', '--quiet');
+  git('add', '.');
+  git('commit', '--quiet', '-m', 'init');
+  git('tag', tag);
+  return pathToFileURL(dir).href;
+}
+
 module.exports = {
   captureConsole,
+  makeGitRepo,
   makeTempDir,
   metadataEntry,
   printed,

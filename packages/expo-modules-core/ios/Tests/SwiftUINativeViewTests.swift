@@ -54,6 +54,72 @@ private struct V1ParentView: ExpoSwiftUI.View {
   }
 }
 
+private final class V1SlotProps: ExpoSwiftUI.ViewProps {
+  @Field var name: String = ""
+}
+
+private struct V1SlotView: ExpoSwiftUI.View {
+  @ObservedObject var props: V1SlotProps
+
+  var body: some SwiftUI.View {
+    Children()
+  }
+}
+
+@ExpoView<SwiftUICardProps>
+private struct V2SlotParentView: View {
+  var body: some View {
+    if let slot = children.compactMap({ $0.as(V1SlotView.self) }).first(where: { $0.props.name == "content" }) {
+      slot
+    }
+  }
+}
+
+private final class ObservedTitleRecorder {
+  var titles: [String] = []
+}
+
+private struct ObservedCardWrapperView: View {
+  @ObservedChild var card: NativeChild<SwiftUICardView>
+  let recorder: ObservedTitleRecorder
+
+  var body: some View {
+    let title = card.props.title
+    recorder.titles.append(title)
+    return VStack {
+      Text(title)
+      card.children
+    }
+  }
+}
+
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, *)
+private struct ObservedCardTab: SwiftUI.TabContent {
+  @ObservedChild var card: NativeChild<SwiftUICardView>
+  let recorder: ObservedTitleRecorder
+
+  var body: some SwiftUI.TabContent<String> {
+    let title = card.props.title
+    recorder.titles.append(title)
+    return SwiftUI.Tab(title, systemImage: "star", value: "card") {
+      card
+    }
+  }
+}
+
+@available(iOS 18.0, macOS 15.0, tvOS 18.0, *)
+private struct ObservedCardTabHostView: View {
+  let card: NativeChild<SwiftUICardView>
+  let recorder: ObservedTitleRecorder
+  @State private var selection = "card"
+
+  var body: some View {
+    SwiftUI.TabView(selection: $selection) {
+      ObservedCardTab(card: card, recorder: recorder)
+    }
+  }
+}
+
 /// Records the events in place of the event emitter of a component view.
 private final class RecordingEventEmitter: NSObject, ViewEventEmitting {
   nonisolated(unsafe) var eventNames: [String] = []
@@ -93,7 +159,7 @@ struct SwiftUINativeViewTests {
 
   /// The view struct that the component view renders now.
   private func content(of view: SwiftUINativeView<SwiftUICardView>) -> SwiftUICardView {
-    return ExpoSwiftUI.NativeChild(model: view.model).content
+    return NativeChild(model: view.model).content
   }
 
   private func render(_ window: UIWindow) async throws {
@@ -128,11 +194,12 @@ struct SwiftUINativeViewTests {
   }
 
   @Test
-  func `registers a subclass of the component view class`() throws {
-    ExpoNativeView.registerComponent(SwiftUICardView.self, componentName: "swiftui_native_view_tests_SwiftUICardView")
+  func `registers the component view class`() throws {
+    let componentName = "swiftui_native_view_tests_SwiftUICardView"
+    ExpoNativeView.registerComponent(SwiftUICardView.self, componentName: componentName)
 
-    let viewClass: AnyClass = try #require(NSClassFromString("swiftui_native_view_tests_SwiftUICardView"))
-    #expect(class_getSuperclass(viewClass) == SwiftUICardView._componentViewBaseClass)
+    let viewClass: AnyClass = SwiftUICardView._componentViewBaseClass
+    #expect(EXTestNewComponentDescriptor(viewClass: viewClass).componentName == componentName)
     #expect(try newComponentView(of: viewClass) is any ExpoSwiftUI.AnyChild)
   }
 
@@ -313,7 +380,7 @@ struct SwiftUINativeViewTests {
     let appContext = AppContext()
     let view = try newComponentView(of: AppContextReadingView.self, mountedBy: appContext)
 
-    #expect(ExpoSwiftUI.NativeChild(model: view.model).content.appContext === appContext)
+    #expect(NativeChild(model: view.model).content.appContext === appContext)
   }
 
   @Test
@@ -354,5 +421,137 @@ struct SwiftUINativeViewTests {
     try await render(window)
 
     #expect(hostedView.window === window)
+  }
+
+  @Test
+  func `parent finds a v1 child by its type`() {
+    let appContext = AppContext()
+    let cardView = SwiftUINativeView<SwiftUICardView>()
+    let slotProps = V1SlotProps()
+    slotProps.name = "label"
+    let slotView = ExpoSwiftUI.SwiftUIVirtualView(
+      viewType: V1SlotView.self,
+      props: slotProps,
+      viewDefinition: nil,
+      appContext: appContext
+    )
+    let devSlotProps = V1SlotProps()
+    devSlotProps.name = "icon"
+    let devSlotView = ExpoSwiftUI.SwiftUIVirtualViewDev(
+      viewType: V1SlotView.self,
+      props: devSlotProps,
+      viewDefinition: nil,
+      appContext: appContext
+    )
+
+    view.mountChildComponentView(UIView(), index: 0)
+    view.mountChildComponentView(componentView(cardView), index: 1)
+    view.mountChildComponentView(unsafeBitCast(slotView, to: UIView.self), index: 2)
+    view.mountChildComponentView(devSlotView, index: 3)
+    let children = content(of: view).children
+
+    #expect(children[0].as(V1SlotView.self) == nil)
+    #expect(children[1].as(V1SlotView.self) == nil)
+    #expect(children[2].as(V1SlotView.self)?.props.name == "label")
+    #expect(children[2].as(V1ParentView.self) == nil)
+    #expect(children[3].as(V1SlotView.self)?.props.name == "icon")
+  }
+
+  @Test
+  func `v2 SwiftUI view renders a found v1 child and follows its children`() async throws {
+    let appContext = AppContext()
+    let parentView = SwiftUINativeView<V2SlotParentView>()
+    let slotProps = V1SlotProps()
+    slotProps.name = "content"
+    let slotView = ExpoSwiftUI.SwiftUIVirtualView(
+      viewType: V1SlotView.self,
+      props: slotProps,
+      viewDefinition: nil,
+      appContext: appContext
+    )
+    let hostedView = UIView()
+
+    parentView.update(nil)
+    parentView.mountChildComponentView(unsafeBitCast(slotView, to: UIView.self), index: 0)
+
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+    window.rootViewController = UIHostingController(rootView: parentView.body)
+    window.makeKeyAndVisible()
+    try await render(window)
+    #expect(hostedView.window == nil)
+
+    slotView.mountChildComponentView(hostedView, index: 0)
+    try await render(window)
+    #expect(hostedView.window === window)
+
+    slotView.unmountChildComponentView(hostedView, index: 0)
+    try await render(window)
+    #expect(hostedView.window == nil)
+  }
+
+  @Test
+  func `observed child updates a parent view when its props or children change`() async throws {
+    let cardView = SwiftUINativeView<SwiftUICardView>()
+    var initialProps = SwiftUICardProps()
+    initialProps.title = "Initial"
+    cardView.update(decoded(initialProps, changed: .title))
+
+    view.update(nil)
+    view.mountChildComponentView(componentView(cardView), index: 0)
+    let card = try #require(content(of: view).children.first?.as(SwiftUICardView.self))
+    let recorder = ObservedTitleRecorder()
+
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 200, height: 200))
+    window.rootViewController = UIHostingController(
+      rootView: ObservedCardWrapperView(card: card, recorder: recorder)
+    )
+    window.makeKeyAndVisible()
+    try await render(window)
+    #expect(recorder.titles.last == "Initial")
+
+    var updatedProps = SwiftUICardProps()
+    updatedProps.title = "Updated"
+    cardView.update(decoded(updatedProps, changed: .title))
+    try await render(window)
+    #expect(recorder.titles.last == "Updated")
+
+    let hostedView = UIView()
+    cardView.mountChildComponentView(hostedView, index: 0)
+    try await render(window)
+    #expect(hostedView.window === window)
+
+    cardView.unmountChildComponentView(hostedView, index: 0)
+    try await render(window)
+    #expect(hostedView.window == nil)
+  }
+
+  @Test
+  func `observed child updates a TabContent when its props change`() async throws {
+    guard #available(iOS 18.0, macOS 15.0, tvOS 18.0, *) else {
+      return
+    }
+    let cardView = SwiftUINativeView<SwiftUICardView>()
+    var initialProps = SwiftUICardProps()
+    initialProps.title = "Inbox"
+    cardView.update(decoded(initialProps, changed: .title))
+
+    view.update(nil)
+    view.mountChildComponentView(componentView(cardView), index: 0)
+    let card = try #require(content(of: view).children.first?.as(SwiftUICardView.self))
+    let recorder = ObservedTitleRecorder()
+
+    let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 320, height: 480))
+    window.rootViewController = UIHostingController(
+      rootView: ObservedCardTabHostView(card: card, recorder: recorder)
+    )
+    window.makeKeyAndVisible()
+    try await render(window)
+    #expect(recorder.titles.last == "Inbox")
+
+    var updatedProps = SwiftUICardProps()
+    updatedProps.title = "Inbox (3)"
+    cardView.update(decoded(updatedProps, changed: .title))
+    try await render(window)
+    #expect(recorder.titles.last == "Inbox (3)")
   }
 }

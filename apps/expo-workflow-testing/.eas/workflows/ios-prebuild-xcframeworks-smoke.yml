@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
     inputs:
       packages:
-        description: "Space-separated package names (default: expo-modules-core expo-media-library)"
+        description: "Space-separated folder names under packages/ (default: expo-modules-core expo-media-library)"
         required: false
         default: ""
   pull_request:
@@ -16,6 +16,7 @@ on:
     paths:
       - apps/expo-workflow-testing/.eas/workflows/ios-prebuild-xcframeworks-smoke.yml
       - apps/expo-workflow-testing/scripts/detect-prebuild-packages.sh
+      - apps/expo-workflow-testing/scripts/check-headers-xcframeworks.sh
       - tools/src/prebuilds/**
       - packages/**
 
@@ -24,28 +25,63 @@ concurrency:
   cancel_in_progress: true
 
 jobs:
-  smoke_test:
-    name: Prebuild XCFrameworks (Debug)
-    runs_on: macos-large
-    image: macos-tahoe-26.4-xcode-26.4
+  detect:
+    name: Detect changed packages
+    runs_on: linux-medium
+    image: latest
+    outputs:
+      packages: ${{ steps.detect.outputs.packages }}
+      debug_only: ${{ steps.detect.outputs.debug_only }}
     steps:
       - uses: eas/checkout
       - id: detect
-        name: Detect changed packages
-        outputs: [packages]
+        outputs: [packages, debug_only]
         run: |
           bash scripts/detect-prebuild-packages.sh \
             "${{ github.event_name }}" \
             "${{ github.event.repository.full_name }}" \
             "${{ github.event.pull_request.number }}" \
             "${{ github.event.inputs.packages }}"
-      - if: ${{ steps.detect.outputs.packages != 'none' }}
-        uses: eas/use_npm_token
-      - if: ${{ steps.detect.outputs.packages != 'none' }}
-        uses: eas/install_node_modules
-      - if: ${{ steps.detect.outputs.packages != 'none' }}
-        name: Prebuild XCFrameworks
+
+  smoke_test_debug:
+    name: Prebuild XCFrameworks (Debug)
+    needs: [detect]
+    if: ${{ needs.detect.outputs.packages != 'none' }}
+    runs_on: macos-large
+    image: macos-tahoe-26.4-xcode-26.4
+    steps:
+      - uses: eas/checkout
+      - uses: eas/use_npm_token
+      - uses: eas/install_node_modules
+      - name: Prebuild XCFrameworks
         working_directory: ../..
-        run: |
-          echo "Packages: ${{ steps.detect.outputs.packages }}"
-          bin/et prebuild -f Debug -v ${{ steps.detect.outputs.packages }}
+        run: bin/et prebuild -f Debug -v ${{ needs.detect.outputs.packages }}
+      - name: Check headers xcframeworks
+        run: bash scripts/check-headers-xcframeworks.sh ${{ needs.detect.outputs.packages }}
+
+  smoke_test_release:
+    name: Prebuild XCFrameworks (Release)
+    needs: [detect]
+    if: ${{ needs.detect.outputs.packages != 'none' }}
+    runs_on: macos-large
+    image: macos-tahoe-26.4-xcode-26.4
+    steps:
+      - uses: eas/checkout
+      - uses: eas/use_npm_token
+      - uses: eas/install_node_modules
+      # The Release flavor of a debug-only package is made from its Debug XCFramework.
+      - if: ${{ needs.detect.outputs.debug_only != 'none' }}
+        name: Prebuild debug-only packages (Debug)
+        working_directory: ../..
+        run: bin/et prebuild -f Debug -v ${{ needs.detect.outputs.debug_only }}
+      # A run that includes Debug writes the stand-ins from Debug; remove them so the check below
+      # sees only what the Release run writes.
+      - if: ${{ needs.detect.outputs.debug_only != 'none' }}
+        name: Remove Debug stand-ins
+        working_directory: ../..
+        run: find packages/precompile/.build -type d -name headers -path '*/output/*' -prune -exec rm -rf {} +
+      - name: Prebuild XCFrameworks
+        working_directory: ../..
+        run: bin/et prebuild -f Release -v ${{ needs.detect.outputs.packages }}
+      - name: Check headers xcframeworks
+        run: bash scripts/check-headers-xcframeworks.sh ${{ needs.detect.outputs.packages }}
