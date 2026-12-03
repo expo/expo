@@ -13,6 +13,7 @@ export default function Index() {
           Current Path: {pathname}
         </Text>
         <CategoryLink href="/stack" text="Stack" />
+        <CategoryLink href="/split-view" text="Split View" />
         <CategoryLink href="/legacy" text="Legacy" />
       </ScrollView>
     </SafeAreaView>
