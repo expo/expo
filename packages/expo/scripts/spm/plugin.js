@@ -446,6 +446,19 @@ function buildFromSourceMatcher(patterns) {
 }
 
 /**
+ * What turns precompiled Expo modules off, as the CocoaPods template Podfile decides: the Podfile
+ * property set to "false" wins, otherwise the environment variable, which defaults to "1".
+ */
+function precompiledModulesOffBy(podfileProperties) {
+  if (podfileProperties[USE_PRECOMPILED_MODULES_PROPERTY] === 'false') return 'podfile-property';
+  const env = process.env[USE_PRECOMPILED_MODULES_PROPERTY];
+  return env != null && env !== '1' ? 'environment' : null;
+}
+
+/** An exact entry outranks a pattern, which outranks the precompiled-modules setting. */
+const matchRank = (match) => (match.exact ? 2 : match.fromSetting == null ? 1 : 0);
+
+/**
  * Pass 1 — precompiled runtime frameworks. The declaration is all-or-nothing:
  * once one flavor exists, the resolver requires and prepares both before RN
  * receives the plugin result. No runtime binary enters the SwiftPM graph.
@@ -462,19 +475,6 @@ function buildFromSourceMatcher(patterns) {
  * @param fallbackPods the match by pod name, for each pod linked precompiled though a pattern
  *   or the precompiled-modules setting matches it.
  */
-/**
- * What turns precompiled Expo modules off, as the CocoaPods template Podfile decides: the Podfile
- * property set to "false" wins, otherwise the environment variable, which defaults to "1".
- */
-function precompiledModulesOffBy(podfileProperties) {
-  if (podfileProperties[USE_PRECOMPILED_MODULES_PROPERTY] === 'false') return 'podfile-property';
-  const env = process.env[USE_PRECOMPILED_MODULES_PROPERTY];
-  return env != null && env !== '1' ? 'environment' : null;
-}
-
-/** An exact entry outranks a pattern, which outranks the precompiled-modules setting. */
-const matchRank = (match) => (match.exact ? 2 : match.fromSetting == null ? 1 : 0);
-
 function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource, fallbackPods) {
   const matchesByPod = new Map();
   for (const identity of identities.values()) {
