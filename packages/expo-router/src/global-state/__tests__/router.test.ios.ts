@@ -14,7 +14,6 @@ import {
   navigate,
   prefetch,
   push,
-  reload,
   replace,
   router,
   setParams,
@@ -401,10 +400,6 @@ describe('router action functions', () => {
       type: 'ACTION',
       payload: { action: { type: 'GO_BACK' } },
     });
-  });
-
-  it('reload throws not implemented', () => {
-    expect(() => reload()).toThrow('not implemented');
   });
 
   it('canGoBack returns false when the container is not mounted', () => {
