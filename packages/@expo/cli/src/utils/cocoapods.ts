@@ -7,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 
 import * as Log from '../log';
-import { getSwiftPMMarkerPath } from '../prebuild/setupSwiftPM';
+import { getSwiftPMMarkerPath, setupSwiftPMAsync } from '../prebuild/setupSwiftPM';
 import { hashForDependencyMap } from '../prebuild/updatePackageJson';
 import { ensureDirectoryAsync } from './dir';
 import { env } from './env';
@@ -149,7 +149,9 @@ function isPodFolderCreated(projectRoot: string): boolean {
 // This will ensure the user is prompted for extra setup.
 export async function maybePromptToSyncPodsAsync(projectRoot: string) {
   if (getSwiftPMMarkerPath(projectRoot)) {
-    Log.log('Skipping CocoaPods because the iOS project uses Swift Package Manager.');
+    // Xcode resolves packages before any build phase runs, so a native module added or removed
+    // since the last sync fails the next build unless the package list is synced first.
+    await setupSwiftPMAsync(projectRoot, { install: true });
     return;
   }
   if (!doesProjectUseCocoaPods(projectRoot)) {

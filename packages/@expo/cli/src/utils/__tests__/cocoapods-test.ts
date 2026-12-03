@@ -1,9 +1,13 @@
 import { vol } from 'memfs';
 
-import * as Log from '../../log';
+import { setupSwiftPMAsync } from '../../prebuild/setupSwiftPM';
 import { maybePromptToSyncPodsAsync } from '../cocoapods';
 
 jest.mock('../../log');
+jest.mock('../../prebuild/setupSwiftPM', () => ({
+  ...jest.requireActual('../../prebuild/setupSwiftPM'),
+  setupSwiftPMAsync: jest.fn(async () => {}),
+}));
 
 const mockInstallAsync = jest.fn(async () => {});
 jest.mock('@expo/package-manager', () => ({
@@ -35,15 +39,19 @@ afterEach(() => {
 describe(maybePromptToSyncPodsAsync, () => {
   const marker = `${projectRoot}/ios/App.xcodeproj/.spm-injected.json`;
 
-  it(`skips CocoaPods when the iOS project uses Swift Package Manager`, async () => {
+  it(`syncs Swift Package Manager instead of CocoaPods when the iOS project uses it`, async () => {
     vol.writeFileSync(marker, '{}');
 
     await maybePromptToSyncPodsAsync(projectRoot);
 
     expect(mockInstallAsync).not.toHaveBeenCalled();
-    expect(Log.log).toHaveBeenCalledWith(
-      'Skipping CocoaPods because the iOS project uses Swift Package Manager.'
-    );
+    expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: true });
+  });
+
+  it(`does not sync Swift Package Manager for a CocoaPods project`, async () => {
+    await maybePromptToSyncPodsAsync(projectRoot);
+
+    expect(setupSwiftPMAsync).not.toHaveBeenCalled();
   });
 
   it(`decides by the iOS project, not by ios.useCocoaPods in the app config`, async () => {
