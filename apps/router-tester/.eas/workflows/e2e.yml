@@ -13,7 +13,7 @@ on:
         default: all
         options: [all, ios, android]
   schedule:
-    - cron: '0 7 * * *'
+    - cron: '30 4 * * *'
 
 permissions:
   account:
