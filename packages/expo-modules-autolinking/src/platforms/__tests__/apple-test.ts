@@ -988,7 +988,7 @@ describe(generateModulesProviderAsync, () => {
       [
         {
           ...descriptor('expo-dev-tools', 'DevToolsModule'),
-          swiftModuleNames: ['DevToolsCore', 'DevTools'],
+          swiftModuleNames: ['', 'DevToolsCore', 'DevTools'],
           debugOnly: true,
         },
       ],
@@ -1001,6 +1001,37 @@ describe(generateModulesProviderAsync, () => {
       'lookUpDebugOnlyClass(["DevToolsCore.DevToolsModule", "DevTools.DevToolsModule"], as: AnyModule.Type.self)'
     );
   });
+
+  it.each([
+    ['generates packages', true],
+    ['does not generate packages', false],
+  ])(
+    'imports a debug-only Swift module with package exports only when the provider %s',
+    async (_, withPackages) => {
+      if (!withPackages) {
+        vol.reset();
+      }
+      await generateModulesProviderAsync(
+        [
+          {
+            ...descriptor('expo-dev-tools', 'DevToolsModule'),
+            swiftModuleNames: ['DevTools'],
+            debugOnly: true,
+          },
+        ],
+        targetPath,
+        null,
+        params
+      );
+
+      const import_ = '#if EXPO_CONFIGURATION_DEBUG\ninternal import DevTools\n#endif';
+      if (withPackages) {
+        expect(readProvider().content).toContain(import_);
+      } else {
+        expect(readProvider().content).not.toContain('import DevTools');
+      }
+    }
+  );
 
   it('merges the inline modules declared with the macro into the local package', async () => {
     jest.spyOn(iosInlineModules, 'getIosInlineModulesClassNames').mockResolvedValue({

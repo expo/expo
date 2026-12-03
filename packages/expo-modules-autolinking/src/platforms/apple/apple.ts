@@ -406,7 +406,7 @@ async function generatePackageListFileContentAsync(
 
 internal import ExpoModulesCore
 ${generateCommonImportList(swiftModules)}
-${generateDebugOnlyImportList(debugOnlySwiftModules)}
+${generateDebugOnlyImportList(supportsPackages ? debugOnlySwiftModules : [])}
 @objc(${className})
 internal class ${className}: ModulesProvider {
 ${supportsPackages ? generatePackagesProperty(packages, debugOnlyPackages) : ''}  public override func getModuleClasses() -> [ExpoModuleTupleType] {
@@ -414,7 +414,7 @@ ${generateModuleClasses(modulesClassNames, debugOnlyModules)}
   }
 
   public override func getAppDelegateSubscribers() -> [ExpoAppDelegateSubscriber.Type] {
-${generateClasses(appDelegateSubscribers, debugOnlyModules)}
+${generateAppDelegateSubscribers(appDelegateSubscribers, debugOnlyModules)}
   }
 
   public override func getReactDelegateHandlers() -> [ExpoReactDelegateHandlerTupleType] {
@@ -453,7 +453,9 @@ function generateDebugOnlyImportList(swiftModules: string[]): string {
  */
 function formatClassLookup(className: string, swiftModuleNames: string[], type: string): string {
   const [swiftModuleName, name] = splitQualifiedClassName(className);
-  const candidateModuleNames = swiftModuleName ? [swiftModuleName] : swiftModuleNames;
+  const candidateModuleNames = swiftModuleName
+    ? [swiftModuleName]
+    : swiftModuleNames.filter(Boolean);
   const runtimeNames = candidateModuleNames.length
     ? candidateModuleNames.map((moduleName) => `${moduleName}.${name}`)
     : [name];
@@ -637,7 +639,10 @@ function formatPackages(packages: Map<string, PackageExports>): string {
   return `[${entries.join(',')}\n${indent.repeat(2)}]`;
 }
 
-function generateClasses(classNames: string[], debugOnlyModules: ModuleDescriptorIos[]): string {
+function generateAppDelegateSubscribers(
+  classNames: string[],
+  debugOnlyModules: ModuleDescriptorIos[]
+): string {
   return formatReturnOfEntries(
     'subscribers',
     '[ExpoAppDelegateSubscriber.Type]',
