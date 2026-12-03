@@ -22,7 +22,7 @@ test(
       }
     }
 
-    const back = screen.getByTestId('e2e-go-back');
+    const back = screen.getByTestId('e2e-details-go-back');
     await expect(back).toBeVisible();
     await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: true');
     await back.tap();

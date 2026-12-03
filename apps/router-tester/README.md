@@ -16,7 +16,7 @@ pnpm ios --configuration Release --no-bundler
 pnpm android --variant release --no-bundler
 ```
 
-The release builds embed JavaScript. Rebuild and install after changing the app or SDK code. The tests drive the installed `dev.expo.routertester` app and run without Metro or model credentials.
+The release builds embed JavaScript. After changing Expo Router source, run `pnpm --filter expo-router build` from the repository root. Rebuild and install the app after changing app or SDK code. The tests drive the installed `dev.expo.routertester` app and run without Metro or model credentials.
 
 ```bash
 # Run the Stack smoke test on iOS

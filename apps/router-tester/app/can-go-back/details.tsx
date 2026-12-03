@@ -9,7 +9,7 @@ export default function Details() {
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: 16 }}>
       <CanGoBackStatus />
-      <Button testID="e2e-go-back" title="Go back" onPress={() => router.back()} />
+      <Button testID="e2e-details-go-back" title="Go back" onPress={() => router.back()} />
     </View>
   );
 }
