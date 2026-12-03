@@ -42,7 +42,11 @@ const fs = require('fs');
 const { createRequire } = require('module');
 const path = require('path');
 
-const { readPodfileProperties, resolveAppTarget } = require('./app-target');
+const {
+  readPodfileProperties,
+  resolveAppTarget,
+  xcodeProjectsContaining,
+} = require('./app-target');
 const {
   autolinkConditionKey,
   autolinkConditionLabel,
@@ -413,8 +417,12 @@ function buildPhaseJsiRoot(appRoot) {
  * that must match the whole pod name or npm package name. An exact entry wins over a pattern.
  * An exact entry for ExpoModulesCore fails the sync, because every source package compiles
  * against the precompiled one; a pattern matching it leaves it precompiled.
+ *
+ * @param added exact entries the plugin adds, by entry, to why it added them. A match on one
+ *   carries that reason as `addedBecause`.
  */
-function buildFromSourceMatcher(patterns) {
+function buildFromSourceMatcher(userPatterns, added = new Map()) {
+  const patterns = [...userPatterns, ...added.keys()];
   const entries = patterns.map((pattern) => {
     try {
       return { pattern, expression: new RegExp(`^${pattern}$`) };
@@ -431,7 +439,7 @@ function buildFromSourceMatcher(patterns) {
   });
   const matchFor = ({ podName, packageName }) => {
     const exact = patterns.find((pattern) => pattern === podName || pattern === packageName);
-    if (exact != null) return { entry: exact, exact: true };
+    if (exact != null) return { entry: exact, exact: true, addedBecause: added.get(exact) };
     const pattern = entries.find(
       ({ expression }) => expression.test(podName) || expression.test(packageName)
     )?.pattern;
@@ -1109,6 +1117,7 @@ function summarizeRecords(
       ...uncoveredPod(identity, ...refusalsFor(identity)),
       buildFromSourceEntry: buildFromSource?.entry,
       buildFromSourceSetting: buildFromSource?.fromSetting,
+      buildFromSourceAddedBecause: buildFromSource?.addedBecause,
       precompiledIncomplete: buildFromSource?.precompiledIncomplete,
     }));
 
@@ -1177,6 +1186,28 @@ function summarizeRecords(
     pureSwiftPods: podNames(pureSwift),
     reactWiredPods: podNames(reactWired),
   };
+}
+
+const WIDGETS_PACKAGE = 'expo-widgets';
+/** The local Swift package the expo-widgets config plugin links the widget extension against. */
+const WIDGETS_PACKAGE_REFERENCE = 'build/generated/autolinking/expo/direct/expo-widgets';
+
+/**
+ * The `buildFromSource` entries the app needs but did not write, each with why it was added:
+ * expo-widgets when an Xcode project under `xcodeRoot` references its source package. The
+ * expo-widgets config plugin adds that reference before the route is known, and only the
+ * source route generates that package.
+ */
+function addedBuildFromSource(buildFromSource, xcodeRoot) {
+  if (buildFromSource.includes(WIDGETS_PACKAGE)) return new Map();
+  const projects = xcodeProjectsContaining(xcodeRoot, WIDGETS_PACKAGE_REFERENCE);
+  if (projects.length === 0) return new Map();
+  return new Map([
+    [
+      WIDGETS_PACKAGE,
+      `${projects.join(', ')} links its widget extension against the Swift package at ${WIDGETS_PACKAGE_REFERENCE}, which only a build from source generates`,
+    ],
+  ]);
 }
 
 /**
@@ -1265,7 +1296,10 @@ module.exports = function expoSpmPlugin(context) {
   // Read once so gating and registry agree.
   const appTarget = resolveAppTarget(context.appRoot);
   const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
-  const matchListedEntries = buildFromSourceMatcher(buildFromSource);
+  const matchListedEntries = buildFromSourceMatcher(
+    buildFromSource,
+    addedBuildFromSource(buildFromSource, context.appRoot)
+  );
   const precompiledModulesOff = precompiledModulesOffBy(podfileProperties);
   const matchBuildFromSource =
     precompiledModulesOff != null

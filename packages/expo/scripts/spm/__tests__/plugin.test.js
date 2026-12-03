@@ -5946,3 +5946,90 @@ describe('ExpoModulesJSI', () => {
     });
   });
 });
+
+describe('a precompiled expo-widgets whose widget extension references its source package', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(() => {
+    emitDirectPackage.mockReset();
+    runDumpPackage.mockReset();
+    restoreModuleMocks();
+  });
+
+  /** Syncs expo-widgets with an artifact, and a checked-in manifest when `withManifest`. */
+  function sync({ withManifest }) {
+    const tmp = makeTempDir('expo-spm-widgets-');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const moduleRoot = path.join(tmp, 'expo-widgets');
+    const podspecDir = mixedModule(moduleRoot, 'ExpoWidgets');
+    if (withManifest) {
+      fs.writeFileSync(path.join(moduleRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      runDumpPackage.mockReturnValue(
+        dumpedManifest('expo-widgets', 'ExpoWidgets', { onCoreHeaders: true })
+      );
+    }
+    const project = path.join(tmp, 'app', 'ios', 'App.xcodeproj');
+    fs.mkdirSync(project, { recursive: true });
+    fs.writeFileSync(
+      path.join(project, 'project.pbxproj'),
+      'relativePath = build/generated/autolinking/expo/direct/expo-widgets;\n'
+    );
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-widgets', [['ExpoWidgets', podspecDir]]]])
+    );
+    prebuiltMetadata.mockReturnValue({
+      ExpoWidgets: metadataEntry(moduleRoot, 'ExpoWidgets'),
+    });
+    hasPrecompiledArtifact.mockReturnValue(true);
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) => ({
+      id: frameworkName,
+      frameworkName,
+    }));
+    emitDirectPackage.mockReturnValue({
+      ok: {
+        packageDep: { name: 'expo-widgets', path: moduleRoot },
+        productDeps: [{ name: 'ExpoWidgets', package: 'expo-widgets' }],
+        spmProductNames: [],
+        partlyProvidedPackages: [],
+      },
+    });
+    providerWrittenTo(path.join(tmp, 'out'));
+    let result = null;
+    const thrown = thrownBy(() => {
+      result = runPlugin(tmp);
+    });
+    return {
+      thrown,
+      project,
+      frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort(),
+    };
+  }
+
+  it('is built from its checked-in manifest, though it has an artifact', () => {
+    const { thrown, frameworks } = sync({ withManifest: true });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoModulesCore']);
+    expect(emitDirectPackage).toHaveBeenCalledWith(
+      expect.objectContaining({ packageName: 'expo-widgets' })
+    );
+    expect(printed(logs.log)).toContain('source via direct checked-in manifest (1): expo-widgets');
+  });
+
+  it('fails the sync naming the widget extension, not buildFromSource, when it cannot be built from source', () => {
+    const { thrown, project } = sync({ withManifest: false });
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    expect(thrown.unsupported).toEqual([
+      expect.objectContaining({
+        reason: 'build-from-source-unsupported',
+        podName: 'ExpoWidgets',
+        cause: expect.objectContaining({ reason: 'mixed-no-manifest' }),
+      }),
+    ]);
+    const error = printed(logs.error);
+    expect(error).toContain(project);
+    expect(error).toContain('build/generated/autolinking/expo/direct/expo-widgets');
+    expect(error).not.toContain('listed in buildFromSource');
+    expect(error).not.toContain('Remove "expo-widgets"');
+    expect(error).toContain('Report it at https://github.com/expo/expo/issues');
+  });
+});
