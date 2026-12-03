@@ -146,6 +146,36 @@ test('marks routes after the focused route as preloaded', () => {
   expect(result.routes[1]?.isPreloaded).toBe(true);
 });
 
+test('places the newest preload first after the focused route', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<{ index: undefined; first: undefined; latest: undefined }> = {
+    stale: false,
+    routeKeySeq: 2,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['index', 'first', 'latest'],
+    routes: [
+      { key: 'index:0', name: 'index' },
+      { key: 'first:1', name: 'first', isPreloaded: true },
+    ],
+  };
+
+  const result = expectHandled(
+    router.getStateForAction(state, CommonActions.preload('latest'), {
+      routeNames: ['index', 'first', 'latest'],
+      routeGetIdList: {},
+    })
+  );
+
+  expect(result.state.index).toBe(0);
+  expect(result.state.routes).toEqual([
+    { key: 'index:0', name: 'index' },
+    { key: 'latest:2', name: 'latest', isPreloaded: true },
+    { key: 'first:1', name: 'first', isPreloaded: true },
+  ]);
+});
+
 describe('native preview identity', () => {
   const router = StackRouter({});
   const state: StackNavigationState<{

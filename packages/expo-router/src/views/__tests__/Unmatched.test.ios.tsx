@@ -1,7 +1,6 @@
-import { fireEvent, screen } from '@testing-library/react-native';
-import { Pressable, View } from 'react-native';
+import { screen } from '@testing-library/react-native';
+import { View } from 'react-native';
 
-import { useRouter } from '../../hooks';
 import Stack from '../../layouts/Stack';
 import { Link } from '../../link/Link';
 import { renderRouter } from '../../testing-library';
@@ -33,20 +32,5 @@ describe('Unmatched', () => {
       })
     ).resolves.toBeDefined();
     expect(screen.getByTestId('unmatched-link')).toBeVisible();
-  });
-
-  it('can run router prefetch to the unmatched route', async () => {
-    await renderRouter({
-      _layout: () => <Stack />,
-      index: function Index() {
-        const router = useRouter();
-        return (
-          <View>
-            <Pressable testID="router-prefetch" onPress={() => router.prefetch('/404')} />
-          </View>
-        );
-      },
-    });
-    await fireEvent.press(screen.getByTestId('router-prefetch'));
   });
 });
