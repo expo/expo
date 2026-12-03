@@ -16,7 +16,13 @@ import {
 import { NavigationContainerRefContext } from '../react-navigation/core/NavigationContainerRefContext';
 import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
 import { setNavigationRef } from './navigationRef';
-import { createImperativeRouter, getDefaultTransitionMode, router, unboundRouter } from './router';
+import {
+  createImperativeRouter,
+  getDefaultTransitionMode,
+  router,
+  throwMissingRoutingQueue,
+  unboundRouter,
+} from './router';
 import {
   markActionEnqueuedAndReturnId,
   type QueuedRoutingIntent,
@@ -27,12 +33,6 @@ import type { NavigationTransitionMode } from './types';
 const EMPTY: QueuedRoutingIntent[] = [];
 let nextMountOrder = 0;
 let boundRootOrder = 0;
-
-const throwMissingRoutingQueue = () => {
-  throw new Error(
-    'Attempted to navigate from a component rendered outside the Expo Router root. Render the component inside `ExpoRoot`. If this happened inside `ExpoRoot`, please report a bug at https://github.com/expo/expo/issues.'
-  );
-};
 
 export type RoutingQueueApi = {
   mountOrder: RefObject<number>;

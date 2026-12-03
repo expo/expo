@@ -15,6 +15,7 @@ import type {
 } from '../react-navigation/routers';
 import { getChainFromStateKey } from '../react-navigation/routers/stateKeys';
 import { nanoid } from '../utils/nanoid';
+import { shouldLinkExternally } from '../utils/url';
 import useLatestCallback from '../utils/useLatestCallback';
 import {
   applyRouterHistoryAction,
@@ -128,6 +129,7 @@ type NavigationTreeReportEventData =
       type: 'open-external-url';
       href: string;
       identity: object;
+      replace?: boolean;
     }
   | BrowserHistoryEvent;
 
@@ -323,18 +325,23 @@ function reduceTree(
   switch (operation.type) {
     case 'NAVIGATE_TO_HREF': {
       const { href, options } = operation.payload;
+      // Only web tracks browser history.
+      const replaceExternal = options.event === 'REPLACE' && result.history !== undefined;
       let resolution: ReturnType<typeof getNavigateAction>;
       try {
-        resolution = getNavigateAction(
-          href,
-          options,
-          config,
-          options.event,
-          options.withAnchor,
-          options.dangerouslySingular,
-          options.__internal__PreviewKey,
-          state
-        );
+        resolution =
+          replaceExternal && shouldLinkExternally(href)
+            ? { status: 'external', href }
+            : getNavigateAction(
+                href,
+                options,
+                config,
+                options.event,
+                options.withAnchor,
+                options.dangerouslySingular,
+                options.__internal__PreviewKey,
+                state
+              );
       } catch (error) {
         const message =
           typeof error === 'object' && error != null && 'message' in error ? error.message : error;
@@ -357,7 +364,12 @@ function reduceTree(
           return result;
         }
         return appendReportEvents(result, [
-          { type: 'open-external-url', href: resolution.href, identity: operation },
+          {
+            type: 'open-external-url',
+            href: resolution.href,
+            identity: operation,
+            ...(replaceExternal && { replace: true }),
+          },
         ]);
       }
       return reduceTree(

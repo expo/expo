@@ -37,6 +37,8 @@ export type BrowserHistoryEvent =
   | { type: 'browser-history'; op: 'push' | 'replace'; entryId: string; path: string }
   | { type: 'browser-history'; op: 'go'; delta: number };
 
+export type BrowserHistoryCommand = BrowserHistoryEvent | { op: 'replace-location'; href: string };
+
 /** Intents the restore step can reduce; a browser change never nests another browser change. */
 export type ReducibleIntent = Exclude<RoutingIntent, { type: 'BROWSER_HISTORY_CHANGED' }>;
 
@@ -44,8 +46,8 @@ export type ReducibleIntent = Exclude<RoutingIntent, { type: 'BROWSER_HISTORY_CH
 export type BrowserHistoryChange = { id: string | null; path: string };
 
 export type BrowserHistoryAdapter = {
-  /** Runs a browser command produced by the navigation reducer. Commands run in order. */
-  apply: (event: BrowserHistoryEvent) => void;
+  /** Applies a browser command after earlier commands. */
+  apply: (command: BrowserHistoryCommand) => void;
   /** Reports browser-originated changes (back, forward, hash links), never the adapter's own `go`. */
   listen: (listener: (change: BrowserHistoryChange) => void) => () => void;
 };

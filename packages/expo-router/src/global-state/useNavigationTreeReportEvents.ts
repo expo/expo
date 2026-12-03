@@ -121,7 +121,11 @@ export function useNavigationTreeReportEvents(
           case 'open-external-url':
             if (!openedExternalUrlOperations.has(event.identity)) {
               openedExternalUrlOperations.add(event.identity);
-              Linking.openURL(event.href);
+              if (event.replace) {
+                browserHistory.apply({ op: 'replace-location', href: event.href });
+              } else {
+                Linking.openURL(event.href);
+              }
             }
             break;
         }
