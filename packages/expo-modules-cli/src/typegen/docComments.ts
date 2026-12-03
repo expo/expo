@@ -213,9 +213,14 @@ function readSymbols(text: string): {
     } else if (declaration?.type === 'TSTypeAliasDeclaration') {
       const name = declaration.id.name;
       const type = declaration.typeAnnotation;
-      add(name, statement, type.type !== 'TSTypeLiteral');
-      if (type.type === 'TSTypeLiteral') {
-        addTypeMembers(name, type.members);
+      // The types of a view extend a React Native type with an object type: `ViewProps & { ... }`.
+      const body =
+        type.type === 'TSIntersectionType'
+          ? type.types.find((part) => part.type === 'TSTypeLiteral')
+          : type;
+      add(name, statement, body?.type !== 'TSTypeLiteral');
+      if (body?.type === 'TSTypeLiteral') {
+        addTypeMembers(name, body.members);
       }
     } else if (declaration?.type === 'ClassDeclaration' && declaration.id) {
       const name = declaration.id.name;
