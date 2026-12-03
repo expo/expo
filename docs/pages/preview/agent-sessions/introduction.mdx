@@ -4,48 +4,30 @@ sidebar_title: Introduction
 description: Run coding agents as part of Expo Workflows, with scoped Expo permissions and resource budgets.
 ---
 
-> **important** **Agent Sessions is a private beta.** Expo turns it on for one account at a time. Contact Expo support to ask for access for your account.
+> **important** **Agent Sessions is a private beta.** Expo turns it on for one account at a time. Contact Expo support to request access for your account.
 
 Agent Sessions runs coding agents as part of Expo Workflows, with scoped Expo permissions and resource budgets.
 
 Use Agent Sessions for tasks such as creating targeted end-to-end tests for a pull request, investigating an error, or reproducing a bug. Combine agent jobs with deterministic build, test, and deployment jobs in the same workflow.
 
-Agent Sessions is the recommended way to run agents in CI for Expo projects. Expo manages the agent runtime and provider connection, so you can maintain your workflows without maintaining agent installation and launch scripts.
+Expo recommends Agent Sessions to run agents in continuous integration (CI) for Expo projects. Agent Sessions manages the agent runtime and the provider connection, so you do not need scripts that install and launch the agent.
 
 ## Get started
 
-Connect a supported agent provider to your Expo account, then add a `type: agent` job to your workflow. Specify the task, resource limits, and runtime deadline.
+Connect your Claude Code or Codex subscription to your Expo account, then add a `type: agent` job to your workflow. An agent job runs for at most 1 hour 55 minutes.
 
 See [Get started](/preview/agent-sessions/get-started/).
 
 ## Key features
 
-- **Managed agent execution:** Run an agent using your account's provider connection without setting up your own agent runtime.
-- **Scoped Expo permissions:** Supported Expo operations are checked against the job's permissions. Give the agent the access its task requires.
-- **Resource budgets:** Limit builds, simulator minutes, sandbox minutes, and concurrent sandboxes. The managed job binds its budget to its Expo credential, so supported operations enforce the configured limits.
-- **App development tools:** Use sandboxes to run code and remote simulators to test app behavior.
+- **Managed agent execution:** Run Claude Code or Codex with your account's provider connection. You do not need to set up your own agent runtime.
+- **Scoped Expo permissions:** Expo checks supported operations against the job's permissions. Give the agent only the access that its task requires. See [Permissions and security](/preview/agent-sessions/permissions-and-security/).
+- **Resource budgets:** Limit builds, simulator minutes, sandbox minutes, and concurrent sandboxes. See [Budgets](/preview/agent-sessions/budgets/).
+- **App development tools:** Use sandboxes to run code and remote simulators to test app behavior, through Model Context Protocol (MCP) tools. See [MCP tools](/preview/agent-sessions/mcp-tools/).
 - **Workflow integration:** Combine agent tasks with scripted checks, reports, approvals, and publishing jobs.
-
-## Permissions and budgets
-
-Configure permissions and budgets for each task. If you omit limits, the job uses defaults: 10 builds and 3 concurrent sandboxes. Simulator and sandbox minutes have no budget limit by default, but each resource still has its own maximum duration. Set explicit limits that match the task. Resource budgets cover supported Expo usage, not model-provider usage or a dollar spending cap.
-
-Agent jobs use the Runner role by default. Request a higher role only for a job that needs it. Members with the Runner role or a higher role can start a workflow that has an agent job.
-
-Scoped Expo permissions do not restrict every capability you may give the agent. Review GitHub access, injected secrets, and other credentials separately.
-
-See [Budgets](/preview/agent-sessions/budgets/).
-
-## Use a custom agent setup
-
-Use Agent Sessions for ongoing agentic CI. A custom setup is useful when you need a specific provider, agent version, harness, runtime, or integration that Agent Sessions does not support.
-
-You can connect an MCP-capable agent to the Expo MCP server and use Expo tools from your own orchestration, including builds, sandboxes, and simulators. Your team manages the agent's authentication, lifecycle, retries, cleanup, and reporting.
-
-Custom agents can also create Expo usage budgets through MCP and pass a budget ID to supported operations. An optional budget ID alone is not a hard cap: an agent with an unbound credential can omit it. Your custom setup must prevent unbudgeted access if you require an enforced ceiling. Agent Sessions handles budget binding for managed runs.
 
 ## Examples
 
 - [Test pull request changes on Android and iOS](/preview/agent-sessions/examples/test-pull-request-changes/)
-- [Turn an Expo Observe error into a reviewable fix](/preview/agent-sessions/examples/observe-error-to-fix/)
+- [Turn an Expo Observe error into a proposed fix](/preview/agent-sessions/examples/observe-error-to-fix/)
 - [Reproduce and independently verify an issue](/preview/agent-sessions/examples/reproduce-and-verify-an-issue/)

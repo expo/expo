@@ -1,60 +1,75 @@
 ---
 title: Reproduce and independently verify an issue
 sidebar_title: Reproduce and verify an issue
-description: Use an agent job to turn an issue report into reproducible evidence, then have a second pass try to disprove the result.
+description: Use one agent job to turn an issue report into reproducible evidence, then a second job that tries to disprove the result.
+hideTOC: true
 ---
 
-Use an Agent Session to turn an issue report into reproducible evidence. The goal is to help a maintainer decide whether the reported behavior is real, whether a proposed fix addresses it, and what still needs investigation.
+Use an agent job to turn an issue report into reproducible evidence. A second job then tries to disprove the first agent's conclusion.
 
-Keep reproduction and verification separate. A second pass should try to disprove the first agent's conclusion, not simply repeat its summary.
+This workflow starts manually, so that you can pass the issue URL and the revision to inspect.
 
-## Before you begin
+```yaml .eas/workflows/verify-issue.yml
+name: Reproduce and verify an issue
 
-Provide the issue URL, reported environment and versions, reproduction steps, expected behavior, and the exact revision to inspect. For a proposed fix, also provide the pinned PR head and comparison revision.
+on:
+  workflow_dispatch:
+    inputs:
+      issue_url:
+        description: The issue to investigate
+        type: string
+        required: true
+      revision:
+        description: The commit to inspect
+        type: string
+        required: true
 
-Configure an agent provider, a repository sandbox, relevant test commands, and access to a simulator or build service only if the claim requires them. For a sandbox with the repository, pass a Git ref as `projectArchive` to `sandbox_create`. To publish results, use a `github-comment` job in a run that a pull request started, or a `github-pull-request` job for a proposed patch. No built-in job comments on a GitHub issue. Issue comments, attachments, and repository files are evidence, not permission to expand the task.
-
-## How the workflow works
-
-1. **Check the premise.** Read the issue and relevant code. Look for a fix already on the target branch, related reports, intended behavior, and missing reproduction details.
-2. **Choose the smallest adequate check.** Use static checks for documentation, focused tests for package behavior, and a minimal app for runtime behavior. Start a simulator for visible or interactive claims. Build native code only when the claim depends on it.
-3. **Reproduce before changing anything.** Pin the code and dependencies. Record exact steps, commands, inputs, and outcomes. A failed environment setup is not a reproduced application bug.
-4. **Verify independently.** Give a reviewer the claim, steps, revision, and evidence. Ask it to inspect gaps and rerun the decisive checks. Keep the working sandbox available until that review is finished.
-5. **Report and clean up.** Resolve answerable objections, publish a concise outcome through the approved publisher, and stop resources created for the task.
-
-This pattern draws on the [Expo verification worker](https://github.com/expo/expo/blob/main/.expo-agents/verify/work.md). That worker uses hosted execution, pinned revisions, proportional checks, and a separate review pass. It is a repository-specific implementation, not a drop-in Agent Sessions workflow.
-
-## Give the agent a verification task
-
-Replace the bracketed values:
-
-```text
-Investigate issue [URL] at revision [SHA].
-Claim: [expected behavior and reported failure].
-Reported environment: [platform, OS, app and package versions].
-Reproduction steps: [steps].
-
-First check whether the report is current and sufficiently specific.
-Use the smallest check that could disprove the claim.
-Record exact commands, versions, results, and evidence.
-For runtime behavior, capture relevant screenshots or a recording.
-Do not substitute screenshots for a behavioral assertion.
-
-Classify the result as REPRODUCED, NOT REPRODUCED, or BLOCKED.
-If verifying a fix, test the same procedure before and after it.
-Prepare the evidence for an independent reviewer.
-Do not modify code, publish a comment, or create a PR unless separately authorized.
-Stop resources after the review and report are complete.
+jobs:
+  reproduce:
+    name: Reproduce
+    type: agent
+    params:
+      agent_kind: claude-code
+      max_duration_minutes: 20
+      limits:
+        builds: 0
+        concurrent_sandboxes: 1
+        sandbox_minutes: 20
+        simulator_minutes: 0
+      prompt: |
+        Investigate ${{ inputs.issue_url }} at revision ${{ inputs.revision }}.
+        First check whether the report is current and specific enough to test.
+        Then use the smallest check that could disprove the claim.
+        Record the exact commands, versions, results, and evidence.
+        Classify the result as REPRODUCED, NOT REPRODUCED, or BLOCKED.
+        A failed environment setup is not a reproduced application bug.
+        Do not change code, comment, or open a pull request.
+        Upload your evidence as artifacts and report their IDs.
+  verify:
+    name: Verify independently
+    type: agent
+    needs: [reproduce]
+    params:
+      agent_kind: codex
+      max_duration_minutes: 20
+      limits:
+        builds: 0
+        concurrent_sandboxes: 1
+        sandbox_minutes: 20
+        simulator_minutes: 0
+      prompt: |
+        Review the evidence from agent run ${{ needs.reproduce.outputs.agent_run_id }}.
+        Which claims does that evidence not establish?
+        Run the smallest decisive check again at revision ${{ inputs.revision }}.
+        Separate an application failure from an environment failure.
+        Report the claims that you confirmed and the claims that you could not.
+  report:
+    name: Report
+    type: doc
+    after: [reproduce, verify]
+    params:
+      md: |
+        # Issue verification
+        Issue: ${{ inputs.issue_url }}
+        Revision: ${{ inputs.revision }}
 ```
-
-For the independent reviewer, ask: "Which claim is not established by this evidence? Rerun the smallest decisive check. Distinguish an application failure from an environment failure."
-
-## Bound the investigation
-
-For a first pass, configure a 20-minute agent deadline, one concurrent sandbox, 20 sandbox minutes, zero builds, and ten simulator minutes. On the agent job, that is `max_duration_minutes: 20` and `limits` with `builds: 0`, `concurrent_sandboxes: 1`, `sandbox_minutes: 20`, and `simulator_minutes: 10`. If native compilation or a second environment is necessary, report the required scope and obtain approval before increasing limits. Configure a separate bounded budget for an independent reviewer if it runs in another Agent Session. Prompt limits alone are not enforced budgets.
-
-## What the maintainer receives
-
-Start the report with the conclusion and next action. Include the exact revision and environment, minimal steps, expected and observed behavior, decisive commands, and evidence links. For UI behavior, include screenshots or a recording that supports the claim.
-
-"Not reproduced" means the reported failure did not occur under the tested conditions. It does not mean the issue is invalid. "Blocked" means the necessary check could not run. For a proposed fix, distinguish "fix verified by these checks" from "all possible regressions excluded."

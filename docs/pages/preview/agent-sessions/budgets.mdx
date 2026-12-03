@@ -3,7 +3,7 @@ title: Budgets
 description: Limit the builds, simulator minutes, sandbox minutes, and concurrent sandboxes an agent can use.
 ---
 
-Use resource budgets to limit the Expo resources an agent can consume. Set these separately from the agent's runtime deadline and its permissions.
+Resource budgets limit the Expo resources that an agent can use.
 
 ## Configure a budget
 
@@ -24,18 +24,12 @@ jobs:
         sandbox_minutes: 10
         concurrent_sandboxes: 1
       prompt: |
-        Use one empty sandbox to inspect the available Node.js version.
-        Set maxDurationMinutes to 5 when creating it.
-        Report the command and its output.
-        Do not build, start simulators, change the app, push, or publish.
-        Stop the sandbox and verify it is stopped before finishing.
+        ...
 ```
-
-The managed job binds the budget to its Expo credential. Omitting a budget ID from a supported operation does not remove that binding.
 
 ## Resource limits
 
-Each limit is a nonnegative integer or `null`. `0` disallows that resource. `null` means **no budget limit for that field**. If you omit a field, it uses the default in the table below. Account and per-resource limits still apply.
+Each limit applies to one resource. Set a limit to `0` to deny the resource, or to `null` for no limit. If you omit a field, it uses the default in the following table:
 
 | Workflow field         | What it limits                                 | Default  |
 | ---------------------- | ---------------------------------------------- | -------- |
@@ -44,70 +38,29 @@ Each limit is a nonnegative integer or `null`. `0` disallows that resource. `nul
 | `sandbox_minutes`      | Total sandbox minutes shared across sandboxes  | No limit |
 | `concurrent_sandboxes` | Sandboxes starting or running at the same time | 3        |
 
-The minute limits have no default because each simulator and sandbox already has a maximum duration. See the table below.
+The minute limits have no default because each simulator and sandbox has a maximum duration. See [Runtime and resource duration](#runtime-and-resource-duration).
 
-Concurrency is not a limit on total sandbox creations. With one slot, the agent can stop one sandbox and create another if it has sufficient remaining minutes.
+`concurrent_sandboxes` counts only the sandboxes that start or run at the same time. It does not count the total number of sandboxes that the agent creates. With a value of `1`, the agent can stop one sandbox and create another if enough sandbox minutes remain.
 
 ## Runtime and resource duration
 
-`max_duration_minutes` limits the agent's runtime. Its maximum is the account's job runtime limit minus 5 minutes for setup, normally 40 minutes on Free and 115 minutes on paid plans. If you omit it, the agent can run for that maximum.
+`max_duration_minutes` limits the agent's runtime. Its maximum is the account's job runtime limit minus 5 minutes for setup. On a paid plan, this is 1 hour 55 minutes. If you omit it, the agent can run for that maximum.
 
-Each sandbox or simulator also has its own maximum duration. These are separate from the aggregate minute budget:
+Each sandbox and simulator also has its own maximum duration. These limits are separate from the total minute budget:
 
-| Resource                          | Normal Free account | Paid or high-priority account |
-| --------------------------------- | ------------------- | ----------------------------- |
-| Agent runtime maximum             | 40 minutes          | 115 minutes                   |
-| Simulator usable duration maximum | 40 minutes          | 115 minutes                   |
-| Sandbox duration maximum          | 45 minutes          | 120 minutes                   |
+| Resource          | Maximum duration on a paid plan |
+| ----------------- | ------------------------------- |
+| Agent runtime     | 1 hour 55 minutes               |
+| Sandbox duration  | 2 hours                         |
+| Simulator session | 1 hour 55 minutes               |
 
-The account's effective runtime allowance is authoritative. For sandboxes and simulators, omitting the requested duration uses the account default. Set a shorter duration explicitly when the task needs only a few minutes.
-
-## How reservations work
-
-Before a sandbox or simulator starts, its requested or default maximum duration is reserved from the budget. If that reservation exceeds the available minutes, the operation is rejected; it does not start with a shorter duration automatically.
-
-For example, a budget with ten sandbox minutes can accept a five-minute sandbox. Leaving the duration unspecified may request the account default of 45 or 120 minutes and fail, even if the task itself would take only a minute.
-
-When the resource stops, unused reserved minutes return to the available budget. A stopped sandbox also releases its concurrency slot. This is budget accounting, not a billing credit or refund. Stop resources when the task finishes rather than waiting for their deadlines.
+On the Free plan, the agent runtime maximum is 40 minutes and the sandbox maximum is 45 minutes. [Expo Simulators](/eas/simulators/reference/usage-and-billing/#access) is available only on paid plans.
 
 ## Budgets and costs
 
-Agent VM and sandbox compute are free during beta; a paid start date has not been announced. Expo Build and Expo Simulators charges, and your connected provider's subscription and usage terms, are separate and are not automatically waived. Expo Simulators is available only on paid plans.
+During the beta, agent virtual machine (VM) minutes and sandbox minutes are free. Starting in 2027, Expo charges for this usage at the Expo Workflows price for each minute.
 
-A resource budget is not a dollar spending cap and does not limit model-provider tokens or usage. Permissions determine which operations the agent can perform; budgets limit supported resource consumption. Neither replaces careful handling of credentials or secrets.
-
-## Use a budget with a custom MCP agent
-
-Call `usage_budget_create` and approve the proposed limits. MCP uses camelCase:
-
-```json
-{
-  "limits": {
-    "builds": 0,
-    "simulatorMinutes": 0,
-    "sandboxMinutes": 10,
-    "concurrentSandboxes": 1
-  }
-}
-```
-
-Omitted fields use the same defaults as workflow jobs: 10 builds, 3 concurrent sandboxes, and no minute limits. Pass `null` for no limit.
-
-Save the returned `usageBudgetId`. Pass it to supported operations such as `sandbox_create`, `simulator_start`, or `build_run`. For example:
-
-```json
-{
-  "appFullName": "@account/project",
-  "operatingSystem": "LINUX",
-  "resourceClass": "MEDIUM",
-  "usageBudgetId": "<returned UUID>",
-  "maxDurationMinutes": 5
-}
-```
-
-This creates an empty sandbox. To inspect the budget, call `usage_budget_get` with its ID. The `remaining` values exclude active reservations; `null` means no limit. Availability can change before the next operation.
-
-Unlike a managed run's credential-bound budget, an optional ID alone is not a hard ceiling. A custom agent with an unbound credential can omit it or use another budget. Your trusted orchestration must prevent unbudgeted access if you require enforcement.
+Expo Build and Expo Simulators charges still apply. Your connected provider's subscription and usage terms are separate. A resource budget is not a dollar spending cap, and it does not limit model-provider usage.
 
 ## Related guides
 

@@ -845,17 +845,16 @@ export const learn = [
 
 const preview = [
   makeSection('Preview', [
-    makePage('preview/introduction.mdx'),
     makeGroup(
       'Agent Sessions',
       [
         makePage('preview/agent-sessions/introduction.mdx'),
         makePage('preview/agent-sessions/get-started.mdx'),
+        makePage('preview/agent-sessions/agent-job-reference.mdx'),
         makePage('preview/agent-sessions/budgets.mdx'),
         makePage('preview/agent-sessions/permissions-and-security.mdx'),
-        makePage('preview/agent-sessions/agent-job-reference.mdx'),
-        makePage('preview/agent-sessions/monitor-and-troubleshoot.mdx'),
-        makePage('preview/agent-sessions/tools-sandboxes-and-results.mdx'),
+        makePage('preview/agent-sessions/mcp-tools.mdx'),
+        makePage('preview/agent-sessions/sandboxes-and-results.mdx'),
         makeGroup(
           'Examples',
           [

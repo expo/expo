@@ -1,39 +1,38 @@
 ---
 title: Get started with Agent Sessions
 sidebar_title: Get started
-description: Connect an agent provider, add a type agent job to a workflow, and inspect the first result.
+description: Connect your Claude Code or Codex subscription, then use your agent inside a workflow run.
 ---
 
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 
-Run a managed agent in Expo Workflows and inspect its first result. This example creates a short environment report in a sandbox without building, publishing, or changing your app.
+This guide connects your Claude Code or Codex subscription to your Expo account. You can then use your agent inside a workflow run.
 
 <Prerequisites>
   <Requirement title="Link an Expo project">
-    An Expo project linked to the account where you will run the workflow.
+    Your workflow runs against a project on the account that owns the connection. If the project does not have a project ID, run:
+
+    <Terminal cmd={['$ eas init']} />
+
   </Requirement>
-  <Requirement title="Get access to Agent Sessions">
-    Agent Sessions enabled for that account. During the private beta, Expo turns on Agent Sessions
-    for one account at a time. Contact Expo support to ask for access.
+  <Requirement title="Install EAS CLI">
+    You need EAS CLI to run a workflow from your terminal:
+
+    <Terminal cmd={['$ npm install -g eas-cli', '$ eas login']} />
+
   </Requirement>
-  <Requirement title="Install EAS CLI">EAS CLI installed and signed in.</Requirement>
-  <Requirement title="Have a supported provider account">
-    A supported provider account that you can connect to Expo. Managing connections requires the
-    Expo account's Owner or Admin role.
+  <Requirement title="Have a Claude Code or Codex account">
+    You need a Claude Code or Codex account with a subscription that you can connect to Expo. To
+    manage connections, you need the Owner or Admin role on the Expo account.
   </Requirement>
 </Prerequisites>
 
-If Claude Code and Codex are not shown in your account's connection settings, Agent Sessions is not enabled for that account yet.
-
 ## Connect an agent provider
 
-Open your Expo account's **Settings** > **Connections** and connect Claude Code or Codex.
+Open your account's [connection settings](https://expo.dev/accounts/[account]/settings/connections) and connect Claude Code or Codex.
 
-- **Claude Code:** complete authorization in the Claude window, then paste the returned authorization code into the connection dialog.
-- **Codex:** follow the OpenAI sign-in flow, enter the displayed one-time code when prompted, then return to Expo and finish the connection.
-
-Wait for the connection to succeed. The workflow uses the connection on the Expo account that owns the project, not a login on your local machine. Do not put provider credentials in the workflow file or prompt.
+The workflow uses the connection on the Expo account that owns the project, not a login on your local machine. Do not put provider credentials in the workflow file or the prompt.
 
 ## Add an agent job
 
@@ -61,12 +60,9 @@ jobs:
         Upload report.md with sandbox_artifact_create and report its ID.
         Do not build, start a simulator, edit the app, push, or publish.
         Stop the sandbox and verify it is stopped before finishing.
-        If a step is blocked, explain why rather than claiming success.
 ```
 
-To use your Codex connection instead, change `agent_kind` to `codex`.
-
-This job allows ten minutes of agent runtime and up to five sandbox minutes, with no builds or simulator use. The sandbox duration is explicit because its requested maximum is reserved from the budget before it starts. See [Budgets](/preview/agent-sessions/budgets/).
+This job allows 10 minutes of agent runtime and up to 5 sandbox minutes, with no builds or simulator use. See [Budgets](/preview/agent-sessions/budgets/).
 
 ## Run the workflow
 
@@ -74,26 +70,10 @@ From your project directory, run:
 
 <Terminal cmd={['$ eas workflow:run .eas/workflows/agent-smoke-test.yml']} />
 
-Open the workflow URL returned by the CLI. Inspect the agent job's progress, tool results, and final response.
-
-## Inspect the result
-
-Check that the report contains the actual command output, that the artifact upload succeeded, and that the sandbox reached a stopped state. Use the artifact reference returned by the tool to inspect the saved report. A successful agent job alone does not prove that every requested check passed.
-
-If the provider connection is missing, connect the matching provider on the project owner's account and run again. For a budget error, compare the remaining budget with the requested resource duration. Do not increase permissions or limits without understanding the failure.
-
-This example uses an empty sandbox. For repository work, explicitly provide the source checkout and pin the revision; do not assume a managed agent automatically has your app's files.
+Open the workflow URL that the CLI returns. Inspect the agent job's progress and final response.
 
 ## Next steps
 
-Use a focused task with clear evidence requirements before adding more resources or publishing steps. Keep human review for proposed code changes.
-
 - [Test pull request changes on Android and iOS](/preview/agent-sessions/examples/test-pull-request-changes/)
-- [Introduction](/preview/agent-sessions/introduction/)
-
-If you need an unsupported provider, harness, or runtime, see [Use a custom agent setup](/preview/agent-sessions/introduction/#use-a-custom-agent-setup). Connecting your own MCP-capable agent is an advanced alternative, not a prerequisite for managed Agent Sessions.
-
-## Related guides
-
-- [Agent job reference](/preview/agent-sessions/agent-job-reference/)
-- [Permissions and security](/preview/agent-sessions/permissions-and-security/)
+- [Turn an Expo Observe error into a proposed fix](/preview/agent-sessions/examples/observe-error-to-fix/)
+- [Reproduce and independently verify an issue](/preview/agent-sessions/examples/reproduce-and-verify-an-issue/)

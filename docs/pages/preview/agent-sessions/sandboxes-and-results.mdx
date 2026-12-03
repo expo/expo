@@ -1,0 +1,46 @@
+---
+title: Sandboxes and results
+description: Learn where agent work runs, and how to save and retrieve the evidence that an agent produces.
+---
+
+## Where the work runs
+
+| Resource                          | Purpose                                                                                                               |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Hosted agent virtual machine (VM) | Runs Claude Code or Codex and calls Model Context Protocol (MCP) tools. It does not start with your project checkout. |
+| Code sandbox                      | Runs project commands, installs dependencies, and creates files. Pass `projectArchive` to start with your source.     |
+| Remote simulator                  | Runs the Android or iOS app for device interaction. It has its own session ID. Start and stop it separately.          |
+
+These resources are separate from each other. That separation does not make repository content, tool output, or generated files trustworthy. See [Permissions and security](/preview/agent-sessions/permissions-and-security/).
+
+## Choose a result format
+
+- **Sandbox artifact:** A file that the agent uploads from a sandbox with `sandbox_artifact_create`. It has an artifact ID, and you can retrieve it after the sandbox stops.
+- **Workflow document:** Markdown that a [`type: doc` job](/eas/workflows/pre-packaged-jobs/#doc) shows in the workflow logs. Use it to summarize results. It does not replace the evidence.
+- **Patch file:** A diff that the agent saves with `git diff` and uploads as an artifact. The agent cannot push to your repository, so a person applies the patch to a branch.
+
+A file in a running sandbox is none of these until the agent uploads it.
+
+## Save a file before stopping the sandbox
+
+1. Call `sandbox_artifact_create` with the sandbox ID, the path, and a name that is unique within the sandbox.
+2. Check the upload `status`:
+   - `uploaded`: Expo stored the file.
+   - `uploading`: The upload is still in progress.
+   - `failed`: Diagnose the error, then retry with a different name.
+3. For an upload in progress, call `sandbox_artifact_get` until `size` and `downloadUrl` are not null.
+4. Stop the sandbox only after the upload is complete.
+
+A sandbox can have up to 20 artifacts, and each one can be up to 4.995 GiB. To export a directory, make an archive in the sandbox and upload that file. Include only the files that the result needs.
+
+## Retrieve results
+
+Call `sandbox_artifact_list` with the sandbox ID to find its artifacts. Then call `sandbox_artifact_get` with the artifact ID to request a download URL. Both calls work after the sandbox stops.
+
+A download URL expires after 15 minutes, and each call returns a new one. Put the artifact ID in your report, because a signed URL is not a permanent reference. Assume that anyone who has a valid signed URL can use it until it expires.
+
+Review files before you share them. Treat downloaded artifacts as untrusted input, especially when the project code or the prompt came from an untrusted source.
+
+## Turn evidence into a report
+
+Add a job that validates the expected evidence and sets the workflow outputs. Then add a `type: doc` job that shows those outputs. Keep the final pass or fail gate in a separate job, so that a failed test still produces a readable report. For a `type: doc` job that runs after an agent job, see [Test pull request changes on Android and iOS](/preview/agent-sessions/examples/test-pull-request-changes/).
