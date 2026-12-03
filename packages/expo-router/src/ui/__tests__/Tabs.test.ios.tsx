@@ -267,3 +267,26 @@ it('uses preview params for relative triggers without rebuilding for unrelated n
   expect(triggerMaps.at(-1)).toBe(originalMap);
   expect(triggerMaps.at(-1)?.settings?.href).toBe('/preview/settings');
 });
+
+it('renders headless tabs in each group of a shared group layout', async () => {
+  const routes = {
+    '(one,two)/_layout': () => (
+      <Tabs>
+        <TabList>
+          <TabTrigger name="home" href="./" />
+          <TabTrigger name="feed" href="./feed" />
+        </TabList>
+        <TabSlot />
+      </Tabs>
+    ),
+    '(one,two)/index': () => <Text testID="home">Home</Text>,
+    '(one,two)/feed': () => <Text testID="feed">Feed</Text>,
+  };
+
+  await renderRouter(routes, { initialUrl: '/(one)/feed' });
+  expect(screen.getByTestId('feed')).toBeVisible();
+  screen.unmount();
+
+  await renderRouter(routes, { initialUrl: '/(two)/feed' });
+  expect(screen.getByTestId('feed')).toBeVisible();
+});
