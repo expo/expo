@@ -14,6 +14,12 @@ internal final class HostingViewReference {
   weak var view: UIView?
 }
 
+/// The width the content of a `matchContents` host takes with no limit. `GeometryChangeModifier`
+/// sends it to Yoga, which offers less when the parent is narrower.
+internal final class IdealWidthReference {
+  var width: CGFloat?
+}
+
 private struct HostingViewEnvironmentKey: EnvironmentKey {
   static let defaultValue: HostingViewReference? = nil
 }
@@ -65,6 +71,7 @@ internal final class HostViewProps: ExpoSwiftUI.ViewProps, ExpoSwiftUI.SafeAreaC
   @Field var modifiers: ModifierArray?
   var onLayoutContent = EventDispatcher()
   let hostingViewReference = HostingViewReference()
+  let idealWidthReference = IdealWidthReference()
   var hostingView: UIView? {
     get { hostingViewReference.view }
     set { hostingViewReference.view = newValue }
