@@ -22,7 +22,7 @@ The `Host` component is the bridge between React Native and Jetpack Compose. Eve
 
 ### Match contents
 
-Use the `matchContents` prop to make the `Host` size itself to fit the content. You can pass a boolean or an object to control vertical and horizontal sizing independently.
+Use the `matchContents` prop to make the `Host` size itself to fit the content. You can pass a boolean or an object to control vertical and horizontal sizing independently. The `Host` takes no more width than its parent offers. Content that is wider wraps inside that width.
 
 <ComponentExample
   title="MatchContents.tsx"
