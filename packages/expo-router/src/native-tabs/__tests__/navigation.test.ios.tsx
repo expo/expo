@@ -1,6 +1,6 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { act, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Tabs, type TabsHostProps, type TabsScreenProps } from 'react-native-screens';
 
 import { router } from '../../imperative-api';
@@ -45,6 +45,33 @@ it('redirects an untriggered root route to the first screen in a group tab', asy
 
   expect(screen.getByTestId('feed')).toBeOnTheScreen();
   expect(screen).toHavePathname('/feed');
+});
+
+it('replaces the outgoing NativeTabs visit and selects the previous tab on Back', async () => {
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs backBehavior="history">
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="second" />
+        <NativeTabs.Trigger name="third" />
+      </NativeTabs>
+    ),
+    index: () => <Text>Home</Text>,
+    second: () => <Text>Second</Text>,
+    third: () => <Text>Third</Text>,
+  });
+
+  await act(() => router.push('/second'));
+  await act(() => router.replace('/third'));
+  expect(screen).toHavePathname('/third');
+  expect(screen.getByText('Third')).toBeVisible();
+  expect(TabsHost.mock.lastCall?.[0].navStateRequest.selectedScreenKey).toBe('third');
+
+  await act(() => router.back());
+  expect(screen).toHavePathname('/');
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(TabsHost.mock.lastCall?.[0].navStateRequest.selectedScreenKey).toBe('index');
+  expect(router.canGoBack()).toBe(false);
 });
 
 describe('Native Bottom Tabs Navigation', () => {

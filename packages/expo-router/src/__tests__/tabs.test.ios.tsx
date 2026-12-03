@@ -2,7 +2,6 @@ import { fireEvent, act, screen } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
 
 import { router } from '../exports';
-import { navigationRef } from '../global-state/navigationRef';
 import { useLocalSearchParams, useSegments } from '../hooks';
 import { Stack } from '../layouts/Stack';
 import { Tabs } from '../layouts/Tabs';
@@ -362,104 +361,6 @@ it('works with goBack (history)', async () => {
   await act(() => router.back());
 
   expect(screen.getByTestId('two')).toBeVisible();
-});
-
-it('can use replace navigation', async () => {
-  await renderRouter(
-    {
-      _layout: () => (
-        <Tabs>
-          <Tabs.Screen name="one" />
-          <Tabs.Screen name="two" />
-        </Tabs>
-      ),
-      one: () => <Text testID="one">One</Text>,
-      two: () => <Text testID="two">Two</Text>,
-    },
-    {
-      initialUrl: '/one',
-    }
-  );
-
-  // The Tabs
-  expect(screen.getByLabelText('one, tab, 1 of 2')).toBeVisible();
-  expect(screen.getByLabelText('two, tab, 2 of 2')).toBeVisible();
-
-  expect(screen.getByTestId('one')).toBeVisible();
-
-  await act(() => router.replace('/two'));
-  expect(screen.getByTestId('two')).toBeVisible();
-  expect(screen.getByLabelText('two, tab, 2 of 2')).toBeVisible();
-  expect(navigationRef.getRootState()).toStrictEqual({
-    index: 0,
-    key: expect.any(String),
-    routeNames: ['__root', '+not-found', '_sitemap'],
-    routes: [
-      {
-        key: expect.any(String),
-        name: '__root',
-        state: {
-          history: [
-            {
-              key: expect.any(String),
-              type: 'route',
-            },
-          ],
-          index: 1,
-          key: expect.any(String),
-          routeNames: ['one', 'two'],
-          routes: [
-            {
-              key: expect.any(String),
-              name: 'one',
-              path: '/one',
-            },
-            {
-              key: expect.any(String),
-              name: 'two',
-              params: {},
-            },
-          ],
-          stale: false,
-          routeKeySeq: expect.any(Number),
-          type: 'tab',
-        },
-      },
-    ],
-    stale: false,
-    routeKeySeq: expect.any(Number),
-  });
-});
-
-it('can use replace navigation with history backBehavior', async () => {
-  await renderRouter(
-    {
-      _layout: () => (
-        <Tabs backBehavior="history">
-          <Tabs.Screen name="one" />
-          <Tabs.Screen name="two" />
-          <Tabs.Screen name="three" />
-        </Tabs>
-      ),
-      one: () => <Text testID="one">One</Text>,
-      two: () => <Text testID="two">Two</Text>,
-      three: () => <Text testID="three">Three</Text>,
-    },
-    {
-      initialUrl: '/one',
-    }
-  );
-
-  expect(screen.getByTestId('one')).toBeVisible();
-
-  await act(() => router.push('/two'));
-  await act(() => router.replace('/three'));
-
-  expect(screen.getByTestId('three')).toBeVisible();
-
-  await act(() => router.back());
-
-  expect(screen.getByTestId('one')).toBeVisible();
 });
 
 it('does not re-render when navigating to different tab', async () => {

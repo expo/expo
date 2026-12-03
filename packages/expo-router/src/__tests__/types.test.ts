@@ -1,6 +1,7 @@
 import type { ComponentProps } from 'react';
 
-import type { router, useRouter } from '../exports';
+import type { Href, router, useRouter } from '../exports';
+import type { NavigationOptions } from '../global-state/types';
 import type { Stack as JSStack } from '../layouts/JSStack';
 import type { ScreenProps } from '../useScreens';
 import type { Navigator, Slot } from '../views/Navigator';
@@ -29,6 +30,18 @@ export type _RouterDismissAllSignature = Expect<Equal<typeof router.dismissAll, 
 export type _UseRouterDismissAllSignature = Expect<
   Equal<ReturnType<typeof useRouter>['dismissAll'], DismissAll>
 >;
+
+type Replace = (href: Href, options?: NavigationOptions) => void;
+export type _RouterReplaceSignature = Expect<Equal<typeof router.replace, Replace>>;
+export type _UseRouterReplaceSignature = Expect<
+  Equal<ReturnType<typeof useRouter>['replace'], Replace>
+>;
+
+export function _checkReplaceOptions(replace: typeof router.replace) {
+  replace('/settings', { relativeToDirectory: true });
+  // @ts-expect-error relativeToDirectory only accepts a boolean.
+  replace('/settings', { relativeToDirectory: 'yes' });
+}
 
 describe('public types', () => {
   it('type-checks', () => {

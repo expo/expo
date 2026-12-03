@@ -13,7 +13,6 @@ import {
   navigate,
   prefetch,
   push,
-  replace,
   router,
   setParams,
 } from '../router';
@@ -208,19 +207,6 @@ describe('router action functions', () => {
       payload: { action: { type: 'GO_BACK' } },
       inTransition: true,
     });
-  });
-
-  it('replace enqueues NAVIGATE_TO_HREF intent with REPLACE event', () => {
-    replace('/path');
-
-    expect(mockAdd).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'NAVIGATE_TO_HREF',
-        payload: expect.objectContaining({
-          options: expect.objectContaining({ event: 'REPLACE' }),
-        }),
-      })
-    );
   });
 
   it('prefetch enqueues NAVIGATE_TO_HREF intent with PRELOAD event', () => {

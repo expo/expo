@@ -318,6 +318,31 @@ describe('useRouter in preview', () => {
     );
   });
 
+  it('keeps the host screen when useRouter tries to replace from a preview', async () => {
+    await renderRouter({
+      index: () => (
+        <View>
+          <Text>Home</Text>
+          <HrefPreview href="/preview" />
+        </View>
+      ),
+      preview: function Preview() {
+        const router = useRouter();
+        return <Button title="Replace from preview" onPress={() => router.replace('/target')} />;
+      },
+      target: () => <Text>Target</Text>,
+    });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Replace from preview' }));
+
+    expect(screen.getByText('Home')).toBeVisible();
+    expect(screen.queryByText('Target', { includeHiddenElements: true })).toBeNull();
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      "router.replace should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+    );
+  });
+
   it('ignores a hook transition mode change from a previewed screen', async () => {
     const details = Promise.withResolvers<string>();
     const root = await renderRouter({
