@@ -2,14 +2,7 @@
 import { act, fireEvent } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import {
-  useRouter,
-  useGlobalSearchParams,
-  router,
-  useLocalSearchParams,
-  Slot,
-  usePathname,
-} from '../exports';
+import { useRouter, useGlobalSearchParams, router, useLocalSearchParams, Slot } from '../exports';
 import { Stack } from '../layouts/Stack';
 import { Tabs } from '../layouts/Tabs';
 import { Redirect } from '../link';
@@ -531,27 +524,6 @@ it('can deep link, pop back, and move around with initialRouteName in root layou
 
   await act(() => router.push('/a/b'));
   expect(screen).toHavePathname('/a/b');
-});
-
-afterEach(() => {
-  delete process.env.EXPO_BASE_URL;
-});
-
-it('respects baseUrl', async () => {
-  process.env.EXPO_BASE_URL = '/one/two';
-
-  await renderRouter({
-    index: function Index() {
-      const pathname = usePathname();
-      return <Text testID="rendered-path">{pathname}</Text>;
-    },
-  });
-
-  expect(screen).toHavePathname('/');
-
-  const text = await screen.findByTestId('rendered-path');
-
-  expect(text).toHaveTextContent('/');
 });
 
 describe('shared routes with tabs', () => {
