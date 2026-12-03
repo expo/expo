@@ -2211,15 +2211,15 @@ jobs:
 
 ## GitHub pull request
 
-Open a pull request in the GitHub repository linked to your project using the Expo GitHub App. The job does not create or push branches. Before it runs, push the head branch with commits that aren't in the base branch.
+Opens a pull request in the GitHub repository linked to your project.
 
 <Prerequisites>
   <Requirement title="A GitHub repository connected to your project">
     To use the GitHub pull request job, your project must have a GitHub repository connected. Learn
-    how to [connect your GitHub repository](/build/building-from-github/) to get started.
+    how to [connect your GitHub repository](https://expo.dev/accounts/[account]/projects/[projectName]/github) to get started.
   </Requirement>
-  <Requirement title="Permission to publish">
-    The workflow actor must have `PUBLISH` permission on the project.
+  <Requirement title="Developer role or higher">
+    The workflow actor's role on the project's account must be Developer, Release Manager, Admin, or Owner.
   </Requirement>
 </Prerequisites>
 
@@ -2247,16 +2247,6 @@ jobs:
 | body      | string  | Optional. The description of the pull request.                                                                 |
 | draft     | boolean | Optional. Whether to open the pull request as a draft. Defaults to `false`.                                    |
 
-#### Run the job again
-
-If an open pull request already exists for the same `head` and `base`, the job updates it only if the same workflow and job opened it and the description still has the job's marker. Otherwise, the job returns the existing pull request without editing it.
-
-When the job updates a pull request:
-
-- It replaces the title.
-- If you set `body`, it replaces the description, including manual edits. Otherwise, it keeps the description.
-- It does not change the draft state.
-
 #### Outputs
 
 | Output                   | Description                          |
@@ -2281,6 +2271,8 @@ jobs:
     params:
       head: feature/my-change
       title: My change
+      body: |
+        This pull request makes a change.
       draft: true
 ```
 
