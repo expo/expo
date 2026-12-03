@@ -118,9 +118,7 @@ describe(useWebCameraStream, () => {
       expect(Utils.setVideoSource).toHaveBeenCalledWith(video, firstStream);
     });
 
-    await act(async () => {
-      rerender({ facing: 'back' });
-    });
+    await rerender({ facing: 'back' });
 
     await waitFor(() => {
       expect(Utils.setVideoSource).toHaveBeenCalledWith(video, secondStream);
@@ -137,7 +135,7 @@ describe(useWebCameraStream, () => {
       expect.any(Object)
     );
 
-    unmount();
+    await unmount();
     jest.mocked(Utils.syncTrackCapabilities).mockClear();
     video.dispatchEvent(new Event('loadedmetadata'));
     expect(Utils.syncTrackCapabilities).not.toHaveBeenCalled();
