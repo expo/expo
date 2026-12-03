@@ -169,7 +169,7 @@ export async function setupSwiftPMAsync(
     throw new CommandError(
       'SWIFTPM_UNSUPPORTED',
       isSync
-        ? `Could not ${words.do} because react-native/scripts/setup-apple-spm.js was not found, and the iOS project already uses Swift Package Manager. Install dependencies, then run the command again. If you changed react-native to a version older than 0.88, change it back.`
+        ? `Could not ${words.do} because react-native/scripts/setup-apple-spm.js is missing. The iOS project already uses Swift Package Manager. Install dependencies (for example, \`npm install\`), then run the command again. If you changed react-native to a version older than 0.88, change it back.`
         : `Could not ${words.do} because this project's React Native version does not include react-native/scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later. Upgrade react-native, or add "ios": { "useCocoaPods": true } to the app config and run \`npx expo prebuild --clean\` to use CocoaPods.`
     );
   }
