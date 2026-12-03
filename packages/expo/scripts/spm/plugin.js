@@ -1661,8 +1661,9 @@ module.exports = function expoSpmPlugin(context) {
     emittedByRound.push(passes.sourceModules.emitted);
     // A round that left out a direct module waiting for headers decided the other routes
     // without it, so only the products of those headers fall back before the next. A module
-    // refused for an Expo product that falls back too may build from source against that
-    // product's binary, so it waits for the next round, unless every module would wait.
+    // refused for an Expo product that falls back too, directly or through products refused
+    // the same way, may build from source against that product's binary, so it waits for the
+    // next round, unless every module would wait.
     const unlinked = [...passes.records.values()].filter(
       (r) =>
         r.linkedAs == null &&
@@ -1674,11 +1675,16 @@ module.exports = function expoSpmPlugin(context) {
       const refusals = passes.sourceModules.refusals.get(identity.moduleRoot);
       return refusals?.get('unavailable-expo-dependency')?.(identity).dependencies ?? [];
     };
-    const awaitsFallback = ({ identity }) =>
+    const awaitsFallback = (identity, seen = new Set()) =>
       unavailableExpoDependencies(identity).some(({ npmPackage }) =>
-        (podNamesByPackage.get(npmPackage) ?? []).some((podName) => unlinkedPods.has(podName))
+        (podNamesByPackage.get(npmPackage) ?? []).some((podName) => {
+          if (unlinkedPods.has(podName)) return true;
+          if (seen.has(podName)) return false;
+          seen.add(podName);
+          return awaitsFallback(passes.records.get(podName).identity, seen);
+        })
       );
-    const ready = unlinked.filter((r) => !awaitsFallback(r));
+    const ready = unlinked.filter(({ identity }) => !awaitsFallback(identity));
     fallingBack =
       passes.standInFallbacks.size > 0
         ? [...passes.standInFallbacks]

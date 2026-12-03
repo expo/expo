@@ -2467,6 +2467,35 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     expect(manifest).toContain('name: "ExpoConsumer"');
     expect(manifest).not.toContain('ExpoProvider');
   });
+
+  it('builds it from source when a source-only provider it depends on waits for its own provider to fall back', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    prebuiltMetadata.mockReturnValue({
+      ExpoSwift: metadataEntry(path.join(tmp, 'expo-swift'), 'ExpoSwift', {
+        expoDependencies: [dependsOn('expo-mixed', 'ExpoMixed')],
+      }),
+      ExpoConsumer: metadataEntry(path.join(tmp, 'expo-consumer'), 'ExpoConsumer', {
+        expoDependencies: [dependsOn('expo-swift', 'ExpoSwift')],
+      }),
+    });
+
+    const { thrown, frameworks } = syncWithPattern(
+      tmp,
+      [
+        ['expo-mixed', ['ExpoMixed'], 'mixed'],
+        ['expo-swift', ['ExpoSwift'], 'pure-swift'],
+        ['expo-consumer', ['ExpoConsumer'], 'pure-swift'],
+      ],
+      ['ExpoMixed', 'ExpoConsumer']
+    );
+
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    const sourceDir = path.join(tmp, 'out', 'expo', 'expo-source');
+    expect(manifestAt(path.join(sourceDir, 'ExpoConsumer', 'Package.swift'))).toContain(
+      `.package(name: "ExpoSwift", path: "${path.join(sourceDir, 'ExpoSwift')}"),`
+    );
+  });
 });
 
 describe('modules linked precompiled because a buildFromSource pattern matched them', () => {
