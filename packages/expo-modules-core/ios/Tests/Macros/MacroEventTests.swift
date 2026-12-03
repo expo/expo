@@ -74,6 +74,12 @@ private final class MacroEmitter: Module {
 
   @Event(.blocking)
   var onMovedBlocking: ((x: Int, y: Int)) -> Void
+
+  @Event
+  var onDictionary: (sending [String: Any]) -> Void
+
+  @Event(.inline)
+  var onNullableDictionaryInline: (sending [String: Any?]) -> Void
 }
 
 @Suite("Macro event")
@@ -220,6 +226,27 @@ private struct MacroEventTests {
       """)
     object.onTickedInline(ProgressEvent(percent: 60))
     #expect(try runtime.eval("globalThis.result").asInt() == 60)
+  }
+
+  @Test
+  func `emits an event with a free-form dictionary payload`() async throws {
+    try runtime.eval("""
+      globalThis.result = null
+      expo.modules.MacroEmitter.addListener('dictionary', payload => { globalThis.result = payload.percent })
+      """)
+    module.onDictionary(["percent": 85, "label": "done"])
+    try await expectResult(equals: 85)
+  }
+
+  @Test
+  func `emits an inline event with a nullable free-form dictionary payload`() throws {
+    try runtime.eval("""
+      globalThis.result = null
+      expo.modules.MacroEmitter.addListener('nullableDictionaryInline', payload => { globalThis.result = JSON.stringify(payload) })
+      """)
+    module.onNullableDictionaryInline(["count": 3, "empty": nil])
+    let result = try runtime.eval("globalThis.result").asString()
+    #expect(result == #"{"count":3,"empty":null}"# || result == #"{"empty":null,"count":3}"#)
   }
 
   nonisolated private func expectResult(equals expected: Int) async throws {
