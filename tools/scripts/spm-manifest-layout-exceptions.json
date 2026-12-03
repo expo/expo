@@ -96,7 +96,9 @@
     "ExpoLocalAuthentication": "Target files are in ios, not ios/ExpoLocalAuthentication"
   },
   "packages/expo-location/Package.swift": {
-    "ExpoLocation": "Target files are in ios, not ios/ExpoLocation"
+    "ExpoLocation": "Target files are in ios, not ios/ExpoLocation",
+    "ExpoLocationMotionActivity": "Target files are in ios/motion-activity/ExpoLocationMotionActivity, not ios/ExpoLocationMotionActivity",
+    "ExpoLocationMotionActivityObjC": "Target files are in ios/motion-activity/ExpoLocationMotionActivityObjC, not ios/ExpoLocationMotionActivityObjC"
   },
   "packages/expo-mail-composer/Package.swift": {
     "ExpoMailComposer": "Target files are in ios, not ios/ExpoMailComposer"
