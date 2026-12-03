@@ -124,6 +124,12 @@ internal class HostView(context: Context, appContext: AppContext) :
   override val props = HostProps()
   private val onLayoutContent by EventDispatcher<LayoutContentEvent>()
   private var lastDispatchedContentSize: IntSize? = null
+  private var lastStyleSize: Pair<Double?, Double?>? = null
+  private var pendingLayoutContentEvent: LayoutContentEvent? = null
+
+  // The content width with no limit. Yoga offers less when the parent is narrower, and `onMeasure`
+  // then lays the content out in that width, so this is the width to send, not the one it took.
+  private var idealContentWidthPx: Int? = null
 
   // The size a child fraction was resolved against, in dp.
   // matchContents would otherwise publish the percentage result and the next pass divides it again.
