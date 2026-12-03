@@ -188,18 +188,20 @@ describe('ExperimentalStack — basic navigation', () => {
     expect(router.canGoBack()).toBe(false);
   });
 
-  it('replaces with router.replace', async () => {
+  it('replaces the sole ExperimentalStack screen', async () => {
     await renderRouter(
       {
-        a: () => null,
-        b: () => null,
+        a: () => <Text>First screen</Text>,
+        b: () => <Text>Second screen</Text>,
         _layout: () => <ExperimentalStack />,
       },
       { initialUrl: '/a' }
     );
 
     await act(() => router.replace('/b'));
-    expect(screen).toHavePathname('/b');
+    expect(screen.getByText('Second screen')).toBeVisible();
+    expect(screen.queryByText('First screen', { includeHiddenElements: true })).toBeNull();
+    expect(router.canGoBack()).toBe(false);
     expect(router.canDismiss()).toBe(false);
   });
 
