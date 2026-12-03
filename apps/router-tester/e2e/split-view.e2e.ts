@@ -9,7 +9,9 @@ test(
   async ({ app, device, platform, screen }) => {
     await coldOpenLink({ app, device, platform }, 'router-tester://split-view');
 
-    await expect(screen.getByTestId('e2e-error-message')).toHaveText(
+    const message = screen.getByTestId('e2e-error-message');
+    await expect(message).toBeVisible();
+    await expect(message).toHaveText(
       'SplitView requires react-native-screens 5. The installed version is older and does not have the Split and Stack integration. Install react-native-screens 5.0.0-beta.2 or newer.'
     );
     await screen.getByTestId('e2e-go-home').tap();
