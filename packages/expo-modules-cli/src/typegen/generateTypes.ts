@@ -120,8 +120,8 @@ async function settle(
 async function readManifest(packageDir: string): Promise<PackageManifest> {
   const manifestPath = path.join(packageDir, 'package.json');
   try {
-    const { name } = JSON.parse(await fs.promises.readFile(manifestPath, 'utf8'));
-    return { path: manifestPath, name: typeof name === 'string' && name ? name : null };
+    const name: unknown = JSON.parse(await fs.promises.readFile(manifestPath, 'utf8'))?.name;
+    return { path: manifestPath, name: typeof name === 'string' && name.trim() ? name : null };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
       return { path: manifestPath, name: null };
