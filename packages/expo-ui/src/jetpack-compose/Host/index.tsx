@@ -7,6 +7,7 @@ import {
   type ViewStyle,
   I18nManager,
   processColor,
+  StyleSheet,
   useColorScheme as useRNColorScheme,
 } from 'react-native';
 
@@ -118,10 +119,13 @@ export function Host(props: HostProps) {
     seedColor,
     contrastLevel,
     colorOverrides,
+    style,
     ref,
     children,
     ...restProps
   } = props;
+  const matchContentsHorizontal =
+    typeof matchContents === 'object' ? matchContents.horizontal : matchContents;
   const schemeString = colorScheme === 'light' || colorScheme === 'dark' ? colorScheme : undefined;
 
   const systemScheme = useRNColorScheme();
@@ -152,9 +156,7 @@ export function Host(props: HostProps) {
           matchContentsVertical={
             typeof matchContents === 'object' ? matchContents.vertical : matchContents
           }
-          matchContentsHorizontal={
-            typeof matchContents === 'object' ? matchContents.horizontal : matchContents
-          }
+          matchContentsHorizontal={matchContentsHorizontal}
           colorScheme={schemeString}
           seedColor={seedColor}
           contrastLevel={contrastLevel}
@@ -163,6 +165,7 @@ export function Host(props: HostProps) {
           layoutDirection={
             layoutDirection ?? (I18nManager.getConstants().isRTL ? 'rightToLeft' : 'leftToRight')
           }
+          style={[matchContentsHorizontal && styles.matchContentsHorizontal, style]}
           ref={mergedRef}>
           <NativeTreeContext.Provider value>{children}</NativeTreeContext.Provider>
         </HostNativeView>
@@ -170,6 +173,13 @@ export function Host(props: HostProps) {
     </HostPaletteContext.Provider>
   );
 }
+
+const styles = StyleSheet.create({
+  // The parent's width is the most Yoga offers a `matchContents` host. The content wraps in it.
+  matchContentsHorizontal: {
+    maxWidth: '100%',
+  },
+});
 
 function normalizeColorOverrides(overrides: Partial<MaterialColors>): Partial<MaterialColors> {
   const normalized: Partial<MaterialColors> = {};
