@@ -1,5 +1,6 @@
 import type { ComponentProps } from 'react';
 
+import type { router, useRouter } from '../exports';
 import type { Stack as JSStack } from '../layouts/JSStack';
 import type { ScreenProps } from '../useScreens';
 import type { Navigator, Slot } from '../views/Navigator';
@@ -21,6 +22,12 @@ export type _SlotLacksInitialRouteName = Expect<
 >;
 export type _JSStackLacksInitialRouteName = Expect<
   Equal<'initialRouteName' extends keyof ComponentProps<typeof JSStack> ? true : false, false>
+>;
+
+type DismissAll = (options?: { inTransition?: boolean }) => void;
+export type _RouterDismissAllSignature = Expect<Equal<typeof router.dismissAll, DismissAll>>;
+export type _UseRouterDismissAllSignature = Expect<
+  Equal<ReturnType<typeof useRouter>['dismissAll'], DismissAll>
 >;
 
 describe('public types', () => {
