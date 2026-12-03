@@ -86,6 +86,44 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test
+  func `evaluate script from a file`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try "globalThis.fromFile = 6 * 7; fromFile".write(to: fileURL, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    #expect(try runtime.eval(contentsOf: fileURL).getInt() == 42)
+    #expect(try runtime.eval("fromFile").getInt() == 42)
+  }
+
+  @Test
+  func `evaluate from a file throws when the file is missing`() {
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: URL(fileURLWithPath: "/nonexistent/\(UUID().uuidString).js"))
+    }
+  }
+
+  @Test
+  func `evaluate from a file throws for a URL that is not a file URL`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try "1".write(to: fileURL, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let remoteURL = try #require(URL(string: "https://example.com\(fileURL.path)"))
+
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: remoteURL)
+    }
+  }
+
+  @Test
+  func `evaluate an empty file`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try Data().write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    #expect(try runtime.eval(contentsOf: fileURL).isUndefined())
+  }
+
+  @Test
   func `evaluate to promise`() async throws {
     let result = try await runtime.evalAsync("'hello'")
     #expect(result.getString() == "hello")
