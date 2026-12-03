@@ -76,6 +76,9 @@ test(
     await screen.getByTestId('e2e-push-details').tap();
 
     await expect(screen.getByText('Details', { visible: true })).toBeVisible();
-    await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: true');
+    // iOS keeps the Stack index in the tree under the pushed screen.
+    await expect(screen.getByTestId('e2e-use-can-go-back', { visible: true })).toHaveText(
+      'useCanGoBack: true'
+    );
   }
 );
