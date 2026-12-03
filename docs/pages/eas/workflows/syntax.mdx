@@ -71,7 +71,7 @@ on:
 
 The value is a string. It can include `${{ }}` expressions. Expo Workflows renders the template when it creates the run, before any job starts.
 
-The expression can use the [`github`](#github), [`app_store_connect`](#app_store_connect), [`observe`](#observe), [`inputs`](#inputs), [`workflow`](#workflow), [`app`](#app), and [`account`](#account) contexts. It supports all [context functions](#context-functions) except `success()`, `failure()`, and `hashFiles()`. Those functions need a job or step that has already run.
+The expression can use the [`github`](#github), [`app_store_connect`](#app_store_connect), [`sentry`](#sentry), [`observe`](#observe), [`inputs`](#inputs), [`workflow`](#workflow), [`app`](#app), and [`account`](#account) contexts. It supports all [context functions](#context-functions) except `success()`, `failure()`, and `hashFiles()`. Those functions need a job or step that has already run.
 
 Job-level contexts such as `needs`, `steps`, and `env` are not available. If the template references an unsupported context, the run fails. Expo Workflows stores an error and does not store a custom title.
 
@@ -79,7 +79,7 @@ If the rendered text is longer than 255 characters, Expo Workflows truncates it 
 
 ## `on`
 
-The `on` key defines the events that start a workflow run. A workflow can start on GitHub events, on a [schedule](#onschedulecron), on [App Store Connect events](#onapp_store_connect), on [Sentry issue events](#onsentry), or on [new errors in Expo Observe](#onobservenew_error). A workflow can also start when another workflow calls it with [`workflow_call`](#onworkflow_call). You can also start any workflow manually with `eas workflow:run` or the [REST API](/eas/workflows/rest-api/), regardless of the `on` key. To accept inputs for a manual run, use [`on.workflow_dispatch.inputs`](#onworkflow_dispatchinputs).
+The `on` key defines the events that start a workflow run. A workflow can start on GitHub events, on a [schedule](#onschedulecron), on [App Store Connect events](#onapp_store_connect), on [new Sentry issues](#onsentryissue), or on [new errors in Expo Observe](#onobservenew_error). A workflow can also start when another workflow calls it with [`workflow_call`](#onworkflow_call). You can also start any workflow manually with `eas workflow:run` or the [REST API](/eas/workflows/rest-api/), regardless of the `on` key. To accept inputs for a manual run, use [`on.workflow_dispatch.inputs`](#onworkflow_dispatchinputs).
 
 ```yaml
 on:
@@ -383,34 +383,19 @@ on:
     build_upload: {}
 ```
 
-### `on.sentry`
+### `on.sentry.issue`
 
-Runs your workflow when one of the selected Sentry issue actions occurs.
+Runs your workflow when a new Sentry issue is created.
 
-Connect your Expo account to Sentry and link your Expo project to a Sentry project. Follow [Sentry integration with Expo dashboard](/guides/using-sentry/#sentry-integration-with-expo-dashboard) to set up the connection. Connect the project's GitHub repository and push the workflow file to its default branch.
+Connect your Expo account to Sentry and link your Expo project to a Sentry project. Follow [Sentry integration with Expo dashboard](/guides/using-sentry/#sentry-integration-with-expo-dashboard) to set up the connection. [Connect the project's GitHub repository](/eas/workflows/get-started/#automate-workflows-with-github-events) and push the workflow file to its default branch. Runs use the latest commit on that branch.
 
-#### `on.sentry.issue.actions`
-
-Required. The Sentry issue actions that trigger this workflow. Specify at least one action.
-
-Supported values:
-
-- `created`
-- `resolved`
-- `assigned`
-- `archived`
-- `unresolved`
-
-The `issue` event also accepts an [`if:`](#ontriggerif) condition.
+The `on.sentry.issue` trigger accepts an [`if:`](#ontriggerif) condition. The [`sentry`](#sentry) context has information about the issue.
 
 ```yaml
-# Triggers when a Sentry issue is created or unresolved.
+# Triggers when a Sentry issue is created.
 on:
   sentry:
-    issue:
-      actions:
-        - created
-        - unresolved
+    issue: {}
 ```
 
 ### `on.observe.new_error`
@@ -592,7 +577,7 @@ The expression must fit in one `${{ }}` block and can be at most 250 characters.
 
 When the condition evaluates to false, no workflow run starts for that trigger event. A retry of an existing run skips this check. It only applies when a new run is created.
 
-The expression can use the [`github`](#github), [`app_store_connect`](#app_store_connect), [`observe`](#observe), [`inputs`](#inputs), [`workflow`](#workflow), [`app`](#app), and [`account`](#account) contexts. It supports all [context functions](#context-functions) except `success()`, `failure()`, and `hashFiles()`. Those functions need a job or step that has already run, but a trigger's `if` condition evaluates before any job starts.
+The expression can use the [`github`](#github), [`app_store_connect`](#app_store_connect), [`sentry`](#sentry), [`observe`](#observe), [`inputs`](#inputs), [`workflow`](#workflow), [`app`](#app), and [`account`](#account) contexts. It supports all [context functions](#context-functions) except `success()`, `failure()`, and `hashFiles()`. Those functions need a job or step that has already run, but a trigger's `if` condition evaluates before any job starts.
 
 ```yaml
 on:
@@ -1036,6 +1021,7 @@ Expo Workflows evaluates `${{ }}` expressions at four points. Each point has its
 | [`app`](#app)                                                                                           | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`account`](#account)                                                                                   | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`app_store_connect`](#app_store_connect)                                                               | <YesIcon />  | <YesIcon /> | <YesIcon /> (`build` jobs only) | <YesIcon />        |
+| [`sentry`](#sentry)                                                                                     | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`observe`](#observe)                                                                                   | <YesIcon />  | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`needs`](#needs)                                                                                       | <NoIcon />   | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
 | [`after`](#after)                                                                                       | <NoIcon />   | <YesIcon /> | <YesIcon />                     | <YesIcon />        |
@@ -1050,6 +1036,8 @@ Expo Workflows evaluates `${{ }}` expressions at four points. Each point has its
 In [`on.<trigger>.if`](#ontriggerif), the `workflow` context has only `name` and `filename`. Expo Workflows evaluates the condition before it creates the run, so `workflow.id` and `workflow.url` do not exist yet.
 
 `app_store_connect` has values only for runs that an App Store Connect event triggered. In steps, only `build` jobs receive it.
+
+`sentry` has values only for runs that a Sentry issue event triggered.
 
 `observe` has values only for runs that an Observe event triggered, for their retries, and for the workflows they call.
 
@@ -1427,6 +1415,51 @@ Information about the error that triggered an [`on.observe.new_error`](#onobserv
 | `event.exception.message`   | `string` or `null` | Exception message, when available.                             |
 
 The event does not include a stack trace. Open the error in the [Expo Observe dashboard](/eas/observe/errors/#investigate-an-error) to inspect its stack trace and occurrences.
+
+#### `sentry`
+
+Information about the Sentry issue that triggered an [`on.sentry.issue`](#onsentryissue) workflow. The context is not available when you start the workflow manually.
+
+| Property               | Type                           | Description                                                            |
+| ---------------------- | ------------------------------ | ---------------------------------------------------------------------- |
+| `action`               | `string`                       | The Sentry issue action that triggered the run. Always `created`.      |
+| `actor.type`           | `string`, optional             | The type of the Sentry actor that caused the action.                   |
+| `actor.id`             | `string` or `number`, optional | The ID of the Sentry actor that caused the action.                     |
+| `resolution_type`      | `string`, optional             | The resolution type that Sentry sends with the action, when available. |
+| `issue.id`             | `string`                       | Sentry issue ID.                                                       |
+| `issue.short_id`       | `string`, optional             | Short issue ID that Sentry shows, for example `MY-APP-1A`.             |
+| `issue.title`          | `string`, optional             | Issue title.                                                           |
+| `issue.culprit`        | `string` or `null`, optional   | Function or module that Sentry identifies as the source of the issue.  |
+| `issue.permalink`      | `string` or `null`, optional   | URL of the issue in Sentry.                                            |
+| `issue.level`          | `string`, optional             | Issue level, for example `error` or `fatal`.                           |
+| `issue.status`         | `string`, optional             | Issue status, for example `unresolved`.                                |
+| `issue.substatus`      | `string` or `null`, optional   | Issue substatus, for example `new`.                                    |
+| `issue.platform`       | `string` or `null`, optional   | Platform that Sentry reports for the issue.                            |
+| `issue.first_seen`     | `string`, optional             | Timestamp of the first event in the issue in ISO 8601 format.          |
+| `issue.last_seen`      | `string`, optional             | Timestamp of the latest event in the issue in ISO 8601 format.         |
+| `issue.priority`       | `string` or `null`, optional   | Issue priority.                                                        |
+| `issue.issue_category` | `string`, optional             | Issue category.                                                        |
+| `issue.issue_type`     | `string`, optional             | Issue type.                                                            |
+| `issue.count`          | `string`, optional             | Number of events in the issue.                                         |
+| `issue.user_count`     | `number`, optional             | Number of users that the issue affects.                                |
+| `issue.assigned_to`    | `object` or `null`, optional   | The assignee of the issue, with `type` and `id` properties.            |
+| `issue.project.id`     | `string`                       | Sentry project ID.                                                     |
+| `issue.project.slug`   | `string`, optional             | Sentry project slug.                                                   |
+| `issue.project.name`   | `string`, optional             | Sentry project name.                                                   |
+
+```yaml
+on:
+  sentry:
+    issue:
+      if: ${{ sentry.issue.level == 'fatal' }}
+
+jobs:
+  notify:
+    type: slack
+    params:
+      webhook_url: ${{ env.SLACK_WEBHOOK_URL }}
+      message: 'New Sentry issue: ${{ sentry.issue.title }} (${{ sentry.issue.permalink }})'
+```
 
 #### `env`
 
