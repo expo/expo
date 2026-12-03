@@ -1,10 +1,9 @@
 import * as Linking from 'expo-linking';
-import { createElement, use, useEffect, useRef } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 
 import { extractExpoPathFromURL } from './fork/extractPathFromURL';
 import { cleanPath } from './fork/getStateFromPath-forks';
 import type { RedirectConfig } from './getRoutesCore';
-import { RouterConfigContext } from './global-state/routerConfigContext';
 import type { StoreRedirects } from './global-state/types';
 import { matchDynamicName, matchGroupName } from './matchers';
 import { escapeStringRegexp } from './utils/escapeStringRegexp';
@@ -105,20 +104,10 @@ export function getRedirectModule(redirectConfig: RedirectConfig) {
   return {
     default: function RedirectComponent() {
       const path = require('./hooks').useRouteInfo().pathnameWithParams;
-      const routerConfig = use(RouterConfigContext);
       const opened = useRef(false);
       const isExternal = shouldLinkExternally(redirectConfig.destination);
       const href = isExternal ? redirectConfig.destination : convertRedirect(path, redirectConfig);
-      let externalHref: string | undefined;
-
-      if (isExternal) {
-        externalHref = href;
-      } else if (process.env.EXPO_OS === 'web') {
-        const resolved = resolveRedirects(href, routerConfig?.redirects);
-        if (typeof resolved !== 'string') {
-          externalHref = resolved.externalHref;
-        }
-      }
+      const externalHref = process.env.EXPO_OS !== 'web' && isExternal ? href : undefined;
 
       useEffect(() => {
         if (!externalHref || opened.current) {
@@ -127,11 +116,7 @@ export function getRedirectModule(redirectConfig: RedirectConfig) {
 
         // Strict Mode can replay the effect for the same visit.
         opened.current = true;
-        if (process.env.EXPO_OS === 'web') {
-          window.location.replace(externalHref);
-        } else {
-          Linking.openURL(externalHref.startsWith('//') ? `https:${externalHref}` : externalHref);
-        }
+        Linking.openURL(externalHref.startsWith('//') ? `https:${externalHref}` : externalHref);
       }, [externalHref]);
 
       if (externalHref) {

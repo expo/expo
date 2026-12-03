@@ -3,7 +3,7 @@
 import type {
   BrowserHistoryAdapter,
   BrowserHistoryChange,
-  BrowserHistoryEvent,
+  BrowserHistoryCommand,
 } from './browserHistory.types';
 
 function readChange(): BrowserHistoryChange {
@@ -79,17 +79,24 @@ export function createBrowserHistoryAdapter(): BrowserHistoryAdapter {
 
   // Commands run one after another because `go` is asynchronous.
   let queue = Promise.resolve();
-  const apply = (event: BrowserHistoryEvent) => {
+  const apply = (command: BrowserHistoryCommand) => {
     queue = queue.then(() => {
-      switch (event.op) {
+      switch (command.op) {
         case 'push':
-          push(event.entryId, event.path);
+          push(command.entryId, command.path);
           return undefined;
         case 'replace':
-          replace(event.entryId, event.path);
+          replace(command.entryId, command.path);
           return undefined;
         case 'go':
-          return go(event.delta);
+          return go(command.delta);
+        case 'replace-location':
+          try {
+            window.location.replace(command.href);
+          } catch (error) {
+            console.error(error);
+          }
+          return undefined;
       }
     });
   };
