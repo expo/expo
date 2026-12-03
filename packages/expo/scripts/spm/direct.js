@@ -69,6 +69,30 @@ const HEADERS_STAND_INS = {
     standIns: ['ExpoModulesCoreHeaders', 'ExpoModulesWorkletsHeaders'],
     packages: [],
   },
+  EASClientHeaders: {
+    packageName: 'expo-eas-client',
+    productName: 'EASClient',
+    standIns: ['ExpoModulesCoreHeaders'],
+    packages: [],
+  },
+  EXUpdatesInterfaceHeaders: {
+    packageName: 'expo-updates-interface',
+    productName: 'EXUpdatesInterface',
+    standIns: ['ExpoModulesCoreHeaders'],
+    packages: [],
+  },
+  EXManifestsHeaders: {
+    packageName: 'expo-manifests',
+    productName: 'EXManifests',
+    standIns: ['ExpoModulesCoreHeaders'],
+    packages: [],
+  },
+  EXStructuredHeadersHeaders: {
+    packageName: 'expo-structured-headers',
+    productName: 'EXStructuredHeaders',
+    standIns: [],
+    packages: [],
+  },
 };
 
 /**
@@ -682,6 +706,7 @@ function dumpFailureDetail(error) {
 
 module.exports = {
   HEADERS_STAND_INS,
+  RN_LIBRARY_PLACEHOLDERS,
   companionPackage,
   dumpModuleManifest,
   emitCompanionPackage,

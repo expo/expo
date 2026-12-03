@@ -9,6 +9,7 @@ on:
       - tools/**
       - packages/**/spm.config.json
       - packages/**/Package.swift
+      - packages/expo/scripts/spm/direct.js
   pull_request:
     paths: *trigger_paths
 
