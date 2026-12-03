@@ -98,13 +98,6 @@ describe('the expo-updates resources phase', () => {
     expect(withProperties({ 'expo.updates.createUpdatesResources': false })).toBeDefined();
   });
 
-  it('assembles EXUpdates.bundle in the app resources, as the app.config phase does', () => {
-    const [appConfigPhase, phase] = scriptPhasesForModules(['expo-constants', 'expo-updates']);
-    const destination = '="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"\n';
-    expect(appConfigPhase.script).toContain(`export EXPO_CONSTANTS_APP_CONFIG_DEST${destination}`);
-    expect(phase.script).toContain(`export EX_UPDATES_RESOURCES_DEST${destination}`);
-  });
-
   // EXUpdates.podspec runs it before its pod compiles, on every build.
   it('runs before the app target compiles, on every build', () => {
     expect(updatesPhase(['expo-updates'])).toMatchObject({

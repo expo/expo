@@ -35,7 +35,7 @@ let package = Package(
         .product(name: "Reachability", package: "Reachability.swift")
       ],
       path: "ios/EXUpdates",
-      // EXUpdates.h and BSPatch/ (which EXUpdates.podspec writes) serve CocoaPods only.
+      // CocoaPods only: EXUpdates.h is its umbrella header, and EXUpdates.podspec writes BSPatch/.
       exclude: ["EXUpdates.h", "BSPatch", "ASN1Decoder/README.md"],
       resources: [.copy("../PrivacyInfo.xcprivacy")]
     ),
