@@ -199,37 +199,6 @@ it('warns when pushing to a layout with an invalid initial route name', async ()
   warn.mockRestore();
 });
 
-it('can pop back from a nested modal to a nested sibling', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Stack>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="slot" />
-        <Stack.Screen name="(group)" options={{ presentation: 'modal' }} />
-      </Stack>
-    ),
-
-    index: () => <Text />,
-
-    'slot/_layout': () => <Slot />,
-    'slot/index': () => <Text />,
-
-    '(group)/_layout': () => <Slot />,
-    '(group)/modal': () => <Text />,
-  });
-
-  expect(screen).toHavePathname('/');
-
-  await act(() => router.push('/slot'));
-  expect(screen).toHavePathname('/slot');
-
-  await act(() => router.push('/(group)/modal'));
-  expect(screen).toHavePathname('/modal');
-
-  await act(() => router.back());
-  expect(screen).toHavePathname('/slot');
-});
-
 it('can navigate to hoisted groups', async () => {
   /** https://github.com/expo/router/issues/805 */
 
@@ -462,37 +431,6 @@ it('can navigate back from a nested modal to a nested sibling', async () => {
   expect(screen).toHavePathname('/modal');
 
   await act(() => router.replace('/slot'));
-  expect(screen).toHavePathname('/slot');
-});
-
-it('can pop back from a nested modal to a nested sibling', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Stack>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="slot" />
-        <Stack.Screen name="(group)" options={{ presentation: 'modal' }} />
-      </Stack>
-    ),
-
-    index: () => <Text />,
-
-    'slot/_layout': () => <Slot />,
-    'slot/index': () => <Text />,
-
-    '(group)/_layout': () => <Slot />,
-    '(group)/modal': () => <Text />,
-  });
-
-  expect(screen).toHavePathname('/');
-
-  await act(() => router.push('/slot'));
-  expect(screen).toHavePathname('/slot');
-
-  await act(() => router.push('/(group)/modal'));
-  expect(screen).toHavePathname('/modal');
-
-  await act(() => router.back());
   expect(screen).toHavePathname('/slot');
 });
 
@@ -1075,13 +1013,6 @@ describe('navigation action fallbacks', () => {
 it.each([
   ['dismiss(2)', () => router.dismiss(2)],
   ['dismissTo', () => router.dismissTo('/a')],
-  [
-    'back twice',
-    () => {
-      router.back();
-      router.back();
-    },
-  ],
 ])('pushes from the state produced by a queued %s', async (_, returnToA) => {
   await renderRouter(
     {

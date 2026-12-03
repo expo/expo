@@ -36,6 +36,10 @@ export type _UseRouterCanGoBackSignature = Expect<
   Equal<ReturnType<typeof useRouter>['canGoBack'], () => boolean>
 >;
 
+type Back = (options?: { inTransition?: boolean }) => void;
+export type _RouterBackSignature = Expect<Equal<typeof router.back, Back>>;
+export type _UseRouterBackSignature = Expect<Equal<ReturnType<typeof useRouter>['back'], Back>>;
+
 type Replace = (href: Href, options?: NavigationOptions) => void;
 export type _RouterReplaceSignature = Expect<Equal<typeof router.replace, Replace>>;
 export type _UseRouterReplaceSignature = Expect<
