@@ -64,6 +64,7 @@ const { configureSpmUpdateCommand, spmUpdateCommand } = require('./commands');
 const {
   classifyUnsupported,
   collectDuplicatePods,
+  collectPodfileOnlySettings,
   collectRootConflicts,
   isPluginError,
   pluginError,
@@ -72,6 +73,7 @@ const {
   renderExtraPodsWarning,
   renderLeftOutCompanionWarning,
   renderPartlyProvidedPackageWarning,
+  renderPodfileOnlySettingsWarning,
   renderRootConflictWarning,
   renderUnmappedDependencyWarning,
   renderXcconfigLinkerWarning,
@@ -1612,6 +1614,15 @@ function appReactNativeRoot(context, appRoot) {
   }
 }
 
+/** The app's Podfile text, or null when it is missing or unreadable: only a warning reads it. */
+function readAppPodfile(iosDir) {
+  try {
+    return fs.readFileSync(path.join(iosDir, 'Podfile'), 'utf8');
+  } catch {
+    return null;
+  }
+}
+
 module.exports = function expoSpmPlugin(context) {
   const { autolinking, react, outputDir } = context;
   // `context.appRoot` is the Xcode project dir (`<app>/ios`); the autolinking
@@ -1833,6 +1844,15 @@ module.exports = function expoSpmPlugin(context) {
   }
   if (extraDependencies.length > 0) {
     console.warn(renderExtraPodsWarning(extraDependencies));
+  }
+  const podfileOnlySettings = collectPodfileOnlySettings({
+    podfileProperties,
+    env: process.env,
+    podfileContents: readAppPodfile(context.appRoot),
+    autolinkingFlags: modules.find((m) => m.flags && Object.keys(m.flags).length > 0)?.flags,
+  });
+  if (podfileOnlySettings.length > 0) {
+    console.warn(renderPodfileOnlySettingsWarning(podfileOnlySettings));
   }
   if (react == null) {
     console.warn(

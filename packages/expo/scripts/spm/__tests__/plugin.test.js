@@ -68,6 +68,7 @@ const {
   UnsupportedModulesError,
   pluginError,
   renderBuildFromSourceFallbackWarning,
+  renderPodfileOnlySettingsWarning,
 } = require('../diagnostics');
 const { emitCompanionPackage, emitDirectPackage } = require('../direct');
 const { emitPureSwiftSourcePackage } = require('../manifests');
@@ -1089,8 +1090,9 @@ describe('a module with a checked-in manifest', () => {
   /**
    * Syncs expo-haptics (pod ExpoHaptics) with a checked-in manifest that depends on the
    * ExpoModulesCore headers when `onCoreHeaders`, an artifact when `precompiled`, the app's
-   * `buildFromSource` patterns, `spmConfig` as its spm.config.json, and `podfileProperties` as
-   * the app's Podfile.properties.json. `manifest` replaces that dumped manifest.
+   * `buildFromSource` patterns, `spmConfig` as its spm.config.json, `podfileProperties` as
+   * the app's Podfile.properties.json, `podfile` as its Podfile, and `flags` as the
+   * autolinking flags every resolved module carries. `manifest` replaces that dumped manifest.
    */
   function sync({
     onCoreHeaders,
@@ -1099,9 +1101,12 @@ describe('a module with a checked-in manifest', () => {
     spmConfig,
     manifest,
     podfileProperties = null,
+    podfile = null,
+    flags,
   }) {
     const tmp = makeTempDir('expo-spm-direct-rule-');
     withPodfileProperties(tmp, podfileProperties);
+    if (podfile != null) fs.writeFileSync(path.join(tmp, 'app', 'ios', 'Podfile'), podfile);
     const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
     const moduleRoot = path.join(tmp, 'expo-haptics');
     const podspecDir = pureSwiftModule(moduleRoot, 'ExpoHaptics', spec());
@@ -1110,8 +1115,10 @@ describe('a module with a checked-in manifest', () => {
     runDumpPackage.mockReturnValue(
       manifest ?? dumpedManifest('expo-haptics', 'ExpoHaptics', { onCoreHeaders })
     );
+    const resolved = modulesOf([coreAt(core), ['expo-haptics', [['ExpoHaptics', podspecDir]]]]);
     resolveExpoModules.mockReturnValue({
-      ...modulesOf([coreAt(core), ['expo-haptics', [['ExpoHaptics', podspecDir]]]]),
+      ...resolved,
+      modules: resolved.modules.map((module) => (flags ? { ...module, flags } : module)),
       ...(buildFromSource != null ? { buildFromSource } : {}),
     });
     resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
@@ -1337,6 +1344,57 @@ describe('a module with a checked-in manifest', () => {
     ['unset', {}],
   ])('links its artifact when EXPO_USE_PRECOMPILED_MODULES is %s', (_, podfileProperties) => {
     linkedPrecompiled(sync({ onCoreHeaders: true, precompiled: true, podfileProperties }));
+  });
+
+  describe('CocoaPods-only settings', () => {
+    const podfileOnlyWarnings = () =>
+      logs.warn.mock.calls.map(([text]) => text).filter((text) => text.includes('CocoaPods-only'));
+    const envNames = [
+      'USE_FRAMEWORKS',
+      'USE_CCACHE',
+      'EXPO_USE_COMMUNITY_AUTOLINKING',
+      'EXPO_USE_SOURCE',
+      'EXPO_IMAGE_DISABLE_LIBDAV1D',
+    ];
+    const savedEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
+
+    beforeEach(() => {
+      for (const name of envNames) delete process.env[name];
+    });
+
+    afterEach(() => {
+      for (const name of envNames) {
+        if (savedEnv[name] === undefined) delete process.env[name];
+        else process.env[name] = savedEnv[name];
+      }
+    });
+
+    it('warns about each one the app sets', () => {
+      process.env.USE_FRAMEWORKS = 'dynamic';
+      sync({
+        onCoreHeaders: true,
+        precompiled: true,
+        podfileProperties: { 'ios.useFrameworks': 'static' },
+        podfile:
+          "# @generated begin react-native-maps - expo prebuild\npod 'react-native-google-maps'\n",
+      });
+      expect(podfileOnlyWarnings()).toEqual([
+        renderPodfileOnlySettingsWarning([
+          'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+          'USE_FRAMEWORKS = "dynamic" (environment variable)',
+          'react-native-google-maps pod (ios/Podfile, added for react-native-maps)',
+        ]),
+      ]);
+    });
+
+    it('warns about the autolinking flags the resolved modules carry', () => {
+      sync({ onCoreHeaders: true, precompiled: true, flags: { inhibit_warnings: true } });
+      expect(podfileOnlyWarnings()).toEqual([
+        renderPodfileOnlySettingsWarning([
+          'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
+        ]),
+      ]);
+    });
   });
 
   // The plugin decides from the manifest alone; the flag an earlier preview read means nothing.

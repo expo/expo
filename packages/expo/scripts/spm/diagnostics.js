@@ -1006,6 +1006,112 @@ function renderExtraPodsWarning(pods) {
   ].join('\n');
 }
 
+/** expo-build-properties always writes this key, as `"[]"` when nothing is listed. */
+function isForceStaticLinkingSet(value) {
+  if (typeof value !== 'string' || value.length === 0) return false;
+  try {
+    const parsed = JSON.parse(value);
+    return !Array.isArray(parsed) || parsed.length > 0;
+  } catch {
+    return true;
+  }
+}
+
+// The exact block expo-brownfield writes (getTargetNameLines in its podfile.ts). The React Native
+// template's test target also uses `inherit! :complete`, but with a comment line before `end`.
+const BROWNFIELD_TARGET_BLOCK =
+  /^[ \t]*target[ \t]+['"][^'"\n]+['"][ \t]+do[ \t]*\r?\n[ \t]*inherit! :complete[ \t]*\r?\n[ \t]*end\b/m;
+
+/**
+ * Settings the app has set that only the CocoaPods install reads, one display line each.
+ *
+ * @param podfileContents the app's Podfile text, or null when there is none.
+ * @param autolinkingFlags the `expo.autolinking` flags from package.json, if any.
+ */
+function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, autolinkingFlags }) {
+  const settings = [];
+  const fromProperties = '(ios/Podfile.properties.json)';
+  const useFrameworks = podfileProperties['ios.useFrameworks'];
+  if (typeof useFrameworks === 'string' && useFrameworks.length > 0) {
+    settings.push(`ios.useFrameworks = ${JSON.stringify(useFrameworks)} ${fromProperties}`);
+  }
+  const forceStaticLinking = podfileProperties['ios.forceStaticLinking'];
+  if (isForceStaticLinkingSet(forceStaticLinking)) {
+    settings.push(`ios.forceStaticLinking = ${forceStaticLinking} ${fromProperties}`);
+  }
+  if (podfileProperties['ios.buildReactNativeFromSource'] === 'true') {
+    settings.push(`ios.buildReactNativeFromSource = "true" ${fromProperties}`);
+  }
+  if (env.USE_FRAMEWORKS) {
+    settings.push(`USE_FRAMEWORKS = ${JSON.stringify(env.USE_FRAMEWORKS)} (environment variable)`);
+  }
+  if (podfileContents != null) {
+    if (
+      BROWNFIELD_TARGET_BLOCK.test(podfileContents) ||
+      podfileContents.includes('ExpoBrownfield::Mangle.run!')
+    ) {
+      settings.push('brownfield framework target (ios/Podfile, added by expo-brownfield)');
+    }
+    if (podfileContents.includes('# @generated begin react-native-maps')) {
+      settings.push('react-native-google-maps pod (ios/Podfile, added for react-native-maps)');
+    }
+  }
+  const jsEngine = podfileProperties['expo.jsEngine'];
+  if (typeof jsEngine === 'string' && jsEngine.length > 0 && jsEngine !== 'hermes') {
+    settings.push(`expo.jsEngine = ${JSON.stringify(jsEngine)} ${fromProperties}`);
+  }
+  // The Podfile lets USE_CCACHE override apple.ccacheEnabled whenever the variable is set.
+  if (env.USE_CCACHE !== undefined) {
+    if (env.USE_CCACHE === '1') {
+      settings.push('USE_CCACHE = "1" (environment variable)');
+    }
+  } else if (podfileProperties['apple.ccacheEnabled'] === 'true') {
+    settings.push(`apple.ccacheEnabled = "true" ${fromProperties}`);
+  }
+  if (env.EXPO_USE_COMMUNITY_AUTOLINKING === '1') {
+    settings.push('EXPO_USE_COMMUNITY_AUTOLINKING = "1" (environment variable)');
+  }
+  if (isRubyTruthyInteger(env.EXPO_USE_SOURCE)) {
+    settings.push(
+      `EXPO_USE_SOURCE = ${JSON.stringify(env.EXPO_USE_SOURCE)} (environment variable)`
+    );
+  }
+  if (podfileProperties['expo.updates.useThirdPartySQLitePod'] === 'true') {
+    settings.push(`expo.updates.useThirdPartySQLitePod = "true" ${fromProperties}`);
+  }
+  if (autolinkingFlags != null && Object.keys(autolinkingFlags).length > 0) {
+    settings.push(`expo.autolinking flags = ${JSON.stringify(autolinkingFlags)} (package.json)`);
+  }
+  // ExpoImage.podspec lets expo-image.disable-libdav1d override the variable.
+  const disableLibdav1d = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
+  if (
+    (disableLibdav1d === '1' || disableLibdav1d === 'true') &&
+    podfileProperties['expo-image.disable-libdav1d'] == null
+  ) {
+    settings.push(
+      `EXPO_IMAGE_DISABLE_LIBDAV1D = ${JSON.stringify(disableLibdav1d)} (environment variable)`
+    );
+  }
+  return settings;
+}
+
+/** Mirrors Ruby's `value.to_i != 0`, which reads only a leading integer. */
+function isRubyTruthyInteger(value) {
+  const leadingInteger = typeof value === 'string' ? value.match(/^\s*[+-]?\d+/) : null;
+  return leadingInteger != null && parseInt(leadingInteger[0], 10) !== 0;
+}
+
+function renderPodfileOnlySettingsWarning(settings) {
+  if (!settings.length) return '';
+  const one = settings.length === 1;
+  const pronoun = one ? 'it' : 'them';
+  return [
+    `warning: This app sets ${settings.length} CocoaPods-only ${one ? 'setting' : 'settings'}. ${one ? 'It has' : 'They have'} no effect when the app builds with Swift Package Manager:`,
+    ...settings.map((setting) => `      ${setting}`),
+    `  Only the CocoaPods install reads ${pronoun}. Remove ${pronoun}, or keep this app on CocoaPods if you need ${pronoun}.`,
+  ].join('\n');
+}
+
 /**
  * Modules a buildFromSource pattern matched that are linked precompiled, because Swift
  * Package Manager cannot build them from source.
@@ -1080,6 +1186,8 @@ module.exports = {
   renderRootConflictWarning,
   renderPartlyProvidedPackageWarning,
   renderExtraPodsWarning,
+  collectPodfileOnlySettings,
+  renderPodfileOnlySettingsWarning,
   renderBuildFromSourceFallbackWarning,
   reportUnsupported,
   USE_PRECOMPILED_MODULES_PROPERTY,
