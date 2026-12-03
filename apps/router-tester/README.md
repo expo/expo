@@ -31,8 +31,6 @@ Find the test report in `.e2e/report.json`. Run `pnpm exec e2e doctor` to check 
 
 ## Run the native E2E suite on EAS
 
-The workflow installs each Expo Build on an Expo Simulators session. It stops the session when the test run finishes.
-
 The EAS workflow is for Expo team members only. External contributors should [run the native E2E suite locally](#run-the-native-e2e-suite-locally).
 
 Run the workflow from `apps/router-tester` with the EAS CLI. Pass `--ref` with a pushed branch or commit so EAS checks out that revision from GitHub and skips the local monorepo upload.
