@@ -165,6 +165,67 @@ private func physicalAlignment(_ alignment: Alignment, layoutDirection: LayoutDi
 }
 
 /**
+ A Layout for `matchContents`. The content takes its ideal size, as under `fixedSize`, but no more
+ width than the proposal, so a long text wraps inside the width Yoga offers instead of running past
+ the host. A zero or nil width is a host that has no width yet, for example in a row, and sets no limit.
+ */
+@available(iOS 16.0, tvOS 16.0, macOS 13.0, *)
+private struct MatchContentsLayout: Layout {
+  let alignment: Alignment
+  let matchHorizontal: Bool
+  let matchVertical: Bool
+  let idealWidth: IdealWidthReference
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    let offered = contentProposal(for: proposal, subviews: subviews)
+    return subviews.reduce(CGSize.zero) { size, subview in
+      let fits = subview.sizeThatFits(offered)
+      return CGSize(width: max(size.width, fits.width), height: max(size.height, fits.height))
+    }
+  }
+
+  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+    let offered = contentProposal(for: proposal, subviews: subviews)
+    let anchor = anchor
+    let point = CGPoint(x: bounds.minX + bounds.width * anchor.x, y: bounds.minY + bounds.height * anchor.y)
+    for subview in subviews {
+      subview.place(at: point, anchor: anchor, proposal: offered)
+    }
+  }
+
+  /// Where `alignment` puts a subview in the bounds, as `ZStackLayout` does.
+  private var anchor: UnitPoint {
+    var point = UnitPoint.center
+    if alignment.horizontal == .leading {
+      point.x = 0
+    } else if alignment.horizontal == .trailing {
+      point.x = 1
+    }
+    if alignment.vertical == .top {
+      point.y = 0
+    } else if alignment.vertical == .bottom {
+      point.y = 1
+    }
+    return point
+  }
+
+  /// A nil axis proposes the ideal size, like `fixedSize`.
+  private func contentProposal(for proposal: ProposedViewSize, subviews: Subviews) -> ProposedViewSize {
+    var width = proposal.width
+    if matchHorizontal {
+      let ideal = subviews.reduce(CGFloat(0)) { max($0, $1.sizeThatFits(.unspecified).width) }
+      idealWidth.width = ideal
+      if let proposed = proposal.width, proposed > 0, proposed < ideal {
+        width = proposed
+      } else {
+        width = nil
+      }
+    }
+    return ProposedViewSize(width: width, height: matchVertical ? nil : proposal.height)
+  }
+}
+
+/**
  A Layout designed for the `useViewportSizeMeasurement` behavior.
  If parent's proposedViewSize is zero or nil, it will try to use the viewport size to expand its children size.
  */
