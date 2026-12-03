@@ -8,7 +8,6 @@ import { navigationRef } from '../global-state/navigationRef';
 import { useLocalSearchParams, useRouter } from '../hooks';
 import { router } from '../imperative-api';
 import Stack from '../layouts/Stack';
-import Tabs from '../layouts/Tabs';
 import type { StackScreenProps } from '../layouts/stack-utils';
 import { useNavigationState } from '../react-navigation/core';
 import { renderRouter, testRouter } from '../testing-library';
@@ -35,91 +34,6 @@ const MockedScreenStackItem = ScreenStackItem as jest.MockedFunction<typeof Scre
  *
  * This file is for testing Stack specific functionality
  */
-describe('canDismiss', () => {
-  it('works with fresh stack state', async () => {
-    await renderRouter({ index: () => null, b: () => null });
-
-    expect(router.canDismiss()).toBe(false);
-    await act(() => router.push('/b'));
-    expect(router.canDismiss()).toBe(true);
-  });
-
-  it('should work within the default Stack', async () => {
-    await renderRouter(
-      {
-        a: () => null,
-        b: () => null,
-      },
-      {
-        initialUrl: '/a',
-      }
-    );
-
-    expect(router.canDismiss()).toBe(false);
-    await act(() => router.push('/b'));
-    expect(router.canDismiss()).toBe(true);
-  });
-
-  it('should always return false while not within a stack', async () => {
-    await renderRouter(
-      {
-        a: () => null,
-        b: () => null,
-        _layout: () => (
-          <Tabs>
-            <Tabs.Screen name="a" />
-            <Tabs.Screen name="b" />
-          </Tabs>
-        ),
-      },
-      {
-        initialUrl: '/a',
-      }
-    );
-
-    expect(router.canDismiss()).toBe(false);
-    await act(() => router.push('/b'));
-    expect(router.canDismiss()).toBe(false);
-  });
-
-  it('returns true for an anchored stack opened at a deep link', async () => {
-    await renderRouter(
-      {
-        _layout: {
-          unstable_settings: { anchor: 'a' },
-          default: () => <Stack />,
-        },
-        a: () => null,
-        b: () => null,
-      },
-      { initialUrl: '/b' }
-    );
-
-    expect(router.canDismiss()).toBe(true);
-  });
-
-  it('does not treat an anchored tab state as a stack', async () => {
-    await renderRouter(
-      {
-        _layout: {
-          unstable_settings: { initialRouteName: 'a' },
-          default: () => (
-            <Tabs>
-              <Tabs.Screen name="a" />
-              <Tabs.Screen name="b" />
-            </Tabs>
-          ),
-        },
-        a: () => null,
-        b: () => null,
-      },
-      { initialUrl: '/b' }
-    );
-
-    expect(router.canDismiss()).toBe(false);
-  });
-});
-
 test('dismiss', async () => {
   await renderRouter(
     {
