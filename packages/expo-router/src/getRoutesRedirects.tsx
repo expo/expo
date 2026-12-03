@@ -1,12 +1,13 @@
 import * as Linking from 'expo-linking';
 import { createElement, useEffect } from 'react';
 
+import { extractExpoPathFromURL } from './fork/extractPathFromURL';
 import { cleanPath } from './fork/getStateFromPath-forks';
 import type { RedirectConfig } from './getRoutesCore';
 import type { StoreRedirects } from './global-state/types';
 import { matchDynamicName, matchGroupName } from './matchers';
 import { escapeStringRegexp } from './utils/escapeStringRegexp';
-import { shouldLinkExternally } from './utils/url';
+import { hasUrlProtocolPrefix, shouldLinkExternally } from './utils/url';
 
 // Matches the whole path, like the server. `cleanPath` output has no leading slash and one trailing slash.
 export function getRedirectSourceRegex(source: string) {
@@ -33,16 +34,34 @@ export function applyRedirects(
   url: string | null | undefined,
   redirects: StoreRedirects[] | undefined
 ): string | undefined | null {
-  if (typeof url !== 'string') {
+  const resolved = resolveIncomingRedirect(url, redirects);
+  if (resolved && typeof resolved !== 'string') {
+    Linking.openURL(resolved.externalHref);
+    return null;
+  }
+  return resolved;
+}
+
+export function resolveIncomingRedirect(
+  url: string | null | undefined,
+  redirects: StoreRedirects[] | undefined
+): string | { externalHref: string } | undefined | null {
+  if (typeof url !== 'string' || !redirects?.length) {
     return url;
   }
-  const resolved = resolveRedirects(url, redirects);
-  if (typeof resolved === 'string') {
-    return resolved;
+
+  if (hasUrlProtocolPrefix(url)) {
+    try {
+      const path = extractExpoPathFromURL([], url).replace(/#.*$/, '');
+      const resolved = resolveRedirects(path, redirects);
+      if (typeof resolved !== 'string') {
+        return resolved;
+      }
+    } catch {
+      // The native intent hook can still handle an invalid URL or a path with a redirect loop.
+    }
   }
-  // TODO: Revisit whether native initial URLs and incoming links should return external destinations.
-  Linking.openURL(resolved.externalHref);
-  return resolved.externalHref;
+  return resolveRedirects(url, redirects);
 }
 
 export function resolveRedirects(
