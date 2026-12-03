@@ -1,4 +1,3 @@
-import type { ExpoConfig } from '@expo/config';
 import type { SpawnResult } from '@expo/spawn-async';
 import spawnAsync from '@expo/spawn-async';
 import chalk from 'chalk';
@@ -43,14 +42,6 @@ export function getSwiftPMMarkerPath(projectRoot: string): string | null {
       .map((entry) => path.join(iosDir, entry, '.spm-injected.json'))
       .find((marker) => fs.existsSync(marker)) ?? null
   );
-}
-
-/** Returns whether the app config opts iOS into Swift Package Manager (preview). */
-export function isSwiftPMEnabled(exp: ExpoConfig): boolean {
-  // `experiments.swiftPackageManager` is not in the generated ExpoConfig schema yet.
-  const experiments: (ExpoConfig['experiments'] & { swiftPackageManager?: unknown }) | undefined =
-    exp.experiments;
-  return experiments?.swiftPackageManager === true;
 }
 
 /**

@@ -1,5 +1,4 @@
-import type { ExpoConfig } from 'expo/config';
-import { ConfigPlugin, withXcodeProject, type XcodeProject } from 'expo/config-plugins';
+import { ConfigPlugin, IOSConfig, withXcodeProject, type XcodeProject } from 'expo/config-plugins';
 import * as path from 'path';
 
 import { addBuildPhases } from './addBuildPhases';
@@ -48,14 +47,6 @@ export function getLocalizableStringsFileRefs(
     const file = localeGroup?.children.find(({ comment }) => comment === 'Localizable.strings');
     return file ? [file.value] : [];
   });
-}
-
-// The same rule as `isSwiftPMEnabled` in @expo/cli, which runs the SwiftPM setup after prebuild.
-function isSwiftPackageManagerEnabled(config: ExpoConfig): boolean {
-  return (
-    (config.experiments as { swiftPackageManager?: boolean } | undefined)?.swiftPackageManager ===
-    true
-  );
 }
 
 const withTargetXcodeProject: ConfigPlugin<TargetXcodeProjectProps> = (
@@ -117,7 +108,7 @@ const withTargetXcodeProject: ConfigPlugin<TargetXcodeProjectProps> = (
       widgetFiles: relativePaths,
     });
 
-    if (isSwiftPackageManagerEnabled(config)) {
+    if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(config)) {
       addSwiftPackageManagerLinking(xcodeProject, { targetUuid: target.uuid });
     }
 
