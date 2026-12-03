@@ -1778,7 +1778,7 @@ function readPackageVersion(packageName, manifestPath) {
   let manifest;
   try {
     // Node and npm accept a leading byte order mark; JSON.parse does not.
-    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^﻿/, ''));
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
   } catch (error) {
     const corrupt = error instanceof SyntaxError;
     throw versionFault(
