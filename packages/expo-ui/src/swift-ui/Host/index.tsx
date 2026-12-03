@@ -1,6 +1,12 @@
 import { requireNativeView } from 'expo';
 import type { Ref } from 'react';
-import { I18nManager, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
+import {
+  I18nManager,
+  StyleSheet,
+  type ColorValue,
+  type StyleProp,
+  type ViewStyle,
+} from 'react-native';
 
 import { NativeTreeContext, useWarnIfNestedHost } from '../../NativeTreeContext';
 import { TextInputHostProvider, useTextInputHostRef } from '../../keyboard';
@@ -91,10 +97,13 @@ export function Host(props: HostProps) {
     ignoreSafeArea,
     layoutDirection,
     seedColor,
+    style,
     ref,
     children,
     ...restProps
   } = props;
+  const matchContentsHorizontal =
+    typeof matchContents === 'object' ? matchContents.horizontal : matchContents;
   const hostRef = useTextInputHostRef();
   const mergedRef = useMergeRefs(ref, hostRef);
   useWarnIfNestedHost('SwiftUI');
@@ -106,18 +115,24 @@ export function Host(props: HostProps) {
         matchContentsVertical={
           typeof matchContents === 'object' ? matchContents.vertical : matchContents
         }
-        matchContentsHorizontal={
-          typeof matchContents === 'object' ? matchContents.horizontal : matchContents
-        }
+        matchContentsHorizontal={matchContentsHorizontal}
         onLayoutContent={onLayoutContent}
         layoutDirection={
           layoutDirection ?? (I18nManager.getConstants().isRTL ? 'rightToLeft' : 'leftToRight')
         }
         ignoreSafeArea={ignoreSafeArea}
         seedColor={seedColor}
+        style={[matchContentsHorizontal && styles.matchContentsHorizontal, style]}
         ref={mergedRef}>
         <NativeTreeContext.Provider value>{children}</NativeTreeContext.Provider>
       </HostNativeView>
     </TextInputHostProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  // The parent's width is the most Yoga offers a `matchContents` host. The content wraps in it.
+  matchContentsHorizontal: {
+    maxWidth: '100%',
+  },
+});
