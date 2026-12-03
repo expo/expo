@@ -22,7 +22,12 @@ import {
   restoreNavigationFromBrowser,
   updateCurrentHistoryEntry,
 } from './browserHistory';
-import type { BrowserHistory, BrowserHistoryEvent } from './browserHistory.types';
+import {
+  browserHistoryTraversal,
+  type BrowserHistory,
+  type BrowserHistoryEvent,
+  type BrowserHistoryResetAction,
+} from './browserHistory.types';
 import {
   completeNavigationState,
   createSeededNavigationState,
@@ -247,6 +252,23 @@ function reduceOperation(
     return appendReportEvents({ ...restored.result, history: restored.history }, restored.events);
   }
 
+  let replay: { index: number; path: string } | undefined;
+  if (operation.type === 'ACTION') {
+    const action: BrowserHistoryResetAction = operation.payload.action;
+    const traversal = action[browserHistoryTraversal];
+    if (action.type === 'RESET' && traversal) {
+      const history = result.history;
+      if (!history || history.entries[history.index]?.id !== traversal.sourceId) {
+        return result;
+      }
+      const index = history.entries.indexOf(traversal.destination);
+      if (index === -1) {
+        return result;
+      }
+      replay = { index, path: traversal.path };
+    }
+  }
+
   const next = reduceTree({ ...result, browserHistoryAction: undefined }, operation, config);
   if (next.state === result.state || !next.history) {
     return next;
@@ -255,7 +277,13 @@ function reduceOperation(
   const projected =
     operation.type === 'NAVIGATOR_UNMOUNTED' || operation.type === 'NAVIGATOR_CHANGED'
       ? updateCurrentHistoryEntry(next.history, next.state, config)
-      : applyRouterHistoryAction(next.history, next.state, config, next.browserHistoryAction);
+      : applyRouterHistoryAction(
+          next.history,
+          next.state,
+          config,
+          next.browserHistoryAction,
+          replay
+        );
   return appendReportEvents({ ...next, history: projected.history }, projected.events);
 }
 

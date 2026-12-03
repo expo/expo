@@ -297,6 +297,105 @@ test('does not move browser history when a pop is prevented', async () => {
   expect(result.result.current.report?.events.at(-1)?.type).toBe('prevented-routes');
 });
 
+test('replays a prevented browser Back and preserves the original Forward entry', async () => {
+  const state = {
+    ...initialState,
+    routes: [{ ...initialState.routes[0]!, state: { ...initialState, key: 'child' } }],
+  };
+  const nestedRegistry = new Map(registry).set(
+    'child',
+    entry(StackRouter({}), initialState.routeNames)
+  );
+  const { result, rerender } = await renderHook<
+    ReturnType<typeof useNavigationTreeReducer>,
+    { routesWithRemovalPrevented: ReadonlySet<string> }
+  >(
+    ({ routesWithRemovalPrevented }) =>
+      useNavigationTreeReducer({
+        initialState: state,
+        registry: nestedRegistry,
+        routesWithRemovalPrevented,
+      }),
+    { initialProps: { routesWithRemovalPrevented: new Set<string>() } }
+  );
+
+  const first = result.current.report?.events.find(
+    (event) => event.type === 'browser-history' && event.op !== 'go'
+  )!;
+
+  await act(() =>
+    result.current.handleAction({
+      type: 'PUSH',
+      target: 'child',
+      payload: { name: 'second' },
+    })
+  );
+  const second = result.current.report?.events.findLast(
+    (event) => event.type === 'browser-history' && event.op !== 'go'
+  )!;
+
+  await act(() =>
+    result.current.handleAction({
+      type: 'PUSH',
+      target: 'child',
+      payload: { name: 'third' },
+    })
+  );
+  const third = result.current.report?.events.findLast(
+    (event) => event.type === 'browser-history' && event.op !== 'go'
+  )!;
+
+  await rerender({
+    routesWithRemovalPrevented: new Set([result.current.state.routes[0]!.state!.routes[2]!.key]),
+  });
+  await act(() =>
+    result.current.processIntent({
+      type: 'BROWSER_HISTORY_CHANGED',
+      payload: { id: second.entryId, path: second.path },
+      actionId: 7,
+    })
+  );
+  const prevented = result.current.report?.events.findLast(
+    (event) => event.type === 'prevented-routes'
+  )!;
+  expect(result.current.report?.events.at(-1)).toMatchObject({
+    op: 'go',
+    delta: 1,
+  });
+
+  await rerender({ routesWithRemovalPrevented: new Set() });
+  await act(() =>
+    result.current.processIntent({
+      type: 'ACTION',
+      payload: { action: { ...prevented.action } },
+      actionId: 8,
+    })
+  );
+  expect(result.current.report?.events.at(-1)).toMatchObject({
+    op: 'go',
+    delta: -1,
+  });
+  expect(result.current.state.routes[0]?.state?.routes.at(-1)?.name).toBe('second');
+
+  await act(() =>
+    result.current.processIntent({
+      type: 'BROWSER_HISTORY_CHANGED',
+      payload: { id: first.entryId, path: first.path },
+      actionId: 9,
+    })
+  );
+  expect(result.current.state.routes[0]?.state?.routes.at(-1)?.name).toBe('first');
+
+  await act(() =>
+    result.current.processIntent({
+      type: 'BROWSER_HISTORY_CHANGED',
+      payload: { id: third.entryId, path: third.path },
+      actionId: 10,
+    })
+  );
+  expect(result.current.state.routes[0]?.state?.routes.at(-1)?.name).toBe('third');
+});
+
 test('uses the parent stack decision when focusing a hidden child removes the visible route', async () => {
   const child = { ...initialState, key: 'child' };
   const state = {

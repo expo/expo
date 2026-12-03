@@ -1,5 +1,5 @@
 import type { RouteNode } from '../Route';
-import type { NavigationState } from '../react-navigation/routers';
+import type { NavigationAction, NavigationState } from '../react-navigation/routers';
 import type { PathLinking } from './getPathForState';
 import type { RoutingIntent } from './routingQueue';
 
@@ -9,6 +9,17 @@ export type BrowserHistoryEntry = {
   path: string;
   // Restored verbatim when the browser returns to this entry.
   state: NavigationState;
+};
+
+// Dispatch copies actions with object spread, which preserves enumerable symbols.
+export const browserHistoryTraversal = Symbol('browserHistoryTraversal');
+
+export type BrowserHistoryResetAction = NavigationAction & {
+  [browserHistoryTraversal]?: {
+    sourceId: string;
+    destination: BrowserHistoryEntry;
+    path: string;
+  };
 };
 
 /** Browser entries tracked by this page, in browser order. */
