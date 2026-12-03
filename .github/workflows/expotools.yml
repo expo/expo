@@ -44,6 +44,10 @@ jobs:
         env:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
+      - name: 🔎 Show Swift version
+        run: swift --version
+      - name: 🛡️ Check SwiftPM manifests load
+        run: node tools/scripts/check-spm-manifests.cjs
       - name: 🛡️ Check SwiftPM manifest collateral
         env:
           EVENT_NAME: ${{ github.event_name }}

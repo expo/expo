@@ -78,13 +78,6 @@ const DIRECT_MANIFESTS = [
   ],
 ];
 
-// expo-dev-menu-interface depends on nothing, so the plugin builds it through the generated
-// manifest, not the direct path.
-const CHECKED_IN_MANIFESTS = [
-  ...DIRECT_MANIFESTS.map(([packageName]) => packageName),
-  'expo-dev-menu-interface',
-];
-
 // These run the real `swift package dump-package`, so they read the checked-in manifests as
 // SwiftPM does rather than a recorded dump of them.
 it.each(DIRECT_MANIFESTS)(
@@ -131,19 +124,6 @@ it.each(DIRECT_MANIFESTS)(
       [productNames].flat().map((name) => ({ name, package: swiftPackageName }))
     );
     expect(fs.realpathSync(link)).toBe(fs.realpathSync(moduleRoot));
-  },
-  60_000
-);
-
-it.each(CHECKED_IN_MANIFESTS)(
-  'loads the macros of the real %s with no unsafe flags',
-  (packageName) => {
-    const moduleRoot = installLikeNpm(packageName, makeTempDir('spm-real-manifest-'));
-    const { manifest } = dumpModuleManifest(moduleRoot, packageName);
-    const unsafeSettings = manifest.targets
-      .flatMap((target) => target.settings ?? [])
-      .filter((setting) => setting.kind?.unsafeFlags != null);
-    expect(unsafeSettings).toEqual([]);
   },
   60_000
 );

@@ -17,6 +17,7 @@ on:
       - '!packages/create-expo/**'
       - '!packages/create-expo-nightly/**'
       - '!packages/create-expo-module/**'
+      - '!packages/**/Package.swift'
       - '!**.md'
       - '!**/__tests__/**'
       - '!**/__mocks__/**'
@@ -66,6 +67,7 @@ jobs:
             "!packages/@expo/cli/**",
             "!packages/{create-expo,create-expo-nightly,create-expo-module}/**",
             "!packages/expo-modules-core/expo-module-gradle-plugin/**",
+            "!packages/**/Package.swift",
             pnpm-lock.yaml,
             "!packages/**/{ios,android}/**",
             "!apps/bare-expo/**/{ios,android}/**"
