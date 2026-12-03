@@ -65,7 +65,7 @@ export function useWebCameraStream(
   );
   const preferredSizeRef = React.useRef(preferredSize);
   preferredSizeRef.current = preferredSize;
-  const appliedPictureSize = React.useRef<string | undefined>(settings.pictureSize);
+  const appliedSizes = React.useRef(new WeakMap<MediaStream, typeof preferredSize>());
   const capabilities = React.useRef<WebCameraSettings>({
     autoFocus: 'continuous',
     flashMode: 'off',
@@ -73,10 +73,11 @@ export function useWebCameraStream(
     zoom: 0,
   });
   const [stream, setStream] = React.useState<MediaStream | null>(null);
+  const [settingsVersion, refreshSettings] = React.useReducer((version: number) => version + 1, 0);
 
   const mediaTrackSettings = React.useMemo(() => {
     return stream?.getTracks()[0]?.getSettings() ?? null;
-  }, [stream]);
+  }, [stream, settingsVersion]);
 
   // The actual camera type - this can be different from the incoming camera type.
   const type = React.useMemo(() => {
@@ -90,8 +91,14 @@ export function useWebCameraStream(
 
   const getStreamDeviceAsync = React.useCallback(async (): Promise<MediaStream | null> => {
     try {
-      const { width, height } = preferredSizeRef.current;
-      return await Utils.getPreferredStreamDevice(preferredType, width, height);
+      const size = preferredSizeRef.current;
+      const nextStream = await Utils.getPreferredStreamDevice(
+        preferredType,
+        size.width,
+        size.height
+      );
+      appliedSizes.current.set(nextStream, size);
+      return nextStream;
     } catch (nativeEvent: any) {
       if (__DEV__) {
         console.warn(`Error requesting UserMedia for type "${preferredType}":`, nativeEvent);
@@ -172,18 +179,23 @@ export function useWebCameraStream(
   ]);
 
   React.useEffect(() => {
-    if (settings.pictureSize === appliedPictureSize.current) {
+    if (!stream || appliedSizes.current.get(stream) === preferredSize) {
       return;
     }
-    appliedPictureSize.current = settings.pictureSize;
-    const track = stream?.getVideoTracks?.()[0];
+    const track = stream.getVideoTracks?.()[0];
     if (!track || typeof track.applyConstraints !== 'function') {
       return;
     }
-    track.applyConstraints(preferredSize).catch((error) => {
-      if (__DEV__) console.warn('Failed to apply pictureSize constraints', error);
-    });
-  }, [settings.pictureSize, preferredSize, stream]);
+    track.applyConstraints(preferredSize).then(
+      () => {
+        appliedSizes.current.set(stream, preferredSize);
+        refreshSettings();
+      },
+      (error) => {
+        if (__DEV__) console.warn('Failed to apply pictureSize constraints', error);
+      }
+    );
+  }, [preferredSize, stream]);
 
   const onCameraReadyRef = React.useRef(onCameraReady);
   onCameraReadyRef.current = onCameraReady;

@@ -105,15 +105,20 @@ describe(useWebCameraStream, () => {
     );
 
     jest.clearAllMocks();
-    const applyConstraints = jest.fn().mockResolvedValue(undefined);
+    let trackSize = { width: 3840, height: 2160 };
+    const applyConstraints = jest.fn(async ({ width, height }) => {
+      trackSize = { width: width.ideal, height: height.ideal };
+    });
     jest.mocked(Utils.getPreferredStreamDevice).mockResolvedValue({
       id: 'stream-2',
-      getTracks: () => [{ getSettings: () => ({ deviceId: 'stream-2', facingMode: 'user' }) }],
+      getTracks: () => [
+        { getSettings: () => ({ deviceId: 'stream-2', facingMode: 'user', ...trackSize }) },
+      ],
       getVideoTracks: () => [{ applyConstraints }],
     } as unknown as MediaStream);
 
     const ref = { current: video };
-    const { rerender } = await renderHook(
+    const { rerender, result } = await renderHook(
       ({ pictureSize }: { pictureSize?: string }) =>
         useWebCameraStream(ref, 'back', { pictureSize }, {}),
       { initialProps: { pictureSize: '3840x2160' } }
@@ -127,13 +132,49 @@ describe(useWebCameraStream, () => {
       );
     });
 
-    await act(async () => {
-      rerender({ pictureSize: '1280x720' });
-    });
+    await rerender({ pictureSize: '1280x720' });
 
     expect(applyConstraints).toHaveBeenCalledWith({
       width: { ideal: 1280 },
       height: { ideal: 720 },
+    });
+    await waitFor(() => {
+      expect(result.current.mediaTrackSettings).toMatchObject({ width: 1280, height: 720 });
+    });
+  });
+
+  it('applies a pictureSize that changes while the stream is pending', async () => {
+    const applyConstraints = jest.fn().mockResolvedValue(undefined);
+    const track = { applyConstraints, getSettings: () => ({ deviceId: 'stream-3' }) };
+    let resolveStream!: (stream: MediaStream) => void;
+    jest.mocked(Utils.getPreferredStreamDevice).mockReturnValue(
+      new Promise((resolve) => {
+        resolveStream = resolve;
+      })
+    );
+
+    const ref = { current: createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA) };
+    const { rerender } = await renderHook(
+      ({ pictureSize }: { pictureSize?: string }) =>
+        useWebCameraStream(ref, 'back', { pictureSize }, {}),
+      { initialProps: { pictureSize: '3840x2160' } }
+    );
+    await rerender({ pictureSize: '1280x720' });
+    expect(applyConstraints).not.toHaveBeenCalled();
+
+    await act(async () => {
+      resolveStream({
+        id: 'stream-3',
+        getTracks: () => [track],
+        getVideoTracks: () => [track],
+      } as unknown as MediaStream);
+    });
+
+    await waitFor(() => {
+      expect(applyConstraints).toHaveBeenCalledWith({
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      });
     });
   });
 });
