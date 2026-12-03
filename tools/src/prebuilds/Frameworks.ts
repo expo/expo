@@ -1197,9 +1197,17 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
     }
     spinner.info(`Processing target ${target.name}...`);
 
-    const targetHeaderFilesPath =
-      checkedInHeaderPaths.get(target.name) ??
-      SPMGenerator.getHeaderFilesPath(pkg, product, target);
+    const moduleName = target.moduleName ? target.moduleName : product.name;
+    const checkedInHeaderPath = checkedInHeaderPaths.get(target.name);
+    // A checked-in `include/<moduleName>/` serves `<moduleName/Header.h>` imports in a SwiftPM
+    // build; the framework's Headers folder is already that module's namespace.
+    let targetHeaderFilesPath = SPMGenerator.getHeaderFilesPath(pkg, product, target);
+    if (checkedInHeaderPath) {
+      const moduleHeaderPath = path.join(checkedInHeaderPath, moduleName);
+      targetHeaderFilesPath = (await fs.pathExists(moduleHeaderPath))
+        ? moduleHeaderPath
+        : checkedInHeaderPath;
+    }
 
     // Recursively collect all header files including from subdirectories
     const collectHeadersRecursively = async (
@@ -1228,8 +1236,6 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
 
     const headerFiles = await collectHeadersRecursively(targetHeaderFilesPath);
 
-    // Check if this target has a moduleName that differs from the product name
-    const moduleName = target.moduleName ? target.moduleName : product.name;
     const useSubdirectory = moduleName !== product.name;
 
     // Check if this target has moduleMapContent with 'textual header' - if so, mark the module
