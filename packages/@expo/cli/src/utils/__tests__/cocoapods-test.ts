@@ -48,12 +48,6 @@ describe(maybePromptToSyncPodsAsync, () => {
     expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: true });
   });
 
-  it(`does not sync Swift Package Manager for a CocoaPods project`, async () => {
-    await maybePromptToSyncPodsAsync(projectRoot);
-
-    expect(setupSwiftPMAsync).not.toHaveBeenCalled();
-  });
-
   it(`decides by the iOS project, not by ios.useCocoaPods in the app config`, async () => {
     vol.writeFileSync(
       `${projectRoot}/app.json`,

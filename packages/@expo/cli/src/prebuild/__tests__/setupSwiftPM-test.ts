@@ -362,6 +362,34 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toThrow(printedAddCommand);
   });
 
+  it(`says it could not sync, with the update command, when the script fails and the marker exists`, async () => {
+    vol.writeFileSync(marker, '{}');
+    jest.mocked(spawnAsync).mockRejectedValueOnce(
+      Object.assign(new Error('node exited with non-zero code: 1'), {
+        status: 1,
+        stderr: 'Package.swift is missing',
+      })
+    );
+
+    const result = setupSwiftPMAsync(projectRoot, { install: true });
+    await expect(result).rejects.toThrow(
+      /Could not sync the Swift Package Manager packages for iOS/
+    );
+    await expect(result).rejects.toThrow(`${printedNodeScript} update --yes`);
+    await expect(result).rejects.not.toThrow(/set up/);
+  });
+
+  it(`asks to install dependencies when the marker exists but the setup script is missing`, async () => {
+    vol.writeFileSync(marker, '{}');
+    vol.unlinkSync(localScript);
+
+    const result = setupSwiftPMAsync(projectRoot, { install: true });
+    await expect(result).rejects.toMatchObject({ name: 'CommandError' });
+    await expect(result).rejects.toThrow(/install dependencies/i);
+    await expect(result).rejects.not.toThrow(/React Native 0\.88 or later/);
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
+
   it(`prints the command instead of running it with --no-install`, async () => {
     await setupSwiftPMAsync(projectRoot, { install: false });
 
