@@ -23,7 +23,7 @@ public struct ModifierList: JavaScriptDecodable {
 
   @JavaScriptActor
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> ModifierList {
     let value = value.copied(in: runtime)
@@ -99,6 +99,11 @@ public struct ModifierEvent: JavaScriptEncodable {
   {
     return try JavaScriptValue.encodeAnyDictionary(value.payload, in: runtime)
   }
+}
+
+@Record
+internal struct IsPresentedChangeEvent {
+  var isPresented: Bool = false
 }
 
 extension View {

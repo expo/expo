@@ -66,7 +66,7 @@ struct JavaScriptCodableTypedArrayTests {
     let runtime = try runtime
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("new Int16Array([1, 2])").ref())
     let error = try #require(throws: TypedArray.KindMismatchException.self) {
-      _ = try Uint8Array.decode(buffer.unownedValue(at: 0), in: runtime)
+      _ = try Uint8Array.decode(buffer.borrowedValue(at: 0), in: runtime)
     }
     #expect(error.expected == .Uint8Array)
     #expect(error.received == .Int16Array)
@@ -77,7 +77,7 @@ struct JavaScriptCodableTypedArrayTests {
     let runtime = try runtime
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("[1, 2, 3]").ref())
     #expect(throws: TypedArray.NotATypedArrayException.self) {
-      _ = try Uint8Array.decode(buffer.unownedValue(at: 0), in: runtime)
+      _ = try Uint8Array.decode(buffer.borrowedValue(at: 0), in: runtime)
     }
   }
 
@@ -102,7 +102,7 @@ struct JavaScriptCodableTypedArrayTests {
       in: runtime,
       with: try runtime.eval("new Int32Array([1])").ref()
     )
-    let decoded = try TypedArray.decode(buffer.unownedValue(at: 0), in: runtime)
+    let decoded = try TypedArray.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded is Int32Array)
     #expect(decoded.kind == .Int32Array)
   }
@@ -166,7 +166,7 @@ struct JavaScriptCodableTypedArrayTests {
     let value = try runtime.eval("new Uint8Array([5, 6])")
     let buffer = JavaScriptValuesBuffer.copying(in: runtime, values: [JavaScriptValue.Ref(value)])
 
-    let decoded = try Uint8Array.decode(buffer.unownedValue(at: 0), in: runtime)
+    let decoded = try Uint8Array.decode(buffer.borrowedValue(at: 0), in: runtime)
 
     #expect(decoded.kind == .Uint8Array)
     #expect(decoded[0] == 5)

@@ -4,11 +4,6 @@
 
 import { BuildFlavor } from './Prebuilder.types';
 
-export type ArtifactSourceType =
-  | 'local_prebuilt_tarball'
-  | 'download_prebuild_tarball'
-  | 'download_prebuilt_nightly_tarball';
-
 export const ArtifactSourceTypes = {
   LOCAL_PREBUILT_TARBALL: 'local_prebuilt_tarball' as const,
   DOWNLOAD_PREBUILD_TARBALL: 'download_prebuild_tarball' as const,
@@ -83,10 +78,10 @@ export interface ArtifactConfig {
   getTarballFilename: (version: string, buildType: BuildFlavor) => string;
 
   /**
-   * Function to build the nightly tarball URL.
-   * Returns null if nightly builds are not supported.
+   * Function to build the nightly snapshot artifact name (e.g. 'reactnative-core-debug.tar.gz').
+   * The snapshot is resolved under `mavenNamespace`/`mavenArtifactId`.
    */
-  getNightlyTarballUrl?: (version: string, buildType: BuildFlavor) => Promise<string>;
+  getNightlyArtifactName?: (buildType: BuildFlavor) => string;
 
   /**
    * Function to check if artifacts are already extracted and valid.

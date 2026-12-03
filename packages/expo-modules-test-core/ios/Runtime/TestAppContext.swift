@@ -24,7 +24,7 @@ public final class TestAppContext: AppContext {
     scheduler.thread.runAndWait {
       let owningRuntime = JavaScriptRuntime()
       owningRuntime.withUnsafePointee { runtimePointer in
-        setRuntime(runtimePointer, scheduler: scheduler.opaquePointer, dispatch: scheduler.dispatch)
+        setRuntime(runtimePointer, scheduler: scheduler.opaquePointer, dispatchTask: scheduler.dispatchTask)
       }
       self.owningRuntime = owningRuntime
 
@@ -112,7 +112,11 @@ private final class AdditionalRuntime {
   func start() -> JavaScriptRuntime {
     let owningRuntime = JavaScriptRuntime()
     let runtime = owningRuntime.withUnsafePointee { runtimePointer in
-      JavaScriptRuntime(unsafePointer: runtimePointer, scheduler: scheduler.opaquePointer, dispatch: scheduler.dispatch)
+      JavaScriptRuntime(
+        unsafePointer: runtimePointer,
+        scheduler: scheduler.opaquePointer,
+        dispatchTask: scheduler.dispatchTask
+      )
     }
     self.owningRuntime = owningRuntime
     self.runtime = runtime

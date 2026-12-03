@@ -387,17 +387,17 @@ struct JavaScriptFunctionTests {
   }
 
   @Test
-  func `decodes from an unowned value`() throws {
+  func `decodes from a borrowed value`() throws {
     let runtime = JavaScriptRuntime()
     let buffer = JavaScriptValuesBuffer.allocate(
       in: runtime,
       with: try runtime.eval("(function() { return 42; })").ref(),
       try runtime.eval("({})").ref()
     )
-    let fn = try JavaScriptFunction.decode(buffer.unownedValue(at: 0), in: runtime)
+    let fn = try JavaScriptFunction.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(try fn.call().getInt() == 42)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try JavaScriptFunction.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try JavaScriptFunction.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 

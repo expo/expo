@@ -92,22 +92,34 @@ internal final class DeferredPromise: Sendable {
   /// Called synchronously during runtime teardown (while the runtime is still valid) to wake any
   /// pending awaiters with ``JavaScriptCallback/RuntimeLostError`` and drop any stored
   /// ``JavaScriptError`` or settled refs before the runtime is destroyed.
+  ///
+  /// `handOut` is released only when no `await()` took it. The `await()` that took it moves the value
+  /// out on its own thread, so a release here would race that move.
   internal func releaseOnTeardown() {
-    let (continuations, droppedError): ([CheckedContinuation<SettledValue, any Error>], (any Error)?) = state.withLock {
-      state in
-      switch state.status {
-      case .pending(let continuations):
+    let (continuations, droppedHandOut, droppedKept, droppedError):
+      (
+        [CheckedContinuation<SettledValue, any Error>],
+        JavaScriptValue.Ref?,
+        JavaScriptValue.Ref?,
+        (any Error)?
+      ) = state.withLock { state in
+        let status = state.status
         state.status = .rejected(JavaScriptCallback.RuntimeLostError())
-        return (continuations, nil)
-      case .fulfilled:
-        state.status = .rejected(JavaScriptCallback.RuntimeLostError())
-        return ([], nil)
-      case .rejected(let error):
-        state.status = .rejected(JavaScriptCallback.RuntimeLostError())
-        return ([], error)
+        switch status {
+        case .pending(let continuations):
+          return (continuations, nil, nil, nil)
+        case .fulfilled(let settled):
+          let handOut = state.isHandedOut ? nil : settled.handOut
+          state.isHandedOut = true
+          return ([], handOut, settled.kept, nil)
+        case .rejected(let error):
+          return ([], nil, nil, error)
+        }
       }
-    }
-    // Destroy the error outside the lock, synchronously while the runtime is still alive.
+    // Release settled JSI values and destroy the error outside the lock, synchronously while
+    // the runtime is still alive.
+    droppedHandOut?.release()
+    droppedKept?.release()
     _ = droppedError
     for continuation in continuations {
       continuation.resume(throwing: JavaScriptCallback.RuntimeLostError())

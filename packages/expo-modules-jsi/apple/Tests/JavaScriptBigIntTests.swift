@@ -624,12 +624,12 @@ struct JavaScriptBigIntTests {
   }
 
   @Test
-  func `decodes from an unowned value`() throws {
+  func `decodes from a borrowed value`() throws {
     let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("42n").ref(), 42)
-    let bigInt = try JavaScriptBigInt.decode(buffer.unownedValue(at: 0), in: runtime)
+    let bigInt = try JavaScriptBigInt.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(bigInt.getInt64() == 42)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try JavaScriptBigInt.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try JavaScriptBigInt.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 

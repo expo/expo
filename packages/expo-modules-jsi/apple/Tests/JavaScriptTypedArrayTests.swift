@@ -319,16 +319,16 @@ struct JavaScriptTypedArrayTests {
   }
 
   @Test
-  func `decodes from an unowned value`() throws {
+  func `decodes from a borrowed value`() throws {
     let buffer = JavaScriptValuesBuffer.allocate(
       in: runtime,
       with: try runtime.eval("new Float64Array(2)").ref(),
       try runtime.eval("new ArrayBuffer(16)").ref()
     )
-    let typedArray = try JavaScriptTypedArray.decode(buffer.unownedValue(at: 0), in: runtime)
+    let typedArray = try JavaScriptTypedArray.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(typedArray.kind == .Float64Array)
     #expect(throws: JavaScriptValue.TypeError.self) {
-      _ = try JavaScriptTypedArray.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try JavaScriptTypedArray.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 

@@ -72,6 +72,15 @@ public final class JavaScriptError: Error, Sendable {
     return JavaScriptValue(runtimeHandle, expo.valueFromError(jsiRuntime, pointee))
   }
 
+  internal func toJSIValue(in jsiRuntime: facebook.jsi.IRuntime) -> facebook.jsi.Value {
+    assert(
+      runtimeHandle.pointee.map { unsafeBitCast($0, to: UnsafeRawPointer.self) }
+        == unsafeBitCast(jsiRuntime, to: UnsafeRawPointer.self),
+      "Cannot extract JSI error value for a different runtime"
+    )
+    return expo.valueFromError(jsiRuntime, pointee)
+  }
+
   internal func toJSError() -> facebook.jsi.JSError {
     return pointee
   }

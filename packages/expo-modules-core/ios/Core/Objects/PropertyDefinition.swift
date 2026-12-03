@@ -142,7 +142,7 @@ public final class PropertyDefinition<OwnerType>: AnyDefinition, AnyPropertyDefi
    */
   @JavaScriptActor
   internal func buildGetter(appContext: AppContext, in runtime: JavaScriptRuntime) throws -> JavaScriptFunction {
-    return runtime.createFunction(name) { [weak appContext, weak self, name] this, arguments in
+    return runtime.createFunction(name) { [weak appContext, weak self, name] this, arguments, result, runtime in
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }
@@ -150,9 +150,9 @@ public final class PropertyDefinition<OwnerType>: AnyDefinition, AnyPropertyDefi
         throw NativePropertyUnavailableException(name)
       }
       guard let getter = self.getter else {
-        return .undefined()
+        return
       }
-      return try getter.call(appContext, in: runtime, this: this, arguments: arguments)
+      result.emplace(try getter.call(appContext, in: runtime, this: this.copied(in: runtime), arguments: arguments))
     }
   }
 
@@ -161,7 +161,7 @@ public final class PropertyDefinition<OwnerType>: AnyDefinition, AnyPropertyDefi
    */
   @JavaScriptActor
   internal func buildSetter(appContext: AppContext, in runtime: JavaScriptRuntime) throws -> JavaScriptFunction {
-    return runtime.createFunction(name) { [weak appContext, weak self, name] this, arguments in
+    return runtime.createFunction(name) { [weak appContext, weak self, name] this, arguments, result, runtime in
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }
@@ -169,9 +169,9 @@ public final class PropertyDefinition<OwnerType>: AnyDefinition, AnyPropertyDefi
         throw NativePropertyUnavailableException(name)
       }
       guard let setter = self.setter else {
-        return .undefined()
+        return
       }
-      return try setter.call(appContext, in: runtime, this: this, arguments: arguments)
+      result.emplace(try setter.call(appContext, in: runtime, this: this.copied(in: runtime), arguments: arguments))
     }
   }
 

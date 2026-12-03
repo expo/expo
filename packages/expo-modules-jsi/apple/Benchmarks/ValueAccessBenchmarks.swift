@@ -56,30 +56,30 @@ extension JSIBenchmarks {
   }
 
   @Test
-  func `unowned value to string`() async throws {
+  func `borrowed value to string`() async throws {
     try await benchmarkCase { runtime in
       let buffer = JavaScriptValuesBuffer.allocate(
         in: runtime,
         with: try runtime.eval("'benchmark string value'").ref()
       )
-      try benchmark("JavaScriptUnownedValue.getString()", runtime: runtime) { iterations in
+      try benchmark("JavaScriptBorrowedValue.getString()", runtime: runtime) { iterations in
         for _ in 0..<iterations {
-          _ = buffer.unownedValue(at: 0).getString()
+          _ = buffer.borrowedValue(at: 0).getString()
         }
       }
     }
   }
 
   @Test
-  func `unowned decode of a string`() async throws {
+  func `borrowed decode of a string`() async throws {
     try await benchmarkCase { runtime in
       let buffer = JavaScriptValuesBuffer.allocate(
         in: runtime,
         with: try runtime.eval("'benchmark string value'").ref()
       )
-      try benchmark("String.decode(unowned)", runtime: runtime) { iterations in
+      try benchmark("String.decode(borrowed)", runtime: runtime) { iterations in
         for _ in 0..<iterations {
-          _ = try String.decode(buffer.unownedValue(at: 0), in: runtime)
+          _ = try String.decode(buffer.borrowedValue(at: 0), in: runtime)
         }
       }
     }
@@ -90,13 +90,13 @@ extension JSIBenchmarks {
   // optimized away.
 
   @Test(arguments: ["statusChange", "playbackStatusUpdate"])
-  func `unowned string compared as a Swift string`(name: String) async throws {
+  func `borrowed string compared as a Swift string`(name: String) async throws {
     try await benchmarkCase { runtime in
       let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("'\(name)'").ref())
-      try benchmark("JavaScriptUnownedValue.getString() == literal: \(name.count) chars", runtime: runtime) {
+      try benchmark("JavaScriptBorrowedValue.getString() == literal: \(name.count) chars", runtime: runtime) {
         iterations in
         var matches = 0
-        for _ in 0..<iterations where buffer.unownedValue(at: 0).getString() == name {
+        for _ in 0..<iterations where buffer.borrowedValue(at: 0).getString() == name {
           matches += 1
         }
         precondition(matches == iterations)
@@ -105,7 +105,7 @@ extension JSIBenchmarks {
   }
 
   @Test(arguments: ["statusChange", "playbackStatusUpdate"])
-  func `unowned string compared with an equal string`(name: String) async throws {
+  func `borrowed string compared with an equal string`(name: String) async throws {
     try await benchmarkCase { runtime in
       // Built at run time, so the two strings are equal but aren't the same string in the engine.
       let half = name.index(name.startIndex, offsetBy: name.count / 2)
@@ -114,10 +114,10 @@ extension JSIBenchmarks {
         with: try runtime.eval("'\(name[..<half])' + '\(name[half...])'").ref()
       )
       let value = try runtime.eval("'\(name)'")
-      try benchmark("JavaScriptUnownedValue.isEqual(to:): equal string, \(name.count) chars", runtime: runtime) {
+      try benchmark("JavaScriptBorrowedValue.isEqual(to:): equal string, \(name.count) chars", runtime: runtime) {
         iterations in
         var matches = 0
-        for _ in 0..<iterations where buffer.unownedValue(at: 0).isEqual(to: value) {
+        for _ in 0..<iterations where buffer.borrowedValue(at: 0).isEqual(to: value) {
           matches += 1
         }
         precondition(matches == iterations)
@@ -126,14 +126,14 @@ extension JSIBenchmarks {
   }
 
   @Test(arguments: ["statusChange", "playbackStatusUpdate"])
-  func `unowned string compared with the same string`(name: String) async throws {
+  func `borrowed string compared with the same string`(name: String) async throws {
     try await benchmarkCase { runtime in
       let value = try runtime.eval("globalThis.name = '\(name)'")
       let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("name").ref())
-      try benchmark("JavaScriptUnownedValue.isEqual(to:): same string, \(name.count) chars", runtime: runtime) {
+      try benchmark("JavaScriptBorrowedValue.isEqual(to:): same string, \(name.count) chars", runtime: runtime) {
         iterations in
         var matches = 0
-        for _ in 0..<iterations where buffer.unownedValue(at: 0).isEqual(to: value) {
+        for _ in 0..<iterations where buffer.borrowedValue(at: 0).isEqual(to: value) {
           matches += 1
         }
         precondition(matches == iterations)
@@ -142,15 +142,15 @@ extension JSIBenchmarks {
   }
 
   @Test(arguments: ["statusChange", "playbackStatusUpdate"])
-  func `unowned string compared with a different string`(name: String) async throws {
+  func `borrowed string compared with a different string`(name: String) async throws {
     try await benchmarkCase { runtime in
       // The same length, and only the last char differs, so the engine compares the whole string.
       let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("'\(name)'").ref())
       let value = try runtime.eval("'\(name.dropLast())X'")
-      try benchmark("JavaScriptUnownedValue.isEqual(to:): different string, \(name.count) chars", runtime: runtime) {
+      try benchmark("JavaScriptBorrowedValue.isEqual(to:): different string, \(name.count) chars", runtime: runtime) {
         iterations in
         var mismatches = 0
-        for _ in 0..<iterations where !buffer.unownedValue(at: 0).isEqual(to: value) {
+        for _ in 0..<iterations where !buffer.borrowedValue(at: 0).isEqual(to: value) {
           mismatches += 1
         }
         precondition(mismatches == iterations)

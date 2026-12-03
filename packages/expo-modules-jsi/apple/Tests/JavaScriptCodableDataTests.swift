@@ -49,7 +49,7 @@ struct JavaScriptCodableDataTests {
   func `decodes Data through the borrowed-value overload`() throws {
     let value = try runtime.eval("new Uint8Array([1, 2, 3])")
     let buffer = JavaScriptValuesBuffer.copying(in: runtime, values: [JavaScriptValue.Ref(value)])
-    let decoded = try Data.decode(buffer.unownedValue(at: 0), in: runtime)
+    let decoded = try Data.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(Array(decoded) == [1, 2, 3])
   }
 
@@ -61,10 +61,10 @@ struct JavaScriptCodableDataTests {
       try runtime.eval("new Int8Array([1, 2])").ref()
     )
     #expect(throws: DataNotUint8ArrayException.self) {
-      _ = try Data.decode(buffer.unownedValue(at: 0), in: runtime)
+      _ = try Data.decode(buffer.borrowedValue(at: 0), in: runtime)
     }
     #expect(throws: DataNotUint8ArrayException.self) {
-      _ = try Data.decode(buffer.unownedValue(at: 1), in: runtime)
+      _ = try Data.decode(buffer.borrowedValue(at: 1), in: runtime)
     }
   }
 
@@ -75,8 +75,8 @@ struct JavaScriptCodableDataTests {
     #expect(Array(decoded) == [20, 30, 40])
 
     let buffer = JavaScriptValuesBuffer.copying(in: runtime, values: [JavaScriptValue.Ref(value)])
-    let unownedDecoded = try Data.decode(buffer.unownedValue(at: 0), in: runtime)
-    #expect(Array(unownedDecoded) == [20, 30, 40])
+    let borrowedDecoded = try Data.decode(buffer.borrowedValue(at: 0), in: runtime)
+    #expect(Array(borrowedDecoded) == [20, 30, 40])
   }
 
   @Test

@@ -5,7 +5,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 import { getMetroServerRoot } from '@expo/config/paths';
-import type { SerialAsset } from '@expo/metro-config/build/serializer/serializerAssets';
+import type {
+  ModuleReferences,
+  SerialAsset,
+} from '@expo/metro-config/build/serializer/serializerAssets';
 import { resolveRouterModule, type RouterModule } from '@expo/router-server/build/rsc/router';
 import type { EntriesDev } from '@expo/router-server/build/rsc/server';
 import assert from 'assert';
@@ -29,10 +32,21 @@ import { IS_METRO_BUNDLE_ERROR_SYMBOL, logMetroError } from './metroErrorInterfa
 import { event } from './rscEvents';
 import { getServerEntryArtifact, persistServerArtifacts } from './serverArtifacts';
 
+type ServerActionManifestEntry = [metroId: string, chunk: string, exportNames: string[]];
+
 type SSRLoadModuleArtifactsFunc = (
   filePath: string,
   specificOptions?: Partial<ExpoMetroOptions>
 ) => Promise<{ artifacts: SerialAsset[]; src: string }>;
+
+type SSRLoadModuleContentsFunc = (
+  filePath: string,
+  specificOptions?: Partial<ExpoMetroOptions>
+) => Promise<{
+  metadata?: ModuleReferences;
+  /** Runs the bundle in the server runtime. `hot` registers it for SSR HMR. */
+  evaluate<T extends Record<string, any>>(extras?: { hot?: boolean }): T;
+}>;
 
 type SSRLoadModuleFunc = <T extends Record<string, any>>(
   filePath: string | null,
@@ -51,6 +65,7 @@ export function createServerComponentsMiddleware(
     instanceMetroOptions,
     ssrLoadModule,
     ssrLoadModuleArtifacts,
+    ssrLoadModuleContents,
     useClientRouter,
     createModuleId,
     routerOptions,
@@ -60,6 +75,7 @@ export function createServerComponentsMiddleware(
     instanceMetroOptions: Partial<ExpoMetroOptions>;
     ssrLoadModule: SSRLoadModuleFunc;
     ssrLoadModuleArtifacts: SSRLoadModuleArtifactsFunc;
+    ssrLoadModuleContents: SSRLoadModuleContentsFunc;
     useClientRouter: boolean;
     createModuleId: (
       filePath: string,
@@ -147,11 +163,11 @@ export function createServerComponentsMiddleware(
     files: ExportAssetMap
   ): Promise<{
     clientBoundaries: string[];
-    manifest: Record<string, [string, string]>;
+    manifest: Record<string, ServerActionManifestEntry>;
   }> {
     const uniqueEntryPoints = [...new Set(entryPoints)];
     // TODO: Support multiple entry points in a single split server bundle...
-    const manifest: Record<string, [string, string]> = {};
+    const manifest: Record<string, ServerActionManifestEntry> = {};
     const nestedClientBoundaries: string[] = [];
     const nestedServerBoundaries: string[] = [];
     const processedEntryPoints = new Set<string>();
@@ -205,7 +221,11 @@ export function createServerComponentsMiddleware(
       // Match babel plugin.
       const publicModuleId = './' + toPosixPath(path.relative(projectRoot, entryPoint));
 
-      manifest[publicModuleId] = [String(relativeName), outputName];
+      const names =
+        getServerEntryArtifact(contents.artifacts).metadata.reactServerExportNames?.[
+          url.pathToFileURL(entryPoint).href
+        ] ?? [];
+      manifest[publicModuleId] = [String(relativeName), outputName, names];
     }
 
     async function processEntryPoints(entryPoints: string[], recursions = 0) {
@@ -328,6 +348,21 @@ export function createServerComponentsMiddleware(
     return entries;
   }
 
+  type ServerReference = { file: string; href: string; exportNames?: string[] };
+  // Server references by chunk and by module id. Loading the chunk keeps the export names that its
+  // bundle registers, and requiring the module exposes only those exports.
+  const serverReferenceChunks = new Map<string, ServerReference>();
+  const serverReferenceModules = new Map<string, ServerReference>();
+
+  function assertServerExportNames({ file, exportNames }: ServerReference): string[] {
+    if (!exportNames) {
+      throw new Error(
+        `Could not call a server function in "${file}": the file has no server functions registered by the compiler. Add a "use server" directive to the file or to the function.`
+      );
+    }
+    return exportNames;
+  }
+
   function getResolveClientEntry(context: {
     platform: string;
     engine?: 'hermes' | null;
@@ -430,11 +465,19 @@ export function createServerComponentsMiddleware(
 
       // Return relative URLs to help Android fetch from wherever it was loaded from since it doesn't support localhost.
       const chunkName = clientReferenceUrl.pathname + clientReferenceUrl.search;
+      const id = String(createModuleId(filePath, { platform: context.platform, environment }));
+      if (!isServer) {
+        return { id, chunks: [chunkName] };
+      }
 
-      return {
-        id: String(createModuleId(filePath, { platform: context.platform, environment })),
-        chunks: [chunkName],
-      };
+      let serverReference = serverReferenceModules.get(id);
+      if (!serverReference) {
+        serverReference = { file, href: url.pathToFileURL(filePath).href };
+        serverReferenceModules.set(id, serverReference);
+      }
+      // NOTE(@kitten): Chunk URLs vary by more options than module ids, so every URL is registered.
+      serverReferenceChunks.set(chunkName, serverReference);
+      return { id, chunks: [chunkName] };
     };
   }
 
@@ -534,15 +577,36 @@ export function createServerComponentsMiddleware(
           event('load_server_module', { urlFragment });
 
           const options = getMetroOptionsFromUrl(urlFragment);
-
-          return ssrLoadModule(
+          const contents = await ssrLoadModuleContents(
             path.join(serverRoot, options.mainModuleName),
-
-            options,
-            {
-              hot: true,
-            }
+            options
           );
+          const serverReference = serverReferenceChunks.get(urlFragment);
+          if (serverReference) {
+            const { metadata } = contents;
+            serverReference.exportNames = metadata?.reactServerReferences?.includes(
+              serverReference.href
+            )
+              ? (metadata.reactServerExportNames?.[serverReference.href] ?? [])
+              : undefined;
+            assertServerExportNames(serverReference);
+          }
+          return contents.evaluate({ hot: true });
+        },
+        // NOTE(@kitten): React caches chunk loads but requires the module for every reference.
+        resolveModuleExports(id, moduleExports) {
+          const serverReference = serverReferenceModules.get(id);
+          if (!serverReference) {
+            return moduleExports;
+          }
+          const allExports = moduleExports as Record<string, unknown>;
+          const registeredExports: Record<string, unknown> = {};
+          for (const name of assertServerExportNames(serverReference)) {
+            if (Object.hasOwn(allExports, name)) {
+              registeredExports[name] = allExports[name];
+            }
+          }
+          return registeredExports;
         },
       }
     );

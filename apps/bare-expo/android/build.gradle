@@ -29,6 +29,10 @@ subprojects { project ->
   if (project.name.startsWith("react-native")) { return; }
   if (project.projectDir.toString().contains("/node_modules/")) { return; }
 
+  project.tasks.withType(Test).configureEach {
+    maxParallelForks = Math.max(1, Math.min(4, Runtime.runtime.availableProcessors().intdiv(2)))
+  }
+
   // Add spotless to each local module's own classpath, not the root's: third-party libs request it
   // via their own plugins DSL and can't inherit it from us. Runs before the module's build script.
   project.buildscript.repositories {

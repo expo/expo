@@ -412,32 +412,32 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
   }
 
   /// Transforms each element like `map(_:)`, but lends each element to `transform` as a
-  /// `JavaScriptUnownedValue` instead of wrapping it in a new `JavaScriptValue`. An element is valid only
+  /// `JavaScriptBorrowedValue` instead of wrapping it in a new `JavaScriptValue`. An element is valid only
   /// for the duration of its `transform` call and must not be stored or escaped.
   @inlinable
-  public func mapUnowned<T>(_ transform: (borrowing JavaScriptUnownedValue) throws -> T) rethrows -> [T] {
+  public func mapBorrowed<T>(_ transform: (borrowing JavaScriptBorrowedValue) throws -> T) rethrows -> [T] {
     // Inlinable, so the caller specializes the result array and `transform` for its `T`. The JSI calls
-    // stay in `forEachUnowned(count:_:)`, because the C++ types are not visible outside this module.
+    // stay in `forEachBorrowed(count:_:)`, because the C++ types are not visible outside this module.
     // The array initializer gets a nonisolated closure here, so it has no executor check.
     let count = self.length
     return try [T](unsafeUninitializedCapacity: count) { buffer, initializedCount in
-      try forEachUnowned(count: count) { element in
+      try forEachBorrowed(count: count) { element in
         buffer.initializeElement(at: initializedCount, to: try transform(element))
         initializedCount += 1
       }
     }
   }
 
-  /// Lends the first `count` elements to `body` in order, each as a `JavaScriptUnownedValue` that is valid
+  /// Lends the first `count` elements to `body` in order, each as a `JavaScriptBorrowedValue` that is valid
   /// only for the duration of its `body` call.
   @usableFromInline
-  internal func forEachUnowned(count: Int, _ body: (borrowing JavaScriptUnownedValue) throws -> Void) rethrows {
+  internal func forEachBorrowed(count: Int, _ body: (borrowing JavaScriptBorrowedValue) throws -> Void) rethrows {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
     for index in 0..<count {
       let element = pointee.getValueAtIndex(jsiRuntime, index)
-      try withUnowned(element, in: jsiRuntime, body)
+      try withBorrowed(element, in: jsiRuntime, body)
     }
   }
 
@@ -562,7 +562,7 @@ extension JavaScriptArray {
 // its kind: decoding anything else throws a `TypeError`. The typed wrapper is what the macros steer to
 // in place of a free-form `[Any]`.
 //
-// The unowned overload is the one a host function argument takes: it reads the kind off the borrowed
+// The borrowed overload is the one a host function argument takes: it reads the kind off the borrowed
 // `jsi::Value` and clones it straight into the wrapper, where the default would first clone it into an
 // owning `JavaScriptValue` and then again into the wrapper.
 extension JavaScriptArray: JavaScriptCodable {
@@ -581,7 +581,7 @@ extension JavaScriptArray: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptArray
   {
     return try value.asArray(in: runtime)

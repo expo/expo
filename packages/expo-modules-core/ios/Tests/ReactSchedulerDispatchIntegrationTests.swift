@@ -72,7 +72,7 @@ struct ReactSchedulerDispatchIntegrationTests {
       return JavaScriptRuntime(
         unsafePointer: runtimePointer,
         scheduler: testScheduler.schedulerHandle!,
-        dispatch: testScheduler.dispatchFunction
+        dispatchTask: testScheduler.dispatchFunction
       )
     }
   }

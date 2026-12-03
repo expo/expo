@@ -101,6 +101,8 @@ For an iOS session, read the logs of the installed apps with EAS CLI. Start foll
 
 After the session stops, download the saved app logs with `--id <session-id> --output <path>`. The saved logs cover only the first 30 minutes of the session. See [`simulator:logs`](/eas/simulators/reference/cli/#simulatorlogs).
 
+For an Android session, download its recorded logs with the same command after the session stops. By default, an Android session records only the output of the emulator process. To record logs from apps on the device, start the session with `--log-source device-logcat`. These logs come from the whole device, can contain credentials and personal data, and are not redacted.
+
 agent-device also has a `logs` command that collects the logs of the app that it opened. Logging is off by default. Open a log window for one reproduction instead of collecting all logs. Read the version-matched help for the syntax:
 
 <Terminal cmd={['$ eas simulator:exec npx agent-device@latest help debugging']} />

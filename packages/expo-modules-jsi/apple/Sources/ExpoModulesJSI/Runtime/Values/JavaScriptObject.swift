@@ -161,30 +161,30 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   }
 
   /// Calls `body` with the property of the object with the given name, or `undefined` if there is no
-  /// such property, lent as a `JavaScriptUnownedValue` instead of wrapped in a new `JavaScriptValue`.
+  /// such property, lent as a `JavaScriptBorrowedValue` instead of wrapped in a new `JavaScriptValue`.
   /// The value is valid only for the duration of the closure and must not be stored or escaped.
-  public func withUnownedProperty<R>(_ name: String, _ body: (borrowing JavaScriptUnownedValue) throws -> R) rethrows
+  public func withBorrowedProperty<R>(_ name: String, _ body: (borrowing JavaScriptBorrowedValue) throws -> R) rethrows
     -> R
   {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
     let property = pointee.getProperty(jsiRuntime, name.toJSIPropNameID(in: jsiRuntime))
-    return try withUnowned(property, in: jsiRuntime, body)
+    return try withBorrowed(property, in: jsiRuntime, body)
   }
 
   /// Calls `body` with the property of the object with the given prop name id, or `undefined` if there
-  /// is no such property, lent as a `JavaScriptUnownedValue` instead of wrapped in a new `JavaScriptValue`.
+  /// is no such property, lent as a `JavaScriptBorrowedValue` instead of wrapped in a new `JavaScriptValue`.
   /// The value is valid only for the duration of the closure and must not be stored or escaped.
-  public func withUnownedProperty<R>(
+  public func withBorrowedProperty<R>(
     _ propName: JavaScriptPropNameID,
-    _ body: (borrowing JavaScriptUnownedValue) throws -> R
+    _ body: (borrowing JavaScriptBorrowedValue) throws -> R
   ) rethrows -> R {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
     let property = pointee.getProperty(jsiRuntime, propName.pointee)
-    return try withUnowned(property, in: jsiRuntime, body)
+    return try withBorrowed(property, in: jsiRuntime, body)
   }
 
   /// Returns the property of the object with the given prop name id,
@@ -238,10 +238,10 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
 
   /// Calls `body` with the name and the value of each enumerable property of the object, in the order of
   /// `getPropertyNames()`. Like `jsi::Object::getPropertyNames`, it includes enumerable properties that the
-  /// object inherits, as `for...in` does. The value is lent as a `JavaScriptUnownedValue`, valid only for the
+  /// object inherits, as `for...in` does. The value is lent as a `JavaScriptBorrowedValue`, valid only for the
   /// duration of the call. Each value is read with the `jsi::String` name from the property names array,
   /// so unlike `getPropertyNames()` followed by `getProperty(_:)`, no name is converted back from Swift.
-  public func forEachProperty(_ body: (String, borrowing JavaScriptUnownedValue) throws -> Void) rethrows {
+  public func forEachProperty(_ body: (String, borrowing JavaScriptBorrowedValue) throws -> Void) rethrows {
     guard let jsiRuntime else {
       FatalError.runtimeLost()
     }
@@ -252,7 +252,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
       let name = expo.stringAtIndex(jsiRuntime, propertyNames, i)
       let property = pointee.getProperty(jsiRuntime, name)
       let swiftName = String(jsiString: name, in: jsiRuntime)
-      try withUnowned(property, in: jsiRuntime) { value in
+      try withBorrowed(property, in: jsiRuntime) { value in
         try body(swiftName, value)
       }
     }
@@ -427,50 +427,9 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     )
   }
 
-  /// Sets a property to a synchronous host function created from the given closure. The function
-  /// is named after the property and runs the closure when called from JavaScript, returning its
-  /// result synchronously. Equivalent to `setProperty(name, runtime.createFunction(name) { … })`.
-  @JavaScriptActor
-  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.SyncFunctionClosure) {
-    guard let runtime else {
-      FatalError.runtimeLost()
-    }
-    setProperty(name, value: runtime.createFunction(name, function))
-  }
-
-  /// Sets a property to a synchronous host function whose closure receives `this` as a borrowed
-  /// ``JavaScriptUnownedValue`` instead of an owning ``JavaScriptValue`` (see
-  /// ``JavaScriptRuntime/UnownedThisSyncFunctionClosure``). Use it for a function that usually ignores
-  /// `this`, to skip the per-call owning-value allocation and `weak`-runtime churn.
-  ///
-  /// `@_disfavoredOverload` for the same reason as ``JavaScriptRuntime/createFunction(_:_:)-(String,_)``:
-  /// an untyped closure parameter stays on the owning overload; only an explicit `borrowing
-  /// JavaScriptUnownedValue` first parameter selects this one.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func setProperty(
-    _ name: String,
-    function: sending @escaping JavaScriptRuntime.UnownedThisSyncFunctionClosure
-  ) {
-    guard let runtime else {
-      FatalError.runtimeLost()
-    }
-    setProperty(name, value: runtime.createFunction(name, function))
-  }
-
-  /// Sets a property to a host function created from a ``JavaScriptRuntime/VoidFunctionClosure``.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.VoidFunctionClosure) {
-    guard let runtime else {
-      FatalError.runtimeLost()
-    }
-    setProperty(name, value: runtime.createFunction(name, function))
-  }
-
-  /// Sets a property to a host function created from a ``JavaScriptRuntime/HostFunctionClosure``, which
-  /// writes its result into the engine's result slot.
-  @_disfavoredOverload
+  /// Sets a property to a synchronous host function created from a ``JavaScriptRuntime/HostFunctionClosure``.
+  /// The function is named after the property and runs the closure when called from JavaScript.
+  /// Equivalent to `setProperty(name, runtime.createFunction(name) { … })`.
   @JavaScriptActor
   public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.HostFunctionClosure) {
     guard let runtime else {
@@ -482,9 +441,9 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   /// Sets a property named after it to an asynchronous host function created from the given closure.
   /// Equivalent to `setProperty(name, runtime.createAsyncFunction(name) { … })`. Returning an
   /// ``JavaScriptRuntime/AsyncFunctionBody`` from the closure selects this overload over the
-  /// synchronous `setProperty(_:_:)`.
+  /// synchronous `setProperty(_:function:)` overloads.
   @JavaScriptActor
-  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.AsyncFunctionClosure) {
+  public func setProperty(_ name: String, function: sending @escaping JavaScriptRuntime.AsyncHostFunctionClosure) {
     guard let runtime else {
       FatalError.runtimeLost()
     }
@@ -603,7 +562,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     options: PropertyOptions = [.configurable, .enumerable],
     factory:
       sending @escaping @JavaScriptActor (
-        _ this: borrowing JavaScriptUnownedValue,
+        _ this: borrowing JavaScriptBorrowedValue,
         _ runtime: borrowing JavaScriptRuntime
       ) throws -> T
   ) {
@@ -625,7 +584,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     options: PropertyOptions = [.configurable, .enumerable],
     factory:
       sending @escaping @JavaScriptActor (
-        _ this: borrowing JavaScriptUnownedValue,
+        _ this: borrowing JavaScriptBorrowedValue,
         _ runtime: borrowing JavaScriptRuntime
       ) throws -> T
   ) throws {
@@ -652,7 +611,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     options: PropertyOptions,
     factory:
       sending @escaping @JavaScriptActor (
-        _ this: borrowing JavaScriptUnownedValue,
+        _ this: borrowing JavaScriptBorrowedValue,
         _ runtime: borrowing JavaScriptRuntime
       ) throws -> T,
     in runtime: JavaScriptRuntime
@@ -661,7 +620,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
     // the getter.
     let getter = runtime.createHostFunction(nil) {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -697,28 +656,9 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   // The functions take only the closure types that `@JS(symbol:)` bindings generate.
 
   /// Sets a property with a symbol key to a host function created from a
-  /// ``JavaScriptRuntime/VoidFunctionClosure``. The function is named after the symbol, as JavaScript
-  /// names a method with a symbol key: the description of the symbol in brackets, such as
-  /// `[Symbol.iterator]`.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func setProperty(
-    _ symbol: borrowing JavaScriptSymbol,
-    function: sending @escaping JavaScriptRuntime.VoidFunctionClosure
-  ) {
-    guard let runtime else {
-      FatalError.runtimeLost()
-    }
-    setProperty(
-      JavaScriptPropNameID(runtime, symbol: symbol),
-      value: runtime.createFunction(symbol.functionName, function).takeValue()
-    )
-  }
-
-  /// Sets a property with a symbol key to a host function created from a
   /// ``JavaScriptRuntime/HostFunctionClosure``, which writes its result into the engine's result slot. The
-  /// function is named after the symbol.
-  @_disfavoredOverload
+  /// function is named after the symbol, as JavaScript names a method with a symbol key: the description
+  /// of the symbol in brackets, such as `[Symbol.iterator]`.
   @JavaScriptActor
   public func setProperty(
     _ symbol: borrowing JavaScriptSymbol,
@@ -738,7 +678,7 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   @JavaScriptActor
   public func setProperty(
     _ symbol: borrowing JavaScriptSymbol,
-    function: sending @escaping JavaScriptRuntime.AsyncFunctionClosure
+    function: sending @escaping JavaScriptRuntime.AsyncHostFunctionClosure
   ) {
     guard let runtime else {
       FatalError.runtimeLost()
@@ -1120,7 +1060,7 @@ extension JavaScriptObject: JSIRepresentable {
 // its kind: decoding anything else throws a `TypeError`. The typed wrapper is what the macros steer to
 // in place of a free-form `[String: Any]`.
 //
-// The unowned overload is the one a host function argument takes: it reads the kind off the borrowed
+// The borrowed overload is the one a host function argument takes: it reads the kind off the borrowed
 // `jsi::Value` and clones it straight into the wrapper, where the default would first clone it into an
 // owning `JavaScriptValue` and then again into the wrapper.
 extension JavaScriptObject: JavaScriptCodable {
@@ -1139,7 +1079,7 @@ extension JavaScriptObject: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptObject
   {
     return try value.asObject(in: runtime)
@@ -1200,13 +1140,16 @@ internal final class DefinePropertyFunction {
 /// JavaScript thread like every other JSI call, which is where the runtime's cache is isolated.
 private func definePropertyFunction(in runtime: JavaScriptRuntime) -> DefinePropertyFunction {
   return JavaScriptActor.assumeIsolated {
-    runtime.cached(JavaScriptRuntime.CacheKeys.reflectDefineProperty) {
-      do {
-        let function = try runtime.global().getPropertyAsObject("Reflect").getPropertyAsFunction("defineProperty")
-        return DefinePropertyFunction(function, in: runtime)
-      } catch {
-        FatalError.definePropertyUnavailable(error)
-      }
+    if let function = runtime.cache.definePropertyFunction {
+      return function
+    }
+    do {
+      let function = try runtime.global().getPropertyAsObject("Reflect").getPropertyAsFunction("defineProperty")
+      let definePropertyFunction = DefinePropertyFunction(function, in: runtime)
+      runtime.cache.definePropertyFunction = definePropertyFunction
+      return definePropertyFunction
+    } catch {
+      FatalError.definePropertyUnavailable(error)
     }
   }
 }

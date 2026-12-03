@@ -1,4 +1,4 @@
-import { requireOptionalNative } from 'expo';
+import { requireExpoUIView } from './utils';
 
 export interface NamespaceProps {
   /**
@@ -14,10 +14,7 @@ type NativeNamespaceProps = {
   children: React.ReactNode;
 };
 
-// Only iOS has native views in `expo.packages`. Android also loads this file
-// (through `@expo/ui/swift-ui`), and there `requireNative` would throw.
-const NativeNamespaceView: React.ComponentType<NativeNamespaceProps> =
-  requireOptionalNative('@expo/ui')?.NamespaceView;
+const NativeNamespaceView = requireExpoUIView<NativeNamespaceProps>('NamespaceView');
 
 /**
  * A component that provides a SwiftUI [`Namespace`](https://developer.apple.com/documentation/swiftui/namespace) to its children.

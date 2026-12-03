@@ -177,7 +177,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     in runtime: JavaScriptRuntime,
     emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void,
     withResult:
-      @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws
+      @JavaScriptActor (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws
       -> Void = { _, _ in }
   ) throws {
     // The arguments and the result live on the stack. All slots hold `undefined` first, so they stay
@@ -200,7 +200,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
         expo.callFunctionInto(runtime.pointee, pointee, arguments, argumentCount, result)
       )
       try JavaScriptActor.assumeIsolated {
-        try withResult(JavaScriptUnownedValue(runtime.pointee, result), runtime)
+        try withResult(JavaScriptBorrowedValue(runtime.pointee, result), runtime)
       }
     }
   }
@@ -213,7 +213,7 @@ public struct JavaScriptFunction: JavaScriptType, ~Copyable {
     argumentCount: Int,
     in runtime: JavaScriptRuntime,
     emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void,
-    withResult: @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> R
+    withResult: @JavaScriptActor (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> R
   ) throws -> R {
     // Inlinable, so it specializes in the caller's module, while the call it wraps stays non-generic.
     var value: R?
@@ -307,7 +307,7 @@ extension JavaScriptFunction: JavaScriptRepresentable {
 // its kind: decoding anything else throws a `TypeError`. A function is an object to `JavaScriptValueKinds`,
 // so the kind check alone can't skip the other objects.
 //
-// The unowned overload is the one a host function argument takes: it reads the kind off the borrowed
+// The borrowed overload is the one a host function argument takes: it reads the kind off the borrowed
 // `jsi::Value` and clones it straight into the wrapper, where the default would first clone it into an
 // owning `JavaScriptValue` and then again into the wrapper.
 extension JavaScriptFunction: JavaScriptCodable {
@@ -326,7 +326,7 @@ extension JavaScriptFunction: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptFunction
   {
     return try value.asFunction(in: runtime)

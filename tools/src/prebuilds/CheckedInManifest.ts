@@ -177,11 +177,19 @@ function manifestError(product: string, target: string, what: string, how: strin
  * Keyed by package identity, then product name.
  */
 const DIRECT_BUILD_STAND_INS: Record<string, Record<string, string>> = {
+  easclientheaders: { EASClientHeaders: 'expo-eas-client/EASClient' },
+  exmanifestsheaders: { EXManifestsHeaders: 'expo-manifests/EXManifests' },
   expomodulescoreheaders: { ExpoModulesCoreHeaders: 'expo-modules-core/ExpoModulesCore' },
   expomodulesworkletsheaders: {
     ExpoModulesWorkletsHeaders: 'expo-modules-core/ExpoModulesWorklets',
   },
   expouiheaders: { ExpoUIHeaders: '@expo/ui/ExpoUI' },
+  exstructuredheadersheaders: {
+    EXStructuredHeadersHeaders: 'expo-structured-headers/EXStructuredHeaders',
+  },
+  exupdatesinterfaceheaders: {
+    EXUpdatesInterfaceHeaders: 'expo-updates-interface/EXUpdatesInterface',
+  },
   rnscreensheaders: { RNScreensHeaders: 'RNScreens' },
   rnworkletsheaders: { RNWorkletsHeaders: 'RNWorklets' },
   xcframeworks: { ReactHeaders: 'React' },
@@ -299,6 +307,8 @@ type DumpedKeyRule =
       /** What SwiftPM dumps when the manifest leaves the key out. A rule without a default
        * rejects the key whenever it is present. */
       default?: unknown;
+      /** Other values that build the same as et prebuild does. */
+      accepts?: unknown[];
       what: (value: unknown, owner: DumpedOwner, key: string) => string;
       how: string;
     };
@@ -335,8 +345,11 @@ const PACKAGE_KEYS: DumpedKeyRules = {
   },
   cxxLanguageStandard: {
     default: null,
-    what: declares('but et prebuild does not apply it and always compiles C++ as C++20.'),
-    how: 'Remove cxxLanguageStandard from the Package(...) call in Package.swift.',
+    accepts: ['c++20'],
+    what: declares(
+      'but et prebuild always compiles C++ as C++20 without GNU extensions (.cxx20) and would ignore it.'
+    ),
+    how: 'Set cxxLanguageStandard to .cxx20 in the Package(...) call in Package.swift, or remove it.',
   },
   pkgConfig: {
     default: null,
@@ -459,7 +472,11 @@ function checkDumpedKeys(
       );
     }
     const rule = rules[key];
-    if (rule === 'supported' || ('default' in rule && isDeepStrictEqual(value, rule.default))) {
+    if (
+      rule === 'supported' ||
+      ('default' in rule && isDeepStrictEqual(value, rule.default)) ||
+      rule.accepts?.some((accepted) => isDeepStrictEqual(value, accepted))
+    ) {
       continue;
     }
     throw fail(rule.what(value, owner, key), rule.how);
@@ -1231,15 +1248,17 @@ export async function resolveCheckedInManifestAsync(
       hasExplicitSources ? declaredSources : [''],
       nonSources
     );
-    const uncoveredTests = files.find((file) => file.split('/').includes('Tests'));
+    const uncoveredTests = files.find((file) =>
+      file.split('/').some((segment) => segment.endsWith('Tests'))
+    );
     if (uncoveredTests) {
       throw manifestError(
         product.name,
         target.name,
-        `its Tests directory contains source "${uncoveredTests}" that is not excluded and would ship in the artifact.`,
+        `its tests directory contains source "${uncoveredTests}" that is not excluded and would ship in the artifact.`,
         hasExplicitSources
-          ? "Remove the Tests directory from this target's sources in Package.swift, or add it to the target's exclude list."
-          : "Add the Tests directory to this target's exclude list in Package.swift."
+          ? "Remove the tests directory from this target's sources in Package.swift, or add it to the target's exclude list."
+          : "Add the tests directory to this target's exclude list in Package.swift."
       );
     }
     const config = environmentForTarget(product, target.name);
@@ -1302,7 +1321,8 @@ export async function resolveCheckedInManifestAsync(
         `Set "type" to "${language}" for this target in spm.config.json.`
       );
     }
-    const sources = prefixedSources ?? ['src'];
+    // SwiftPM gives a file in a listed source directory a second rule when it is also a resource.
+    const sources = prefixedSources ?? (resources.length ? files.map(prefix).sort() : ['src']);
     const linkedFrameworks = parseLinkedFrameworks(config?.linkedFrameworks, target.name);
     if (language === 'swift' && (linkedFrameworks.length || siblingDependencies.length)) {
       sources.push(`${product.name}+Exports.swift`);
