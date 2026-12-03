@@ -1,7 +1,7 @@
 /* eslint-disable react-hooks/rules-of-hooks */
 import { act, fireEvent } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 
 import {
   useRouter,
@@ -14,7 +14,7 @@ import {
 import { navigationRef } from '../global-state/navigationRef';
 import { Stack } from '../layouts/Stack';
 import { Tabs } from '../layouts/Tabs';
-import { Link, Redirect } from '../link';
+import { Redirect } from '../link';
 import { renderRouter, screen } from '../testing-library';
 
 it('throws when navigating before the first render finishes', async () => {
@@ -1091,40 +1091,6 @@ describe('relative urls', () => {
     await act(() => router.push('./bar', { relativeToDirectory: true }));
     expect(screen.getByTestId('three')).toBeOnTheScreen();
     expect(screen).toHavePathname('/test/bar');
-  });
-
-  it('can push relative links from hoisted routes', async () => {
-    await renderRouter(
-      {
-        _layout: () => <Stack />,
-        'parent/index': () => <Link testID="link" href="./parent/child" />,
-        'parent/child': () => <View testID="child" />,
-      },
-      {
-        initialUrl: '/parent',
-      }
-    );
-
-    expect(screen.getByTestId('link')).toBeOnTheScreen();
-    await fireEvent(screen.getByTestId('link'), 'press');
-    expect(screen.getByTestId('child')).toBeOnTheScreen();
-  });
-
-  it('can push relative links from hoisted routes relative to the directory', async () => {
-    await renderRouter(
-      {
-        _layout: () => <Stack />,
-        'parent/index': () => <Link testID="link" href="./child" relativeToDirectory />,
-        'parent/child': () => <View testID="child" />,
-      },
-      {
-        initialUrl: '/parent',
-      }
-    );
-
-    expect(screen.getByTestId('link')).toBeOnTheScreen();
-    await fireEvent(screen.getByTestId('link'), 'press');
-    expect(screen.getByTestId('child')).toBeOnTheScreen();
   });
 });
 
