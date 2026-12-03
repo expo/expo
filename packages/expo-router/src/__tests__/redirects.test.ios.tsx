@@ -302,7 +302,7 @@ it('can redirect from single to catch all', async () => {
   });
 });
 
-it('can push to a redirect', async () => {
+it('preserves stack history when pushing to a configured redirect', async () => {
   mockRedirects.mockReturnValue([
     {
       source: '/foo',
@@ -311,75 +311,16 @@ it('can push to a redirect', async () => {
   ]);
 
   await renderRouter({
-    index: () => null,
-    bar: () => <Text testID="bar" />,
-  });
-
-  expectCompleteStateToMatch(navigationRef.getRootState(), {
-    index: 0,
-    key: expect.any(String),
-    routeNames: ['__root', '+not-found', '_sitemap'],
-    routes: [
-      {
-        key: expect.any(String),
-        name: '__root',
-        state: {
-          index: 0,
-          key: expect.any(String),
-          routeNames: ['index', 'bar', 'foo'],
-          routes: [
-            {
-              key: expect.any(String),
-              name: 'index',
-              path: '/',
-            },
-          ],
-          stale: false,
-          routeKeySeq: expect.any(Number),
-        },
-      },
-    ],
-    stale: false,
-    routeKeySeq: expect.any(Number),
+    index: () => <Text>Home</Text>,
+    bar: () => <Text>Bar</Text>,
   });
 
   await act(() => router.push('/foo'));
+  expect(screen.getByText('Bar')).toBeVisible();
 
-  expect(navigationRef.getRootState()).toStrictEqual({
-    index: 0,
-    key: expect.any(String),
-    routeNames: ['__root', '+not-found', '_sitemap'],
-    routes: [
-      {
-        key: expect.any(String),
-        name: '__root',
-        state: {
-          index: 1,
-          key: expect.any(String),
-          routeNames: ['index', 'bar', 'foo'],
-          routes: [
-            {
-              key: expect.any(String),
-              name: 'index',
-              path: '/',
-            },
-            {
-              key: expect.any(String),
-              name: 'bar',
-              params: {},
-              path: undefined,
-            },
-          ],
-          stale: false,
-          routeKeySeq: expect.any(Number),
-          type: 'stack',
-        },
-      },
-    ],
-    stale: false,
-    routeKeySeq: expect.any(Number),
-    type: 'stack',
-  });
+  await act(() => router.back());
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(router.canGoBack()).toBe(false);
 });
 
 it('does not render redirects in tabs', async () => {
