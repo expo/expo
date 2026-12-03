@@ -244,12 +244,13 @@ function productAutolinkCondition(autolinkConditions, moduleRoot, productName) {
 function indexGatedCompanions(metadata, resolvedPodNames) {
   const byRoot = new Map();
   for (const [podName, record] of metadata) {
-    const { packageRoot, productName, sourceOnly, spmPackages, autolinkWhen } = record;
+    const { packageRoot, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget } =
+      record;
     if (autolinkWhen == null || packageRoot == null || resolvedPodNames.has(podName)) continue;
     const root = realPathOrSelf(path.resolve(packageRoot));
     byRoot.set(root, [
       ...(byRoot.get(root) ?? []),
-      { podName, productName, sourceOnly, spmPackages, autolinkWhen },
+      { podName, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget },
     ]);
   }
   return byRoot;
@@ -930,7 +931,9 @@ function linkExpoDependents(
       );
       return unlessGatedOff(
         companion.autolinkWhen,
-        linkedPrecompiled ? {} : { unavailable: { ...dependency, inApp: true } }
+        linkedPrecompiled
+          ? { floor: companion.iosDeploymentTarget }
+          : { unavailable: { ...dependency, inApp: true } }
       );
     }
     if (entries.length === 0 && precompiled.length < pods.length) {
