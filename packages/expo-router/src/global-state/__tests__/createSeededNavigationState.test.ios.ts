@@ -110,6 +110,23 @@ test('completes nested parsed routes without dropping anchor or dynamic params',
   });
 });
 
+test('preserves params supplied on the layout when inserting an anchor', () => {
+  const state = createSeededRootState(
+    {
+      routes: [
+        {
+          name: '__root',
+          params: { section: 'fruit', id: '42' },
+          state: { routes: [{ name: '[id]', params: { id: '42' } }] },
+        },
+      ],
+    },
+    node('root', [node('index'), node('[id]')], 'index')
+  );
+
+  expect(state.routes[0]!.params).toEqual({ section: 'fruit' });
+});
+
 test('completes parsed routes without a route tree', () => {
   const state = completeParsedState(
     {
