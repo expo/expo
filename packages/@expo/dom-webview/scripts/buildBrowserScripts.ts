@@ -22,7 +22,12 @@ const outputPathAndroid = path.join(
   'android',
   'src/main/java/expo/modules/webview/DomWebViewBrowserScripts.kt'
 );
-const outputPathIos = path.join(packageRoot, 'ios', 'DomWebViewBrowserScripts.swift');
+const outputPathIos = path.join(
+  packageRoot,
+  'ios',
+  'ExpoDomWebView',
+  'DomWebViewBrowserScripts.swift'
+);
 
 const ENTRYPOINTS: Entrypoint[] = [
   {
