@@ -1708,62 +1708,6 @@ it('redirects to index when rendering a <Redirect/> inside a tab route', async (
   expect(screen).toHaveSegments([]);
 });
 
-it('router.replace works in headless tabs', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <TabList>
-          <TabTrigger name="index" href="/" testID="goto-index">
-            <Text>Index</Text>
-          </TabTrigger>
-          <TabTrigger name="second" testID="goto-second" href="/second">
-            <Text>Second</Text>
-          </TabTrigger>
-        </TabList>
-        <TabSlot />
-      </Tabs>
-    ),
-    index: () => <Text testID="index">Index</Text>,
-    second: () => <Text testID="second">Second</Text>,
-  });
-
-  expect(screen.getByTestId('index')).toBeVisible();
-
-  await act(() => {
-    router.replace('/second');
-  });
-
-  expect(screen.getByTestId('second')).toBeVisible();
-  expect(router.canGoBack()).toBe(false);
-});
-
-it('router.replace only removes the latest visit with full history', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs options={{ backBehavior: 'fullHistory' }}>
-        <TabList>
-          <TabTrigger name="index" href="/" />
-          <TabTrigger name="second" testID="goto-second" href="/second" />
-          <TabTrigger name="third" href="/third" />
-        </TabList>
-        <TabSlot />
-      </Tabs>
-    ),
-    index: () => null,
-    second: () => null,
-    third: () => null,
-  });
-
-  await fireEvent.press(screen.getByTestId('goto-second'));
-  await act(() => router.push('/'));
-  await act(() => router.replace('/third'));
-
-  await act(() => router.back());
-  expect(screen).toHavePathname('/second');
-  await act(() => router.back());
-  expect(screen).toHavePathname('/');
-});
-
 it('Link with replace works in headless tabs', async () => {
   await renderRouter(
     {

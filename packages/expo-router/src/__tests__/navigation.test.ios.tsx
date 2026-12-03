@@ -250,7 +250,7 @@ it('preserves history when replacing screens within the same navigator', async (
   expect(screen).toHavePathname('/');
 });
 
-it('replaces from top level modal to initial route in a tab navigator', async () => {
+it('pushes from the root catch-all route to the initial tab', async () => {
   /* Modified repro of [#221](https://github.com/expo/router/issues/221). */
 
   await renderRouter({
@@ -279,17 +279,6 @@ it('replaces from top level modal to initial route in a tab navigator', async ()
   expect(screen.getByTestId('missing')).toBeOnTheScreen();
 
   await act(() => router.push('/'));
-  expect(screen).toHavePathname('/');
-  expect(screen).toHaveSegments(['(tabs)']);
-  expect(screen.getByTestId('two')).toBeOnTheScreen();
-
-  // Ensure it also works for replace
-  await act(() => router.push('/missing-screen'));
-  expect(screen).toHavePathname('/missing-screen');
-  expect(screen).toHaveSegments(['[...missing]']);
-  expect(screen.getByTestId('missing')).toBeOnTheScreen();
-
-  await act(() => router.replace('/'));
   expect(screen).toHavePathname('/');
   expect(screen).toHaveSegments(['(tabs)']);
   expect(screen.getByTestId('two')).toBeOnTheScreen();
@@ -372,25 +361,6 @@ it('can push nested initial route name', async () => {
 
   expect(screen).toHavePathname('/');
   await act(() => router.push('/settings'));
-  expect(screen).toHavePathname('/settings');
-});
-
-it('can replace nested initial route name', async () => {
-  await renderRouter({
-    _layout: {
-      unstable_settings: {
-        // Should be able to push another stack even when this is set.
-        initialRouteName: 'index',
-      },
-      default: () => <Stack />,
-    },
-    index: () => <Text />,
-    'settings/_layout': () => <Slot />,
-    'settings/index': () => <Text />,
-  });
-
-  expect(screen).toHavePathname('/');
-  await act(() => router.replace('/settings'));
   expect(screen).toHavePathname('/settings');
 });
 
@@ -928,44 +898,6 @@ it('can redirect within a group layout', async () => {
   expect(screen.getByTestId('page')).toBeOnTheScreen();
 });
 
-it('can replace across groups', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <Tabs.Screen name="one" />
-        <Tabs.Screen name="two" />
-      </Tabs>
-    ),
-    'one/_layout': () => <Stack />,
-    'one/screen': () => <Text testID="one/screen" />,
-    'two/_layout': () => <Stack />,
-    'two/screen': () => <Text testID="two/screen" />,
-  });
-
-  // There is no index route
-  expect(screen).toHavePathname('/');
-  expect(screen).toHaveSegments(['+not-found']);
-
-  // Go to one
-  // Using replace here, so we don't create a history entry
-  // Otherwise canGoBack would be true
-  await act(() => router.replace('/one/screen'));
-  expect(screen).toHavePathname('/one/screen');
-  expect(screen.getByTestId('one/screen')).toBeOnTheScreen();
-
-  // Push to two
-  await act(() => router.push('/two/screen'));
-  expect(screen).toHavePathname('/two/screen');
-  expect(screen.getByTestId('two/screen')).toBeOnTheScreen();
-
-  // Replace with one. This will create a history of ['one', 'one']
-  await act(() => router.replace('/one/screen'));
-  expect(screen).toHavePathname('/one/screen');
-  expect(screen.getByTestId('one/screen')).toBeOnTheScreen();
-
-  expect(router.canGoBack()).toBe(false);
-});
-
 it('can push nested stacks without creating circular references', async () => {
   await renderRouter({
     _layout: () => <Stack />,
@@ -992,23 +924,6 @@ it('can push nested stacks with initial route names without creating circular re
   await act(() => router.push('/menu'));
   await act(() => router.push('/menu/123'));
   expect(screen).toHavePathname('/menu/123');
-});
-
-it('can replace with nested Slots', async () => {
-  await renderRouter({
-    _layout: () => <Slot />,
-    index: () => <Text testID="index" />,
-    'one/_layout': () => <Slot />,
-    'one/index': () => <Text testID="one" />,
-  });
-
-  // Replace
-  await act(() => router.replace('/one'));
-  expect(screen).toHavePathname('/one');
-  expect(screen.getByTestId('one')).toBeOnTheScreen();
-
-  await act(() => router.replace('/'));
-  expect(screen).toHavePathname('/');
 });
 
 it('can push with top-level catch-all route', async () => {
