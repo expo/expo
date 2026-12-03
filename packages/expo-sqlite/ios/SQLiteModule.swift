@@ -32,12 +32,12 @@ public final class SQLiteModule: Module, @unchecked Sendable {
   @JS
   var bundledExtensions: [String: [String: String?]] {
     var bundledExtensions: [String: [String: String?]] = [:]
-    #if WITH_SQLITE_VEC
-    bundledExtensions["sqlite-vec"] = [
-      "libPath": Bundle(identifier: "sqlite-vec")?.path(forResource: "vec", ofType: ""),
-      "entryPoint": "sqlite3_vec_init"
-    ]
-    #endif
+    if let vecBundle = Bundle(identifier: "sqlite-vec") {
+      bundledExtensions["sqlite-vec"] = [
+        "libPath": vecBundle.path(forResource: "vec", ofType: ""),
+        "entryPoint": "sqlite3_vec_init"
+      ]
+    }
     return bundledExtensions
   }
 
