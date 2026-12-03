@@ -40,6 +40,18 @@ type Back = (options?: { inTransition?: boolean }) => void;
 export type _RouterBackSignature = Expect<Equal<typeof router.back, Back>>;
 export type _UseRouterBackSignature = Expect<Equal<ReturnType<typeof useRouter>['back'], Back>>;
 
+type Navigate = (href: Href, options?: NavigationOptions) => void;
+export type _RouterNavigateSignature = Expect<Equal<typeof router.navigate, Navigate>>;
+export type _UseRouterNavigateSignature = Expect<
+  Equal<ReturnType<typeof useRouter>['navigate'], Navigate>
+>;
+
+export function _checkNavigateOptions(navigate: typeof router.navigate) {
+  navigate('./settings', { relativeToDirectory: true });
+  // @ts-expect-error relativeToDirectory only accepts a boolean.
+  navigate('./settings', { relativeToDirectory: 'yes' });
+}
+
 type Replace = (href: Href, options?: NavigationOptions) => void;
 export type _RouterReplaceSignature = Expect<Equal<typeof router.replace, Replace>>;
 export type _UseRouterReplaceSignature = Expect<

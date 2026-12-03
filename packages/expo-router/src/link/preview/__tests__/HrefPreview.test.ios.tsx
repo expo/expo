@@ -285,6 +285,38 @@ describe('useRouter in preview', () => {
     );
   });
 
+  it('keeps the host screen and history when the preview hook navigates', async () => {
+    await renderRouter({
+      _layout: () => <Stack />,
+      index: () => (
+        <>
+          <Text>Home</Text>
+          <HrefPreview href="/preview" />
+        </>
+      ),
+      preview: function Preview() {
+        const router = useRouter();
+        return (
+          <Button
+            title="Open About from preview"
+            accessibilityLabel="Open About from preview"
+            onPress={() => router.navigate('/about')}
+          />
+        );
+      },
+      about: () => <Text>About</Text>,
+    });
+
+    await fireEvent.press(screen.getByLabelText('Open About from preview'));
+    expect(screen.getByText('Home')).toBeVisible();
+    expect(screen.queryByText('About', { includeHiddenElements: true })).toBeNull();
+    expect(router.canGoBack()).toBe(false);
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      "router.navigate should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+    );
+  });
+
   it('keeps the host history when a previewed screen calls Back', async () => {
     await renderRouter({
       _layout: () => <Stack />,
