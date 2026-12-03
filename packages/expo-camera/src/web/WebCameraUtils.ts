@@ -248,6 +248,9 @@ function blobToDataURL(blob: Blob): Promise<string> {
 /**
  * The largest photo size that has the aspect ratio of the video. The width and the height ranges
  * of the capabilities are independent, and the sensor can be rotated against the video.
+ * `undefined` when the camera reports no photo sizes or offers no photo larger than the video frame:
+ * some cameras report only the size of the video (the FaceTime HD camera in Chrome on macOS) and
+ * return a photo with another field of view, so the video frame is the better picture.
  */
 function getPhotoSettings(
   capabilities: PhotoCapabilities | null,
@@ -273,36 +276,51 @@ function getPhotoSettings(
   const maxShortSide = isLandscape ? maxHeight : maxWidth;
   const longSide = Math.min(maxLongSide, Math.round(maxShortSide * ratio));
   const shortSide = Math.round(longSide / ratio);
+  if (longSide * shortSide <= videoWidth * videoHeight) {
+    return undefined;
+  }
   return isLandscape
     ? { imageWidth: longSide, imageHeight: shortSide }
     : { imageWidth: shortSide, imageHeight: longSide };
 }
 
+// How far the aspect ratio of a photo may differ from the video's before the video frame is used instead.
+const ASPECT_RATIO_TOLERANCE = 0.02;
+
+function hasAspectRatioOfVideo(width: number, height: number, video: HTMLVideoElement): boolean {
+  const { videoWidth, videoHeight } = video;
+  if (width <= 0 || height <= 0 || videoWidth <= 0 || videoHeight <= 0) {
+    return false;
+  }
+  return Math.abs(width / height / (videoWidth / videoHeight) - 1) <= ASPECT_RATIO_TOLERANCE;
+}
+
 const tracksWithoutTakePhoto = new WeakSet<MediaStreamTrack>();
 
-async function takePhotoWithImageCapture(video: HTMLVideoElement): Promise<Blob | null> {
-  if (typeof ImageCapture !== 'function' || typeof createImageBitmap !== 'function') {
-    return null;
-  }
+function getLiveVideoTrack(video: HTMLVideoElement): MediaStreamTrack | null {
   const stream = video.srcObject as MediaStream | null;
   const track = typeof stream?.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
-  if (!track || track.readyState !== 'live' || tracksWithoutTakePhoto.has(track)) {
+  return track?.readyState === 'live' ? track : null;
+}
+
+async function takePhotoWithImageCapture(
+  video: HTMLVideoElement,
+  track: MediaStreamTrack
+): Promise<Blob | null> {
+  const imageCapture = new ImageCapture(track);
+  if (typeof imageCapture.getPhotoCapabilities !== 'function') {
+    return null;
+  }
+  const capabilities = await imageCapture.getPhotoCapabilities().catch(() => null);
+  const photoSettings = getPhotoSettings(capabilities, video);
+  if (!photoSettings) {
     return null;
   }
 
-  const imageCapture = new ImageCapture(track);
-  let photoSettings: PhotoSettings | undefined;
-  if (typeof imageCapture.getPhotoCapabilities === 'function') {
-    const capabilities = await imageCapture.getPhotoCapabilities().catch(() => null);
-    photoSettings = getPhotoSettings(capabilities, video);
-  }
-
-  if (photoSettings) {
-    try {
-      return await imageCapture.takePhoto(photoSettings);
-    } catch {
-      // Some camera drivers reject explicit photo dimensions; retry with driver defaults.
-    }
+  try {
+    return await imageCapture.takePhoto(photoSettings);
+  } catch {
+    // Some camera drivers reject explicit photo dimensions; retry with driver defaults.
   }
 
   try {
@@ -319,7 +337,14 @@ async function captureWithImageCapture(
   quality: number | undefined,
   useBlobUrl: boolean
 ): Promise<CameraCapturedPicture | null> {
-  const photo = await takePhotoWithImageCapture(video);
+  if (typeof ImageCapture !== 'function' || typeof createImageBitmap !== 'function') {
+    return null;
+  }
+  const track = getLiveVideoTrack(video);
+  if (!track || tracksWithoutTakePhoto.has(track)) {
+    return null;
+  }
+  const photo = await takePhotoWithImageCapture(video, track);
   if (!photo) {
     return null;
   }
@@ -327,6 +352,11 @@ async function captureWithImageCapture(
   const bitmap = await createImageBitmap(photo);
   try {
     const { width, height } = bitmap;
+    if (!hasAspectRatioOfVideo(width, height, video)) {
+      // The photo shows another field of view than the preview (a square photo for a 4:3 video).
+      tracksWithoutTakePhoto.add(track);
+      return null;
+    }
     let uri: string;
     if (photo.type !== ImageTypeFormat.jpg || (quality !== undefined && quality < 1)) {
       const canvas = document.createElement('canvas');

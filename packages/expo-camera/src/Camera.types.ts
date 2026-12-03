@@ -177,7 +177,8 @@ export type CameraPictureOptions = {
   scale?: number;
   /**
    * The format of the picture. With `'jpg'`, the picture is taken with `ImageCapture.takePhoto()`
-   * in browsers that support it, and can be larger than the video frame.
+   * in browsers that support it when the camera offers a photo larger than the video frame, and has
+   * the aspect ratio of the video. Otherwise the video frame is captured.
    * @default 'png'
    * @platform web
    */

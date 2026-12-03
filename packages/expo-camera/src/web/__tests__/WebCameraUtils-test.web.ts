@@ -27,7 +27,10 @@ function createPhoto(): Blob {
   return new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
 }
 
-function mockImageCapture(takePhoto: jest.Mock, capabilities = photoCapabilities) {
+function mockImageCapture(
+  takePhoto: jest.Mock,
+  capabilities: Partial<PhotoCapabilities> = photoCapabilities
+) {
   Object.defineProperty(globalThis, 'ImageCapture', {
     configurable: true,
     value: class FakeImageCapture {
@@ -194,14 +197,17 @@ describe(captureAsync, () => {
   it('requests a sensor-oriented photo size for a portrait video', async () => {
     const takePhoto = jest.fn().mockResolvedValue(createPhoto());
     mockImageCapture(takePhoto);
+    createImageBitmap.mockResolvedValue({ width: 1836, height: 3264, close: jest.fn() });
 
-    await captureAsync(
+    const result = await captureAsync(
       createVideo(1080, 1920),
       { width: 1080, height: 1920 },
       { imageType: 'jpg' }
     );
 
     expect(takePhoto).toHaveBeenCalledWith({ imageWidth: 3264, imageHeight: 1836 });
+    expect(result.width).toBe(1836);
+    expect(result.height).toBe(3264);
   });
 
   it('limits the photo size by the shorter side when the video is less wide than the sensor', async () => {
@@ -210,6 +216,7 @@ describe(captureAsync, () => {
       imageWidth: { min: 640, max: 3840, step: 1 },
       imageHeight: { min: 480, max: 2160, step: 1 },
     });
+    createImageBitmap.mockResolvedValue({ width: 2880, height: 2160, close: jest.fn() });
 
     await captureAsync(
       createVideo(1600, 1200),
@@ -312,6 +319,74 @@ describe(captureAsync, () => {
     expect(result.uri).toBe('data:image/jpeg;base64,/9j/');
     expect(result.width).toBe(1920);
     expect(result.height).toBe(1080);
+  });
+
+  it.each([
+    { name: '640x480', video: [640, 480], photo: [640, 480] },
+    { name: '1920x1080', video: [1920, 1080], photo: [1280, 720] },
+  ])(
+    'captures the video frame when the camera offers no photo larger than a $name video',
+    async ({ video: [videoWidth, videoHeight], photo: [photoWidth, photoHeight] }) => {
+      const takePhoto = jest.fn().mockResolvedValue(createPhoto());
+      mockImageCapture(takePhoto, {
+        imageWidth: { min: photoWidth, max: photoWidth, step: 0 },
+        imageHeight: { min: photoHeight, max: photoHeight, step: 0 },
+      });
+      const drawImage = mockCanvasContext();
+      mockToDataURL();
+
+      const result = await captureAsync(
+        createVideo(videoWidth, videoHeight),
+        { width: videoWidth, height: videoHeight },
+        { imageType: 'jpg' }
+      );
+
+      expect(takePhoto).not.toHaveBeenCalled();
+      expect(drawImage).toHaveBeenCalledWith(
+        expect.any(HTMLVideoElement),
+        0,
+        0,
+        videoWidth,
+        videoHeight
+      );
+      expect(result.width).toBe(videoWidth);
+      expect(result.height).toBe(videoHeight);
+    }
+  );
+
+  it('captures the video frame when the camera reports no photo sizes', async () => {
+    const takePhoto = jest.fn().mockResolvedValue(createPhoto());
+    mockImageCapture(takePhoto, {});
+    const drawImage = mockCanvasContext();
+    mockToDataURL();
+
+    await captureAsync(createVideo(), { width: 1920, height: 1080 }, { imageType: 'jpg' });
+
+    expect(takePhoto).not.toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLVideoElement), 0, 0, 1920, 1080);
+  });
+
+  it('falls back to the video frame when the photo has another aspect ratio and skips takePhoto afterwards', async () => {
+    const takePhoto = jest.fn().mockResolvedValue(createPhoto());
+    mockImageCapture(takePhoto);
+    const squareBitmap = { width: 1552, height: 1552, close: jest.fn() };
+    createImageBitmap.mockResolvedValue(squareBitmap);
+    const drawImage = mockCanvasContext();
+    mockToDataURL();
+    const video = createVideo(640, 480);
+
+    const result = await captureAsync(video, { width: 640, height: 480 }, { imageType: 'jpg' });
+
+    expect(takePhoto).toHaveBeenCalledTimes(1);
+    expect(squareBitmap.close).toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLVideoElement), 0, 0, 640, 480);
+    expect(result.uri).toBe('data:image/jpeg;base64,/9j/');
+    expect(result.width).toBe(640);
+    expect(result.height).toBe(480);
+
+    await captureAsync(video, { width: 640, height: 480 }, { imageType: 'jpg' });
+
+    expect(takePhoto).toHaveBeenCalledTimes(1);
   });
 
   it('calls onPictureSaved once when the callback throws', async () => {
