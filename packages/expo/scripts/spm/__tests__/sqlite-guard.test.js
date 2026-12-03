@@ -97,9 +97,11 @@ describe('warnUnlinkedSQLiteVec', () => {
       productDependencies: [{ name: 'ExpoSQLite', package: 'expo-sqlite' }],
     });
     expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0][0]).toContain(
-      'The autolinkWhen condition of the ExpoSQLiteVec product in the spm.config.json of the installed expo-sqlite is not met'
+    const [message] = warn.mock.calls[0];
+    expect(message).toContain(
+      'The spm.config.json of the installed expo-sqlite gates its ExpoSQLiteVec product on a different autolinkWhen condition, so the sync leaves the product out.'
     );
+    expect(message).not.toContain('is not met');
   });
 
   it.each([
