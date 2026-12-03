@@ -1,7 +1,7 @@
 import { expectTypeOf } from 'expect-type';
 import { createServerLoader, createStaticLoader, json } from 'expo-server';
 
-import { useLoaderData } from '../useLoaderData';
+import { useLoaderData } from '../../exports';
 
 it('infers JSON payloads from synchronous and asynchronous loaders', () => {
   const data = { id: 1 };
