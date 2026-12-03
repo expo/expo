@@ -215,7 +215,10 @@ An `autolinkWhen` condition on a Podfile property (`podfileProperty`) has two
 forms. With `disabledValue`, the product is linked unless the property has
 that value. With `enabledValue`, the product is linked only when the property
 has that value. A condition cannot have both. Example: `ExpoSQLiteVec` in
-`packages/expo-sqlite/spm.config.json` uses `enabledValue`.
+`packages/expo-sqlite/spm.config.json` uses `enabledValue`. Only a product's
+`autolinkWhen` accepts `enabledValue`. The `autolinkWhen` of an `spmPackages`
+entry (rule 1) will accept only the `disabledValue` form. This is not available
+on `main` yet.
 
 A product with `manifestOnly: true` exists only in the module's checked-in
 `Package.swift`. It has no pod and no prebuild unit, and it also sets
