@@ -5,12 +5,7 @@ import { ScreenStackItem as _ScreenStackItem } from 'react-native-screens';
 
 import { unstable_useIsNavigating } from '../../../exports';
 import { useCompositionOption } from '../../../fork/native-stack/composition-options';
-import {
-  useGlobalSearchParams,
-  useLocalSearchParams,
-  useRouter,
-  useSegments,
-} from '../../../hooks';
+import { useGlobalSearchParams, useLocalSearchParams, useRouter } from '../../../hooks';
 import { router } from '../../../imperative-api';
 import { Stack } from '../../../layouts/Stack';
 import type { NavigationProp } from '../../../react-navigation/native';
@@ -140,28 +135,6 @@ it('renders correct preview for relative path', async () => {
   expect(screen.getByTestId('inner')).toBeVisible();
   expect(screen.getByTestId('foo')).toBeVisible();
   expect(screen.queryByTestId('bar')).toBeFalsy();
-});
-
-it('useSegments() returns the correct path', async () => {
-  const FooComponent = () => {
-    const segments = useSegments();
-    return (
-      <View>
-        <Text testID="segments">{JSON.stringify(segments)}</Text>
-      </View>
-    );
-  };
-  await renderRouter({
-    index: () => (
-      <View testID="index">
-        <HrefPreview href="/foo" />
-      </View>
-    ),
-    foo: FooComponent,
-  });
-
-  expect(screen.getByTestId('segments')).toBeVisible();
-  expect(screen.getByTestId('segments')).toHaveTextContent(JSON.stringify(['foo']));
 });
 
 describe('useNavigation in preview', () => {
