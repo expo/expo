@@ -1390,7 +1390,9 @@ struct JavaScriptRuntimeTests {
         }
       }
       // Call with a JS object argument — the kind whose destruction after teardown crashes.
-      _ = try fn.call(arguments: schedulerRuntime.createObject().asValue().ref())
+      let arguments = JavaScriptValuesBuffer.allocate(in: schedulerRuntime, capacity: 1)
+      arguments.emplace(schedulerRuntime.createObject().takeValue(), at: 0)
+      _ = try fn.call(arguments: arguments)
       // The decode phase ran synchronously within the call; the async body is queued on the
       // scheduler, emulating a task that React never gets to run before the reload.
       #expect(heldSchedulerTasks.count == 1)

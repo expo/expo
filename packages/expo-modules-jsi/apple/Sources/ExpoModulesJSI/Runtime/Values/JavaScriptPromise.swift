@@ -544,9 +544,10 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         let error = JavaScriptError(runtime, value: reason)
         deferredPromise.reject(error)
       }
-      // Parameter packs take copyable elements only, so the callbacks travel as refs.
-      let onFulfilledRef = onFulfilled.ref()
-      let onRejectedRef = onRejected.ref()
+      // Parameter packs take copyable elements only, so the callbacks move into a values buffer.
+      let callbacks = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+      callbacks.emplace(onFulfilled.takeValue(), at: 0)
+      callbacks.emplace(onRejected.takeValue(), at: 1)
       if longLivedState.object.isUndefined() {
         throw JavaScriptCallback.RuntimeLostError()
       }
@@ -563,7 +564,7 @@ public struct JavaScriptPromise: JavaScriptType, ~Copyable {
         }
       }
       let thenFunction = JavaScriptValue(runtime.handle, then).getFunction()
-      try thenFunction.call(this: object, arguments: onFulfilledRef, onRejectedRef)
+      try thenFunction.call(this: object, arguments: callbacks)
       // Stored only once the callbacks are in place, so a failed install (e.g. `then` unavailable) is
       // retried by the next `await()` instead of leaving a receiver nothing will ever settle.
       if longLivedState.storeDeferredPromise(deferredPromise) {
