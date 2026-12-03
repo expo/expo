@@ -1951,32 +1951,116 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     };
   }
 
-  it('fails the sync, saying the product name is wrong, when a package built from source does not export the product', () => {
-    const { thrown, manifestOf } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
+  it('names a package built from source after its product, so a module depending on that product links it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const { thrown, manifestOf } = syncPureSwift(tmp, [
       ['expo-provider', 'ProviderPod', [], 'PublicKit'],
       ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'PublicKit')]],
     ]);
 
-    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
-    expect(thrown.unsupported).toEqual([
-      expect.objectContaining({
-        podName: 'ExpoWidgets',
-        reason: 'unavailable-expo-dependency',
-        dependencies: [
-          {
-            ...dependsOn('expo-provider', 'PublicKit'),
-            inApp: true,
-            exportedProducts: ['ProviderPod'],
-          },
-        ],
-      }),
-    ]);
-    expect(manifestOf('ExpoWidgets')).toBeNull();
-    const report = printed(logs.error);
-    expect(report).toContain(
-      '"PublicKit" (expo-provider) is not a product of that package, which exports "ProviderPod".'
+    expect(thrown).toBeNull();
+    const sourceDir = path.join(tmp, 'out', 'expo', 'expo-source');
+    const manifest = manifestOf('ExpoWidgets');
+    expect(manifest).toContain(
+      `.package(name: "PublicKit", path: "${path.join(sourceDir, 'PublicKit')}"),`
     );
-    expect(report).not.toContain('not in the app');
+    expect(manifest).toContain('.product(name: "PublicKit", package: "PublicKit"),');
+  });
+
+  it.each([
+    ['built from source', []],
+    ['precompiled', ['PublicKit']],
+  ])('registers the module of a pod %s under the Swift module of its product', (_, precompiled) => {
+    const { thrown } = syncPureSwift(
+      makeTempDir('expo-spm-expo-dependency-'),
+      [['expo-provider', 'ProviderPod', [], 'PublicKit']],
+      { precompiled }
+    );
+
+    expect(thrown).toBeNull();
+    expect(generateModulesProvider.mock.calls[0][0].swiftModuleNamesByPod).toEqual(
+      new Map([['ProviderPod', 'PublicKit']])
+    );
+  });
+
+  it('registers the module of a pod under its product name as it is, for autolinking to turn into a Swift module name', () => {
+    const { thrown } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
+      ['expo-provider', 'ProviderPod', [], 'Public-Kit'],
+    ]);
+
+    expect(thrown).toBeNull();
+    expect(generateModulesProvider.mock.calls[0][0].swiftModuleNamesByPod).toEqual(
+      new Map([['ProviderPod', 'Public-Kit']])
+    );
+  });
+
+  it('removes the package an earlier sync named after the pod, once it is named after its product', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const podNamedDir = path.join(tmp, 'out', 'expo', 'expo-source', 'ProviderPod');
+    fs.mkdirSync(podNamedDir, { recursive: true });
+    fs.writeFileSync(path.join(podNamedDir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [
+      ['expo-provider', 'ProviderPod', [], 'PublicKit'],
+    ]);
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('PublicKit')).not.toBeNull();
+    expect(fs.existsSync(podNamedDir)).toBe(false);
+  });
+
+  it('removes the package an earlier sync named after the pod, once the module is linked precompiled and is no longer pure Swift', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const podNamedDir = path.join(tmp, 'out', 'expo', 'expo-source', 'ProviderPod');
+    fs.mkdirSync(podNamedDir, { recursive: true });
+    fs.writeFileSync(path.join(podNamedDir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    const sourceDir = path.join(tmp, 'expo-provider', 'ios');
+    fs.mkdirSync(sourceDir, { recursive: true });
+    fs.writeFileSync(path.join(sourceDir, 'Provider.mm'), '// objc++\n');
+
+    const { thrown } = syncPureSwift(tmp, [['expo-provider', 'ProviderPod', [], 'PublicKit']], {
+      precompiled: ['PublicKit'],
+    });
+
+    expect(thrown).toBeNull();
+    expect(fs.existsSync(podNamedDir)).toBe(false);
+  });
+
+  // On a case-insensitive file system, `expo-source/kit` is the package just emitted as `Kit`.
+  it('keeps the package named after its product when the pod name differs from it only in case', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const rmSync = jest.spyOn(fs, 'rmSync');
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [['expo-kit', 'kit', [], 'Kit']]);
+    const removed = rmSync.mock.calls.map(([target]) => target);
+    rmSync.mockRestore();
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('Kit')).not.toBeNull();
+    expect(removed).not.toContain(path.join(tmp, 'out', 'expo', 'expo-source', 'kit'));
+  });
+
+  // `ſ` lowercases to itself, yet a case-insensitive file system folds `ſcripts` to `Scripts`.
+  it('keeps the package named after its product when the pod name is a case alias of it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const rmSync = jest.spyOn(fs, 'rmSync');
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [['expo-scripts', 'ſcripts', [], 'Scripts']]);
+    const removed = rmSync.mock.calls.map(([target]) => target);
+    rmSync.mockRestore();
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('Scripts')).not.toBeNull();
+    expect(removed).not.toContain(path.join(tmp, 'out', 'expo', 'expo-source', 'ſcripts'));
+  });
+
+  it('registers the module of a pod named like its product under the Swift module of the pod', () => {
+    const { thrown } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
+      ['expo-provider', 'ProviderPod'],
+    ]);
+
+    expect(thrown).toBeNull();
+    expect(generateModulesProvider.mock.calls[0][0].swiftModuleNamesByPod).toEqual(new Map());
   });
 
   it('says the product name is wrong, not that the package is missing, when a precompiled package does not export the product', () => {
@@ -2191,6 +2275,22 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     expect(manifestOf('ExpoUI')).not.toBeNull();
   });
 
+  it('removes the package an earlier sync generated, named after its product, when its podspec linkage refuses it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const provider = ['expo-provider', 'ProviderPod', [], 'PublicKit'];
+    expect(syncPureSwift(tmp, [provider]).manifestOf('PublicKit')).not.toBeNull();
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [provider], {
+      podspecs: { ProviderPod: spec("  s.frameworks = 'Photos'") },
+      metadata: { ProviderPod: { sourceOnly: true } },
+    });
+
+    expect(thrown?.unsupported).toEqual([
+      expect.objectContaining({ podName: 'ProviderPod', reason: 'needs-manifest-for-linkage' }),
+    ]);
+    expect(manifestOf('PublicKit')).toBeNull();
+  });
+
   it('raises its iOS floor to that of a provider built from source', () => {
     const { thrown, manifestOf } = syncPureSwift(
       makeTempDir('expo-spm-expo-dependency-'),
@@ -2400,6 +2500,26 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
           ['expo-widgets', 'ExpoWidgets', [dependsOn('pkg-b', 'WidgetKit')]],
         ],
         { precompiled, podspecs: { ExpoWidgets: spec("  s.dependency 'WidgetKit'") } }
+      );
+
+      expect(thrown).toBeNull();
+      expect(printed(logs.warn)).not.toContain('no Swift Package Manager counterpart');
+    }
+  );
+
+  it.each([
+    ['built from source', []],
+    ['precompiled', ['PublicKit']],
+  ])(
+    'does not warn that a podspec dependency on the pod of a product it depends on, %s, has no SwiftPM counterpart',
+    (_, precompiled) => {
+      const { thrown } = syncPureSwift(
+        makeTempDir('expo-spm-expo-dependency-'),
+        [
+          ['expo-provider', 'ProviderPod', [], 'PublicKit'],
+          ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'PublicKit')]],
+        ],
+        { precompiled, podspecs: { ExpoWidgets: spec("  s.dependency 'ProviderPod'") } }
       );
 
       expect(thrown).toBeNull();

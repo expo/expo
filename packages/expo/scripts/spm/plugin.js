@@ -684,8 +684,15 @@ function resolveHeadersStandIn({ packageName, productName }, precompiled, cacheD
  *   module declares.
  */
 function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expoPackages = null) {
-  const { moduleRoot, packageName, podName, iosDeploymentTarget, spmPackages, sources, podspec } =
-    identity;
+  const {
+    moduleRoot,
+    packageName,
+    productName,
+    iosDeploymentTarget,
+    spmPackages,
+    sources,
+    podspec,
+  } = identity;
   if (hasManifest) {
     const { json, manifest } = dumpManifest(moduleRoot, packageName);
     const standIns = headersStandInsOf(manifest);
@@ -723,7 +730,7 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
   return emitPureSwiftSourcePackage(
     {
       moduleRoot,
-      product: podName,
+      product: productName,
       iosDeploymentTarget,
       spmPackages,
       expoPackages: expoPackages ?? [],
@@ -1243,17 +1250,53 @@ function removeDiscardedEmissions(emittedByRound) {
 
 /**
  * Removes the package an earlier sync generated for each pure-Swift module, where this sync
- * refused the module or linked it another way.
+ * refused the module or linked it another way, and each package an earlier sync named after a
+ * pod whose product is named otherwise.
  *
  * @param emitted `sourceModules.emitted` of the last round of `linkPasses`, whose packages stay.
  */
 function removeStalePureSwiftPackages(records, emitted, outDir) {
-  const kept = new Set(emitted.map(({ emission }) => emission.packageDep.path));
+  // Compared by the directory on disk, not by name: a case-insensitive file system folds `kit`
+  // to `Kit`, and also `ſcripts` to `Scripts`, which no lowercasing matches.
+  const kept = new Set(emitted.map(({ emission }) => diskIdentity(emission.packageDep.path)));
   for (const { identity, linkedAs } of records.values()) {
-    if (!identity.sources.pureSwift || linkedAs === 'pure-swift') continue;
-    const packageDir = path.join(outDir, 'expo-source', identity.podName);
-    if (!kept.has(packageDir)) fs.rmSync(packageDir, { recursive: true, force: true });
+    const packageNames = new Set();
+    // Earlier syncs named a pure-Swift package after the pod.
+    if (identity.podName !== identity.productName) packageNames.add(identity.podName);
+    if (identity.sources.pureSwift && linkedAs !== 'pure-swift') {
+      packageNames.add(identity.productName);
+    }
+    for (const packageName of packageNames) {
+      const packageDir = path.join(outDir, 'expo-source', packageName);
+      const packageIdentity = diskIdentity(packageDir);
+      if (packageIdentity && !kept.has(packageIdentity)) {
+        fs.rmSync(packageDir, { recursive: true, force: true });
+      }
+    }
   }
+}
+
+/** The device and inode of `dir`, which every name that reaches it shares, or `null` if it is absent. */
+function diskIdentity(dir) {
+  const stat = fs.statSync(dir, { bigint: true, throwIfNoEntry: false });
+  return stat ? `${stat.dev}:${stat.ino}` : null;
+}
+
+/**
+ * The product name of each pod that SwiftPM builds under its product name, by pod name: a
+ * precompiled framework or a pure-Swift package is named after the product, not the pod.
+ * Autolinking turns each product name into the Swift module name SwiftPM gives it.
+ */
+function swiftModuleNamesByPod(records) {
+  return new Map(
+    [...records.values()]
+      .filter(
+        ({ identity, linkedAs }) =>
+          (linkedAs === 'precompiled' || linkedAs === 'pure-swift') &&
+          identity.podName !== identity.productName
+      )
+      .map(({ identity }) => [identity.podName, identity.productName])
+  );
 }
 
 /**
@@ -1329,8 +1372,15 @@ function summarizeRecords(
 
   // What the resolved dependencies already carry is not uncovered, their subspecs
   // included. A pure-Swift module is emitted only once every Expo product it depends on is linked.
+  const providerPodNames = ({ npmPackage, productName }) =>
+    [...records.values()]
+      .map((r) => r.identity)
+      .filter((p) => p.packageName === npmPackage && p.productName === productName)
+      .map((p) => p.podName);
   const expoProductNames = ({ identity, linkedAs }) =>
-    linkedAs === 'pure-swift' ? identity.expoDependencies.map((dep) => dep.productName) : [];
+    linkedAs === 'pure-swift'
+      ? identity.expoDependencies.flatMap((dep) => [dep.productName, ...providerPodNames(dep)])
+      : [];
   const unmappedDeps = [...precompiled, ...emitted.filter((r) => r.linkedAs !== 'companion')]
     .map((record) => ({
       packageName: record.identity.packageName,
@@ -1823,6 +1873,7 @@ module.exports = function expoSpmPlugin(context) {
       targetName: appTarget.targetName,
       entitlementPath: appTarget.entitlementPath,
       podfilePropertiesPath: appTarget.podfilePropertiesPath,
+      swiftModuleNamesByPod: swiftModuleNamesByPod(records),
     });
   } catch (error) {
     throw new Error(
