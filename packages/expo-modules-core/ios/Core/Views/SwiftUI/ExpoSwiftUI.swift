@@ -16,6 +16,7 @@ extension ExpoSwiftUI {
   */
   // https://github.com/expo/expo/issues/40354
   public protocol FocusableView {
+    @MainActor
     func forceResignFirstResponder()
   }
 

@@ -15,7 +15,7 @@ NS_ASSUME_NONNULL_BEGIN
  */
 @interface ExpoSwiftUIViewObjC : NSObject <EXViewEventEmitting>
 
-@property (nonatomic) NSInteger tag;
+@property (nonatomic) NSInteger tag NS_SWIFT_UI_ACTOR;
 
 #if TARGET_OS_OSX
 // react-native-macos uses `reactTag` instead because `NSView.tag` is read-only
