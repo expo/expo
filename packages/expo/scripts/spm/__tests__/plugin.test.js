@@ -179,6 +179,12 @@ function providerWrittenTo(outDir) {
 /** Returns the module-level mocks to the defaults every describe starts from. */
 function restoreModuleMocks() {
   prebuiltMetadata.mockReturnValue({});
+  resolveAppTarget.mockReset();
+  resolveAppTarget.mockReturnValue({
+    targetName: null,
+    entitlementPath: null,
+    podfilePropertiesPath: null,
+  });
   generateModulesProvider.mockReset();
   generateModulesProvider.mockReturnValue(null);
   resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
