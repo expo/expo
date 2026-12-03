@@ -109,11 +109,11 @@ function generateModulesProvider({
       ...(podfilePropertiesPath != null
         ? ['--podfile-properties-file-path', podfilePropertiesPath]
         : []),
+      '--strict-podfile-properties',
       ...[...swiftModuleNamesByPod].flatMap(([podName, moduleName]) => [
         '--swift-module-name',
         `${podName}=${moduleName}`,
       ]),
-      '--strict-podfile-properties',
       // Variadic: everything after it is read as a package name, so it goes last.
       '--packages',
       ...moduleNames,
