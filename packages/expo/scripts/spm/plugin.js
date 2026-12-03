@@ -38,6 +38,7 @@
 
 'use strict';
 
+const autolinking = require('expo-modules-autolinking/exports');
 const fs = require('fs');
 const { createRequire } = require('module');
 const path = require('path');
@@ -1638,19 +1639,23 @@ function readAppPodfile(iosDir) {
 function readAppSwiftPackages(podfileProperties, propertiesPath) {
   const value = podfileProperties[APP_SWIFT_PACKAGES_PROPERTY];
   if (value === undefined) return [];
-  if (typeof value !== 'string') {
-    throw invalidAppSwiftPackagesError(propertiesPath, 'it is not a string of JSON');
-  }
   let entries;
   try {
-    entries = JSON.parse(value);
-  } catch (error) {
-    throw invalidAppSwiftPackagesError(propertiesPath, `it is not valid JSON (${error.message})`, {
-      cause: error,
+    entries = autolinking.readJsonArrayProperty(podfileProperties, APP_SWIFT_PACKAGES_PROPERTY, {
+      strict: true,
+      propertiesPath,
+      configKey: 'ios.swiftPackages',
     });
+  } catch (error) {
+    if (!(error instanceof autolinking.PodfilePropertiesError)) throw error;
+    throw invalidAppSwiftPackagesError(propertiesPath, error.reason, { cause: error });
   }
-  if (!Array.isArray(entries)) {
-    throw invalidAppSwiftPackagesError(propertiesPath, 'it is not a list');
+  // The shared reader reads a falsy value as unset; a set key must still hold a list.
+  if (entries == null) {
+    throw invalidAppSwiftPackagesError(
+      propertiesPath,
+      `it holds ${JSON.stringify(value)}, not a JSON list`
+    );
   }
   entries.forEach((entry, index) => {
     const problem = swiftPackageProblem(entry);

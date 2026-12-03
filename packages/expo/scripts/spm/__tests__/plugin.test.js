@@ -4972,7 +4972,7 @@ describe('the Swift packages an app declares', () => {
     const thrown = thrownBy(() => runWithProperty('null'));
 
     expect(thrown?.message).toContain('`apple.swiftPackages`');
-    expect(thrown.message).toContain('it is not a list');
+    expect(thrown.message).toContain('holds null, not an array');
   });
 
   it('fails the sync for a package with the identity of a package React Native generated for the app', () => {
