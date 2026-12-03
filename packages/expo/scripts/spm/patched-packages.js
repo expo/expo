@@ -102,7 +102,8 @@ function ensurePatchedCopy(target, { packageName, name, pkg }, clone) {
  * product dependencies that link them. Only packages pinned to an exact version with
  * `manifestPatches` are copied; a package several modules declare is copied once, as the first
  * declares it. `warn` reports patches that are left out, and modules whose declaration of a
- * patched package the copy overrides.
+ * patched package the copy overrides. `copies` has `{ name, path, url, packageName }` for each
+ * copy, with the URL it was cloned from and the module that declares it.
  *
  * @param modules `{ packageName, spmPackages }` per emitted module, from its spm.config.json.
  * @param clone `(url, version, destination)`, replaced in tests to avoid the network.
@@ -110,6 +111,7 @@ function ensurePatchedCopy(target, { packageName, name, pkg }, clone) {
 function linkPatchedPackages(modules, outDir, { clone = gitClone, warn = console.warn } = {}) {
   const packageDependencies = [];
   const productDependencies = [];
+  const copies = [];
   // Keyed in lowercase because SwiftPM compares package identities without case.
   const linked = new Map();
   for (const { packageName, spmPackages } of modules) {
@@ -145,6 +147,7 @@ function linkPatchedPackages(modules, outDir, { clone = gitClone, warn = console
       ensurePatchedCopy(target, { packageName, name, pkg }, clone);
       packageDependencies.push({ name, path: target });
       productDependencies.push({ name: pkg.productName, package: name });
+      copies.push({ name, path: target, url: pkg.url, packageName });
     }
   }
   for (const { packageName, spmPackages } of modules) {
@@ -157,7 +160,7 @@ function linkPatchedPackages(modules, outDir, { clone = gitClone, warn = console
       );
     }
   }
-  return { packageDependencies, productDependencies };
+  return { packageDependencies, productDependencies, copies };
 }
 
 function declaration({ packageName, pkg }) {

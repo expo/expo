@@ -4379,6 +4379,8 @@ describe('the Swift packages an app declares', () => {
    * @param outputEntries the entries in `<outputDir>`, by path relative to it such as
    *   `libs/RNScreens`: a `'folder'`, a `'file'`, a `'link'` to a package folder, or a
    *   `'dangling link'`.
+   * @param patchedRepository the name of a repository whose Package.swift ExpoExtra's
+   *   spm.config.json patches, or null for none.
    */
   const runWithProperty = (
     propertyValue,
@@ -4391,12 +4393,27 @@ describe('the Swift packages an app declares', () => {
       directManifest = null,
       generatedPackages = null,
       outputEntries = {},
+      patchedRepository = null,
     } = {}
   ) => {
     const tmp = makeTempDir('expo-spm-app-packages-');
     withPodfileProperties(tmp, { 'apple.swiftPackages': propertyValue });
     const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
     const podspecDir = pureSwiftModule(path.join(tmp, 'expo-extra'), 'ExpoExtra', spec());
+    if (patchedRepository != null) {
+      const url = makeGitRepo(makeTempDir('expo-spm-remote-'), patchedRepository, '1.0.0', {
+        'Package.swift': 'exclude: ["tools"]\n',
+      });
+      const patched = {
+        url,
+        productName: 'Patched',
+        version: { exact: '1.0.0' },
+        manifestPatches: [{ find: '"tools"', replace: '' }],
+      };
+      writeSpmConfig(path.join(tmp, 'expo-extra'), {
+        products: [{ name: 'ExpoExtra', spmPackages: [patched] }],
+      });
+    }
     const modules = [coreAt(core), ['expo-extra', [['ExpoExtra', podspecDir]]]];
     if (withJsi) {
       const jsi = pureSwiftModule(path.join(tmp, 'expo-modules-jsi'), 'ExpoModulesJSI', spec());
@@ -4632,6 +4649,40 @@ describe('the Swift packages an app declares', () => {
 
     expect(thrown?.message).toContain('"expoextra"');
     expect(thrown.message).toContain('Expo');
+  });
+
+  it('fails the sync for a package with the identity of a package an Expo module patches', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: 'https://github.com/acme/libdav1d-Xcode.git', version: '1.2.0', products: ['A'] }],
+        { patchedRepository: 'libdav1d-Xcode' }
+      )
+    );
+
+    expect(thrown?.message).toContain('the identity "libdav1d-xcode"');
+    expect(thrown.message).toContain('the patched copy');
+    expect(thrown.message).toContain('"expo-extra"');
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+  });
+
+  it('fails the sync for a patched package with the identity of one Expo emits', () => {
+    const thrown = thrownBy(() => run([], { patchedRepository: 'ExpoExtra' }));
+
+    expect(thrown?.message).toContain('the identity "expoextra"');
+    expect(thrown.message).toContain('patched copy');
+    expect(thrown.message).toContain('"expo-extra"');
+    expect(thrown.message).toContain('the Expo modules use');
+  });
+
+  it('fails the sync for a patched package with the identity of a package React Native declares', () => {
+    const thrown = thrownBy(() =>
+      run([], { patchedRepository: 'RNScreens', outputEntries: { 'libs/RNScreens': 'link' } })
+    );
+
+    expect(thrown?.message).toContain('the identity "rnscreens"');
+    expect(thrown.message).toContain('patched copy');
+    expect(thrown.message).toContain('"expo-extra"');
+    expect(thrown.message).toContain('React Native declares');
   });
 
   it("fails the sync for a package with the identity of React Native's codegen package folder", () => {
