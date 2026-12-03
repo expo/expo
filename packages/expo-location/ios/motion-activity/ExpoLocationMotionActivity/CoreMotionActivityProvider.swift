@@ -2,6 +2,7 @@
 
 import CoreMotion
 import ExpoLocation
+import os
 
 final class CoreMotionActivityProvider: MotionActivityProvider {
   var isActivityAvailable: Bool {
@@ -43,17 +44,23 @@ final class CoreMotionActivityProvider: MotionActivityProvider {
 
 private final class CoreMotionActivityWatch: MotionActivityWatch {
   private let manager = CMMotionActivityManager()
+  // stopActivityUpdates() does not drop updates already queued on .main,
+  // and stop() can run on another queue.
+  private let isStopped = OSAllocatedUnfairLock(initialState: false)
 
   init(onActivity: @escaping ([String: Any]) -> Void, onUnauthorized: @escaping () -> Void) {
     manager.startActivityUpdates(to: .main) { [weak self] activity in
+      guard let self, !self.isStopped.withLock({ $0 }) else {
+        return
+      }
       if let activity {
         onActivity(activity.toMotionActivityDict())
         return
       }
       // A nil update with .notDetermined or .authorized is a transient gap.
       let status = CMMotionActivityManager.authorizationStatus()
-      if status == .denied || status == .restricted {
-        self?.stop()
+      if (status == .denied || status == .restricted) && self.markStopped() {
+        self.manager.stopActivityUpdates()
         onUnauthorized()
       }
     }
@@ -64,6 +71,19 @@ private final class CoreMotionActivityWatch: MotionActivityWatch {
   }
 
   func stop() {
-    manager.stopActivityUpdates()
+    if markStopped() {
+      manager.stopActivityUpdates()
+    }
+  }
+
+  /// Returns `true` only for the call that stops the watch.
+  private func markStopped() -> Bool {
+    isStopped.withLock { stopped in
+      if stopped {
+        return false
+      }
+      stopped = true
+      return true
+    }
   }
 }
