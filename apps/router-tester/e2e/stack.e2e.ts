@@ -33,8 +33,12 @@ test(
 
     await expect(screen.getByText('Details', { visible: true })).toBeVisible();
     await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: true');
-    // iOS taps the header back button. Android sends the system Back.
-    await device.back();
+    if (platform === 'ios') {
+      // `device.back()` falls back to an edge swipe on iOS, so it passes without a header back button.
+      await screen.getByRole('button', /^(Stack|Back)$/).tap();
+    } else {
+      await device.back();
+    }
 
     await expect(screen.getByTestId('e2e-push-details')).toBeVisible();
     await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: false');
