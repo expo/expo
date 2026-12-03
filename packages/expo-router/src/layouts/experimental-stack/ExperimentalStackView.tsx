@@ -19,6 +19,10 @@ const SUPPORTED_OPTION_KEYS = new Set<keyof ExperimentalStackNavigationOptions>(
   'headerBackVisible',
 ]);
 
+// `screenOptionsFactory` in `useScreens.tsx` adds `hidden: true` to guarded and internal
+// routes for every navigator, but only Tabs use it. Remove this when that TODO is resolved.
+const IGNORED_INTERNAL_OPTION_KEYS = new Set(['hidden']);
+
 type Props = {
   state: ExperimentalStackViewState;
   emit: ExperimentalStackViewEmit;
@@ -192,6 +196,7 @@ function useUnsupportedOptionsWarning(
     const unsupported = Object.keys(options).filter(
       (key) =>
         !SUPPORTED_OPTION_KEYS.has(key as keyof ExperimentalStackNavigationOptions) &&
+        !IGNORED_INTERNAL_OPTION_KEYS.has(key) &&
         !isNoOpOptionValue(optionsRecord[key])
     );
     if (unsupported.length === 0) return;
