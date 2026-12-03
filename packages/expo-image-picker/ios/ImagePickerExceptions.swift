@@ -68,6 +68,12 @@ internal final class FailedToReadImageException: Exception {
   }
 }
 
+internal final class FailedToConvertImageException: GenericException<String> {
+  override var reason: String {
+    "Failed to convert the picked '\(param)' image to JPEG"
+  }
+}
+
 internal final class FailedToReadImageDataException: Exception {
   override var reason: String {
     "Failed to read data from a file"

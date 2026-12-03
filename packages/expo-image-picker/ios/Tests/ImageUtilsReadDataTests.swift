@@ -108,4 +108,19 @@ struct ImageUtilsReadDataTests {
     let latitude = try #require(gps[kCGImagePropertyGPSLatitude] as? Double)
     #expect(abs(latitude - gpsLatitude) < 0.0001)
   }
+
+  @Test
+  func `throws when the image can't be converted to JPEG`() throws {
+    // Data ImageIO can't read, and an image without a bitmap, so both conversions return nil
+    let rawData = Data("not an image".utf8)
+
+    #expect(throws: FailedToConvertImageException.self) {
+      try ImageUtils.readDataAndFileExtension(
+        image: UIImage(),
+        rawData: rawData,
+        typeIdentifier: rawImageTypeIdentifier,
+        options: ImagePickerOptions()
+      )
+    }
+  }
 }

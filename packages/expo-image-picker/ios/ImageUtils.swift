@@ -155,8 +155,13 @@ internal struct ImageUtils {
       // transcodes, not even in the `.compatible` mode.
       guard UTType(typeIdentifier)?.conforms(to: .jpeg) == true else {
         let quality = options.conversionQuality ?? options.quality
-        let data = transcodeToJpeg(data: rawData, compressionQuality: quality)
-          ?? image.jpegData(compressionQuality: quality)
+        // Fails rather than returning the URI of a file it could not write
+        guard
+          let data = transcodeToJpeg(data: rawData, compressionQuality: quality)
+            ?? image.jpegData(compressionQuality: quality)
+        else {
+          throw FailedToConvertImageException(typeIdentifier)
+        }
         return (data, ".jpg")
       }
       if options.quality >= 1.0 {
