@@ -271,6 +271,40 @@ it('can preserve the initialRoute', async () => {
   expect(screen.getByTestId('link')).toBeDefined();
 });
 
+it('dismisses screens above a previous visit when pressing a Link with dismissTo', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => <Text testID="home" />,
+    a: function A() {
+      const [marker, setMarker] = React.useState('a');
+      return <Button testID={marker} title="Mark A" onPress={() => setMarker('marked-a')} />;
+    },
+    divider: () => <Text testID="divider" />,
+    settings: () => (
+      <Link testID="dismiss-link" href="/a" dismissTo>
+        Return to A
+      </Link>
+    ),
+  });
+
+  await act(() => router.push('/a'));
+  await act(() => fireEvent.press(screen.getByTestId('a')));
+  await act(() => router.push('/divider'));
+  await act(() => router.push('/settings'));
+  expect(screen.getByTestId('divider', { includeHiddenElements: true })).not.toBeVisible();
+  expect(screen.getByTestId('dismiss-link')).toBeVisible();
+
+  await act(() => fireEvent.press(screen.getByTestId('dismiss-link')));
+
+  expect(screen.getByTestId('marked-a')).toBeVisible();
+  expect(screen.queryByTestId('divider', { includeHiddenElements: true })).toBeNull();
+  expect(screen.queryByTestId('dismiss-link', { includeHiddenElements: true })).toBeNull();
+  expect(router.canGoBack()).toBe(true);
+  await act(() => router.back());
+  expect(screen.getByTestId('home')).toBeVisible();
+  expect(router.canGoBack()).toBe(false);
+});
+
 it('can preserve the initialRoute with shared groups', async () => {
   await renderRouter({
     index: function MyIndexRoute() {
