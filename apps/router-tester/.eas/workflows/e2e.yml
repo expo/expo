@@ -60,7 +60,8 @@ jobs:
       ROUTER_TESTER_EAS_BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
     steps:
       - uses: eas/checkout
-      - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
+      - run: pnpm install --filter 'router-tester...' --filter @expo/expo --frozen-lockfile --ignore-scripts
+      - run: pnpm exec turbo run build --filter=router-tester...
       - run: bash ./scripts/eas-e2e.sh ios
       - uses: eas/upload_artifact
         if: ${{ always() }}
@@ -77,7 +78,8 @@ jobs:
       ROUTER_TESTER_EAS_BUILD_ID: ${{ needs.build_android.outputs.build_id }}
     steps:
       - uses: eas/checkout
-      - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
+      - run: pnpm install --filter 'router-tester...' --filter @expo/expo --frozen-lockfile --ignore-scripts
+      - run: pnpm exec turbo run build --filter=router-tester...
       - run: bash ./scripts/eas-e2e.sh android
       - uses: eas/upload_artifact
         if: ${{ always() }}
