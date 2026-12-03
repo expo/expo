@@ -7,8 +7,9 @@
 
 @implementation EXLocationMotionActivityLoader
 
-// Swift has no +load. ExpoLocation can restore a saved motion activity task at launch,
-// so the provider must be registered before any module code runs.
+// The companion registers its provider itself, so ExpoLocation does not need to know the
+// companion's class name. This is a design choice; a lazy NSClassFromString lookup in
+// ExpoLocation would also work. Swift has no +load, so this Objective-C class does it.
 // The class is looked up by name because a SwiftPM Clang target cannot import the
 // generated header of the Swift target it depends on.
 + (void)load
