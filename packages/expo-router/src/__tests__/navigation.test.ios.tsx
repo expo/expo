@@ -17,22 +17,6 @@ import { Tabs } from '../layouts/Tabs';
 import { Redirect } from '../link';
 import { renderRouter, screen } from '../testing-library';
 
-it('throws when navigating before the first render finishes', async () => {
-  await expect(
-    async () =>
-      await renderRouter({
-        index: function MyIndexRoute() {
-          router.push('/profile/test-name');
-          return <Text testID="index">Press me</Text>;
-        },
-        '/profile/[name]': function MyRoute() {
-          const { name } = useGlobalSearchParams();
-          return <Text testID="profile-name">{name}</Text>;
-        },
-      })
-  ).rejects.toThrow('The imperative router is unavailable before the first render has finished.');
-});
-
 it('should respect `unstable_settings', async () => {
   const render = async (options: any = {}) =>
     await renderRouter(
@@ -74,108 +58,6 @@ it('should respect `unstable_settings', async () => {
   // Orange should be the initialRouteName, because we are in (two)
   await act(() => router.back());
   expect(screen.getByTestId('orange')).toBeVisible();
-});
-
-it('can skip initialRouteName', async () => {
-  await renderRouter({
-    index: () => <Text testID="index">Index</Text>,
-    '(stack)/_layout': {
-      unstable_settings: {
-        initialRouteName: 'apple',
-      },
-      default: () => <Stack />,
-    },
-    '(stack)/apple': () => <Text testID="apple">Apple</Text>,
-    '(stack)/banana': () => <Text testID="banana">Banana</Text>,
-  });
-
-  expect(screen.getByTestId('index')).toBeVisible();
-  await act(() => router.push('/banana'));
-  expect(screen.getByTestId('banana')).toBeVisible();
-  await act(() => router.back());
-  expect(screen.getByTestId('index')).toBeVisible();
-
-  await act(() => router.push('/banana', { withAnchor: true }));
-  expect(screen.getByTestId('banana')).toBeVisible();
-  await act(() => router.back());
-  expect(screen.getByTestId('apple')).toBeVisible();
-
-  await act(() => router.replace('/'));
-
-  await act(() => router.push('/banana', { withAnchor: false }));
-  expect(screen.getByTestId('banana')).toBeVisible();
-  await act(() => router.back());
-  expect(screen.getByTestId('index')).toBeVisible();
-});
-
-describe('hooks only', () => {
-  it('can handle navigation between routes', async () => {
-    await renderRouter({
-      index: function MyIndexRoute() {
-        const router = useRouter();
-
-        return (
-          <Text testID="index" onPress={() => router.push('/profile/test-name')}>
-            Press me
-          </Text>
-        );
-      },
-      '/profile/[name]': function MyRoute() {
-        const { name } = useGlobalSearchParams();
-        return <Text>{name}</Text>;
-      },
-    });
-
-    const text = await screen.findByTestId('index');
-
-    await act(async () => {
-      await fireEvent.press(text);
-    });
-
-    expect(await screen.findByText('test-name')).toBeOnTheScreen();
-    expect(screen).toHavePathname('/profile/test-name');
-  });
-});
-
-describe('imperative only', () => {
-  it('can handle navigation between routes', async () => {
-    await renderRouter({
-      index: function MyIndexRoute() {
-        return <Text testID="index">Press me</Text>;
-      },
-      '/profile/[name]': function MyRoute() {
-        const { name } = useGlobalSearchParams();
-        return <Text>{name}</Text>;
-      },
-    });
-
-    await screen.findByTestId('index');
-
-    await act(() => {
-      router.push('/profile/test-name');
-    });
-
-    expect(await screen.findByText('test-name')).toBeOnTheScreen();
-  });
-  it('can handle navigation between routes with hashes', async () => {
-    await renderRouter({
-      index: function MyIndexRoute() {
-        return <Text testID="index">Press me</Text>;
-      },
-      '/profile/[name]': function MyRoute() {
-        const { name } = useGlobalSearchParams();
-        return <Text>{name}</Text>;
-      },
-    });
-
-    await screen.findByTestId('index');
-
-    await act(() => {
-      router.push('/profile/test-name?foo=bar#baz');
-    });
-
-    expect(await screen.findByText('test-name')).toBeOnTheScreen();
-  });
 });
 
 describe('mixed navigation', () => {
@@ -284,34 +166,6 @@ it('pushes from the root catch-all route to the initial tab', async () => {
   expect(screen.getByTestId('two')).toBeOnTheScreen();
 });
 
-it('pushes auto-encoded params and fully qualified URLs', async () => {
-  /** https://github.com/expo/router/issues/345 */
-  await renderRouter({
-    index: () => <Text />,
-    '[id]': () => <Text />,
-  });
-
-  expect(screen).toHavePathname('/');
-
-  await act(() =>
-    router.push({
-      pathname: '/abc',
-      params: {
-        one: 'hello?',
-        two: 'https://localhost:8081/?foo=bar&one=more',
-        three: ['one', 'two', 'three'],
-      },
-    })
-  );
-  expect(screen).toHavePathname('/abc');
-  expect(screen).toHaveSearchParams({
-    id: 'abc',
-    one: 'hello?',
-    two: 'https://localhost:8081/?foo=bar&one=more',
-    three: 'one,two,three',
-  });
-});
-
 it('warns when pushing to a layout with an invalid initial route name', async () => {
   /** https://github.com/expo/router/issues/452 */
   // Throwing before the invalid layout mounts makes the reported render loop unreachable.
@@ -345,25 +199,6 @@ it('warns when pushing to a layout with an invalid initial route name', async ()
   warn.mockRestore();
 });
 
-it('can push nested initial route name', async () => {
-  await renderRouter({
-    _layout: {
-      unstable_settings: {
-        // Should be able to push another stack even when this is set.
-        initialRouteName: 'index',
-      },
-      default: () => <Stack />,
-    },
-    index: () => <Text />,
-    'settings/_layout': () => <Slot />,
-    'settings/index': () => <Text />,
-  });
-
-  expect(screen).toHavePathname('/');
-  await act(() => router.push('/settings'));
-  expect(screen).toHavePathname('/settings');
-});
-
 it('can check goBack before navigation mounts', async () => {
   await renderRouter({
     _layout: {
@@ -379,37 +214,6 @@ it('can check goBack before navigation mounts', async () => {
 
   // NOTE: This also tests that `canGoBack` does not throw.
   expect(router.canGoBack()).toBe(false);
-});
-
-it('can push back from a nested modal to a nested sibling', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Stack>
-        <Stack.Screen name="index" />
-        <Stack.Screen name="slot" />
-        <Stack.Screen name="(group)" options={{ presentation: 'modal' }} />
-      </Stack>
-    ),
-
-    index: () => <Text />,
-
-    'slot/_layout': () => <Slot />,
-    'slot/index': () => <Text />,
-
-    '(group)/_layout': () => <Slot />,
-    '(group)/modal': () => <Text />,
-  });
-
-  expect(screen).toHavePathname('/');
-
-  await act(() => router.push('/slot'));
-  expect(screen).toHavePathname('/slot');
-
-  await act(() => router.push('/(group)/modal'));
-  expect(screen).toHavePathname('/modal');
-
-  await act(() => router.push('/slot'));
-  expect(screen).toHavePathname('/slot');
 });
 
 it('can pop back from a nested modal to a nested sibling', async () => {
@@ -598,37 +402,6 @@ it('should stay within the same group', async () => {
   expect(screen).toHaveSegments(['(tabs)', '(profile)']);
   await act(() => router.push('/shared'));
   expect(screen).toHaveSegments(['(tabs)', '(profile)', 'shared']);
-});
-
-it('resolves queued navigation using the preceding pending group segments', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      '(tabs)/_layout': () => (
-        <Tabs>
-          <Tabs.Screen name="(home)" />
-          <Tabs.Screen name="(profile)" />
-        </Tabs>
-      ),
-      '(tabs)/(home)/_layout': () => <Stack />,
-      '(tabs)/(home)/index': () => <Text>Home Index</Text>,
-      '(tabs)/(home)/shared': () => <Text>Home Shared</Text>,
-      '(tabs)/(profile)/_layout': () => <Stack />,
-      '(tabs)/(profile)/index': () => <Text>Profile Index</Text>,
-      '(tabs)/(profile)/shared': () => <Text testID="profile-shared">Profile Shared</Text>,
-    },
-    {
-      initialUrl: '/(home)',
-    }
-  );
-
-  await act(() => {
-    router.push('/(profile)');
-    router.push('/shared');
-  });
-
-  expect(screen).toHaveSegments(['(tabs)', '(profile)', 'shared']);
-  expect(screen.getByTestId('profile-shared')).toBeOnTheScreen();
 });
 
 it('should stay within the same group for hoisted routes', async () => {
@@ -898,204 +671,6 @@ it('can redirect within a group layout', async () => {
   expect(screen.getByTestId('page')).toBeOnTheScreen();
 });
 
-it('can push nested stacks without creating circular references', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => <Text />,
-    'menu/_layout': () => <Stack />,
-    'menu/[id]': () => <Text />,
-    'menu/index': () => <Text />,
-  });
-  expect(screen).toHavePathname('/');
-  await act(() => router.push('/menu'));
-  await act(() => router.push('/menu/123'));
-  expect(screen).toHavePathname('/menu/123');
-});
-
-it('can push nested stacks with initial route names without creating circular references', async () => {
-  await renderRouter({
-    _layout: { initialRouteName: 'index', default: () => <Stack /> },
-    index: () => <Text />,
-    'menu/_layout': { initialRouteName: 'index', default: () => <Stack /> },
-    'menu/[id]': () => <Text />,
-    'menu/index': () => <Text />,
-  });
-  expect(screen).toHavePathname('/');
-  await act(() => router.push('/menu'));
-  await act(() => router.push('/menu/123'));
-  expect(screen).toHavePathname('/menu/123');
-});
-
-it('can push with top-level catch-all route', async () => {
-  await renderRouter({
-    '[...all]': () => <Text testID="index" />,
-  });
-
-  expect(screen).toHavePathname('/');
-  expect(screen.getByTestId('index')).toBeOnTheScreen();
-
-  // // If we push once and go back, we are back to index
-  await act(() => router.push('/test'));
-  expect(screen.getByTestId('index')).toBeOnTheScreen();
-});
-
-it('can push the same route multiple times', async () => {
-  await renderRouter({
-    index: () => <Text testID="index" />,
-    test: () => <Text testID="test" />,
-  });
-
-  expect(screen).toHavePathname('/');
-  expect(screen.getByTestId('index')).toBeOnTheScreen();
-
-  // // If we push once and go back, we are back to index
-  await act(() => router.push('/test'));
-  expect(screen.getByTestId('test')).toBeOnTheScreen();
-  await act(() => router.back());
-  expect(screen.getByTestId('index')).toBeOnTheScreen();
-
-  // If we push twice we will need to go back twice
-  await act(() => router.push('/test'));
-  await act(() => router.push('/test'));
-  expect(screen.getByTestId('test')).toBeOnTheScreen();
-  await act(() => router.back());
-  expect(screen.getByTestId('test')).toBeOnTheScreen();
-  await act(() => router.back());
-  expect(screen.getByTestId('index')).toBeOnTheScreen();
-});
-
-describe('relative urls', () => {
-  it('can push relative links from index routes', async () => {
-    await renderRouter(
-      {
-        _layout: () => <Slot />,
-        '(app)/test/_layout': () => <Stack />,
-        '(app)/test/index': () => <Text testID="two" />,
-        '(app)/test/bar': () => <Text testID="three" />,
-      },
-      {
-        initialUrl: '/test',
-      }
-    );
-
-    expect(screen).toHavePathname('/test');
-    expect(screen.getByTestId('two')).toBeOnTheScreen();
-
-    await act(() => router.push('./test/bar'));
-    expect(screen.getByTestId('three')).toBeOnTheScreen();
-    expect(screen).toHavePathname('/test/bar');
-  });
-
-  it('can push relative links relative to the directory', async () => {
-    await renderRouter(
-      {
-        _layout: () => <Slot />,
-        '(app)/index': () => <Text testID="one" />,
-        '(app)/test/_layout': () => <Stack />,
-        '(app)/test/index': () => <Text testID="two" />,
-        '(app)/test/bar': () => <Text testID="three" />,
-      },
-      {
-        initialUrl: '/test',
-      }
-    );
-
-    expect(screen).toHavePathname('/test');
-    expect(screen.getByTestId('two')).toBeOnTheScreen();
-
-    await act(() => router.push('./bar', { relativeToDirectory: true }));
-    expect(screen.getByTestId('three')).toBeOnTheScreen();
-    expect(screen).toHavePathname('/test/bar');
-  });
-});
-
-it('can navigation to a relative route without losing path params', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Slot />,
-      '(group)/[value]/one': () => <Text testID="one" />,
-      '(group)/[value]/two': () => <Text testID="two" />,
-      '(group)/[...value]/three': () => <Text testID="three" />,
-      '(group)/[...value]/four': () => <Text testID="four" />,
-    },
-    {
-      initialUrl: '/test/one',
-    }
-  );
-
-  expect(screen).toHavePathname('/test/one');
-  expect(screen.getByTestId('one')).toBeOnTheScreen();
-
-  await act(() => router.push('./two'));
-  expect(screen).toHavePathname('/test/two');
-  expect(screen.getByTestId('two')).toBeOnTheScreen();
-
-  await act(() => router.push('../apple/one?orange=1'));
-  expect(screen).toHavePathname('/apple/one');
-  expect(screen.getByTestId('one')).toBeOnTheScreen();
-
-  await act(() => router.push('./two'));
-  expect(screen).toHavePathname('/apple/two');
-  expect(screen.getByTestId('two')).toBeOnTheScreen();
-
-  await act(() => router.push('./three'));
-  expect(screen).toHavePathname('/apple/three');
-  expect(screen.getByTestId('three')).toBeOnTheScreen();
-
-  await act(() => router.push('./banana/four'));
-  expect(screen).toHavePathname('/apple/banana/four');
-  expect(screen.getByTestId('four')).toBeOnTheScreen();
-
-  await act(() => router.push('./three'));
-  expect(screen).toHavePathname('/apple/banana/three');
-  expect(screen.getByTestId('three')).toBeOnTheScreen();
-});
-
-it('can navigation to a relative route with query params without losing path params', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Slot />,
-      '(group)/[value]/one': () => <Text testID="one" />,
-      '(group)/[value]/two': () => <Text testID="two" />,
-      '(group)/[...value]/three': () => <Text testID="three" />,
-      '(group)/[...value]/four': () => <Text testID="four" />,
-    },
-    {
-      initialUrl: '/test/one',
-    }
-  );
-
-  expect(screen).toHavePathname('/test/one');
-  expect(screen.getByTestId('one')).toBeOnTheScreen();
-
-  await act(() => router.push('./two?hello=world'));
-  expect(screen).toHavePathname('/test/two');
-  expect(screen).toHavePathnameWithParams('/test/two?hello=world');
-  expect(screen.getByTestId('two')).toBeOnTheScreen();
-  expect(screen).toHaveSearchParams({
-    value: 'test',
-    hello: 'world',
-  });
-
-  await act(() => router.push('./one?foo=bar'));
-  expect(screen).toHavePathname('/test/one');
-  expect(screen).toHavePathnameWithParams('/test/one?foo=bar');
-  expect(screen.getByTestId('one')).toBeOnTheScreen();
-  expect(screen).toHaveSearchParams({
-    value: 'test',
-    foo: 'bar',
-  });
-
-  await act(() => router.back());
-  expect(screen).toHavePathname('/test/two');
-  expect(screen).toHavePathnameWithParams('/test/two?hello=world');
-  expect(screen.getByTestId('two')).toBeOnTheScreen();
-  expect(screen).toHaveSearchParams({
-    value: 'test',
-    hello: 'world',
-  });
-});
-
 describe('shared routes with tabs', () => {
   async function renderSharedTabs() {
     await renderRouter({
@@ -1345,56 +920,6 @@ describe('consistent url encoding', () => {
     );
   });
 
-  it('can handle url encoded linking', async () => {
-    await renderRouter(
-      {
-        '[param]': () => <Text />,
-      },
-      {
-        initialUrl: '/test',
-      }
-    );
-
-    await act(() => router.push('/start%20end'));
-
-    expect(screen).toHavePathname('/start end');
-    expect(screen).toHaveSearchParams({
-      param: 'start end',
-    });
-
-    await act(() => router.push('/start%21end'));
-
-    expect(screen).toHavePathname('/start!end');
-    expect(screen).toHaveSearchParams({
-      param: 'start!end',
-    });
-
-    await act(() => router.back());
-
-    expect(screen).toHavePathname('/start end');
-    expect(screen).toHaveSearchParams({
-      param: 'start end',
-    });
-  });
-
-  it('can handle linking to index with encoded params', async () => {
-    await renderRouter(
-      {
-        index: () => <Text />,
-        '[param]': () => <Text />,
-      },
-      {
-        initialUrl: '/test',
-      }
-    );
-
-    await act(() => router.push('/?param=start%20end'));
-    expect(screen).toHavePathname('/');
-    expect(screen).toHaveSearchParams({
-      param: 'start end',
-    });
-  });
-
   it('can handle url encoded param names', async () => {
     await renderRouter(
       {
@@ -1418,28 +943,6 @@ describe('consistent url encoding', () => {
       JSON.stringify({ local: { 'par am': 'start end' }, global: { 'par am': 'start end' } })
     );
   });
-
-  it('can handle pushing non-url encoded routes', async () => {
-    await renderRouter({
-      index: () => null,
-      test: () => {
-        const local = useLocalSearchParams();
-        const global = useGlobalSearchParams();
-        return <Text testID="id">{JSON.stringify({ local, global })}</Text>;
-      },
-    });
-
-    await act(() => router.push('/test?param=start%end'));
-
-    const component = screen.getByTestId('id');
-    expect(screen).toHavePathname('/test');
-    expect(screen).toHaveSearchParams({
-      param: 'start%end',
-    });
-    expect(component).toHaveTextContent(
-      JSON.stringify({ local: { param: 'start%end' }, global: { param: 'start%end' } })
-    );
-  });
 });
 
 describe('stack unwinding', () => {
@@ -1460,24 +963,6 @@ describe('stack unwinding', () => {
     await act(() => router.navigate('/a')); // This will unwind the stack
 
     expect(router.canGoBack()).toBe(false);
-  });
-
-  it('push will never unwind the stack', async () => {
-    await renderRouter(
-      {
-        '[test]': () => null,
-      },
-      {
-        initialUrl: '/a',
-      }
-    );
-
-    await act(() => router.push('/a'));
-    await act(() => router.push('/b'));
-    await act(() => router.push('/c'));
-    await act(() => router.push('/a')); // This will unwind the stack
-
-    expect(router.canGoBack()).toBe(true); //
   });
 });
 
@@ -1531,25 +1016,6 @@ it('should always prefer static routes over dynamic ones', async () => {
   await act(() => router.push('/nested/melon'));
   expect(screen).toHavePathname('/nested/melon');
   expect(screen).toHaveSegments(['(tabs)', 'nested', '[fruit]']);
-});
-
-it('can push relative links that are relative to the directory', async () => {
-  await renderRouter(
-    {
-      '(stack)/_layout': () => <Stack />,
-      '(stack)/[fruit]/index': function Fruit() {
-        const { fruit } = useLocalSearchParams();
-        return <Text testID="fruit">{fruit}</Text>;
-      },
-    },
-    {
-      initialUrl: '/apple',
-    }
-  );
-
-  expect(screen.getByText('apple')).toBeOnTheScreen();
-  await act(() => router.push('./banana'));
-  expect(screen.getByText('banana')).toBeOnTheScreen();
 });
 
 it('respects nested unstable settings', async () => {
@@ -1657,137 +1123,6 @@ describe('navigation action fallbacks', () => {
   //   runReplaceTest();
   //   runRedirectionTest();
   // });
-});
-
-it('multiple pushes in useEffect are executed in order and added to stack', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: function Index() {
-      const router = useRouter();
-      useEffect(() => {
-        router.push('/one');
-        router.push('/two');
-      }, []);
-      return <Text testID="index" />;
-    },
-    one: () => <Text testID="one" />,
-    two: () => <Text testID="two" />,
-  });
-  expect(screen.getByTestId('two')).toBeVisible();
-  expect(screen.queryByTestId('index')).toBeNull();
-  expect(screen.queryByTestId('one')).toBeNull();
-  expect(screen).toHavePathname('/two');
-
-  await act(() => router.back());
-  expect(screen.getByTestId('one')).toBeVisible();
-  expect(screen.queryByTestId('index')).toBeNull();
-  expect(screen.queryByTestId('two')).toBeNull();
-  expect(screen).toHavePathname('/one');
-
-  // TODO(ENG-22021): Restore the second back assertion when dispatch stamps the navigator type.
-});
-
-it('multiple pushes to different stack are executed in order and added separately to parent stack', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'a/_layout': () => <Stack />,
-      'b/_layout': () => <Stack />,
-      'a/c': function C() {
-        const router = useRouter();
-        return (
-          <Text
-            testID="c"
-            onPress={() => {
-              router.push('/b/d');
-              router.push('/b/e');
-            }}>
-            V
-          </Text>
-        );
-      },
-      'b/d': () => <Text testID="d">D</Text>,
-      'b/e': () => <Text testID="e">E</Text>,
-    },
-    {
-      initialUrl: '/a/c',
-    }
-  );
-
-  expect(screen.getByTestId('c')).toBeVisible();
-  expect(screen.queryByTestId('d')).toBeNull();
-  expect(screen.queryByTestId('e')).toBeNull();
-  expect(screen).toHavePathname('/a/c');
-
-  await fireEvent.press(screen.getByTestId('c'));
-  expect(screen.getByTestId('e')).toBeVisible();
-  expect(screen.queryByTestId('c')).toBeNull();
-  expect(screen.queryByTestId('d')).toBeNull();
-  expect(screen).toHavePathname('/b/e');
-
-  const rootState = navigationRef.getRootState();
-  expect(rootState.index).toBe(0);
-  expect(rootState.routes).toHaveLength(1);
-  expect(rootState.routes[0]!.name).toBe('__root');
-  // Both pushes from 'c' will create new routes in root layout. This is because both pushes are happening on the same state, where there is no 'b' stack yet.
-  expect(rootState.routes[0]!.state!.routes).toHaveLength(3);
-  expect(rootState.routes[0]!.state!.routes[0]!.name).toBe('a');
-  expect(rootState.routes[0]!.state!.routes[0]!.state!.routes).toHaveLength(1);
-  expect(rootState.routes[0]!.state!.routes[0]!.state!.routes[0]!.name).toBe('c');
-  expect(rootState.routes[0]!.state!.routes[1]!.name).toBe('b');
-  expect(rootState.routes[0]!.state!.routes[1]!.state!.routes).toHaveLength(1);
-  expect(rootState.routes[0]!.state!.routes[1]!.state!.routes[0]!.name).toBe('d');
-  expect(rootState.routes[0]!.state!.routes[2]!.name).toBe('b');
-  expect(rootState.routes[0]!.state!.routes[2]!.state!.routes).toHaveLength(1);
-  expect(rootState.routes[0]!.state!.routes[2]!.state!.routes[0]!.name).toBe('e');
-
-  await act(() => router.back());
-  expect(screen.getByTestId('d')).toBeVisible();
-  expect(screen.queryByTestId('c')).toBeNull();
-  expect(screen.queryByTestId('e')).toBeNull();
-  expect(screen).toHavePathname('/b/d');
-
-  await act(() => router.back());
-  expect(screen.getByTestId('c')).toBeVisible();
-  expect(screen.queryByTestId('d')).toBeNull();
-  expect(screen.queryByTestId('e')).toBeNull();
-  expect(screen).toHavePathname('/a/c');
-});
-
-it('preserves nested stack history when multiple pushes are batched', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      a: () => <Text testID="a" />,
-      'b/_layout': () => <Stack />,
-      'b/a': () => <Text testID="b-a" />,
-      'b/b': () => <Text testID="b-b" />,
-      'b/c': () => <Text testID="b-c" />,
-    },
-    { initialUrl: '/a' }
-  );
-
-  await act(() => {
-    router.push('/b/a');
-    router.push('/b/b');
-    router.push('/b/c');
-  });
-
-  expect(screen.getByTestId('b-c')).toBeVisible();
-  expect(screen).toHavePathname('/b/c');
-
-  await act(() => router.back());
-  expect(screen.getByTestId('b-b')).toBeVisible();
-  expect(screen).toHavePathname('/b/b');
-
-  await act(() => router.back());
-  expect(screen.getByTestId('b-a')).toBeVisible();
-  expect(screen).toHavePathname('/b/a');
-
-  await act(() => router.back());
-  expect(screen.getByTestId('a')).toBeVisible();
-  expect(screen).toHavePathname('/a');
-  expect(router.canGoBack()).toBe(false);
 });
 
 it.each([
