@@ -70,7 +70,6 @@ export default function Index() {
           <Link.Trigger>Dynamic</Link.Trigger>
           <Link.Preview />
         </Link>
-        {/* Wrapping the link with View to be able to query it in maestro */}
         <View testID="index-link-menu">
           <Link href="/tabs/faces" style={{ color: colors.text, fontSize: 18 }}>
             <Link.Trigger>Link menu</Link.Trigger>
