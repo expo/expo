@@ -1,6 +1,6 @@
 #import <Foundation/Foundation.h>
 
-#include <ExpoGL/EXPlatformUtils.h>
+#include "../../common/EXPlatformUtils.h"
 
 namespace expo {
 namespace gl_cpp {

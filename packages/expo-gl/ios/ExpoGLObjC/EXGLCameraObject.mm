@@ -1,5 +1,9 @@
 // Copyright 2016-present 650 Industries. All rights reserved.
 
+#ifndef GLES_SILENCE_DEPRECATION
+#define GLES_SILENCE_DEPRECATION 1
+#endif
+
 #import <AVKit/AVKit.h>
 
 #include <OpenGLES/ES3/gl.h>
