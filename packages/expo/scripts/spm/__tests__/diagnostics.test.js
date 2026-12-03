@@ -1628,11 +1628,6 @@ describe('CocoaPods-only settings', () => {
       'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
     ],
     [
-      'EXPO_USE_PRECOMPILED_MODULES',
-      { env: { EXPO_USE_PRECOMPILED_MODULES: '1' } },
-      'EXPO_USE_PRECOMPILED_MODULES = "1" (environment variable)',
-    ],
-    [
       'EXPO_IMAGE_DISABLE_LIBDAV1D',
       { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
       'EXPO_IMAGE_DISABLE_LIBDAV1D = "1" (environment variable)',
@@ -1669,6 +1664,10 @@ describe('CocoaPods-only settings', () => {
       { podfileProperties: { 'ios.buildReactNativeFromSource': 'false' } },
     ],
     ['USE_FRAMEWORKS is empty', { env: { USE_FRAMEWORKS: '' } }],
+    [
+      'EXPO_USE_PRECOMPILED_MODULES is set, which the plugin also reads',
+      { env: { EXPO_USE_PRECOMPILED_MODULES: '0' } },
+    ],
     [
       'the Podfile sets none of them',
       { podfileContents: "target 'App' do\n  use_expo_modules!\nend\n" },
