@@ -414,6 +414,20 @@ internal class HostView(context: Context, appContext: AppContext) :
         heightMeasureSpec
       }
       super.onMeasure(widthSpec, heightSpec)
+      if (matchContentsHorizontal == true) {
+        val idealWidth = measuredWidth - paddingLeft - paddingRight
+        idealContentWidthPx = idealWidth
+        // Yoga offers less than the ideal width when the parent is narrower. Lay the content out in
+        // that width, so it wraps instead of running past the parent.
+        val offeredWidth = MeasureSpec.getSize(widthMeasureSpec)
+        if (offeredWidth in 1 until measuredWidth) {
+          super.onMeasure(MeasureSpec.makeMeasureSpec(offeredWidth, MeasureSpec.AT_MOST), heightSpec)
+        }
+        // Compose measures a content change on its own first, before this pass, when the ideal
+        // width is still the one of the previous content.
+        val density = resources.displayMetrics.density
+        lastDispatchedContentSize?.let { sendStyleSize(idealWidth / density, it.height / density) }
+      }
     } else {
       super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
