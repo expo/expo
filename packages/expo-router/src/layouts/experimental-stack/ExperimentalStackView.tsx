@@ -18,7 +18,8 @@ const SUPPORTED_OPTION_KEYS = new Set<keyof ExperimentalStackNavigationOptions>(
   'headerBackVisible',
 ]);
 
-// Internal route options injected by Expo Router (e.g. `<ExperimentalStack.Protected>`).
+// `screenOptionsFactory` in `useScreens.tsx` adds `hidden: true` to guarded and internal
+// routes for every navigator, but only Tabs use it. Remove this when that TODO is resolved.
 const IGNORED_INTERNAL_OPTION_KEYS = new Set(['hidden']);
 
 type Props = {
