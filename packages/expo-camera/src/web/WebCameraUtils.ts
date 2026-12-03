@@ -365,6 +365,12 @@ async function captureWithImageCapture(
       tracksWithoutTakePhoto.add(track);
       return null;
     }
+    if (width * height <= videoSize.videoWidth * videoSize.videoHeight) {
+      // No larger than the video frame, e.g. the driver's default size after it rejected the requested
+      // one: the video frame is at least as large and costs no photo.
+      tracksWithoutTakePhoto.add(track);
+      return null;
+    }
     let uri: string;
     if (photo.type !== ImageTypeFormat.jpg || (quality !== undefined && quality < 1)) {
       const canvas = document.createElement('canvas');

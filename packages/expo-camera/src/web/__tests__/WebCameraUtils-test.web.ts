@@ -457,6 +457,33 @@ describe(captureAsync, () => {
     expect(takePhoto).toHaveBeenCalledTimes(1);
   });
 
+  it('falls back to the video frame when the photo is not larger than the video and skips takePhoto afterwards', async () => {
+    // The driver rejects the requested size and takes its default size, which is smaller than the video.
+    const takePhoto = jest
+      .fn()
+      .mockRejectedValueOnce(new Error('OperationError'))
+      .mockResolvedValue(createPhoto());
+    mockImageCapture(takePhoto);
+    const smallBitmap = { width: 640, height: 360, close: jest.fn() };
+    createImageBitmap.mockResolvedValue(smallBitmap);
+    const drawImage = mockCanvasContext();
+    mockToDataURL();
+    const video = createVideo(1920, 1080);
+
+    const result = await captureAsync(video, { width: 1920, height: 1080 }, { imageType: 'jpg' });
+
+    expect(takePhoto).toHaveBeenCalledTimes(2);
+    expect(smallBitmap.close).toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLVideoElement), 0, 0, 1920, 1080);
+    expect(result.uri).toBe('data:image/jpeg;base64,/9j/');
+    expect(result.width).toBe(1920);
+    expect(result.height).toBe(1080);
+
+    await captureAsync(video, { width: 1920, height: 1080 }, { imageType: 'jpg' });
+
+    expect(takePhoto).toHaveBeenCalledTimes(2);
+  });
+
   it('calls onPictureSaved once when the callback throws', async () => {
     mockImageCapture(jest.fn().mockResolvedValue(createPhoto()));
     mockCanvasContext();
