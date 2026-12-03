@@ -130,6 +130,22 @@ it('opens an ordinary internal link without creating a preview', async () => {
   expect(screen.getByText('Detail')).toBeVisible();
 });
 
+it('keeps the display contents preview wrapper out of hit tests', async () => {
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <Link href="/detail">
+        <Link.Trigger>Open detail</Link.Trigger>
+        <Link.Preview />
+      </Link>
+    ),
+    detail: () => <Text>Detail</Text>,
+  });
+
+  expect(nativePreview.mock.lastCall?.[0].pointerEvents).toBe('box-none');
+  expect(nativePreview.mock.lastCall?.[0].style).toEqual({ display: 'contents' });
+});
+
 it('dismisses and reopens a preview without adding history', async () => {
   await renderRouter({
     _layout: () => <Stack />,

@@ -139,6 +139,9 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
         }
       }}
       style={{ display: 'contents' }}
+      // A `display: contents` wrapper must not be a touch target itself, or React Native's
+      // hit test (for example, the element inspector) returns it for taps outside the link.
+      pointerEvents="box-none"
       disableForceFlatten>
       <NativeMenuContext value>
         <InternalLinkPreviewContext
