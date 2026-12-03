@@ -365,17 +365,7 @@ internal class HostView(context: Context, appContext: AppContext) :
       val height = size.height.toDp().value
 
       if (matchContentsHorizontal == true || matchContentsVertical == true) {
-        val styleWidth = if (matchContentsHorizontal == true) {
-          percentageBaseWidthDp ?: width.takeIf { it > 0 }?.toDouble()
-        } else {
-          null
-        }
-        val styleHeight = if (matchContentsVertical == true) {
-          percentageBaseHeightDp ?: height.takeIf { it > 0 }?.toDouble()
-        } else {
-          null
-        }
-        shadowNodeProxy.setStyleSize(styleWidth, styleHeight)
+        sendStyleSize(idealContentWidthPx?.toDp()?.value ?: width, height)
       }
 
       // `onSizeChanged` runs inside the Compose measure pass. Emitting the event here reaches
@@ -386,6 +376,25 @@ internal class HostView(context: Context, appContext: AppContext) :
       // See https://github.com/expo/expo/issues/47625.
       post { onLayoutContent(LayoutContentEvent(width.toDouble(), height.toDouble())) }
     }
+  }
+
+  private fun sendStyleSize(contentWidth: Float, contentHeight: Float) {
+    val styleWidth = if (props.matchContentsHorizontal.value == true) {
+      percentageBaseWidthDp ?: contentWidth.takeIf { it > 0 }?.toDouble()
+    } else {
+      null
+    }
+    val styleHeight = if (props.matchContentsVertical.value == true) {
+      percentageBaseHeightDp ?: contentHeight.takeIf { it > 0 }?.toDouble()
+    } else {
+      null
+    }
+    val styleSize = styleWidth to styleHeight
+    if (styleSize == lastStyleSize) {
+      return
+    }
+    lastStyleSize = styleSize
+    shadowNodeProxy.setStyleSize(styleWidth, styleHeight)
   }
 
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
