@@ -5,10 +5,10 @@ import path from 'path';
 import { CommandError } from '../../utils/errors';
 import type { BuildProps } from './resolveOptions';
 
-export function getGradleArgs(props: Pick<BuildProps, 'variant'>): string[] {
+export function getGradleArgs(props: Pick<BuildProps, 'variant' | 'outputType'>): string[] {
   const task = props.variant.charAt(0).toUpperCase() + props.variant.slice(1);
   return [
-    `app:assemble${task}`,
+    `app:${props.outputType === 'aab' ? 'bundle' : 'assemble'}${task}`,
     '-x',
     'lint',
     '-x',
@@ -20,7 +20,7 @@ export function getGradleArgs(props: Pick<BuildProps, 'variant'>): string[] {
 
 export async function buildAsync(
   projectRoot: string,
-  props: Pick<BuildProps, 'variant'>
+  props: Pick<BuildProps, 'variant' | 'outputType'>
 ): Promise<void> {
   const androidProjectRoot = path.join(projectRoot, 'android');
   try {
@@ -30,6 +30,28 @@ export async function buildAsync(
       { cwd: androidProjectRoot, stdio: 'inherit' }
     );
   } catch (error: any) {
+    if (error.signal) {
+      throw new CommandError(
+        `Failed to build Android project. "gradlew" was stopped by ${error.signal}.`
+      );
+    }
+    if (error.code) {
+      throw new CommandError(
+        `Failed to build Android project. Could not run "gradlew" (${error.code}).`
+      );
+    }
+    const setupError = process.env.JAVA_HOME
+      ? null
+      : await spawnAsync('java', ['-version']).then(
+          () => null,
+          (versionError) => versionError
+        );
+    if (setupError) {
+      const reason = setupError.stderr.trim();
+      throw new CommandError(
+        `Failed to build Android project. Java isn't set up to run Gradle${reason ? `: ${reason}` : '.'}\nInstall JDK 17 or later (Android Studio includes one) and set JAVA_HOME to it.`
+      );
+    }
     throw new CommandError(
       `Failed to build Android project. "gradlew" exited with error code ${error.status}.`
     );
@@ -58,4 +80,21 @@ export function getApkPath(projectRoot: string, props: Pick<BuildProps, 'variant
     );
   }
   return path.join(apkDirectory, element.outputFile);
+}
+
+export function getAabPath(projectRoot: string, props: Pick<BuildProps, 'variant'>): string {
+  const aabDirectory = path.join(projectRoot, 'android/app/build/outputs/bundle', props.variant);
+  const aabFiles = fs.existsSync(aabDirectory)
+    ? fs.readdirSync(aabDirectory).filter((file) => file.endsWith('.aab'))
+    : [];
+  const [aabFile] = aabFiles;
+  if (!aabFile) {
+    throw new CommandError(`Could not find the built AAB in ${aabDirectory}.`);
+  }
+  if (aabFiles.length > 1) {
+    throw new CommandError(
+      `Found several AABs in ${aabDirectory}: ${aabFiles.join(', ')}. An old build may have left one behind, for example after renaming the archive. Delete the ones you don't want and build again.`
+    );
+  }
+  return path.join(aabDirectory, aabFile);
 }

@@ -130,11 +130,11 @@ public class SyncFunctionDefinition<Args, FirstArgType, ReturnType>: AnySyncFunc
     // immediately lose the reference to the definition and thus the underlying native function.
     // It may potentially cause memory leaks, but at the time of writing this comment,
     // the native definition instance deallocates correctly when the JS VM triggers the garbage collector.
-    return runtime.createFunction(name) { [weak appContext, self] this, arguments in
+    return runtime.createFunction(name) { [weak appContext, self] this, arguments, result, runtime in
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }
-      return try self.call(appContext, in: runtime, this: this, arguments: arguments)
+      result.emplace(try self.call(appContext, in: runtime, this: this.copied(in: runtime), arguments: arguments))
     }.asObject()
   }
 }

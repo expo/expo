@@ -1,9 +1,7 @@
-import { requireNativeView } from 'expo';
-
 import { type ViewEvent } from '../../types';
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface DisclosureGroupProps extends CommonViewModifierProps {
   /**
@@ -26,27 +24,23 @@ type StateChangeEvent = ViewEvent<'onIsExpandedChange', { isExpanded: boolean }>
 type NativeDisclosureGroupProps = Omit<DisclosureGroupProps, 'onIsExpandedChange'> &
   StateChangeEvent;
 
-const DisclosureGroupNativeView: React.ComponentType<NativeDisclosureGroupProps> =
-  requireNativeView('ExpoUI', 'DisclosureGroupView');
+const DisclosureGroupNativeView =
+  requireExpoUIView<NativeDisclosureGroupProps>('DisclosureGroupView');
 
 function Label({ children }: { children: React.ReactNode }) {
   return <Slot name="label">{children}</Slot>;
 }
 
 function DisclosureGroupComponent(props: DisclosureGroupProps) {
-  const { onIsExpandedChange, modifiers, ...rest } = props;
+  const { onIsExpandedChange, ...rest } = props;
 
   function handleStateChange(event: { nativeEvent: { isExpanded: boolean } }) {
     onIsExpandedChange?.(event.nativeEvent.isExpanded);
   }
 
-  const transformedProps = {
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...rest,
-  };
-
-  return <DisclosureGroupNativeView {...transformedProps} onIsExpandedChange={handleStateChange} />;
+  return (
+    <DisclosureGroupNativeView {...withModifiers(rest)} onIsExpandedChange={handleStateChange} />
+  );
 }
 
 DisclosureGroupComponent.Label = Label;

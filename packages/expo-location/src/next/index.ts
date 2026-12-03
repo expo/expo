@@ -6,9 +6,12 @@ export {
   useNotificationPermissions,
   useLocationServices,
   PositionWatchHandle,
+  HeadingWatchHandle,
   LocationProvider,
   LocationUpdatesHandle,
   defineLocationTask,
+  GeofencingHandle,
+  defineGeofencingTask,
 } from './js';
 
 export {
@@ -22,6 +25,11 @@ export {
   type PositionWatchError,
   type PositionWatchStatus,
   type WatchPositionParams,
+  type Heading,
+  type HeadingUpdate,
+  type HeadingWatchError,
+  type HeadingWatchStatus,
+  type WatchHeadingParams,
   type GetPositionOptions,
   type LocationTaskOptions,
   type LocationPermissionResponse,
@@ -31,4 +39,11 @@ export {
   type BackgroundSessionOptions,
   type BackgroundSessionStatus,
   type BackgroundTaskStatus,
+  type Address,
+  type GeocodeOptions,
+  type ReverseGeocodeOptions,
+  GeofencingEventState,
+  type GeofencingRegion,
+  type GeofencingEvent,
+  type GeofencingTaskOptions,
 } from './types';

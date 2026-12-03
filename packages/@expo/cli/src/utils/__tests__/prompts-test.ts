@@ -1,4 +1,5 @@
 import prompts from 'prompts';
+import { PassThrough } from 'stream';
 
 import { confirmAsync, createSelectionFilter, promptAsync } from '../prompts';
 
@@ -23,9 +24,9 @@ describe(promptAsync, () => {
 
     expect(write.mock.calls).toEqual([
       [
-        '\x1b]7501;state=blocked:app=expo:kind=permission:msg=SW5zdGFsbCBleHBvLWRldi1jbGllbnQ/\x1b\\',
+        '\x1b]7501;state=blocked:app=expo:kind=permission:msg=SW5zdGFsbCBleHBvLWRldi1jbGllbnQ/:id=1\x1b\\',
       ],
-      ['\x1b]7501;state=clear\x1b\\'],
+      ['\x1b]7501;state=clear:id=1\x1b\\'],
     ]);
   });
 
@@ -36,7 +37,7 @@ describe(promptAsync, () => {
     );
 
     expect(write.mock.calls[0]).toEqual([
-      '\x1b]7501;state=blocked:app=expo:kind=auth:msg=T25lLXRpbWUgcGFzc3dvcmQ=\x1b\\',
+      '\x1b]7501;state=blocked:app=expo:kind=auth:msg=T25lLXRpbWUgcGFzc3dvcmQ=:id=2\x1b\\',
     ]);
   });
 
@@ -54,8 +55,8 @@ describe(promptAsync, () => {
     await confirmAsync({ message: 'Continue?' });
 
     expect(writesWhilePrompting).toEqual([
-      ['\x1b]7501;state=blocked:app=expo:kind=permission:msg=Q29udGludWU/\x1b\\'],
-      ['\x1b]7501;state=clear\x1b\\'],
+      ['\x1b]7501;state=blocked:app=expo:kind=permission:msg=Q29udGludWU/:id=3\x1b\\'],
+      ['\x1b]7501;state=clear:id=3\x1b\\'],
     ]);
   });
 });
@@ -73,5 +74,42 @@ describe(createSelectionFilter, () => {
     }
     // escaped
     expect(await filter('\\\n\t\r', choices)).toEqual([]);
+  });
+});
+
+describe('closed stdin', () => {
+  let stdin: PassThrough;
+
+  beforeEach(() => {
+    stdin = new PassThrough();
+    jest.spyOn(process, 'stdin', 'get').mockReturnValue(stdin as unknown as typeof process.stdin);
+    jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it(`fails when stdin closes while prompting`, async () => {
+    jest.mocked(prompts).mockImplementationOnce(() => new Promise(() => {}));
+
+    const result = confirmAsync({ message: 'Continue?' });
+    stdin.end();
+    stdin.resume();
+
+    const pending = new Promise((resolve) => setTimeout(resolve, 100, 'still pending'));
+    await expect(Promise.race([result, pending])).rejects.toThrow(
+      'Input is required, but stdin was closed.\nRequired input:\n> Continue?'
+    );
+  });
+
+  it(`fails when stdin was already closed`, async () => {
+    stdin.end();
+    stdin.resume();
+    await new Promise((resolve) => stdin.once('end', resolve));
+
+    await expect(confirmAsync({ message: 'Continue?' })).rejects.toThrow(
+      'Input is required, but stdin was closed.\nRequired input:\n> Continue?'
+    );
   });
 });

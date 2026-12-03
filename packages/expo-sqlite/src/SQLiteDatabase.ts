@@ -3,10 +3,6 @@ import { Platform } from 'react-native';
 
 import ExpoSQLite from './ExpoSQLite';
 import { type NativeDatabase, type SQLiteOpenOptions } from './NativeDatabase';
-import {
-  registerDatabaseForDevToolsAsync,
-  unregisterDatabaseForDevToolsAsync,
-} from './SQLiteDevToolsClient';
 import { SQLiteSession } from './SQLiteSession';
 import type {
   SQLiteBindParams,
@@ -20,6 +16,14 @@ import { SQLiteTaggedQuery } from './SQLiteTaggedQuery';
 import { createDatabasePath } from './pathUtils';
 
 export type { SQLiteOpenOptions } from './NativeDatabase';
+
+function getDevToolsClient(): typeof import('./SQLiteDevToolsClient') | null {
+  // Keep require() inside `if (__DEV__)` so DevTools only loads in dev and Metro strips it from production bundles.
+  if (__DEV__) {
+    return require('./SQLiteDevToolsClient') as typeof import('./SQLiteDevToolsClient');
+  }
+  return null;
+}
 
 /**
  * A SQLite database.
@@ -42,8 +46,8 @@ export class SQLiteDatabase {
    * Close the database.
    */
   public closeAsync(): Promise<void> {
-    if (this.options.useNewConnection !== true) {
-      unregisterDatabaseForDevToolsAsync(this);
+    if (__DEV__ && this.options.useNewConnection !== true) {
+      getDevToolsClient()?.unregisterDatabaseForDevToolsAsync(this);
     }
     return this.nativeDatabase.closeAsync();
   }
@@ -239,8 +243,8 @@ export class SQLiteDatabase {
    * Close the database.
    */
   public closeSync(): void {
-    if (this.options.useNewConnection !== true) {
-      unregisterDatabaseForDevToolsAsync(this);
+    if (__DEV__ && this.options.useNewConnection !== true) {
+      getDevToolsClient()?.unregisterDatabaseForDevToolsAsync(this);
     }
     return this.nativeDatabase.closeSync();
   }
@@ -610,8 +614,8 @@ export async function openDatabaseAsync(
   const nativeDatabase = new ExpoSQLite.NativeDatabase(databasePath, openOptions);
   await nativeDatabase.initAsync();
   const database = new SQLiteDatabase(databasePath, openOptions, nativeDatabase);
-  if (options?.useNewConnection !== true) {
-    registerDatabaseForDevToolsAsync(database);
+  if (__DEV__ && options?.useNewConnection !== true) {
+    getDevToolsClient()?.registerDatabaseForDevToolsAsync(database);
   }
   return database;
 }
@@ -620,6 +624,9 @@ export async function openDatabaseAsync(
  * Open a database.
  *
  * > **Note:** Running heavy tasks with this function can block the JavaScript thread and affect performance.
+ * > On web, this package starts the SQLite worker on the next turn.
+ * > While the worker is loading, this call throws immediately and does not block the main thread.
+ * > A later call works only after the worker has finished loading.
  *
  * @param databaseName The name of the database file to open.
  * @param options Open options.
@@ -636,8 +643,8 @@ export function openDatabaseSync(
   const nativeDatabase = new ExpoSQLite.NativeDatabase(databasePath, openOptions);
   nativeDatabase.initSync();
   const database = new SQLiteDatabase(databasePath, openOptions, nativeDatabase);
-  if (options?.useNewConnection !== true) {
-    registerDatabaseForDevToolsAsync(database);
+  if (__DEV__ && options?.useNewConnection !== true) {
+    getDevToolsClient()?.registerDatabaseForDevToolsAsync(database);
   }
   return database;
 }

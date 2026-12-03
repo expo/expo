@@ -58,8 +58,9 @@ function mapKeyboardType(value: KeyboardTypeOptions): TextFieldKeyboardType {
     case 'name-phone-pad':
     case 'twitter':
     case 'web-search':
-    case 'visible-password':
       return 'text';
+    case 'visible-password':
+      return 'passwordVisible';
     default:
       return 'text';
   }

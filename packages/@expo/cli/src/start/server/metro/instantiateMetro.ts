@@ -25,7 +25,8 @@ import { CommandError } from '../../../utils/errors';
 import { shouldReduceLogs } from '../../../utils/interactive';
 import type DevToolsPluginManager from '../devtools/DevToolsPluginManager';
 import { DevToolsPluginEndpoint } from '../devtools/DevToolsPluginManager';
-import { createCorsMiddleware } from '../middleware/CorsMiddleware';
+import { createDevToolsPluginUpgradeHandler } from '../devtools/DevToolsPluginUpgradeHandler';
+import { createCorsMiddleware, createWebSocketOriginValidator } from '../middleware/CorsMiddleware';
 import { createJsInspectorMiddleware } from '../middleware/inspector/createJsInspectorMiddleware';
 import { prependMiddleware } from '../middleware/mutations';
 import { getPlatformBundlers } from '../platformBundlers';
@@ -37,7 +38,12 @@ import { replaceMetroFileMap } from './createFileMap-fork';
 import { attachAtlasAsync } from './debugging/attachAtlas';
 import { createDebugMiddleware } from './debugging/createDebugMiddleware';
 import { createMetroMiddleware } from './dev-server/createMetroMiddleware';
-import { runServer, type ServerAddressInfo, type SecureServerOptions } from './runServer-fork';
+import {
+  runServer,
+  type ServerAddressInfo,
+  type SecureServerOptions,
+  type WebsocketUpgradeHandler,
+} from './runServer-fork';
 import {
   patchGetDeltaForCacheVary,
   patchTransformFileForCacheVary,
@@ -252,6 +258,11 @@ export async function loadMetroConfigAsync(
     // Compare to `LoadOptions` type (disregard `reporter` as we don't expose this)
     resetCache: !!options.resetCache,
     maxWorkers: options.maxWorkers ?? config.maxWorkers,
+    resolver: {
+      ...config.resolver,
+      // Expo CLI uses the Node crawler and watcher unless Watchman is explicitly enabled
+      useWatchman: config.resolver.useWatchman ?? false,
+    },
     server: {
       ...config.server,
       port: options.port ?? config.server.port,
@@ -327,7 +338,7 @@ export async function loadMetroConfigAsync(
 
   if (!reduceLogs && serverActionsEnabled) {
     Log.warn(
-      `React Server Functions (beta) are enabled. Route rendering mode: ${exp.experiments?.reactServerComponentRoutes ? 'server' : 'client'}`
+      `Experimental React Server Functions are enabled. Route rendering mode: ${exp.experiments?.reactServerComponentRoutes ? 'server' : 'client'}`
     );
   }
 
@@ -422,6 +433,8 @@ export async function instantiateMetroAsync(
     { getMetroBundler, serverBaseUrl }
   );
 
+  let websocketUpgradeHandler: WebsocketUpgradeHandler | undefined;
+
   if (!isExporting) {
     // Enable correct CORS headers for Expo Router features
     prependMiddleware(middleware, createCorsMiddleware(exp));
@@ -451,6 +464,12 @@ export async function instantiateMetroAsync(
 
     const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint();
     Object.assign(websocketEndpoints, devtoolsWebsocketEndpoints);
+
+    const pluginUpgradeHandler = createDevToolsPluginUpgradeHandler(devToolsPluginManager, {
+      isAllowedOrigin: createWebSocketOriginValidator(exp),
+    });
+    websocketUpgradeHandler = pluginUpgradeHandler.upgradeHandler;
+    Object.assign(websocketEndpoints, pluginUpgradeHandler.dummyUpgradeEndpoint);
 
     // Register WebSocket endpoints contributed by DevTools plugins. A plugin's `serverEntryPoint`
     // exports a `webSocketHandlers` map (route -> connection handler); each becomes a `ws` server
@@ -505,6 +524,7 @@ export async function instantiateMetroAsync(
       {
         host: options.host,
         websocketEndpoints,
+        websocketUpgradeHandler,
         watch,
         secureServerOptions,
       },

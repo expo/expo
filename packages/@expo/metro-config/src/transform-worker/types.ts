@@ -41,6 +41,7 @@ export type ExpoBabelFileMetadata = MetroBabelFileMetadata & {
   performConstantFolding?: boolean;
   reactClientReference?: string;
   reactServerReference?: string;
+  reactServerExportNames?: string[];
   cacheVary?: { scheme: string; name: string }[];
 };
 

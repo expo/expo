@@ -8,7 +8,11 @@ import {
   restoreNavigationFromBrowser,
   updateCurrentHistoryEntry,
 } from '../browserHistory';
-import type { BrowserHistory, ReducibleIntent } from '../browserHistory.types';
+import {
+  browserHistoryTraversal,
+  type BrowserHistory,
+  type ReducibleIntent,
+} from '../browserHistory.types';
 import { completeParsedState } from '../createSeededNavigationState';
 import * as routeInfo from '../getRouteInfoFromState';
 import { getRouteInfoFromState } from '../getRouteInfoFromState';
@@ -215,7 +219,24 @@ describe('restore', () => {
       reduceResets
     );
 
-    expect(reduceResets).toHaveBeenCalledWith({ state: second }, reset(first));
+    expect(reduceResets).toHaveBeenCalledWith(
+      { state: second },
+      {
+        type: 'ACTION',
+        payload: {
+          action: {
+            type: 'RESET',
+            payload: first,
+            target: first.key,
+            [browserHistoryTraversal]: {
+              sourceId: 'p:1',
+              destination: current.entries[0],
+              path: '/a',
+            },
+          },
+        },
+      }
+    );
     expect(restored.result.state).toBe(first);
     expect(restored.history).toEqual({
       ...current,
@@ -261,7 +282,7 @@ describe('restore', () => {
       reduce
     );
 
-    expect(restored.history).toEqual({ ...current, preventedRestoreEntryId: 'p:0' });
+    expect(restored.history).toBe(current);
     expect(restored.events).toEqual([{ type: 'browser-history', op: 'go', delta: 1 }]);
   });
 

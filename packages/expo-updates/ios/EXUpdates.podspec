@@ -154,8 +154,11 @@ Pod::Spec.new do |s|
     # Generate EXUpdates.bundle without existing resources
     # `create-updates-resources-ios.sh` will generate updates resources in EXUpdates.bundle
     s.resource_bundles = {
-      'EXUpdates' => []
+      'EXUpdates' => [],
+      'EXUpdates_privacy' => ['PrivacyInfo.xcprivacy']
     }
+  else
+    s.resource_bundles = {'EXUpdates_privacy' => ['PrivacyInfo.xcprivacy']}
   end
 
   s.exclude_files = 'Tests/'
@@ -167,7 +170,6 @@ Pod::Spec.new do |s|
     test_spec.dependency 'ExpoModulesTestCore'
 
     test_spec.pod_target_xcconfig = {
-      'OTHER_LDFLAGS' => '$(inherited) -lc++',
       'USER_HEADER_SEARCH_PATHS' => '"${CONFIGURATION_TEMP_DIR}/EXUpdates.build/DerivedSources"',
       'GCC_TREAT_INCOMPATIBLE_POINTER_TYPE_WARNINGS_AS_ERRORS' => 'YES',
       'GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS' => 'YES',

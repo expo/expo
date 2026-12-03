@@ -1,6 +1,5 @@
 'use client';
 
-import { nanoid } from 'nanoid/non-secure';
 import * as React from 'react';
 
 import type { RouteNode } from '../Route';
@@ -15,6 +14,7 @@ import type {
   RouterBrowserHistoryAction,
 } from '../react-navigation/routers';
 import { getChainFromStateKey } from '../react-navigation/routers/stateKeys';
+import { nanoid } from '../utils/nanoid';
 import useLatestCallback from '../utils/useLatestCallback';
 import {
   applyRouterHistoryAction,
@@ -22,7 +22,12 @@ import {
   restoreNavigationFromBrowser,
   updateCurrentHistoryEntry,
 } from './browserHistory';
-import type { BrowserHistory, BrowserHistoryEvent } from './browserHistory.types';
+import {
+  browserHistoryTraversal,
+  type BrowserHistory,
+  type BrowserHistoryEvent,
+  type BrowserHistoryResetAction,
+} from './browserHistory.types';
 import {
   completeNavigationState,
   createSeededNavigationState,
@@ -247,6 +252,23 @@ function reduceOperation(
     return appendReportEvents({ ...restored.result, history: restored.history }, restored.events);
   }
 
+  let replay: { index: number; path: string } | undefined;
+  if (operation.type === 'ACTION') {
+    const action: BrowserHistoryResetAction = operation.payload.action;
+    const traversal = action[browserHistoryTraversal];
+    if (action.type === 'RESET' && traversal) {
+      const history = result.history;
+      if (!history || history.entries[history.index]?.id !== traversal.sourceId) {
+        return result;
+      }
+      const index = history.entries.indexOf(traversal.destination);
+      if (index === -1) {
+        return result;
+      }
+      replay = { index, path: traversal.path };
+    }
+  }
+
   const next = reduceTree({ ...result, browserHistoryAction: undefined }, operation, config);
   if (next.state === result.state || !next.history) {
     return next;
@@ -260,7 +282,7 @@ function reduceOperation(
           next.state,
           config,
           next.browserHistoryAction,
-          operation.type === 'ACTION' ? operation.payload.action : undefined
+          replay
         );
   return appendReportEvents({ ...next, history: projected.history }, projected.events);
 }

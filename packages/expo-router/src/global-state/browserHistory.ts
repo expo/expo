@@ -1,9 +1,6 @@
-import type {
-  NavigationAction,
-  NavigationState,
-  RouterBrowserHistoryAction,
-} from '../react-navigation/routers';
+import type { NavigationState, RouterBrowserHistoryAction } from '../react-navigation/routers';
 import { ROOT_CHAIN } from '../react-navigation/routers/stateKeys';
+import { browserHistoryTraversal } from './browserHistory.types';
 import type {
   BrowserHistory,
   BrowserHistoryChange,
@@ -12,6 +9,7 @@ import type {
   BrowserHistoryEvent,
   BrowserHistoryProjection,
   BrowserHistoryRestore,
+  BrowserHistoryResetAction,
   ReducibleIntent,
 } from './browserHistory.types';
 import { completeParsedState, createSeededRootState } from './createSeededNavigationState';
@@ -53,50 +51,29 @@ export function applyRouterHistoryAction(
   nextState: NavigationState,
   config: BrowserHistoryConfig,
   action?: RouterBrowserHistoryAction,
-  dispatchedAction?: NavigationAction
+  traversal?: { index: number; path: string }
 ): BrowserHistoryProjection {
   const path = getPathForState(nextState, config.linking);
-  const restoredIndex = findPreventedRestoreIndex(history, dispatchedAction);
-  if (restoredIndex !== -1) {
+  if (traversal) {
     return selectAndUpdateHistoryEntry(
-      clearPreventedRestore(history),
-      restoredIndex,
+      history,
+      traversal.index,
       nextState,
-      path
+      path,
+      path !== traversal.path
     );
   }
   if (action?.type === 'push') {
-    return addHistoryEntry(clearPreventedRestore(history), nextState, path, 'push');
+    return addHistoryEntry(history, nextState, path, 'push');
   }
   if (action?.type === 'pop') {
     const index = findBackDestinationIndex(history, action);
-    return selectAndUpdateHistoryEntry(clearPreventedRestore(history), index, nextState, path);
+    return selectAndUpdateHistoryEntry(history, index, nextState, path);
   }
   // Push and pop change which tracked entry is current, so they need special handling above.
   // `replace` and no instruction both refresh this entry. An explicit `replace` only matters
   // while nested routers compose their instructions, where it can override a child push.
   return selectAndUpdateHistoryEntry(history, history.index, nextState, path);
-}
-
-function findPreventedRestoreIndex(
-  history: BrowserHistory,
-  dispatchedAction: NavigationAction | undefined
-): number {
-  const { preventedRestoreEntryId } = history;
-  if (preventedRestoreEntryId === undefined || dispatchedAction?.type !== 'RESET') {
-    return -1;
-  }
-  return history.entries.findIndex(
-    (entry) => entry.id === preventedRestoreEntryId && entry.state === dispatchedAction.payload
-  );
-}
-
-function clearPreventedRestore(history: BrowserHistory): BrowserHistory {
-  if (history.preventedRestoreEntryId === undefined) {
-    return history;
-  }
-  const { preventedRestoreEntryId: _cleared, ...rest } = history;
-  return rest;
 }
 
 /** Adds a snapshot and assigns its ID to a new or already-created browser entry. */
@@ -144,16 +121,23 @@ function selectAndUpdateHistoryEntry(
   history: BrowserHistory,
   index: number,
   state: NavigationState,
-  path: string
+  path: string,
+  replace = true
 ): BrowserHistoryProjection {
   const updatedHistory = updateHistoryEntry(history, index, state, path);
   const events: BrowserHistoryEvent[] = [];
   if (index !== history.index) {
     // A router pop selected an earlier entry. Move the browser there before updating its URL;
     // replacing the current entry alone would leave the browser's Back/Forward position unchanged.
-    events.push({ type: 'browser-history', op: 'go', delta: index - history.index });
+    events.push({
+      type: 'browser-history',
+      op: 'go',
+      delta: index - history.index,
+    });
   }
-  events.push(createReplaceEvent(updatedHistory.entries[index]!.id, path));
+  if (replace) {
+    events.push(createReplaceEvent(updatedHistory.entries[index]!.id, path));
+  }
   return { history: updatedHistory, events };
 }
 
@@ -197,7 +181,6 @@ export function restoreNavigationFromBrowser<Result extends { state: NavigationS
   config: BrowserHistoryConfig,
   reduce: Reduce<Result>
 ): BrowserHistoryRestore<Result> {
-  history = clearPreventedRestore(history);
   const trackedEntry = history.entries.find((entry) => entry.id === change.id);
   if (trackedEntry) {
     return restoreTrackedEntry(history, trackedEntry, result, change, config, reduce);
@@ -214,18 +197,28 @@ function restoreTrackedEntry<Result extends { state: NavigationState }>(
   reduce: Reduce<Result>
 ): BrowserHistoryRestore<Result> {
   const trackedIndex = history.entries.indexOf(trackedEntry);
+  const traversal = {
+    sourceId: history.entries[history.index]!.id,
+    destination: trackedEntry,
+    path: change.path,
+  };
   const reduced =
     trackedEntry.path === change.path
-      ? reduce(result, createResetIntent(trackedEntry.state))
-      : navigateToBrowserPath(history, trackedEntry.path, result, change.path, config, reduce);
+      ? reduce(result, createResetIntent(trackedEntry.state, traversal))
+      : navigateToBrowserPath(
+          history,
+          trackedEntry.path,
+          result,
+          change.path,
+          config,
+          reduce,
+          traversal
+        );
   if (reduced.state === result.state) {
     // The restore was prevented, so move the browser back to the entry that matches the UI.
     return {
       result: reduced,
-      history:
-        trackedIndex === history.index
-          ? history
-          : { ...history, preventedRestoreEntryId: trackedEntry.id },
+      history,
       events:
         trackedIndex === history.index
           ? []
@@ -240,11 +233,19 @@ function restoreTrackedEntry<Result extends { state: NavigationState }>(
   };
 }
 
-function createResetIntent(state: NavigationState): ReducibleIntent {
-  return {
-    type: 'ACTION',
-    payload: { action: { type: 'RESET', payload: state, target: state.key } },
+function createResetIntent(
+  state: NavigationState,
+  traversal?: BrowserHistoryResetAction[typeof browserHistoryTraversal]
+): ReducibleIntent {
+  const action: BrowserHistoryResetAction = {
+    type: 'RESET',
+    payload: state,
+    target: state.key,
   };
+  if (traversal) {
+    action[browserHistoryTraversal] = traversal;
+  }
+  return { type: 'ACTION', payload: { action } };
 }
 
 /** Navigates to a browser URL, preserving route state for hash-only changes. */
@@ -254,7 +255,8 @@ function navigateToBrowserPath<Result extends { state: NavigationState }>(
   result: Result,
   path: string,
   config: BrowserHistoryConfig,
-  reduce: Reduce<Result>
+  reduce: Reduce<Result>,
+  traversal?: BrowserHistoryResetAction[typeof browserHistoryTraversal]
 ): Result {
   // Only the hash changed, so the route keeps its state and gets the hash as a param.
   if (stripHash(path) === stripHash(basePath)) {
@@ -266,7 +268,7 @@ function navigateToBrowserPath<Result extends { state: NavigationState }>(
 
   const state = parseNavigationStateFromPath(path, result.state, config);
   // A path outside the app falls back to the first entry.
-  return reduce(result, createResetIntent(state ?? history.entries[0]!.state));
+  return reduce(result, createResetIntent(state ?? history.entries[0]!.state, traversal));
 }
 
 function stripHash(path: string): string {

@@ -3,7 +3,7 @@
 #pragma once
 
 #import <ExpoModulesCore/Platform.h>
-#import <Expo/RCTAppDelegateUmbrella.h>
+#import "RCTAppDelegateUmbrella.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -13,6 +13,7 @@ NS_SWIFT_NAME(ExpoReactRootViewFactory)
 @interface EXReactRootViewFactory : RCTRootViewFactory
 
 @property (nonatomic, weak, nullable) EXReactDelegate *reactDelegate;
+@property (nonatomic, copy) RCTBundleURLBlock fallbackBundleURLBlock;
 
 /**
  Initializer for ExpoReactNativeFactory integration

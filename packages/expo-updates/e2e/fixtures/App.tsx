@@ -58,7 +58,7 @@ function useNativeInterfaceState() {
       manifest: event.manifest,
       runtimeVersion,
       embeddedUpdateId,
-      launchedUpdateId: ExpoUpdatesE2ETestModule.getLaunchedUpdateId(),
+      launchedUpdateId: ExpoUpdatesE2ETestModule.getLaunchedUpdateId()?.toLowerCase(),
       downloadTimeMs: ExpoUpdatesE2ETestModule.getDownloadTimeMs(),
     });
   }, []);
@@ -119,6 +119,7 @@ export default function App() {
     React.useState(false);
   const [wasIsStartupProcedureRunningEverTrue, setWasIsStartupProcedureRunningEverTrue] =
     React.useState(false);
+  const [overrideApplied, setOverrideApplied] = React.useState(false);
 
   const {
     isStartupProcedureRunning,
@@ -188,6 +189,7 @@ export default function App() {
       updateUrl: `${Constants.expoConfig?.updates?.url}-override`,
       requestHeaders: {},
     });
+    setOverrideApplied(true);
   });
 
   const handleToggleUpdateRequestHeadersOverride = runBlockAsync(async () => {
@@ -228,7 +230,9 @@ export default function App() {
   });
 
   const handleReadLogEntries = runBlockAsync(async () => {
-    const logEntries = await Updates.readLogEntriesAsync(60000);
+    // basic_updateFailingAssets waits for an asset request to time out, which takes 60 s on iOS.
+    // The window must also include the entries logged before that request timed out.
+    const logEntries = await Updates.readLogEntriesAsync(120000);
     setLogs(logEntries);
     const server_port = process.env.EXPO_PUBLIC_UPDATES_SERVER_PORT;
     try {
@@ -250,15 +254,12 @@ export default function App() {
 
   const handleReload = async () => {
     setIsReloading(true);
-    // this is done after a timeout so that the button press finishes for detox
-    setTimeout(async () => {
-      try {
-        await Updates.reloadAsync();
-        setIsReloading(false);
-      } catch (e) {
-        console.warn(e);
-      }
-    }, 2000);
+    try {
+      await Updates.reloadAsync();
+      setIsReloading(false);
+    } catch (e) {
+      console.warn(e);
+    }
   };
 
   const handleCheckForUpdate = runBlockAsync(async () => {
@@ -384,6 +385,7 @@ export default function App() {
       </ScrollView>
 
       {numActive > 0 ? <ActivityIndicator testID="activity" size="small" color="#0000ff" /> : null}
+      {overrideApplied ? <Text testID="overrideApplied">true</Text> : null}
       <View style={{ flexDirection: 'row' }}>
         <View>
           <TestButton testID="readCachedUpdateIds" onPress={handleReadCachedUpdateIds} />

@@ -68,6 +68,21 @@ describe('generateModulesProvider', () => {
     expect(argv.slice(-3)).toEqual(['--packages', 'expo', 'expo-font']);
   });
 
+  it('passes the Swift module name of each pod not named after its module', () => {
+    const argv = argvFor({
+      swiftModuleNamesByPod: new Map([
+        ['ProviderPod', 'PublicKit'],
+        ['expo-ui', 'ExpoUI'],
+      ]),
+    });
+    expect(argv.slice(argv.indexOf('--swift-module-name'), argv.indexOf('--packages'))).toEqual([
+      '--swift-module-name',
+      'ProviderPod=PublicKit',
+      '--swift-module-name',
+      'expo-ui=ExpoUI',
+    ]);
+  });
+
   // Commander rejects a variadic option with no value, so an app that excludes
   // every Expo module would fail the sync rather than generate an empty registry.
   it('does not run the generator when no packages are autolinked', () => {

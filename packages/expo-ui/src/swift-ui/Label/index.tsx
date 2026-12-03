@@ -3,8 +3,8 @@ import type { ColorValue } from 'react-native';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface LabelProps extends CommonViewModifierProps {
   /**
@@ -46,12 +46,9 @@ const LabelNativeView: React.ComponentType<LabelProps & { children?: React.React
  * @returns {JSX.Element} The rendered native Label component.
  */
 export function Label(props: LabelProps) {
-  const { modifiers, icon, children, ...restProps } = props;
+  const { icon, children, ...restProps } = props;
   return (
-    <LabelNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}>
+    <LabelNativeView {...withModifiers(restProps)}>
       {children && <Slot name="title">{children}</Slot>}
       {icon && <Slot name="icon">{icon}</Slot>}
     </LabelNativeView>

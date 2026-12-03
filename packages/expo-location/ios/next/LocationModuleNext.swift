@@ -5,6 +5,13 @@ public final class LocationModuleNext: Module {
   private lazy var permissions = LocationPermissionsDelegate(appContext: appContext)
   private lazy var accessGuard = LocationAccessGuard(appContext: appContext)
 
+  private lazy var geocoder: any GeocoderNext = {
+    if #available(iOS 26.0, *) {
+      return MapKitGeocoder()
+    }
+    return CompatibilityGeocoder()
+  }()
+
   public func definition() -> ModuleDefinition {
     Name("LocationModuleNext")
 
@@ -40,6 +47,14 @@ public final class LocationModuleNext: Module {
 
       let location = try await PositionRequester().get(options: options ?? GetPositionOptions())
       return location?.toPosition()
+    }
+
+    AsyncFunction("geocode") { (address: String, options: GeocodeOptions?) -> [Address] in
+      try await geocoder.geocode(address, options: options ?? GeocodeOptions())
+    }
+
+    AsyncFunction("reverseGeocode") { (coordinates: Coordinates, options: ReverseGeocodeOptions?) -> [Address] in
+      try await geocoder.reverseGeocode(coordinates, options: options ?? ReverseGeocodeOptions())
     }
 
     Function("watchPosition") { (profile: Profile?) -> PositionWatcher in
@@ -81,6 +96,40 @@ public final class LocationModuleNext: Module {
       }
     }
 
+    Function("watchHeading") { (filter: Double?) throws -> HeadingWatchHandle in
+      guard CLLocationManager.headingAvailable() else {
+        throw HeadingUnavailable()
+      }
+
+      let source = HeadingUpdatesSource()
+      let watcher = try HeadingWatchHandle(filter: filter, source: source)
+      watcher.start()
+      return watcher
+    }
+
+    Class(HeadingWatchHandle.self) {
+      Function("pause") { (watcher: HeadingWatchHandle) in
+        watcher.pause()
+      }
+
+      Function("resume") { (watcher: HeadingWatchHandle) -> Bool in
+        watcher.resume()
+      }
+
+      Function("withFilter") { (watcher: HeadingWatchHandle, degrees: Double) throws -> HeadingWatchHandle in
+        try watcher.withFilter(degrees)
+        return watcher
+      }
+
+      Function("restart") { (watcher: HeadingWatchHandle) -> Bool in
+        watcher.restart()
+      }
+
+      Function("status") { (watcher: HeadingWatchHandle) -> HeadingWatchStatus in
+        watcher.status()
+      }
+    }
+
     OnAppEntersForeground {
       PositionWatcher.isAppInForeground = true
     }
@@ -107,6 +156,24 @@ public final class LocationModuleNext: Module {
       }
 
       AsyncFunction("hasStarted") { (handle: LocationUpdatesHandle) -> Bool in
+        try handle.hasStarted()
+      }
+    }
+
+    Class(GeofencingHandle.self) {
+      Constructor { (taskName: String) -> GeofencingHandle in
+        try GeofencingHandle(taskName: taskName, accessGuard: accessGuard)
+      }
+
+      AsyncFunction("start") { (handle: GeofencingHandle, regions: [GeofencingRegion]) in
+        try handle.start(regions: regions)
+      }
+
+      AsyncFunction("stop") { (handle: GeofencingHandle) in
+        try handle.stop()
+      }
+
+      AsyncFunction("hasStarted") { (handle: GeofencingHandle) -> Bool in
         try handle.hasStarted()
       }
     }

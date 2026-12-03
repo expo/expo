@@ -1,16 +1,21 @@
 import {
+  GeofencingHandle,
   Location,
   LocationProfile,
   LocationProvider,
   LocationUpdatesHandle,
   PositionWatchHandle,
+  HeadingWatchHandle,
   type BackgroundTaskStatus,
+  type HeadingWatchStatus,
+  type GeofencingRegion,
   type Position,
   type PositionWatchStatus,
 } from 'expo-location/next';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import Button from '../../components/Button';
 import Colors from '../../constants/Colors';
@@ -19,6 +24,7 @@ import {
   getBackgroundFixesAsync,
   type BackgroundFixEntry,
 } from './backgroundLocationStore';
+import { setGeofencingTaskListener, type GeofencingTaskEntry } from './geofencingTask';
 import { setLocationTaskListener } from './locationTask';
 
 const PERMISSION_SHAPE = '{ status, granted, canAskAgain, scope, accuracy, expires }';
@@ -29,11 +35,29 @@ const POSITION_SHAPE =
   '  horizontalAccuracy, verticalAccuracy, speedAccuracy }\n' +
   'Every field except coordinates, timestamp and mocked may be null.';
 
+const ADDRESS_SHAPE =
+  '[{ coordinates: { latitude, longitude }, name, formattedAddress,\n' +
+  '   city, country, isoCountryCode }]\n' +
+  'Every field except coordinates may be null. Empty array when nothing matches.';
+
+const HEADING_SHAPE =
+  '{ trueHeading, magneticHeading, accuracy, timestamp }\n' +
+  'Headings in degrees clockwise from north, accuracy in degrees; trueHeading and accuracy may be null.';
+
 const NOTIFICATION_PERMISSION_SHAPE = '{ status, granted, canAskAgain, expires }';
 
 const SESSION_SHAPE = '{ state, stopOnTaskRemoved, unthrottled }';
 
 const TASK_STATUS_SHAPE = '{ isRegistered, isRunning, lastError, lastFixAt }';
+
+const GEOFENCING_EVENT_SHAPE = '{ identifier, state: "inside" | "outside", timestamp }';
+
+// Apple Park and the default simulator location, so "Apple" or "City Run" in the Simulator's
+// Features > Location menu flips the state of one of them.
+const GEOFENCE_REGIONS: GeofencingRegion[] = [
+  { identifier: 'apple-park', latitude: 37.3349, longitude: -122.009, radius: 200 },
+  { identifier: 'san-francisco', latitude: 37.785834, longitude: -122.406417, radius: 500 },
+];
 
 const BACKGROUND_PROFILES: { label: string; profile: LocationProfile }[] = [
   { label: 'default', profile: LocationProfile.DEFAULT },
@@ -50,6 +74,14 @@ type LoggedFix = {
   longitude: number;
   at: number;
   source: string;
+};
+
+type LoggedGeofencingFix = {
+  n: number;
+  identifier: string;
+  state: string;
+  timestamp: number;
+  at: number;
 };
 
 function formatClock(at: number) {
@@ -82,6 +114,21 @@ function FixHistory({ fixes }: { fixes: LoggedFix[] }) {
         </View>
       ))}
     </ScrollView>
+  );
+}
+
+function GeofencingFixHistory({ fixes }: { fixes: LoggedGeofencingFix[] }) {
+  if (fixes.length === 0) {
+    return <Text style={{ fontSize: 11, marginTop: 6 }}>No geofencing fixes recorded yet.</Text>;
+  }
+  return (
+    <View style={{ width: '100%', marginTop: 8, gap: 4 }}>
+      {fixes.map((fix) => (
+        <Text key={fix.n} style={{ fontSize: 11, fontVariant: ['tabular-nums'] }}>
+          {`#${fix.n} ${fix.identifier} ${fix.state}  event ${formatClock(fix.timestamp)}  arrived ${formatClock(fix.at)}`}
+        </Text>
+      ))}
+    </View>
   );
 }
 
@@ -213,7 +260,7 @@ function GridButton({ label, onPress }: { label: string; onPress: () => void }) 
 // flags say which one it is; grey means released, the one state you cannot come back from.
 // isSubscribed is checked first on purpose: it is the one flag we observe rather than derive,
 // so if the provider is feeding us the handle is alive no matter what the others claim.
-function describeWatch(status: PositionWatchStatus | null) {
+function describeWatch(status: PositionWatchStatus | HeadingWatchStatus | null) {
   if (!status) {
     return { color: '#bdbdbd', label: 'no watcher' };
   }
@@ -229,13 +276,13 @@ function describeWatch(status: PositionWatchStatus | null) {
   if (!status.isStarted) {
     return { color: '#ed6c02', label: 'no listener' };
   }
-  if (!status.isInForeground) {
+  if ('isInForeground' in status && !status.isInForeground) {
     return { color: '#ed6c02', label: 'backgrounded' };
   }
   return { color: '#ed6c02', label: 'not subscribed' };
 }
 
-function WatchIndicator({ status }: { status: PositionWatchStatus | null }) {
+function WatchIndicator({ status }: { status: PositionWatchStatus | HeadingWatchStatus | null }) {
   const { color, label } = describeWatch(status);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
@@ -255,16 +302,23 @@ function WatchIndicator({ status }: { status: PositionWatchStatus | null }) {
 }
 
 export default function LocationNextScreen() {
+  const insets = useSafeAreaInsets();
   const [output, setOutput] = useState({
     actual: 'No output yet',
     expected: '',
   });
   const [watchStatus, setWatchStatus] = useState<PositionWatchStatus | null>(null);
   const watcher = useRef<PositionWatchHandle | null>(null);
+  const [headingStatus, setHeadingStatus] = useState<HeadingWatchStatus | null>(null);
+  const headingWatcher = useRef<HeadingWatchHandle | null>(null);
   const updates = useRef<LocationUpdatesHandle | null>(null);
+  const geofencing = useRef<GeofencingHandle | null>(null);
   const fixCount = useRef(0);
   const [fixes, setFixes] = useState<LoggedFix[]>([]);
   const [showFixes, setShowFixes] = useState(false);
+  const geofencingFixCount = useRef(0);
+  const [geofencingFixes, setGeofencingFixes] = useState<LoggedGeofencingFix[]>([]);
+  const [showGeofencingFixes, setShowGeofencingFixes] = useState(true);
   const [backgroundProfile, setBackgroundProfile] = useState(LocationProfile.DEFAULT);
   const [backgroundStatus, setBackgroundStatus] = useState<BackgroundTaskStatus | null>(null);
   const [backgroundFixes, setBackgroundFixes] = useState<BackgroundFixEntry[]>([]);
@@ -302,20 +356,49 @@ export default function LocationNextScreen() {
     setLocationTaskListener((message) =>
       setOutput({ actual: `[task] ${message}`, expected: 'One call per delivered position.' })
     );
+    setGeofencingTaskListener((entry: GeofencingTaskEntry) => {
+      if ('error' in entry) {
+        setOutput({
+          actual: `[geofencing task] Error: ${entry.error}`,
+          expected: `${GEOFENCING_EVENT_SHAPE}\nOne call per region state change.`,
+        });
+        return;
+      }
+      setOutput({
+        actual: `[geofencing task] ${JSON.stringify(entry.event, null, 2)}`,
+        expected: `${GEOFENCING_EVENT_SHAPE}\nOne call per region state change.`,
+      });
+      geofencingFixCount.current += 1;
+      setGeofencingFixes((previous) =>
+        [
+          {
+            n: geofencingFixCount.current,
+            identifier: entry.event.identifier,
+            state: entry.event.state,
+            timestamp: entry.event.timestamp,
+            at: Date.now(),
+          },
+          ...previous,
+        ].slice(0, 200)
+      );
+    });
     return () => {
       setLocationTaskListener(null);
+      setGeofencingTaskListener(null);
       watcher.current?.dispose();
       watcher.current = null;
+      headingWatcher.current?.dispose();
+      headingWatcher.current = null;
     };
   }, []);
 
   // Polled rather than tracked locally, so the dot also catches changes the native side makes
   // on its own — it drops the subscription when the activity goes to the background.
   useEffect(() => {
-    const id = setInterval(
-      () => setWatchStatus(watcher.current ? watcher.current.status() : null),
-      1000
-    );
+    const id = setInterval(() => {
+      setWatchStatus(watcher.current ? watcher.current.status() : null);
+      setHeadingStatus(headingWatcher.current ? headingWatcher.current.status() : null);
+    }, 1000);
     return () => clearInterval(id);
   }, []);
 
@@ -328,6 +411,15 @@ export default function LocationNextScreen() {
         return 'no watcher yet — press start first';
       }
       return action(watcher.current);
+    };
+
+  const withHeadingWatcher =
+    <T,>(action: (handle: HeadingWatchHandle) => T) =>
+    async () => {
+      if (!headingWatcher.current) {
+        return 'no heading watcher yet — press start first';
+      }
+      return action(headingWatcher.current);
     };
 
   const run = (label: string, expected: string, action: () => Promise<unknown>) => async () => {
@@ -541,6 +633,78 @@ export default function LocationNextScreen() {
         </Section>
 
         <Section
+          title="Heading"
+          note="iOS only. The simulator has no magnetometer, so start throws there; use a device. trueHeading stays null until CoreLocation has a location fix, which needs foreground access."
+          right={<WatchIndicator status={headingStatus} />}>
+          <GridButton
+            label="start"
+            onPress={run(
+              'heading',
+              `done right away, then a Heading whenever it changes by 1° or more.\n${HEADING_SHAPE}`,
+              async () => {
+                headingWatcher.current?.dispose();
+                headingWatcher.current = null;
+                headingWatcher.current = Location.watchHeading({
+                  onHeading: (heading) =>
+                    setOutput({
+                      actual: `[heading] ${JSON.stringify(heading, null, 2)}`,
+                      expected: HEADING_SHAPE,
+                    }),
+                  onError: (error) =>
+                    setOutput({
+                      actual: `[heading] ${error.code}: ${error.message}`,
+                      expected: 'An error code and message from CoreLocation.',
+                    }),
+                });
+              }
+            )}
+          />
+          <GridButton
+            label="pause"
+            onPress={run(
+              'heading',
+              'done. Updates stop, the dot goes amber.\nisSubscribed false, isPaused true, isHandleAlive still true.',
+              withHeadingWatcher((handle) => handle.pause())
+            )}
+          />
+          <GridButton
+            label="resume"
+            onPress={run(
+              'heading',
+              'Immediate. true if it re-subscribed, false if it could not.',
+              withHeadingWatcher((handle) => handle.resume())
+            )}
+          />
+          <GridButton
+            label="filter 10°"
+            onPress={run(
+              'heading',
+              'Immediate. true once re-subscribed with a 10° filter:\nupdates now arrive only after the heading moves by 10° or more.',
+              withHeadingWatcher((handle) => handle.withFilter(10).restart())
+            )}
+          />
+          <GridButton
+            label="status"
+            onPress={run(
+              'heading',
+              'Immediate. { isSubscribed, isHandleAlive, isStarted, isPaused }.',
+              withHeadingWatcher((handle) => handle.status())
+            )}
+          />
+          <GridButton
+            label="dispose"
+            onPress={run(
+              'heading',
+              'done. isHandleAlive goes false — the one state the handle cannot come back from.',
+              async () => {
+                headingWatcher.current?.dispose();
+                headingWatcher.current = null;
+              }
+            )}
+          />
+        </Section>
+
+        <Section
           title="Location services"
           note="The system location toggle, not a permission. The prompt differs per provider, so pick one above first.">
           <GridButton
@@ -560,6 +724,47 @@ export default function LocationNextScreen() {
                 'Android provider: leaves the app for the system Settings screen; the result arrives when you navigate back.\n' +
                 'Throws if a prompt is already pending.',
               async () => Location.enableLocationServices()
+            )}
+          />
+        </Section>
+
+        <Section
+          title="Geocoding"
+          note="No permission needed, but the device must be online. Android also needs a geocoding backend (Google Play Services).">
+          <GridButton
+            label="geocode"
+            onPress={run(
+              'geocode',
+              `${ADDRESS_SHAPE}\nOne entry near 50.0617, 19.9373 with city "Kraków", isoCountryCode "PL".`,
+              () => Location.geocode('Rynek Główny 1, Kraków')
+            )}
+          />
+          <GridButton
+            label="geocode de-DE"
+            onPress={run(
+              'geocode',
+              `${ADDRESS_SHAPE}\nSame place, text fields in German: city "Krakau", country "Polen".`,
+              () => Location.geocode('Rynek Główny 1, Kraków', { locale: 'de-DE' })
+            )}
+          />
+          <GridButton
+            label="reverse"
+            onPress={run(
+              'reverseGeocode',
+              `${ADDRESS_SHAPE}\nStreet-level address on Rynek Główny, city "Kraków", country "Poland".`,
+              () => Location.reverseGeocode({ latitude: 50.0617, longitude: 19.9373 })
+            )}
+          />
+          <GridButton
+            label="reverse de-DE"
+            onPress={run(
+              'reverseGeocode',
+              `${ADDRESS_SHAPE}\nSame place, text fields in German: country "Polen".\nAndroid: only if the geocoder backend has German data.`,
+              () =>
+                Location.reverseGeocode(
+                  { latitude: 50.0617, longitude: 19.9373 },
+                  { locale: 'de-DE' }
+                )
             )}
           />
         </Section>
@@ -614,6 +819,74 @@ export default function LocationNextScreen() {
                 return status;
               }
             )}
+          />
+        </Section>
+
+        <Section
+          title="Geofencing"
+          note="Durable region monitoring; events arrive through the geofencing task. Needs the background permission, and precise location on Android. iOS Simulator: Features > Location > Apple or City Run flips the state of one of the two regions.">
+          <GridButton
+            label="geofence start"
+            onPress={run(
+              'geofencing',
+              'Registers the monitoring; resolves with nothing.\n' +
+                'Then an event per region as the system determines its state.\n' +
+                'Throws without the background permission or with location services off.',
+              () => {
+                geofencing.current ??= new GeofencingHandle();
+                return geofencing.current.start(GEOFENCE_REGIONS);
+              }
+            )}
+          />
+          <GridButton
+            label="geofence one"
+            onPress={run(
+              'geofencing',
+              'done. Replaces the monitored set with apple-park only;\nsan-francisco stops delivering events.',
+              () => {
+                geofencing.current ??= new GeofencingHandle();
+                return geofencing.current.start(GEOFENCE_REGIONS.slice(0, 1));
+              }
+            )}
+          />
+          <GridButton
+            label="geofence stop"
+            onPress={run(
+              'geofencing',
+              'Unregisters the monitoring; resolves with nothing.\nDoes nothing when not started.',
+              () => {
+                geofencing.current ??= new GeofencingHandle();
+                return geofencing.current.stop();
+              }
+            )}
+          />
+          <GridButton
+            label="has started?"
+            onPress={run(
+              'geofencing',
+              'true after start, false after stop.\nSurvives an app restart, so true again on relaunch until stop is called.',
+              () => {
+                geofencing.current ??= new GeofencingHandle();
+                return geofencing.current.hasStarted();
+              }
+            )}
+          />
+        </Section>
+
+        <Section
+          title="Geofencing fixes"
+          note="Every event the geofencing task received, newest first. 'event' is the event's own timestamp, 'arrived' is when the task ran; the same event timestamp twice means CoreLocation re-sent it."
+          footer={showGeofencingFixes ? <GeofencingFixHistory fixes={geofencingFixes} /> : null}>
+          <GridButton
+            label={showGeofencingFixes ? 'hide list' : `show list (${geofencingFixes.length})`}
+            onPress={() => setShowGeofencingFixes((previous) => !previous)}
+          />
+          <GridButton
+            label="clear list"
+            onPress={() => {
+              geofencingFixCount.current = 0;
+              setGeofencingFixes([]);
+            }}
           />
         </Section>
 
@@ -697,7 +970,7 @@ export default function LocationNextScreen() {
           gap: 12,
           paddingHorizontal: 16,
           paddingTop: 10,
-          paddingBottom: 16,
+          paddingBottom: 16 + insets.bottom,
           borderTopWidth: 4,
           borderTopColor: Colors.border,
         }}>

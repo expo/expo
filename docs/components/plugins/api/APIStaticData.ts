@@ -462,6 +462,8 @@ export const hardcodedTypeLinks: Record<string, string> = {
   SQLiteProviderProps: '/versions/latest/sdk/sqlite/#sqlitesqliteprovider',
   SQLiteStorageSetItemUpdateFunction:
     '/versions/latest/sdk/sqlite/#sqlitestoragesetitemupdatefunctionprevvalue',
+  StackHeaderConfigProps:
+    'https://github.com/software-mansion/react-native-screens/blob/5.0.0-beta.2/src/components/stack/header/StackHeaderConfig.types.ts',
   StackNavigationState: '/versions/latest/sdk/router/#stacknavigationstate',
   StackScreenBackButtonProps: '/versions/latest/sdk/router/stack/#stackscreenbackbuttonprops',
   StackScreenProps: '/versions/latest/sdk/router/stack/#stackscreenprops',

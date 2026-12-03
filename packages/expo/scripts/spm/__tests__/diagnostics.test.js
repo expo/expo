@@ -316,6 +316,27 @@ describe('a pod buildFromSource names that cannot be built from source', () => {
         ].join('\n')
       );
     });
+
+    it('names EXPO_USE_PRECOMPILED_MODULES, not a buildFromSource entry, when that Podfile property matched it', () => {
+      const [refusal] = classify(incomplete);
+      expect(
+        renderUnsupportedReport([
+          {
+            ...refusal,
+            buildFromSourceEntry: undefined,
+            buildFromSourceSetting: 'podfile-property',
+          },
+        ])
+      ).toBe(
+        [
+          'error: Because EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json, Expo module "expo-bad" (pod ExpoBad) is to be built from source, which Swift Package Manager cannot do, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.',
+          '  It mixes Swift and Objective-C/C++ sources and ships no Package.swift, and Swift Package Manager can build such a module only from a manifest that splits the two languages into separate targets.',
+          '  While EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json, the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+          `  Reinstall expo-bad so it ships both flavors, or, in the Expo repository, from its root, build both with \`node tools/bin/expotools.js prebuild expo-bad\`. Then run \`${spmUpdateCommand()}\` from your app directory again.`,
+          '  Module path: /m/expo-bad',
+        ].join('\n')
+      );
+    });
   });
 
   it('counts the pod once', () => {
@@ -355,6 +376,46 @@ describe('modules a buildFromSource pattern matches that are linked precompiled 
     expect(text).toContain(
       'To keep them precompiled without this warning, narrow ".*", "expo-.*" so that no entry matches these modules.'
     );
+  });
+
+  const fromProperty = (podName, packageName) => ({
+    podName,
+    packageName,
+    exact: false,
+    fromSetting: 'podfile-property',
+  });
+
+  it('names EXPO_USE_PRECOMPILED_MODULES, not a buildFromSource entry, when the Podfile property matched', () => {
+    expect(renderBuildFromSourceFallbackWarning([fromProperty('ExpoMixed', 'expo-mixed')])).toBe(
+      'warning: Swift Package Manager cannot build 1 Expo module from source, so it is linked precompiled though EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json: ExpoMixed (expo-mixed). ' +
+        `To see what blocks a module's source build, list it by its exact pod or npm package name in ${option}: the sync then fails and names the cause.`
+    );
+  });
+
+  it('names the EXPO_USE_PRECOMPILED_MODULES environment variable when it matched', () => {
+    const text = renderBuildFromSourceFallbackWarning([
+      { podName: 'ExpoMixed', packageName: 'expo-mixed', exact: false, fromSetting: 'environment' },
+    ]);
+    expect(text).toContain(
+      'so it is linked precompiled though the EXPO_USE_PRECOMPILED_MODULES environment variable is not "1": ExpoMixed (expo-mixed).'
+    );
+    expect(text).not.toContain('Podfile.properties.json');
+  });
+
+  it('keeps the buildFromSource warning for the modules a buildFromSource entry matched', () => {
+    const text = renderBuildFromSourceFallbackWarning([
+      { podName: 'ExpoOther', packageName: 'expo-other', entry: 'expo-.*' },
+      fromProperty('ExpoMixed', 'expo-mixed'),
+      fromProperty('ExpoThird', 'expo-third'),
+    ]);
+    expect(text).toContain(
+      'buildFromSource matches 1 Expo module that Swift Package Manager cannot build from source, so it is linked precompiled instead: ExpoOther (expo-other, matched by "expo-.*").'
+    );
+    expect(text).toContain(
+      'Swift Package Manager cannot build 2 Expo modules from source, so they are linked precompiled though EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json: ExpoMixed (expo-mixed), ExpoThird (expo-third).'
+    );
+    expect(text).toContain('narrow "expo-.*" so that');
+    expect(text).not.toContain('"undefined"');
   });
 });
 

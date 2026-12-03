@@ -8,11 +8,18 @@ struct JavaScriptValuesBufferTests {
 
   @Test
   func `allocate with values populates count and subscript`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: 1, "two", true)
+    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: 1, "two", true)
     #expect(buffer.count == 3)
     #expect(try buffer[0].asInt() == 1)
     #expect(try buffer[1].asString() == "two")
     #expect(try buffer[2].asBool() == true)
+  }
+
+  @Test
+  func `allocate with values throws for an unsafe integer`() {
+    #expect(throws: UnsafeIntegerException.self) {
+      _ = try JavaScriptValuesBuffer.allocate(in: runtime, with: "first", Int.max)
+    }
   }
 
   @Test
@@ -41,7 +48,7 @@ struct JavaScriptValuesBufferTests {
 
   @Test
   func `copy produces an independent buffer with the same values`() throws {
-    let original = JavaScriptValuesBuffer.allocate(in: runtime, with: 42, "hello")
+    let original = try JavaScriptValuesBuffer.allocate(in: runtime, with: 42, "hello")
     let duplicate = original.copy()
 
     #expect(duplicate.count == original.count)
@@ -50,8 +57,19 @@ struct JavaScriptValuesBufferTests {
   }
 
   @Test
-  func `map enumerates values in order`() {
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: 1, 2, 3)
+  func `slice passes the values of a range without taking them`() throws {
+    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: "first", 2, 3, "last")
+    let sum = try runtime.eval("(function (a, b) { return a + b; })").getFunction()
+
+    #expect(try sum.call(arguments: buffer.slice(1..<3)).asInt() == 5)
+    #expect(buffer.slice(1...).count == 3)
+    #expect(buffer.slice(4...).count == 0)
+    #expect(try buffer[1].asInt() == 2)
+  }
+
+  @Test
+  func `map enumerates values in order`() throws {
+    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: 1, 2, 3)
     let values = buffer.map { value, _ in (try? value.asInt()) ?? 0 }
     #expect(values == [1, 2, 3])
   }
@@ -69,7 +87,7 @@ struct JavaScriptValuesBufferTests {
     // discarded and `deinit` runs at the end of this statement. If `deinit` skipped
     // `deinitialize`, the contained `jsi::Value` would still hold a strong ref and
     // the weak handle would survive the collection below.
-    _ = JavaScriptValuesBuffer.allocate(in: runtime, with: object.asValue().ref())
+    JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1).emplace(object.asValue(), at: 0)
     _ = consume object
 
     runtime.collectGarbage { weak.lock() == nil }

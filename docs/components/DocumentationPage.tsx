@@ -4,6 +4,7 @@ import { useRouter } from 'next/compat/router';
 import dynamic from 'next/dynamic';
 import { useEffect, useState, type PropsWithChildren, useRef, useCallback, useMemo } from 'react';
 
+import { trackServicesPageClick } from '~/common/click-tracking';
 import { getLocaleFromPath } from '~/common/i18n';
 import * as RoutesUtils from '~/common/routes';
 import {
@@ -23,6 +24,7 @@ import { usePageApiVersion } from '~/providers/page-api-version';
 import versions from '~/public/static/constants/versions.json';
 import { PageMetadata } from '~/types/common';
 import { AskPageAILoading } from '~/ui/components/AskPageAI/AskPageAILoading';
+import { Breadcrumbs } from '~/ui/components/Breadcrumbs';
 import { Footer } from '~/ui/components/Footer';
 import { Header } from '~/ui/components/Header';
 import { InlineHelp } from '~/ui/components/InlineHelp';
@@ -212,6 +214,14 @@ export default function DocumentationPage({
   }, [isAskAIVisible]);
 
   useEffect(() => {
+    const appRoot = document.getElementById('__next');
+    appRoot?.addEventListener('click', trackServicesPageClick);
+    return () => {
+      appRoot?.removeEventListener('click', trackServicesPageClick);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!layoutRef.current) {
       return;
     }
@@ -399,6 +409,9 @@ export default function DocumentationPage({
                 </>
               )}
             </InlineHelp>
+          )}
+          {title && (
+            <Breadcrumbs trail={breadcrumbTrail} pathname={pathname} section={sidebarActiveGroup} />
           )}
           {title && (
             <PageHeader

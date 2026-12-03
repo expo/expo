@@ -465,15 +465,10 @@ internal struct StrokeBorderModifier: ViewModifier, Record {
   }
 }
 
-internal struct OnTapGestureModifier: ViewModifier, Record {
+internal struct OnTapGestureModifier: EventDispatchingViewModifier, Record {
   var eventDispatcher: EventDispatcher?
 
   init() {}
-
-  init(from params: Dict, appContext: AppContext, eventDispatcher: EventDispatcher) throws {
-    try self = .init(from: params, appContext: appContext)
-    self.eventDispatcher = eventDispatcher
-  }
 
   func body(content: Content) -> some View {
     if #available(iOS 15.0, tvOS 16.0, *) {
@@ -484,16 +479,11 @@ internal struct OnTapGestureModifier: ViewModifier, Record {
   }
 }
 
-internal struct OnLongPressGestureModifier: ViewModifier, Record {
+internal struct OnLongPressGestureModifier: EventDispatchingViewModifier, Record {
   @Field var minimumDuration: Double = 0.5
   var eventDispatcher: EventDispatcher?
 
   init() {}
-
-  init(from params: Dict, appContext: AppContext, eventDispatcher: EventDispatcher) throws {
-    try self = .init(from: params, appContext: appContext)
-    self.eventDispatcher = eventDispatcher
-  }
 
   func body(content: Content) -> some View {
     content.onLongPressGesture(minimumDuration: minimumDuration) {
@@ -502,15 +492,10 @@ internal struct OnLongPressGestureModifier: ViewModifier, Record {
   }
 }
 
-internal struct OnAppearModifier: ViewModifier, Record {
+internal struct OnAppearModifier: EventDispatchingViewModifier, Record {
   var eventDispatcher: EventDispatcher?
 
   init() {}
-
-  init(from params: Dict, appContext: AppContext, eventDispatcher: EventDispatcher) throws {
-    try self = .init(from: params, appContext: appContext)
-    self.eventDispatcher = eventDispatcher
-  }
 
   func body(content: Content) -> some View {
     content.onAppear {
@@ -519,15 +504,10 @@ internal struct OnAppearModifier: ViewModifier, Record {
   }
 }
 
-internal struct OnDisappearModifier: ViewModifier, Record {
+internal struct OnDisappearModifier: EventDispatchingViewModifier, Record {
   var eventDispatcher: EventDispatcher?
 
   init() {}
-
-  init(from params: Dict, appContext: AppContext, eventDispatcher: EventDispatcher) throws {
-    try self = .init(from: params, appContext: appContext)
-    self.eventDispatcher = eventDispatcher
-  }
 
   func body(content: Content) -> some View {
     content.onDisappear {
@@ -931,8 +911,7 @@ internal struct StableViewModifier: ViewModifier {
   func body(content: Content) -> some View {
     if let type = params["$type"] as? String,
       let appContext,
-      let factory = ViewModifierRegistry.shared.modifierFactories[type],
-      let modifier = try? factory(params, appContext, dispatcher) {
+      let modifier = try? ViewModifierRegistry.shared.createModifier(type, params: params, appContext: appContext, eventDispatcher: dispatcher) {
       content.modifier(AnyViewModifier(modifier))
     } else {
       content
@@ -1536,6 +1515,14 @@ internal struct GridCellAnchor: ViewModifier, Record {
 // MARK: - Registry
 
 /**
+ * A modifier that sends events to JavaScript, for example `onTapGesture`.
+ * The registry sets `eventDispatcher` to the dispatcher of the view when it creates the modifier.
+ */
+public protocol EventDispatchingViewModifier: ViewModifier {
+  var eventDispatcher: EventDispatcher? { get set }
+}
+
+/**
  * Registry for SwiftUI view modifiers that can be applied from React Native.
  * This system uses ViewModifier structs for better performance than AnyView wrapping.
  */
@@ -1543,25 +1530,59 @@ public class ViewModifierRegistry {
   static let shared = ViewModifierRegistry()
 
   public typealias ModifierFactory = ([String: Any], AppContext, EventDispatcher) throws -> any ViewModifier
-  private(set) internal var modifierFactories: [String: ModifierFactory] = [:]
+
+  internal enum Registration {
+    case type(() -> any (ViewModifier & Record).Type)
+    case eventDispatchingType(() -> any (EventDispatchingViewModifier & Record).Type)
+    case factory(ModifierFactory)
+  }
+  // Modules register and unregister modifiers on any thread. Views of Expo Modules v2 read the registrations on
+  // the JavaScript thread, and v1 views read them on the main thread.
+  private let registrations: ExpoModulesCore.Mutex<[String: Registration]>
 
   public static var widgetKit: WidgetKitModifiers?
 
   private init() {
-    registerBuiltInModifiers()
+    registrations = ExpoModulesCore.Mutex(Dictionary(uniqueKeysWithValues: Self.builtInModifiers()))
   }
 
   /**
    * Public API to register a custom modifier with the given type name.
+   * The registry creates the modifier from the params of `createModifier` in JavaScript, which set its `@Field` properties.
    *
    * - Important: Call this in `OnCreate` of your module definition to ensure modifiers
    *   are registered before any views are rendered.
    */
+  public static func register<Modifier: ViewModifier & Record>(_ type: String, _ modifierType: Modifier.Type) {
+    shared.register(type, modifierType)
+  }
+
+  /**
+   * Public API to register a custom modifier that sends events, with the given type name.
+   * The modifier also gets the event dispatcher of the view.
+   *
+   * - Important: Call this in `OnCreate` of your module definition to ensure modifiers
+   *   are registered before any views are rendered.
+   * - Note: Swift selects this overload only when the static type of the modifier conforms to
+   *   `EventDispatchingViewModifier`. A call from generic code that requires only `ViewModifier & Record`
+   *   registers a modifier that gets no event dispatcher.
+   */
+  public static func register<Modifier: EventDispatchingViewModifier & Record>(_ type: String, _ modifierType: Modifier.Type) {
+    shared.register(type, modifierType)
+  }
+
+  /**
+   * Public API to register a custom modifier with the given type name and a factory that creates it.
+   *
+   * - Important: Call this in `OnCreate` of your module definition to ensure modifiers
+   *   are registered before any views are rendered.
+   */
+  @available(*, deprecated, message: "Use register(_:_:) with the type of the modifier instead.")
   public static func register(
     _ type: String,
     factory: @escaping ModifierFactory
   ) {
-    shared.register(type, factory: factory)
+    shared.register(type, .factory(factory))
   }
 
   /**
@@ -1574,24 +1595,61 @@ public class ViewModifierRegistry {
   }
 
   /**
-   * Registers a new modifier with the given type name.
-   * The modifier factory creates a ViewModifier from parameters.
+   * Registers a new modifier type with the given type name.
    */
-  internal func register(
-    _ type: String,
-    factory: @escaping ModifierFactory
-  ) {
-    if modifierFactories[type] != nil {
+  internal func register(_ type: String, _ modifierType: @autoclosure @escaping () -> any (ViewModifier & Record).Type) {
+    register(type, .type(modifierType))
+  }
+
+  /**
+   * Registers a new modifier type that sends events with the given type name.
+   */
+  internal func register(_ type: String, _ modifierType: @autoclosure @escaping () -> any (EventDispatchingViewModifier & Record).Type) {
+    register(type, .eventDispatchingType(modifierType))
+  }
+
+  private func register(_ type: String, _ registration: Registration) {
+    if registrations.withLock({ $0.updateValue(registration, forKey: type) }) != nil {
       log.warn("ViewModifierRegistry: Overwriting existing modifier '\(type)'. This may cause unexpected behavior.")
     }
-    modifierFactories[type] = factory
   }
 
   /**
    * Unregisters a modifier by type name.
    */
   internal func unregister(_ type: String) {
-    modifierFactories.removeValue(forKey: type)
+    registrations.withLock { _ = $0.removeValue(forKey: type) }
+  }
+
+  /**
+   * Returns the registration of the modifier with the given type name.
+   */
+  internal func registration(for type: String) -> Registration? {
+    return registrations.withLock { $0[type] }
+  }
+
+  /**
+   * Creates the modifier registered with the given type name from its params.
+   * Returns nil if the modifier type is not registered.
+   */
+  internal func createModifier(
+    _ type: String,
+    params: [String: Any],
+    appContext: AppContext,
+    eventDispatcher: EventDispatcher
+  ) throws -> (any ViewModifier)? {
+    switch registration(for: type) {
+    case .type(let modifierType):
+      return try modifierType().from(dictionary: params, appContext: appContext)
+    case .eventDispatchingType(let modifierType):
+      var modifier = try modifierType().from(dictionary: params, appContext: appContext)
+      modifier.eventDispatcher = eventDispatcher
+      return modifier
+    case .factory(let factory):
+      return try factory(params, appContext, eventDispatcher)
+    case nil:
+      return nil
+    }
   }
 
   /**
@@ -1606,7 +1664,7 @@ public class ViewModifierRegistry {
     globalEventDispatcher: EventDispatcher,
     params: [String: Any]
   ) -> AnyView {
-    guard modifierFactories[type] != nil else {
+    guard registration(for: type) != nil else {
       return view
     }
     return AnyView(view.modifier(StableViewModifier(
@@ -1676,6 +1734,9 @@ public class ViewModifierRegistry {
       guard let modifier = try? ResizableModifier(from: params, appContext: appContext)
       else { return image.resizable() }
       return image.resizable(capInsets: EdgeInsets(top: modifier.top, leading: modifier.leading, bottom: modifier.bottom, trailing: modifier.trailing), resizingMode: modifier.resizingMode.toResizingMode)
+    case "renderingMode":
+      let modifier = try? RenderingModeModifier(from: params, appContext: appContext)
+      return image.renderingMode(modifier?.mode?.toTemplateRenderingMode)
     default:
       #if DEBUG
       return image
@@ -1689,14 +1750,14 @@ public class ViewModifierRegistry {
    * Checks if a modifier type is registered.
    */
   func hasModifier(_ type: String) -> Bool {
-    return modifierFactories[type] != nil
+    return registration(for: type) != nil
   }
 
   /**
    * Returns all registered modifier types.
    */
   func registeredTypes() -> [String] {
-    return Array(modifierFactories.keys)
+    return registrations.withLock { Array($0.keys) }
   }
 }
 
@@ -1918,664 +1979,352 @@ internal struct ToolbarTitleDisplayModeModifier: ViewModifier, Record {
 
 // swiftlint:disable:next no_grouping_extension
 extension ViewModifierRegistry {
-  private func registerBuiltInModifiers() {
-    register("listSectionSpacing") { params, appContext, _ in
-      return try ListSectionSpacingModifier(from: params, appContext: appContext)
-    }
-
-    register("background") { params, appContext, _ in
-      return try BackgroundModifier(from: params, appContext: appContext)
-    }
-
-    register("cornerRadius") { params, appContext, _ in
-      return try CornerRadiusModifier(from: params, appContext: appContext)
-    }
-
-    register("shadow") { params, appContext, _ in
-      return try ShadowModifier(from: params, appContext: appContext)
-    }
-
-    register("frame") { params, appContext, _ in
-      return try FrameModifier(from: params, appContext: appContext)
-    }
-
-    register("universalLayout") { params, appContext, _ in
-      return try UniversalLayoutModifier(from: params, appContext: appContext)
-    }
-
-    register("padding") { params, appContext, _ in
-      return try PaddingModifier(from: params, appContext: appContext)
-    }
-
-    register("opacity") { params, appContext, _ in
-      return try OpacityModifier(from: params, appContext: appContext)
-    }
-
-    register("scaleEffect") { params, appContext, _ in
-      return try ScaleEffectModifier(from: params, appContext: appContext)
-    }
-
-    register("rotationEffect") { params, appContext, _ in
-      return try RotationEffectModifier(from: params, appContext: appContext)
-    }
-
-    register("rotation3DEffect") { params, appContext, _ in
-      return try Rotation3DEffectModifier(from: params, appContext: appContext)
-    }
-
-    register("offset") { params, appContext, _ in
-      return try OffsetModifier(from: params, appContext: appContext)
-    }
-
-    register("foregroundColor") { params, appContext, _ in
-      return try ForegroundColorModifier(from: params, appContext: appContext)
-    }
-
-    register("foregroundStyle") { params, appContext, _ in
-      return try ForegroundStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("luminanceToAlpha") { params, appContext, _ in
-      return try LuminanceToAlphaModifier(from: params, appContext: appContext)
-    }
-
-    register("bold") { params, appContext, _ in
-      return try BoldModifier(from: params, appContext: appContext)
-    }
-
-    register("italic") { params, appContext, _ in
-      return try ItalicModifier(from: params, appContext: appContext)
-    }
-
-    register("monospacedDigit") { params, appContext, _ in
-      return try MonospacedDigitModifier(from: params, appContext: appContext)
-    }
-
-    register("tint") { params, appContext, _ in
-      return try TintModifier(from: params, appContext: appContext)
-    }
-
-    register("selectedSegmentTintColor") { params, appContext, _ in
-      return try SelectedSegmentTintColorModifier(from: params, appContext: appContext)
-    }
-
-    register("hidden") { params, appContext, _ in
-      return try HiddenModifier(from: params, appContext: appContext)
-    }
-
-    register("labelsHidden") { params, appContext, _ in
-      return try LabelsHiddenModifier(from: params, appContext: appContext)
-    }
-
-    register("disabled") { params, appContext, _ in
-      return try DisabledModifier(from: params, appContext: appContext)
-    }
-
-    register("redacted") { params, appContext, _ in
-      return try RedactedModifier(from: params, appContext: appContext)
-    }
-
-    register("unredacted") { params, appContext, _ in
-      return try UnredactedModifier(from: params, appContext: appContext)
-    }
-
-    register("privacySensitive") { params, appContext, _ in
-      return try PrivacySensitiveModifier(from: params, appContext: appContext)
-    }
+  private static func builtInModifiers() -> [(String, Registration)] {
+    return [
+      entry("listSectionSpacing", ListSectionSpacingModifier.self),
 
-    register("invalidatableContent") { params, appContext, _ in
-      return try InvalidatableContentModifier(from: params, appContext: appContext)
-    }
+      entry("background", BackgroundModifier.self),
 
-    register("zIndex") { params, appContext, _ in
-      return try ZIndexModifier(from: params, appContext: appContext)
-    }
+      entry("cornerRadius", CornerRadiusModifier.self),
 
-    register("blur") { params, appContext, _ in
-      return try BlurModifier(from: params, appContext: appContext)
-    }
+      entry("shadow", ShadowModifier.self),
 
-    register("brightness") { params, appContext, _ in
-      return try BrightnessModifier(from: params, appContext: appContext)
-    }
+      entry("frame", FrameModifier.self),
 
-    register("contrast") { params, appContext, _ in
-      return try ContrastModifier(from: params, appContext: appContext)
-    }
+      entry("universalLayout", UniversalLayoutModifier.self),
 
-    register("saturation") { params, appContext, _ in
-      return try SaturationModifier(from: params, appContext: appContext)
-    }
+      entry("padding", PaddingModifier.self),
 
-    register("colorInvert") { params, appContext, _ in
-      return try ColorInvertModifier(from: params, appContext: appContext)
-    }
+      entry("opacity", OpacityModifier.self),
 
-    register("grayscale") { params, appContext, _ in
-      return try GrayscaleModifier(from: params, appContext: appContext)
-    }
+      entry("scaleEffect", ScaleEffectModifier.self),
 
-    register("border") { params, appContext, _ in
-      return try BorderModifier(from: params, appContext: appContext)
-    }
-    register("strokeBorder") { params, appContext, _ in
-      return try StrokeBorderModifier(from: params, appContext: appContext)
-    }
-
-    register("clipShape") { params, appContext, _ in
-      return try ClipShapeModifier(from: params, appContext: appContext)
-    }
-
-    register("onTapGesture") { params, appContext, eventDispatcher in
-      return try OnTapGestureModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("onLongPressGesture") { params, appContext, eventDispatcher in
-      return try OnLongPressGestureModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("onAppear") { params, appContext, eventDispatcher in
-      return try OnAppearModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("onDisappear") { params, appContext, eventDispatcher in
-      return try OnDisappearModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("onGeometryChange") { params, appContext, eventDispatcher in
-      return try OnGeometryChangeModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("refreshable") { params, appContext, eventDispatcher in
-      return try RefreshableModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("hueRotation") { params, appContext, _ in
-      return try HueRotationModifier(from: params, appContext: appContext)
-    }
-
-    register("navigationTitle") { params, appContext, _ in
-      return try NavigationTitleModifier(from: params, appContext: appContext)
-    }
-
-    register("navigationBarTitleDisplayMode") { params, appContext, _ in
-      return try NavigationBarTitleDisplayModeModifier(from: params, appContext: appContext)
-    }
-
-    register("toolbarTitleDisplayMode") { params, appContext, _ in
-      return try ToolbarTitleDisplayModeModifier(from: params, appContext: appContext)
-    }
-
-    register("navigationSplitViewStyle") { params, appContext, _ in
-      return try NavigationSplitViewStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("navigationSplitViewColumnWidth") { params, appContext, _ in
-      return try NavigationSplitViewColumnWidthModifier(from: params, appContext: appContext)
-    }
-
-    register("arrangementViewStyle") { params, appContext, _ in
-      return try ArrangementViewStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("splitArrangementLayoutRatio") { params, appContext, _ in
-      return try SplitArrangementLayoutRatioModifier(from: params, appContext: appContext)
-    }
-
-    register("splitArrangementLayoutSize") { params, appContext, _ in
-      return try SplitArrangementLayoutSizeModifier(from: params, appContext: appContext)
-    }
-
-    register("splitArrangementFixedLayoutSize") { params, appContext, _ in
-      return try SplitArrangementFixedLayoutSizeModifier(from: params, appContext: appContext)
-    }
-
-    register("overlayArrangementEdge") { params, appContext, _ in
-      return try OverlayArrangementEdgeModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityLabel") { params, appContext, _ in
-      return try AccessibilityLabelModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityHint") { params, appContext, _ in
-      return try AccessibilityHintModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityValue") { params, appContext, _ in
-      return try AccessibilityValueModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityInputLabels") { params, appContext, _ in
-      return try AccessibilityInputLabelsModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityIdentifier") { params, appContext, _ in
-      return try AccessibilityIdentifierModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityHidden") { params, appContext, _ in
-      return try AccessibilityHiddenModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityElement") { params, appContext, _ in
-      return try AccessibilityElementModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityAddTraits") { params, appContext, _ in
-      return try AccessibilityAddTraitsModifier(from: params, appContext: appContext)
-    }
-
-    register("accessibilityRemoveTraits") { params, appContext, _ in
-      return try AccessibilityRemoveTraitsModifier(from: params, appContext: appContext)
-    }
-
-    register("layoutPriority") { params, appContext, _ in
-      return try LayoutPriorityModifier(from: params, appContext: appContext)
-    }
-
-    register("aspectRatio") { params, appContext, _ in
-      return try AspectRatioModifier(from: params, appContext: appContext)
-    }
-
-    register("clipped") { params, appContext, _ in
-      return try ClippedModifier(from: params, appContext: appContext)
-    }
-
-    register("mask") { params, appContext, _ in
-      return try MaskModifier(from: params, appContext: appContext)
-    }
-
-    register("overlay") { params, appContext, _ in
-      return try OverlayModifier(from: params, appContext: appContext)
-    }
-
-    register("backgroundOverlay") { params, appContext, _ in
-      return try BackgroundOverlayModifier(from: params, appContext: appContext)
-    }
-
-    register("glassEffect") { params, appContext, _ in
-      return try GlassEffectModifier(from: params, appContext: appContext)
-    }
-
-    register("animation") { params, appContext, _ in
-      return try AnimationModifier.init(from: params, appContext: appContext)
-    }
-
-    register("glassEffectId") { params, appContext, _ in
-      return try GlassEffectIdModifier.init(from: params, appContext: appContext)
-    }
-
-    register("matchedGeometryEffect") { params, appContext, _ in
-      return try MatchedGeometryEffectModifier.init(from: params, appContext: appContext)
-    }
-
-    register("geometryGroup") { params, appContext, _ in
-      return try GeometryGroupModifier(from: params, appContext: appContext)
-    }
-
-    register("fixedSize") { params, appContext, _ in
-      return try FixedSizeModifier(from: params, appContext: appContext)
-    }
-
-    register("ignoreSafeArea") { params, appContext, _ in
-      return try IgnoreSafeAreaModifier(from: params, appContext: appContext)
-    }
-
-    register("containerShape") { params, appContext, _ in
-      return try ContainerShapeModifier(from: params, appContext: appContext)
-    }
-
-    register("contentShape") { params, appContext, _ in
-      return try ContentShapeModifier(from: params, appContext: appContext)
-    }
-
-    register("containerRelativeFrame") { params, appContext, _ in
-      return try ContainerRelativeFrameModifier(from: params, appContext: appContext)
-    }
-
-    register("buttonStyle") { params, appContext, _ in
-      return try ButtonStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("buttonBorderShape") { params, appContext, _ in
-      return try ButtonBorderShapeModifier(from: params, appContext: appContext)
-    }
-
-    register("toggleStyle") { params, appContext, _ in
-      return try ToggleStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("controlSize") { params, appContext, _ in
-      return try ControlSizeModifier(from: params, appContext: appContext)
-    }
-
-    register("labelStyle") { params, appContext, _ in
-      return try LabelStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("textFieldStyle") { params, appContext, _ in
-      return try TextFieldStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("scrollContentBackground") { params, appContext, _ in
-      return try ScrollContentBackground(from: params, appContext: appContext)
-    }
-
-    register("listRowBackground") { params, appContext, _ in
-      return try ListRowBackground(from: params, appContext: appContext)
-    }
-
-    register("listRowSeparator") { params, appContext, _ in
-      return try ListRowSeparator(from: params, appContext: appContext)
-    }
-
-    register("listRowSeparatorTint") { params, appContext, _ in
-      return try ListRowSeparatorTint(from: params, appContext: appContext)
-    }
-
-    register("listRowSpacing") { params, appContext, _ in
-      return try ListRowSpacing(from: params, appContext: appContext)
-    }
-
-    register("alignmentGuide") { params, appContext, _ in
-      return try AlignmentGuideModifier(from: params, appContext: appContext)
-    }
-
-    register("truncationMode") { params, appContext, _ in
-      return try TextTruncationMode(from: params, appContext: appContext)
-    }
-
-    register("kerning") { params, appContext, _ in
-      return try TextKerning(from: params, appContext: appContext)
-    }
-
-    register("allowsTightening") { params, appContext, _ in
-      return try TextAllowsTightening(from: params, appContext: appContext)
-    }
-
-    register("minimumScaleFactor") { params, appContext, _ in
-      return try MinimumScaleFactorModifier(from: params, appContext: appContext)
-    }
-
-    register("textCase") { params, appContext, _ in
-      return try TextCase(from: params, appContext: appContext)
-    }
-
-    register("underline") { params, appContext, _ in
-      return try TextUnderLine(from: params, appContext: appContext)
-    }
-
-    register("strikethrough") { params, appContext, _ in
-      return try TextStrikeThrough(from: params, appContext: appContext)
-    }
-
-    register("multilineTextAlignment") { params, appContext, _ in
-      return try MultilineTextAlignment(from: params, appContext: appContext)
-    }
-
-    register("textSelection") { params, appContext, _ in
-      return try TextSelection(from: params, appContext: appContext)
-    }
-
-    register("lineSpacing") { params, appContext, _ in
-      return try LineSpacing(from: params, appContext: appContext)
-    }
-
-    register("lineHeight") { params, appContext, _ in
-      return try LineHeight(from: params, appContext: appContext)
-    }
-
-    register("lineLimit") { params, appContext, _ in
-      return try LineLimitModifier(from: params, appContext: appContext)
-    }
-
-    register("listRowInsets") { params, appContext, _ in
-      return try ListRowInsets(from: params, appContext: appContext)
-    }
-
-    register("badgeProminence") { params, appContext, _ in
-      return try BadgeProminence(from: params, appContext: appContext)
-    }
-
-    register("badge") { params, appContext, _ in
-      return try Badge(from: params, appContext: appContext)
-    }
-
-    register("listSectionMargins") { params, appContext, _ in
-      return try ListSectionMargins(from: params, appContext: appContext)
-    }
-
-    register("scrollDismissesKeyboard") { params, appContext, _ in
-      return try ScrollDismissesKeyboardModifier(from: params, appContext: appContext)
-    }
-
-    register("menuActionDismissBehavior") { params, appContext, _ in
-      return try MenuActionDismissBehaviorModifier(from: params, appContext: appContext)
-    }
-
-    register("headerProminence") { params, appContext, _ in
-      return try HeaderProminence(from: params, appContext: appContext)
-    }
-
-    register("font") { params, appContext, _ in
-      return try FontModifier(from: params, appContext: appContext)
-    }
-
-    register("dynamicTypeSize") { params, appContext, _ in
-      return try DynamicTypeSizeModifier(from: params, appContext: appContext)
-    }
-
-    register("imageScale") { params, appContext, _ in
-      return try ImageScaleModifier(from: params, appContext: appContext)
-    }
-
-    register("gridCellUnsizedAxes") { params, appContext, _ in
-      return try GridCellUnsizedAxes(from: params, appContext: appContext)
-    }
-
-    register("gridCellColumns") { params, appContext, _ in
-      return try GridCellColumns(from: params, appContext: appContext)
-    }
-
-    register("gridColumnAlignment") { params, appContext, _ in
-      return try GridColumnAlignment(from: params, appContext: appContext)
-    }
-
-    register("gridCellAnchor") { params, appContext, _ in
-      return try GridCellAnchor(from: params, appContext: appContext)
-    }
-
-    register("tag") { params, appContext, _ in
-      return try TagModifier(from: params, appContext: appContext)
-    }
-
-    register("scrollTargetBehavior") { params, appContext, _ in
-      return try ScrollTargetBehaviorModifier(from: params, appContext: appContext)
-    }
-
-    register("scrollTargetLayout") { params, appContext, _ in
-      return try ScrollTargetLayoutModifier(from: params, appContext: appContext)
-    }
-
-    register("id") { params, appContext, _ in
-      return try IDModifier(from: params, appContext: appContext)
-    }
-
-    register("scrollPosition") { params, appContext, eventDispatcher in
-      return try ScrollPositionModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("searchable") { params, appContext, eventDispatcher in
-      return try SearchableModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("searchToolbarBehavior") { params, appContext, _ in
-      return try SearchToolbarBehaviorModifier(from: params, appContext: appContext)
-    }
-
-    register("pickerStyle") { params, appContext, _ in
-      return try PickerStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("menuOrder") { params, appContext, _ in
-      return try MenuOrderModifier(from: params, appContext: appContext)
-    }
-
-    register("menuStyle") { params, appContext, _ in
-      return try MenuStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("menuIndicator") { params, appContext, _ in
-      return try MenuIndicatorModifier(from: params, appContext: appContext)
-    }
-
-    register("submitLabel") { params, appContext, _ in
-      return try SubmitLabelModifier(from: params, appContext: appContext)
-    }
-
-    register("textInputAutocapitalization") { params, appContext, _ in
-      return try TextInputAutocapitalizationModifier(from: params, appContext: appContext)
-    }
-
-    register("textContentType") { params, appContext, _ in
-      return try TextContentTypeModifier(from: params, appContext: appContext)
-    }
-
-    register("datePickerStyle") { params, appContext, _ in
-      return try DatePickerStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("scrollDisabled") { params, appContext, _ in
-      return try ScrollDisabledModifier(from: params, appContext: appContext)
-    }
-
-    register("preferredColorScheme") { params, appContext, _ in
-      return try PreferredColorSchemeModifier(from: params, appContext: appContext)
-    }
-
-    register("scrollClipDisabled") { params, appContext, _ in
-      return try ScrollClipDisabledModifier(from: params, appContext: appContext)
-    }
-
-    register("scrollIndicators") { params, appContext, _ in
-      return try ScrollIndicatorsModifier(from: params, appContext: appContext)
-    }
-
-    register("scrollEdgeEffectStyle") { params, appContext, _ in
-      return try ScrollEdgeEffectStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("tabViewStyle") { params, appContext, _ in
-      return try TabViewStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("indexViewStyle") { params, appContext, _ in
-      return try IndexViewStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("defaultScrollAnchor") { params, appContext, _ in
-      return try DefaultScrollAnchorModifier(from: params, appContext: appContext)
-    }
-
-    register("defaultScrollAnchorForRole") { params, appContext, _ in
-      return try DefaultScrollAnchorForRoleModifier(from: params, appContext: appContext)
-    }
-
-    register("progressViewStyle") { params, appContext, _ in
-      return try ProgressViewStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("gaugeStyle") { params, appContext, _ in
-      return try GaugeStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("presentationDetents") { params, appContext, eventDispatcher in
-      return try PresentationDetentsModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("presentationDragIndicator") { params, appContext, _ in
-      return try PresentationDragIndicatorModifier(from: params, appContext: appContext)
-    }
-
-    register("presentationCornerRadius") { params, appContext, _ in
-      return try PresentationCornerRadiusModifier(from: params, appContext: appContext)
-    }
-
-    register("presentationBackgroundInteraction") { params, appContext, _ in
-      return try PresentationBackgroundInteractionModifier(from: params, appContext: appContext)
-    }
-
-    register("interactiveDismissDisabled") { params, appContext, _ in
-      return try InteractiveDismissDisabledModifier(from: params, appContext: appContext)
-    }
-
-    register("presentationBackground") { params, appContext, _ in
-      return try PresentationBackgroundModifier(from: params, appContext: appContext)
-    }
-
-    register("presentationSizing") { params, appContext, _ in
-      return try PresentationSizingModifier(from: params, appContext: appContext)
-    }
-
-    register("listStyle") { params, appContext, _ in
-      return try ListStyleModifier(from: params, appContext: appContext)
-    }
-
-    register("sectionIndexLabel") { params, appContext, _ in
-      return try SectionIndexLabelModifier(from: params, appContext: appContext)
-    }
-
-    register("moveDisabled") { params, appContext, _ in
-      return try MoveDisabledModifier(from: params, appContext: appContext)
-    }
-
-    register("deleteDisabled") { params, appContext, _ in
-      return try DeleteDisabledModifier(from: params, appContext: appContext)
-    }
-
-    register("environment") { params, appContext, _ in
-      return try EnvironmentModifier(from: params, appContext: appContext)
-    }
-
-    register("contentTransition") { params, appContext, _ in
-      return try ContentTransitionModifier(from: params, appContext: appContext)
-    }
-
-    register("keyboardType") { params, appContext, _ in
-      return try KeyboardTypeModifier(from: params, appContext: appContext)
-    }
-
-    register("autocorrectionDisabled") { params, appContext, _ in
-      return try AutocorrectionDisabledModifier(from: params, appContext: appContext)
-    }
-
-    register("onSubmit") { params, appContext, eventDispatcher in
-      return try OnSubmitModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("containerBackground") { params, appContext, _ in
-      let modifier = try ContainerBackgroundModifier(from: params, appContext: appContext)
-      #if DEBUG
-      modifier.warnIfWidgetPlacementIsUnavailable()
-      #endif
-      return modifier
-    }
-
-    register("symbolEffect") { params, appContext, _ in
-      return try SymbolEffectModifier(from: params, appContext: appContext)
-    }
-
-    register("onScrollPhaseChange") { params, appContext, eventDispatcher in
-      return try OnScrollPhaseChangeModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("onScrollGeometryChange") { params, appContext, eventDispatcher in
-      return try OnScrollGeometryChangeModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
-
-    register("onHingeChange") { params, appContext, eventDispatcher in
-      return try OnHingeChangeModifier(from: params, appContext: appContext, eventDispatcher: eventDispatcher)
-    }
+      entry("rotationEffect", RotationEffectModifier.self),
+
+      entry("rotation3DEffect", Rotation3DEffectModifier.self),
+
+      entry("offset", OffsetModifier.self),
+
+      entry("foregroundColor", ForegroundColorModifier.self),
+
+      entry("foregroundStyle", ForegroundStyleModifier.self),
+
+      entry("luminanceToAlpha", LuminanceToAlphaModifier.self),
+
+      entry("bold", BoldModifier.self),
+
+      entry("italic", ItalicModifier.self),
+
+      entry("monospacedDigit", MonospacedDigitModifier.self),
+
+      entry("tint", TintModifier.self),
+
+      entry("selectedSegmentTintColor", SelectedSegmentTintColorModifier.self),
+
+      entry("hidden", HiddenModifier.self),
+
+      entry("labelsHidden", LabelsHiddenModifier.self),
+
+      entry("disabled", DisabledModifier.self),
+
+      entry("redacted", RedactedModifier.self),
+
+      entry("unredacted", UnredactedModifier.self),
+
+      entry("privacySensitive", PrivacySensitiveModifier.self),
+
+      entry("invalidatableContent", InvalidatableContentModifier.self),
+
+      entry("zIndex", ZIndexModifier.self),
+
+      entry("blur", BlurModifier.self),
+
+      entry("brightness", BrightnessModifier.self),
+
+      entry("contrast", ContrastModifier.self),
+
+      entry("saturation", SaturationModifier.self),
+
+      entry("colorInvert", ColorInvertModifier.self),
+
+      entry("grayscale", GrayscaleModifier.self),
+
+      entry("border", BorderModifier.self),
+      entry("strokeBorder", StrokeBorderModifier.self),
+
+      entry("clipShape", ClipShapeModifier.self),
+
+      entry("onTapGesture", OnTapGestureModifier.self),
+
+      entry("onLongPressGesture", OnLongPressGestureModifier.self),
+
+      entry("onAppear", OnAppearModifier.self),
+
+      entry("onDisappear", OnDisappearModifier.self),
+
+      entry("onGeometryChange", OnGeometryChangeModifier.self),
+
+      entry("refreshable", RefreshableModifier.self),
+
+      entry("hueRotation", HueRotationModifier.self),
+
+      entry("navigationTitle", NavigationTitleModifier.self),
+
+      entry("navigationBarTitleDisplayMode", NavigationBarTitleDisplayModeModifier.self),
+
+      entry("toolbarTitleDisplayMode", ToolbarTitleDisplayModeModifier.self),
+
+      entry("navigationSplitViewStyle", NavigationSplitViewStyleModifier.self),
+
+      entry("navigationSplitViewColumnWidth", NavigationSplitViewColumnWidthModifier.self),
+
+      entry("arrangementViewStyle", ArrangementViewStyleModifier.self),
+
+      entry("splitArrangementLayoutRatio", SplitArrangementLayoutRatioModifier.self),
+
+      entry("splitArrangementLayoutSize", SplitArrangementLayoutSizeModifier.self),
+
+      entry("splitArrangementFixedLayoutSize", SplitArrangementFixedLayoutSizeModifier.self),
+
+      entry("overlayArrangementEdge", OverlayArrangementEdgeModifier.self),
+
+      entry("accessibilityLabel", AccessibilityLabelModifier.self),
+
+      entry("accessibilityHint", AccessibilityHintModifier.self),
+
+      entry("accessibilityValue", AccessibilityValueModifier.self),
+
+      entry("accessibilityInputLabels", AccessibilityInputLabelsModifier.self),
+
+      entry("accessibilityIdentifier", AccessibilityIdentifierModifier.self),
+
+      entry("accessibilityHidden", AccessibilityHiddenModifier.self),
+
+      entry("accessibilityElement", AccessibilityElementModifier.self),
+
+      entry("accessibilityAddTraits", AccessibilityAddTraitsModifier.self),
+
+      entry("accessibilityRemoveTraits", AccessibilityRemoveTraitsModifier.self),
+
+      entry("layoutPriority", LayoutPriorityModifier.self),
+
+      entry("aspectRatio", AspectRatioModifier.self),
+
+      entry("clipped", ClippedModifier.self),
+
+      entry("mask", MaskModifier.self),
+
+      entry("overlay", OverlayModifier.self),
+
+      entry("backgroundOverlay", BackgroundOverlayModifier.self),
+
+      entry("glassEffect", GlassEffectModifier.self),
+
+      entry("animation", AnimationModifier.self),
+
+      entry("glassEffectId", GlassEffectIdModifier.self),
+
+      entry("matchedGeometryEffect", MatchedGeometryEffectModifier.self),
+
+      entry("geometryGroup", GeometryGroupModifier.self),
+
+      entry("fixedSize", FixedSizeModifier.self),
+
+      entry("ignoreSafeArea", IgnoreSafeAreaModifier.self),
+
+      entry("containerShape", ContainerShapeModifier.self),
+
+      entry("contentShape", ContentShapeModifier.self),
+
+      entry("containerRelativeFrame", ContainerRelativeFrameModifier.self),
+
+      entry("buttonStyle", ButtonStyleModifier.self),
+
+      entry("buttonBorderShape", ButtonBorderShapeModifier.self),
+
+      entry("toggleStyle", ToggleStyleModifier.self),
+
+      entry("controlSize", ControlSizeModifier.self),
+
+      entry("labelStyle", LabelStyleModifier.self),
+
+      entry("textFieldStyle", TextFieldStyleModifier.self),
+
+      entry("scrollContentBackground", ScrollContentBackground.self),
+
+      entry("listRowBackground", ListRowBackground.self),
+
+      entry("listRowSeparator", ListRowSeparator.self),
+
+      entry("listRowSeparatorTint", ListRowSeparatorTint.self),
+
+      entry("listRowSpacing", ListRowSpacing.self),
+
+      entry("alignmentGuide", AlignmentGuideModifier.self),
+
+      entry("truncationMode", TextTruncationMode.self),
+
+      entry("kerning", TextKerning.self),
+
+      entry("allowsTightening", TextAllowsTightening.self),
+
+      entry("minimumScaleFactor", MinimumScaleFactorModifier.self),
+
+      entry("textCase", TextCase.self),
+
+      entry("underline", TextUnderLine.self),
+
+      entry("strikethrough", TextStrikeThrough.self),
+
+      entry("multilineTextAlignment", MultilineTextAlignment.self),
+
+      entry("textSelection", TextSelection.self),
+
+      entry("lineSpacing", LineSpacing.self),
+
+      entry("lineHeight", LineHeight.self),
+
+      entry("lineLimit", LineLimitModifier.self),
+
+      entry("listRowInsets", ListRowInsets.self),
+
+      entry("badgeProminence", BadgeProminence.self),
+
+      entry("badge", Badge.self),
+
+      entry("listSectionMargins", ListSectionMargins.self),
+
+      entry("scrollDismissesKeyboard", ScrollDismissesKeyboardModifier.self),
+
+      entry("menuActionDismissBehavior", MenuActionDismissBehaviorModifier.self),
+
+      entry("headerProminence", HeaderProminence.self),
+
+      entry("font", FontModifier.self),
+
+      entry("dynamicTypeSize", DynamicTypeSizeModifier.self),
+
+      entry("imageScale", ImageScaleModifier.self),
+
+      entry("gridCellUnsizedAxes", GridCellUnsizedAxes.self),
+
+      entry("gridCellColumns", GridCellColumns.self),
+
+      entry("gridColumnAlignment", GridColumnAlignment.self),
+
+      entry("gridCellAnchor", GridCellAnchor.self),
+
+      entry("tag", TagModifier.self),
+
+      entry("scrollTargetBehavior", ScrollTargetBehaviorModifier.self),
+
+      entry("scrollTargetLayout", ScrollTargetLayoutModifier.self),
+
+      entry("id", IDModifier.self),
+
+      entry("scrollPosition", ScrollPositionModifier.self),
+
+      entry("searchable", SearchableModifier.self),
+
+      entry("searchToolbarBehavior", SearchToolbarBehaviorModifier.self),
+
+      entry("pickerStyle", PickerStyleModifier.self),
+
+      entry("menuOrder", MenuOrderModifier.self),
+
+      entry("menuStyle", MenuStyleModifier.self),
+
+      entry("menuIndicator", MenuIndicatorModifier.self),
+
+      entry("submitLabel", SubmitLabelModifier.self),
+
+      entry("textInputAutocapitalization", TextInputAutocapitalizationModifier.self),
+
+      entry("textContentType", TextContentTypeModifier.self),
+
+      entry("datePickerStyle", DatePickerStyleModifier.self),
+
+      entry("scrollDisabled", ScrollDisabledModifier.self),
+
+      entry("preferredColorScheme", PreferredColorSchemeModifier.self),
+
+      entry("scrollClipDisabled", ScrollClipDisabledModifier.self),
+
+      entry("scrollIndicators", ScrollIndicatorsModifier.self),
+
+      entry("scrollEdgeEffectStyle", ScrollEdgeEffectStyleModifier.self),
+
+      entry("tabViewStyle", TabViewStyleModifier.self),
+
+      entry("indexViewStyle", IndexViewStyleModifier.self),
+
+      entry("defaultScrollAnchor", DefaultScrollAnchorModifier.self),
+
+      entry("defaultScrollAnchorForRole", DefaultScrollAnchorForRoleModifier.self),
+
+      entry("progressViewStyle", ProgressViewStyleModifier.self),
+
+      entry("gaugeStyle", GaugeStyleModifier.self),
+
+      entry("presentationDetents", PresentationDetentsModifier.self),
+
+      entry("presentationDragIndicator", PresentationDragIndicatorModifier.self),
+
+      entry("presentationCornerRadius", PresentationCornerRadiusModifier.self),
+
+      entry("presentationBackgroundInteraction", PresentationBackgroundInteractionModifier.self),
+
+      entry("interactiveDismissDisabled", InteractiveDismissDisabledModifier.self),
+
+      entry("presentationBackground", PresentationBackgroundModifier.self),
+
+      entry("presentationSizing", PresentationSizingModifier.self),
+
+      entry("listStyle", ListStyleModifier.self),
+
+      entry("sectionIndexLabel", SectionIndexLabelModifier.self),
+
+      entry("moveDisabled", MoveDisabledModifier.self),
+
+      entry("deleteDisabled", DeleteDisabledModifier.self),
+
+      entry("environment", EnvironmentModifier.self),
+
+      entry("contentTransition", ContentTransitionModifier.self),
+
+      entry("keyboardType", KeyboardTypeModifier.self),
+
+      entry("autocorrectionDisabled", AutocorrectionDisabledModifier.self),
+
+      entry("onSubmit", OnSubmitModifier.self),
+
+      entry("containerBackground", ContainerBackgroundModifier.self),
+
+      entry("symbolEffect", SymbolEffectModifier.self),
+
+      entry("onScrollPhaseChange", OnScrollPhaseChangeModifier.self),
+
+      entry("onScrollGeometryChange", OnScrollGeometryChangeModifier.self),
+
+      entry("onHingeChange", OnHingeChangeModifier.self)
+    ]
+  }
+
+  /**
+   * Creates the registration of a built-in modifier type.
+   * The type is an autoclosure, so the Swift runtime creates the witness tables of the modifier type when
+   * a view first uses it, not for all built-in modifiers when the registry starts. Keep this overload non-generic:
+   * a generic function gets the witness tables from its caller, so the caller creates them for all built-in modifiers.
+   */
+  private static func entry(_ type: String, _ modifierType: @autoclosure @escaping () -> any (ViewModifier & Record).Type) -> (String, Registration) {
+    return (type, .type(modifierType))
+  }
+
+  /**
+   * Creates the registration of a built-in modifier type that sends events.
+   * The type is an autoclosure for the same reason as in the overload above.
+   */
+  private static func entry(_ type: String, _ modifierType: @autoclosure @escaping () -> any (EventDispatchingViewModifier & Record).Type) -> (String, Registration) {
+    return (type, .eventDispatchingType(modifierType))
   }
 }

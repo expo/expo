@@ -12,7 +12,13 @@ extension JavaScriptRuntime {
     ///
     /// Each key gets a fixed index from a process-wide counter when it is created, so a lookup reads one
     /// array slot instead of hashing a string. Every runtime keeps its own values for the same keys.
+    ///
+    /// Each key takes a slot in the cache of every runtime that uses a key with a higher index, so keep the values
+    /// of one package or area together in one object under one key, rather than one key for each value.
+    @frozen
     public struct Key<Value: AnyObject>: Sendable {
+      // `Key` is `@frozen` so that another module passes the key in a register, without its metadata and value
+      // witnesses. A new stored property changes the ABI.
       internal let index: Int
 
       public init() {
@@ -28,12 +34,43 @@ extension JavaScriptRuntime {
     // the bridging checks that `Array` can do for class elements on Apple platforms.
     private var storage = ContiguousArray<AnyObject?>()
 
+    // MARK: - Values of this package
+    //
+    // This package keeps its own values in stored properties, so they take no key and no slot in `storage`. Each one
+    // is created on its first use in the runtime and kept until the runtime is torn down. A cached global keeps the
+    // value it had on first use, so cache only values that JavaScript code is not expected to replace. For example,
+    // don't cache a global that a polyfill may install or swap, such as `Promise`.
+
+    /// Functions and property names that many conversions and calls use.
+    internal var commonValues: CommonValues?
+
+    /// The global `Date` constructor and the `Date` functions that the conversions call.
+    internal var dateFunctions: DateFunctions?
+
+    /// `Reflect.defineProperty` and the property names of a descriptor.
+    internal var definePropertyFunction: DefinePropertyFunction?
+
+    /// The global `Symbol` function, `Symbol.for`, and the well-known symbols read so far.
+    internal var symbols: JavaScriptSymbol.Cache?
+
+    /// The intrinsic `TypedArray.prototype` getters (`Symbol.toStringTag`, `byteLength`, `byteOffset`, `length`,
+    /// `buffer`).
+    internal var typedArrayGetters: JavaScriptTypedArray.Getters?
+
     internal func value<Value>(for key: Key<Value>) -> Value? {
       guard key.index < storage.count, let value = storage[key.index] else {
         return nil
       }
       // The key's type guarantees the type of the value stored under it.
       return unsafeDowncast(value, to: Value.self)
+    }
+
+    internal func unretainedValue<Value>(for key: Key<Value>) -> Unmanaged<Value>? {
+      guard key.index < storage.count, let value = storage[key.index] else {
+        return nil
+      }
+      // The key's type guarantees the type of the value stored under it.
+      return Unmanaged.passUnretained(unsafeDowncast(value, to: Value.self))
     }
 
     internal mutating func store<Value>(_ value: Value, for key: Key<Value>) {
@@ -46,7 +83,10 @@ extension JavaScriptRuntime {
     /// Releases all cached values. They often hold JSI objects, which must be destroyed before the
     /// runtime they belong to.
     internal mutating func clear() {
-      storage.removeAll()
+      // A new cache also releases the stored properties, including ones that are added later. No cached value uses
+      // another one, so the order of the release doesn't matter. The old values are released before the new cache is
+      // stored, so the deinit of a cached value must not use the cache.
+      self = Cache()
     }
   }
 
@@ -65,6 +105,14 @@ extension JavaScriptRuntime {
     let value = try make()
     cache.store(value, for: key)
     return value
+  }
+
+  /// Returns the value cached under `key` without retaining it, or `nil` when there is none. The cache keeps the value
+  /// until the runtime is destroyed, and it never replaces a value.
+  @_spi(Internal)
+  @JavaScriptActor
+  public func unretainedCachedValue<Value>(for key: Cache.Key<Value>) -> Unmanaged<Value>? {
+    return cache.unretainedValue(for: key)
   }
 
   /// Like ``cached(_:_:)`` for a non-copyable value such as a `JavaScriptFunction`, which can't be a
