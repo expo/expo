@@ -204,6 +204,17 @@ function restoreModuleMocks() {
   }));
 }
 
+// The plugin reads EXPO_USE_PRECOMPILED_MODULES, so a value exported in the shell must not
+// decide what a test sees.
+const shellPrecompiledModules = process.env.EXPO_USE_PRECOMPILED_MODULES;
+beforeEach(() => {
+  delete process.env.EXPO_USE_PRECOMPILED_MODULES;
+});
+afterAll(() => {
+  if (shellPrecompiledModules == null) delete process.env.EXPO_USE_PRECOMPILED_MODULES;
+  else process.env.EXPO_USE_PRECOMPILED_MODULES = shellPrecompiledModules;
+});
+
 const barcodeGate = {
   podfileProperty: 'expo.camera.barcode-scanner-enabled',
   disabledValue: 'false',
@@ -1300,6 +1311,24 @@ describe('a module with a checked-in manifest', () => {
   });
 
   it.each([
+    ['"0"', {}],
+    ['"1" and the Podfile property is "false"', { EXPO_USE_PRECOMPILED_MODULES: 'false' }],
+  ])(
+    'is built from source when the EXPO_USE_PRECOMPILED_MODULES environment variable is %s',
+    (_, podfileProperties) => {
+      process.env.EXPO_USE_PRECOMPILED_MODULES = podfileProperties.EXPO_USE_PRECOMPILED_MODULES
+        ? '1'
+        : '0';
+      builtDirect(sync({ onCoreHeaders: true, precompiled: true, podfileProperties }));
+    }
+  );
+
+  it('links its artifact when the EXPO_USE_PRECOMPILED_MODULES environment variable is "1"', () => {
+    process.env.EXPO_USE_PRECOMPILED_MODULES = '1';
+    linkedPrecompiled(sync({ onCoreHeaders: true, precompiled: true }));
+  });
+
+  it.each([
     ['"true"', { EXPO_USE_PRECOMPILED_MODULES: 'true' }],
     ['the boolean false', { EXPO_USE_PRECOMPILED_MODULES: false }],
     ['unset', {}],
@@ -1505,6 +1534,16 @@ describe('a module without a checked-in manifest that a buildFromSource pattern 
       ]),
     ]);
     expect(fallbackWarnings(logs)[0]).toContain('EXPO_USE_PRECOMPILED_MODULES is "false"');
+  });
+
+  it('names the EXPO_USE_PRECOMPILED_MODULES environment variable in the warning when it was the trigger', () => {
+    process.env.EXPO_USE_PRECOMPILED_MODULES = '0';
+    const { thrown, frameworks } = sync({ sources: 'mixed', precompiled: true });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('the EXPO_USE_PRECOMPILED_MODULES environment variable is not "1"');
+    expect(warning).not.toContain('Podfile.properties.json');
   });
 
   it('is linked precompiled whatever blocks its source build', () => {

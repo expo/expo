@@ -64,6 +64,12 @@ const BUILD_FROM_SOURCE_OPTION =
 /** The Podfile property that, set to "false", builds every Expo module from source. */
 const USE_PRECOMPILED_MODULES_PROPERTY = 'EXPO_USE_PRECOMPILED_MODULES';
 
+/** What turned precompiled modules off, by the `fromSetting` of a match. */
+const PRECOMPILED_MODULES_OFF = {
+  'podfile-property': `${USE_PRECOMPILED_MODULES_PROPERTY} is "false" in ios/Podfile.properties.json`,
+  environment: `the ${USE_PRECOMPILED_MODULES_PROPERTY} environment variable is not "1"`,
+};
+
 class PluginError extends Error {
   constructor({ what, why, how }, options) {
     super(`[expo-spm-plugin] ${[what, why, how].filter(Boolean).join(' ')}`, options);
@@ -342,8 +348,8 @@ function renderBuildFromSourceFallbackIncomplete({
   const [what, rule] =
     buildFromSourceSetting != null
       ? [
-          `error: Swift Package Manager cannot build Expo module "${packageName}" (pod ${podName}) from source, and its precompiled XCFramework is incomplete, so it cannot be linked while ${USE_PRECOMPILED_MODULES_PROPERTY} is "false" in ios/Podfile.properties.json.`,
-          `With ${USE_PRECOMPILED_MODULES_PROPERTY} set to "false", the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.`,
+          `error: Swift Package Manager cannot build Expo module "${packageName}" (pod ${podName}) from source, and its precompiled XCFramework is incomplete, so it cannot be linked while ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}.`,
+          `While ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}, the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.`,
         ]
       : [
           `error: The buildFromSource entry "${buildFromSourceEntry}" matches Expo module "${packageName}" (pod ${podName}), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
@@ -932,10 +938,10 @@ function renderExtraPodsWarning(pods) {
  *   pattern, or `fromSetting` when only the precompiled-modules setting matched the module.
  */
 function renderBuildFromSourceFallbackWarning(fallbacks) {
-  const isFromProperty = (f) => f.fromSetting != null;
+  const isFromSetting = (f) => f.fromSetting != null;
   return [
-    renderPatternFallbacks(fallbacks.filter((f) => !isFromProperty(f))),
-    renderPropertyFallbacks(fallbacks.filter(isFromProperty)),
+    renderPatternFallbacks(fallbacks.filter((f) => !isFromSetting(f))),
+    renderSettingFallbacks(fallbacks.filter(isFromSetting)),
   ]
     .filter(Boolean)
     .join('\n');
@@ -943,14 +949,14 @@ function renderBuildFromSourceFallbackWarning(fallbacks) {
 
 const SEE_SOURCE_BUILD_BLOCKER = `To see what blocks a module's source build, list it by its exact pod or npm package name in ${BUILD_FROM_SOURCE_OPTION}: the sync then fails and names the cause.`;
 
-function renderPropertyFallbacks(fallbacks) {
+function renderSettingFallbacks(fallbacks) {
   if (!fallbacks.length) return '';
   const one = fallbacks.length === 1;
   const modules = fallbacks
     .map(({ podName, packageName }) => `${podName} (${packageName})`)
     .join(', ');
   return [
-    `warning: Swift Package Manager cannot build ${fallbacks.length} Expo ${one ? 'module' : 'modules'} from source, so ${one ? 'it is' : 'they are'} linked precompiled though ${USE_PRECOMPILED_MODULES_PROPERTY} is "false" in ios/Podfile.properties.json: ${modules}.`,
+    `warning: Swift Package Manager cannot build ${fallbacks.length} Expo ${one ? 'module' : 'modules'} from source, so ${one ? 'it is' : 'they are'} linked precompiled though ${PRECOMPILED_MODULES_OFF[fallbacks[0].fromSetting]}: ${modules}.`,
     SEE_SOURCE_BUILD_BLOCKER,
   ].join(' ');
 }

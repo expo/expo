@@ -462,6 +462,16 @@ function buildFromSourceMatcher(patterns) {
  * @param fallbackPods the match by pod name, for each pod linked precompiled though a pattern
  *   or the precompiled-modules setting matches it.
  */
+/**
+ * What turns precompiled Expo modules off, as the CocoaPods template Podfile decides: the Podfile
+ * property set to "false" wins, otherwise the environment variable, which defaults to "1".
+ */
+function precompiledModulesOffBy(podfileProperties) {
+  if (podfileProperties[USE_PRECOMPILED_MODULES_PROPERTY] === 'false') return 'podfile-property';
+  const env = process.env[USE_PRECOMPILED_MODULES_PROPERTY];
+  return env != null && env !== '1' ? 'environment' : null;
+}
+
 /** An exact entry outranks a pattern, which outranks the precompiled-modules setting. */
 const matchRank = (match) => (match.exact ? 2 : match.fromSetting == null ? 1 : 0);
 
@@ -1191,10 +1201,11 @@ module.exports = function expoSpmPlugin(context) {
   const appTarget = resolveAppTarget(context.appRoot);
   const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
   const matchListedEntries = buildFromSourceMatcher(buildFromSource);
+  const precompiledModulesOff = precompiledModulesOffBy(podfileProperties);
   const matchBuildFromSource =
-    podfileProperties[USE_PRECOMPILED_MODULES_PROPERTY] === 'false'
+    precompiledModulesOff != null
       ? (identity) =>
-          matchListedEntries(identity) ?? { exact: false, fromSetting: 'podfile-property' }
+          matchListedEntries(identity) ?? { exact: false, fromSetting: precompiledModulesOff }
       : matchListedEntries;
   const metadata = readPrebuiltMetadata(appRoot);
   const autolinkedRoots = collectAutolinkedRoots(autolinking);
