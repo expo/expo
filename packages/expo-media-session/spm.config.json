@@ -4,6 +4,7 @@
     {
       "name": "ExpoMediaSession",
       "podName": "ExpoMediaSession",
+      "headersXCFramework": true,
       "platforms": ["iOS(\"16.4\")"],
       "externalDependencies": [
         "ReactNativeDependencies",
