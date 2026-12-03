@@ -121,6 +121,20 @@ describe(captureAsync, () => {
     expect(result.height).toBe(540);
   });
 
+  it('reports the pixel size of the encoded canvas for a fractional scale in a data URI', async () => {
+    mockCanvasContext();
+    mockToDataURL();
+
+    const result = await captureAsync(
+      createVideo(1921, 1081),
+      { width: 1921, height: 1081 },
+      { imageType: 'jpg', scale: 0.5 }
+    );
+
+    expect(result.width).toBe(960);
+    expect(result.height).toBe(540);
+  });
+
   it('encodes the same canvas as a data URI without base64 when toBlob returns null', async () => {
     const drawImage = mockCanvasContext();
     jest.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => {
@@ -240,6 +254,60 @@ describe(captureAsync, () => {
     expect(createObjectURL).toHaveBeenCalledWith(photo);
     expect(result.uri).toBe('blob:mock-1');
     expect(result.base64).toBeUndefined();
+  });
+
+  it('returns the photo as a data URI without base64 when base64 is false and object URLs are unavailable', async () => {
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: undefined });
+    mockImageCapture(jest.fn().mockResolvedValue(createPhoto()));
+    const onPictureSaved = jest.fn();
+
+    const result = await captureAsync(
+      createVideo(),
+      { width: 1920, height: 1080 },
+      { imageType: 'jpg', base64: false, onPictureSaved }
+    );
+
+    expect(result.uri).toMatch(/^data:image\/jpeg;base64,/);
+    expect(result.base64).toBeUndefined();
+    expect(result.width).toBe(3264);
+    expect(onPictureSaved).toHaveBeenCalledWith(result);
+  });
+
+  it('compares the photo with the video of its own camera when the camera is switched during the capture', async () => {
+    const video = createVideo(1920, 1080);
+    const firstCamera = video.srcObject;
+    const showCamera = (srcObject: unknown, width: number, height: number) => {
+      Object.defineProperty(video, 'srcObject', { value: srcObject, configurable: true });
+      Object.defineProperty(video, 'videoWidth', { value: width, configurable: true });
+      Object.defineProperty(video, 'videoHeight', { value: height, configurable: true });
+    };
+    const takePhoto = jest.fn().mockImplementationOnce(async () => {
+      showCamera({ getVideoTracks: () => [{ readyState: 'live' }] }, 640, 480);
+      return createPhoto();
+    });
+    mockImageCapture(takePhoto);
+    mockCanvasContext();
+    jest.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => {
+      cb(createPhoto());
+    });
+
+    const result = await captureAsync(
+      video,
+      { width: 1920, height: 1080 },
+      { imageType: 'jpg', base64: false }
+    );
+
+    expect(takePhoto).toHaveBeenCalledWith({ imageWidth: 3264, imageHeight: 1836 });
+    expect(result.uri).toBe('blob:mock-1');
+    expect(result.width).toBe(3264);
+    expect(result.height).toBe(1836);
+
+    // Back to the first camera: its photos still come from `ImageCapture`.
+    showCamera(firstCamera, 1920, 1080);
+    takePhoto.mockResolvedValue(createPhoto());
+    await captureAsync(video, { width: 1920, height: 1080 }, { imageType: 'jpg', base64: false });
+
+    expect(takePhoto).toHaveBeenCalledTimes(2);
   });
 
   it.each<CameraPictureOptions>([
