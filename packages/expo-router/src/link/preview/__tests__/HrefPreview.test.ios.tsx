@@ -1,8 +1,9 @@
-import { screen } from '@testing-library/react-native';
-import { useEffect, type PropsWithChildren } from 'react';
-import { View, Text } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { act as reactAct, use, useEffect, type PropsWithChildren } from 'react';
+import { Button, View, Text } from 'react-native';
 import { ScreenStackItem as _ScreenStackItem } from 'react-native-screens';
 
+import { unstable_useIsNavigating } from '../../../exports';
 import { useCompositionOption } from '../../../fork/native-stack/composition-options';
 import {
   useGlobalSearchParams,
@@ -11,6 +12,7 @@ import {
   useRouter,
   useSegments,
 } from '../../../hooks';
+import { router } from '../../../imperative-api';
 import { Stack } from '../../../layouts/Stack';
 import type { NavigationProp } from '../../../react-navigation/native';
 import { renderRouter } from '../../../testing-library';
@@ -314,6 +316,68 @@ describe('useRouter in preview', () => {
     expect(consoleWarnSpy).toHaveBeenLastCalledWith(
       "router.push should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
     );
+  });
+
+  it('ignores a hook transition mode change from a previewed screen', async () => {
+    const details = Promise.withResolvers<string>();
+    const root = await renderRouter({
+      _layout: {
+        default: function Layout() {
+          return (
+            <>
+              <Text testID="pending">{String(unstable_useIsNavigating())}</Text>
+              <Stack />
+            </>
+          );
+        },
+        SuspenseFallback: () => <Text>Loading details</Text>,
+      },
+      index: () => (
+        <>
+          <Text>Home</Text>
+          <HrefPreview href="/preview" />
+        </>
+      ),
+      preview: function Preview() {
+        const previewRouter = useRouter();
+        return (
+          <Button
+            title="Enable transitions from preview"
+            onPress={() => previewRouter.setTransitionMode('always')}
+          />
+        );
+      },
+      details: function Details() {
+        return <Text>{use(details.promise)}</Text>;
+      },
+    });
+
+    try {
+      await fireEvent.press(
+        screen.getByRole('button', { name: 'Enable transitions from preview' })
+      );
+      expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+      expect(consoleWarnSpy).toHaveBeenCalledWith(
+        "router.setTransitionMode should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+      );
+
+      const navigation = reactAct(() => router.push('/details'));
+      try {
+        expect(screen.getByText('Loading details')).toBeVisible();
+        expect(screen.getByTestId('pending')).toHaveTextContent('false');
+        expect(screen.queryByText('Home')).toBeNull();
+      } finally {
+        await act(() => details.resolve('Details'));
+        await navigation;
+      }
+
+      expect(screen.getByText('Details')).toBeVisible();
+      await act(() => router.back());
+      expect(screen.getByText('Home')).toBeVisible();
+    } finally {
+      await root.unmount();
+      router.setTransitionMode('preload-only');
+    }
   });
 });
 
