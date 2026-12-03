@@ -143,6 +143,32 @@ public let EXPO_OBSERVE_VERSION: String = "1.0.0"
 `);
   });
 
+  // A Swift single-line string literal cannot hold a line break, so the package would not compile.
+  it.each([['a\nb'], ['a\rb'], ['a\u0000b']])(
+    'fails the sync on a String constant %j with a control character',
+    (value) => {
+      let thrown;
+      try {
+        settingsPackageFiles({
+          name: 'ExampleSettings',
+          constants: [
+            { name: 'ID', type: 'String', value, source: 'the EXAMPLE_ID environment variable' },
+          ],
+        });
+      } catch (error) {
+        thrown = error;
+      }
+      expect(isPluginError(thrown)).toBe(true);
+      expect(thrown.message).toContain(
+        `ExampleSettings cannot set Swift constant ID to ${JSON.stringify(value)}, the value of the EXAMPLE_ID environment variable, because it has a control character.`
+      );
+      expect(thrown.message).toContain(
+        'Remove the control character from the EXAMPLE_ID environment variable.'
+      );
+      expect(thrown.message).toContain(spmUpdateCommand());
+    }
+  );
+
   describe('with C macros', () => {
     const HEADER_PATH = 'Sources/ExampleSettingsC/include/ExampleSettings/ExampleSettings.h';
     const filesOf = (constants) => settingsPackageFiles({ name: 'ExampleSettings', constants });

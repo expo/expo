@@ -126,26 +126,32 @@ function macroValue(packageName, { type, value, macro, source, macroForm }) {
     }
     return value;
   }
-  if (CONTROL_CHARACTER.test(value)) {
-    throw pluginError({
-      what: `${packageName} cannot define C macro ${macro} as ${JSON.stringify(value)}, the value of ${source}, because it has a control character.`,
-      why: 'A control character, such as a line break, is most likely a mistake in the value, and the header holds each value on one line.',
-      how: `Remove the control character from ${source}. ${rerunSpmUpdate()}`,
-    });
-  }
   // A string literal, not raw tokens, which a source would macro-expand. It escapes a quote and a
   // backslash as Swift does, and each `?` after a `?`, which could start a C trigraph, so the
   // macro holds the same string as the Swift constant.
   return `"${escapeSwiftString(value).replace(/(?<=\?)\?/g, '\\?')}"`;
 }
 
-function constantDeclaration(packageName, { name, type, value, debugOnly = false }) {
+function constantDeclaration(
+  packageName,
+  { name, type, value, debugOnly = false, macro, source, macroForm }
+) {
   const swiftType = SWIFT_TYPES[type];
   if (swiftType == null) {
     throw new Error(`${name} of ${packageName} must be a Bool, an Int or a String.`);
   }
   if (!swiftType.isValid(value)) {
     throw new Error(`${name} of ${packageName} must be ${swiftType.noun}.`);
+  }
+  // The identifier check of an identifier macro rejects a control character with a closer reason.
+  if (type === 'String' && macroForm !== 'identifier' && CONTROL_CHARACTER.test(value)) {
+    const origin = source ?? `constant ${name}`;
+    const target = macro != null ? `define C macro ${macro} as` : `set Swift constant ${name} to`;
+    throw pluginError({
+      what: `${packageName} cannot ${target} ${JSON.stringify(value)}, the value of ${origin}, because it has a control character.`,
+      why: 'A control character, such as a line break, is most likely a mistake in the value, and the generated files hold each value on one line.',
+      how: `Remove the control character from ${origin}. ${rerunSpmUpdate()}`,
+    });
   }
   const declaration = (literal) => `public let ${name}: ${type} = ${literal}\n`;
   if (!debugOnly) return declaration(swiftType.literal(value));

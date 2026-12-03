@@ -122,6 +122,7 @@ describe('the expo-updates resources phase', () => {
           'echo "PROJECT_ROOT=$PROJECT_ROOT"',
           'echo "EX_UPDATES_ALLOW_NON_PODS=${EX_UPDATES_ALLOW_NON_PODS:-unset}"',
           'echo "FORCE_BUNDLING=${FORCE_BUNDLING:-unset}"',
+          'echo "EX_UPDATES_RESOURCES_DEST=${EX_UPDATES_RESOURCES_DEST:-unset}"',
           'echo "BUNDLE_FORMAT=${BUNDLE_FORMAT:-unset}"',
           '',
         ].join('\n'),
@@ -164,6 +165,19 @@ describe('the expo-updates resources phase', () => {
       expect(result.stdout).toContain(`PROJECT_ROOT=${srcRoot}/..\n`);
       expect(result.stdout).toContain('EX_UPDATES_ALLOW_NON_PODS=1\n');
       expect(result.stdout).toContain('FORCE_BUNDLING=unset\n');
+    });
+
+    // On the app target the script would write EXUpdates.bundle beside the .app, and SwiftPM has
+    // no copy-resources step that moves it in.
+    it("points the expo-updates script at the app's resources folder", () => {
+      const result = runLauncher(undefined, {
+        TARGET_BUILD_DIR: '/build/Products/Release-iphoneos',
+        UNLOCALIZED_RESOURCES_FOLDER_PATH: 'App.app',
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        'EX_UPDATES_RESOURCES_DEST=/build/Products/Release-iphoneos/App.app\n'
+      );
     });
 
     // Xcode sets BUNDLE_FORMAT for the platform: shallow on iOS and tvOS, deep on macOS.

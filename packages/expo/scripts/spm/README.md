@@ -330,14 +330,17 @@ When `expo-updates` is autolinked, the plugin adds the app target build phase
 "Generate updates resources for expo-updates", as `EXUpdates.podspec` does.
 Before the app's sources compile, the phase finds the installed `expo-updates`
 and runs its `scripts/create-updates-resources-ios.sh` with
-`EX_UPDATES_ALLOW_NON_PODS=1`, because there is no Pods project. When
+`EX_UPDATES_ALLOW_NON_PODS=1`, because there is no Pods project. It also sets
+`EX_UPDATES_RESOURCES_DEST` to the app's resources folder. SwiftPM has no
+copy-resources step, so the script must write `EXUpdates.bundle` into the app.
+When
 `nativeDebug` is on, it also sets `FORCE_BUNDLING=1`, so a Debug build embeds
 the resources too. React Native writes the phase at `spm add` and `spm update`,
 so a change to that setting needs `spm update`.
 
-The script in `expo-updates` does not read `EX_UPDATES_ALLOW_NON_PODS` yet, so
-the phase has no effect until `expo-updates` adds that check, as
-`expo-constants` does in `get-app-config-ios.sh`.
+The script in `expo-updates` does not read `EX_UPDATES_ALLOW_NON_PODS` or
+`EX_UPDATES_RESOURCES_DEST` yet, so the phase has no effect until
+`expo-updates` reads both, as `expo-constants` does in `get-app-config-ios.sh`.
 
 ## Unsupported modules
 

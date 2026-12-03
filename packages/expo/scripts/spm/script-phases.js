@@ -100,6 +100,9 @@ fi
 
 # SwiftPM has no Pods project. The shared script skips non-Pods builds; this asks it not to.
 export EX_UPDATES_ALLOW_NON_PODS=1
+# On the app target the script would write EXUpdates.bundle beside the .app. SwiftPM has no
+# copy-resources step, so the bundle must go straight into the app's resources.
+export EX_UPDATES_RESOURCES_DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
 ${forceBundling ? 'export FORCE_BUNDLING=1\n' : ''}
 exec "$EXPO_UPDATES_DIR/scripts/create-updates-resources-ios.sh"
 `;
