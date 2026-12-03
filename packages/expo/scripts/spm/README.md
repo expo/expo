@@ -211,6 +211,11 @@ these three rules, in this order:
    that are generated from the same constants: a constant with a `macro` field,
    in a `<name>C` target. A settings package holds no binary targets.
 
+An `autolinkWhen` condition on a Podfile property (`podfileProperty`) has two
+forms. With `disabledValue`, the product is linked unless the property has
+that value. With `enabledValue`, the product is linked only when the property
+has that value. A condition cannot have both.
+
 Every `autolinkWhen` switch and every rule 3 switch has a key in
 `ios/Podfile.properties.json`. Read the key through `readPodfileProperties` in
 `app-target.js`, so CocoaPods and SwiftPM give the same result. A debug-only

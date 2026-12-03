@@ -7422,6 +7422,16 @@ describe('a product gated by an autolinkWhen condition', () => {
     }
   });
 
+  it('wires a product gated on an enabled value only while the property holds it', () => {
+    const optIn = { podfileProperty: 'expo.camera.barcode-scanner-enabled', enabledValue: 'true' };
+    const wired = run({ metadata: cameraMetadata(optIn), properties: enabled });
+    const withheld = run({ metadata: cameraMetadata(optIn), properties: disabled });
+
+    expect(wired.result.productDependencies).toEqual([cameraProduct, scannerProduct]);
+    expect(withheld.result.productDependencies).toEqual([cameraProduct]);
+    expect(withheld.report).toContain(gatedOff('expo.camera.barcode-scanner-enabled'));
+  });
+
   it('withholds a gated companion pod that only the document declares', () => {
     const [core, camera] = resolveExpoModules().modules;
     resolveExpoModules.mockReturnValue({

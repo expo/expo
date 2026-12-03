@@ -233,11 +233,15 @@
                         },
                         "podfileProperty": {
                             "type": "string",
-                            "description": "Opt-out selector: link unless this Podfile property equals disabledValue."
+                            "description": "Link unless this Podfile property equals disabledValue or, when enabledValue is given, only when it equals enabledValue."
                         },
                         "disabledValue": {
                             "type": "string",
                             "description": "The podfileProperty value that disables linking. Only meaningful alongside podfileProperty; without it the companion links whenever the property is absent or differs."
+                        },
+                        "enabledValue": {
+                            "type": "string",
+                            "description": "The only podfileProperty value that enables linking: the companion is not linked while the property is absent or differs. Only meaningful alongside podfileProperty, and not together with disabledValue."
                         }
                     },
                     "oneOf": [
@@ -251,7 +255,13 @@
                         },
                         {
                             "required": ["podfileProperty"],
-                            "not": { "anyOf": [{ "required": ["podName"] }, { "required": ["npmPackage"] }] }
+                            "not": {
+                                "anyOf": [
+                                    { "required": ["podName"] },
+                                    { "required": ["npmPackage"] },
+                                    { "required": ["disabledValue", "enabledValue"] }
+                                ]
+                            }
                         }
                     ],
                     "additionalProperties": false

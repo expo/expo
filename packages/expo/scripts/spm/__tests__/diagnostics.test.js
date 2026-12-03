@@ -660,6 +660,12 @@ describe('renderUnsupportedReport', () => {
         because: `the Podfile property "${scannerProperty}" is set`,
         turnOff: `remove "${scannerProperty}" from ios/Podfile.properties.json`,
       },
+      podfilePropertyWithEnabledValue: {
+        gate: 'a Podfile property with an enabled value',
+        autolinkWhen: { podfileProperty: scannerProperty, enabledValue: 'true' },
+        because: `the Podfile property "${scannerProperty}" is "true"`,
+        turnOff: `remove "${scannerProperty}" from ios/Podfile.properties.json, or set it to a value other than "true"`,
+      },
     };
 
     it.each(Object.values(gates))(
@@ -779,6 +785,11 @@ describe('renderLeftOutCompanionWarning', () => {
       gate: 'an npm package',
       autolinkWhen: { npmPackage: 'react-native-worklets' },
       because: 'the app depends on react-native-worklets',
+    },
+    {
+      gate: 'a Podfile property with an enabled value',
+      autolinkWhen: { podfileProperty: 'expo.worklets.enabled', enabledValue: 'true' },
+      because: 'the Podfile property "expo.worklets.enabled" is "true"',
     },
   ])(
     'says which product is left out although CocoaPods links it, for $gate',

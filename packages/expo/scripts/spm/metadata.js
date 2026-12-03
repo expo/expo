@@ -11,7 +11,7 @@ const { prebuiltMetadata } = require('./cli');
  * @typedef {{ exact: string } | { from: string } | { branch: string } | { revision: string }} PrebuiltSpmVersion
  * @typedef {{ url: string, productName: string, version: PrebuiltSpmVersion }} PrebuiltSpmPackage
  * @typedef {{ npmPackage: string, productName: string }} PrebuiltExpoDependency
- * @typedef {{ podName?: string, npmPackage?: string, podfileProperty?: string, disabledValue?: unknown }} PrebuiltAutolinkWhen
+ * @typedef {{ podName?: string, npmPackage?: string, podfileProperty?: string, disabledValue?: unknown, enabledValue?: unknown }} PrebuiltAutolinkWhen
  */
 
 /**

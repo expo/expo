@@ -479,6 +479,23 @@ describe('resolvePrebuiltMetadataAsync', () => {
           },
         },
         {
+          name: 'ExpoEnabledByProperty',
+          podName: 'ExpoEnabledByProperty',
+          autolinkWhen: {
+            podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+            enabledValue: 'true',
+          },
+        },
+        {
+          name: 'ExpoConditionBothValues',
+          podName: 'ExpoConditionBothValues',
+          autolinkWhen: {
+            podfileProperty: 'expo.flag',
+            disabledValue: 'false',
+            enabledValue: 'true',
+          },
+        },
+        {
           name: 'ExpoGatedByPod',
           podName: 'ExpoGatedByPod',
           autolinkWhen: { podName: 'ExpoCamera', reason: 'companion' },
@@ -763,6 +780,15 @@ describe('resolvePrebuiltMetadataAsync', () => {
     });
   });
 
+  it('publishes the enabled value of an opt-in condition', async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoEnabledByProperty?.autolinkWhen).toEqual({
+      podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+      enabledValue: 'true',
+    });
+  });
+
   it('publishes the autolinking condition of an external product too', async () => {
     const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
@@ -773,7 +799,7 @@ describe('resolvePrebuiltMetadataAsync', () => {
   });
 
   // A key this cannot honour would read as a condition the consumer must
-  // evaluate, so only the four the gate understands survive.
+  // evaluate, so only the five the gate understands survive.
   it('keeps only the keys the condition is made of', async () => {
     const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
@@ -856,10 +882,19 @@ describe('resolvePrebuiltMetadataAsync', () => {
     expect(warningsAbout('ExpoConditionValueOnly')).toHaveLength(1);
   });
 
+  it('warns about a condition declaring both a disabled and an enabled value', async () => {
+    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(warningsAbout('ExpoConditionBothValues')).toEqual([
+      expect.stringContaining('declares both disabledValue and enabledValue'),
+    ]);
+  });
+
   it('stays silent about a condition it reads whole', async () => {
     await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
     expect(warningsAbout('ExpoGatedByProperty')).toEqual([]);
+    expect(warningsAbout('ExpoEnabledByProperty')).toEqual([]);
     expect(warningsAbout('RNWorkletsCompanion')).toEqual([]);
     expect(warningsAbout('ExpoConditionNullCondition')).toEqual([]);
     expect(warningsAbout('ExpoConditionObjectValue')).toEqual([]);

@@ -609,8 +609,9 @@ module Expo
       # A product can declare `autolinkWhen` in its spm.config.json to opt into this flow.
       # The pod is auto-registered when:
       #   1. The podspec exists (source build) or prebuilt xcframework exists (precompiled)
-      #   2. The gating Podfile.properties.json value is not the disabled value, or
-      #      the gating dependency is present in the resolved dependency graph
+      #   2. The gating Podfile.properties.json value is the enabled value or, without
+      #      one, not the disabled value, or the gating dependency is present in the
+      #      resolved dependency graph
       #   3. It's not already registered in the Podfile
       #   4. All of its local dependencies (pods in the lookup map) are already registered
       #
@@ -628,6 +629,10 @@ module Expo
       #   "autolinkWhen": {
       #     "podfileProperty": "expo.camera.barcode-scanner-enabled",
       #     "disabledValue": "false"
+      #   }
+      #   "autolinkWhen": {
+      #     "podfileProperty": "expo.sqlite.withSQLiteVecExtension",
+      #     "enabledValue": "true"
       #   }
       #   "autolinkWhen": {
       #     "podName": "RNWorklets"
@@ -715,6 +720,9 @@ module Expo
 
         property = condition['podfileProperty']
         return false unless property
+
+        enabled_value = condition['enabledValue']
+        return properties[property] == enabled_value unless enabled_value.nil?
 
         # Only skip if the property is explicitly set to the disabled value.
         properties[property] != condition['disabledValue']

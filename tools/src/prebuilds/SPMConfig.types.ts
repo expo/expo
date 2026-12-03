@@ -217,14 +217,35 @@ export type ProductPlatform =
  */
 export type AutolinkWhen =
   /** Link when a pod with this name is known to autolinking. */
-  | { podName: string; npmPackage?: never; podfileProperty?: never; disabledValue?: never }
+  | {
+      podName: string;
+      npmPackage?: never;
+      podfileProperty?: never;
+      disabledValue?: never;
+      enabledValue?: never;
+    }
   /** Link when this npm package is a React Native dependency. */
-  | { npmPackage: string; podName?: never; podfileProperty?: never; disabledValue?: never }
+  | {
+      npmPackage: string;
+      podName?: never;
+      podfileProperty?: never;
+      disabledValue?: never;
+      enabledValue?: never;
+    }
   /** Opt-out: link unless the Podfile property equals `disabledValue`. */
   | {
       podfileProperty: string;
       /** Without this, the companion links whenever the property is absent or differs. */
       disabledValue?: string;
+      enabledValue?: never;
+      podName?: never;
+      npmPackage?: never;
+    }
+  /** Opt-in: link only when the Podfile property equals `enabledValue`. */
+  | {
+      podfileProperty: string;
+      enabledValue: string;
+      disabledValue?: never;
       podName?: never;
       npmPackage?: never;
     };
