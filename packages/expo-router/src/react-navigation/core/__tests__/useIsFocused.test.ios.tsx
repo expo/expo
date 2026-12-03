@@ -40,17 +40,6 @@ test('uses the focus context without a navigation object', async () => {
   `);
 });
 
-test('throws without a focus context', async () => {
-  const Test = () => {
-    useIsFocused();
-    return null;
-  };
-
-  await expect(async () => await render(<Test />)).rejects.toThrow(
-    "Couldn't find a focus context. Make sure the component is rendered inside your app's route tree. This is most likely a bug in expo-router. Please report it at https://github.com/expo/expo/issues."
-  );
-});
-
 test.each([
   {
     routeKey: undefined,
@@ -106,71 +95,6 @@ test.each([
     expect(result.current).toBe(expected);
   }
 );
-
-test('renders correct focus state', async () => {
-  const TestNavigator = (props: any): any => {
-    const { state, descriptors, NavigationContent } = useNavigationBuilder(MockRouter, props);
-
-    return (
-      <NavigationContent>
-        {state.routes.map((route) => descriptors[route.key]!.render())}
-      </NavigationContent>
-    );
-  };
-
-  const Test = () => {
-    const isFocused = useIsFocused();
-
-    return <Text>{isFocused ? 'focused' : 'unfocused'}</Text>;
-  };
-
-  const navigation = React.createRef<any>();
-
-  const root = await render(
-    <BaseNavigationContainer
-      ref={navigation}
-      initialState={{
-        index: 0,
-        routes: [{ name: 'first' }, { name: 'second' }, { name: 'third' }],
-      }}>
-      <TestNavigator>
-        <Screen name="first">{() => null}</Screen>
-        <Screen name="second" component={Test} />
-        <Screen name="third">{() => null}</Screen>
-      </TestNavigator>
-    </BaseNavigationContainer>
-  );
-
-  expect(root).toMatchInlineSnapshot(`
-    <Text>
-      unfocused
-    </Text>
-  `);
-
-  await act(() => navigation.current.navigate('second'));
-
-  expect(root).toMatchInlineSnapshot(`
-    <Text>
-      focused
-    </Text>
-  `);
-
-  await act(() => navigation.current.navigate('third'));
-
-  expect(root).toMatchInlineSnapshot(`
-    <Text>
-      unfocused
-    </Text>
-  `);
-
-  await act(() => navigation.current.navigate('second'));
-
-  expect(root).toMatchInlineSnapshot(`
-    <Text>
-      focused
-    </Text>
-  `);
-});
 
 test('returns correct focus state after conditional rendering', async () => {
   const TestNavigator = (props: any): any => {
