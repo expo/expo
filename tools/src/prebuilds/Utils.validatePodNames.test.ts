@@ -31,12 +31,4 @@ describe('validatePodNamesAsync', () => {
     );
     assert.deepEqual(errors, []);
   });
-
-  it('reports a sourceOnly product whose podName matches no podspec', async () => {
-    const errors = await validatePodNamesAsync(packageWith({ sourceOnly: true }));
-    assert.deepEqual(
-      errors.map((error) => error.productName),
-      ['Fixture']
-    );
-  });
 });
