@@ -14,6 +14,7 @@ export default function Index() {
         </Text>
         <CategoryLink href="/stack" text="Stack" />
         <CategoryLink href="/split-view" text="Split View" />
+        <CategoryLink href="/native-tabs" text="Native Tabs" />
         <CategoryLink href="/legacy" text="Legacy" />
       </ScrollView>
     </SafeAreaView>
