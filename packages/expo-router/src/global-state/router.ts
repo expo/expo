@@ -246,6 +246,9 @@ export type ImperativeRouter = {
   push: (href: Href, options?: NavigationOptions) => void;
   /**
    * Navigates to the provided [`href`](#hreft).
+   *
+   * In a stack, it pushes a new screen. If the `href` matches the current screen, it updates the current screen instead.
+   * It does not go back to an earlier screen. To go back, use `dismissTo`.
    */
   navigate: (href: Href, options?: NavigationOptions) => void;
   /**

@@ -30,7 +30,7 @@ export default function Home() {
 
 Expo Router apps default to stack navigation, where navigating to a new route pushes a screen onto a stack, and backing out of that route pops it off the stack. Usually, you would want to use the `router.navigate` function. In a stack, it pushes a new page onto the stack. If the target is the current page, it updates the current page instead. It does not go back to a page that is lower in the stack. To go back to an earlier page, use [`router.dismissTo`](#go-back-to-an-earlier-page).
 
-You can also call `router.push` to always push a new page onto the stack, `router.back` to go back to the previous page, or `router.replace` to replace the current page on the stack.
+You can also call `router.push` to push a new page even when the target is the current page, `router.back` to go back to the previous page, or `router.replace` to replace the current page on the stack.
 
 With Expo Router, you refer to pages by their URL, or their position relative to the **src/app** directory. Check out the following file structure and how you would navigate to each page:
 
@@ -108,7 +108,7 @@ export default function Page() {
 
 ## Go back to an earlier page
 
-`router.navigate` and `Link` do not go back to a page that is lower in the stack. They push a new copy of that page instead. To go back to an earlier page and remove the pages above it, use `router.dismissTo` or the `dismissTo` prop on `Link`.
+By default, `router.navigate` and `Link` do not go back to a page that is lower in the stack. They push a new page instead. To go back to an earlier page and remove the pages above it, use `router.dismissTo` or the `dismissTo` prop on `Link`.
 
 For example, the following app has tabs inside a root stack. The **details** page opens on top of the tabs:
 
@@ -145,7 +145,7 @@ export default function Details() {
 }
 ```
 
-If the target is not in the stack, `dismissTo` replaces the current page with the target. For more information, see [`dismissTo` action](/router/advanced/stack/#dismissto-action).
+`dismissTo` goes back to the screen in the stack that contains the target. In this example, that screen is the tabs. If no screen in the stack contains the target, `dismissTo` replaces the current page with the target. For more information, see [`dismissTo` action](/router/advanced/stack/#dismissto-action).
 
 ## Relative routes
 
