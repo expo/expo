@@ -55,9 +55,7 @@ allowBuilds:
   '@parcel/watcher': false
   '@shopify/react-native-skia': true
   '@swc/core': true
-  'dtrace-provider@0.8.8': false
   esbuild: true
-  'protobufjs@7.6.6': false
   sharp: true
   unrs-resolver: false
   workerd: true

@@ -53,15 +53,14 @@ jobs:
       profile: e2e
 
   e2e_ios:
-    name: Test on EAS Simulator (iOS)
+    name: Test on Expo Simulators (iOS)
     needs: [build_ios]
     env:
       E2E_FEATURE: ${{ inputs.feature || 'all' }}
-      ROUTER_TESTER_EAS_BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
+      ROUTER_TESTER_IOS_BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
     steps:
       - uses: eas/checkout
-      - run: pnpm install --filter 'router-tester...' --filter @expo/expo --frozen-lockfile --ignore-scripts
-      - run: pnpm exec turbo run build --filter=router-tester...
+      - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
       - run: bash ./scripts/eas-e2e.sh ios
       - uses: eas/upload_artifact
         if: ${{ always() }}
@@ -71,15 +70,14 @@ jobs:
           path: apps/router-tester/.e2e/**/*
 
   e2e_android:
-    name: Test on EAS Simulator (Android)
+    name: Test on Expo Simulators (Android)
     needs: [build_android]
     env:
       E2E_FEATURE: ${{ inputs.feature || 'all' }}
-      ROUTER_TESTER_EAS_BUILD_ID: ${{ needs.build_android.outputs.build_id }}
+      ROUTER_TESTER_ANDROID_BUILD_ID: ${{ needs.build_android.outputs.build_id }}
     steps:
       - uses: eas/checkout
-      - run: pnpm install --filter 'router-tester...' --filter @expo/expo --frozen-lockfile --ignore-scripts
-      - run: pnpm exec turbo run build --filter=router-tester...
+      - run: pnpm install --filter router-tester --frozen-lockfile --ignore-scripts
       - run: bash ./scripts/eas-e2e.sh android
       - uses: eas/upload_artifact
         if: ${{ always() }}
