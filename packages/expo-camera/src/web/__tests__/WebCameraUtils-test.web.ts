@@ -1,13 +1,40 @@
 /**
  * @jest-environment jsdom
  */
+import type { CameraPictureOptions } from '../../Camera.types';
 import { captureAsync } from '../WebCameraUtils';
+
+const photoCapabilities = {
+  imageWidth: { min: 640, max: 3264, step: 1 },
+  imageHeight: { min: 480, max: 2448, step: 1 },
+};
 
 function createVideo(width = 1920, height = 1080): HTMLVideoElement {
   const video = document.createElement('video');
+  const track = { readyState: 'live' };
   Object.defineProperty(video, 'videoWidth', { value: width, configurable: true });
   Object.defineProperty(video, 'videoHeight', { value: height, configurable: true });
+  Object.defineProperty(video, 'srcObject', {
+    value: {
+      getVideoTracks: () => [track],
+    },
+    configurable: true,
+  });
   return video;
+}
+
+function createPhoto(): Blob {
+  return new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' });
+}
+
+function mockImageCapture(takePhoto: jest.Mock, capabilities = photoCapabilities) {
+  Object.defineProperty(globalThis, 'ImageCapture', {
+    configurable: true,
+    value: class FakeImageCapture {
+      getPhotoCapabilities = jest.fn().mockResolvedValue(capabilities);
+      takePhoto = takePhoto;
+    },
+  });
 }
 
 function mockCanvasContext() {
@@ -19,13 +46,26 @@ function mockCanvasContext() {
   return drawImage;
 }
 
+function mockToDataURL() {
+  return jest
+    .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+    .mockReturnValue('data:image/jpeg;base64,/9j/');
+}
+
 describe(captureAsync, () => {
   const originalCreateObjectURL = Object.getOwnPropertyDescriptor(URL, 'createObjectURL');
   const createObjectURL = jest.fn();
+  const bitmap = { width: 3264, height: 1836, close: jest.fn() };
+  const createImageBitmap = jest.fn();
 
   beforeEach(() => {
     createObjectURL.mockReset().mockReturnValue('blob:mock-1');
     Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: createObjectURL });
+    createImageBitmap.mockReset().mockResolvedValue(bitmap);
+    Object.defineProperty(globalThis, 'createImageBitmap', {
+      configurable: true,
+      value: createImageBitmap,
+    });
   });
 
   afterEach(() => {
@@ -34,6 +74,8 @@ describe(captureAsync, () => {
     } else {
       delete (URL as { createObjectURL?: unknown }).createObjectURL;
     }
+    delete (globalThis as { ImageCapture?: unknown }).ImageCapture;
+    delete (globalThis as { createImageBitmap?: unknown }).createImageBitmap;
     jest.restoreAllMocks();
   });
 
@@ -81,9 +123,7 @@ describe(captureAsync, () => {
     jest.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => {
       cb(null);
     });
-    const toDataURL = jest
-      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
-      .mockReturnValue('data:image/jpeg;base64,/9j/');
+    const toDataURL = mockToDataURL();
 
     const result = await captureAsync(
       createVideo(1920, 1080),
@@ -121,9 +161,7 @@ describe(captureAsync, () => {
 
   it('preserves the default data URL behavior when base64 is omitted', async () => {
     mockCanvasContext();
-    jest
-      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
-      .mockReturnValue('data:image/jpeg;base64,/9j/');
+    mockToDataURL();
 
     const result = await captureAsync(
       createVideo(1920, 1080),
@@ -133,5 +171,164 @@ describe(captureAsync, () => {
 
     expect(result.uri).toBe('data:image/jpeg;base64,/9j/');
     expect(result.base64).toBe('data:image/jpeg;base64,/9j/');
+  });
+
+  it('requests the largest photo size with the aspect ratio of the video', async () => {
+    const takePhoto = jest.fn().mockResolvedValue(createPhoto());
+    mockImageCapture(takePhoto);
+
+    const result = await captureAsync(
+      createVideo(1920, 1080),
+      { width: 1920, height: 1080 },
+      { imageType: 'jpg' }
+    );
+
+    expect(takePhoto).toHaveBeenCalledWith({ imageWidth: 3264, imageHeight: 1836 });
+    expect(result.uri).toMatch(/^data:image\/jpeg;base64,/);
+    expect(result.base64).toBe(result.uri);
+    expect(result.format).toBe('jpg');
+    expect(result.width).toBe(3264);
+    expect(result.height).toBe(1836);
+  });
+
+  it('requests a sensor-oriented photo size for a portrait video', async () => {
+    const takePhoto = jest.fn().mockResolvedValue(createPhoto());
+    mockImageCapture(takePhoto);
+
+    await captureAsync(
+      createVideo(1080, 1920),
+      { width: 1080, height: 1920 },
+      { imageType: 'jpg' }
+    );
+
+    expect(takePhoto).toHaveBeenCalledWith({ imageWidth: 3264, imageHeight: 1836 });
+  });
+
+  it('limits the photo size by the shorter side when the video is less wide than the sensor', async () => {
+    const takePhoto = jest.fn().mockResolvedValue(createPhoto());
+    mockImageCapture(takePhoto, {
+      imageWidth: { min: 640, max: 3840, step: 1 },
+      imageHeight: { min: 480, max: 2160, step: 1 },
+    });
+
+    await captureAsync(
+      createVideo(1600, 1200),
+      { width: 1600, height: 1200 },
+      { imageType: 'jpg' }
+    );
+
+    expect(takePhoto).toHaveBeenCalledWith({ imageWidth: 2880, imageHeight: 2160 });
+  });
+
+  it('returns the photo as a blob URL when base64 is false', async () => {
+    const photo = createPhoto();
+    mockImageCapture(jest.fn().mockResolvedValue(photo));
+
+    const result = await captureAsync(
+      createVideo(),
+      { width: 1920, height: 1080 },
+      { imageType: 'jpg', base64: false }
+    );
+
+    expect(createObjectURL).toHaveBeenCalledWith(photo);
+    expect(result.uri).toBe('blob:mock-1');
+    expect(result.base64).toBeUndefined();
+  });
+
+  it.each<CameraPictureOptions>([
+    {},
+    { imageType: 'png' },
+    { imageType: 'jpg', isImageMirror: true },
+    { imageType: 'jpg', scale: 0.5 },
+  ])('captures the video frame for %j', async (options) => {
+    const takePhoto = jest.fn().mockResolvedValue(createPhoto());
+    mockImageCapture(takePhoto);
+    const drawImage = mockCanvasContext();
+    mockToDataURL();
+
+    const result = await captureAsync(createVideo(), { width: 1920, height: 1080 }, options);
+
+    const width = 1920 * (options.scale ?? 1);
+    const height = 1080 * (options.scale ?? 1);
+    expect(takePhoto).not.toHaveBeenCalled();
+    expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLVideoElement), 0, 0, width, height);
+    expect(result.format).toBe(options.imageType ?? 'png');
+    expect(result.width).toBe(width);
+    expect(result.height).toBe(height);
+  });
+
+  it('encodes the photo again when a quality below 1 is requested', async () => {
+    mockImageCapture(jest.fn().mockResolvedValue(createPhoto()));
+    const drawImage = mockCanvasContext();
+    const toDataURL = mockToDataURL();
+
+    const result = await captureAsync(
+      createVideo(),
+      { width: 1920, height: 1080 },
+      { imageType: 'jpg', quality: 0.5 }
+    );
+
+    expect(drawImage).toHaveBeenCalledWith(bitmap, 0, 0);
+    expect(toDataURL).toHaveBeenCalledWith('image/jpeg', 0.5);
+    expect(result.uri).toBe('data:image/jpeg;base64,/9j/');
+    expect(result.width).toBe(3264);
+    expect(result.height).toBe(1836);
+  });
+
+  it('retries without settings, falls back to canvas capture and skips takePhoto afterwards', async () => {
+    const takePhoto = jest.fn().mockRejectedValue(new Error('OperationError'));
+    mockImageCapture(takePhoto);
+    const drawImage = mockCanvasContext();
+    mockToDataURL();
+    const video = createVideo(1920, 1080);
+    const options: CameraPictureOptions = { imageType: 'jpg', quality: 0.95 };
+
+    const result = await captureAsync(video, { width: 1920, height: 1080 }, options);
+
+    expect(takePhoto).toHaveBeenCalledTimes(2);
+    expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLVideoElement), 0, 0, 1920, 1080);
+    expect(result.uri).toBe('data:image/jpeg;base64,/9j/');
+    expect(result.width).toBe(1920);
+    expect(result.height).toBe(1080);
+
+    await captureAsync(video, { width: 1920, height: 1080 }, options);
+
+    expect(takePhoto).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to canvas capture when the photo cannot be decoded', async () => {
+    mockImageCapture(jest.fn().mockResolvedValue(createPhoto()));
+    createImageBitmap.mockRejectedValue(new Error('InvalidStateError'));
+    const drawImage = mockCanvasContext();
+    mockToDataURL();
+
+    const result = await captureAsync(
+      createVideo(1920, 1080),
+      { width: 1920, height: 1080 },
+      { imageType: 'jpg' }
+    );
+
+    expect(drawImage).toHaveBeenCalledWith(expect.any(HTMLVideoElement), 0, 0, 1920, 1080);
+    expect(result.uri).toBe('data:image/jpeg;base64,/9j/');
+    expect(result.width).toBe(1920);
+    expect(result.height).toBe(1080);
+  });
+
+  it('calls onPictureSaved once when the callback throws', async () => {
+    mockImageCapture(jest.fn().mockResolvedValue(createPhoto()));
+    mockCanvasContext();
+    mockToDataURL();
+    const onPictureSaved = jest.fn().mockImplementationOnce(() => {
+      throw new Error('callback failed');
+    });
+
+    await expect(
+      captureAsync(
+        createVideo(),
+        { width: 1920, height: 1080 },
+        { imageType: 'jpg', onPictureSaved }
+      )
+    ).rejects.toThrow('callback failed');
+    expect(onPictureSaved).toHaveBeenCalledTimes(1);
   });
 });

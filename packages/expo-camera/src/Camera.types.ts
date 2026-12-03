@@ -129,9 +129,8 @@ export type CameraPictureOptions = {
   quality?: number;
   /**
    * Whether to also include the image data in Base64 format.
-   * On web, passing `false` skips base64 encoding and returns a `blob:` object URL in `uri`
-   * (using `canvas.toBlob()`). The caller should revoke the URL with `URL.revokeObjectURL`
-   * once it is no longer needed.
+   * On web, passing `false` skips base64 encoding and returns a `blob:` object URL in `uri`.
+   * The caller should revoke the URL with `URL.revokeObjectURL` once it is no longer needed.
    */
   base64?: boolean;
   /**
@@ -177,6 +176,9 @@ export type CameraPictureOptions = {
    */
   scale?: number;
   /**
+   * The format of the picture. With `'jpg'`, the picture is taken with `ImageCapture.takePhoto()`
+   * in browsers that support it, and can be larger than the video frame.
+   * @default 'png'
    * @platform web
    */
   imageType?: ImageType;

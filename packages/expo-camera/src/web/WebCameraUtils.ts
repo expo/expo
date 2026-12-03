@@ -230,20 +230,152 @@ function canvasToBlob(
   });
 }
 
+function blobToDataURL(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === 'string') {
+        resolve(reader.result);
+      } else {
+        reject(new Error('Failed to read captured photo as a data URL.'));
+      }
+    };
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read captured photo.'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * The largest photo size that has the aspect ratio of the video. The width and the height ranges
+ * of the capabilities are independent, and the sensor can be rotated against the video.
+ */
+function getPhotoSettings(
+  capabilities: PhotoCapabilities | null,
+  video: HTMLVideoElement
+): PhotoSettings | undefined {
+  const maxWidth = capabilities?.imageWidth?.max;
+  const maxHeight = capabilities?.imageHeight?.max;
+  const { videoWidth, videoHeight } = video;
+  if (
+    typeof maxWidth !== 'number' ||
+    maxWidth <= 0 ||
+    typeof maxHeight !== 'number' ||
+    maxHeight <= 0 ||
+    videoWidth <= 0 ||
+    videoHeight <= 0
+  ) {
+    return undefined;
+  }
+
+  const ratio = Math.max(videoWidth, videoHeight) / Math.min(videoWidth, videoHeight);
+  const isLandscape = maxWidth >= maxHeight;
+  const maxLongSide = isLandscape ? maxWidth : maxHeight;
+  const maxShortSide = isLandscape ? maxHeight : maxWidth;
+  const longSide = Math.min(maxLongSide, Math.round(maxShortSide * ratio));
+  const shortSide = Math.round(longSide / ratio);
+  return isLandscape
+    ? { imageWidth: longSide, imageHeight: shortSide }
+    : { imageWidth: shortSide, imageHeight: longSide };
+}
+
+const tracksWithoutTakePhoto = new WeakSet<MediaStreamTrack>();
+
+async function takePhotoWithImageCapture(video: HTMLVideoElement): Promise<Blob | null> {
+  if (typeof ImageCapture !== 'function' || typeof createImageBitmap !== 'function') {
+    return null;
+  }
+  const stream = video.srcObject as MediaStream | null;
+  const track = typeof stream?.getVideoTracks === 'function' ? stream.getVideoTracks()[0] : null;
+  if (!track || track.readyState !== 'live' || tracksWithoutTakePhoto.has(track)) {
+    return null;
+  }
+
+  const imageCapture = new ImageCapture(track);
+  let photoSettings: PhotoSettings | undefined;
+  if (typeof imageCapture.getPhotoCapabilities === 'function') {
+    const capabilities = await imageCapture.getPhotoCapabilities().catch(() => null);
+    photoSettings = getPhotoSettings(capabilities, video);
+  }
+
+  if (photoSettings) {
+    try {
+      return await imageCapture.takePhoto(photoSettings);
+    } catch {
+      // Some camera drivers reject explicit photo dimensions; retry with driver defaults.
+    }
+  }
+
+  try {
+    return await imageCapture.takePhoto();
+  } catch (error) {
+    tracksWithoutTakePhoto.add(track);
+    throw error;
+  }
+}
+
+async function captureWithImageCapture(
+  video: HTMLVideoElement,
+  settings: MediaTrackSettings,
+  quality: number | undefined,
+  useBlobUrl: boolean
+): Promise<CameraCapturedPicture | null> {
+  const photo = await takePhotoWithImageCapture(video);
+  if (!photo) {
+    return null;
+  }
+
+  const bitmap = await createImageBitmap(photo);
+  try {
+    const { width, height } = bitmap;
+    let uri: string;
+    if (photo.type !== ImageTypeFormat.jpg || (quality !== undefined && quality < 1)) {
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d', { alpha: false });
+      if (!context) {
+        throw new Error('Context is not defined');
+      }
+      context.drawImage(bitmap, 0, 0);
+      const blob = useBlobUrl ? await canvasToBlob(canvas, 'jpg', quality ?? 1) : null;
+      uri = blob ? URL.createObjectURL(blob) : toDataURL(canvas, 'jpg', quality ?? 1);
+    } else {
+      uri = useBlobUrl ? URL.createObjectURL(photo) : await blobToDataURL(photo);
+    }
+    const capturedPicture: CameraCapturedPicture = {
+      uri,
+      width,
+      height,
+      format: 'jpg',
+      exif: settings,
+    };
+    if (!useBlobUrl) {
+      capturedPicture.base64 = uri;
+    }
+    return capturedPicture;
+  } finally {
+    bitmap.close();
+  }
+}
+
 export function capture(
   video: HTMLVideoElement,
   settings: MediaTrackSettings,
   config: CameraPictureOptions
 ): CameraCapturedPicture {
-  const base64 = captureImage(video, config);
-  const { width = 0, height = 0 } = settings;
+  const options = ensureCameraPictureOptions(config);
+  const base64 = captureImage(video, options);
+  const { width, height } =
+    video.videoWidth > 0 && video.videoHeight > 0
+      ? getImageSize(video.videoWidth, video.videoHeight, options.scale ?? 1)
+      : { width: settings.width ?? 0, height: settings.height ?? 0 };
 
   const capturedPicture: CameraCapturedPicture = {
     uri: base64,
     base64,
     width,
     height,
-    format: config.imageType ?? 'jpg',
+    format: options.imageType ?? 'png',
     exif: settings,
   };
 
@@ -256,6 +388,23 @@ export async function captureAsync(
   settings: MediaTrackSettings,
   config: CameraPictureOptions
 ): Promise<CameraCapturedPicture> {
+  const useBlobUrl = config.base64 === false && typeof URL?.createObjectURL === 'function';
+  const canUseImageCapture =
+    config.imageType === 'jpg' && !config.isImageMirror && (config.scale ?? 1) === 1;
+
+  if (canUseImageCapture) {
+    let capturedPicture: CameraCapturedPicture | null = null;
+    try {
+      capturedPicture = await captureWithImageCapture(video, settings, config.quality, useBlobUrl);
+    } catch {
+      // Fall back to capturing the current video frame onto a canvas.
+    }
+    if (capturedPicture) {
+      config.onPictureSaved?.(capturedPicture);
+      return capturedPicture;
+    }
+  }
+
   if (config.base64 === false) {
     const options = ensureCameraPictureOptions(config);
     const canvas = captureImageContext(video, options);

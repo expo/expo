@@ -78,7 +78,12 @@ const ExponentCamera = ({
             'HTMLVideoElement does not have enough camera data to construct an image yet.'
           );
         }
-        const settings = native.mediaTrackSettings;
+        const stream = video.current.srcObject as MediaStream | null;
+        const liveSettings =
+          typeof stream?.getVideoTracks === 'function'
+            ? stream.getVideoTracks()[0]?.getSettings()
+            : undefined;
+        const settings = liveSettings ?? native.mediaTrackSettings;
         if (!settings) {
           throw new CodedError('ERR_CAMERA_NOT_READY', 'MediaStream is not ready yet.');
         }
