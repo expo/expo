@@ -158,6 +158,132 @@ describe('linkPatchedPackages', () => {
       'exclude: ["dav1d/src/arm/32", "dav1d/tools"]\n'
     );
   });
+
+  it('passes a URL that starts with a dash to git as a repository, not an option', () => {
+    const outDir = makeTempDir('expo-spm-patched-');
+    const parent = makeTempDir('expo-spm-remote-');
+    makeGitRepo(path.join(parent, '-remote'), 'libdav1d-Xcode', '1.2.0', {
+      'Package.swift': dav1dManifest,
+    });
+    const cwd = process.cwd();
+    process.chdir(parent);
+    try {
+      const { packageDependencies } = linkPatchedPackages(
+        [expoImage({ ...dav1d, url: '-remote/libdav1d-Xcode.git' })],
+        outDir
+      );
+      expect(packageDependencies).toEqual([
+        { name: 'libdav1d-Xcode', path: path.join(outDir, 'patched', 'libdav1d-Xcode') },
+      ]);
+    } finally {
+      process.chdir(cwd);
+    }
+  });
+
+  it.each(['https://example.com/libdav1d-Xcode/..', 'https://example.com/libdav1d-Xcode/.git'])(
+    'fails before it touches the output folder when %s gives no usable folder name',
+    (url) => {
+      const outDir = makeTempDir('expo-spm-patched-');
+      const keep = path.join(outDir, 'patched', 'keep');
+      fs.mkdirSync(keep, { recursive: true });
+      const clone = fakeClone();
+
+      const error = thrownBy(() =>
+        linkPatchedPackages([expoImage({ ...dav1d, url })], outDir, { clone })
+      );
+
+      expect(error.message).toContain(url);
+      expect(clone).not.toHaveBeenCalled();
+      expect(fs.existsSync(keep)).toBe(true);
+    }
+  );
+
+  it('warns when it leaves out patches because the version is not exact', () => {
+    const warn = jest.fn();
+
+    linkPatchedPackages(
+      [expoImage({ ...dav1d, version: { from: '1.2.0' } })],
+      makeTempDir('expo-spm-patched-'),
+      { clone: fakeClone(), warn }
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/expo-image.*libdav1d-Xcode.*exact/s);
+  });
+
+  it('warns when two modules patch the same package differently', () => {
+    const warn = jest.fn();
+    const other = { ...dav1d, version: { exact: '1.3.0' } };
+
+    linkPatchedPackages(
+      [expoImage(dav1d), { packageName: 'expo-other', spmPackages: [other] }],
+      makeTempDir('expo-spm-patched-'),
+      { clone: fakeClone(), warn }
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/libdav1d-Xcode/);
+    expect(warn.mock.calls[0][0]).toMatch(/expo-image/);
+    expect(warn.mock.calls[0][0]).toMatch(/expo-other/);
+  });
+
+  it('warns when two modules patch the same package from different URLs', () => {
+    const warn = jest.fn();
+    const fork = { ...dav1d, url: 'https://github.com/example/libdav1d-Xcode.git' };
+
+    linkPatchedPackages(
+      [expoImage(dav1d), { packageName: 'expo-other', spmPackages: [fork] }],
+      makeTempDir('expo-spm-patched-'),
+      { clone: fakeClone(), warn }
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain(DAV1D_URL);
+    expect(warn.mock.calls[0][0]).toContain(fork.url);
+  });
+
+  it.each([
+    ['another version', { ...dav1d, manifestPatches: undefined, version: { exact: '1.3.0' } }],
+    ['a range', { ...dav1d, manifestPatches: undefined, version: { from: '1.0.0' } }],
+  ])('warns when a module that does not patch the package asks for %s', (_, unpatched) => {
+    const warn = jest.fn();
+
+    linkPatchedPackages(
+      [{ packageName: 'expo-other', spmPackages: [unpatched] }, expoImage(dav1d)],
+      makeTempDir('expo-spm-patched-'),
+      { clone: fakeClone(), warn }
+    );
+
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toMatch(/expo-other.*libdav1d-Xcode.*expo-image/s);
+  });
+
+  it('does not warn when a module that does not patch the package asks for the same version', () => {
+    const warn = jest.fn();
+
+    linkPatchedPackages(
+      [
+        expoImage(dav1d),
+        { packageName: 'expo-other', spmPackages: [{ ...dav1d, manifestPatches: undefined }] },
+      ],
+      makeTempDir('expo-spm-patched-'),
+      { clone: fakeClone(), warn }
+    );
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('does not warn when two modules patch the same package the same way', () => {
+    const warn = jest.fn();
+
+    linkPatchedPackages(
+      [expoImage(dav1d), { packageName: 'expo-other', spmPackages: [dav1d] }],
+      makeTempDir('expo-spm-patched-'),
+      { clone: fakeClone(), warn }
+    );
+
+    expect(warn).not.toHaveBeenCalled();
+  });
 });
 
 // tools/src/prebuilds/SPMBuild.test.ts runs the same cases against the prebuild copy of this rule.

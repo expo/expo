@@ -29,12 +29,20 @@ function gitClone(url, version, destination) {
       version,
       '--recurse-submodules',
       '--shallow-submodules',
+      '--',
       url,
       destination,
     ],
     // A credential prompt would hang the sync; failing gives the developer an error to act on.
     { stdio: 'pipe', env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }
   );
+}
+
+function patchStamp(pkg) {
+  return crypto
+    .createHash('sha256')
+    .update(JSON.stringify([pkg.url, pkg.version.exact, pkg.manifestPatches]))
+    .digest('hex');
 }
 
 function patchManifest(content, { packageName, name, pkg }) {
@@ -56,10 +64,7 @@ function patchManifest(content, { packageName, name, pkg }) {
  * URL, version and patches. A failed attempt leaves nothing at `target`.
  */
 function ensurePatchedCopy(target, { packageName, name, pkg }, clone) {
-  const stamp = crypto
-    .createHash('sha256')
-    .update(JSON.stringify([pkg.url, pkg.version.exact, pkg.manifestPatches]))
-    .digest('hex');
+  const stamp = patchStamp(pkg);
   const stampPath = path.join(target, STAMP_FILE);
   if (fs.existsSync(stampPath) && fs.readFileSync(stampPath, 'utf8') === stamp) return;
 
@@ -96,28 +101,68 @@ function ensurePatchedCopy(target, { packageName, name, pkg }, clone) {
  * Creates the patched copies under `<outDir>/patched/<repo name>` and returns the package and
  * product dependencies that link them. Only packages pinned to an exact version with
  * `manifestPatches` are copied; a package several modules declare is copied once, as the first
- * declares it.
+ * declares it. `warn` reports patches that are left out, and modules whose declaration of a
+ * patched package the copy overrides.
  *
  * @param modules `{ packageName, spmPackages }` per emitted module, from its spm.config.json.
  * @param clone `(url, version, destination)`, replaced in tests to avoid the network.
  */
-function linkPatchedPackages(modules, outDir, { clone = gitClone } = {}) {
+function linkPatchedPackages(modules, outDir, { clone = gitClone, warn = console.warn } = {}) {
   const packageDependencies = [];
   const productDependencies = [];
-  const linked = new Set();
+  // Keyed in lowercase because SwiftPM compares package identities without case.
+  const linked = new Map();
   for (const { packageName, spmPackages } of modules) {
     for (const pkg of spmPackages) {
-      if (!pkg.manifestPatches?.length || typeof pkg.version?.exact !== 'string') continue;
+      if (!pkg.manifestPatches?.length) continue;
       const name = spmPackageIdentity(pkg);
-      if (linked.has(name)) continue;
-      linked.add(name);
+      if (typeof pkg.version?.exact !== 'string') {
+        warn(
+          `warning: Expo module "${packageName}" patches the Package.swift of ${name}, but does not pin it to an "exact" version, so the Swift Package Manager plugin leaves the patches out and the build can fail. Report it to the maintainers of ${packageName}.`
+        );
+        continue;
+      }
+      // The name becomes a folder that ensurePatchedCopy replaces: `..` would remove the output
+      // folder, and an empty name would remove `patched/`.
+      if (!/^[A-Za-z0-9._-]+$/.test(name) || name === '.' || name === '..') {
+        throw pluginError({
+          what: `Could not make a patched copy of ${pkg.url}: its package name "${name}" is not a usable folder name.`,
+          why: `The "spmPackages" entry in the spm.config.json of ${packageName} has a URL that does not end in a repository name.`,
+          how: `Report it to the maintainers of ${packageName}.`,
+        });
+      }
+      const first = linked.get(name.toLowerCase());
+      if (first != null) {
+        if (patchStamp(first.pkg) !== patchStamp(pkg)) {
+          warn(
+            `warning: Expo modules "${first.packageName}" and "${packageName}" patch ${name} differently: ${declaration(first)} and ${declaration({ packageName, pkg })}. An app links one copy of a package, so the Swift Package Manager plugin links the copy from "${first.packageName}" for both. Use versions of the two modules that declare the same package, or report it to their maintainers.`
+          );
+        }
+        continue;
+      }
+      linked.set(name.toLowerCase(), { packageName, pkg });
       const target = path.join(outDir, 'patched', name);
       ensurePatchedCopy(target, { packageName, name, pkg }, clone);
       packageDependencies.push({ name, path: target });
       productDependencies.push({ name: pkg.productName, package: name });
     }
   }
+  for (const { packageName, spmPackages } of modules) {
+    for (const pkg of spmPackages) {
+      if (pkg.manifestPatches?.length) continue;
+      const patched = linked.get(spmPackageIdentity(pkg).toLowerCase());
+      if (patched == null || pkg.version?.exact === patched.pkg.version.exact) continue;
+      warn(
+        `warning: Expo module "${packageName}" asks for ${declaration({ packageName, pkg })}, but "${patched.packageName}" patches that package, so the Swift Package Manager plugin links the patched ${patched.pkg.version.exact} for both. If "${packageName}" fails to build, use a version of it that declares ${patched.pkg.version.exact}, or report it to its maintainers.`
+      );
+    }
+  }
   return { packageDependencies, productDependencies };
+}
+
+function declaration({ packageName, pkg }) {
+  const version = pkg.version ? JSON.stringify(pkg.version) : 'no version';
+  return `${pkg.url} ${version} in "${packageName}"`;
 }
 
 module.exports = { linkPatchedPackages, patchManifest };
