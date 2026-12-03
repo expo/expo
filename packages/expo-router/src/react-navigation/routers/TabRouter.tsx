@@ -16,6 +16,7 @@ import {
   type ParamListBase,
   type Route,
   type RouteReplacement,
+  type RouterConfigOptions,
   RouterActionHandling,
   type RouterBrowserHistoryAction,
 } from './types';
@@ -397,7 +398,8 @@ function tabRouterExtension({
   const getStateForDeclaredRoutes = (
     inputState: TabNavigationState<ParamListBase>,
     routeNames: string[],
-    replacement?: RouteReplacement
+    replacement?: RouteReplacement,
+    getReplacementRouteId?: RouterConfigOptions['routeGetIdList'][string]
   ): TabNavigationState<ParamListBase> => {
     const declaredRouteNames = new Set(routeNames);
     // A navigator without routes still needs its fallback route.
@@ -422,13 +424,19 @@ function tabRouterExtension({
             params: replacement.params,
           }))
         : undefined;
-    // A redirect to an existing tab gives that tab the params of the redirect.
     const redirectParams = replacement?.redirect ? replacement.params : undefined;
     const replacementRoutes =
-      replacementTab && redirectParams
-        ? replacementTab.routes.map((route, index) =>
-            index === replacementTab.index ? { ...route, params: redirectParams } : route
-          )
+      replacementTab?.routes === survivingRoutes && redirectParams !== undefined
+        ? survivingRoutes.map((route, index) => {
+            if (index !== replacementTab.index) {
+              return route;
+            }
+
+            const currentId = getReplacementRouteId?.({ params: route.params });
+            const nextId = getReplacementRouteId?.({ params: redirectParams });
+            const key = currentId === nextId ? route.key : nextKey(route.name);
+            return { ...withoutStaleState(route, key), key, params: redirectParams };
+          })
         : replacementTab?.routes;
     const routes =
       replacementRoutes ??
@@ -535,7 +543,13 @@ function tabRouterExtension({
             };
           }
 
-          const result = getStateForDeclaredRoutes(state, routeNames, action.payload.replacement);
+          const replacement = action.payload.replacement;
+          const result = getStateForDeclaredRoutes(
+            state,
+            routeNames,
+            replacement,
+            replacement ? routeGetIdList[replacement.name] : undefined
+          );
           return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 

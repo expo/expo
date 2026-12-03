@@ -378,14 +378,23 @@ export function useNavigationBuilder<
   ) as State;
   const replacement = getFocusedReplacement(committedState, routeNames, replacements);
   const replacementKey = JSON.stringify(replacement);
+  const getReplacementRouteId =
+    replacement?.redirect && replacement.params !== undefined
+      ? routeGetIdList[replacement.name]
+      : undefined;
   const state = React.useMemo(() => {
-    const declaredState = router.getStateForDeclaredRoutes(committedState, routeNames, replacement);
+    const declaredState = router.getStateForDeclaredRoutes(
+      committedState,
+      routeNames,
+      replacement,
+      getReplacementRouteId
+    );
     const completeState = seedNewRouteStates(declaredState, committedState, routeNode);
     // The seeded state cannot know the order declared by mounted screens yet.
     return isArrayEqual(completeState.routeNames, routeNames)
       ? completeState
       : { ...completeState, routeNames };
-  }, [committedState, routeNamesKey, router, replacementKey, routeNode]);
+  }, [committedState, routeNamesKey, router, replacementKey, routeNode, getReplacementRouteId]);
   const reduce = useLatestCallback<RouterRegistryEntry['reduce']>((registryState, action) => {
     const config = { routeNames, routeGetIdList };
     // The registry stores states from different router types; this entry only receives its own state key.

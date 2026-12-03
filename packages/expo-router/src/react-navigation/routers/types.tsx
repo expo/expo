@@ -203,13 +203,14 @@ export type Router<
    *
    * @param state State object to filter.
    * @param routeNames Route names currently declared by the navigator.
-   * @param replacement The route to focus when the focused route is removed and no route is left
-   * to take its place.
+   * @param replacement The route that can replace the removed focused route.
+   * @param getReplacementRouteId The screen's getId function for the replacement route.
    */
   getStateForDeclaredRoutes(
     state: State,
     routeNames: string[],
-    replacement?: RouteReplacement
+    replacement?: RouteReplacement,
+    getReplacementRouteId?: RouterConfigOptions['routeGetIdList'][string]
   ): State;
 
   /**
