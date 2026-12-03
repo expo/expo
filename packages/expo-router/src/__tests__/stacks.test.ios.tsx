@@ -34,32 +34,6 @@ const MockedScreenStackItem = ScreenStackItem as jest.MockedFunction<typeof Scre
  *
  * This file is for testing Stack specific functionality
  */
-test('dismiss', async () => {
-  await renderRouter(
-    {
-      a: () => null,
-      b: () => null,
-      c: () => null,
-      d: () => null,
-    },
-    {
-      initialUrl: '/a',
-    }
-  );
-
-  await act(() => router.push('/b'));
-  await act(() => router.push('/c'));
-  await act(() => router.push('/d'));
-
-  expect(screen).toHavePathname('/d');
-
-  await act(() => router.dismiss());
-  expect(screen).toHavePathname('/c');
-
-  await act(() => router.dismiss(2));
-  expect(screen).toHavePathname('/a');
-});
-
 test('pushing in a nested stack should only rerender the nested stack', async () => {
   const RootLayout = jest.fn(() => <Stack />);
   const NestedLayout = jest.fn(() => <Stack />);

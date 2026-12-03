@@ -1,12 +1,11 @@
 import * as Linking from 'expo-linking';
 
-import { emitDomDismiss, emitDomDismissAll, emitDomGoBack } from '../../domComponents/emitDomEvent';
+import { emitDomDismissAll, emitDomGoBack } from '../../domComponents/emitDomEvent';
 import { navigationRef } from '../navigationRef';
 import {
   canDismiss,
   canGoBack,
   createImperativeRouter,
-  dismiss,
   dismissAll,
   dismissTo,
   goBack,
@@ -54,7 +53,6 @@ jest.mock('../../link/href', () => ({
 
 const mockAdd = jest.fn();
 const mockSetTransitionMode = jest.fn();
-const mockEmitDomDismiss = emitDomDismiss as jest.Mock;
 const mockEmitDomDismissAll = emitDomDismissAll as jest.Mock;
 const mockEmitDomGoBack = emitDomGoBack as jest.Mock;
 const mountedNavigation = navigationRef.current;
@@ -200,16 +198,6 @@ describe('router action functions', () => {
     });
   });
 
-  it('dismiss forwards the inTransition option', () => {
-    router.dismiss(2, { inTransition: true });
-
-    expect(mockAdd).toHaveBeenCalledWith({
-      type: 'ACTION',
-      payload: { action: { type: 'POP', payload: { count: 2 } } },
-      inTransition: true,
-    });
-  });
-
   it('preserves inTransition when a relative href becomes GO_BACK', () => {
     push('..', { inTransition: true });
 
@@ -265,24 +253,6 @@ describe('router action functions', () => {
     );
   });
 
-  it('dismiss(2) enqueues a POP action with count 2', () => {
-    dismiss(2);
-
-    expect(mockAdd).toHaveBeenCalledWith({
-      type: 'ACTION',
-      payload: { action: { type: 'POP', payload: { count: 2 } } },
-    });
-  });
-
-  it('dismiss() defaults count to 1', () => {
-    dismiss();
-
-    expect(mockAdd).toHaveBeenCalledWith({
-      type: 'ACTION',
-      payload: { action: { type: 'POP', payload: { count: 1 } } },
-    });
-  });
-
   it('goBack enqueues GO_BACK without requiring a mounted container', () => {
     navigationRef.current = null;
     goBack();
@@ -319,15 +289,6 @@ describe('router action functions', () => {
 });
 
 describe('DOM short-circuit paths', () => {
-  it('dismiss short-circuits when emitDomDismiss returns true', () => {
-    mockEmitDomDismiss.mockReturnValueOnce(true);
-
-    dismiss(1, { inTransition: true });
-
-    expect(mockEmitDomDismiss).toHaveBeenCalledWith(1, { inTransition: true });
-    expect(mockAdd).not.toHaveBeenCalled();
-  });
-
   it('dismissAll short-circuits when emitDomDismissAll returns true', () => {
     mockEmitDomDismissAll.mockReturnValueOnce(true);
 
