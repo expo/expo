@@ -95,7 +95,7 @@ The file or directory does not need to exist — an error will be thrown from th
 - Creation, modification and deletion
 - Available properties, such as `type`, `size`, `creationDate`, and more
 - Ability to read and write files as streams or using the `FileHandle` class
-- Easy file download/upload using `downloadFileAsync`, `File.upload()`, or `expo/fetch`
+- Easy file download/upload using `downloadFileAsync`, `file.upload()`, or `expo/fetch`
 - File previews using platform-native flows
 
 ## Examples
@@ -298,7 +298,7 @@ const response = await fetch('https://example.com', {
 
 <Collapsible summary="Uploading files with progress">
 
-Use [`File.upload()`](#uploadurl-options) to send a file to a server. The `onProgress` callback reports how many bytes the upload sent:
+Use [`file.upload()`](#uploadurl-options) to send a file to a server. The `onProgress` callback reports how many bytes the upload sent:
 
 ```ts example.ts
 import { File, Paths, UploadType } from 'expo-file-system';
@@ -326,7 +326,7 @@ To cancel the upload, call `controller.abort()`. The promise then rejects with a
 
 The promise resolves for every response from the server, including error responses such as `400`. Check `result.status` before you use `result.body`.
 
-To read the upload state, or to start the upload later, use [`File.createUploadTask()`](#createuploadtaskurl-options). Then call `uploadAsync()` on the task.
+To read the upload state, or to start the upload later, use [`file.createUploadTask()`](#createuploadtaskurl-options). Then call `uploadAsync()` on the task.
 
 </Collapsible>
 
