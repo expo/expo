@@ -34,19 +34,6 @@ const MACROS_PACKAGE = 'expo-modules-macros';
 const LEGACY_STUBS_DIR = '.stubs';
 
 /**
- * The manifest products the app links only when a Podfile property turns them on, by npm package
- * and product name, each with a predicate on `settingsInputs`. SwiftPM builds and embeds a product
- * only when the app depends on it, so leaving one out keeps its binary out of the app.
- */
-const OPT_IN_PRODUCTS = {
-  'expo-sqlite': {
-    // Compared as a string, as ExpoSQLite.podspec compares it.
-    ExpoSQLiteVec: (settingsInputs) =>
-      settingsInputs?.podfileProperties['expo.sqlite.withSQLiteVecExtension'] === 'true',
-  },
-};
-
-/**
  * The headers stand-ins a checked-in manifest can depend on, by package and product name. Each
  * is compile-only `productName` of the npm package `packageName`, over its prebuilt
  * `<productName>Headers.xcframework`, and depends on the stand-ins in `standIns` and on the
@@ -507,8 +494,7 @@ function emitStandInPackage(directDir, name, headersXCFramework, packageRoots, r
  *   PLACEHOLDER_IOS_FLOOR when that is higher or the floor is null.
  * @param settingsPackages the settings packages to emit: every one `settingsPackagesOf(manifest)`
  *   lists.
- * @param settingsInputs what their constants are read from, as SETTINGS_PACKAGES describes it,
- *   and which of the OPT_IN_PRODUCTS to link.
+ * @param settingsInputs what their constants are read from, as SETTINGS_PACKAGES describes it.
  * @param manifest the module's manifest, as `dumpModuleManifest` parsed it.
  */
 function emitDirectPackage({
@@ -550,9 +536,7 @@ function emitDirectPackage({
   return {
     ok: {
       packageDep: { name: manifest.name, path: link },
-      productDeps: manifest.products
-        .filter(({ name }) => OPT_IN_PRODUCTS[packageName]?.[name]?.(settingsInputs) ?? true)
-        .map((p) => ({ name: p.name, package: manifest.name })),
+      productDeps: manifest.products.map((p) => ({ name: p.name, package: manifest.name })),
       spmProductNames: [
         ...new Set([
           ...productDependencyNamesOf(manifest).filter(

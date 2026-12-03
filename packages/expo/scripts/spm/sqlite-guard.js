@@ -63,8 +63,13 @@ function linkedSQLite(linked) {
  * expo-sqlite's ExpoSQLiteVec product, which links sqlite-vec into the app.
  *
  * @param linked `{ identity, linkedAs, emission }` for each module the sync links.
+ * @param productDependencies the products the app links, after `autolinkWhen` gating.
  */
-function warnUnlinkedSQLiteVec({ podfileProperties, autolinkedPackages }, linked) {
+function warnUnlinkedSQLiteVec(
+  { podfileProperties, autolinkedPackages },
+  linked,
+  productDependencies
+) {
   // Compared as a string, as ExpoSQLite.podspec compares it.
   if (
     !autolinkedPackages.has(PACKAGE) ||
@@ -72,10 +77,13 @@ function warnUnlinkedSQLiteVec({ podfileProperties, autolinkedPackages }, linked
   ) {
     return;
   }
+  if (productDependencies.some(({ name }) => name === VEC_PRODUCT)) return;
   const { sqlite, route } = linkedSQLite(linked);
-  if (sqlite?.emission?.productDeps.some(({ name }) => name === VEC_PRODUCT)) return;
+  const why = sqlite?.emission?.productDeps.some(({ name }) => name === VEC_PRODUCT)
+    ? `The autolinkWhen condition of the ${VEC_PRODUCT} product in the spm.config.json of the installed expo-sqlite is not met.`
+    : route.vecWhy;
   console.warn(
-    `${WARNING} Podfile.properties.json sets \`expo.sqlite.withSQLiteVecExtension\` to "true", but the app cannot load the sqlite-vec extension. ${route.vecWhy} ${route.how} ${rerunSpmUpdate()} If the app does not use sqlite-vec, remove the property.`
+    `${WARNING} Podfile.properties.json sets \`expo.sqlite.withSQLiteVecExtension\` to "true", but the app cannot load the sqlite-vec extension. ${why} ${route.how} ${rerunSpmUpdate()} If the app does not use sqlite-vec, remove the property.`
   );
 }
 

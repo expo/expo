@@ -214,7 +214,8 @@ these three rules, in this order:
 An `autolinkWhen` condition on a Podfile property (`podfileProperty`) has two
 forms. With `disabledValue`, the product is linked unless the property has
 that value. With `enabledValue`, the product is linked only when the property
-has that value. A condition cannot have both.
+has that value. A condition cannot have both. Example: `ExpoSQLiteVec` in
+`packages/expo-sqlite/spm.config.json` uses `enabledValue`.
 
 Every `autolinkWhen` switch and every rule 3 switch has a key in
 `ios/Podfile.properties.json`. Read the key through `readPodfileProperties` in
@@ -386,8 +387,10 @@ is built from source through a manifest that depends on `ExpoSQLiteConfig`,
 because any other build is plain SQLite and stores the data unencrypted.
 
 expo-sqlite's `Package.swift` declares `ios/vec.xcframework` as the binary
-target of its `ExpoSQLiteVec` product. The plugin lists `ExpoSQLiteVec` only
-when `expo.sqlite.withSQLiteVecExtension` is `"true"`, so Xcode then links and
+target of its `ExpoSQLiteVec` product. The `autolinkWhen` condition of
+`ExpoSQLiteVec` in expo-sqlite's `spm.config.json` has the `enabledValue`
+`"true"` for `expo.sqlite.withSQLiteVecExtension`. The plugin links
+`ExpoSQLiteVec` only when the property is `"true"`, so Xcode then links and
 embeds `vec.framework`. The change takes effect after
 `setup-apple-spm.js update`, or on the second build: the build-time sync
 regenerates the packages after Xcode has resolved the package graph. If the

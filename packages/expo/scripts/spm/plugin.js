@@ -2193,7 +2193,7 @@ module.exports = function expoSpmPlugin(context) {
     ...summary.unexportedCompanions,
   ]);
   const linked = [...precompiled, ...sourceModules.emitted];
-  warnUnlinkedSQLiteVec(settingsInputs, linked);
+  warnUnlinkedSQLiteVec(settingsInputs, linked, summary.productDependencies);
   try {
     guardSQLCipherBuild(settingsInputs, linked);
   } catch (error) {

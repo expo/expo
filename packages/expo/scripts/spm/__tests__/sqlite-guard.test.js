@@ -66,10 +66,18 @@ describe('warnUnlinkedSQLiteVec', () => {
     settingsPackages,
     emission: { productDeps: products.map((name) => ({ name, package: 'expo-sqlite' })) },
   });
-  const warnFor = (podfileProperties, linked, autolinkedPackages = ['expo-sqlite']) =>
+  const warnFor = (
+    podfileProperties,
+    linked,
+    {
+      autolinkedPackages = ['expo-sqlite'],
+      productDependencies = linked.flatMap(({ emission }) => emission.productDeps),
+    } = {}
+  ) =>
     warnUnlinkedSQLiteVec(
       { podfileProperties, autolinkedPackages: new Set(autolinkedPackages) },
-      linked
+      linked,
+      productDependencies
     );
 
   it('does not warn when the sync links the ExpoSQLiteVec product', () => {
@@ -81,6 +89,17 @@ describe('warnUnlinkedSQLiteVec', () => {
     warnFor(VEC, [sqlite('manifest', ['ExpoSQLiteConfig'], ['ExpoSQLite'])]);
     expect(warn).toHaveBeenCalledTimes(1);
     expect(warn.mock.calls[0][0]).toContain('does not declare the ExpoSQLiteVec product');
+  });
+
+  it('warns when the manifest declares ExpoSQLiteVec but its autolinkWhen condition withholds it', () => {
+    const declared = sqlite('manifest', ['ExpoSQLiteConfig'], ['ExpoSQLite', 'ExpoSQLiteVec']);
+    warnFor(VEC, [declared], {
+      productDependencies: [{ name: 'ExpoSQLite', package: 'expo-sqlite' }],
+    });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.mock.calls[0][0]).toContain(
+      'The autolinkWhen condition of the ExpoSQLiteVec product in the spm.config.json of the installed expo-sqlite is not met'
+    );
   });
 
   it.each([
@@ -109,7 +128,7 @@ describe('warnUnlinkedSQLiteVec', () => {
     ['withSQLiteVecExtension is not "true"', {}, ['expo-sqlite']],
     ['expo-sqlite is not autolinked', VEC, ['expo-crypto']],
   ])('does not warn when %s', (_, podfileProperties, autolinked) => {
-    warnFor(podfileProperties, [], autolinked);
+    warnFor(podfileProperties, [], { autolinkedPackages: autolinked });
     expect(warn).not.toHaveBeenCalled();
   });
 });

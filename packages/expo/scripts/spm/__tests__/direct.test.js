@@ -1000,13 +1000,13 @@ describe('emitDirectPackage', () => {
           },
           manifest: sqliteManifest,
         });
-      const productNames = (podfileProperties) =>
-        emitSQLite(podfileProperties).ok.productDeps.map(({ name }) => name);
-      const withVec = { 'expo.sqlite.withSQLiteVecExtension': 'true' };
-
-      it('links the ExpoSQLiteVec product only while withSQLiteVecExtension is "true"', () => {
-        expect(productNames(withVec)).toEqual(['ExpoSQLite', 'ExpoSQLiteVec']);
-        expect(productNames({})).toEqual(['ExpoSQLite']);
+      // The plugin's autolinkWhen gate decides whether the app links ExpoSQLiteVec.
+      it('lists the ExpoSQLiteVec product whatever withSQLiteVecExtension is', () => {
+        expect(
+          emitSQLite({ 'expo.sqlite.withSQLiteVecExtension': 'false' }).ok.productDeps.map(
+            ({ name }) => name
+          )
+        ).toEqual(['ExpoSQLite', 'ExpoSQLiteVec']);
       });
     });
   });

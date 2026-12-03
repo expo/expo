@@ -650,6 +650,9 @@ module Expo
 
           podspec_file = File.join(info[:podspec_dir], "#{pod_name}.podspec")
           unless File.exist?(podspec_file)
+            # A source-only product with no targets is a Swift package product only, such as
+            # expo-sqlite's ExpoSQLiteVec: its main pod links the same code under CocoaPods.
+            next if info[:source_only] && info[:targets].empty?
             Pod::UI.warn "[Expo] Companion pod #{pod_name}: podspec not found at #{podspec_file}"
             next
           end
@@ -1800,7 +1803,8 @@ module Expo
           spm_dependency_frameworks: spm_dependency_frameworks,
           spm_dependency_versions: spm_dependency_versions,
           prebuilt_dependency_pods: prebuilt_dependency_pods(product['externalDependencies']),
-          autolink_when: product['autolinkWhen']
+          autolink_when: product['autolinkWhen'],
+          source_only: product['sourceOnly'] == true
         }
       end
 
