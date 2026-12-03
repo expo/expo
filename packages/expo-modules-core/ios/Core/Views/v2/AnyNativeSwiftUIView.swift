@@ -90,35 +90,52 @@ extension ExpoSwiftUI {
       return base.childView as? Content
     }
   }
+}
 
-  /// A child that is a SwiftUI view of Expo Modules v2 of a known type, which `Child.as(_:)` returns. As a view, it
-  /// renders `Content`, and it updates when the child's props or children change. `props`, `children` and `content`
-  /// return the current values, but a body that reads them doesn't update when only the child changes.
-  public struct NativeChild<Content: AnyNativeSwiftUIView>: SwiftUI.View {
-    @ObservedObject internal var model: SwiftUINativeViewModel<Content>
+/// A child that is a SwiftUI view of Expo Modules v2 of a known type, which `ExpoSwiftUI.Child.as(_:)` returns. As a
+/// view, it renders `Content`, and it updates when the child's props or children change. `props`, `children` and
+/// `content` return the current values; wrap the child with `@ObservedChild` when a parent body reads them and needs
+/// to update when only the child changes.
+public struct NativeChild<Content: AnyNativeSwiftUIView>: SwiftUI.View {
+  @ObservedObject internal var model: SwiftUINativeViewModel<Content>
 
-    internal init(model: SwiftUINativeViewModel<Content>) {
-      self.model = model
-    }
+  internal init(model: SwiftUINativeViewModel<Content>) {
+    self.model = model
+  }
 
-    /// The props that the child has now.
-    public var props: Content.Props {
-      return model.props
-    }
+  /// The props that the child has now.
+  public var props: Content.Props {
+    return model.props
+  }
 
-    /// The children that the child has now.
-    public var children: Children {
-      return Children(model.children)
-    }
+  /// The children that the child has now.
+  public var children: ExpoSwiftUI.Children {
+    return ExpoSwiftUI.Children(model.children)
+  }
 
-    /// The view struct with the current props, children and app context, for example to call a method of the view.
-    public var content: Content {
-      return Content(props: model.props, children: children, appContext: model.appContext)
-    }
+  /// The view struct with the current props, children and app context, for example to call a method of the view.
+  public var content: Content {
+    return Content(props: model.props, children: children, appContext: model.appContext)
+  }
 
-    public var body: Content {
-      return content
-    }
+  public var body: Content {
+    return content
+  }
+}
+
+/// Observes a `NativeChild` inside a `View`, `TabContent`, `ToolbarContent`, or `ViewModifier` so its body updates
+/// when the child's props or children change.
+@MainActor
+@propertyWrapper
+public struct ObservedChild<Content: AnyNativeSwiftUIView>: DynamicProperty {
+  @ObservedObject private var model: SwiftUINativeViewModel<Content>
+
+  public init(wrappedValue: NativeChild<Content>) {
+    _model = ObservedObject(wrappedValue: wrappedValue.model)
+  }
+
+  public var wrappedValue: NativeChild<Content> {
+    return NativeChild(model: model)
   }
 }
 
