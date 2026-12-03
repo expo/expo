@@ -796,12 +796,40 @@ describe(generateModulesProviderAsync, () => {
         content.indexOf('getModuleClasses()'),
         content.indexOf('getAppDelegateSubscribers()')
       ),
+      appDelegateSubscribers: content.slice(
+        content.indexOf('getAppDelegateSubscribers()'),
+        content.indexOf('getReactDelegateHandlers()')
+      ),
+      reactDelegateHandlers: content.slice(
+        content.indexOf('getReactDelegateHandlers()'),
+        content.indexOf('getAppCodeSignEntitlements()')
+      ),
     };
   }
 
   function packageNames(source: string) {
     return [...source.matchAll(/"([^"]+)": ExpoPackage\(/g)].map((match) => match[1]);
   }
+
+  function withoutClassLookups(source: string) {
+    return source.replace(/lookUpDebugOnlyClass\(\[[^\]]*\]/g, '');
+  }
+
+  const devTools = {
+    ...descriptor('expo-dev-tools', 'DevTools::DevToolsModule'),
+    swiftModuleNames: ['DevTools'],
+    modules: [{ name: 'Inspector', class: 'DevTools::DevToolsModule' }],
+    expoModules: [],
+    appDelegateSubscribers: ['DevTools::DevToolsAppDelegateSubscriber'],
+    reactDelegateHandlers: ['DevTools.DevToolsReactDelegateHandler'],
+    debugOnly: true,
+  };
+  const camera = {
+    ...descriptor('expo-camera', 'ExpoCamera::CameraModule'),
+    swiftModuleNames: ['ExpoCamera'],
+    appDelegateSubscribers: ['ExpoCamera::CameraAppDelegateSubscriber'],
+    reactDelegateHandlers: ['ExpoCamera::CameraReactDelegateHandler'],
+  };
 
   it('lists all modules in getModuleClasses() and the scanned modules also in packages', async () => {
     await generateModulesProviderAsync(
@@ -891,6 +919,119 @@ describe(generateModulesProviderAsync, () => {
     expect(packageNames(debugBlock!)).toEqual(['expo-camera', 'expo-camera-dev', 'expo-dev-tools']);
     expect(packageNames(releaseBlock!)).toEqual(['expo-camera']);
   });
+
+  it('looks up the debug-only classes by name and does not import a debug-only Swift module without package exports', async () => {
+    await generateModulesProviderAsync([camera, devTools], targetPath, null, params);
+
+    const { content } = readProvider();
+    expect(content).not.toContain('#if');
+    expect(content).not.toMatch(/import DevTools/);
+    expect(content).toContain('internal import ExpoCamera');
+    expect(withoutClassLookups(content)).not.toContain('DevTools');
+  });
+
+  it('lists the common entries first, then the debug-only entries found at runtime', async () => {
+    await generateModulesProviderAsync([camera, devTools], targetPath, null, params);
+
+    const { moduleClasses, appDelegateSubscribers, reactDelegateHandlers } = readProvider();
+    const commonModule = moduleClasses.indexOf(
+      '(module: ExpoCamera::CameraModule.self, name: nil)'
+    );
+    const debugOnlyModule = moduleClasses.indexOf(
+      'lookUpDebugOnlyClass(["DevTools.DevToolsModule"], as: AnyModule.Type.self)'
+    );
+    expect(commonModule).not.toBe(-1);
+    expect(debugOnlyModule).toBeGreaterThan(commonModule);
+    expect(moduleClasses.slice(debugOnlyModule)).toContain('name: "Inspector"');
+
+    const commonSubscriber = appDelegateSubscribers.indexOf(
+      'ExpoCamera::CameraAppDelegateSubscriber.self'
+    );
+    const debugOnlySubscriber = appDelegateSubscribers.indexOf(
+      'lookUpDebugOnlyClass(["DevTools.DevToolsAppDelegateSubscriber"], as: ExpoAppDelegateSubscriber.Type.self)'
+    );
+    expect(commonSubscriber).not.toBe(-1);
+    expect(debugOnlySubscriber).toBeGreaterThan(commonSubscriber);
+
+    const commonHandler = reactDelegateHandlers.indexOf(
+      '(packageName: "expo-camera", handler: ExpoCamera::CameraReactDelegateHandler.self)'
+    );
+    const debugOnlyHandler = reactDelegateHandlers.indexOf(
+      'lookUpDebugOnlyClass(["DevTools.DevToolsReactDelegateHandler"], as: ExpoReactDelegateHandler.Type.self)'
+    );
+    expect(commonHandler).not.toBe(-1);
+    expect(debugOnlyHandler).toBeGreaterThan(commonHandler);
+    expect(reactDelegateHandlers.slice(debugOnlyHandler)).toContain(
+      'packageName: "expo-dev-tools"'
+    );
+  });
+
+  it('declares the lookup helper once, only when the provider looks up a debug-only class', async () => {
+    await generateModulesProviderAsync([camera], targetPath, null, params);
+    expect(readProvider().content).not.toContain('lookUpDebugOnlyClass');
+
+    vol.reset();
+    vol.fromJSON({ [coreExpoPackagePath]: '' });
+    await generateModulesProviderAsync([camera, devTools], targetPath, null, params);
+    const { content } = readProvider();
+    expect(content.match(/func lookUpDebugOnlyClass/g)).toHaveLength(1);
+    expect(content).toContain(
+      'private func lookUpDebugOnlyClass<T>(_ names: [String], as type: T.Type) -> T? {'
+    );
+    expect(content).toContain(
+      'if let foundClass: AnyClass = NSClassFromString(name), let found = foundClass as? T {'
+    );
+  });
+
+  it('looks up an unqualified debug-only class in each Swift module of the package', async () => {
+    await generateModulesProviderAsync(
+      [
+        {
+          ...descriptor('expo-dev-tools', 'DevToolsModule'),
+          swiftModuleNames: ['', 'DevToolsCore', 'DevTools'],
+          debugOnly: true,
+        },
+      ],
+      targetPath,
+      null,
+      params
+    );
+
+    expect(readProvider().moduleClasses).toContain(
+      'lookUpDebugOnlyClass(["DevToolsCore.DevToolsModule", "DevTools.DevToolsModule"], as: AnyModule.Type.self)'
+    );
+  });
+
+  it.each([
+    ['generates packages', true],
+    ['does not generate packages', false],
+  ])(
+    'imports a debug-only Swift module with package exports only when the provider %s',
+    async (_, withPackages) => {
+      if (!withPackages) {
+        vol.reset();
+      }
+      await generateModulesProviderAsync(
+        [
+          {
+            ...descriptor('expo-dev-tools', 'DevToolsModule'),
+            swiftModuleNames: ['DevTools'],
+            debugOnly: true,
+          },
+        ],
+        targetPath,
+        null,
+        params
+      );
+
+      const import_ = '#if EXPO_CONFIGURATION_DEBUG\ninternal import DevTools\n#endif';
+      if (withPackages) {
+        expect(readProvider().content).toContain(import_);
+      } else {
+        expect(readProvider().content).not.toContain('import DevTools');
+      }
+    }
+  );
 
   it('merges the inline modules declared with the macro into the local package', async () => {
     jest.spyOn(iosInlineModules, 'getIosInlineModulesClassNames').mockResolvedValue({
