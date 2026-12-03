@@ -25,9 +25,5 @@ cd "$PROJECT_ROOT"
 
 DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/ExpoWidgets.bundle"
 mkdir -p "$DEST"
-cp "$EXPO_WIDGETS_PACKAGE_DIR/bundle/build/ExpoWidgets.bundle" "$DEST/ExpoWidgets.bundle"
+cp "$EXPO_WIDGETS_PACKAGE_DIR/bundle/build/ExpoWidgets.hbc" "$DEST/ExpoWidgets.hbc"
 cp "$EXPO_WIDGETS_PACKAGE_DIR/bundle/build/ExpoWidgetsLayoutRegistry.json" "$DEST/ExpoWidgetsLayoutRegistry.json"
-rm -f "$DEST/ExpoWidgets.hbc"
-if [ -f "$EXPO_WIDGETS_PACKAGE_DIR/bundle/build/ExpoWidgets.hbc" ]; then
-  cp "$EXPO_WIDGETS_PACKAGE_DIR/bundle/build/ExpoWidgets.hbc" "$DEST/ExpoWidgets.hbc"
-fi
