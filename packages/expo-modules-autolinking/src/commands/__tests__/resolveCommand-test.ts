@@ -13,7 +13,7 @@ jest.mock('../../autolinking/resolveModules', () => ({
 }));
 
 function runResolve(...args: string[]) {
-  const cli = new commander.Command() as commander.CommanderStatic;
+  const cli = new commander.Command().exitOverride() as commander.CommanderStatic;
   resolveCommand(cli);
   return cli.parseAsync(['resolve', '--project-root', '/app/ios', '--json', ...args], {
     from: 'user',

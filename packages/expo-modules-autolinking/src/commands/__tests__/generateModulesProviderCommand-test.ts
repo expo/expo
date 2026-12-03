@@ -201,7 +201,7 @@ describe(generateModulesProviderCommand, () => {
 
 describe('generate-modules-provider --strict-podfile-properties', () => {
   function runGenerate(...args: string[]) {
-    const cli = new commander.Command() as commander.CommanderStatic;
+    const cli = new commander.Command().exitOverride() as commander.CommanderStatic;
     generateModulesProviderCommand(cli);
     return cli.parseAsync(
       [
