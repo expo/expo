@@ -740,6 +740,13 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 - (nullable EXManifestsManifest *)_processManifest:(EXManifestsManifest *)manifest
 {
   @try {
+    if (![EXAppLoaderExpoUpdates _isScopeKeySafeAsPath:manifest.scopeKey]) {
+      NSString *message = [NSString stringWithFormat:@"Expo Go could not open this project because its scope key \"%@\" has an empty, \".\" or \"..\" path component. "
+                           "Expo Go uses the scope key as a folder name, so this key could point outside the project's own folder. "
+                           "Use a scope key of the form \"@owner/slug\".", manifest.scopeKey];
+      return [self _failToProcessManifestWithMessage:message code:1028];
+    }
+
     NSMutableDictionary *mutableManifest = [manifest.rawManifestJSON mutableCopy];
 
     // set verified to false by default
@@ -785,9 +792,28 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
   return nil;
 }
 
+- (nullable EXManifestsManifest *)_failToProcessManifestWithMessage:(NSString *)message code:(NSInteger)code
+{
+  _error = [NSError errorWithDomain:@"ExpoParsingManifest" code:code userInfo:@{NSLocalizedDescriptionKey: message}];
+  if (self.delegate) {
+    [self.delegate appLoader:self didFailWithError:_error];
+  }
+  return nil;
+}
+
 + (BOOL)_isAnonymousExperience:(EXManifestsManifest *)manifest
 {
   return [manifest.scopeKey hasPrefix:@"@anonymous/"];
+}
+
++ (BOOL)_isScopeKeySafeAsPath:(NSString *)scopeKey
+{
+  for (NSString *component in [scopeKey componentsSeparatedByString:@"/"]) {
+    if (component.length == 0 || [component isEqualToString:@"."] || [component isEqualToString:@".."]) {
+      return NO;
+    }
+  }
+  return YES;
 }
 
 #pragma mark - headers
