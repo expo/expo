@@ -35,9 +35,7 @@
         {
           "type": "swift",
           "name": "EXDevLauncher",
-          "path": "ios",
-          "exclude": ["EXDevLauncherTests/**"],
-          "dependencies": [
+          "path": "ios",          "dependencies": [
             "Hermes",
             "React",
             "ReactNativeDependencies",
