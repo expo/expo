@@ -1,5 +1,8 @@
 import ExpoModulesCore
 import EASClient
+#if canImport(ExpoInsightsObjC)
+import ExpoInsightsObjC
+#endif
 
 /**
  Indicates whether the app launch event has already been sent.
