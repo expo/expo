@@ -380,7 +380,7 @@ tvOS uses the same bundle IDs and distribution certificates as iOS and other App
 
 EAS CLI creates and manages tvOS provisioning profiles automatically when it detects a tvOS target:
 
-- **Continuous Native Generation (CNG) projects** (no **ios** directory committed): Set `"EXPO_TV": "1"` in your build profile's `env` in **eas.json** (as shown in the `production_tv` profile above) or pass `EXPO_TV=1` in your shell when running `eas build`. Setting `isTV: true` in **app.json** alone is not read by EAS CLI before prebuild, so `EXPO_TV=1` is required for EAS CLI to target tvOS during credential setup.
+- **Continuous Native Generation (CNG) projects** (no **ios** directory committed): Set `"EXPO_TV": "1"` in your build profile's `env` in **eas.json** (as shown in the `production_tv` profile above), pass `EXPO_TV=1` in your shell when running `eas build`, or configure `isTV: true` in the `@react-native-tvos/config-tv` plugin in **app.json**.
 - **Projects with a committed ios directory**: EAS CLI detects tvOS automatically from the Xcode target's `SDKROOT` (`appletvos`) or `TARGETED_DEVICE_FAMILY` (`3`).
 
 How you store credentials depends on whether your project targets tvOS only or both iOS and tvOS:
@@ -388,8 +388,6 @@ How you store credentials depends on whether your project targets tvOS only or b
 1. **tvOS-only projects**: Let EAS CLI manage and store your bundle ID, distribution certificate, and tvOS provisioning profile in Expo Services automatically—no manual profile creation or upload is required. See the [app credentials guide](/app-signing/app-credentials/).
 
 2. **Projects targeting both iOS and tvOS with the same bundle ID**: Expo Services stores one provisioning profile per bundle ID and distribution type. Use [local credentials](/app-signing/local-credentials/) for tvOS (or use a separate bundle ID) so the tvOS profile does not overwrite the iOS profile stored in Expo Services.
-
-> **Note**: When submitting a new tvOS app to TestFlight or the App Store for the first time, create the tvOS app record in App Store Connect before running `eas submit --platform ios`, since `eas submit` does not specify the tvOS platform when auto-creating a new app record.
 
 </Step>
 
