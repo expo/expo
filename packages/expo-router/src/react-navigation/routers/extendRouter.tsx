@@ -195,10 +195,15 @@ export function extendRouter<
 
     return {
       ...router,
-      getStateForDeclaredRoutes(state, routeNames, replacement) {
+      getStateForDeclaredRoutes(state, routeNames, replacement, getReplacementRouteId) {
         // Render-phase fallback: the seeded state keeps its own `type` until an action stamps it.
         return finish(
-          router.getStateForDeclaredRoutes(start(state), routeNames, replacement),
+          router.getStateForDeclaredRoutes(
+            start(state),
+            routeNames,
+            replacement,
+            getReplacementRouteId
+          ),
           state.type
         );
       },

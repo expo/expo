@@ -7,6 +7,7 @@ import { navigationRef } from '../global-state/navigationRef';
 import { router } from '../imperative-api';
 import Stack from '../layouts/Stack';
 import Tabs from '../layouts/Tabs';
+import { TabActions } from '../react-navigation/routers';
 import { renderRouter } from '../testing-library';
 
 // Each entry is the list of route names that one render of the navigator shows.
@@ -297,4 +298,53 @@ it('focuses the redirectTo tab in the same render', async () => {
   expect(shown[0]).toBe('feed');
   expect(screen.getByTestId('feed')).toBeVisible();
   expect(screen).toHavePathname('/feed');
+});
+
+it('opens a fresh tab stack when a guard redirect changes the tab ID', async () => {
+  let setAllowed: Dispatch<SetStateAction<boolean>>;
+
+  await renderRouter(
+    {
+      _layout: function Layout() {
+        const [allowed, setState] = useState(true);
+        setAllowed = setState;
+
+        return (
+          <Tabs>
+            <Tabs.Screen
+              name="profile"
+              dangerouslySingular={(_, params) => params.id?.toString()}
+            />
+            <Tabs.Protected guard={allowed} redirectTo={{ name: 'profile', params: { id: 'new' } }}>
+              <Tabs.Screen name="private" />
+            </Tabs.Protected>
+          </Tabs>
+        );
+      },
+      'profile/_layout': () => <Stack />,
+      'profile/index': () => <Text testID="profile">profile</Text>,
+      'profile/details': () => <Text testID="details">details</Text>,
+      private: () => <Text testID="private">private</Text>,
+    },
+    { initialUrl: '/profile' }
+  );
+
+  const tabsKey = navigationRef.getRootState().routes[0]!.state!.key;
+  await act(() =>
+    navigationRef.dispatch({ ...TabActions.jumpTo('profile', { id: 'old' }), target: tabsKey })
+  );
+  await act(() => router.push('/profile/details'));
+  expect(screen.getByTestId('details')).toBeVisible();
+  expect(navigationRef.getRootState().routes[0]!.state!.routes[0]!.params).toEqual({ id: 'old' });
+
+  await act(() => router.navigate('/private'));
+  expect(screen.getByTestId('private')).toBeVisible();
+  await act(() => setAllowed(false));
+
+  expect(screen.getByTestId('profile')).toBeVisible();
+  expect(screen).toHavePathname('/profile');
+  expect(navigationRef.getRootState().routes[0]!.state!.routes[0]).toMatchObject({
+    params: { id: 'new' },
+    state: { index: 0, routes: [{ name: 'index' }] },
+  });
 });
