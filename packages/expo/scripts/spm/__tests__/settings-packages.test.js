@@ -169,6 +169,17 @@ public let EXPO_OBSERVE_VERSION: String = "1.0.0"
     }
   );
 
+  it('names the constant and its package when a String constant with a control character has no source', () => {
+    expect(() =>
+      settingsPackageFiles({
+        name: 'ExampleSettings',
+        constants: [{ name: 'ID', type: 'String', value: 'a\nb' }],
+      })
+    ).toThrow(
+      'Find where ExampleSettings takes the value of constant ID from, and remove the control character there.'
+    );
+  });
+
   describe('with C macros', () => {
     const HEADER_PATH = 'Sources/ExampleSettingsC/include/ExampleSettings/ExampleSettings.h';
     const filesOf = (constants) => settingsPackageFiles({ name: 'ExampleSettings', constants });

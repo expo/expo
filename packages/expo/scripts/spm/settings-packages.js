@@ -145,12 +145,15 @@ function constantDeclaration(
   }
   // The identifier check of an identifier macro rejects a control character with a closer reason.
   if (type === 'String' && macroForm !== 'identifier' && CONTROL_CHARACTER.test(value)) {
-    const origin = source ?? `constant ${name}`;
     const target = macro != null ? `define C macro ${macro} as` : `set Swift constant ${name} to`;
     throw pluginError({
-      what: `${packageName} cannot ${target} ${JSON.stringify(value)}, the value of ${origin}, because it has a control character.`,
+      what: `${packageName} cannot ${target} ${JSON.stringify(value)}, the value of ${source ?? `constant ${name}`}, because it has a control character.`,
       why: 'A control character, such as a line break, is most likely a mistake in the value, and the generated files hold each value on one line.',
-      how: `Remove the control character from ${origin}. ${rerunSpmUpdate()}`,
+      how: `${
+        source != null
+          ? `Remove the control character from ${source}.`
+          : `Find where ${packageName} takes the value of constant ${name} from, and remove the control character there.`
+      } ${rerunSpmUpdate()}`,
     });
   }
   const declaration = (literal) => `public let ${name}: ${type} = ${literal}\n`;
@@ -207,8 +210,8 @@ function expoUpdatesSettings(inputs) {
 /**
  * The settings packages a checked-in manifest can depend on, by package name: the npm package
  * whose settings it holds, as `packageName`, and its constants, as `constants(inputs)` returns
- * them for `settingsPackageFiles`, each with its `macro`, `source` and `macroForm` when it is
- * also a C macro. `inputs` is `{ env, podfileProperties, autolinkedPackages }`,
+ * them for `settingsPackageFiles`. Each String constant names its `source`, and each constant
+ * that is also a C macro has its `macro` and `macroForm`. `inputs` is `{ env, podfileProperties, autolinkedPackages }`,
  * `autolinkedPackages` a Set of npm package names. Every entry has this one shape: a settings
  * package holds settings only, never binary targets or other sources.
  */
