@@ -677,6 +677,7 @@ function emitDirectNeighbours({
       { name, path: path.join(directDir, name) },
       { name: RN_LIBRARY_PLACEHOLDERS[name].productName, path: libraryLink },
     ]),
+    ...settings.map(({ name }) => ({ name, path: path.join(directDir, name) })),
   ];
   const reactDependencies = {
     packages: react != null ? reactPackageDeclarations(react, codegenPkgPath) : [],

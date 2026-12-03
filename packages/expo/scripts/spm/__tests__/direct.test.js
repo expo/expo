@@ -856,6 +856,14 @@ describe('emitDirectPackage', () => {
       ).toEqual([]);
     });
 
+    // The plugin checks an app Swift package against these for a SwiftPM identity clash.
+    it('is listed among the local packages the module reaches by path', () => {
+      expect(emitWithSettings().ok.localPackages).toContainEqual({
+        name: 'ExpoUpdatesSettings',
+        path: settingsDir(),
+      });
+    });
+
     it('is written where the manifest finds it, at ../ExpoUpdatesSettings', () => {
       emitWithSettings({ env: { EX_UPDATES_CUSTOM_INIT: '1' } });
       expect(path.resolve(outDir, 'direct', 'expo-haptics', '../ExpoUpdatesSettings')).toBe(
