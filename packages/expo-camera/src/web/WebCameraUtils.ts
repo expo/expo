@@ -267,14 +267,10 @@ export async function captureAsync(
       options.quality ?? DEFAULT_QUALITY
     );
     if (blob) {
-      const { width, height } =
-        video.videoWidth > 0 && video.videoHeight > 0
-          ? getImageSize(video.videoWidth, video.videoHeight, options.scale ?? 1)
-          : { width: settings.width ?? 0, height: settings.height ?? 0 };
       const capturedPicture: CameraCapturedPicture = {
         uri: URL.createObjectURL(blob),
-        width,
-        height,
+        width: canvas.width,
+        height: canvas.height,
         format: options.imageType ?? 'png',
         exif: settings,
       };

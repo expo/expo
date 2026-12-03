@@ -44,6 +44,29 @@ describe(captureAsync, () => {
     expect(result.height).toBe(1080);
   });
 
+  it('reports the pixel size of the encoded canvas for a fractional scale', async () => {
+    Object.defineProperty(URL, 'createObjectURL', {
+      configurable: true,
+      value: jest.fn().mockReturnValue('blob:mock-2'),
+    });
+    jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: jest.fn(),
+      setTransform: jest.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    jest.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation((cb) => {
+      cb(new Blob([new Uint8Array([0xff, 0xd8, 0xff])], { type: 'image/jpeg' }));
+    });
+
+    const result = await captureAsync(
+      createVideo(1921, 1081),
+      { width: 1921, height: 1081 },
+      { imageType: 'jpg', base64: false, scale: 0.5 }
+    );
+
+    expect(result.width).toBe(960);
+    expect(result.height).toBe(540);
+  });
+
   it('preserves the default data URL behavior when base64 is omitted', async () => {
     jest.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       drawImage: jest.fn(),
