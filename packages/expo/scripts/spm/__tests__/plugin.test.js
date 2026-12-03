@@ -1921,21 +1921,14 @@ describe('precompiled expo-sqlite when expo.sqlite.withSQLiteVecExtension is "tr
     const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
     const moduleRoot = path.join(tmp, 'expo-sqlite');
     const podspecDir = pureSwiftModule(moduleRoot, 'ExpoSQLite', spec());
-    const vecProduct = {
-      name: 'ExpoSQLiteVec',
-      podName: 'ExpoSQLiteVec',
-      sourceOnly: true,
-      targets: [],
-      autolinkWhen: { podfileProperty: 'expo.sqlite.withSQLiteVecExtension', enabledValue: 'true' },
-    };
-    fs.writeFileSync(
-      path.join(moduleRoot, 'spm.config.json'),
-      JSON.stringify({ products: [vecProduct] })
-    );
     prebuiltMetadata.mockReturnValue({
       ExpoSQLiteVec: metadataEntry(moduleRoot, 'ExpoSQLiteVec', {
         sourceOnly: true,
-        autolinkWhen: vecProduct.autolinkWhen,
+        manifestOnly: true,
+        autolinkWhen: {
+          podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+          enabledValue: 'true',
+        },
       }),
     });
     resolveExpoModules.mockReturnValue(
@@ -7413,6 +7406,17 @@ describe('a product gated by an autolinkWhen condition', () => {
     {
       title: 'withholds a product gated on a pod the document does not declare',
       metadata: () => cameraMetadata({ podName: 'RNWorklets' }),
+      properties: null,
+      withheldBy: 'RNWorklets',
+    },
+    {
+      title: 'withholds a product gated on a name the document declares only as a manifest product',
+      metadata: () => ({
+        ...cameraMetadata({ podName: 'RNWorklets' }),
+        RNWorklets: metadataEntry(path.join(tmp, 'react-native-worklets'), 'RNWorklets', {
+          manifestOnly: true,
+        }),
+      }),
       properties: null,
       withheldBy: 'RNWorklets',
     },

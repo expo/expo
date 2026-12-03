@@ -265,7 +265,8 @@ export interface CustomBuild {
 export interface SPMProduct {
   /** The name of the product */
   name: string;
-  /** The CocoaPods pod name for this product. Must match the name in the corresponding .podspec file. */
+  /** The CocoaPods pod name for this product. Must match the name in the corresponding .podspec file.
+   * A `manifestOnly` product has no pod: this only names its entry in the prebuilt metadata. */
   podName: string;
   /** When set, the product is built by an external script rather than the SPM generator. */
   customBuild?: CustomBuild;
@@ -282,8 +283,14 @@ export interface SPMProduct {
    * externalDependencies). The product remains declared so autolinking
    * (`autolinkWhen`) can still register the matching CocoaPods source pod.
    * Use this for companion adapters that must always compile from source
-   * because they bridge to a peer pod that may not be present. */
+   * because they bridge to a peer pod that may not be present. A `manifestOnly` product has no
+   * such pod; it sets this only so the prebuild flow skips it. */
   sourceOnly?: boolean;
+  /** When true, the product exists only in the package's checked-in Package.swift: it has no
+   * CocoaPods pod and no prebuild unit, and its `targets` stay empty. CocoaPods autolinking
+   * ignores it; the Swift Package Manager plugin links it when `autolinkWhen` holds.
+   * Requires `sourceOnly`. */
+  manifestOnly?: boolean;
   /** When set, this product's pod is registered as a companion pod and linked only when the
    * condition holds. Consumed by `precompiled_modules.rb`, not by the prebuild pipeline. */
   autolinkWhen?: AutolinkWhen;

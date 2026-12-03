@@ -9,6 +9,7 @@ const {
   headersStandInsOf,
   settingsPackagesOf,
 } = require('../direct');
+const { gateProducts, indexAutolinkConditions } = require('../plugin');
 const { makeTempDir, removeTempDirs } = require('./helpers');
 
 const REPO_ROOT = path.resolve(__dirname, '../../../../..');
@@ -168,6 +169,51 @@ it.each(DIRECT_MANIFESTS)(
   },
   60_000
 );
+
+describe('the sqlite-vec gate of the real expo-sqlite', () => {
+  // The fields prebuilt-metadata publishes for each product of the installed spm.config.json.
+  const metadataOf = (moduleRoot) =>
+    new Map(
+      JSON.parse(fs.readFileSync(path.join(moduleRoot, 'spm.config.json'), 'utf8')).products.map(
+        ({ name, podName, manifestOnly, autolinkWhen }) => [
+          podName,
+          { packageRoot: moduleRoot, productName: name, manifestOnly, autolinkWhen },
+        ]
+      )
+    );
+
+  it.each([
+    ['unset', {}, ['ExpoSQLite']],
+    ['"true"', { 'expo.sqlite.withSQLiteVecExtension': 'true' }, ['ExpoSQLite', 'ExpoSQLiteVec']],
+  ])(
+    'links %s withSQLiteVecExtension to the products its checked-in Package.swift exports',
+    (_, podfileProperties, linkedProducts) => {
+      const moduleRoot = installLikeNpm(
+        'expo-sqlite',
+        path.join(makeTempDir('spm-real-gate-'), 'app')
+      );
+      const { manifest } = dumpModuleManifest(moduleRoot, 'expo-sqlite');
+      const emitted = [
+        {
+          identity: { moduleRoot },
+          linkedAs: 'manifest',
+          emission: {
+            productDeps: manifest.products.map(({ name }) => ({ name, package: manifest.name })),
+          },
+        },
+      ];
+
+      const { productDependencies } = gateProducts(
+        emitted,
+        indexAutolinkConditions(metadataOf(moduleRoot)),
+        { declaredPodNames: new Set(), autolinkedPackages: new Set(), podfileProperties }
+      );
+
+      expect(productDependencies.map(({ name }) => name)).toEqual(linkedProducts);
+    },
+    60_000
+  );
+});
 
 /** The targets a product of a dumped manifest builds, with every target they depend on. */
 function targetsBuiltBy(manifest, productName) {

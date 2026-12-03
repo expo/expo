@@ -631,7 +631,7 @@ module Expo
       #     "disabledValue": "false"
       #   }
       #   "autolinkWhen": {
-      #     "podfileProperty": "expo.sqlite.withSQLiteVecExtension",
+      #     "podfileProperty": "expo.example.feature-enabled",
       #     "enabledValue": "true"
       #   }
       #   "autolinkWhen": {
@@ -650,9 +650,6 @@ module Expo
 
           podspec_file = File.join(info[:podspec_dir], "#{pod_name}.podspec")
           unless File.exist?(podspec_file)
-            # A source-only product with no targets is a Swift package product only, such as
-            # expo-sqlite's ExpoSQLiteVec: its main pod links the same code under CocoaPods.
-            next if info[:source_only] && info[:targets].empty?
             Pod::UI.warn "[Expo] Companion pod #{pod_name}: podspec not found at #{podspec_file}"
             next
           end
@@ -1678,6 +1675,7 @@ module Expo
         products.each do |product|
           pod_name = product['podName']
           next unless pod_name
+          next if product['manifestOnly'] == true
 
           product_name = product['name'] || pod_name
           codegen_name = installed_codegen_name || product['codegenName']
@@ -1746,6 +1744,8 @@ module Expo
         products.each do |product|
           pod_name = product['podName']
           next unless pod_name
+          # Only the package's checked-in Package.swift exports such a product; no pod has its name.
+          next if product['manifestOnly'] == true
 
           @pod_lookup_map[pod_name] = build_pod_info(product, pod_name, npm_package, package_dir, type, repo_root)
         end
@@ -1803,8 +1803,7 @@ module Expo
           spm_dependency_frameworks: spm_dependency_frameworks,
           spm_dependency_versions: spm_dependency_versions,
           prebuilt_dependency_pods: prebuilt_dependency_pods(product['externalDependencies']),
-          autolink_when: product['autolinkWhen'],
-          source_only: product['sourceOnly'] == true
+          autolink_when: product['autolinkWhen']
         }
       end
 

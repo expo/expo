@@ -5,6 +5,7 @@
       "name": "ExpoSQLiteVec",
       "podName": "ExpoSQLiteVec",
       "sourceOnly": true,
+      "manifestOnly": true,
       "targets": [],
       "autolinkWhen": {
         "podfileProperty": "expo.sqlite.withSQLiteVecExtension",

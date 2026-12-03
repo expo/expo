@@ -48,6 +48,9 @@ export interface PrebuiltProductFields {
   /** The product is built from source only — the prebuild pipeline never
    * produces an XCFramework for it. Absent where it does. */
   sourceOnly?: boolean;
+  /** The product exists only in the package's checked-in Package.swift: it has no CocoaPods pod
+   * and no prebuild unit, so its entry names no pod. Absent where it does. */
+  manifestOnly?: boolean;
   /** The product's iOS deployment floor as a plain version string ("16.4").
    * Absent where the config declares none this can read. */
   iosDeploymentTarget?: string;
@@ -490,6 +493,7 @@ type ProductFieldReaders = {
 /** Declaration order is the document's key order. */
 const PRODUCT_FIELD_READERS: ProductFieldReaders = {
   sourceOnly: (product) => (product.sourceOnly === true ? true : undefined),
+  manifestOnly: (product) => (product.manifestOnly === true ? true : undefined),
   iosDeploymentTarget: (product) => readIosDeploymentTarget(product.platforms),
   spmPackages: (product, context) => readSpmPackages(product.spmPackages, context),
   expoDependencies: (product) => readExpoDependencies(product.externalDependencies),

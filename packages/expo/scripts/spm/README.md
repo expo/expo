@@ -217,6 +217,14 @@ that value. With `enabledValue`, the product is linked only when the property
 has that value. A condition cannot have both. Example: `ExpoSQLiteVec` in
 `packages/expo-sqlite/spm.config.json` uses `enabledValue`.
 
+A product with `manifestOnly: true` exists only in the module's checked-in
+`Package.swift`. It has no pod and no prebuild unit, and it also sets
+`sourceOnly: true`, so the prebuild flow skips it. CocoaPods autolinking
+ignores the entry. The plugin reads only its `autolinkWhen` condition, to
+decide whether the app links the product. A `podName` condition never matches
+a `manifestOnly` product. Example: `ExpoSQLiteVec` in
+`packages/expo-sqlite/spm.config.json`.
+
 Every `autolinkWhen` switch and every rule 3 switch has a key in
 `ios/Podfile.properties.json`. Read the key through `readPodfileProperties` in
 `app-target.js`, so CocoaPods and SwiftPM give the same result. A debug-only
@@ -397,6 +405,12 @@ regenerates the packages after Xcode has resolved the package graph. If the
 sync does not link `ExpoSQLiteVec`, for example because expo-sqlite is
 precompiled or its installed `Package.swift` does not declare the product, the
 sync prints a warning instead.
+
+This is a trade-off. A precompiled expo-sqlite cannot link `ExpoSQLiteVec`,
+but when `expo.sqlite.withSQLiteVecExtension` is `"true"`, the sync only
+warns. For other companions that a Podfile property gates, a precompiled
+module fails the sync when the property turns the companion on and the plugin
+cannot link the companion from its own XCFramework.
 
 ## expo-updates build phase
 

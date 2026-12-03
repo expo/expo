@@ -481,6 +481,8 @@ describe('resolvePrebuiltMetadataAsync', () => {
         {
           name: 'ExpoEnabledByProperty',
           podName: 'ExpoEnabledByProperty',
+          sourceOnly: true,
+          manifestOnly: true,
           autolinkWhen: {
             podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
             enabledValue: 'true',
@@ -603,6 +605,15 @@ describe('resolvePrebuiltMetadataAsync', () => {
 
     expect(document.ExpoModulesCore).toMatchObject({ productName: 'ExpoModulesCore' });
     expect(document.ExpoModulesCore).not.toHaveProperty('sourceOnly');
+  });
+
+  // Only the package's checked-in Package.swift exports such a product, so a consumer must not
+  // read its entry as a pod.
+  it('marks a manifest-only product, and only that one', async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoEnabledByProperty).toMatchObject({ manifestOnly: true });
+    expect(document.ExpoModulesWorkletsAdapter).not.toHaveProperty('manifestOnly');
   });
 
   // The iOS floor belongs to the product, and consumers outside CocoaPods have

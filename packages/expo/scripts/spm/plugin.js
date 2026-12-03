@@ -249,9 +249,9 @@ function productAutolinkCondition(autolinkConditions, moduleRoot, productName) {
  * The gated products autolinking never resolves as a pod, by real package root: companions
  * such as expo-camera's barcode scanner, which a checked-in manifest links or
  * `linkPrecompiledCompanions` links from its own XCFramework, and expo-modules-core's
- * worklets adapter, whose package `linkGeneratedCompanions` generates. A sourceOnly product
- * with no targets is no companion: only its module's checked-in manifest declares it, and
- * CocoaPods' `register_companion_pods` skips it the same way.
+ * worklets adapter, whose package `linkGeneratedCompanions` generates. A manifestOnly product
+ * is no companion: only its module's checked-in manifest declares it, and CocoaPods never
+ * registers it.
  */
 function indexGatedCompanions(metadata, resolvedPodNames) {
   const byRoot = new Map();
@@ -259,7 +259,7 @@ function indexGatedCompanions(metadata, resolvedPodNames) {
     const { packageRoot, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget } =
       record;
     if (autolinkWhen == null || packageRoot == null || resolvedPodNames.has(podName)) continue;
-    if (sourceOnly && isManifestOnlyProduct(spmConfigProduct(packageRoot, productName))) continue;
+    if (record.manifestOnly) continue;
     const root = realPathOrSelf(path.resolve(packageRoot));
     byRoot.set(root, [
       ...(byRoot.get(root) ?? []),
@@ -1176,10 +1176,6 @@ function spmConfigProduct(moduleRoot, productName) {
   }
 }
 
-function isManifestOnlyProduct(product) {
-  return product != null && (product.targets ?? []).length === 0;
-}
-
 /** `dumpModuleManifest`, run at most once per real module root. */
 function manifestDumper() {
   // By real path: listings can reach one manifest through different symlinks.
@@ -1970,7 +1966,9 @@ module.exports = function expoSpmPlugin(context) {
   const autolinkGate = {
     // Every pod the install DECLARES, not the ones linked: a declared pod
     // CocoaPods links is a satisfied condition here too.
-    declaredPodNames: new Set(metadata.keys()),
+    declaredPodNames: new Set(
+      [...metadata.values()].filter((r) => !r.manifestOnly).map((r) => r.podName)
+    ),
     // CocoaPods counts React Native's autolinked packages by key, root on disk or not.
     autolinkedPackages: new Set([
       ...modules.map((m) => m.packageName),
@@ -2329,4 +2327,6 @@ module.exports = function expoSpmPlugin(context) {
 module.exports.macroPluginFlags = macroPluginFlags;
 module.exports.readAppPackageVersion = readAppPackageVersion;
 module.exports.resolvePodIdentities = resolvePodIdentities;
+module.exports.gateProducts = gateProducts;
+module.exports.indexAutolinkConditions = indexAutolinkConditions;
 module.exports.uncoveredPod = uncoveredPod;
