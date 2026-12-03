@@ -70,6 +70,17 @@ const DIRECT_MANIFESTS = [
   ['expo-status-bar', 'ExpoStatusBar', CORE_ONLY],
   ['expo-store-review', 'ExpoStoreReview', CORE_ONLY],
   ['expo-symbols', 'ExpoSymbols', CORE_ONLY],
+  [
+    'expo-updates',
+    'EXUpdates',
+    [
+      'ExpoModulesCoreHeaders',
+      'EXUpdatesInterfaceHeaders',
+      'EASClientHeaders',
+      'EXManifestsHeaders',
+      'EXStructuredHeadersHeaders',
+    ],
+  ],
   ['expo-web-browser', 'ExpoWebBrowser', CORE_ONLY],
   [
     'expo-widgets',
