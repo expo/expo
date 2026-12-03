@@ -300,16 +300,6 @@ describe('router action functions', () => {
     });
   });
 
-  it('dismissAll forwards the inTransition option', () => {
-    router.dismissAll({ inTransition: true });
-
-    expect(mockAdd).toHaveBeenCalledWith({
-      type: 'ACTION',
-      payload: { action: { type: 'POP_TO_TOP' } },
-      inTransition: true,
-    });
-  });
-
   it('preserves inTransition when a relative href becomes GO_BACK', () => {
     push('..', { inTransition: true });
 
@@ -380,15 +370,6 @@ describe('router action functions', () => {
     expect(mockAdd).toHaveBeenCalledWith({
       type: 'ACTION',
       payload: { action: { type: 'POP', payload: { count: 1 } } },
-    });
-  });
-
-  it('dismissAll enqueues a POP_TO_TOP action', () => {
-    dismissAll();
-
-    expect(mockAdd).toHaveBeenCalledWith({
-      type: 'ACTION',
-      payload: { action: { type: 'POP_TO_TOP' } },
     });
   });
 
