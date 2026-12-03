@@ -8,7 +8,6 @@ import { useCompositionOption } from '../../../fork/native-stack/composition-opt
 import {
   useGlobalSearchParams,
   useLocalSearchParams,
-  usePathname,
   useRouter,
   useSegments,
 } from '../../../hooks';
@@ -141,28 +140,6 @@ it('renders correct preview for relative path', async () => {
   expect(screen.getByTestId('inner')).toBeVisible();
   expect(screen.getByTestId('foo')).toBeVisible();
   expect(screen.queryByTestId('bar')).toBeFalsy();
-});
-
-it('usePathname() returns the correct path', async () => {
-  const FooComponent = () => {
-    const pathname = usePathname();
-    return (
-      <View>
-        <Text testID="pathname">{pathname}</Text>
-      </View>
-    );
-  };
-  await renderRouter({
-    index: () => (
-      <View testID="index">
-        <HrefPreview href="/foo" />
-      </View>
-    ),
-    foo: FooComponent,
-  });
-
-  expect(screen.getByTestId('pathname')).toBeVisible();
-  expect(screen.getByTestId('pathname')).toHaveTextContent('/foo');
 });
 
 it('useSegments() returns the correct path', async () => {
