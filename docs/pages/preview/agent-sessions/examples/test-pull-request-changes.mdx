@@ -21,9 +21,15 @@ Use an agent job to turn a pull request into a focused test plan. The agent test
     Expo Simulators is available only on [paid
     plans](/eas/simulators/reference/usage-and-billing/#access).
   </Requirement>
+  <Requirement title="Add a simulator build profile">
+    Add the `remote-device` profile from [Build a simulator-compatible
+    app](/eas/simulators/how-to/install-your-app/#build-a-simulator-compatible-app) to **eas.json**.
+    This profile embeds the JavaScript bundle, so each simulator runs the pull request's code
+    without a development server.
+  </Requirement>
 </Prerequisites>
 
-The following workflow builds the pull request for each platform, gives both build IDs to the agent, and records the agent run ID in the workflow logs.
+The following workflow builds the pull request for each platform and gives both build IDs to the agent. The `report` job records the agent run ID in the workflow logs.
 
 ```yaml .eas/workflows/test-pull-request.yml
 name: Test pull request changes
@@ -38,20 +44,17 @@ jobs:
     type: build
     params:
       platform: android
-      profile: development
+      profile: remote-device
   build_ios:
     name: Build iOS simulator
     type: build
     params:
       platform: ios
-      profile: development-simulator
+      profile: remote-device
   test:
     name: Test on Android and iOS
     type: agent
     needs: [build_android, build_ios]
-    permissions:
-      account:
-        role: developer
     params:
       agent_kind: claude-code
       max_duration_minutes: 30
@@ -80,7 +83,5 @@ jobs:
         # Device verification
         Agent run: ${{ after.test.outputs.agent_run_id }}
 ```
-
-Starting a simulator needs the Developer role, so the `test` job requests it. A `pull_request` run acts as the GitHub App robot, which has the Developer role.
 
 The `report` job uses `after`, so it runs even when the agent job fails. To post the report on the pull request instead, use a [`github-comment` job](/eas/workflows/pre-packaged-jobs/#github-comment).

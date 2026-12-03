@@ -3,6 +3,10 @@ title: Budgets
 description: Limit the builds, simulator minutes, sandbox minutes, and concurrent sandboxes an agent can use.
 ---
 
+import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+
 Resource budgets limit the Expo resources that an agent can use.
 
 ## Configure a budget
@@ -64,5 +68,16 @@ Expo Build and Expo Simulators charges still apply. Your connected provider's su
 
 ## Related guides
 
-- [Agent job reference](/preview/agent-sessions/agent-job-reference/)
-- [Permissions and security](/preview/agent-sessions/permissions-and-security/)
+<BoxLink
+  title="Agent job reference"
+  description="Review the syntax, parameters, and outputs of the agent job."
+  href="/preview/agent-sessions/agent-job-reference/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="Permissions and security"
+  description="Learn how roles, scoped tokens, and separate machines limit an agent."
+  href="/preview/agent-sessions/permissions-and-security/"
+  Icon={BookOpen02Icon}
+/>

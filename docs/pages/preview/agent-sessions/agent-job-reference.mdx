@@ -26,7 +26,7 @@ jobs:
         concurrent_sandboxes: number | null # optional - default: 3
 ```
 
-### Parameters
+## Parameters
 
 You can pass the following parameters into the `params` list:
 
@@ -41,9 +41,9 @@ You can pass the following parameters into the `params` list:
 
 Expo no longer supports `max_duration_seconds`. A workflow that uses it fails validation.
 
-### Resource limits
+## Resource limits
 
-Each field under `params.limits` is an optional nonnegative number or `null`. Set a limit to `0` to deny that resource. Set it to `null` for no limit. See [Budgets](/preview/agent-sessions/budgets/).
+Each field under `params.limits` is an optional nonnegative integer or `null`. Set a limit to `0` to deny that resource. Set it to `null` for no limit. See [Budgets](/preview/agent-sessions/budgets/).
 
 | Field                  | Type           | Description                                                                |
 | ---------------------- | -------------- | -------------------------------------------------------------------------- |
@@ -52,13 +52,13 @@ Each field under `params.limits` is an optional nonnegative number or `null`. Se
 | `sandbox_minutes`      | number \| null | Optional. Total sandbox usage, in minutes. Defaults to no limit.           |
 | `concurrent_sandboxes` | number \| null | Optional. Sandboxes starting or running at the same time. Defaults to `3`. |
 
-### Permissions
+## Permissions
 
 The agent job uses a scoped Expo credential with the Runner role. To request another role, set [`permissions.account.role`](/eas/workflows/syntax/#jobsjob_idpermissions) on the job or workflow. You do not need to add an `EXPO_TOKEN` or a provider token to the workflow file. See [Permissions and security](/preview/agent-sessions/permissions-and-security/).
 
 The agent does not start with a project checkout or the project's environment variables. For tasks that need project files, tell the agent in the prompt how to prepare the project in a sandbox.
 
-### Outputs
+## Outputs
 
 You can reference the following output in subsequent jobs:
 
@@ -66,7 +66,7 @@ You can reference the following output in subsequent jobs:
 | -------------- | ------ | ------------------------ |
 | `agent_run_id` | string | The ID of the agent run. |
 
-### Example
+## Example
 
 ```yaml .eas/workflows/agent-tools.yml
 name: Inspect agent tools

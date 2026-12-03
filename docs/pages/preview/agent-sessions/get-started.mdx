@@ -4,10 +4,13 @@ sidebar_title: Get started
 description: Connect your Claude Code or Codex subscription, then use your agent inside a workflow run.
 ---
 
+import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
 import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
 import { Terminal } from '~/ui/components/Snippet';
 
-This guide connects your Claude Code or Codex subscription to your Expo account. You can then use your agent inside a workflow run.
+Connect your Claude Code or Codex subscription to your Expo account, then use your agent inside a workflow run.
 
 <Prerequisites>
   <Requirement title="Link an Expo project">
@@ -74,6 +77,23 @@ Open the workflow URL that the CLI returns. Inspect the agent job's progress and
 
 ## Next steps
 
-- [Test pull request changes on Android and iOS](/preview/agent-sessions/examples/test-pull-request-changes/)
-- [Turn an Expo Observe error into a proposed fix](/preview/agent-sessions/examples/observe-error-to-fix/)
-- [Reproduce and independently verify an issue](/preview/agent-sessions/examples/reproduce-and-verify-an-issue/)
+<BoxLink
+  title="Test pull request changes on Android and iOS"
+  description="Build a pull request, test the affected journeys on remote simulators, and report the result."
+  href="/preview/agent-sessions/examples/test-pull-request-changes/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="Turn an Expo Observe error into a proposed fix"
+  description="Investigate each new error group and return a tested patch for review."
+  href="/preview/agent-sessions/examples/observe-error-to-fix/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="Reproduce and independently verify an issue"
+  description="Reproduce an issue with one agent and check it independently with a second agent."
+  href="/preview/agent-sessions/examples/reproduce-and-verify-an-issue/"
+  Icon={BookOpen02Icon}
+/>

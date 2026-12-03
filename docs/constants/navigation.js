@@ -845,6 +845,7 @@ export const learn = [
 
 const preview = [
   makeSection('Preview', [
+    makePage('preview/introduction.mdx'),
     makeGroup(
       'Agent Sessions',
       [

@@ -1,11 +1,11 @@
 ---
 title: Reproduce and independently verify an issue
 sidebar_title: Reproduce and verify an issue
-description: Use one agent job to turn an issue report into reproducible evidence, then a second job that tries to disprove the result.
+description: Use one agent job to reproduce an issue, and a second agent job to check the same issue independently.
 hideTOC: true
 ---
 
-Use an agent job to turn an issue report into reproducible evidence. A second job then tries to disprove the first agent's conclusion.
+Use an agent job to turn an issue report into reproducible evidence. A second agent job checks the same issue on its own, without the first agent's conclusion. When the two results disagree, the issue needs a person to look at it.
 
 This workflow starts manually, so that you can pass the issue URL and the revision to inspect.
 
@@ -48,7 +48,6 @@ jobs:
   verify:
     name: Verify independently
     type: agent
-    needs: [reproduce]
     params:
       agent_kind: codex
       max_duration_minutes: 20
@@ -58,11 +57,12 @@ jobs:
         sandbox_minutes: 20
         simulator_minutes: 0
       prompt: |
-        Review the evidence from agent run ${{ needs.reproduce.outputs.agent_run_id }}.
-        Which claims does that evidence not establish?
-        Run the smallest decisive check again at revision ${{ inputs.revision }}.
+        Check ${{ inputs.issue_url }} at revision ${{ inputs.revision }}.
+        List each claim in the report, then try to disprove it with the smallest decisive check.
         Separate an application failure from an environment failure.
+        Classify the result as REPRODUCED, NOT REPRODUCED, or BLOCKED.
         Report the claims that you confirmed and the claims that you could not.
+        Do not change code, comment, or open a pull request.
   report:
     name: Report
     type: doc
@@ -72,4 +72,6 @@ jobs:
         # Issue verification
         Issue: ${{ inputs.issue_url }}
         Revision: ${{ inputs.revision }}
+        Reproduce: ${{ after.reproduce.outputs.agent_run_id }}
+        Verify: ${{ after.verify.outputs.agent_run_id }}
 ```
