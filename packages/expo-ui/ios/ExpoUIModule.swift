@@ -138,10 +138,6 @@ public final class ExpoUIModule: Module {
     ExpoUIView(HStackView.self)
     ExpoUIView(ImageView.self)
     ExpoUIView(LabelView.self)
-    ExpoUIView(DataListForEachView.self)
-    View(DataListForEachItemView.self)
-    View(DataListForEachPoolView.self)
-    ExpoUIView(ListForEachView.self)
 
     ExpoUIView(ExpoUI.ProgressView.self)
 
