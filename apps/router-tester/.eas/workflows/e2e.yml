@@ -25,6 +25,7 @@ defaults:
     pnpm: '12.2.1'
 
 jobs:
+  # TODO(DVT-305): Reuse compatible native builds and embed the current JS bundle for JS-only changes.
   build_ios:
     name: Build iOS simulator app
     if: ${{ !inputs.platform || inputs.platform == 'all' || inputs.platform == 'ios' }}
