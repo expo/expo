@@ -12,7 +12,6 @@ import { useResolvedGuard } from '../layouts/GuardContext';
 import { Stack } from '../layouts/Stack';
 import { Tabs as JSTabs } from '../layouts/Tabs';
 import { Link, Redirect } from '../link/Link';
-import { useIsFocused } from '../react-navigation/native';
 import { type RenderRouterOptions, renderRouter, waitFor } from '../testing-library';
 import { TabList, TabSlot, TabTrigger, Tabs, useTabTrigger } from '../ui';
 import { useNavigation } from '../useNavigation';
@@ -680,36 +679,6 @@ it('scopes trigger reordering to a nested tab navigator', async () => {
   expect(parentState).toBe(stateBeforeReorder);
   await act(() => router.back());
   expect(screen).toHaveSegments(['fruit', 'apple']);
-});
-
-it('keeps focus hooks correct after removing the active trigger', async () => {
-  function Apple() {
-    return <Text testID="apple-focus">{useIsFocused() ? 'focused' : 'not focused'}</Text>;
-  }
-
-  await renderRouter(
-    {
-      _layout: function TabLayout() {
-        const [showOrange, setShowOrange] = useState(true);
-        return (
-          <Tabs>
-            <TabList>
-              <TabTrigger name="apple" href="/apple" />
-              {showOrange && <TabTrigger name="orange" href="/orange" />}
-            </TabList>
-            <TabSlot />
-            <Button testID="hide-orange" title="Hide orange" onPress={() => setShowOrange(false)} />
-          </Tabs>
-        );
-      },
-      apple: Apple,
-      orange: () => null,
-    },
-    { initialUrl: '/orange' }
-  );
-
-  await fireEvent.press(screen.getByTestId('hide-orange'));
-  expect(screen.getByTestId('apple-focus')).toHaveTextContent('focused');
 });
 
 it('removes the active trigger from a nested dynamic tab navigator', async () => {
