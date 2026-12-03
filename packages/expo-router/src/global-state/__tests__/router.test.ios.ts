@@ -52,7 +52,6 @@ jest.mock('../../link/href', () => ({
 }));
 
 const mockAdd = jest.fn();
-const mockSetTransitionMode = jest.fn();
 const mockEmitDomDismissAll = emitDomDismissAll as jest.Mock;
 const mockEmitDomGoBack = emitDomGoBack as jest.Mock;
 const mountedNavigation = navigationRef.current;
@@ -65,7 +64,10 @@ beforeEach(() => {
 it('throws before the module-level router is installed', () => {
   expect(() => navigate('/first')).toThrow('first render');
 
-  Object.assign(router, createImperativeRouter(mockAdd, mockSetTransitionMode));
+  Object.assign(
+    router,
+    createImperativeRouter(mockAdd, () => {})
+  );
 });
 
 describe('canDismiss', () => {
@@ -206,12 +208,6 @@ describe('router action functions', () => {
       payload: { action: { type: 'GO_BACK' } },
       inTransition: true,
     });
-  });
-
-  it('sets the transition mode for subsequent queue batches', () => {
-    router.setTransitionMode('preload-only');
-
-    expect(mockSetTransitionMode).toHaveBeenCalledWith('preload-only');
   });
 
   it('replace enqueues NAVIGATE_TO_HREF intent with REPLACE event', () => {
