@@ -3,7 +3,10 @@ import { expect } from 'e2e';
 
 type Fixtures = Parameters<Parameters<typeof test>[2]>[0];
 
-async function coldOpenLink({ app, device, platform }: Fixtures, url: string) {
+async function coldOpenLink(
+  { app, device, platform }: Pick<Fixtures, 'app' | 'device' | 'platform'>,
+  url: string
+) {
   await app.open();
   await device.closeApp();
   await device.openLink(url);
@@ -25,9 +28,8 @@ async function coldOpenLink({ app, device, platform }: Fixtures, url: string) {
 test(
   'Stack deep link goes back to its anchor with native back',
   { platforms: ['ios', 'android'] },
-  async (fixtures) => {
-    const { device, screen } = fixtures;
-    await coldOpenLink(fixtures, 'router-tester://stack/details');
+  async ({ app, device, platform, screen }) => {
+    await coldOpenLink({ app, device, platform }, 'router-tester://stack/details');
 
     await expect(screen.getByText('Details', { visible: true })).toBeVisible();
     await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: true');
@@ -45,9 +47,8 @@ test(
 test(
   'Stack modal deep link closes with a pull-down gesture',
   { platforms: ['ios'] },
-  async (fixtures) => {
-    const { screen } = fixtures;
-    await coldOpenLink(fixtures, 'router-tester://stack/modal');
+  async ({ app, device, platform, screen }) => {
+    await coldOpenLink({ app, device, platform }, 'router-tester://stack/modal');
 
     const modal = screen.getByTestId('e2e-stack-modal');
     await expect(modal).toBeVisible();
@@ -62,9 +63,8 @@ test(
 test(
   'Experimental Stack shows the react-native-screens 5 requirement and Stack still works',
   { platforms: ['ios', 'android'] },
-  async (fixtures) => {
-    const { screen } = fixtures;
-    await coldOpenLink(fixtures, 'router-tester://stack-experimental');
+  async ({ app, device, platform, screen }) => {
+    await coldOpenLink({ app, device, platform }, 'router-tester://stack-experimental');
 
     await expect(screen.getByTestId('e2e-error-message')).toHaveText(
       'ExperimentalStack requires react-native-screens 5. The installed version is older and does not have the native stack that ExperimentalStack uses. Install react-native-screens 5.0.0-beta.2 or newer and rebuild the native app, or use Stack.'
