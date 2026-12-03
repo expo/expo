@@ -16,7 +16,6 @@ import path from 'path';
 
 import type { SPMPackageSource } from './ExternalPackage';
 import type { BuildFlavor } from './Prebuilder.types';
-import type { SPMConfig } from './SPMConfig.types';
 
 type XCFrameworkLibrary = {
   LibraryIdentifier: string;
@@ -53,22 +52,6 @@ const PAIRED_FRAMEWORK_ENTRIES = ['Headers', path.join('Modules', 'module.module
 
 export function isReleaseStub(pkg: Pick<SPMPackageSource, 'appleDebugOnly'>, flavor: BuildFlavor) {
   return !!pkg.appleDebugOnly && flavor === 'Release';
-}
-
-/** Rejects the `releaseFlavor` product setting, which `debugOnly` replaced. */
-export function assertNoReleaseFlavorSetting(config: SPMConfig, configPath: string): void {
-  const products = config.products
-    .filter((product) => 'releaseFlavor' in product)
-    .map((product) => product.name);
-  if (products.length > 0) {
-    throw new Error(
-      `${configPath} sets "releaseFlavor" on ${products.join(', ')}, and spm.config.json no ` +
-        `longer has that setting. The Release stub now follows the package's ` +
-        `expo-module.config.json: a package with apple.debugOnly set to true gets an empty ` +
-        `Release flavor. Remove "releaseFlavor" from spm.config.json, and set apple.debugOnly ` +
-        `in expo-module.config.json if the package is debug-only.`
-    );
-  }
 }
 
 /**

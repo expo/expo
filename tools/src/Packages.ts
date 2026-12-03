@@ -7,7 +7,6 @@ import { Podspec, readPodspecAsync } from './CocoaPods';
 import * as Directories from './Directories';
 import * as Npm from './Npm';
 import { SPMConfig } from './prebuilds/SPMConfig.types';
-import { assertNoReleaseFlavorSetting } from './prebuilds/StubXCFramework';
 
 const ANDROID_DIR = Directories.getExpoGoAndroidDir();
 const IOS_DIR = Directories.getExpoGoIosDir();
@@ -405,9 +404,7 @@ export class Package {
     if (!fs.pathExistsSync(swiftPMPackagePath)) {
       throw new Error(`No SwiftPM configuration found for package: ${this.packageName}`);
     }
-    const config: SPMConfig = require(swiftPMPackagePath);
-    assertNoReleaseFlavorSetting(config, swiftPMPackagePath);
-    return config;
+    return require(swiftPMPackagePath);
   }
 
   /**

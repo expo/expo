@@ -6,7 +6,6 @@ import { getExpoRepositoryRootDir, getExternalPackagesDir } from '../Directories
 import { isAppleDebugOnly, Package } from '../Packages';
 import { getPackageBuildDir } from './MonorepoLayout';
 import { SPMConfig } from './SPMConfig.types';
-import { assertNoReleaseFlavorSetting } from './StubXCFramework';
 import { resolvePackagePath } from './resolvePackage';
 
 const SPMConfigFileName = 'spm.config.json';
@@ -119,7 +118,6 @@ export class ExternalPackage implements SPMPackageSource {
     }
 
     this.spmConfig = require(spmConfigPath);
-    assertNoReleaseFlavorSetting(this.spmConfig, spmConfigPath);
 
     // Verify the package exists in node_modules
     if (!fs.existsSync(this.path)) {

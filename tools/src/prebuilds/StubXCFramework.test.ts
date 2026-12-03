@@ -510,26 +510,6 @@ describe('Release stub setting of a monorepo package', () => {
   it('is not debug-only without an expo-module.config.json', async () => {
     assert.equal((await makePackageAsync({})).appleDebugOnly, false);
   });
-
-  it('rejects an spm.config.json that still sets releaseFlavor', async () => {
-    const pkg = await makePackageAsync({
-      'spm.config.json': {
-        products: [
-          { name: NAME, podName: NAME, platforms: [], targets: [], releaseFlavor: 'stub' },
-        ],
-      },
-    });
-    assert.throws(
-      () => pkg.getSwiftPMConfiguration(),
-      (error: Error) => {
-        assert.ok(error.message.includes(path.join(pkg.path, 'spm.config.json')), error.message);
-        assert.match(error.message, new RegExp(`"releaseFlavor" on ${NAME}`));
-        assert.match(error.message, /apple\.debugOnly/);
-        assert.match(error.message, /Remove "releaseFlavor"/);
-        return true;
-      }
-    );
-  });
 });
 
 describe('readLoadCommand', () => {
