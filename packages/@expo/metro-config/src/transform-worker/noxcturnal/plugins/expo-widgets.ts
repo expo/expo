@@ -1,5 +1,4 @@
 import generate from '@babel/generator';
-import path from 'node:path';
 import type {
   Code,
   DefinedNativePlugin,
@@ -10,40 +9,17 @@ import type {
 
 import type { Noxcturnal } from '../noxcturnal-transformer';
 
-type HermesProgram = Record<string, unknown>;
-type HermesTransform = (
-  program: HermesProgram,
-  options: Record<string, unknown>
-) => HermesProgram | null;
-const hermesParser = require('hermes-parser') as {
-  parse(source: string, options: Record<string, unknown>): HermesProgram;
-  Transforms: {
-    transformEnumSyntax: HermesTransform;
-    transformMatchSyntax: HermesTransform;
-    transformComponentSyntax: HermesTransform;
-    transformRecordSyntax: HermesTransform;
-    stripFlowTypes: HermesTransform;
-  };
+const flowParser = require('flow-parser') as {
+  parse(source: string, options: Record<string, unknown>): Parameters<typeof generate>[0];
 };
-const transformESTreeToBabel = (
-  require(
-    path.join(path.dirname(require.resolve('hermes-parser')), 'babel/TransformESTreeToBabel.js')
-  ) as {
-    transformProgram(
-      program: HermesProgram,
-      options: Record<string, unknown>
-    ): Parameters<typeof generate>[0];
-  }
-).transformProgram;
 
 function compactWidgetFunction(source: string): string {
   let pureCalls = source.match(/\/\*\s*@__PURE__\s*\*\//g)?.length ?? 0;
-  const ast = hermesParser.parse(`const __expoWidget = ${source};`, {
-    babel: false,
+  const file = flowParser.parse(`const __expoWidget = ${source};`, {
+    babel: true,
     flow: 'detect',
     sourceType: 'module',
-  });
-  const file = transformESTreeToBabel(ast, {}) as any;
+  }) as any;
   const declaration = file.program.body[0].declarations[0];
   return generate(declaration.init, {
     compact: true,
