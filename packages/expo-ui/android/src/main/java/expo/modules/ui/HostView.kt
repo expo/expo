@@ -374,7 +374,18 @@ internal class HostView(context: Context, appContext: AppContext) :
       // then throws "performMeasureAndLayout called during measure layout" and takes down the
       // ReactHost. Post the dispatch so it runs after the measure pass completes.
       // See https://github.com/expo/expo/issues/47625.
-      post { onLayoutContent(LayoutContentEvent(width.toDouble(), height.toDouble())) }
+      // One post for the two sizes of a `matchContents` measure pass: the ideal size, then the size
+      // inside the width Yoga offers. Only the last one is the size the content has.
+      val isPosted = pendingLayoutContentEvent != null
+      pendingLayoutContentEvent = LayoutContentEvent(width.toDouble(), height.toDouble())
+      if (!isPosted) {
+        post {
+          pendingLayoutContentEvent?.let { event ->
+            pendingLayoutContentEvent = null
+            onLayoutContent(event)
+          }
+        }
+      }
     }
   }
 
