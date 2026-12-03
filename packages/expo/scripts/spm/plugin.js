@@ -1749,14 +1749,15 @@ module.exports = function expoSpmPlugin(context) {
   // us that root directly.
   const appRoot = context.projectRoot;
   configureSpmUpdateCommand({ appRoot, reactNativeRoot: appReactNativeRoot(context, appRoot) });
+  // Read once so gating and registry agree. Read before `resolve`, which also reads the file
+  // strictly, so a broken file reports this plugin's error rather than the autolinking one.
+  const appTarget = resolveAppTarget(context.appRoot);
+  const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
   const {
     modules,
     extraDependencies,
     buildFromSource = [],
   } = resolveExpoModules(appRoot, context.appRoot);
-  // Read once so gating and registry agree.
-  const appTarget = resolveAppTarget(context.appRoot);
-  const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
   const appSwiftPackages = readAppSwiftPackages(podfileProperties, appTarget.podfilePropertiesPath);
   const matchListedEntries = buildFromSourceMatcher(
     buildFromSource,

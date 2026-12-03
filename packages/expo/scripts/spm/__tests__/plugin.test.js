@@ -410,6 +410,14 @@ describe('the module registry', () => {
     expect(resolveExpoModules).toHaveBeenCalledWith(path.dirname(appIosDir), appIosDir);
   });
 
+  it('reports a broken Podfile.properties.json before resolving modules', () => {
+    withPodfileProperties(tmp, '[]');
+    resolveExpoModules.mockClear();
+
+    expect(run).toThrow(/so the plugin cannot tell which products this app links/);
+    expect(resolveExpoModules).not.toHaveBeenCalled();
+  });
+
   it('fails the sync when generation throws, instead of warning past it', () => {
     generateModulesProvider.mockImplementation(() => {
       throw new Error('expo-modules-autolinking exited with code 1');
