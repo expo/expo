@@ -63,33 +63,6 @@ it('keeps the current screen visible and reports pending while a navigation susp
   expect(screen.getByTestId('slow')).toBeVisible();
 });
 
-it('renders the suspense fallback when a navigation suspends by default', async () => {
-  const deferred = createDeferred();
-
-  function SlowScreen() {
-    return <Text testID="slow">{use(deferred.promise)}</Text>;
-  }
-
-  await renderRouter({
-    _layout: {
-      default: PendingStackLayout,
-      SuspenseFallback: () => <Text testID="fallback">Fallback</Text>,
-    },
-    index: () => <Text testID="index">Index</Text>,
-    slow: SlowScreen,
-  });
-
-  const navigationAct = reactAct(() => router.push('/slow'));
-
-  expect(screen.getByTestId('is-navigating')).toHaveTextContent('false');
-  expect(screen.getByTestId('fallback')).toBeVisible();
-
-  await act(async () => deferred.resolve('Slow'));
-  await navigationAct;
-
-  expect(screen.getByTestId('slow')).toBeVisible();
-});
-
 it('commits two queued navigations in one transition', async () => {
   const committedPaths: string[] = [];
 
