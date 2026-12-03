@@ -261,22 +261,17 @@ export async function captureAsync(
   if (useBlobUrl) {
     const options = ensureCameraPictureOptions(config);
     const canvas = captureImageContext(video, options);
-    const blob = await canvasToBlob(
-      canvas,
-      options.imageType!,
-      options.quality ?? DEFAULT_QUALITY
-    );
-    if (blob) {
-      const capturedPicture: CameraCapturedPicture = {
-        uri: URL.createObjectURL(blob),
-        width: canvas.width,
-        height: canvas.height,
-        format: options.imageType ?? 'png',
-        exif: settings,
-      };
-      config.onPictureSaved?.(capturedPicture);
-      return capturedPicture;
-    }
+    const quality = options.quality ?? DEFAULT_QUALITY;
+    const blob = await canvasToBlob(canvas, options.imageType!, quality);
+    const capturedPicture: CameraCapturedPicture = {
+      uri: blob ? URL.createObjectURL(blob) : toDataURL(canvas, options.imageType!, quality),
+      width: canvas.width,
+      height: canvas.height,
+      format: options.imageType ?? 'png',
+      exif: settings,
+    };
+    config.onPictureSaved?.(capturedPicture);
+    return capturedPicture;
   }
 
   return capture(video, settings, config);

@@ -1,5 +1,5 @@
 ---
-'expo-camera': patch
+'expo-camera': minor
 ---
 
-[web] Return a `blob:` object URL via `canvas.toBlob()` without base64 encoding when `takePictureAsync({ base64: false })` is passed.
+[web] `takePictureAsync({ base64: false })` now returns a `blob:` object URL in `uri` instead of a `data:` URI and omits `base64`. The picture is encoded with `canvas.toBlob()`. The URL is valid only in the current document; revoke it with `URL.revokeObjectURL` when it is no longer needed.
