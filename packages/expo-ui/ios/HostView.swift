@@ -311,7 +311,8 @@ private struct GeometryChangeModifier: ViewModifier {
 
   private func dispatchOnLayoutContent(_ size: CGSize) {
     if props.matchContentsHorizontal || props.matchContentsVertical {
-      let styleWidth = props.matchContentsHorizontal ? NSNumber(value: Float(size.width)) : nil
+      let width = props.idealWidthReference.width ?? size.width
+      let styleWidth = props.matchContentsHorizontal ? NSNumber(value: Float(width)) : nil
       let styleHeight = props.matchContentsVertical ? NSNumber(value: Float(size.height)) : nil
       props.shadowNodeProxy.setStyleSize?(styleWidth, styleHeight)
     }
