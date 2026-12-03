@@ -325,8 +325,11 @@ private struct GeometryChangeModifier: ViewModifier {
 
   func body(content: Content) -> some View {
     if #available(iOS 16.0, tvOS 16.0, macOS 13.0, *) {
-      content.onGeometryChange(for: CGSize.self, of: { proxy in proxy.size }, action: {
-        dispatchOnLayoutContent($0)
+      let idealWidth = props.idealWidthReference
+      content.onGeometryChange(for: ContentGeometry.self, of: { proxy in
+        ContentGeometry(size: proxy.size, idealWidth: idealWidth.width)
+      }, action: {
+        dispatchOnLayoutContent($0.size)
       })
     } else {
       content.overlay {
@@ -341,6 +344,13 @@ private struct GeometryChangeModifier: ViewModifier {
       }
     }
   }
+}
+
+/// Watched by `GeometryChangeModifier`. The ideal width is part of it, so that a content change that
+/// keeps the frame of a `matchContents` host, for example a longer label that is cut off, still reaches Yoga.
+private struct ContentGeometry: Equatable {
+  let size: CGSize
+  let idealWidth: CGFloat?
 }
 
 private struct FillAlignmentModifier: ViewModifier {
