@@ -35,7 +35,8 @@
         {
           "type": "swift",
           "name": "EXDevLauncher",
-          "path": "ios",          "dependencies": [
+          "path": "ios",
+          "dependencies": [
             "Hermes",
             "React",
             "ReactNativeDependencies",

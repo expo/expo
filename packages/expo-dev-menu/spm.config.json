@@ -25,7 +25,8 @@
         {
           "type": "swift",
           "name": "EXDevMenu",
-          "path": "ios",          "dependencies": [
+          "path": "ios",
+          "dependencies": [
             "Hermes",
             "React",
             "ReactNativeDependencies",
