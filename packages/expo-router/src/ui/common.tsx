@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { sortRoutesWithInitial, type RouteNode } from '../Route';
+import { sortRoutesWithInitial, useRouteSegments, type RouteNode } from '../Route';
 import { NOT_FOUND_ROUTE_NAME } from '../constants';
 import { resolveNavigationDestination } from '../global-state/resolveNavigationDestination';
 import type { RouterRegistry } from '../global-state/routerRegistry';
@@ -129,6 +129,7 @@ export function useTriggersToScreens(
       : []
   );
   const previewSegmentsKey = JSON.stringify(previewSegments);
+  const routeSegments = useRouteSegments();
 
   const { screenProps, triggerMap } = useMemo(
     () =>
@@ -139,7 +140,7 @@ export function useTriggersToScreens(
         parentTriggerMap,
         params,
         contextKey,
-        previewSegments,
+        previewSegments ?? routeSegments,
         segmentsWithoutGroups
       ),
     // `triggers`, `params`, and `previewSegments` are new objects on every render. The string keys
@@ -151,6 +152,7 @@ export function useTriggersToScreens(
       parentTriggerMap,
       paramsKey,
       previewSegmentsKey,
+      routeSegments,
       triggerKey,
     ]
   );
@@ -166,11 +168,10 @@ function createTriggerMap(
   parentTriggerMap: TriggerMap,
   params: Record<string, string | string[] | undefined>,
   contextKey: string,
-  previewSegments: string[] | undefined,
+  stateSegments: string[],
   segmentsWithoutGroups: string[]
 ) {
   const configs: TriggerConfig[] = [];
-  const stateSegments = previewSegments ?? contextKey.split('/').filter(Boolean);
 
   for (const trigger of triggers) {
     if (trigger.name in parentTriggerMap) {
