@@ -50,6 +50,76 @@ it('opens an external launch redirect once in Strict Mode and shows the index in
   expect(screen).toHavePathname('/');
 });
 
+it('opens an external launch redirect once in Strict Mode after a synchronous native intent rewrite', async () => {
+  jest.spyOn(Linking, 'getLinkingURL').mockReturnValue('myapp://legacy');
+  jest.spyOn(NativeLinking, 'getInitialURL').mockResolvedValue('myapp://legacy');
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+
+  await renderRouter(
+    {
+      _layout: { default: () => <Stack />, unstable_settings: { anchor: 'settings' } },
+      '(app)/index': () => <Text>Home</Text>,
+      settings: () => <Text>Settings</Text>,
+      '+native-intent': { redirectSystemPath: () => '/docs/away' },
+    },
+    { initialUrl: null, wrapper: StrictMode }
+  );
+  await act(() => Promise.resolve());
+
+  expect(openURL.mock.calls).toEqual([['https://example.com/help?app=docs#intro']]);
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen).toHavePathname('/');
+
+  await act(() => router.back());
+  expect(screen.getByText('Settings')).toBeVisible();
+  expect(router.canGoBack()).toBe(false);
+});
+
+it('opens an external launch redirect once in Strict Mode after an asynchronous native intent rewrite', async () => {
+  jest.spyOn(Linking, 'getLinkingURL').mockReturnValue('myapp://legacy');
+  jest.spyOn(NativeLinking, 'getInitialURL').mockResolvedValue('myapp://legacy');
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+
+  await renderRouter(
+    {
+      _layout: { default: () => <Stack />, unstable_settings: { anchor: 'settings' } },
+      '(app)/index': () => <Text>Home</Text>,
+      settings: () => <Text>Settings</Text>,
+      '+native-intent': { redirectSystemPath: async () => '/docs/away' },
+    },
+    { initialUrl: null, wrapper: StrictMode }
+  );
+  await act(() => Promise.resolve());
+
+  expect(openURL.mock.calls).toEqual([['https://example.com/help?app=docs#intro']]);
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen).toHavePathname('/');
+
+  await act(() => router.back());
+  expect(screen.getByText('Settings')).toBeVisible();
+  expect(router.canGoBack()).toBe(false);
+});
+
+it('shows the index on a cold start when the native intent hook returns undefined', async () => {
+  jest.spyOn(Linking, 'getLinkingURL').mockReturnValue('myapp://legacy');
+  jest.spyOn(NativeLinking, 'getInitialURL').mockResolvedValue('myapp://legacy');
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+
+  await renderRouter(
+    // @ts-expect-error A JavaScript hook can omit its return value.
+    {
+      _layout: () => <Stack />,
+      index: () => <Text>Home</Text>,
+      '+native-intent': { redirectSystemPath: () => undefined },
+    },
+    { initialUrl: null }
+  );
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen).toHavePathname('/');
+  expect(openURL).not.toHaveBeenCalled();
+});
+
 it('waits for the initial screen to commit before opening an external launch redirect', async () => {
   jest.spyOn(Linking, 'getLinkingURL').mockReturnValue('myapp://docs/away');
   jest.spyOn(NativeLinking, 'getInitialURL').mockResolvedValue('myapp://docs/away');

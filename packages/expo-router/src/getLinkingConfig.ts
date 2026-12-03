@@ -88,16 +88,32 @@ export function getLinkingConfig(
     ? context(nativeLinkingKey)
     : undefined;
 
-  function redirectInitialUrl(url: string | null | undefined) {
-    const href = resolveIncomingRedirect(url, redirects);
+  function stageInitialExternalRedirect(
+    href: ReturnType<typeof resolveIncomingRedirect>
+  ): href is { externalHref: string } {
     if (href && typeof href !== 'string') {
       initialExternalHref = href.externalHref;
+      return true;
+    }
+    return false;
+  }
+
+  function redirectInitialUrl(url: string | null | undefined) {
+    const href = resolveIncomingRedirect(url, redirects);
+    if (stageInitialExternalRedirect(href)) {
       return '/';
     }
     if (href && typeof nativeLinking?.redirectSystemPath === 'function') {
-      return nativeLinking.redirectSystemPath({ path: href, initial: true });
+      const rewritten = nativeLinking.redirectSystemPath({ path: href, initial: true });
+      return rewritten instanceof Promise
+        ? rewritten.then(checkRewrittenPath)
+        : checkRewrittenPath(rewritten);
     }
     return href;
+  }
+
+  function checkRewrittenPath(path: string | null | undefined) {
+    return stageInitialExternalRedirect(resolveIncomingRedirect(path, redirects)) ? '/' : path;
   }
 
   const config = getNavigationConfig(routes, metaOnly, {
