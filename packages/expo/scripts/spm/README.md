@@ -385,9 +385,10 @@ target of its `ExpoSQLiteVec` product. The plugin lists `ExpoSQLiteVec` only
 when `expo.sqlite.withSQLiteVecExtension` is `"true"`, so Xcode then links and
 embeds `vec.framework`. The change takes effect after
 `setup-apple-spm.js update`, or on the second build: the build-time sync
-regenerates the packages after Xcode has resolved the package graph. If
-expo-sqlite is not built through a manifest that depends on `ExpoSQLiteConfig`,
-the sync prints a warning instead.
+regenerates the packages after Xcode has resolved the package graph. If the
+sync does not link `ExpoSQLiteVec`, for example because expo-sqlite is
+precompiled or its installed `Package.swift` does not declare the product, the
+sync prints a warning instead.
 
 ## expo-updates build phase
 

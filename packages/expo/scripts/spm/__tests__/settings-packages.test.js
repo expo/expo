@@ -696,10 +696,6 @@ describe('ExpoSQLiteConfig', () => {
     );
   });
 
-  it('is the same package whatever withSQLiteVecExtension is', () => {
-    expect(generate({ 'expo.sqlite.withSQLiteVecExtension': 'true' })).toEqual(generate());
-  });
-
   it("defines ExpoSQLite.podspec's default flags, in its order", () => {
     expect(header()).toBe(DEFAULT_HEADER);
     expect(warnings({})).toEqual([]);

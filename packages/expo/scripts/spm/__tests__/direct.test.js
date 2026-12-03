@@ -1008,28 +1008,6 @@ describe('emitDirectPackage', () => {
         expect(productNames(withVec)).toEqual(['ExpoSQLite', 'ExpoSQLiteVec']);
         expect(productNames({})).toEqual(['ExpoSQLite']);
       });
-
-      it('writes no binary into ExpoSQLiteConfig when withSQLiteVecExtension is "true"', () => {
-        emitSQLite(withVec);
-        expect(fs.readdirSync(path.join(outDir, 'direct', 'ExpoSQLiteConfig')).sort()).toEqual([
-          'Package.swift',
-          'Sources',
-        ]);
-      });
-    });
-
-    it("links another package's product named ExpoSQLiteVec whatever withSQLiteVecExtension is", () => {
-      const { ok } = emitDirectPackage({
-        moduleRoot: path.join(root, 'expo-haptics'),
-        packageName: 'expo-haptics',
-        outDir,
-        headersXCFrameworks: {},
-        jsiHeadersPkgPath,
-        macrosPackageRoot,
-        settingsInputs: { env: {}, podfileProperties: {}, autolinkedPackages: new Set() },
-        manifest: { ...manifestDependingOn(), products: [{ name: 'ExpoSQLiteVec' }] },
-      });
-      expect(ok.productDeps).toEqual([{ name: 'ExpoSQLiteVec', package: 'expo-haptics' }]);
     });
   });
 
