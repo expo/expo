@@ -70,7 +70,7 @@ jobs:
           BASE_REF: ${{ github.base_ref || 'main' }}
       - name: 📷 Check fingerprint
         id: fingerprint
-        uses: expo/actions/fingerprint@150c682164cec02a2d43347b70906d234d33f575 # main
+        uses: expo/actions/fingerprint@dbf563ef9fcfaf1605d68b085a2306b06d0e064e # expo/actions#13
         with:
           working-directory: apps/bare-expo
           previous-git-commit: ${{ steps.base-commit.outputs.base-commit }}
