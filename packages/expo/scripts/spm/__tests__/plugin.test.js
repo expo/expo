@@ -1747,7 +1747,7 @@ describe('modules linked precompiled because a buildFromSource pattern matched t
     expect(thrown).toBeInstanceOf(UnsupportedModulesError);
     const report = printed(logs.error);
     expect(report).toContain(
-      'error: Swift Package Manager cannot build Expo module "expo-mixed" (pod ExpoMixed) from source, and its precompiled XCFramework is incomplete, so it cannot be linked while EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json.'
+      'error: Because EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json, Expo module "expo-mixed" (pod ExpoMixed) is to be built from source, which Swift Package Manager cannot do, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.'
     );
     expect(report).not.toContain('buildFromSource entry');
     expect(report).not.toContain('"EXPO_USE_PRECOMPILED_MODULES"');

@@ -348,7 +348,7 @@ function renderBuildFromSourceFallbackIncomplete({
   const [what, rule] =
     buildFromSourceSetting != null
       ? [
-          `error: Swift Package Manager cannot build Expo module "${packageName}" (pod ${podName}) from source, and its precompiled XCFramework is incomplete, so it cannot be linked while ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}.`,
+          `error: Because ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}, Expo module "${packageName}" (pod ${podName}) is to be built from source, which Swift Package Manager cannot do, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
           `While ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}, the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.`,
         ]
       : [
