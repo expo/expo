@@ -25,9 +25,18 @@ defaults:
     pnpm: '12.2.1'
 
 jobs:
+  validate_feature:
+    name: Validate E2E feature
+    env:
+      E2E_FEATURE: ${{ inputs.feature || 'all' }}
+    steps:
+      - uses: eas/checkout
+      - run: bash ./scripts/eas-e2e.sh --validate-feature
+
   # TODO(DVT-305): Reuse compatible native builds and embed the current JS bundle for JS-only changes.
   build_ios:
     name: Build iOS simulator app
+    needs: [validate_feature]
     if: ${{ !inputs.platform || inputs.platform == 'all' || inputs.platform == 'ios' }}
     type: build
     params:
@@ -36,6 +45,7 @@ jobs:
 
   build_android:
     name: Build Android APK
+    needs: [validate_feature]
     if: ${{ !inputs.platform || inputs.platform == 'all' || inputs.platform == 'android' }}
     type: build
     params:
