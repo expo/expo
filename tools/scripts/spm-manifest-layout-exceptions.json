@@ -1,167 +1,170 @@
 {
   "packages/@expo/dom-webview/Package.swift": {
-    "ExpoDomWebView": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoDomWebView": "Target files are in ios, not ios/ExpoDomWebView"
   },
   "packages/expo-age-range/Package.swift": {
-    "ExpoAgeRange": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoAgeRange": "Target files are in ios, not ios/ExpoAgeRange"
   },
   "packages/expo-app-integrity/Package.swift": {
-    "ExpoAppIntegrity": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoAppIntegrity": "Target files are in ios, not ios/ExpoAppIntegrity"
   },
   "packages/expo-app-intents/Package.swift": {
-    "ExpoAppIntents": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoAppIntents": "Target files are in ios, not ios/ExpoAppIntents"
   },
   "packages/expo-apple-authentication/Package.swift": {
-    "ExpoAppleAuthentication": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoAppleAuthentication": "Target files are in ios, not ios/ExpoAppleAuthentication"
   },
   "packages/expo-asset/Package.swift": {
-    "ExpoAsset": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoAsset": "Target files are in ios, not ios/ExpoAsset"
   },
   "packages/expo-background-fetch/Package.swift": {
-    "ExpoBackgroundFetch": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoBackgroundFetch": "Target files are in ios, not ios/ExpoBackgroundFetch"
   },
   "packages/expo-background-task/Package.swift": {
-    "ExpoBackgroundTask": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoBackgroundTask": "Target files are in ios, not ios/ExpoBackgroundTask"
   },
   "packages/expo-battery/Package.swift": {
-    "ExpoBattery": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoBattery": "Target files are in ios, not ios/ExpoBattery"
   },
   "packages/expo-blob/Package.swift": {
-    "ExpoBlob": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoBlob": "Target files are in ios, not ios/ExpoBlob"
   },
   "packages/expo-blur/Package.swift": {
-    "ExpoBlur": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoBlur": "Target files are in ios, not ios/ExpoBlur"
   },
   "packages/expo-brightness/Package.swift": {
-    "ExpoBrightness": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoBrightness": "Target files are in ios, not ios/ExpoBrightness"
   },
   "packages/expo-brownfield/Package.swift": {
-    "ExpoBrownfield": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoBrownfield": "Target files are in ios, not ios/ExpoBrownfield"
   },
   "packages/expo-calendar/Package.swift": {
-    "ExpoCalendar": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoCalendar": "Target files are in ios, not ios/ExpoCalendar"
   },
   "packages/expo-cellular/Package.swift": {
-    "ExpoCellular": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoCellular": "Target files are in ios, not ios/ExpoCellular"
   },
   "packages/expo-clipboard/Package.swift": {
-    "ExpoClipboard": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoClipboard": "Target files are in ios, not ios/ExpoClipboard"
   },
   "packages/expo-contacts/Package.swift": {
-    "ExpoContacts": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoContacts": "Target files are in ios, not ios/ExpoContacts"
   },
   "packages/expo-crypto/Package.swift": {
-    "ExpoCrypto": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoCrypto": "Target files are in ios, not ios/ExpoCrypto"
   },
   "packages/expo-dev-menu-interface/Package.swift": {
-    "EXDevMenuInterface": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "EXDevMenuInterface": "Target files are in ios, not ios/EXDevMenuInterface"
   },
   "packages/expo-document-picker/Package.swift": {
-    "ExpoDocumentPicker": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoDocumentPicker": "Target files are in ios, not ios/ExpoDocumentPicker"
   },
   "packages/expo-file-system/Package.swift": {
-    "ExpoFileSystem": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoFileSystem": "Target files are in ios, not ios/ExpoFileSystem"
   },
   "packages/expo-font/Package.swift": {
-    "ExpoFont": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoFont": "Target files are in ios, not ios/ExpoFont"
+  },
+  "packages/expo-gl/Package.swift": {
+    "ExpoGLCommon": "Target files are in common, not ios/ExpoGLCommon"
   },
   "packages/expo-glass-effect/Package.swift": {
-    "ExpoGlassEffect": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoGlassEffect": "Target files are in ios, not ios/ExpoGlassEffect"
   },
   "packages/expo-haptics/Package.swift": {
-    "ExpoHaptics": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoHaptics": "Target files are in ios, not ios/ExpoHaptics"
   },
   "packages/expo-hinge/Package.swift": {
-    "ExpoHinge": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoHinge": "Target files are in ios, not ios/ExpoHinge"
   },
   "packages/expo-image-picker/Package.swift": {
-    "ExpoImagePicker": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoImagePicker": "Target files are in ios, not ios/ExpoImagePicker"
   },
   "packages/expo-keep-awake/Package.swift": {
-    "ExpoKeepAwake": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoKeepAwake": "Target files are in ios, not ios/ExpoKeepAwake"
   },
   "packages/expo-linear-gradient/Package.swift": {
-    "ExpoLinearGradient": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoLinearGradient": "Target files are in ios, not ios/ExpoLinearGradient"
   },
   "packages/expo-linking/Package.swift": {
-    "ExpoLinking": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoLinking": "Target files are in ios, not ios/ExpoLinking"
   },
   "packages/expo-live-photo/Package.swift": {
-    "ExpoLivePhoto": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoLivePhoto": "Target files are in ios, not ios/ExpoLivePhoto"
   },
   "packages/expo-local-authentication/Package.swift": {
-    "ExpoLocalAuthentication": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoLocalAuthentication": "Target files are in ios, not ios/ExpoLocalAuthentication"
   },
   "packages/expo-location/Package.swift": {
-    "ExpoLocation": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoLocation": "Target files are in ios, not ios/ExpoLocation"
   },
   "packages/expo-mail-composer/Package.swift": {
-    "ExpoMailComposer": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoMailComposer": "Target files are in ios, not ios/ExpoMailComposer"
   },
   "packages/expo-maps/Package.swift": {
-    "ExpoMaps": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoMaps": "Target files are in ios, not ios/ExpoMaps"
   },
   "packages/expo-media-session/Package.swift": {
-    "ExpoMediaSession": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoMediaSession": "Target files are in ios, not ios/ExpoMediaSession"
   },
   "packages/expo-mesh-gradient/Package.swift": {
-    "ExpoMeshGradient": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoMeshGradient": "Target files are in ios, not ios/ExpoMeshGradient"
   },
   "packages/expo-network/Package.swift": {
-    "ExpoNetwork": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoNetwork": "Target files are in ios, not ios/ExpoNetwork"
   },
   "packages/expo-print/Package.swift": {
-    "ExpoPrint": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoPrint": "Target files are in ios, not ios/ExpoPrint"
   },
   "packages/expo-screen-capture/Package.swift": {
-    "ExpoScreenCapture": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoScreenCapture": "Target files are in ios, not ios/ExpoScreenCapture"
   },
   "packages/expo-screen-orientation/Package.swift": {
-    "ExpoScreenOrientation": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoScreenOrientation": "Target files are in ios, not ios/ExpoScreenOrientation"
   },
   "packages/expo-secure-store/Package.swift": {
-    "ExpoSecureStore": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoSecureStore": "Target files are in ios, not ios/ExpoSecureStore"
   },
   "packages/expo-sensors/Package.swift": {
-    "ExpoSensors": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoSensors": "Target files are in ios, not ios/ExpoSensors"
   },
   "packages/expo-sharing/Package.swift": {
-    "ExpoSharing": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoSharing": "Target files are in ios, not ios/ExpoSharing"
   },
   "packages/expo-sms/Package.swift": {
-    "ExpoSMS": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoSMS": "Target files are in ios, not ios/ExpoSMS"
   },
   "packages/expo-speech/Package.swift": {
-    "ExpoSpeech": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoSpeech": "Target files are in ios, not ios/ExpoSpeech"
   },
   "packages/expo-splash-screen/Package.swift": {
-    "ExpoSplashScreen": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoSplashScreen": "Target files are in ios, not ios/ExpoSplashScreen"
   },
   "packages/expo-status-bar/Package.swift": {
-    "ExpoStatusBar": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoStatusBar": "Target files are in ios, not ios/ExpoStatusBar"
   },
   "packages/expo-store-review/Package.swift": {
-    "ExpoStoreReview": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoStoreReview": "Target files are in ios, not ios/ExpoStoreReview"
   },
   "packages/expo-symbols/Package.swift": {
-    "ExpoSymbols": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoSymbols": "Target files are in ios, not ios/ExpoSymbols"
   },
   "packages/expo-tracking-transparency/Package.swift": {
-    "ExpoTrackingTransparency": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoTrackingTransparency": "Target files are in ios, not ios/ExpoTrackingTransparency"
   },
   "packages/expo-ui/Package.swift": {
-    "ExpoUI": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoUI": "Target files are in ios, not ios/ExpoUI"
   },
   "packages/expo-updates-interface/Package.swift": {
-    "EXUpdatesInterface": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "EXUpdatesInterface": "Target files are in ios, not ios/EXUpdatesInterface"
   },
   "packages/expo-video/Package.swift": {
-    "ExpoVideo": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoVideo": "Target files are in ios, not ios/ExpoVideo"
   },
   "packages/expo-web-browser/Package.swift": {
-    "ExpoWebBrowser": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoWebBrowser": "Target files are in ios, not ios/ExpoWebBrowser"
   },
   "packages/expo/Package.swift": {
-    "ExpoTests": "Not yet moved to ios/<Target>; see https://github.com/expo/expo/pull/54327"
+    "ExpoTests": "Target files are in ios/Tests, not ios/ExpoTests"
   }
 }
