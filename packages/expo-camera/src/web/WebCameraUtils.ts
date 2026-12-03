@@ -256,13 +256,15 @@ export async function captureAsync(
   settings: MediaTrackSettings,
   config: CameraPictureOptions
 ): Promise<CameraCapturedPicture> {
-  const useBlobUrl = config.base64 === false && typeof URL?.createObjectURL === 'function';
-
-  if (useBlobUrl) {
+  if (config.base64 === false) {
     const options = ensureCameraPictureOptions(config);
     const canvas = captureImageContext(video, options);
     const quality = options.quality ?? DEFAULT_QUALITY;
-    const blob = await canvasToBlob(canvas, options.imageType!, quality);
+    // Without object URLs the picture is a data URI, still without `base64`.
+    const blob =
+      typeof URL?.createObjectURL === 'function'
+        ? await canvasToBlob(canvas, options.imageType!, quality)
+        : null;
     const capturedPicture: CameraCapturedPicture = {
       uri: blob ? URL.createObjectURL(blob) : toDataURL(canvas, options.imageType!, quality),
       width: canvas.width,

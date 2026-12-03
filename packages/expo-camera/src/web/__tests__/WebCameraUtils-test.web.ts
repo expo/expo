@@ -98,6 +98,27 @@ describe(captureAsync, () => {
     expect(result.base64).toBeUndefined();
   });
 
+  it('returns a data URI without base64 when base64 is false and object URLs are unavailable', async () => {
+    Object.defineProperty(URL, 'createObjectURL', { configurable: true, value: undefined });
+    mockCanvasContext();
+    const toBlob = jest.spyOn(HTMLCanvasElement.prototype, 'toBlob');
+    jest
+      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
+      .mockReturnValue('data:image/jpeg;base64,/9j/');
+    const onPictureSaved = jest.fn();
+
+    const result = await captureAsync(
+      createVideo(1920, 1080),
+      { width: 1920, height: 1080 },
+      { imageType: 'jpg', quality: 0.95, base64: false, onPictureSaved }
+    );
+
+    expect(toBlob).not.toHaveBeenCalled();
+    expect(result.uri).toBe('data:image/jpeg;base64,/9j/');
+    expect(result.base64).toBeUndefined();
+    expect(onPictureSaved).toHaveBeenCalledWith(result);
+  });
+
   it('preserves the default data URL behavior when base64 is omitted', async () => {
     mockCanvasContext();
     jest
