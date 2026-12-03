@@ -297,7 +297,7 @@ test('does not move browser history when a pop is prevented', async () => {
   expect(result.result.current.report?.events.at(-1)?.type).toBe('prevented-routes');
 });
 
-test('replays a prevented browser Back and preserves the original Forward entry', async () => {
+test('replays the first blocked browser Back after a second blocked attempt', async () => {
   const state = {
     ...initialState,
     routes: [{ ...initialState.routes[0]!, state: { ...initialState, key: 'child' } }],
@@ -363,12 +363,21 @@ test('replays a prevented browser Back and preserves the original Forward entry'
     delta: 1,
   });
 
+  await act(() =>
+    result.current.processIntent({
+      type: 'BROWSER_HISTORY_CHANGED',
+      payload: { id: first.entryId, path: first.path },
+      actionId: 8,
+    })
+  );
+  expect(result.current.report?.events.at(-1)).toMatchObject({ op: 'go', delta: 2 });
+
   await rerender({ routesWithRemovalPrevented: new Set() });
   await act(() =>
     result.current.processIntent({
       type: 'ACTION',
       payload: { action: { ...prevented.action } },
-      actionId: 8,
+      actionId: 9,
     })
   );
   expect(result.current.report?.events.at(-1)).toMatchObject({
@@ -381,7 +390,7 @@ test('replays a prevented browser Back and preserves the original Forward entry'
     result.current.processIntent({
       type: 'BROWSER_HISTORY_CHANGED',
       payload: { id: first.entryId, path: first.path },
-      actionId: 9,
+      actionId: 10,
     })
   );
   expect(result.current.state.routes[0]?.state?.routes.at(-1)?.name).toBe('first');
@@ -390,7 +399,7 @@ test('replays a prevented browser Back and preserves the original Forward entry'
     result.current.processIntent({
       type: 'BROWSER_HISTORY_CHANGED',
       payload: { id: third.entryId, path: third.path },
-      actionId: 10,
+      actionId: 11,
     })
   );
   expect(result.current.state.routes[0]?.state?.routes.at(-1)?.name).toBe('third');
