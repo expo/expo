@@ -179,6 +179,12 @@ function providerWrittenTo(outDir) {
 /** Returns the module-level mocks to the defaults every describe starts from. */
 function restoreModuleMocks() {
   prebuiltMetadata.mockReturnValue({});
+  resolveAppTarget.mockReset();
+  resolveAppTarget.mockReturnValue({
+    targetName: null,
+    entitlementPath: null,
+    podfilePropertiesPath: null,
+  });
   generateModulesProvider.mockReset();
   generateModulesProvider.mockReturnValue(null);
   resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
@@ -197,6 +203,17 @@ function restoreModuleMocks() {
     source: null,
   }));
 }
+
+// The plugin reads EXPO_USE_PRECOMPILED_MODULES, so a value exported in the shell must not
+// decide what a test sees.
+const shellPrecompiledModules = process.env.EXPO_USE_PRECOMPILED_MODULES;
+beforeEach(() => {
+  delete process.env.EXPO_USE_PRECOMPILED_MODULES;
+});
+afterAll(() => {
+  if (shellPrecompiledModules == null) delete process.env.EXPO_USE_PRECOMPILED_MODULES;
+  else process.env.EXPO_USE_PRECOMPILED_MODULES = shellPrecompiledModules;
+});
 
 const barcodeGate = {
   podfileProperty: 'expo.camera.barcode-scanner-enabled',
@@ -1071,11 +1088,19 @@ describe('a module with a checked-in manifest', () => {
   /**
    * Syncs expo-haptics (pod ExpoHaptics) with a checked-in manifest that depends on the
    * ExpoModulesCore headers when `onCoreHeaders`, an artifact when `precompiled`, the app's
-   * `buildFromSource` patterns, and `spmConfig` as its spm.config.json. `manifest` replaces
-   * that dumped manifest.
+   * `buildFromSource` patterns, `spmConfig` as its spm.config.json, and `podfileProperties` as
+   * the app's Podfile.properties.json. `manifest` replaces that dumped manifest.
    */
-  function sync({ onCoreHeaders, precompiled, buildFromSource, spmConfig, manifest }) {
+  function sync({
+    onCoreHeaders,
+    precompiled,
+    buildFromSource,
+    spmConfig,
+    manifest,
+    podfileProperties = null,
+  }) {
     const tmp = makeTempDir('expo-spm-direct-rule-');
+    withPodfileProperties(tmp, podfileProperties);
     const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
     const moduleRoot = path.join(tmp, 'expo-haptics');
     const podspecDir = pureSwiftModule(moduleRoot, 'ExpoHaptics', spec());
@@ -1243,6 +1268,74 @@ describe('a module with a checked-in manifest', () => {
     ]);
   });
 
+  it('is built from source when the Podfile properties set EXPO_USE_PRECOMPILED_MODULES to "false"', () => {
+    builtDirect(
+      sync({
+        onCoreHeaders: true,
+        precompiled: true,
+        podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+      })
+    );
+  });
+
+  it('is built from source when EXPO_USE_PRECOMPILED_MODULES is "false" and buildFromSource lists another module', () => {
+    builtDirect(
+      sync({
+        onCoreHeaders: true,
+        precompiled: true,
+        buildFromSource: ['expo-camera'],
+        podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+      })
+    );
+  });
+
+  it('does not warn that ExpoModulesCore stays precompiled when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    sync({
+      onCoreHeaders: true,
+      precompiled: true,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(fallbackWarnings(logs)).toEqual([]);
+  });
+
+  it('keeps the warning for a buildFromSource pattern that matches ExpoModulesCore when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    sync({
+      onCoreHeaders: true,
+      precompiled: true,
+      buildFromSource: ['.*'],
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(fallbackWarnings(logs)).toEqual([
+      renderBuildFromSourceFallbackWarning([coreFallback('.*')]),
+    ]);
+  });
+
+  it.each([
+    ['"0"', {}],
+    ['"1" and the Podfile property is "false"', { EXPO_USE_PRECOMPILED_MODULES: 'false' }],
+  ])(
+    'is built from source when the EXPO_USE_PRECOMPILED_MODULES environment variable is %s',
+    (_, podfileProperties) => {
+      process.env.EXPO_USE_PRECOMPILED_MODULES = podfileProperties.EXPO_USE_PRECOMPILED_MODULES
+        ? '1'
+        : '0';
+      builtDirect(sync({ onCoreHeaders: true, precompiled: true, podfileProperties }));
+    }
+  );
+
+  it('links its artifact when the EXPO_USE_PRECOMPILED_MODULES environment variable is "1"', () => {
+    process.env.EXPO_USE_PRECOMPILED_MODULES = '1';
+    linkedPrecompiled(sync({ onCoreHeaders: true, precompiled: true }));
+  });
+
+  it.each([
+    ['"true"', { EXPO_USE_PRECOMPILED_MODULES: 'true' }],
+    ['the boolean false', { EXPO_USE_PRECOMPILED_MODULES: false }],
+    ['unset', {}],
+  ])('links its artifact when EXPO_USE_PRECOMPILED_MODULES is %s', (_, podfileProperties) => {
+    linkedPrecompiled(sync({ onCoreHeaders: true, precompiled: true, podfileProperties }));
+  });
+
   // The plugin decides from the manifest alone; the flag an earlier preview read means nothing.
   it('ignores a "directManifest" flag left in its spm.config.json', () => {
     linkedPrecompiled(
@@ -1279,8 +1372,9 @@ describe('a module with a checked-in manifest', () => {
  */
 function syncWithoutManifest(
   tmp,
-  { sources, precompiled, buildFromSource, packageNames = ['expo-mixed'] }
+  { sources, precompiled, buildFromSource, packageNames = ['expo-mixed'], podfileProperties = null }
 ) {
+  withPodfileProperties(tmp, podfileProperties);
   const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
   const moduleRoot = path.join(tmp, 'expo-mixed');
   const podspecs = {
@@ -1421,6 +1515,37 @@ describe('a module without a checked-in manifest that a buildFromSource pattern 
     ]);
   });
 
+  it('is linked precompiled, and the warning names EXPO_USE_PRECOMPILED_MODULES, when that Podfile property is "false"', () => {
+    const { thrown, frameworks } = sync({
+      sources: 'mixed',
+      precompiled: true,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    expect(fallbackWarnings(logs)).toEqual([
+      renderBuildFromSourceFallbackWarning([
+        {
+          podName: 'ExpoMixed',
+          packageName: 'expo-mixed',
+          exact: false,
+          fromSetting: 'podfile-property',
+        },
+      ]),
+    ]);
+    expect(fallbackWarnings(logs)[0]).toContain('EXPO_USE_PRECOMPILED_MODULES is "false"');
+  });
+
+  it('names the EXPO_USE_PRECOMPILED_MODULES environment variable in the warning when it was the trigger', () => {
+    process.env.EXPO_USE_PRECOMPILED_MODULES = '0';
+    const { thrown, frameworks } = sync({ sources: 'mixed', precompiled: true });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('the EXPO_USE_PRECOMPILED_MODULES environment variable is not "1"');
+    expect(warning).not.toContain('Podfile.properties.json');
+  });
+
   it('is linked precompiled whatever blocks its source build', () => {
     const { thrown, frameworks } = sync({
       sources: 'pure-swift with podspec linkage',
@@ -1492,7 +1617,14 @@ describe('a module without a checked-in manifest that a buildFromSource pattern 
  * for each pod `artifacts` names. The resolver links none of the pods `incomplete` names, though
  * an artifact is found for them.
  */
-function syncWithPattern(tmp, modules, artifacts, incomplete = []) {
+function syncWithPattern(
+  tmp,
+  modules,
+  artifacts,
+  incomplete = [],
+  { buildFromSource = ['.*'], podfileProperties = null } = {}
+) {
+  withPodfileProperties(tmp, podfileProperties);
   const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
   const listed = modules.map(([packageName, podNames, kind]) => {
     const root = path.join(tmp, packageName);
@@ -1504,7 +1636,7 @@ function syncWithPattern(tmp, modules, artifacts, incomplete = []) {
   });
   resolveExpoModules.mockReturnValue({
     ...modulesOf([coreAt(core), ...listed]),
-    buildFromSource: ['.*'],
+    buildFromSource,
   });
   const hasArtifact = (frameworkName) =>
     frameworkName === 'ExpoModulesCore' || artifacts.includes(frameworkName);
@@ -1602,6 +1734,23 @@ describe('modules linked precompiled because a buildFromSource pattern matched t
     expect(printed(logs.error)).toContain(
       'error: The buildFromSource entry ".*" matches Expo module "expo-mixed" (pod ExpoMixed), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.'
     );
+  });
+
+  it('fail the sync naming EXPO_USE_PRECOMPILED_MODULES, not buildFromSource, when that Podfile property matched it', () => {
+    const { thrown } = syncWithPattern(
+      makeTempDir('expo-spm-property-incomplete-'),
+      [['expo-mixed', ['ExpoMixed'], 'mixed']],
+      ['ExpoMixed'],
+      ['ExpoMixed'],
+      { buildFromSource: [], podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' } }
+    );
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    const report = printed(logs.error);
+    expect(report).toContain(
+      'error: Because EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json, Expo module "expo-mixed" (pod ExpoMixed) is to be built from source, which Swift Package Manager cannot do, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.'
+    );
+    expect(report).not.toContain('buildFromSource entry');
+    expect(report).not.toContain('"EXPO_USE_PRECOMPILED_MODULES"');
   });
 });
 
@@ -1735,6 +1884,82 @@ describe.each([
         buildFromSourceEntry: 'alias-one',
       }),
     ]);
+  });
+
+  it('names the buildFromSource pattern, not EXPO_USE_PRECOMPILED_MODULES, when both match', () => {
+    const { thrown } = syncWithoutManifest(makeTempDir('expo-spm-forced-alias-'), {
+      sources: 'mixed',
+      precompiled: true,
+      buildFromSource: ['alias-o.*'],
+      packageNames,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('ExpoMixed (alias-');
+    expect(warning).toContain('matched by "alias-o.*"');
+    expect(warning).not.toContain('EXPO_USE_PRECOMPILED_MODULES');
+  });
+});
+
+// expo-modules-core's expo-module.config.json lists both podspecs at one module root.
+describe('the pods of expo-modules-core, when every module is to be built from source', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(restoreModuleMocks);
+
+  function sync({ buildFromSource, podfileProperties }) {
+    const tmp = makeTempDir('expo-spm-core-pods-');
+    const coreRoot = path.join(tmp, 'expo-modules-core');
+    const podspecDir = pureSwiftModule(coreRoot, 'ExpoModulesCore', spec());
+    fs.writeFileSync(path.join(podspecDir, 'ExpoModulesWorklets.podspec'), spec());
+    withPodfileProperties(tmp, podfileProperties);
+    resolveExpoModules.mockReturnValue({
+      ...modulesOf([
+        [
+          'expo-modules-core',
+          [
+            ['ExpoModulesCore', podspecDir],
+            ['ExpoModulesWorklets', podspecDir],
+          ],
+        ],
+      ]),
+      buildFromSource,
+    });
+    prebuiltMetadata.mockReturnValue({
+      ExpoModulesWorklets: metadataEntry(coreRoot, 'ExpoModulesWorklets'),
+    });
+    hasPrecompiledArtifact.mockReturnValue(true);
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) => ({
+      id: frameworkName,
+      frameworkName,
+    }));
+    providerWrittenTo(path.join(tmp, 'out'));
+    let result = null;
+    const thrown = thrownBy(() => {
+      result = runPlugin(tmp);
+    });
+    return { thrown, frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort() };
+  }
+
+  it('links both precompiled without a warning when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    const { thrown, frameworks } = sync({
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoModulesCore', 'ExpoModulesWorklets']);
+    expect(fallbackWarnings(logs)).toEqual([]);
+  });
+
+  it('names both in the warning when a buildFromSource pattern matches them', () => {
+    const { thrown } = sync({
+      buildFromSource: ['.*'],
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('ExpoModulesCore (expo-modules-core, matched by ".*")');
+    expect(warning).toContain('ExpoModulesWorklets (expo-modules-core, matched by ".*")');
   });
 });
 

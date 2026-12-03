@@ -75,6 +75,7 @@ const {
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
   unmappedPodDependencies,
+  USE_PRECOMPILED_MODULES_PROPERTY,
 } = require('./diagnostics');
 const {
   PRECOMPILED_SOURCE_KINDS,
@@ -449,6 +450,19 @@ function buildFromSourceMatcher(patterns) {
 }
 
 /**
+ * What turns precompiled Expo modules off, as the CocoaPods template Podfile decides: the Podfile
+ * property set to "false" wins, otherwise the environment variable, which defaults to "1".
+ */
+function precompiledModulesOffBy(podfileProperties) {
+  if (podfileProperties[USE_PRECOMPILED_MODULES_PROPERTY] === 'false') return 'podfile-property';
+  const env = process.env[USE_PRECOMPILED_MODULES_PROPERTY];
+  return env != null && env !== '1' ? 'environment' : null;
+}
+
+/** An exact entry outranks a pattern, which outranks the precompiled-modules setting. */
+const matchRank = (match) => (match.exact ? 2 : match.fromSetting == null ? 1 : 0);
+
+/**
  * Pass 1 — precompiled runtime frameworks. The declaration is all-or-nothing:
  * once one flavor exists, the resolver requires and prepares both before RN
  * receives the plugin result. No runtime binary enters the SwiftPM graph.
@@ -462,8 +476,8 @@ function buildFromSourceMatcher(patterns) {
  * order.
  *
  * @param matchBuildFromSource `buildFromSourceMatcher`'s result.
- * @param fallbackPods the matching pattern by pod name, for each pod linked precompiled though
- *   a pattern matches it.
+ * @param fallbackPods the match by pod name, for each pod linked precompiled though a pattern
+ *   or the precompiled-modules setting matches it.
  */
 function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource, fallbackPods) {
   const matchesByPod = new Map();
@@ -471,7 +485,7 @@ function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource
     if (fallbackPods.has(identity.podName)) continue;
     const match = matchBuildFromSource(identity);
     const known = matchesByPod.get(identity.podName);
-    if (match != null && (known == null || (match.exact && !known.exact))) {
+    if (match != null && (known == null || matchRank(match) > matchRank(known))) {
       matchesByPod.set(identity.podName, match);
     }
   }
@@ -494,8 +508,10 @@ function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource
     const framework = resolveFlavoredFramework({ ...lookup, cacheDir });
     if (framework == null) {
       if (fallbackPods.has(identity.podName)) {
-        const entry = fallbackPods.get(identity.podName);
-        record.buildFromSource = { entry, exact: false, precompiledIncomplete: true };
+        record.buildFromSource = {
+          ...fallbackPods.get(identity.podName),
+          precompiledIncomplete: true,
+        };
       }
       continue;
     }
@@ -976,7 +992,7 @@ function linkPasses(
           const { packageName, productName } = HEADERS_STAND_INS[standIn];
           const match = matchBuildFromSource({ podName: productName, packageName });
           if (match?.exact === false && !fallbackPods.has(productName)) {
-            standInFallbacks.set(productName, match.entry);
+            standInFallbacks.set(productName, match);
             resolvedHeadersXCFrameworks.set(standIn, null);
           } else {
             resolvedHeadersXCFrameworks.set(
@@ -1092,6 +1108,7 @@ function summarizeRecords(
     .map(({ identity, buildFromSource }) => ({
       ...uncoveredPod(identity, ...refusalsFor(identity)),
       buildFromSourceEntry: buildFromSource?.entry,
+      buildFromSourceSetting: buildFromSource?.fromSetting,
       precompiledIncomplete: buildFromSource?.precompiledIncomplete,
     }));
 
@@ -1245,7 +1262,16 @@ module.exports = function expoSpmPlugin(context) {
   const appRoot = context.projectRoot;
   configureSpmUpdateCommand({ appRoot, reactNativeRoot: appReactNativeRoot(context, appRoot) });
   const { modules, extraDependencies, buildFromSource = [] } = resolveExpoModules(appRoot);
-  const matchBuildFromSource = buildFromSourceMatcher(buildFromSource);
+  // Read once so gating and registry agree.
+  const appTarget = resolveAppTarget(context.appRoot);
+  const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
+  const matchListedEntries = buildFromSourceMatcher(buildFromSource);
+  const precompiledModulesOff = precompiledModulesOffBy(podfileProperties);
+  const matchBuildFromSource =
+    precompiledModulesOff != null
+      ? (identity) =>
+          matchListedEntries(identity) ?? { exact: false, fromSetting: precompiledModulesOff }
+      : matchListedEntries;
   const metadata = readPrebuiltMetadata(appRoot);
   const autolinkedRoots = collectAutolinkedRoots(autolinking);
   const identities = resolvePodIdentities(modules, metadata, autolinkedRoots);
@@ -1256,8 +1282,6 @@ module.exports = function expoSpmPlugin(context) {
     throw duplicatePods;
   }
   const autolinkConditions = indexAutolinkConditions(metadata);
-  // Read once so gating and registry agree.
-  const appTarget = resolveAppTarget(context.appRoot);
   const autolinkGate = {
     // Every pod the install DECLARES, not the ones linked: a declared pod
     // CocoaPods links is a satisfied condition here too.
@@ -1267,7 +1291,7 @@ module.exports = function expoSpmPlugin(context) {
       ...modules.map((m) => m.packageName),
       ...Object.keys(autolinking?.dependencies ?? {}),
     ]),
-    podfileProperties: readPodfileProperties(appTarget.podfilePropertiesPath),
+    podfileProperties,
   };
   const outDir = path.join(outputDir, 'expo');
   // The old contract generated mutable binaryTarget packages here. They are
@@ -1308,14 +1332,14 @@ module.exports = function expoSpmPlugin(context) {
   // route, the products already satisfied, the interface tree), so the passes run again until
   // no other pod falls back. Transitional: needed until every Expo module, ExpoModulesCore
   // included, has a checked-in Package.swift that SwiftPM can build from source.
-  const fallbackEntries = new Map();
+  const fallbackMatches = new Map();
   const coreMatch = matchBuildFromSource({ podName: CORE_POD, packageName: CORE_PACKAGE });
-  if (coreMatch != null) fallbackEntries.set(CORE_POD, coreMatch.entry);
+  if (coreMatch != null) fallbackMatches.set(CORE_POD, coreMatch);
   const emittedByRound = [];
   let passes;
   let fallingBack;
   do {
-    passes = linkPasses(fallbackEntries, passOptions);
+    passes = linkPasses(fallbackMatches, passOptions);
     emittedByRound.push(passes.sourceModules.emitted);
     // A round that left out a direct module waiting for headers decided the other routes
     // without it, so only the products of those headers fall back before the next.
@@ -1327,10 +1351,10 @@ module.exports = function expoSpmPlugin(context) {
               (r) =>
                 r.linkedAs == null &&
                 r.buildFromSource?.exact === false &&
-                !fallbackEntries.has(r.identity.podName)
+                !fallbackMatches.has(r.identity.podName)
             )
-            .map(({ identity, buildFromSource }) => [identity.podName, buildFromSource.entry]);
-    for (const [podName, entry] of fallingBack) fallbackEntries.set(podName, entry);
+            .map(({ identity, buildFromSource }) => [identity.podName, buildFromSource]);
+    for (const [podName, match] of fallingBack) fallbackMatches.set(podName, match);
   } while (fallingBack.length > 0);
   removeDiscardedEmissions(emittedByRound);
   const {
@@ -1388,13 +1412,16 @@ module.exports = function expoSpmPlugin(context) {
     'not supported',
     summary.pending.map((p) => p.podName)
   );
+  // The setting asks for every module that can be built from source. No pod of expo-modules-core
+  // can, so a warning that one stays precompiled would tell the user nothing.
   const fellBack = precompiled
-    .filter((r) => fallbackEntries.has(r.identity.podName))
+    .filter((r) => fallbackMatches.has(r.identity.podName))
     .map(({ identity: { podName, packageName } }) => ({
       podName,
       packageName,
-      entry: fallbackEntries.get(podName),
-    }));
+      ...fallbackMatches.get(podName),
+    }))
+    .filter(({ packageName, fromSetting }) => packageName !== CORE_PACKAGE || fromSetting == null);
   if (fellBack.length > 0) {
     console.warn(renderBuildFromSourceFallbackWarning(fellBack));
   }

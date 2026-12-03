@@ -61,6 +61,15 @@ function rerunSpmUpdate() {
 const BUILD_FROM_SOURCE_OPTION =
   '`"expo": { "autolinking": { "buildFromSource": [...] } }` (or its `"ios"` section) in your package.json';
 
+/** The Podfile property that, set to "false", builds every Expo module from source. */
+const USE_PRECOMPILED_MODULES_PROPERTY = 'EXPO_USE_PRECOMPILED_MODULES';
+
+/** What turned precompiled modules off, by the `fromSetting` of a match. */
+const PRECOMPILED_MODULES_OFF = {
+  'podfile-property': `${USE_PRECOMPILED_MODULES_PROPERTY} is "false" in ios/Podfile.properties.json`,
+  environment: `the ${USE_PRECOMPILED_MODULES_PROPERTY} environment variable is not "1"`,
+};
+
 class PluginError extends Error {
   constructor({ what, why, how }, options) {
     super(`[expo-spm-plugin] ${[what, why, how].filter(Boolean).join(' ')}`, options);
@@ -109,15 +118,25 @@ function classifyUnsupported({ pending, coreAvailable }) {
   if (!coreAvailable) {
     return [{ reason: 'core-unavailable', pods: pending.map((p) => p.podName) }];
   }
-  return pending.map(({ refusals, buildFromSourceEntry, precompiledIncomplete, ...subject }) => {
-    if (buildFromSourceEntry == null) return { ...subject, ...mostSpecific(refusals) };
-    // The artifact exists; buildFromSource is why it was not linked.
-    const cause = mostSpecific(refusals.filter((r) => r.reason !== 'prebuild-available'));
-    const reason = precompiledIncomplete
-      ? 'build-from-source-fallback-incomplete'
-      : 'build-from-source-unsupported';
-    return { ...subject, reason, buildFromSourceEntry, cause };
-  });
+  return pending.map(
+    ({
+      refusals,
+      buildFromSourceEntry,
+      buildFromSourceSetting,
+      precompiledIncomplete,
+      ...subject
+    }) => {
+      if (buildFromSourceEntry == null && buildFromSourceSetting == null) {
+        return { ...subject, ...mostSpecific(refusals) };
+      }
+      // The artifact exists; buildFromSource is why it was not linked.
+      const cause = mostSpecific(refusals.filter((r) => r.reason !== 'prebuild-available'));
+      const reason = precompiledIncomplete
+        ? 'build-from-source-fallback-incomplete'
+        : 'build-from-source-unsupported';
+      return { ...subject, reason, buildFromSourceEntry, buildFromSourceSetting, cause };
+    }
+  );
 }
 
 function mostSpecific(refusals) {
@@ -323,14 +342,25 @@ function renderBuildFromSourceFallbackIncomplete({
   packageName,
   moduleRoot,
   buildFromSourceEntry,
+  buildFromSourceSetting,
   cause,
 }) {
+  const [what, rule] =
+    buildFromSourceSetting != null
+      ? [
+          `error: Because ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}, Expo module "${packageName}" (pod ${podName}) is to be built from source, which Swift Package Manager cannot do, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
+          `While ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}, the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.`,
+        ]
+      : [
+          `error: The buildFromSource entry "${buildFromSourceEntry}" matches Expo module "${packageName}" (pod ${podName}), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
+          'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build it from source, and the plugin links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+        ];
   return renderBlock(
-    `error: The buildFromSource entry "${buildFromSourceEntry}" matches Expo module "${packageName}" (pod ${podName}), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
+    what,
     [
       SOURCE_BUILD_BLOCKERS[cause.reason]?.(cause) ??
         `The plugin found no way to build it from source with Swift Package Manager (reason: ${cause.reason}).`,
-      'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build it from source, and the plugin links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+      rule,
       `Reinstall ${packageName} so it ships both flavors, or, in the Expo repository, from its root, build both with \`node tools/bin/expotools.js prebuild ${packageName}\`. ${rerunSpmUpdate()}`,
     ],
     moduleRoot
@@ -904,9 +934,34 @@ function renderExtraPodsWarning(pods) {
  * Modules a buildFromSource pattern matched that are linked precompiled, because Swift
  * Package Manager cannot build them from source.
  *
- * @param fallbacks `{ podName, packageName, entry }` per module, `entry` being the pattern.
+ * @param fallbacks the match per module, with its `podName` and `packageName`: `entry` the
+ *   pattern, or `fromSetting` when only the precompiled-modules setting matched the module.
  */
 function renderBuildFromSourceFallbackWarning(fallbacks) {
+  const isFromSetting = (f) => f.fromSetting != null;
+  return [
+    renderPatternFallbacks(fallbacks.filter((f) => !isFromSetting(f))),
+    renderSettingFallbacks(fallbacks.filter(isFromSetting)),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+const SEE_SOURCE_BUILD_BLOCKER = `To see what blocks a module's source build, list it by its exact pod or npm package name in ${BUILD_FROM_SOURCE_OPTION}: the sync then fails and names the cause.`;
+
+function renderSettingFallbacks(fallbacks) {
+  if (!fallbacks.length) return '';
+  const one = fallbacks.length === 1;
+  const modules = fallbacks
+    .map(({ podName, packageName }) => `${podName} (${packageName})`)
+    .join(', ');
+  return [
+    `warning: Swift Package Manager cannot build ${fallbacks.length} Expo ${one ? 'module' : 'modules'} from source, so ${one ? 'it is' : 'they are'} linked precompiled though ${PRECOMPILED_MODULES_OFF[fallbacks[0].fromSetting]}: ${modules}.`,
+    SEE_SOURCE_BUILD_BLOCKER,
+  ].join(' ');
+}
+
+function renderPatternFallbacks(fallbacks) {
   if (!fallbacks.length) return '';
   const one = fallbacks.length === 1;
   const them = one ? 'it' : 'them';
@@ -917,7 +972,7 @@ function renderBuildFromSourceFallbackWarning(fallbacks) {
   return [
     `warning: buildFromSource matches ${fallbacks.length} Expo ${one ? 'module' : 'modules'} that Swift Package Manager cannot build from source, so ${one ? 'it is' : 'they are'} linked precompiled instead: ${modules}.`,
     'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build that module from source; an entry that names a module exactly fails the sync instead.',
-    `To see what blocks a module's source build, list it by its exact pod or npm package name in ${BUILD_FROM_SOURCE_OPTION}: the sync then fails and names the cause.`,
+    SEE_SOURCE_BUILD_BLOCKER,
     `To keep ${them} precompiled without this warning, narrow ${entries.map((e) => `"${e}"`).join(', ')} so that no entry matches ${one ? 'this module' : 'these modules'}. ${rerunSpmUpdate()}`,
   ].join(' ');
 }
@@ -951,4 +1006,5 @@ module.exports = {
   renderExtraPodsWarning,
   renderBuildFromSourceFallbackWarning,
   reportUnsupported,
+  USE_PRECOMPILED_MODULES_PROPERTY,
 };
