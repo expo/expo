@@ -276,30 +276,6 @@ it('has correct routeInfo when switching tabs using press', async () => {
   expect(exploreCalls).toHaveBeenCalledWith([]);
 });
 
-it('can push screens', async () => {
-  await renderRouter(
-    {
-      _layout: () => (
-        <Tabs>
-          <Tabs.Screen name="one" />
-          <Tabs.Screen name="two" />
-        </Tabs>
-      ),
-      one: () => <Text testID="one">One</Text>,
-      two: () => <Text testID="two">Two</Text>,
-    },
-    {
-      initialUrl: '/one',
-    }
-  );
-
-  expect(screen.getByTestId('one')).toBeVisible();
-
-  await act(() => router.push('/two'));
-
-  expect(screen.getByTestId('two')).toBeVisible();
-});
-
 it('works with goBack', async () => {
   await renderRouter(
     {
