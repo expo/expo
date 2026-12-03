@@ -91,15 +91,16 @@ struct HostView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
     if #available(iOS 16.0, tvOS 16.0, macOS 13.0, *) {
       // swiftlint:disable:next identifier_name
-      let HostLayout = props.useViewportSizeMeasurement
-        ? AnyLayout(ViewportSizeMeasurementLayout(layoutDirection: layoutDirection, hostingView: props.hostingView))
-        : AnyLayout(ZStackLayout(alignment: alignment))
+      let HostLayout = hostLayout(alignment: alignment, layoutDirection: layoutDirection)
       HostLayout {
         Children()
       }
       .environment(\.expoHostingView, props.hostingViewReference)
       .environment(\.universalPercentageParent, true)
-      .fixedSize(horizontal: props.matchContentsHorizontal, vertical: props.matchContentsVertical)
+      .fixedSize(
+        horizontal: props.useViewportSizeMeasurement && props.matchContentsHorizontal,
+        vertical: props.useViewportSizeMeasurement && props.matchContentsVertical
+      )
       .modifier(LayoutDirectionModifier(layoutDirection: layoutDirection))
       .modifier(ColorSchemeModifier(colorScheme: props.colorScheme?.toColorScheme()))
       .modifier(SeedColorModifier(seedColor: props.seedColor))
@@ -144,6 +145,21 @@ struct HostView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     }
   }
 
+  @available(iOS 16.0, tvOS 16.0, macOS 13.0, *)
+  private func hostLayout(alignment: Alignment, layoutDirection: LayoutDirection) -> AnyLayout {
+    if props.useViewportSizeMeasurement {
+      return AnyLayout(ViewportSizeMeasurementLayout(layoutDirection: layoutDirection, hostingView: props.hostingView))
+    }
+    if props.matchContentsHorizontal || props.matchContentsVertical {
+      return AnyLayout(MatchContentsLayout(
+        alignment: alignment,
+        matchHorizontal: props.matchContentsHorizontal,
+        matchVertical: props.matchContentsVertical,
+        idealWidth: props.idealWidthReference
+      ))
+    }
+    return AnyLayout(ZStackLayout(alignment: alignment))
+  }
 }
 
 /**
