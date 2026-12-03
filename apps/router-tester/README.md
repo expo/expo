@@ -4,6 +4,12 @@ Run `pnpm prebuild` to generate the native projects, then run `pnpm ios` or `pnp
 
 Run `pnpm eas:build -p ios --profile development` to build on EAS. It uploads only the files this app needs from the monorepo.
 
+## Feature categories
+
+The home screen lists one entry for each feature category. Each category is a route directory in `app/`, such as `app/stack`, and its native E2E test has the same name, such as `e2e/stack.e2e.ts`. Keep each category small and focused on one Router feature, and add a button at the top of its index screen that returns home.
+
+The older examples are in `app/legacy`. They use the `/legacy` URL prefix.
+
 ## Run the native E2E suite locally
 
 Install the workspace dependencies from the repository root. Use Node 22.22.3 or later on Node 22, or Node 24.8 or later. Boot an iOS simulator or Android emulator, then run these commands from `apps/router-tester`.

@@ -7,7 +7,7 @@ test(
   async ({ app, device, platform, screen }) => {
     await app.open();
     await device.closeApp();
-    await device.openLink('router-tester://can-go-back/details');
+    await device.openLink('router-tester://stack/details');
 
     if (platform === 'ios') {
       // A fresh iOS simulator can ask to open the app before delivering the URL.
