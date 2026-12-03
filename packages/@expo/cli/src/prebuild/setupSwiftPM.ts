@@ -124,8 +124,22 @@ export async function setupSwiftPMAsync(
   { install }: { install: boolean }
 ): Promise<void> {
   const script = resolveSetupAppleSpmScript(projectRoot);
+  const isSync = getSwiftPMMarkerPath(projectRoot) !== null;
+  const words = isSync
+    ? {
+        do: 'sync the Swift Package Manager packages for iOS',
+        doing: 'Syncing the Swift Package Manager packages for iOS',
+        done: 'Synced the Swift Package Manager packages for iOS',
+        skipped: 'Skipped syncing the Swift Package Manager packages for iOS',
+      }
+    : {
+        do: 'set up Swift Package Manager for iOS',
+        doing: 'Setting up Swift Package Manager for iOS',
+        done: 'Set up Swift Package Manager for iOS',
+        skipped: 'Skipped setting up Swift Package Manager for iOS',
+      };
   const args = [
-    ...(getSwiftPMMarkerPath(projectRoot) ? ['update'] : ['add', '--deintegrate']),
+    ...(isSync ? ['update'] : ['add', '--deintegrate']),
     '--yes',
     '--config-command',
     AUTOLINKING_CONFIG_COMMAND,
@@ -144,8 +158,8 @@ export async function setupSwiftPMAsync(
     removeExpoCocoaPodsIntegrationOrThrow(projectRoot);
     Log.log(
       install
-        ? 'Skipped setting up Swift Package Manager for iOS because it requires macOS. On a Mac, run this command in the project directory:'
-        : chalk`Skipped setting up Swift Package Manager for iOS because of {bold --no-install}. To finish, run this command in the project directory:`
+        ? `${words.skipped} because it requires macOS. On a Mac, run this command in the project directory:`
+        : chalk`${words.skipped} because of {bold --no-install}. To finish, run this command in the project directory:`
     );
     Log.log(chalk.bold(`  ${retryCommand}`));
     return;
@@ -154,33 +168,35 @@ export async function setupSwiftPMAsync(
   if (!script) {
     throw new CommandError(
       'SWIFTPM_UNSUPPORTED',
-      `Could not set up Swift Package Manager for iOS because this project's React Native version does not include react-native/scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later. Upgrade react-native, or add "ios": { "useCocoaPods": true } to the app config and run \`npx expo prebuild --clean\` to use CocoaPods.`
+      isSync
+        ? `Could not ${words.do} because react-native/scripts/setup-apple-spm.js was not found, and the iOS project already uses Swift Package Manager. Install dependencies, then run the command again. If you changed react-native to a version older than 0.88, change it back.`
+        : `Could not ${words.do} because this project's React Native version does not include react-native/scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later. Upgrade react-native, or add "ios": { "useCocoaPods": true } to the app config and run \`npx expo prebuild --clean\` to use CocoaPods.`
     );
   }
 
-  const step = logNewSection('Setting up Swift Package Manager for iOS');
+  const step = logNewSection(words.doing);
   try {
     await spawnAsync(process.execPath, [script, ...args], {
       cwd: projectRoot,
       stdio: env.EXPO_DEBUG ? 'inherit' : 'pipe',
     });
   } catch (error) {
-    step.fail('Failed to set up Swift Package Manager for iOS');
+    step.fail(`Failed to ${words.do}`);
     const { stderr, stdout } = error as Partial<SpawnResult>;
     const output = (stderr || stdout || (error as Error).message).trim();
     throw new CommandError(
       'SWIFTPM_SETUP_FAILED',
       [
-        `Could not set up Swift Package Manager for iOS because React Native's setup-apple-spm.js failed:`,
+        `Could not ${words.do} because React Native's setup-apple-spm.js failed:`,
         output,
         '',
-        `Fix the error above, then run this command in the project directory to finish the setup:`,
+        `Fix the error above, then run this command in the project directory:`,
         `  ${retryCommand}`,
       ].join('\n')
     );
   }
   removeExpoCocoaPodsIntegrationOrThrow(projectRoot, step);
-  step.succeed('Set up Swift Package Manager for iOS');
+  step.succeed(words.done);
 }
 
 function removeExpoCocoaPodsIntegrationOrThrow(
