@@ -102,7 +102,9 @@ export const TabTriggerMapContext = createContext<TriggerMap>({});
  * @hidden
  */
 export const TabTriggerNavigatorContext = createContext<
-  | (Pick<NavigatorContextValue, 'state' | 'navigation' | 'contextKey'> & {
+  | (Pick<NavigatorContextValue, 'state' | 'contextKey'> & {
+      // Only the methods `useTabTrigger` calls, so the tab navigation fits without a cast.
+      navigation: Pick<NavigatorContextValue['navigation'], 'dispatch' | 'emit'>;
       hiddenRoutes: Record<string, boolean>;
     })
   | null
