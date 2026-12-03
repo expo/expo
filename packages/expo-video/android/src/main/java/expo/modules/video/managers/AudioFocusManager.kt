@@ -95,7 +95,7 @@ class AudioFocusManager(private val appContext: AppContext) : AudioManager.OnAud
 
   fun registerPlayer(player: VideoPlayer) {
     synchronized(players) {
-      players.removeAll { it.get() == null }
+      players.removeIf { it.get() == null }
       if (players.none { it.get() == player }) {
         players.add(WeakReference(player))
       }
@@ -107,7 +107,7 @@ class AudioFocusManager(private val appContext: AppContext) : AudioManager.OnAud
   fun unregisterPlayer(player: VideoPlayer) {
     player.removeListener(this)
     synchronized(players) {
-      players.removeAll { it.get() == player || it.get() == null }
+      players.removeIf { it.get() == player || it.get() == null }
     }
     updateAudioFocus()
   }
