@@ -211,9 +211,10 @@ function expoUpdatesSettings(inputs) {
  * The settings packages a checked-in manifest can depend on, by package name: the npm package
  * whose settings it holds, as `packageName`, and its constants, as `constants(inputs)` returns
  * them for `settingsPackageFiles`. Each String constant names its `source`, and each constant
- * that is also a C macro has its `macro` and `macroForm`. `inputs` is `{ env, podfileProperties, autolinkedPackages }`,
- * `autolinkedPackages` a Set of npm package names. Every entry has this one shape: a settings
- * package holds settings only, never binary targets or other sources.
+ * that is also a C macro has its `macro` and `macroForm`. `inputs` is
+ * `{ env, podfileProperties, autolinkedPackages }`, `autolinkedPackages` a Set of npm package
+ * names. Every entry has this one shape: a settings package holds settings only, never binary
+ * targets or other sources.
  */
 const SETTINGS_PACKAGES = {
   ExpoUpdatesSettings: { packageName: 'expo-updates', constants: expoUpdatesSettings },

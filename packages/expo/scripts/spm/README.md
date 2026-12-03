@@ -296,7 +296,8 @@ flags from the app. Instead it depends on a settings package by path, such as
 module. The plugin generates the package in `direct/`, next to the headers
 packages, and writes a file only when its contents change. A constant that the
 podspec sets only for Debug builds is declared inside `#if DEBUG`. In Release, a
-Bool constant is `false` and a String constant is not declared.
+Bool constant is `false`, and an Int or a String constant is not declared. The
+sync fails on a String value with a control character, such as a line break.
 
 `ExpoUpdatesSettings` holds the flags `EXUpdates.podspec` sets:
 
@@ -316,8 +317,7 @@ The sync fails when a manifest depends on `ExpoUpdatesSettings` and
 A settings package can also hold C macros for Objective-C sources. It then has a
 second target, `<name>C`, in the same product. Its public header is
 `<name>/<name>.h`. A String macro is a C string literal that holds the same
-string as the Swift constant. The sync fails on a String macro value with a
-control character, such as a line break.
+string as the Swift constant.
 
 A Bool macro is `1` or `0`, and an Int macro is a decimal number. A String macro
 can also name a C symbol, such as a function. Its value is then written without
