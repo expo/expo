@@ -1654,7 +1654,8 @@ describe('CocoaPods-only settings', () => {
           'ios.buildReactNativeFromSource': 'true',
         },
         env: { USE_FRAMEWORKS: 'static' },
-        podfileContents: 'inherit! :complete\n# @generated begin react-native-maps\n',
+        podfileContents:
+          "target 'Brownfield' do\n  inherit! :complete\nend\n# @generated begin react-native-maps\n",
       })
     ).toHaveLength(5);
   });
@@ -1671,6 +1672,13 @@ describe('CocoaPods-only settings', () => {
     [
       'the Podfile sets none of them',
       { podfileContents: "target 'App' do\n  use_expo_modules!\nend\n" },
+    ],
+    [
+      'the Podfile has only the React Native template test target',
+      {
+        podfileContents:
+          "target 'HelloWorld' do\n  target 'HelloWorldTests' do\n    inherit! :complete\n    # Pods for testing\n  end\nend\n",
+      },
     ],
   ])('lists nothing when %s', (_, input) => {
     expect(collect(input)).toEqual([]);

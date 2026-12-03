@@ -941,6 +941,11 @@ function isForceStaticLinkingSet(value) {
   }
 }
 
+// The exact block expo-brownfield writes (getTargetNameLines in its podfile.ts). The React Native
+// template's test target also uses `inherit! :complete`, but with a comment line before `end`.
+const BROWNFIELD_TARGET_BLOCK =
+  /^[ \t]*target[ \t]+['"][^'"\n]+['"][ \t]+do[ \t]*\r?\n[ \t]*inherit! :complete[ \t]*\r?\n[ \t]*end\b/m;
+
 /**
  * Settings the app has set that only the CocoaPods install reads, one display line each.
  *
@@ -966,7 +971,7 @@ function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, a
   }
   if (podfileContents != null) {
     if (
-      podfileContents.includes('inherit! :complete') ||
+      BROWNFIELD_TARGET_BLOCK.test(podfileContents) ||
       podfileContents.includes('ExpoBrownfield::Mangle.run!')
     ) {
       settings.push('brownfield framework target (ios/Podfile, added by expo-brownfield)');
