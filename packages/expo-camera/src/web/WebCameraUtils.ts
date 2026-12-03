@@ -238,11 +238,10 @@ export function capture(
   config: CameraPictureOptions
 ): CameraCapturedPicture {
   const options = ensureCameraPictureOptions(config);
-  const base64 = captureImage(video, options);
-  const { width, height } =
-    video.videoWidth > 0 && video.videoHeight > 0
-      ? getImageSize(video.videoWidth, video.videoHeight, options.scale ?? 1)
-      : { width: settings.width ?? 0, height: settings.height ?? 0 };
+  const canvas = captureImageContext(video, options);
+  const base64 = toDataURL(canvas, options.imageType!, options.quality ?? DEFAULT_QUALITY);
+  // The size of the encoded image: a canvas has whole pixels, `videoWidth * scale` may have none.
+  const { width, height } = canvas;
 
   const capturedPicture: CameraCapturedPicture = {
     uri: base64,

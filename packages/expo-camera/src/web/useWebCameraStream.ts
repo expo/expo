@@ -65,7 +65,8 @@ export function useWebCameraStream(
   );
   const preferredSizeRef = React.useRef(preferredSize);
   preferredSizeRef.current = preferredSize;
-  const appliedSizes = React.useRef(new WeakMap<MediaStream, typeof preferredSize>());
+  // The size last requested for each stream, set before the request settles.
+  const requestedSizes = React.useRef(new WeakMap<MediaStream, typeof preferredSize>());
   const capabilities = React.useRef<WebCameraSettings>({
     autoFocus: 'continuous',
     flashMode: 'off',
@@ -97,7 +98,7 @@ export function useWebCameraStream(
         size.width,
         size.height
       );
-      appliedSizes.current.set(nextStream, size);
+      requestedSizes.current.set(nextStream, size);
       return nextStream;
     } catch (nativeEvent: any) {
       if (__DEV__) {
@@ -179,23 +180,33 @@ export function useWebCameraStream(
   ]);
 
   React.useEffect(() => {
-    if (!stream || appliedSizes.current.get(stream) === preferredSize) {
+    if (!stream || requestedSizes.current.get(stream) === preferredSize) {
       return;
     }
     const track = stream.getVideoTracks?.()[0];
     if (!track || typeof track.applyConstraints !== 'function') {
       return;
     }
+    // Recorded before the request settles: a size that changes back while the request is pending is
+    // requested again instead of being taken as applied.
+    requestedSizes.current.set(stream, preferredSize);
     // The size alone: in Chromium a call that contains a camera setting (zoom, torch, focus) goes to
     // `ImageCapture` and leaves the size unchanged. `applyConstraints` replaces every constraint of the
     // track, so the camera settings are applied again afterwards, together with the new size.
     track.applyConstraints(preferredSize).then(
       () => {
-        appliedSizes.current.set(stream, preferredSize);
+        if (requestedSizes.current.get(stream) !== preferredSize) {
+          // A newer size was requested meanwhile; its own request applies the camera settings.
+          return;
+        }
         refreshSettings();
         Utils.syncTrackCapabilities(preferredType, stream, capabilities.current, preferredSize);
       },
       (error) => {
+        if (requestedSizes.current.get(stream) === preferredSize) {
+          // Not applied: the same size can be requested again.
+          requestedSizes.current.delete(stream);
+        }
         if (__DEV__) console.warn('Failed to apply pictureSize constraints', error);
       }
     );

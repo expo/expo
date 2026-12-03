@@ -223,6 +223,47 @@ describe(useWebCameraStream, () => {
       { width: { ideal: 1280 }, height: { ideal: 720 } }
     );
   });
+
+  it('applies the size the stream opened with again when pictureSize changes back while a size change is pending', async () => {
+    const pending: (() => void)[] = [];
+    const applyConstraints = jest.fn(
+      () => new Promise<void>((resolve) => pending.push(() => resolve()))
+    );
+    const track = { applyConstraints, getSettings: () => ({ deviceId: 'stream-5' }) };
+    const stream = {
+      id: 'stream-5',
+      getTracks: () => [track],
+      getVideoTracks: () => [track],
+    } as unknown as MediaStream;
+    jest.mocked(Utils.getPreferredStreamDevice).mockResolvedValue(stream);
+
+    const ref = { current: createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA) };
+    const { rerender } = await renderHook(
+      ({ pictureSize }: { pictureSize?: string }) =>
+        useWebCameraStream(ref, 'back', { pictureSize }, {}),
+      { initialProps: {} as { pictureSize?: string } }
+    );
+    await waitFor(() => {
+      expect(Utils.setVideoSource).toHaveBeenCalledWith(ref.current, stream);
+    });
+
+    await rerender({ pictureSize: '1280x720' });
+    await rerender({ pictureSize: undefined });
+
+    expect(applyConstraints).toHaveBeenLastCalledWith({
+      width: { ideal: 1920 },
+      height: { ideal: 1080 },
+    });
+    await act(async () => {
+      for (const resolve of pending) resolve();
+    });
+    expect(Utils.syncTrackCapabilities).toHaveBeenLastCalledWith(
+      'back',
+      stream,
+      expect.anything(),
+      { width: { ideal: 1920 }, height: { ideal: 1080 } }
+    );
+  });
 });
 
 describe(Utils.isVideoReadyForCapture, () => {

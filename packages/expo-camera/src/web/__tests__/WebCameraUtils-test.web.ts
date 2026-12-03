@@ -103,4 +103,22 @@ describe(capture, () => {
       height: 320,
     });
   });
+
+  it('reports the whole pixels of the encoded image for a fractional scale', () => {
+    jest
+      .spyOn(HTMLCanvasElement.prototype, 'getContext')
+      .mockReturnValue({
+        drawImage: jest.fn(),
+        setTransform: jest.fn(),
+      } as unknown as RenderingContext);
+    jest.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,');
+    const video = document.createElement('video');
+    Object.defineProperty(video, 'videoWidth', { value: 1921 });
+    Object.defineProperty(video, 'videoHeight', { value: 1081 });
+
+    expect(capture(video, {}, { imageType: 'jpg', scale: 0.5 })).toMatchObject({
+      width: 960,
+      height: 540,
+    });
+  });
 });
