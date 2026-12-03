@@ -164,6 +164,9 @@
   "packages/expo-web-browser/Package.swift": {
     "ExpoWebBrowser": "Target files are in ios, not ios/ExpoWebBrowser"
   },
+  "packages/expo-widgets/Package.swift": {
+    "ExpoWidgets": "Target files are in ios, not ios/ExpoWidgets"
+  },
   "packages/expo/Package.swift": {
     "ExpoTests": "Target files are in ios/Tests, not ios/ExpoTests"
   }
