@@ -4,7 +4,6 @@ import { emitDomDismissAll, emitDomGoBack } from '../../domComponents/emitDomEve
 import { navigationRef } from '../navigationRef';
 import {
   canDismiss,
-  canGoBack,
   createImperativeRouter,
   dismissAll,
   dismissTo,
@@ -20,7 +19,6 @@ jest.mock('../navigationRef', () => ({
   navigationRef: {
     getRootState: jest.fn(),
     current: {
-      canGoBack: jest.fn(),
       goBack: jest.fn(),
       getRootState: jest.fn(),
       dispatch: jest.fn(),
@@ -241,18 +239,6 @@ describe('router action functions', () => {
       type: 'ACTION',
       payload: { action: { type: 'GO_BACK' } },
     });
-  });
-
-  it('canGoBack returns false when the container is not mounted', () => {
-    navigationRef.current = null;
-    expect(canGoBack()).toBe(false);
-  });
-
-  it('canGoBack delegates to navigationRef.current.canGoBack()', () => {
-    (navigationRef.current!.canGoBack as jest.Mock).mockReturnValueOnce(true);
-
-    expect(canGoBack()).toBe(true);
-    expect(navigationRef.current!.canGoBack).toHaveBeenCalled();
   });
 });
 
