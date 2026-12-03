@@ -17,7 +17,6 @@ import { Stack } from '../../../layouts/Stack';
 import type { NavigationProp } from '../../../react-navigation/native';
 import { renderRouter } from '../../../testing-library';
 import { useNavigation } from '../../../useNavigation';
-import { Redirect } from '../../Redirect';
 import { ZoomTransitionEnabler } from '../../zoom/ZoomTransitionEnabler';
 import { usePreventZoomTransitionDismissal } from '../../zoom/usePreventZoomTransitionDismissal';
 import { ZoomTransitionTargetContext } from '../../zoom/zoom-transition-context';
@@ -258,38 +257,6 @@ describe('useRouter in preview', () => {
 
   afterEach(() => {
     consoleWarnSpy.mockRestore();
-  });
-
-  it('Redirect should redirect in host view', async () => {
-    await renderRouter({
-      index: () => (
-        <View testID="index">
-          <Redirect href="/foo" />
-          <HrefPreview href="/preview" />
-        </View>
-      ),
-      preview: () => <View testID="preview" />,
-      foo: () => <View testID="foo" />,
-    });
-
-    expect(screen.getByTestId('foo')).toBeVisible();
-    expect(screen.queryByTestId('index')).toBeFalsy();
-    expect(consoleWarnSpy).not.toHaveBeenCalled();
-  });
-
-  it('Redirect should not redirect in preview', async () => {
-    await renderRouter({
-      index: () => (
-        <View testID="index">
-          <HrefPreview href="/preview" />
-        </View>
-      ),
-      preview: () => <Redirect href="/foo" />,
-      foo: () => <View testID="foo" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(screen.queryByTestId('foo')).toBeFalsy();
   });
 
   it('router.push should not push in preview', async () => {

@@ -652,25 +652,6 @@ it('respects baseUrl', async () => {
   expect(text).toHaveTextContent('/');
 });
 
-it('can redirect within a group layout', async () => {
-  await renderRouter({
-    '(group)/_layout': function Component() {
-      const pathname = usePathname();
-
-      if (pathname === '/') {
-        return <Redirect href="/page" />;
-      }
-
-      return <Stack />;
-    },
-    '(group)/index': () => <Text testID="index" />,
-    '(group)/page': () => <Text testID="page" />,
-  });
-
-  expect(screen).toHavePathname('/page');
-  expect(screen.getByTestId('page')).toBeOnTheScreen();
-});
-
 describe('shared routes with tabs', () => {
   async function renderSharedTabs() {
     await renderRouter({

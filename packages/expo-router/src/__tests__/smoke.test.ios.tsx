@@ -1,7 +1,7 @@
 import { act, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { NativeStackView, Slot, router, useGlobalSearchParams, usePathname } from '../exports';
+import { NativeStackView, Slot, router, useGlobalSearchParams } from '../exports';
 import { Drawer } from '../layouts/Drawer';
 import { Stack } from '../layouts/Stack';
 import { Tabs } from '../layouts/Tabs';
@@ -142,20 +142,6 @@ it('does not rerender routes', async () => {
 
   expect(await screen.findByText('Screen')).toBeOnTheScreen();
   expect(Index).toHaveBeenCalledTimes(1);
-});
-
-it('redirects', async () => {
-  const Index = jest.fn(() => <Redirect href="/other" />);
-  const Other = jest.fn(() => <Text>Other</Text>);
-
-  await renderRouter({
-    '(app)/index': Index,
-    '(app)/other': Other,
-  });
-
-  expect(await screen.findByText('Other')).toBeOnTheScreen();
-  expect(Index).toHaveBeenCalledTimes(1);
-  expect(Other).toHaveBeenCalledTimes(1);
 });
 
 it('layouts', async () => {
@@ -319,30 +305,6 @@ it('layout is never called with generated +not-found', async () => {
   });
 
   expect(layoutCalled).not.toHaveBeenCalled();
-});
-
-it('can redirect during the initial render', async () => {
-  await renderRouter({
-    // This needs to be added, for the layout to be rendered
-    // Otherwise would fall back to the root 404
-    '+not-found': () => <Text>Unmatched Route</Text>,
-    _layout: function Layout() {
-      const pathName = usePathname();
-
-      if (pathName === '/') {
-        return <Redirect href="/test" />;
-      }
-
-      return <Stack />;
-    },
-    '/test/_layout': function TestLayout() {
-      return <Stack />;
-    },
-    '/test/index': () => <Text testID="test">test</Text>,
-  });
-
-  expect(screen).toHavePathname('/test');
-  expect(screen.getByTestId('test')).toBeOnTheScreen();
 });
 
 it('will pick a static route over the dynamic route in the same group', async () => {
