@@ -93,6 +93,12 @@ const HEADERS_STAND_INS = {
     standIns: [],
     packages: [],
   },
+  ExpoMediaSessionHeaders: {
+    packageName: 'expo-media-session',
+    productName: 'ExpoMediaSession',
+    standIns: ['ExpoModulesCoreHeaders'],
+    packages: [],
+  },
 };
 
 /**
