@@ -101,3 +101,11 @@ extension expo.CppError: Error {
     return String(_getMessage())
   }
 }
+
+/// Code outside this module cannot name `expo.CppError`, so the description is its only way to read
+/// the message of an error that a JavaScript call threw.
+extension expo.CppError: CustomStringConvertible {
+  public var description: String {
+    return message
+  }
+}
