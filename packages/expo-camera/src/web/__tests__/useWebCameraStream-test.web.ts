@@ -177,6 +177,52 @@ describe(useWebCameraStream, () => {
       });
     });
   });
+
+  // `applyConstraints` replaces every constraint of the track. Firefox falls back to 640x480 when a
+  // camera-setting change drops the size.
+  it('applies the camera settings again after a size change and keeps the size when a setting changes', async () => {
+    const applyConstraints = jest.fn().mockResolvedValue(undefined);
+    const track = { applyConstraints, getSettings: () => ({ deviceId: 'stream-4' }) };
+    const stream = {
+      id: 'stream-4',
+      getTracks: () => [track],
+      getVideoTracks: () => [track],
+    } as unknown as MediaStream;
+    jest.mocked(Utils.getPreferredStreamDevice).mockResolvedValue(stream);
+
+    const ref = { current: createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA) };
+    const { rerender } = await renderHook(
+      ({ pictureSize, zoom }: { pictureSize: string; zoom: number }) =>
+        useWebCameraStream(ref, 'back', { pictureSize, zoom }, {}),
+      { initialProps: { pictureSize: '1920x1080', zoom: 0 } }
+    );
+    await waitFor(() => {
+      expect(Utils.setVideoSource).toHaveBeenCalledWith(ref.current, stream);
+    });
+
+    await rerender({ pictureSize: '1280x720', zoom: 0 });
+    // The size alone: Chromium would leave the size unchanged in a call with a camera setting.
+    expect(applyConstraints).toHaveBeenLastCalledWith({
+      width: { ideal: 1280 },
+      height: { ideal: 720 },
+    });
+    await waitFor(() => {
+      expect(Utils.syncTrackCapabilities).toHaveBeenLastCalledWith(
+        'back',
+        stream,
+        expect.objectContaining({ zoom: 0 }),
+        { width: { ideal: 1280 }, height: { ideal: 720 } }
+      );
+    });
+
+    await rerender({ pictureSize: '1280x720', zoom: 0.5 });
+    expect(Utils.syncTrackCapabilities).toHaveBeenLastCalledWith(
+      'back',
+      stream,
+      { zoom: 0.5 },
+      { width: { ideal: 1280 }, height: { ideal: 720 } }
+    );
+  });
 });
 
 describe(Utils.isVideoReadyForCapture, () => {

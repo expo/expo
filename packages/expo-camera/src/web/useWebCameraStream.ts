@@ -159,7 +159,7 @@ export function useWebCameraStream(
 
     const hasChanges = Object.keys(changes).length > 0;
     if (hasChanges) {
-      Utils.syncTrackCapabilities(preferredType, stream, changes);
+      Utils.syncTrackCapabilities(preferredType, stream, changes, preferredSizeRef.current);
     }
 
     capabilities.current = { ...capabilities.current, ...changes };
@@ -186,10 +186,14 @@ export function useWebCameraStream(
     if (!track || typeof track.applyConstraints !== 'function') {
       return;
     }
+    // The size alone: in Chromium a call that contains a camera setting (zoom, torch, focus) goes to
+    // `ImageCapture` and leaves the size unchanged. `applyConstraints` replaces every constraint of the
+    // track, so the camera settings are applied again afterwards, together with the new size.
     track.applyConstraints(preferredSize).then(
       () => {
         appliedSizes.current.set(stream, preferredSize);
         refreshSettings();
+        Utils.syncTrackCapabilities(preferredType, stream, capabilities.current, preferredSize);
       },
       (error) => {
         if (__DEV__) console.warn('Failed to apply pictureSize constraints', error);
@@ -249,7 +253,12 @@ export function useWebCameraStream(
 
   // Update props when the video loads.
   useLoadedVideo(video.current, () => {
-    Utils.syncTrackCapabilities(preferredType, stream, capabilities.current);
+    Utils.syncTrackCapabilities(
+      preferredType,
+      stream,
+      capabilities.current,
+      preferredSizeRef.current
+    );
   });
 
   return {

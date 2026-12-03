@@ -237,8 +237,12 @@ export function capture(
   settings: MediaTrackSettings,
   config: CameraPictureOptions
 ): CameraCapturedPicture {
-  const base64 = captureImage(video, config);
-  const { width = 0, height = 0 } = settings;
+  const options = ensureCameraPictureOptions(config);
+  const base64 = captureImage(video, options);
+  const { width, height } =
+    video.videoWidth > 0 && video.videoHeight > 0
+      ? getImageSize(video.videoWidth, video.videoHeight, options.scale ?? 1)
+      : { width: settings.width ?? 0, height: settings.height ?? 0 };
 
   const capturedPicture: CameraCapturedPicture = {
     uri: base64,
@@ -256,11 +260,12 @@ export function capture(
 export async function syncTrackCapabilities(
   cameraType: CameraType,
   stream: MediaStream | null,
-  settings: WebCameraSettings = {}
+  settings: WebCameraSettings = {},
+  size?: Pick<MediaTrackConstraints, 'width' | 'height'>
 ): Promise<void> {
   if (stream?.getVideoTracks) {
     await Promise.all(
-      stream.getVideoTracks().map((track) => onCapabilitiesReady(cameraType, track, settings))
+      stream.getVideoTracks().map((track) => onCapabilitiesReady(cameraType, track, settings, size))
     );
   }
 }
@@ -269,7 +274,8 @@ export async function syncTrackCapabilities(
 async function onCapabilitiesReady(
   cameraType: CameraType,
   track: MediaStreamTrack,
-  settings: WebCameraSettings = {}
+  settings: WebCameraSettings = {},
+  size?: Pick<MediaTrackConstraints, 'width' | 'height'>
 ): Promise<void> {
   if (typeof track.getCapabilities !== 'function') {
     return;
@@ -338,7 +344,9 @@ async function onCapabilitiesReady(
   }
 
   try {
-    await track.applyConstraints({ advanced: [constraints] });
+    // `applyConstraints` replaces every constraint of the track. Without the size, Firefox falls back
+    // to its default resolution (640x480).
+    await track.applyConstraints({ ...size, advanced: [constraints] });
   } catch (error) {
     if (__DEV__) console.warn('Failed to apply constraints', error);
   }
