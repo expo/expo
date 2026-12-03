@@ -285,6 +285,42 @@ describe('useRouter in preview', () => {
     );
   });
 
+  it('keeps the host history when a previewed screen calls Back', async () => {
+    await renderRouter({
+      _layout: () => <Stack />,
+      index: () => <Text>Home</Text>,
+      details: function Details() {
+        const { back } = useRouter();
+        return (
+          <>
+            <Text>Details</Text>
+            <Button title="Host Back" accessibilityLabel="Host Back" onPress={() => back()} />
+            <HrefPreview href="/preview" />
+          </>
+        );
+      },
+      preview: function Preview() {
+        const { back } = useRouter();
+        useEffect(() => {
+          back();
+        }, [back]);
+        return <Text>Preview content</Text>;
+      },
+    });
+
+    await act(() => router.push('/details'));
+    expect(screen.getByText('Preview content')).toBeVisible();
+    expect(screen.getByText('Details')).toBeVisible();
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      "router.back should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+    );
+
+    await fireEvent.press(screen.getByLabelText('Host Back'));
+    expect(screen.getByText('Home')).toBeVisible();
+    expect(screen.queryByText('Preview content', { includeHiddenElements: true })).toBeNull();
+  });
+
   it('keeps the host screen when useRouter tries to replace from a preview', async () => {
     await renderRouter({
       index: () => (
