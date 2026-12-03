@@ -49,6 +49,8 @@ Start the development server with a tunnel, then scan the QR code again:
   }}
 />
 
-The tunnel uses your Expo account. If you are not signed in, Expo CLI stops with an error. Run `npx expo login`, then start the development server again. To use an ngrok tunnel instead, run `npx expo start --tunnel ngrok`.
+In SDK 58 and later, the tunnel uses your Expo account. If you are not signed in, Expo CLI stops with an error. Run `npx expo login`, then start the development server again. To use an ngrok tunnel instead, run `npx expo start --tunnel ngrok`.
+
+In SDK 57 and earlier, `--tunnel` uses ngrok.
 
 A tunnel is slower than a connection over your local network. Reloads take longer. If you need a tunnel often, use an [Android Emulator](/workflow/android-studio-emulator/) or the [iOS Simulator](/workflow/ios-simulator/) on your computer instead.
