@@ -453,12 +453,12 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
   /**
    * Add Swift packages to the app target.
    *
-   * This applies only when the app builds with Swift Package Manager instead of CocoaPods.
-   * Each package is pinned to its exact `version`, and each product in `products` is linked
-   * into the app.
+   * This applies only when the app builds with Swift Package Manager instead of CocoaPods. To build
+   * with Swift Package Manager, set `experiments.swiftPackageManager` to `true` in the app config.
+   * The app depends on each package at its exact `version` and links each product in `products`.
    *
-   * Removing this option keeps the packages that an earlier prebuild wrote. To drop every package,
-   * set `[]`.
+   * If you remove this option, `npx expo prebuild` without `--clean` keeps the packages that it
+   * wrote before. To drop every package, set `[]`.
    *
    * @example
    * ```json
@@ -622,7 +622,7 @@ export interface IosSwiftPackageDependency {
    */
   url: string;
   /**
-   * Exact version of the package. Version ranges are not supported.
+   * Exact version of the package. `npx expo prebuild` stops with an error on a version range.
    * @example
    * ```
    * 1.1.4
@@ -630,10 +630,10 @@ export interface IosSwiftPackageDependency {
    */
   version: string;
   /**
-   * Names of the package's products that are linked into the app.
+   * Names of the package's products that the app links.
    * @example
-   * ```
-   * ['Collections', 'DequeModule']
+   * ```json
+   * ["Collections", "DequeModule"]
    * ```
    */
   products: string[];
