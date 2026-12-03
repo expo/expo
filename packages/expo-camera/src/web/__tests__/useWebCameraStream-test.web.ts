@@ -166,6 +166,31 @@ describe(useWebCameraStream, () => {
     raf.mockRestore();
     caf.mockRestore();
   });
+
+  it('cancels every pending frame on unmount when loadedmetadata fires twice before a frame', async () => {
+    const video = createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA);
+    const { unmount } = await renderCameraStream(video);
+
+    let lastId = 0;
+    const frames = new Map<number, FrameRequestCallback>();
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.set(++lastId, cb);
+      return lastId;
+    });
+    const caf = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      frames.delete(id);
+    });
+
+    video.dispatchEvent(new Event('loadedmetadata'));
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await unmount();
+    jest.mocked(Utils.syncTrackCapabilities).mockClear();
+    frames.forEach((callback) => callback(0));
+
+    expect(Utils.syncTrackCapabilities).not.toHaveBeenCalled();
+    raf.mockRestore();
+    caf.mockRestore();
+  });
 });
 
 describe(Utils.isVideoReadyForCapture, () => {

@@ -38,7 +38,12 @@ function useLoadedVideo(video: HTMLVideoElement | null, onLoaded: () => void) {
       // without this async block the constraints aren't properly applied to the camera,
       // this means that if you were to turn on the torch and swap to the front camera,
       // then swap back to the rear camera the torch setting wouldn't be applied.
+      // One pending frame at a time, so that the cleanup can cancel it: a second event replaces the first.
+      if (frame !== undefined) {
+        cancelAnimationFrame(frame);
+      }
       frame = requestAnimationFrame(() => {
+        frame = undefined;
         onLoadedRef.current();
       });
     };
