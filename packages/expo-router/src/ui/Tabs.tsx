@@ -230,25 +230,15 @@ export function useTabsWithTriggers(options: UseTabsWithTriggersOptions): TabsCo
     () => ({ ...parentNavigatorStates, [contextKey]: state }),
     [contextKey, parentNavigatorStates, state]
   );
-  const hiddenRoutesKey = JSON.stringify(
+  const hiddenRoutes = Object.fromEntries(
     Object.entries(descriptors).map(([key, descriptor]) => [
       key,
       descriptor.options.hidden === true,
     ])
   );
+  const hiddenRoutesKey = JSON.stringify(hiddenRoutes);
   const triggerNavigatorContext = useMemo(
-    () => ({
-      // The tab builder's generics are narrower than the shared navigator context.
-      state: state as NavigatorContextValue['state'],
-      navigation: navigation as unknown as NavigatorContextValue['navigation'],
-      contextKey,
-      hiddenRoutes: Object.fromEntries(
-        Object.entries(descriptors).map(([key, descriptor]) => [
-          key,
-          descriptor.options.hidden === true,
-        ])
-      ),
-    }),
+    () => ({ state, navigation, contextKey, hiddenRoutes }),
     [state, navigation, contextKey, hiddenRoutesKey]
   );
 
