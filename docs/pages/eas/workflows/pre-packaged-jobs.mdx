@@ -253,12 +253,12 @@ jobs:
 
 You can pass the following parameters into the `params` list:
 
-| Parameter          | Type    | Description                                                                                                            |
-| ------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------- |
-| alias              | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to.                                     |
-| prod               | boolean | Optional. Whether to deploy to production.                                                                             |
-| source_maps        | boolean | Optional. Whether to upload server source maps with the deployment. This parameter does not affect client source maps. |
-| client_source_maps | boolean | Optional. Whether to export client source maps. Defaults to `false`.                                                   |
+| Parameter          | Type    | Description                                                                                                                                |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| alias              | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to.                                                         |
+| prod               | boolean | Optional. Whether to deploy to production.                                                                                                 |
+| source_maps        | boolean | Optional. Whether to upload server source maps with the deployment. Defaults to `true`. This parameter does not affect client source maps. |
+| client_source_maps | boolean | Optional. Whether to export client source maps. Defaults to `false`.                                                                       |
 
 To upload client source maps to an error monitoring service, such as Sentry, set the `client_source_maps` parameter to `true`. The job then exports your project with client source maps, and a `before_deploy` hook can upload them.
 
