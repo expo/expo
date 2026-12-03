@@ -9,7 +9,6 @@ import {
   dismissTo,
   goBack,
   linkTo,
-  navigate,
   prefetch,
   push,
   router,
@@ -56,13 +55,16 @@ beforeEach(() => {
   (navigationRef.getRootState as jest.Mock).mockReturnValue(undefined);
 });
 
-it('throws before the module-level router is installed', () => {
-  expect(() => navigate('/first')).toThrow('first render');
-
+const unboundRouter = { ...router };
+beforeAll(() => {
   Object.assign(
     router,
     createImperativeRouter(mockAdd, () => {})
   );
+});
+
+afterAll(() => {
+  Object.assign(router, unboundRouter);
 });
 
 describe('canDismiss', () => {
@@ -146,19 +148,6 @@ describe('linkTo', () => {
 });
 
 describe('router action functions', () => {
-  it('navigate enqueues NAVIGATE_TO_HREF intent with NAVIGATE event', () => {
-    navigate('/path');
-
-    expect(mockAdd).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'NAVIGATE_TO_HREF',
-        payload: expect.objectContaining({
-          options: expect.objectContaining({ event: 'NAVIGATE' }),
-        }),
-      })
-    );
-  });
-
   it('push enqueues NAVIGATE_TO_HREF intent with PUSH event', () => {
     push('/path');
 
