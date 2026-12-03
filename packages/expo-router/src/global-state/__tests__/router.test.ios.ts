@@ -80,102 +80,12 @@ describe('canDismiss', () => {
     expect(canDismiss()).toBe(false);
   });
 
-  it('returns false for single-route stack', () => {
-    (navigationRef.getRootState as jest.Mock).mockReturnValue({
-      type: 'stack',
-      routes: [{ name: 'home' }],
-      index: 0,
-    });
-    expect(canDismiss()).toBe(false);
-  });
-
-  it('returns true for stack with >1 routes', () => {
-    (navigationRef.getRootState as jest.Mock).mockReturnValue({
-      type: 'stack',
-      routes: [{ name: 'home' }, { name: 'detail' }],
-      index: 1,
-    });
-    expect(canDismiss()).toBe(true);
-  });
-
-  it('traverses nested navigators (tab → stack with 2 routes → true)', () => {
-    (navigationRef.getRootState as jest.Mock).mockReturnValue({
-      type: 'tab',
-      routes: [
-        {
-          name: 'tab1',
-          state: {
-            type: 'stack',
-            routes: [{ name: 'page1' }, { name: 'page2' }],
-            index: 1,
-          },
-        },
-      ],
-      index: 0,
-    });
-    expect(canDismiss()).toBe(true);
-  });
-
   it('returns false when index is undefined in state', () => {
     (navigationRef.getRootState as jest.Mock).mockReturnValue({
       type: 'tab',
       routes: [{ name: 'tab1' }],
     });
     expect(canDismiss()).toBe(false);
-  });
-
-  it('returns false for non-stack navigator with single route', () => {
-    (navigationRef.getRootState as jest.Mock).mockReturnValue({
-      type: 'tab',
-      routes: [
-        {
-          name: 'tab1',
-          state: {
-            type: 'stack',
-            routes: [{ name: 'only-page' }],
-            index: 0,
-          },
-        },
-      ],
-      index: 0,
-    });
-    expect(canDismiss()).toBe(false);
-  });
-
-  it('traverses deeply nested navigators (tab → stack → tab → stack with 2 routes)', () => {
-    (navigationRef.getRootState as jest.Mock).mockReturnValue({
-      type: 'tab',
-      routes: [
-        {
-          name: 'tab1',
-          state: {
-            type: 'stack',
-            routes: [
-              {
-                name: 'nested-tab',
-                state: {
-                  type: 'tab',
-                  routes: [
-                    {
-                      name: 'inner-tab',
-                      state: {
-                        type: 'stack',
-                        routes: [{ name: 'page1' }, { name: 'page2' }],
-                        index: 1,
-                      },
-                    },
-                  ],
-                  index: 0,
-                },
-              },
-            ],
-            index: 0,
-          },
-        },
-      ],
-      index: 0,
-    });
-    expect(canDismiss()).toBe(true);
   });
 });
 

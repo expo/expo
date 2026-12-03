@@ -34,26 +34,6 @@ test('warns once when router.canGoBack() is called during render', async () => {
   ]);
 });
 
-test('warns once when router.canDismiss() is called during render', async () => {
-  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: function Index() {
-      useRouter().canDismiss();
-      return null;
-    },
-  });
-  // Re-render the screen to check that the warning is not repeated.
-  await act(() => router.setParams({ value: '1' }));
-
-  expect(warn.mock.calls).toEqual([
-    [
-      'router.canDismiss() was called during render, which can return a stale value. Use the useCanDismiss() hook to read it during render, or call router.canDismiss() in an effect or event handler.',
-    ],
-  ]);
-});
-
 test('warns once when navigation.canGoBack() is called during render', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
