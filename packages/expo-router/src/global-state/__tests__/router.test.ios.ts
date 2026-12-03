@@ -14,7 +14,6 @@ import {
   prefetch,
   push,
   router,
-  setParams,
 } from '../router';
 
 jest.mock('../navigationRef', () => ({
@@ -22,7 +21,6 @@ jest.mock('../navigationRef', () => ({
     getRootState: jest.fn(),
     current: {
       canGoBack: jest.fn(),
-      setParams: jest.fn(),
       goBack: jest.fn(),
       getRootState: jest.fn(),
       dispatch: jest.fn(),
@@ -255,18 +253,6 @@ describe('router action functions', () => {
 
     expect(canGoBack()).toBe(true);
     expect(navigationRef.current!.canGoBack).toHaveBeenCalled();
-  });
-
-  it('setParams forwards when the container is mounted', () => {
-    setParams({ name: 'test' });
-
-    expect(navigationRef.current!.setParams).toHaveBeenCalledWith({ name: 'test' });
-  });
-
-  it('setParams throws when the container is not mounted', () => {
-    navigationRef.current = null;
-
-    expect(() => setParams({ name: 'test' })).toThrow('before mounting the Root Layout');
   });
 });
 

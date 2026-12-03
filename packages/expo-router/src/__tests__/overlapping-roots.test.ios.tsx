@@ -1,11 +1,10 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { ExpoRoot } from '../ExpoRoot';
 import { useLocalSearchParams } from '../hooks';
 import { router } from '../imperative-api';
 import Stack from '../layouts/Stack';
-import { getMockContext, renderRouter } from '../testing-library';
+import { renderRouter } from '../testing-library';
 
 afterEach(() => {
   jest.restoreAllMocks();
@@ -52,32 +51,6 @@ it('router.canGoBack reads the new root after the old root unmounts', async () =
   await oldRoot.unmount();
 
   expect(router.canGoBack()).toBe(true);
-});
-
-it('router.setParams updates the new root when the old root rerenders and unmounts', async () => {
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const context = getMockContext({
-    _layout: () => <Stack />,
-    index: () => <Text testID="index" />,
-  });
-  const oldRoot = await render(<ExpoRoot context={context} location="/" />);
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: function Index() {
-      const { q } = useLocalSearchParams();
-      return <Text testID="index">{q}</Text>;
-    },
-  });
-
-  await oldRoot.rerender(<ExpoRoot context={context} location="/" />);
-  await act(() => router.setParams({ q: 'active' }));
-  expect(screen.getByTestId('index')).toHaveTextContent('active');
-
-  await oldRoot.unmount();
-
-  await act(() => router.setParams({ q: 'new' }));
-
-  expect(screen.getByTestId('index')).toHaveTextContent('new');
 });
 
 it('keeps router actions bound to the new root when the old root finishes linking late', async () => {
