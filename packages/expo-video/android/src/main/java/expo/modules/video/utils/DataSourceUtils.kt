@@ -43,7 +43,7 @@ fun buildOkHttpDataSourceFactory(
   videoSource: VideoSource,
   cacheStorageKey: String? = null
 ): OkHttpDataSource.Factory {
-  val clientBuilder = OkHttpClient.Builder().cookieJar(VideoManager.cookieJar)
+  val clientBuilder = OkHttpClient.Builder()
   if (videoSource.useCaching) {
     clientBuilder.addNetworkInterceptor(buildCacheVariantRecorder(context, videoSource, cacheStorageKey))
   }
