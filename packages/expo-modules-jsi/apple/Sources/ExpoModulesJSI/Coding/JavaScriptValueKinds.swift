@@ -45,7 +45,7 @@ public struct JavaScriptValueKinds: OptionSet, Sendable {
   }
 
   /// The kind of the borrowed `value`, read the same way as from an owning value.
-  public init(of value: borrowing JavaScriptUnownedValue) {
+  public init(of value: borrowing JavaScriptBorrowedValue) {
     self.init(of: value.pointer.pointee)
   }
 

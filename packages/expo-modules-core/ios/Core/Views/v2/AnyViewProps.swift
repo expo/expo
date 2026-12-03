@@ -32,7 +32,7 @@ public protocol AnyViewProps {
   @JavaScriptActor
   mutating func _decode(
     _ name: PropName,
-    from value: borrowing JavaScriptUnownedValue,
+    from value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws
 
@@ -51,7 +51,7 @@ extension AnyViewProps {
   @JavaScriptActor
   @inlinable
   public static func _decodeViewProp<T: JavaScriptDecodable>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> T {
     return try T.decode(value, in: runtime)

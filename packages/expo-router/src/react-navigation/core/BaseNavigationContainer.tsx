@@ -333,10 +333,7 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
                   </RouterRegistrySettersContext.Provider>
                 </CanDismissContext>
               </CanGoBackContext>
-              <ImperativeRoutingQueueBridge
-                enqueue={routingQueue.enqueue}
-                setTransitionMode={routingQueue.setTransitionMode}
-              />
+              <ImperativeRoutingQueueBridge queue={routingQueue} />
               <RoutingQueueDrainer processIntent={processIntent} />
               <BrowserHistorySync adapter={browserHistory} />
             </RootNavigationStateContext.Provider>

@@ -101,9 +101,9 @@ struct JavaScriptCodableSetTests {
 
   @Test
   func `decodes a set argument and encodes a set result through a host function`() throws {
-    let fn = runtime.createFunction("uppercased") { [self] _, arguments in
-      let strings = try Set<String>.decode(arguments.unownedValue(at: 0), in: runtime)
-      return try Set<String>.encode(Set(strings.map { $0.uppercased() }), in: runtime)
+    let fn = runtime.createFunction("uppercased") { _, arguments, result, runtime in
+      let strings = try Set<String>.decode(arguments.borrowedValue(at: 0), in: runtime)
+      result.emplace(try Set<String>.encode(Set(strings.map { $0.uppercased() }), in: runtime))
     }
     runtime.global().setProperty("uppercased", value: fn.asValue())
     let result = try runtime.eval(

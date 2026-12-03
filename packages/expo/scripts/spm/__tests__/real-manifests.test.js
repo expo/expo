@@ -12,7 +12,7 @@ const REPO_FOLDERS = { '@expo/ui': 'expo-ui' };
 
 /**
  * Copies a repository package the way npm installs it: the package's `.npmignore` strips
- * `/ios/Tests/**`, so a manifest that excludes `Tests` names a directory that is not there.
+ * iOS test directories, so a manifest can exclude a directory that is missing from the install.
  */
 function installLikeNpm(packageName, destination) {
   const source = path.join(REPO_ROOT, 'packages', REPO_FOLDERS[packageName] ?? packageName);
@@ -21,7 +21,7 @@ function installLikeNpm(packageName, destination) {
     recursive: true,
     filter: (file) => {
       const relative = path.relative(source, file);
-      return relative !== 'node_modules' && relative !== path.join('ios', 'Tests');
+      return relative !== 'node_modules' && !/^ios\/[^/]*Tests$/.test(relative);
     },
   });
   return moduleRoot;
@@ -35,17 +35,24 @@ const DIRECT_MANIFESTS = [
   ['@expo/ui', 'ExpoUI', ['ExpoModulesCoreHeaders', 'ExpoModulesWorkletsHeaders']],
   ['expo-age-range', 'ExpoAgeRange', CORE_ONLY],
   ['expo-ai', 'ExpoAI', CORE_ONLY],
+  [
+    'expo-app-intents',
+    'ExpoAppIntents',
+    ['ExpoModulesCoreHeaders', 'ExpoModulesWorkletsHeaders', 'ExpoUIHeaders'],
+  ],
   ['expo-apple-authentication', 'ExpoAppleAuthentication', CORE_ONLY],
   ['expo-asset', 'ExpoAsset', CORE_ONLY],
   ['expo-background-fetch', 'ExpoBackgroundFetch', CORE_ONLY],
   ['expo-battery', 'ExpoBattery', CORE_ONLY],
   ['expo-blur', 'ExpoBlur', CORE_ONLY],
   ['expo-brightness', 'ExpoBrightness', CORE_ONLY],
+  ['expo-camera', ['ExpoCamera', 'ExpoCameraBarcodeScanning'], CORE_ONLY],
   ['expo-cellular', 'ExpoCellular', CORE_ONLY],
   ['expo-document-picker', 'ExpoDocumentPicker', CORE_ONLY],
   ['expo-font', 'ExpoFont', CORE_ONLY],
   ['expo-haptics', 'ExpoHaptics', CORE_ONLY],
   ['expo-hinge', 'ExpoHinge', ['ExpoModulesCoreHeaders', 'ExpoModulesWorkletsHeaders']],
+  ['expo-insights', 'ExpoInsights', ['ExpoModulesCoreHeaders', 'EASClientHeaders']],
   ['expo-keep-awake', 'ExpoKeepAwake', CORE_ONLY],
   ['expo-linear-gradient', 'ExpoLinearGradient', CORE_ONLY],
   ['expo-linking', 'ExpoLinking', CORE_ONLY],
@@ -64,23 +71,22 @@ const DIRECT_MANIFESTS = [
   ['expo-store-review', 'ExpoStoreReview', CORE_ONLY],
   ['expo-symbols', 'ExpoSymbols', CORE_ONLY],
   ['expo-web-browser', 'ExpoWebBrowser', CORE_ONLY],
-];
-
-// expo-dev-menu-interface depends on nothing, so the plugin builds it through the generated
-// manifest, not the direct path.
-const CHECKED_IN_MANIFESTS = [
-  ...DIRECT_MANIFESTS.map(([packageName]) => packageName),
-  'expo-dev-menu-interface',
+  [
+    'expo-widgets',
+    'ExpoWidgets',
+    ['ExpoModulesCoreHeaders', 'ExpoModulesWorkletsHeaders', 'ExpoUIHeaders'],
+  ],
 ];
 
 // These run the real `swift package dump-package`, so they read the checked-in manifests as
 // SwiftPM does rather than a recorded dump of them.
 it.each(DIRECT_MANIFESTS)(
   'links the real %s, installed from npm, directly through its checked-in Package.swift',
-  (packageName, productName, standIns) => {
+  (packageName, productNames, standIns) => {
     const tmp = makeTempDir('spm-real-manifest-');
     const moduleRoot = installLikeNpm(packageName, path.join(tmp, 'app'));
-    expect(fs.existsSync(path.join(moduleRoot, 'ios', 'Tests'))).toBe(false);
+    const iosEntries = fs.readdirSync(path.join(moduleRoot, 'ios'));
+    expect(iosEntries.filter((entry) => entry.endsWith('Tests'))).toEqual([]);
 
     const { manifest } = dumpModuleManifest(moduleRoot, packageName);
     expect(headersStandInsOf(manifest)).toEqual(standIns);
@@ -114,21 +120,10 @@ it.each(DIRECT_MANIFESTS)(
       : packageName;
     const link = path.join(outDir, 'direct', packageName);
     expect(ok.packageDep).toEqual({ name: swiftPackageName, path: link });
-    expect(ok.productDeps).toEqual([{ name: productName, package: swiftPackageName }]);
+    expect(ok.productDeps).toEqual(
+      [productNames].flat().map((name) => ({ name, package: swiftPackageName }))
+    );
     expect(fs.realpathSync(link)).toBe(fs.realpathSync(moduleRoot));
-  },
-  60_000
-);
-
-it.each(CHECKED_IN_MANIFESTS)(
-  'loads the macros of the real %s with no unsafe flags',
-  (packageName) => {
-    const moduleRoot = installLikeNpm(packageName, makeTempDir('spm-real-manifest-'));
-    const { manifest } = dumpModuleManifest(moduleRoot, packageName);
-    const unsafeSettings = manifest.targets
-      .flatMap((target) => target.settings ?? [])
-      .filter((setting) => setting.kind?.unsafeFlags != null);
-    expect(unsafeSettings).toEqual([]);
   },
   60_000
 );

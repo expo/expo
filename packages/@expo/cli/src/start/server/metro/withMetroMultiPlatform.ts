@@ -282,7 +282,7 @@ export function withExtendedResolver(
   }
 ) {
   if (isReactServerComponentsEnabled) {
-    Log.warn(`React Server Components (beta) is enabled.`);
+    Log.warn(`Experimental React Server Components (RSC) are enabled.`);
   }
 
   const aliases: { [key: string]: Record<string, string> } = {

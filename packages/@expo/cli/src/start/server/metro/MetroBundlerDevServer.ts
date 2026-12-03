@@ -10,7 +10,11 @@ import { getConfig } from '@expo/config';
 import { getMetroServerRoot, resolveRelativeEntryPoint } from '@expo/config/paths';
 import { getServerRunModuleStatement } from '@expo/metro-config/build/serializer/getServerRunModuleStatement';
 import { serializeServerBundleAsync } from '@expo/metro-config/build/serializer/serializeServerBundle';
-import type { SerialAsset } from '@expo/metro-config/build/serializer/serializerAssets';
+import {
+  getModuleReferences,
+  type ModuleReferences,
+  type SerialAsset,
+} from '@expo/metro-config/build/serializer/serializerAssets';
 import { sourceMapStringNonBlocking } from '@expo/metro-config/build/serializer/sourceMap';
 import type { TransformProfile } from '@expo/metro/metro-babel-transformer';
 import type { CustomResolverOptions } from '@expo/metro/metro-resolver';
@@ -148,6 +152,8 @@ interface BundleDirectResult {
   nextRevId: string;
   bundle: string;
   map: string;
+  /** Defined for single-bundle output; artifacts carry these references in their own metadata. */
+  metadata?: ModuleReferences;
   /** Defined when the serializer output has been prepared for export. */
   artifacts?: SerialAsset[];
   assets?: readonly BundleAssetWithFileHashes[];
@@ -161,6 +167,8 @@ interface SSRModuleContentsResult extends Omit<BundleDirectResult, 'bundle'> {
   filename: string;
   src: string;
   map: string;
+  /** Runs the bundle in the server runtime. `hot` registers it for SSR HMR. */
+  evaluate<T extends Record<string, any>>(extras?: { hot?: boolean }): T;
 }
 
 // TODO(@kitten): We access this here to run server-side code bundled by metro
@@ -845,27 +853,11 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       return this.metro._config.resolver.emptyModulePath;
     };
 
-    const res = await this.ssrLoadModuleContents(filePath ?? getEmptyModulePath(), specificOptions);
-
-    if (
-      // TODO: hot should be a callback function for invalidating the related SSR module.
-      extras.hot &&
-      this.instanceMetroOptions.isExporting !== true
-    ) {
-      // Register SSR HMR
-      const serverRoot = getMetroServerRoot(this.projectRoot);
-      const relativePath = toPosixPath(path.relative(serverRoot, res.filename));
-      const url = new URL(relativePath, this.getDevServerUrlOrAssert());
-      this.setupHmr(url);
-    }
-
-    return evalMetroAndWrapFunctions(
-      this.projectRoot,
-      res.src,
-      res.filename,
-      res.map,
-      specificOptions.isExporting ?? this.instanceMetroOptions.isExporting!
+    const contents = await this.ssrLoadModuleContents(
+      filePath ?? getEmptyModulePath(),
+      specificOptions
     );
+    return contents.evaluate(extras);
   };
 
   private async metroImportAsArtifactsAsync(
@@ -1030,6 +1022,26 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       src: bundle,
       filename,
       map,
+      evaluate: (extras = {}) => {
+        if (
+          // TODO: hot should be a callback function for invalidating the related SSR module.
+          extras.hot &&
+          this.instanceMetroOptions.isExporting !== true
+        ) {
+          // Register SSR HMR
+          const serverRoot = getMetroServerRoot(this.projectRoot);
+          const relativePath = toPosixPath(path.relative(serverRoot, filename));
+          const url = new URL(relativePath, this.getDevServerUrlOrAssert());
+          this.setupHmr(url);
+        }
+        return evalMetroAndWrapFunctions(
+          this.projectRoot,
+          bundle,
+          filename,
+          map,
+          specificOptions.isExporting ?? this.instanceMetroOptions.isExporting!
+        );
+      },
     };
   }
 
@@ -1563,6 +1575,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           rscPath: '/_flight',
           ssrLoadModule: this.ssrLoadModule.bind(this),
           ssrLoadModuleArtifacts: this.metroImportAsArtifactsAsync.bind(this),
+          ssrLoadModuleContents: this.ssrLoadModuleContents.bind(this),
           useClientRouter: isReactServerActionsOnlyEnabled,
           createModuleId: metro._createModuleId.bind(metro),
           routerOptions,
@@ -1637,6 +1650,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           rscPath: '/_flight',
           ssrLoadModule: this.ssrLoadModule.bind(this),
           ssrLoadModuleArtifacts: this.metroImportAsArtifactsAsync.bind(this),
+          ssrLoadModuleContents: this.ssrLoadModuleContents.bind(this),
           useClientRouter: isReactServerActionsOnlyEnabled,
           createModuleId: metro._createModuleId.bind(metro),
           routerOptions,
@@ -2343,6 +2357,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       let bundleCode: string | null = null;
       let bundleMap: string | null = null;
       let exportResources: Pick<BundleDirectResult, 'artifacts' | 'assets'> | undefined;
+      let metadata: ModuleReferences | undefined;
 
       if (serializerOptions.output === 'static') {
         const result = isServer
@@ -2407,6 +2422,11 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       } else {
         bundleCode = bundle.code;
         bundleMap = bundle.map;
+        metadata = (bundle as { metadata?: ModuleReferences }).metadata;
+      }
+      if (serializerOptions.output !== 'static') {
+        // Serializers that wrap Expo's may drop its metadata, so recover it from the graph.
+        metadata ??= getModuleReferences(revision.graph.dependencies.values(), isServer);
       }
 
       const result = {
@@ -2417,6 +2437,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
         nextRevId: revision.id,
         bundle: bundleCode,
         map: bundleMap,
+        metadata,
         ...exportResources,
       };
       this.metro._reporter.update({

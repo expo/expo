@@ -126,7 +126,7 @@ describe(generateTypes, () => {
 
     const result = await generateTypes({ packageDir, outputPath, scannerPath });
 
-    expect(readScannerArgs()).toEqual(['scan-exports', packageDir]);
+    expect(readScannerArgs()).toEqual(['scan-exports', '--', packageDir]);
     expect(result.outcome).toEqual({ kind: 'written', outputPath });
     expect(result.declarations.map((d) => `${d.kind} ${d.name}`)).toEqual([
       'record Options',

@@ -1,7 +1,7 @@
 import { mergeClasses } from '@expo/styleguide';
 import { useInView } from 'framer-motion';
 import dynamic from 'next/dynamic';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { DotGrid } from '~/ui/components/Diagram/DotGrid';
 
@@ -74,6 +74,18 @@ export function ContentSpotlight({
   const isInView = useInView(playerRef);
   const isVideo = !!videoUrl;
   const shouldAutoplay = isInView && isVideo && (!videoId || autoplayYT);
+  const [media, setMedia] = useState<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    if (!media) {
+      return;
+    }
+    if (shouldAutoplay && media.paused) {
+      media.play().catch(() => {});
+    } else if (!shouldAutoplay && !media.paused) {
+      media.pause();
+    }
+  }, [media, shouldAutoplay]);
 
   const isComponentVariant = variant === 'component' && !isVideo;
 
@@ -133,11 +145,13 @@ export function ContentSpotlight({
           }>
           <ReactPlayer
             src={videoUrl}
+            onLoadStart={event => {
+              setMedia(event.currentTarget);
+            }}
             className="react-player"
             width={resolvedPlayerWidth}
             height={resolvedPlayerHeight}
             muted
-            playing={shouldAutoplay}
             controls={typeof controls === 'undefined' ? forceShowControls : controls}
             playsInline
             loop={loop}

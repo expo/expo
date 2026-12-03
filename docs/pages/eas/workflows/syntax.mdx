@@ -2141,6 +2141,8 @@ jobs:
 
 A job contains a sequence of tasks called `steps`. Steps can run commands. `steps` may only be provided in custom jobs and `build` jobs.
 
+In a custom job, the working directory is empty until an [`eas/checkout`](#eascheckout) step runs. Add `eas/checkout` before any step that uses your project files.
+
 ```yaml
 jobs:
   my_job:
@@ -2325,7 +2327,7 @@ Below is a list of built-in functions you can use in your workflow steps.
 
 #### `eas/checkout`
 
-Checks out your project source files.
+Checks out your project source files into the job's working directory. In a custom job, the working directory is empty until this step runs. A step that runs before `eas/checkout` cannot find files such as **package.json**.
 
 ```yaml
 jobs:

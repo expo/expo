@@ -131,6 +131,7 @@ const COMMON_E2E_FIXTURE_FILES = [
   '.env',
   'eas.json',
   'maestro',
+  'simulator',
   'includedAssets',
   'scripts',
 ] as const;

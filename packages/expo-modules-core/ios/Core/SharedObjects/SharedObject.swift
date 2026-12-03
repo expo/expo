@@ -1,7 +1,6 @@
 // Copyright 2022-present 650 Industries. All rights reserved.
 
 import ExpoModulesJSI
-import os
 
 public protocol AnySharedObject: AnyJavaScriptClass, AnyArgument {
   var sharedObjectId: SharedObjectId { get }
@@ -25,48 +24,34 @@ open class SharedObject: AnySharedObject {
    */
   public internal(set) weak var appContext: AppContext?
 
+  /// Sends the events of the object to the listeners of its JavaScript objects.
+  public let _eventDispatcher = EventDispatcher(forModule: false)
+
   /**
    The native state that owns this `SharedObject` and bridges it to its JS counterpart, or `nil` when the object
    isn't paired. Populated by `SharedObjectRegistry.add` and used to recover the paired JS object without going
    through the registry's id table.
 
-   The reference is strong: a weak reference would give the native state a side table, which makes every retain and
-   release of it slower, also when a JS method finds it on its JS object. The native state holds this object too, so
-   the registry ends the pair with `endPairing(with:)` when the object is released, when its JS objects are collected
-   and when the registry is cleared. The registry changes it on any thread, so it is behind a lock.
+   The event dispatcher keeps it as the target of the events. The reference is strong: a weak reference would give the
+   native state a side table, which makes every retain and release of it slower, also when a JS method finds it on its
+   JS object. The native state holds this object too, so the registry ends the pair with `endPairing(with:)` when the
+   object is released, when its JS objects are collected and when the registry is cleared.
    */
   internal var nativeState: SharedObjectNativeState? {
-    get {
-      return SharedObjectLock.withLock(for: self) {
-        return pairedNativeState
-      }
-    }
-    set {
-      let oldValue = SharedObjectLock.withLock(for: self) {
-        let oldValue = pairedNativeState
-        pairedNativeState = newValue
-        return oldValue
-      }
-      // The old native state can be deallocated here, so it is released after the lock is unlocked.
-      withExtendedLifetime(oldValue) {}
-    }
+    return _eventDispatcher.sharedObjectNativeState
   }
 
-  /// The storage of `nativeState`. Use it only under the lock.
-  private var pairedNativeState: SharedObjectNativeState?
+  /// Pairs the object with the native state. Events go to its listeners on the main runtime.
+  internal func pair(with nativeState: SharedObjectNativeState) {
+    _eventDispatcher.pairSharedObject(with: nativeState)
+  }
 
   /// Ends the pair with the native state: clears `nativeState` when it is the given native state. Another native state
-  /// can be there already, when the object was paired again.
-  internal func endPairing(with nativeState: SharedObjectNativeState) {
-    let oldValue: SharedObjectNativeState? = SharedObjectLock.withLock(for: self) {
-      guard pairedNativeState === nativeState else {
-        return nil
-      }
-      let oldValue = pairedNativeState
-      pairedNativeState = nil
-      return oldValue
-    }
-    withExtendedLifetime(oldValue) {}
+  /// can be there already, when the object was paired again. Returns the reference that the pair held, so the caller
+  /// can release it after it unlocks its own locks.
+  @discardableResult
+  internal func endPairing(with nativeState: SharedObjectNativeState) -> SharedObjectNativeState? {
+    return _eventDispatcher.endSharedObjectPairing(with: nativeState)
   }
 
   /**
@@ -152,23 +137,6 @@ open class SharedObject: AnySharedObject {
     return unreleasedNativeState?.javaScriptObject(in: runtime)
   }
 
-  /// The reference that an event emitted now is dispatched through: the native state, or `nil` when the object isn't
-  /// paired, and whether runtimes other than the main runtime have listeners. Both are read under one lock. The dispatch
-  /// checks whether the object was released. See `EventEmitterReference`.
-  @usableFromInline
-  internal var eventEmitterReference: EventEmitterReference {
-    return SharedObjectLock.withLock(for: self) {
-      guard let nativeState = pairedNativeState else {
-        return .sharedObject(nil)
-      }
-      // The native state of this object is behind the lock of this object too.
-      if nativeState.hasListeningRuntimesUnderLock {
-        return .sharedObjectInManyRuntimes(nativeState)
-      }
-      return .sharedObject(nativeState)
-    }
-  }
-
   /**
    Backwards-compatible overload that forwards to `emit(event:payload:)`. Existing single-argument
    call sites keep working unchanged; the parameter has been renamed to `payload` to make the
@@ -235,7 +203,7 @@ extension SharedObject: EventEmitter {
 
 extension SharedObject {
   /// Recovers the native shared object paired with the given JS object, reading it off the object's
-  /// `SharedObjectNativeState`. Callers holding a `JavaScriptValue` or borrowed `JavaScriptUnownedValue`
+  /// `SharedObjectNativeState`. Callers holding a `JavaScriptValue` or borrowed `JavaScriptBorrowedValue`
   /// convert it first via `asObject()` / `asObject(in:)`.
   ///
   /// Returns the base `SharedObject`. Callers wanting a concrete subclass use the `as:` overload, which
@@ -312,30 +280,5 @@ extension SharedObjectNativeState {
       return
     }
     EventListeners.call(eventListeners, this: target, payload: payload, in: runtime)
-  }
-}
-
-/// The locks of the `nativeState` property of shared objects, picked by the address of the object. A lock of its own
-/// would cost an allocation for every shared object. A lock is never held while another one is taken, so two objects
-/// that share a lock can't deadlock. The listening runtimes of a native state are behind the lock of its native object.
-internal enum SharedObjectLock {
-  private static let count = 64
-
-  // The locks are never deallocated, and an `os_unfair_lock` is safe to use from any thread.
-  private nonisolated(unsafe) static let locks: UnsafeMutablePointer<os_unfair_lock> = {
-    let locks = UnsafeMutablePointer<os_unfair_lock>.allocate(capacity: count)
-    locks.initialize(repeating: os_unfair_lock(), count: count)
-    return locks
-  }()
-
-  static func withLock<R>(for object: SharedObject, _ body: () -> R) -> R {
-    // Objects are aligned to 16 bytes, so the low bits of the address are always zero.
-    let index = Int(truncatingIfNeeded: UInt(bitPattern: ObjectIdentifier(object)) >> 4) & (count - 1)
-    let lock = locks + index
-    os_unfair_lock_lock(lock)
-    defer {
-      os_unfair_lock_unlock(lock)
-    }
-    return body()
   }
 }
