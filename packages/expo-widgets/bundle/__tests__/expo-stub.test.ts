@@ -16,14 +16,10 @@ describe('expo-stub requireOptionalNative', () => {
     });
   });
 
-  it('does not treat symbols or module/promise/JSON metadata keys as view stubs', () => {
+  it('returns undefined for symbols and preserves Object.prototype properties', () => {
     const pkg = requireOptionalNative('@expo/ui');
-    expect(pkg!.then).toBeUndefined();
-    expect(pkg!.__esModule).toBeUndefined();
-    expect(pkg!.toJSON).toBeUndefined();
     expect(pkg![Symbol.toStringTag]).toBeUndefined();
     expect(pkg!.toString).toBe(Object.prototype.toString);
-    expect(JSON.stringify(pkg)).toBe('{}');
   });
 
   it('returns null for unregistered packages', () => {

@@ -6,12 +6,7 @@ function createPackageStub(): Record<string, any> {
   const cache: Record<string, React.ComponentType<any>> = {};
   return new Proxy(cache, {
     get(target, property, receiver) {
-      if (
-        typeof property !== 'string' ||
-        property === 'then' ||
-        property === '__esModule' ||
-        property === 'toJSON'
-      ) {
+      if (typeof property !== 'string') {
         return undefined;
       }
       if (property in target) {
