@@ -28,7 +28,9 @@ export default function Home() {
 }
 ```
 
-Expo Router apps default to stack navigation, where navigating to a new route pushes a screen onto a stack, and backing out of that route pops it off the stack. Usually, you would want to use the `router.navigate` function. This will either push a new page onto the stack or unwind to an existing route on the stack. However, you can also call `router.push` to explicitly push a new page onto the stack, `router.back` to go back to the previous page, or `router.replace` to replace the current page on the stack.
+Expo Router apps default to stack navigation, where navigating to a new route pushes a screen onto a stack, and backing out of that route pops it off the stack. Usually, you would want to use the `router.navigate` function. In a stack, it pushes a new page onto the stack. If the target is the current page, it updates the current page instead. It does not go back to a page that is lower in the stack. To go back to an earlier page, use [`router.dismissTo`](#go-back-to-an-earlier-page).
+
+You can also call `router.push` to always push a new page onto the stack, `router.back` to go back to the previous page, or `router.replace` to replace the current page on the stack.
 
 With Expo Router, you refer to pages by their URL, or their position relative to the **src/app** directory. Check out the following file structure and how you would navigate to each page:
 
@@ -103,6 +105,47 @@ export default function Page() {
   href="/router/reference/link-preview/"
   Icon={RouterLogo}
 />
+
+## Go back to an earlier page
+
+`router.navigate` and `Link` do not go back to a page that is lower in the stack. They push a new copy of that page instead. To go back to an earlier page and remove the pages above it, use `router.dismissTo` or the `dismissTo` prop on `Link`.
+
+For example, the following app has tabs inside a root stack. The **details** page opens on top of the tabs:
+
+<FileTree
+  files={[
+    ['src/app/_layout.tsx', 'Root stack'],
+    ['src/app/(tabs)/_layout.tsx', 'Tabs'],
+    ['src/app/(tabs)/index.tsx'],
+    ['src/app/(tabs)/settings.tsx'],
+    ['src/app/details/[id].tsx', 'Opens on top of the tabs'],
+  ]}
+/>
+
+On the **details** page, `router.navigate('/settings')` pushes a second copy of the tabs onto the root stack. Use `dismissTo` to close the **details** page and open the **settings** tab in the existing tabs:
+
+{/* prettier-ignore */}
+```tsx src/app/details/[id].tsx
+import { Button, View } from 'react-native';
+import { Link, useRouter } from 'expo-router';
+
+export default function Details() {
+  const router = useRouter();
+
+  return (
+    <View>
+      /* @info Closes the **details** page and opens the **settings** tab. */
+      <Button title="Settings" onPress={() => router.dismissTo('/settings')} />
+      /* @end */
+      /* @info The `dismissTo` prop on `Link` does the same. */
+      <Link dismissTo href="/settings">Settings</Link>
+      /* @end */
+    </View>
+  );
+}
+```
+
+If the target is not in the stack, `dismissTo` replaces the current page with the target. For more information, see [`dismissTo` action](/router/advanced/stack/#dismissto-action).
 
 ## Relative routes
 

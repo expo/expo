@@ -389,7 +389,7 @@ export default function Settings() {
 
 Dismisses screens in the current `<Stack />` until the specified `Href` is reached. If the `Href` is absent in the history, the current screen is replaced with the specified `Href` instead.
 
-For example, consider the history of `/one`, `/two`, `/three` routes, where `/three` is the current route. The action `router.dismissTo('/one')` will cause the history to go back twice, while `router.dismissTo('/four')` will replace the current `/three` route with the `/four` route.
+For example, consider the history of `/one`, `/two`, `/three` routes, where `/three` is the current route. The action `router.dismissTo('/one')` will cause the history to go back twice, while `router.dismissTo('/four')` will replace the current `/three` route with the `/four` route. In the same history, `router.navigate('/one')` does not go back. It pushes a new `/one` route on top of `/three`.
 
 {/* prettier-ignore */}
 ```tsx src/app/settings.tsx
