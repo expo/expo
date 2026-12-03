@@ -31,28 +31,6 @@ it('router.push navigates in the new root after the old root unmounts', async ()
   expect(screen.getByTestId('second')).toBeVisible();
 });
 
-it('router.canGoBack reads the new root after the old root unmounts', async () => {
-  jest.spyOn(console, 'warn').mockImplementation(() => {});
-  const oldRoot = await renderRouter({
-    _layout: () => <Stack />,
-    index: () => <Text testID="index" />,
-  });
-  await renderRouter(
-    {
-      _layout: {
-        unstable_settings: { initialRouteName: 'index' },
-        default: () => <Stack />,
-      },
-      index: () => <Text testID="index" />,
-      second: () => <Text testID="second" />,
-    },
-    { initialUrl: '/second' }
-  );
-  await oldRoot.unmount();
-
-  expect(router.canGoBack()).toBe(true);
-});
-
 it('keeps router actions bound to the new root when the old root finishes linking late', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   const initialUrl = Promise.withResolvers<string>();

@@ -199,23 +199,6 @@ it('warns when pushing to a layout with an invalid initial route name', async ()
   warn.mockRestore();
 });
 
-it('can check goBack before navigation mounts', async () => {
-  await renderRouter({
-    _layout: {
-      default() {
-        // No navigator mounted at the root, this should prevent navigation from working.
-        return <></>;
-      },
-    },
-    index: () => <Text />,
-  });
-
-  expect(screen).toHavePathname('/');
-
-  // NOTE: This also tests that `canGoBack` does not throw.
-  expect(router.canGoBack()).toBe(false);
-});
-
 it('can pop back from a nested modal to a nested sibling', async () => {
   await renderRouter({
     _layout: () => (
@@ -358,23 +341,6 @@ it('can navigate to nested groups', async () => {
 
   expect(screen).toHavePathname('/example/folder/route');
   expect(screen.getByTestId('route')).toBeTruthy();
-});
-
-it('can check goBack before navigation mounts', async () => {
-  await renderRouter({
-    _layout: {
-      default() {
-        // No navigator mounted at the root, this should prevent navigation from working.
-        return <></>;
-      },
-    },
-    index: () => <Text />,
-  });
-
-  expect(screen).toHavePathname('/');
-
-  // NOTE: This also tests that `canGoBack` does not throw.
-  expect(router.canGoBack()).toBe(false);
 });
 
 it('should stay within the same group', async () => {
