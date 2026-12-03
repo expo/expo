@@ -129,9 +129,9 @@ describe(withTargetXcodeProject, () => {
     xcodeProject = IOSConfig.XcodeUtils.getPbxproj(templateRoot);
   });
 
-  describe('with experiments.swiftPackageManager enabled', () => {
+  describe('with the default Swift Package Manager setup', () => {
     beforeEach(() => {
-      applyPlugin(xcodeProject, { swiftPackageManager: true });
+      applyPlugin(xcodeProject);
     });
 
     it('references the expo-widgets Swift package from the project', () => {
@@ -267,7 +267,7 @@ describe(withTargetXcodeProject, () => {
 
     it('adds nothing twice when it runs again', () => {
       const before = xcodeProject.writeSync();
-      applyPlugin(xcodeProject, { swiftPackageManager: true });
+      applyPlugin(xcodeProject);
 
       expect(xcodeProject.writeSync()).toBe(before);
       expect(widgetsPackageReferences(xcodeProject)).toHaveLength(1);
