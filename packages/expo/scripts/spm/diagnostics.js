@@ -325,6 +325,10 @@ const SOURCE_BUILD_BLOCKERS = {
     `Its Package.swift exports no "${productName}" library product.`,
   'partially-precompiled': ({ precompiledSiblings }) =>
     `Other pods of the module are linked precompiled (${precompiledSiblings.join(', ')}), and building the module from source would link them a second time.`,
+  'unavailable-expo-dependency': ({ dependencies }) =>
+    `It depends on Expo products it cannot link: ${dependencies.map(expoProductLabel).join(', ')}.`,
+  'expo-dependency-cycle': ({ dependencies }) =>
+    `It depends on Expo products that depend on it in turn: ${dependencies.map(expoProductLabel).join(', ')}.`,
 };
 
 function renderBuildFromSourceUnsupported({
@@ -612,6 +616,55 @@ function renderUnsupportedPackageDependency({ podName, packageName, moduleRoot, 
   );
 }
 
+const expoProductLabel = ({ npmPackage, productName }) => `"${productName}" (${npmPackage})`;
+
+/**
+ * A pure-Swift module imports Expo products that its generated package would have to declare,
+ * and at least one of them is not in the graph: building the module would fail at its import.
+ */
+function renderUnavailableExpoDependency({ podName, packageName, moduleRoot, dependencies }) {
+  return renderBlock(
+    `error: Expo module "${packageName}" (pod ${podName}) depends on Expo products it cannot link, so it was skipped.`,
+    [
+      ...dependencies.map(unavailableExpoProductLine),
+      `The externalDependencies of ${packageName}'s spm.config.json list these products. The package generated for ${packageName} must declare each one that is built from source, and it can only declare a package that is generated too.`,
+      `Fix those products first. ${rerunSpmUpdate()}`,
+      remedy.exclude(packageName),
+    ],
+    moduleRoot
+  );
+}
+
+function unavailableExpoProductLine({ inApp, exportedProducts, gatedOffBy, ...product }) {
+  const label = expoProductLabel(product);
+  if (!inApp) {
+    return `${label} is not in the app. Install it with \`npx expo install ${product.npmPackage}\`, or remove it from the app's autolinking exclusions.`;
+  }
+  if (exportedProducts != null) {
+    return `${label} is not a product of that package, which exports ${quotedList(exportedProducts)}. Correct the product name in that externalDependencies entry.`;
+  }
+  if (gatedOffBy != null) {
+    return `${label} is in the app, but its autolinkWhen condition (${gatedOffBy}) is not met, so it is not linked. Meet that condition to link it.`;
+  }
+  return `${label} is in the app, but its own error in this report says why it is not linked.`;
+}
+
+/**
+ * Pure-Swift modules whose Expo dependencies lead back to themselves: each generated package
+ * would declare the next, and Swift Package Manager rejects packages that depend on each other.
+ */
+function renderExpoDependencyCycle({ podName, packageName, moduleRoot, dependencies }) {
+  return renderBlock(
+    `error: Expo module "${packageName}" (pod ${podName}) depends on Expo products that depend on it in turn, so it was skipped.`,
+    [
+      `The externalDependencies of ${packageName}'s spm.config.json list ${dependencies.map(expoProductLabel).join(', ')}, and through their own externalDependencies those depend on ${packageName} again. Swift Package Manager cannot build packages that depend on each other.`,
+      `Remove the entry that closes the cycle from one of those spm.config.json files. ${rerunSpmUpdate()}`,
+      remedy.exclude(packageName),
+    ],
+    moduleRoot
+  );
+}
+
 function renderNeedsManifestForLinkage({ podName, packageName, moduleRoot, file, line, snippet }) {
   return renderBlock(
     `error: Expo module "${packageName}" (pod ${podName}) declares native linkage in its podspec, which the Swift Package Manager plugin does not read, so it was skipped.`,
@@ -770,6 +823,8 @@ const REFUSALS = new Map(
     ['build-from-source-unsupported', { render: renderBuildFromSourceUnsupported }],
     ['build-from-source-fallback-incomplete', { render: renderBuildFromSourceFallbackIncomplete }],
     ['partially-precompiled', { render: renderPartiallyPrecompiled }],
+    ['unavailable-expo-dependency', { render: renderUnavailableExpoDependency }],
+    ['expo-dependency-cycle', { render: renderExpoDependencyCycle }],
     ['prebuild-available', { render: renderPrebuildAvailable }],
     ['needs-manifest-for-linkage', { render: renderNeedsManifestForLinkage }],
     ['unsupported-target-dependency', { render: renderUnsupportedTargetDependency }],
