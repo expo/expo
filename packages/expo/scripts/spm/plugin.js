@@ -1334,8 +1334,8 @@ module.exports = function expoSpmPlugin(context) {
     'not supported',
     summary.pending.map((p) => p.podName)
   );
-  // The property asks for every module that can be built from source. ExpoModulesCore never can,
-  // so a warning that it stays precompiled would tell the user nothing.
+  // The setting asks for every module that can be built from source. No pod of expo-modules-core
+  // can, so a warning that one stays precompiled would tell the user nothing.
   const fellBack = precompiled
     .filter((r) => fallbackMatches.has(r.identity.podName))
     .map(({ identity: { podName, packageName } }) => ({
@@ -1343,7 +1343,7 @@ module.exports = function expoSpmPlugin(context) {
       packageName,
       ...fallbackMatches.get(podName),
     }))
-    .filter(({ podName, fromSetting }) => podName !== CORE_POD || fromSetting == null);
+    .filter(({ packageName, fromSetting }) => packageName !== CORE_PACKAGE || fromSetting == null);
   if (fellBack.length > 0) {
     console.warn(renderBuildFromSourceFallbackWarning(fellBack));
   }

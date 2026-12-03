@@ -1863,6 +1863,67 @@ describe.each([
   });
 });
 
+// expo-modules-core's expo-module.config.json lists both podspecs at one module root.
+describe('the pods of expo-modules-core, when every module is to be built from source', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(restoreModuleMocks);
+
+  function sync({ buildFromSource, podfileProperties }) {
+    const tmp = makeTempDir('expo-spm-core-pods-');
+    const coreRoot = path.join(tmp, 'expo-modules-core');
+    const podspecDir = pureSwiftModule(coreRoot, 'ExpoModulesCore', spec());
+    fs.writeFileSync(path.join(podspecDir, 'ExpoModulesWorklets.podspec'), spec());
+    withPodfileProperties(tmp, podfileProperties);
+    resolveExpoModules.mockReturnValue({
+      ...modulesOf([
+        [
+          'expo-modules-core',
+          [
+            ['ExpoModulesCore', podspecDir],
+            ['ExpoModulesWorklets', podspecDir],
+          ],
+        ],
+      ]),
+      buildFromSource,
+    });
+    prebuiltMetadata.mockReturnValue({
+      ExpoModulesWorklets: metadataEntry(coreRoot, 'ExpoModulesWorklets'),
+    });
+    hasPrecompiledArtifact.mockReturnValue(true);
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) => ({
+      id: frameworkName,
+      frameworkName,
+    }));
+    providerWrittenTo(path.join(tmp, 'out'));
+    let result = null;
+    const thrown = thrownBy(() => {
+      result = runPlugin(tmp);
+    });
+    return { thrown, frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort() };
+  }
+
+  it('links both precompiled without a warning when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    const { thrown, frameworks } = sync({
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoModulesCore', 'ExpoModulesWorklets']);
+    expect(fallbackWarnings(logs)).toEqual([]);
+  });
+
+  it('names both in the warning when a buildFromSource pattern matches them', () => {
+    const { thrown } = sync({
+      buildFromSource: ['.*'],
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('ExpoModulesCore (expo-modules-core, matched by ".*")');
+    expect(warning).toContain('ExpoModulesWorklets (expo-modules-core, matched by ".*")');
+  });
+});
+
 describe('a buildFromSource entry matching ExpoModulesCore', () => {
   const logs = captureConsole({ each: true });
 
