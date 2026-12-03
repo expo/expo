@@ -870,7 +870,8 @@ function withoutSatisfiedProducts(manifest, satisfiedDependencies) {
  * Render `manifest` against Expo's binary-free framework interface tree, with RN's
  * invariant React products injected and its floor raised to the minimum, and write it
  * to `<outDir>/expo-source/<name>` beside a `root` symlink to the real module source,
- * so target `path:`s resolve to real files. Returns what React Native links from it.
+ * so target `path:`s resolve to real files. Returns what React Native links from it, and in
+ * `localPackages` the Expo package it depends on by path, as `{ name, path }`.
  */
 function emitPackage(
   manifest,
@@ -886,7 +887,11 @@ function emitPackage(
     satisfiedDependencies = new Set(),
   }
 ) {
-  const { targetDeps, pkgDeps } = sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath);
+  const { targetDeps, pkgDeps, localPackages } = sourceDependencies(
+    react,
+    codegenPkgPath,
+    jsiHeadersPkgPath
+  );
   const { manifest: linked, partlyProvidedPackages } = withoutSatisfiedProducts(
     manifest,
     satisfiedDependencies
@@ -914,6 +919,7 @@ function emitPackage(
       spmProductNames: manifest.spmProductNames,
       partlyProvidedPackages,
       iosDeploymentTarget,
+      localPackages,
     },
   };
 }
@@ -932,13 +938,15 @@ const JSI_LINK = 'ExpoModulesJSILink';
 function sourceDependencies(react, codegenPkgPath, jsiHeadersPkgPath) {
   const targetDeps = react != null ? reactProductDependencies(react) : [];
   const pkgDeps = react != null ? reactPackageDeclarations(react, codegenPkgPath) : [];
+  const localPackages = [];
   if (jsiHeadersPkgPath != null) {
     targetDeps.push(`.product(name: "${JSI_HEADERS}", package: "${JSI_HEADERS}")`);
     pkgDeps.push(
       `.package(name: "${JSI_HEADERS}", path: "${escapeSwiftString(jsiHeadersPkgPath)}")`
     );
+    localPackages.push({ name: JSI_HEADERS, path: jsiHeadersPkgPath });
   }
-  return { targetDeps, pkgDeps };
+  return { targetDeps, pkgDeps, localPackages };
 }
 
 /**
@@ -1059,4 +1067,5 @@ module.exports = {
   emitSourceManifestPackage,
   emitPureSwiftSourcePackage,
   emitExpoModulesJSIHeadersPackage,
+  JSI_HEADERS,
 };

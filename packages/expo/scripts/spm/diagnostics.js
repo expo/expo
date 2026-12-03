@@ -70,6 +70,9 @@ const PRECOMPILED_MODULES_OFF = {
   environment: `the ${USE_PRECOMPILED_MODULES_PROPERTY} environment variable is not "1"`,
 };
 
+/** The Podfile property that expo-build-properties writes `ios.swiftPackages` to, as a JSON string. */
+const APP_SWIFT_PACKAGES_PROPERTY = 'apple.swiftPackages';
+
 class PluginError extends Error {
   constructor({ what, why, how }, options) {
     super(`[expo-spm-plugin] ${[what, why, how].filter(Boolean).join(' ')}`, options);
@@ -1002,7 +1005,7 @@ function renderExtraPodsWarning(pods) {
     ...pods.map((pod) => `      ${pod.name} (${extraPodOrigin(pod)})`),
     `  ${one ? 'It comes' : 'They come'} from \`extraPods\` in your app config, which expo-build-properties writes into ios/Podfile.properties.json. The plugin reads that file — that is how ${one ? 'the pod is' : 'these pods are'} named here — but it contributes no CocoaPods dependency to the Swift Package Manager graph, whatever ${one ? 'it is' : 'they are'} installed from.`,
     `  Native code that imports ${one ? 'it' : 'one of them'} fails to compile or link. Code that reaches a pod at runtime instead — a class looked up by name, an Objective-C category, a bundled resource — builds and then fails on device, so a pod nothing imports is not necessarily unused.`,
-    `  There is no Swift Package Manager route for ${one ? 'it' : 'them'} today. Add a Swift package providing the same code to your Xcode project and drop the \`extraPods\` entry, or keep this app on CocoaPods.`,
+    `  To link the same code with Swift Package Manager, add the Swift package that provides it to \`ios.swiftPackages\` in the expo-build-properties config plugin and drop the \`extraPods\` entry. Or keep this app on CocoaPods.`,
   ].join('\n');
 }
 
@@ -1112,6 +1115,60 @@ function renderPodfileOnlySettingsWarning(settings) {
   ].join('\n');
 }
 
+const FIX_APP_SWIFT_PACKAGES = `Fix the entry in \`ios.swiftPackages\` of the expo-build-properties config plugin and run \`npx expo prebuild\`, or fix the \`${APP_SWIFT_PACKAGES_PROPERTY}\` value in ios/Podfile.properties.json directly.`;
+
+/** @param reason why the value is unusable, such as "entry 2 lists no `products`". */
+function invalidAppSwiftPackagesError(propertiesPath, reason, options) {
+  return pluginError(
+    {
+      what: `The \`${APP_SWIFT_PACKAGES_PROPERTY}\` value in ${propertiesPath} could not be read as a list of Swift packages: ${reason}.`,
+      why: 'The plugin links these packages into the app, so it stops rather than build the app without them.',
+      how: `Each entry needs a \`url\`, an exact \`version\` such as "1.2.3", and a non-empty \`products\` list, and nothing else. ${FIX_APP_SWIFT_PACKAGES} ${rerunSpmUpdate()}`,
+    },
+    options
+  );
+}
+
+/**
+ * @param pkg the app's package, with the `identity` Swift Package Manager resolves its URL to.
+ * @param owner the package that already has that identity as its identity or, when `by` is
+ *   `'name'`, as its declared name, with that `name` and its `location`, a URL or path, when known.
+ *   Its `kind` is `'react-native-package'` for React Native's own package by name or URL,
+ *   `'react-native-declared'` for another package or package folder React Native declares,
+ *   `'expo'` for one the Expo modules use, or `'app'` for an earlier entry of the same property.
+ *   `xcframeworks` marks the package of React Native's xcframeworks.
+ */
+function appSwiftPackageCollisionError({ url, identity }, owner) {
+  const { kind, by, name, location, xcframeworks } = owner;
+  const named = name != null ? ` "${name}"` : '';
+  const at = location != null ? ` at ${location}` : '';
+  const holder = xcframeworks
+    ? `React Native's xcframework package${named}${at}`
+    : {
+        'react-native-package': `React Native's own package${named}${at}`,
+        'react-native-declared': `the package${named} that React Native declares${at}`,
+        expo: `the package${named} that the Expo modules use${at}`,
+        app: `${location}, another entry in \`${APP_SWIFT_PACKAGES_PROPERTY}\``,
+      }[kind];
+  const useFork =
+    'Use a fork or mirror of the package whose repository name differs, or remove the entry.';
+  const step = {
+    'react-native-package':
+      "Remove the entry and use the products React Native's package already provides, or use a fork or mirror whose repository name differs.",
+    'react-native-declared': useFork,
+    expo: useFork,
+    app: 'If both entries name one repository, merge them into one entry that lists every product. Otherwise the two packages need distinct identities: use a fork or mirror of one of them whose repository name differs.',
+  }[kind];
+  return pluginError({
+    what: `The Swift package ${url} in \`${APP_SWIFT_PACKAGES_PROPERTY}\` cannot be linked because it has the identity "${identity}", the same as the ${by === 'name' ? 'declared name' : 'identity'} of ${holder}.`,
+    why:
+      by === 'name'
+        ? 'Swift Package Manager looks up the package of each linked product by the declared name of the package, or by its identity when it has no declared name, and ignores case. It could look for the products of one package in the other.'
+        : 'Swift Package Manager names a package by its identity: the last component of its URL, or the folder name of a local package, without ".git" and in lowercase. It resolves one identity to one package, so the app would link only one of the two.',
+    how: `${step} ${FIX_APP_SWIFT_PACKAGES} ${rerunSpmUpdate()}`,
+  });
+}
+
 /**
  * Modules a buildFromSource pattern matched that are linked precompiled, because Swift
  * Package Manager cannot build them from source.
@@ -1190,5 +1247,8 @@ module.exports = {
   renderPodfileOnlySettingsWarning,
   renderBuildFromSourceFallbackWarning,
   reportUnsupported,
+  invalidAppSwiftPackagesError,
+  appSwiftPackageCollisionError,
   USE_PRECOMPILED_MODULES_PROPERTY,
+  APP_SWIFT_PACKAGES_PROPERTY,
 };

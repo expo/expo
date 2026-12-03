@@ -10,7 +10,12 @@ import {
   withAndroidQueries,
   withAndroidSettingsGradle,
 } from './android';
-import { withIosBuildProperties, withIosDeploymentTarget, withIosInfoPlist } from './ios';
+import {
+  withIosBuildProperties,
+  withIosDeploymentTarget,
+  withIosInfoPlist,
+  withIosSwiftPackagesRemoval,
+} from './ios';
 import { withIosSceneSupport } from './iosSceneSupport';
 import type { PluginConfigType } from './pluginConfig';
 import { resolveConfigValue, validateConfig } from './pluginConfig';
@@ -51,6 +56,7 @@ export const withBuildProperties: ConfigPlugin<PluginConfigType> = (config, prop
   config = withAndroidDayNightTheme(config, pluginConfig);
   config = withAndroidPrecompiledHeaders(config, pluginConfig);
 
+  config = withIosSwiftPackagesRemoval(config, pluginConfig);
   config = withIosBuildProperties(config, pluginConfig);
   config = withIosDeploymentTarget(config, pluginConfig);
   config = withIosInfoPlist(config, pluginConfig);

@@ -62,10 +62,12 @@ const {
 } = require('./classify');
 const { configureSpmUpdateCommand, spmUpdateCommand } = require('./commands');
 const {
+  appSwiftPackageCollisionError,
   classifyUnsupported,
   collectDuplicatePods,
   collectPodfileOnlySettings,
   collectRootConflicts,
+  invalidAppSwiftPackagesError,
   isPluginError,
   pluginError,
   realPathOrSelf,
@@ -81,6 +83,7 @@ const {
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
   unmappedPodDependencies,
+  APP_SWIFT_PACKAGES_PROPERTY,
   USE_PRECOMPILED_MODULES_PROPERTY,
 } = require('./diagnostics');
 const {
@@ -114,11 +117,14 @@ const {
   emitExpoModulesJSIHeadersPackage,
   emitPureSwiftSourcePackage,
   emitSourceManifestPackage,
+  JSI_HEADERS,
 } = require('./manifests');
 const { readPrebuiltMetadata } = require('./metadata');
 const { linkPatchedPackages } = require('./patched-packages');
 const { readPodspecFacts } = require('./podspec');
+const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
+const { swiftPMIdentity, swiftPackageProblem } = require('./swift-packages');
 
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
@@ -1433,6 +1439,7 @@ function summarizeRecords(
 
   return {
     packageDependencies: emitted.map((r) => r.emission.packageDep),
+    localPackages: emitted.flatMap((r) => r.emission.localPackages),
     ...gateProducts(emitted, autolinkConditions, autolinkGate),
     pending,
     uncheckedConditions: unchecked.refusals,
@@ -1623,6 +1630,115 @@ function readAppPodfile(iosDir) {
   }
 }
 
+/**
+ * The Swift packages the app declares in Podfile.properties.json, each with the identity Swift
+ * Package Manager resolves its URL to. They are checked as strictly as expo-build-properties checks
+ * `ios.swiftPackages`, because the file can also be edited by hand.
+ */
+function readAppSwiftPackages(podfileProperties, propertiesPath) {
+  const value = podfileProperties[APP_SWIFT_PACKAGES_PROPERTY];
+  if (value === undefined) return [];
+  if (typeof value !== 'string') {
+    throw invalidAppSwiftPackagesError(propertiesPath, 'it is not a string of JSON');
+  }
+  let entries;
+  try {
+    entries = JSON.parse(value);
+  } catch (error) {
+    throw invalidAppSwiftPackagesError(propertiesPath, `it is not valid JSON (${error.message})`, {
+      cause: error,
+    });
+  }
+  if (!Array.isArray(entries)) {
+    throw invalidAppSwiftPackagesError(propertiesPath, 'it is not a list');
+  }
+  entries.forEach((entry, index) => {
+    const problem = swiftPackageProblem(entry);
+    if (problem != null) {
+      throw invalidAppSwiftPackagesError(propertiesPath, `entry ${index + 1} ${problem}`);
+    }
+  });
+  return entries.map(({ url, version, products }) => ({
+    url,
+    version,
+    products,
+    identity: swiftPMIdentity(url),
+  }));
+}
+
+/**
+ * The packages React Native declares from folders in `outputDir`, by the name of each folder or
+ * symbolic link: under `packages`, the package it generated for each of the app's own modules and
+ * for npm libraries without a Package.swift, and under `libs`, a symbolic link to the package of
+ * each library that ships one. React Native's `main` in scripts/spm/generate-spm-autolinking.js
+ * writes and prunes both folders before it calls `invokePlugins`.
+ */
+function reactNativeOutputPackages(outputDir) {
+  return ['packages', 'libs'].flatMap((folder) => {
+    const dir = path.join(outputDir, folder);
+    if (!fs.existsSync(dir)) return [];
+    return fs
+      .readdirSync(dir)
+      .map((name) => ({ name, path: path.join(dir, name) }))
+      .filter((entry) => {
+        const stats = fs.lstatSync(entry.path);
+        return stats.isDirectory() || stats.isSymbolicLink();
+      });
+  });
+}
+
+/**
+ * The package and product dependencies that link the app's Swift packages. React Native keeps the
+ * first package of each name and drops the rest without a word, and Swift Package Manager resolves
+ * one identity to one package, so a package whose identity is already taken fails the sync here.
+ * Each package in the graph takes its name and the SwiftPM identity of its URL or path.
+ *
+ * @param reactNativePackages `{ name, path }` for each package React Native's sync declares
+ *   besides those `react` describes, with `xcframeworks` set on its xcframework package.
+ * @param expoPackages `{ name, path }` for each package this sync emits or reaches by path, `name`
+ *   null when the package is declared without one.
+ */
+function appSwiftPackageDependencies(appPackages, { react, reactNativePackages, expoPackages }) {
+  const owners = new Map();
+  const key = (name) => name.toLowerCase().normalize('NFC');
+  const claim = (name, owner) => {
+    if (!owners.has(key(name))) owners.set(key(name), owner);
+  };
+  const claimPackage = ({ name, url, path: location, xcframeworks }, kind) => {
+    const owner = { kind, name, location: url ?? location, xcframeworks };
+    if (owner.location != null) {
+      claim(swiftPMIdentity(owner.location), { ...owner, by: 'identity' });
+    }
+    if (name != null) claim(name, { ...owner, by: 'name' });
+  };
+  if (react != null) {
+    const { name, url, path: location } = react.packageRef;
+    const xcframeworks = location != null;
+    claimPackage({ name, url, xcframeworks }, 'react-native-package');
+    if (xcframeworks) claimPackage({ name, path: location, xcframeworks }, 'react-native-declared');
+    for (const product of react.products) {
+      claimPackage({ name: product.package }, 'react-native-declared');
+    }
+  }
+  for (const pkg of reactNativePackages) claimPackage(pkg, 'react-native-declared');
+  for (const pkg of expoPackages) claimPackage(pkg, 'expo');
+  for (const pkg of appPackages) {
+    const owner = owners.get(key(pkg.identity));
+    if (owner != null) throw appSwiftPackageCollisionError(pkg, owner);
+    owners.set(key(pkg.identity), { kind: 'app', by: 'identity', location: pkg.url });
+  }
+  return {
+    packageDependencies: appPackages.map(({ identity, url, version }) => ({
+      name: identity,
+      url,
+      version,
+    })),
+    productDependencies: appPackages.flatMap(({ identity, products }) =>
+      products.map((product) => ({ name: product, package: identity }))
+    ),
+  };
+}
+
 module.exports = function expoSpmPlugin(context) {
   const { autolinking, react, outputDir } = context;
   // `context.appRoot` is the Xcode project dir (`<app>/ios`); the autolinking
@@ -1637,6 +1753,7 @@ module.exports = function expoSpmPlugin(context) {
   // Read once so gating and registry agree.
   const appTarget = resolveAppTarget(context.appRoot);
   const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
+  const appSwiftPackages = readAppSwiftPackages(podfileProperties, appTarget.podfilePropertiesPath);
   const matchListedEntries = buildFromSourceMatcher(
     buildFromSource,
     addedBuildFromSource(buildFromSource, context.appRoot)
@@ -1875,6 +1992,21 @@ module.exports = function expoSpmPlugin(context) {
     })),
     outDir
   );
+  const appDependencies =
+    appSwiftPackages.length === 0
+      ? { packageDependencies: [], productDependencies: [] }
+      : appSwiftPackageDependencies(appSwiftPackages, {
+          react,
+          reactNativePackages: [
+            ...reactNativeSyncPackages({ outputDir, appRoot: context.appRoot, react }),
+            ...reactNativeOutputPackages(outputDir),
+          ],
+          expoPackages: [
+            ...summary.packageDependencies,
+            ...summary.localPackages,
+            ...(jsiHeadersPkgPath != null ? [{ name: JSI_HEADERS, path: jsiHeadersPkgPath }] : []),
+          ],
+        });
 
   // ExpoModulesProvider.swift — the module registry. Written to a stable path and
   // returned in `generatedSources`; the APP target must compile it (add it to the app's
@@ -1936,8 +2068,16 @@ module.exports = function expoSpmPlugin(context) {
   }
 
   return {
-    packageDependencies: [...summary.packageDependencies, ...patched.packageDependencies],
-    productDependencies: [...summary.productDependencies, ...patched.productDependencies],
+    packageDependencies: [
+      ...summary.packageDependencies,
+      ...patched.packageDependencies,
+      ...appDependencies.packageDependencies,
+    ],
+    productDependencies: [
+      ...summary.productDependencies,
+      ...patched.productDependencies,
+      ...appDependencies.productDependencies,
+    ],
     generatedSources,
     flavoredFrameworks,
     watchPaths: watchPaths(identities, appTarget),

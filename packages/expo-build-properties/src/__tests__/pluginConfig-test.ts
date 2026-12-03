@@ -141,6 +141,135 @@ describe(validateConfig, () => {
     }).toThrow();
   });
 
+  it('should validate ios.swiftPackages', () => {
+    const swiftPackage = {
+      url: 'https://github.com/apple/swift-collections.git',
+      version: '1.1.4',
+      products: ['Collections', 'DequeModule'],
+    };
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [swiftPackage] } });
+    }).not.toThrow();
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, version: '2.0.0-beta.1+42' }] } });
+    }).not.toThrow();
+
+    for (const version of ['^1.2.0', '~> 1.2.0', '1.2', 'main']) {
+      expect(() => {
+        validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, version }] } });
+      }).toThrow(
+        `\`ios.swiftPackages[0]\` has the version "${version}", which is not an exact version. React Native pins each Swift package to one exact version.`
+      );
+    }
+    const { products: _, ...withoutProducts } = swiftPackage;
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [withoutProducts] } });
+    }).toThrow();
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, products: [] }] } });
+    }).toThrow('`ios.swiftPackages[0]` lists no `products`.');
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, products: [''] }] } });
+    }).toThrow(
+      '`ios.swiftPackages[0]` lists a product that is not a string, is empty, or contains a double quote, a backslash or a control character.'
+    );
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, url: '' }] } });
+    }).toThrow();
+    expect(() => {
+      validateConfig({ ios: { swiftPackages: [{ ...swiftPackage, branch: 'main' }] } });
+    }).toThrow();
+  });
+
+  it('should accept only an exact SemVer version in ios.swiftPackages', () => {
+    const withVersion = (version: string) => ({
+      ios: {
+        swiftPackages: [
+          { url: 'https://github.com/apple/swift-collections.git', version, products: ['A'] },
+        ],
+      },
+    });
+    for (const version of ['1.2.3', '1.2.3-beta.1', '1.2.3+build.5', '0.0.0-0a.b-c']) {
+      expect(() => validateConfig(withVersion(version))).not.toThrow();
+    }
+    for (const version of ['01.2.3', '1.02.3', '1.2.3-01', '1.2.3-beta..1', '1.2.3-', '1.2.3+']) {
+      expect(() => validateConfig(withVersion(version))).toThrow();
+    }
+  });
+
+  it('should explain a missing or non-string version in ios.swiftPackages', () => {
+    for (const version of [undefined, 1.2]) {
+      expect(() =>
+        validateConfig({
+          ios: {
+            swiftPackages: [
+              { url: 'https://github.com/apple/swift-collections.git', version, products: ['A'] },
+            ],
+          },
+        })
+      ).toThrow(
+        '`ios.swiftPackages[0]` has no `version` string. React Native pins each Swift package to one exact version.'
+      );
+    }
+  });
+
+  it('should accept only a URL or a Git SSH address as the url in ios.swiftPackages', () => {
+    const withUrl = (url: string) => ({
+      ios: { swiftPackages: [{ url, version: '1.2.3', products: ['Kit'] }] },
+    });
+    for (const url of [
+      'https://github.com/acme/Kit.git',
+      'ssh://git@github.com/acme/Kit.git',
+      'git@github.com:acme/Kit.git',
+    ]) {
+      expect(() => validateConfig(withUrl(url))).not.toThrow();
+    }
+    for (const url of ['https://[broken/Kit.git', 'github.com/acme/Kit.git']) {
+      expect(() => validateConfig(withUrl(url))).toThrow(
+        `\`ios.swiftPackages[0]\` has the url "${url}", which is neither a URL such as "https://github.com/owner/repo.git" nor a Git SSH address such as "git@github.com:owner/repo.git".`
+      );
+    }
+  });
+
+  it('should accept a Git SSH address without a user as the url in ios.swiftPackages, but not a local path', () => {
+    const withUrl = (url: string) => ({
+      ios: { swiftPackages: [{ url, version: '1.2.3', products: ['Kit'] }] },
+    });
+    for (const url of ['192.0.2.1:org/Kit.git', 'host:org/Kit.git']) {
+      expect(() => validateConfig(withUrl(url))).not.toThrow();
+    }
+    for (const url of ['/vendor/Kit.git', '/vendor/a:b/Kit.git']) {
+      expect(() => validateConfig(withUrl(url))).toThrow(
+        `\`ios.swiftPackages[0]\` has the url "${url}", which is neither a URL`
+      );
+    }
+  });
+
+  it.each([
+    ['https://127.0.0.1/Kit With Spaces.git', 'which contains whitespace.'],
+    ['https://example.com//', 'which ends without a package name.'],
+    ['https://github.com/acme/.git', 'which ends without a package name.'],
+  ])('should reject the url %s in ios.swiftPackages', (url, problem) => {
+    expect(() =>
+      validateConfig({ ios: { swiftPackages: [{ url, version: '1.2.3', products: ['Kit'] }] } })
+    ).toThrow(`\`ios.swiftPackages[0]\` has the url "${url}", ${problem}`);
+  });
+
+  it('should reject characters in ios.swiftPackages that Package.swift cannot hold unescaped', () => {
+    const withPackage = (url: string, product: string) => ({
+      ios: { swiftPackages: [{ url, version: '1.2.3', products: [product] }] },
+    });
+    const url = 'https://github.com/apple/swift-collections.git';
+    for (const unsafe of ['"', '\\', '\n', '\u0000', '\u007f']) {
+      expect(() => validateConfig(withPackage(`${url}${unsafe}`, 'Collections'))).toThrow(
+        '`ios.swiftPackages[0]` has a `url` that contains a double quote, a backslash or a control character.'
+      );
+      expect(() => validateConfig(withPackage(url, `Collections${unsafe}`))).toThrow(
+        '`ios.swiftPackages[0]` lists a product that is not a string, is empty, or contains a double quote, a backslash or a control character.'
+      );
+    }
+  });
+
   it('should validate ios.enableSceneSupport', () => {
     expect(() => {
       validateConfig({ ios: { enableSceneSupport: true } });

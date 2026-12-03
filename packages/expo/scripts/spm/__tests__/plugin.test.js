@@ -1132,6 +1132,7 @@ describe('a module with a checked-in manifest', () => {
         productDeps: [{ name: 'ExpoHaptics', package: 'expo-haptics' }],
         spmProductNames: [],
         partlyProvidedPackages: [],
+        localPackages: [],
       },
     });
     const outDir = path.join(tmp, 'out');
@@ -2837,6 +2838,7 @@ describe('what a discarded round of the passes emitted', () => {
           productDeps: [{ name: 'ExpoMultiA', package: 'expo-multi' }],
           spmProductNames: [],
           partlyProvidedPackages: [],
+          localPackages: [],
         },
       };
     });
@@ -3177,6 +3179,7 @@ describe('where precompiled modules and headers come from', () => {
           productDeps: products.map(({ name }) => ({ name, package: products[0].name })),
           spmProductNames: [],
           partlyProvidedPackages: [],
+          localPackages: [],
         },
       }));
     }
@@ -4357,6 +4360,739 @@ describe('the extra CocoaPods dependencies an app declares', () => {
     run([]);
 
     expect(printed(logs.warn)).not.toContain('Podfile.properties.json');
+  });
+});
+
+describe('the Swift packages an app declares', () => {
+  captureConsole({ each: true });
+  const COLLECTIONS = 'https://github.com/apple/swift-collections.git';
+  const collections = { url: COLLECTIONS, version: '1.1.4', products: ['Collections'] };
+
+  /**
+   * @param outputDir and `codegenAt` are relative to the app's temporary directory.
+   * @param directLocalPackages the `localPackages` that the emitter of a direct module reports,
+   *   or null for no direct module.
+   * @param directManifest the dumped manifest of a direct module that the real emitter links,
+   *   depending on the RNWorkletsHeaders placeholder, or null for none.
+   * @param generatedPackages the folders React Native generated under `<outputDir>/packages`, or
+   *   null when it generated none.
+   * @param outputEntries the entries in `<outputDir>`, by path relative to it such as
+   *   `libs/RNScreens`: a `'folder'`, a `'file'`, a `'link'` to a package folder, or a
+   *   `'dangling link'`.
+   */
+  const runWithProperty = (
+    propertyValue,
+    {
+      react = null,
+      outputDir = 'out',
+      codegenAt = null,
+      withJsi = false,
+      directLocalPackages = null,
+      directManifest = null,
+      generatedPackages = null,
+      outputEntries = {},
+    } = {}
+  ) => {
+    const tmp = makeTempDir('expo-spm-app-packages-');
+    withPodfileProperties(tmp, { 'apple.swiftPackages': propertyValue });
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const podspecDir = pureSwiftModule(path.join(tmp, 'expo-extra'), 'ExpoExtra', spec());
+    const modules = [coreAt(core), ['expo-extra', [['ExpoExtra', podspecDir]]]];
+    if (withJsi) {
+      const jsi = pureSwiftModule(path.join(tmp, 'expo-modules-jsi'), 'ExpoModulesJSI', spec());
+      modules.push(['expo-modules-jsi', [['ExpoModulesJSI', jsi]]]);
+      const headersXCFramework = path.join(tmp, 'npm', 'ExpoModulesJSIHeaders.xcframework');
+      fs.mkdirSync(headersXCFramework, { recursive: true });
+      fs.writeFileSync(path.join(headersXCFramework, 'Info.plist'), '<plist/>');
+      resolveHeadersXCFramework.mockReturnValue(headersXCFramework);
+    }
+    if (directLocalPackages != null) {
+      const moduleRoot = path.join(tmp, 'expo-haptics');
+      const haptics = pureSwiftModule(moduleRoot, 'ExpoHaptics', spec());
+      fs.writeFileSync(path.join(moduleRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      modules.push(['expo-haptics', [['ExpoHaptics', haptics]]]);
+      runDumpPackage.mockReturnValue(
+        dumpedManifest('expo-haptics', 'ExpoHaptics', { onCoreHeaders: true })
+      );
+      emitDirectPackage.mockReturnValue({
+        ok: {
+          packageDep: {
+            name: 'expo-haptics',
+            path: path.join(tmp, 'out', 'direct', 'expo-haptics'),
+          },
+          productDeps: [{ name: 'ExpoHaptics', package: 'expo-haptics' }],
+          spmProductNames: [],
+          partlyProvidedPackages: [],
+          localPackages: directLocalPackages,
+        },
+      });
+    }
+    if (directManifest != null) {
+      const moduleRoot = path.join(tmp, 'expo-haptics');
+      const haptics = pureSwiftModule(moduleRoot, 'ExpoHaptics', spec());
+      fs.writeFileSync(path.join(moduleRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      modules.push(['expo-haptics', [['ExpoHaptics', haptics]]]);
+      runDumpPackage.mockReturnValue(JSON.stringify(directManifest));
+      emitDirectPackage.mockImplementation(jest.requireActual('../direct').emitDirectPackage);
+      fs.mkdirSync(path.join(tmp, outputDir, 'libs', 'RNWorklets'), { recursive: true });
+    }
+    resolveExpoModules.mockReturnValue(modulesOf(modules));
+    for (const name of generatedPackages ?? []) {
+      const packageDir = path.join(tmp, outputDir, 'packages', name);
+      fs.mkdirSync(packageDir, { recursive: true });
+      fs.writeFileSync(path.join(packageDir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    }
+    for (const [relativePath, kind] of Object.entries(outputEntries)) {
+      const entry = path.join(tmp, outputDir, relativePath);
+      const packageDir = path.join(tmp, 'node_modules', path.basename(relativePath));
+      fs.mkdirSync(path.dirname(entry), { recursive: true });
+      if (kind === 'file') {
+        fs.writeFileSync(entry, '');
+      } else if (kind === 'folder') {
+        fs.mkdirSync(entry);
+      } else {
+        if (kind === 'link') fs.mkdirSync(packageDir, { recursive: true });
+        fs.symlinkSync(packageDir, entry);
+      }
+    }
+    if (codegenAt != null) {
+      fs.mkdirSync(path.join(tmp, codegenAt), { recursive: true });
+      fs.writeFileSync(path.join(tmp, codegenAt, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    }
+    providerWrittenTo(path.join(tmp, outputDir));
+    return runPlugin(tmp, { autolinking: {}, react, outputDir: path.join(tmp, outputDir) });
+  };
+  const run = (swiftPackages, options) => runWithProperty(JSON.stringify(swiftPackages), options);
+  const reactAt = (packageRef) => ({
+    packageRef,
+    products: [
+      { name: 'ReactHeaders', package: 'ReactNative' },
+      { name: 'ReactAppHeaders', package: 'React-GeneratedCode' },
+    ],
+  });
+
+  afterEach(() => {
+    emitDirectPackage.mockReset();
+    runDumpPackage.mockReset();
+    restoreModuleMocks();
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
+  });
+
+  it("links each product of a package after Expo's own", () => {
+    const result = run([{ ...collections, products: ['Collections', 'DequeModule'] }]);
+
+    expect(result.packageDependencies).toEqual([
+      expect.objectContaining({ name: 'ExpoExtra' }),
+      { name: 'swift-collections', url: COLLECTIONS, version: '1.1.4' },
+    ]);
+    expect(result.productDependencies).toEqual([
+      expect.objectContaining({ name: 'ExpoExtra' }),
+      { name: 'Collections', package: 'swift-collections' },
+      { name: 'DequeModule', package: 'swift-collections' },
+    ]);
+  });
+
+  it('names the package by the identity Swift Package Manager gives its URL', () => {
+    const result = run([
+      { url: 'https://github.com/acme/RePo.git', version: '1.0.0', products: ['A'] },
+      { url: 'https://github.com/acme/Other.GIT/', version: '1.0.0', products: ['B'] },
+    ]);
+
+    expect(result.packageDependencies.slice(1).map((dep) => dep.name)).toEqual([
+      'repo',
+      'other.git',
+    ]);
+    expect(result.productDependencies.slice(1)).toEqual([
+      { name: 'A', package: 'repo' },
+      { name: 'B', package: 'other.git' },
+    ]);
+  });
+
+  it('accepts only an exact SemVer version', () => {
+    const withVersion = (version) => [{ ...collections, version }];
+    for (const version of ['1.2.3', '1.2.3-beta.1', '1.2.3+build.5']) {
+      expect(thrownBy(() => run(withVersion(version)))).toBeNull();
+    }
+    for (const version of ['01.2.3', '1.2.3-01', '1.2.3-beta..1']) {
+      expect(thrownBy(() => run(withVersion(version)))?.message).toContain(`"${version}"`);
+    }
+  });
+
+  it.each([
+    ['a double quote in its url', { url: `${COLLECTIONS}"` }, '`url`'],
+    ['a backslash in its url', { url: `${COLLECTIONS}\\` }, '`url`'],
+    ['a newline in its url', { url: `${COLLECTIONS}\n` }, '`url`'],
+    ['a double quote in a product', { products: ['Coll"ections'] }, 'product'],
+    ['a control character in a product', { products: ['Collections\u0007'] }, 'product'],
+    ['a url that names no package', { url: '/' }, '"/"'],
+    ['a url ending in two slashes', { url: 'https://github.com/acme/repo//' }, 'repo//'],
+    [
+      'whitespace in its url',
+      { url: 'https://127.0.0.1/Kit With Spaces.git' },
+      'has the url "https://127.0.0.1/Kit With Spaces.git", which contains whitespace.',
+    ],
+  ])('fails the sync for an entry with %s', (_, override, detail) => {
+    const thrown = thrownBy(() => run([{ ...collections, ...override }]));
+
+    expect(thrown?.message).toContain('apple.swiftPackages');
+    expect(thrown.message).toContain(detail);
+  });
+
+  it.each([
+    ['null', null],
+    ['a list rather than a string', [collections]],
+  ])('fails the sync when the property holds %s', (_, propertyValue) => {
+    const thrown = thrownBy(() => runWithProperty(propertyValue));
+
+    expect(thrown?.message).toContain('`apple.swiftPackages`');
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+  });
+
+  it('fails the sync when the property is not JSON', () => {
+    const thrown = thrownBy(() => runWithProperty('[{"url": '));
+
+    expect(thrown?.message).toContain('apple.swiftPackages');
+    expect(thrown.message).toContain('Podfile.properties.json');
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+    expect(thrown.message).toContain(rerunSpmUpdate);
+  });
+
+  it.each([
+    ['a version range', [{ ...collections, version: '^1.1.4' }], '"^1.1.4"'],
+    ['no products', [{ ...collections, products: [] }], 'products'],
+    ['an unknown key', [{ ...collections, branch: 'main' }], '"branch"'],
+    ['an object instead of a list', collections, 'list'],
+  ])('fails the sync for an entry with %s', (_, swiftPackages, detail) => {
+    const thrown = thrownBy(() => run(swiftPackages));
+
+    expect(thrown?.message).toContain('apple.swiftPackages');
+    expect(thrown.message).toContain(detail);
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+  });
+
+  it.each(['https://[broken/Kit.git', 'github.com/acme/Kit.git'])(
+    'fails the sync for the url %s, which is neither a URL nor a Git SSH address',
+    (url) => {
+      const thrown = thrownBy(() => run([{ ...collections, url }]));
+
+      expect(thrown?.message).toContain(
+        `entry 1 has the url "${url}", which is neither a URL such as "https://github.com/owner/repo.git" nor a Git SSH address such as "git@github.com:owner/repo.git".`
+      );
+    }
+  );
+
+  it.each([
+    ['no version', undefined],
+    ['a version that is a number', 1.2],
+  ])('fails the sync for an entry with %s and asks for an exact version', (_, version) => {
+    const thrown = thrownBy(() => run([{ ...collections, version }]));
+
+    expect(thrown?.message).toContain(
+      'entry 1 has no `version` string. React Native pins each Swift package to one exact version.'
+    );
+    expect(thrown.message).toContain('an exact `version` such as "1.2.3"');
+  });
+
+  it('fails the sync for a version range and asks for an exact version', () => {
+    const thrown = thrownBy(() => run([{ ...collections, version: '^1.1.4' }]));
+
+    expect(thrown?.message).toContain(
+      'entry 1 has the version "^1.1.4", which is not an exact version. React Native pins each Swift package to one exact version.'
+    );
+    expect(thrown.message).toContain('an exact `version` such as "1.2.3"');
+  });
+
+  it('fails the sync for a package with the identity of one React Native contributes', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [
+          {
+            url: 'https://github.com/facebook/react-native.git',
+            version: '0.89.0',
+            products: ['React'],
+          },
+        ],
+        { react: reactAt({ name: 'ReactNative', path: '/abs/react-native' }) }
+      )
+    );
+
+    expect(thrown?.message).toContain('"react-native"');
+    expect(thrown.message).toContain('React Native');
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+  });
+
+  it('fails the sync for a package with the identity of one Expo emits', () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/expoextra.git', version: '1.0.0', products: ['Extra'] }])
+    );
+
+    expect(thrown?.message).toContain('"expoextra"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it("fails the sync for a package with the identity of React Native's codegen package folder", () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/iOS.git', version: '1.0.0', products: ['Kit'] }], {
+        react: reactAt({ name: 'ReactNative', path: '/abs/react-native' }),
+        codegenAt: 'ios',
+      })
+    );
+
+    expect(thrown?.message).toContain('"ios"');
+    expect(thrown.message).toContain('React Native');
+    expect(thrown.message).toContain('folder name');
+  });
+
+  it.each([
+    ['Autolinked', '"autolinked"'],
+    ['autolinking', '"autolinking"'],
+  ])(
+    "fails the sync for a package named like React Native's Autolinked package or its folder: %s",
+    (repository, identity) => {
+      const thrown = thrownBy(() =>
+        run(
+          [{ url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] }],
+          { outputDir: path.join('app', 'ios', 'build', 'generated', 'autolinking') }
+        )
+      );
+
+      expect(thrown?.message).toContain(identity);
+      expect(thrown.message).toContain('React Native');
+    }
+  );
+
+  // React Native's descriptor lists no codegen products when `<outputDir>/../ios` is missing,
+  // yet the library packages it generates still declare build/generated/ios.
+  it.each([
+    ['iOS', '"ios"'],
+    ['React-GeneratedCode', '"react-generatedcode"'],
+  ])(
+    "fails the sync for a package named like React Native's codegen package under a custom output folder: %s",
+    (repository, identity) => {
+      const thrown = thrownBy(() =>
+        run(
+          [{ url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] }],
+          {
+            react: {
+              packageRef: { name: 'ReactNative', path: '/abs/react-native' },
+              products: [{ name: 'ReactHeaders', package: 'ReactNative' }],
+            },
+            outputDir: path.join('app', 'ios', 'custom', 'autolinking'),
+            codegenAt: path.join('app', 'ios', 'build', 'generated', 'ios'),
+          }
+        )
+      );
+
+      expect(thrown?.message).toContain(identity);
+      expect(thrown.message).toContain('React Native');
+    }
+  );
+
+  it('fails the sync for a package named like the ExpoModulesJSI headers package Expo emits', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [
+          {
+            url: 'https://github.com/acme/ExpoModulesJSIHeaders.git',
+            version: '1.0.0',
+            products: ['A'],
+          },
+        ],
+        { withJsi: true }
+      )
+    );
+
+    expect(thrown?.message).toContain('"expomodulesjsiheaders"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it('fails the sync for a package named like the ExpoModulesJSI headers package when every other module is precompiled', () => {
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      ['ExpoModulesCore', 'ExpoExtra'].includes(frameworkName)
+        ? { id: frameworkName, frameworkName }
+        : null
+    );
+    const thrown = thrownBy(() =>
+      run(
+        [
+          {
+            url: 'https://github.com/acme/ExpoModulesJSIHeaders.git',
+            version: '1.0.0',
+            products: ['A'],
+          },
+        ],
+        { withJsi: true }
+      )
+    );
+
+    expect(thrown?.message).toContain('"expomodulesjsiheaders"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it('fails the sync for a package with the identity of a folder an emitted direct module depends on', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: 'https://github.com/acme/SwiftMacrosKit.git', version: '1.0.0', products: ['A'] }],
+        {
+          directLocalPackages: [
+            { name: 'expo-modules-macros', path: '/abs/checkouts/SwiftMacrosKit' },
+          ],
+        }
+      )
+    );
+
+    expect(thrown?.message).toContain('"swiftmacroskit"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it.each([
+    'ExpoModulesJSIHeaders',
+    'ExpoModulesCoreHeaders',
+    'ExpoUIHeaders',
+    'RNWorkletsHeaders',
+  ])(
+    'links a package named like the %s package when this sync emits no such package',
+    (repository) => {
+      const result = run([
+        { url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] },
+      ]);
+
+      expect(result.packageDependencies.at(-1).name).toBe(repository.toLowerCase());
+    }
+  );
+
+  it('fails the sync for two packages whose identities differ only in Unicode normalization', () => {
+    const thrown = thrownBy(() =>
+      run([
+        { url: 'https://github.com/acme/Café.git', version: '1.0.0', products: ['A'] },
+        { url: 'https://github.com/fork/Café.git', version: '1.0.0', products: ['B'] },
+      ])
+    );
+
+    expect(thrown?.message).toContain('the identity "café"');
+  });
+
+  it('names a package by the NFC form of its identity', () => {
+    const result = run([
+      { url: 'https://github.com/acme/Café.git', version: '1.0.0', products: ['A'] },
+    ]);
+
+    expect(result.packageDependencies.at(-1).name).toBe('café');
+    expect(result.productDependencies.at(-1)).toEqual({ name: 'A', package: 'café' });
+  });
+
+  it.each([
+    ['https://github.com/acme/repo/', 'https://github.com/fork/Repo.git', 'repo'],
+    ['https://github.com/fork/repo.git', 'git@github.com:acme/REPO.git', 'repo'],
+    ['git@github.com:acme/repo.git', 'https://github.com/acme/Repo/', 'repo'],
+    [COLLECTIONS, 'https://github.com/acme/swift-collections', 'swift-collections'],
+  ])('fails the sync for %s and %s, which have one identity', (first, second, identity) => {
+    const thrown = thrownBy(() =>
+      run([
+        { url: first, version: '1.0.0', products: ['A'] },
+        { url: second, version: '1.2.0', products: ['B'] },
+      ])
+    );
+
+    expect(thrown?.message).toContain(`the identity "${identity}"`);
+    expect(thrown.message).toContain(first);
+    expect(thrown.message).toContain(second);
+    expect(thrown.message).toContain('distinct identities');
+    expect(thrown.message).toContain('fork or mirror');
+    expect(thrown.message).not.toContain('Keep one of the two entries');
+  });
+
+  it("asks for a fork or mirror, not React Native's products, for a clash with a folder React Native declares", () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/iOS.git', version: '1.0.0', products: ['Kit'] }], {
+        react: reactAt({ name: 'ReactNative', path: '/abs/react-native' }),
+        codegenAt: 'ios',
+      })
+    );
+
+    expect(thrown?.message).toContain('fork or mirror');
+    expect(thrown.message).not.toContain("the products React Native's package");
+  });
+
+  it.each([
+    ['the declared name', 'Autolinked', 'declared name', 'folder name'],
+    ['the identity', 'autolinking', 'folder name', 'declared name'],
+  ])(
+    'says that a package has %s of a package React Native declares',
+    (_, repository, said, unsaid) => {
+      const thrown = thrownBy(() =>
+        run([
+          { url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] },
+        ])
+      );
+
+      expect(thrown?.message).toContain('the package "Autolinked" that React Native declares');
+      expect(thrown.message).toContain(said);
+      expect(thrown.message).not.toContain(unsaid);
+    }
+  );
+
+  it.each([
+    ['the folder React Native names in its package reference', 'RNFrameworks', '/abs/RNFrameworks'],
+    [
+      "the folder the app's Xcode project references",
+      'xcframeworks',
+      path.join('app', 'ios', 'build', 'xcframeworks'),
+    ],
+  ])("calls React Native's package at %s its xcframework package", (_, repository, folder) => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] }],
+        {
+          react: reactAt({ name: 'ReactNative', path: '/abs/RNFrameworks' }),
+        }
+      )
+    );
+
+    expect(thrown?.message).toContain(`React Native's xcframework package "ReactNative" at`);
+    expect(thrown.message).toContain(folder);
+  });
+
+  it.each([
+    [
+      "React Native's own package",
+      ['ReactNative'],
+      { react: reactAt({ name: 'ReactNative', path: '/abs/react-native' }) },
+    ],
+    ['a package React Native declares', ['autolinking'], {}],
+    ['a package the Expo modules use', ['expoextra'], {}],
+    ['another entry', ['repo', 'Repo'], {}],
+  ])(
+    'says what failed, why, and what to do next for a package named like %s',
+    (_, repositories, options) => {
+      const entries = repositories.map((repository) => ({
+        url: `https://github.com/acme/${repository}.git`,
+        version: '1.0.0',
+        products: ['A'],
+      }));
+      const thrown = thrownBy(() => run(entries, options));
+
+      expect(thrown?.what).toContain(
+        `The Swift package ${entries.at(-1).url} in \`apple.swiftPackages\` cannot be linked because it has the identity`
+      );
+      expect(thrown.why).toContain('Swift Package Manager');
+      expect(thrown.message).toContain('`ios.swiftPackages`');
+      expect(thrown.message).toContain(rerunSpmUpdate);
+    }
+  );
+
+  it('fails the sync for a package with the identity of a local package a direct module declares', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: 'https://github.com/acme/TelemetryKit.git', version: '1.0.0', products: ['A'] }],
+        {
+          directManifest: {
+            name: 'expo-haptics',
+            dependencies: [
+              {
+                fileSystem: [
+                  { identity: 'telemetrykit', path: '/abs/expo-haptics/Vendor/TelemetryKit' },
+                ],
+              },
+            ],
+            products: [
+              { name: 'ExpoHaptics', type: { library: ['automatic'] }, targets: ['ExpoHaptics'] },
+            ],
+            targets: [
+              {
+                name: 'ExpoHaptics',
+                type: 'regular',
+                path: 'ios',
+                dependencies: [{ product: ['RNWorkletsHeaders', 'RNWorkletsHeaders', null, null] }],
+              },
+            ],
+          },
+        }
+      )
+    );
+
+    expect(thrown?.message).toContain('"telemetrykit"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it("fails the sync for a package with the identity of the xcframeworks folder the app's Xcode project references", () => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: 'https://github.com/acme/xcframeworks.git', version: '1.0.0', products: ['A'] }],
+        {
+          react: reactAt({ name: 'ReactNative', path: '/abs/custom/RNFrameworks' }),
+        }
+      )
+    );
+
+    expect(thrown?.message).toContain('"xcframeworks"');
+    expect(thrown.message).toContain('React Native');
+  });
+
+  it("fails the sync for a package with the identity of the autolinking folder the app's Xcode project references under a custom output folder", () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/autolinking.git', version: '1.0.0', products: ['A'] }], {
+        outputDir: path.join('app', 'ios', 'build', 'spm'),
+      })
+    );
+
+    expect(thrown?.message).toContain('"autolinking"');
+    expect(thrown.message).toContain('React Native');
+  });
+
+  // SwiftPM strips only a lowercase ".git", so the two identities differ.
+  it('links a package whose identity differs from a React Native folder name only past SwiftPM rules', () => {
+    const result = run(
+      [{ url: 'https://github.com/acme/Artifacts.GIT', version: '1.0.0', products: ['A'] }],
+      { react: reactAt({ name: 'ReactNative', path: '/custom/Artifacts.git' }) }
+    );
+
+    expect(result.packageDependencies.at(-1).name).toBe('artifacts.git');
+  });
+
+  it('fails the sync when the property holds the JSON string "null"', () => {
+    const thrown = thrownBy(() => runWithProperty('null'));
+
+    expect(thrown?.message).toContain('`apple.swiftPackages`');
+    expect(thrown.message).toContain('it is not a list');
+  });
+
+  it('fails the sync for a package with the identity of a package React Native generated for the app', () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/Payments.git', version: '1.0.0', products: ['A'] }], {
+        generatedPackages: ['Payments'],
+      })
+    );
+
+    expect(thrown?.message).toContain('"payments"');
+    expect(thrown.message).toContain('React Native');
+  });
+
+  it('links a package named like a generated package when React Native generated none', () => {
+    const result = run([
+      { url: 'https://github.com/acme/Payments.git', version: '1.0.0', products: ['A'] },
+    ]);
+
+    expect(result.packageDependencies.at(-1).name).toBe('payments');
+  });
+
+  it.each([
+    ['folder', 'libs/RNScreens'],
+    ['link', 'libs/RNWorklets'],
+    ['dangling link', 'libs/RNMissing'],
+    ['link', 'packages/Kit'],
+  ])(
+    "fails the sync for a package named like the %s %s in React Native's output folder",
+    (kind, relativePath) => {
+      const name = path.basename(relativePath);
+      const thrown = thrownBy(() =>
+        run([{ url: `https://github.com/acme/${name}.git`, version: '1.0.0', products: ['A'] }], {
+          outputEntries: { [relativePath]: kind },
+        })
+      );
+
+      expect(thrown?.message).toContain(`"${name.toLowerCase()}"`);
+      expect(thrown.message).toContain('React Native');
+    }
+  );
+
+  it.each([
+    ['folder name', 'Kit.git.git', '"kit.git"'],
+    ['identity', 'Kit.git', '"kit"'],
+  ])(
+    "fails the sync for a package with the %s of a folder under React Native's libs folder",
+    (_, repository, identity) => {
+      const thrown = thrownBy(() =>
+        run([{ url: `https://github.com/acme/${repository}`, version: '1.0.0', products: ['A'] }], {
+          outputEntries: { 'libs/Kit.git': 'folder' },
+        })
+      );
+
+      expect(thrown?.message).toContain(`the identity ${identity}`);
+      expect(thrown.message).toContain('React Native');
+    }
+  );
+
+  it("fails the sync for a package named like a folder under React Native's libs folder, not for one named like a file there", () => {
+    const thrown = thrownBy(() =>
+      run(
+        [
+          { url: 'https://github.com/acme/README.git', version: '1.0.0', products: ['A'] },
+          { url: 'https://github.com/acme/RNScreens.git', version: '1.0.0', products: ['B'] },
+        ],
+        { outputEntries: { 'libs/README': 'file', 'libs/RNScreens': 'folder' } }
+      )
+    );
+
+    expect(thrown?.message).toContain('"rnscreens"');
+  });
+
+  it("completes the sync without reading React Native's output folder when the app declares no Swift packages", () => {
+    const { readdirSync } = fs;
+    const unreadableLibs = jest.spyOn(fs, 'readdirSync').mockImplementation((dir, options) => {
+      if (path.basename(dir) === 'libs') {
+        throw Object.assign(new Error(`EACCES: permission denied, scandir '${dir}'`), {
+          code: 'EACCES',
+        });
+      }
+      return readdirSync(dir, options);
+    });
+    try {
+      const result = runWithProperty(undefined, {
+        outputEntries: { 'libs/RNScreens': 'folder' },
+      });
+
+      expect(result.packageDependencies).toEqual([expect.objectContaining({ name: 'ExpoExtra' })]);
+    } finally {
+      unreadableLibs.mockRestore();
+    }
+  });
+
+  it('links a Git SSH address without a user by its last component, but not a local path', () => {
+    for (const url of ['192.0.2.1:org/Kit.git', 'host:org/Kit.git']) {
+      expect(run([{ url, version: '1.0.0', products: ['A'] }]).packageDependencies.at(-1)).toEqual({
+        name: 'kit',
+        url,
+        version: '1.0.0',
+      });
+    }
+    expect(
+      thrownBy(() => run([{ url: '/vendor/Kit.git', version: '1.0.0', products: ['A'] }]))?.message
+    ).toContain('"/vendor/Kit.git", which is neither a URL');
+  });
+
+  it.each(['file:///vendor/Kit.git/.', 'file:///vendor//Kit.git//'])(
+    'fails the sync for %s, whose normalized path has the identity of another entry',
+    (fileURL) => {
+      const thrown = thrownBy(() =>
+        run([
+          { url: 'https://example.org/Kit.git', version: '1.0.0', products: ['A'] },
+          { url: fileURL, version: '1.0.0', products: ['B'] },
+        ])
+      );
+
+      expect(thrown?.message).toContain('the identity "kit"');
+    }
+  );
+
+  it("fails the sync for a package with the identity of React Native's package at a path SwiftPM normalizes", () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://example.org/Kit.git', version: '1.0.0', products: ['A'] }], {
+        react: reactAt({ name: 'ReactNative', path: '/abs/Kit.git/.' }),
+      })
+    );
+
+    expect(thrown?.message).toContain('the identity "kit"');
+  });
+
+  it('names an scp-style URL without a slash by its whole location, as SwiftPM does', () => {
+    const result = run([{ url: 'git@github.com:repo.git', version: '1.0.0', products: ['A'] }]);
+
+    expect(result.packageDependencies.at(-1).name).toBe('git@github.com:repo');
   });
 });
 
@@ -6534,6 +7270,7 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
           ],
           spmProductNames: [],
           partlyProvidedPackages: [],
+          localPackages: [],
         },
       });
 
