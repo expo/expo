@@ -38,7 +38,8 @@ const RNExperimentalStack = integrateWithRouter<
  * Renders the `Stack` from `react-native-screens` 5.
  *
  * Sibling to `Stack`. Native-only — on web it falls back to the standard `Stack`.
- * On Android and iOS, it requires `react-native-screens` 5.
+ * On Android and iOS, it requires `react-native-screens` 5.0.0-beta.2 or later and throws
+ * an error when it renders with an older version.
  * Opt-in per navigator: replace `<Stack />` with `<ExperimentalStack />` in the
  * specific layout you want to migrate.
  *
