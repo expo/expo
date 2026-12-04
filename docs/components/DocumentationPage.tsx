@@ -31,6 +31,7 @@ import { InlineHelp } from '~/ui/components/InlineHelp';
 import { PageHeader } from '~/ui/components/PageHeader';
 import { Separator } from '~/ui/components/Separator';
 import { Sidebar } from '~/ui/components/Sidebar/Sidebar';
+import { MAIN_CONTENT_ID, SkipToMainContentLink } from '~/ui/components/SkipToMainContentLink';
 import { StructuredData } from '~/ui/components/StructuredData';
 import {
   TableOfContentsHandles,
@@ -350,6 +351,7 @@ export default function DocumentationPage({
 
   return (
     <>
+      <SkipToMainContentLink />
       <DocumentationNestedScrollLayout
         layoutRef={layoutRef}
         header={headerElement}
@@ -390,7 +392,12 @@ export default function DocumentationPage({
             'bg-linear-to-b from-default to-transparent opacity-90'
           )}
         />
-        <main className={mergeClasses('mx-auto px-14 pt-10', 'max-lg:px-4 max-lg:pt-5')}>
+        <main
+          id={MAIN_CONTENT_ID}
+          className={mergeClasses(
+            'mx-auto px-14 pt-10 focus-visible:outline-none!',
+            'max-lg:px-4 max-lg:pt-5'
+          )}>
           <p className="sr-only">
             This documentation is available as Markdown for AI agents and LLMs. See the{' '}
             <A openInNewTab href="/llms.txt">
