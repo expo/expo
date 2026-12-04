@@ -347,15 +347,32 @@ export function AgenticWorkflowsIllustration(props: SVGProps<SVGSVGElement>) {
   );
 }
 
+// The ticks of the gauge, from left to right. The middle tick is the active tick of the static design.
+const GAUGE_MIDDLE_TICK = [293, 16, 293, 49];
 const GAUGE_TICKS = [
-  [154.5, 53.1, 171, 81.7],
-  [431.5, 53.1, 415, 81.7],
   [53.1, 154.5, 81.7, 171],
+  [154.5, 53.1, 171, 81.7],
+  GAUGE_MIDDLE_TICK,
+  [431.5, 53.1, 415, 81.7],
   [532.9, 154.5, 504.3, 171],
 ];
 
-// The value arc of the gauge, from its faded end to the ticker at the top.
+// The value arc of the static design, from its faded end to the middle tick.
 const GAUGE_VALUE_ARC = 'M68.9 104.9A292.5 292.5 0 0 1 293 0.5';
+
+// The visible part of the ring, from 70 degrees left of the top to 70 degrees right of it.
+// Both ends are just below the bottom edge of the illustration.
+const GAUGE_RING_ARC = 'M18.14 192.96A292.5 292.5 0 0 1 567.86 192.96';
+
+// The same angles at the radius of the ticks. A wide stroke on this arc covers each tick
+// at the moment the filled ring passes it.
+const GAUGE_TICK_ARC = 'M48.21 203.9A260.5 260.5 0 0 1 537.79 203.9';
+
+function GaugeTicks() {
+  return GAUGE_TICKS.map(([x1, y1, x2, y2]) => (
+    <line key={`${x1}-${y1}`} x1={x1} y1={y1} x2={x2} y2={y2} />
+  ));
+}
 
 export function GetStartedIllustration(props: SVGProps<SVGSVGElement>) {
   return (
@@ -372,31 +389,58 @@ export function GetStartedIllustration(props: SVGProps<SVGSVGElement>) {
           <stop stopColor="currentColor" stopOpacity="0.15" />
           <stop offset="1" stopColor="currentColor" />
         </linearGradient>
-        {/* Hides the dashed ring below the value arc. It turns with the value arc. */}
         <mask
-          id="get-started-ring-mask"
+          id="get-started-tick-mask"
           maskUnits="userSpaceOnUse"
           x="0"
           y="0"
           width="586"
           height="293">
-          <rect width="586" height="293" fill="white" />
-          <path d={GAUGE_VALUE_ARC} stroke="black" strokeWidth="6" className="home-anim-gauge" />
+          <path
+            d={GAUGE_TICK_ARC}
+            stroke="white"
+            strokeWidth="40"
+            pathLength={100}
+            strokeDasharray="100 100"
+            className="home-anim-gauge-fill"
+          />
         </mask>
       </defs>
       <g className="stroke-palette-gray6">
         <path
+          d="M0.5 293A292.5 292.5 0 0 1 68.9 104.9M293 0.5A292.5 292.5 0 0 1 585.5 293"
+          strokeDasharray="6 6"
+          className="home-anim-static"
+        />
+        <path
           d="M0.5 293A292.5 292.5 0 0 1 585.5 293"
           strokeDasharray="6 6"
-          mask="url(#get-started-ring-mask)"
+          className="home-anim-live"
         />
-        {GAUGE_TICKS.map(([x1, y1, x2, y2]) => (
-          <line key={`${x1}-${y1}`} x1={x1} y1={y1} x2={x2} y2={y2} />
-        ))}
+        <GaugeTicks />
       </g>
-      <g className="home-anim-gauge">
+      {/* The static design, for users who turn off motion. */}
+      <g className="home-anim-static">
         <path d={GAUGE_VALUE_ARC} stroke="url(#get-started-gauge)" />
-        <line x1="293" y1="16" x2="293" y2="49" className="stroke-palette-gray12" />
+        <line
+          x1={GAUGE_MIDDLE_TICK[0]}
+          y1={GAUGE_MIDDLE_TICK[1]}
+          x2={GAUGE_MIDDLE_TICK[2]}
+          y2={GAUGE_MIDDLE_TICK[3]}
+          className="stroke-palette-gray12"
+        />
+      </g>
+      {/* The ring fills from left to right, and each tick turns solid when the fill passes it. */}
+      <g className="home-anim-live home-anim-gauge-complete stroke-palette-gray12">
+        <path
+          d={GAUGE_RING_ARC}
+          pathLength={100}
+          strokeDasharray="100 100"
+          className="home-anim-gauge-fill"
+        />
+        <g mask="url(#get-started-tick-mask)">
+          <GaugeTicks />
+        </g>
       </g>
     </svg>
   );

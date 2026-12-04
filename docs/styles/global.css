@@ -487,7 +487,19 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
 }
 
 /* Homepage bento illustrations. The motion is slow and only runs when the user allows motion. */
+.home-anim-live {
+  display: none;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .home-anim-live {
+    display: inline;
+  }
+
+  .home-anim-static {
+    display: none;
+  }
+
   .home-anim-breathe,
   .home-anim-orbit,
   .home-anim-meridian,
@@ -512,11 +524,13 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
     animation: home-meridian 6s ease-in-out infinite;
   }
 
-  /* The value arc and the ticker turn around the center of the gauge ring. */
-  .home-anim-gauge {
-    transform-box: view-box;
-    transform-origin: 293px 293px;
-    animation: home-gauge 9s ease-in-out infinite;
+  /* The gauge ring fills, holds, fades out, and starts again. Both animations use one cycle. */
+  .home-anim-gauge-fill {
+    animation: home-gauge-fill 10s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  .home-anim-gauge-complete {
+    animation: home-gauge-complete 10s ease-in-out infinite;
   }
 
   /* Grid lines stay hidden until the illustration is in view, then they draw in once. */
@@ -556,16 +570,25 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
   }
 }
 
-@keyframes home-gauge {
+@keyframes home-gauge-fill {
   0%,
+  8% {
+    stroke-dashoffset: 100;
+  }
+  58%,
   100% {
-    transform: rotate(0deg);
+    stroke-dashoffset: 0;
   }
-  40% {
-    transform: rotate(40deg);
+}
+
+@keyframes home-gauge-complete {
+  0%,
+  70% {
+    opacity: 1;
   }
-  75% {
-    transform: rotate(-16deg);
+  92%,
+  100% {
+    opacity: 0;
   }
 }
 
