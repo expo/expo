@@ -749,6 +749,22 @@ describe('Preview', () => {
     expect(screen.getByTestId('link-preview-native-view')).toBeVisible();
     expect(screen.getByTestId('link-preview-native-preview-view')).toBeVisible();
   });
+  it('keeps the display contents preview wrapper out of hit tests with box-none pointer events', async () => {
+    await renderRouter({
+      index: () => (
+        <Link href="/test">
+          <Link.Trigger />
+          <Link.Preview />
+        </Link>
+      ),
+      test: () => null,
+    });
+
+    expect(NativeLinkPreview).toHaveBeenCalledWith(
+      expect.objectContaining({ pointerEvents: 'box-none', style: { display: 'contents' } }),
+      undefined
+    );
+  });
   it('navigates with the preloaded screen id reported by native', async () => {
     const emitters = require('../preview/native').__EVENTS__;
     const navigate = jest.fn();
