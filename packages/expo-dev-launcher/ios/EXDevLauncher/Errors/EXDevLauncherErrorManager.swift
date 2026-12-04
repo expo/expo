@@ -3,6 +3,9 @@
 import Foundation
 import SwiftUI
 import ExpoModulesCore
+#if canImport(EXDevLauncherObjC)
+import EXDevLauncherObjC
+#endif
 
 
 @objc

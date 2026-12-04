@@ -2,6 +2,9 @@
 
 import Foundation
 import EXDevMenuInterface
+#if canImport(EXDevLauncherObjC)
+import EXDevLauncherObjC
+#endif
 
 @objcMembers
 public class DevLauncherDevMenuDelegate: NSObject, DevMenuHostDelegate {

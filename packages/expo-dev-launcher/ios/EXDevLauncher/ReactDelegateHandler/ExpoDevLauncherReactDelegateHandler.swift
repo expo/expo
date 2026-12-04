@@ -3,6 +3,9 @@
 import ExpoModulesCore
 import EXUpdatesInterface
 import React
+#if canImport(EXDevLauncherObjC)
+import EXDevLauncherObjC
+#endif
 
 private class DevLauncherWrapperView: UIView {
   weak var devLauncherViewController: UIViewController?

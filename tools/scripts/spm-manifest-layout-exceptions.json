@@ -53,8 +53,14 @@
   "packages/expo-crypto/Package.swift": {
     "ExpoCrypto": "Target files are in ios, not ios/ExpoCrypto"
   },
+  "packages/expo-dev-launcher/Package.swift": {
+    "EXDevLauncher": "Assets.xcassets is in ios, not ios/EXDevLauncher, so the target uses path ios with sources: [\"EXDevLauncher\"]"
+  },
   "packages/expo-dev-menu-interface/Package.swift": {
     "EXDevMenuInterface": "Target files are in ios, not ios/EXDevMenuInterface"
+  },
+  "packages/expo-dev-menu/Package.swift": {
+    "EXDevMenu": "Assets.xcassets is in ios, not ios/EXDevMenu, so the target uses path ios with sources: [\"EXDevMenu\"]"
   },
   "packages/expo-document-picker/Package.swift": {
     "ExpoDocumentPicker": "Target files are in ios, not ios/ExpoDocumentPicker"
