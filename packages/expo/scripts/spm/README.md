@@ -91,11 +91,17 @@ The plugin decides each module in this order:
 1. When a precompiled artifact exists, the module is linked precompiled, unless
    the app lists it in `buildFromSource`.
 2. Otherwise, when its `Package.swift` depends on the `ExpoModulesCoreHeaders`,
-   `ExpoModulesWorkletsHeaders` or `ExpoUIHeaders` product, the plugin builds it
-   from that manifest as it stands. The manifest compiles against the
-   `ExpoModulesCoreHeaders` and `ExpoModulesJSIHeaders` xcframeworks, and against
-   `ExpoModulesWorkletsHeaders` when it depends on it or on `ExpoUIHeaders`, and
-   against `ExpoUIHeaders` when it depends on it. `ExpoModulesCoreHeaders`
+   `ExpoModulesWorkletsHeaders`, `ExpoUIHeaders`, `EASClientHeaders`,
+   `EXUpdatesInterfaceHeaders`, `EXManifestsHeaders` or
+   `EXStructuredHeadersHeaders` product, the plugin builds it from that manifest
+   as it stands. The manifest compiles against the headers xcframework of each
+   product it depends on, and of each product those depend on.
+   `ExpoModulesWorkletsHeaders`, `ExpoUIHeaders`, `EASClientHeaders`,
+   `EXUpdatesInterfaceHeaders` and `EXManifestsHeaders` depend on
+   `ExpoModulesCoreHeaders`, and `ExpoUIHeaders` also depends on
+   `ExpoModulesWorkletsHeaders`. `EXStructuredHeadersHeaders` depends on no
+   other headers product. `ExpoModulesCoreHeaders` brings the
+   `ExpoModulesJSIHeaders` xcframework along. `ExpoModulesCoreHeaders`
    depends on the `expo-modules-macros` package, so SwiftPM builds the Expo macro
    plugin and loads it into the module with no compiler flags in its manifest.
    `ExpoModulesCoreHeaders` also depends on React Native's header products, so a
@@ -128,6 +134,32 @@ remove the entry so the artifact is used. A module that only a pattern matches,
 ExpoModulesCore included, is linked precompiled in that case, and one warning
 names each such module and its entry.
 
+## Patched third-party packages
+
+A module's `spm.config.json` can patch the `Package.swift` of a third-party
+package with `manifestPatches` on an `spmPackages` entry. Each patch is a
+literal find and replace of the first occurrence. Example: expo-image adds
+`arm/cpu.c` back to `libdav1d-Xcode`, because the upstream manifest leaves out
+all of `dav1d/src/arm`.
+
+The plugin applies these patches at sync time, because Xcode resolves packages
+before any build phase runs. For each entry with patches and an `exact`
+version, `patched-packages.js` does these steps:
+
+1. It clones the package at that version, with submodules, into
+   `<outDir>/patched/<repository name>`. The sync needs `git` and network
+   access the first time.
+2. It applies the patches. A `find` that the manifest does not contain fails
+   the sync with an error that names the package.
+3. It adds the copy to the root manifest as a path dependency. A path package
+   overrides the remote package with the same identity, so the module's
+   checked-in `Package.swift` keeps its remote URL.
+
+A later sync reuses the copy when the URL, the version and the patches are the
+same. `et prebuild` applies the same patches with `applyManifestPatches` in
+`tools/src/prebuilds/SPMBuild.ts`. Both copies of the rule are tested against
+`__tests__/fixtures/manifest-patches/`.
+
 ## Build switches
 
 A build switch is an app setting that changes what a module compiles, links,
@@ -144,7 +176,7 @@ these three rules, in this order:
      it only for a product that the module's checked-in `Package.swift`
      exports, and leaves that product out of the graph when the condition is
      not met. Example: the barcode scanner in
-     `packages/expo-camera/spm.config.json` (see Known gaps).
+     `packages/expo-camera/spm.config.json`.
    - **`autolinkWhen` and `variants` on an `spmPackages` entry.** Use them to
      leave out a whole Swift package, or to swap it for a build with other
      patches. Example: when `expo-image.disable-libdav1d` is `"true"`,
@@ -210,7 +242,7 @@ the part at runtime in one of these ways:
 - **The host looks up a class by name.** Use it when the host defines a
   protocol, and the optional part exposes one class that implements it under a
   fixed Objective-C name. Example: `BarcodeScanner.discoverProvider()` in
-  `packages/expo-camera/ios/Current/BarcodeScanner.swift` calls
+  `packages/expo-camera/ios/ExpoCamera/Current/BarcodeScanner.swift` calls
   `NSClassFromString("ExpoCameraZXingProvider")`.
 - **The optional part registers itself from Objective-C `+load`.** Use it when
   the host keeps a registry and must not know the class name of the part.
@@ -240,9 +272,6 @@ The plugin does not follow the rules everywhere yet. This list is not complete:
   checked-in `packages/expo-location/Package.swift` sets no define. So with
   `motionUsagePermission: false`, a SwiftPM build keeps the CoreMotion code,
   but the config plugin removes `NSMotionUsageDescription`.
-- expo-camera has no checked-in `Package.swift`, so the plugin cannot link the
-  barcode scanner. The sync fails unless `expo.camera.barcode-scanner-enabled`
-  is `"false"`.
 - `readPodfileProperties` reads no environment variable.
 - The plugin does not read the `EXPO_USE_PRECOMPILED_MODULES` or
   `expo-image.disable-libdav1d` switch: not the key, and not the environment
@@ -255,6 +284,9 @@ The plugin does not follow the rules everywhere yet. This list is not complete:
   SwiftPM carrier. The plugin cannot link the dev launcher yet, because it has
   no `spm.config.json` or `Package.swift`. When it gets a precompiled
   framework, rule 2 applies.
+- A patched copy of a third-party package (see Patched third-party packages)
+  makes SwiftPM print `Conflicting identity for <package>`. SwiftPM says that
+  this warning will become an error in a future version.
 
 ## Unsupported modules
 

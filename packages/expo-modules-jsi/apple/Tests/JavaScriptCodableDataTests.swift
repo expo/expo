@@ -55,11 +55,9 @@ struct JavaScriptCodableDataTests {
 
   @Test
   func `Data decode of a borrowed value throws on a non-Uint8Array`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: try runtime.eval("[1, 2, 3]").ref(),
-      try runtime.eval("new Int8Array([1, 2])").ref()
-    )
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("[1, 2, 3]"), at: 0)
+    buffer.emplace(try runtime.eval("new Int8Array([1, 2])"), at: 1)
     #expect(throws: DataNotUint8ArrayException.self) {
       _ = try Data.decode(buffer.borrowedValue(at: 0), in: runtime)
     }

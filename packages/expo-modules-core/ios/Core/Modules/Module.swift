@@ -8,6 +8,10 @@ import ExpoModulesJSI
 open class BaseModule {
   public private(set) weak var appContext: AppContext?
 
+  /// The holder that registered this module. `withEventTarget` reaches the module's JavaScript object through it,
+  /// without searching the module registry.
+  internal weak var holder: ModuleHolder?
+
   /// Sends the events of the module to the listeners of its JavaScript object.
   public let _eventDispatcher = EventDispatcher(forModule: true)
 
@@ -74,7 +78,7 @@ extension BaseModule: EventEmitter {
    */
   @JavaScriptActor
   public func withEventTarget<R>(_ body: (borrowing JavaScriptObject) throws -> R) rethrows -> R? {
-    guard let holder = _eventDispatcher.moduleHolder else {
+    guard let holder else {
       return nil
     }
     return try holder.withEventTarget(body)

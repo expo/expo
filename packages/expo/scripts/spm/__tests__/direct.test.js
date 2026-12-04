@@ -111,6 +111,18 @@ describe('headersStandInsOf', () => {
     }
   );
 
+  it.each([
+    ['EASClientHeaders', ['ExpoModulesCoreHeaders', 'EASClientHeaders']],
+    ['EXUpdatesInterfaceHeaders', ['ExpoModulesCoreHeaders', 'EXUpdatesInterfaceHeaders']],
+    ['EXManifestsHeaders', ['ExpoModulesCoreHeaders', 'EXManifestsHeaders']],
+    ['EXStructuredHeadersHeaders', ['EXStructuredHeadersHeaders']],
+  ])('is %s after the ones it depends on for a dependency on it alone', (standIn, expected) => {
+    expect(
+      headersStandInsOf(manifestDependingOn({ product: [standIn, standIn, null, null] }))
+    ).toEqual(expected);
+    expect(headersStandInsOf(manifestDependingOn({ byName: [standIn, null] }))).toEqual(expected);
+  });
+
   it('is empty for a dependency by name that a target of the manifest has', () => {
     expect(
       headersStandInsOf({
@@ -569,6 +581,59 @@ describe('emitDirectPackage', () => {
     });
   });
 
+  describe.each([
+    ['EASClientHeaders', 'expo-eas-client', ['ExpoModulesCoreHeaders']],
+    ['EXUpdatesInterfaceHeaders', 'expo-updates-interface', ['ExpoModulesCoreHeaders']],
+    ['EXManifestsHeaders', 'expo-manifests', ['ExpoModulesCoreHeaders']],
+    ['EXStructuredHeadersHeaders', 'expo-structured-headers', []],
+  ])('with the %s headers', (standIn, packageName, dependedStandIns) => {
+    let headersXCFramework;
+    let standInPkgDir;
+    const standInManifest = () =>
+      fs.readFileSync(path.join(standInPkgDir, 'Package.swift'), 'utf8');
+
+    beforeEach(() => {
+      standInPkgDir = path.join(outDir, 'direct', standIn);
+      headersXCFramework = path.join(root, packageName, 'headers', `${standIn}.xcframework`);
+      fs.mkdirSync(headersXCFramework, { recursive: true });
+      emitDirectPackage({
+        moduleRoot: path.join(root, 'expo-haptics'),
+        packageName: 'expo-haptics',
+        outDir,
+        headersXCFrameworks: {
+          ExpoModulesCoreHeaders: coreHeadersXCFramework,
+          [standIn]: headersXCFramework,
+        },
+        jsiHeadersPkgPath,
+        macrosPackageRoot,
+        manifest: hapticsManifest,
+      });
+    });
+
+    it('declares one product over its headers binary target', () => {
+      expect(standInManifest().match(/\.binaryTarget\(/g)).toHaveLength(1);
+      expect(standInManifest()).toContain(
+        `.binaryTarget(name: "${standIn}", path: "${standIn}.xcframework")`
+      );
+      expect(standInManifest()).toContain(`.library(name: "${standIn}", targets: ["${standIn}"`);
+    });
+
+    it('places its headers xcframework in the package by link', () => {
+      const link = path.join(standInPkgDir, `${standIn}.xcframework`);
+      expect(fs.lstatSync(link).isSymbolicLink()).toBe(true);
+      expect(fs.realpathSync(link)).toBe(fs.realpathSync(headersXCFramework));
+    });
+
+    it('depends only on the headers packages beside it that it needs', () => {
+      for (const dependency of dependedStandIns) {
+        expect(standInManifest()).toContain(
+          `.package(name: "${dependency}", path: "../${dependency}")`
+        );
+      }
+      expect(standInManifest().match(/\.package\(/g) ?? []).toHaveLength(dependedStandIns.length);
+    });
+  });
+
   describe('with an RN library placeholder', () => {
     let reactNativeLibsDir;
     const placeholderProduct = (name) => ({ product: [name, name, null, null] });
@@ -640,6 +705,68 @@ describe('emitDirectPackage', () => {
       expect(
         fs.readFileSync(path.join(outDir, 'direct', 'RNScreensHeaders', 'Package.swift'), 'utf8')
       ).toContain('platforms: [.iOS("15.1")],');
+    });
+
+    it('reports each package it reaches by path, expo-modules-macros at its checkout', () => {
+      const macrosCheckout = path.join(root, 'checkouts', 'SwiftMacrosKit');
+      fs.mkdirSync(macrosCheckout, { recursive: true });
+      fs.writeFileSync(path.join(macrosCheckout, 'Package.swift'), '// swift-tools-version: 6.2\n');
+      const manifest = manifestDependingOn(
+        { product: ['ExpoModulesCoreHeaders', 'ExpoModulesCoreHeaders', null, null] },
+        placeholderProduct('RNScreensHeaders')
+      );
+      const { ok } = emitDirectPackage({
+        moduleRoot: path.join(root, 'expo-haptics'),
+        packageName: 'expo-haptics',
+        outDir,
+        headersXCFrameworks: { ExpoModulesCoreHeaders: coreHeadersXCFramework },
+        jsiHeadersPkgPath,
+        macrosPackageRoot: macrosCheckout,
+        placeholders: rnLibraryPlaceholdersOf(manifest),
+        reactNativeLibsDir,
+        manifest,
+      });
+      const directDir = path.join(outDir, 'direct');
+      expect(ok.localPackages).toEqual([
+        { name: 'ExpoModulesCoreHeaders', path: path.join(directDir, 'ExpoModulesCoreHeaders') },
+        { name: 'ExpoModulesJSIHeaders', path: jsiHeadersPkgPath },
+        { name: 'expo-modules-macros', path: macrosCheckout },
+        { name: 'RNScreensHeaders', path: path.join(directDir, 'RNScreensHeaders') },
+        { name: 'RNScreens', path: path.join(reactNativeLibsDir, 'RNScreens') },
+      ]);
+    });
+
+    it('reports each local package its own manifest declares', () => {
+      const telemetryKit = path.join(root, 'expo-haptics', 'Vendor', 'TelemetryKit');
+      const manifest = {
+        ...manifestDependingOn(placeholderProduct('RNWorkletsHeaders')),
+        dependencies: [
+          { fileSystem: [{ identity: 'telemetrykit', path: telemetryKit }] },
+          {
+            sourceControl: [
+              {
+                identity: 'swift-collections',
+                location: { remote: [{ urlString: 'https://github.com/apple/swift-collections' }] },
+              },
+            ],
+          },
+        ],
+      };
+      const { ok } = emitDirectPackage({
+        moduleRoot: path.join(root, 'expo-haptics'),
+        packageName: 'expo-haptics',
+        outDir,
+        headersXCFrameworks: {},
+        jsiHeadersPkgPath,
+        macrosPackageRoot,
+        placeholders: rnLibraryPlaceholdersOf(manifest),
+        reactNativeLibsDir,
+        manifest,
+      });
+      expect(ok.localPackages).toContainEqual({ name: null, path: telemetryKit });
+      expect(ok.localPackages.map((pkg) => pkg.path)).not.toContain(
+        'https://github.com/apple/swift-collections'
+      );
     });
 
     it('emits a headers stand-in and a placeholder for a manifest that names both', () => {
@@ -898,6 +1025,21 @@ describe('emitCompanionPackage', () => {
 
   afterEach(() => {
     fs.rmSync(root, { recursive: true, force: true });
+  });
+
+  it('reports the stand-ins and the placeholder it reaches by path', () => {
+    const directDir = path.join(outDir, 'direct');
+    expect(emit().ok.localPackages).toEqual([
+      { name: 'ExpoModulesCoreHeaders', path: path.join(directDir, 'ExpoModulesCoreHeaders') },
+      {
+        name: 'ExpoModulesWorkletsHeaders',
+        path: path.join(directDir, 'ExpoModulesWorkletsHeaders'),
+      },
+      { name: 'ExpoModulesJSIHeaders', path: jsiHeadersPkgPath },
+      { name: 'expo-modules-macros', path: macrosPackageRoot },
+      { name: 'RNWorkletsHeaders', path: path.join(directDir, 'RNWorkletsHeaders') },
+      { name: 'RNWorklets', path: workletsLibLink },
+    ]);
   });
 
   it('generates the package of the worklets adapter from its entry', () => {

@@ -1,5 +1,6 @@
 import { useRef } from 'react';
-import { StyleSheet, View } from 'react-native';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import View from 'react-native-web/dist/exports/View';
 
 import { ListForEach } from './ListForEach';
 import { ListScrollContext } from './ListScrollContext';

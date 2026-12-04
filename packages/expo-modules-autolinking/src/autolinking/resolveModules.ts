@@ -18,13 +18,23 @@ export type ResolveModulesParams = {
   onScanResult?: (succeeded: boolean) => void;
   /** The platform to scan for, when narrower than the resolved one (the umbrella `apple`). */
   scanPlatform?: SupportedPlatform;
+  /**
+   * Swift module names by pod name, for pods whose Swift module isn't named after the pod, such as
+   * a pod that SwiftPM builds as its product. They take precedence over the module config.
+   */
+  swiftModuleNamesByPod?: ReadonlyMap<string, string>;
 };
 
 /** Resolves search results to a list of platform-specific configuration. */
 export async function resolveModulesAsync(
   searchResults: SearchResults,
   autolinkingOptions: AutolinkingOptions & { platform: SupportedPlatform },
-  { scanNativeModules = false, onScanResult, scanPlatform }: ResolveModulesParams = {}
+  {
+    scanNativeModules = false,
+    onScanResult,
+    scanPlatform,
+    swiftModuleNamesByPod,
+  }: ResolveModulesParams = {}
 ): Promise<ModuleDescriptor[]> {
   const platformLinking = getLinkingImplementationForPlatform(autolinkingOptions.platform);
   // One scan for all packages, passed down through `extraOutput`. A failed scan never fails
@@ -43,8 +53,7 @@ export async function resolveModulesAsync(
     }
     onScanResult?.(scannedModules != null);
   }
-  // Additional output property for Cocoapods flags
-  const extraOutput = { flags: autolinkingOptions.flags, scannedModules };
+  const extraOutput = { flags: autolinkingOptions.flags, scannedModules, swiftModuleNamesByPod };
 
   const moduleDescriptorList = await taskAll(
     Object.entries(searchResults),

@@ -22,6 +22,8 @@ type WebComponentProps<T extends ElementType> = Merge<
   }
 >;
 
+export type { ViewStyle as WebStyle } from 'react-native-web/dist/exports/View/types.js';
+
 export const createWebComponent =
   <T extends ElementType>(type: T) =>
   (props: WebComponentProps<T>) =>

@@ -33,8 +33,9 @@ type DocumentedSymbol = {
   /** Offset of the first character of the declaration, after its comments. */
   start: number;
   /**
-   * The tokens of a member or of a type alias that is not an object type, without formatting.
-   * `null` for a declaration with a body, whose members carry their own comments.
+   * The tokens of a member, of a type alias that is not an object type, or of the default export,
+   * without formatting. `null` for a declaration with a body, whose members carry their own
+   * comments.
    */
   signature: string | null;
   /** The block comments above the symbol, by line, without the indentation they start at. */
@@ -213,10 +214,17 @@ function readSymbols(text: string): {
     } else if (declaration?.type === 'TSTypeAliasDeclaration') {
       const name = declaration.id.name;
       const type = declaration.typeAnnotation;
-      add(name, statement, type.type !== 'TSTypeLiteral');
-      if (type.type === 'TSTypeLiteral') {
-        addTypeMembers(name, type.members);
+      // The types of a view extend a React Native type with an object type: `ViewProps & { ... }`.
+      const body =
+        type.type === 'TSIntersectionType'
+          ? type.types.find((part) => part.type === 'TSTypeLiteral')
+          : type;
+      add(name, statement, body?.type !== 'TSTypeLiteral');
+      if (body?.type === 'TSTypeLiteral') {
+        addTypeMembers(name, body.members);
       }
+    } else if (statement.type === 'ExportDefaultDeclaration') {
+      add('default', statement, true);
     } else if (declaration?.type === 'ClassDeclaration' && declaration.id) {
       const name = declaration.id.name;
       add(name, statement, false);

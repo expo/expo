@@ -42,7 +42,11 @@ const fs = require('fs');
 const { createRequire } = require('module');
 const path = require('path');
 
-const { readPodfileProperties, resolveAppTarget } = require('./app-target');
+const {
+  readPodfileProperties,
+  resolveAppTarget,
+  xcodeProjectsContaining,
+} = require('./app-target');
 const {
   autolinkConditionKey,
   autolinkConditionLabel,
@@ -58,9 +62,12 @@ const {
 } = require('./classify');
 const { configureSpmUpdateCommand, spmUpdateCommand } = require('./commands');
 const {
+  appSwiftPackageCollisionError,
   classifyUnsupported,
   collectDuplicatePods,
+  collectPodfileOnlySettings,
   collectRootConflicts,
+  invalidAppSwiftPackagesError,
   isPluginError,
   pluginError,
   realPathOrSelf,
@@ -68,6 +75,7 @@ const {
   renderExtraPodsWarning,
   renderLeftOutCompanionWarning,
   renderPartlyProvidedPackageWarning,
+  renderPodfileOnlySettingsWarning,
   renderRootConflictWarning,
   renderUnmappedDependencyWarning,
   renderXcconfigLinkerWarning,
@@ -75,6 +83,8 @@ const {
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
   unmappedPodDependencies,
+  APP_SWIFT_PACKAGES_PROPERTY,
+  USE_PRECOMPILED_MODULES_PROPERTY,
 } = require('./diagnostics');
 const {
   PRECOMPILED_SOURCE_KINDS,
@@ -101,15 +111,20 @@ const {
   headersStandInsOf,
   rnLibraryLinks,
   rnLibraryPlaceholdersOf,
+  writeIfChanged,
 } = require('./direct');
 const {
   emitExpoModulesJSIHeadersPackage,
   emitPureSwiftSourcePackage,
   emitSourceManifestPackage,
+  JSI_HEADERS,
 } = require('./manifests');
 const { readPrebuiltMetadata } = require('./metadata');
+const { linkPatchedPackages } = require('./patched-packages');
 const { readPodspecFacts } = require('./podspec');
+const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
+const { swiftPMIdentity, swiftPackageProblem } = require('./swift-packages');
 
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
@@ -153,6 +168,7 @@ function podIdentity(record, pod, packageName, autolinkedRoot, readModuleRoot) {
       record != null ? { name: record.productName, sourceOnly: record.sourceOnly } : null,
     iosDeploymentTarget: record?.iosDeploymentTarget ?? null,
     spmPackages: record?.spmPackages ?? [],
+    expoDependencies: record?.expoDependencies ?? [],
     autolinkWhen: record?.autolinkWhen ?? null,
     sources: readModuleRoot.sources(moduleRoot),
     podspec: readPodspecFacts({ podName: pod.podName, podspecDir: pod.podspecDir, moduleRoot }),
@@ -194,14 +210,14 @@ function resolvePodIdentities(modules, metadata, autolinkedRoots) {
 }
 
 /**
- * `autolinkWhen` by package root, then product name (first entry wins). Read from the
+ * `autolinkWhen` by real package root, then product name (first entry wins). Read from the
  * document: autolinking never resolves a companion pod such as expo-camera's barcode scanner.
  */
 function indexAutolinkConditions(metadata) {
   const byRoot = new Map();
   for (const { packageRoot, productName, autolinkWhen } of metadata.values()) {
     if (packageRoot == null) continue;
-    const root = path.resolve(packageRoot);
+    const root = realPathOrSelf(path.resolve(packageRoot));
     const products = byRoot.get(root) ?? new Map();
     byRoot.set(root, products);
     if (!products.has(productName)) products.set(productName, autolinkWhen);
@@ -215,7 +231,7 @@ function indexAutolinkConditions(metadata) {
  * failed to line up would drop a module with no diagnostic at all.
  */
 function productAutolinkCondition(autolinkConditions, moduleRoot, productName) {
-  return autolinkConditions.get(path.resolve(moduleRoot))?.get(productName) ?? null;
+  return autolinkConditions.get(realPathOrSelf(path.resolve(moduleRoot)))?.get(productName) ?? null;
 }
 
 /**
@@ -412,8 +428,12 @@ function buildPhaseJsiRoot(appRoot) {
  * that must match the whole pod name or npm package name. An exact entry wins over a pattern.
  * An exact entry for ExpoModulesCore fails the sync, because every source package compiles
  * against the precompiled one; a pattern matching it leaves it precompiled.
+ *
+ * @param added exact entries the plugin adds, by entry, to why it added them. A match on one
+ *   carries that reason as `addedBecause`.
  */
-function buildFromSourceMatcher(patterns) {
+function buildFromSourceMatcher(userPatterns, added = new Map()) {
+  const patterns = [...userPatterns, ...added.keys()];
   const entries = patterns.map((pattern) => {
     try {
       return { pattern, expression: new RegExp(`^${pattern}$`) };
@@ -430,7 +450,7 @@ function buildFromSourceMatcher(patterns) {
   });
   const matchFor = ({ podName, packageName }) => {
     const exact = patterns.find((pattern) => pattern === podName || pattern === packageName);
-    if (exact != null) return { entry: exact, exact: true };
+    if (exact != null) return { entry: exact, exact: true, addedBecause: added.get(exact) };
     const pattern = entries.find(
       ({ expression }) => expression.test(podName) || expression.test(packageName)
     )?.pattern;
@@ -449,6 +469,19 @@ function buildFromSourceMatcher(patterns) {
 }
 
 /**
+ * What turns precompiled Expo modules off, as the CocoaPods template Podfile decides: the Podfile
+ * property set to "false" wins, otherwise the environment variable, which defaults to "1".
+ */
+function precompiledModulesOffBy(podfileProperties) {
+  if (podfileProperties[USE_PRECOMPILED_MODULES_PROPERTY] === 'false') return 'podfile-property';
+  const env = process.env[USE_PRECOMPILED_MODULES_PROPERTY];
+  return env != null && env !== '1' ? 'environment' : null;
+}
+
+/** An exact entry outranks a pattern, which outranks the precompiled-modules setting. */
+const matchRank = (match) => (match.exact ? 2 : match.fromSetting == null ? 1 : 0);
+
+/**
  * Pass 1 — precompiled runtime frameworks. The declaration is all-or-nothing:
  * once one flavor exists, the resolver requires and prepares both before RN
  * receives the plugin result. No runtime binary enters the SwiftPM graph.
@@ -462,8 +495,8 @@ function buildFromSourceMatcher(patterns) {
  * order.
  *
  * @param matchBuildFromSource `buildFromSourceMatcher`'s result.
- * @param fallbackPods the matching pattern by pod name, for each pod linked precompiled though
- *   a pattern matches it.
+ * @param fallbackPods the match by pod name, for each pod linked precompiled though a pattern
+ *   or the precompiled-modules setting matches it.
  */
 function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource, fallbackPods) {
   const matchesByPod = new Map();
@@ -471,7 +504,7 @@ function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource
     if (fallbackPods.has(identity.podName)) continue;
     const match = matchBuildFromSource(identity);
     const known = matchesByPod.get(identity.podName);
-    if (match != null && (known == null || (match.exact && !known.exact))) {
+    if (match != null && (known == null || matchRank(match) > matchRank(known))) {
       matchesByPod.set(identity.podName, match);
     }
   }
@@ -494,8 +527,10 @@ function linkPrecompiledPods(identities, records, cacheDir, matchBuildFromSource
     const framework = resolveFlavoredFramework({ ...lookup, cacheDir });
     if (framework == null) {
       if (fallbackPods.has(identity.podName)) {
-        const entry = fallbackPods.get(identity.podName);
-        record.buildFromSource = { entry, exact: false, precompiledIncomplete: true };
+        record.buildFromSource = {
+          ...fallbackPods.get(identity.podName),
+          precompiledIncomplete: true,
+        };
       }
       continue;
     }
@@ -649,13 +684,23 @@ function resolveHeadersStandIn({ packageName, productName }, precompiled, cacheD
  * pure-Swift module is refused when its podspec declares linkage, because the
  * emitted package would link less than the podspec does. Returns null for a module
  * with no sources: the pod's own `no-apple-sources` report covers it. Returns null too
- * for a direct module whose headers a later round provides.
+ * for a direct module whose headers a later round provides. A pure-Swift module that depends on
+ * other Expo products returns `{ awaitsExpoProducts: true }` until `expoPackages` is given.
  *
  * @param dumpManifest `dumpModuleManifest`, run at most once per real module root.
+ * @param expoPackages `{ name, path, productName, iosDeploymentTarget }` of each Expo package the
+ *   module declares.
  */
-function emitSourceModule(identity, hasManifest, emitContext, dumpManifest) {
-  const { moduleRoot, packageName, podName, iosDeploymentTarget, spmPackages, sources, podspec } =
-    identity;
+function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expoPackages = null) {
+  const {
+    moduleRoot,
+    packageName,
+    productName,
+    iosDeploymentTarget,
+    spmPackages,
+    sources,
+    podspec,
+  } = identity;
   if (hasManifest) {
     const { json, manifest } = dumpManifest(moduleRoot, packageName);
     const standIns = headersStandInsOf(manifest);
@@ -687,8 +732,18 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest) {
     return { refusal: { reason: 'needs-manifest-for-linkage', ...podspec.linkage } };
   }
   if (!sources.hasSources) return null;
+  if (expoPackages == null && identity.expoDependencies.length > 0) {
+    return { awaitsExpoProducts: true };
+  }
   return emitPureSwiftSourcePackage(
-    { moduleRoot, product: podName, iosDeploymentTarget, spmPackages, sources },
+    {
+      moduleRoot,
+      product: productName,
+      iosDeploymentTarget,
+      spmPackages,
+      expoPackages: expoPackages ?? [],
+      sources,
+    },
     emitContext
   );
 }
@@ -701,9 +756,10 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest) {
  * @param dumpManifest `manifestDumper`'s result.
  * @returns `emitted`, one `{ identity, linkedAs, direct, emission }` per package it emitted,
  *   in emission order, `identity` being the pod it was emitted for and `direct` whether a
- *   checked-in manifest is built as it stands; and `refusals`, by
+ *   checked-in manifest is built as it stands; `refusals`, by
  *   module root and then reason, each a function from an uncovered pod's identity to
- *   its refusal.
+ *   its refusal; and `dependents`, the identity of each pure-Swift module left awaiting the Expo
+ *   products it depends on, for `linkExpoDependents`.
  */
 function linkSourceModules(modules, identities, records, emitContext, dumpManifest) {
   const emitted = [];
@@ -711,9 +767,11 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
   // What the branches below read comes from the first pod's module root, so a
   // refusal they record applies to every uncovered pod at that root, whichever
   // package lists it.
-  const refuse = (root, reason, refusalFor) =>
-    refusals.set(root, (refusals.get(root) ?? new Map()).set(reason, refusalFor));
-  const linkedAs = (identity) => records.get(identity.podName).linkedAs;
+  const refuse = (root, reason, refusalFor) => recordRefusal(refusals, root, reason, refusalFor);
+  const dependents = [];
+  const linkedAs = (identity) =>
+    records.get(identity.podName).linkedAs ??
+    (dependents.some((d) => d.podName === identity.podName) ? 'awaiting' : null);
   const manifestProductsByRoot = new Map();
   for (const mod of modules) {
     const pods = (mod.pods ?? []).map((pod) => identities.get(pod));
@@ -754,6 +812,10 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
 
       const emission = emitSourceModule(first, hasManifest, emitContext, dumpManifest);
       if (emission == null) continue;
+      if (emission.awaitsExpoProducts) {
+        dependents.push(first);
+        continue;
+      }
       const { refusal, ok, direct = false } = emission;
       if (refusal != null) {
         refuse(moduleRoot, refusal.reason, () => refusal);
@@ -781,7 +843,157 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
       }
     }
   }
-  return { emitted, refusals };
+  return { emitted, refusals, dependents };
+}
+
+function recordRefusal(refusals, root, reason, refusalFor) {
+  refusals.set(root, (refusals.get(root) ?? new Map()).set(reason, refusalFor));
+}
+
+/**
+ * After pass 3: each pure-Swift module `linkSourceModules` left awaiting the Expo products it
+ * depends on, emitted once all of them are linked, declaring the package of each one built from
+ * source, a generated companion's included. A precompiled product needs no declaration: the
+ * interface tree carries it. A module is refused when a product it depends on is not linked, is
+ * not a product of the package named for it, or has an unmet autolinkWhen condition, however it
+ * is linked; every module in a cycle of these dependencies is refused too.
+ *
+ * @param dependents the identity of each module left awaiting.
+ * @param emitted what passes 2 and 3 emitted, which each module emitted here joins.
+ * @param refusals `linkSourceModules`'s refusals, which each module refused here joins.
+ * @param gate `{ autolinkConditions, autolinkGate, gatedCompanions, precompiledCompanions }`,
+ *   which decide the products gated off and the companions linked precompiled.
+ */
+function linkExpoDependents(
+  dependents,
+  { modules, identities, records, emitted, refusals, emitContext, dumpManifest, gate }
+) {
+  const linkedAs = (identity) => records.get(identity.podName).linkedAs;
+  const rootOf = (identity) => realPathOrSelf(identity.moduleRoot);
+  const listings = new Map(
+    modules.map((mod) => [mod.packageName, (mod.pods ?? []).map((pod) => identities.get(pod))])
+  );
+  const awaiting = new Set(dependents);
+
+  /** `{}` for a precompiled product, else `declared`, `awaits` (a module awaiting) or `unavailable`. */
+  const resolve = ({ npmPackage, productName }) => {
+    const dependency = { npmPackage, productName };
+    const unlessGatedOff = (condition, linked) =>
+      condition != null && !autolinkConditionMet(condition, gate.autolinkGate)
+        ? {
+            unavailable: {
+              ...dependency,
+              inApp: true,
+              gatedOffBy: autolinkConditionLabel(condition) ?? 'unrecognized condition',
+            },
+          }
+        : linked;
+    const pods = listings.get(npmPackage) ?? [];
+    if (pods.length === 0) return { unavailable: { ...dependency, inApp: false } };
+    const precompiled = pods.filter((pod) => linkedAs(pod) === 'precompiled');
+    const binary = precompiled.find((pod) => pod.productName === productName);
+    if (binary != null) return unlessGatedOff(binary.autolinkWhen, {});
+    // Every listing of a module root links the packages emitted for it, whichever listing emitted
+    // them: its own, or the companions generated beside its precompiled pods.
+    const root = rootOf(pods[0]);
+    const entries = emitted.filter(({ identity }) => rootOf(identity) === root);
+    const entry = entries.find(({ emission }) =>
+      emission.productDeps.some((dep) => dep.name === productName)
+    );
+    if (entry != null) {
+      const { identity, emission } = entry;
+      const condition =
+        entry.linkedAs === 'manifest'
+          ? productAutolinkCondition(gate.autolinkConditions, identity.moduleRoot, productName)
+          : identity.autolinkWhen;
+      const { name, path: packagePath } = emission.packageDep;
+      const { iosDeploymentTarget } = emission;
+      return unlessGatedOff(condition, {
+        declared: { name, path: packagePath, productName, iosDeploymentTarget },
+      });
+    }
+    const awaited = [...awaiting].find((identity) => rootOf(identity) === root);
+    if (awaited != null) return { awaits: awaited };
+    const companion = gate.gatedCompanions
+      .get(root)
+      ?.find((candidate) => candidate.productName === productName);
+    if (companion != null) {
+      const linkedPrecompiled = gate.precompiledCompanions.some(
+        ({ identity }) => rootOf(identity) === root && identity.podName === companion.podName
+      );
+      return unlessGatedOff(
+        companion.autolinkWhen,
+        linkedPrecompiled ? {} : { unavailable: { ...dependency, inApp: true } }
+      );
+    }
+    if (entries.length === 0 && precompiled.length < pods.length) {
+      return { unavailable: { ...dependency, inApp: true } };
+    }
+    const exportedProducts = [
+      ...precompiled.map((pod) => pod.productName),
+      ...entries.flatMap(({ emission }) => emission.productDeps.map((dep) => dep.name)),
+    ];
+    return { unavailable: { ...dependency, inApp: true, exportedProducts } };
+  };
+  const refuseAwaiting = (identity, refusal) => {
+    awaiting.delete(identity);
+    recordRefusal(refusals, identity.moduleRoot, refusal.reason, () => refusal);
+  };
+  const awaitedBy = (identity) =>
+    identity.expoDependencies.map(resolve).flatMap(({ awaits }) => awaits ?? []);
+  const reaches = (from, target, seen = new Set()) =>
+    awaitedBy(from).some((next) => {
+      if (next === target) return true;
+      if (seen.has(next)) return false;
+      seen.add(next);
+      return reaches(next, target, seen);
+    });
+
+  while (awaiting.size > 0) {
+    let progressed = false;
+    for (const identity of awaiting) {
+      const resolved = identity.expoDependencies.map(resolve);
+      const unavailable = resolved.flatMap((r) => r.unavailable ?? []);
+      if (unavailable.length === 0 && resolved.some((r) => r.awaits != null)) continue;
+      progressed = true;
+      if (unavailable.length > 0) {
+        refuseAwaiting(identity, {
+          reason: 'unavailable-expo-dependency',
+          dependencies: unavailable,
+        });
+        continue;
+      }
+      awaiting.delete(identity);
+      const expoPackages = resolved.flatMap((r) => r.declared ?? []);
+      const { refusal, ok } = emitSourceModule(
+        identity,
+        false,
+        emitContext,
+        dumpManifest,
+        expoPackages
+      );
+      if (refusal != null) {
+        refuseAwaiting(identity, refusal);
+        continue;
+      }
+      emitted.push({ identity, linkedAs: 'pure-swift', direct: false, emission: ok });
+      Object.assign(records.get(identity.podName), { identity, linkedAs: 'pure-swift' });
+    }
+    if (progressed) continue;
+    // Every module still awaiting awaits another one, so some of them await each other.
+    const cycle = [...awaiting]
+      .filter((identity) => reaches(identity, identity))
+      .map((identity) => ({
+        identity,
+        dependencies: identity.expoDependencies.filter((dependency) => {
+          const { awaits } = resolve(dependency);
+          return awaits != null && (awaits === identity || reaches(awaits, identity));
+        }),
+      }));
+    for (const { identity, dependencies } of cycle) {
+      refuseAwaiting(identity, { reason: 'expo-dependency-cycle', dependencies });
+    }
+  }
 }
 
 /**
@@ -862,7 +1074,7 @@ function linkGeneratedCompanions(
 
 /**
  * The entry of `productName` in the spm.config.json at `moduleRoot`, or null when there is
- * none to read: the companion is then left out, as it is without one.
+ * none to read.
  */
 function spmConfigProduct(moduleRoot, productName) {
   try {
@@ -905,6 +1117,7 @@ function linkPasses(
     dumpManifest,
     sourceContext,
     gatedCompanions,
+    autolinkConditions,
     autolinkGate,
   }
 ) {
@@ -976,7 +1189,7 @@ function linkPasses(
           const { packageName, productName } = HEADERS_STAND_INS[standIn];
           const match = matchBuildFromSource({ podName: productName, packageName });
           if (match?.exact === false && !fallbackPods.has(productName)) {
-            standInFallbacks.set(productName, match.entry);
+            standInFallbacks.set(productName, match);
             resolvedHeadersXCFrameworks.set(standIn, null);
           } else {
             resolvedHeadersXCFrameworks.set(
@@ -988,16 +1201,32 @@ function linkPasses(
         return resolvedHeadersXCFrameworks.get(standIn);
       },
     };
-    sourceModules = linkSourceModules(modules, identities, records, emitContext, dumpManifest);
+    const { emitted, refusals, dependents } = linkSourceModules(
+      modules,
+      identities,
+      records,
+      emitContext,
+      dumpManifest
+    );
     // Pass 3 writes the ExpoModulesCoreHeaders package again after pass 2, so it must keep the
     // macros where pass 2 gave them. The last round writes the package that stays.
     const companions = linkGeneratedCompanions(precompiled, emitContext, {
       gatedCompanions,
       autolinkGate,
-      withMacros: sourceModules.emitted.some((r) => r.direct),
+      withMacros: emitted.some((r) => r.direct),
     });
-    sourceModules.emitted.push(...companions.emitted);
-    sourceModules.skippedCompanions = companions.skipped;
+    emitted.push(...companions.emitted);
+    linkExpoDependents(dependents, {
+      modules,
+      identities,
+      records,
+      emitted,
+      refusals,
+      emitContext,
+      dumpManifest,
+      gate: { autolinkConditions, autolinkGate, gatedCompanions, precompiledCompanions },
+    });
+    sourceModules = { emitted, refusals, skippedCompanions: companions.skipped };
   }
   return {
     records,
@@ -1025,6 +1254,57 @@ function removeDiscardedEmissions(emittedByRound) {
   for (const discarded of new Set(emittedByRound.slice(0, -1).flat().map(packagePath))) {
     if (!kept.has(discarded)) fs.rmSync(discarded, { recursive: true, force: true });
   }
+}
+
+/**
+ * Removes the package an earlier sync generated for each pure-Swift module, where this sync
+ * refused the module or linked it another way, and each package an earlier sync named after a
+ * pod whose product is named otherwise.
+ *
+ * @param emitted `sourceModules.emitted` of the last round of `linkPasses`, whose packages stay.
+ */
+function removeStalePureSwiftPackages(records, emitted, outDir) {
+  // Compared by the directory on disk, not by name: a case-insensitive file system folds `kit`
+  // to `Kit`, and also `ſcripts` to `Scripts`, which no lowercasing matches.
+  const kept = new Set(emitted.map(({ emission }) => diskIdentity(emission.packageDep.path)));
+  for (const { identity, linkedAs } of records.values()) {
+    const packageNames = new Set();
+    // Earlier syncs named a pure-Swift package after the pod.
+    if (identity.podName !== identity.productName) packageNames.add(identity.podName);
+    if (identity.sources.pureSwift && linkedAs !== 'pure-swift') {
+      packageNames.add(identity.productName);
+    }
+    for (const packageName of packageNames) {
+      const packageDir = path.join(outDir, 'expo-source', packageName);
+      const packageIdentity = diskIdentity(packageDir);
+      if (packageIdentity && !kept.has(packageIdentity)) {
+        fs.rmSync(packageDir, { recursive: true, force: true });
+      }
+    }
+  }
+}
+
+/** The device and inode of `dir`, which every name that reaches it shares, or `null` if it is absent. */
+function diskIdentity(dir) {
+  const stat = fs.statSync(dir, { bigint: true, throwIfNoEntry: false });
+  return stat ? `${stat.dev}:${stat.ino}` : null;
+}
+
+/**
+ * The product name of each pod that SwiftPM builds under its product name, by pod name: a
+ * precompiled framework or a pure-Swift package is named after the product, not the pod.
+ * Autolinking turns each product name into the Swift module name SwiftPM gives it.
+ */
+function swiftModuleNamesByPod(records) {
+  return new Map(
+    [...records.values()]
+      .filter(
+        ({ identity, linkedAs }) =>
+          (linkedAs === 'precompiled' || linkedAs === 'pure-swift') &&
+          identity.podName !== identity.productName
+      )
+      .map(({ identity }) => [identity.podName, identity.productName])
+  );
 }
 
 /**
@@ -1060,8 +1340,9 @@ function gateProducts(emitted, autolinkConditions, autolinkGate) {
  * diagnostics, and what each pass linked. Each check runs once per pod, in pass
  * order: the precompiled pods, then the modules passes 2 and 3 emitted. `precompiled`
  * is what `linkPrecompiledPods` returned, and `precompiledCompanions` what
- * `linkPrecompiledCompanions` returned; `emitted` is what `linkSourceModules` and then
- * `linkGeneratedCompanions` returned, `refusals` what `linkSourceModules` returned, and
+ * `linkPrecompiledCompanions` returned; `emitted` is what `linkSourceModules`, then
+ * `linkGeneratedCompanions` and then `linkExpoDependents` emitted, `refusals` what
+ * `linkSourceModules` and `linkExpoDependents` refused, and
  * `skippedCompanions` what `linkGeneratedCompanions` skipped; `gatedCompanions` is what
  * `indexGatedCompanions` returned.
  *
@@ -1092,18 +1373,33 @@ function summarizeRecords(
     .map(({ identity, buildFromSource }) => ({
       ...uncoveredPod(identity, ...refusalsFor(identity)),
       buildFromSourceEntry: buildFromSource?.entry,
+      buildFromSourceSetting: buildFromSource?.fromSetting,
+      buildFromSourceAddedBecause: buildFromSource?.addedBecause,
       precompiledIncomplete: buildFromSource?.precompiledIncomplete,
     }));
 
   // What the resolved dependencies already carry is not uncovered, their subspecs
-  // included.
+  // included. A pure-Swift module is emitted only once every Expo product it depends on is linked.
+  const providerPodNames = ({ npmPackage, productName }) =>
+    [...records.values()]
+      .map((r) => r.identity)
+      .filter((p) => p.packageName === npmPackage && p.productName === productName)
+      .map((p) => p.podName);
+  const expoProductNames = ({ identity, linkedAs }) =>
+    linkedAs === 'pure-swift'
+      ? identity.expoDependencies.flatMap((dep) => [dep.productName, ...providerPodNames(dep)])
+      : [];
   const unmappedDeps = [...precompiled, ...emitted.filter((r) => r.linkedAs !== 'companion')]
     .map((record) => ({
       packageName: record.identity.packageName,
       podName: record.identity.podName,
       pods: unmappedPodDependencies(
         record.identity.podspec.dependencies,
-        new Set([...satisfiedDependencies, ...(record.emission?.spmProductNames ?? [])])
+        new Set([
+          ...satisfiedDependencies,
+          ...(record.emission?.spmProductNames ?? []),
+          ...expoProductNames(record),
+        ])
       ),
     }))
     .filter((entry) => entry.pods.length > 0);
@@ -1143,6 +1439,7 @@ function summarizeRecords(
 
   return {
     packageDependencies: emitted.map((r) => r.emission.packageDep),
+    localPackages: emitted.flatMap((r) => r.emission.localPackages),
     ...gateProducts(emitted, autolinkConditions, autolinkGate),
     pending,
     uncheckedConditions: unchecked.refusals,
@@ -1160,6 +1457,96 @@ function summarizeRecords(
     pureSwiftPods: podNames(pureSwift),
     reactWiredPods: podNames(reactWired),
   };
+}
+
+const WIDGETS_PACKAGE = 'expo-widgets';
+/** The local Swift package the expo-widgets config plugin links the widget extension against. */
+const WIDGETS_PACKAGE_REFERENCE = 'build/generated/autolinking/expo/direct/expo-widgets';
+
+/**
+ * The `buildFromSource` entries the app needs but did not write, each with why it was added:
+ * expo-widgets when an Xcode project under `xcodeRoot` references its source package. The
+ * expo-widgets config plugin adds that reference before the route is known, and only the
+ * source route generates that package.
+ */
+function addedBuildFromSource(buildFromSource, xcodeRoot) {
+  if (buildFromSource.includes(WIDGETS_PACKAGE)) return new Map();
+  const projects = xcodeProjectsContaining(xcodeRoot, WIDGETS_PACKAGE_REFERENCE);
+  if (projects.length === 0) return new Map();
+  return new Map([
+    [
+      WIDGETS_PACKAGE,
+      `${projects.join(', ')} links its widget extension against the Swift package at ${WIDGETS_PACKAGE_REFERENCE}, which only a build from source generates`,
+    ],
+  ]);
+}
+
+/**
+ * The base configuration of the widget extension, relative to the Xcode project dir. The
+ * expo-widgets config plugin references it. Not under `build/`: Xcode reads it before any build
+ * phase can regenerate it, as it does React Native's own xcconfig.
+ */
+const WIDGETS_XCCONFIG = 'ExpoSPM/ExpoWidgetsExtension.xcconfig';
+const REACT_NATIVE_XCCONFIG = 'ReactNativeSPM/ReactNativeSPM.xcconfig';
+/** React Native's own flavored frameworks, which ExpoModulesCore links against. */
+const REACT_NATIVE_FRAMEWORK_IDS = ['react', 'react-native-dependencies', 'hermes'];
+
+/** React Native's name for the build settings of a flavored framework. */
+const frameworkSettingPrefix = (id) => `RN_SPM_${id.replace(/[^A-Za-z0-9]/g, '_').toUpperCase()}`;
+
+/**
+ * The flavored frameworks ExpoWidgets and the pods it depends on link, in `flavoredFrameworks`
+ * order: their own precompiled frameworks and those of their Swift packages.
+ */
+function widgetFrameworks(widgetsPodName, records, flavoredFrameworks) {
+  const closure = new Map();
+  const visit = (podName) => {
+    const record = records.get(podName);
+    if (record == null || closure.has(podName)) return;
+    closure.set(podName, record);
+    for (const dependency of record.identity.podspec.dependencies) {
+      visit(dependency.split('/')[0]);
+    }
+  };
+  visit(widgetsPodName);
+  const linked = [...closure.values()];
+  const precompiled = new Set(linked.map((r) => r.framework).filter(Boolean));
+  const swiftPackages = new Set(
+    linked.flatMap((r) => r.identity.spmPackages.map((pkg) => pkg.productName))
+  );
+  return flavoredFrameworks.filter(
+    (framework) => precompiled.has(framework) || swiftPackages.has(framework.frameworkName)
+  );
+}
+
+/**
+ * Writes the widget extension's xcconfig when expo-widgets is autolinked. React Native's
+ * xcconfig links every flavored framework of the app, so the extension would load all of them.
+ */
+function writeWidgetsXcconfig(records, flavoredFrameworks, xcodeRoot) {
+  const widgets = [...records.values()].find((r) => r.identity.packageName === WIDGETS_PACKAGE);
+  if (widgets == null) return;
+  const frameworkIds = [
+    ...REACT_NATIVE_FRAMEWORK_IDS,
+    ...widgetFrameworks(widgets.identity.podName, records, flavoredFrameworks).map((f) => f.id),
+  ];
+  const binaries = frameworkIds.map((id) => `"$(${frameworkSettingPrefix(id)}_BINARY)"`);
+  const include = path.posix.relative(path.posix.dirname(WIDGETS_XCCONFIG), REACT_NATIVE_XCCONFIG);
+  writeIfChanged(
+    path.join(xcodeRoot, WIDGETS_XCCONFIG),
+    [
+      '// Generated by the Expo SwiftPM plugin on every sync. Do not edit: changes are overwritten.',
+      `#include "${include}"`,
+      '',
+      "// No $(inherited): React Native's scripts/spm/generate-spm-xcodeproj.js",
+      '// (frameworkListSettings) sets OTHER_LDFLAGS to $(inherited), -ObjC and the',
+      '// binary of every flavored framework of the app, and nothing else. This keeps',
+      "// -ObjC and only the widget's binaries. A project-level OTHER_LDFLAGS is lost",
+      '// too; the Expo templates set none.',
+      `OTHER_LDFLAGS = ${['-ObjC', ...binaries].join(' ')}`,
+      '',
+    ].join('\n')
+  );
 }
 
 /**
@@ -1234,6 +1621,124 @@ function appReactNativeRoot(context, appRoot) {
   }
 }
 
+/** The app's Podfile text, or null when it is missing or unreadable: only a warning reads it. */
+function readAppPodfile(iosDir) {
+  try {
+    return fs.readFileSync(path.join(iosDir, 'Podfile'), 'utf8');
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The Swift packages the app declares in Podfile.properties.json, each with the identity Swift
+ * Package Manager resolves its URL to. They are checked as strictly as expo-build-properties checks
+ * `ios.swiftPackages`, because the file can also be edited by hand.
+ */
+function readAppSwiftPackages(podfileProperties, propertiesPath) {
+  const value = podfileProperties[APP_SWIFT_PACKAGES_PROPERTY];
+  if (value === undefined) return [];
+  if (typeof value !== 'string') {
+    throw invalidAppSwiftPackagesError(propertiesPath, 'it is not a string of JSON');
+  }
+  let entries;
+  try {
+    entries = JSON.parse(value);
+  } catch (error) {
+    throw invalidAppSwiftPackagesError(propertiesPath, `it is not valid JSON (${error.message})`, {
+      cause: error,
+    });
+  }
+  if (!Array.isArray(entries)) {
+    throw invalidAppSwiftPackagesError(propertiesPath, 'it is not a list');
+  }
+  entries.forEach((entry, index) => {
+    const problem = swiftPackageProblem(entry);
+    if (problem != null) {
+      throw invalidAppSwiftPackagesError(propertiesPath, `entry ${index + 1} ${problem}`);
+    }
+  });
+  return entries.map(({ url, version, products }) => ({
+    url,
+    version,
+    products,
+    identity: swiftPMIdentity(url),
+  }));
+}
+
+/**
+ * The packages React Native declares from folders in `outputDir`, by the name of each folder or
+ * symbolic link: under `packages`, the package it generated for each of the app's own modules and
+ * for npm libraries without a Package.swift, and under `libs`, a symbolic link to the package of
+ * each library that ships one. React Native's `main` in scripts/spm/generate-spm-autolinking.js
+ * writes and prunes both folders before it calls `invokePlugins`.
+ */
+function reactNativeOutputPackages(outputDir) {
+  return ['packages', 'libs'].flatMap((folder) => {
+    const dir = path.join(outputDir, folder);
+    if (!fs.existsSync(dir)) return [];
+    return fs
+      .readdirSync(dir)
+      .map((name) => ({ name, path: path.join(dir, name) }))
+      .filter((entry) => {
+        const stats = fs.lstatSync(entry.path);
+        return stats.isDirectory() || stats.isSymbolicLink();
+      });
+  });
+}
+
+/**
+ * The package and product dependencies that link the app's Swift packages. React Native keeps the
+ * first package of each name and drops the rest without a word, and Swift Package Manager resolves
+ * one identity to one package, so a package whose identity is already taken fails the sync here.
+ * Each package in the graph takes its name and the SwiftPM identity of its URL or path.
+ *
+ * @param reactNativePackages `{ name, path }` for each package React Native's sync declares
+ *   besides those `react` describes, with `xcframeworks` set on its xcframework package.
+ * @param expoPackages `{ name, path }` for each package this sync emits or reaches by path, `name`
+ *   null when the package is declared without one.
+ */
+function appSwiftPackageDependencies(appPackages, { react, reactNativePackages, expoPackages }) {
+  const owners = new Map();
+  const key = (name) => name.toLowerCase().normalize('NFC');
+  const claim = (name, owner) => {
+    if (!owners.has(key(name))) owners.set(key(name), owner);
+  };
+  const claimPackage = ({ name, url, path: location, xcframeworks }, kind) => {
+    const owner = { kind, name, location: url ?? location, xcframeworks };
+    if (owner.location != null) {
+      claim(swiftPMIdentity(owner.location), { ...owner, by: 'identity' });
+    }
+    if (name != null) claim(name, { ...owner, by: 'name' });
+  };
+  if (react != null) {
+    const { name, url, path: location } = react.packageRef;
+    const xcframeworks = location != null;
+    claimPackage({ name, url, xcframeworks }, 'react-native-package');
+    if (xcframeworks) claimPackage({ name, path: location, xcframeworks }, 'react-native-declared');
+    for (const product of react.products) {
+      claimPackage({ name: product.package }, 'react-native-declared');
+    }
+  }
+  for (const pkg of reactNativePackages) claimPackage(pkg, 'react-native-declared');
+  for (const pkg of expoPackages) claimPackage(pkg, 'expo');
+  for (const pkg of appPackages) {
+    const owner = owners.get(key(pkg.identity));
+    if (owner != null) throw appSwiftPackageCollisionError(pkg, owner);
+    owners.set(key(pkg.identity), { kind: 'app', by: 'identity', location: pkg.url });
+  }
+  return {
+    packageDependencies: appPackages.map(({ identity, url, version }) => ({
+      name: identity,
+      url,
+      version,
+    })),
+    productDependencies: appPackages.flatMap(({ identity, products }) =>
+      products.map((product) => ({ name: product, package: identity }))
+    ),
+  };
+}
+
 module.exports = function expoSpmPlugin(context) {
   const { autolinking, react, outputDir } = context;
   // `context.appRoot` is the Xcode project dir (`<app>/ios`); the autolinking
@@ -1245,7 +1750,20 @@ module.exports = function expoSpmPlugin(context) {
   const appRoot = context.projectRoot;
   configureSpmUpdateCommand({ appRoot, reactNativeRoot: appReactNativeRoot(context, appRoot) });
   const { modules, extraDependencies, buildFromSource = [] } = resolveExpoModules(appRoot);
-  const matchBuildFromSource = buildFromSourceMatcher(buildFromSource);
+  // Read once so gating and registry agree.
+  const appTarget = resolveAppTarget(context.appRoot);
+  const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
+  const appSwiftPackages = readAppSwiftPackages(podfileProperties, appTarget.podfilePropertiesPath);
+  const matchListedEntries = buildFromSourceMatcher(
+    buildFromSource,
+    addedBuildFromSource(buildFromSource, context.appRoot)
+  );
+  const precompiledModulesOff = precompiledModulesOffBy(podfileProperties);
+  const matchBuildFromSource =
+    precompiledModulesOff != null
+      ? (identity) =>
+          matchListedEntries(identity) ?? { exact: false, fromSetting: precompiledModulesOff }
+      : matchListedEntries;
   const metadata = readPrebuiltMetadata(appRoot);
   const autolinkedRoots = collectAutolinkedRoots(autolinking);
   const identities = resolvePodIdentities(modules, metadata, autolinkedRoots);
@@ -1256,8 +1774,6 @@ module.exports = function expoSpmPlugin(context) {
     throw duplicatePods;
   }
   const autolinkConditions = indexAutolinkConditions(metadata);
-  // Read once so gating and registry agree.
-  const appTarget = resolveAppTarget(context.appRoot);
   const autolinkGate = {
     // Every pod the install DECLARES, not the ones linked: a declared pod
     // CocoaPods links is a satisfied condition here too.
@@ -1267,7 +1783,7 @@ module.exports = function expoSpmPlugin(context) {
       ...modules.map((m) => m.packageName),
       ...Object.keys(autolinking?.dependencies ?? {}),
     ]),
-    podfileProperties: readPodfileProperties(appTarget.podfilePropertiesPath),
+    podfileProperties,
   };
   const outDir = path.join(outputDir, 'expo');
   // The old contract generated mutable binaryTarget packages here. They are
@@ -1301,6 +1817,7 @@ module.exports = function expoSpmPlugin(context) {
       reactNativeLibsDir: path.join(outputDir, 'libs'),
     },
     gatedCompanions,
+    autolinkConditions,
     autolinkGate,
   };
   // A pod a buildFromSource pattern matches is linked precompiled when no source route takes
@@ -1308,31 +1825,55 @@ module.exports = function expoSpmPlugin(context) {
   // route, the products already satisfied, the interface tree), so the passes run again until
   // no other pod falls back. Transitional: needed until every Expo module, ExpoModulesCore
   // included, has a checked-in Package.swift that SwiftPM can build from source.
-  const fallbackEntries = new Map();
+  const fallbackMatches = new Map();
   const coreMatch = matchBuildFromSource({ podName: CORE_POD, packageName: CORE_PACKAGE });
-  if (coreMatch != null) fallbackEntries.set(CORE_POD, coreMatch.entry);
+  if (coreMatch != null) fallbackMatches.set(CORE_POD, coreMatch);
+  const podNamesByPackage = new Map(
+    modules.map((mod) => [mod.packageName, (mod.pods ?? []).map((pod) => pod.podName)])
+  );
   const emittedByRound = [];
   let passes;
   let fallingBack;
   do {
-    passes = linkPasses(fallbackEntries, passOptions);
+    passes = linkPasses(fallbackMatches, passOptions);
     emittedByRound.push(passes.sourceModules.emitted);
     // A round that left out a direct module waiting for headers decided the other routes
-    // without it, so only the products of those headers fall back before the next.
+    // without it, so only the products of those headers fall back before the next. A module
+    // refused for an Expo product that falls back too, directly or through products refused
+    // the same way, may build from source against that product's binary, so it waits for the
+    // next round, unless every module would wait.
+    const unlinked = [...passes.records.values()].filter(
+      (r) =>
+        r.linkedAs == null &&
+        r.buildFromSource?.exact === false &&
+        !fallbackMatches.has(r.identity.podName)
+    );
+    const unlinkedPods = new Set(unlinked.map((r) => r.identity.podName));
+    const unavailableExpoDependencies = (identity) => {
+      const refusals = passes.sourceModules.refusals.get(identity.moduleRoot);
+      return refusals?.get('unavailable-expo-dependency')?.(identity).dependencies ?? [];
+    };
+    const awaitsFallback = (identity, seen = new Set()) =>
+      unavailableExpoDependencies(identity).some(({ npmPackage }) =>
+        (podNamesByPackage.get(npmPackage) ?? []).some((podName) => {
+          if (unlinkedPods.has(podName)) return true;
+          if (seen.has(podName)) return false;
+          seen.add(podName);
+          return awaitsFallback(passes.records.get(podName).identity, seen);
+        })
+      );
+    const ready = unlinked.filter(({ identity }) => !awaitsFallback(identity));
     fallingBack =
       passes.standInFallbacks.size > 0
         ? [...passes.standInFallbacks]
-        : [...passes.records.values()]
-            .filter(
-              (r) =>
-                r.linkedAs == null &&
-                r.buildFromSource?.exact === false &&
-                !fallbackEntries.has(r.identity.podName)
-            )
-            .map(({ identity, buildFromSource }) => [identity.podName, buildFromSource.entry]);
-    for (const [podName, entry] of fallingBack) fallbackEntries.set(podName, entry);
+        : (ready.length > 0 ? ready : unlinked).map(({ identity, buildFromSource }) => [
+            identity.podName,
+            buildFromSource,
+          ]);
+    for (const [podName, match] of fallingBack) fallbackMatches.set(podName, match);
   } while (fallingBack.length > 0);
   removeDiscardedEmissions(emittedByRound);
+  removeStalePureSwiftPackages(passes.records, emittedByRound.at(-1), outDir);
   const {
     records,
     precompiled,
@@ -1344,6 +1885,7 @@ module.exports = function expoSpmPlugin(context) {
     coreAvailable,
     sourceModules,
   } = passes;
+  writeWidgetsXcconfig(records, flavoredFrameworks, context.appRoot);
   const mixedModules =
     coreRecord &&
     mixedSourcesReport(
@@ -1388,13 +1930,16 @@ module.exports = function expoSpmPlugin(context) {
     'not supported',
     summary.pending.map((p) => p.podName)
   );
+  // The setting asks for every module that can be built from source. No pod of expo-modules-core
+  // can, so a warning that one stays precompiled would tell the user nothing.
   const fellBack = precompiled
-    .filter((r) => fallbackEntries.has(r.identity.podName))
+    .filter((r) => fallbackMatches.has(r.identity.podName))
     .map(({ identity: { podName, packageName } }) => ({
       podName,
       packageName,
-      entry: fallbackEntries.get(podName),
-    }));
+      ...fallbackMatches.get(podName),
+    }))
+    .filter(({ packageName, fromSetting }) => packageName !== CORE_PACKAGE || fromSetting == null);
   if (fellBack.length > 0) {
     console.warn(renderBuildFromSourceFallbackWarning(fellBack));
   }
@@ -1417,6 +1962,15 @@ module.exports = function expoSpmPlugin(context) {
   if (extraDependencies.length > 0) {
     console.warn(renderExtraPodsWarning(extraDependencies));
   }
+  const podfileOnlySettings = collectPodfileOnlySettings({
+    podfileProperties,
+    env: process.env,
+    podfileContents: readAppPodfile(context.appRoot),
+    autolinkingFlags: modules.find((m) => m.flags && Object.keys(m.flags).length > 0)?.flags,
+  });
+  if (podfileOnlySettings.length > 0) {
+    console.warn(renderPodfileOnlySettingsWarning(podfileOnlySettings));
+  }
   if (react == null) {
     console.warn(
       '[expo-spm-plugin] WARNING: context.react is null — no React dependency available.'
@@ -1431,6 +1985,28 @@ module.exports = function expoSpmPlugin(context) {
   if (unsupported != null) {
     throw unsupported;
   }
+  const patched = linkPatchedPackages(
+    sourceModules.emitted.map(({ identity }) => ({
+      packageName: identity.packageName,
+      spmPackages: spmConfigProduct(identity.moduleRoot, identity.productName)?.spmPackages ?? [],
+    })),
+    outDir
+  );
+  const appDependencies =
+    appSwiftPackages.length === 0
+      ? { packageDependencies: [], productDependencies: [] }
+      : appSwiftPackageDependencies(appSwiftPackages, {
+          react,
+          reactNativePackages: [
+            ...reactNativeSyncPackages({ outputDir, appRoot: context.appRoot, react }),
+            ...reactNativeOutputPackages(outputDir),
+          ],
+          expoPackages: [
+            ...summary.packageDependencies,
+            ...summary.localPackages,
+            ...(jsiHeadersPkgPath != null ? [{ name: JSI_HEADERS, path: jsiHeadersPkgPath }] : []),
+          ],
+        });
 
   // ExpoModulesProvider.swift — the module registry. Written to a stable path and
   // returned in `generatedSources`; the APP target must compile it (add it to the app's
@@ -1449,6 +2025,7 @@ module.exports = function expoSpmPlugin(context) {
       targetName: appTarget.targetName,
       entitlementPath: appTarget.entitlementPath,
       podfilePropertiesPath: appTarget.podfilePropertiesPath,
+      swiftModuleNamesByPod: swiftModuleNamesByPod(records),
     });
   } catch (error) {
     throw new Error(
@@ -1491,8 +2068,16 @@ module.exports = function expoSpmPlugin(context) {
   }
 
   return {
-    packageDependencies: summary.packageDependencies,
-    productDependencies: summary.productDependencies,
+    packageDependencies: [
+      ...summary.packageDependencies,
+      ...patched.packageDependencies,
+      ...appDependencies.packageDependencies,
+    ],
+    productDependencies: [
+      ...summary.productDependencies,
+      ...patched.productDependencies,
+      ...appDependencies.productDependencies,
+    ],
     generatedSources,
     flavoredFrameworks,
     watchPaths: watchPaths(identities, appTarget),

@@ -4,7 +4,7 @@ import LocalAuthentication
 #endif
 import Security
 
-public final class SecureStoreModule: Module {
+open class SecureStoreModule: Module {
   public func definition() -> ModuleDefinition {
     Name("ExpoSecureStore")
 
@@ -179,8 +179,16 @@ public final class SecureStoreModule: Module {
     }
   }
 
+  /**
+   Returns the keychain service that stores the items of the given `keychainService` option.
+   Expo Go overrides it to keep the items of each project separate.
+   */
+  open func keychainService(_ keychainService: String) -> String {
+    return keychainService
+  }
+
   private func query(with key: String, options: SecureStoreOptions, serviceSuffix: String? = nil) -> [String: Any] {
-    var service = options.keychainService ?? "app"
+    var service = keychainService(options.keychainService ?? "app")
     if let serviceSuffix {
       service.append(":\(serviceSuffix)")
     }

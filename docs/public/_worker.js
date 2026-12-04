@@ -104,6 +104,36 @@ function notAcceptable(request, url, page, accept, markdownPath) {
   return new Response(request.method === "HEAD" ? null : body, { status: 406, headers });
 }
 
+async function pageCanonicalAsync(env, url) {
+  const pagePath = url.pathname.replace(/(?:\/index)?\.md$/, "/");
+  const page = await env.ASSETS.fetch(new Request(new URL(pagePath, url)));
+  if (!page.ok || !(page.headers.get("Content-Type") || "").includes("text/html")) {
+    await page.body?.cancel();
+    return null;
+  }
+  let canonical = null;
+  let bodyStarted = false;
+  const reader = new HTMLRewriter()
+    .on('link[rel="canonical"]', {
+      element(link) {
+        canonical ??= link.getAttribute("href");
+      },
+    })
+    .on("body", {
+      element() {
+        bodyStarted = true;
+      },
+    })
+    .transform(page)
+    .body.getReader();
+  while (!canonical && !bodyStarted) {
+    const { done } = await reader.read();
+    if (done) break;
+  }
+  await reader.cancel();
+  return canonical;
+}
+
 function upgradeHelperPairPath(url) {
   if (!/^\/bare\/upgrade\/?$/.test(url.pathname)) return null;
 
@@ -165,6 +195,19 @@ export default {
 
     if (wantsMarkdown) {
       const passthrough = await env.ASSETS.fetch(request);
+      if (directMarkdown && passthrough.ok) {
+        const canonical = await pageCanonicalAsync(env, url).catch(error => {
+          console.error(
+            "Canonical lookup failed:",
+            error instanceof Error ? error.message : "Unknown error"
+          );
+          return null;
+        });
+        if (!canonical) return passthrough;
+        const response = new Response(passthrough.body, passthrough);
+        response.headers.append("Link", `<${canonical}>; rel="canonical"`);
+        return response;
+      }
       if (
         (directMarkdown && passthrough.status !== 404) ||
         (passthrough.status >= 300 && passthrough.status < 400)

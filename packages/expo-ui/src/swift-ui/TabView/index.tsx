@@ -1,8 +1,6 @@
-import { requireNativeView } from 'expo';
-
 import { type ViewEvent } from '../../types';
 import { type CommonViewModifierProps } from '../types';
-import { withModifiers } from '../utils';
+import { requireExpoUIView, withModifiers } from '../utils';
 import { Tab } from './Tab';
 
 export interface TabViewProps extends CommonViewModifierProps {
@@ -29,10 +27,7 @@ export interface TabViewProps extends CommonViewModifierProps {
 type NativeTabViewProps = Omit<TabViewProps, 'onSelectionChange'> &
   ViewEvent<'onSelectionChange', { selection: string }>;
 
-const TabViewNativeView: React.ComponentType<NativeTabViewProps> = requireNativeView(
-  'ExpoUI',
-  'TabView'
-);
+const TabViewNativeView = requireExpoUIView<NativeTabViewProps>('TabView');
 
 function TabView(props: TabViewProps) {
   const { onSelectionChange, ...restProps } = props;

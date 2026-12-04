@@ -1,0 +1,35 @@
+---
+title: MCP tools
+description: Learn which Expo MCP tools an agent job can call, and what each group of tools makes possible.
+---
+
+An agent job reaches Expo through Model Context Protocol (MCP) tools on the [Expo MCP server](/mcp/). These tools need no setup in the workflow file. Which calls succeed depends on the job's [budget](/preview/agent-sessions/budgets/) and [permissions](/preview/agent-sessions/permissions-and-security/).
+
+## Available tools
+
+The following table lists the main tools. To see every tool and its input schema, connect to the [Expo MCP server](/mcp/).
+
+| Task                                  | Tools                                                                                                          |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Create and inspect a code environment | `sandbox_create`, `sandbox_wait`, `sandbox_list`                                                               |
+| Run a command and collect its result  | `sandbox_exec`, `sandbox_write_stdin`                                                                          |
+| Inspect a file while the sandbox runs | `sandbox_read_file`                                                                                            |
+| Export and retrieve a file            | `sandbox_artifact_create`, `sandbox_artifact_get`, `sandbox_artifact_list`                                     |
+| Stop a sandbox                        | `sandbox_stop`                                                                                                 |
+| Manage a remote device                | `simulator_start`, `simulator_get`, `simulator_list`, `simulator_stop`                                         |
+| Control a running simulator           | `automation_tap`, `automation_type`, `automation_scroll`, `automation_find_view`, `automation_take_screenshot` |
+| Start and follow a build              | `build_run`, `build_info`, `build_logs`, `build_list`, `build_cancel`                                          |
+| Submit a build to the app stores      | `build_submit`                                                                                                 |
+| Start and follow a workflow run       | `workflow_run`, `workflow_validate`, `workflow_info`, `workflow_logs`, `workflow_list`, `workflow_cancel`      |
+
+## What these tools make possible
+
+- **Run project code.** `sandbox_create` starts a Linux or macOS environment. Pass `projectArchive` with an archive URL or a Git ref to start with your project source. Without it, the sandbox has no checkout. Wait for `RUNNING` before you run commands.
+- **Test the app on a device.** `simulator_start` starts a remote Android or iOS session with one of your builds. Wait for `IN_PROGRESS`, then drive the app with the `automation_*` tools. The simulator has its own session ID and its own lifecycle. Stop it when the task finishes.
+- **Return evidence.** `sandbox_artifact_create` uploads a file from a sandbox and returns an artifact ID. See [Sandboxes and results](/preview/agent-sessions/sandboxes-and-results/).
+
+## Use the same tools from your own agent
+
+Connect an agent that supports MCP to the [Expo MCP server](/mcp/) to call these tools outside a workflow. Get the current tool list and input schemas from that connection.
+
+Your agent then manages its own authentication, lifecycle, retries, and cleanup. It can create a budget with `usage_budget_create` and pass the budget ID to supported operations. A budget ID alone is not an enforced limit, because an agent with an unbound credential can omit it. In an agent job, Expo binds the budget for you.

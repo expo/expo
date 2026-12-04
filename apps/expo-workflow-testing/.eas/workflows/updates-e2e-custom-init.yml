@@ -65,16 +65,17 @@ jobs:
             "${{ github.event.pull_request.number }}" \
             '^(apps/expo-workflow-testing/\.eas/workflows/updates-e2e-custom-init\.yml|packages/(expo-asset|expo-manifests|expo-updates-interface|expo-updates)/|templates/expo-template-bare-minimum/)'
 
-  ios:
+  ios-debug:
     needs: [detect_platform]
     if: ${{ needs.detect_platform.outputs.should_run_ios == 'true' }}
     runs_on: macos-large
     image: latest
+    # Stop the app when the updates state machine drops an event that is not allowed from its
+    # current state, so an invalid transition fails this run instead of passing unnoticed.
     env:
       EAS_USE_CACHE: '1'
       EX_UPDATES_ASSERT_INVALID_STATE: 'true'
     steps:
-      - uses: eas/install_maestro
       - uses: eas/checkout
       - uses: eas/use_npm_token
       - uses: eas/install_node_modules
@@ -98,32 +99,63 @@ jobs:
           pnpm run generate-test-update-bundles ios test-update-1 test-update-2
           pnpm run ios:pod-install
       - name: Build E2E test app (debug)
-        id: builddebug
+        id: build
         working_directory: ../../../updates-e2e
         run: |
           pnpm run maestro:ios:debug:build
+      - uses: eas/save_build_cache
+        with:
+          platform: ios
+      - name: Run tests in Expo Simulators (debug)
+        id: test
+        working_directory: ../../../updates-e2e
+        run: |
+          ./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-custom-init.txt ios debug
+  ios-release:
+    needs: [detect_platform]
+    if: ${{ needs.detect_platform.outputs.should_run_ios == 'true' }}
+    runs_on: macos-large
+    image: latest
+    env:
+      EAS_USE_CACHE: '1'
+      EX_UPDATES_ASSERT_INVALID_STATE: 'true'
+    steps:
+      - uses: eas/checkout
+      - uses: eas/use_npm_token
+      - uses: eas/install_node_modules
+      - uses: eas/restore_build_cache
+        with:
+          platform: ios
+      - name: Set up Updates E2E custom init project
+        id: setup
+        working_directory: ../..
+        env:
+          UPDATES_HOST: localhost
+          UPDATES_PORT: '4747'
+          UPDATES_E2E_PLATFORM: ios
+        run: |
+          pnpm --silent ts-node ./packages/expo-updates/e2e/setup/create-eas-project-custom-init.ts
+          ls -la ../updates-e2e
+      - name: Prepare E2E project
+        id: prepare
+        working_directory: ../../../updates-e2e
+        run: |
+          pnpm run generate-test-update-bundles ios test-update-1 test-update-2
+          pnpm run ios:pod-install
       - name: Build E2E test app (release)
-        id: buildrelease
+        id: build
         working_directory: ../../../updates-e2e
         run: |
           pnpm run maestro:ios:release:build
       - uses: eas/save_build_cache
         with:
           platform: ios
-      - uses: eas/start_ios_simulator
-        with:
-          device_identifier: iPhone 17
-      - name: Run Maestro tests (debug)
-        id: testdebug
+      - name: Run tests in Expo Simulators (release)
+        id: test
         working_directory: ../../../updates-e2e
         run: |
-          ./maestro/maestro-test-executor.sh ./maestro/tests/updates-e2e-custom-init.yml ios debug
-      - name: Run Maestro tests (release)
-        id: testrelease
-        working_directory: ../../../updates-e2e
-        run: |
-          ./maestro/maestro-test-executor.sh ./maestro/tests/updates-e2e-custom-init.yml ios release
-  android:
+          ./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-custom-init.txt ios release
+  android-debug:
     needs: [detect_platform]
     if: ${{ needs.detect_platform.outputs.should_run_android == 'true' }}
     runs_on: linux-large-nested-virtualization
@@ -133,7 +165,6 @@ jobs:
       ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
       GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=4096m"'
     steps:
-      - uses: eas/install_maestro
       - uses: eas/checkout
       - uses: eas/use_npm_token
       - uses: eas/install_node_modules
@@ -152,21 +183,51 @@ jobs:
         working_directory: ../../../updates-e2e
         run: |
           pnpm run generate-test-update-bundles android test-update-1 test-update-2
-      - name: Build E2E test app (debug and release)
+      - name: Build E2E test app (debug)
         id: build
         working_directory: ../../../updates-e2e
         run: |
-          cd android && ./gradlew :app:assembleDebug :app:assembleRelease
-      - uses: eas/start_android_emulator
-        with:
-          device_name: pixel_9
-      - name: Run Maestro tests (release)
-        id: testrelease
+          pnpm run maestro:android:debug:build
+      - name: Run tests in Expo Simulators (debug)
+        id: test
         working_directory: ../../../updates-e2e
         run: |
-          ./maestro/maestro-test-executor.sh ./maestro/tests/updates-e2e-custom-init.yml android release
-      - name: Run Maestro tests (debug)
-        id: testdebug
+          ./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-custom-init.txt android debug
+  android-release:
+    needs: [detect_platform]
+    if: ${{ needs.detect_platform.outputs.should_run_android == 'true' }}
+    runs_on: linux-large-nested-virtualization
+    image: latest
+    env:
+      EX_UPDATES_ASSERT_INVALID_STATE: 'true'
+      ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+      GRADLE_OPTS: '-Dorg.gradle.jvmargs="-Xmx4096m -XX:MaxMetaspaceSize=4096m"'
+    steps:
+      - uses: eas/checkout
+      - uses: eas/use_npm_token
+      - uses: eas/install_node_modules
+      - name: Set up Updates E2E custom init project
+        id: setup
+        working_directory: ../..
+        env:
+          UPDATES_HOST: localhost
+          UPDATES_PORT: '4747'
+          UPDATES_E2E_PLATFORM: android
+        run: |
+          pnpm --silent ts-node ./packages/expo-updates/e2e/setup/create-eas-project-custom-init.ts
+          ls -la ../updates-e2e
+      - name: Prepare E2E project
+        id: prepare
         working_directory: ../../../updates-e2e
         run: |
-          ./maestro/maestro-test-executor.sh ./maestro/tests/updates-e2e-custom-init.yml android debug
+          pnpm run generate-test-update-bundles android test-update-1 test-update-2
+      - name: Build E2E test app (release)
+        id: build
+        working_directory: ../../../updates-e2e
+        run: |
+          pnpm run maestro:android:release:build
+      - name: Run tests in Expo Simulators (release)
+        id: test
+        working_directory: ../../../updates-e2e
+        run: |
+          ./simulator/simulator-test-executor.sh ./simulator/tests/updates-e2e-custom-init.txt android release

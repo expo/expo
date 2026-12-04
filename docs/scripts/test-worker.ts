@@ -113,7 +113,10 @@ export default {
     `${TEST_DIR}/wrangler.toml`,
     'name = "docs-worker-test"\ncompatibility_date = "2026-02-07"\npages_build_output_dir = "."\n'
   );
-  fs.writeFileSync(`${TEST_DIR}/404.html`, '<html><body>Page not found</body></html>');
+  fs.writeFileSync(
+    `${TEST_DIR}/404.html`,
+    '<html><head><link rel="canonical" href="https://docs.expo.dev/404/"></head><body>Page not found</body></html>'
+  );
   fs.writeFileSync(
     `${TEST_DIR}/_url-recovery.json`,
     JSON.stringify([
@@ -127,7 +130,7 @@ export default {
   fs.writeFileSync(`${TEST_DIR}/index.html`, '<html><body><h1>Test Page</h1></body></html>');
   fs.writeFileSync(
     `${TEST_DIR}/test-page/index.html`,
-    '<html><body><h1>Test Page HTML</h1></body></html>'
+    '<html><head><link rel="canonical" href="https://docs.expo.dev/test-page/"></head><body><h1>Test Page HTML</h1></body></html>'
   );
   fs.writeFileSync(
     `${TEST_DIR}/test-page/index.md`,
@@ -146,6 +149,12 @@ export default {
   fs.writeFileSync(`${TEST_DIR}/bare/upgrade/index.md`, '# Default Upgrade Markdown');
   fs.writeFileSync(`${TEST_DIR}/bare/upgrade/52-to-57/index.md`, '# Upgrade Pair 52 To 57');
   fs.writeFileSync(`${TEST_DIR}/asset.js`, 'export {};');
+  fs.mkdirSync(`${TEST_DIR}/versions/v99.0.0/sdk/thing`, { recursive: true });
+  fs.writeFileSync(
+    `${TEST_DIR}/versions/v99.0.0/sdk/thing/index.html`,
+    '<html><head><link rel="canonical" href="https://docs.expo.dev/versions/latest/sdk/thing/"></head><body><h1>Thing</h1></body></html>'
+  );
+  fs.writeFileSync(`${TEST_DIR}/versions/v99.0.0/sdk/thing/index.md`, '# Thing');
 
   console.log('✓ Test directory created');
 }
@@ -195,12 +204,43 @@ async function testDirectMarkdownAccessAsync(): Promise<void> {
     throw new Error('Direct .md request did not return markdown content');
   }
   if (
-    response.headers.get('Link') !== '</llms.txt>; rel="llms-txt", </sitemap.xml>; rel="sitemap"' ||
+    response.headers.get('Link') !==
+      '</llms.txt>; rel="llms-txt", </sitemap.xml>; rel="sitemap", <https://docs.expo.dev/test-page/>; rel="canonical"' ||
     response.headers.get('X-Llms-Txt') !== '/llms.txt'
   ) {
-    throw new Error('Direct .md response lost the asset discovery headers');
+    throw new Error(
+      `Direct .md response lost the asset discovery headers, got: ${response.headers.get('Link')}`
+    );
   }
   console.log('✓ Direct .md file request serves content correctly');
+}
+
+async function testMarkdownCanonicalAsync(): Promise<void> {
+  console.log('\n--- Testing the canonical link of .md copies ---');
+
+  const cases = [
+    { route: '/test-page.md', canonical: 'https://docs.expo.dev/test-page/' },
+    { route: '/test-page/index.md', canonical: 'https://docs.expo.dev/test-page/' },
+    {
+      route: '/versions/v99.0.0/sdk/thing.md',
+      canonical: 'https://docs.expo.dev/versions/latest/sdk/thing/',
+    },
+    { route: '/bare/upgrade/52-to-57/index.md', canonical: null },
+  ];
+  for (const { route, canonical } of cases) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await fetch(`${BASE_URL}${route}`, { method });
+      const link = response.headers.get('Link') ?? '';
+      const found = /<([^>]+)>;\s*rel="canonical"/.exec(link)?.[1] ?? null;
+      if (response.status !== 200 || found !== canonical || !link.includes('rel="llms-txt"')) {
+        throw new Error(
+          `Expected ${method} ${route} to name canonical ${canonical}, got: HTTP ${response.status} Link: ${link}`
+        );
+      }
+    }
+  }
+  console.log("✓ A page's .md copy names the canonical URL from the page's HTML");
+  console.log('✓ A .md file without an HTML page names no canonical');
 }
 
 async function testMarkdownContentNegotiationAsync(): Promise<void> {
@@ -849,6 +889,7 @@ async function mainAsync(): Promise<void> {
     await startWranglerAsync();
     await testHttpResponseAsync();
     await testDirectMarkdownAccessAsync();
+    await testMarkdownCanonicalAsync();
     await testMarkdownContentNegotiationAsync();
     await testMarkdownNotFoundAsync();
     await testAcceptQualityValuesAsync();
