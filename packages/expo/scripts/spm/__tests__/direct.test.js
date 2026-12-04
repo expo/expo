@@ -615,10 +615,7 @@ describe('emitDirectPackage', () => {
     const standInManifest = () =>
       fs.readFileSync(path.join(standInPkgDir, 'Package.swift'), 'utf8');
 
-    beforeEach(() => {
-      standInPkgDir = path.join(outDir, 'direct', standIn);
-      headersXCFramework = path.join(root, packageName, 'headers', `${standIn}.xcframework`);
-      fs.mkdirSync(headersXCFramework, { recursive: true });
+    const emit = (minimumIosDeploymentTarget) =>
       emitDirectPackage({
         moduleRoot: path.join(root, 'expo-haptics'),
         packageName: 'expo-haptics',
@@ -629,9 +626,28 @@ describe('emitDirectPackage', () => {
         },
         jsiHeadersPkgPath,
         macrosPackageRoot,
+        minimumIosDeploymentTarget,
         manifest: hapticsManifest,
       });
+
+    beforeEach(() => {
+      standInPkgDir = path.join(outDir, 'direct', standIn);
+      headersXCFramework = path.join(root, packageName, 'headers', `${standIn}.xcframework`);
+      fs.mkdirSync(headersXCFramework, { recursive: true });
+      emit(undefined);
     });
+
+    it.each([
+      [null, '15.1'],
+      ['13.4', '15.1'],
+      ['16.4', '16.4'],
+    ])(
+      'declares the iOS floor for a minimum iOS deployment target of %s as %s',
+      (target, floor) => {
+        emit(target);
+        expect(standInManifest()).toContain(`platforms: [.iOS("${floor}")],`);
+      }
+    );
 
     it('declares one product over its headers binary target', () => {
       expect(standInManifest().match(/\.binaryTarget\(/g)).toHaveLength(1);
