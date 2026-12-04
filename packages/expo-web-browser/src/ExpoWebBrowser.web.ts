@@ -59,7 +59,19 @@ export default {
     }
     const { windowName = '_blank', windowFeatures } = browserParams;
     const features = getPopupFeaturesString(windowFeatures);
-    window.open(url, windowName, features);
+    const handle = window.open(url, windowName, features);
+    if (hasNoOpenerFeature(features)) {
+      return { type: WebBrowserResultType.OPENED };
+    }
+    if (!handle || handle.closed) {
+      throw new CodedError(
+        'ERR_WEB_BROWSER_BLOCKED',
+        'Popup window was blocked by the browser or failed to open. This commonly occurs in in-app browsers or when not triggered by a user gesture.'
+      );
+    }
+    try {
+      handle.focus();
+    } catch {}
     return { type: WebBrowserResultType.OPENED };
   },
   dismissAuthSession() {
@@ -344,6 +356,23 @@ function getPopupFeaturesString(options?: WebBrowserWindowFeatures | string): st
     left,
     width,
     height,
+  });
+}
+
+// `window.open()` returns `null` when `noopener` or `noreferrer` is set, even if the popup opened.
+// Boolean feature values follow https://html.spec.whatwg.org/multipage/nav-history-apis.html#concept-window-open-features-parse-boolean
+export function hasNoOpenerFeature(features: string): boolean {
+  return features.split(',').some((feature) => {
+    const [name = '', value = ''] = feature.split('=');
+    const key = name.trim().toLowerCase();
+    if (key !== 'noopener' && key !== 'noreferrer') {
+      return false;
+    }
+    const normalized = value.trim().toLowerCase();
+    if (normalized === '' || normalized === 'yes' || normalized === 'true') {
+      return true;
+    }
+    return (parseInt(normalized, 10) || 0) !== 0;
   });
 }
 
