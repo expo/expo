@@ -50,6 +50,12 @@ Pod::Spec.new do |s|
     other_c_flags += ' -DUSE_HERMES'
   end
   base_swift_flags = "$(inherited) -enable-upcoming-feature ImportObjcForwardDeclarations"
+  if ENV['EX_DEV_CLIENT_NETWORK_INSPECTOR'] == 'false'
+    Pod::UI.warn "expo-dev-launcher: EX_DEV_CLIENT_NETWORK_INSPECTOR=false no longer turns off the network inspector, " \
+      "because expo-dev-launcher now reads the EXDevClientNetworkInspector key of the app's Info.plist at runtime. " \
+      "With expo-build-properties, run `npx expo prebuild`, which writes the key. " \
+      "Otherwise, add EXDevClientNetworkInspector to Info.plist as a Boolean set to NO."
+  end
 
   s.xcconfig = {
     'GCC_PREPROCESSOR_DEFINITIONS' => "EX_DEV_LAUNCHER_VERSION=#{s.version}",
