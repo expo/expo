@@ -139,6 +139,7 @@ final class FileSystemScopeTests {
       scopedDocumentDirectory: home.appendingPathComponent("Documents/ExponentExperienceData/scope-tests-own"),
       cacheDirectory: home.appendingPathComponent("Library/Caches/ExponentExperienceData/scope-tests-own"),
       applicationSupportDirectory: home.appendingPathComponent("Library/Application Support/ExponentExperienceData/scope-tests-own"),
+      temporaryDirectory: home.appendingPathComponent("tmp/ExponentExperienceData/scope-tests-own"),
       userDefaults: .standard,
       keychainServicePrefix: ""
     )
@@ -171,6 +172,7 @@ final class FileSystemScopeTests {
       scopedDocumentDirectory: ownDocuments,
       cacheDirectory: ownCaches,
       applicationSupportDirectory: ownCaches,
+      temporaryDirectory: temporary,
       userDefaults: .standard,
       keychainServicePrefix: "c2NvcGU=:"
     )

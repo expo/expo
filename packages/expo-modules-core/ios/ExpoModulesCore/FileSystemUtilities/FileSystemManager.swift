@@ -16,21 +16,37 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
   @objc
   public let applicationSupportDirectory: String
 
+  @objc
+  public let temporaryDirectory: String
+
   var appGroupSharedDirectories: [String]?
 
   var isScoped: Bool = false
 
   @objc
-  public init(documentDirectory: String, cachesDirectory: String, applicationSupportDirectory: String) {
+  public init(documentDirectory: String, cachesDirectory: String, applicationSupportDirectory: String, temporaryDirectory: String) {
     self.documentDirectory = documentDirectory
     self.cachesDirectory = cachesDirectory
     self.applicationSupportDirectory = applicationSupportDirectory
+    self.temporaryDirectory = temporaryDirectory
     self.isScoped = true
 
     super.init()
     ensureDirExists(withPath: self.cachesDirectory)
     ensureDirExists(withPath: self.documentDirectory)
     ensureDirExists(withPath: self.applicationSupportDirectory)
+    ensureDirExists(withPath: temporaryDirectory)
+  }
+
+  @available(*, deprecated, message: "Use init(documentDirectory:cachesDirectory:applicationSupportDirectory:temporaryDirectory:) instead.")
+  @objc
+  public convenience init(documentDirectory: String, cachesDirectory: String, applicationSupportDirectory: String) {
+    self.init(
+      documentDirectory: documentDirectory,
+      cachesDirectory: cachesDirectory,
+      applicationSupportDirectory: applicationSupportDirectory,
+      temporaryDirectory: FileManager.default.temporaryDirectory.path
+    )
   }
 
   required public override init() {
@@ -43,6 +59,7 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
     let applicationSupportDirectoryPaths =
     NSSearchPathForDirectoriesInDomains(.applicationSupportDirectory, .userDomainMask, true)
     self.applicationSupportDirectory = applicationSupportDirectoryPaths[0]
+    self.temporaryDirectory = FileManager.default.temporaryDirectory.path
 
     super.init()
     ensureDirExists(withPath: self.cachesDirectory)
@@ -56,7 +73,8 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
       self.init(
         documentDirectory: documentDirectory.path,
         cachesDirectory: cacheDirectory.path,
-        applicationSupportDirectory: applicationSupportDirectory.path
+        applicationSupportDirectory: applicationSupportDirectory.path,
+        temporaryDirectory: config.temporaryDirectory.path
       )
     } else {
       self.init()
