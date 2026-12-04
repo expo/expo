@@ -24,6 +24,50 @@ test('allows Expo Router route metadata', () => {
   ).not.toThrow();
 });
 
+test('preserves escaped slashes inside catch-all segments', () => {
+  const path = '/docs/a%2Fb/%2F/c%252Fd';
+  const config = { screens: { Docs: { path: 'docs/*slug?' } } };
+
+  expect(getStateFromPath(path, config)).toEqual({
+    routes: [{ name: 'Docs', path, params: { slug: ['a/b', '/', 'c%2Fd'] } }],
+  });
+});
+
+test('preserves a slash-only segment in an optional catch-all', () => {
+  const config = { screens: { Docs: { path: 'docs/*slug?' } } };
+
+  expect(getStateFromPath('/docs/%2F', config)).toEqual({
+    routes: [{ name: 'Docs', path: '/docs/%2F', params: { slug: ['/'] } }],
+  });
+});
+
+test('round-trips escaped catch-all segments', () => {
+  const path = '/docs/a%2Fb/%2F/%F0%9F%98%80/%252F';
+  const config = { screens: { Docs: { path: 'docs/*slug?' } } };
+  const state = getStateFromPath(path, config)!;
+
+  expect(state.routes[0]?.params).toEqual({ slug: ['a/b', '/', '😀', '%2F'] });
+  const serializedPath = getPathFromState(state, config);
+  expect(serializedPath).toBe(path);
+  expect(getStateFromPath(serializedPath, config)).toEqual({
+    routes: [
+      {
+        name: 'Docs',
+        path: '/docs/a%2Fb/%2F/%F0%9F%98%80/%252F',
+        params: { slug: ['a/b', '/', '😀', '%2F'] },
+      },
+    ],
+  });
+});
+
+test('serializes a lone surrogate in a catch-all array as a replacement character', () => {
+  const config = { screens: { Docs: { path: 'docs/*slug' } } };
+
+  expect(
+    getPathFromState({ routes: [{ name: 'Docs', params: { slug: ['\ud83d'] } }] }, config)
+  ).toBe('/docs/%EF%BF%BD');
+});
+
 describe(stripBaseUrl, () => {
   (
     [
