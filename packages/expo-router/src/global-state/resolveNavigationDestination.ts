@@ -159,7 +159,13 @@ function createResolvedAction({
     params,
     ...(targetRoute.path !== undefined ? { path: targetRoute.path } : undefined),
   };
-  const baseAction = { ...action, payload };
+  // Tab and drawer routers need a navigation action to select the destination for POP_TO.
+  const type =
+    action.type === 'POP_TO' &&
+    (navigationState.type === 'tab' || navigationState.type === 'drawer')
+      ? 'NAVIGATE'
+      : action.type;
+  const baseAction = { ...action, type, payload };
   const result = registry.get(navigationState.key)?.reduce(navigationState, baseAction);
   const selectedRoute = getSelection(result)?.route;
 

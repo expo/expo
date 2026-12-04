@@ -1,8 +1,23 @@
-import { screen, act } from '@testing-library/react-native';
+import { screen, act, fireEvent } from '@testing-library/react-native';
+import { type PropsWithChildren, useState } from 'react';
+import { Button, Text } from 'react-native';
 
 import { router } from '../imperative-api';
+import Drawer from '../layouts/Drawer';
+import RouterStack from '../layouts/Stack';
 import Stack from '../layouts/StackClient';
 import { renderRouter } from '../testing-library';
+
+jest.mock('react-native-drawer-layout', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const actual = jest.requireActual<typeof import('react-native-drawer-layout')>(
+    'react-native-drawer-layout'
+  );
+  return {
+    ...actual,
+    Drawer: ({ children }: PropsWithChildren) => <View>{children}</View>,
+  };
+});
 
 it('should go back to a previous route in the same stack', async () => {
   await renderRouter({
@@ -503,4 +518,35 @@ it('pushes a dynamic route with different params in a nested stack when a screen
   expect(groupStack.routes[1]!.params).toEqual({ id: '1' });
   expect(groupStack.routes[2]!.params).toEqual({ id: '2' });
   expect(groupStack.index).toBe(2);
+});
+
+it('dismisses to a previous screen in another drawer stack', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Drawer>
+          <Drawer.Screen name="a" />
+          <Drawer.Screen name="b" />
+        </Drawer>
+      ),
+      'a/_layout': () => <RouterStack />,
+      'a/index': function A() {
+        const [marker, setMarker] = useState('a');
+        return <Button testID={marker} title="Mark A" onPress={() => setMarker('marked-a')} />;
+      },
+      'a/detail': () => <Text testID="a-detail" />,
+      b: () => <Text testID="b" />,
+    },
+    { initialUrl: '/a' }
+  );
+
+  await act(() => fireEvent.press(screen.getByTestId('a')));
+  await act(() => router.push('/a/detail'));
+  await act(() => router.navigate('/b'));
+  expect(screen.getByTestId('b')).toBeVisible();
+
+  await act(() => router.dismissTo('/a'));
+
+  expect(screen.getByTestId('marked-a')).toBeVisible();
+  expect(screen.queryByTestId('a-detail', { includeHiddenElements: true })).toBeNull();
 });
