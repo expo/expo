@@ -1,13 +1,20 @@
+import type { MouseEvent } from 'react';
 import { useIntl } from 'react-intl';
 
 export const MAIN_CONTENT_ID = 'main-content';
 
-function focusMainContentWithTemporaryTabIndex() {
+function focusMainContentWithTemporaryTabIndex(event: MouseEvent<HTMLAnchorElement>) {
   const mainContent = document.getElementById(MAIN_CONTENT_ID);
   if (!mainContent) {
     return;
   }
+  event.preventDefault();
   mainContent.setAttribute('tabindex', '-1');
+  mainContent.focus();
+  if (document.activeElement !== mainContent) {
+    mainContent.removeAttribute('tabindex');
+    return;
+  }
   mainContent.addEventListener(
     'blur',
     () => {
@@ -15,7 +22,6 @@ function focusMainContentWithTemporaryTabIndex() {
     },
     { once: true }
   );
-  mainContent.focus();
 }
 
 export function SkipToMainContentLink() {
