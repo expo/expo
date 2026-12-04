@@ -31,6 +31,7 @@ test(
     await screen.tapAt({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
 
     await expect(card).toHaveCount(0);
+    await expect(screen.getByTestId('e2e-link-preview-details-preview')).toHaveCount(0);
     // Opening the card mounts the destination early, so only its focus proves the commit.
     await expect(screen.getByTestId('e2e-link-preview-details-status')).toHaveText(
       'Pathname: /link-preview/details, focused: true'
@@ -50,9 +51,14 @@ test(
     await coldOpenLink({ app, device, platform }, 'router-tester://link-preview/preview');
 
     const { card, box } = await openPreview(screen);
-    await screen.tapAt({ x: box.x + box.width / 2, y: box.y + box.height + 100 });
+    // Taps the middle of the larger backdrop area, above or below the card.
+    const { height } = await device.viewport();
+    const bottom = box.y + box.height;
+    const y = height - bottom > box.y ? (bottom + height) / 2 : box.y / 2;
+    await screen.tapAt({ x: box.x + box.width / 2, y });
 
     await expect(card).toHaveCount(0);
+    await expect(screen.getByTestId('e2e-link-preview-details-preview')).toHaveCount(0);
     await expect(screen.getByTestId('e2e-link-preview-preview-status')).toHaveText(
       'Pathname: /link-preview/preview, focused: true'
     );
