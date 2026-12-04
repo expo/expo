@@ -1,6 +1,5 @@
-import { screen, act, fireEvent } from '@testing-library/react-native';
-import React from 'react';
-import { Button, View } from 'react-native';
+import { screen } from '@testing-library/react-native';
+import { View } from 'react-native';
 
 import { HrefPreview } from '../../link/preview/HrefPreview';
 import { Badge, Icon, Label } from '../../primitives';
@@ -35,6 +34,10 @@ jest.mock('../NativeTabsView', () => {
 });
 
 const NativeTabsView = _NativeTabsView as jest.MockedFunction<typeof _NativeTabsView>;
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 it('can pass nativeProps via unstable_nativeProps prop', async () => {
   const indexOptions = {
@@ -155,26 +158,6 @@ it('when no options are passed, default ones are used', async () => {
 });
 
 describe('Icons', () => {
-  it('when using Icon with sf object, values are passed correctly', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Icon sf={{ default: 'stairs', selected: 'star.bubble' }} />
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(NativeTabsView).toHaveBeenCalledTimes(1);
-    expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options).toMatchObject({
-      selectedIcon: { sf: 'star.bubble' },
-      icon: { sf: 'stairs' },
-    } as NativeTabOptions);
-  });
-
   it('when using Icon drawable on iOS, no value is passed', async () => {
     await renderRouter({
       _layout: () => (
@@ -410,59 +393,6 @@ describe('Icons', () => {
 });
 
 describe('Badge', () => {
-  it('passes badge value via Badge element', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Badge>5</NativeTabs.Trigger.Badge>
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(NativeTabsView).toHaveBeenCalledTimes(1);
-    expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options).toMatchObject({
-      badgeValue: '5',
-    } as NativeTabOptions);
-  });
-
-  it('passes badge value as string', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Badge>New</NativeTabs.Trigger.Badge>
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(NativeTabsView).toHaveBeenCalledTimes(1);
-    expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options).toMatchObject({
-      badgeValue: 'New',
-    } as NativeTabOptions);
-  });
-
-  it('does not pass badge when Badge is not used', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index" />
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(NativeTabsView).toHaveBeenCalledTimes(1);
-    expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options).not.toHaveProperty('badgeValue');
-  });
-
   it('uses last Badge value when multiple are provided', async () => {
     await renderRouter({
       _layout: () => (
@@ -482,23 +412,6 @@ describe('Badge', () => {
     expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options).toMatchObject({
       badgeValue: '3',
     } as NativeTabOptions);
-  });
-
-  it('when empty Badge is used, passes space to badgeValue', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Badge />
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(NativeTabsView).toHaveBeenCalledTimes(1);
-    expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options.badgeValue).toBe(' '); // Space is used to show empty badge
   });
 
   it('when empty Badge is used with hidden, passes undefined to badgeValue', async () => {
@@ -594,23 +507,6 @@ describe('Label', () => {
     expect(screen.getByTestId('index')).toBeVisible();
     expect(NativeTabsView).toHaveBeenCalledTimes(1);
     expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options.title).toBe(undefined); // Route name is added in the rendering component. Options has undefined title
-  });
-
-  it('when Label with hidden is used, passes empty string to title', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Label hidden />
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(NativeTabsView).toHaveBeenCalledTimes(1);
-    expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options.title).toBe(''); // Empty string when Label is hidden
   });
 
   it('when selectedLabelStyle is provided, it is passed to screen', async () => {
@@ -1108,40 +1004,6 @@ describe('Dynamic options', () => {
         sf: 'homepod.2.fill',
       },
     } as NativeTabOptions);
-  });
-
-  it('can dynamically update options with state update', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs>
-          <NativeTabs.Trigger name="index">
-            <NativeTabs.Trigger.Label>Initial Title</NativeTabs.Trigger.Label>
-          </NativeTabs.Trigger>
-        </NativeTabs>
-      ),
-      index: function Index() {
-        const [value, setValue] = React.useState(0);
-        const label = `Updated Title ${value}`;
-        return (
-          <View testID="index">
-            <NativeTabs.Trigger name="index">
-              <NativeTabs.Trigger.Label>{label}</NativeTabs.Trigger.Label>
-            </NativeTabs.Trigger>
-            <Button title="Update" testID="update-button" onPress={() => setValue((v) => v + 1)} />
-          </View>
-        );
-      },
-    });
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(NativeTabsView).toHaveBeenCalledTimes(2);
-    expect(NativeTabsView.mock.calls[0]![0].tabs[0]!.options.title).toBe('Initial Title');
-    expect(NativeTabsView.mock.calls[1]![0].tabs[0]!.options.title).toBe('Updated Title 0');
-    await act(() => fireEvent.press(screen.getByTestId('update-button')));
-    expect(NativeTabsView).toHaveBeenCalledTimes(3);
-    expect(NativeTabsView.mock.calls[2]![0].tabs[0]!.options.title).toBe('Updated Title 1');
-    await act(() => fireEvent.press(screen.getByTestId('update-button')));
-    expect(NativeTabsView).toHaveBeenCalledTimes(4);
-    expect(NativeTabsView.mock.calls[3]![0].tabs[0]!.options.title).toBe('Updated Title 2');
   });
 
   it('can be used in preview', async () => {

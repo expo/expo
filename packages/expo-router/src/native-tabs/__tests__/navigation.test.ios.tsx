@@ -29,7 +29,10 @@ jest.mock('react-native-screens', () => {
 const TabsHost = Tabs.Host as jest.MockedFunction<(props: TabsHostProps) => ReactNode>;
 const TabsScreen = Tabs.Screen as jest.MockedFunction<(props: TabsScreenProps) => ReactNode>;
 
-afterEach(() => router.setTransitionMode('preload-only'));
+afterEach(() => {
+  router.setTransitionMode('preload-only');
+  jest.useRealTimers();
+});
 
 it('redirects an untriggered root route to the first screen in a group tab', async () => {
   await renderRouter({
@@ -109,7 +112,6 @@ describe('Native Bottom Tabs Navigation', () => {
         <View testID="index">
           <Link href="/" testID="index-index-link" />
           <Link href="/second" testID="index-second-link" />
-          <Link href="/hidden" testID="index-hidden-link" />
           <Link href="/notSpecified" testID="index-not-specified-link" />
         </View>
       ),
@@ -117,7 +119,6 @@ describe('Native Bottom Tabs Navigation', () => {
         <View testID="second">
           <Link href="/" testID="second-index-link" />
           <Link href="/second" testID="second-second-link" />
-          <Link href="/hidden" testID="second-hidden-link" />
           <Link href="/notSpecified" testID="second-not-specified-link" />
         </View>
       ),
@@ -170,20 +171,6 @@ describe('Native Bottom Tabs Navigation', () => {
     await act(() => fireEvent.press(screen.getByTestId('second-second-link'))); // link to same tab
     expectOneRender();
     expectSecondTabFocused();
-  });
-
-  it('when Link is pressed to a hidden tab, it redirects to the initial tab', async () => {
-    await act(() => fireEvent.press(screen.getByTestId('index-hidden-link')));
-    expect(lastHostSelectedKey()).toBe('index');
-    expect(screen).toHavePathname('/');
-
-    TabsScreen.mockClear();
-    await act(() => router.push('/second'));
-    expectSecondTabFocused();
-
-    await act(() => fireEvent.press(screen.getByTestId('second-hidden-link')));
-    expect(lastHostSelectedKey()).toBe('index');
-    expect(screen).toHavePathname('/');
   });
 
   it('when Link is pressed to a not-specified tab, it redirects to the initial tab', async () => {

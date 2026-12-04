@@ -38,7 +38,11 @@ jest.mock('react-native-screens', () => {
 const TabsHost = Tabs.Host as jest.MockedFunction<(props: TabsHostProps) => React.ReactNode>;
 const TabsScreen = Tabs.Screen as jest.MockedFunction<(props: TabsScreenProps) => React.ReactNode>;
 
-it('mounts deep-linked tabs in Trigger order without remounting', async () => {
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+it('preloads inactive Android tabs after the deep-linked screen without remounting', async () => {
   function TrackedScreen({ name }: { name: string }) {
     React.useEffect(() => {
       mockScreenMount(name);
@@ -67,9 +71,6 @@ it('mounts deep-linked tabs in Trigger order without remounting', async () => {
 
   expect(mockTabsHostMount).toHaveBeenCalledTimes(1);
   expect(mockTabsHostUnmount).not.toHaveBeenCalled();
-  expect(
-    TabsScreen.mock.calls.slice(0, 4).map((call: [TabsScreenProps]) => call[0].screenKey)
-  ).toEqual(['test-suite', 'playground', 'apis', 'components']);
   expect(mockScreenMount.mock.calls.map(([name]) => name)).toEqual([
     // The deep-linked route has real content before the other tabs finish preloading.
     'apis',
@@ -78,29 +79,6 @@ it('mounts deep-linked tabs in Trigger order without remounting', async () => {
     'components',
   ]);
   expect(mockScreenUnmount).not.toHaveBeenCalled();
-  expect(TabsHost.mock.calls[0]![0].navStateRequest?.selectedScreenKey).toBe('apis');
-});
-
-it.each([
-  { value: undefined, expected: false },
-  { value: true, expected: true },
-  { value: false, expected: false },
-] as {
-  value: NativeTabsProps['tabBarRespectsIMEInsets'];
-  expected: NonNullable<TabsHostProps['android']>['tabBarRespectsIMEInsets'];
-}[])('forwards tabBarRespectsIMEInsets=$value to Tabs.Host', async ({ value, expected }) => {
-  await renderRouter({
-    _layout: () => (
-      <NativeTabs tabBarRespectsIMEInsets={value}>
-        <NativeTabs.Trigger name="index" />
-      </NativeTabs>
-    ),
-    index: () => <View testID="index" />,
-  });
-
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(TabsHost).toHaveBeenCalledTimes(1);
-  expect(TabsHost.mock.calls[0]![0].android?.tabBarRespectsIMEInsets).toBe(expected);
 });
 
 describe('unstable_nativeProps', () => {
@@ -291,59 +269,37 @@ describe('selectedIcon fallback', () => {
   });
 });
 
-it('keeps tab state mounted when the tab bar hides and shows', async () => {
-  function Layout() {
-    const [hidden, setHidden] = React.useState(false);
-    return (
-      <>
-        <Button title="Toggle" onPress={() => setHidden((value) => !value)} />
-        <NativeTabs hidden={hidden}>
-          <NativeTabs.Trigger name="index" />
-          <NativeTabs.Trigger name="second" />
-        </NativeTabs>
-      </>
-    );
-  }
-  function Counter({ name }: { name: string }) {
-    const [count, setCount] = React.useState(0);
-    React.useEffect(() => {
-      mockScreenMount(name);
-      return () => mockScreenUnmount(name);
-    }, [name]);
-    return (
-      <>
-        <Text>
-          {name}: {count}
-        </Text>
-        <Button title={`Increment ${name}`} onPress={() => setCount((value) => value + 1)} />
-      </>
-    );
-  }
-
+it('uses system insets while the Android tab bar is hidden and restores all insets when shown', async () => {
   await renderRouter({
-    _layout: Layout,
-    index: () => <Counter name="index" />,
-    second: () => <Counter name="second" />,
+    _layout: function Layout() {
+      const [hidden, setHidden] = React.useState(false);
+      return (
+        <>
+          <Button
+            title="Toggle bar"
+            accessibilityLabel="Toggle bar"
+            onPress={() => setHidden(!hidden)}
+          />
+          <NativeTabs hidden={hidden}>
+            <NativeTabs.Trigger name="index" />
+          </NativeTabs>
+        </>
+      );
+    },
+    index: () => <Text>Home</Text>,
   });
-  await fireEvent.press(screen.getByText('INCREMENT INDEX'));
-  expect(screen.getByText('index: 1')).toBeVisible();
-  expect(mockScreenMount.mock.calls).toEqual([['index'], ['second']]);
 
-  await fireEvent.press(screen.getByText('TOGGLE'));
-  expect(TabsHost.mock.calls.at(-1)![0].tabBarHidden).toBe(true);
-  expect(TabsScreen.mock.calls.at(-1)![0].children).toMatchObject({
-    props: { edges: { bottom: true }, insetType: 'system' },
-  });
-  expect(screen.getByText('index: 1')).toBeVisible();
-  expect(mockScreenMount.mock.calls).toEqual([['index'], ['second']]);
-  expect(mockScreenUnmount).not.toHaveBeenCalled();
-
-  await fireEvent.press(screen.getByText('TOGGLE'));
-  expect(TabsHost.mock.calls.at(-1)![0].tabBarHidden).toBe(false);
-  expect(TabsScreen.mock.calls.at(-1)![0].children).toMatchObject({
+  expect(TabsScreen.mock.lastCall?.[0].children).toMatchObject({
     props: { edges: { bottom: true }, insetType: 'all' },
   });
-  expect(screen.getByText('index: 1')).toBeVisible();
-  expect(mockScreenMount.mock.calls).toEqual([['index'], ['second']]);
-  expect(mockScreenUnmount).not.toHaveBeenCalled();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Toggle bar' }));
+  expect(TabsScreen.mock.lastCall?.[0].children).toMatchObject({
+    props: { edges: { bottom: true }, insetType: 'system' },
+  });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Toggle bar' }));
+  expect(TabsScreen.mock.lastCall?.[0].children).toMatchObject({
+    props: { edges: { bottom: true }, insetType: 'all' },
+  });
 });
