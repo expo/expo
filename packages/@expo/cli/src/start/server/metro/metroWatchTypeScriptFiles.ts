@@ -50,7 +50,7 @@ export function metroWatchTypeScriptFiles({
   const watchChange = eventTypes.includes('change');
   const watchDelete = eventTypes.includes('delete');
 
-  const listener = ({ changes }: ChangeEvent) => {
+  const listener = ({ changes, rootDir }: ChangeEvent) => {
     const isQualifiedChange = (change: readonly [string, ChangedFileMetadata]) => {
       if (/node_modules/.test(change[0])) {
         return false;
@@ -60,7 +60,7 @@ export function metroWatchTypeScriptFiles({
         // If the user adds a TypeScript file to the observable files in their project.
         /\.tsx?$/.test(change[0]) ||
         // Or if the user adds a tsconfig.json file to the project root.
-        (tsconfig && change[0] === tsconfigPath)
+        (tsconfig && path.resolve(rootDir, change[0]) === tsconfigPath)
       ) {
         return true;
       } else {
@@ -72,7 +72,7 @@ export function metroWatchTypeScriptFiles({
       for (const change of changes.addedFiles) {
         if (isQualifiedChange(change)) {
           debugEvent('ts_file_changed', { path: debugEvent.path(change[0]), eventType: 'add' });
-          callback(change[0], 'add');
+          callback(path.resolve(rootDir, change[0]), 'add');
           if (throttle) return;
         }
       }
@@ -82,7 +82,7 @@ export function metroWatchTypeScriptFiles({
       for (const change of changes.modifiedFiles) {
         if (isQualifiedChange(change)) {
           debugEvent('ts_file_changed', { path: debugEvent.path(change[0]), eventType: 'change' });
-          callback(change[0], 'change');
+          callback(path.resolve(rootDir, change[0]), 'change');
           if (throttle) return;
         }
       }
@@ -92,7 +92,7 @@ export function metroWatchTypeScriptFiles({
       for (const change of changes.removedFiles) {
         if (isQualifiedChange(change)) {
           debugEvent('ts_file_changed', { path: debugEvent.path(change[0]), eventType: 'delete' });
-          callback(change[0], 'delete');
+          callback(path.resolve(rootDir, change[0]), 'delete');
           if (throttle) return;
         }
       }

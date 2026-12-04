@@ -1541,7 +1541,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
             metro,
             server,
           },
-          ({ changes }) => {
+          ({ changes, rootDir }) => {
             if (hasApiRoutes) {
               // NOTE(EvanBacon): We aren't sure what files the API routes are using so we'll just invalidate
               // aggressively to ensure we always have the latest. The only caching we really get here is for
@@ -1555,7 +1555,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
                   // If the user did not delete a file that matches the Expo Router API Route convention, then we should warn that
                   // API Routes are not enabled in the project.
                   // Ensure the file is in the project's routes directory to prevent false positives in monorepos.
-                  change[0].startsWith(appDir) &&
+                  path.resolve(rootDir, change[0]).startsWith(appDir + path.sep) &&
                   isApiRouteConvention(change[0])
                 ) {
                   warnInvalidWebOutput();
