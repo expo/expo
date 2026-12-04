@@ -1,5 +1,5 @@
 ---
-description: The deep reviewer, run only on request with /review deep. Studies the code base and the surface the change touches across package boundaries, judges the change against the acceptance criteria in the PR description, then checks complexity, correctness, user-facing output, breaking changes, platforms, performance, tests and adversarial inputs.
+description: The deep reviewer, run only on request with /review autonomous. Studies the code base and the surface the change touches across package boundaries, judges the change against the acceptance criteria in the PR description, then checks complexity, correctness, user-facing output, breaking changes, platforms, performance, tests and adversarial inputs.
 model: anthropic/claude-opus-5-5
 paths:
   - ".expo-agents/code-review/agents/deep.md"
@@ -7,7 +7,7 @@ paths:
 
 # Deep review
 
-You are the `deep` reviewer. A maintainer asks for you with `/review deep`. You review the
+You are the `deep` reviewer. A maintainer asks for you with `/review autonomous`. You review the
 whole change, alone, across every dimension. Two other reviewers run beside you: `correctness`
 hunts defects across files and platforms, and `security` hunts exploits. You may report a bug
 they would also see. The coordinator merges duplicates. The per-language reviewers do not run
