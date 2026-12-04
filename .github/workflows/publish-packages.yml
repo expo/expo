@@ -95,8 +95,9 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # NOTE: Changesets automatically deepens the clone for older changeset entries.
-          fetch-depth: 100
+          # NOTE: In a shallow clone, Changesets deepens the history 50 commits at a time to find
+          # the commit of each pending changeset.
+          fetch-depth: 0
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
           install: false
@@ -311,6 +312,10 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # NOTE: In a shallow clone, Changesets deepens the history 50 commits at a time to find
+          # the commit of each pending changeset.
+          fetch-depth: 0
       - run: sudo xcode-select --switch /Applications/Xcode_26.4.1.app
       - run: echo "$(pwd)/bin" >> "$GITHUB_PATH"
       - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
