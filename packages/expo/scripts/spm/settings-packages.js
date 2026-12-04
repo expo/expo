@@ -207,6 +207,98 @@ function expoUpdatesSettings(inputs) {
   ];
 }
 
+const SQLITE_DEFINES = [
+  ['HAVE_USLEEP', true],
+  ['SQLITE_ENABLE_LOCKING_STYLE', 0],
+  ['SQLITE_ENABLE_BYTECODE_VTAB', true],
+  ['SQLITE_TEMP_STORE', 2],
+  ['SQLITE_ENABLE_SESSION', true],
+  ['SQLITE_ENABLE_PREUPDATE_HOOK', true],
+  ['SQLITE_ENABLE_MATH_FUNCTIONS', true],
+  ['SQLITE_ENABLE_API_ARMOR', true],
+];
+const SQLITE_FTS_DEFINES = [
+  ['SQLITE_ENABLE_FTS4', true],
+  ['SQLITE_ENABLE_FTS3_PARENTHESIS', true],
+  ['SQLITE_ENABLE_FTS5', true],
+];
+// expo-sqlite's C sources read this macro to pick the SQLCipher amalgamation. Only
+// `expo.sqlite.useSQLCipher` may set it: the SQLCipher guard and SQLITE_HAS_CODEC follow that
+// property.
+const SQLCIPHER_SWITCH = 'EXPO_SQLITE_USE_SQLCIPHER';
+const SQLCIPHER_DEFINES = [
+  [SQLCIPHER_SWITCH, true],
+  ['SQLITE_HAS_CODEC', true],
+  ['SQLCIPHER_CRYPTO_CC', true],
+  ['SQLITE_EXTRA_INIT', 'sqlcipher_extra_init'],
+  ['SQLITE_EXTRA_SHUTDOWN', 'sqlcipher_extra_shutdown'],
+];
+
+const DEFINE_FLAG = /^-D([A-Za-z_]\w*)(?:=(.*))?$/;
+const UNDEF_FLAG = /^-U([A-Za-z_]\w*)$/;
+// Decimal only: C reads a leading 0 as octal.
+const DECIMAL_INTEGER = /^-?(?:0|[1-9]\d*)$/;
+
+const SWIFT_TYPE_OF = { boolean: 'Bool', number: 'Int', string: 'String' };
+
+/** The value `-DNAME=text` defines, or null when the settings package cannot hold it. */
+function defineFlagValue(text) {
+  if (text === undefined) return true;
+  if (DECIMAL_INTEGER.test(text)) {
+    const value = Number(text);
+    return Number.isSafeInteger(value) ? value : null;
+  }
+  return C_IDENTIFIER.test(text) ? text : null;
+}
+
+/**
+ * The defines ExpoSQLite.podspec compiles SQLite with, as the constants of ExpoSQLiteConfig in the
+ * podspec's order, and a warning for each `expo.sqlite.customBuildFlags` flag they leave out. The
+ * custom flags edit the podspec's defines in order, as they override them on its command line:
+ * `-DNAME` sets NAME to 1 and `-DNAME=VALUE` to VALUE, in place when NAME is already defined, and
+ * `-UNAME` removes NAME.
+ */
+function expoSQLiteConfig({ podfileProperties }) {
+  // Compared as strings, as the podspec compares them.
+  const property = (name) => podfileProperties[`expo.sqlite.${name}`];
+  const defines = new Map([
+    ...SQLITE_DEFINES,
+    ...(property('enableFTS') === 'false' ? [] : SQLITE_FTS_DEFINES),
+    ...(property('useSQLCipher') === 'true' ? SQLCIPHER_DEFINES : []),
+  ]);
+  const warnings = [];
+  const customBuildFlags = property('customBuildFlags');
+  const flags = typeof customBuildFlags === 'string' ? customBuildFlags.split(/\s+/) : [];
+  for (const flag of flags.filter(Boolean)) {
+    const [, definedName, text] = DEFINE_FLAG.exec(flag) ?? [];
+    const value = definedName != null ? defineFlagValue(text) : null;
+    const undefinedName = UNDEF_FLAG.exec(flag)?.[1];
+    if (definedName === SQLCIPHER_SWITCH || undefinedName === SQLCIPHER_SWITCH) {
+      warnings.push(
+        `Swift Package Manager leaves the flag \`${flag}\` of \`expo.sqlite.customBuildFlags\` in Podfile.properties.json out of the expo-sqlite build, because the name ${SQLCIPHER_SWITCH} is reserved. Set \`expo.sqlite.useSQLCipher\` in Podfile.properties.json to turn SQLCipher on or off instead.`
+      );
+    } else if (value != null) {
+      defines.set(definedName, value);
+    } else if (undefinedName != null) {
+      defines.delete(undefinedName);
+    } else {
+      warnings.push(
+        `Swift Package Manager leaves the flag \`${flag}\` of \`expo.sqlite.customBuildFlags\` in Podfile.properties.json out of the expo-sqlite build, because it accepts only -DNAME, -DNAME=VALUE and -UNAME here, where NAME is a C identifier and VALUE is a decimal integer or a C identifier. Rewrite the flag in one of these forms, or build this app with CocoaPods to pass the flag as it is.`
+      );
+    }
+  }
+  const constants = [...defines].map(([macro, value]) => ({
+    // In backticks, so that a macro named as a Swift keyword, such as `class`, still compiles.
+    name: `\`${macro}\``,
+    type: SWIFT_TYPE_OF[typeof value],
+    value,
+    macro,
+    source: '`expo.sqlite.customBuildFlags` in Podfile.properties.json',
+    ...(typeof value === 'string' ? { macroForm: 'identifier' } : {}),
+  }));
+  return { constants, warnings };
+}
+
 /**
  * The defines ExpoObserve.podspec sets, under the names its Swift and Objective-C sources read. As
  * in the podspec, the version of expo-observe is that of the module, and the others are the app's.
@@ -248,6 +340,10 @@ function expoObserveSettings({ env, packageVersion, moduleVersion }) {
 const SETTINGS_PACKAGES = {
   ExpoUpdatesSettings: { packageName: 'expo-updates', constants: expoUpdatesSettings },
   ExpoObserveSettings: { packageName: 'expo-observe', constants: expoObserveSettings },
+  ExpoSQLiteConfig: {
+    packageName: 'expo-sqlite',
+    constants: (inputs) => expoSQLiteConfig(inputs).constants,
+  },
 };
 
-module.exports = { SETTINGS_PACKAGES, settingsPackageFiles, updatesNativeDebug };
+module.exports = { SETTINGS_PACKAGES, expoSQLiteConfig, settingsPackageFiles, updatesNativeDebug };

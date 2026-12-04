@@ -102,6 +102,7 @@ const DIRECT_MANIFESTS = [
 
 const SETTINGS_PACKAGES_OF = {
   'expo-observe': ['ExpoObserveSettings'],
+  'expo-sqlite': ['ExpoSQLiteConfig'],
   'expo-updates': ['ExpoUpdatesSettings'],
 };
 

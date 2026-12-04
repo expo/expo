@@ -131,7 +131,7 @@ const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
 const { swiftPMIdentity, swiftPackageProblem } = require('./swift-packages');
 const { updatesNativeDebug } = require('./settings-packages');
-const { guardSQLiteSync } = require('./sqlite-guard');
+const { guardSQLCipherBuild, warnSQLiteProperties } = require('./sqlite-guard');
 
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
@@ -789,7 +789,7 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
       settingsInputs: emitContext.settingsInputs,
       manifest,
     });
-    return { ...emission, direct: true };
+    return { ...emission, direct: true, settingsPackages };
   }
   if (podspec.linkage != null) {
     return { refusal: { reason: 'needs-manifest-for-linkage', ...podspec.linkage } };
@@ -817,9 +817,10 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
  *
  * @param emitContext what every emitted package is generated against.
  * @param dumpManifest `manifestDumper`'s result.
- * @returns `emitted`, one `{ identity, linkedAs, direct, emission }` per package it emitted,
- *   in emission order, `identity` being the pod it was emitted for and `direct` whether a
- *   checked-in manifest is built as it stands; `refusals`, by
+ * @returns `emitted`, one `{ identity, linkedAs, direct, emission, settingsPackages }` per
+ *   package it emitted, in emission order, `identity` being the pod it was emitted for,
+ *   `direct` whether a checked-in manifest is built as it stands and `settingsPackages` the
+ *   settings packages that manifest depends on; `refusals`, by
  *   module root and then reason, each a function from an uncovered pod's identity to
  *   its refusal; and `dependents`, the identity of each pure-Swift module left awaiting the Expo
  *   products it depends on, for `linkExpoDependents`.
@@ -879,13 +880,13 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
         dependents.push(first);
         continue;
       }
-      const { refusal, ok, direct = false } = emission;
+      const { refusal, ok, direct = false, settingsPackages = [] } = emission;
       if (refusal != null) {
         refuse(moduleRoot, refusal.reason, () => refusal);
         continue;
       }
       const kind = hasManifest ? 'manifest' : 'pure-swift';
-      emitted.push({ identity: first, linkedAs: kind, direct, emission: ok });
+      emitted.push({ identity: first, linkedAs: kind, direct, settingsPackages, emission: ok });
       if (!hasManifest) {
         Object.assign(records.get(first.podName), { identity: first, linkedAs: kind });
         continue;
@@ -1989,7 +1990,7 @@ module.exports = function expoSpmPlugin(context) {
     },
   };
   const outDir = path.join(outputDir, 'expo');
-  guardSQLiteSync(settingsInputs, outDir);
+  warnSQLiteProperties(settingsInputs);
   // The old contract generated mutable binaryTarget packages here. They are
   // invalid under automatic configuration selection and must never survive a
   // regeneration as apparent SwiftPM runtime products.
@@ -2187,6 +2188,18 @@ module.exports = function expoSpmPlugin(context) {
     ...summary.uncheckedConditions,
     ...summary.unexportedCompanions,
   ]);
+  try {
+    guardSQLCipherBuild(settingsInputs, [...precompiled, ...sourceModules.emitted]);
+  } catch (error) {
+    // React Native's Xcode sync phase only warns about a failed sync and builds with the
+    // packages already generated, which could build plain SQLite again. Without the source
+    // package, the build fails at package resolution. A precompiled artifact is not removed:
+    // the pipeline builds none for expo-sqlite.
+    for (const route of ['direct', 'expo-source']) {
+      fs.rmSync(path.join(outDir, route, 'expo-sqlite'), { recursive: true, force: true });
+    }
+    throw error;
+  }
   if (unsupported != null) {
     throw unsupported;
   }
