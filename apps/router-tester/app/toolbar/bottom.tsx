@@ -2,7 +2,7 @@ import { Link, Stack } from 'expo-router';
 import { useState } from 'react';
 import { Button, ScrollView, Text } from 'react-native';
 
-import { micIcon } from '../../components/toolbar-icons';
+import { micIcon, moreIcon, sendIcon } from '../../components/toolbar-icons';
 
 export default function Bottom() {
   const [recorded, setRecorded] = useState(0);
@@ -33,6 +33,11 @@ export default function Bottom() {
           hidden={hidden}
           onPress={() => setRecorded((count) => count + 1)}
         />
+        {/* No `accessibilityLabel`: the E2E test checks that Android names them by label. */}
+        <Stack.Toolbar.Button icon={sendIcon}>Share recording</Stack.Toolbar.Button>
+        <Stack.Toolbar.Menu icon={moreIcon} title="Recording options" disabled>
+          <Stack.Toolbar.MenuAction>Delete recording</Stack.Toolbar.MenuAction>
+        </Stack.Toolbar.Menu>
         <Stack.Toolbar.Spacer />
       </Stack.Toolbar>
     </>

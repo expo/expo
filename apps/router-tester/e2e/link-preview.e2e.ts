@@ -11,7 +11,8 @@ function previewCard(screen: Screen) {
 }
 
 async function openPreview(screen: Screen) {
-  await screen.getByTestId('e2e-link-preview-trigger').longPress();
+  // The label lookup fails when the trigger is missing from the accessibility tree or loses its name.
+  await screen.getByLabel('Open details with preview').longPress();
   const card = previewCard(screen);
   await expect(card).toBeVisible();
   const box = await card.boundingBox();

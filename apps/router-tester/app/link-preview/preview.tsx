@@ -16,6 +16,7 @@ export default function Preview() {
         <Link.Trigger>
           <Pressable
             testID="e2e-link-preview-trigger"
+            accessibilityLabel="Open details with preview"
             style={{ backgroundColor: '#ddd', padding: 16, gap: 8 }}>
             <Text>Open details</Text>
             <View style={{ width: 20, height: 20, backgroundColor: 'orange' }} />

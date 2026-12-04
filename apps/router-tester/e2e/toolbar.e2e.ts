@@ -57,7 +57,7 @@ test(
 );
 
 test(
-  'Toolbar bottom button follows its hidden state and leaves with its screen',
+  'Toolbar bottom items follow their hidden and disabled states and leave with their screen',
   { platforms: ['ios', 'android'] },
   async ({ app, device, platform, screen }) => {
     if (platform === 'ios') {
@@ -68,6 +68,13 @@ test(
     }
     await coldOpenLink({ app, device, platform }, 'router-tester://toolbar/bottom');
 
+    // Android puts the label on the icon inside the Compose button, and the disabled state on the button.
+    const options =
+      platform === 'android'
+        ? screen.getByRole('button').filter({ has: screen.getByLabel('Recording options') })
+        : screen.getByLabel('Recording options');
+    await expect(options).toBeDisabled();
+    await expect(screen.getByLabel('Share recording')).toBeVisible();
     const record = screen.getByLabel('Record');
     await expect(screen.getByTestId('e2e-bottom-toolbar-recorded')).toHaveText('Recorded: 0');
     await record.tap();

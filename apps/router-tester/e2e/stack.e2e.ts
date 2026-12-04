@@ -10,6 +10,7 @@ test(
     await coldOpenLink({ app, device, platform }, 'router-tester://stack/details');
 
     await expect(screen.getByText('Details', { visible: true })).toBeVisible();
+    await expect(screen.getByRole('button', 'Share details')).toBeDisabled();
     await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: true');
     if (platform === 'ios') {
       // `device.back()` falls back to an edge swipe on iOS, so it passes without a header back button.

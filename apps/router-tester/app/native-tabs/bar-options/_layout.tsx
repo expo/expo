@@ -13,8 +13,9 @@ export default function Layout() {
         <NativeTabs.Trigger.Label>Options</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf="slider.horizontal.3" md="tune" />
       </NativeTabs.Trigger>
+      {/* No accessibility label: the E2E test checks that the hidden label names the tab. */}
       <NativeTabs.Trigger name="image-icon" testID="e2e-tab-image-icon">
-        <NativeTabs.Trigger.Label>Image icon</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label hidden>Expo logo</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon
           src={{
             default: require('@/assets/expo-logo.png'),
