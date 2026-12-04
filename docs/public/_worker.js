@@ -255,7 +255,7 @@ export default {
       accept.trim() &&
       !acceptsPage(accept)
     ) {
-      const markdownPath = await findMarkdownPathAsync(env, url, pairPath);
+      const markdownPath = await findMarkdownPathAsync(env, url, pairPath).catch(() => null);
       return notAcceptable(request, url, htmlResponse, accept, markdownPath);
     }
     const response = new Response(htmlResponse.body, htmlResponse);
