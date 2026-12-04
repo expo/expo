@@ -1,9 +1,9 @@
-import { Link, Stack, useCanGoBack } from 'expo-router';
-import { Button, ScrollView, Text } from 'react-native';
+import { Link, Stack } from 'expo-router';
+import { Button, ScrollView } from 'react-native';
+
+import { CanGoBackStatus } from '../../components/can-go-back-status';
 
 export default function Index() {
-  const canGoBack = useCanGoBack();
-
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
@@ -12,9 +12,15 @@ export default function Index() {
       <Link href="/" replace asChild>
         <Button testID="e2e-go-home" title="Go home" />
       </Link>
-      <Text testID="e2e-use-can-go-back">useCanGoBack: {String(canGoBack)}</Text>
-      <Link href="/stack/details" asChild>
+      <CanGoBackStatus />
+      <Link href="/stack/details" push asChild>
         <Button testID="e2e-push-details" title="Push details" />
+      </Link>
+      <Link href="/stack/modal" push asChild>
+        <Button testID="e2e-open-modal" title="Open modal" />
+      </Link>
+      <Link href="/stack-experimental" asChild>
+        <Button testID="e2e-open-experimental-stack" title="Open Experimental Stack" />
       </Link>
     </ScrollView>
   );
