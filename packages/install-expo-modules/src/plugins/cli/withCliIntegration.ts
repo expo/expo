@@ -241,7 +241,7 @@ fi
 
 if [[ -z "$CLI_PATH" ]]; then
   # Use Expo CLI
-  export CLI_PATH="$("$NODE_BINARY" --print "require.resolve('@expo/cli')")"
+  export CLI_PATH="$("$NODE_BINARY" --print "require.resolve('@expo/cli', { paths: [require.resolve('expo/package.json')] })")"
 fi
 if [[ -z "$BUNDLE_COMMAND" ]]; then
   # Default Expo CLI command for bundling
