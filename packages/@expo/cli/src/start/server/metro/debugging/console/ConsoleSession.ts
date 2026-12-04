@@ -9,6 +9,7 @@ interface ConsoleSessionOptions {
   // Entries at or before this timestamp were delivered by an earlier session with the same app.
   seenUntil?: number;
   onEntry(entry: ConsoleEntry): void;
+  onReload?(): void;
   onClose(): void;
 }
 
@@ -34,6 +35,7 @@ export function openConsoleSession({
   serverBaseUrl,
   seenUntil = 0,
   onEntry,
+  onReload,
   onClose,
 }: ConsoleSessionOptions): ConsoleSession {
   const socket = new WebSocket(target.webSocketDebuggerUrl, {
@@ -91,6 +93,11 @@ export function openConsoleSession({
       return;
     }
 
+    if (message.method === 'Runtime.executionContextsCleared') {
+      event('console_app_reloaded', { title: target.title, device: target.deviceName });
+      onReload?.();
+      return;
+    }
     if (message.method !== 'Runtime.consoleAPICalled' || !message.params) {
       return;
     }
