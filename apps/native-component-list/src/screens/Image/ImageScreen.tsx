@@ -44,6 +44,14 @@ export const ImageScreens = [
     },
   },
   {
+    name: 'Hardware bitmaps (Android)',
+    route: 'image/hardware-bitmaps',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./ImageHardwareBitmapsScreen'));
+    },
+  },
+  {
     name: 'Generate Placeholders',
     route: 'image/generate-placeholders',
     getComponent() {
