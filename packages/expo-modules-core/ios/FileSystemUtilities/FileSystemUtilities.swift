@@ -71,45 +71,134 @@ public struct FileSystemUtilities {
   }
 
   private static func getPathPermissions(_ appContext: AppContext?, for path: URL) -> [FileSystemPermissionFlags] {
-    let permissionForInternalDirs = getInternalPathPermissions(appContext, for: path)
-    if !permissionForInternalDirs.contains(.none) {
-      return permissionForInternalDirs
+    guard let appContext else {
+      return [.read, .write]
     }
-    return getExternalPathPermissions(path, appContext)
+    let internalDirectories = [appContext.config.cacheDirectory, appContext.config.documentDirectory, appContext.config.applicationSupportDirectory]
+      + appContext.config.appGroupSharedDirectories
+    switch localPathAccess(path, internalDirectories: internalDirectories, scoped: appContext.config.scoped) {
+    case .readWrite:
+      return [.read, .write]
+    case .read:
+      return [.read]
+    case .denied:
+      return []
+    case .system:
+      // Defer permission checks for external paths to the underlying system at the time of file operations
+      return [.read, .write]
+    }
   }
 
   public static func getInternalPathPermissions(_ appContext: AppContext?, for url: URL) -> [FileSystemPermissionFlags] {
     guard let appContext else {
       return [.none]
     }
-
-    let scopedDirs = [appContext.config.cacheDirectory, appContext.config.documentDirectory] + appContext.config.appGroupSharedDirectories
-    let standardizedPath = url.standardized.path
-
-    for dir in scopedDirs {
-      guard let dir else {
-        continue
-      }
-      if standardizedPath.hasPrefix(dir.appendingPathComponent("/").path) || standardizedPath == dir.path {
-        return [.read, .write]
-      }
-    }
-
-    let bundleDirectory = Bundle.main.bundlePath
-    if url.path.hasPrefix(bundleDirectory + "/") {
+    let internalDirectories = [appContext.config.cacheDirectory, appContext.config.documentDirectory, appContext.config.applicationSupportDirectory]
+      + appContext.config.appGroupSharedDirectories
+    switch localPathAccess(url, internalDirectories: internalDirectories, scoped: appContext.config.scoped) {
+    case .readWrite:
+      return [.read, .write]
+    case .read:
       return [.read]
+    case .denied, .system:
+      return [.none]
     }
-
-    return [.none]
   }
 
-  private static func getExternalPathPermissions(_ url: URL, _ appContext: AppContext?) -> [FileSystemPermissionFlags] {
-    if appContext?.config.scoped ?? false && url.path.contains("ExponentExperienceData") {
-      return []
+  enum LocalPathAccess {
+    case readWrite
+    case read
+    case denied
+    case system
+  }
+
+  static func localPathAccess(
+    _ url: URL,
+    internalDirectories: [URL?],
+    scoped: Bool,
+    bundleDirectory: URL = Bundle.main.bundleURL,
+    temporaryDirectory: URL = FileManager.default.temporaryDirectory,
+    containerDirectory: URL = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+  ) -> LocalPathAccess {
+    let path = scoped ? resolvedPath(url) : url.standardizedFileURL.path
+    let isInside = { (directory: URL) in
+      isPath(path, inside: scoped ? resolvedDirectories.path(for: directory) : directory.standardizedFileURL.path)
     }
 
-    // Defer permission checks for external paths to the underlying system at the time of file operations
-    return [.read, .write]
+    if internalDirectories.contains(where: { $0.map(isInside) ?? false }) {
+      return .readWrite
+    }
+    if isInside(bundleDirectory) {
+      return .read
+    }
+    if scoped {
+      if isInside(temporaryDirectory) {
+        return .readWrite
+      }
+      if isInside(containerDirectory) {
+        return .denied
+      }
+    }
+    return .system
+  }
+
+  private static func resolvedPath(_ url: URL) -> String {
+    var existing = URL(fileURLWithPath: pathFollowingLinks(url), isDirectory: false)
+    var missingComponents: [String] = []
+    while (try? FileManager.default.attributesOfItem(atPath: existing.path)) == nil, existing.pathComponents.count > 1 {
+      missingComponents.insert(existing.lastPathComponent, at: 0)
+      existing.deleteLastPathComponent()
+    }
+    return missingComponents.reduce(existing.resolvingSymlinksInPath()) { $0.appendingPathComponent($1) }.path
+  }
+
+  // Resolves `..` after each link, as the kernel does, so `link/..` means the parent of the link's target.
+  private static func pathFollowingLinks(_ url: URL) -> String {
+    var resolved: [String] = []
+    var pending = Array(url.absoluteURL.path.split(separator: "/").map(String.init).reversed())
+    var followedLinks = 0
+    while let component = pending.popLast() {
+      if component == "." {
+        continue
+      }
+      if component == ".." {
+        _ = resolved.popLast()
+        continue
+      }
+      let candidate = "/" + (resolved + [component]).joined(separator: "/")
+      if followedLinks < 32, let destination = try? FileManager.default.destinationOfSymbolicLink(atPath: candidate) {
+        followedLinks += 1
+        if destination.hasPrefix("/") {
+          resolved.removeAll()
+        }
+        pending.append(contentsOf: destination.split(separator: "/").map(String.init).reversed())
+      } else {
+        resolved.append(component)
+      }
+    }
+    return "/" + resolved.joined(separator: "/")
+  }
+
+  private static let resolvedDirectories = ResolvedDirectoryCache()
+
+  private static func isPath(_ path: String, inside directoryPath: String) -> Bool {
+    return path == directoryPath || path.hasPrefix(directoryPath.hasSuffix("/") ? directoryPath : directoryPath + "/")
+  }
+
+  private final class ResolvedDirectoryCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private var paths: [String: String] = [:]
+
+    func path(for directory: URL) -> String {
+      lock.lock()
+      defer { lock.unlock() }
+      if let path = paths[directory.path] {
+        return path
+      }
+      let path = FileSystemUtilities.resolvedPath(directory)
+      paths[directory.path] = path
+      return path
+    }
   }
 
   private static func getAppGroupSharedDirectories(_ appContext: AppContext) -> [String] {
