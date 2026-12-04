@@ -91,11 +91,17 @@ The plugin decides each module in this order:
 1. When a precompiled artifact exists, the module is linked precompiled, unless
    the app lists it in `buildFromSource`.
 2. Otherwise, when its `Package.swift` depends on the `ExpoModulesCoreHeaders`,
-   `ExpoModulesWorkletsHeaders` or `ExpoUIHeaders` product, the plugin builds it
-   from that manifest as it stands. The manifest compiles against the
-   `ExpoModulesCoreHeaders` and `ExpoModulesJSIHeaders` xcframeworks, and against
-   `ExpoModulesWorkletsHeaders` when it depends on it or on `ExpoUIHeaders`, and
-   against `ExpoUIHeaders` when it depends on it. `ExpoModulesCoreHeaders`
+   `ExpoModulesWorkletsHeaders`, `ExpoUIHeaders`, `EASClientHeaders`,
+   `EXUpdatesInterfaceHeaders`, `EXManifestsHeaders` or
+   `EXStructuredHeadersHeaders` product, the plugin builds it from that manifest
+   as it stands. The manifest compiles against the headers xcframework of each
+   product it depends on, and of each product those depend on.
+   `ExpoModulesWorkletsHeaders`, `ExpoUIHeaders`, `EASClientHeaders`,
+   `EXUpdatesInterfaceHeaders` and `EXManifestsHeaders` depend on
+   `ExpoModulesCoreHeaders`, and `ExpoUIHeaders` also depends on
+   `ExpoModulesWorkletsHeaders`. `EXStructuredHeadersHeaders` depends on no
+   other headers product. `ExpoModulesCoreHeaders` brings the
+   `ExpoModulesJSIHeaders` xcframework along. `ExpoModulesCoreHeaders`
    depends on the `expo-modules-macros` package, so SwiftPM builds the Expo macro
    plugin and loads it into the module with no compiler flags in its manifest.
    `ExpoModulesCoreHeaders` also depends on React Native's header products, so a
@@ -127,6 +133,160 @@ way to be built from source is reported with the reason, and the report asks to
 remove the entry so the artifact is used. A module that only a pattern matches,
 ExpoModulesCore included, is linked precompiled in that case, and one warning
 names each such module and its entry.
+
+## Patched third-party packages
+
+A module's `spm.config.json` can patch the `Package.swift` of a third-party
+package with `manifestPatches` on an `spmPackages` entry. Each patch is a
+literal find and replace of the first occurrence. Example: expo-image adds
+`arm/cpu.c` back to `libdav1d-Xcode`, because the upstream manifest leaves out
+all of `dav1d/src/arm`.
+
+The plugin applies these patches at sync time, because Xcode resolves packages
+before any build phase runs. For each entry with patches and an `exact`
+version, `patched-packages.js` does these steps:
+
+1. It clones the package at that version, with submodules, into
+   `<outDir>/patched/<repository name>`. The sync needs `git` and network
+   access the first time.
+2. It applies the patches. A `find` that the manifest does not contain fails
+   the sync with an error that names the package.
+3. It adds the copy to the root manifest as a path dependency. A path package
+   overrides the remote package with the same identity, so the module's
+   checked-in `Package.swift` keeps its remote URL.
+
+A later sync reuses the copy when the URL, the version and the patches are the
+same. `et prebuild` applies the same patches with `applyManifestPatches` in
+`tools/src/prebuilds/SPMBuild.ts`. Both copies of the rule are tested against
+`__tests__/fixtures/manifest-patches/`.
+
+## Build switches
+
+A build switch is an app setting that changes what a module compiles, links,
+or does. Under CocoaPods, a podspec or Expo's autolinking scripts read it, then
+set a compiler flag or add or remove a pod. SwiftPM has no podspec, so the
+switch needs another carrier: a way to reach the module. Pick the carrier with
+these three rules, in this order:
+
+1. **The switch adds or removes a dependency or a framework.** Use one of these
+   carriers:
+   - **`autolinkWhen` on one product in `spm.config.json`.** Use it for one
+     optional product of a module. CocoaPods reads the same condition
+     (`register_companion_pods` in `precompiled_modules.rb`). The plugin checks
+     it only for a product that the module's checked-in `Package.swift`
+     exports, and leaves that product out of the graph when the condition is
+     not met. Example: the barcode scanner in
+     `packages/expo-camera/spm.config.json`.
+   - **`autolinkWhen` and `variants` on an `spmPackages` entry.** Use them to
+     leave out a whole Swift package, or to swap it for a build with other
+     patches. Example: when `expo-image.disable-libdav1d` is `"true"`,
+     expo-image leaves out `libdav1d` and links a `libavif` with no codecs.
+     This is not available on `main` yet.
+   - **A debug-only prebuilt pair.** Use it for code that must not ship in
+     Release. The Debug flavor is the real framework. The Release flavor is an
+     empty framework with the same headers and Swift module files. Example: the
+     dev launcher and the dev menu. This is not available on `main` yet.
+   - **The `ios.swiftPackages` option of expo-build-properties.** Use it when
+     the app, not a module, adds a Swift package. Each entry names a package
+     `url`, an exact `version`, and the `products` to link. This is not
+     available on `main` yet.
+
+   Do not use a binary target to add or remove a dependency. When a target
+   depends on a target of a sibling product (another product of the same
+   package), list that dependency in `spm.config.json`. Example:
+   `ExpoCameraBarcodeScanning` lists `ExpoCamera` in its target dependencies.
+
+2. **A precompiled module must honor the switch.** Write an Info.plist key with
+   the module's config plugin, and read it at runtime. A compiler flag cannot
+   change a framework that is already built. Example: the motion permission in
+   `packages/expo-sensors/ios/MotionPermissionRequester.swift`. The dev-client
+   network inspector switch will follow this rule through the Info.plist key
+   `EXDevClientNetworkInspector` only, with no compiler define. This is not
+   available on `main` yet (see Known gaps).
+3. **Only a module built from source can honor the switch.** Use a generated
+   settings package. The plugin cannot generate settings packages yet. A Swift
+   reader imports Swift constants. C cannot read a Swift constant, so a C or
+   C++ reader gets macros that are generated from the same constants: a
+   constant with a `macro` field, in a `<name>C` target. The settings-package
+   generator, which is not on `main` yet, defines the exact shape. A settings
+   package holds no binary targets.
+
+Every `autolinkWhen` switch and every rule 3 switch has a key in
+`ios/Podfile.properties.json`. Read the key through `readPodfileProperties` in
+`app-target.js`, so CocoaPods and SwiftPM give the same result. A debug-only
+pair has no key, because the build configuration picks its flavor. Some
+switches also have an environment variable. The order between the key and the
+variable is not decided yet. On `main`, the code does not agree:
+
+- The template Podfile lets the `EXPO_USE_PRECOMPILED_MODULES` key value
+  `"false"` win over the variable, because EAS Build exports that variable. For
+  `EX_DEV_CLIENT_NETWORK_INSPECTOR`, the same Podfile lets the variable win.
+- `ExpoImage.podspec` lets the `expo-image.disable-libdav1d` key win over
+  `EXPO_IMAGE_DISABLE_LIBDAV1D`.
+- `EXUpdates.podspec` lets a variable only turn a switch on. When the variable
+  is `1`, the key does not count.
+
+A rule 2 key does not come from `Podfile.properties.json`. The config plugin
+writes it into Info.plist from the app config. Example: `withSensors` writes
+`ExpoSensors_disableMotionPermission` from the `motionPermission` option.
+
+This section does not cover the `.xcconfig` files that the plugin writes into
+the app, or build phases.
+
+### Finding an optional part at runtime
+
+A host module cannot refer to the types of a part that rule 1 can leave out,
+because the reference fails to link when the part is missing. The host finds
+the part at runtime in one of these ways:
+
+- **The host looks up a class by name.** Use it when the host defines a
+  protocol, and the optional part exposes one class that implements it under a
+  fixed Objective-C name. Example: `BarcodeScanner.discoverProvider()` in
+  `packages/expo-camera/ios/ExpoCamera/Current/BarcodeScanner.swift` calls
+  `NSClassFromString("ExpoCameraZXingProvider")`.
+- **The optional part registers itself from Objective-C `+load`.** Use it when
+  the host keeps a registry and must not know the class name of the part.
+  Example: the expo-location motion activity companion registers its provider
+  with the host. This is not available on `main` yet.
+- **The generated modules provider looks up `Module.Class`.** Use it for a
+  module, app delegate subscriber, or React delegate handler of a debug-only
+  package. Its empty Release flavor still imports, so only a runtime lookup
+  tells whether the class is there. This is not available on `main` yet.
+- **The host checks `Bundle(identifier:)`.** Use it when the optional part is
+  a framework with no class to look up, such as a C library that the host
+  loads by path. Example: expo-sqlite finds sqlite-vec with
+  `Bundle(identifier: "sqlite-vec")`. This is not available on `main` yet.
+
+### Known gaps
+
+The plugin does not follow the rules everywhere yet. This list is not complete:
+
+- These podspec switches set compiler flags and have no SwiftPM carrier:
+  `updatesNativeDebug`, `updatesCustomInit`, `updatesCopyEmbeddedAssets`,
+  `expo.sqlite.enableFTS`, and `expo.sqlite.customBuildFlags`.
+- These rule 1 switches have no SwiftPM carrier: `expo.sqlite.useSQLCipher`,
+  `expo.sqlite.withSQLiteVecExtension`, and
+  `expo.updates.useThirdPartySQLitePod`.
+- `ExpoLocation.podspec` changes `expo.location.motionActivityEnabled` into
+  `-DEXPO_LOCATION_DISABLE_MOTION`, which removes the CoreMotion code. The
+  checked-in `packages/expo-location/Package.swift` sets no define. So with
+  `motionUsagePermission: false`, a SwiftPM build keeps the CoreMotion code,
+  but the config plugin removes `NSMotionUsageDescription`.
+- `readPodfileProperties` reads no environment variable.
+- The plugin does not read the `EXPO_USE_PRECOMPILED_MODULES` or
+  `expo-image.disable-libdav1d` switch: not the key, and not the environment
+  variable. CocoaPods reads both.
+- The log-box switches (`EXPO_UNSTABLE_LOG_BOX`, `EXPO_DEVELOP_LOG_BOX`, and
+  `EXPO_DEBUG_LOG_BOX`) have no `Podfile.properties.json` key. They are podspec
+  compiler flags with no SwiftPM carrier, so a SwiftPM build leaves the log box
+  out.
+- The dev-client network inspector switch is a podspec compiler flag with no
+  SwiftPM carrier. The plugin cannot link the dev launcher yet, because it has
+  no `spm.config.json` or `Package.swift`. When it gets a precompiled
+  framework, rule 2 applies.
+- A patched copy of a third-party package (see Patched third-party packages)
+  makes SwiftPM print `Conflicting identity for <package>`. SwiftPM says that
+  this warning will become an error in a future version.
 
 ## Unsupported modules
 

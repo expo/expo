@@ -12,7 +12,8 @@ internal final class CoreRuntimeCache {
   /// `AppContext.NativeState`).
   weak var appContext: AppContext?
 
-  /// The JS objects that a runtime other than the main runtime pairs with native objects, and their event listeners.
+  /// The JS objects that this runtime pairs with the native states of event emitters whose primary runtime is another
+  /// runtime, and their event listeners.
   let pairedObjects = PairedObjects()
 
   /// The module objects of a runtime other than the main runtime.
@@ -23,6 +24,17 @@ internal final class CoreRuntimeCache {
 
   private var cachedEventEmitterPropNames: EventEmitterPropNames?
   private var cachedBaseSharedObjectPrototypes: BaseSharedObjectPrototypes?
+  private var cachedNativeTagPropName: JavaScriptPropNameID?
+
+  /// Returns the name of the `__nativeTag` property of a host instance, which `make` creates on the first call.
+  func nativeTagPropName(_ make: () -> JavaScriptPropNameID) -> JavaScriptPropNameID {
+    if let name = cachedNativeTagPropName {
+      return name
+    }
+    let name = make()
+    cachedNativeTagPropName = name
+    return name
+  }
 
   /// Returns the property names that the event emitter reads, which `make` creates on the first call.
   func eventEmitterPropNames(_ make: () -> EventEmitterPropNames) -> EventEmitterPropNames {

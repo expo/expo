@@ -10,12 +10,7 @@ import path from 'path';
 import stream from 'stream';
 import { promisify } from 'util';
 
-import {
-  ArtifactConfig,
-  ArtifactDownloadOptions,
-  ArtifactSourceType,
-  ArtifactSourceTypes,
-} from './Artifacts.types';
+import { ArtifactConfig, ArtifactDownloadOptions, ArtifactSourceTypes } from './Artifacts.types';
 import { BuildFlavor } from './Prebuilder.types';
 import { AsyncSpinner, createAsyncSpinner, SpinnerError } from './Utils';
 
@@ -50,26 +45,14 @@ const createTarballFilenameGenerator =
   (version: string, buildType: BuildFlavor): string =>
     `${artifactId}-${version}-${artifactSuffix}-${buildType.toLowerCase()}.tar.gz`;
 
-/**
- * Creates a nightly tarball URL generator for Maven artifacts.
- * @param mavenGroup The Maven group (e.g., 'hermes', 'react')
- * @param artifactCoordinate The artifact coordinate
- * @param artifactNameTemplate Function to generate artifact name from buildType
- */
-const createNightlyTarballUrlGenerator =
-  (
-    mavenGroup: string,
-    artifactCoordinate: string,
-    artifactNameTemplate: (buildType: BuildFlavor) => string
-  ) =>
-  async (version: string, buildType: BuildFlavor): Promise<string> =>
-    computeNightlyTarballURL(
-      version,
-      buildType,
-      mavenGroup,
-      artifactCoordinate,
-      artifactNameTemplate(buildType)
-    );
+type ArtifactSource =
+  | { type: typeof ArtifactSourceTypes.LOCAL_PREBUILT_TARBALL }
+  | {
+      type:
+        | typeof ArtifactSourceTypes.DOWNLOAD_PREBUILD_TARBALL
+        | typeof ArtifactSourceTypes.DOWNLOAD_PREBUILT_NIGHTLY_TARBALL;
+      url: string;
+    };
 
 export const Artifacts = {
   /**
@@ -130,16 +113,15 @@ export const Artifacts = {
         }
 
         spinner.info(`${config.name}: Checking artifact availability...`);
-        const sourceType = await determineSourceTypeAsync(config, options, version);
+        const source = await determineSourceAsync(config, options, version);
 
         spinner.info(`${config.name}: Downloading ${version} (${buildType})...`);
-        tarballPath = await downloadFromSourceTypeAsync(
+        tarballPath = await downloadFromSourceAsync(
           config,
-          sourceType,
+          source,
           version,
           buildType,
           outputPath,
-          options.mavenRepoUrl,
           spinner
         );
       } else {
@@ -260,11 +242,7 @@ export const Artifacts = {
     mavenNamespace: 'com/facebook/hermes',
     mavenArtifactId: 'hermes-ios',
     getTarballFilename: createTarballFilenameGenerator('hermes-ios', 'hermes-ios'),
-    getNightlyTarballUrl: createNightlyTarballUrlGenerator(
-      'hermes',
-      'hermes-ios',
-      (buildType) => `hermes-ios-${buildType.toLowerCase()}.tar.gz`
-    ),
+    getNightlyArtifactName: (buildType) => `hermes-ios-${buildType.toLowerCase()}.tar.gz`,
     getValidationPath: (outputPath: string) =>
       path.join(outputPath, ...HERMES_XCFRAMEWORK_RELATIVE_PATH),
   } as ArtifactConfig,
@@ -281,11 +259,8 @@ export const Artifacts = {
       'react-native-artifacts',
       'reactnative-dependencies'
     ),
-    getNightlyTarballUrl: createNightlyTarballUrlGenerator(
-      'react',
-      'react-native-artifacts',
-      (buildType) => `reactnative-dependencies-${buildType.toLowerCase()}.tar.gz`
-    ),
+    getNightlyArtifactName: (buildType) =>
+      `reactnative-dependencies-${buildType.toLowerCase()}.tar.gz`,
     getValidationPath: (outputPath: string) =>
       path.join(outputPath, RN_DEPENDENCIES_XCFRAMEWORK_NAME),
 
@@ -319,11 +294,7 @@ export const Artifacts = {
       'react-native-artifacts',
       'reactnative-core'
     ),
-    getNightlyTarballUrl: createNightlyTarballUrlGenerator(
-      'react',
-      'react-native-artifacts',
-      (buildType) => `reactnative-core-${buildType.toLowerCase()}.tar.gz`
-    ),
+    getNightlyArtifactName: (buildType) => `reactnative-core-${buildType.toLowerCase()}.tar.gz`,
     // React Native core artifacts contain the React xcframeworks
     getValidationPath: (outputPath: string) => path.join(outputPath, RN_CORE_XCFRAMEWORK_NAME),
   } as ArtifactConfig,
@@ -402,71 +373,59 @@ async function getArtifactExistsAsync(tarballUrl: string): Promise<boolean> {
 }
 
 /**
- * Determines the source type for the artifact based on availability.
+ * Determines where to get the artifact from, based on availability.
  */
-async function determineSourceTypeAsync(
+async function determineSourceAsync(
   config: ArtifactConfig,
   options: ArtifactDownloadOptions,
   version: string
-): Promise<ArtifactSourceType> {
+): Promise<ArtifactSource> {
   const { buildType, localTarballPath, mavenRepoUrl } = options;
 
   if (localTarballPath && fs.existsSync(localTarballPath)) {
-    return ArtifactSourceTypes.LOCAL_PREBUILT_TARBALL;
+    return { type: ArtifactSourceTypes.LOCAL_PREBUILT_TARBALL };
   }
 
   const tarballUrl = getTarballUrl(config, version, buildType, mavenRepoUrl);
   if (await getArtifactExistsAsync(tarballUrl)) {
-    return ArtifactSourceTypes.DOWNLOAD_PREBUILD_TARBALL;
+    return { type: ArtifactSourceTypes.DOWNLOAD_PREBUILD_TARBALL, url: tarballUrl };
   }
 
-  // Try nightly tarball if available
-  if (config.getNightlyTarballUrl) {
-    const nightlyUrl = await config.getNightlyTarballUrl(version, buildType);
-    if (await getArtifactExistsAsync(nightlyUrl)) {
-      return ArtifactSourceTypes.DOWNLOAD_PREBUILT_NIGHTLY_TARBALL;
+  let nightlyCheck = '';
+  if (config.getNightlyArtifactName) {
+    const nightlyUrl = await computeNightlyTarballURL(
+      config,
+      version,
+      config.getNightlyArtifactName(buildType)
+    );
+    if (nightlyUrl && (await getArtifactExistsAsync(nightlyUrl))) {
+      return { type: ArtifactSourceTypes.DOWNLOAD_PREBUILT_NIGHTLY_TARBALL, url: nightlyUrl };
     }
+    nightlyCheck = ` and nightly snapshots: ${nightlyUrl ?? getNightlyMetadataUrl(config, version)}`;
   }
 
-  // Neither Maven Central nor nightly URL exists - throw an error
   throw new Error(
     `Could not find ${config.name} artifact for version ${version} (${buildType}). ` +
-      `Checked Maven Central: ${tarballUrl}`
+      `Checked Maven Central: ${tarballUrl}${nightlyCheck}. ` +
+      `Check that this version is published, or pass a local tarball path.`
   );
 }
 
 /**
- * Downloads the artifact based on the source type.
+ * Downloads the artifact from the given source.
  */
-async function downloadFromSourceTypeAsync(
+async function downloadFromSourceAsync(
   config: ArtifactConfig,
-  sourceType: ArtifactSourceType,
+  source: ArtifactSource,
   version: string,
   buildType: BuildFlavor,
   outputPath: string,
-  mavenRepoUrl: string | undefined,
   spinner: AsyncSpinner
 ): Promise<string> {
-  switch (sourceType) {
-    case ArtifactSourceTypes.LOCAL_PREBUILT_TARBALL:
-      throw new Error('Local tarball should be handled before this point');
-
-    case ArtifactSourceTypes.DOWNLOAD_PREBUILD_TARBALL: {
-      const url = getTarballUrl(config, version, buildType, mavenRepoUrl);
-      return downloadTarballAsync(config, url, version, buildType, outputPath, spinner);
-    }
-
-    case ArtifactSourceTypes.DOWNLOAD_PREBUILT_NIGHTLY_TARBALL: {
-      if (!config.getNightlyTarballUrl) {
-        throw new Error(`Nightly builds are not supported for ${config.name}`);
-      }
-      const url = await config.getNightlyTarballUrl(version, buildType);
-      return downloadTarballAsync(config, url, version, buildType, outputPath, spinner);
-    }
-
-    default:
-      throw new Error(`Unsupported or invalid source type provided: ${sourceType}`);
+  if (source.type === ArtifactSourceTypes.LOCAL_PREBUILT_TARBALL) {
+    throw new Error('Local tarball should be handled before this point');
   }
+  return downloadTarballAsync(config, source.url, version, buildType, outputPath, spinner);
 }
 
 /**
@@ -548,20 +507,34 @@ async function downloadTarballAsync(
   return destPath;
 }
 
+type MavenCoordinates = Pick<ArtifactConfig, 'mavenNamespace' | 'mavenArtifactId'>;
+
+function getNightlySnapshotDirUrl(config: MavenCoordinates, version: string): string {
+  return `https://central.sonatype.com/repository/maven-snapshots/${config.mavenNamespace}/${config.mavenArtifactId}/${version}-SNAPSHOT`;
+}
+
+function getNightlyMetadataUrl(config: MavenCoordinates, version: string): string {
+  return `${getNightlySnapshotDirUrl(config, version)}/maven-metadata.xml`;
+}
+
 /**
- * Computes the nightly tarball URL for Maven Central artifacts.
- * This follows the pattern used by React Native nightly builds.
+ * Computes the nightly tarball URL from the Maven Central snapshot metadata.
+ * Returns `null` when no snapshot is published or the metadata cannot be fetched.
  */
-async function computeNightlyTarballURL(
+export async function computeNightlyTarballURL(
+  config: MavenCoordinates,
   version: string,
-  _buildType: BuildFlavor,
-  group: string,
-  artifactCoordinate: string,
   artifactName: string
-): Promise<string> {
-  // Nightly builds use a different URL pattern
-  // The version typically looks like "0.76.0-nightly-20241204-abcdef12"
-  const mavenRepoUrl = 'https://oss.sonatype.org/content/repositories/snapshots';
-  const namespace = `com/facebook/${group}`;
-  return `${mavenRepoUrl}/${namespace}/${artifactCoordinate}/${version}/${artifactCoordinate}-${version}-${artifactName}`;
+): Promise<string | null> {
+  const response = await fetch(getNightlyMetadataUrl(config, version)).catch(() => null);
+  if (!response?.ok) {
+    return null;
+  }
+  const snapshot = (await response.text()).match(/<snapshot>([\s\S]*?)<\/snapshot>/)?.[1];
+  const timestamp = snapshot?.match(/<timestamp>(.*?)<\/timestamp>/)?.[1];
+  const buildNumber = snapshot?.match(/<buildNumber>(.*?)<\/buildNumber>/)?.[1];
+  if (!timestamp || !buildNumber) {
+    return null;
+  }
+  return `${getNightlySnapshotDirUrl(config, version)}/${config.mavenArtifactId}-${version}-${timestamp}-${buildNumber}-${artifactName}`;
 }

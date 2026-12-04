@@ -870,10 +870,53 @@ export const remove = async () => 2;`,
   expect(output.data.code).toContain('./app/server-actions.ts');
   expect(output.data.code).not.toContain('"use server"');
   expect(output.data.reactServerReference).toBe('file:///root/app/server-actions.ts');
+  expect(output.data.reactServerExportNames).toEqual(['save', 'remove']);
   expect(result.dependencies.map((dependency) => dependency.name)).toEqual([
     'react-server-dom-webpack/server',
   ]);
 });
+
+it.each([
+  ['Babel', false],
+  ['optimized native', true],
+])('propagates React Server action names through the %s transform', async (_, optimize) => {
+  const config = { ...baseConfig, unstable_noxcturnalTransformWorker: optimize };
+  const result = await Transformer.transform(
+    config,
+    '/root',
+    '/root/app/actions.ts',
+    Buffer.from('"use server"; export async function save() {}'),
+    {
+      ...baseTransformOptions,
+      experimentalImportSupport: optimize,
+      customTransformOptions: { environment: 'react-server', engine: 'hermes', optimize },
+    }
+  );
+  expect(result.output[0]!.data.reactServerExportNames).toEqual(['save']);
+});
+
+it.each([
+  ['Babel', false],
+  ['optimized native', true],
+])(
+  'propagates proxied export names of a client server reference through the %s transform',
+  async (_, optimize) => {
+    const config = { ...baseConfig, unstable_noxcturnalTransformWorker: optimize };
+    const result = await Transformer.transform(
+      config,
+      '/root',
+      '/root/app/actions.ts',
+      Buffer.from('"use server"; export async function save() {}'),
+      {
+        ...baseTransformOptions,
+        experimentalImportSupport: optimize,
+        customTransformOptions: { engine: 'hermes', optimize },
+      }
+    );
+    expect(result.output[0]!.data.reactServerReference).toBe('file:///root/app/actions.ts');
+    expect(result.output[0]!.data.reactServerExportNames).toEqual(['save']);
+  }
+);
 
 it('uses native source transforms and preserves graph-optimization reconciliation metadata', async () => {
   const contents = `import primary, { alpha } from 'pkg';

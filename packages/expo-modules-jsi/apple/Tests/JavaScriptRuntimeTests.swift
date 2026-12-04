@@ -1150,7 +1150,198 @@ struct JavaScriptRuntimeTests {
       await #expect(throws: Error.self) {
         _ = try await promise.await()
       }
+      // Only the test's own `promise` wrapper should be registered; the settler was never registered.
+      #expect(try await runtime.execute { runtime.longLivedObjects.count } == 1)
     }
+  }
+
+  @Test
+  func `async function suspending off-thread resolves with JS object and deregisters settler`() async throws {
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let ranOffJSThread = InlineRunFlag()
+      let fn = runtime.createAsyncFunction("suspendedResolve") { _, _, _ in
+        let object = runtime.createObject()
+        object.setProperty("answer", value: 42)
+        let objectRef = object.asValue().ref()
+        return { _ in
+          try await Task.sleep(nanoseconds: 5_000_000)
+          ranOffJSThread.value = !runtime.isOnJavaScriptThread()
+          return try objectRef.take()
+        }
+      }
+      runtime.global().setProperty("suspendedResolve", value: fn.asValue())
+
+      let promise = try runtime.eval("suspendedResolve().then((o) => o.answer)").getPromise()
+      let answer = try await promise.await()
+      #expect(answer.getInt() == 42)
+      #expect(ranOffJSThread.value == true)
+      // Only the test's wrapped `promise` stays registered; `PromiseSettler` deregistered on settlement.
+      #expect(try await runtime.execute { runtime.longLivedObjects.count } == 1)
+      let isDeferred = promise.isDeferred
+      #expect(!isDeferred)
+    }
+  }
+
+  @Test
+  func `async function suspending off-thread rejects with JavaScriptThrowable and deregisters settler`() async throws {
+    struct OffThreadError: JavaScriptThrowable {
+      var message: String { "off-thread boom" }
+      var code: String { "ERR_OFF_THREAD" }
+    }
+
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let ranOffJSThread = InlineRunFlag()
+      let fn = runtime.createAsyncFunction("suspendedReject") { _, _, _ in
+        return { _ in
+          try await Task.sleep(nanoseconds: 5_000_000)
+          ranOffJSThread.value = !runtime.isOnJavaScriptThread()
+          throw OffThreadError()
+        }
+      }
+      runtime.global().setProperty("suspendedReject", value: fn.asValue())
+
+      let promise = try runtime.eval(
+        "suspendedReject().then(() => null, (e) => [e instanceof Error, e.message, e.code])"
+      ).getPromise()
+      let resultRef = try await promise.await().ref()
+      try await runtime.execute {
+        let result = try resultRef.take().getArray()
+        #expect(result[0].getBool() == true)
+        #expect(result[1].getString() == "off-thread boom")
+        #expect(result[2].getString() == "ERR_OFF_THREAD")
+        // Only the test's wrapped `promise` stays registered; `PromiseSettler` deregistered on settlement.
+        #expect(runtime.longLivedObjects.count == 1)
+      }
+      let isDeferred = promise.isDeferred
+      #expect(!isDeferred)
+      #expect(ranOffJSThread.value == true)
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `async function off-thread pending JS value and error are released on teardown`() async throws {
+    final class DeinitSignal: Sendable {
+      private let onDeinit: @Sendable () -> Void
+
+      init(_ onDeinit: @escaping @Sendable () -> Void) {
+        self.onDeinit = onDeinit
+      }
+
+      deinit {
+        onDeinit()
+      }
+    }
+
+    let holder = HeldTaskScheduler()
+    let testRuntime = await ReleasableTestRuntime(
+      schedulerPointer: holder.opaquePointer,
+      dispatch: holdOnTestRuntime
+    )
+    defer {
+      holder.dropAll()
+    }
+
+    let resolveGate = AsyncStream<Void>.makeStream()
+    let rejectGate = AsyncStream<Void>.makeStream()
+    let resolveDone = AsyncStream<Void>.makeStream()
+    let rejectDone = AsyncStream<Void>.makeStream()
+
+    let (weakResolveObj, weakRejectObj) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime!
+      let resolveObj = runtime.createObject()
+      let weakResolveObj = resolveObj.createWeak().ref()
+      let resolveObjRef = resolveObj.asValue().ref()
+
+      let rejectObj = runtime.createObject()
+      let weakRejectObj = rejectObj.createWeak().ref()
+      let rejectObjRef = rejectObj.asValue().ref()
+
+      let resolveFn = runtime.createAsyncFunction("suspendedResolveObj") { _, _, _ in
+        let signal = DeinitSignal {
+          resolveDone.continuation.yield()
+          resolveDone.continuation.finish()
+        }
+        return { _ in
+          defer { _ = signal }
+          for await _ in resolveGate.stream {
+            break
+          }
+          return try resolveObjRef.take()
+        }
+      }
+      let rejectFn = runtime.createAsyncFunction("suspendedRejectJSError") { _, _, _ in
+        let error = JavaScriptError(runtime, value: try rejectObjRef.take())
+        let signal = DeinitSignal {
+          rejectDone.continuation.yield()
+          rejectDone.continuation.finish()
+        }
+        return { _ in
+          defer { _ = signal }
+          for await _ in rejectGate.stream {
+            break
+          }
+          throw error
+        }
+      }
+      _ = try resolveFn.call()
+      _ = try rejectFn.call()
+      return (weakResolveObj, weakRejectObj)
+    }
+
+    // Flush the two queued `createAsyncFunction` kickoff tasks on the JS thread so both async
+    // bodies start and suspend on their gates while their `PromiseSettler`s stay registered.
+    let kickoffsQueued = await testRuntime.scheduler.run {
+      let queued = holder.waitUntilCount(2)
+      holder.runAll()
+      return queued
+    }
+    try #require(kickoffsQueued)
+
+    // Unblock both off-thread; each calls `settler.resolve` / `settler.reject`, tracking its payload in
+    // `PendingSettlePayloads` and queueing a settle task on `holder`.
+    resolveGate.continuation.yield()
+    resolveGate.continuation.finish()
+    rejectGate.continuation.yield()
+    rejectGate.continuation.finish()
+
+    // Wait for both tasks to enqueue their settle closures AND finish unwinding, so only the
+    // held settle closures retain `resolveObj` and `rejectError`.
+    let settlesQueued = await testRuntime.scheduler.run {
+      holder.waitUntilCount(2)
+    }
+    try #require(settlesQueued)
+    for await _ in resolveDone.stream {
+      break
+    }
+    for await _ in rejectDone.stream {
+      break
+    }
+
+    // `longLivedObjects.clear()` must invoke `PromiseSettler.allowRelease()`, releasing both tracked
+    // payloads while Hermes is still alive.
+    let (resolveCollected, rejectCollected) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime!
+      #expect(runtime.longLivedObjects.count == 2)
+      runtime.longLivedObjects.clear()
+      let bothCollected = {
+        (weakResolveObj.withUnwrappedValue { $0.lock() == nil } ?? false)
+          && (weakRejectObj.withUnwrappedValue { $0.lock() == nil } ?? false)
+      }
+      runtime.collectGarbage(until: bothCollected)
+      let res = weakResolveObj.withUnwrappedValue { $0.lock() == nil } ?? false
+      let rej = weakRejectObj.withUnwrappedValue { $0.lock() == nil } ?? false
+      weakResolveObj.release()
+      weakRejectObj.release()
+      return (res, rej)
+    }
+    #expect(resolveCollected)
+    #expect(rejectCollected)
+
+    // Destroy Hermes while `holder` still owns both settle closures; dropping them afterwards
+    // must not touch freed Hermes memory.
+    await testRuntime.tearDown()
+    holder.dropAll()
+    withExtendedLifetime(holder) {}
   }
 
   @Test
@@ -1199,7 +1390,9 @@ struct JavaScriptRuntimeTests {
         }
       }
       // Call with a JS object argument — the kind whose destruction after teardown crashes.
-      _ = try fn.call(arguments: schedulerRuntime.createObject().asValue().ref())
+      let arguments = JavaScriptValuesBuffer.allocate(in: schedulerRuntime, capacity: 1)
+      arguments.emplace(schedulerRuntime.createObject().takeValue(), at: 0)
+      _ = try fn.call(arguments: arguments)
       // The decode phase ran synchronously within the call; the async body is queued on the
       // scheduler, emulating a task that React never gets to run before the reload.
       #expect(heldSchedulerTasks.count == 1)

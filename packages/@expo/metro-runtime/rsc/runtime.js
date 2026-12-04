@@ -26,7 +26,9 @@ globalThis.__webpack_require__ = (id) => {
     };
   }
   try {
-    return global[`${__METRO_GLOBAL_PREFIX__}__r`](id);
+    const moduleExports = global[`${__METRO_GLOBAL_PREFIX__}__r`](id);
+    const resolveModuleExports = global[`${__METRO_GLOBAL_PREFIX__}__resolveModuleExports`];
+    return resolveModuleExports ? resolveModuleExports(id, moduleExports) : moduleExports;
   } finally {
     // Restore the original error handling.
     if (disableReactNativeMissingModuleHandling) {

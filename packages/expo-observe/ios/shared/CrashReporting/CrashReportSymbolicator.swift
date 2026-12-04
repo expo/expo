@@ -65,14 +65,20 @@ enum CrashReportSymbolicator {
     return CrashReport.CallStackTree(callStacks: callStacks)
   }
 
+  static func symbolicate(_ frames: [CrashReport.CallStackTree.Frame]) -> [CrashReport.CallStackTree.Frame] {
+    var demangleCache: [String: String] = [:]
+    return frames.map { symbolicateFrame($0, cache: &demangleCache, includeSubFrames: false) }
+  }
+
   private static func symbolicateFrame(
     _ frame: CrashReport.CallStackTree.Frame,
-    cache: inout [String: String]
+    cache: inout [String: String],
+    includeSubFrames: Bool = true
   ) -> CrashReport.CallStackTree.Frame {
     // We resolve very little of a stripped binary, so keep whatever MetricKit gave us instead.
     // Even its `<redacted>` marker says more than an empty field.
     let symbol = resolveSymbol(for: frame, cache: &cache) ?? frame.symbol
-    let subFrames = frame.subFrames?.map { symbolicateFrame($0, cache: &cache) }
+    let subFrames = includeSubFrames ? frame.subFrames?.map { symbolicateFrame($0, cache: &cache) } : nil
     return CrashReport.CallStackTree.Frame(
       binaryName: frame.binaryName,
       binaryUUID: frame.binaryUUID,

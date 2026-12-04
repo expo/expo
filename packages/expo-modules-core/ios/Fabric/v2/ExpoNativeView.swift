@@ -14,6 +14,9 @@
 ///
 /// The view is the Fabric component view itself, so it has no wrapper view and takes React Native's view
 /// styles, such as the background, borders and transforms.
+// `@MainActor` is explicit because, when the class inherits it from UIKit, Swift 6.3 writes the `isolated deinit`
+// as `@preconcurrency isolated deinit` in the module interface, and then can't read that interface back.
+@MainActor
 @objc(ExpoNativeView)
 open class ExpoNativeView: ExpoNativeViewObjC {
   /// The app context that the view belongs to.
@@ -35,6 +38,32 @@ open class ExpoNativeView: ExpoNativeViewObjC {
   public required init?(coder: NSCoder) {
     fatalError("init(coder:) has not been implemented")
   }
+
+  /// The view deinitializes on the main thread, as UIKit views must, also when another thread releases the last
+  /// reference. For example, code on the JavaScript thread keeps the view in `NativeViewReference.withMountedView(_:)`,
+  /// and the main thread can unmount the view meanwhile. A subclass that has a `deinit` must make it `isolated deinit`
+  /// too.
+  isolated deinit {}
+
+  #if !os(macOS)
+  /// Fabric sets the tag when it mounts the view, and sets it to 0 when it unmounts the view, on the main thread. So
+  /// the view adds itself to the `NativeViewRegistry` of its app context, or removes itself. `NativeViewReference`
+  /// finds it there. `NSView` has a read-only `tag`, so on macOS the registry has no views, and a call from JavaScript
+  /// throws as for a view that isn't mounted.
+  public final override var tag: Int {
+    didSet {
+      guard tag != oldValue, let registry = appContext?.nativeViewRegistry else {
+        return
+      }
+      if oldValue != 0 {
+        registry.remove(self, tag: oldValue)
+      }
+      if tag != 0 {
+        registry.add(self, tag: tag)
+      }
+    }
+  }
+  #endif
 
   /// The view's type as an `AnyNativeUIKitView`, found on the first props update, so later updates skip the
   /// conformance check. Accessed only on the main thread, in `updateDecodedProps(_:)`.

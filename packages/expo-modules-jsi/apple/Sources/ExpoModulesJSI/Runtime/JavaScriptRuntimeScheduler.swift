@@ -53,7 +53,7 @@ extension JavaScriptRuntime {
       return pointee.isRuntimeAlive()
     }
 
-    /// Called from the runtime's `deinit`.
+    /// Called from the runtime's `deinit` and teardown sweep.
     internal func markRuntimeGone() {
       pointee.markRuntimeGone()
     }
@@ -70,15 +70,18 @@ extension JavaScriptRuntime {
         return false
       }
       JavaScriptActor.assumeIsolated {
-        if let runtime = handle.runtime {
-          body(runtime)
+        guard mayBeAlive, let runtime = handle.runtime else {
+          return
         }
+        body(runtime)
       }
       return true
     }
 
+    /// Whether the calling thread is the runtime's JavaScript thread.
+    @_spi(Internal)
     @inline(__always)
-    internal func isOnJavaScriptThread() -> Bool {
+    public func isOnJavaScriptThread() -> Bool {
       var current: UInt64 = 0
       pthread_threadid_np(nil, &current)
       return current == jsThreadID
@@ -107,9 +110,9 @@ extension JavaScriptRuntime {
       _ closure: @escaping @JavaScriptActor () -> sending Void
     ) {
       let cxxPriority = expo.RuntimeScheduler.Priority(rawValue: priority.rawValue) ?? .NormalPriority
-      scheduleTask(cxxPriority) { [handle] in
+      scheduleTask(cxxPriority) { [self] in
         JavaScriptActor.assumeIsolated {
-          guard handle.isAlive else {
+          guard self.mayBeAlive && self.handle.isAlive else {
             return
           }
           closure()
@@ -135,7 +138,7 @@ extension JavaScriptRuntime {
     ) {
       if isOnJavaScriptThread() {
         JavaScriptActor.assumeIsolated {
-          guard handle.isAlive else {
+          guard mayBeAlive && handle.isAlive else {
             return
           }
           closure()
@@ -303,9 +306,9 @@ extension JavaScriptRuntime {
       _ body: @escaping @JavaScriptActor (JavaScriptRuntime) -> Void
     ) {
       let cxxPriority = expo.RuntimeScheduler.Priority(rawValue: priority.rawValue) ?? .NormalPriority
-      scheduleTask(cxxPriority) { [handle] in
+      scheduleTask(cxxPriority) { [self] in
         JavaScriptActor.assumeIsolated {
-          guard let runtime = handle.runtime else {
+          guard self.mayBeAlive, let runtime = self.handle.runtime else {
             return
           }
           body(runtime)
@@ -333,7 +336,7 @@ extension JavaScriptRuntime {
     ) {
       if isOnJavaScriptThread() {
         JavaScriptActor.assumeIsolated {
-          guard let runtime = handle.runtime else {
+          guard mayBeAlive, let runtime = handle.runtime else {
             return
           }
           body(runtime)
@@ -343,9 +346,13 @@ extension JavaScriptRuntime {
       }
     }
 
+    /// Runs `body` with the runtime on the JavaScript thread and returns its result. On another thread,
+    /// it blocks until the JavaScript thread runs `body`. Throws ``JavaScriptCallback/RuntimeLostError``
+    /// when the runtime is gone.
+    @_spi(Internal)
     @available(*, noasync)
     @inline(__always)
-    internal func execute<R: Sendable>(_ body: @escaping @JavaScriptActor (JavaScriptRuntime) throws -> R) throws
+    public func execute<R: Sendable>(_ body: @escaping @JavaScriptActor (JavaScriptRuntime) throws -> R) throws
       -> sending R
     {
       if isOnJavaScriptThread() {
@@ -385,12 +392,13 @@ extension JavaScriptRuntime {
     /// The runtime, not retained, when called on the JavaScript thread, or `nil` on any other thread.
     /// Throws ``JavaScriptCallback/RuntimeLostError`` on the JavaScript thread once the runtime is
     /// gone. The runtime stays alive while the JavaScript thread runs the caller.
+    @_spi(Internal)
     @inline(__always)
-    internal func unretainedLiveRuntimeIfOnJavaScriptThread() throws -> Unmanaged<JavaScriptRuntime>? {
+    public func unretainedLiveRuntimeIfOnJavaScriptThread() throws -> Unmanaged<JavaScriptRuntime>? {
       guard isOnJavaScriptThread() else {
         return nil
       }
-      guard let runtime = handle.unretainedRuntime else {
+      guard mayBeAlive, let runtime = handle.unretainedRuntime else {
         throw JavaScriptCallback.RuntimeLostError()
       }
       return runtime
@@ -401,7 +409,7 @@ extension JavaScriptRuntime {
     @JavaScriptActor
     @inline(__always)
     private func checkAlive() throws {
-      guard handle.isAlive else {
+      guard mayBeAlive && handle.isAlive else {
         throw JavaScriptCallback.RuntimeLostError()
       }
     }
@@ -409,7 +417,7 @@ extension JavaScriptRuntime {
     @JavaScriptActor
     @inline(__always)
     private func liveRuntime() throws -> JavaScriptRuntime {
-      guard let runtime = handle.runtime else {
+      guard mayBeAlive, let runtime = handle.runtime else {
         throw JavaScriptCallback.RuntimeLostError()
       }
       return runtime

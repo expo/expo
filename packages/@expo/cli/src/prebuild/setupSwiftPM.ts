@@ -1,4 +1,4 @@
-import type { ExpoConfig } from '@expo/config';
+import { IOSConfig } from '@expo/config-plugins';
 import type { SpawnResult } from '@expo/spawn-async';
 import spawnAsync from '@expo/spawn-async';
 import chalk from 'chalk';
@@ -25,6 +25,15 @@ const AUTOLINKING_CONFIG_COMMAND = JSON.stringify([
   'ios',
 ]);
 
+const CONFIGURE_PROJECT_PHASE_NAME = '[Expo] Configure project';
+const MODULES_PROVIDERS_GROUP_NAME = 'ExpoModulesProviders';
+// CocoaPods writes no Swift files to `Pods/Target Support Files`, so any `.swift` file there is
+// the modules provider, whatever the `providerName` autolinking option names it.
+const PODS_MODULES_PROVIDER_PATH = /^(\.\.\/)*Pods\/Target Support Files\/[^/]+\/[^/]+\.swift$/;
+const COCOAPODS_LEFTOVER_PATTERN = new RegExp(
+  `${CONFIGURE_PROJECT_PHASE_NAME.replace(/[[\]]/g, '\\$&')}|${MODULES_PROVIDERS_GROUP_NAME}|Pods/Target Support Files/[^/\\n]+/[^/\\n]+\\.swift`
+);
+
 /**
  * Returns the marker React Native writes to `ios/<name>.xcodeproj` when it sets up Swift Package
  * Manager, or `null` when the iOS project does not use Swift Package Manager.
@@ -43,14 +52,6 @@ export function getSwiftPMMarkerPath(projectRoot: string): string | null {
       .map((entry) => path.join(iosDir, entry, '.spm-injected.json'))
       .find((marker) => fs.existsSync(marker)) ?? null
   );
-}
-
-/** Returns whether the app config opts iOS into Swift Package Manager (preview). */
-export function isSwiftPMEnabled(exp: ExpoConfig): boolean {
-  // `experiments.swiftPackageManager` is not in the generated ExpoConfig schema yet.
-  const experiments: (ExpoConfig['experiments'] & { swiftPackageManager?: unknown }) | undefined =
-    exp.experiments;
-  return experiments?.swiftPackageManager === true;
 }
 
 /**
@@ -91,6 +92,9 @@ export async function setupSwiftPMAsync(
   ]);
 
   if (!install || process.platform !== 'darwin') {
+    // Removing these items does not need macOS, and a later `pod install` adds them back if the
+    // project stays on CocoaPods.
+    removeExpoCocoaPodsIntegrationOrThrow(projectRoot);
     Log.log(
       install
         ? 'Skipped setting up Swift Package Manager for iOS because it requires macOS. On a Mac, run this command in the project directory:'
@@ -128,7 +132,108 @@ export async function setupSwiftPMAsync(
       ].join('\n')
     );
   }
+  removeExpoCocoaPodsIntegrationOrThrow(projectRoot, step);
   step.succeed('Set up Swift Package Manager for iOS');
+}
+
+function removeExpoCocoaPodsIntegrationOrThrow(
+  projectRoot: string,
+  step?: { fail(text: string): unknown }
+): void {
+  try {
+    removeExpoCocoaPodsIntegration(projectRoot);
+  } catch (error) {
+    step?.fail('Failed to remove the CocoaPods integration from the Xcode project');
+    throw new CommandError(
+      'SWIFTPM_COCOAPODS_CLEANUP_FAILED',
+      [
+        `${step ? 'Swift Package Manager is set up for iOS, but the' : 'Could not set up Swift Package Manager for iOS because the'} CocoaPods items that Expo added to the Xcode project could not be removed because reading or writing the project failed:`,
+        (error as Error).message,
+        '',
+        `Remove the "${CONFIGURE_PROJECT_PHASE_NAME}" build phase and the ${MODULES_PROVIDERS_GROUP_NAME} group from the Xcode project, or run \`npx expo prebuild --clean\` to regenerate the iOS project.`,
+      ].join('\n')
+    );
+  }
+}
+
+/**
+ * Removes what Expo's CocoaPods integration added to the Xcode project and points into `Pods/`:
+ * the `[Expo] Configure project` build phase, the modules provider source file, and the
+ * `ExpoModulesProviders` groups that held it.
+ * React Native's `setup-apple-spm.js` deletes `Pods/` but does not know about these items.
+ */
+function removeExpoCocoaPodsIntegration(projectRoot: string): void {
+  const pbxprojText = fs.readFileSync(IOSConfig.Paths.getPBXProjectPath(projectRoot), 'utf8');
+  if (!COCOAPODS_LEFTOVER_PATTERN.test(pbxprojText)) {
+    return;
+  }
+  const project = IOSConfig.XcodeUtils.getPbxproj(projectRoot);
+  const objects: Record<string, Record<string, any>> = project.hash.project.objects;
+  const unquote = (value: unknown) => String(value).replace(/^"(.*)"$/, '$1');
+  // Sections pair each uuid with a `<uuid>_comment` string, which is not an object.
+  const entriesOf = (section: Record<string, any> = {}): [string, any][] =>
+    Object.entries(section).filter(([uuid]) => !uuid.endsWith('_comment'));
+  const remove = (section: Record<string, any>, uuid: string) => {
+    delete section[uuid];
+    delete section[`${uuid}_comment`];
+  };
+  // Removes the group when it has no children left, after removing its empty subgroups first.
+  const removeIfEmpty = (groupUuid: string): boolean => {
+    const group = objects.PBXGroup![groupUuid];
+    group.children = group.children?.filter(
+      (ref: any) => !(objects.PBXGroup![ref.value] && removeIfEmpty(ref.value))
+    );
+    if (group.children?.length) {
+      return false;
+    }
+    remove(objects.PBXGroup!, groupUuid);
+    return true;
+  };
+  let changed = false;
+
+  for (const [uuid, phase] of entriesOf(objects.PBXShellScriptBuildPhase)) {
+    if (unquote(phase.name) !== CONFIGURE_PROJECT_PHASE_NAME) {
+      continue;
+    }
+    remove(objects.PBXShellScriptBuildPhase!, uuid);
+    for (const [, target] of entriesOf(objects.PBXNativeTarget)) {
+      target.buildPhases = target.buildPhases?.filter((ref: any) => ref.value !== uuid);
+    }
+    changed = true;
+  }
+
+  for (const [fileUuid, fileReference] of entriesOf(objects.PBXFileReference)) {
+    if (!PODS_MODULES_PROVIDER_PATH.test(unquote(fileReference.path))) {
+      continue;
+    }
+    remove(objects.PBXFileReference!, fileUuid);
+    for (const [buildFileUuid, buildFile] of entriesOf(objects.PBXBuildFile)) {
+      if (buildFile.fileRef !== fileUuid) {
+        continue;
+      }
+      remove(objects.PBXBuildFile!, buildFileUuid);
+      for (const [, phase] of entriesOf(objects.PBXSourcesBuildPhase)) {
+        phase.files = phase.files?.filter((ref: any) => ref.value !== buildFileUuid);
+      }
+    }
+    for (const [, group] of entriesOf(objects.PBXGroup)) {
+      group.children = group.children?.filter((ref: any) => ref.value !== fileUuid);
+    }
+    changed = true;
+  }
+
+  for (const [groupUuid, group] of entriesOf(objects.PBXGroup)) {
+    if (unquote(group.name) === MODULES_PROVIDERS_GROUP_NAME && removeIfEmpty(groupUuid)) {
+      for (const [, parent] of entriesOf(objects.PBXGroup)) {
+        parent.children = parent.children?.filter((ref: any) => ref.value !== groupUuid);
+      }
+      changed = true;
+    }
+  }
+
+  if (changed) {
+    fs.writeFileSync(project.filepath, project.writeSync());
+  }
 }
 
 function resolveSetupAppleSpmScript(projectRoot: string): string | null {

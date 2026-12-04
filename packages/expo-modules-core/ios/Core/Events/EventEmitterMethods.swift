@@ -127,8 +127,9 @@ internal enum EventEmitterMethods {
   }
 
   /// Returns the native state of the emitter. Attaches a plain one when the emitter has no native state, for example
-  /// an object of `expo.EventEmitter` or a module object in a runtime other than the main runtime. Returns `nil` when
-  /// the emitter has another native state. Throws when the engine doesn't allow a native state on the emitter.
+  /// an object of `expo.EventEmitter`. A module object that an attached runtime built before the main runtime built
+  /// its own joins the native state of the module objects instead. Returns `nil` when the emitter has another native
+  /// state. Throws when the engine doesn't allow a native state on the emitter.
   @JavaScriptActor
   private static func nativeStateCreatingIfNeeded(
     of emitter: borrowing JavaScriptObject,
@@ -139,6 +140,9 @@ internal enum EventEmitterMethods {
     }
     guard !emitter.hasNativeState() else {
       return nil
+    }
+    if let nativeState = ModuleHolder.joinModuleNativeState(emitter, in: runtime) {
+      return nativeState
     }
     let nativeState = EventEmitterNativeState(primaryRuntimeId: runtime.id)
     guard emitter.trySetNativeState(nativeState) else {

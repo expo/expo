@@ -37,6 +37,7 @@ export type JsOutput = {
 
     readonly reconcile?: ReconcileTransformSettings;
     readonly reactServerReference?: string;
+    readonly reactServerExportNames?: string[];
     readonly reactClientReference?: string;
     readonly expoDomComponentReference?: string;
     readonly loaderReference?: string;

@@ -10,10 +10,12 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -178,6 +180,7 @@ fun FunctionalComposableScope.rememberTextFieldCore(
   onSelectionChanged: (TextFieldSelectionPayload) -> Unit
 ): TextFieldCore {
   val focusManager = LocalFocusManager.current
+  val keyboardController = LocalSoftwareKeyboardController.current
   val focusRequester = remember { FocusRequester() }
   val state = value
 
@@ -187,7 +190,9 @@ fun FunctionalComposableScope.rememberTextFieldCore(
     selection.value = mapOf("start" to text.length, "end" to text.length)
   }
   focus.handle {
-    focusRequester.requestFocus()
+    if (focusRequester.requestFocus(FocusDirection.Enter)) {
+      keyboardController?.show()
+    }
   }
   blur.handle {
     focusManager.clearFocus()

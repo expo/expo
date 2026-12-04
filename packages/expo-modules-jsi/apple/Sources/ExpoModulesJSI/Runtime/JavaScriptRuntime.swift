@@ -574,31 +574,33 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     -> JavaScriptFunction
   {
     return createHostFunction(name) { this, arguments, slot, runtime in
-      let promise = try JavaScriptPromise(runtime)
+      let settler = PromiseSettler(in: runtime)
+      let promiseValue = try settler.createPromise(in: runtime)
 
       do {
         // Decode phase: runs synchronously within the host function call, so the arguments
         // buffer passes straight through from the JS caller instead of being copied into the task.
         let body = try function(this, arguments, runtime)
 
+        settler.register(in: runtime)
         // Switch to asynchronous context.
         runtime.scheduler.schedule { runtime in
           // Invoke the asynchronous body and resolve/reject the promise.
           do {
             let result = try await body(runtime)
-            promise.resolve(result)
+            settler.resolve(result)
           } catch {
-            promise.reject(error)
+            settler.reject(error)
           }
         }
       } catch {
         // Match JavaScript's async-function semantics: an error thrown before the first
         // suspension still rejects the returned promise instead of throwing synchronously.
-        promise.reject(error)
+        settler.rejectSynchronously(error, in: runtime)
       }
 
       // Always return a promise in async functions
-      slot.emplace(promise.asValue())
+      slot.emplace(promiseValue)
     }
   }
 
@@ -961,6 +963,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       // deallocates, and the sweep must still call `allowRelease()` on survivors. Holding the
       // collection keeps it alive for the sweep; it does not retain the runtime.
       let longLivedObjects = self.longLivedObjects
+      let scheduler = self.scheduler
       let nativeState = JavaScriptNativeState()
       nativeState.setDeallocator { [handle] nativeState in
         // Hermes runs this on its finalizer thread while the JavaScript thread waits in the runtime's
@@ -969,6 +972,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         // values. A path that could drop this state while the runtime still runs JavaScript would
         // have to hop to the JavaScript thread first.
         JavaScriptActor.assumeIsolated {
+          scheduler.markRuntimeGone()
           longLivedObjects.clear()
           // Also flush the cached `jsi::PropNameID`s and the cache: a non-owning wrapper can outlive its
           // runtime (e.g. captured by a task abandoned on reload) and would otherwise destroy them against
@@ -1055,10 +1059,9 @@ extension JavaScriptRuntime {
 // MARK: - Reflection
 
 extension JavaScriptRuntime: CustomReflectable {
-  /// A mirror without children. The runtime stores non-copyable values in `cache` (such as the deferred
-  /// promise factory), and the default mirror copies every stored property it visits, which traps at
-  /// runtime for a non-copyable one. Reflection reaches the runtime through any `JavaScriptError`, for
-  /// example when Swift Testing records a thrown error.
+  /// A mirror without children. The runtime's `cache` is non-copyable, and the default mirror copies
+  /// every stored property it visits, which traps at runtime for a non-copyable one. Reflection reaches
+  /// the runtime through any `JavaScriptError`, for example when Swift Testing records a thrown error.
   public var customMirror: Mirror {
     return Mirror(self, children: [], displayStyle: .class)
   }
