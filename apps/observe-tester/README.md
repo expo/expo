@@ -30,7 +30,7 @@ pnpm test:e2e:device --target android
 
 Use a fresh install for the first run. Setting `OBSERVE_E2E_PROJECT_ID` at build time enables the test route, selects the EAS project, sets the `observe-tester-e2e` environment, and omits the `expo-observe` config plugin so the SDK uses its default granted-consent path. Keep the same environment variables for prebuild, build, and the runner. If the build uses `OBSERVE_ENV=staging`, set `EXPO_STAGING=1` for the CLI queries. The release build embeds JavaScript. Rebuild after changing fixtures or workspace code.
 
-The runner preflights EAS access and prints a run ID. It uses unique case markers inside that run to correlate server records. EAS CLI JSON is the source for every telemetry assertion. Find the report in `.e2e/report.json`. Use `pnpm exec e2e doctor` for device setup issues.
+The runner preflights EAS access and prints a run ID. It uses unique case markers inside that run to correlate server records. EAS CLI JSON is the source for every telemetry assertion. Find the report in `.e2e/report.json`. Use `E2E_TELEMETRY_DISABLED=1 pnpm exec e2e doctor` for device setup issues.
 
 ```sh
 pnpm test:e2e:device --list --target ios
@@ -42,11 +42,13 @@ pnpm test:e2e:device --target android --grep 'typed events'
 | Scenario | Server query |
 | --- | --- |
 | Startup metrics, automatic dispatch, relaunch, iOS foreground rollover, Android offline recovery | `observe:events`, `observe:session` |
-| Router and standalone React Navigation timings and parameter filtering | `observe:metrics` |
+| Router and standalone React Navigation timings and parameter filtering | `observe:metrics`, `observe:session` |
 | Event severity, typed and global attributes, burst delivery, ignored data, sampling, feedback rating and scale | `observe:events`, `observe:metrics`, `observe:session` |
 | Reported errors, global handler errors, local and root error boundaries, fatal JavaScript, and Android native crashes | `observe:session`, `observe:event` |
 | Custom spans, HTTP filtering and redaction, Reanimated, JS long tasks, and oversized images | `observe:traces`, `observe:trace`, `observe:events`, `observe:session` |
 | Update download and attribution | `observe:session`, `observe:events` |
+
+Initial device runs passed typed events, HTTP spans, and oversized images on iOS, and typed events, the event burst, background delivery, offline recovery, and ignored data on Android. Startup, Android Router, and Android sampling failed during those runs and need a rerun with the revised fixtures. A full pass on both platforms is pending.
 
 - To cover standalone React Navigation, rebuild both platforms with `OBSERVE_E2E_NAVIGATION=react-navigation` and run with the same variable and `--grep 'standalone React Navigation'`. Expo Router uses the default build.
 - The HTTP-span and oversized-image cases use the [Observe Tester Hosting preview](https://observability--observe-tester-fixtures.expo.app) by default. It serves `/status/200`, `/status/404`, and the 4096 × 4096 image at `/fixtures/oversized.png`. Override the origin with `OBSERVE_E2E_HTTP_URL` or the image with `OBSERVE_E2E_IMAGE_URL`.
@@ -63,6 +65,7 @@ To capture an identifiable session for a manual scenario, open `observe://e2e-sc
 From `apps/observe-tester`, export the web app and deploy to the fixture alias on the linked EAS project.
 
 ```sh
+unset OBSERVE_E2E_PROJECT_ID
 pnpm exec expo export --platform web
 eas deploy --alias observe-tester-fixtures --no-source-maps
 ```

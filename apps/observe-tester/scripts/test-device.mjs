@@ -34,8 +34,8 @@ try {
     const commands = ['events', 'session', 'metrics', 'event', 'errors', 'traces', 'trace'];
     for (const command of commands) {
       const help = check(cli, [`observe:${command}`, '--help'], { timeout: 15_000 });
-      if (command === 'events' && help.includes('--property')) {
-        env.OBSERVE_E2E_EVENT_PROPERTY = '1';
+      if (command === 'events' && !help.includes('--property')) {
+        throw new Error('Install EAS CLI 27.11.0 or later with observe:events --property support.');
       }
     }
     const queryFlags = ['--project-id', projectId, '--json', '--non-interactive'];

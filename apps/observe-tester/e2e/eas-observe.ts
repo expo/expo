@@ -6,7 +6,11 @@ const exec = promisify(execFile);
 const cli = process.env.OBSERVE_E2E_CLI ?? 'eas';
 const environment = 'observe-tester-e2e';
 
-class EasCommandError extends Error {}
+class EasCommandError extends Error {
+  get isUsageError() {
+    return /invalid argument|unexpected argument|nonexistent flag/i.test(this.message);
+  }
+}
 
 export type Property = { key: string; type: string; value: string };
 export type Event = {
@@ -127,7 +131,7 @@ export async function poll<T>(
       if (ready(result)) return result;
       lastError = undefined;
     } catch (error) {
-      if (!(error instanceof EasCommandError)) throw error;
+      if (!(error instanceof EasCommandError) || error.isUsageError) throw error;
       lastError = error;
     }
     if (Date.now() + 2500 >= deadline) break;
@@ -143,13 +147,18 @@ export async function marker(runId: string, phase = 'main') {
     item.sessionId &&
     property(item.properties, 'run_id')?.value === runId &&
     property(item.properties, 'phase')?.value === phase;
-  const args = ['events', 'observe-e2e.marker', '--environment', environment];
   const found = await poll(
     `marker ${runId} (${phase})`,
     () =>
-      process.env.OBSERVE_E2E_EVENT_PROPERTY === '1'
-        ? pages<Event>('events', ...args, '--property', `run_id=${runId}`)
-        : events('observe-e2e.marker'),
+      pages<Event>(
+        'events',
+        'events',
+        'observe-e2e.marker',
+        '--environment',
+        environment,
+        '--property',
+        `run_id=${runId}`
+      ),
     (result) => result.some(matches)
   );
   const event = found.find(matches);
