@@ -58,6 +58,12 @@ class LiveActivityFactoryStub {
   start(_props: string, _options: NativeLiveActivityStartOptions): NativeLiveActivity {
     return new LiveActivityStub() as NativeLiveActivity;
   }
+  async startAsync(
+    _props: string,
+    _options: NativeLiveActivityStartOptions
+  ): Promise<NativeLiveActivity> {
+    return new LiveActivityStub() as NativeLiveActivity;
+  }
   getInstances(): NativeLiveActivity[] {
     return [];
   }

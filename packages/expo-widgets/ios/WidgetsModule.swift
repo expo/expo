@@ -98,6 +98,11 @@ public final class WidgetsModule: Module {
         try liveActivity.start(props: props, options: options)
       }
 
+      // `Activity.request` waits on the system, so the synchronous `start` holds the JS thread for that time.
+      AsyncFunction("startAsync") { (liveActivity: LiveActivityFactory, props: String?, options: LiveActivityStartOptions) in
+        try liveActivity.start(props: props, options: options)
+      }
+
       Function("getInstances") { (liveActivity: LiveActivityFactory) in
         try liveActivity.getInstances()
       }

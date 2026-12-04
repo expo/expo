@@ -442,6 +442,7 @@ export type NativeLiveActivityStartOptions = Omit<
 export declare class NativeLiveActivityFactory extends SharedObject {
   constructor(name: string, layout: string);
   start(props: string, options: NativeLiveActivityStartOptions): NativeLiveActivity;
+  startAsync(props: string, options: NativeLiveActivityStartOptions): Promise<NativeLiveActivity>;
   getInstances(): NativeLiveActivity[];
 }
 
