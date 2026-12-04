@@ -34,6 +34,7 @@ export interface TransactionFlushResult {
 
 interface Lease {
   readonly label: string | undefined;
+  readonly agent: string | undefined;
   readonly expiry: ReturnType<typeof setTimeout>;
 }
 
@@ -51,7 +52,8 @@ interface Settlement {
 }
 
 interface MetroTransactionsOptions {
-  onPause?: (labels: string[]) => void;
+  // `agent` is the one name the open transactions were begun with, if they agree on one.
+  onPause?: (holders: { labels: string[]; agent: string | undefined }) => void;
   onResume?: () => void;
 }
 
@@ -131,7 +133,8 @@ export class MetroTransactions {
     id = crypto.randomUUID(),
     ttlMs = DEFAULT_TTL_MS,
     label,
-  }: { id?: string; ttlMs?: number; label?: string } = {}): TransactionLease {
+    agent,
+  }: { id?: string; ttlMs?: number; label?: string; agent?: string } = {}): TransactionLease {
     const leaseMs = Math.min(Math.max(ttlMs, 0), MAX_TTL_MS);
     const expiry = setTimeout(() => {
       Log.warn(
@@ -140,7 +143,7 @@ export class MetroTransactions {
       this.release(id);
     }, leaseMs);
     clearTimeout(this.leases.get(id)?.expiry);
-    this.leases.set(id, { label, expiry });
+    this.leases.set(id, { label, agent, expiry });
     if (this.settlement && !this.settlement.isForced) {
       this.cancelSettlement(this.settlement);
     }
@@ -179,8 +182,12 @@ export class MetroTransactions {
 
   private hold(listener: GraphChangeListener, changeEvent: unknown): void {
     if (this.heldChanges.size === 0) {
-      const labels = [...this.leases.values()].flatMap(({ label }) => label ?? []);
-      this.options.onPause?.(labels);
+      const leases = [...this.leases.values()];
+      const agents = new Set(leases.flatMap(({ agent }) => agent ?? []));
+      this.options.onPause?.({
+        labels: leases.flatMap(({ label }) => label ?? []),
+        agent: agents.size === 1 ? [...agents][0] : undefined,
+      });
     }
     this.heldChanges.set(listener, changeEvent);
     if (this.settlement) {
