@@ -1,8 +1,13 @@
 import type { NextHandleFunction } from 'connect';
+import type { IncomingMessage } from 'http';
 import { WebSocketServer } from 'ws';
 
 import { env, envIsHeadless } from '../../../../utils/env';
-import { isLocalSocket, isMatchingOrigin } from '../../../../utils/net';
+import {
+  isLocalSocket,
+  isMatchingOrigin,
+  shouldThrottleRemoteDevCall,
+} from '../../../../utils/net';
 import type { MetroTerminalReporter } from '../MetroTerminalReporter';
 import type { TerminalReporter } from '../TerminalReporter';
 import { event } from '../inspectorEvents';
@@ -85,11 +90,16 @@ export function createDebugMiddleware({
 
   return {
     debugMiddleware(req, res, next) {
-      // The debugger middleware is skipped entirely if the connection isn't a loopback request
       if (isLocalSocket(req.socket)) {
         return middleware(req, res, next);
-      } else {
+      } else if (!isOpenDebuggerLaunch(req)) {
         return next();
+      } else if (!isMatchingOrigin(req, serverBaseUrl)) {
+        res.writeHead(403).end();
+      } else if (shouldThrottleRemoteDevCall()) {
+        res.writeHead(429).end();
+      } else {
+        return middleware(req, res, next);
       }
     },
     debugWebsocketEndpoints: websocketEndpoints,
@@ -97,6 +107,13 @@ export function createDebugMiddleware({
       consoleTargetWatcher?.close();
     },
   };
+}
+
+function isOpenDebuggerLaunch(req: IncomingMessage): boolean {
+  return (
+    req.method === 'POST' &&
+    URL.parse(req.url ?? '/', 'http://localhost')?.pathname === '/open-debugger'
+  );
 }
 
 function createLogger(
