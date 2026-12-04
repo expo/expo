@@ -12,8 +12,8 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="clock" md="schedule" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="examples">
-        <NativeTabs.Trigger.Label>Examples</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon sf="square.grid.2x2" md="grid_view" />
+        <NativeTabs.Trigger.Label>Tests</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon sf="checklist" md="checklist" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="debug">
         <NativeTabs.Trigger.Icon sf="wrench.and.screwdriver" md="info" />

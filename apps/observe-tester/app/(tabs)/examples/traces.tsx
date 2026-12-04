@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { TestCaseLinks } from '@/components/TestCaseLinks';
 import { useTheme } from '@/utils/theme';
 
 type LedgerEntry = {
@@ -210,6 +211,7 @@ export default function Traces() {
           ))}
         </>
       ) : null}
+      <TestCaseLinks href="/examples/traces" />
     </ScrollView>
   );
 }

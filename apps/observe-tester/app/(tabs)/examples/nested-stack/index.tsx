@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Platform, ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { TestCaseLinks } from '@/components/TestCaseLinks';
 import { useTheme } from '@/utils/theme';
 
 export default function NestedStackIndex() {
@@ -38,6 +39,7 @@ export default function NestedStackIndex() {
         description="Push into a nested stack that opens a modal"
         onPress={() => router.push('/examples/nested-stack/nested')}
       />
+      <TestCaseLinks href="/examples/nested-stack" />
     </ScrollView>
   );
 }
