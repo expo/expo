@@ -12,12 +12,14 @@ Evidence shows what the app did on the remote device. Use a **screenshot** for a
 
 ## Choose the evidence
 
-| Question                                           | Evidence                                             |
-| -------------------------------------------------- | ---------------------------------------------------- |
-| Does the screen look correct?                      | Screenshot                                           |
-| Does an animation, gesture, or transition work?    | Screen recording                                     |
-| Which actions did the agent do, and in what order? | Session activity from `eas simulator:events`         |
-| What did the app print?                            | App logs from `eas simulator:logs` or the controller |
+| Question                                           | Evidence                                                |
+| -------------------------------------------------- | ------------------------------------------------------- |
+| Does the screen look correct?                      | Screenshot                                              |
+| Does an animation, gesture, or transition work?    | Screen recording                                        |
+| Which actions did the agent do, and in what order? | Session activity from `eas simulator:events`            |
+| What did the app print?                            | App logs from `eas simulator:logs` or the controller    |
+| Which HTTP requests completed?                     | Captured requests from `eas simulator:network-requests` |
+| Why did the iOS app crash?                         | Crash reports from `eas simulator:crashes`              |
 
 ## Take a screenshot
 
@@ -106,6 +108,28 @@ For an Android session, download its recorded logs with the same command after t
 agent-device also has a `logs` command that collects the logs of the app that it opened. Logging is off by default. Open a log window for one reproduction instead of collecting all logs. Read the version-matched help for the syntax:
 
 <Terminal cmd={['$ eas simulator:exec npx agent-device@latest help debugging']} />
+
+## Investigate an iOS crash
+
+Before reproducing the crash, list reports to make sure the crash watcher is running:
+
+<Terminal cmd={['$ eas simulator:crashes --id <session-id>']} />
+
+In another terminal, follow app and system logs:
+
+<Terminal cmd={['$ eas simulator:logs --id <session-id> --follow --scope all --timestamp']} />
+
+If the issue involves HTTP requests, [follow requests from that same session](/eas/simulators/how-it-works/network-inspection/#follow-requests-in-your-terminal) in a third terminal. Start the session with network capture to use this command.
+
+Reproduce the crash and list the reports again. A report can take a few seconds to appear. Use the report ID from the list to inspect it:
+
+<Terminal cmd={['$ eas simulator:crashes --id <session-id> --report-id <report-id>']} />
+
+After the session stops, download a saved report to inspect it on your computer:
+
+<Terminal cmd={['$ eas simulator:crashes --id <session-id> --artifact 1 --output ./crash.ips']} />
+
+The index starts at 1 in the list of saved crash artifacts. Omit `--artifact` to choose a report interactively when there are several. See [`simulator:crashes`](/eas/simulators/reference/cli/#simulatorcrashes).
 
 ## Find artifacts on expo.dev
 

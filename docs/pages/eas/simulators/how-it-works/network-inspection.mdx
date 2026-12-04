@@ -84,7 +84,9 @@ On iOS, a session can record the HTTP and HTTPS requests that apps on the device
   ]}
 />
 
-While the session runs, the browser preview lists each request under **Network requests** in its **Tools** panel. To download the recording from the command line with EAS CLI, also pass `--public-link`. See [Download the recording](#download-the-recording).
+Add `--network-capture-recording` alongside `--network-capture` to save the capture after the session stops.
+
+While the session runs, the browser preview lists each request under **Network requests** in its **Tools** panel. You can also [follow requests in your terminal](#follow-requests-in-your-terminal).
 
 > **warning** Network capture decrypts HTTPS. It does not redact the bodies and query values that you keep, so they can contain credentials in cleartext. Keep only the fields you need, and treat the preview link and the downloaded file as secret. Apps that pin certificates fail to connect while capture is active.
 
@@ -94,7 +96,7 @@ Capture records HTTP and HTTPS requests that an app sends through a `URLSession`
 
 - Relaunch an app that was already running to record its traffic. In agent-device and Argent sessions, capture can start after the installed app's initial launch. In that case, capture misses requests that the app sends only at startup. Relaunching the app might not send them again.
 - Capture does not record traffic from Apple system apps, such as Safari, or requests that use `URLSession.shared`.
-- Network capture is not available on Android, or when the session sends its traffic through your machine with `--egress local`. If you pass both `--network-capture` and `--egress local`, `eas simulator:start` fails with an error.
+- Network capture is available on iOS. To use it with local egress on a session that supports both features, keep the egress client running while you capture traffic.
 
 ### Choose what to keep
 
@@ -115,25 +117,29 @@ Repeat the flag, or pass a comma-separated list:
   ]}
 />
 
+### Follow requests in your terminal
+
+Follow completed requests while using the app:
+
+<Terminal cmd={['$ eas simulator:network-requests --id <session-id> --follow --timestamp']} />
+
+When you see a request you want to inspect, pass its number from the list:
+
+<Terminal cmd={['$ eas simulator:network-requests --id <session-id> --request-id 1']} />
+
+The details include headers and bodies only if capture kept those fields for that request. If you restart capture, check the list again before using a request number. The new capture can reuse the same numbers. See [`simulator:network-requests`](/eas/simulators/reference/cli/#simulatornetwork-requests).
+
 ### Download the recording
 
-The recording exists only while capture is on. Expo Simulators does not save it as a session artifact. Download it before you stop the session or select **Turn off and restart** under **Network requests**, because both actions delete it. The download is an HTTP Archive (HAR) file, which browser developer tools and HTTP debugging tools can open.
+Download an HTTP Archive (HAR) file to open in browser developer tools or an HTTP debugging tool.
 
 To download it in the browser, open the **Tools** panel in the browser preview. Under **Network requests**, select the download icon, whose tooltip reads **Download session as HAR**.
 
-To download it from the command line, you need the preview API URL and the preview token. If you started the session with `--public-link`, get them from EAS CLI:
+To download the live capture in your terminal, run:
 
-<Terminal cmd={['$ eas simulator:get --json']} />
+<Terminal cmd={['$ eas simulator:network-requests --id <session-id> --output ./capture.har']} />
 
-Copy `remoteConfig.previewApiUrl` from the output. It has the form `https://<preview-host>/?token=<token>`. For a session with private links, EAS CLI leaves `previewApiUrl` out of the output. Get `previewApiUrl` and `webPreviewToken` from the [REST API](/eas/simulators/reference/rest-api/#get-a-session) instead. See [Browser preview links](/eas/simulators/reference/cli/#browser-preview-links).
-
-Send the token in an `Authorization` header, because the capture routes do not accept it in the URL:
-
-<Terminal
-  cmd={[
-    '$ curl -fsS -H "Authorization: Bearer <token>" -o capture.har "https://<preview-host>/network-capture.har"',
-  ]}
-/>
+The same command downloads a saved capture after the session stops. Use `--artifact <index>` to choose a part if there are several. If you enabled capture without recording, download it while the session is running. Selecting **Turn off and restart** in the browser preview clears the live capture.
 
 Each entry in the file has the request and response, the status, and timings, plus the headers and bodies that you chose to keep.
 
