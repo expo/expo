@@ -508,8 +508,8 @@ importers:
         specifier: 4.30.1
         version: 4.30.1(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-worklets:
         specifier: 0.14.0
         version: 0.14.0(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -894,8 +894,8 @@ importers:
         specifier: 0.89.0-rc.5
         version: 0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
 
   apps/native-component-list:
     dependencies:
@@ -952,10 +952,10 @@ importers:
         version: 2.5.7(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       '@react-native-vector-icons/ionicons':
         specifier: ^13.1.2
-        version: 13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       '@react-native-vector-icons/material-design-icons':
         specifier: ^13.1.2
-        version: 13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       '@shopify/flash-list':
         specifier: 2.3.2
         version: 2.3.2(@babel/runtime@7.29.7)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -1246,7 +1246,7 @@ importers:
         version: 1.22.7(react-native-reanimated@4.8.0(react-native-worklets@0.14.0(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-maps:
         specifier: 1.29.11
-        version: 1.29.11(patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c02586fe536e879)(react-native-web@0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 1.29.11(patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c02586fe536e879)(react-native-web@0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-pager-view:
         specifier: 9.0.7
         version: 9.0.7(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -1266,8 +1266,8 @@ importers:
         specifier: 6.1.1
         version: 6.1.1(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -1636,8 +1636,8 @@ importers:
         specifier: ^4.3.0
         version: 4.3.0(react-native-pager-view@8.0.2(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-webview:
         specifier: 14.0.1
         version: 14.0.1(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -1828,8 +1828,8 @@ importers:
         specifier: 4.30.1
         version: 4.30.1(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
     devDependencies:
       '@types/node':
         specifier: ^22.14.0
@@ -1869,7 +1869,7 @@ importers:
         version: 2.2.0(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))
       '@react-native-vector-icons/material-design-icons':
         specifier: ^13.1.2
-        version: 13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       async-retry:
         specifier: ^1.1.4
         version: 1.3.3
@@ -2860,8 +2860,8 @@ importers:
         specifier: 0.89.0-rc.5
         version: 0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       rimraf:
         specifier: ^6.1.2
         version: 6.1.3
@@ -3493,8 +3493,8 @@ importers:
         specifier: ^1.0.0
         version: 1.0.0
       babel-plugin-react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0
       babel-plugin-syntax-hermes-parser:
         specifier: ^0.36.0
         version: 0.36.1
@@ -3955,8 +3955,8 @@ importers:
         specifier: 0.89.0-rc.5
         version: 0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       rimraf:
         specifier: ^6.1.2
         version: 6.1.3
@@ -4440,8 +4440,8 @@ importers:
         specifier: workspace:*
         version: link:../expo
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
 
   packages/expo-cellular:
     devDependencies:
@@ -4486,8 +4486,8 @@ importers:
         specifier: ~19.3.0
         version: 19.3.0
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
 
   packages/expo-clipboard:
     dependencies:
@@ -4909,8 +4909,8 @@ importers:
         specifier: workspace:*
         version: link:../expo
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-test-renderer:
         specifier: 19.3.0
         version: 19.3.0(react@19.3.0)
@@ -5020,8 +5020,8 @@ importers:
         specifier: workspace:*
         version: link:../expo-observe
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
 
   packages/expo-image-loader:
     devDependencies:
@@ -5807,8 +5807,8 @@ importers:
         specifier: ^4.3.0
         version: 4.3.0(react-native-pager-view@8.0.2(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-worklets:
         specifier: 0.14.0
         version: 0.14.0(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -6095,8 +6095,8 @@ importers:
         specifier: 4.30.1
         version: 4.30.1(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       sonner:
         specifier: ^2.0.7
         version: 2.0.7(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -6255,8 +6255,8 @@ importers:
         specifier: workspace:*
         version: link:../expo
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
 
   packages/expo-task-manager:
     dependencies:
@@ -6413,8 +6413,8 @@ importers:
         specifier: 4.8.0
         version: 4.8.0(react-native-worklets@0.14.0(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-worklets:
         specifier: 0.14.0
         version: 0.14.0(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -6655,8 +6655,8 @@ importers:
         specifier: ~19.3.0
         version: 19.3.0
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
 
   packages/install-expo-modules:
     devDependencies:
@@ -7036,8 +7036,8 @@ importers:
         specifier: ~4.30.1
         version: 4.30.1(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-worklets:
         specifier: 0.14.0
         version: 0.14.0(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -7097,8 +7097,8 @@ importers:
         specifier: ~4.30.1
         version: 4.30.1(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-worklets:
         specifier: 0.14.0
         version: 0.14.0(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -11135,8 +11135,8 @@ packages:
   babel-plugin-react-compiler@1.0.0:
     resolution: {integrity: sha512-Ixm8tFfoKKIPYdCCKYTsqv+Fd4IJ0DQqMyEimo+pxUOMUR9cVPlwTrFt9Avu+3cb6Zp3mAzl+t1MrG2fxxKsxw==}
 
-  babel-plugin-react-native-web@0.22.0-canary-20261202-18668de:
-    resolution: {integrity: sha512-hr1U0VxKgEX77v2HhwPObmHE2ZWktQHfljd/9ggDRdB9Beo5QQNL1wEoHnDCRa1SmjX0Auh8zp84z2wu9ey/Jw==}
+  babel-plugin-react-native-web@0.22.0-rc.0:
+    resolution: {integrity: sha512-Xj0v2+pUbB0q8bhrT451UVB9lOuhjcjU2bpbLflaP5+5Jj/SCwsJQhOu7rXhWS6mmp0FG6ItpwOPo9F/ORjIdg==}
 
   babel-plugin-syntax-hermes-parser@0.36.1:
     resolution: {integrity: sha512-ycduwJbvdvIMmVvlAZqGggS+pm5Eu4Bk9pcV9Sm2Z4PJNRVsKkv0g7vHj+LeuC1gHTeF67sJXFOq61IlqCa2hA==}
@@ -14713,8 +14713,8 @@ packages:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
 
-  react-native-web@0.22.0-canary-20261202-18668de:
-    resolution: {integrity: sha512-TTIAL3UEwteNlGI46bN4GtxhjBS+U/vQA+Q0JoOuugAQg8WFc8oKrsKm82nTodiJhuwFKpRbk6soaFZmnlRqCQ==}
+  react-native-web@0.22.0-rc.0:
+    resolution: {integrity: sha512-PNLfGz+adb4cwMVL2goleLv6w50U6jdd9t3cX+QzexLNwWpFz9fhsALkAGgTM+KvbtUCkNG6OMlb0LVYvMB5VQ==}
     peerDependencies:
       '@types/react': ^19.0.0
       react: ^19.0.0
@@ -18824,31 +18824,37 @@ snapshots:
       '@react-native/assets-registry': 0.86.0
       expo-font: link:packages/expo-font
 
-  '@react-native-vector-icons/ionicons@13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
+  '@react-native-vector-icons/ionicons@13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@react-native-vector-icons/common': 13.0.1(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
+    optionalDependencies:
+      '@expo/config-plugins': link:packages/@expo/config-plugins
     transitivePeerDependencies:
       - '@react-native-vector-icons/get-image'
       - '@react-native/assets-registry'
       - expo-font
 
-  '@react-native-vector-icons/material-design-icons@13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
+  '@react-native-vector-icons/material-design-icons@13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@react-native-vector-icons/common': 13.0.1(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
+    optionalDependencies:
+      '@expo/config-plugins': link:packages/@expo/config-plugins
     transitivePeerDependencies:
       - '@react-native-vector-icons/get-image'
       - '@react-native/assets-registry'
       - expo-font
 
-  '@react-native-vector-icons/material-design-icons@13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
+  '@react-native-vector-icons/material-design-icons@13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@react-native-vector-icons/common': 13.0.1(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
+    optionalDependencies:
+      '@expo/config-plugins': link:packages/@expo/config-plugins
     transitivePeerDependencies:
       - '@react-native-vector-icons/get-image'
       - '@react-native/assets-registry'
@@ -20389,7 +20395,7 @@ snapshots:
     dependencies:
       '@babel/types': 7.29.11
 
-  babel-plugin-react-native-web@0.22.0-canary-20261202-18668de: {}
+  babel-plugin-react-native-web@0.22.0-rc.0: {}
 
   babel-plugin-syntax-hermes-parser@0.36.1:
     dependencies:
@@ -24494,13 +24500,13 @@ snapshots:
     optionalDependencies:
       react-native-web: 0.21.2(encoding@0.1.13)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
 
-  react-native-maps@1.29.11(patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c02586fe536e879)(react-native-web@0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
+  react-native-maps@1.29.11(patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c02586fe536e879)(react-native-web@0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       '@types/geojson': 7946.0.16
       react: 19.3.0
       react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
     optionalDependencies:
-      react-native-web: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+      react-native-web: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
 
   react-native-pager-view@8.0.2(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
@@ -24618,7 +24624,7 @@ snapshots:
       - encoding
     optional: true
 
-  react-native-web@0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
+  react-native-web@0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       '@react-native/normalize-colors': 0.88.1
       invariant: 2.2.4
@@ -24632,7 +24638,7 @@ snapshots:
       '@types/react': 19.3.0
       react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
 
-  react-native-web@0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
+  react-native-web@0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
       '@react-native/normalize-colors': 0.88.1
       invariant: 2.2.4

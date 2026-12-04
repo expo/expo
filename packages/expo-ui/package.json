@@ -166,7 +166,7 @@
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
     "react-native-reanimated": "4.7.0",
-    "react-native-web": "0.22.0-canary-20261202-18668de",
+    "react-native-web": "0.22.0-rc.0",
     "react-native-worklets": "0.14.0"
   },
   "peerDependencies": {
