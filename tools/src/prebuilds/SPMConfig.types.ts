@@ -222,7 +222,7 @@ export type AutolinkWhen =
       npmPackage?: never;
       podfileProperty?: never;
       disabledValue?: never;
-      enabledValue?: never;
+      equals?: never;
     }
   /** Link when this npm package is a React Native dependency. */
   | {
@@ -230,21 +230,21 @@ export type AutolinkWhen =
       podName?: never;
       podfileProperty?: never;
       disabledValue?: never;
-      enabledValue?: never;
+      equals?: never;
     }
   /** Opt-out: link unless the Podfile property equals `disabledValue`. */
   | {
       podfileProperty: string;
       /** Without this, the companion links whenever the property is absent or differs. */
       disabledValue?: string;
-      enabledValue?: never;
+      equals?: never;
       podName?: never;
       npmPackage?: never;
     }
-  /** Opt-in: link only when the Podfile property equals `enabledValue`. */
+  /** Opt-in: link only when the Podfile property has the value `equals`. */
   | {
       podfileProperty: string;
-      enabledValue: string;
+      equals: string;
       disabledValue?: never;
       podName?: never;
       npmPackage?: never;

@@ -105,7 +105,7 @@ describe('a condition on a Podfile property', () => {
   it('declaring an enabled value is met only while the property holds that value', () => {
     const condition = {
       podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
-      enabledValue: 'true',
+      equals: 'true',
     };
     const withValue = (value) => ({
       podfileProperties: { 'expo.sqlite.withSQLiteVecExtension': value },

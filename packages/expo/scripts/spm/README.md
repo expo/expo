@@ -213,10 +213,10 @@ these three rules, in this order:
 
 An `autolinkWhen` condition on a Podfile property (`podfileProperty`) has two
 forms. With `disabledValue`, the product is linked unless the property has
-that value. With `enabledValue`, the product is linked only when the property
+that value. With `equals`, the product is linked only when the property
 has that value. A condition cannot have both. Example: `ExpoSQLiteVec` in
-`packages/expo-sqlite/spm.config.json` uses `enabledValue`. Only a product's
-`autolinkWhen` accepts `enabledValue`. The `autolinkWhen` of an `spmPackages`
+`packages/expo-sqlite/spm.config.json` uses `equals`. Only a product's
+`autolinkWhen` accepts `equals`. The `autolinkWhen` of an `spmPackages`
 entry (rule 1) will accept only the `disabledValue` form. This is not available
 on `main` yet.
 
@@ -399,7 +399,7 @@ because any other build is plain SQLite and stores the data unencrypted.
 
 expo-sqlite's `Package.swift` declares `ios/vec.xcframework` as the binary
 target of its `ExpoSQLiteVec` product. The `autolinkWhen` condition of
-`ExpoSQLiteVec` in expo-sqlite's `spm.config.json` has the `enabledValue`
+`ExpoSQLiteVec` in expo-sqlite's `spm.config.json` sets `equals` to
 `"true"` for `expo.sqlite.withSQLiteVecExtension`. The plugin links
 `ExpoSQLiteVec` only when the property is `"true"`, so Xcode then links and
 embeds `vec.framework`. The change takes effect after

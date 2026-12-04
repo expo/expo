@@ -237,13 +237,13 @@
                         },
                         "podfileProperty": {
                             "type": "string",
-                            "description": "Link unless this Podfile property equals disabledValue or, when enabledValue is given, only when it equals enabledValue."
+                            "description": "Link unless this Podfile property equals disabledValue or, when equals is given, only when it has that value."
                         },
                         "disabledValue": {
                             "type": "string",
                             "description": "The podfileProperty value that disables linking. Only meaningful alongside podfileProperty; without it the companion links whenever the property is absent or differs."
                         },
-                        "enabledValue": {
+                        "equals": {
                             "type": "string",
                             "description": "The only podfileProperty value that enables linking: the companion is not linked while the property is absent or differs. Only meaningful alongside podfileProperty, and not together with disabledValue."
                         }
@@ -263,7 +263,7 @@
                                 "anyOf": [
                                     { "required": ["podName"] },
                                     { "required": ["npmPackage"] },
-                                    { "required": ["disabledValue", "enabledValue"] }
+                                    { "required": ["disabledValue", "equals"] }
                                 ]
                             }
                         }

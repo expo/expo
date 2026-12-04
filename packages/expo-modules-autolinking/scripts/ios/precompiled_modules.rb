@@ -632,7 +632,7 @@ module Expo
       #   }
       #   "autolinkWhen": {
       #     "podfileProperty": "expo.example.feature-enabled",
-      #     "enabledValue": "true"
+      #     "equals": "true"
       #   }
       #   "autolinkWhen": {
       #     "podName": "RNWorklets"
@@ -721,8 +721,8 @@ module Expo
         property = condition['podfileProperty']
         return false unless property
 
-        enabled_value = condition['enabledValue']
-        return properties[property] == enabled_value unless enabled_value.nil?
+        equals = condition['equals']
+        return properties[property] == equals unless equals.nil?
 
         # Only skip if the property is explicitly set to the disabled value.
         properties[property] != condition['disabledValue']

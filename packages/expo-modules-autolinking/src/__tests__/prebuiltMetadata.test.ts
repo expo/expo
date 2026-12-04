@@ -485,7 +485,7 @@ describe('resolvePrebuiltMetadataAsync', () => {
           manifestOnly: true,
           autolinkWhen: {
             podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
-            enabledValue: 'true',
+            equals: 'true',
           },
         },
         {
@@ -494,7 +494,7 @@ describe('resolvePrebuiltMetadataAsync', () => {
           autolinkWhen: {
             podfileProperty: 'expo.flag',
             disabledValue: 'false',
-            enabledValue: 'true',
+            equals: 'true',
           },
         },
         {
@@ -796,7 +796,7 @@ describe('resolvePrebuiltMetadataAsync', () => {
 
     expect(document.ExpoEnabledByProperty?.autolinkWhen).toEqual({
       podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
-      enabledValue: 'true',
+      equals: 'true',
     });
   });
 
@@ -897,7 +897,7 @@ describe('resolvePrebuiltMetadataAsync', () => {
     await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
     expect(warningsAbout('ExpoConditionBothValues')).toEqual([
-      expect.stringContaining('declares both disabledValue and enabledValue'),
+      expect.stringContaining('declares both disabledValue and equals'),
     ]);
   });
 

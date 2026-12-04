@@ -741,15 +741,15 @@ function companionCondition({
   npmPackage,
   podfileProperty,
   disabledValue,
-  enabledValue,
+  equals,
 } = {}) {
   if (podName != null) return { because: `the app has the ${podName} pod` };
   if (npmPackage != null) return { because: `the app depends on ${npmPackage}` };
   if (podfileProperty != null) {
-    if (enabledValue != null) {
+    if (equals != null) {
       return {
-        because: `the Podfile property "${podfileProperty}" is "${enabledValue}"`,
-        turnOff: `remove "${podfileProperty}" from ios/Podfile.properties.json, or set it to a value other than "${enabledValue}"`,
+        because: `the Podfile property "${podfileProperty}" is "${equals}"`,
+        turnOff: `remove "${podfileProperty}" from ios/Podfile.properties.json, or set it to a value other than "${equals}"`,
       };
     }
     return disabledValue != null

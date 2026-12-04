@@ -19,7 +19,7 @@ function autolinkConditionMet(
     // Unset and undeclared both read as nil in Ruby.
     // Keeping them apart would link a product that CocoaPods withholds.
     const value = podfileProperties?.[condition.podfileProperty] ?? null;
-    if (condition.enabledValue != null) return value === condition.enabledValue;
+    if (condition.equals != null) return value === condition.equals;
     return value !== (condition.disabledValue ?? null);
   }
   return false;

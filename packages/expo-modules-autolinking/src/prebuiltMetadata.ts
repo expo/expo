@@ -93,10 +93,10 @@ export interface PrebuiltExpoDependency {
  * `expo/scripts/spm/autolink-gate.js` evaluate it: the first subject the
  * condition declares decides it and the rest are never read — `podName` (a pod
  * this install emits), then `npmPackage` (a package the app autolinks), then
- * `podfileProperty` (set to `enabledValue` when the condition declares one,
+ * `podfileProperty` (set to `equals` when the condition declares one,
  * otherwise to anything but `disabledValue`). A condition declaring no subject
  * is never met, so an unreadable gate withholds its product rather than
- * releasing it. `disabledValue` and `enabledValue` qualify only
+ * releasing it. `disabledValue` and `equals` qualify only
  * `podfileProperty` and keep whatever the config gave them, of whatever type:
  * each is compared against a property value, never rendered, and narrowing it
  * would answer a comparison differently from CocoaPods.
@@ -111,7 +111,7 @@ export interface PrebuiltAutolinkWhen {
   npmPackage?: string;
   podfileProperty?: string;
   disabledValue?: unknown;
-  enabledValue?: unknown;
+  equals?: unknown;
 }
 
 export type PrebuiltMetadataDocument = Record<string, PrebuiltMetadataEntry>;
@@ -428,7 +428,7 @@ function readAutolinkWhen(
   const declared: PrebuiltAutolinkWhen = {};
   const unread: string[] = [];
   for (const [key, value] of Object.entries(condition as Record<string, unknown>)) {
-    if (key === 'disabledValue' || key === 'enabledValue') {
+    if (key === 'disabledValue' || key === 'equals') {
       declared[key] = value;
       continue;
     }
@@ -442,8 +442,8 @@ function readAutolinkWhen(
   const hasSubject = AUTOLINK_WHEN_SUBJECTS.some((subject) => declared[subject] != null);
   const problems =
     unread.length > 0 ? [`declares ${unread.join(', ')}, which this cannot read`] : [];
-  if ('disabledValue' in declared && 'enabledValue' in declared) {
-    problems.push('declares both disabledValue and enabledValue, so enabledValue decides');
+  if ('disabledValue' in declared && 'equals' in declared) {
+    problems.push('declares both disabledValue and equals, so equals decides');
   }
   if (!hasSubject) {
     problems.push('names no podName, npmPackage, or podfileProperty to test');

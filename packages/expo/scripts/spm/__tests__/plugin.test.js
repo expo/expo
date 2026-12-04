@@ -1927,7 +1927,7 @@ describe('precompiled expo-sqlite when expo.sqlite.withSQLiteVecExtension is "tr
         manifestOnly: true,
         autolinkWhen: {
           podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
-          enabledValue: 'true',
+          equals: 'true',
         },
       }),
     });
@@ -7482,7 +7482,7 @@ describe('a product gated by an autolinkWhen condition', () => {
   });
 
   it('wires a product gated on an enabled value only while the property holds it', () => {
-    const optIn = { podfileProperty: 'expo.camera.barcode-scanner-enabled', enabledValue: 'true' };
+    const optIn = { podfileProperty: 'expo.camera.barcode-scanner-enabled', equals: 'true' };
     const wired = run({ metadata: cameraMetadata(optIn), properties: enabled });
     const withheld = run({ metadata: cameraMetadata(optIn), properties: disabled });
 

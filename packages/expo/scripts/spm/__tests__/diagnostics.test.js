@@ -660,9 +660,9 @@ describe('renderUnsupportedReport', () => {
         because: `the Podfile property "${scannerProperty}" is set`,
         turnOff: `remove "${scannerProperty}" from ios/Podfile.properties.json`,
       },
-      podfilePropertyWithEnabledValue: {
+      podfilePropertyWithEquals: {
         gate: 'a Podfile property with an enabled value',
-        autolinkWhen: { podfileProperty: scannerProperty, enabledValue: 'true' },
+        autolinkWhen: { podfileProperty: scannerProperty, equals: 'true' },
         because: `the Podfile property "${scannerProperty}" is "true"`,
         turnOff: `remove "${scannerProperty}" from ios/Podfile.properties.json, or set it to a value other than "true"`,
       },
@@ -788,7 +788,7 @@ describe('renderLeftOutCompanionWarning', () => {
     },
     {
       gate: 'a Podfile property with an enabled value',
-      autolinkWhen: { podfileProperty: 'expo.worklets.enabled', enabledValue: 'true' },
+      autolinkWhen: { podfileProperty: 'expo.worklets.enabled', equals: 'true' },
       because: 'the Podfile property "expo.worklets.enabled" is "true"',
     },
   ])(

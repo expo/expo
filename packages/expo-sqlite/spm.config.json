@@ -9,7 +9,7 @@
       "targets": [],
       "autolinkWhen": {
         "podfileProperty": "expo.sqlite.withSQLiteVecExtension",
-        "enabledValue": "true"
+        "equals": "true"
       }
     }
   ]
