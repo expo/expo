@@ -11,6 +11,7 @@
  *                          entry sets `reactHeaders`, on React Native's header products
  *   direct/<placeholder> → a React Native library's product, as RN_LIBRARY_PLACEHOLDERS
  *                          lists them
+ *   direct/<settings>    → constants generated from the app, as SETTINGS_PACKAGES lists them
  *
  * It also generates a package beside them for a sourceOnly companion, from its spm.config.json
  * entry, as `companionPackage` plans it.
@@ -25,6 +26,7 @@ const { runDumpPackage } = require('./cli');
 const { pluginError, rerunSpmUpdate } = require('./diagnostics');
 const { raiseFloor } = require('./manifests');
 const { reactPackageDeclarations, reactProductDependencies } = require('./react-descriptor');
+const { SETTINGS_PACKAGES, settingsPackageFiles } = require('./settings-packages');
 
 const JSI_HEADERS = 'ExpoModulesJSIHeaders';
 const MACROS_PACKAGE = 'expo-modules-macros';
@@ -204,6 +206,12 @@ function withDependedStandIns(names) {
 function rnLibraryPlaceholdersOf(manifest) {
   const names = productDependencyNamesOf(manifest);
   return Object.keys(RN_LIBRARY_PLACEHOLDERS).filter((name) => names.includes(name));
+}
+
+/** The settings packages a dumped manifest depends on. */
+function settingsPackagesOf(manifest) {
+  const names = productDependencyNamesOf(manifest);
+  return Object.keys(SETTINGS_PACKAGES).filter((name) => names.includes(name));
 }
 
 /**
@@ -479,6 +487,9 @@ function emitStandInPackage(directDir, name, headersXCFramework, packageRoots, r
  *   each library that ships a Package.swift.
  * @param minimumIosDeploymentTarget the Expo modules' iOS floor. Each placeholder declares it, or
  *   PLACEHOLDER_IOS_FLOOR when that is higher or the floor is null.
+ * @param settingsPackages the settings packages to emit: every one `settingsPackagesOf(manifest)`
+ *   lists.
+ * @param settingsInputs what their constants are read from, as SETTINGS_PACKAGES describes it.
  * @param manifest the module's manifest, as `dumpModuleManifest` parsed it.
  */
 function emitDirectPackage({
@@ -493,6 +504,8 @@ function emitDirectPackage({
   placeholders = [],
   reactNativeLibsDir,
   minimumIosDeploymentTarget,
+  settingsPackages = [],
+  settingsInputs,
   manifest,
 }) {
   const { directDir, localPackages } = emitDirectNeighbours({
@@ -501,6 +514,8 @@ function emitDirectPackage({
     outDir,
     headersXCFrameworks,
     placeholders,
+    settingsPackages,
+    settingsInputs,
     jsiHeadersPkgPath,
     macrosPackageRoot,
     react,
@@ -601,9 +616,10 @@ function emitCompanionPackage({
 }
 
 /**
- * Writes `<outDir>/direct` with the stand-ins in `headersXCFrameworks` and the `placeholders`,
- * once every package they need is known to exist. Returns that directory, and `localPackages`:
- * the packages written there, with each package and React Native library link they depend on.
+ * Writes `<outDir>/direct` with the stand-ins in `headersXCFrameworks`, the `placeholders` and
+ * the `settingsPackages`, once every package they need is known to exist. Returns that
+ * directory, and `localPackages`: the packages written there, with each package and React Native
+ * library link they depend on.
  *
  * @param dependent the package that depends on them, as errors name it.
  * @param builtFrom the Package.swift `dependent` is built from, as errors describe it.
@@ -614,6 +630,8 @@ function emitDirectNeighbours({
   outDir,
   headersXCFrameworks,
   placeholders,
+  settingsPackages = [],
+  settingsInputs,
   jsiHeadersPkgPath,
   macrosPackageRoot,
   react,
@@ -646,6 +664,7 @@ function emitDirectNeighbours({
     });
   }
   const libraryLinks = rnLibraryLinks(dependent, placeholders, reactNativeLibsDir);
+  const settings = settingsPackageContents(dependent, settingsPackages, settingsInputs);
   const directDir = path.join(outDir, 'direct');
   fs.mkdirSync(directDir, { recursive: true });
   const packageRoots = { [JSI_HEADERS]: jsiHeadersPkgPath, [MACROS_PACKAGE]: macrosPackageRoot };
@@ -658,6 +677,7 @@ function emitDirectNeighbours({
       { name, path: path.join(directDir, name) },
       { name: RN_LIBRARY_PLACEHOLDERS[name].productName, path: libraryLink },
     ]),
+    ...settings.map(({ name }) => ({ name, path: path.join(directDir, name) })),
   ];
   const reactDependencies = {
     packages: react != null ? reactPackageDeclarations(react, codegenPkgPath) : [],
@@ -669,7 +689,32 @@ function emitDirectNeighbours({
   for (const [name, libraryLink] of Object.entries(libraryLinks)) {
     emitRNLibraryPlaceholder(directDir, name, libraryLink, minimumIosDeploymentTarget);
   }
+  for (const contents of settings) {
+    for (const [file, text] of Object.entries(settingsPackageFiles(contents))) {
+      writeIfChanged(path.join(directDir, contents.name, file), text);
+    }
+  }
   return { directDir, localPackages };
+}
+
+/**
+ * The `{ name, constants }` of each of the `settingsPackages`, read from `settingsInputs`. Fails
+ * when the npm package whose settings one holds is not autolinked.
+ *
+ * @param dependent the package that depends on them, as the error names it.
+ */
+function settingsPackageContents(dependent, settingsPackages, settingsInputs) {
+  return settingsPackages.map((name) => {
+    const { packageName, constants } = SETTINGS_PACKAGES[name];
+    if (!settingsInputs.autolinkedPackages.has(packageName)) {
+      throw pluginError({
+        what: `${dependent}'s Package.swift depends on ${name}, but ${packageName} is not autolinked.`,
+        why: `${name} holds the build settings of ${packageName}, so the plugin generates it only for an app that autolinks ${packageName}.`,
+        how: `Install ${packageName} with \`npx expo install ${packageName}\`, or remove ${name} from ${dependent}'s Package.swift. ${rerunSpmUpdate()}`,
+      });
+    }
+    return { name, constants: constants(settingsInputs) };
+  });
 }
 
 /**
@@ -740,4 +785,5 @@ module.exports = {
   rnLibraryLinks,
   rnLibraryPlaceholdersOf,
   writeIfChanged,
+  settingsPackagesOf,
 };
