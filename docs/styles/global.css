@@ -485,3 +485,102 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
     transform: scale(1);
   }
 }
+
+/* Homepage bento illustrations. The motion is slow and only runs when the user allows motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-anim-breathe,
+  .home-anim-orbit,
+  .home-anim-meridian,
+  .home-anim-globe,
+  .home-anim-pulse {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .home-anim-breathe {
+    animation: home-breathe 7s ease-in-out infinite;
+  }
+
+  .home-anim-orbit {
+    animation: home-spin 60s linear infinite;
+  }
+
+  .home-anim-globe {
+    animation: home-spin 90s linear infinite;
+  }
+
+  .home-anim-meridian {
+    animation: home-meridian 6s ease-in-out infinite;
+  }
+
+  .home-anim-pulse {
+    animation: home-pulse 5s ease-in-out infinite;
+  }
+
+  .home-anim-sweep {
+    animation: home-sweep 6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  }
+
+  .home-anim-static {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-anim-sweep {
+    display: none;
+  }
+}
+
+@keyframes home-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes home-breathe {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.8);
+  }
+}
+
+@keyframes home-meridian {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.35);
+  }
+}
+
+@keyframes home-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(0.9);
+  }
+}
+
+/* The path runs from right to left. The dashes move from its left end to its right end, then the arc rests. */
+@keyframes home-sweep {
+  0% {
+    stroke-dashoffset: -100;
+    opacity: 0;
+  }
+  8%,
+  50% {
+    opacity: 1;
+  }
+  55%,
+  100% {
+    stroke-dashoffset: 25;
+    opacity: 0;
+  }
+}
