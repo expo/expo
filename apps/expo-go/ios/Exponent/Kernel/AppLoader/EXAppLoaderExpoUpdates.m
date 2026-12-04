@@ -740,6 +740,16 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 - (nullable EXManifestsManifest *)_processManifest:(EXManifestsManifest *)manifest
 {
   @try {
+    if (![EXExperienceStorageScope isValidScopeKey:manifest.scopeKey]) {
+      _error = [NSError errorWithDomain:@"ExpoParsingManifest"
+                                   code:1025
+                               userInfo:@{NSLocalizedDescriptionKey: @"Expo Go could not open this project because the manifest is not valid."}];
+      if (self.delegate) {
+        [self.delegate appLoader:self didFailWithError:_error];
+      }
+      return nil;
+    }
+
     NSMutableDictionary *mutableManifest = [manifest.rawManifestJSON mutableCopy];
 
     // set verified to false by default

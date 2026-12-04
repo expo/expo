@@ -177,6 +177,7 @@ NSString *const RCTInstanceDidLoadBundle = @"RCTInstanceDidLoadBundle";
 {
   // we allow the vanilla RN dev menu in some circumstances.
   BOOL isStandardDevMenuAllowed = false;
+  EXExperienceStorageScope *storageScope = [[EXExperienceStorageScope alloc] initWithScopeKey:_appRecord.scopeKey];
   return @{
     @"manifest": _appRecord.appLoader.manifest.rawManifestJSON,
     @"constants": @{
@@ -197,9 +198,12 @@ NSString *const RCTInstanceDidLoadBundle = @"RCTInstanceDidLoadBundle";
     @"services": [EXKernel sharedInstance].serviceRegistry.allServices,
     @"singletonModules": [EXModuleRegistryProvider singletonModules],
     @"fileSystemDirectories": @{
-        @"documentDirectory": [self scopedDocumentDirectory],
-        @"cachesDirectory": [self scopedCachesDirectory]
-    }
+        @"documentDirectory": storageScope.documentDirectory,
+        @"cachesDirectory": storageScope.cachesDirectory,
+        @"applicationSupportDirectory": storageScope.applicationSupportDirectory
+    },
+    @"userDefaults": storageScope.userDefaults,
+    @"keychainServicePrefix": storageScope.keychainServicePrefix
   };
 }
 
@@ -627,22 +631,6 @@ NSString *const RCTInstanceDidLoadBundle = @"RCTInstanceDidLoadBundle";
 - (NSString *)_executionEnvironment
 {
   return EXConstantsExecutionEnvironmentStoreClient;
-}
-
-- (NSString *)scopedDocumentDirectory
-{
-  NSString *scopeKey = _appRecord.scopeKey;
-  NSString *mainDocumentDirectory = NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES).firstObject;
-  NSString *exponentDocumentDirectory = [mainDocumentDirectory stringByAppendingPathComponent:@"ExponentExperienceData"];
-  return [[exponentDocumentDirectory stringByAppendingPathComponent:scopeKey] stringByStandardizingPath];
-}
-
-- (NSString *)scopedCachesDirectory
-{
-  NSString *scopeKey = _appRecord.scopeKey;
-  NSString *mainCachesDirectory = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
-  NSString *exponentCachesDirectory = [mainCachesDirectory stringByAppendingPathComponent:@"ExponentExperienceData"];
-  return [[exponentCachesDirectory stringByAppendingPathComponent:scopeKey] stringByStandardizingPath];
 }
 
 @end
