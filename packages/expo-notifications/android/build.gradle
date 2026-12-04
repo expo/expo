@@ -33,7 +33,6 @@ android {
   testOptions {
     unitTests.all { test ->
       testLogging {
-        outputs.upToDateWhen { false }
         events "passed", "failed", "skipped", "standardError"
         showCauses true
         showExceptions true

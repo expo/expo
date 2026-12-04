@@ -79,7 +79,7 @@ struct ViewEventDispatcherTests {
         // Valid only during this call, which runs the closure below synchronously.
         nonisolated(unsafe) let valuePointer = valuePointer
         json = JavaScriptActor.assumeIsolated {
-          let payload = JavaScriptUnownedValue(runtime, unsafeValuePointer: valuePointer).copied(in: runtime)
+          let payload = JavaScriptBorrowedValue(runtime, unsafeValuePointer: valuePointer).copied(in: runtime)
           runtime.global().setProperty("payload", value: payload)
           return try? runtime.eval("JSON.stringify(payload)").asString()
         }
@@ -145,7 +145,7 @@ struct ViewEventDispatcherTests {
   }
 
   @Test
-  func `props from a new lineage connect their own dispatcher`() throws {
+  func `props decoded without previous props connect their own dispatcher`() throws {
     view.update(nil)
     let decoded: DecodedViewProps<TapProps> = try #require(try decode("{ title: 'Card' }"))
     view.update(decoded)

@@ -23,12 +23,19 @@ function hasCoreFeatures(
 
 interface ResolveArguments extends AutolinkingCommonArguments {
   json?: boolean | null;
+  strictPodfileProperties?: boolean;
 }
 
 /** Searches for available expo modules and resolves the results for given platform. */
 export function resolveCommand(cli: commander.CommanderStatic) {
   return registerAutolinkingArguments(cli.command('resolve [searchPaths...]'))
     .option('-j, --json', 'Output results in the plain JSON format.', () => true, false)
+    .option(
+      '--strict-podfile-properties',
+      'Stop with an error when the Podfile properties file cannot be read or its `apple.extraPods` value is invalid, instead of treating it as empty.',
+      () => true,
+      false
+    )
     .action(async (searchPaths: string[] | null, commandArguments: ResolveArguments) => {
       const platform = commandArguments.platform ?? 'apple';
       const autolinkingOptionsLoader = createAutolinkingOptionsLoader({
@@ -52,6 +59,7 @@ export function resolveCommand(cli: commander.CommanderStatic) {
       const extraDependencies = await resolveExtraBuildDependenciesAsync({
         commandRoot: autolinkingOptionsLoader.getCommandRoot(),
         platform,
+        strict: commandArguments.strictPodfileProperties,
       });
 
       const configuration = getConfiguration({ autolinkingOptions });

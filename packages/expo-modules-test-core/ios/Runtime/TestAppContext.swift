@@ -24,7 +24,7 @@ public final class TestAppContext: AppContext {
     scheduler.thread.runAndWait {
       let owningRuntime = JavaScriptRuntime()
       owningRuntime.withUnsafePointee { runtimePointer in
-        setRuntime(runtimePointer, scheduler: scheduler.opaquePointer, dispatch: scheduler.dispatch)
+        setRuntime(runtimePointer, scheduler: scheduler.opaquePointer, dispatchTask: scheduler.dispatchTask)
       }
       self.owningRuntime = owningRuntime
 
@@ -44,6 +44,18 @@ public final class TestAppContext: AppContext {
         }
       }
     }
+  }
+
+  /// Keeps the work that is scheduled on the JavaScript thread in the queue until ``resumeJavaScriptThread()``,
+  /// like a JavaScript thread that is busy with other work. Nothing runs on the thread when it returns. Don't
+  /// wait for the JavaScript thread while it is paused, for example with `runtime.execute`: the wait never ends.
+  public func pauseJavaScriptThread() {
+    scheduler.thread.pause()
+  }
+
+  /// Runs the work that was scheduled on the JavaScript thread while it was paused.
+  public func resumeJavaScriptThread() {
+    scheduler.thread.resume()
   }
 
   /// The runtimes that `addRuntime()` attached to this app context.
@@ -73,6 +85,9 @@ public final class TestAppContext: AppContext {
       additionalRuntime.stop()
     }
 
+    // A test can end while the JavaScript thread is paused, and the teardown below waits for that thread.
+    scheduler.thread.resume()
+
     // Release the runtime objects before the Hermes runtime, on the JavaScript thread.
     scheduler.thread.runAndWait {
       destroy()
@@ -97,7 +112,11 @@ private final class AdditionalRuntime {
   func start() -> JavaScriptRuntime {
     let owningRuntime = JavaScriptRuntime()
     let runtime = owningRuntime.withUnsafePointee { runtimePointer in
-      JavaScriptRuntime(unsafePointer: runtimePointer, scheduler: scheduler.opaquePointer, dispatch: scheduler.dispatch)
+      JavaScriptRuntime(
+        unsafePointer: runtimePointer,
+        scheduler: scheduler.opaquePointer,
+        dispatchTask: scheduler.dispatchTask
+      )
     }
     self.owningRuntime = owningRuntime
     self.runtime = runtime

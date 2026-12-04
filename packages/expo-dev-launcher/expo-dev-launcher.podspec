@@ -35,7 +35,7 @@ Pod::Spec.new do |s|
   s.static_framework = true
   s.source_files   = 'ios/**/*.{h,m,mm,swift,cpp}'
   s.preserve_paths = 'ios/**/*.{h,m,mm,swift}'
-  s.exclude_files  = 'ios/Tests/**/*.{h,m,swift}'
+  s.exclude_files  = 'ios/EXDevLauncherTests/**/*.{h,m,swift}'
   s.requires_arc   = true
   s.header_dir     = 'EXDevLauncher'
 
@@ -103,7 +103,6 @@ Pod::Spec.new do |s|
   s.dependency "EXUpdatesInterface"
   s.dependency "expo-dev-menu"
   s.dependency "ExpoModulesCore"
-  s.dependency "ReactAppDependencyProvider"
   add_dependency(s, "React-jsinspector", :framework_name => 'jsinspector_modern')
 
   unless defined?(install_modules_dependencies)
@@ -114,7 +113,7 @@ Pod::Spec.new do |s|
   install_modules_dependencies(s)
 
   s.test_spec 'Tests' do |test_spec|
-    test_spec.source_files = 'ios/Tests/**/*.{h,m,mm,swift}'
+    test_spec.source_files = 'ios/EXDevLauncherTests/**/*.{h,m,mm,swift}'
     test_spec.dependency "React-CoreModules"
     test_spec.dependency "OHHTTPStubs"
     # ExpoModulesCore requires React-hermes or React-jsc in tests, add ExpoModulesTestCore for the underlying dependencies

@@ -35,6 +35,32 @@ extension JSIBenchmarks {
     }
   }
 
+  /// An object without properties goes through the checks for `Date`, `Set`, `Map`, `WeakMap`, `WeakSet` and
+  /// `DataView`, which find no match.
+  @Test
+  func `decode free-form empty object`() async throws {
+    try await benchmarkCase { runtime in
+      let value = try runtime.eval("({})")
+      try benchmark("JavaScriptValue.decodeAnyDictionary(_:in:): empty object", runtime: runtime) { iterations in
+        for _ in 0..<iterations {
+          _ = try JavaScriptValue.decodeAnyDictionary(value, in: runtime)
+        }
+      }
+    }
+  }
+
+  @Test
+  func `decode free-form map`() async throws {
+    try await benchmarkCase { runtime in
+      let value = try runtime.eval("new Map([['a', 1], ['b', 2], ['c', 3], ['d', 4]])")
+      try benchmark("JavaScriptValue.decodeAnyDictionary(_:in:): Map of 4 entries", runtime: runtime) { iterations in
+        for _ in 0..<iterations {
+          _ = try JavaScriptValue.decodeAnyDictionary(value, in: runtime)
+        }
+      }
+    }
+  }
+
   @Test
   func `encode free-form dictionary`() async throws {
     try await benchmarkCase { runtime in

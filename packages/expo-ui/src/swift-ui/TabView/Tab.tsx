@@ -1,7 +1,7 @@
-import { requireNativeView } from 'expo';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface TabProps extends CommonViewModifierProps {
   /**
@@ -23,7 +23,7 @@ export interface TabProps extends CommonViewModifierProps {
   children: React.ReactNode;
 }
 
-const TabNativeView: React.ComponentType<TabProps> = requireNativeView('ExpoUI', 'Tab');
+const TabNativeView = requireExpoUIView<TabProps>('Tab');
 
 /**
  * Defines a single tab inside a `TabView`.
@@ -39,5 +39,5 @@ const TabNativeView: React.ComponentType<TabProps> = requireNativeView('ExpoUI',
  * @platform ios
  */
 export function Tab(props: TabProps) {
-  return <TabNativeView {...props} />;
+  return <TabNativeView {...withModifiers(props)} />;
 }

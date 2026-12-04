@@ -1,21 +1,12 @@
-import { requireNativeView } from 'expo';
-
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface GroupProps extends CommonViewModifierProps {
   children: React.ReactNode;
 }
 
-const GroupNativeView: React.ComponentType<GroupProps> = requireNativeView('ExpoUI', 'GroupView');
+const GroupNativeView = requireExpoUIView<GroupProps>('GroupView');
 
 export function Group(props: GroupProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <GroupNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
-    />
-  );
+  return <GroupNativeView {...withModifiers(props)} />;
 }

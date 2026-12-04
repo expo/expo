@@ -1,14 +1,14 @@
 import { act, fireEvent, screen, userEvent } from '@testing-library/react-native';
 import type { Ref } from 'react';
 import React, { act as reactAct, forwardRef, useEffect, useState } from 'react';
-import type { ViewProps } from 'react-native';
+import type { ViewInstance, ViewProps } from 'react-native';
 import { View, Text, Button } from 'react-native';
 
 import { unstable_useIsNavigating } from '../exports';
 import { internalNavigationEvents } from '../global-state/internalNavigationEvents';
 import { useLocalSearchParams } from '../hooks';
 import { router } from '../imperative-api';
-import { useGuardRedirect } from '../layouts/GuardContext';
+import { useResolvedGuard } from '../layouts/GuardContext';
 import { Stack } from '../layouts/Stack';
 import { Tabs as JSTabs } from '../layouts/Tabs';
 import { Link, Redirect } from '../link/Link';
@@ -252,14 +252,14 @@ it('should allow Href objects', async () => {
 });
 
 it('allows for custom elements', async () => {
-  const CustomTabs = forwardRef(({ children, ...props }: ViewProps, ref: Ref<View>) => {
+  const CustomTabs = forwardRef(({ children, ...props }: ViewProps, ref: Ref<ViewInstance>) => {
     return (
       <View ref={ref} testID="custom-tabs" {...props}>
         {children}
       </View>
     );
   });
-  const CustomTabList = forwardRef(({ children, ...props }: ViewProps, ref: Ref<View>) => {
+  const CustomTabList = forwardRef(({ children, ...props }: ViewProps, ref: Ref<ViewInstance>) => {
     return (
       <View ref={ref} testID="custom-tablist" {...props}>
         {children}
@@ -1869,9 +1869,9 @@ it('renders an external trigger without a navigator route', async () => {
 });
 
 it('does not use a parent guard redirect for a tab with the same route name', async () => {
-  let inheritedGuardRedirect: ReturnType<typeof useGuardRedirect>;
+  let inheritedGuardRedirect: ReturnType<typeof useResolvedGuard>;
   function TabsLayout() {
-    inheritedGuardRedirect = useGuardRedirect('settings');
+    inheritedGuardRedirect = useResolvedGuard({ routeName: 'settings' });
     return (
       <Tabs>
         <TabList>
@@ -1905,7 +1905,7 @@ it('does not use a parent guard redirect for a tab with the same route name', as
     login: () => <Text testID="login">Login</Text>,
   });
 
-  expect(inheritedGuardRedirect).toBe('/login');
+  expect(inheritedGuardRedirect).toEqual({ type: 'redirect', href: '/login' });
   await act(() => router.push('/(tabs)/settings'));
 
   expect(screen).toHavePathname('/');

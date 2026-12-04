@@ -442,7 +442,7 @@ public struct NotificationRecord: Record {
 
   public init(from notification: UNNotification) {
     self.request = NotificationRequestRecord(from: notification.request)
-    self.date = notification.date.timeIntervalSince1970
+    self.date = (notification.date.timeIntervalSince1970 * 1000).rounded(.down)
   }
 }
 

@@ -1,8 +1,8 @@
 import ExpoModulesCore
-import SwiftUI
 
-internal final class AlertProps: UIBaseViewProps {
-  @Field var title: String = ""
-  @Field var isPresented: Bool = false
-  var onIsPresentedChange = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct AlertProps {
+  var title: String = ""
+  var isPresented: Bool = false
+  var onIsPresentedChange: (IsPresentedChangeEvent) -> Void
 }

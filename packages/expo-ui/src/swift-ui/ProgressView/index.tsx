@@ -1,7 +1,7 @@
 import { requireNativeView } from 'expo';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type ClosedRangeDate, type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface ProgressViewProps extends CommonViewModifierProps {
   /**
@@ -41,12 +41,10 @@ const NativeProgressView: React.ComponentType<NativeProgressViewProps> = require
  * Renders a SwiftUI `ProgressView` component.
  */
 export function ProgressView(props: ProgressViewProps) {
-  const { modifiers, timerInterval, ...restProps } = props;
+  const { timerInterval, ...restProps } = props;
   return (
     <NativeProgressView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
+      {...withModifiers(restProps)}
       timerInterval={
         timerInterval
           ? {

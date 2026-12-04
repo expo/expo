@@ -27,3 +27,28 @@ public:
 };
 
 } // namespace expo
+
+namespace facebook::react {
+
+/**
+ `ConcreteComponentDescriptor` prepares a `RawPropsParser` for each descriptor. It collects the keys of all base
+ view props, which is O(n^2) in the number of keys and costs more than the rest of registering a view. Every view
+ of Expo Modules on Android has the same props type, so the parser is prepared once and each descriptor gets a copy.
+ */
+template <>
+inline void RawPropsParser::prepare<expo::AndroidExpoViewProps>() noexcept
+{
+  static const RawPropsParser preparedParser = [] {
+    RawPropsParser parser;
+    RawProps emptyRawProps{};
+    ContextContainer contextContainer{};
+    PropsParserContext parserContext{-1, contextContainer};
+    emptyRawProps.parse(parser);
+    expo::AndroidExpoViewProps(parserContext, {}, emptyRawProps);
+    parser.postPrepare();
+    return parser;
+  }();
+  *this = preparedParser;
+}
+
+} // namespace facebook::react

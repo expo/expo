@@ -2209,6 +2209,84 @@ jobs:
 
 </Collapsible>
 
+## GitHub pull request
+
+Opens a pull request in the GitHub repository linked to your project.
+
+<Prerequisites>
+  <Requirement title="A GitHub repository connected to your project">
+    To use the GitHub pull request job, your project must have a GitHub repository connected. Learn
+    how to [connect your GitHub repository](/build/building-from-github/) to get started.
+  </Requirement>
+  <Requirement title="Developer role or higher">
+    The person or robot that starts the run must have the Developer role or a higher one on the
+    project's account.
+  </Requirement>
+</Prerequisites>
+
+### Syntax
+
+```yaml
+jobs:
+  open_pull_request:
+    type: github-pull-request
+    params:
+      head: string # required - the branch that contains the changes
+      title: string # required - the title of the pull request
+      base: string # optional - defaults to the default branch of the repository
+      body: string # optional - the description of the pull request
+      draft: boolean # optional - defaults to false
+```
+
+#### Parameters
+
+| Parameter | Type    | Description                                                                                                    |
+| --------- | ------- | -------------------------------------------------------------------------------------------------------------- |
+| head      | string  | Required. The branch that contains the changes. The branch must already exist in the linked GitHub repository. |
+| title     | string  | Required. The title of the pull request.                                                                       |
+| base      | string  | Optional. The branch to merge the changes into. Defaults to the default branch of the repository.              |
+| body      | string  | Optional. The description of the pull request.                                                                 |
+| draft     | boolean | Optional. Whether to open the pull request as a draft. Defaults to `false`.                                    |
+
+#### Outputs
+
+| Output                   | Description                          |
+| ------------------------ | ------------------------------------ |
+| `pull_request_url`       | The URL of the pull request.         |
+| `pull_request_number`    | The pull request number as a string. |
+| `pull_request_operation` | `created`, `updated`, or `reused`.   |
+
+#### Run the job again
+
+The job first looks for an open pull request with the same `head` and `base`.
+
+- If no open pull request exists, the job opens one. `pull_request_operation` is `created`.
+- If the same job of the same workflow opened the pull request, the job updates it. `pull_request_operation` is `updated`. The job replaces the title. If you set `body`, the job also replaces the description, including manual edits. The job does not change the draft state.
+- If another person, job, or workflow opened the pull request, the job does not edit it. `pull_request_operation` is `reused`.
+
+The job knows which pull request it opened from a marker that it adds to the description. If you remove the marker, the job reuses the pull request and does not update it.
+
+### Example
+
+This example opens a draft pull request for a branch you already pushed. Replace `feature/my-change` with that branch's name.
+
+```yaml
+name: Open a draft pull request
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  open_pull_request:
+    type: github-pull-request
+    params:
+      head: feature/my-change
+      title: My change
+      body: |
+        This pull request makes a change.
+      draft: true
+```
+
 ## Apple device registration request
 
 Pause a workflow run until an iOS device enrolls for a specific [Apple team](https://expo.fyi/apple-team) and a team member approves that enrollment on [expo.dev](https://expo.dev). Use this job to automate registering a device for [internal distribution](/build/internal-distribution/) inside Expo Workflows.

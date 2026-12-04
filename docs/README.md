@@ -168,6 +168,8 @@ Every published page is served in two formats: HTML for browsers, and markdown f
 curl -H "Accept: text/markdown" https://docs.expo.dev/get-started/set-up-your-environment/
 ```
 
+When the `Accept` header names no type the site serves, such as `application/json`, the worker answers a page request with `406 Not Acceptable`. The response body lists the page's HTML and markdown URLs, as JSON when the request asked for JSON. A request without an `Accept` header gets the HTML.
+
 ### 3. Sibling `.md` URLs via `_redirects`
 
 Some agents prefer to append `.md` to a URL rather than negotiate via headers. Three rules in `public/_redirects` handle that:
@@ -179,6 +181,8 @@ Some agents prefer to append `.md` to a URL rather than negotiate via headers. T
 ```
 
 The first two rules preserve the canonical `index.md` paths for each page. The third rule rewrites `/<slug>.md` to the file the build actually wrote at `/<slug>/index.md`. This allows agents to fetch markdown content with a `.md` suffix, which is a common convention for markdown files.
+
+A markdown file cannot hold a `<link rel="canonical">` tag, so the worker sends `Link: <canonical URL>; rel="canonical"` with each `.md` copy of a page. It reads that URL from the page's HTML, so a versioned page's markdown names the same `/versions/latest/` URL as its HTML. A `.md` file without an HTML page, such as an upgrade helper pair, gets no canonical. This tells search engines that the markdown is a copy of the page, not a page of its own.
 
 ### 4. Discovery hint in HTML
 

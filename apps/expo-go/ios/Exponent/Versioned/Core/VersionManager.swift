@@ -88,7 +88,6 @@ final class VersionManager: EXVersionManagerObjC {
     let modules: [Any] = [
       EXAppState(),
       EXDisabledDevLoadingView(),
-      EXStatusBarManager(),
 
       // Adding the way to access the module registry from RCTBridgeModules.
       EXModuleRegistryHolderReactModule(moduleRegistry: legacyModuleRegistry),
@@ -120,6 +119,12 @@ final class VersionManager: EXVersionManagerObjC {
       updatesKernelService: updatesKernelService,
       scopeKey: manifest.scopeKey()
     ), name: nil, preventModuleOverriding: true)
+
+    appContext.moduleRegistry.register(
+      module: ExpoGoSecureStoreModule(appContext: appContext, scopeKey: manifest.scopeKey()),
+      name: nil,
+      preventModuleOverriding: true
+    )
 
     // Override expo-notifications modules
     registerExpoNotificationsModules(appContext)

@@ -71,6 +71,7 @@ internal enum class ExpoLayoutDirection(val value: String) : Enumerable {
 internal data class HostProps(
   val colorScheme: MutableState<ExpoColorScheme?> = mutableStateOf(null),
   val seedColor: MutableState<android.graphics.Color?> = mutableStateOf(null),
+  val contrastLevel: MutableState<Double?> = mutableStateOf(null),
   val colorOverrides: MutableState<Map<String, android.graphics.Color>?> = mutableStateOf(null),
   val layoutDirection: MutableState<ExpoLayoutDirection> = mutableStateOf(ExpoLayoutDirection.LeftToRight),
   val useViewportSizeMeasurement: MutableState<Boolean> = mutableStateOf(false),
@@ -183,8 +184,9 @@ internal class HostView(context: Context, appContext: AppContext) :
       null -> isSystemInDarkTheme()
     }
     val seedArgb = props.seedColor.value?.composeOrNull?.toArgb()
-    val seededScheme = remember(seedArgb, isDark) {
-      seedArgb?.let { seedColorScheme(it, isDark) }
+    val contrastLevel = props.contrastLevel.value
+    val seededScheme = remember(seedArgb, isDark, contrastLevel) {
+      seedArgb?.let { seedColorScheme(it, isDark, contrastLevel) }
     }
     val baseColorScheme = seededScheme
       ?: props.colorScheme.value?.toColorScheme(context)

@@ -394,12 +394,12 @@ it.each(['node', 'react-server'])(
     const serializerOptions: ExpoSerializerOptions = {
       ...options,
       shouldAddToIgnoreList: (module) => module.path === entry,
-    };
-    serializerOptions.excludeSource = false;
-    serializerOptions.serializerOptions = {
-      ...serializerOptions.serializerOptions,
-      entryFilename: '_expo/server/hello world.js',
-      excludeSource: true,
+      excludeSource: false,
+      serializerOptions: {
+        ...(options as ExpoSerializerOptions).serializerOptions,
+        entryFilename: '_expo/server/hello world.js',
+        excludeSource: true,
+      },
     };
     const serializer = createSerializerFromSerialProcessors({ projectRoot } as any, [], null);
     const { artifacts } = (await serializer(entry, premodules, graph, serializerOptions)) as any;
@@ -413,9 +413,12 @@ it.each(['node', 'react-server'])(
     expect(map.ignoreList).toEqual([map.sources.indexOf('/index.js')]);
     expect(map.x_google_ignoreList).toEqual(map.ignoreList);
     expect(js.source).toContain('//# debugId=' + map.debugId);
-    serializerOptions.excludeSource = true;
-    serializerOptions.serializerOptions.excludeSource = false;
-    const included = (await serializer(entry, premodules, graph, serializerOptions)) as any;
+    const includedOptions: ExpoSerializerOptions = {
+      ...serializerOptions,
+      excludeSource: true,
+      serializerOptions: { ...serializerOptions.serializerOptions, excludeSource: false },
+    };
+    const included = (await serializer(entry, premodules, graph, includedOptions)) as any;
     expect(included.artifacts.find((a: SerialAsset) => a.type === 'map').source).toContain(
       'export const value = 42;'
     );
@@ -544,29 +547,33 @@ it.each(['node', 'react-server'])(
   }
 );
 
-it.each(['true', '1'])(
-  'honors excludeSource=%s in Metro inline-map requests',
-  async (excludeSource) => {
-    const [entry, premodules, graph, options] = await microBundle({
-      fs: { 'index.js': `export const value = 42;` },
-      options: { dev: true, sourceMaps: true },
-    });
-    const serializer = createSerializerFromSerialProcessors({ projectRoot } as any, [], null);
-    const requestOptions: ExpoSerializerOptions = {
-      ...options,
-      inlineSourceMap: true,
-      sourceUrl: 'http://localhost/index.bundle?excludeSource=' + excludeSource,
-      serializerOptions: undefined,
-    };
-    const code = await serializer(entry, premodules, graph, requestOptions);
-    expect(typeof code).toBe('string');
-    const encoded = (code as string).match(
-      /sourceMappingURL=data:application\/json[^,]*,([^\n]+)/
-    )![1]!;
-    const map = JSON.parse(Buffer.from(encoded, 'base64').toString());
-    expect(JSON.stringify(map)).not.toContain('export const value = 42;');
-  }
-);
+it.each([
+  // As Metro's server passes a request's `excludeSource` query parameter
+  ['from the options', true, ''],
+  // As Metro before 0.88.1 leaves it out of the options
+  ['from the URL', undefined, '?excludeSource=true'],
+  ['from the URL as 1', undefined, '?excludeSource=1'],
+])('honors excludeSource %s in Metro inline-map requests', async (_, excludeSource, query) => {
+  const [entry, premodules, graph, options] = await microBundle({
+    fs: { 'index.js': `export const value = 42;` },
+    options: { dev: true, sourceMaps: true },
+  });
+  const serializer = createSerializerFromSerialProcessors({ projectRoot } as any, [], null);
+  const requestOptions: ExpoSerializerOptions = {
+    ...options,
+    excludeSource,
+    inlineSourceMap: true,
+    sourceUrl: 'http://localhost/index.bundle' + query,
+    serializerOptions: undefined,
+  };
+  const code = await serializer(entry, premodules, graph, requestOptions);
+  expect(typeof code).toBe('string');
+  const encoded = (code as string).match(
+    /sourceMappingURL=data:application\/json[^,]*,([^\n]+)/
+  )![1]!;
+  const map = JSON.parse(Buffer.from(encoded, 'base64').toString());
+  expect(JSON.stringify(map)).not.toContain('export const value = 42;');
+});
 
 it.each([false, true])(
   'respects custom source URLs and source exclusion in single-bundle client maps (inline: %s)',
@@ -599,6 +606,22 @@ it.each([false, true])(
     expect(JSON.stringify(map)).not.toContain('export const value = 42;');
   }
 );
+
+it('adds graph references to object results of a fallback serializer', async () => {
+  const [entry, premodules, graph, options] = await microBundle({
+    fs: { 'index.js': `"use server"; export async function save() {}` },
+    options: { platform: 'web', dev: true, isReactServer: true },
+  });
+  const fallback = jest.fn(async () => ({ code: 'code', map: '' }));
+  const serializer = createSerializerFromSerialProcessors(
+    { projectRoot } as any,
+    [],
+    fallback as any
+  );
+  const result = (await serializer(entry, premodules, graph, options)) as any;
+  expect(result).toMatchObject({ code: 'code', map: '' });
+  expect(result.metadata.reactServerExportNames).toEqual({ 'file:///app/index.js': ['save'] });
+});
 
 it.each([false, true])('normalizes legacy server maps (inline: %s)', async (inlineSourceMap) => {
   const [entry, premodules, graph, options] = await microBundle({
@@ -2202,7 +2225,6 @@ describe('serializes', () => {
                 "/app/foo.js": "/_expo/static/js/web/foo-309ed73104dd28f5ce09af0d7b6b1521.js",
               },
             },
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2223,7 +2245,6 @@ describe('serializes', () => {
               "/app/foo.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2255,7 +2276,6 @@ describe('serializes', () => {
       requires: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2295,7 +2315,6 @@ describe('serializes', () => {
                 "/app/foo.js": "/_expo/static/js/web/foo-309ed73104dd28f5ce09af0d7b6b1521.js",
               },
             },
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2319,7 +2338,6 @@ describe('serializes', () => {
               "/app/foo.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2351,7 +2369,6 @@ describe('serializes', () => {
       requires: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2389,7 +2406,6 @@ describe('serializes', () => {
       requires: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2460,7 +2476,6 @@ describe('serializes', () => {
                 "/app/foo.js": "/_expo/static/js/web/foo-309ed73104dd28f5ce09af0d7b6b1521.js",
               },
             },
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2489,7 +2504,6 @@ describe('serializes', () => {
               "/app/foo.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2521,7 +2535,6 @@ describe('serializes', () => {
       requires: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2595,7 +2608,6 @@ describe('serializes', () => {
                 "/app/c.js": "/_expo/static/js/web/c-56e8e09d8263e0e34c2784569336ac37.js",
               },
             },
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__common-39fcae1c62a6d2e698c18534fd82e6c6.js",
@@ -2624,7 +2636,6 @@ describe('serializes', () => {
               "/app/a.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__expo-metro-runtime-49146aac8fa3540454ba583868edfc36.js",
@@ -2659,7 +2670,6 @@ describe('serializes', () => {
               "/app/b.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__expo-metro-runtime-49146aac8fa3540454ba583868edfc36.js",
@@ -2693,7 +2703,6 @@ describe('serializes', () => {
               "/app/c.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__expo-metro-runtime-49146aac8fa3540454ba583868edfc36.js",
@@ -2728,7 +2737,6 @@ describe('serializes', () => {
               "/app/e.js",
             ],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [
               "_expo/static/js/web/__expo-metro-runtime-49146aac8fa3540454ba583868edfc36.js",
@@ -2773,7 +2781,6 @@ describe('serializes', () => {
             "loaderReferences": [],
             "modulePaths": [],
             "paths": {},
-            "reactClientReferences": [],
             "reactServerReferences": [],
             "requires": [],
           },
@@ -2795,7 +2802,6 @@ describe('serializes', () => {
       requires: [expect.stringMatching(/_expo\/static\/js\/web\/__expo-metro-runtime-.*\.js/)],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2805,7 +2811,6 @@ describe('serializes', () => {
       requires: [expect.stringMatching(/_expo\/static\/js\/web\/__expo-metro-runtime-.*\.js/)],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2819,7 +2824,6 @@ describe('serializes', () => {
       requires: [expect.stringMatching(/_expo\/static\/js\/web\/__expo-metro-runtime-.*\.js/)],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -2836,7 +2840,6 @@ describe('serializes', () => {
       modulePaths: [],
       paths: {},
       expoDomComponentReferences: [],
-      reactClientReferences: [],
       reactServerReferences: [],
       loaderReferences: [],
     });
@@ -3070,6 +3073,7 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: ['file:///app/other.js'],
+        reactServerExportNames: {},
         reactServerReferences: [],
         loaderReferences: [],
         requires: [],
@@ -3132,6 +3136,7 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: ['file:///app/other.js', 'file:///app/second.js'],
+        reactServerExportNames: {},
         reactServerReferences: [],
         loaderReferences: [],
         requires: [],
@@ -3163,7 +3168,6 @@ describe('serializes', () => {
         ],
         paths: {},
         expoDomComponentReferences: [],
-        reactClientReferences: [],
         reactServerReferences: ['file:///app/server-actions.js'],
         loaderReferences: [],
         requires: [],
@@ -3198,6 +3202,10 @@ describe('serializes', () => {
         paths: {},
         expoDomComponentReferences: [],
         reactClientReferences: [],
+        reactServerExportNames: {
+          'file:///app/index.js': ['_$$INLINE_ACTION'],
+          'file:///app/server-actions.js': ['foo'],
+        },
         reactServerReferences: [
           // This appears because we include a server action in the file.
           'file:///app/index.js',
@@ -3206,6 +3214,48 @@ describe('serializes', () => {
         ],
         loaderReferences: [],
         requires: [],
+      });
+    });
+    it(`returns the same references with a single development bundle in react-server mode`, async () => {
+      const result = await serializeTo({
+        fs: {
+          'index.js': `
+            import './server-actions.js';
+
+            async function funky() {
+              "use server";
+
+            }
+          `,
+          'server-actions.js': '"use server"; export async function foo() {}',
+        },
+        options: { platform: 'web', dev: true, isReactServer: true },
+      });
+
+      expect(result.metadata).toEqual({
+        expoDomComponentReferences: [],
+        reactClientReferences: [],
+        reactServerExportNames: {
+          'file:///app/index.js': ['_$$INLINE_ACTION'],
+          'file:///app/server-actions.js': ['foo'],
+        },
+        reactServerReferences: ['file:///app/index.js', 'file:///app/server-actions.js'],
+        loaderReferences: [],
+      });
+    });
+    it(`returns client-graph references with a single production bundle in client mode`, async () => {
+      const result = await serializeTo({
+        fs: {
+          'index.js': `import './server-actions.js';`,
+          'server-actions.js': '"use server"; export async function foo() {}',
+        },
+        options: { platform: 'web', dev: false },
+      });
+
+      expect(result.metadata).toEqual({
+        expoDomComponentReferences: [],
+        reactServerReferences: ['file:///app/server-actions.js'],
+        loaderReferences: [],
       });
     });
   });

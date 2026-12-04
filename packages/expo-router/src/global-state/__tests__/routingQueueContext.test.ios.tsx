@@ -26,9 +26,7 @@ afterEach(() => router.setTransitionMode('preload-only'));
 
 function RouterBridge() {
   const api = use(RoutingQueueApiContext)!;
-  return (
-    <ImperativeRoutingQueueBridge enqueue={api.enqueue} setTransitionMode={api.setTransitionMode} />
-  );
+  return <ImperativeRoutingQueueBridge queue={api} />;
 }
 
 it('does not install the module-level router from the provider', async () => {
