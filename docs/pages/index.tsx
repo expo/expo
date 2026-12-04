@@ -10,7 +10,6 @@ import {
   Ecosystem,
   Hero,
   LatestTalks,
-  Lifecycle,
   SetupExpo,
   Tutorials,
 } from '~/ui/components/Home/sections';
@@ -75,7 +74,6 @@ function Home() {
       <div className="mx-auto max-w-240">
         <section data-home-section="build-with-ai">
           <BuildWithAI />
-          <Lifecycle />
         </section>
         <section data-home-section="setup-expo">
           <SetupExpo />

@@ -3,60 +3,65 @@ import { CheckIcon } from '@expo/styleguide-icons/outline/CheckIcon';
 import { Copy02Icon } from '@expo/styleguide-icons/outline/Copy02Icon';
 import { useState } from 'react';
 
-const PATTERN_WIDTH = 1322;
-const PATTERN_HEIGHT = 280;
-
-// x, y and size are in px of the 1322 x 280 pattern frame in the design.
-const PATTERN_ICONS = [
-  { x: 500.45, y: -13, size: 97.81 },
-  { x: 612.21, y: 79, size: 97.81 },
-  { x: 1061.72, y: 82.95, size: 86.94 },
-  { x: 173.45, y: 86.41, size: 86.94 },
-  { x: 60.45, y: 189, size: 86.94 },
-  { x: 60.45, y: -7, size: 86.94 },
-  { x: 950.45, y: 183, size: 97.81 },
-  { x: 950.45, y: -13, size: 97.81 },
-  { x: 1175.45, y: -7, size: 86.94 },
-  { x: 275.45, y: -13, size: 97.81 },
-  { x: 275.45, y: 183, size: 97.81 },
-  { x: 725.45, y: 183, size: 97.81 },
-  { x: 1175.45, y: 189, size: 86.94 },
-  { x: 837.02, y: 81.2, size: 97.7 },
-  { x: 387.45, y: 79, size: 97.81 },
-  { x: 725.45, y: -13, size: 97.81 },
-  { x: 501.45, y: 183, size: 97.81 },
-];
+import {
+  HERO_PATTERN_HEIGHT,
+  HERO_PATTERN_ICONS,
+  HERO_PATTERN_WIDTH,
+} from '~/ui/components/Home/resources';
 
 const AGENT_AVATARS = ['agent-1', 'agent-2', 'agent-3', 'agent-4'];
 
 const AGENT_PROMPT_LABEL = 'Teach your agent how to use Expo: ';
 const AGENT_PROMPT_PATH = 'expo-skills/get-started.md';
 
+const PATTERN_CENTER_X = HERO_PATTERN_WIDTH / 2;
+const PATTERN_CENTER_Y = HERO_PATTERN_HEIGHT / 2;
+const PATTERN_MAX_DISTANCE = Math.hypot(PATTERN_CENTER_X, PATTERN_CENTER_Y);
+const REVEAL_STAGGER_MS = 700;
+
 function HeroPattern() {
   return (
     <div
       aria-hidden="true"
       className="relative w-full overflow-hidden"
-      style={{ aspectRatio: `${PATTERN_WIDTH} / ${PATTERN_HEIGHT}` }}>
-      <div className="absolute inset-0 opacity-30 dark:opacity-20">
-        {PATTERN_ICONS.map(({ x, y, size }, index) => (
-          <img
-            key={index}
-            src={`/static/images/home/pattern/icon-${String(index).padStart(2, '0')}.svg`}
-            alt=""
-            className="absolute dark:invert"
-            style={{
-              left: `${(x / PATTERN_WIDTH) * 100}%`,
-              top: `${(y / PATTERN_HEIGHT) * 100}%`,
-              width: `${(size / PATTERN_WIDTH) * 100}%`,
-            }}
-          />
-        ))}
-      </div>
-      <div className="absolute inset-x-0 top-0 h-[28.6%] bg-linear-to-t from-transparent to-default" />
-      <div className="absolute inset-x-0 bottom-0 h-[28.6%] bg-linear-to-b from-transparent to-default to-80%" />
-      <div className="absolute inset-y-0 left-0 w-[6.5%] bg-linear-to-l from-transparent to-default" />
-      <div className="absolute inset-y-0 right-0 w-[6%] bg-linear-to-r from-transparent to-default" />
+      style={{ aspectRatio: `${HERO_PATTERN_WIDTH} / ${HERO_PATTERN_HEIGHT}` }}>
+      <svg
+        viewBox={`0 0 ${HERO_PATTERN_WIDTH} ${HERO_PATTERN_HEIGHT}`}
+        fill="none"
+        stroke="currentColor"
+        className="absolute inset-0 size-full overflow-visible text-default opacity-30 dark:opacity-20">
+        {HERO_PATTERN_ICONS.map(({ x, y, size, opacity, blur, viewBox, paths }, index) => {
+          // Icons nearer to the center of the pattern appear first.
+          const distance = Math.hypot(
+            x + size / 2 - PATTERN_CENTER_X,
+            y + size / 2 - PATTERN_CENTER_Y
+          );
+          const delay = Math.round((distance / PATTERN_MAX_DISTANCE) * REVEAL_STAGGER_MS);
+          return (
+            <g
+              key={index}
+              data-hero-icon={index}
+              className="[transform-box:fill-box] origin-center motion-safe:animate-[hero-icon-reveal_600ms_cubic-bezier(0.2,0.8,0.2,1)_both]"
+              style={{ animationDelay: `${delay}ms` }}>
+              <svg
+                x={x}
+                y={y}
+                width={size}
+                height={size}
+                viewBox={viewBox}
+                opacity={opacity}
+                overflow="visible"
+                style={blur ? { filter: `blur(${blur}px)` } : undefined}>
+                {paths}
+              </svg>
+            </g>
+          );
+        })}
+      </svg>
+      <div className="absolute inset-x-0 top-0 h-[28.6%] bg-linear-to-t from-default/0 to-default" />
+      <div className="absolute inset-x-0 bottom-0 h-[28.6%] bg-linear-to-b from-default/0 to-default to-80%" />
+      <div className="absolute inset-y-0 left-0 w-[6.5%] bg-linear-to-l from-default/0 to-default" />
+      <div className="absolute inset-y-0 right-0 w-[6%] bg-linear-to-r from-default/0 to-default" />
     </div>
   );
 }
@@ -69,7 +74,7 @@ function AgentPromptButton() {
     setCopied(true);
     setTimeout(() => {
       setCopied(false);
-    }, 1500);
+    }, 2000);
   }
 
   return (
@@ -79,7 +84,8 @@ function AgentPromptButton() {
       aria-label="Copy the agent prompt"
       className={mergeClasses(
         'flex h-12 w-fit max-w-full items-center gap-2 rounded-full border-[0.5px] border-default bg-subtle px-4 transition',
-        'hocus:bg-element'
+        'hocus:bg-element',
+        copied && 'border-palette-green7 bg-palette-green3 hocus:bg-palette-green3'
       )}>
       <span className="flex shrink-0 max-sm:hidden">
         {AGENT_AVATARS.map((name, index) => (
@@ -93,12 +99,26 @@ function AgentPromptButton() {
           />
         ))}
       </span>
-      <span className="min-w-0 truncate font-mono text-xs leading-tight text-secondary">
-        {AGENT_PROMPT_LABEL}
-        <span className="text-default">{AGENT_PROMPT_PATH}</span>
+      <span className="relative min-w-0 font-mono text-xs leading-tight">
+        <span
+          className={mergeClasses(
+            'block truncate text-secondary transition-opacity duration-150',
+            copied && 'opacity-0'
+          )}>
+          {AGENT_PROMPT_LABEL}
+          <span className="text-default">{AGENT_PROMPT_PATH}</span>
+        </span>
+        <span
+          aria-live="polite"
+          className={mergeClasses(
+            'absolute inset-0 flex items-center justify-center font-medium text-success transition-opacity duration-150',
+            !copied && 'opacity-0'
+          )}>
+          {copied ? 'Prompt copied to clipboard' : ''}
+        </span>
       </span>
       {copied ? (
-        <CheckIcon aria-hidden="true" className="icon-xs shrink-0 text-success" />
+        <CheckIcon aria-hidden="true" className="icon-xs shrink-0 text-icon-success" />
       ) : (
         <Copy02Icon aria-hidden="true" className="icon-xs shrink-0 text-icon-tertiary" />
       )}
