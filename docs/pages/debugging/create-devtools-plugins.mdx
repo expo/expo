@@ -198,3 +198,72 @@ export default function App() {
 ```
 
 </Step>
+
+## Show a banner in Expo CLI
+
+To print a link to your plugin when users run `npx expo start`, add `bannerTitle` to the `devtools` object in your plugin package's **expo-module.config.json**. Set it to a string for a custom title or `true` to use the package name.
+
+```json expo-module.config.json
+{
+  "devtools": {
+    "bannerTitle": "My dev tools"
+  }
+}
+```
+
+For a package named `my-devtools-plugin`, the startup banner shows the plugin link alongside the development server URLs.
+
+<Terminal
+  cmd={[
+    '› Metro waiting on exp://localhost:8081',
+    '› Web is waiting on http://localhost:8081',
+    '› My dev tools: http://localhost:8081/_expo/plugins/my-devtools-plugin',
+    '...',
+  ]}
+  cmdCopy=""
+/>
+
+## Add a server handler
+
+Use a server handler when your plugin needs to serve data or open a WebSocket from the development server. If the web interface only talks to the server, you can skip adding a hook to the app.
+
+In **expo-module.config.json**, add `"serverEntryPoint": "./server.mjs"` to the `devtools` object. This path is relative to the package root. Include the entry point and any built web files when you distribute the plugin.
+
+The entry point runs in Node.js and default-exports a function that takes a Fetch API `Request` and a context. Expo CLI strips the plugin prefix from the request URL's pathname and keeps the query string. For example, the handler sees `/api/status` as the pathname for `/_expo/plugins/my-devtools-plugin/api/status`. For an HTTP request, return a `Response` or return `null` to let Expo CLI look for a file under `webpageRoot`.
+
+### Handle dynamic upgrades
+
+Use `context.upgrade()` to accept a WebSocket on a path that depends on the request, such as `/ws/updates` or `/ws/logs`. Call it only for a WebSocket upgrade. Expo CLI completes the handshake when the handler returns the response from `context.upgrade()`. Return an HTTP error response to reject an upgrade.
+
+The handler serves a status endpoint and uses everything after `/ws/` in the URL path as the channel name. For example, `/ws/logs/android` uses the channel `logs/android`.
+
+```js server.mjs
+export default function handler(request, context) {
+  const { pathname } = new URL(request.url);
+  const isWebSocket = request.headers.get('upgrade')?.toLowerCase() === 'websocket';
+
+  if (isWebSocket) {
+    const channel = pathname.match(/^\/ws\/(.+)$/)?.[1];
+    if (!channel) {
+      return new Response('Unknown channel route', { status: 404 });
+    }
+
+    return context.upgrade({
+      onopen(peer) {
+        peer.send({ channel, status: 'connected' });
+      },
+      onmessage(peer, message) {
+        peer.send({ channel, text: message.text() });
+      },
+    });
+  }
+
+  if (request.method === 'GET' && pathname === '/api/status') {
+    return Response.json({ status: 'ready' });
+  }
+
+  return null;
+}
+```
+
+`peer.send()` serializes objects as JSON, and `message.text()` reads the incoming payload as a string.
