@@ -64,6 +64,9 @@ jobs:
       - name: ⭐️ Create test-nightlies Project
         run: bun src/index.ts --expo-repo ${{ github.workspace }} ${{ matrix.dependency-manager == 'swiftpm' && '--swiftpm' || '--no-install' }} ${{ runner.temp }}
         working-directory: packages/create-expo-nightly
+        env:
+          # `pod deintegrate` in the SwiftPM setup fails without a UTF-8 locale.
+          LANG: en_US.UTF-8
       - name: 🍏 Query available simulator device ID
         run: |
           echo "Available simulators"
