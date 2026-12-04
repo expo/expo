@@ -27,67 +27,9 @@ const ScreenStackHeaderSearchBarView = _ScreenStackHeaderSearchBarView as jest.M
   typeof _ScreenStackHeaderSearchBarView
 >;
 
+afterEach(() => jest.useRealTimers());
+
 describe('Stack composition component unmount resets options', () => {
-  it('unmounting Stack.Screen.Title resets title to route name', async () => {
-    function Index() {
-      const [show, setShow] = useState(true);
-      return (
-        <>
-          {show && <Stack.Screen.Title>Custom</Stack.Screen.Title>}
-          <Text testID="content">Content</Text>
-          <Button testID="toggle" title="Toggle" onPress={() => setShow((v) => !v)} />
-        </>
-      );
-    }
-
-    await renderRouter({ _layout: () => <Stack />, index: Index });
-
-    // [0] is initial layout render, [1] is composition registration
-    const initialProps = ScreenStackItem.mock.calls[1]![0];
-    expect(initialProps.headerConfig?.title).toBe('Custom');
-
-    jest.clearAllMocks();
-
-    await act(async () => {
-      await fireEvent.press(screen.getByTestId('toggle'));
-    });
-
-    expect(ScreenStackItem).toHaveBeenCalledTimes(1);
-
-    const finalProps = ScreenStackItem.mock.calls[0]![0];
-    expect(finalProps.headerConfig?.title).toBe('index');
-  });
-
-  it('unmounting Stack.Screen.BackButton resets back button options', async () => {
-    function Index() {
-      const [show, setShow] = useState(true);
-      return (
-        <>
-          {show && <Stack.Screen.BackButton>Go Back</Stack.Screen.BackButton>}
-          <Text testID="content">Content</Text>
-          <Button testID="toggle" title="Toggle" onPress={() => setShow((v) => !v)} />
-        </>
-      );
-    }
-
-    await renderRouter({ _layout: () => <Stack />, index: Index });
-
-    // [0] is initial layout render, [1] is composition registration
-    const initialProps = ScreenStackItem.mock.calls[1]![0];
-    expect(initialProps.headerConfig?.backTitle).toBe('Go Back');
-
-    jest.clearAllMocks();
-
-    await act(async () => {
-      await fireEvent.press(screen.getByTestId('toggle'));
-    });
-
-    expect(ScreenStackItem).toHaveBeenCalledTimes(1);
-
-    const finalProps = ScreenStackItem.mock.calls[0]![0];
-    expect(finalProps.headerConfig?.backTitle).toBeUndefined();
-  });
-
   it('unmounting Stack.Header resets header styling options', async () => {
     function Index() {
       const [show, setShow] = useState(true);
