@@ -71,6 +71,7 @@ class DevLauncherViewModel: ObservableObject {
     }
   }
   @Published var selectedAccountId: String?
+  /// The URL of the server or app currently being loaded, or `nil` when no load is in flight.
   @Published var loadingServerURL: String?
   @Published var isLoadingLocalBundle: Bool = false
   @Published var permissionStatus: LocalNetworkPermissionStatus = .unknown
@@ -243,8 +244,12 @@ class DevLauncherViewModel: ObservableObject {
     self.recentlyOpenedApps = appsByKey.values.sorted { $0.timestamp > $1.timestamp }
   }
 
+  var isLoadingServer: Bool {
+    loadingServerURL != nil
+  }
+
   func openApp(url: String) {
-    guard let bundleUrl = URL(string: url) else {
+    guard !isLoadingServer, let bundleUrl = URL(string: url) else {
       return
     }
 
