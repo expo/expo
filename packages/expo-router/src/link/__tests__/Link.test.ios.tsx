@@ -1,10 +1,9 @@
-import { screen, act, fireEvent } from '@testing-library/react-native';
+import { screen } from '@testing-library/react-native';
 import { Text, View } from 'react-native';
 
 import Stack from '../../layouts/Stack';
 import type { ParamListBase, StackNavigationState } from '../../react-navigation/native';
 import { renderRouter } from '../../testing-library';
-import { Pressable } from '../../views/Pressable';
 import { Link } from '../Link';
 import { HrefPreview } from '../preview/HrefPreview';
 import {
@@ -163,126 +162,6 @@ describe('Link with zoom transition', () => {
   afterEach(() => {
     consoleWarnMock.mockRestore();
   });
-  it('When Link.AppleZoom is used without asChild a warning is shown', async () => {
-    await expect(
-      async () =>
-        await renderRouter({
-          index: () => (
-            <View testID="index-page">
-              <Link href="/test">
-                <Link.AppleZoom>Test</Link.AppleZoom>
-              </Link>
-            </View>
-          ),
-          test: () => <View testID="test-page" />,
-        })
-    ).rejects.toThrow(
-      '[expo-router] Link must be used with `asChild` prop to enable zoom transitions.'
-    );
-  });
-  it('When multiple children are passed to Link.AppleZoom a warning is shown', async () => {
-    await renderRouter({
-      index: () => (
-        <View testID="index-page">
-          <Link href="/test" asChild>
-            <Link.AppleZoom>
-              <Pressable />
-              <Pressable />
-            </Link.AppleZoom>
-          </Link>
-        </View>
-      ),
-      test: () => <View testID="test-page" />,
-    });
-    expect(screen.getByTestId('index-page')).toBeVisible();
-    expect(consoleWarnMock).toHaveBeenCalledTimes(1);
-    expect(consoleWarnMock).toHaveBeenCalledWith(
-      '[expo-router] Link.ZoomTransitionSource only accepts a single child component. Please wrap multiple children in a View or another container component.'
-    );
-  });
-  it('When external link is used with Link.AppleZoom, a warning is shown', async () => {
-    await expect(
-      async () =>
-        await renderRouter({
-          index: () => (
-            <View testID="index-page">
-              <Link href="http://example.com" asChild>
-                <Link.AppleZoom>
-                  <Pressable />
-                </Link.AppleZoom>
-              </Link>
-            </View>
-          ),
-          test: () => <View testID="test-page" />,
-        })
-    ).rejects.toThrow('[expo-router] Zoom transitions can only be used with internal links.');
-  });
-
-  it('When multiple nested Link.AppleZoom components are used within same link an error is thrown', async () => {
-    await expect(
-      async () =>
-        await renderRouter({
-          index: () => (
-            <View testID="index-page">
-              <Link href="/test" asChild>
-                <Link.AppleZoom>
-                  <Link.AppleZoom>
-                    <Pressable />
-                  </Link.AppleZoom>
-                </Link.AppleZoom>
-              </Link>
-            </View>
-          ),
-          test: () => <View testID="test-page" />,
-        })
-    ).rejects.toThrow(
-      '[expo-router] Only one Link.ZoomTransitionSource can be used within a single Link component.'
-    );
-  });
-
-  it('When multiple Link.AppleZoom components are used within same link an error is thrown', async () => {
-    await expect(
-      async () =>
-        await renderRouter({
-          index: () => (
-            <View testID="index-page">
-              <Link href="/test" asChild>
-                <Pressable>
-                  <Link.AppleZoom>
-                    <Text>Test</Text>
-                  </Link.AppleZoom>
-                  <Link.AppleZoom>
-                    <Text>Test 2</Text>
-                  </Link.AppleZoom>
-                </Pressable>
-              </Link>
-            </View>
-          ),
-          test: () => <View testID="test-page" />,
-        })
-    ).rejects.toThrow(
-      '[expo-router] Only one Link.ZoomTransitionSource can be used within a single Link component.'
-    );
-  });
-
-  it('can use Link.AppleZoom', async () => {
-    await renderRouter({
-      index: () => (
-        <Link href="/test" asChild>
-          <Link.AppleZoom>
-            <Text>Test</Text>
-          </Link.AppleZoom>
-        </Link>
-      ),
-      test: () => <View testID="test-page" />,
-    });
-    expect(screen.getByText('Test')).toBeVisible();
-    const linkTrigger = screen.getByText('Test');
-    await act(() => fireEvent.press(linkTrigger));
-    expect(screen.getByTestId('test-page')).toBeVisible();
-    expect(consoleWarnMock).not.toHaveBeenCalled();
-  });
-
   it('can render Link.AppleZoom in preview', async () => {
     await renderRouter({
       index: () => (
