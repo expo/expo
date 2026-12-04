@@ -13,7 +13,10 @@ export default {
       name: 'ios',
       engine: mobile({
         platform: 'ios',
-        device: iosBuildId ? expoSimulators({ buildId: iosBuildId }) : undefined,
+        // iPad commits a Link Preview only after the card closes, so pin an iPhone.
+        device: iosBuildId
+          ? expoSimulators({ buildId: iosBuildId, device: 'iPhone 17' })
+          : undefined,
         // Drawing touches into an Expo Simulators recording outlasts cleanup, so no video is saved.
         videoTouches: !iosBuildId,
       }),
