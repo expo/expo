@@ -1044,3 +1044,56 @@ Caused by: Another message
     expect(actualCodeFrame).toBe(expectedCodeFrame);
   });
 });
+
+describe('EXPO_UNSTABLE_CDP_LOGS', () => {
+  const terminal = {
+    log: jest.fn(),
+    persistStatus: jest.fn(),
+    status: jest.fn(),
+    flush: jest.fn(),
+    _update: jest.fn(),
+  };
+  const reporter = new MetroTerminalReporter('/', terminal as any);
+
+  beforeEach(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '1';
+    terminal.log.mockReset();
+  });
+
+  afterEach(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
+  it('prints a console call read over CDP without formatting it again', () => {
+    reporter.logDeviceConsole({ level: 'log', data: ['100%s', 'done'] });
+
+    expect(stripVTControlCharacters(terminal.log.mock.calls[0].join(' '))).toBe(' LOG  100%s done');
+  });
+
+  it('prints an error string that names a bundle URL without being a stack', async () => {
+    jest.mocked(parseErrorStringToObject).mockReturnValueOnce(null);
+    jest.mocked(maybeSymbolicateAndFormatJSErrorStackLogAsync).mockResolvedValueOnce({
+      isFallback: false,
+      stack: '\n\n  at App.js:1:1',
+    });
+
+    reporter.logDeviceConsole({
+      level: 'error',
+      data: [
+        'Failed to load http://localhost:8081/index.bundle//&platform=ios',
+        'Error: boom\n    at render (http://localhost:8081/index.bundle//&platform=ios:1:2)',
+      ],
+    });
+    await jest.runAllTimersAsync();
+
+    expect(terminal.log.mock.calls[0].join(' ')).toContain(
+      'Failed to load http://localhost:8081/index.bundle//&platform=ios'
+    );
+  });
+
+  it('drops the same log sent by a native app over the HMR socket', () => {
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'NOBRIDGE' } as any);
+
+    expect(terminal.log).not.toHaveBeenCalled();
+  });
+});

@@ -435,16 +435,22 @@ export async function instantiateMetroAsync(
   );
 
   let websocketUpgradeHandler: WebsocketUpgradeHandler | undefined;
+  let closeDebugMiddleware: (() => void) | undefined;
 
   if (!isExporting) {
     // Enable correct CORS headers for Expo Router features
     prependMiddleware(middleware, createCorsMiddleware(exp));
 
     // Enable debug middleware for CDP-related debugging
-    const { debugMiddleware, debugWebsocketEndpoints } = createDebugMiddleware({
+    const {
+      debugMiddleware,
+      debugWebsocketEndpoints,
+      close: closeDebug,
+    } = createDebugMiddleware({
       serverBaseUrl,
       reporter,
     });
+    closeDebugMiddleware = closeDebug;
     Object.assign(websocketEndpoints, debugWebsocketEndpoints);
     middleware.use(debugMiddleware);
     middleware.use('/_expo/debugger', createJsInspectorMiddleware({ serverBaseUrl }));
@@ -534,6 +540,10 @@ export async function instantiateMetroAsync(
       }
     );
   });
+
+  if (closeDebugMiddleware) {
+    server.once('close', closeDebugMiddleware);
+  }
 
   doneInstantiate('instantiate', {
     atlas: env.EXPO_ATLAS,
