@@ -4207,7 +4207,7 @@ PODS:
     - RNWorklets
     - SocketRocket
     - Yoga
-  - RNScreens (4.30.1):
+  - RNScreens (4.31.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -4235,10 +4235,10 @@ PODS:
     - React-utils
     - ReactCodegen
     - ReactCommon/turbomodule/core
-    - RNScreens/common (= 4.30.1)
+    - RNScreens/common (= 4.31.0)
     - SocketRocket
     - Yoga
-  - RNScreens/common (4.30.1):
+  - RNScreens/common (4.31.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -4761,7 +4761,7 @@ DEPENDENCIES:
   - "RNDateTimePicker (from `../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.2.2_expo@packages+expo_react-native@0.89.0-rc._6c78614746962767451c19174c8fff7d/node_modules/@react-native-community/datetimepicker`)"
   - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.5.0_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-n_9cb60a2b1d53b0707931af3e056b5f88/node_modules/react-native-gesture-handler`)"
   - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.8.0_react-native-worklets@0.14.0_@babel+core@7.29.7_@react-na_cb6f4616902957779cd849e0343a4103/node_modules/react-native-reanimated`)"
-  - "RNScreens (from `../../../node_modules/.pnpm/react-native-screens@4.30.1_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-native+m_1c52560fcc2edab4d016fedc01a75d5c/node_modules/react-native-screens`)"
+  - "RNScreens (from `../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-native+m_78f45e50d34665b9b8277363634965fe/node_modules/react-native-screens`)"
   - "RNSVG (from `../../../node_modules/.pnpm/react-native-svg@15.16.1_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-native+metr_c9dbde2eb3c8bce6777ca853bb7c50cf/node_modules/react-native-svg`)"
   - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.14.0_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_f7aa5bfe61a9e1fb531036e8cf2e5084/node_modules/react-native-worklets`)"
   - SocketRocket (~> 0.7.1)
@@ -5167,7 +5167,7 @@ EXTERNAL SOURCES:
   RNReanimated:
     :path: "../../../node_modules/.pnpm/react-native-reanimated@4.8.0_react-native-worklets@0.14.0_@babel+core@7.29.7_@react-na_cb6f4616902957779cd849e0343a4103/node_modules/react-native-reanimated"
   RNScreens:
-    :path: "../../../node_modules/.pnpm/react-native-screens@4.30.1_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-native+m_1c52560fcc2edab4d016fedc01a75d5c/node_modules/react-native-screens"
+    :path: "../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-native+m_78f45e50d34665b9b8277363634965fe/node_modules/react-native-screens"
   RNSVG:
     :path: "../../../node_modules/.pnpm/react-native-svg@15.16.1_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-native+metr_c9dbde2eb3c8bce6777ca853bb7c50cf/node_modules/react-native-svg"
   RNWorklets:
@@ -5378,7 +5378,7 @@ SPEC CHECKSUMS:
   RNDateTimePicker: 1eeedbaf90cab68ef94f390e3ae85d299ce049f7
   RNGestureHandler: d449f1fd484da38a29212b751072b1c31113f424
   RNReanimated: 7e4e4ff12565762293429aae300bb394363e8221
-  RNScreens: c370427e7c952f9c8cc61b9660692c32612c8d04
+  RNScreens: ac53ed3e0c51535fe11f16379ed2fb06724a67ed
   RNSVG: 7df7cd5103740dd608cb9185a34e2a8cb31924a9
   RNWorklets: 0f93d806be05bebdb2d9e331120ed66544066107
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
