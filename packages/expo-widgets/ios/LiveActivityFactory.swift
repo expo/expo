@@ -4,6 +4,8 @@ import ActivityKit
 final class LiveActivityFactory: SharedObject {
   let name: String
   private var instances: [String: LiveActivity] = [:]
+  // `start` can run off the JS thread (through `startAsync`) while `getInstances` runs on it.
+  private let instancesLock = NSLock()
 
   static var pushNotificationsEnabled: Bool {
     Bundle.main.object(forInfoDictionaryKey: pushNotificationsEnabledKey) as? Bool ?? false
@@ -48,7 +50,9 @@ final class LiveActivityFactory: SharedObject {
 
       let instance = LiveActivity(id: activity.id, name: name)
       instance.observePushTokenUpdates(for: activity, pushNotificationsEnabled: LiveActivityFactory.pushNotificationsEnabled)
+      instancesLock.lock()
       instances[activity.id] = instance
+      instancesLock.unlock()
       return instance
     } catch let error as ScheduledLiveActivitiesNotSupportedException {
       throw error
@@ -58,6 +62,8 @@ final class LiveActivityFactory: SharedObject {
   }
 
   func getInstances() throws -> [LiveActivity] {
+    instancesLock.lock()
+    defer { instancesLock.unlock() }
     let activities = Activity<LiveActivityAttributes>.activities
       // Filter LiveActivity instances for activities that don't match the factory's name.
       .filter { $0.content.state.name == name }
@@ -79,6 +85,8 @@ final class LiveActivityFactory: SharedObject {
   }
 
   override func sharedObjectWillRelease() {
+    instancesLock.lock()
     instances.removeAll()
+    instancesLock.unlock()
   }
 }
