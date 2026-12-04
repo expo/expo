@@ -160,20 +160,30 @@ const COMPANION_HEADER_PATTERN = '**/*.h';
 const COMPANION_PLATFORM = /^iOS\("[\d.]+"\)$/;
 
 /**
- * The names of the products a dumped manifest's targets depend on. A `byName` dependency
- * counts: SwiftPM resolves it to that product when no target of the package has the name.
+ * The products a dumped manifest's targets depend on, as `{ target, product, package }` names,
+ * `package` null for a `byName` dependency. A `byName` dependency counts: SwiftPM resolves it to
+ * that product when no target of the package has the name.
  */
-function productDependencyNamesOf(manifest) {
+function productDependenciesOf(manifest) {
   const targets = manifest.targets ?? [];
   const targetNames = new Set(targets.map((target) => target.name));
-  return targets
-    .flatMap((target) => target.dependencies ?? [])
-    .filter(
-      (dependency) =>
-        dependency.product != null ||
-        (dependency.byName != null && !targetNames.has(dependency.byName[0]))
-    )
-    .map((dependency) => dependency.product?.[0] ?? dependency.byName[0]);
+  return targets.flatMap((target) =>
+    (target.dependencies ?? [])
+      .filter(
+        (dependency) =>
+          dependency.product != null ||
+          (dependency.byName != null && !targetNames.has(dependency.byName[0]))
+      )
+      .map((dependency) => ({
+        target: target.name,
+        product: dependency.product?.[0] ?? dependency.byName[0],
+        package: dependency.product?.[1] ?? null,
+      }))
+  );
+}
+
+function productDependencyNamesOf(manifest) {
+  return productDependenciesOf(manifest).map(({ product }) => product);
 }
 
 /**
@@ -789,6 +799,7 @@ module.exports = {
   emitCompanionPackage,
   emitDirectPackage,
   headersStandInsOf,
+  productDependenciesOf,
   rnLibraryLinks,
   rnLibraryPlaceholdersOf,
   writeIfChanged,

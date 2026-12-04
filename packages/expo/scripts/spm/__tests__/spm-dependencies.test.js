@@ -94,6 +94,10 @@ const consumer = (podName, moduleRoot, spmDependencies, spmDependencyVariants) =
   ...(spmDependencyVariants != null && { spmDependencyVariants }),
 });
 
+const libavifCore = {
+  libavif: { name: 'core', podfileProperty: 'expo-image.disable-libdav1d' },
+};
+
 const resolveLibavif = () =>
   resolveSpmDependencyFrameworks([consumer('ExpoImage', IMAGE_ROOT, ['libavif'])]);
 
@@ -169,16 +173,14 @@ describe('shared SwiftPM dependency frameworks', () => {
     expect(resolveLibavif).toThrow(/buildFromSource/);
   });
 
-  it('names the selected variant of a dependency with no artifact', () => {
+  it('names the selected variant of a dependency with no artifact, and the Podfile property that selects it', () => {
     const resolve = () =>
-      resolveSpmDependencyFrameworks([
-        {
-          ...consumer('ExpoImage', IMAGE_ROOT, ['libavif']),
-          spmDependencyVariants: { libavif: 'core' },
-        },
-      ]);
+      resolveSpmDependencyFrameworks([consumer('ExpoImage', IMAGE_ROOT, ['libavif'], libavifCore)]);
 
-    expect(resolve).toThrow(/ExpoImage links the Swift package libavif-core/);
+    expect(resolve).toThrow(
+      'ExpoImage links the core variant of libavif, which the Podfile property `expo-image.disable-libdav1d` selects, but no libavif.xcframework was found for it.'
+    );
+    expect(resolve).not.toThrow(/Swift package libavif-core/);
     expect(resolve).toThrow(/ships its prebuilds\/spm-deps\/libavif-core folder/);
   });
 
@@ -333,9 +335,7 @@ describe('shared SwiftPM dependency frameworks', () => {
     const core = bothFlavors(base('libavif-core'), 'libavif');
 
     expect(
-      resolveSpmDependencyFrameworks([
-        consumer('ExpoImage', IMAGE_ROOT, ['libavif'], { libavif: 'core' }),
-      ])
+      resolveSpmDependencyFrameworks([consumer('ExpoImage', IMAGE_ROOT, ['libavif'], libavifCore)])
     ).toEqual([
       { id: 'expo-libavif', frameworkName: 'libavif', linkage: 'dynamic', flavors: core },
     ]);
@@ -355,13 +355,13 @@ describe('shared SwiftPM dependency frameworks', () => {
     bothFlavors(overrideBase('libavif'), 'libavif');
 
     const error = thrownBy(() =>
-      resolveSpmDependencyFrameworks([
-        consumer('ExpoImage', IMAGE_ROOT, ['libavif'], { libavif: 'core' }),
-      ])
+      resolveSpmDependencyFrameworks([consumer('ExpoImage', IMAGE_ROOT, ['libavif'], libavifCore)])
     );
 
     expect(isPluginError(error)).toBe(true);
-    expect(error.message).toContain('ExpoImage links the Swift package libavif-core');
+    expect(error.message).toContain(
+      'ExpoImage links the core variant of libavif, which the Podfile property `expo-image.disable-libdav1d` selects'
+    );
     expect(error.message).toContain(overrideBase('libavif-core'));
   });
 
@@ -388,9 +388,9 @@ describe('shared SwiftPM dependency frameworks', () => {
     });
 
     it.each([
-      ['the owner declares variants and selects one', 'APod', { libavif: 'core' }],
+      ['the owner declares variants and selects one', 'APod', libavifCore],
       ['the owner declares variants and selects none', 'APod', {}],
-      ['a pod after the owner declares variants', 'ZPod', { libavif: 'core' }],
+      ['a pod after the owner declares variants', 'ZPod', libavifCore],
     ])('fails when %s', (_, podName, selected) => {
       bothFlavors(overrideBase('libavif'), 'libavif');
       bothFlavors(overrideBase('libavif-core'), 'libavif');
@@ -407,6 +407,22 @@ describe('shared SwiftPM dependency frameworks', () => {
       expect(error.message).toContain(podName);
       expect(error.message).toContain('MPod');
       expect(error.message).toContain('not supported yet');
+    });
+
+    // The prebuild pipeline refuses two products of one npm package that declare one package
+    // with different variants, and the source path counts the modules that link it by npm package.
+    it('links it when the other pod belongs to the same npm package', () => {
+      const core = bothFlavors(overrideBase('libavif-core'), 'libavif');
+      const ofExpoImage = (podName) => ({
+        ...declaringVariants(podName, libavifCore),
+        packageName: 'expo-image',
+      });
+
+      expect(
+        resolveSpmDependencyFrameworks([ofExpoImage('ExpoImage'), ofExpoImage('ExpoImageAVIF')])
+      ).toEqual([
+        { id: 'expo-libavif', frameworkName: 'libavif', linkage: 'dynamic', flavors: core },
+      ]);
     });
   });
 });

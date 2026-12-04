@@ -81,11 +81,8 @@ describe('linkPatchedPackages', () => {
 
     const result = linkPatchedPackages(
       [
-        expoImage(
-          webp,
-          { ...dav1d, manifestPatches: [] },
-          { ...dav1d, version: { from: '1.2.0' } }
-        ),
+        expoImage(webp, { ...dav1d, manifestPatches: [] }),
+        { packageName: 'expo-other', spmPackages: [{ ...dav1d, version: { from: '1.2.0' } }] },
       ],
       outDir,
       { clone }
@@ -385,28 +382,6 @@ describe('linkPatchedPackages with Podfile properties', () => {
     expect(fs.readdirSync(path.join(outDir, 'patched'))).toEqual(['libavif-Xcode-core']);
   });
 
-  it('applies the first variant whose condition the properties meet', () => {
-    const outDir = makeTempDir('expo-spm-patched-');
-    const withTwoVariants = {
-      ...avif,
-      variants: [
-        ...avif.variants,
-        {
-          ...avif.variants[0],
-          name: 'other',
-          manifestPatches: [{ find: '"libaom"', replace: '"x"' }],
-        },
-      ],
-    };
-
-    const { packageDependencies } = linkPatchedPackages([expoImage(withTwoVariants)], outDir, {
-      clone: fakeClone(),
-      podfileProperties: libdav1dDisabled,
-    });
-
-    expect(packageDependencies).toEqual([{ name: 'libavif-Xcode', path: coreCopy(outDir) }]);
-  });
-
   it.each([
     ['unset', {}],
     ['"false"', { [DISABLE_LIBDAV1D]: 'false' }],
@@ -508,6 +483,58 @@ describe('linkPatchedPackages with a selected variant it cannot make', () => {
   });
 });
 
+describe('linkPatchedPackages with an opt-in gate', () => {
+  const optInDav1d = {
+    ...dav1d,
+    autolinkWhen: { podfileProperty: 'expo-image.enable-libdav1d', equals: 'true' },
+  };
+
+  it.each([
+    ['unset', {}, []],
+    ['"true"', { 'expo-image.enable-libdav1d': 'true' }, ['libdav1d-Xcode']],
+    ['"false"', { 'expo-image.enable-libdav1d': 'false' }, []],
+  ])(
+    'links the package only when the property equals the value: %s',
+    (_, podfileProperties, names) => {
+      const { packageDependencies } = linkPatchedPackages(
+        [expoImage(optInDav1d)],
+        makeTempDir('expo-spm-patched-'),
+        { clone: fakeClone(), podfileProperties }
+      );
+
+      expect(packageDependencies.map(({ name }) => name)).toEqual(names);
+    }
+  );
+});
+
+describe('linkPatchedPackages with a gate and a variant that disagree', () => {
+  it('fails before it clones, naming the module and the Podfile property', () => {
+    const clone = fakeClone();
+    const selectedByFalse = {
+      ...avif,
+      variants: [
+        { ...avif.variants[0], when: { podfileProperty: DISABLE_LIBDAV1D, equals: 'false' } },
+      ],
+    };
+
+    const error = thrownBy(() =>
+      linkPatchedPackages(
+        [expoImage(selectedByFalse, gatedDav1d)],
+        makeTempDir('expo-spm-patched-'),
+        {
+          clone,
+          podfileProperties: {},
+        }
+      )
+    );
+
+    expect(isPluginError(error)).toBe(true);
+    expect(error.message).toContain('expo-image');
+    expect(error.message).toContain(DISABLE_LIBDAV1D);
+    expect(clone).not.toHaveBeenCalled();
+  });
+});
+
 describe('linkPatchedPackages with a gate or variant it cannot evaluate', () => {
   const withVariant = (variant) => ({ ...avif, variants: [{ ...avif.variants[0], ...variant }] });
   const withGate = (autolinkWhen) => ({ ...dav1d, autolinkWhen });
@@ -530,7 +557,42 @@ describe('linkPatchedPackages with a gate or variant it cannot evaluate', () => 
       'disabledValue',
     ],
     ['a gate on an empty Podfile property', withGate({ podfileProperty: '' }), 'autolinkWhen'],
+    [
+      'a gate whose equals is null',
+      withGate({ podfileProperty: DISABLE_LIBDAV1D, equals: null }),
+      'autolinkWhen',
+    ],
+    [
+      'a gate whose disabledValue is null',
+      withGate({ podfileProperty: DISABLE_LIBDAV1D, disabledValue: null }),
+      'autolinkWhen',
+    ],
+    [
+      'a gate whose disabledValue is not a string',
+      withGate({ podfileProperty: DISABLE_LIBDAV1D, disabledValue: true }),
+      'autolinkWhen',
+    ],
+    [
+      'a gate with both a disabledValue and an equals',
+      withGate({ podfileProperty: DISABLE_LIBDAV1D, disabledValue: 'true', equals: 'true' }),
+      'not both',
+    ],
     ['variants that are not a list', { ...avif, variants: { core: avif.variants[0] } }, 'variants'],
+    [
+      'two variants on different Podfile properties',
+      {
+        ...avif,
+        variants: [
+          avif.variants[0],
+          {
+            ...avif.variants[0],
+            name: 'other',
+            when: { podfileProperty: 'other.property', equals: 'true' },
+          },
+        ],
+      },
+      'at most one variant',
+    ],
     ['a gate on a pod', withGate({ podName: 'ExpoCamera' }), 'podName'],
     [
       'a gate with a key beside its Podfile property',
@@ -551,20 +613,31 @@ describe('linkPatchedPackages with a gate or variant it cannot evaluate', () => 
     expect(error.message).toContain('expo-image');
     expect(clone).not.toHaveBeenCalled();
   });
+});
 
-  it('tells the author to rename value to equals in a variant condition', () => {
-    const pkg = withVariant({ when: { podfileProperty: DISABLE_LIBDAV1D, value: 'true' } });
+describe('linkPatchedPackages with one package that a module declares twice', () => {
+  it.each([
+    ['a gated and an ungated entry', [gatedDav1d, dav1d]],
+    [
+      'two entries that each declare one variant',
+      [avif, { ...avif, variants: [{ ...avif.variants[0], name: 'lite' }] }],
+    ],
+  ])('fails before it clones on %s', (_, spmPackages) => {
+    for (const podfileProperties of [{}, libdav1dDisabled]) {
+      const clone = fakeClone();
 
-    const error = thrownBy(() =>
-      linkPatchedPackages([expoImage(pkg)], makeTempDir('expo-spm-patched-'), {
-        clone: fakeClone(),
-        podfileProperties: { [DISABLE_LIBDAV1D]: 'true' },
-      })
-    );
+      const error = thrownBy(() =>
+        linkPatchedPackages([expoImage(...spmPackages)], makeTempDir('expo-spm-patched-'), {
+          clone,
+          podfileProperties,
+        })
+      );
 
-    expect(isPluginError(error)).toBe(true);
-    expect(error.message).toContain('variants[0].when');
-    expect(error.message).toContain('Rename "value" to "equals"');
+      expect(isPluginError(error)).toBe(true);
+      expect(error.message).toContain('expo-image');
+      expect(error.message).toContain('spmPackages[0] and spmPackages[1] both declare');
+      expect(clone).not.toHaveBeenCalled();
+    }
   });
 });
 
@@ -583,11 +656,6 @@ describe('linkPatchedPackages with a declared variant it cannot use', () => {
       'a variant without manifestPatches',
       withVariants({ ...core, manifestPatches: undefined }),
       'variants[0].manifestPatches',
-    ],
-    [
-      'an unselected variant beside the selected one',
-      withVariants(core, { ...core, name: 'core/nested' }),
-      '"core/nested"',
     ],
     ['variants that are null', { ...avif, variants: null }, '"variants"'],
   ])('fails on %s, whether or not the Podfile property is set', (_, pkg, detail) => {

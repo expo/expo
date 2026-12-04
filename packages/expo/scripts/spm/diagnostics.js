@@ -16,6 +16,7 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 
 const { spmUpdateCommand } = require('./commands');
 
@@ -101,6 +102,44 @@ function sharedVariantPackageError(productName, moduleNames) {
     what: `Could not link ${productName}: more than one module declares it (${moduleNames.join(', ')}), and it declares variants.`,
     why: `Sharing a package with variants between modules is not supported yet. The app links one build of ${productName}, so the variant one module selects would replace the build another module declares.`,
     how: `Declare ${productName} and its variants in one module only.`,
+  });
+}
+
+/**
+ * `target` in the checked-in Package.swift at `moduleRoot` depends on `productName`, whose package
+ * the `autolinkWhen` gate on `podfileProperty` leaves out while the property has `value`.
+ */
+function gatedPackageInManifestError({
+  packageName,
+  moduleRoot,
+  target,
+  productName,
+  podfileProperty,
+  value,
+}) {
+  const manifestPath = path.join(moduleRoot, 'Package.swift');
+  return pluginError({
+    what: `Could not link ${packageName}: target "${target}" in ${manifestPath} depends on ${productName}, which the spm.config.json of ${packageName} leaves out while the Podfile property "${podfileProperty}" is ${value == null ? 'unset' : JSON.stringify(value)}.`,
+    why: `An autolinkWhen gate leaves a package out only of a manifest the plugin generates. The plugin keeps every dependency a checked-in Package.swift declares, so the app would still link ${productName}.`,
+    how: `Remove ${productName} from the dependencies of target "${target}" in ${manifestPath}. If you do not maintain ${packageName}, report it to its maintainers, with the version of ${packageName} your app uses.`,
+  });
+}
+
+/** The gates and variants on one Podfile property in the spm.config.json of `owner` disagree. */
+function spmPackageSwitchError(owner, problem) {
+  return pluginError({
+    what: `Could not link the SwiftPM packages of ${owner}: the package gates and variants in its spm.config.json disagree.`,
+    why: problem,
+    how: `Report it to the maintainers of ${owner}, with the version of ${owner} your app uses.`,
+  });
+}
+
+/** A product in the spm.config.json of `owner` declares one SwiftPM package in two entries. */
+function duplicateSpmPackageError(owner, problem) {
+  return pluginError({
+    what: `Could not link the SwiftPM packages of ${owner}: a product in its spm.config.json declares one package twice.`,
+    why: problem,
+    how: `Report it to the maintainers of ${owner}, with the version of ${owner} your app uses.`,
   });
 }
 
@@ -1263,9 +1302,12 @@ function reportUnsupported(entries) {
 }
 
 module.exports = {
+  duplicateSpmPackageError,
+  gatedPackageInManifestError,
   isPluginError,
   pluginError,
   sharedVariantPackageError,
+  spmPackageSwitchError,
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
   UnsupportedModulesError,

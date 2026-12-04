@@ -14,12 +14,18 @@ const fs = require('fs');
 const path = require('path');
 
 const {
-  SPM_AUTOLINK_WHEN_KEYS,
-  SPM_PACKAGE_VARIANT_NAME_RULE,
-  isSpmPackageVariantName,
   selectSpmPackages,
+  spmPackageConditionProblem,
+  spmPackageDuplicateProblem,
+  spmPackageSwitchProblem,
 } = require('./autolink-gate');
-const { pluginError, rerunSpmUpdate, sharedVariantPackageError } = require('./diagnostics');
+const {
+  duplicateSpmPackageError,
+  pluginError,
+  rerunSpmUpdate,
+  sharedVariantPackageError,
+  spmPackageSwitchError,
+} = require('./diagnostics');
 const { spmPackageIdentity } = require('./manifests');
 
 const STAMP_FILE = '.expo-patched';
@@ -131,59 +137,10 @@ function assertVariantCopyable(pkg, variant, packageName) {
   }
 }
 
-const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
-const isNonEmptyString = (value) => typeof value === 'string' && value.trim() !== '';
-const hasOnlyKeys = (object, keys) => Object.keys(object).every((key) => keys.includes(key));
-
-const SPM_PACKAGE_VARIANT_WHEN_KEYS = ['podfileProperty', 'equals'];
-
-/** Why the gate or the variants of `pkg` cannot be evaluated, or null when they can. */
-function spmPackageConditionProblem({ autolinkWhen, variants }) {
-  if (
-    autolinkWhen != null &&
-    (!isObject(autolinkWhen) ||
-      !isNonEmptyString(autolinkWhen.podfileProperty) ||
-      !hasOnlyKeys(autolinkWhen, SPM_AUTOLINK_WHEN_KEYS))
-  ) {
-    return `Its "autolinkWhen" is ${JSON.stringify(autolinkWhen)}, and an SPM package can be gated only on a "podfileProperty", as a non-empty string, with an optional "disabledValue".`;
-  }
-  if (variants === undefined) return null;
-  if (!Array.isArray(variants)) {
-    return `Its "variants" is ${JSON.stringify(variants)}, not a list. A package without variants leaves "variants" out.`;
-  }
-  for (const [index, variant] of variants.entries()) {
-    const problem = spmPackageVariantProblem(variant, `variants[${index}]`);
-    if (problem != null) return problem;
-  }
-  return null;
-}
-
-/** Why the variant at `field` could not be used, whether or not a Podfile property selects it. */
-function spmPackageVariantProblem(variant, field) {
-  if (!isSpmPackageVariantName(variant?.name)) {
-    return `Its "${field}.name" is ${JSON.stringify(variant?.name)}, and a variant needs ${SPM_PACKAGE_VARIANT_NAME_RULE}: the name becomes the directory of its patched copy, which must stay inside the folder of patched copies.`;
-  }
-  const { when, manifestPatches } = variant;
-  if (isObject(when) && 'value' in when) {
-    return `Its "${field}.when" is ${JSON.stringify(when)}, and a variant is selected by "equals", not "value". Rename "value" to "equals".`;
-  }
-  if (
-    !isObject(when) ||
-    !isNonEmptyString(when.podfileProperty) ||
-    typeof when.equals !== 'string' ||
-    !hasOnlyKeys(when, SPM_PACKAGE_VARIANT_WHEN_KEYS)
-  ) {
-    return `Its "${field}.when" is ${JSON.stringify(when) ?? 'missing'}, and a variant is selected only by a "podfileProperty", as a non-empty string, and "equals", the value that selects it, as a string.`;
-  }
-  if (!Array.isArray(manifestPatches)) {
-    return `Its "${field}.manifestPatches" is ${JSON.stringify(manifestPatches) ?? 'missing'}, not the list of patches that makes the variant.`;
-  }
-  return null;
-}
-
 /**
  * Throws unless the gate and every declared variant of each package in `spmPackages`, read from
- * the spm.config.json of `packageName` unchecked, can be evaluated under any Podfile properties.
+ * the spm.config.json of `packageName` unchecked, can be evaluated under any Podfile properties,
+ * no two entries declare one package, and the gates and variants on each Podfile property agree.
  */
 function assertSpmPackageConditions(spmPackages, packageName) {
   for (const pkg of spmPackages) {
@@ -195,6 +152,10 @@ function assertSpmPackageConditions(spmPackages, packageName) {
       how: `Report it to the maintainers of ${packageName}, with the version of ${packageName} your app uses.`,
     });
   }
+  const duplicateProblem = spmPackageDuplicateProblem(spmPackages);
+  if (duplicateProblem != null) throw duplicateSpmPackageError(packageName, duplicateProblem);
+  const switchProblem = spmPackageSwitchProblem(spmPackages);
+  if (switchProblem != null) throw spmPackageSwitchError(packageName, switchProblem);
 }
 
 /**

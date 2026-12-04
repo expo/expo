@@ -8,9 +8,13 @@
 const {
   SPM_AUTOLINK_WHEN_KEYS,
   SPM_PACKAGE_VARIANT_NAME_RULE,
+  SPM_PACKAGE_VARIANT_WHEN_KEYS,
   isSpmPackageVariantName,
+  spmPackageDuplicateProblem,
+  spmPackageSwitchProblem,
 } = require('./autolink-gate');
 const { prebuiltMetadata } = require('./cli');
+const { pluginError } = require('./diagnostics');
 
 /**
  * @typedef {{ exact: string } | { from: string } | { branch: string } | { revision: string }} PrebuiltSpmVersion
@@ -23,7 +27,8 @@ const { prebuiltMetadata } = require('./cli');
 /**
  * One pod's entry, with every field the plugin reads present. Mirrors
  * `PrebuiltMetadataEntry` in expo-modules-autolinking/src/prebuiltMetadata.ts,
- * less `type`, `npmPackage` and `podspecDir`, which nothing here reads.
+ * less `type`, `npmPackage` and `podspecDir`, which nothing downstream reads, and with
+ * `spmPackageProblems` read into `spmPackagesError`.
  *
  * @typedef {object} PrebuiltMetadataRecord
  * @property {string} podName
@@ -34,6 +39,8 @@ const { prebuiltMetadata } = require('./cli');
  *   product: no pod of this name exists.
  * @property {string | null} iosDeploymentTarget
  * @property {PrebuiltSpmPackage[]} spmPackages
+ * @property {Error | null} spmPackagesError what linking the pod must throw: its spm.config.json
+ *   declares packages the plugin cannot link.
  * @property {PrebuiltExpoDependency[]} expoDependencies
  * @property {PrebuiltAutolinkWhen | null} autolinkWhen
  */
@@ -58,10 +65,10 @@ const REMEDY =
   'The document is the output of `expo-modules-autolinking prebuilt-metadata --json`; an entry it cannot have written usually means expo and expo-modules-autolinking come from different installs. ' +
   'Reinstall your JavaScript dependencies and sync again. If the entry is still unusable, report it at https://github.com/expo/expo/issues with the output of that command.';
 
-function unusable(podName, field, expected, value, fix = '') {
+function unusable(podName, field, expected, value) {
   return new Error(
     `[expo-spm-plugin] The prebuilt-metadata entry for pod ${podName} has an unusable ${field}: ` +
-      `expected ${expected}, got ${describeValue(value)}. ${fix}${REMEDY}`
+      `expected ${expected}, got ${describeValue(value)}. ${REMEDY}`
   );
 }
 
@@ -96,6 +103,14 @@ function readSpmPackages(podName, spmPackages) {
     }
     if (!isNonEmptyString(pkg.productName)) {
       throw unusable(podName, `${field}.productName`, 'a product name', pkg.productName);
+    }
+    if ('packageName' in pkg) {
+      throw unusable(
+        podName,
+        `${field}.packageName`,
+        "no packageName, as SwiftPM derives a package's identity from its url",
+        pkg.packageName
+      );
     }
     const version = readSpmVersion(pkg.version);
     if (version == null) {
@@ -140,8 +155,13 @@ function readExpoDependencies(podName, expoDependencies) {
 
 /** The name and condition of each variant; its manifest patches matter only to the producer. */
 function readSpmPackageVariants(podName, variants, field) {
-  if (variants == null) return null;
+  if (variants === undefined) return null;
   if (!Array.isArray(variants)) throw unusable(podName, field, 'an array', variants);
+  // The app links one build of a package, so a second variant could be selected while a gate on
+  // its Podfile property leaves out a package the first one needs.
+  if (variants.length > 1) {
+    throw unusable(podName, field, 'at most one variant', variants);
+  }
   return variants.map((variant, index) => {
     const variantField = `${field}[${index}]`;
     if (!isObject(variant)) {
@@ -151,24 +171,16 @@ function readSpmPackageVariants(podName, variants, field) {
       throw unusable(podName, `${variantField}.name`, SPM_PACKAGE_VARIANT_NAME_RULE, variant.name);
     }
     const { when } = variant;
-    if (isObject(when) && 'value' in when) {
-      throw unusable(
-        podName,
-        `${variantField}.when`,
-        '"equals", not "value", to select the variant',
-        when,
-        'An older expo-modules-autolinking wrote this entry; variants now use "equals". '
-      );
-    }
     if (
       !isObject(when) ||
       !isNonEmptyString(when.podfileProperty) ||
-      typeof when.equals !== 'string'
+      typeof when.equals !== 'string' ||
+      !Object.keys(when).every((key) => SPM_PACKAGE_VARIANT_WHEN_KEYS.includes(key))
     ) {
       throw unusable(
         podName,
         `${variantField}.when`,
-        'a podfileProperty and equals, the value that selects the variant, as strings',
+        'only a podfileProperty and equals, the value that selects the variant, as strings',
         when
       );
     }
@@ -200,9 +212,18 @@ function readSpmAutolinkWhen(podName, condition, field) {
     throw unusable(
       podName,
       `${field}.${unsupported}`,
-      'only podfileProperty and disabledValue, the one gate an SPM package can declare',
+      'only podfileProperty, with disabledValue or equals: an SPM package can be gated on a Podfile property alone',
       read[unsupported]
     );
+  }
+  if (read != null && 'disabledValue' in read && 'equals' in read) {
+    throw unusable(podName, field, 'a disabledValue or an equals, not both', read);
+  }
+  const nonString = ['disabledValue', 'equals'].find(
+    (key) => read != null && key in read && typeof read[key] !== 'string'
+  );
+  if (nonString != null) {
+    throw unusable(podName, `${field}.${nonString}`, 'a string', read[nonString]);
   }
   if (read != null && !isNonEmptyString(read.podfileProperty)) {
     throw unusable(
@@ -215,6 +236,39 @@ function readSpmAutolinkWhen(podName, condition, field) {
   return read;
 }
 
+/**
+ * The error to throw if the plugin links the pod, or null. It is not thrown here: the document
+ * lists every module the install holds, and an app that does not link this one must still sync.
+ * The producer lists the problems it found; its packages are checked as a whole only where it
+ * found none.
+ */
+function spmPackagesError(podName, entry, packages) {
+  const producerProblems = optionalField(
+    podName,
+    entry,
+    'spmPackageProblems',
+    (value) => Array.isArray(value) && value.every(isNonEmptyString),
+    'a list of problems, as strings',
+    []
+  );
+  const problems =
+    producerProblems.length > 0
+      ? producerProblems
+      : [spmPackageDuplicateProblem(packages) ?? spmPackageSwitchProblem(packages)].filter(
+          (problem) => problem != null
+        );
+  if (problems.length === 0) return null;
+  const owner = isNonEmptyString(entry.npmPackage) ? entry.npmPackage : podName;
+  const external = entry.type === 'external';
+  return pluginError({
+    what: `Could not link pod ${podName}: ${external ? `the spm.config.json that expo-modules-autolinking provides for ${owner}` : `the spm.config.json of ${owner}`} declares SPM packages that the plugin cannot link.`,
+    why: problems.join(' '),
+    how: external
+      ? `Report it at https://github.com/expo/expo/issues, with the versions of expo-modules-autolinking and ${owner} your app uses.`
+      : `Report it to the maintainers of ${owner}, with the version of ${owner} your app uses.`,
+  });
+}
+
 /** @returns {PrebuiltMetadataRecord} */
 function readEntry(podName, entry) {
   if (!isObject(entry)) {
@@ -224,6 +278,7 @@ function readEntry(podName, entry) {
   }
   const field = (name, isValid, expected, fallback) =>
     optionalField(podName, entry, name, isValid, expected, fallback);
+  const spmPackages = readSpmPackages(podName, entry.spmPackages);
   return {
     podName,
     packageRoot: field('packageRoot', isNonEmptyString, 'a directory path', null),
@@ -231,7 +286,8 @@ function readEntry(podName, entry) {
     sourceOnly: field('sourceOnly', isBoolean, 'true or false', false),
     manifestOnly: field('manifestOnly', isBoolean, 'true or false', false),
     iosDeploymentTarget: field('iosDeploymentTarget', isNonEmptyString, 'a version string', null),
-    spmPackages: readSpmPackages(podName, entry.spmPackages),
+    spmPackages,
+    spmPackagesError: spmPackagesError(podName, entry, spmPackages),
     expoDependencies: readExpoDependencies(podName, entry.expoDependencies),
     autolinkWhen: readAutolinkWhen(podName, entry.autolinkWhen),
   };
