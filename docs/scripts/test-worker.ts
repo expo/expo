@@ -710,7 +710,7 @@ async function testNotAcceptableAsync(): Promise<void> {
       !varyTokens(response).includes('accept') ||
       response.headers.get('X-Llms-Txt') !== '/llms.txt' ||
       !body.includes(`text/html: ${BASE_URL}/test-page/`) ||
-      !body.includes(`text/markdown: ${BASE_URL}/test-page.md`)
+      !body.includes(`text/markdown: ${BASE_URL}/test-page/index.md`)
     ) {
       throw new Error(
         `Expected a 406 that lists both URLs for Accept "${accept}", got: HTTP ${response.status} ${body.slice(0, 200)}`
@@ -727,10 +727,39 @@ async function testNotAcceptableAsync(): Promise<void> {
   if (
     json.status !== 406 ||
     jsonBody.error?.code !== 'not_acceptable' ||
-    jsonBody.links?.markdown !== `${BASE_URL}/test-page.md`
+    jsonBody.links?.markdown !== `${BASE_URL}/test-page/index.md`
   ) {
     throw new Error(`Expected a JSON 406, got: HTTP ${json.status} ${JSON.stringify(jsonBody)}`);
   }
+  const linked = [
+    {
+      route: '/bare/upgrade/?fromSdk=52&toSdk=57',
+      markdown: `${BASE_URL}/bare/upgrade/52-to-57/index.md`,
+    },
+    { route: '/bare/upgrade/?fromSdk=53&toSdk=57', markdown: `${BASE_URL}/bare/upgrade/index.md` },
+    { route: '/html-only-page/', markdown: undefined },
+  ];
+  for (const { route, markdown } of linked) {
+    const response = await fetch(`${BASE_URL}${route}`, {
+      headers: { Accept: 'application/json' },
+    });
+    const body = (await response.json()) as {
+      error?: { message?: string };
+      links?: { html?: string; markdown?: string };
+    };
+    const claimsMarkdown = body.error?.message?.includes('text/markdown') ?? false;
+    if (
+      response.status !== 406 ||
+      body.links?.html !== `${BASE_URL}${route}` ||
+      body.links?.markdown !== markdown ||
+      claimsMarkdown !== Boolean(markdown)
+    ) {
+      throw new Error(
+        `Expected a 406 for ${route} that links ${markdown ?? 'no Markdown'}, got: HTTP ${response.status} ${JSON.stringify(body)}`
+      );
+    }
+  }
+  console.log('✓ The 406 keeps the query and links only a Markdown file that exists');
   const head = await fetch(`${BASE_URL}/test-page/`, {
     method: 'HEAD',
     headers: { Accept: 'application/json' },
