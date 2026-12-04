@@ -41,18 +41,25 @@ jobs:
 
           async function checkEvent() {
             const { OBSERVE_PROJECT_ID: projectId, OBSERVE_RUN_ID: runId } = process.env;
+            let failedQueries = 0;
             for (let attempt = 1; attempt <= 12; attempt++) {
-              const { events } = JSON.parse(execFileSync('/tmp/observe-cli/node_modules/.bin/eas', [
-                'observe:events', 'workflow-check', '--project-id', projectId,
-                '--property', `run_id=${runId}`, '--json',
-              ], { encoding: 'utf8', timeout: 15_000 }));
-              if (events.length > 0) {
+              let output;
+              try {
+                output = execFileSync('/tmp/observe-cli/node_modules/.bin/eas', [
+                  'observe:events', 'workflow-check', '--project-id', projectId,
+                  '--property', `run_id=${runId}`, '--json',
+                ], { encoding: 'utf8', timeout: 15_000 });
+              } catch (error) {
+                failedQueries++;
+                console.warn(`Observe query ${attempt} failed (${error.code ?? error.status}).`);
+              }
+              if (output !== undefined && JSON.parse(output).events.length > 0) {
                 console.info(`Found Observe event ${runId} on attempt ${attempt}.`);
                 return;
               }
               if (attempt < 12) await delay(10_000);
             }
-            throw new Error(`Observe event ${runId} was missing after 12 queries.`);
+            throw new Error(`Observe event ${runId} was not found after 12 attempts (${failedQueries} query failures).`);
           }
 
           checkEvent().catch(error => {

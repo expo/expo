@@ -46,8 +46,21 @@ export default function Debug() {
           }
           onPress={async () => {
             Observe.logEvent('workflow-check', { attributes: { run_id: workflowRunId } });
-            await Observe.dispatchEvents();
-            setDispatchedRunId(workflowRunId);
+            const session = AppMetrics.getMainSession();
+            // Android writes logEvent records asynchronously.
+            for (let attempt = 0; attempt < 50; attempt++) {
+              const logs = await session.getLogs();
+              if (
+                logs.some(
+                  (log) => log.name === 'workflow-check' && log.attributes?.run_id === workflowRunId
+                )
+              ) {
+                await Observe.dispatchEvents();
+                setDispatchedRunId(workflowRunId);
+                return;
+              }
+              await new Promise((resolve) => setTimeout(resolve, 100));
+            }
           }}
         />
       ) : null}
