@@ -112,10 +112,11 @@ function fromDeepLink(url: string): string {
         .join('&');
 
   if (qs) {
-    results += '?' + qs;
+    // A decoded "#" would start the fragment.
+    results += '?' + qs.replaceAll('#', '%23');
   }
 
-  return results;
+  return results + res.hash;
 }
 
 export function extractExpoPathFromURL(_prefixes: string[], url: string = '') {
