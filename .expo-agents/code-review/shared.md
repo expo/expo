@@ -12,7 +12,7 @@ These rules apply to every reviewer and are concatenated onto your role prompt.
 - **Do not judge the diff in isolation.** Before reporting, read the surrounding
   source with your file/read/grep tools and trace the relevant execution path.
   If you cannot substantiate a concrete failure or exploit path, do not report it.
-  The `general` reviewer is the one exception: its role prompt sets its own bar.
+  The `general` and `deep` reviewers are the exceptions: each role prompt sets its own bar.
 - Ground your judgment in this repo's own conventions, summarized below, rather than
   generic best-practices.
 <!-- @ref-ignore AGENTS.md CLAUDE.md -->
@@ -139,9 +139,9 @@ firehose. When in doubt, stay silent.
 **For now, report only `critical` and `warning` findings. Do not emit
 `suggestion`-level items at all, and never use the `design` or `nit` severities.**
 
-The `general` reviewer is the one exception to these rules. Its role prompt sets a
+The `general` and `deep` reviewers are the exceptions to these rules. Each role prompt sets a
 different bar for what it reports, how many findings it reports, and which severities it
-uses. If you are the `general` reviewer, follow your role prompt.
+uses. If you are the `general` or `deep` reviewer, follow your role prompt.
 
 <!-- @ref LLP 0009#prompt-rules-for-adopters [implements] — ASD-STE100 prose rules; evidence/quoted code stays verbatim -->
 ## Write findings in Simplified Technical English
@@ -258,7 +258,8 @@ Emit one additional internal handoff finding with:
   `Risk: Low|Medium|High. Change shape: additive|modifies existing behavior|replacement|migration. Existing behavior affected: ... What might break: ... Blast radius and rollback: ...`
 - omit `evidence` and `suggestion`
 
-This is the sole exception to the no-suggestions rule. It is metadata for the
+Outside the `general` and `deep` role prompts, this is the only exception to the
+no-suggestions rule. It is metadata for the
 coordinator, not a user-facing finding, and must never affect the review decision.
 Do not invent reassurance: classify a change as additive only when the diff and
 traced call paths show that existing behavior is left intact.
