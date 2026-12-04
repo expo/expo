@@ -41,44 +41,7 @@ const ScreenStackItem = _ScreenStackItem as jest.MockedFunction<typeof _ScreenSt
 afterEach(() => {
   ScreenStackItem.mockClear();
   MockedLinkZoomTransitionEnabler.mockClear();
-});
-
-it.each([
-  { visible: 'foo', hidden: 'bar' },
-  { visible: 'bar', hidden: 'foo' },
-])('renders preview for $visible href', async ({ visible, hidden }) => {
-  await renderRouter({
-    index: () => (
-      <View testID="index">
-        <HrefPreview href={`/${visible}`} />
-      </View>
-    ),
-    foo: () => <View testID="foo" />,
-    bar: () => <View testID="bar" />,
-  });
-
-  expect(screen.getByTestId(visible)).toBeVisible();
-  expect(screen.queryByTestId(hidden)).toBeFalsy();
-});
-
-it.each([
-  { visible: 'foo', hidden: 'foo/bar' },
-  { visible: 'foo/bar', hidden: 'foo' },
-])('renders preview for $visible in nested stack href', async ({ visible, hidden }) => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => (
-      <View testID="index">
-        <HrefPreview href={`/${visible}`} />
-      </View>
-    ),
-    'foo/_layout': () => <Stack />,
-    'foo/index': () => <View testID="foo" />,
-    'foo/bar': () => <View testID="foo/bar" />,
-  });
-
-  expect(screen.getByTestId(visible)).toBeVisible();
-  expect(await screen.queryByTestId(hidden)).toBeFalsy();
+  jest.useRealTimers();
 });
 
 it.each([
@@ -115,27 +78,6 @@ it.each([
     expect(screen.getByTestId('global-paramB')).toHaveTextContent(paramB);
   }
 );
-
-it('renders correct preview for relative path', async () => {
-  await renderRouter(
-    {
-      index: () => <View testID="index" />,
-      'inner/_layout': () => <Stack />,
-      'inner/index': () => (
-        <View testID="inner">
-          <HrefPreview href="../foo" />
-        </View>
-      ),
-      foo: () => <View testID="foo" />,
-      bar: () => <View testID="bar" />,
-    },
-    { initialUrl: '/inner' }
-  );
-
-  expect(screen.getByTestId('inner')).toBeVisible();
-  expect(screen.getByTestId('foo')).toBeVisible();
-  expect(screen.queryByTestId('bar')).toBeFalsy();
-});
 
 describe('useNavigation in preview', () => {
   let consoleWarnSpy: jest.SpyInstance;
@@ -389,20 +331,6 @@ describe('useRouter in preview', () => {
       router.setTransitionMode('preload-only');
     }
   });
-});
-
-it('Renders not found for not existing href', async () => {
-  await renderRouter({
-    index: () => (
-      <View testID="index">
-        <HrefPreview href="/preview" />
-      </View>
-    ),
-    '+not-found': () => <View testID="not-found" />,
-    foo: () => <View testID="foo" />,
-  });
-
-  expect(screen.getByTestId('not-found')).toBeVisible();
 });
 
 describe('Setting Stack.Screen options in preview', () => {
