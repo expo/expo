@@ -2,6 +2,7 @@ import type { MatchedRoute } from 'expo-server/private';
 
 import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from '../constants';
 import {
+  decodeWildcardParam,
   getUrlWithReactNavigationConcessions,
   parseQueryParams,
   safelyDecodeURIComponent,
@@ -61,10 +62,10 @@ function decodePathParams(name: string, captures: MatchedRouteParams) {
     if (!dynamic || value == null) {
       continue;
     }
-    const decoded = (Array.isArray(value) ? value : [value])
-      .map(safelyDecodeURIComponent)
-      .join('/');
-    params[dynamic.name] = dynamic.deep ? decoded.split('/').filter(Boolean) : decoded;
+    const values = Array.isArray(value) ? value : [value];
+    params[dynamic.name] = dynamic.deep
+      ? values.flatMap(decodeWildcardParam)
+      : values.map(safelyDecodeURIComponent).join('/');
   }
   return params;
 }
