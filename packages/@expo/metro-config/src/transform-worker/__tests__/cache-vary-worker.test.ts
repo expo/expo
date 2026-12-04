@@ -185,3 +185,29 @@ it('embeds no expoCacheVary for files without env usage', async () => {
   const output = result.output[0] as ExpoJsOutput;
   expect(output.data.expoCacheVary).toBeUndefined();
 });
+
+it.each([
+  ['babel', baseConfig],
+  ['noxcturnal', { ...baseConfig, unstable_noxcturnalTransformWorker: true }],
+])('embeds current fingerprints for an inlined APP_MANIFEST (%s)', async (_, config) => {
+  process.env.APP_MANIFEST = '{"name":"cache-vary"}';
+  process.env.__EXPO_APP_CONFIG_FINGERPRINT = 'config-one';
+
+  const result = await Transformer.transform(
+    config as JsTransformerConfig,
+    '/root',
+    'local/file.js',
+    Buffer.from('console.log(process.env.APP_MANIFEST);', 'utf8'),
+    { ...baseTransformOptions, dev: false, platform: 'web' }
+  );
+
+  const output = result.output[0] as ExpoJsOutput;
+  expect(output.data.expoCacheVary).toEqual([
+    { scheme: 'env', name: 'APP_MANIFEST', fp: sha1(JSON.stringify('{"name":"cache-vary"}')) },
+    {
+      scheme: 'env',
+      name: '__EXPO_APP_CONFIG_FINGERPRINT',
+      fp: sha1(JSON.stringify('config-one')),
+    },
+  ]);
+});
