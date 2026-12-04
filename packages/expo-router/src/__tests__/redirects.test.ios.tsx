@@ -3,7 +3,7 @@ import { use } from 'react';
 import { Text } from 'react-native';
 
 import type { RedirectConfig } from '../exports';
-import { router } from '../exports';
+import { router, useLocalSearchParams, usePathname } from '../exports';
 import { navigationRef } from '../global-state/navigationRef';
 import { RouterConfigContext } from '../global-state/routerConfigContext';
 import type { StoreRedirects } from '../global-state/types';
@@ -13,7 +13,7 @@ import { renderRouter } from '../testing-library';
 import { expectCompleteStateToMatch } from './assertCompleteState';
 
 const mockRedirects = jest.fn(() => [] as RedirectConfig[]);
-const mockRewrites = jest.fn(() => [] as RedirectConfig[]);
+const mockRewrites = jest.fn((): Pick<RedirectConfig, 'source' | 'destination'>[] => []);
 const mockOpenURL = jest.fn((url: string) => undefined);
 
 jest.mock('expo-constants', () => {
@@ -74,6 +74,27 @@ it('exposes redirects and rewrites through the store context', async () => {
     [expect.any(RegExp), externalRedirect, true],
     [expect.any(RegExp), rewrite, false],
   ]);
+});
+
+it('uses the rewrite destination pathname and keeps the fragment on a relative push', async () => {
+  mockRewrites.mockReturnValue([{ source: '/docs/old', destination: '/docs/new' }]);
+
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'docs/intro': () => <Text>Intro</Text>,
+      'docs/new': function New() {
+        const pathname = usePathname();
+        const { '#': fragment } = useLocalSearchParams();
+        return <Text>{`New: ${pathname} #${fragment ?? ''}`}</Text>;
+      },
+    },
+    { initialUrl: '/docs/intro' }
+  );
+
+  await act(() => router.push('./old#x'));
+
+  expect(screen.getByText('New: /docs/new #x')).toBeVisible();
 });
 
 it('deep link to a redirect', async () => {

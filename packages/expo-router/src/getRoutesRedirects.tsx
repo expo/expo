@@ -52,7 +52,7 @@ export function resolveIncomingRedirect(
 
   if (hasUrlProtocolPrefix(url)) {
     try {
-      const path = extractExpoPathFromURL([], url).replace(/#.*$/, '');
+      const path = extractExpoPathFromURL([], url);
       const resolved = resolveRedirects(path, redirects);
       if (typeof resolved !== 'string') {
         return resolved;
