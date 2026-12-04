@@ -29,33 +29,12 @@ jobs:
     steps:
       - uses: eas/checkout
       - run: pnpm install --filter observe-tester --frozen-lockfile --ignore-scripts
+      - name: Install EAS CLI
+        run: npm install --prefix /tmp/observe-cli --no-save eas-cli@27.11.0
       - name: Run Android E2E test
-        id: run_e2e
+        env:
+          EAS_CLI_BINARY: /tmp/observe-cli/node_modules/.bin/eas
         run: |
           set -eu
           : "${OBSERVE_ANDROID_BUILD_ID:?Missing Android build ID}"
-          export OBSERVE_RUN_ID="$(node -p 'new Date().toISOString() + "-" + require("node:crypto").randomUUID()')"
           pnpm exec e2e run --target android
-          set-output run_id "$OBSERVE_RUN_ID"
-      - name: Check the event in EAS Observe
-        env:
-          OBSERVE_RUN_ID: ${{ steps.run_e2e.outputs.run_id }}
-        run: |
-          set -eu
-          : "${OBSERVE_RUN_ID:?Missing run ID from the Android test}"
-          npm install --prefix /tmp/observe-cli --no-save eas-cli@27.11.0
-          for attempt in $(seq 1 12); do
-            if result=$(timeout 15s /tmp/observe-cli/node_modules/.bin/eas \
-                observe:events workflow-check \
-                --project-id "$OBSERVE_PROJECT_ID" \
-                --property "run_id=$OBSERVE_RUN_ID" --json) &&
-              jq -e '.events | length > 0' >/dev/null <<<"$result"; then
-              echo "Found Observe event $OBSERVE_RUN_ID on attempt $attempt."
-              exit 0
-            fi
-            if [ "$attempt" -lt 12 ]; then
-              sleep 10
-            fi
-          done
-          echo "Observe event $OBSERVE_RUN_ID was not found after 12 attempts." >&2
-          exit 1
