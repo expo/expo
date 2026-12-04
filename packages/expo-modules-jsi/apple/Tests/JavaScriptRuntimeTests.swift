@@ -124,6 +124,27 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test
+  func `evaluate from a file throws for a file that is not a regular file`() {
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: URL(fileURLWithPath: "/dev/null"))
+    }
+  }
+
+  @Test
+  func `evaluate from a file throws for bytecode from another Hermes version`() throws {
+    // The Hermes magic number followed by zeros, so the version field is 0.
+    let hermesBytecodeMagic: [UInt8] = [0xC6, 0x1F, 0xBC, 0x03, 0xC1, 0x03, 0x19, 0x1F]
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).hbc")
+    try Data(hermesBytecodeMagic + [UInt8](repeating: 0, count: 1024)).write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    let error = try #require(throws: ScriptEvaluationError.self) {
+      try runtime.eval(contentsOf: fileURL)
+    }
+    #expect(error.message.contains("Wrong bytecode version"))
+  }
+
+  @Test
   func `evaluate to promise`() async throws {
     let result = try await runtime.evalAsync("'hello'")
     #expect(result.getString() == "hello")

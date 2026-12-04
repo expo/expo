@@ -753,7 +753,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     guard fileURL.isFileURL else {
       throw ScriptEvaluationError(
         message: "Cannot evaluate '\(fileURL.absoluteString)' because it is not a file URL. "
-          + "Download the script and pass the URL of the local file."
+          + "Pass the URL of a local file, for example one made with `URL(fileURLWithPath:)`."
       )
     }
     do {

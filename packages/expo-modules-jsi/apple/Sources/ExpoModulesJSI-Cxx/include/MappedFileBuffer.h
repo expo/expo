@@ -31,6 +31,12 @@ public:
       ::close(fd);
       throwError("read the size of", path, error);
     }
+    if (!S_ISREG(info.st_mode)) {
+      ::close(fd);
+      throw facebook::jsi::JSINativeException(
+        std::string("Could not map '") + path + "' because it is not a regular file. " +
+        "Pass a file that holds JavaScript source or Hermes bytecode.");
+    }
     size_ = static_cast<size_t>(info.st_size);
     // `mmap` rejects a length of 0, so an empty file gets no mapping.
     if (size_ == 0) {
