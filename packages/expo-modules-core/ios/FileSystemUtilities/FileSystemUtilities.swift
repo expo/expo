@@ -74,9 +74,7 @@ public struct FileSystemUtilities {
     guard let appContext else {
       return [.read, .write]
     }
-    let internalDirectories = [appContext.config.cacheDirectory, appContext.config.documentDirectory, appContext.config.applicationSupportDirectory]
-      + appContext.config.appGroupSharedDirectories
-    switch localPathAccess(path, internalDirectories: internalDirectories, scoped: appContext.config.scoped) {
+    switch localPathAccess(path, internalDirectories: internalDirectories(appContext.config), scoped: appContext.config.scoped) {
     case .readWrite:
       return [.read, .write]
     case .read:
@@ -93,9 +91,7 @@ public struct FileSystemUtilities {
     guard let appContext else {
       return [.none]
     }
-    let internalDirectories = [appContext.config.cacheDirectory, appContext.config.documentDirectory, appContext.config.applicationSupportDirectory]
-      + appContext.config.appGroupSharedDirectories
-    switch localPathAccess(url, internalDirectories: internalDirectories, scoped: appContext.config.scoped) {
+    switch localPathAccess(url, internalDirectories: internalDirectories(appContext.config), scoped: appContext.config.scoped) {
     case .readWrite:
       return [.read, .write]
     case .read:
@@ -103,6 +99,12 @@ public struct FileSystemUtilities {
     case .denied, .system:
       return [.none]
     }
+  }
+
+  private static func internalDirectories(_ config: AppContextConfig) -> [URL?] {
+    let temporaryDirectories = config.scoped ? [config.temporaryDirectory] : []
+    return [config.cacheDirectory, config.documentDirectory, config.applicationSupportDirectory] + temporaryDirectories
+      + config.appGroupSharedDirectories
   }
 
   enum LocalPathAccess {
@@ -134,14 +136,20 @@ public struct FileSystemUtilities {
       return .read
     }
     if scoped {
-      if isInside(temporaryDirectory) {
-        return .readWrite
+      if isReactNativeTemporaryFile(path, temporaryDirectory: temporaryDirectory) {
+        return .read
       }
-      if isInside(containerDirectory) {
+      if isInside(temporaryDirectory) || isInside(containerDirectory) {
         return .denied
       }
     }
     return .system
+  }
+
+  // React Native gives these files random names, so only an app that got the URI can open one.
+  private static func isReactNativeTemporaryFile(_ path: String, temporaryDirectory: URL) -> Bool {
+    let directory = URL(fileURLWithPath: resolvedDirectories.path(for: temporaryDirectory), isDirectory: true).appendingPathComponent("ReactNative").path
+    return (path as NSString).deletingLastPathComponent == directory
   }
 
   private static func resolvedPath(_ url: URL) -> String? {

@@ -161,7 +161,8 @@ public class FileSystemManager: NSObject, EXInternalModule, EXFileSystemInterfac
   }
 
   private func localPathAccess(_ url: URL) -> FileSystemUtilities.LocalPathAccess {
-    let directories = [cachesDirectory, documentDirectory, applicationSupportDirectory] + (appGroupSharedDirectories ?? [])
+    let temporaryDirectories = isScoped ? [temporaryDirectory] : []
+    let directories = [cachesDirectory, documentDirectory, applicationSupportDirectory] + temporaryDirectories + (appGroupSharedDirectories ?? [])
     return FileSystemUtilities.localPathAccess(
       url,
       internalDirectories: directories.map { URL(fileURLWithPath: $0, isDirectory: true) },
