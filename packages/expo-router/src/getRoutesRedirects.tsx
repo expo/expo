@@ -44,7 +44,8 @@ export function applyRedirects(
 
 export function resolveIncomingRedirect(
   url: string | null | undefined,
-  redirects: StoreRedirects[] | undefined
+  redirects: StoreRedirects[] | undefined,
+  resolveInternal = false
 ): string | { externalHref: string } | undefined | null {
   if (typeof url !== 'string' || !redirects?.length) {
     return url;
@@ -54,7 +55,7 @@ export function resolveIncomingRedirect(
     try {
       const path = extractExpoPathFromURL([], url);
       const resolved = resolveRedirects(path, redirects);
-      if (typeof resolved !== 'string') {
+      if (typeof resolved !== 'string' || (resolveInternal && resolved !== path)) {
         return resolved;
       }
     } catch {
