@@ -58,17 +58,25 @@ internal class FilePickingHandler: FilePickingResultHandler {
 
   func didPickFilesAt(urls: [URL]) {
     handlePickingResult { context in
-      let files = urls.map { url in
-          FileSystemFile(url: url)
+      do {
+        let files = try urls.map { url in
+          FileSystemFile(url: try scopedUrl(for: url))
+        }
+        context.promise.resolve(files)
+      } catch {
+        context.promise.reject(error)
       }
-      context.promise.resolve(files)
     }
   }
-    
+
   func didPickFileAt(url: URL) {
     handlePickingResult { context in
-      let file = FileSystemFile(url: url)
-      context.promise.resolve(file)
+      do {
+        let file = FileSystemFile(url: try scopedUrl(for: url))
+        context.promise.resolve(file)
+      } catch {
+        context.promise.reject(error)
+      }
     }
   }
 
@@ -83,6 +91,18 @@ internal class FilePickingHandler: FilePickingResultHandler {
     handlePickingResult { context in
       context.promise.reject(FilePickingCancelledException())
     }
+  }
+
+  // The system puts the picked copy in the shared temporary directory, which a scoped app context can't read.
+  private func scopedUrl(for url: URL) throws -> URL {
+    guard let config = module?.appContext?.config, config.scoped else {
+      return url
+    }
+    let directory = config.temporaryDirectory.appendingPathComponent("FilePicker/\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let destination = directory.appendingPathComponent(url.lastPathComponent)
+    try FileManager.default.moveItem(at: url, to: destination)
+    return destination
   }
 
   private func handlePickingResult(_ handler: (FilePickingContext) -> Void) {
