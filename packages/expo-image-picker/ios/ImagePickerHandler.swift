@@ -6,8 +6,7 @@ import PhotosUI
  Protocol that describes scenarios we care about while the user is picking media.
  */
 protocol OnMediaPickingResultHandler {
-  /// `dismissPicker` closes the picker and runs its argument once it is gone. It must be called exactly once.
-  func didPickMultipleMedia(selection: [PHPickerResult], dismissPicker: @escaping (@escaping () -> Void) -> Void)
+  func didPickMultipleMedia(selection: [PHPickerResult], dismissPicker: @escaping (@escaping () -> Void) -> Void) -> () -> Void
   func didPickMedia(mediaInfo: MediaInfo)
   func didCancelPicking()
 }
@@ -38,37 +37,13 @@ internal class ImagePickerHandler: NSObject,
 
   private func handlePickedMedia(selection: [PHPickerResult], picker: PHPickerViewController) {
     statusBarVisibilityController.maybeRestoreStatusBarVisibility()
-    onMediaPickingResultHandler.didPickMultipleMedia(selection: selection) { completion in
+    selfRetainDuringLoad = self
+    cancelPendingLoad = onMediaPickingResultHandler.didPickMultipleMedia(selection: selection) { [weak self] completion in
       DispatchQueue.main.async {
         picker.dismiss(animated: true, completion: completion)
+        self?.selfRetainDuringLoad = nil
       }
     }
-  }
-
-  /**
-   Covers the picker with a spinner and blocks input while the selection loads. A photo that lives
-   only in iCloud is downloaded at this point, which can take seconds; without this the picker
-   closed immediately and the app showed nothing until the download finished.
-   */
-  private func showLoadingOverlay(on picker: PHPickerViewController) {
-    // Swipe-to-dismiss would otherwise close the picker mid-download.
-    picker.isModalInPresentation = true
-
-    let overlay = UIView(frame: picker.view.bounds)
-    overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-    overlay.backgroundColor = UIColor.black.withAlphaComponent(0.4)
-
-    let spinner = UIActivityIndicatorView(style: .large)
-    spinner.color = .white
-    spinner.translatesAutoresizingMaskIntoConstraints = false
-    spinner.startAnimating()
-    overlay.addSubview(spinner)
-    NSLayoutConstraint.activate([
-      spinner.centerXAnchor.constraint(equalTo: overlay.centerXAnchor),
-      spinner.centerYAnchor.constraint(equalTo: overlay.centerYAnchor)
-    ])
-
-    picker.view.addSubview(overlay)
   }
 
   private func handlePickingCancellation() {
@@ -92,19 +67,29 @@ internal class ImagePickerHandler: NSObject,
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
     // The PHPickerViewController returns empty collection when canceled
     if results.isEmpty {
+      if let cancelPendingLoad {
+        self.cancelPendingLoad = nil
+        cancelPendingLoad()
+        return
+      }
       handlePickingCancellation()
       picker.dismiss(animated: true)
       return
     }
-    // The picker stays open until the selection has loaded; the handler dismisses it, and the
-    // promise is settled only after the dismissal, so the app never presents over a closing picker.
-    showLoadingOverlay(on: picker)
+    // The picker stays open (showing its own per-item download progress, e.g. for iCloud-only
+    // photos) until the selection has loaded; the handler dismisses it, and the promise is settled
+    // only after the dismissal, so the app never presents over a closing picker.
     handlePickedMedia(selection: results, picker: picker)
   }
 
   // MARK: - UIAdaptivePresentationControllerDelegate
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    if let cancelPendingLoad {
+      self.cancelPendingLoad = nil
+      cancelPendingLoad()
+      return
+    }
     handlePickingCancellation()
   }
 }
