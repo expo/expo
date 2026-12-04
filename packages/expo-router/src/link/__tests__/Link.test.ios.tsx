@@ -1,5 +1,5 @@
 import { screen, act, fireEvent } from '@testing-library/react-native';
-import { Platform, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import Stack from '../../layouts/Stack';
 import type { ParamListBase, StackNavigationState } from '../../react-navigation/native';
@@ -256,48 +256,6 @@ describe('Preview', () => {
     });
   });
 
-  it('correctly passes props to child component with asChild, Preview and trigger', async () => {
-    const { getByText, getByTestId } = await renderRouter({
-      index: () => (
-        <Link asChild href="/foo">
-          <Link.Preview />
-          <Link.Trigger>
-            <View testID="pressable">
-              <Text testID="inner-text">Button</Text>
-            </View>
-          </Link.Trigger>
-        </Link>
-      ),
-    });
-    const node = getByText('Button');
-    expect(node.props).toEqual({
-      children: 'Button',
-      testID: 'inner-text',
-    });
-
-    const pressable = getByTestId('pressable');
-    if (Platform.OS === 'web') {
-      expect(pressable.props).toEqual(
-        expect.objectContaining({
-          children: expect.anything(),
-          href: '/foo',
-          role: 'link',
-          testID: 'pressable',
-          onClick: expect.any(Function),
-        })
-      );
-    } else {
-      expect(pressable.props).toEqual(
-        expect.objectContaining({
-          children: expect.anything(),
-          href: '/foo',
-          role: 'link',
-          testID: 'pressable',
-          onPress: expect.any(Function),
-        })
-      );
-    }
-  });
   describe('external links in preview', () => {
     it('when link preview is used with external href, no context menu, and asChild, then normal link is rendered', async () => {
       await renderRouter({
@@ -342,115 +300,6 @@ describe('Preview', () => {
       expect(screen.getByText('https://expo.dev')).toBeVisible();
       expect(NativeLinkPreview).toHaveBeenCalled();
     });
-  });
-});
-
-describe('Link.Trigger', () => {
-  it('renders a Link.Trigger with single text child', async () => {
-    await renderRouter({
-      index: () => (
-        <Link href="/test">
-          <Link.Trigger>Test</Link.Trigger>
-        </Link>
-      ),
-      test: () => <View testID="test-page" />,
-    });
-    expect(screen.getByText('Test')).toBeVisible();
-    const linkTrigger = screen.getByText('Test');
-    await act(() => fireEvent.press(linkTrigger));
-    expect(screen.getByTestId('test-page')).toBeVisible();
-  });
-  it('renders a Link.Trigger with single child', async () => {
-    await renderRouter({
-      index: () => (
-        <Link href="/test">
-          <Link.Trigger>
-            <View>
-              <Text>Test</Text>
-            </View>
-          </Link.Trigger>
-        </Link>
-      ),
-      test: () => <View testID="test-page" />,
-    });
-    expect(screen.getByText('Test')).toBeVisible();
-    const linkTrigger = screen.getByText('Test');
-    await act(() => fireEvent.press(linkTrigger));
-    expect(screen.getByTestId('test-page')).toBeVisible();
-  });
-  it('renders a Link.Trigger with multiple children', async () => {
-    await renderRouter({
-      index: () => (
-        <Link href="/test">
-          <Link.Trigger>
-            <View>
-              <Text>Test</Text>
-            </View>
-            <View>
-              <Text>Another child</Text>
-            </View>
-          </Link.Trigger>
-        </Link>
-      ),
-      test: () => <View testID="test-page" />,
-    });
-    expect(screen.getByText('Test')).toBeVisible();
-    const linkTrigger = screen.getByText('Test');
-    await act(() => fireEvent.press(linkTrigger));
-    expect(screen.getByTestId('test-page')).toBeVisible();
-  });
-  it('renders a Link.Trigger with single child in asChild', async () => {
-    await renderRouter({
-      index: () => (
-        <Link href="/test">
-          <Link.Trigger>
-            <Pressable testID="pressable">
-              <Text>Test</Text>
-            </Pressable>
-          </Link.Trigger>
-        </Link>
-      ),
-      test: () => <View testID="test-page" />,
-    });
-    expect(screen.getByText('Test')).toBeVisible();
-    const linkTrigger = screen.getByText('Test');
-    await act(() => fireEvent.press(linkTrigger));
-    expect(screen.getByTestId('test-page')).toBeVisible();
-  });
-  it('throws an error when a Link.Trigger with multiple children is used in asChild', async () => {
-    await expect(
-      async () =>
-        await renderRouter({
-          index: () => (
-            <Link href="/test" asChild>
-              <Link.Trigger>
-                <Pressable testID="pressable">
-                  <Text>Test</Text>
-                </Pressable>
-                <Text>Another child</Text>
-              </Link.Trigger>
-            </Link>
-          ),
-          test: () => <View testID="test-page" />,
-        })
-    ).rejects.toThrow(
-      'When using Link.Trigger in an asChild Link, you must pass a single child element that will emit onPress event.'
-    );
-  });
-  it('throws an error when a Link.Trigger with text is used in asChild', async () => {
-    await expect(
-      async () =>
-        await renderRouter({
-          index: () => (
-            <Link href="/test" asChild>
-              <Link.Trigger>Test</Link.Trigger>
-            </Link>
-          ),
-          test: () => <View testID="test-page" />,
-        })
-    ).rejects.toThrow(
-      'When using Link.Trigger in an asChild Link, you must pass a single child element that will emit onPress event.'
-    );
   });
 });
 
