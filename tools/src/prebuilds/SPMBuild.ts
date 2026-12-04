@@ -20,6 +20,7 @@ import {
   BuildPlatform,
   ProductPlatform,
   SPMPackageDependencyConfig,
+  SPMPackageVariantConfig,
   SPMProduct,
 } from './SPMConfig.types';
 import { SPMGenerator } from './SPMGenerator';
@@ -941,6 +942,72 @@ let package = Package(
 `;
 }
 
+/** The `.spm-deps` directory of a shared dependency, or of one of its variants. */
+export function getSharedSPMDepStorageName(
+  dep: SPMPackageDependencyConfig,
+  variant?: SPMPackageVariantConfig
+): string {
+  if (!variant) {
+    return dep.productName;
+  }
+  assertSafeSPMIdentifier(variant.name, 'variant name');
+  return `${dep.productName}-${variant.name}`;
+}
+
+/**
+ * Throws unless `variant` can be built as the SwiftPM plugin builds it from source: the package
+ * at one exact version, with manifest patches of its own.
+ */
+function assertBuildableSPMVariant(
+  dep: SPMPackageDependencyConfig,
+  variant: SPMPackageVariantConfig
+): void {
+  const what = `Cannot build the "${variant.name}" variant of ${dep.productName} from ${dep.url}.`;
+  if (!('exact' in dep.version)) {
+    throw new Error(
+      `${what} spm.config.json pins ${dep.productName} to ${JSON.stringify(dep.version)}, and the SwiftPM plugin ` +
+        'refuses a variant of a package without an exact version, so the prebuilt variant would match no source build. ' +
+        `Pin ${dep.productName} with "exact", or remove the variant.`
+    );
+  }
+  if (!variant.manifestPatches?.length) {
+    throw new Error(
+      `${what} The variant has no "manifestPatches" in spm.config.json, so it would build the same ` +
+        `${dep.productName} as the default. Give it the patches that make it differ, or remove it.`
+    );
+  }
+}
+
+function binaryVariantError(
+  dep: SPMPackageDependencyConfig,
+  variant: SPMPackageVariantConfig
+): Error {
+  const { productName } = dep;
+  return new Error(
+    `Cannot build the "${variant.name}" variant of ${productName} from ${dep.url}. ${productName} ships as a ` +
+      'prebuilt XCFramework (a .binaryTarget), which manifest patches cannot change, so the variant would be ' +
+      `a copy of the default ${productName}. Remove the variant, or depend on a package that builds ${productName} from source.`
+  );
+}
+
+/**
+ * Copies the prebuilt XCFramework of `dep` (a `.binaryTarget`) to `destPath`. Throws for a
+ * variant instead: manifest patches cannot change a binary, so the copy would be the default.
+ */
+async function copyBinarySPMDependencyAsync(
+  xcframeworkPath: string,
+  destPath: string,
+  dep: SPMPackageDependencyConfig,
+  variant: SPMPackageVariantConfig | undefined
+): Promise<void> {
+  if (variant) {
+    throw binaryVariantError(dep, variant);
+  }
+  await fs.mkdirp(path.dirname(destPath));
+  await fs.remove(destPath);
+  await spawnAsync('rsync', ['-a', `${xcframeworkPath}/`, `${destPath}/`], { stdio: 'pipe' });
+}
+
 /**
  * Builds a standalone SPM dependency as an xcframework and stores it at the shared location.
  *
@@ -955,39 +1022,53 @@ let package = Package(
  * @param buildType Build flavor (Debug or Release)
  * @param allSharedDeps Map of all shared SPM deps (productName → config) for inter-dep detection
  * @param platforms Build platforms to target (defaults to iOS + iOS Simulator)
+ * @param variant One of `dep.variants`: builds the same product with the variant's manifest
+ *   patches into `<productName>-<variant name>/` instead of `<productName>/`.
  */
 export async function buildSharedSPMDependencyAsync(
   dep: SPMPackageDependencyConfig,
   buildType: BuildFlavor,
   allSharedDeps: Map<string, SPMPackageDependencyConfig> = new Map(),
   platforms: BuildPlatform[] = ['iOS', 'iOS Simulator'],
-  storageRoot: string = Frameworks.getSharedSPMDepsRoot()
+  storageRoot: string = Frameworks.getSharedSPMDepsRoot(),
+  variant?: SPMPackageVariantConfig
 ): Promise<void> {
   const productName = dep.productName;
   assertSafeSPMIdentifier(productName, 'productName');
   if (dep.packageName != null) {
     assertSafeSPMIdentifier(dep.packageName, 'packageName');
   }
+  if (variant) {
+    assertBuildableSPMVariant(dep, variant);
+  }
 
   // Check if already built
   const getFrameworkPath = (name: string): string =>
     path.join(storageRoot, name, buildType.toLowerCase(), `${name}.xcframework`);
 
-  if (await fs.pathExists(getFrameworkPath(productName))) {
-    logger.info(`⏭️  Shared SPM dep ${chalk.cyan(productName)} already exists for ${buildType}`);
+  const storageName = getSharedSPMDepStorageName(dep, variant);
+  const destPath = path.join(
+    storageRoot,
+    storageName,
+    buildType.toLowerCase(),
+    `${productName}.xcframework`
+  );
+
+  if (await fs.pathExists(destPath)) {
+    logger.info(`⏭️  Shared SPM dep ${chalk.cyan(storageName)} already exists for ${buildType}`);
     return;
   }
 
   logger.verbose(
-    `🔨 Building shared SPM dependency ${chalk.cyan(productName)} [${buildType.toLowerCase()}]...`
+    `🔨 Building shared SPM dependency ${chalk.cyan(storageName)} [${buildType.toLowerCase()}]...`
   );
 
-  // Set up build directory under .spm-deps/<productName>/
+  // Set up build directory under .spm-deps/<storageName>/
   // SourcePackages are shared across all shared dep builds via -clonedSourcePackagesDirPath
   // so xcodebuild clones each transitive dependency only once. DerivedData is per-dep
   // to avoid "Multiple commands produce" conflicts between different dep builds.
   const spmDepsRoot = storageRoot;
-  const buildDir = path.join(spmDepsRoot, productName, '_build');
+  const buildDir = path.join(spmDepsRoot, storageName, '_build');
   const derivedDataPath = path.join(buildDir, 'DerivedData');
   const sharedSourcePackages = path.join(spmDepsRoot, '_SourcePackages');
   await fs.mkdirp(sharedSourcePackages);
@@ -1047,10 +1128,7 @@ export async function buildSharedSPMDependencyAsync(
     if (await fs.pathExists(artifactsDir)) {
       const xcframeworkPath = await findXCFrameworkInDir(artifactsDir, productName);
       if (xcframeworkPath) {
-        const destPath = getFrameworkPath(productName);
-        await fs.mkdirp(path.dirname(destPath));
-        await fs.remove(destPath);
-        await spawnAsync('rsync', ['-a', `${xcframeworkPath}/`, `${destPath}/`], { stdio: 'pipe' });
+        await copyBinarySPMDependencyAsync(xcframeworkPath, destPath, dep, variant);
         logger.info(
           `✅ Copied binary SPM dep ${chalk.cyan(productName)} → ${path.relative(process.cwd(), destPath)}`
         );
@@ -1085,7 +1163,18 @@ export async function buildSharedSPMDependencyAsync(
     /\.library\(\s*name:\s*"([^"]+)",\s*targets:/g,
     '.library(name: "$1", type: .dynamic, targets:'
   );
-  pkgSwiftContent = applyManifestPatches(pkgSwiftContent, dep);
+  pkgSwiftContent = applyManifestPatches(
+    pkgSwiftContent,
+    variant ? { ...dep, manifestPatches: variant.manifestPatches } : dep
+  );
+  // xcodebuild copies a .binaryTarget's framework into Build/Products, where the fallback
+  // below would pick it up as this variant's build.
+  if (
+    variant &&
+    new RegExp(`\\.binaryTarget\\(\\s*name:\\s*"${productName}"`).test(pkgSwiftContent)
+  ) {
+    throw binaryVariantError(dep, variant);
+  }
   await fs.writeFile(pkgSwift, pkgSwiftContent, 'utf-8');
 
   // Detect inter-dependencies with other shared SPM deps.
@@ -1216,13 +1305,7 @@ export async function buildSharedSPMDependencyAsync(
       );
 
       if (await fs.pathExists(artifactXCFrameworkPath)) {
-        // Binary xcframework from SPM — copy it directly to the shared location
-        const destPath = getFrameworkPath(productName);
-        await fs.mkdirp(path.dirname(destPath));
-        await fs.remove(destPath);
-        await spawnAsync('rsync', ['-a', `${artifactXCFrameworkPath}/`, `${destPath}/`], {
-          stdio: 'pipe',
-        });
+        await copyBinarySPMDependencyAsync(artifactXCFrameworkPath, destPath, dep, variant);
         logger.info(`✅ Copied binary SPM dep ${chalk.cyan(productName)} to shared location`);
 
         // Clean up build directory
@@ -1238,7 +1321,6 @@ export async function buildSharedSPMDependencyAsync(
   }
 
   // Create the xcframework
-  const destPath = getFrameworkPath(productName);
   await fs.mkdirp(path.dirname(destPath));
   await fs.remove(destPath);
   frameworkArgs.push('-output', destPath);
@@ -1259,6 +1341,6 @@ export async function buildSharedSPMDependencyAsync(
   await fs.remove(derivedDataPath);
 
   logger.info(
-    `✅ Built shared SPM dep ${chalk.cyan(productName)} → ${path.relative(process.cwd(), destPath)}`
+    `✅ Built shared SPM dep ${chalk.cyan(storageName)} → ${path.relative(process.cwd(), destPath)}`
   );
 }

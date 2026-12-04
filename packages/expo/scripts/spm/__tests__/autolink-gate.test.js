@@ -4,7 +4,9 @@ const {
   autolinkConditionKey,
   autolinkConditionLabel,
   autolinkConditionMet,
+  selectSpmPackages,
 } = require('../autolink-gate');
+const SELECTION_CASES = require('./fixtures/spm-package-selection.json');
 
 /** expo-camera's barcode scanner, the only gated product shipping today. */
 const BARCODE_SCANNER = {
@@ -200,5 +202,16 @@ describe('the key that decides a condition', () => {
   it('is null when it names nothing', () => {
     expect(autolinkConditionKey({ disabledValue: 'false' })).toBeNull();
     expect(autolinkConditionKey(undefined)).toBeNull();
+  });
+});
+
+describe('selecting the SPM packages an app links', () => {
+  it.each(SELECTION_CASES)('$name', ({ spmPackages, podfileProperties, expected }) => {
+    expect(
+      selectSpmPackages(spmPackages, podfileProperties).map(({ pkg, variant }) => ({
+        productName: pkg.productName,
+        variant: variant?.name ?? null,
+      }))
+    ).toEqual(expected);
   });
 });

@@ -81,6 +81,18 @@ export interface PrebuiltSpmPackage {
   url: string;
   productName: string;
   version: PrebuiltSpmVersion;
+  /** The gate deciding whether a consumer links the package, kept as a product's
+   * `autolinkWhen` is. Absent where the package declares none. */
+  autolinkWhen?: PrebuiltAutolinkWhen;
+  /** Builds of the package with other manifest patches, each linked in place of
+   * the default one when its Podfile property is set to its `equals`; the first match
+   * wins. Absent where the package declares none. */
+  variants?: PrebuiltSpmPackageVariant[];
+}
+
+export interface PrebuiltSpmPackageVariant {
+  name: string;
+  when: { podfileProperty: string; equals: string };
 }
 
 export interface PrebuiltExpoDependency {
@@ -305,13 +317,18 @@ function readSpmPackages(
   const packages: PrebuiltSpmPackage[] = [];
   spmPackages.forEach((entry: unknown, index) => {
     const read = readSpmPackage(entry);
-    if (typeof read !== 'string') {
-      packages.push(read);
-      return;
-    }
     const productName = (entry as { productName?: unknown } | null)?.productName;
     const label = isNonEmptyString(productName) ? `"${productName}"` : `spmPackages[${index}]`;
-    warnSkippedSpmPackage(label, podName, configPath, read);
+    if (typeof read === 'string') {
+      warnSkippedSpmPackage(label, podName, configPath, read);
+      return;
+    }
+    const autolinkWhen = readAutolinkWhen(
+      (entry as { autolinkWhen?: unknown }).autolinkWhen,
+      `the SPM package ${label} of ${podName}`,
+      configPath
+    );
+    packages.push(autolinkWhen == null ? read : { ...read, autolinkWhen });
   });
   return packages.length > 0 ? packages : undefined;
 }
@@ -321,7 +338,7 @@ function readSpmPackage(entry: unknown): PrebuiltSpmPackage | string {
   if (typeof entry !== 'object' || entry === null) {
     return 'is not an object';
   }
-  const { url, productName, version } = entry as Record<string, unknown>;
+  const { url, productName, version, variants, autolinkWhen } = entry as Record<string, unknown>;
   if (!isNonEmptyString(productName)) {
     return 'has no productName';
   }
@@ -335,7 +352,80 @@ function readSpmPackage(entry: unknown): PrebuiltSpmPackage | string {
   if ('packageName' in entry) {
     return 'names a packageName, which SwiftPM derives from the url instead';
   }
-  return { url, productName, version: requirement };
+  const gateProblem = spmAutolinkWhenProblem(autolinkWhen);
+  if (gateProblem != null) {
+    return gateProblem;
+  }
+  if (variants == null) {
+    return { url, productName, version: requirement };
+  }
+  if (Array.isArray(variants) && variants.some(usesValueKey)) {
+    return 'declares a variant whose when names "value", which selects nothing (Rename "value" to "equals")';
+  }
+  if (!Array.isArray(variants) || !variants.every(isSpmPackageVariant)) {
+    return (
+      'declares a variant this cannot read (each needs a name of at most 128 letters, digits, "_", ".", "+" and "-", ' +
+      'starting with a letter, digit or "_", without "..", and a when with a podfileProperty and equals, as strings)'
+    );
+  }
+  // A variant's manifest patches matter only to the build.
+  const readVariants = variants.map(({ name, when: { podfileProperty, equals } }) => ({
+    name,
+    when: { podfileProperty, equals },
+  }));
+  return { url, productName, version: requirement, variants: readVariants };
+}
+
+function usesValueKey(variant: unknown): boolean {
+  const when = (variant as { when?: unknown } | null)?.when;
+  return typeof when === 'object' && when !== null && 'value' in when;
+}
+
+function isSpmPackageVariant(variant: unknown): variant is PrebuiltSpmPackageVariant {
+  if (typeof variant !== 'object' || variant === null) {
+    return false;
+  }
+  const { name, when } = variant as Record<string, unknown>;
+  if (!isSpmPackageVariantName(name) || typeof when !== 'object' || when === null) {
+    return false;
+  }
+  const { podfileProperty, equals } = when as Record<string, unknown>;
+  return isNonEmptyString(podfileProperty) && typeof equals === 'string';
+}
+
+/** The rule of tools/src/prebuilds/SPMIdentifier.ts, which names the prebuilt variant's directory. */
+const SAFE_SPM_IDENTIFIER = /^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127}$/;
+
+/** A variant's name becomes one directory name in the paths of its build, so it must not hold a
+ * separator or `..`. */
+function isSpmPackageVariantName(name: unknown): name is string {
+  return typeof name === 'string' && SAFE_SPM_IDENTIFIER.test(name) && !name.includes('..');
+}
+
+const SPM_AUTOLINK_WHEN_KEYS = ['podfileProperty', 'disabledValue'];
+
+/** What keeps a SwiftPM build from evaluating an SPM package's gate, which only a Podfile
+ * property can decide; null when it can, or when the package declares none. */
+function spmAutolinkWhenProblem(condition: unknown): string | null {
+  if (condition == null) {
+    return null;
+  }
+  if (typeof condition !== 'object' || Array.isArray(condition)) {
+    return 'has an autolinkWhen that is not an object (gate it on a podfileProperty, with a disabledValue)';
+  }
+  const unsupportedKeys = Object.keys(condition).filter(
+    (key) => !SPM_AUTOLINK_WHEN_KEYS.includes(key)
+  );
+  if (unsupportedKeys.length > 0) {
+    return (
+      `gates its linking on ${unsupportedKeys.join(', ')}, which a SwiftPM build never evaluates for an SPM package, so the gate could never be met ` +
+      '(gate it on a podfileProperty, with a disabledValue, instead)'
+    );
+  }
+  if (!isNonEmptyString((condition as Record<string, unknown>).podfileProperty)) {
+    return 'has an autolinkWhen without a podfileProperty name to test (gate it on a podfileProperty, with a disabledValue)';
+  }
+  return null;
 }
 
 function isNonEmptyString(value: unknown): value is string {
@@ -390,7 +480,7 @@ function warnSkippedSpmPackage(
   console.warn(
     `[prebuilt-metadata] The SPM package ${label} of ${podName} in ${configPath} ${problem}, so it is left out of the metadata ` +
       'and a SwiftPM build does not link it, even where CocoaPods does. ' +
-      'Give the entry a url, a productName, and exactly one version requirement, and no packageName.'
+      'Correct that entry so a SwiftPM build links the package too.'
   );
 }
 

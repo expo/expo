@@ -1003,6 +1003,106 @@ describe('the SwiftPM packages a precompiled module links', () => {
   });
 });
 
+// expo-image's podspec drops libdav1d, and with it libavif's dav1d codec, under this property.
+const DISABLE_LIBDAV1D = 'expo-image.disable-libdav1d';
+const libdav1dDisabled = { [DISABLE_LIBDAV1D]: 'true' };
+
+const libavifWithCoreVariant = (url) => ({
+  url,
+  productName: 'libavif',
+  version: { exact: '1.0.0' },
+  manifestPatches: [{ find: '"libaom"', replace: '"libdav1d"' }],
+  variants: [
+    {
+      name: 'core',
+      when: { podfileProperty: DISABLE_LIBDAV1D, equals: 'true' },
+      manifestPatches: [{ find: '"libaom"', replace: '' }],
+    },
+  ],
+});
+
+const gatedLibdav1d = (url) => ({
+  url,
+  productName: 'libdav1d',
+  version: { exact: '1.2.0' },
+  manifestPatches: [{ find: '"dav1d/src/arm", ', replace: '' }],
+  autolinkWhen: { podfileProperty: DISABLE_LIBDAV1D, disabledValue: 'true' },
+});
+
+describe('the SwiftPM packages a precompiled module links under Podfile properties', () => {
+  captureConsole();
+
+  afterEach(() => {
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
+    restoreModuleMocks();
+  });
+
+  /** What the plugin resolves precompiled ExpoImage's SwiftPM frameworks from, under `properties`. */
+  function imageConsumer(properties) {
+    const tmp = makeTempDir('expo-spm-deps-variant-');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const imageRoot = path.join(tmp, 'expo-image');
+    const image = mixedModule(imageRoot, 'ExpoImage');
+    const spmPackages = [
+      {
+        url: 'https://github.com/SDWebImage/SDWebImage.git',
+        productName: 'SDWebImage',
+        version: { exact: '5.21.6' },
+      },
+      libavifWithCoreVariant('https://github.com/SDWebImage/libavif-Xcode.git'),
+      gatedLibdav1d('https://github.com/SDWebImage/libdav1d-Xcode.git'),
+    ];
+    writeSpmConfig(imageRoot, { products: [{ name: 'ExpoImage', spmPackages }] });
+    prebuiltMetadata.mockReturnValue({
+      ExpoImage: { packageRoot: imageRoot, productName: 'ExpoImage', spmPackages },
+    });
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-image', [['ExpoImage', image]]]])
+    );
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      frameworkName === 'ExpoModulesCore' || frameworkName === 'ExpoImage'
+        ? { id: frameworkName, frameworkName }
+        : null
+    );
+    withPodfileProperties(tmp, properties);
+    providerWrittenTo(path.join(tmp, 'out'));
+    resolveSpmDependencyFrameworks.mockClear();
+    runPlugin(tmp);
+    return resolveSpmDependencyFrameworks.mock.calls[0][0].find(
+      (consumer) => consumer.podName === 'ExpoImage'
+    );
+  }
+
+  it('leaves out a package whose autolinkWhen condition is not met, and resolves the selected variant', () => {
+    expect(imageConsumer(libdav1dDisabled)).toEqual(
+      expect.objectContaining({
+        spmDependencies: ['SDWebImage', 'libavif'],
+        spmDependencyVariants: { libavif: 'core' },
+      })
+    );
+  });
+
+  it('resolves libdav1d and the default libavif unless the property is "true"', () => {
+    const defaults = { spmDependencies: ['SDWebImage', 'libavif', 'libdav1d'] };
+    expect(imageConsumer(libdav1dDisabled)).not.toEqual(expect.objectContaining(defaults));
+    for (const properties of [null, { [DISABLE_LIBDAV1D]: 'false' }]) {
+      const consumer = imageConsumer(properties);
+      expect(consumer).toEqual(expect.objectContaining(defaults));
+      expect(consumer.spmDependencyVariants ?? {}).toEqual({});
+    }
+  });
+
+  it('names the linked packages that declare variants, whichever variant is selected', () => {
+    for (const properties of [null, libdav1dDisabled]) {
+      expect(imageConsumer(properties).spmDependenciesWithVariants).toEqual(['libavif']);
+    }
+  });
+});
+
 describe('a dependency that collides with a precompiled module', () => {
   captureConsole();
   let thrown;
@@ -1155,6 +1255,11 @@ describe('a module with a checked-in manifest', () => {
   afterEach(() => {
     emitDirectPackage.mockReset();
     runDumpPackage.mockReset();
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
     restoreModuleMocks();
   });
 
@@ -1734,6 +1839,41 @@ describe('a module with a checked-in manifest', () => {
     expect(fs.readFileSync(path.join(copy, 'Package.swift'), 'utf8')).toBe(
       'exclude: ["dav1d/tools"]\n'
     );
+  });
+
+  it('links the patched copies its spm.config.json selects by Podfile property', () => {
+    const remotes = makeTempDir('expo-spm-remote-');
+    const libavif = libavifWithCoreVariant(
+      makeGitRepo(remotes, 'libavif-Xcode', '1.0.0', {
+        'Package.swift': 'dependencies: ["libaom"]\n',
+      })
+    );
+    const libdav1d = gatedLibdav1d(
+      makeGitRepo(remotes, 'libdav1d-Xcode', '1.2.0', {
+        'Package.swift': 'exclude: ["dav1d/src/arm", "dav1d/tools"]\n',
+      })
+    );
+
+    const { thrown, result, outDir } = sync({
+      onCoreHeaders: true,
+      precompiled: false,
+      spmConfig: { products: [{ name: 'ExpoHaptics', spmPackages: [libavif, libdav1d] }] },
+      podfileProperties: libdav1dDisabled,
+    });
+
+    expect(thrown).toBeNull();
+    const patched = path.join(outDir, 'expo', 'patched');
+    const copy = path.join(patched, 'libavif-Xcode-core', 'libavif-Xcode');
+    expect(result.packageDependencies).toContainEqual({ name: 'libavif-Xcode', path: copy });
+    expect(result.packageDependencies.map((dependency) => dependency.name)).not.toContain(
+      'libdav1d-Xcode'
+    );
+    expect(result.productDependencies).not.toContainEqual({
+      name: 'libdav1d',
+      package: 'libdav1d-Xcode',
+    });
+    expect(fs.readFileSync(path.join(copy, 'Package.swift'), 'utf8')).toBe('dependencies: []\n');
+    expect(fs.readdirSync(patched)).toEqual(['libavif-Xcode-core']);
   });
 
   it('syncs when its spm.config.json is not valid JSON', () => {
@@ -5922,6 +6062,56 @@ describe('the SwiftPM packages a source-emitted module declares', () => {
   });
 });
 
+describe('the SwiftPM packages a source-emitted module declares under Podfile properties', () => {
+  captureConsole();
+
+  afterAll(() => {
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
+    restoreModuleMocks();
+  });
+
+  it('leaves out of the generated manifest a package whose autolinkWhen condition is not met', () => {
+    const tmp = makeTempDir('expo-spm-source-deps-gated-');
+    const outDir = path.join(tmp, 'out');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const imageRoot = path.join(tmp, 'expo-image');
+    const image = pureSwiftModule(imageRoot, 'ExpoImage', spec("  s.dependency 'ExpoModulesCore'"));
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-image', [['ExpoImage', image]]]])
+    );
+    prebuiltMetadata.mockReturnValue({
+      ExpoImage: {
+        packageRoot: imageRoot,
+        productName: 'ExpoImage',
+        sourceOnly: true,
+        spmPackages: [
+          {
+            url: 'https://github.com/SDWebImage/SDWebImage.git',
+            productName: 'SDWebImage',
+            version: { exact: '5.21.6' },
+          },
+          gatedLibdav1d('https://github.com/SDWebImage/libdav1d-Xcode.git'),
+        ],
+      },
+    });
+    withPodfileProperties(tmp, libdav1dDisabled);
+    providerWrittenTo(outDir);
+    runPlugin(tmp);
+
+    const manifest = fs.readFileSync(
+      path.join(outDir, 'expo', 'expo-source', 'ExpoImage', 'Package.swift'),
+      'utf8'
+    );
+    expect(manifest).toContain('.product(name: "SDWebImage", package: "SDWebImage"),');
+    expect(manifest).not.toContain('libdav1d-Xcode');
+    expect(manifest).not.toContain('.product(name: "libdav1d"');
+  });
+});
+
 describe('a source-emitted module depending on a package a precompiled module links', () => {
   captureConsole();
   let manifest;
@@ -7880,6 +8070,8 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
             packageName: 'expo-camera',
             moduleRoot: path.join(tmp, 'expo-camera'),
             spmDependencies: ['ZXingObjC'],
+            spmDependenciesWithVariants: [],
+            spmDependencyVariants: {},
           },
         ])
       );

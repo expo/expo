@@ -107,12 +107,68 @@ describe('readPrebuiltMetadata', () => {
     ],
     ['autolinkWhen', { autolinkWhen: 'ExpoCamera' }],
     ['autolinkWhen.podName', { autolinkWhen: { podName: 42 } }],
+    ['spmPackages[0].autolinkWhen', spmPackage({ autolinkWhen: 'libdav1d' })],
+    [
+      'spmPackages[0].autolinkWhen.podName',
+      spmPackage({ autolinkWhen: { podName: 'ExpoCamera' } }),
+    ],
+    [
+      'spmPackages[0].autolinkWhen.npmPackage',
+      spmPackage({ autolinkWhen: { npmPackage: 'expo-camera' } }),
+    ],
+    [
+      'spmPackages[0].autolinkWhen.podfileProperty',
+      spmPackage({ autolinkWhen: { disabledValue: 'true' } }),
+    ],
+    ['spmPackages[0].variants', spmPackage({ variants: { core: {} } })],
+    ['spmPackages[0].variants[0].name', spmPackage({ variants: [{ name: '', when: {} }] })],
+    ...['..', '../core', 'core/nested', 'core..v2', 'c'.repeat(129)].map((name) => [
+      'spmPackages[0].variants[0].name',
+      spmPackage({ variants: [{ name, when: { podfileProperty: 'p', equals: 'true' } }] }),
+    ]),
+    [
+      'spmPackages[0].variants[0].when',
+      spmPackage({ variants: [{ name: 'core', when: { podfileProperty: 'p', equals: true } }] }),
+    ],
+    [
+      'spmPackages[0].variants[0].when',
+      spmPackage({ variants: [{ name: 'core', when: { podfileProperty: 'p', value: 'true' } }] }),
+    ],
   ])('refuses an entry whose %s is malformed, naming the pod and the field', (field, entry) => {
     const error = thrownBy(() => read({ ExpoImage: entry }));
 
     expect(error).not.toBeInstanceOf(TypeError);
     expect(error?.message).toMatch(/^\[expo-spm-plugin\] /);
     expect(error?.message).toContain(`entry for pod ExpoImage has an unusable ${field}:`);
+  });
+
+  it('blames an older expo-modules-autolinking when a variant condition uses value', () => {
+    const entry = spmPackage({
+      variants: [{ name: 'core', when: { podfileProperty: 'p', value: 'true' } }],
+    });
+
+    expect(thrownBy(() => read({ ExpoImage: entry }))?.message).toContain(
+      'An older expo-modules-autolinking wrote this entry'
+    );
+  });
+
+  it("keeps an SPM package's autolinkWhen condition and the name and condition of each variant", () => {
+    const autolinkWhen = { podfileProperty: 'expo-image.disable-libdav1d', disabledValue: 'true' };
+    const when = { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' };
+    const entry = spmPackage({
+      autolinkWhen,
+      variants: [{ name: 'core', when, manifestPatches: [{ find: 'a', replace: 'b' }] }],
+    });
+
+    expect(read({ ExpoImage: entry }).get('ExpoImage').spmPackages).toEqual([
+      {
+        url: 'https://github.com/SDWebImage/SDWebImage.git',
+        productName: 'SDWebImage',
+        version: { exact: '5.21.6' },
+        autolinkWhen,
+        variants: [{ name: 'core', when }],
+      },
+    ]);
   });
 
   it('refuses an entry that is not an object', () => {

@@ -5,13 +5,19 @@
 
 'use strict';
 
+const {
+  SPM_AUTOLINK_WHEN_KEYS,
+  SPM_PACKAGE_VARIANT_NAME_RULE,
+  isSpmPackageVariantName,
+} = require('./autolink-gate');
 const { prebuiltMetadata } = require('./cli');
 
 /**
  * @typedef {{ exact: string } | { from: string } | { branch: string } | { revision: string }} PrebuiltSpmVersion
- * @typedef {{ url: string, productName: string, version: PrebuiltSpmVersion }} PrebuiltSpmPackage
  * @typedef {{ npmPackage: string, productName: string }} PrebuiltExpoDependency
  * @typedef {{ podName?: string, npmPackage?: string, podfileProperty?: string, disabledValue?: unknown, equals?: unknown }} PrebuiltAutolinkWhen
+ * @typedef {{ name: string, when: { podfileProperty: string, equals: string } }} PrebuiltSpmPackageVariant
+ * @typedef {{ url: string, productName: string, version: PrebuiltSpmVersion, autolinkWhen?: PrebuiltAutolinkWhen, variants?: PrebuiltSpmPackageVariant[] }} PrebuiltSpmPackage
  */
 
 /**
@@ -52,10 +58,10 @@ const REMEDY =
   'The document is the output of `expo-modules-autolinking prebuilt-metadata --json`; an entry it cannot have written usually means expo and expo-modules-autolinking come from different installs. ' +
   'Reinstall your JavaScript dependencies and sync again. If the entry is still unusable, report it at https://github.com/expo/expo/issues with the output of that command.';
 
-function unusable(podName, field, expected, value) {
+function unusable(podName, field, expected, value, fix = '') {
   return new Error(
     `[expo-spm-plugin] The prebuilt-metadata entry for pod ${podName} has an unusable ${field}: ` +
-      `expected ${expected}, got ${describeValue(value)}. ${REMEDY}`
+      `expected ${expected}, got ${describeValue(value)}. ${fix}${REMEDY}`
   );
 }
 
@@ -100,7 +106,15 @@ function readSpmPackages(podName, spmPackages) {
         pkg.version
       );
     }
-    return { url: pkg.url, productName: pkg.productName, version };
+    const autolinkWhen = readSpmAutolinkWhen(podName, pkg.autolinkWhen, `${field}.autolinkWhen`);
+    const variants = readSpmPackageVariants(podName, pkg.variants, `${field}.variants`);
+    return {
+      url: pkg.url,
+      productName: pkg.productName,
+      version,
+      ...(autolinkWhen != null && { autolinkWhen }),
+      ...(variants != null && { variants }),
+    };
   });
 }
 
@@ -124,16 +138,81 @@ function readExpoDependencies(podName, expoDependencies) {
   });
 }
 
-function readAutolinkWhen(podName, condition) {
+/** The name and condition of each variant; its manifest patches matter only to the producer. */
+function readSpmPackageVariants(podName, variants, field) {
+  if (variants == null) return null;
+  if (!Array.isArray(variants)) throw unusable(podName, field, 'an array', variants);
+  return variants.map((variant, index) => {
+    const variantField = `${field}[${index}]`;
+    if (!isObject(variant)) {
+      throw unusable(podName, variantField, 'an object with name and when', variant);
+    }
+    if (!isSpmPackageVariantName(variant.name)) {
+      throw unusable(podName, `${variantField}.name`, SPM_PACKAGE_VARIANT_NAME_RULE, variant.name);
+    }
+    const { when } = variant;
+    if (isObject(when) && 'value' in when) {
+      throw unusable(
+        podName,
+        `${variantField}.when`,
+        '"equals", not "value", to select the variant',
+        when,
+        'An older expo-modules-autolinking wrote this entry; variants now use "equals". '
+      );
+    }
+    if (
+      !isObject(when) ||
+      !isNonEmptyString(when.podfileProperty) ||
+      typeof when.equals !== 'string'
+    ) {
+      throw unusable(
+        podName,
+        `${variantField}.when`,
+        'a podfileProperty and equals, the value that selects the variant, as strings',
+        when
+      );
+    }
+    return {
+      name: variant.name,
+      when: { podfileProperty: when.podfileProperty, equals: when.equals },
+    };
+  });
+}
+
+function readAutolinkWhen(podName, condition, field = 'autolinkWhen') {
   if (condition == null) return null;
-  if (!isObject(condition)) throw unusable(podName, 'autolinkWhen', 'an object', condition);
+  if (!isObject(condition)) throw unusable(podName, field, 'an object', condition);
   for (const subject of AUTOLINK_WHEN_SUBJECTS) {
     const value = condition[subject];
     if (value !== undefined && typeof value !== 'string') {
-      throw unusable(podName, `autolinkWhen.${subject}`, 'a string', value);
+      throw unusable(podName, `${field}.${subject}`, 'a string', value);
     }
   }
   return condition;
+}
+
+/** An SPM package is linked or left out by a Podfile property alone: no pod or npm package
+ * condition is evaluated for it, so such a gate would never be met. */
+function readSpmAutolinkWhen(podName, condition, field) {
+  const read = readAutolinkWhen(podName, condition, field);
+  const unsupported = Object.keys(read ?? {}).find((key) => !SPM_AUTOLINK_WHEN_KEYS.includes(key));
+  if (unsupported != null) {
+    throw unusable(
+      podName,
+      `${field}.${unsupported}`,
+      'only podfileProperty and disabledValue, the one gate an SPM package can declare',
+      read[unsupported]
+    );
+  }
+  if (read != null && !isNonEmptyString(read.podfileProperty)) {
+    throw unusable(
+      podName,
+      `${field}.podfileProperty`,
+      'a Podfile property name',
+      read.podfileProperty
+    );
+  }
+  return read;
 }
 
 /** @returns {PrebuiltMetadataRecord} */

@@ -1036,4 +1036,36 @@ describe('collectSharedSPMDependencies', () => {
     assert.equal(result[0].dep.productName, 'SDWebImage');
     assert.deepEqual(result[0].usedBy, ['expo-image']);
   });
+
+  describe('a dependency with variants that more than one package declares', () => {
+    const plain = makeSPMDep('libavif');
+    const withVariants: SPMPackageDependencyConfig = {
+      ...plain,
+      variants: [
+        {
+          name: 'core',
+          when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+          manifestPatches: [{ find: 'libaom', replace: '' }],
+        },
+      ],
+    };
+
+    for (const [label, first, second] of [
+      ['the first declaration has variants', withVariants, plain],
+      ['a later declaration has variants', plain, withVariants],
+    ] as const) {
+      it(`fails when ${label}`, () => {
+        const a = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [first])]);
+        const b = makePkg('expo-other', [makeProductWithSPMDeps('ExpoOther', [second])]);
+
+        assert.throws(
+          () => collectSharedSPMDependencies([a, b]),
+          (error: Error) =>
+            ['libavif', 'expo-image', 'expo-other', 'not supported yet'].every((part) =>
+              error.message.includes(part)
+            )
+        );
+      });
+    }
+  });
 });

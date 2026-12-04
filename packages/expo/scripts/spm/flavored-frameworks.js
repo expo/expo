@@ -16,7 +16,12 @@ const fs = require('fs');
 const path = require('path');
 
 const { spmUpdateCommand } = require('./commands');
-const { BUILD_FROM_SOURCE_OPTION, pluginError, rerunSpmUpdate } = require('./diagnostics');
+const {
+  BUILD_FROM_SOURCE_OPTION,
+  pluginError,
+  rerunSpmUpdate,
+  sharedVariantPackageError,
+} = require('./diagnostics');
 
 // Not a dependency of this package; @expo/config-plugins, which is, depends on it.
 const plist = require(
@@ -539,7 +544,7 @@ function assertDistinctFlavoredFrameworks(frameworks) {
  */
 function resolveSpmDependencyFramework(depName, owner, variant) {
   const packageLabel = variant == null ? depName : `${depName}-${variant}`;
-  const bases = spmDependencyBaseDirs(depName, owner.moduleRoot);
+  const bases = spmDependencyBaseDirs(packageLabel, owner.moduleRoot);
   const flavors = {};
   for (const flavor of FLAVORS) {
     const base = bases.find((dir) => isDirectory(path.join(dir, flavor, `${depName}.xcframework`)));
@@ -575,11 +580,31 @@ function resolveSpmDependencyFramework(depName, owner, variant) {
 }
 
 /**
+ * Throws when a dependency that a consumer declares variants of (`spmDependenciesWithVariants`)
+ * is linked by another consumer too: only the owner's choice of variant is linked.
+ */
+function assertVariantDependenciesUnshared(consumers) {
+  const withVariants = new Set(
+    consumers.flatMap(({ spmDependenciesWithVariants = [] }) => spmDependenciesWithVariants)
+  );
+  for (const depName of withVariants) {
+    const podNames = consumers
+      .filter(({ spmDependencies = [] }) => spmDependencies.includes(depName))
+      .map(({ podName }) => podName);
+    if (podNames.length > 1) {
+      throw sharedVariantPackageError(depName, podNames.sort());
+    }
+  }
+}
+
+/**
  * One declaration per linked SwiftPM package; owner = first consumer pod in byte order
- * (CocoaPods' ensure_shared_spm_deps), searched for the bundled copy.
+ * (CocoaPods' ensure_shared_spm_deps), searched for the bundled copy and the variant it selects
+ * (`spmDependencyVariants`, by product name).
  * The two installers must order names identically.
  */
 function resolveSpmDependencyFrameworks(consumers) {
+  assertVariantDependenciesUnshared(consumers);
   const owners = new Map();
   for (const consumer of consumers) {
     for (const depName of consumer.spmDependencies ?? []) {

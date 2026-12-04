@@ -58,6 +58,56 @@
                         "required": [ "find", "replace" ],
                         "additionalProperties": false
                     }
+                },
+                "autolinkWhen": {
+                    "type": "object",
+                    "description": "Links the package unless the Podfile property equals disabledValue, as a product's autolinkWhen with podfileProperty does. Consumed by the SwiftPM plugin.",
+                    "properties": {
+                        "podfileProperty": {
+                            "type": "string"
+                        },
+                        "disabledValue": {
+                            "type": "string"
+                        }
+                    },
+                    "required": [ "podfileProperty" ],
+                    "additionalProperties": false
+                },
+                "variants": {
+                    "type": "array",
+                    "description": "Builds of the package with other manifest patches. The prebuild pipeline builds each into .spm-deps/<productName>-<name>; the SwiftPM plugin links the first whose condition holds in place of the default build.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "One directory name: the build is stored under <productName>-<name>, so it must not contain \"..\".",
+                                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127}$",
+                                "not": {
+                                    "pattern": "\\.\\."
+                                }
+                            },
+                            "when": {
+                                "type": "object",
+                                "description": "Selects the variant when the Podfile property is set to equals.",
+                                "properties": {
+                                    "podfileProperty": {
+                                        "type": "string"
+                                    },
+                                    "equals": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [ "podfileProperty", "equals" ],
+                                "additionalProperties": false
+                            },
+                            "manifestPatches": {
+                                "$ref": "#/definitions/spmPackageDependency/properties/manifestPatches"
+                            }
+                        },
+                        "required": [ "name", "when", "manifestPatches" ],
+                        "additionalProperties": false
+                    }
                 }
             },
             "required": [ "url", "productName", "version" ],

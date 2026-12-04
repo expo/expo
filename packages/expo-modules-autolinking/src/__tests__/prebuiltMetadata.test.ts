@@ -463,6 +463,96 @@ describe('resolvePrebuiltMetadataAsync', () => {
             { productName: 'libavif' },
           ],
         },
+        {
+          name: 'ExpoSpmGated',
+          podName: 'ExpoSpmGated',
+          spmPackages: [
+            {
+              url: 'https://github.com/SDWebImage/libavif-Xcode.git',
+              productName: 'libavif',
+              version: { exact: '1.0.0' },
+              manifestPatches: [{ find: 'aom', replace: 'dav1d' }],
+              variants: [
+                {
+                  name: 'core',
+                  when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+                  manifestPatches: [{ find: 'aom', replace: '' }],
+                },
+              ],
+            },
+            {
+              url: 'https://github.com/SDWebImage/libdav1d-Xcode.git',
+              productName: 'libdav1d',
+              version: { exact: '1.2.0' },
+              autolinkWhen: {
+                podfileProperty: 'expo-image.disable-libdav1d',
+                disabledValue: 'true',
+              },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-string.git',
+              productName: 'GateString',
+              version: { exact: '1.0.0' },
+              autolinkWhen: 'never',
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-no-property.git',
+              productName: 'GateNoProperty',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { disabledValue: 'true' },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-empty-property.git',
+              productName: 'GateEmptyProperty',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podfileProperty: '' },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-number-property.git',
+              productName: 'GateNumberProperty',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podfileProperty: 1 },
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-unnamed.git',
+              productName: 'VariantUnnamed',
+              version: { exact: '1.0.0' },
+              variants: [{ when: { podfileProperty: 'expo.flag', equals: 'true' } }],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-boolean.git',
+              productName: 'VariantBoolean',
+              version: { exact: '1.0.0' },
+              variants: [{ name: 'off', when: { podfileProperty: 'expo.flag', equals: true } }],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-escaping.git',
+              productName: 'VariantEscaping',
+              version: { exact: '1.0.0' },
+              variants: [{ name: '..', when: { podfileProperty: 'expo.flag', equals: 'true' } }],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-double-dot.git',
+              productName: 'VariantDoubleDot',
+              version: { exact: '1.0.0' },
+              variants: [
+                { name: 'core..v2', when: { podfileProperty: 'expo.flag', equals: 'true' } },
+              ],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-value-key.git',
+              productName: 'VariantValueKey',
+              version: { exact: '1.0.0' },
+              variants: [{ name: 'core', when: { podfileProperty: 'expo.flag', value: 'true' } }],
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-pod-name.git',
+              productName: 'GatePodName',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podName: 'ExpoCamera' },
+            },
+          ],
+        },
         { name: 'ExpoMacOnly', podName: 'ExpoMacOnly', platforms: ['macOS("13.0")'] },
         { name: 'ExpoOddFloor', podName: 'ExpoOddFloor', platforms: ['iOS(SomeConstant)'] },
         {
@@ -772,6 +862,84 @@ describe('resolvePrebuiltMetadataAsync', () => {
     expect(warningsAbout('ExpoSpmCoordinates')).toHaveLength(6);
     expect(warningsAbout('ExpoWithDeps')).toHaveLength(3);
     expect(warningsAbout('RNWorklets')).toHaveLength(1);
+  });
+
+  // The plugin leaves out a package whose gate is not met, and links the variant the app's
+  // Podfile properties select; the variants' patches matter only to the producer.
+  it("publishes an SPM package's autolinking condition and the name and condition of each variant", async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoSpmGated?.spmPackages).toEqual([
+      {
+        url: 'https://github.com/SDWebImage/libavif-Xcode.git',
+        productName: 'libavif',
+        version: { exact: '1.0.0' },
+        variants: [
+          {
+            name: 'core',
+            when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+          },
+        ],
+      },
+      {
+        url: 'https://github.com/SDWebImage/libdav1d-Xcode.git',
+        productName: 'libdav1d',
+        version: { exact: '1.2.0' },
+        autolinkWhen: { podfileProperty: 'expo-image.disable-libdav1d', disabledValue: 'true' },
+      },
+    ]);
+  });
+
+  // The plugin refuses an SPM package gate without a Podfile property, so emitting one would fail
+  // the whole document.
+  it.each([['GateString'], ['GateNoProperty'], ['GateEmptyProperty'], ['GateNumberProperty']])(
+    'skips and warns about %s, whose autolinkWhen names no Podfile property',
+    async (productName) => {
+      const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+      expect(document.ExpoSpmGated?.spmPackages?.map((pkg) => pkg.productName)).not.toContain(
+        productName
+      );
+      const warnings = warningsAbout('ExpoSpmGated').filter((message) =>
+        message.includes(`"${productName}"`)
+      );
+      expect(warnings).toEqual([expect.stringContaining('podfileProperty')]);
+      expect(warnings[0]).toContain('left out of the metadata');
+    }
+  );
+
+  // Linking the default in place of a variant the config declares but this cannot read would
+  // link what the variant leaves out.
+  it.each([
+    ['"VariantUnnamed"'],
+    ['"VariantBoolean"'],
+    ['"VariantEscaping"'],
+    ['"VariantDoubleDot"'],
+    ['"VariantValueKey"'],
+  ])('skips and warns about %s, whose variant it cannot read', async (pkg) => {
+    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    const warnings = warningsAbout('ExpoSpmGated').filter((message) => message.includes(pkg));
+    expect(warnings).toEqual([expect.stringContaining('variant')]);
+  });
+
+  it('tells the author to rename the value of a variant condition to equals', async () => {
+    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    const warnings = warningsAbout('ExpoSpmGated').filter((message) =>
+      message.includes('"VariantValueKey"')
+    );
+    expect(warnings).toEqual([expect.stringContaining('Rename "value" to "equals"')]);
+  });
+
+  it('skips and warns about an SPM package gated on anything but a Podfile property', async () => {
+    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    const warnings = warningsAbout('ExpoSpmGated').filter((message) =>
+      message.includes('"GatePodName"')
+    );
+    expect(warnings).toEqual([expect.stringContaining('podName')]);
+    expect(warnings[0]).toContain('podfileProperty');
   });
 
   it('omits the coordinates of a product that declares none', async () => {

@@ -146,11 +146,15 @@ all of `dav1d/src/arm`.
 
 The plugin applies these patches at sync time, because Xcode resolves packages
 before any build phase runs. For each entry with patches and an `exact`
-version, `patched-packages.js` does these steps:
+version, `patched-packages.js` does these steps. It skips an entry whose
+`autolinkWhen` is not met. For a variant that the app's Podfile properties
+select, it uses the variant's `manifestPatches`.
 
 1. It clones the package at that version, with submodules, into
-   `<outDir>/patched/<repository name>`. The sync needs `git` and network
-   access the first time.
+   `<outDir>/patched/<repository name>`. A variant copy goes into
+   `<outDir>/patched/<repository name>-<variant>/<repository name>`, because
+   SwiftPM takes the package identity from the folder name. The sync needs
+   `git` and network access the first time.
 2. It applies the patches. A `find` that the manifest does not contain fails
    the sync with an error that names the package.
 3. It adds the copy to the root manifest as a path dependency. A path package
@@ -183,7 +187,6 @@ these three rules, in this order:
      leave out a whole Swift package, or to swap it for a build with other
      patches. Example: when `expo-image.disable-libdav1d` is `"true"`,
      expo-image leaves out `libdav1d` and links a `libavif` with no codecs.
-     This is not available on `main` yet.
    - **A debug-only prebuilt pair.** Use it for code that must not ship in
      Release. The Debug flavor is the real framework. The Release flavor is an
      empty framework with the same headers and Swift module files. Example: the

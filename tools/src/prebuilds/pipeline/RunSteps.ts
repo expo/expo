@@ -30,7 +30,7 @@ import { getExternalPackageByProductName, isExternalPackage } from '../ExternalP
 import { Frameworks } from '../Frameworks';
 import { withPackageLocalBuildPath } from '../PackageLocalBuild';
 import type { BuildFlavor } from '../Prebuilder.types';
-import { buildSharedSPMDependencyAsync } from '../SPMBuild';
+import { buildSharedSPMDependencyAsync, getSharedSPMDepStorageName } from '../SPMBuild';
 import type { SPMPackageDependencyConfig, SPMProduct, SPMTarget } from '../SPMConfig.types';
 import { getTargetExcludePatterns } from '../SPMGenerator';
 import {
@@ -696,10 +696,12 @@ export interface SharedSPMDependency {
 /**
  * Collects all unique SPM package dependencies across all packages/products.
  * Dependencies are deduplicated by productName — the first encountered version wins.
- * Also tracks which packages use each dependency.
+ * Also tracks which packages use each dependency. Throws when a dependency that declares
+ * variants is used by more than one package: only the first declaration's variants are built.
  */
 export function collectSharedSPMDependencies(packages: SPMPackageSource[]): SharedSPMDependency[] {
   const seen = new Map<string, SharedSPMDependency>();
+  const withVariants = new Set<string>();
 
   for (const pkg of packages) {
     let spmConfig;
@@ -712,6 +714,9 @@ export function collectSharedSPMDependencies(packages: SPMPackageSource[]): Shar
     for (const product of spmConfig.products) {
       if (!product.spmPackages) continue;
       for (const dep of product.spmPackages) {
+        if (dep.variants?.length) {
+          withVariants.add(dep.productName);
+        }
         const existing = seen.get(dep.productName);
         if (existing) {
           if (!existing.usedBy.includes(pkg.packageName)) {
@@ -724,7 +729,17 @@ export function collectSharedSPMDependencies(packages: SPMPackageSource[]): Shar
     }
   }
 
-  return [...seen.values()];
+  const shared = [...seen.values()];
+  for (const { dep, usedBy } of shared) {
+    if (usedBy.length > 1 && withVariants.has(dep.productName)) {
+      throw new Error(
+        `Cannot build ${dep.productName} from ${dep.url}: more than one package declares it (${usedBy.join(', ')}), and it declares variants. ` +
+          'Sharing an SPM package with variants between modules is not supported yet: only the variants of the first declaration would be built. ' +
+          `Declare ${dep.productName} and its variants in one module only.`
+      );
+    }
+  }
+  return shared;
 }
 
 // ---------------------------------------------------------------------------
@@ -763,8 +778,9 @@ export const prepareSharedSPMDepsStep: Step<PrebuildContext> = {
     if (ctx.request.clean) {
       logger.info(`🧹 Cleaning shared SPM dependency caches...`);
       for (const { dep } of shared) {
-        const depDir = path.join(spmDepsRoot, dep.productName);
-        await fsExtra.remove(depDir);
+        for (const variant of [undefined, ...(dep.variants ?? [])]) {
+          await fsExtra.remove(path.join(spmDepsRoot, getSharedSPMDepStorageName(dep, variant)));
+        }
       }
       // Also clean the shared SourcePackages cache
       await fsExtra.remove(path.join(spmDepsRoot, '_SourcePackages'));
@@ -775,13 +791,16 @@ export const prepareSharedSPMDepsStep: Step<PrebuildContext> = {
 
     for (const flavor of ctx.request.buildFlavors) {
       for (const { dep } of shared) {
-        await buildSharedSPMDependencyAsync(
-          dep,
-          flavor,
-          allSharedDeps,
-          ['iOS', 'iOS Simulator'],
-          spmDepsRoot
-        );
+        for (const variant of [undefined, ...(dep.variants ?? [])]) {
+          await buildSharedSPMDependencyAsync(
+            dep,
+            flavor,
+            allSharedDeps,
+            ['iOS', 'iOS Simulator'],
+            spmDepsRoot,
+            variant
+          );
+        }
       }
     }
   },

@@ -181,7 +181,27 @@ export interface SPMPackageDependencyConfig {
   packageName?: string;
   /** Version requirement. Use `exact` for reproducible builds. */
   version: SPMPackageVersionConfig;
-  manifestPatches?: { find: string; replace: string }[];
+  manifestPatches?: ManifestPatch[];
+  /** Links the package unless the Podfile property equals `disabledValue`, as a product's
+   * `autolinkWhen`. Consumed by the SwiftPM plugin, not by the prebuild pipeline. */
+  autolinkWhen?: Extract<AutolinkWhen, { podfileProperty: string }>;
+  /** Builds of the package with other manifest patches. The prebuild pipeline builds each into
+   * `.spm-deps/<productName>-<name>`; the SwiftPM plugin links the first whose condition holds
+   * in place of the default build. */
+  variants?: SPMPackageVariantConfig[];
+}
+
+export interface ManifestPatch {
+  find: string;
+  replace: string;
+}
+
+export interface SPMPackageVariantConfig {
+  name: string;
+  /** Selects the variant when this Podfile property is set to `equals`. */
+  when: { podfileProperty: string; equals: string };
+  /** Applied instead of the package's own `manifestPatches`. */
+  manifestPatches: ManifestPatch[];
 }
 
 /**
