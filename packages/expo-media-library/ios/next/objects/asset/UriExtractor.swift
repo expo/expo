@@ -2,12 +2,12 @@ import Photos
 import AVFoundation
 
 class UriExtractor {
-  static func extract(from phAsset: PHAsset, version: AssetUriVersion) async throws -> URL {
+  static func extract(from phAsset: PHAsset, version: AssetUriVersion, temporaryDirectory: URL) async throws -> URL {
     switch phAsset.mediaType {
     case .image:
       return try await extract(fromImage: phAsset, version: version)
     case .video:
-      return try await extract(fromVideo: phAsset, version: version)
+      return try await extract(fromVideo: phAsset, version: version, temporaryDirectory: temporaryDirectory)
     default:
       throw FailedToExtractUri("Unsupported media type")
     }
@@ -44,7 +44,7 @@ class UriExtractor {
     return options
   }
 
-  private static func extract(fromVideo phAsset: PHAsset, version: AssetUriVersion) async throws -> URL {
+  private static func extract(fromVideo phAsset: PHAsset, version: AssetUriVersion, temporaryDirectory: URL) async throws -> URL {
     let result = try await PHImageManager.default()
       .requestAVAsset(forVideo: phAsset, options: videoRequestOptions(for: version))
     guard let avAsset = result.asset else {
@@ -55,20 +55,20 @@ class UriExtractor {
       return urlAsset.url
     }
     if let composition = avAsset as? AVComposition {
-      return try await handleSlowmotionVideo(composition: composition)
+      return try await handleSlowmotionVideo(composition: composition, temporaryDirectory: temporaryDirectory)
     }
     throw FailedToExtractUri("Unsupported AVAsset type")
   }
 
-  private static func handleSlowmotionVideo(composition: AVComposition) async throws -> URL {
-    let outputURL = try makeOutputURL()
+  private static func handleSlowmotionVideo(composition: AVComposition, temporaryDirectory: URL) async throws -> URL {
+    let outputURL = try makeOutputURL(in: temporaryDirectory)
     let exporter = try makeExporter(for: composition, outputURL: outputURL)
     try await exportVideo(exporter: exporter)
     return outputURL
   }
 
-  private static func makeOutputURL() throws -> URL {
-    let directory = FileManager.default.temporaryDirectory
+  private static func makeOutputURL(in temporaryDirectory: URL) throws -> URL {
+    let directory = temporaryDirectory
       .appendingPathComponent("MediaLibraryUriExtractorDirectory", isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
 
