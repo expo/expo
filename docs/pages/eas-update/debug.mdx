@@ -30,7 +30,7 @@ The Expo dashboard shows the current state of your app under **Over-the-air upda
 - [**Branches**](https://expo.dev/accounts/[account]/projects/[project]/branches): each branch and its latest update.
 - [**Runtimes**](https://expo.dev/accounts/[account]/projects/[project]/runtimes): each runtime version. A runtime version's page has a **Native deployments** table.
 
-The term _deployment_ refers to a group of builds that have the same runtime version and channel. A deployment also includes the branch and updates that these builds receive. Each build's page on the [**Builds**](https://expo.dev/accounts/[account]/projects/[project]/builds) page also shows the runtime version and the channel of the build in the **Deployment** field.
+The term _deployment_ refers to a group of builds that have the same runtime version and channel. A deployment also includes the branch and updates that these builds receive. When a build has a deployment, its page on the [**Builds**](https://expo.dev/accounts/[account]/projects/[project]/builds) page shows the runtime version and the channel of the build in the **Deployment** field.
 
 <ContentSpotlight
   alt="Over-the-air updates pages in the project sidebar"
@@ -309,7 +309,7 @@ Every branch contains a list of updates. When a build makes a call for an update
 
 To inspect which updates are on a branch, you can go to the [Branches page](https://expo.dev/accounts/[account]/projects/[project]/branches) and choose your branch of interest.
 
-The Branch Detail page shows you a list of updates and their runtime versions and platforms. From this list, you should be able to figure out which update should apply to a given build, by matching the build's runtime version and platform to update's runtime version and platform. The most recent update that is compatible will be available for a build to download and execute.
+The Branch Detail page shows you a list of updates and their runtime versions and platforms. From this list, you should be able to figure out which update should apply to a given build, by matching the build's runtime version and platform to update's runtime version and platform. The most recent update that is compatible is available for a build to download and execute.
 
 <ContentSpotlight
   alt="List of updates on the branch detail page"
@@ -370,7 +370,7 @@ Another way to identify the root cause of an issue is to look at the network req
 
 With either program, you'll need to follow their instructions for installing an SSL certificate, so that the program can decode HTTPS requests. Once that's set up in a simulator or on an actual device, you can open your app and watch requests.
 
-The requests you're interested in are from https://u.expo.dev and https://assets.eascdn.net. Responses from https://u.expo.dev contain an update manifest, which specifies which assets the app will need to fetch to run the update. Responses from https://assets.eascdn.net contain assets, like images, font files, and so on, that are required for the update to run.
+The requests you're interested in are from https://u.expo.dev and https://assets.eascdn.net. Responses from https://u.expo.dev contain an update manifest, which specifies which assets the app needs to fetch to run the update. Responses from https://assets.eascdn.net contain assets, like images, font files, and so on, that are required for the update to run.
 
 When inspecting the request to https://u.expo.dev, you can look for the following request headers:
 
