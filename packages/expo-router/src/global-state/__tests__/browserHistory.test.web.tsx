@@ -510,3 +510,36 @@ test('pops to the tracked target instead of counting nested entries as parent ro
   expect(result.history?.index).toBe(0);
   expect(result.events[0]).toEqual({ type: 'browser-history', op: 'go', delta: -2 });
 });
+
+test('reuses the first consecutive browser entry above an unvisited stack anchor', () => {
+  const home = stack(['a']);
+  const before = stack(['a', 'b']);
+  const anchor = stack(['a', 'b', 'c']);
+  const flow = { key: 'c', name: 'c' };
+  const details = {
+    ...anchor,
+    routes: [...before.routes, { ...flow, state: stack(['a', 'b'], 1, 'child') }],
+  };
+  const review = {
+    ...anchor,
+    routes: [...before.routes, { ...flow, state: stack(['a', 'b', 'c'], 2, 'child') }],
+  };
+  const next = {
+    ...anchor,
+    routes: [...before.routes, { ...flow, state: stack(['a'], 0, 'child') }],
+  };
+  const current = history([home, before, details, review]);
+
+  const result = applyRouterHistoryAction(current, next, config, {
+    type: 'pop',
+    count: 2,
+    target: { navigatorKey: 'child', routeKey: 'a' },
+  });
+
+  expect(result.history?.index).toBe(2);
+  expect(result.history?.entries[1]).toEqual({ id: 'p:1', path: '/b', state: before });
+  expect(result.events).toEqual([
+    { type: 'browser-history', op: 'go', delta: -1 },
+    { type: 'browser-history', op: 'replace', entryId: 'p:2', path: '/c' },
+  ]);
+});

@@ -93,7 +93,7 @@ function addHistoryEntry(
   };
 }
 
-/** Finds the browser entry for the pop target, falling back to the router's pop count. */
+/** Finds a browser entry for the pop target before falling back to the router's pop count. */
 function findBackDestinationIndex(history: BrowserHistory, action: PopAction): number {
   const fallbackIndex = Math.max(0, history.index - action.count);
   const { target } = action;
@@ -102,19 +102,61 @@ function findBackDestinationIndex(history: BrowserHistory, action: PopAction): n
   }
 
   // A single parent pop can remove several entries created by a nested stack.
-  const targetIndex = history.entries.findLastIndex(
-    (entry, index) => index < history.index && isTargetRouteFocused(entry.state, target)
-  );
-  return targetIndex === -1 ? fallbackIndex : targetIndex;
+  const targetIndex = history.entries.findLastIndex((entry, index) => {
+    if (index >= history.index) {
+      return false;
+    }
+    const navigator = findFocusedNavigator(entry.state, target.navigatorKey);
+    return navigator?.routes[navigator.index]?.key === target.routeKey;
+  });
+  if (targetIndex !== -1) {
+    return targetIndex;
+  }
+
+  // An anchor can be in navigation history before the browser has visited its URL.
+  let index = history.index;
+  while (index >= 0 && hasUnfocusedPopTarget(history.entries[index]!.state, target)) {
+    index--;
+  }
+  return index === history.index ? fallbackIndex : index + 1;
 }
 
-/** Checks whether the target is visible by following only the state's focused route branch. */
-function isTargetRouteFocused(state: NavigationState, target: PopTarget): boolean {
+function findFocusedNavigator(state: NavigationState, navigatorKey: string) {
   let focusedState: NavigationState | undefined = state;
-  while (focusedState && focusedState.key !== target.navigatorKey) {
+  while (focusedState && focusedState.key !== navigatorKey) {
+    // Browser history snapshots contain the complete state of the focused branch.
     focusedState = focusedState.routes[focusedState.index]?.state as NavigationState | undefined;
   }
-  return focusedState?.routes[focusedState.index]?.key === target.routeKey;
+  return focusedState;
+}
+
+function hasUnfocusedPopTarget(state: NavigationState, target: PopTarget): boolean {
+  const navigator = findFocusedNavigator(state, target.navigatorKey);
+  if (!navigator || navigator.routes[navigator.index]?.key === target.routeKey) {
+    return false;
+  }
+  const routeIndex = navigator.routes.findIndex((route) => route.key === target.routeKey);
+  if (routeIndex === -1) {
+    return false;
+  }
+  // Seeded state has no type until an action stamps it. The seed puts the anchor first.
+  if (navigator.type === 'stack' || navigator.type === undefined) {
+    return routeIndex < navigator.index;
+  }
+  // Tabs and drawers can retain routes outside their back history.
+  return (
+    (navigator.type === 'tab' || navigator.type === 'drawer') &&
+    (navigator.history?.some(
+      (item) =>
+        item != null &&
+        typeof item === 'object' &&
+        'type' in item &&
+        item.type === 'route' &&
+        'key' in item &&
+        item.key === target.routeKey
+    ) ??
+      false)
+  );
 }
 
 /** Updates the selected snapshot and queues a browser move, if needed, followed by replacement. */

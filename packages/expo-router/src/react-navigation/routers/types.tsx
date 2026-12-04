@@ -269,7 +269,7 @@ export type RouterBrowserHistoryAction =
   | { type: 'replace' }
   | {
       type: 'pop';
-      /** Fallback count for destinations without a tracked browser entry (e.g. an initial anchor). */
+      /** Fallback count when tracked entries cannot be associated with the destination. */
       count: number;
       /** Find the destination among tracked entries, including entries made by nested navigators. */
       target?: { navigatorKey: string; routeKey: string };
