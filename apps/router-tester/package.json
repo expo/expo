@@ -9,8 +9,7 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "eas:build": "./scripts/eas-build.sh",
-    "lint": "expo lint",
-    "test:e2e": "./maestro/test.sh"
+    "lint": "expo lint"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.0.2",
