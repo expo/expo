@@ -13,6 +13,7 @@ final class FileSystemScopeTests {
   let temporary: URL
   let ownDocuments: URL
   let ownCaches: URL
+  let ownTemporary: URL
   let peerDocuments: URL
 
   init() throws {
@@ -22,8 +23,9 @@ final class FileSystemScopeTests {
     temporary = container.appendingPathComponent("tmp", isDirectory: true)
     ownDocuments = container.appendingPathComponent("Documents/ExponentExperienceData/@owner/own", isDirectory: true)
     ownCaches = container.appendingPathComponent("Library/Caches/ExponentExperienceData/@owner/own", isDirectory: true)
+    ownTemporary = temporary.appendingPathComponent("ExponentExperienceData/@owner/own", isDirectory: true)
     peerDocuments = container.appendingPathComponent("Documents/ExponentExperienceData/@owner/peer", isDirectory: true)
-    for directory in [bundle, temporary, ownDocuments, ownCaches, peerDocuments, container.appendingPathComponent("Library/Preferences")] {
+    for directory in [bundle, ownTemporary, ownDocuments, ownCaches, peerDocuments, container.appendingPathComponent("Library/Preferences")] {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
     }
   }
@@ -35,7 +37,7 @@ final class FileSystemScopeTests {
   func access(_ url: URL, scoped: Bool = true) -> FileSystemUtilities.LocalPathAccess {
     return FileSystemUtilities.localPathAccess(
       url,
-      internalDirectories: [ownDocuments, ownCaches],
+      internalDirectories: [ownDocuments, ownCaches, ownTemporary],
       scoped: scoped,
       bundleDirectory: bundle,
       temporaryDirectory: temporary,
@@ -106,8 +108,19 @@ final class FileSystemScopeTests {
   }
 
   @Test
-  func `the temporary directory stays readable and writable`() {
-    #expect(access(temporary.appendingPathComponent("file.txt")) == .readWrite)
+  func `only the own part of the temporary directory is readable and writable`() {
+    #expect(access(ownTemporary.appendingPathComponent("file.txt")) == .readWrite)
+    #expect(access(temporary.appendingPathComponent("file.txt")) == .denied)
+    #expect(access(temporary.appendingPathComponent("ExponentExperienceData/@owner/peer/file.txt")) == .denied)
+    #expect(access(temporary) == .denied)
+  }
+
+  @Test
+  func `React Native temporary files are readable and writable but their directory is denied`() {
+    let directory = temporary.appendingPathComponent("ReactNative", isDirectory: true)
+    #expect(access(directory.appendingPathComponent("capture.png")) == .readWrite)
+    #expect(access(directory) == .denied)
+    #expect(access(directory.appendingPathComponent("nested/capture.png")) == .denied)
   }
 
   @Test
