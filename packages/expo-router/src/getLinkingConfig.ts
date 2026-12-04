@@ -109,11 +109,12 @@ export function getLinkingConfig(
         ? rewritten.then(checkRewrittenPath)
         : checkRewrittenPath(rewritten);
     }
-    return href;
+    return checkRewrittenPath(href);
   }
 
   function checkRewrittenPath(path: string | null | undefined) {
-    return stageInitialExternalRedirect(resolveIncomingRedirect(path, redirects)) ? '/' : path;
+    const href = resolveIncomingRedirect(path, redirects, true);
+    return stageInitialExternalRedirect(href) ? '/' : href;
   }
 
   const config = getNavigationConfig(routes, metaOnly, {
