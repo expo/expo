@@ -4,6 +4,7 @@ import { withSequence, withSpring } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 
 import { Button } from '@/components/Button';
+import { TestCaseLinks } from '@/components/TestCaseLinks';
 import { useTheme } from '@/utils/theme';
 
 // `logger` is internal to Reanimated. It is the only way to emit a Reanimated error on demand,
@@ -114,6 +115,7 @@ export default function ReanimatedExample() {
           />
         );
       })}
+      <TestCaseLinks href="/examples/reanimated" />
     </ScrollView>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { TestCaseLinks } from '@/components/TestCaseLinks';
 import { useTheme } from '@/utils/theme';
 
 export default function EventFlood() {
@@ -62,6 +63,7 @@ export default function EventFlood() {
       <Button title="Log 5,000 events" onPress={() => logFlood(5_000)} />
       <Button title="Clear stored entries" onPress={clearStoredEntries} theme="secondary" />
       {status ? <Text style={[styles.status, { color: theme.text.default }]}>{status}</Text> : null}
+      <TestCaseLinks href="/examples/event-flood" />
     </ScrollView>
   );
 }

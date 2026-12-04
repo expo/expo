@@ -15,6 +15,7 @@ import { NetworkRequestObserverSection } from '@/components/NetworkRequestObserv
 import { RenderErrorSection } from '@/components/RenderErrorSection';
 import { ReportErrorSection } from '@/components/ReportErrorSection';
 import { StoredDataSection } from '@/components/StoredDataSection';
+import { TestCaseLinks } from '@/components/TestCaseLinks';
 import CrashTester from '@/modules/crash-tester';
 import { useTheme } from '@/utils/theme';
 
@@ -34,6 +35,7 @@ export default function Debug() {
     <ScrollView
       style={{ backgroundColor: theme.background.screen }}
       contentContainerStyle={styles.container}>
+      <TestCaseLinks href="/debug" />
       <StoredDataSection />
       <Divider />
       <LogEventsSection />
