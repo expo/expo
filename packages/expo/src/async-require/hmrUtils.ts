@@ -22,6 +22,14 @@ export function hideLoading() {
   devLoadingViewEmitter.emit('devLoadingView:hide', {});
 }
 
+export function showAgentBanner() {
+  showLoading('Agent is making changes', 'refresh');
+}
+
+export function hideAgentBanner() {
+  hideLoading();
+}
+
 export function resetErrorOverlay() {
   // @ts-expect-error
   globalThis.__expo_dev_resetErrors?.();
