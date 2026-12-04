@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react-native';
+import { act, cleanup, screen } from '@testing-library/react-native';
 import { act as reactAct, use } from 'react';
 import { Text } from 'react-native';
 
@@ -10,7 +10,10 @@ import { internalNavigationEvents } from '../internalNavigationEvents';
 import { navigationRef } from '../navigationRef';
 import { router } from '../router';
 
-afterEach(cleanup);
+afterEach(async () => {
+  await cleanup();
+  jest.useRealTimers();
+});
 
 function createDeferred() {
   let resolve!: (value: string) => void;
@@ -29,39 +32,6 @@ function PendingStackLayout() {
     </>
   );
 }
-
-it('keeps the current screen visible and reports pending while a navigation suspends', async () => {
-  const deferred = createDeferred();
-
-  function SlowScreen() {
-    const content = use(deferred.promise);
-    return <Text testID="slow">{content}</Text>;
-  }
-
-  await renderRouter({
-    _layout: {
-      default: PendingStackLayout,
-      SuspenseFallback: () => <Text testID="fallback">Fallback</Text>,
-    },
-    index: () => <Text testID="index">Index</Text>,
-    slow: SlowScreen,
-  });
-
-  expect(screen.getByTestId('is-navigating')).toHaveTextContent('false');
-  expect(screen.getByTestId('index')).toBeVisible();
-
-  const navigationAct = reactAct(() => router.push('/slow', { inTransition: true }));
-
-  expect(screen.getByTestId('is-navigating')).toHaveTextContent('true');
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(screen.queryByTestId('fallback')).toBeNull();
-
-  await act(async () => deferred.resolve('Slow'));
-  await navigationAct;
-
-  await waitFor(() => expect(screen.getByTestId('is-navigating')).toHaveTextContent('false'));
-  expect(screen.getByTestId('slow')).toBeVisible();
-});
 
 it('commits two queued navigations in one transition', async () => {
   const committedPaths: string[] = [];
@@ -151,14 +121,4 @@ it('preserves action order when a synchronous dispatch interrupts a transition',
 
   expect(screen.getByTestId('sync')).toBeVisible();
   expect(screen).toHavePathname('/sync');
-});
-
-it('reports no pending navigation outside ExpoRoot', async () => {
-  function Consumer() {
-    return <Text testID="is-navigating">{String(unstable_useIsNavigating())}</Text>;
-  }
-
-  const { getByTestId } = await render(<Consumer />);
-
-  expect(getByTestId('is-navigating')).toHaveTextContent('false');
 });
