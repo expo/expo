@@ -93,18 +93,23 @@ public final class ScreenCaptureModule: Module {
 
   @objc
   func preventScreenRecording() {
-    guard let keyWindow, keyWindow.screen.isCaptured else {
+    let window = keyWindow
+    updateRecordingOverlay(in: window?.screen.isCaptured == true ? window : nil)
+  }
+
+  func updateRecordingOverlay(in window: UIWindow?) {
+    guard let window else {
       hideRecordingOverlay()
       return
     }
-    guard recordingOverlay?.superview !== keyWindow else { return }
+    guard recordingOverlay?.superview !== window else { return }
     let previousOverlay = recordingOverlay
-    let overlay = UIView(frame: keyWindow.bounds)
+    let overlay = UIView(frame: window.bounds)
     overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
     overlay.backgroundColor = .black
     // UIKit can insert a full-screen presentation after the recording blocker.
     overlay.layer.zPosition = 1
-    keyWindow.addSubview(overlay)
+    window.addSubview(overlay)
     recordingOverlay = overlay
     previousOverlay?.removeFromSuperview()
     if previousOverlay == nil {
