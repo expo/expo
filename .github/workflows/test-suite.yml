@@ -217,7 +217,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
       - name: 📹 Check fingerprint
         id: fingerprint
-        uses: expo/actions/fingerprint@dbf563ef9fcfaf1605d68b085a2306b06d0e064e # expo/actions#13
+        uses: expo/actions/fingerprint@1f941ce968927c5032308476c63f42024ef81aab # main
         with:
           platform: ios
           working-directory: apps/bare-expo
@@ -226,7 +226,7 @@ jobs:
           fingerprint-db-cache-key: fingerprint-db-ios
           fingerprint-db-cache-path: .fingerprint.db
       - name: 🏗️ Build/Repack iOS project (bare-expo)
-        uses: expo/actions/repack-app-artifact@dbf563ef9fcfaf1605d68b085a2306b06d0e064e # expo/actions#13
+        uses: expo/actions/repack-app-artifact@1f941ce968927c5032308476c63f42024ef81aab # main
         timeout-minutes: 55
         env:
           EXPO_DEBUG: 1
@@ -459,7 +459,7 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
       - name: 📹 Check fingerprint
         id: fingerprint
-        uses: expo/actions/fingerprint@dbf563ef9fcfaf1605d68b085a2306b06d0e064e # expo/actions#13
+        uses: expo/actions/fingerprint@1f941ce968927c5032308476c63f42024ef81aab # main
         with:
           platform: android
           working-directory: apps/bare-expo
@@ -468,7 +468,7 @@ jobs:
           fingerprint-db-cache-key: fingerprint-db-android
           fingerprint-db-cache-path: .fingerprint.db
       - name: 🏗️ Build/Repack Android project (bare-expo)
-        uses: expo/actions/repack-app-artifact@dbf563ef9fcfaf1605d68b085a2306b06d0e064e # expo/actions#13
+        uses: expo/actions/repack-app-artifact@1f941ce968927c5032308476c63f42024ef81aab # main
         timeout-minutes: 35
         env:
           EXPO_DEBUG: 1
