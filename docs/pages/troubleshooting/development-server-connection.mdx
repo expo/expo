@@ -1,0 +1,56 @@
+---
+title: Cannot connect to the development server
+sidebar_title: Development server connection
+description: Learn what to do when Expo Go cannot load your project from the development server, including how to connect with a tunnel.
+---
+
+import { Terminal } from '~/ui/components/Snippet';
+
+When you run `npx expo start`, Expo CLI starts a development server on your computer. Expo Go loads your project from this server. By default, your device connects to the server over your local network. If your device cannot reach your computer, your project does not open.
+
+## Identify the error message
+
+On Android, Expo Go shows "Something went wrong." Tap **View error log** to see the error. For a connection problem, the log shows:
+
+```text
+Uncaught Error: java.io.IOException: Failed to download remote update
+```
+
+On iOS, Expo Go shows the following message when your project does not load within 5 seconds:
+
+```text
+This is taking much longer than it should. You might want to check your internet connectivity.
+```
+
+When the request fails, Expo Go shows "There was a problem running the requested project." with one of these details:
+
+- "The request timed out." Your device gets no response from your computer. Follow the steps in [Check your network](#check-your-network).
+- "Could not connect to the server." Your device reaches your computer, but no development server accepts the connection. Make sure that `npx expo start` is still running, then scan the QR code again.
+
+## Check your network
+
+- Connect your computer and your device to the same Wi-Fi network.
+- On a physical iOS device, make sure that Expo Go has the **Local Network** permission in the **Settings** app. Expo Go uses this permission to load projects from your development server.
+- Make sure that a firewall or a proxy on your network does not block connections to your computer. See [Troubleshooting proxies](/troubleshooting/proxies/).
+- If Expo Go shows an error about your Expo account on a physical iOS device, see [Expo Go sign-in required](/troubleshooting/expo-go-sign-in-required/).
+
+## Connect with a tunnel
+
+A tunnel gives your development server a public URL. Your device then connects through the internet instead of your local network. If your project opens with a tunnel but not without one, your local network blocks the connection. This is common on public networks.
+
+Start the development server with a tunnel, then scan the QR code again:
+
+<Terminal
+  cmd={{
+    npm: ['$ npx expo start --tunnel'],
+    yarn: ['$ yarn expo start --tunnel'],
+    pnpm: ['$ pnpm expo start --tunnel'],
+    bun: ['$ bun expo start --tunnel'],
+  }}
+/>
+
+In SDK 58 and later, the tunnel uses your Expo account. If you are not signed in, Expo CLI stops with an error. Run `npx expo login`, then start the development server again. To use an ngrok tunnel instead, run `npx expo start --tunnel ngrok`.
+
+In SDK 57 and earlier, `--tunnel` uses ngrok.
+
+A tunnel is slower than a connection over your local network. Reloads take longer. If you need a tunnel often, use an [Android Emulator](/workflow/android-studio-emulator/) or the [iOS Simulator](/workflow/ios-simulator/) on your computer instead.
