@@ -49,8 +49,11 @@
     "react-native-worklets": "0.14.0"
   },
   "devDependencies": {
+    "@e2e-dev/eas": "0.3.7",
+    "@e2e-dev/mobile": "0.13.0",
     "@expo/config": "workspace:*",
     "@types/react": "~19.3.0",
+    "e2e": "0.26.0",
     "tsx": "^4.20.6"
   }
 }

@@ -1,5 +1,6 @@
-import { useObserve } from 'expo-observe';
+import { Observe, useObserve } from 'expo-observe';
 import { AppMetrics } from 'expo-observe/debug';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet } from 'react-native';
 
@@ -22,6 +23,9 @@ export default function Debug() {
   const theme = useTheme();
   const [showAnimation, setShowAnimation] = useState(false);
 
+  const { workflowRunId } = useLocalSearchParams<{ workflowRunId?: string }>();
+  const [dispatchedRunId, setDispatchedRunId] = useState<string>();
+
   const { markInteractive } = useObserve();
 
   useEffect(() => {
@@ -34,6 +38,19 @@ export default function Debug() {
     <ScrollView
       style={{ backgroundColor: theme.background.screen }}
       contentContainerStyle={styles.container}>
+      {typeof workflowRunId === 'string' && workflowRunId ? (
+        <Button
+          title={dispatchedRunId === workflowRunId ? 'Event dispatched' : 'Send workflow event'}
+          testID={
+            dispatchedRunId === workflowRunId ? 'workflow-event-dispatched' : 'send-workflow-event'
+          }
+          onPress={async () => {
+            Observe.logEvent('workflow-check', { attributes: { run_id: workflowRunId } });
+            await Observe.dispatchEvents();
+            setDispatchedRunId(workflowRunId);
+          }}
+        />
+      ) : null}
       <StoredDataSection />
       <Divider />
       <LogEventsSection />

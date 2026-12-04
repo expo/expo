@@ -20,6 +20,13 @@
       "autoIncrement": true,
       "channel": "production"
     },
+    "e2e": {
+      "pnpm": "12.2.1",
+      "withoutCredentials": true,
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "consent-sim": {
       "pnpm": "12.2.1",
       "distribution": "internal",

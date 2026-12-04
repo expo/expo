@@ -5,75 +5,48 @@ on:
 
 permissions:
   account:
-    role: runner
+    role: developer
+
+defaults:
+  tools:
+    node: '22.23.5'
+    pnpm: '12.2.1'
 
 jobs:
+  build_android:
+    name: Build Observe Tester APK
+    type: build
+    params:
+      platform: android
+      profile: e2e
+
   check_observe_event:
     name: Send and verify an Observe event
-    node: 22.23.5
+    needs: [build_android]
     env:
+      OBSERVE_ANDROID_BUILD_ID: ${{ needs.build_android.outputs.build_id }}
       OBSERVE_PROJECT_ID: ${{ app.id }}
     steps:
+      - uses: eas/checkout
+      - run: pnpm install --filter observe-tester --frozen-lockfile --ignore-scripts
+      - run: npm install --prefix /tmp/observe-cli --no-save eas-cli@27.11.0
       - run: |
-          npm install --prefix /tmp/observe-cli --no-save eas-cli@27.11.0
-      - run: |
+          set -eu
+          : "${OBSERVE_ANDROID_BUILD_ID:?Missing Android build ID}"
+          export OBSERVE_RUN_ID="$(node -p 'new Date().toISOString() + "-" + require("node:crypto").randomUUID()')"
+          pnpm exec e2e run --target android
           node <<'JS'
-          const { randomUUID } = require('node:crypto');
           const { execFileSync } = require('node:child_process');
           const { setTimeout: delay } = require('node:timers/promises');
 
-          const projectId = process.env.OBSERVE_PROJECT_ID;
-          const name = 'workflow-check';
-          const sessionId = randomUUID();
-          const runId = new Date().toISOString() + '-' + sessionId;
-          const timeUnixNano = String(BigInt(Date.now()) * 1_000_000n);
-          const stringAttribute = (key, stringValue) => ({ key, value: { stringValue } });
-
           async function checkEvent() {
-            const response = await fetch(`https://o.expo.dev/${projectId}/v1/logs`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              signal: AbortSignal.timeout(30_000),
-              body: JSON.stringify({
-                resourceLogs: [{
-                  resource: { attributes: [
-                    stringAttribute('service.name', 'observe-tester'),
-                    stringAttribute('os.type', 'darwin'),
-                    stringAttribute('os.name', 'iOS'),
-                    stringAttribute('telemetry.sdk.name', 'expo-observe'),
-                    stringAttribute('expo.eas_client.id', sessionId),
-                  ] },
-                  scopeLogs: [{
-                    scope: { name: 'observe-tester' },
-                    logRecords: [{
-                      timeUnixNano,
-                      observedTimeUnixNano: timeUnixNano,
-                      severityNumber: 9,
-                      severityText: 'INFO',
-                      body: { stringValue: name },
-                      attributes: [
-                        stringAttribute('event.name', name),
-                        stringAttribute('session.id', sessionId),
-                        stringAttribute('run_id', runId),
-                        { key: 'expo.in_sample_rate', value: { boolValue: true } },
-                      ],
-                    }],
-                  }],
-                }],
-              }),
-            });
-            const body = await response.text();
-            if (!response.ok || Number(JSON.parse(body || '{}').partialSuccess?.rejectedLogRecords) > 0) {
-              throw new Error(`Observe rejected event ${runId} (HTTP ${response.status}): ${body}`);
-            }
-
+            const { OBSERVE_PROJECT_ID: projectId, OBSERVE_RUN_ID: runId } = process.env;
             for (let attempt = 1; attempt <= 12; attempt++) {
               const { events } = JSON.parse(execFileSync('/tmp/observe-cli/node_modules/.bin/eas', [
-                'observe:events', name, '--project-id', projectId, '--session-id', sessionId, '--json',
+                'observe:events', 'workflow-check', '--project-id', projectId,
+                '--property', `run_id=${runId}`, '--json',
               ], { encoding: 'utf8', timeout: 15_000 }));
-              if (events.some(event => event.properties.some(
-                property => property.key === 'run_id' && property.value === runId
-              ))) {
+              if (events.length > 0) {
                 console.info(`Found Observe event ${runId} on attempt ${attempt}.`);
                 return;
               }
