@@ -495,8 +495,10 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
 
   /**
    * Enable using precompiled Expo modules (XCFrameworks) instead of building from source.
-   * When enabled, sets the `EXPO_USE_PRECOMPILED_MODULES` environment variable to `1`
-   * during `pod install`, which causes matching modules to be linked as vendored frameworks.
+   * Writes this value to the `EXPO_USE_PRECOMPILED_MODULES` key in `ios/Podfile.properties.json`.
+   * When it is `true`, matching modules are linked as vendored frameworks.
+   * An exported `EXPO_USE_PRECOMPILED_MODULES` environment variable with a value other than `1`
+   * turns precompiled modules off. A value of `false` here wins over the variable.
    *
    * @default true
    */

@@ -1644,16 +1644,6 @@ describe('CocoaPods-only settings', () => {
       { autolinkingFlags: { inhibit_warnings: true } },
       'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
     ],
-    [
-      'EXPO_IMAGE_DISABLE_LIBDAV1D',
-      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
-      'EXPO_IMAGE_DISABLE_LIBDAV1D = "1" (environment variable)',
-    ],
-    [
-      'an EXPO_IMAGE_DISABLE_LIBDAV1D of "true"',
-      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: 'true' } },
-      'EXPO_IMAGE_DISABLE_LIBDAV1D = "true" (environment variable)',
-    ],
   ])('lists %s', (_, input, line) => {
     expect(collect(input)).toEqual([line]);
   });
@@ -1684,6 +1674,10 @@ describe('CocoaPods-only settings', () => {
     [
       'EXPO_USE_PRECOMPILED_MODULES is set, which the plugin also reads',
       { env: { EXPO_USE_PRECOMPILED_MODULES: '0' } },
+    ],
+    [
+      'EXPO_IMAGE_DISABLE_LIBDAV1D is set, which the plugin also reads',
+      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
     ],
     [
       'the Podfile sets none of them',
