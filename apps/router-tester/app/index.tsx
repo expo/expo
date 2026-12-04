@@ -20,7 +20,9 @@ const HomeIndex = () => {
         <Stack.Screen
           options={{ headerShown: true, title: 'Router Tester', headerLargeTitle: true }}
         />
-        <Text style={styles.subtitle}>Current Path: {pathname}</Text>
+        <Text testID="e2e-router-tester-home" style={styles.subtitle}>
+          Current Path: {pathname}
+        </Text>
         <Section title="Native navigation">
           <CaseLink href="/tabs" text="Native Tabs" />
           <CaseLink href="/tabs-form-sheet/home" text="Native Tabs Form Sheet" />
