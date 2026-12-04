@@ -40,6 +40,7 @@ minimumReleaseAgeExclude:
   - 2g
   - expo-atlas@0.5.0
   - react-native-svg@15.16.0
+  - react-native-screens@4.31.0
 
 patchedDependencies:
   '@react-native-community/netinfo': patches/@react-native-community+netinfo.patch

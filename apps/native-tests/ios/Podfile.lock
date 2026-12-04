@@ -2540,7 +2540,7 @@ PODS:
     - ReactNativeDependencies
     - RNWorklets
     - Yoga
-  - RNScreens (4.30.1):
+  - RNScreens (4.31.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2563,9 +2563,9 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - RNScreens/common (= 4.30.1)
+    - RNScreens/common (= 4.31.0)
     - Yoga
-  - RNScreens/common (4.30.1):
+  - RNScreens/common (4.31.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2826,7 +2826,7 @@ DEPENDENCIES:
   - "ReactNativeDependencies (from `../../../node_modules/.pnpm/react-native@0.88.2_@babel+core@7.29.7_@types+react@19.3.0_react@19.3.0/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)"
   - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.2.1_react-native@0.88.2_@babel+core@7.29.7_@react-native_7f40228dd1c0c93186e12db7a53c5d30/node_modules/react-native-gesture-handler`)"
   - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.7.1_patch_hash=0f735c4b33f9af576a7af1a9cffcea5220cbbc671ec2f1_2ef8a63b9873520166a0c058e6984474/node_modules/react-native-reanimated`)"
-  - "RNScreens (from `../../../node_modules/.pnpm/react-native-screens@4.30.1_react-native@0.88.2_@babel+core@7.29.7_@react-native+metro-_6d711aae7b58756a413b3cbbd1b062ef/node_modules/react-native-screens`)"
+  - "RNScreens (from `../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.88.2_@babel+core@7.29.7_@react-native+metro-_c4daff90acf97f33154794172a6cf2ca/node_modules/react-native-screens`)"
   - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.13.0_patch_hash=0e7ca08ddb565252ea4479e4bb493c5c09756297ba0ec88_0ee070b82fe61aa78c84d969e8eb9d00/node_modules/react-native-worklets`)"
   - SocketRocket (from `build/rndeps-facades/SocketRocket`)
   - UMAppLoader (from `../../../packages/unimodules-app-loader/ios`)
@@ -3099,7 +3099,7 @@ EXTERNAL SOURCES:
   RNReanimated:
     :path: "../../../node_modules/.pnpm/react-native-reanimated@4.7.1_patch_hash=0f735c4b33f9af576a7af1a9cffcea5220cbbc671ec2f1_2ef8a63b9873520166a0c058e6984474/node_modules/react-native-reanimated"
   RNScreens:
-    :path: "../../../node_modules/.pnpm/react-native-screens@4.30.1_react-native@0.88.2_@babel+core@7.29.7_@react-native+metro-_6d711aae7b58756a413b3cbbd1b062ef/node_modules/react-native-screens"
+    :path: "../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.88.2_@babel+core@7.29.7_@react-native+metro-_c4daff90acf97f33154794172a6cf2ca/node_modules/react-native-screens"
   RNWorklets:
     :path: "../../../node_modules/.pnpm/react-native-worklets@0.13.0_patch_hash=0e7ca08ddb565252ea4479e4bb493c5c09756297ba0ec88_0ee070b82fe61aa78c84d969e8eb9d00/node_modules/react-native-worklets"
   SocketRocket:
@@ -3230,7 +3230,7 @@ SPEC CHECKSUMS:
   ReactNativeDependencies: fdca3950d3fa317e8fc97d7690e9385aacd44720
   RNGestureHandler: 0367d1e9be23d43e812579fff97dbc2b841e9185
   RNReanimated: f7d5f1a81ed7c0591392221cc88b0e09a356287c
-  RNScreens: f15a5bda1ddeff8575b8ce41d83885b67129f84b
+  RNScreens: 18f97792774f5a95f9fccd4f9d39573cac31ccb4
   RNWorklets: d9c50ece697ec5798f03286e18d6b5265ee43aff
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
   SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
