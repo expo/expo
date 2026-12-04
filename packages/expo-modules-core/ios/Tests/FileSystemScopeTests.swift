@@ -1,0 +1,170 @@
+// Copyright 2015-present 650 Industries. All rights reserved.
+
+import Foundation
+import Testing
+
+@testable import ExpoModulesCore
+
+@Suite("FileSystem scope")
+final class FileSystemScopeTests {
+  let root: URL
+  let container: URL
+  let bundle: URL
+  let temporary: URL
+  let ownDocuments: URL
+  let ownCaches: URL
+  let peerDocuments: URL
+
+  init() throws {
+    root = FileManager.default.temporaryDirectory.appendingPathComponent("FileSystemScopeTests-\(UUID().uuidString)", isDirectory: true)
+    container = root.appendingPathComponent("container", isDirectory: true)
+    bundle = root.appendingPathComponent("bundle/App.app", isDirectory: true)
+    temporary = container.appendingPathComponent("tmp", isDirectory: true)
+    ownDocuments = container.appendingPathComponent("Documents/ExponentExperienceData/@owner/own", isDirectory: true)
+    ownCaches = container.appendingPathComponent("Library/Caches/ExponentExperienceData/@owner/own", isDirectory: true)
+    peerDocuments = container.appendingPathComponent("Documents/ExponentExperienceData/@owner/peer", isDirectory: true)
+    for directory in [bundle, temporary, ownDocuments, ownCaches, peerDocuments, container.appendingPathComponent("Library/Preferences")] {
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    }
+  }
+
+  deinit {
+    try? FileManager.default.removeItem(at: root)
+  }
+
+  func access(_ url: URL, scoped: Bool = true) -> FileSystemUtilities.LocalPathAccess {
+    return FileSystemUtilities.localPathAccess(
+      url,
+      internalDirectories: [ownDocuments, ownCaches],
+      scoped: scoped,
+      bundleDirectory: bundle,
+      temporaryDirectory: temporary,
+      containerDirectory: container
+    )
+  }
+
+  @Test
+  func `own directories are readable and writable`() {
+    #expect(access(ownDocuments.appendingPathComponent("file.txt")) == .readWrite)
+    #expect(access(ownCaches.appendingPathComponent("nested/file.txt")) == .readWrite)
+    #expect(access(ownDocuments) == .readWrite)
+  }
+
+  @Test
+  func `another project's directory is denied`() {
+    #expect(access(peerDocuments.appendingPathComponent("file.txt")) == .denied)
+  }
+
+  @Test
+  func `the rest of the container is denied`() {
+    #expect(access(container.appendingPathComponent("Library/Preferences/app.plist")) == .denied)
+    #expect(access(container.appendingPathComponent("Library/Application Support/.expo-internal")) == .denied)
+    #expect(access(container.appendingPathComponent("Documents")) == .denied)
+    #expect(access(container) == .denied)
+  }
+
+  @Test
+  func `parent references cannot leave the own directory`() {
+    let escaped = URL(fileURLWithPath: ownDocuments.path + "/../peer/file.txt")
+    #expect(access(escaped) == .denied)
+  }
+
+  @Test
+  func `parent references cannot leave the bundle`() {
+    let escaped = URL(fileURLWithPath: bundle.path + "/../../container/Library/Preferences/app.plist")
+    #expect(access(escaped) == .denied)
+    #expect(access(bundle.appendingPathComponent("asset.png")) == .read)
+  }
+
+  @Test
+  func `a symbolic link in the own directory cannot reach the container`() throws {
+    let link = ownDocuments.appendingPathComponent("link")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: container.appendingPathComponent("Library/Preferences"))
+    #expect(access(link.appendingPathComponent("app.plist")) == .denied)
+    #expect(access(link.appendingPathComponent("new/file.plist")) == .denied)
+  }
+
+  @Test
+  func `a parent reference after a symbolic link leaves the link's target`() throws {
+    let target = container.appendingPathComponent("Library/Preferences/sub")
+    try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+    let link = ownDocuments.appendingPathComponent("link")
+    try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+    #expect(access(URL(fileURLWithPath: link.path + "/../app.plist")) == .denied)
+  }
+
+  @Test
+  func `a dangling symbolic link in the own directory cannot reach the container`() throws {
+    let link = ownDocuments.appendingPathComponent("dangling")
+    try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "../../../../Library/Preferences/new.plist")
+    #expect(access(link) == .denied)
+  }
+
+  @Test
+  func `a missing path in the own directory stays readable and writable`() {
+    #expect(access(ownDocuments.appendingPathComponent("missing/nested/file.txt")) == .readWrite)
+  }
+
+  @Test
+  func `the temporary directory stays readable and writable`() {
+    #expect(access(temporary.appendingPathComponent("file.txt")) == .readWrite)
+  }
+
+  @Test
+  func `paths outside the container are left to the system`() {
+    #expect(access(root.appendingPathComponent("elsewhere/file.txt")) == .system)
+  }
+
+  @Test
+  func `an unscoped context keeps system access to the container`() {
+    #expect(access(container.appendingPathComponent("Library/Preferences/app.plist"), scoped: false) == .system)
+    #expect(access(peerDocuments.appendingPathComponent("file.txt"), scoped: false) == .system)
+  }
+
+  @Test
+  func `a manager created from a scoped config denies the rest of the container`() {
+    let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+    let config = AppContextConfig(
+      scopedDocumentDirectory: home.appendingPathComponent("Documents/ExponentExperienceData/scope-tests-own"),
+      cacheDirectory: home.appendingPathComponent("Library/Caches/ExponentExperienceData/scope-tests-own"),
+      applicationSupportDirectory: home.appendingPathComponent("Library/Application Support/ExponentExperienceData/scope-tests-own"),
+      userDefaults: .standard,
+      keychainServicePrefix: ""
+    )
+    let manager = FileSystemManager(config: config)
+    defer {
+      for directory in [config.documentDirectory, config.cacheDirectory, config.applicationSupportDirectory].compactMap({ $0 }) {
+        try? FileManager.default.removeItem(at: directory)
+      }
+    }
+    #expect(manager.getPathPermissions(home.appendingPathComponent("Documents/ExponentExperienceData/scope-tests-own/file.txt").path) == [.read, .write])
+    #expect(manager.getPathPermissions(home.appendingPathComponent("Documents/ExponentExperienceData/scope-tests-peer/file.txt").path) == [])
+    #expect(manager.getPathPermissions(home.appendingPathComponent("Library/Preferences").path) == [])
+  }
+
+  @Test
+  func `a config with a custom document directory is not scoped`() {
+    let home = URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true)
+    let config = AppContextConfig(
+      documentDirectory: home.appendingPathComponent("Documents/scope-tests-custom"),
+      cacheDirectory: nil,
+      appGroups: nil
+    )
+    #expect(config.scoped == false)
+    #expect(FileSystemManager(config: config).getPathPermissions(home.appendingPathComponent("Library/Preferences").path) != [])
+  }
+
+  @Test
+  func `the keychain service is prefixed only in a scoped config`() {
+    let scoped = AppContextConfig(
+      scopedDocumentDirectory: ownDocuments,
+      cacheDirectory: ownCaches,
+      applicationSupportDirectory: ownCaches,
+      userDefaults: .standard,
+      keychainServicePrefix: "c2NvcGU=:"
+    )
+    let unscoped = AppContextConfig(documentDirectory: nil, cacheDirectory: nil, appGroups: nil)
+    #expect(scoped.keychainService("app") == "c2NvcGU=:app")
+    #expect(unscoped.keychainService("app") == "app")
+  }
+}
