@@ -301,12 +301,13 @@ build_slice() {
   rm -rf "$staging_dir"
   mkdir -p "$staging_dir"
 
-  # `cp -a` preserves symlinks, attributes, and timestamps. `cp -r` resolves
+  # `cp -ac` preserves symlinks, attributes, and timestamps and requests copy-on-write.
+  # macOS cp falls back to copying when cloning is not supported. `cp -r` resolves
   # symlinks into real files, which breaks the macOS versioned-framework bundle
   # layout (top-level `Foo`, `Resources`, etc. must be symlinks into Versions/Current).
-  cp -a "$framework_src" "$staging_dir/"
+  /bin/cp -ac "$framework_src" "$staging_dir/"
   if [[ -d "${product_path}/${PACKAGE_NAME}.framework.dSYM" ]]; then
-    cp -a "${product_path}/${PACKAGE_NAME}.framework.dSYM" "$staging_dir/"
+    /bin/cp -ac "${product_path}/${PACKAGE_NAME}.framework.dSYM" "$staging_dir/"
   fi
 
   # Modules and Headers live at the framework root on flat (iOS/tvOS) bundles
@@ -322,7 +323,7 @@ build_slice() {
   # Copy Swift module interfaces and generated headers into the staged framework.
   local modules_dir="${content_root}/Modules"
   mkdir -p "$modules_dir"
-  cp -a "$swiftmodule_src/" "${modules_dir}/${PACKAGE_NAME}.swiftmodule"
+  /bin/cp -ac "$swiftmodule_src/" "${modules_dir}/${PACKAGE_NAME}.swiftmodule"
   rm -rf "${modules_dir}/${PACKAGE_NAME}.swiftmodule/Project"
 
   # Remove private/package interfaces which reference package-internal and C++ types
