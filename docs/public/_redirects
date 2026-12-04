@@ -741,6 +741,9 @@
 /eas-update/continuous-deployment /eas/workflows/examples/introduction 301
 /eas-update/continuous-deployment/ /eas/workflows/examples/introduction 301
 /eas-update/continuous-deployment.md /eas/workflows/examples/introduction.md 301
+/guides/using-testerarmy /guides/using-e2e 301
+/guides/using-testerarmy/ /guides/using-e2e 301
+/guides/using-testerarmy.md /guides/using-e2e.md 301
 
 # After renaming EAS Simulator to Expo Simulators
 /preview/eas-simulator/introduction /eas/simulators/introduction 301
