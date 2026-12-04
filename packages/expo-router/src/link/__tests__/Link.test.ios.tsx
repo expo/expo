@@ -1112,6 +1112,34 @@ describe('Preview', () => {
       expect(screen.getByTestId('counter-text')).toHaveTextContent('Counter: 1');
     });
 
+    it('updates the object href fragment while the preview is open', async () => {
+      const emitters = require('../preview/native').__EVENTS__;
+      await renderRouter({
+        index: function Index() {
+          const [fragment, setFragment] = React.useState('install');
+          return (
+            <View>
+              <Button title="Change fragment" onPress={() => setFragment('usage')} />
+              <Link href={{ pathname: '/guide', params: { '#': fragment } }}>
+                <Link.Trigger>Open guide</Link.Trigger>
+                <Link.Preview />
+              </Link>
+            </View>
+          );
+        },
+        guide: function Guide() {
+          const { '#': fragment } = useLocalSearchParams();
+          return <Text testID="preview-fragment">{fragment}</Text>;
+        },
+      });
+
+      await act(() => emitters['link-onWillPreviewOpen']());
+      expect(screen.getByTestId('preview-fragment')).toHaveTextContent('install');
+
+      await act(() => fireEvent.press(screen.getByText('Change fragment')));
+      expect(screen.getByTestId('preview-fragment')).toHaveTextContent('usage');
+    });
+
     const ComponentWithCounter = () => {
       const { counter } = useLocalSearchParams();
       return <Text testID="counter-text">Counter: {counter}</Text>;
