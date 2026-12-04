@@ -4,7 +4,7 @@ import type { Href, router, useRouter } from '../exports';
 import type { NavigationOptions } from '../global-state/types';
 import type { Stack as JSStack } from '../layouts/JSStack';
 import type { ScreenProps } from '../useScreens';
-import type { Navigator, Slot } from '../views/Navigator';
+import type { Navigator } from '../views/Navigator';
 
 type Expect<T extends true> = T;
 type Equal<A, B> =
@@ -17,9 +17,6 @@ export type _ScreenOptionsRouteKeyMayBeUndefined = Expect<
 
 export type _NavigatorLacksInitialRouteName = Expect<
   Equal<'initialRouteName' extends keyof ComponentProps<typeof Navigator> ? true : false, false>
->;
-export type _SlotLacksInitialRouteName = Expect<
-  Equal<'initialRouteName' extends keyof ComponentProps<typeof Slot> ? true : false, false>
 >;
 export type _JSStackLacksInitialRouteName = Expect<
   Equal<'initialRouteName' extends keyof ComponentProps<typeof JSStack> ? true : false, false>

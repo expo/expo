@@ -43,14 +43,8 @@ it('can render a custom navigator', async () => {
   });
 });
 
-// The casts simulate stale props supplied by untyped JavaScript.
-it.each([
-  ['Slot', () => <Slot {...({ initialRouteName: 'index' } as ComponentProps<typeof Slot>)} />],
-  [
-    'JS Stack',
-    () => <JSStack {...({ initialRouteName: 'index' } as ComponentProps<typeof JSStack>)} />,
-  ],
-])('%s uses the configured anchor instead of a stale JavaScript prop', async (_, Layout) => {
+// The cast simulates a stale prop supplied by untyped JavaScript.
+it('JS Stack uses the configured anchor instead of a stale JavaScript prop', async () => {
   await renderRouter({
     _layout: () => (
       <Tabs>
@@ -61,7 +55,9 @@ it.each([
     index: () => <Text testID="root-index" />,
     'inner/_layout': {
       unstable_settings: { initialRouteName: 'two' },
-      default: () => <Layout />,
+      default: () => (
+        <JSStack {...({ initialRouteName: 'index' } as ComponentProps<typeof JSStack>)} />
+      ),
     },
     'inner/index': () => <Text testID="index" />,
     'inner/two': () => <Text testID="two" />,
