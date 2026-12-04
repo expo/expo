@@ -60,6 +60,12 @@ test(
   'Toolbar bottom button follows its hidden state and leaves with its screen',
   { platforms: ['ios', 'android'] },
   async ({ app, device, platform, screen }) => {
+    if (platform === 'ios') {
+      const { client, selection } = device.unstable_raw;
+      const { device: info } = await client.devices.capabilities(selection);
+      // An unknown version runs the test, so a missing toolbar cannot pass as a skip.
+      test.skip(Number(info.osVersion?.split('.')[0]) < 18, 'The bottom toolbar needs iOS 18.');
+    }
     await coldOpenLink({ app, device, platform }, 'router-tester://toolbar/bottom');
 
     const record = screen.getByLabel('Record');
