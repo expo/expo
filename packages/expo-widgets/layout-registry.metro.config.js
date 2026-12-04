@@ -11,7 +11,12 @@ const relativeFileSpecifierRe = /^\.\.?(?:$|[\\/])/;
 // `path.win32.isAbsolute` covers POSIX paths as well as Windows drive letter (`D:\`) and UNC paths,
 // which would otherwise be stubbed as empty modules and make Metro recurse until the stack overflows.
 function isFileSpecifier(moduleName) {
-  return path.win32.isAbsolute(moduleName) || relativeFileSpecifierRe.test(moduleName);
+  return (
+    // Metro 0.88 loads its module system through a `metro:` import.
+    moduleName.startsWith('metro:') ||
+    path.win32.isAbsolute(moduleName) ||
+    relativeFileSpecifierRe.test(moduleName)
+  );
 }
 
 config.resolver = {
