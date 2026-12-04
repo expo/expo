@@ -1,5 +1,10 @@
 import withRouter from '../withRouter';
 
+it('forwards an explicit sitemap: false to the router config', () => {
+  const config = withRouter({ name: 'test', slug: 'test' }, { sitemap: false });
+  expect(config.extra?.router.sitemap).toBe(false);
+});
+
 describe('apiRoutes', () => {
   it.each(['static', 'server'] as const)('accepts API routes with %s output', (output) => {
     const config = withRouter({ name: 'test', slug: 'test', web: { output } }, { apiRoutes: true });
