@@ -60,8 +60,10 @@ output. The command runs React Native's script directly, because Expo apps do no
 Flavored runtime frameworks are not SwiftPM products or binary targets. The
 plugin creates a binary-free compile interface tree containing their public
 headers, module maps, and Swift module interfaces. Expo source packages compile
-against that stable tree, while React Native owns the only runtime link/embed
-path.
+against that stable tree, while React Native owns the runtime link/embed path
+for these per-configuration frameworks. A framework with one binary for every
+configuration, such as expo-sqlite's `vec.xcframework`, is a SwiftPM binary
+target instead, and Xcode links and embeds it.
 
 Every Expo source target uses exactly the products supplied in
 `context.react.products`: `ReactHeaders`, `ReactNativeHeaders`,
@@ -209,6 +211,23 @@ these three rules, in this order:
    that are generated from the same constants: a constant with a `macro` field,
    in a `<name>C` target. A settings package holds no binary targets.
 
+An `autolinkWhen` condition on a Podfile property (`podfileProperty`) has two
+forms. With `disabledValue`, the product is linked unless the property has
+that value. With `equals`, the product is linked only when the property
+has that value. A condition cannot have both. Example: `ExpoSQLiteVec` in
+`packages/expo-sqlite/spm.config.json` uses `equals`. Only a product's
+`autolinkWhen` accepts `equals`. The `autolinkWhen` of an `spmPackages`
+entry (rule 1) will accept only the `disabledValue` form. This is not available
+on `main` yet.
+
+A product with `manifestOnly: true` exists only in the module's checked-in
+`Package.swift`. It has no pod and no prebuild unit, and it also sets
+`sourceOnly: true`, so the prebuild flow skips it. CocoaPods autolinking
+ignores the entry. The plugin reads only its `autolinkWhen` condition, to
+decide whether the app links the product. A `podName` condition never matches
+a `manifestOnly` product. Example: `ExpoSQLiteVec` in
+`packages/expo-sqlite/spm.config.json`.
+
 Every `autolinkWhen` switch and every rule 3 switch has a key in
 `ios/Podfile.properties.json`. Read the key through `readPodfileProperties` in
 `app-target.js`, so CocoaPods and SwiftPM give the same result. A debug-only
@@ -299,6 +318,11 @@ podspec sets only for Debug builds is declared inside `#if DEBUG`. In Release, a
 Bool constant is `false`, and an Int or a String constant is not declared. The
 sync fails on a String value with a control character, such as a line break.
 
+A settings package holds settings only, never a binary. An optional binary is a
+separate product of the package that ships it. The plugin lists that product
+only when its Podfile property turns it on, and SwiftPM builds and embeds a
+product only when the app depends on it.
+
 `ExpoUpdatesSettings` holds the flags `EXUpdates.podspec` sets:
 
 - `nativeDebug`, Debug only: `EX_UPDATES_NATIVE_DEBUG=1`, or the
@@ -373,8 +397,23 @@ When `expo.sqlite.useSQLCipher` is `"true"`, the sync fails unless expo-sqlite
 is built from source through a manifest that depends on `ExpoSQLiteConfig`,
 because any other build is plain SQLite and stores the data unencrypted.
 
-`expo.sqlite.withSQLiteVecExtension` is not supported: when it is `"true"`, the
-sync prints a warning.
+expo-sqlite's `Package.swift` declares `ios/vec.xcframework` as the binary
+target of its `ExpoSQLiteVec` product. The `autolinkWhen` condition of
+`ExpoSQLiteVec` in expo-sqlite's `spm.config.json` sets `equals` to
+`"true"` for `expo.sqlite.withSQLiteVecExtension`. The plugin links
+`ExpoSQLiteVec` only when the property is `"true"`, so Xcode then links and
+embeds `vec.framework`. The change takes effect after
+`setup-apple-spm.js update`, or on the second build: the build-time sync
+regenerates the packages after Xcode has resolved the package graph. If the
+sync does not link `ExpoSQLiteVec`, for example because expo-sqlite is
+precompiled or its installed `Package.swift` does not declare the product, the
+sync prints a warning instead.
+
+This is a trade-off. A precompiled expo-sqlite cannot link `ExpoSQLiteVec`,
+but when `expo.sqlite.withSQLiteVecExtension` is `"true"`, the sync only
+warns. For other companions that a Podfile property gates, a precompiled
+module fails the sync when the property turns the companion on and the plugin
+cannot link the companion from its own XCFramework.
 
 ## expo-updates build phase
 

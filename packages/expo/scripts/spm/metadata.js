@@ -11,7 +11,7 @@ const { prebuiltMetadata } = require('./cli');
  * @typedef {{ exact: string } | { from: string } | { branch: string } | { revision: string }} PrebuiltSpmVersion
  * @typedef {{ url: string, productName: string, version: PrebuiltSpmVersion }} PrebuiltSpmPackage
  * @typedef {{ npmPackage: string, productName: string }} PrebuiltExpoDependency
- * @typedef {{ podName?: string, npmPackage?: string, podfileProperty?: string, disabledValue?: unknown }} PrebuiltAutolinkWhen
+ * @typedef {{ podName?: string, npmPackage?: string, podfileProperty?: string, disabledValue?: unknown, equals?: unknown }} PrebuiltAutolinkWhen
  */
 
 /**
@@ -24,6 +24,8 @@ const { prebuiltMetadata } = require('./cli');
  * @property {string | null} packageRoot
  * @property {string} productName the pod name where the entry names no product.
  * @property {boolean} sourceOnly
+ * @property {boolean} manifestOnly only the package's checked-in Package.swift exports the
+ *   product: no pod of this name exists.
  * @property {string | null} iosDeploymentTarget
  * @property {PrebuiltSpmPackage[]} spmPackages
  * @property {PrebuiltExpoDependency[]} expoDependencies
@@ -148,6 +150,7 @@ function readEntry(podName, entry) {
     packageRoot: field('packageRoot', isNonEmptyString, 'a directory path', null),
     productName: field('productName', isNonEmptyString, 'a product name', podName),
     sourceOnly: field('sourceOnly', isBoolean, 'true or false', false),
+    manifestOnly: field('manifestOnly', isBoolean, 'true or false', false),
     iosDeploymentTarget: field('iosDeploymentTarget', isNonEmptyString, 'a version string', null),
     spmPackages: readSpmPackages(podName, entry.spmPackages),
     expoDependencies: readExpoDependencies(podName, entry.expoDependencies),

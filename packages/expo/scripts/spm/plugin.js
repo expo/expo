@@ -131,7 +131,11 @@ const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
 const { swiftPMIdentity, swiftPackageProblem } = require('./swift-packages');
 const { updatesNativeDebug } = require('./settings-packages');
-const { guardSQLCipherBuild, warnSQLiteProperties } = require('./sqlite-guard');
+const {
+  guardSQLCipherBuild,
+  warnSQLiteProperties,
+  warnUnlinkedSQLiteVec,
+} = require('./sqlite-guard');
 
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
@@ -245,7 +249,9 @@ function productAutolinkCondition(autolinkConditions, moduleRoot, productName) {
  * The gated products autolinking never resolves as a pod, by real package root: companions
  * such as expo-camera's barcode scanner, which a checked-in manifest links or
  * `linkPrecompiledCompanions` links from its own XCFramework, and expo-modules-core's
- * worklets adapter, whose package `linkGeneratedCompanions` generates.
+ * worklets adapter, whose package `linkGeneratedCompanions` generates. A manifestOnly product
+ * is no companion: only its module's checked-in manifest declares it, and CocoaPods never
+ * registers it.
  */
 function indexGatedCompanions(metadata, resolvedPodNames) {
   const byRoot = new Map();
@@ -253,6 +259,7 @@ function indexGatedCompanions(metadata, resolvedPodNames) {
     const { packageRoot, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget } =
       record;
     if (autolinkWhen == null || packageRoot == null || resolvedPodNames.has(podName)) continue;
+    if (record.manifestOnly) continue;
     const root = realPathOrSelf(path.resolve(packageRoot));
     byRoot.set(root, [
       ...(byRoot.get(root) ?? []),
@@ -1959,7 +1966,9 @@ module.exports = function expoSpmPlugin(context) {
   const autolinkGate = {
     // Every pod the install DECLARES, not the ones linked: a declared pod
     // CocoaPods links is a satisfied condition here too.
-    declaredPodNames: new Set(metadata.keys()),
+    declaredPodNames: new Set(
+      [...metadata.values()].filter((r) => !r.manifestOnly).map((r) => r.podName)
+    ),
     // CocoaPods counts React Native's autolinked packages by key, root on disk or not.
     autolinkedPackages: new Set([
       ...modules.map((m) => m.packageName),
@@ -2188,8 +2197,10 @@ module.exports = function expoSpmPlugin(context) {
     ...summary.uncheckedConditions,
     ...summary.unexportedCompanions,
   ]);
+  const linked = [...precompiled, ...sourceModules.emitted];
+  warnUnlinkedSQLiteVec(settingsInputs, linked, summary.productDependencies);
   try {
-    guardSQLCipherBuild(settingsInputs, [...precompiled, ...sourceModules.emitted]);
+    guardSQLCipherBuild(settingsInputs, linked);
   } catch (error) {
     // React Native's Xcode sync phase only warns about a failed sync and builds with the
     // packages already generated, which could build plain SQLite again. Without the source
@@ -2316,4 +2327,6 @@ module.exports = function expoSpmPlugin(context) {
 module.exports.macroPluginFlags = macroPluginFlags;
 module.exports.readAppPackageVersion = readAppPackageVersion;
 module.exports.resolvePodIdentities = resolvePodIdentities;
+module.exports.gateProducts = gateProducts;
+module.exports.indexAutolinkConditions = indexAutolinkConditions;
 module.exports.uncoveredPod = uncoveredPod;

@@ -16,11 +16,11 @@ function autolinkConditionMet(
   if (condition?.podName != null) return declaredPodNames?.has(condition.podName) === true;
   if (condition?.npmPackage != null) return autolinkedPackages?.has(condition.npmPackage) === true;
   if (condition?.podfileProperty != null) {
-    // Opt-out; unset and undeclared both read as nil in Ruby.
+    // Unset and undeclared both read as nil in Ruby.
     // Keeping them apart would link a product that CocoaPods withholds.
-    return (
-      (podfileProperties?.[condition.podfileProperty] ?? null) !== (condition.disabledValue ?? null)
-    );
+    const value = podfileProperties?.[condition.podfileProperty] ?? null;
+    if (condition.equals != null) return value === condition.equals;
+    return value !== (condition.disabledValue ?? null);
   }
   return false;
 }

@@ -1908,6 +1908,54 @@ describe('expo-sqlite when expo.sqlite.useSQLCipher is "true"', () => {
   });
 });
 
+describe('precompiled expo-sqlite when expo.sqlite.withSQLiteVecExtension is "true"', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(restoreModuleMocks);
+
+  // ExpoSQLiteVec has no podspec and no XCFramework of its own: only expo-sqlite's checked-in
+  // manifest declares it, so a precompiled expo-sqlite leaves it out, as before the gate existed.
+  it('warns that sqlite-vec is not linked, and does not fail the sync', () => {
+    const tmp = makeTempDir('expo-spm-sqlite-vec-');
+    withPodfileProperties(tmp, { 'expo.sqlite.withSQLiteVecExtension': 'true' });
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const moduleRoot = path.join(tmp, 'expo-sqlite');
+    const podspecDir = pureSwiftModule(moduleRoot, 'ExpoSQLite', spec());
+    prebuiltMetadata.mockReturnValue({
+      ExpoSQLiteVec: metadataEntry(moduleRoot, 'ExpoSQLiteVec', {
+        sourceOnly: true,
+        manifestOnly: true,
+        autolinkWhen: {
+          podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+          equals: 'true',
+        },
+      }),
+    });
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-sqlite', [['ExpoSQLite', podspecDir]]]])
+    );
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      ['ExpoModulesCore', 'ExpoSQLite'].includes(frameworkName)
+        ? { id: frameworkName, frameworkName }
+        : null
+    );
+    providerWrittenTo(path.join(tmp, 'out'));
+
+    const thrown = thrownBy(() =>
+      runPlugin(tmp, { autolinking: { dependencies: { 'expo-sqlite': { root: moduleRoot } } } })
+    );
+
+    expect(thrown).toBeNull();
+    const vecWarnings = logs.warn.mock.calls
+      .map(([message]) => String(message))
+      .filter((message) => message.includes('expo.sqlite.withSQLiteVecExtension'));
+    expect(vecWarnings).toHaveLength(1);
+    expect(vecWarnings[0]).toContain(
+      'expo-sqlite is linked as a precompiled artifact, which does not link sqlite-vec.'
+    );
+  });
+});
+
 /**
  * Syncs ExpoMixed (pod) with `sources` of 'mixed', 'pure-swift' or 'pure-swift with podspec
  * linkage' and no checked-in manifest, listed by each of `packageNames` (default
@@ -7362,6 +7410,17 @@ describe('a product gated by an autolinkWhen condition', () => {
       withheldBy: 'RNWorklets',
     },
     {
+      title: 'withholds a product gated on a name the document declares only as a manifest product',
+      metadata: () => ({
+        ...cameraMetadata({ podName: 'RNWorklets' }),
+        RNWorklets: metadataEntry(path.join(tmp, 'react-native-worklets'), 'RNWorklets', {
+          manifestOnly: true,
+        }),
+      }),
+      properties: null,
+      withheldBy: 'RNWorklets',
+    },
+    {
       title: 'wires a product gated on an npm package the app autolinks',
       metadata: () => cameraMetadata({ npmPackage: 'expo-modules-core' }),
       properties: null,
@@ -7420,6 +7479,16 @@ describe('a product gated by an autolinkWhen condition', () => {
       expect(result.productDependencies).toEqual([cameraProduct]);
       expect(report).toContain(gatedOff(withheldBy));
     }
+  });
+
+  it('wires a product gated on an enabled value only while the property holds it', () => {
+    const optIn = { podfileProperty: 'expo.camera.barcode-scanner-enabled', equals: 'true' };
+    const wired = run({ metadata: cameraMetadata(optIn), properties: enabled });
+    const withheld = run({ metadata: cameraMetadata(optIn), properties: disabled });
+
+    expect(wired.result.productDependencies).toEqual([cameraProduct, scannerProduct]);
+    expect(withheld.result.productDependencies).toEqual([cameraProduct]);
+    expect(withheld.report).toContain(gatedOff('expo.camera.barcode-scanner-enabled'));
   });
 
   it('withholds a gated companion pod that only the document declares', () => {

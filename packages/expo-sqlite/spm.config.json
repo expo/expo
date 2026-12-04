@@ -1,0 +1,16 @@
+{
+  "$schema": "../../tools/src/prebuilds/schemas/spm.config.schema.json",
+  "products": [
+    {
+      "name": "ExpoSQLiteVec",
+      "podName": "ExpoSQLiteVec",
+      "sourceOnly": true,
+      "manifestOnly": true,
+      "targets": [],
+      "autolinkWhen": {
+        "podfileProperty": "expo.sqlite.withSQLiteVecExtension",
+        "equals": "true"
+      }
+    }
+  ]
+}
