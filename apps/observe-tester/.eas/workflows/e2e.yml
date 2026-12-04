@@ -1,0 +1,77 @@
+name: Observe Tester E2E
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        type: choice
+        description: Platforms to test
+        default: all
+        options: [all, ios, android]
+      test_filter:
+        type: string
+        description: Optional regular expression matching test titles
+
+permissions:
+  account:
+    role: developer
+
+defaults:
+  tools:
+    node: '22.23.3'
+    pnpm: '12.2.1'
+
+jobs:
+  build_ios:
+    name: Build iOS simulator app
+    if: ${{ !inputs.platform || inputs.platform == 'all' || inputs.platform == 'ios' }}
+    type: build
+    params:
+      platform: ios
+      profile: e2e
+
+  build_android:
+    name: Build Android APK
+    if: ${{ !inputs.platform || inputs.platform == 'all' || inputs.platform == 'android' }}
+    type: build
+    params:
+      platform: android
+      profile: e2e
+
+  e2e_ios:
+    name: Test on Expo Simulators (iOS)
+    needs: [build_ios]
+    environment: preview
+    env:
+      OBSERVE_TESTER_IOS_BUILD_ID: ${{ needs.build_ios.outputs.build_id }}
+      OBSERVE_E2E_TEST_FILTER: ${{ inputs.test_filter || '' }}
+    steps:
+      - uses: eas/checkout
+      - run: pnpm install --filter observe-tester --frozen-lockfile --ignore-scripts
+      - run: npm install --global eas-cli@27.11.0
+      - run: bash ./scripts/eas-e2e.sh ios
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: observe-tester-e2e-ios
+          path: apps/observe-tester/.e2e/**/*
+
+  e2e_android:
+    name: Test on Expo Simulators (Android)
+    needs: [build_android]
+    environment: preview
+    env:
+      OBSERVE_TESTER_ANDROID_BUILD_ID: ${{ needs.build_android.outputs.build_id }}
+      OBSERVE_E2E_TEST_FILTER: ${{ inputs.test_filter || '' }}
+    steps:
+      - uses: eas/checkout
+      - run: pnpm install --filter observe-tester --frozen-lockfile --ignore-scripts
+      - run: npm install --global eas-cli@27.11.0
+      - run: bash ./scripts/eas-e2e.sh android
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: observe-tester-e2e-android
+          path: apps/observe-tester/.e2e/**/*

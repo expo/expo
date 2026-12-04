@@ -8,48 +8,53 @@ const {
   OBSERVE_CONSENT,
   OBSERVE_UPDATES_ENABLED,
   OBSERVE_APP_VERSION,
+  OBSERVE_E2E_HOSTED,
   OBSERVE_E2E_PROJECT_ID,
   OBSERVE_E2E_NAVIGATION,
   OBSERVE_E2E_UPDATE_CHANNEL,
 } = process.env;
 
-const config = ({ config }: ConfigContext): ExpoConfig => ({
-  ...config,
-  name: 'Observe',
-  slug: 'observability',
-  version: OBSERVE_APP_VERSION ?? config.version,
-  updates: {
-    ...config.updates,
-    ...(OBSERVE_E2E_PROJECT_ID && {
-      url: `https://u.expo.dev/${OBSERVE_E2E_PROJECT_ID}`,
-      checkAutomatically: 'NEVER',
-    }),
-    ...(OBSERVE_E2E_PROJECT_ID &&
-      OBSERVE_E2E_UPDATE_CHANNEL && {
-        requestHeaders: {
-          ...config.updates?.requestHeaders,
-          'expo-channel-name': OBSERVE_E2E_UPDATE_CHANNEL,
-        },
+const config = ({ config }: ConfigContext): ExpoConfig => {
+  const hosted = OBSERVE_E2E_HOSTED === '1';
+  const projectId = hosted ? config.extra?.eas?.projectId : OBSERVE_E2E_PROJECT_ID;
+  return {
+    ...config,
+    name: 'Observe',
+    slug: 'observability',
+    version: OBSERVE_APP_VERSION ?? config.version,
+    updates: {
+      ...config.updates,
+      ...(projectId && {
+        url: `https://u.expo.dev/${projectId}`,
+        checkAutomatically: 'NEVER',
       }),
-    ...(OBSERVE_UPDATES_ENABLED === 'false' && { enabled: false }),
-  },
-  plugins: OBSERVE_E2E_PROJECT_ID
-    ? config.plugins
-    : [...(config.plugins ?? []), ['expo-observe', { consent: OBSERVE_CONSENT || undefined }]],
-  extra: {
-    ...config.extra,
-    ...(OBSERVE_E2E_PROJECT_ID && { observeE2E: OBSERVE_E2E_NAVIGATION ?? 'router' }),
-    eas: {
-      ...config.extra?.eas,
-      ...(OBSERVE_E2E_PROJECT_ID && { projectId: OBSERVE_E2E_PROJECT_ID }),
-      observe: {
-        endpointUrl:
-          process.env.OBSERVE_ENV === 'staging'
-            ? 'https://staging-o.expo.dev/'
-            : 'https://o.expo.dev/',
+      ...(projectId &&
+        OBSERVE_E2E_UPDATE_CHANNEL && {
+          requestHeaders: {
+            ...config.updates?.requestHeaders,
+            'expo-channel-name': OBSERVE_E2E_UPDATE_CHANNEL,
+          },
+        }),
+      ...(OBSERVE_UPDATES_ENABLED === 'false' && { enabled: false }),
+    },
+    plugins: projectId
+      ? config.plugins
+      : [...(config.plugins ?? []), ['expo-observe', { consent: OBSERVE_CONSENT || undefined }]],
+    extra: {
+      ...config.extra,
+      ...(projectId && { observeE2E: hosted ? 'router' : (OBSERVE_E2E_NAVIGATION ?? 'router') }),
+      eas: {
+        ...config.extra?.eas,
+        ...(projectId && { projectId }),
+        observe: {
+          endpointUrl:
+            process.env.OBSERVE_ENV === 'staging'
+              ? 'https://staging-o.expo.dev/'
+              : 'https://o.expo.dev/',
+        },
       },
     },
-  },
-});
+  };
+};
 
 export default config;
