@@ -38,7 +38,8 @@ if (params[@"fileSystemDirectories"]) {
   NSString *documentDirectory = params[@"fileSystemDirectories"][@"documentDirectory"];
   NSString *cachesDirectory = params[@"fileSystemDirectories"][@"cachesDirectory"];
   NSString *applicationSupportDirectory = params[@"fileSystemDirectories"][@"applicationSupportDirectory"];
-  EXFileSystemLegacyUtilities *fileSystemModule = [[EXFileSystemLegacyUtilities alloc] initWithDocumentDirectory:documentDirectory cachesDirectory:cachesDirectory applicationSupportDirectory:applicationSupportDirectory];
+  NSString *temporaryDirectory = params[@"fileSystemDirectories"][@"temporaryDirectory"];
+  EXFileSystemLegacyUtilities *fileSystemModule = [[EXFileSystemLegacyUtilities alloc] initWithDocumentDirectory:documentDirectory cachesDirectory:cachesDirectory applicationSupportDirectory:applicationSupportDirectory temporaryDirectory:temporaryDirectory];
   
   [moduleRegistry registerInternalModule:fileSystemModule];
 }

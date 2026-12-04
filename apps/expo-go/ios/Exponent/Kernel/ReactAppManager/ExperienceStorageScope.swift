@@ -7,6 +7,7 @@ final class ExperienceStorageScope: NSObject {
   @objc let documentDirectory: String
   @objc let cachesDirectory: String
   @objc let applicationSupportDirectory: String
+  @objc let temporaryDirectory: String
   @objc let userDefaults: UserDefaults
   @objc let keychainServicePrefix: String
 
@@ -17,6 +18,7 @@ final class ExperienceStorageScope: NSObject {
     documentDirectory = Self.directory(.documentDirectory, directoryName)
     cachesDirectory = Self.directory(.cachesDirectory, directoryName)
     applicationSupportDirectory = Self.directory(.applicationSupportDirectory, directoryName)
+    temporaryDirectory = FileManager.default.temporaryDirectory.appendingPathComponent("ExponentExperienceData/\(directoryName)").path
     userDefaults = UserDefaults(suiteName: "host.exp.Exponent.ExperienceData.\(hash)")!
     keychainServicePrefix = Data(scopeKey.utf8).base64EncodedString() + ":"
   }
