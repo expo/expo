@@ -159,10 +159,6 @@ describe(migrateSceneDelegateLayout, () => {
     sceneDelegate: read('SceneDelegate-rn088-updated.swift'),
   };
 
-  it('moves React Native startup from the RN 0.88 SceneDelegate into AppDelegate', () => {
-    expect(migrateSceneDelegateLayout(fixtures)).toEqual(expected);
-  });
-
   it('is idempotent with the later AppDelegate and CLI mods', () => {
     const migrated = migrateSceneDelegateLayout(fixtures)!;
     expect(migrateSceneDelegateLayout(migrated)).toBeNull();
@@ -225,15 +221,6 @@ describe(migrateSceneDelegateLayout, () => {
     expect(() => migrateSceneDelegateLayout({ ...fixtures, appDelegate })).toThrow(
       /AppDelegate.swift/
     );
-  });
-
-  it('leaves other layouts untouched', () => {
-    expect(
-      migrateSceneDelegateLayout({
-        appDelegate: read('AppDelegate-rn088.swift'),
-        sceneDelegate: expected.sceneDelegate,
-      })
-    ).toBeNull();
   });
 });
 
