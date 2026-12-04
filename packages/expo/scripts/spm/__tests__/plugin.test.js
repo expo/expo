@@ -438,6 +438,20 @@ describe('the module registry', () => {
     ]);
   });
 
+  it('resolves modules from the app package and Podfile properties from its ios dir', () => {
+    run();
+
+    expect(resolveExpoModules).toHaveBeenCalledWith(path.dirname(appIosDir), appIosDir);
+  });
+
+  it('reports a broken Podfile.properties.json before resolving modules', () => {
+    withPodfileProperties(tmp, '[]');
+    resolveExpoModules.mockClear();
+
+    expect(run).toThrow(/so the plugin cannot tell which products this app links/);
+    expect(resolveExpoModules).not.toHaveBeenCalled();
+  });
+
   it('fails the sync when generation throws, instead of warning past it', () => {
     generateModulesProvider.mockImplementation(() => {
       throw new Error('expo-modules-autolinking exited with code 1');
@@ -5122,7 +5136,7 @@ describe('the Swift packages an app declares', () => {
     const thrown = thrownBy(() => runWithProperty('null'));
 
     expect(thrown?.message).toContain('`apple.swiftPackages`');
-    expect(thrown.message).toContain('it is not a list');
+    expect(thrown.message).toContain('holds null, not an array');
   });
 
   it('fails the sync for a package with the identity of a package React Native generated for the app', () => {

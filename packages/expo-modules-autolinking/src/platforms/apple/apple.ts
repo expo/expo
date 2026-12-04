@@ -27,9 +27,7 @@ import {
   type PackageClass,
   type ScannedPackageClasses,
 } from './moduleScanner';
-
-const APPLE_PROPERTIES_FILE = 'Podfile.properties.json';
-const APPLE_EXTRA_BUILD_DEPS_KEY = 'apple.extraPods';
+import { APPLE_PROPERTIES_FILE, readExtraPods, readPodfileProperties } from './podfileProperties';
 
 interface AppleConfigurationOutput {
   buildFromSource: string[];
@@ -283,19 +281,12 @@ export async function resolveModuleAsync(
 }
 
 export async function resolveExtraBuildDependenciesAsync(
-  projectNativeRoot: string
+  projectNativeRoot: string,
+  { strict = false }: { strict?: boolean } = {}
 ): Promise<ExtraDependencies | null> {
-  const propsFile = path.join(projectNativeRoot, APPLE_PROPERTIES_FILE);
-  try {
-    const contents = await fs.promises.readFile(propsFile, 'utf8');
-    const podfileJson = JSON.parse(contents);
-    if (podfileJson[APPLE_EXTRA_BUILD_DEPS_KEY]) {
-      // expo-build-properties would serialize the extraPods as JSON string, we should parse it again.
-      const extraPods = JSON.parse(podfileJson[APPLE_EXTRA_BUILD_DEPS_KEY]);
-      return extraPods;
-    }
-  } catch {}
-  return null;
+  const propertiesPath = path.join(projectNativeRoot, APPLE_PROPERTIES_FILE);
+  const properties = readPodfileProperties(propertiesPath, { strict });
+  return readExtraPods(properties, { strict, propertiesPath });
 }
 
 interface GenerateModulesProviderParams {
