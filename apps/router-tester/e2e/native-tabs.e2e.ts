@@ -104,8 +104,8 @@ test(
   }
 );
 
-// TODO: Run on iOS too. On iOS 26.5 with react-native-screens 4.30.1, the tab shows the new
-// label, but its accessibility label keeps the old one.
+// TODO(ENG-29715): Run on iOS too. On iOS 26.5 with react-native-screens 4.30.1, the tab shows
+// the new label, but its accessibility label keeps the old one.
 test(
   'Native Tabs bar shows a tab label changed at runtime',
   { platforms: ['android'] },
