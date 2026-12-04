@@ -98,7 +98,7 @@ Capture records HTTP and HTTPS requests that an app sends through a `URLSession`
 
 - Relaunch an app that was already running to record its traffic. In agent-device and Argent sessions, capture can start after the installed app's initial launch. In that case, capture misses requests that the app sends only at startup. Relaunching the app might not send them again.
 - Capture does not record traffic from Apple system apps, such as Safari, or requests that use `URLSession.shared`.
-- Network capture is available on iOS. To use it with local egress on a session that supports both features, keep the egress client running while you capture traffic.
+- Network capture is available on iOS. To use it with local egress, keep the egress client running while you capture traffic.
 
 ### Choose what to keep
 
