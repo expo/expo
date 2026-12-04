@@ -34,4 +34,28 @@ struct ExpoSystemUIModuleTests {
     }
     #expect(isUndefined)
   }
+
+  @Test
+  @MainActor
+  func `setBackgroundColorAsync saves the color in the user defaults of the app context`() async throws {
+    let suiteName = "ExpoSystemUITests-\(UUID().uuidString)"
+    let userDefaults = try #require(UserDefaults(suiteName: suiteName))
+    defer { userDefaults.removePersistentDomain(forName: suiteName) }
+    let directory = FileManager.default.temporaryDirectory.appendingPathComponent(suiteName)
+    let scopedAppContext = AppContext(
+      config: AppContextConfig(
+        scopedDocumentDirectory: directory,
+        cacheDirectory: directory,
+        applicationSupportDirectory: directory,
+        temporaryDirectory: directory,
+        userDefaults: userDefaults,
+        keychainServicePrefix: ""
+      )
+    )
+    let module = ExpoSystemUIModule(appContext: scopedAppContext)
+
+    await module.setBackgroundColorAsync(color: 0x123456)
+
+    #expect(userDefaults.integer(forKey: "ExpoSystemUI.backgroundColor") == 0x123456)
+  }
 }

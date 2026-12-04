@@ -6,6 +6,10 @@ import ExpoModulesCore
 public class ExpoSystemUIModule: Module {
   private static let colorKey = "ExpoSystemUI.backgroundColor"
 
+  private var userDefaults: UserDefaults {
+    appContext?.config.userDefaults ?? .standard
+  }
+
   public override func didCreate() {
     // The app registers the modules on the JavaScript thread, and the window is available only on the main thread.
     Task { @MainActor [weak self] in
@@ -33,7 +37,7 @@ public class ExpoSystemUIModule: Module {
 
   @MainActor
   private func restoreBackgroundColor() {
-    let color = UserDefaults.standard.integer(forKey: Self.colorKey)
+    let color = userDefaults.integer(forKey: Self.colorKey)
     if color > 0 {
       setBackgroundColor(color)
     } else {
@@ -49,7 +53,7 @@ public class ExpoSystemUIModule: Module {
     guard let color else {
       if let window = UIApplication.shared.delegate?.window {
         // Uses required reason API based on the following reason: CA92.1
-        UserDefaults.standard.removeObject(forKey: Self.colorKey)
+        userDefaults.removeObject(forKey: Self.colorKey)
         let interfaceStyle = window?.traitCollection.userInterfaceStyle
         window?.backgroundColor = nil
 
@@ -64,7 +68,7 @@ public class ExpoSystemUIModule: Module {
       }
       return
     }
-    UserDefaults.standard.set(color, forKey: Self.colorKey)
+    userDefaults.set(color, forKey: Self.colorKey)
     let backgroundColor = EXUtilities.uiColor(color)
     // Set the app-wide window, this could have future issues when running multiple React apps,
     // i.e. dev client can't use expo-system-ui.
