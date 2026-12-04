@@ -17,12 +17,14 @@ describe(resolveBundlerPropsAsync, () => {
     expect(await resolveBundlerPropsAsync('/', { bundler: false, port: NaN })).toEqual({
       port: 8081,
       shouldStartBundler: false,
+      shouldReuseDevServer: false,
     });
   });
   it(`ignores an invalid port when the bundler is started`, async () => {
     expect(await resolveBundlerPropsAsync('/', { port: NaN })).toEqual({
       port: 8081,
       shouldStartBundler: true,
+      shouldReuseDevServer: false,
     });
   });
   it(`skips bundling if the port is busy`, async () => {
@@ -31,6 +33,7 @@ describe(resolveBundlerPropsAsync, () => {
     expect(await resolveBundlerPropsAsync('/', {})).toEqual({
       port: 8081,
       shouldStartBundler: false,
+      shouldReuseDevServer: true,
     });
   });
   it(`resolves headless port`, async () => {
@@ -41,6 +44,7 @@ describe(resolveBundlerPropsAsync, () => {
     ).toEqual({
       port: 3000,
       shouldStartBundler: true,
+      shouldReuseDevServer: false,
     });
   });
   it(`resolves default port`, async () => {
@@ -53,6 +57,7 @@ describe(resolveBundlerPropsAsync, () => {
     ).toEqual({
       port: 19006,
       shouldStartBundler: true,
+      shouldReuseDevServer: false,
     });
   });
 });

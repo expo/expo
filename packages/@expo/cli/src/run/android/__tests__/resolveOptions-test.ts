@@ -46,6 +46,7 @@ describe(resolveOptionsAsync, () => {
       mainActivity: '.MainActivity',
       packageName: 'com.bacon.mydevicefamilyproject',
       port: 8081,
+      shouldReuseDevServer: false,
       shouldStartBundler: true,
       variant: 'debug',
     });
@@ -82,6 +83,7 @@ describe(resolveOptionsAsync, () => {
       packageName: 'com.bacon.mydevicefamilyproject',
       customAppId: 'dev.expo.test',
       port: 8081,
+      shouldReuseDevServer: false,
       shouldStartBundler: true,
       variant: 'firstSecondThird',
     });

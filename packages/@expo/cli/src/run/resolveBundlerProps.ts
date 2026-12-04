@@ -7,6 +7,7 @@ export interface BundlerProps {
   port: number;
   /** Skip opening the bundler from the native script. */
   shouldStartBundler: boolean;
+  shouldReuseDevServer: boolean;
 }
 
 export async function resolveBundlerPropsAsync(
@@ -34,6 +35,8 @@ export async function resolveBundlerPropsAsync(
       })
     : null;
 
+  const shouldReuseDevServer = options.bundler && !port;
+
   // Skip bundling if the port is null -- meaning skip the bundler if the port is already running the app.
   options.bundler = !!port;
   if (!port) {
@@ -44,6 +47,7 @@ export async function resolveBundlerPropsAsync(
 
   return {
     shouldStartBundler: !!options.bundler,
+    shouldReuseDevServer,
     port,
   };
 }
