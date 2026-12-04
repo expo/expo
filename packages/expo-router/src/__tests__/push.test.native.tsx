@@ -1,8 +1,10 @@
-import { act, screen } from '@testing-library/react-native';
-import { Text } from 'react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
+import { useState } from 'react';
+import { Button, Text } from 'react-native';
 
 import { router, useLocalSearchParams } from '../exports';
 import Stack from '../layouts/Stack';
+import Tabs from '../layouts/Tabs';
 import { renderRouter } from '../testing-library';
 
 afterEach(() => {
@@ -30,4 +32,75 @@ it('keeps a numeric zero parameter in the base of a relative href', async () => 
   expect(screen.getByText('Overview for 0')).toBeVisible();
   await act(() => router.push('./settings'));
   expect(screen.getByText('Settings for 0')).toBeVisible();
+});
+
+it('creates a new index visit in an inactive tab stack', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Tabs>
+          <Tabs.Screen name="alpha" />
+          <Tabs.Screen name="beta" />
+        </Tabs>
+      ),
+      'alpha/_layout': () => <Stack />,
+      'alpha/index': function Alpha() {
+        const [label, setLabel] = useState('Alpha');
+        return (
+          <Button
+            accessibilityLabel={label}
+            title={label}
+            onPress={() => setLabel('Alpha draft')}
+          />
+        );
+      },
+      beta: () => <Text>Beta</Text>,
+    },
+    { initialUrl: '/alpha' }
+  );
+
+  await fireEvent.press(screen.getByLabelText('Alpha'));
+  await act(() => router.push('/beta'));
+  await act(() => router.push('/alpha'));
+  expect(screen.getByLabelText('Alpha')).toBeVisible();
+
+  await act(() => router.back());
+  expect(screen.getByLabelText('Alpha draft')).toBeVisible();
+});
+
+it('applies the singular identity to a push into an inactive tab stack', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Tabs>
+          <Tabs.Screen name="alpha" />
+          <Tabs.Screen name="beta" />
+        </Tabs>
+      ),
+      'alpha/_layout': () => <Stack />,
+      'alpha/(users)/_layout': () => <Stack />,
+      'alpha/(users)/index': () => <Text>List</Text>,
+      'alpha/(users)/users/[id]': function User() {
+        const { id } = useLocalSearchParams();
+        return <Text>User {id}</Text>;
+      },
+      beta: () => <Text>Beta</Text>,
+    },
+    { initialUrl: '/alpha' }
+  );
+
+  await act(() => router.push('/alpha/users/1?bucket=team'));
+  await act(() => router.push('/alpha/users/2?bucket=solo'));
+  await act(() => router.push('/beta'));
+  await act(() =>
+    router.push('/alpha/users/3?bucket=team', {
+      dangerouslySingular: (_name, { bucket }) => String(bucket),
+    })
+  );
+  expect(screen.getByText('User 3')).toBeVisible();
+
+  await act(() => router.back());
+  expect(screen.getByText('User 2')).toBeVisible();
+  await act(() => router.back());
+  expect(screen.getByText('List')).toBeVisible();
 });

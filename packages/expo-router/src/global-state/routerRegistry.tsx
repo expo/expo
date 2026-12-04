@@ -13,6 +13,7 @@ import type {
 } from '../react-navigation/routers';
 
 export type RouterRegistryEntry = {
+  type?: NavigationState['type'];
   reduce: (
     state: NavigationState,
     action: NavigationAction
