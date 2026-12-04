@@ -26,6 +26,11 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
   @exclusivity(unchecked)
   private var listeningRuntimes: [JavaScriptRuntime.ID: JavaScriptRuntime.Scheduler] = [:]
 
+  /// Whether `releaseOtherRuntimeValues()` ran. After that, the runtimes other than the primary runtime can't add
+  /// listeners, because nothing would remove them. Use it only under the lock of `eventDispatcher`.
+  @exclusivity(unchecked)
+  private var isReleasedInOtherRuntimes = false
+
   /// The event dispatcher that sends the native events of the emitter. Its lock guards `listeningRuntimes`. It is `nil`
   /// for an object of `expo.EventEmitter`, which has no native events and listeners only in its own runtime.
   internal var eventDispatcher: EventDispatcher? {
@@ -61,6 +66,10 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
       if let primaryListeners {
         return primaryListeners
       }
+      // When another runtime releases the shared object after this check, a task on this thread removes the listeners.
+      guard acceptsEvents else {
+        return nil
+      }
       let created = EventListeners(in: runtime)
       primaryListeners = created
       return created
@@ -82,20 +91,31 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
 
   /// Called after the runtime got its first listener of any event (`hasListeners` is `true`), or lost its last one.
   /// Records whether a runtime other than the primary runtime has listeners, so that the native events go there too.
+  /// Returns `false` when the runtime can't have listeners anymore (see `releaseOtherRuntimeValues()`). Then it has
+  /// removed the listeners of the runtime, and the caller must not use them.
   @JavaScriptActor
-  internal final func listenersDidChange(in runtime: JavaScriptRuntime, hasListeners: Bool) {
+  @discardableResult
+  internal final func listenersDidChange(in runtime: JavaScriptRuntime, hasListeners: Bool) -> Bool {
     guard runtime.id != primaryRuntimeId, let eventDispatcher else {
-      return
+      return true
     }
     let scheduler = hasListeners ? runtime.scheduler : nil
-    let removedScheduler: JavaScriptRuntime.Scheduler? = eventDispatcher.withLock {
+    let (removedScheduler, isListening): (JavaScriptRuntime.Scheduler?, Bool) = eventDispatcher.withLock {
       if let scheduler {
+        if isReleasedInOtherRuntimes {
+          return (nil, false)
+        }
         listeningRuntimes[runtime.id] = scheduler
-        return nil
+        return (nil, true)
       }
-      return listeningRuntimes.removeValue(forKey: runtime.id)
+      return (listeningRuntimes.removeValue(forKey: runtime.id), true)
     }
     withExtendedLifetime(removedScheduler) {}
+    if hasListeners && !isListening {
+      removeValues(inOtherRuntime: runtime)
+      return false
+    }
+    return true
   }
 
   /// Whether a runtime other than the primary runtime has listeners. Call it only under the lock of `eventDispatcher`.
@@ -123,7 +143,7 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
   /// for this native state, on the thread of each runtime. Call it when the native events stop going to the JS objects
   /// of this native state: a shared object is released, or a module releases its module object. A JS object that has
   /// no native state anymore can't remove its listeners, and a listener that captures its JS object would keep both
-  /// until the runtime is destroyed.
+  /// until the runtime is destroyed. After that, these runtimes can't add listeners (see `listenersDidChange`).
   internal final func releaseOtherRuntimeValues() {
     guard let eventDispatcher else {
       return
@@ -131,6 +151,7 @@ internal class EventEmitterNativeState: JavaScriptNativeState, @unchecked Sendab
     let schedulers = eventDispatcher.withLock {
       defer {
         listeningRuntimes.removeAll()
+        isReleasedInOtherRuntimes = true
       }
       return Array(listeningRuntimes.values)
     }
