@@ -100,8 +100,8 @@ test(
     await coldOpenLink({ app, device, platform }, 'router-tester://native-tabs/bar-options');
 
     await expect(screen.getByTestId('e2e-tab-image-icon')).toHaveAccessibleName(
-      // Android adds the badge to the name.
-      platform === 'android' ? 'Expo logo, 3 new notifications' : 'Expo logo'
+      // Android adds the localized badge text after the name.
+      platform === 'android' ? /^Expo logo, / : 'Expo logo'
     );
     await expect(screen.getByTestId('e2e-tab-hidden')).toHaveCount(0);
   }
