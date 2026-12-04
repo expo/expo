@@ -739,6 +739,33 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     }
   }
 
+  /// Evaluates the JavaScript in the given file. The file can hold source code or Hermes bytecode.
+  ///
+  /// The file is mapped into memory. Bytecode runs in place and its pages load on demand, and the runtime keeps
+  /// the mapping while it uses the code, so don't change a bytecode file while the runtime is alive. Hermes
+  /// copies source code before it compiles it, so a source file gets no benefit from the mapping.
+  ///
+  /// - Throws: ``ScriptEvaluationError`` if the URL is not a file URL, if the file can't be mapped, if the
+  ///   bytecode is from another Hermes version, or if the code throws.
+  @discardableResult
+  @JavaScriptActor
+  public func eval(label: String? = nil, contentsOf fileURL: URL) throws -> JavaScriptValue {
+    guard fileURL.isFileURL else {
+      throw ScriptEvaluationError(
+        message: "Cannot evaluate '\(fileURL.absoluteString)' because it is not a file URL. "
+          + "Pass the URL of a local file, for example one made with `URL(fileURLWithPath:)`."
+      )
+    }
+    do {
+      let jsiValue = try capturingCppErrors {
+        return expo.evaluateJavaScriptFile(pointee, fileURL.path, label ?? fileURL.lastPathComponent)
+      }
+      return JavaScriptValue(self, jsiValue)
+    } catch let error as expo.CppError {
+      throw ScriptEvaluationError(message: error.message)
+    }
+  }
+
   /// Evaluates the given JavaScript source code made by joining an array of strings with a newline separator.
   @available(*, deprecated, message: "Spread the array into arguments instead")
   @discardableResult
