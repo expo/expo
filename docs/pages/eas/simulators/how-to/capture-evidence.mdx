@@ -1,25 +1,26 @@
 ---
 title: Capture screenshots, recordings, and logs from a remote simulator
 sidebar_title: Capture evidence
-description: Take screenshots, record video, read session activity, and download session artifacts from an Expo Simulators session to prove that a change works.
+description: Save screenshots and recordings from an Expo Simulators session. Inspect app logs, network requests, and crash reports.
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { FAQ } from '~/ui/components/FAQ';
 import { Terminal } from '~/ui/components/Snippet';
+import { Step } from '~/ui/components/Step';
 
 Evidence shows what the app did on the remote device. Use a **screenshot** for a still state and a **recording** for motion. Use **session activity** for the list of actions that a person or an agent did. Expo Simulators also keeps **session artifacts**, such as recordings and screenshots, that you can download from EAS CLI or from the session page on expo.dev.
 
 ## Choose the evidence
 
-| Question                                           | Evidence                                                |
-| -------------------------------------------------- | ------------------------------------------------------- |
-| Does the screen look correct?                      | Screenshot                                              |
-| Does an animation, gesture, or transition work?    | Screen recording                                        |
-| Which actions did the agent do, and in what order? | Session activity from `eas simulator:events`            |
-| What did the app print?                            | App logs from `eas simulator:logs` or the controller    |
-| Which HTTP requests completed?                     | Captured requests from `eas simulator:network-requests` |
-| Why did the iOS app crash?                         | Crash reports from `eas simulator:crashes`              |
+| Question                                           | Evidence                                                                                             |
+| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Does the screen look correct?                      | Screenshot                                                                                           |
+| Does an animation, gesture, or transition work?    | Screen recording                                                                                     |
+| Which actions did the agent do, and in what order? | Session activity from `eas simulator:events`                                                         |
+| What did the app print?                            | App logs from `eas simulator:logs` or the controller                                                 |
+| Which HTTP requests completed?                     | [Follow requests](/eas/simulators/how-it-works/network-inspection/#follow-requests-in-your-terminal) |
+| Why did the iOS app crash?                         | [Investigate an iOS crash](#investigate-an-ios-crash)                                                |
 
 ## Take a screenshot
 
@@ -111,38 +112,60 @@ agent-device also has a `logs` command that collects the logs of the app that it
 
 ## Investigate an iOS crash
 
-Before reproducing the crash, list reports to make sure the crash watcher is running:
+<Step label="1">
+
+### Start the crash watcher
+
+List reports before you reproduce the crash.
 
 <Terminal cmd={['$ eas simulator:crashes --id <session-id>']} />
 
-In another terminal, follow app and system logs:
+</Step>
+
+<Step label="2">
+
+### Follow logs before you reproduce the crash
+
+In another terminal, follow app and system logs from the same session.
 
 <Terminal cmd={['$ eas simulator:logs --id <session-id> --follow --scope all --timestamp']} />
 
-If the issue involves HTTP requests, [follow requests from that same session](/eas/simulators/how-it-works/network-inspection/#follow-requests-in-your-terminal) in a third terminal. Start the session with network capture to use this command.
+If the issue involves HTTP requests, [follow requests](/eas/simulators/how-it-works/network-inspection/#follow-requests-in-your-terminal) in a third terminal. Start the session with network capture to use that command.
 
-Reproduce the crash and list the reports again. A report can take a few seconds to appear. Use the report ID from the list to inspect it:
+</Step>
+
+<Step label="3">
+
+### Reproduce the crash and open its report
+
+Run the crash list again. A report can take a few seconds to appear. Use the report ID from the list to inspect the report.
 
 <Terminal cmd={['$ eas simulator:crashes --id <session-id> --report-id <report-id>']} />
 
-After the session stops, download a saved report to inspect it on your computer:
+</Step>
 
-<Terminal cmd={['$ eas simulator:crashes --id <session-id> --artifact 1 --output ./crash.ips']} />
+### Download a saved crash report
 
-The index starts at 1 in the list of saved crash artifacts. Omit `--artifact` to choose a report interactively when there are several. See [`simulator:crashes`](/eas/simulators/reference/cli/#simulatorcrashes).
+After the session stops, download a native **.ips** file.
+
+<Terminal cmd={['$ eas simulator:crashes --id <session-id> --output ./crash.ips']} />
+
+If the session has several reports, select one interactively or pass `--artifact <index>` with its number from the list. The index starts at 1. See [`simulator:crashes`](/eas/simulators/reference/cli/#simulatorcrashes).
 
 ## Find artifacts on expo.dev
 
 The session page on expo.dev shows the evidence that Expo Simulators stores for the session:
 
-| Section              | Content                                                                                                                                         |
-| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Preview or recording | An **Open preview** button while the session runs. After it ends, the recording player.                                                         |
-| Session activity     | The recorded controller actions.                                                                                                                |
-| Artifacts            | Files grouped as screenshots, screen recordings, traces, performance metrics, native profiles, React profiles, session events, and other files. |
-| Logs                 | The logs of the job that ran the session. This section starts collapsed.                                                                        |
+| Section              | Content                                                                                 |
+| -------------------- | --------------------------------------------------------------------------------------- |
+| Preview or recording | An **Open preview** button while the session runs. After it ends, the recording player. |
+| Session activity     | The recorded controller actions.                                                        |
+| Artifacts            | Saved files such as screenshots, recordings, logs, network captures, and crash reports. |
+| Logs                 | The logs of the job that ran the session. This section starts collapsed.                |
 
 Android sessions also produce a session screen recording artifact. The session page on expo.dev shows an **Open preview** button that opens the browser preview in a new tab.
+
+Some files can still be uploading when the session stops. If a saved file is missing, check again with `eas simulator:get --id <session-id>`.
 
 Job logs on the session page are available for 30 days after the session is created. Expo Simulators keeps session artifacts, such as screenshots and recordings, for 30 days after they upload. You can delete a finished session from its expo.dev page with the Developer role or higher. Download the files that you want to keep. See [Expo Simulators security, permissions, and data retention](/eas/simulators/reference/security-and-data/).
 

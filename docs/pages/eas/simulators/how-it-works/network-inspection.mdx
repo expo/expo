@@ -68,6 +68,8 @@ Repeat the flag for each destination. `--egress-allow` does not accept ranges. A
 
 ## Inspect requests
 
+On iOS, use [network capture](#record-network-traffic) to [follow completed requests in EAS CLI](#follow-requests-in-your-terminal).
+
 agent-device can list recent HTTP and HTTPS requests that it reads from the app log. Run the `network` command through `simulator:exec`. Read the options for your installed version:
 
 <Terminal cmd={['$ eas simulator:exec npx agent-device@latest help network']} />
@@ -86,7 +88,7 @@ On iOS, a session can record the HTTP and HTTPS requests that apps on the device
 
 Add `--network-capture-recording` alongside `--network-capture` to save the capture after the session stops.
 
-While the session runs, the browser preview lists each request under **Network requests** in its **Tools** panel. You can also [follow requests in your terminal](#follow-requests-in-your-terminal).
+While the session runs, the browser preview shows captured requests under **Network requests** in its **Tools** panel. You can also [follow requests in your terminal](#follow-requests-in-your-terminal).
 
 > **warning** Network capture decrypts HTTPS. It does not redact the bodies and query values that you keep, so they can contain credentials in cleartext. Keep only the fields you need, and treat the preview link and the downloaded file as secret. Apps that pin certificates fail to connect while capture is active.
 
@@ -135,11 +137,13 @@ Download an HTTP Archive (HAR) file to open in browser developer tools or an HTT
 
 To download it in the browser, open the **Tools** panel in the browser preview. Under **Network requests**, select the download icon, whose tooltip reads **Download session as HAR**.
 
-To download the live capture in your terminal, run:
+Use EAS CLI to download the live capture. For a private session, sign in to an Expo account that can view the project.
 
 <Terminal cmd={['$ eas simulator:network-requests --id <session-id> --output ./capture.har']} />
 
-The same command downloads a saved capture after the session stops. Use `--artifact <index>` to choose a part if there are several. If you enabled capture without recording, download it while the session is running. Selecting **Turn off and restart** in the browser preview clears the live capture.
+If you enabled recording, use the same command after the session stops. Choose a new output path if you already saved the live capture. Use `--artifact <index>` to choose a part if there are several.
+
+If you enabled capture without recording, download it while the session runs. Selecting **Turn off and restart** in the browser preview clears the live capture.
 
 Each entry in the file has the request and response, the status, and timings, plus the headers and bodies that you chose to keep.
 

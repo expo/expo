@@ -336,9 +336,11 @@ List completed requests from a running iOS session with [network capture](/eas/s
 
 The list shows up to 100 recent requests by default. Use `--limit` to change the number of rows. Use `--request-id` with a number from the list to see details, including any headers and bodies that capture kept.
 
-`--follow` replays up to 500 recent completed requests and streams new ones as they finish. Use `--timestamp` to include request start times. Use `--json` for snapshots and request details. For streaming, omit `--json`. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop following.
+`--follow` replays up to 500 recent completed requests and streams new ones as they finish. Use `--timestamp` to include request start times. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop following.
 
-Use `--output <path>` to save an HTTP Archive (HAR) file while the session runs or to download a saved capture after it stops. If a stopped session has multiple capture parts, use `--artifact <index>` to choose one. See [Download the capture](/eas/simulators/how-it-works/network-inspection/#download-the-recording).
+Run `--follow` separately from `--request-id`, `--output`, `--limit`, and `--json`. Use `--json` for snapshots and request details.
+
+Use `--output <path>` to save an HTTP Archive (HAR) file while the session runs or to download a saved capture after it stops. To save a capture after stop, [enable recording at startup](/eas/simulators/how-it-works/network-inspection/#record-network-traffic). If a stopped session has multiple capture parts, use `--artifact <index>` to choose one. See [Download the capture](/eas/simulators/how-it-works/network-inspection/#download-the-recording).
 
 ## `simulator:crashes`
 
@@ -432,7 +434,9 @@ Controller connection variables depend on the selected type:
 
 A session started with `--egress local` also adds `EAS_SIMULATOR_EGRESS_URL`, `EAS_SIMULATOR_EGRESS_TOKEN`, `EAS_SIMULATOR_EGRESS_FINGERPRINT`, `EAS_SIMULATOR_EGRESS_PORT`, `EAS_SIMULATOR_EGRESS_PLATFORM`, and `EAS_SIMULATOR_EGRESS_ALLOW`.
 
-When the file contains a session ID, its values replace the same variables in your shell environment for `simulator:start`, `simulator:exec`, `simulator:get`, `simulator:stop`, `simulator:events`, `simulator:logs`, `simulator:network-requests`, `simulator:crashes`, `simulator:control`, and `simulator:egress`. The only exception is `simulator:egress --config-type env`, which does not read the file. Some commands also read `EAS_SIMULATOR_SESSION_ID` from your shell environment: `simulator:get`, `simulator:stop`, `simulator:events`, `simulator:logs`, `simulator:network-requests`, `simulator:crashes`, and `simulator:control`. They use it when the file has no session ID and you do not pass `--id`.
+When a command loads this file, the file's values replace matching shell variables if it contains a session ID. See [How a command selects its session](/eas/simulators/how-it-works/agent-targeting/#how-a-command-selects-its-session) for how each command uses the file.
+
+Use `simulator:egress --config-type env` to load the egress settings from the shell environment.
 
 Add the file to **.gitignore**:
 
