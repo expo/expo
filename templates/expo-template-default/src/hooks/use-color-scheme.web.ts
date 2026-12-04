@@ -1,21 +1,12 @@
-import { useEffect, useState } from 'react';
-import { useColorScheme as useRNColorScheme } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { Appearance } from 'react-native';
 
-/**
- * To support static rendering, this value needs to be re-calculated on the client side for web
- */
+function subscribe(onStoreChange: () => void) {
+  const subscription = Appearance.addChangeListener(onStoreChange);
+  return () => subscription.remove();
+}
+
 export function useColorScheme() {
-  const [hasHydrated, setHasHydrated] = useState(false);
-
-  useEffect(() => {
-    setHasHydrated(true);
-  }, []);
-
-  const colorScheme = useRNColorScheme();
-
-  if (hasHydrated) {
-    return colorScheme;
-  }
-
-  return 'light';
+  // Match the server's fallback during hydration before reading the browser's color scheme.
+  return useSyncExternalStore(subscribe, Appearance.getColorScheme, () => 'light');
 }
