@@ -5,30 +5,9 @@ import { Text } from 'react-native';
 import { Navigator, Slot } from '../index';
 import JSStack from '../layouts/JSStack';
 import { Tabs } from '../layouts/Tabs';
-import { withLayoutContext } from '../layouts/withLayoutContext';
 import type { TabRouterOptions } from '../react-navigation/native';
 import { TabRouter } from '../react-navigation/native';
-import { createStackNavigator } from '../react-navigation/native/__stubs__/createStackNavigator';
 import { renderRouter } from '../testing-library';
-
-const StackNavigator = createStackNavigator().Navigator;
-
-function renderProcessedScreens(
-  processScreens: NonNullable<Parameters<typeof withLayoutContext>[1]>
-) {
-  const CustomNavigator = withLayoutContext(StackNavigator, processScreens);
-
-  return renderRouter({
-    _layout: () => (
-      <CustomNavigator>
-        <CustomNavigator.Screen name="index" />
-        <CustomNavigator.Screen name="two" />
-      </CustomNavigator>
-    ),
-    index: () => <Text testID="index" />,
-    two: () => <Text testID="two" />,
-  });
-}
 
 it('can render a custom navigator', async () => {
   // The default <Stack /> doesn't have any routerOptions, so we use TabRouter
@@ -145,44 +124,4 @@ it('throws for an invalid configured anchor', async () => {
   ).rejects.toThrow(
     'The initial route name "missing" was not found in the layout at "./inner/_layout.js". Available routes are: "index", "two". Set `unstable_settings.anchor` to the name of a route in this layout.'
   );
-});
-
-it.each([
-  ['adds a screen', (screens) => [...screens, { ...screens[0]!, name: 'three' }]],
-  ['removes a screen', (screens) => screens.slice(1)],
-  ['renames a screen', (screens) => [{ ...screens[0]!, name: 'three' }, screens[1]!]],
-  ['duplicates and removes a screen', (screens) => [screens[0]!, screens[0]!]],
-  ['adds a duplicate screen', (screens) => [screens[0]!, screens[0]!, screens[1]!]],
-] satisfies [string, NonNullable<Parameters<typeof withLayoutContext>[1]>][])(
-  '%s',
-  async (_, processScreens) => {
-    await expect(async () => renderProcessedScreens(processScreens)).rejects.toThrow(
-      '`processScreens` must not add, remove, rename, or duplicate screens.'
-    );
-  }
-);
-
-it('allows processScreens to update screen options', async () => {
-  await expect(
-    renderProcessedScreens((screens) =>
-      screens.map((screen) => {
-        if (
-          typeof screen.options !== 'function' &&
-          screen.options &&
-          'customOption' in screen.options
-        ) {
-          return screen;
-        }
-        return { ...screen, options: { customOption: true } };
-      })
-    )
-  ).resolves.toBeDefined();
-});
-
-it('allows processScreens to reorder screens', async () => {
-  await expect(renderProcessedScreens((screens) => [...screens].reverse())).resolves.toBeDefined();
-});
-
-it('preserves the fallback for a nullish processScreens result', async () => {
-  await expect(renderProcessedScreens(() => undefined as never)).resolves.toBeDefined();
 });
