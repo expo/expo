@@ -34,7 +34,7 @@ To select another Android SDK system image, pass its full package name with `--s
   ]}
 />
 
-`--system-image` works only with `--platform android`. If the image is unavailable or incompatible with the runner, session startup fails. Omit the flag to use the runner default.
+`--system-image` works only with `--platform android`. If the package name is not valid or is not an `x86_64` image, `eas simulator:start` fails before it creates a session. If the Android SDK repository does not have the image, the session fails during startup with `EAS_ANDROID_EMULATOR_SYSTEM_IMAGE_NOT_FOUND`. Omit the flag to use the runner default.
 
 <Terminal
   cmd={[

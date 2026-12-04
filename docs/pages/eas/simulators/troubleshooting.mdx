@@ -161,6 +161,21 @@ Run the command from an Expo project with a valid app config, or pass `--sdk-ver
 
 This is expected when the session starts without `--build-id`, `--build-fingerprint`, `--application-archive-url`, or `--expo-go`. Install a local simulator or emulator build through the controller, or start a new session with an application source.
 
+### A session reports a startup error code
+
+When a session cannot install or start your app, `eas simulator:start` prints the reason. `eas simulator:get --json` returns the error code and message in the `errors` array. Fix the cause, then start a new session.
+
+| Error code                                           | Cause                                                                                                                                                                     | Fix                                                                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `EAS_INSTALL_APPLICATION_REQUIRES_NEWER_IOS`         | The minimum iOS version of the app is higher than the iOS version of the Simulator.                                                                                       | Lower the iOS deployment target of the app and build it again, or select a device that runs a newer iOS version. See [Devices](/eas/simulators/reference/devices/). |
+| `EAS_INSTALL_APPLICATION_INCOMPATIBLE_ARCH`          | The build has no iOS Simulator CPU architecture, for example a build for physical devices.                                                                                | Build for the iOS Simulator. With Expo Build, set [`ios.simulator: true`](/build-reference/simulators/).                                                            |
+| `EAS_INSTALL_APPLICATION_INCOMPATIBLE_DEVICE_FAMILY` | The app does not support the selected device family, for example an iPad-only app on an iPhone.                                                                           | Select a device that the app supports, or add the device family to the app and build it again.                                                                      |
+| `EAS_LAUNCH_APPLICATION_UNREGISTERED_URL_SCHEME`     | The `--open-url` value uses a URL scheme that the installed app does not register. On Android, the intent filter of the app must also match the host and path of the URL. | Use a scheme from the app config, or install a build that registers the scheme.                                                                                     |
+| `EAS_LAUNCH_APPLICATION_INVALID_INPUT`               | A `--launch-arg` or `--open-url` value is not valid. On Android, each `--launch-arg` value must be one `am start` option or one option value.                             | Pass each option and its value as separate `--launch-arg` values, such as `-R` and `2`. On Android, do not pass `-n` or `--selector`.                               |
+| `EAS_ANDROID_EMULATOR_SYSTEM_IMAGE_NOT_FOUND`        | The `--system-image` package does not exist in the Android SDK repository, or it is not a valid system image.                                                             | Check the name with `sdkmanager --list`, or omit `--system-image` to use the default image.                                                                         |
+
+`eas simulator:start` rejects some values before it creates a session. For example, an Android `--system-image` value that is not a valid package name, or that is not an `x86_64` image, fails with `Invalid android.systemImagePackage` or `Unsupported Android system image ABI`.
+
 ### The screenshot shows old source code
 
 A release build embeds JavaScript at build time. Rebuild it from the current source, confirm that an existing Expo Build has the matching fingerprint, or install a development build and connect it to Metro.
