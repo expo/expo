@@ -553,6 +553,24 @@ export const LIVE_STREAMS = [
 
 export const YOUTUBE_VIDEOS = [
   {
+    title: "You don't need a laptop to ship anymore",
+    event: 'Expo Tutorials',
+    videoId: 'Hd5Cl1qTGbA',
+    uploadDate: '2026-11-26',
+  },
+  {
+    title: 'TestFlight feedback to open PR: Bug triage on Expo',
+    event: 'Expo Tutorials',
+    videoId: 'tjFAbLKUVKs',
+    uploadDate: '2026-11-17',
+  },
+  {
+    title: 'How to set up agentic workflows in 4 steps',
+    event: 'Expo Tutorials',
+    videoId: 'XAEQcd2a4oo',
+    uploadDate: '2026-11-13',
+  },
+  {
     title: 'Apple Developer account: free vs paid explained',
     event: 'Expo Tutorials',
     videoId: 'ELPS37cMrCQ',

@@ -11,10 +11,17 @@ import { BoxLink } from '~/ui/components/BoxLink';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { Tab, Tabs } from '~/ui/components/Tabs';
+import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 import { BugTriageDiagram } from '~/scenes/eas/agentic-workflows/AgenticWorkflowDiagram';
 
 Bug triage is an automated workflow in which a coding agent tries to reproduce a bug report on a remote Android Emulator or iOS Simulator. The report comes from a GitHub issue or from TestFlight feedback. When the agent sees the bug, a person reads the report and adds the `agent` label. Then [Issue to PR](/agentic-workflows/issue-to-pr/) opens a pull request (PR) with a fix, and [Agentic CI](/agentic-workflows/agentic-ci/) tests the fix.
+
+<VideoBoxLink
+  videoId="tjFAbLKUVKs"
+  title="TestFlight feedback to open PR: Bug triage on Expo"
+  description="Watch a TestFlight screenshot start Bug triage, and an agent reproduce the bug on a simulator and open a PR with the fix."
+/>
 
 ## How Bug triage works
 
