@@ -479,6 +479,51 @@ it(`matches routes with multiple spaces in path`, () => {
   });
 });
 
+it('orders grouped copies of the same route when other routes are interleaved', () => {
+  const config = {
+    screens: {
+      '(z)/users/[id]': '(z)/users/:id',
+      '(z)/index': '(z)',
+      '(z)/posts/[slug]': '(z)/posts/:slug',
+      '(z)/posts/[id]': '(z)/posts/:id',
+      '(alpha)/users/[id]': '(alpha)/users/:id',
+      '(alpha)/index': '(alpha)',
+      '(alpha)/posts/[id]': '(alpha)/posts/:id',
+    },
+  };
+
+  expect(getStateFromPath('/users/42', config)).toEqual({
+    routes: [{ name: '(alpha)/users/[id]', params: { id: '42' }, path: '/users/42' }],
+  });
+  expect(getStateFromPath('/posts/42', config)).toEqual({
+    routes: [{ name: '(z)/posts/[slug]', params: { slug: '42' }, path: '/posts/42' }],
+  });
+  expect(getStateFromPath('/', config)).toEqual({
+    routes: [{ name: '(alpha)/index', path: '/' }],
+  });
+});
+
+it('keeps the existing group order when navigating from the ungrouped index', () => {
+  const config = {
+    screens: { '(z)/users/[id]': '(z)/users/:id', '(alpha)/users/[id]': '(alpha)/users/:id' },
+  };
+
+  expect(getStateFromPath('/users/42', config, [])).toEqual({
+    routes: [{ name: '(z)/users/[id]', params: { id: '42' }, path: '/users/42' }],
+  });
+});
+
+it('orders grouped copies for cold links with parentheses in a parameter value', () => {
+  const config = {
+    screens: { '(z)/users/[id]': '(z)/users/:id', '(alpha)/users/[id]': '(alpha)/users/:id' },
+  };
+
+  expect(getStateFromPath('/users/a(b)', config)?.routes[0]).toMatchObject({
+    name: '(alpha)/users/[id]',
+    params: { id: 'a(b)' },
+  });
+});
+
 it(`prioritizes hoisted index routes over dynamic groups`, () => {
   expect(
     getStateFromPath('/(one)', getMockConfig(['(one,two)/index.tsx', '(one,two)/[slug].tsx']))

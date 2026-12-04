@@ -411,6 +411,44 @@ export function getRouteConfigSorter(previousSegments: string[] = []) {
   };
 }
 
+export function sortGroupedRouteCopies(configs: RouteConfig[]) {
+  const slotsByRoute = new Map<string, number[]>();
+
+  configs.forEach((config, index) => {
+    if (!config.pattern.includes('(')) {
+      return;
+    }
+
+    const pattern = config.pattern
+      .split('/')
+      .map((part) => (!isDynamicPart(part) && matchGroupName(part) ? '' : part));
+    if (!pattern.includes('')) {
+      return;
+    }
+
+    const key = JSON.stringify([pattern, config.type, config.isIndex, config.isInitial]);
+    const slots = slotsByRoute.get(key);
+    if (slots) {
+      slots.push(index);
+    } else {
+      slotsByRoute.set(key, [index]);
+    }
+  });
+
+  // Reuse each route's slots to preserve its priority relative to unrelated matches.
+  for (const slots of slotsByRoute.values()) {
+    if (slots.length < 2) {
+      continue;
+    }
+
+    const copies = slots.map((slot) => configs[slot]!);
+    copies.sort((a, b) => (a.pattern < b.pattern ? -1 : a.pattern > b.pattern ? 1 : 0));
+    slots.forEach((slot, index) => {
+      configs[slot] = copies[index]!;
+    });
+  }
+}
+
 export function parseQueryParams(
   path: string,
   route: ParsedRoute,
