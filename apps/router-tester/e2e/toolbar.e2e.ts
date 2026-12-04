@@ -9,7 +9,11 @@ test(
   async ({ app, device, platform, screen }) => {
     await coldOpenLink({ app, device, platform }, 'router-tester://toolbar/header-button');
 
-    const send = screen.getByLabel('Send');
+    // Android puts the label on the icon inside the Compose button, and the disabled state on the button.
+    const send =
+      platform === 'android'
+        ? screen.getByRole('button').filter({ has: screen.getByLabel('Send') })
+        : screen.getByLabel('Send');
     await expect(screen.getByTestId('e2e-header-button-sent')).toHaveText('Sent: 0');
     await send.tap();
 
@@ -23,7 +27,10 @@ test(
     await send.tap();
 
     await expect(screen.getByTestId('e2e-header-button-sent')).toHaveText('Sent: 2');
-    await screen.getByTestId('e2e-back-to-toolbar').tap();
+    // `headerBackVisible` keeps the back button next to the left toolbar item.
+    await screen
+      .getByRole('button', platform === 'android' ? 'Navigate up' : /^(Toolbar|Back)$/)
+      .tap();
 
     await expect(screen.getByTestId('e2e-toolbar-pathname')).toHaveText('Pathname: /toolbar');
   }
@@ -38,7 +45,10 @@ test(
     await expect(screen.getByTestId('e2e-header-menu-sort-order')).toHaveText('Sort order: None');
     await screen.getByLabel('More actions').tap();
 
-    await screen.getByText('Sort by').tap();
+    // iOS also exposes the submenu title as a non-button node.
+    await (
+      platform === 'android' ? screen.getByText('Sort by') : screen.getByRole('button', 'Sort by')
+    ).tap();
 
     await screen.getByText('Sort by date').tap();
 

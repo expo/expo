@@ -1,4 +1,4 @@
-import { Link, Stack } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useState } from 'react';
 import { Button, ScrollView, Text } from 'react-native';
 
@@ -28,9 +28,6 @@ export default function HeaderButton() {
         title={disabled ? 'Enable Send' : 'Disable Send'}
         onPress={() => setDisabled((value) => !value)}
       />
-      <Link href="/toolbar" dismissTo asChild>
-        <Button testID="e2e-back-to-toolbar" title="Back to Toolbar" />
-      </Link>
     </ScrollView>
   );
 }
