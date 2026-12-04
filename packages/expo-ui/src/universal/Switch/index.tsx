@@ -1,4 +1,6 @@
-import { View, Text, StyleSheet } from 'react-native';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import Text from 'react-native-web/dist/exports/Text';
+import View from 'react-native-web/dist/exports/View';
 
 import { useFocusVisible } from '../hooks';
 import { colors, createWebComponent, durations, easings, shadows } from '../webUtils';

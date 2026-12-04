@@ -1,3 +1,27 @@
+diff --git a/src/fabric/ModalScreenNativeComponent.ts b/src/fabric/ModalScreenNativeComponent.ts
+index dd0f0dbcc7d075d8521ce6135bba2a2248fdaaaf..c8c6d3f81c19c8d1ae2c8fd8c6d7b324078fbc33 100644
+--- a/src/fabric/ModalScreenNativeComponent.ts
++++ b/src/fabric/ModalScreenNativeComponent.ts
+@@ -138,6 +138,6 @@ type ComponentType = HostComponent<NativeProps>;
+ interface NativeCommands {
+   selectDetent: (
+-    viewRef: React.ComponentRef<ComponentType>,
++    viewRef: React.ElementRef<ComponentType>,
+     index: CT.Int32,
+   ) => void;
+ }
+diff --git a/src/fabric/ScreenNativeComponent.ts b/src/fabric/ScreenNativeComponent.ts
+index d122905de0afa7aad6f54f515f17159a18f39581..8636c71eb55caec4e9e89bda47483def55a73693 100644
+--- a/src/fabric/ScreenNativeComponent.ts
++++ b/src/fabric/ScreenNativeComponent.ts
+@@ -142,6 +142,6 @@ type ComponentType = HostComponent<NativeProps>;
+ interface NativeCommands {
+   selectDetent: (
+-    viewRef: React.ComponentRef<ComponentType>,
++    viewRef: React.ElementRef<ComponentType>,
+     index: CT.Int32,
+   ) => void;
+ }
 diff --git a/src/fabric/SearchBarNativeComponent.ts b/src/fabric/SearchBarNativeComponent.ts
 index f73aa6fb523e6b030769eb17336d2151985049b2..1ea595968a869eead33d3819fd9954c123fa4d67 100644
 --- a/src/fabric/SearchBarNativeComponent.ts
@@ -25,13 +49,18 @@ index f73aa6fb523e6b030769eb17336d2151985049b2..1ea595968a869eead33d3819fd9954c1
  
  export const Commands: NativeCommands = codegenNativeCommands<NativeCommands>({
 diff --git a/src/fabric/gamma/split/SplitHostNativeComponent.ts b/src/fabric/gamma/split/SplitHostNativeComponent.ts
-index b3dfa2d5231aea5ec33cb8d889d2510ca459f960..c206c1088b9052de60a9f3923d3808cd2c5b3c67 100644
+index 635d1c55d45e514bf6a21945faefa272fae05b40..b4868362aee0b1039c554c25adecb8c2637d7453 100644
 --- a/src/fabric/gamma/split/SplitHostNativeComponent.ts
 +++ b/src/fabric/gamma/split/SplitHostNativeComponent.ts
-@@ -112,7 +112,7 @@ type ComponentType = HostComponent<NativeProps>;
+@@ -112,11 +112,11 @@ type ComponentType = HostComponent<NativeProps>;
  
  interface NativeCommands {
    showColumn: (
+-    viewRef: React.ComponentRef<ComponentType>,
++    viewRef: React.ElementRef<ComponentType>,
+     column: string,
+   ) => void;
+   hideColumn: (
 -    viewRef: React.ComponentRef<ComponentType>,
 +    viewRef: React.ElementRef<ComponentType>,
      column: string,

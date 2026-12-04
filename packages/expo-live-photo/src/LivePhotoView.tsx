@@ -1,4 +1,4 @@
-import { requireNativeView, UnavailabilityError } from 'expo';
+import { requireNative, UnavailabilityError } from 'expo';
 import { useRef, useImperativeHandle } from 'react';
 import type { NativeSyntheticEvent } from 'react-native';
 
@@ -16,7 +16,9 @@ type NativeLivePhotoViewProps = LivePhotoViewProps & {
 };
 
 const NativeView: React.ComponentType<NativeLivePhotoViewProps> | null = isAvailable()
-  ? requireNativeView('ExpoLivePhoto')
+  ? requireNative<{ LivePhotoView: React.ComponentType<NativeLivePhotoViewProps> }>(
+      'expo-live-photo'
+    ).LivePhotoView
   : null;
 
 function isAvailable() {

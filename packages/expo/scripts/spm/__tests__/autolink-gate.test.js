@@ -102,6 +102,22 @@ describe('a condition on a Podfile property', () => {
     ).toBe(true);
   });
 
+  it('declaring an enabled value is met only while the property holds that value', () => {
+    const condition = {
+      podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+      equals: 'true',
+    };
+    const withValue = (value) => ({
+      podfileProperties: { 'expo.sqlite.withSQLiteVecExtension': value },
+    });
+    expect(met(condition, withValue('true'))).toBe(true);
+    expect(met(condition)).toBe(false);
+    expect(met(condition, { podfileProperties: {} })).toBe(false);
+    for (const value of ['false', 'TRUE', '', true]) {
+      expect(met(condition, withValue(value))).toBe(false);
+    }
+  });
+
   it('is not met when the property itself is set to null and nothing is disabled', () => {
     expect(
       met(

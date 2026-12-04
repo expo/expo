@@ -72,6 +72,15 @@ public final class JavaScriptError: Error, Sendable {
     return JavaScriptValue(runtimeHandle, expo.valueFromError(jsiRuntime, pointee))
   }
 
+  internal func toJSIValue(in jsiRuntime: facebook.jsi.IRuntime) -> facebook.jsi.Value {
+    assert(
+      runtimeHandle.pointee.map { unsafeBitCast($0, to: UnsafeRawPointer.self) }
+        == unsafeBitCast(jsiRuntime, to: UnsafeRawPointer.self),
+      "Cannot extract JSI error value for a different runtime"
+    )
+    return expo.valueFromError(jsiRuntime, pointee)
+  }
+
   internal func toJSError() -> facebook.jsi.JSError {
     return pointee
   }
@@ -90,5 +99,13 @@ public struct ScriptEvaluationError: Error {
 extension expo.CppError: Error {
   public var message: String {
     return String(_getMessage())
+  }
+}
+
+/// Code outside this module cannot name `expo.CppError`, so the description is its only way to read
+/// the message of an error that a JavaScript call threw.
+extension expo.CppError: CustomStringConvertible {
+  public var description: String {
+    return message
   }
 }

@@ -232,6 +232,9 @@ export const validatePodNamesAsync = async (
 
   for (const product of config.products) {
     const podName = product.podName;
+    if (product.manifestOnly) {
+      continue;
+    }
     if (!podName) {
       // podName is required by schema, but be defensive
       continue;

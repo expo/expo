@@ -13,7 +13,7 @@ import expo.modules.observe.shared.ObserveConsent
 import expo.modules.observe.shared.appstartup.AppStartupManager
 import expo.modules.observe.shared.crashreporting.CrashFileWriter
 import expo.modules.observe.shared.crashreporting.JvmCrashHandler
-import expo.modules.observe.shared.deleteStoredData
+import expo.modules.observe.shared.deleteStoredDataIfNotGranted
 import java.util.concurrent.atomic.AtomicBoolean
 
 internal class AppMetricsApplicationLifecycleListeners : ApplicationLifecycleListener {
@@ -22,9 +22,7 @@ internal class AppMetricsApplicationLifecycleListeners : ApplicationLifecycleLis
     // Set before the main session starts: the session reads these values when it builds its row.
     configureAppMetricsHost(application)
     ObserveConsent.load(application)
-    if (!ObserveConsent.isGranted) {
-      deleteStoredData(application)
-    }
+    deleteStoredDataIfNotGranted(application)
     ReactMarker.addListener { name, _, _ ->
       when (name) {
         ReactMarkerConstants.RUN_JS_BUNDLE_START -> AppStartupManager.markBundleLoadStart()
@@ -37,7 +35,7 @@ internal class AppMetricsApplicationLifecycleListeners : ApplicationLifecycleLis
     // system spins up lazily (when JS first touches a module), and a crash
     // during startup would otherwise be missed entirely. The session id is null
     // until the module creates its main session (see `JvmCrashHandler.currentSessionId`),
-    // so a crash before then is captured as an orphan rather than misattributed.
+    // so a crash before then gets a new session rather than being misattributed.
     JvmCrashHandler.install(CrashFileWriter.forContext(application))
     // Install the OkHttp factory hook as early as possible - before React Native lazily caches
     // its client. See `OkHttpClientProviderHook` for the race we're trying to win.

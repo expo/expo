@@ -215,16 +215,16 @@ public class AppController: NSObject {
     }
 
     if EXAppDefines.APP_DEBUG && !UpdatesUtils.isNativeDebuggingEnabled() {
-      #if USE_DEV_CLIENT
-      // Passing a reference to DevLauncherController over to the registry,
-      // which expo-dev-client can access.
-      let devLauncherController = initializeAsDevLauncherWithoutStarting()
-      _sharedInstance = devLauncherController
-      UpdatesControllerRegistry.sharedInstance.controller = devLauncherController as (any UpdatesDevLauncherInterface)
-      #else
-      _sharedInstance = DisabledAppController(error: nil)
-      UpdatesControllerRegistry.sharedInstance.controller = _sharedInstance as? (any UpdatesInterface)
-      #endif
+      if UpdatesUtils.isUsingDevClient() {
+        // Passing a reference to DevLauncherController over to the registry,
+        // which expo-dev-client can access.
+        let devLauncherController = initializeAsDevLauncherWithoutStarting()
+        _sharedInstance = devLauncherController
+        UpdatesControllerRegistry.sharedInstance.controller = devLauncherController as (any UpdatesDevLauncherInterface)
+      } else {
+        _sharedInstance = DisabledAppController(error: nil)
+        UpdatesControllerRegistry.sharedInstance.controller = _sharedInstance as? (any UpdatesInterface)
+      }
       return
     }
 
@@ -361,12 +361,12 @@ public class AppController: NSObject {
   }
 
   internal static func setUpdatesEventManagerObserver(_ observer: UpdatesEventManagerObserver) {
-    _sharedInstance?.eventManager.observer = observer
+    _sharedInstance?.eventManager.setObserver(observer)
     _sharedInstance?.onEventListenerStartObserving()
   }
 
-  internal static func removeUpdatesEventManagerObserver() {
-    _sharedInstance?.eventManager.observer = nil
+  internal static func removeUpdatesEventManagerObserver(_ observer: UpdatesEventManagerObserver) {
+    _sharedInstance?.eventManager.removeObserver(observer)
   }
 }
 

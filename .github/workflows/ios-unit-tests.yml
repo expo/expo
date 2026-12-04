@@ -12,6 +12,7 @@ on:
       - tools/src/commands/IosNativeUnitTests.ts
       - tools/src/commands/NativeUnitTests.ts
       - tools/src/AffectedPackages.ts
+      - tools/src/IosUnitTestsAffected.ts
       - Gemfile
       - Gemfile.lock
       - '!packages/@expo/cli/**'
@@ -39,35 +40,54 @@ jobs:
       - name: ⬇️ Fetch commits from base branch
         run: git fetch origin ${{ github.base_ref }}:${{ github.base_ref }} --depth 100
         if: github.event_name == 'pull_request'
+      - name: 🔨 Setup Node for pre-check
+        if: github.event_name == 'pull_request'
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+      # Zero-dependency pre-check before caches, pnpm install, and pod install so PRs touching
+      # only packages without iOS test_specs exit in seconds. Fails open on error.
+      - name: 🔍 Check if any affected package has iOS unit tests
+        id: affected
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        run: node tools/src/IosUnitTestsAffected.ts --since "${{ github.base_ref }}" --github-output
       - name: 🔨 Switch to Xcode 26.4.1
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
         run: sudo xcode-select --switch /Applications/Xcode_26.4.1.app
       - name: ➕ Add `bin` to GITHUB_PATH
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
         run: echo "$(pwd)/bin" >> $GITHUB_PATH
       - name: 🔨 Install pnpm
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
         uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
         with:
           install: false
       # These steps don't depend on each other.
       - parallel:
           - name: 💎 Setup Ruby and install gems
+            if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
             uses: ruby/setup-ruby@26e5b7d197ebf60545ee9667bcbace0be11ccaec # v1.334.0
             with:
               bundler-cache: true
               ruby-version: 3.4.11
-          - name: 🧹 Reset simulators
+          # Every job starts with simulators that were never booted, so they don't need an erase.
+          - name: 📱 List simulators and run Xcode first launch
+            if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
             run: |
               xcrun simctl list devices --json
-              xcrun simctl erase all
-              xcrun simctl shutdown all
               sudo xcodebuild -runFirstLaunch
           - name: 🔨 Setup Node
+            if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
             uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
             with:
               node-version: 24
               cache: 'pnpm'
           - name: Setup ccache
+            if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
             uses: ./.github/actions/setup-ccache
           - name: ♻️ Restore caches
+            if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
             uses: ./.github/actions/expo-caches
             id: expo-caches
             with:
@@ -81,9 +101,45 @@ jobs:
               ccache-variant: 'unit-tests-debug'
               expo-modules-jsi-xcframework: 'true'
       - name: Reset ccache stats
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
         run: ccache -z
       - name: 📦 Install node modules
-        run: pnpm install --frozen-lockfile
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: 🏗️ Build expotools and bare-expo config plugins
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const { execFileSync } = require("child_process");
+            const wsNames = new Set();
+            for (const entry of fs.readdirSync("packages", { withFileTypes: true })) {
+              if (!entry.isDirectory()) continue;
+              const dirs = entry.name.startsWith("@")
+                ? fs.readdirSync(path.join("packages", entry.name), { withFileTypes: true })
+                    .filter((d) => d.isDirectory())
+                    .map((d) => path.join(entry.name, d.name))
+                : [entry.name];
+              for (const dir of dirs) {
+                const pj = path.join("packages", dir, "package.json");
+                if (fs.existsSync(pj)) wsNames.add(JSON.parse(fs.readFileSync(pj, "utf8")).name);
+              }
+            }
+            const { expo } = require("./apps/bare-expo/app.json");
+            const filters = new Set([
+              "--filter=expotools...",
+              "--filter=@expo/fingerprint...",
+              "--filter=@expo/cli...",
+            ]);
+            for (const entry of expo.plugins || []) {
+              const raw = Array.isArray(entry) ? entry[0] : entry;
+              if (typeof raw !== "string" || raw.startsWith(".")) continue;
+              const pkg = raw.startsWith("@") ? raw.split("/").slice(0, 2).join("/") : raw.split("/")[0];
+              if (wsNames.has(pkg)) filters.add(`--filter=${pkg}...`);
+            }
+            execFileSync("pnpm", ["turbo", "build", ...filters], { stdio: "inherit" });
+          '
         env:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
@@ -91,19 +147,21 @@ jobs:
       # files outside the Pods dir that the cache doesn't carry, e.g. ReactCodegen sources
       # in `ios/build/generated` and expo-updates' vendored bspatch.c.
       - name: 🥥 Install CocoaPods in `apps/bare-expo/ios`
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
         run: pod install
         working-directory: apps/bare-expo/ios
       # On pull requests, only test packages affected by the PR (and their dependents);
       # changes to the test infrastructure itself still trigger a full run. Pushes to main
       # always run everything.
       - name: 🧪 Run native iOS unit tests
+        if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
         timeout-minutes: 60
         run: pnpm expotools native-unit-tests --platform ios ${{ github.event_name == 'pull_request' && format('--affected --since {0}', github.base_ref) || '' }}
       - name: Show ccache stats
-        if: always()
+        if: always() && (github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false')
         run: ccache -s -v
       - name: 📤 Upload xcresult
-        if: always()
+        if: always() && (github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ios-unit-tests-results
@@ -111,7 +169,7 @@ jobs:
       # The result bundle of a parallel run doesn't include crash reports, but macOS writes them
       # here, also for the test processes in the simulator.
       - name: 📤 Upload crash reports
-        if: failure()
+        if: failure() && (github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: ios-unit-tests-crash-reports

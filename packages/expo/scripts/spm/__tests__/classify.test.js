@@ -7,6 +7,7 @@ const path = require('path');
 const {
   CORE_REACT_PRODUCTS,
   collectWatchPaths,
+  findModuleRoot,
   textImportsReact,
   moduleNeedsReact,
   scanAppleSources,
@@ -144,6 +145,23 @@ describe('collectWatchPaths', () => {
       path.join(withBoth, 'expo-module.config.json'),
       path.join(withConfig, 'expo-module.config.json'),
     ]);
+  });
+});
+
+describe('findModuleRoot', () => {
+  it('stops at a local module that has expo-module.config.json but no package.json', () => {
+    const root = tmpTree('module-root-', {
+      'app/package.json': '{}',
+      'app/modules/foo/expo-module.config.json': '{}',
+      'app/modules/foo/ios/Foo.podspec': '',
+    });
+    try {
+      expect(findModuleRoot(path.join(root, 'app/modules/foo/ios'))).toBe(
+        path.join(root, 'app/modules/foo')
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

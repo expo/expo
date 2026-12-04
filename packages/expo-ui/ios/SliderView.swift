@@ -3,16 +3,18 @@
 import SwiftUI
 import ExpoModulesCore
 
-struct SliderView: ExpoSwiftUI.View {
-  @ObservedObject var props: SliderProps
+@ExpoView<SliderProps>
+public struct SliderView: View {
   @State var value: Float = 0.0
   @State private var eventCount: Int = 0
 
-  init(props: SliderProps) {
-    self.props = props
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 
-  var body: some View {
+  @ViewBuilder
+  private var content: some View {
 #if !os(tvOS)
     sliderContent
       .onAppear {
@@ -29,10 +31,7 @@ struct SliderView: ExpoSwiftUI.View {
       .onChange(of: value) { newValue in
         if props.value != newValue {
           eventCount += 1
-          props.onValueChanged([
-            "value": newValue,
-            "eventCount": eventCount
-          ])
+          props.onValueChanged(SliderValueChangedEvent(value: newValue, eventCount: eventCount))
         }
       }
 #else
@@ -56,13 +55,13 @@ struct SliderView: ExpoSwiftUI.View {
 
   @ViewBuilder
   private var sliderContent: some View {
-    let label = props.children?.slot("label")
-    let minimumValueLabel = props.children?.slot("minimum")
-    let maximumValueLabel = props.children?.slot("maximum")
+    let label = children.slot("label")
+    let minimumValueLabel = children.slot("minimum")
+    let maximumValueLabel = children.slot("maximum")
     let hasAnyLabel = label != nil || minimumValueLabel != nil || maximumValueLabel != nil
 
     let handleEditingChanged: (Bool) -> Void = { isEditing in
-      props.onEditingChanged(["isEditing": isEditing])
+      props.onEditingChanged(SliderEditingChangedEvent(isEditing: isEditing))
     }
 
     if let min = props.min, let max = props.max, let step = props.step {
@@ -140,15 +139,27 @@ struct SliderView: ExpoSwiftUI.View {
 #endif
 }
 
-final class SliderProps: UIBaseViewProps {
-  @Field var value: Float?
-  @Field var step: Float?
-  @Field var min: Float?
-  @Field var max: Float?
-  @Field var lowerLimit: Float?
-  @Field var upperLimit: Float?
-  @Field var mostRecentEventCount: Int?
-  var onValueChanged = EventDispatcher()
-  var onEditingChanged = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct SliderProps {
+  var value: Float?
+  var step: Float?
+  var min: Float?
+  var max: Float?
+  var lowerLimit: Float?
+  var upperLimit: Float?
+  var mostRecentEventCount: Int?
+  var onValueChanged: (SliderValueChangedEvent) -> Void
+  var onEditingChanged: (SliderEditingChangedEvent) -> Void
+}
+
+@Record
+struct SliderValueChangedEvent {
+  var value: Float = 0
+  var eventCount: Int = 0
+}
+
+@Record
+struct SliderEditingChangedEvent {
+  var isEditing: Bool = false
 }
 

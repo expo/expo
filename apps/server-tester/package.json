@@ -28,19 +28,19 @@
     "jose": "^5",
     "react": "19.3.0",
     "react-dom": "19.3.0",
-    "react-native": "0.89.0-rc.3",
+    "react-native": "0.89.0-rc.5",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "4.30.1",
-    "react-native-web": "0.22.0-canary-20261120-0e0a420"
+    "react-native-screens": "4.31.0",
+    "react-native-web": "0.22.0-rc.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
-    "compression": "^1.8.0",
+    "compression": "^1.8.2",
     "esbuild": "^0.28.1",
     "express": "^5.1.0",
-    "morgan": "^1.11.0",
+    "morgan": "^1.12.1",
     "workerd": "^1.20250807.0"
   }
 }

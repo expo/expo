@@ -33,9 +33,21 @@ function runAutolinking(appRoot, args) {
  * `resolve --platform apple --json`: {modules, extraDependencies, buildFromSource}, all
  * always arrays (older CLIs return the bare array). `buildFromSource` is the app's
  * autolinking option, read from the same output CocoaPods reads it from.
+ *
+ * `resolve` reads Podfile.properties.json from its project root, so `nativeRoot` (the
+ * ios dir CocoaPods runs it from) is passed as `--project-root`. Modules still resolve
+ * from the app's package.json, found by walking up from there.
  */
-function resolveExpoModules(appRoot) {
-  const parsed = runAutolinking(appRoot, ['resolve', '--platform', 'apple', '--json']);
+function resolveExpoModules(appRoot, nativeRoot) {
+  const parsed = runAutolinking(appRoot, [
+    'resolve',
+    '--platform',
+    'apple',
+    '--json',
+    '--strict-podfile-properties',
+    '--project-root',
+    nativeRoot,
+  ]);
   if (Array.isArray(parsed)) {
     return { modules: parsed, extraDependencies: [], buildFromSource: [] };
   }
@@ -59,6 +71,9 @@ function prebuiltMetadata(appRoot) {
  *
  * `--target-name` and `--podfile-properties-file-path` only have an effect together: inline
  * modules are registered by looking the target name up in the properties file.
+ *
+ * `swiftModuleNamesByPod` names the SwiftPM target of each pod that is not built as a target named
+ * after the pod. Autolinking derives the Swift module name from it.
  */
 function generateModulesProvider({
   appRoot,
@@ -67,6 +82,7 @@ function generateModulesProvider({
   targetName = null,
   entitlementPath = null,
   podfilePropertiesPath = null,
+  swiftModuleNamesByPod = new Map(),
 }) {
   // `--packages` is variadic and the CLI rejects it without a value, so an app that
   // autolinks nothing (everything excluded) must not reach the generator at all.
@@ -93,6 +109,11 @@ function generateModulesProvider({
       ...(podfilePropertiesPath != null
         ? ['--podfile-properties-file-path', podfilePropertiesPath]
         : []),
+      '--strict-podfile-properties',
+      ...[...swiftModuleNamesByPod].flatMap(([podName, moduleName]) => [
+        '--swift-module-name',
+        `${podName}=${moduleName}`,
+      ]),
       // Variadic: everything after it is read as a package name, so it goes last.
       '--packages',
       ...moduleNames,

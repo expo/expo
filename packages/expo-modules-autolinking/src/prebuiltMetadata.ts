@@ -48,6 +48,9 @@ export interface PrebuiltProductFields {
   /** The product is built from source only — the prebuild pipeline never
    * produces an XCFramework for it. Absent where it does. */
   sourceOnly?: boolean;
+  /** The product exists only in the package's checked-in Package.swift: it has no CocoaPods pod
+   * and no prebuild unit, so its entry names no pod. Absent where it does. */
+  manifestOnly?: boolean;
   /** The product's iOS deployment floor as a plain version string ("16.4").
    * Absent where the config declares none this can read. */
   iosDeploymentTarget?: string;
@@ -56,6 +59,12 @@ export interface PrebuiltProductFields {
    * beside the product; a consumer building from source declares the package.
    * Absent where the product declares none this can render. */
   spmPackages?: PrebuiltSpmPackage[];
+  /** The products of other npm packages the product depends on, from the `<package>/<product>`
+   * entries of its `externalDependencies`. A consumer building it from source declares the
+   * package of each one also built from source. Every product of expo-modules-core and
+   * expo-modules-jsi is left out, the worklets products included: a source-built module reaches
+   * those packages another way. Absent where none remain. */
+  expoDependencies?: PrebuiltExpoDependency[];
   /** The gate deciding whether the product is linked at all, present whenever
    * the product declares one — a gate this could not read whole is a gate that
    * is never met, not an absent one. Absent where the product declares none. */
@@ -74,16 +83,22 @@ export interface PrebuiltSpmPackage {
   version: PrebuiltSpmVersion;
 }
 
+export interface PrebuiltExpoDependency {
+  npmPackage: string;
+  productName: string;
+}
+
 /** A companion product's autolinking gate, as Ruby's
  * `companion_autolink_condition_met?` and its port in
  * `expo/scripts/spm/autolink-gate.js` evaluate it: the first subject the
  * condition declares decides it and the rest are never read — `podName` (a pod
  * this install emits), then `npmPackage` (a package the app autolinks), then
- * `podfileProperty` (set to anything but `disabledValue`). A condition
- * declaring no subject is never met, so an unreadable gate withholds its
- * product rather than releasing it. `disabledValue` qualifies only
- * `podfileProperty` and keeps whatever the config gave it, of whatever type:
- * it is compared against a property value, never rendered, and narrowing it
+ * `podfileProperty` (set to `equals` when the condition declares one,
+ * otherwise to anything but `disabledValue`). A condition declaring no subject
+ * is never met, so an unreadable gate withholds its product rather than
+ * releasing it. `disabledValue` and `equals` qualify only
+ * `podfileProperty` and keep whatever the config gave them, of whatever type:
+ * each is compared against a property value, never rendered, and narrowing it
  * would answer a comparison differently from CocoaPods.
  *
  * The comparison is strict equality, which agrees with Ruby's `!=` on every
@@ -96,6 +111,7 @@ export interface PrebuiltAutolinkWhen {
   npmPackage?: string;
   podfileProperty?: string;
   disabledValue?: unknown;
+  equals?: unknown;
 }
 
 export type PrebuiltMetadataDocument = Record<string, PrebuiltMetadataEntry>;
@@ -326,6 +342,43 @@ function isNonEmptyString(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '';
 }
 
+const PACKAGES_EVERY_MODULE_REACHES = new Set(['expo-modules-core', 'expo-modules-jsi']);
+
+/** `@scope/package/Product` or `package/Product`, as the prebuild pipeline splits them. The scope
+ * and the package take only the characters npm allows in a package name. */
+const EXPO_DEPENDENCY = /^((?:@[\w.~-]+\/)?[\w.~-]+)\/([^\s/]+)$/;
+
+const RESERVED_NPM_NAMES = new Set(['node_modules', 'favicon.ico']);
+
+/** Whether `validate-npm-package-name`, which create-expo-module checks names with, accepts
+ * `name` as the name of an existing package. */
+function isNpmPackageName(name: string): boolean {
+  if (name.startsWith('@')) {
+    return !name.split('/')[1]!.startsWith('.');
+  }
+  return !/^[._]/.test(name) && !RESERVED_NPM_NAMES.has(name.toLowerCase());
+}
+
+function readExpoDependency(entry: unknown): PrebuiltExpoDependency | null {
+  const match = typeof entry === 'string' ? EXPO_DEPENDENCY.exec(entry) : null;
+  return match != null && isNpmPackageName(match[1]!)
+    ? { npmPackage: match[1]!, productName: match[2]! }
+    : null;
+}
+
+function readExpoDependencies(externalDependencies: unknown): PrebuiltExpoDependency[] | undefined {
+  if (!Array.isArray(externalDependencies)) {
+    return undefined;
+  }
+  const dependencies = new Map<string, PrebuiltExpoDependency>();
+  for (const dependency of externalDependencies.map(readExpoDependency)) {
+    if (dependency != null && !PACKAGES_EVERY_MODULE_REACHES.has(dependency.npmPackage)) {
+      dependencies.set(`${dependency.npmPackage}/${dependency.productName}`, dependency);
+    }
+  }
+  return dependencies.size > 0 ? [...dependencies.values()] : undefined;
+}
+
 /** CocoaPods links every SPM package that names a product, so one skipped here
  * without a word is linked by CocoaPods and silently missing from a SwiftPM build. */
 function warnSkippedSpmPackage(
@@ -375,8 +428,8 @@ function readAutolinkWhen(
   const declared: PrebuiltAutolinkWhen = {};
   const unread: string[] = [];
   for (const [key, value] of Object.entries(condition as Record<string, unknown>)) {
-    if (key === 'disabledValue') {
-      declared.disabledValue = value;
+    if (key === 'disabledValue' || key === 'equals') {
+      declared[key] = value;
       continue;
     }
     if (isAutolinkWhenSubject(key) && typeof value === 'string') {
@@ -389,6 +442,9 @@ function readAutolinkWhen(
   const hasSubject = AUTOLINK_WHEN_SUBJECTS.some((subject) => declared[subject] != null);
   const problems =
     unread.length > 0 ? [`declares ${unread.join(', ')}, which this cannot read`] : [];
+  if ('disabledValue' in declared && 'equals' in declared) {
+    problems.push('declares both disabledValue and equals, so equals decides');
+  }
   if (!hasSubject) {
     problems.push('names no podName, npmPackage, or podfileProperty to test');
   }
@@ -437,8 +493,10 @@ type ProductFieldReaders = {
 /** Declaration order is the document's key order. */
 const PRODUCT_FIELD_READERS: ProductFieldReaders = {
   sourceOnly: (product) => (product.sourceOnly === true ? true : undefined),
+  manifestOnly: (product) => (product.manifestOnly === true ? true : undefined),
   iosDeploymentTarget: (product) => readIosDeploymentTarget(product.platforms),
   spmPackages: (product, context) => readSpmPackages(product.spmPackages, context),
+  expoDependencies: (product) => readExpoDependencies(product.externalDependencies),
   autolinkWhen: (product, { podName, configPath }) =>
     readAutolinkWhen(product.autolinkWhen, podName, configPath),
 };

@@ -24,8 +24,10 @@ describe('readPrebuiltMetadata', () => {
       packageRoot: null,
       productName: 'ExpoAsset',
       sourceOnly: false,
+      manifestOnly: false,
       iosDeploymentTarget: null,
       spmPackages: [],
+      expoDependencies: [],
       autolinkWhen: null,
     });
   });
@@ -39,6 +41,7 @@ describe('readPrebuiltMetadata', () => {
       },
     ];
     const autolinkWhen = { podfileProperty: 'expo.image.enabled', disabledValue: false };
+    const expoDependencies = [{ npmPackage: '@expo/ui', productName: 'ExpoUI' }];
 
     expect(
       read({
@@ -49,8 +52,10 @@ describe('readPrebuiltMetadata', () => {
           podspecDir: '/app/node_modules/expo-image/ios',
           productName: 'ExpoImageProduct',
           sourceOnly: true,
+          manifestOnly: true,
           iosDeploymentTarget: '16.4',
           spmPackages,
+          expoDependencies,
           autolinkWhen,
         },
       }).get('ExpoImage')
@@ -59,8 +64,10 @@ describe('readPrebuiltMetadata', () => {
       packageRoot: '/app/node_modules/expo-image',
       productName: 'ExpoImageProduct',
       sourceOnly: true,
+      manifestOnly: true,
       iosDeploymentTarget: '16.4',
       spmPackages,
+      expoDependencies,
       autolinkWhen,
     });
   });
@@ -80,6 +87,7 @@ describe('readPrebuiltMetadata', () => {
     ['packageRoot', { packageRoot: 17 }],
     ['productName', { productName: '' }],
     ['sourceOnly', { sourceOnly: 'true' }],
+    ['manifestOnly', { manifestOnly: 'true' }],
     ['iosDeploymentTarget', { iosDeploymentTarget: 16.4 }],
     ['spmPackages', { spmPackages: { SDWebImage: '5.21.6' } }],
     ['spmPackages[0]', { spmPackages: ['SDWebImage'] }],
@@ -90,6 +98,13 @@ describe('readPrebuiltMetadata', () => {
     ['spmPackages[0].version', spmPackage({ version: { exact: 5 } })],
     ['spmPackages[0].version', spmPackage({ version: { exact: '1.0.0', branch: 'main' } })],
     ['spmPackages[0].version', spmPackage({ version: { tag: '1.0.0' } })],
+    ['expoDependencies', { expoDependencies: '@expo/ui/ExpoUI' }],
+    ['expoDependencies[0]', { expoDependencies: ['@expo/ui/ExpoUI'] }],
+    ['expoDependencies[0].npmPackage', { expoDependencies: [{ productName: 'ExpoUI' }] }],
+    [
+      'expoDependencies[0].productName',
+      { expoDependencies: [{ npmPackage: '@expo/ui', productName: '' }] },
+    ],
     ['autolinkWhen', { autolinkWhen: 'ExpoCamera' }],
     ['autolinkWhen.podName', { autolinkWhen: { podName: 42 } }],
   ])('refuses an entry whose %s is malformed, naming the pod and the field', (field, entry) => {

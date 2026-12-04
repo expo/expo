@@ -19,6 +19,8 @@ const {
   renderPartlyProvidedPackageWarning,
   renderExtraPodsWarning,
   renderBuildFromSourceFallbackWarning,
+  collectPodfileOnlySettings,
+  renderPodfileOnlySettingsWarning,
 } = require('../diagnostics');
 const { spmUpdateCommand } = require('../commands');
 const { resolvePodIdentities, uncoveredPod } = require('../plugin');
@@ -316,6 +318,27 @@ describe('a pod buildFromSource names that cannot be built from source', () => {
         ].join('\n')
       );
     });
+
+    it('names EXPO_USE_PRECOMPILED_MODULES, not a buildFromSource entry, when that Podfile property matched it', () => {
+      const [refusal] = classify(incomplete);
+      expect(
+        renderUnsupportedReport([
+          {
+            ...refusal,
+            buildFromSourceEntry: undefined,
+            buildFromSourceSetting: 'podfile-property',
+          },
+        ])
+      ).toBe(
+        [
+          'error: Because EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json, Expo module "expo-bad" (pod ExpoBad) is to be built from source, which Swift Package Manager cannot do, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.',
+          '  It mixes Swift and Objective-C/C++ sources and ships no Package.swift, and Swift Package Manager can build such a module only from a manifest that splits the two languages into separate targets.',
+          '  While EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json, the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+          `  Reinstall expo-bad so it ships both flavors, or, in the Expo repository, from its root, build both with \`node tools/bin/expotools.js prebuild expo-bad\`. Then run \`${spmUpdateCommand()}\` from your app directory again.`,
+          '  Module path: /m/expo-bad',
+        ].join('\n')
+      );
+    });
   });
 
   it('counts the pod once', () => {
@@ -355,6 +378,46 @@ describe('modules a buildFromSource pattern matches that are linked precompiled 
     expect(text).toContain(
       'To keep them precompiled without this warning, narrow ".*", "expo-.*" so that no entry matches these modules.'
     );
+  });
+
+  const fromProperty = (podName, packageName) => ({
+    podName,
+    packageName,
+    exact: false,
+    fromSetting: 'podfile-property',
+  });
+
+  it('names EXPO_USE_PRECOMPILED_MODULES, not a buildFromSource entry, when the Podfile property matched', () => {
+    expect(renderBuildFromSourceFallbackWarning([fromProperty('ExpoMixed', 'expo-mixed')])).toBe(
+      'warning: Swift Package Manager cannot build 1 Expo module from source, so it is linked precompiled though EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json: ExpoMixed (expo-mixed). ' +
+        `To see what blocks a module's source build, list it by its exact pod or npm package name in ${option}: the sync then fails and names the cause.`
+    );
+  });
+
+  it('names the EXPO_USE_PRECOMPILED_MODULES environment variable when it matched', () => {
+    const text = renderBuildFromSourceFallbackWarning([
+      { podName: 'ExpoMixed', packageName: 'expo-mixed', exact: false, fromSetting: 'environment' },
+    ]);
+    expect(text).toContain(
+      'so it is linked precompiled though the EXPO_USE_PRECOMPILED_MODULES environment variable is not "1": ExpoMixed (expo-mixed).'
+    );
+    expect(text).not.toContain('Podfile.properties.json');
+  });
+
+  it('keeps the buildFromSource warning for the modules a buildFromSource entry matched', () => {
+    const text = renderBuildFromSourceFallbackWarning([
+      { podName: 'ExpoOther', packageName: 'expo-other', entry: 'expo-.*' },
+      fromProperty('ExpoMixed', 'expo-mixed'),
+      fromProperty('ExpoThird', 'expo-third'),
+    ]);
+    expect(text).toContain(
+      'buildFromSource matches 1 Expo module that Swift Package Manager cannot build from source, so it is linked precompiled instead: ExpoOther (expo-other, matched by "expo-.*").'
+    );
+    expect(text).toContain(
+      'Swift Package Manager cannot build 2 Expo modules from source, so they are linked precompiled though EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json: ExpoMixed (expo-mixed), ExpoThird (expo-third).'
+    );
+    expect(text).toContain('narrow "expo-.*" so that');
+    expect(text).not.toContain('"undefined"');
   });
 });
 
@@ -597,6 +660,12 @@ describe('renderUnsupportedReport', () => {
         because: `the Podfile property "${scannerProperty}" is set`,
         turnOff: `remove "${scannerProperty}" from ios/Podfile.properties.json`,
       },
+      podfilePropertyWithEquals: {
+        gate: 'a Podfile property with an enabled value',
+        autolinkWhen: { podfileProperty: scannerProperty, equals: 'true' },
+        because: `the Podfile property "${scannerProperty}" is "true"`,
+        turnOff: `remove "${scannerProperty}" from ios/Podfile.properties.json, or set it to a value other than "true"`,
+      },
     };
 
     it.each(Object.values(gates))(
@@ -716,6 +785,11 @@ describe('renderLeftOutCompanionWarning', () => {
       gate: 'an npm package',
       autolinkWhen: { npmPackage: 'react-native-worklets' },
       because: 'the app depends on react-native-worklets',
+    },
+    {
+      gate: 'a Podfile property with an enabled value',
+      autolinkWhen: { podfileProperty: 'expo.worklets.enabled', equals: 'true' },
+      because: 'the Podfile property "expo.worklets.enabled" is "true"',
     },
   ])(
     'says which product is left out although CocoaPods links it, for $gate',
@@ -1230,6 +1304,12 @@ describe('extra CocoaPods dependencies', () => {
     expect(report).toContain('keep this app on CocoaPods');
   });
 
+  it('points at ios.swiftPackages in expo-build-properties as the Swift Package Manager route', () => {
+    expect(report).toContain('`ios.swiftPackages`');
+    expect(report).toContain('expo-build-properties');
+    expect(report).not.toContain('to your Xcode project');
+  });
+
   it('renders nothing when the app declares none', () => {
     expect(renderExtraPodsWarning([])).toBe('');
   });
@@ -1461,5 +1541,196 @@ describe('a module with only some pods precompiled', () => {
     expect(report).toContain('sourceOnly');
     expect(report).not.toContain('expotools.js prebuild');
     expect(report).toMatch(/^ {2}1\. To build it from source instead/m);
+  });
+});
+
+describe('CocoaPods-only settings', () => {
+  const collect = ({
+    podfileProperties = {},
+    env = {},
+    podfileContents = null,
+    autolinkingFlags = null,
+  } = {}) =>
+    collectPodfileOnlySettings({ podfileProperties, env, podfileContents, autolinkingFlags });
+
+  it.each([
+    [
+      'ios.useFrameworks',
+      { podfileProperties: { 'ios.useFrameworks': 'static' } },
+      'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+    ],
+    [
+      'a non-empty ios.forceStaticLinking',
+      { podfileProperties: { 'ios.forceStaticLinking': '["ExpoCamera"]' } },
+      'ios.forceStaticLinking = ["ExpoCamera"] (ios/Podfile.properties.json)',
+    ],
+    [
+      'an unparseable ios.forceStaticLinking',
+      { podfileProperties: { 'ios.forceStaticLinking': 'ExpoCamera' } },
+      'ios.forceStaticLinking = ExpoCamera (ios/Podfile.properties.json)',
+    ],
+    [
+      'ios.buildReactNativeFromSource',
+      { podfileProperties: { 'ios.buildReactNativeFromSource': 'true' } },
+      'ios.buildReactNativeFromSource = "true" (ios/Podfile.properties.json)',
+    ],
+    [
+      'USE_FRAMEWORKS',
+      { env: { USE_FRAMEWORKS: 'dynamic' } },
+      'USE_FRAMEWORKS = "dynamic" (environment variable)',
+    ],
+    [
+      'a brownfield target that inherits everything',
+      {
+        podfileContents:
+          "target 'App' do\n  target 'Brownfield' do\n    inherit! :complete\n  end\nend\n",
+      },
+      'brownfield framework target (ios/Podfile, added by expo-brownfield)',
+    ],
+    [
+      'a brownfield symbol-mangling step',
+      {
+        podfileContents:
+          'post_install do |installer|\n  ExpoBrownfield::Mangle.run!(installer)\nend\n',
+      },
+      'brownfield framework target (ios/Podfile, added by expo-brownfield)',
+    ],
+    [
+      'the react-native-google-maps pod',
+      {
+        podfileContents:
+          "# @generated begin react-native-maps - expo prebuild\npod 'react-native-google-maps'\n",
+      },
+      'react-native-google-maps pod (ios/Podfile, added for react-native-maps)',
+    ],
+    [
+      'a JavaScript engine other than Hermes',
+      { podfileProperties: { 'expo.jsEngine': 'jsc' } },
+      'expo.jsEngine = "jsc" (ios/Podfile.properties.json)',
+    ],
+    [
+      'apple.ccacheEnabled',
+      { podfileProperties: { 'apple.ccacheEnabled': 'true' } },
+      'apple.ccacheEnabled = "true" (ios/Podfile.properties.json)',
+    ],
+    ['USE_CCACHE', { env: { USE_CCACHE: '1' } }, 'USE_CCACHE = "1" (environment variable)'],
+    [
+      'only USE_CCACHE when apple.ccacheEnabled is also set',
+      { env: { USE_CCACHE: '1' }, podfileProperties: { 'apple.ccacheEnabled': 'true' } },
+      'USE_CCACHE = "1" (environment variable)',
+    ],
+    [
+      'EXPO_USE_COMMUNITY_AUTOLINKING',
+      { env: { EXPO_USE_COMMUNITY_AUTOLINKING: '1' } },
+      'EXPO_USE_COMMUNITY_AUTOLINKING = "1" (environment variable)',
+    ],
+    [
+      'EXPO_USE_SOURCE',
+      { env: { EXPO_USE_SOURCE: '1' } },
+      'EXPO_USE_SOURCE = "1" (environment variable)',
+    ],
+    [
+      'an EXPO_USE_SOURCE that starts with a non-zero integer',
+      { env: { EXPO_USE_SOURCE: ' 2yes' } },
+      'EXPO_USE_SOURCE = " 2yes" (environment variable)',
+    ],
+    [
+      'expo.updates.useThirdPartySQLitePod',
+      { podfileProperties: { 'expo.updates.useThirdPartySQLitePod': 'true' } },
+      'expo.updates.useThirdPartySQLitePod = "true" (ios/Podfile.properties.json)',
+    ],
+    [
+      'the autolinking flags',
+      { autolinkingFlags: { inhibit_warnings: true } },
+      'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
+    ],
+    [
+      'EXPO_IMAGE_DISABLE_LIBDAV1D',
+      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
+      'EXPO_IMAGE_DISABLE_LIBDAV1D = "1" (environment variable)',
+    ],
+    [
+      'an EXPO_IMAGE_DISABLE_LIBDAV1D of "true"',
+      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: 'true' } },
+      'EXPO_IMAGE_DISABLE_LIBDAV1D = "true" (environment variable)',
+    ],
+  ])('lists %s', (_, input, line) => {
+    expect(collect(input)).toEqual([line]);
+  });
+
+  it('lists each setting the app has set', () => {
+    expect(
+      collect({
+        podfileProperties: {
+          'ios.useFrameworks': 'static',
+          'ios.buildReactNativeFromSource': 'true',
+        },
+        env: { USE_FRAMEWORKS: 'static' },
+        podfileContents:
+          "target 'Brownfield' do\n  inherit! :complete\nend\n# @generated begin react-native-maps\n",
+      })
+    ).toHaveLength(5);
+  });
+
+  it.each([
+    ['nothing is set', {}],
+    ['ios.useFrameworks is empty', { podfileProperties: { 'ios.useFrameworks': '' } }],
+    ['ios.forceStaticLinking is "[]"', { podfileProperties: { 'ios.forceStaticLinking': '[]' } }],
+    [
+      'ios.buildReactNativeFromSource is "false"',
+      { podfileProperties: { 'ios.buildReactNativeFromSource': 'false' } },
+    ],
+    ['USE_FRAMEWORKS is empty', { env: { USE_FRAMEWORKS: '' } }],
+    [
+      'EXPO_USE_PRECOMPILED_MODULES is set, which the plugin also reads',
+      { env: { EXPO_USE_PRECOMPILED_MODULES: '0' } },
+    ],
+    [
+      'the Podfile sets none of them',
+      { podfileContents: "target 'App' do\n  use_expo_modules!\nend\n" },
+    ],
+    [
+      'the Podfile has only the React Native template test target',
+      {
+        podfileContents:
+          "target 'HelloWorld' do\n  target 'HelloWorldTests' do\n    inherit! :complete\n    # Pods for testing\n  end\nend\n",
+      },
+    ],
+  ])('lists nothing when %s', (_, input) => {
+    expect(collect(input)).toEqual([]);
+  });
+
+  it('renders one setting', () => {
+    expect(
+      renderPodfileOnlySettingsWarning([
+        'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+      ])
+    ).toBe(
+      [
+        'warning: This app sets 1 CocoaPods-only setting. It has no effect when the app builds with Swift Package Manager:',
+        '      ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+        '  Only the CocoaPods install reads it. Remove it, or keep this app on CocoaPods if you need it.',
+      ].join('\n')
+    );
+  });
+
+  it('renders several settings', () => {
+    expect(
+      renderPodfileOnlySettingsWarning([
+        'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+        'USE_FRAMEWORKS = "static" (environment variable)',
+      ])
+    ).toBe(
+      [
+        'warning: This app sets 2 CocoaPods-only settings. They have no effect when the app builds with Swift Package Manager:',
+        '      ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+        '      USE_FRAMEWORKS = "static" (environment variable)',
+        '  Only the CocoaPods install reads them. Remove them, or keep this app on CocoaPods if you need them.',
+      ].join('\n')
+    );
+  });
+
+  it('renders nothing for no settings', () => {
+    expect(renderPodfileOnlySettingsWarning([])).toBe('');
   });
 });

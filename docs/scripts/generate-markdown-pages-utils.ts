@@ -494,7 +494,6 @@ export function cleanHtml($: CheerioAPI, main: Cheerio<AnyNode>): void {
     const $button = $(el);
     const isControl =
       $button.attr('role') === 'tab' ||
-      $button.attr('aria-pressed') !== undefined ||
       $button.closest('[data-md="skip"], [data-md="snippet-header"], [data-md="terminal"]').length >
         0;
     if (isControl) {

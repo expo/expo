@@ -3,6 +3,7 @@ import type { JsTransformerConfig, JsTransformOptions } from '@expo/metro/metro-
 import { debugEvent } from '../events';
 import {
   transformFileFullyWithNoxcturnalSync,
+  getNoxcturnalTransformOptions,
   type NoxcturnalMetroTransformAttempt,
 } from './noxcturnal-transformer';
 
@@ -48,6 +49,17 @@ export type NoxcturnalWorkerAttempt<Response> =
   | { status: 'complete'; response: Response }
   | { status: 'fallback' };
 
+function isNativeBabelFallbackReason(reason: string): boolean {
+  switch (reason.split(':').pop()) {
+    case 'react-native-codegen':
+    case 'worklets':
+    case 'worklets-candidate':
+      return true;
+    default:
+      return false;
+  }
+}
+
 export function isNoxcturnalTransformWorkerEnabled(config: JsTransformerConfig): boolean {
   return (
     (
@@ -68,12 +80,25 @@ export async function tryTransformJSWithNoxcturnal<
   state: NoxcturnalBabelState,
   hooks: NoxcturnalWorkerHooks<File, Context, Response>
 ): Promise<NoxcturnalWorkerAttempt<Response>> {
+  const exclusion = !state.isDefaultExpoTransformer
+    ? 'custom-babel-transformer'
+    : state.hasNonDefaultBabelConfig
+      ? 'non-default-babel-config'
+      : null;
+  if (exclusion) {
+    debugEvent('noxcturnal:fallback', {
+      file: debugEvent.path(file.filename),
+      reason: `full-metro:${exclusion}`,
+    });
+    return { status: 'fallback' };
+  }
+  const nativeContext = { ...context, options: getNoxcturnalTransformOptions(context.options) };
   const doneFullNoxcturnal = debugEvent.span();
   const fullNoxcturnal = transformFileFullyWithNoxcturnalSync({
     filename: file.filename,
     source: file.code,
     projectRoot: context.projectRoot,
-    options: context.options,
+    options: nativeContext.options,
     config: context.config,
     enableBabelRuntime:
       context.options.type === 'script' ? false : context.config.enableBabelRuntime,
@@ -87,8 +112,13 @@ export async function tryTransformJSWithNoxcturnal<
   if (fullNoxcturnal.status === 'complete') {
     return {
       status: 'complete',
-      response: await hooks.completeFullTransform(file, context, fullNoxcturnal),
+      response: await hooks.completeFullTransform(file, nativeContext, fullNoxcturnal),
     };
+  }
+  if (!isNativeBabelFallbackReason(fullNoxcturnal.reason)) {
+    throw new Error(
+      `Noxcturnal could not transform ${file.filename}: ${fullNoxcturnal.reason}. This native transform is unsupported; report the limitation or explicitly disable unstable_noxcturnalTransformWorker.`
+    );
   }
   debugEvent('noxcturnal:fallback', {
     file: debugEvent.path(file.filename),
@@ -103,7 +133,6 @@ export function getNoxcturnalCacheKeyFiles(): readonly string[] {
     require.resolve('./metro-transform-worker'),
     require.resolve('./noxcturnal-transformer'),
     require.resolve('./plugins/cjs-detection'),
-    require.resolve('./plugins/client-server-directive-boundary'),
     require.resolve('./plugins/client-server-reference-proxy'),
     require.resolve('./plugins/deep-react-native-import-warnings'),
     require.resolve('./plugins/define'),
@@ -128,7 +157,6 @@ export function getNoxcturnalCacheKeyFiles(): readonly string[] {
     require.resolve('./plugins/react-native-codegen'),
     require.resolve('./plugins/react-native-web'),
     require.resolve('./plugins/react-server-client-proxy'),
-    require.resolve('./plugins/react-server-directive-boundary'),
     require.resolve('./plugins/react-server-module-actions'),
   ];
 }

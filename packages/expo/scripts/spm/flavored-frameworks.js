@@ -16,9 +16,17 @@ const fs = require('fs');
 const path = require('path');
 
 const { spmUpdateCommand } = require('./commands');
-const { pluginError, rerunSpmUpdate } = require('./diagnostics');
+const { BUILD_FROM_SOURCE_OPTION, pluginError, rerunSpmUpdate } = require('./diagnostics');
+
+// Not a dependency of this package; @expo/config-plugins, which is, depends on it.
+const plist = require(
+  require.resolve('@expo/plist', { paths: [path.dirname(require.resolve('@expo/config-plugins'))] })
+).default;
 
 const FLAVORS = ['debug', 'release'];
+
+/** Set to true in the root Info.plist of every Release stub the prebuild pipeline writes. */
+const RELEASE_STUB_KEY = 'ExpoReleaseStub';
 
 /** CocoaPods' byte order: it picks which contributor wins a collision, so never locale-dependent. */
 const byteOrder = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -435,6 +443,21 @@ function readXcframeworkPlist(plistPath) {
   }
 }
 
+/**
+ * Whether `xcframework` is an empty Release stub. An Info.plist that cannot be read counts as
+ * not a stub.
+ */
+function isReleaseStub(xcframework) {
+  // The pipeline writes this Info.plist as XML. It is parsed here, not with `plutil`, which
+  // exists only on macOS.
+  try {
+    const info = plist.parse(fs.readFileSync(path.join(xcframework, 'Info.plist'), 'utf8'));
+    return info?.[RELEASE_STUB_KEY] === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Rejects a static library or misnamed framework here, where the error can name the dependency. */
 function assertEmbeddableFramework(depName, xcframeworkPath) {
   const plistPath = path.join(xcframeworkPath, 'Info.plist');
@@ -511,11 +534,12 @@ function assertDistinctFlavoredFrameworks(frameworks) {
 }
 
 /**
- * Null when no artifact exists. Each flavor walks all candidates, so a partial monorepo build
- * cannot shadow a complete bundled copy (as precompiled_modules.rb).
+ * Each flavor walks all candidates, so a partial monorepo build cannot shadow a complete
+ * bundled copy (as precompiled_modules.rb).
  */
-function resolveSpmDependencyFramework(depName, ownerModuleRoot) {
-  const bases = spmDependencyBaseDirs(depName, ownerModuleRoot);
+function resolveSpmDependencyFramework(depName, owner, variant) {
+  const packageLabel = variant == null ? depName : `${depName}-${variant}`;
+  const bases = spmDependencyBaseDirs(depName, owner.moduleRoot);
   const flavors = {};
   for (const flavor of FLAVORS) {
     const base = bases.find((dir) => isDirectory(path.join(dir, flavor, `${depName}.xcframework`)));
@@ -523,7 +547,11 @@ function resolveSpmDependencyFramework(depName, ownerModuleRoot) {
   }
   const resolved = FLAVORS.filter((flavor) => flavors[flavor] != null);
   if (resolved.length === 0) {
-    return null;
+    throw pluginError({
+      what: `${owner.podName} links the Swift package ${packageLabel}, but no ${depName}.xcframework was found for it. Searched: ${bases.join(', ')}.`,
+      why: `The precompiled ${owner.podName} loads ${depName}.framework at launch, so the app would build and then crash with dyld "Library not loaded: @rpath/${depName}.framework/${depName}".`,
+      how: `Reinstall your JavaScript dependencies so ${owner.packageName} ships its prebuilds/spm-deps/${packageLabel} folder; in the Expo repository, build it for both flavors with the Expo prebuild pipeline (\`et prebuild ${owner.packageName}\`); or build ${owner.podName} from source with ${BUILD_FROM_SOURCE_OPTION}. ${rerunSpmUpdate()}`,
+    });
   }
   for (const flavor of FLAVORS) {
     if (flavors[flavor] == null) {
@@ -561,10 +589,14 @@ function resolveSpmDependencyFrameworks(consumers) {
       }
     }
   }
-  return [...owners.keys()]
-    .sort()
-    .map((depName) => resolveSpmDependencyFramework(depName, owners.get(depName).moduleRoot))
-    .filter((framework) => framework != null);
+  return [...owners.keys()].sort().map((depName) => {
+    const owner = owners.get(depName);
+    const { spmDependencyVariants = {} } = owner;
+    const variant = Object.hasOwn(spmDependencyVariants, depName)
+      ? spmDependencyVariants[depName]
+      : undefined;
+    return resolveSpmDependencyFramework(depName, owner, variant);
+  });
 }
 
 function copyFileIfLarger(source, destination) {
@@ -636,6 +668,7 @@ module.exports = {
   hasPrecompiledArtifact,
   headersXCFrameworkDirs,
   headersXCFrameworkSearchPaths,
+  isReleaseStub,
   prepareCompileInterfaces,
   resolveFlavoredFramework,
   resolveHeadersXCFramework,

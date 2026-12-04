@@ -101,11 +101,17 @@ export type DefineFn = (
 type VerboseModuleNameForDev = string;
 type ModuleDefiner = (moduleId: ModuleID) => void;
 
-if (__DEV__ || !global[`${__METRO_GLOBAL_PREFIX__}__d`]) {
-  global.__r = metroRequire as RequireFn;
-  global[`${__METRO_GLOBAL_PREFIX__}__d`] = define as DefineFn;
-  global.__c = clear;
-  global.__registerSegment = registerSegment;
+// The bundle's prelude declares `__METRO_GLOBAL_PREFIX__` as a global
+// immediately before this runs, and any later bundle in the same realm (e.g.
+// a Module Federation remote) reassigns it. Read it once, so that this module
+// system keeps addressing its own globals.
+const GLOBAL_PREFIX: string = __METRO_GLOBAL_PREFIX__;
+
+if (__DEV__ || !global[`${GLOBAL_PREFIX}__d`]) {
+  global[`${GLOBAL_PREFIX}__r`] = metroRequire as RequireFn;
+  global[`${GLOBAL_PREFIX}__d`] = define as DefineFn;
+  global[`${GLOBAL_PREFIX}__c`] = clear;
+  global[`${GLOBAL_PREFIX}__registerSegment`] = registerSegment;
 }
 
 var modules = clear();
@@ -153,7 +159,7 @@ function define(factory: FactoryFn, moduleId: ModuleID, dependencyMap?: Dependen
       // If the module has already been defined and the define method has been
       // called with inverseDependencies, we can hot reload it.
       if (inverseDependencies) {
-        global.__accept(moduleId, factory, dependencyMap, inverseDependencies);
+        global[`${GLOBAL_PREFIX}__accept`](moduleId, factory, dependencyMap, inverseDependencies);
       }
     }
 
@@ -241,7 +247,7 @@ function metroRequire(
 // `requireCycleIgnorePatterns` configuration.
 function shouldPrintRequireCycle(modules: readonly (string | null | undefined)[]): boolean {
   // const regExps = eval(`${__METRO_GLOBAL_PREFIX__}__requireCycleIgnorePatterns`);
-  const rcip = __METRO_GLOBAL_PREFIX__ + '__requireCycleIgnorePatterns';
+  const rcip = GLOBAL_PREFIX + '__requireCycleIgnorePatterns';
   // Try using the globalThis version to reach outside the bundle in SSR bundles.
   const regExps = (globalThis as any)[rcip] ?? global[rcip] ?? [/(^|\/|\\)node_modules($|\/|\\)/];
   if (!Array.isArray(regExps)) {
@@ -498,7 +504,7 @@ function loadModuleImplementation(
         global.$RefreshReg$ = (type, id) => {
           // UPSTREAM: https://github.com/facebook/metro/commit/c8de6512c63c3c0f6556446f8aec924380ac2014
           // prefix the id with global prefix to enable multiple HMR clients
-          const prefixedModuleId = __METRO_GLOBAL_PREFIX__ + ' ' + moduleId + ' ' + id;
+          const prefixedModuleId = GLOBAL_PREFIX + ' ' + moduleId + ' ' + id;
           RefreshRuntime.register(type, prefixedModuleId);
         };
         global.$RefreshSig$ = RefreshRuntime.createSignatureFunctionForTransform;
@@ -531,7 +537,7 @@ function loadModuleImplementation(
 
       if (Refresh != null) {
         // UPSTREAM: https://github.com/facebook/metro/commit/c8de6512c63c3c0f6556446f8aec924380ac2014
-        const prefixedModuleId = __METRO_GLOBAL_PREFIX__ + ' ' + moduleId;
+        const prefixedModuleId = GLOBAL_PREFIX + ' ' + moduleId;
         registerExportsForReactRefresh(Refresh, moduleObject.exports, prefixedModuleId);
       }
     }
@@ -1019,7 +1025,7 @@ if (__DEV__) {
     }
   };
 
-  global.__accept = metroHotUpdateModule;
+  global[`${GLOBAL_PREFIX}__accept`] = metroHotUpdateModule;
 }
 
 if (__DEV__) {
@@ -1030,18 +1036,18 @@ if (__DEV__) {
   // having to make them publicly available.
 
   var requireSystrace = function requireSystrace() {
-    return global[__METRO_GLOBAL_PREFIX__ + '__SYSTRACE'] || (metroRequire as RequireFn).Systrace;
+    return global[GLOBAL_PREFIX + '__SYSTRACE'] || (metroRequire as RequireFn).Systrace;
   };
 
   // UPSTREAM: https://github.com/facebook/metro/commit/c8de6512c63c3c0f6556446f8aec924380ac2014
   var requireRefresh = function requireRefresh() {
-    // __METRO_GLOBAL_PREFIX__ and global.__METRO_GLOBAL_PREFIX__ differ from
-    // each other when multiple module systems are used - e.g, in the context
-    // of Module Federation, the first one would refer to the local prefix
-    // defined at the top of the bundle, while the other always refers to the
-    // one coming from the Host
+    // GLOBAL_PREFIX and global.__METRO_GLOBAL_PREFIX__ differ from each other
+    // when multiple module systems are used - e.g, in the context of Module
+    // Federation, the first one would refer to the local prefix defined at the
+    // top of the bundle, while the other always refers to the one coming from
+    // the Host
     return (
-      global[__METRO_GLOBAL_PREFIX__ + '__ReactRefresh'] ||
+      global[GLOBAL_PREFIX + '__ReactRefresh'] ||
       global[global.__METRO_GLOBAL_PREFIX__ + '__ReactRefresh'] ||
       (metroRequire as RequireFn).Refresh
     );

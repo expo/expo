@@ -24,7 +24,7 @@ export function createErrorBoundary(approach: string) {
           style={{ backgroundColor: '#0b6caf', padding: 12 }}>
           <Text style={{ color: '#fff' }}>Retry</Text>
         </Pressable>
-        <Link href="/error-boundaries">Back to error boundary examples</Link>
+        <Link href="/legacy/error-boundaries">Back to error boundary examples</Link>
       </SafeAreaView>
     );
   };

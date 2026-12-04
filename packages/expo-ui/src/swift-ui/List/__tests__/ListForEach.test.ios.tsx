@@ -8,16 +8,24 @@ import { ListForEach, type ListForEachProps } from '../ListForEach';
 const mockList = jest.fn();
 const mockSlot = jest.fn();
 
-jest.mock('expo', () => ({
-  requireNativeView: (_module: string, name: string) => {
-    const { createElement } = require('react');
-    const { View } = require('react-native');
-    return (props: any) => {
-      (name === 'DataListForEachView' || name === 'ListForEachView' ? mockList : mockSlot)(props);
-      return createElement(View, props);
-    };
-  },
-}));
+jest.mock('expo', () => {
+  const { createElement } = require('react');
+  const { View } = require('react-native');
+  return {
+    requireOptionalNative: () =>
+      new Proxy(
+        {},
+        {
+          get: (_target, name: string) => (props: any) => {
+            (name === 'DataListForEachView' || name === 'ListForEachView' ? mockList : mockSlot)(
+              props
+            );
+            return createElement(View, props);
+          },
+        }
+      ),
+  };
+});
 
 const data = Array.from({ length: 10_000 }, (_, index) => ({
   id: `item-${index}`,

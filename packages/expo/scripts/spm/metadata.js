@@ -10,7 +10,8 @@ const { prebuiltMetadata } = require('./cli');
 /**
  * @typedef {{ exact: string } | { from: string } | { branch: string } | { revision: string }} PrebuiltSpmVersion
  * @typedef {{ url: string, productName: string, version: PrebuiltSpmVersion }} PrebuiltSpmPackage
- * @typedef {{ podName?: string, npmPackage?: string, podfileProperty?: string, disabledValue?: unknown }} PrebuiltAutolinkWhen
+ * @typedef {{ npmPackage: string, productName: string }} PrebuiltExpoDependency
+ * @typedef {{ podName?: string, npmPackage?: string, podfileProperty?: string, disabledValue?: unknown, equals?: unknown }} PrebuiltAutolinkWhen
  */
 
 /**
@@ -23,8 +24,11 @@ const { prebuiltMetadata } = require('./cli');
  * @property {string | null} packageRoot
  * @property {string} productName the pod name where the entry names no product.
  * @property {boolean} sourceOnly
+ * @property {boolean} manifestOnly only the package's checked-in Package.swift exports the
+ *   product: no pod of this name exists.
  * @property {string | null} iosDeploymentTarget
  * @property {PrebuiltSpmPackage[]} spmPackages
+ * @property {PrebuiltExpoDependency[]} expoDependencies
  * @property {PrebuiltAutolinkWhen | null} autolinkWhen
  */
 
@@ -100,6 +104,26 @@ function readSpmPackages(podName, spmPackages) {
   });
 }
 
+function readExpoDependencies(podName, expoDependencies) {
+  if (expoDependencies == null) return [];
+  if (!Array.isArray(expoDependencies)) {
+    throw unusable(podName, 'expoDependencies', 'an array', expoDependencies);
+  }
+  return expoDependencies.map((dependency, index) => {
+    const field = `expoDependencies[${index}]`;
+    if (!isObject(dependency)) {
+      throw unusable(podName, field, 'an object with npmPackage and productName', dependency);
+    }
+    if (!isNonEmptyString(dependency.npmPackage)) {
+      throw unusable(podName, `${field}.npmPackage`, 'an npm package name', dependency.npmPackage);
+    }
+    if (!isNonEmptyString(dependency.productName)) {
+      throw unusable(podName, `${field}.productName`, 'a product name', dependency.productName);
+    }
+    return { npmPackage: dependency.npmPackage, productName: dependency.productName };
+  });
+}
+
 function readAutolinkWhen(podName, condition) {
   if (condition == null) return null;
   if (!isObject(condition)) throw unusable(podName, 'autolinkWhen', 'an object', condition);
@@ -126,8 +150,10 @@ function readEntry(podName, entry) {
     packageRoot: field('packageRoot', isNonEmptyString, 'a directory path', null),
     productName: field('productName', isNonEmptyString, 'a product name', podName),
     sourceOnly: field('sourceOnly', isBoolean, 'true or false', false),
+    manifestOnly: field('manifestOnly', isBoolean, 'true or false', false),
     iosDeploymentTarget: field('iosDeploymentTarget', isNonEmptyString, 'a version string', null),
     spmPackages: readSpmPackages(podName, entry.spmPackages),
+    expoDependencies: readExpoDependencies(podName, entry.expoDependencies),
     autolinkWhen: readAutolinkWhen(podName, entry.autolinkWhen),
   };
 }

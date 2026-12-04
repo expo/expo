@@ -479,6 +479,25 @@ describe('resolvePrebuiltMetadataAsync', () => {
           },
         },
         {
+          name: 'ExpoEnabledByProperty',
+          podName: 'ExpoEnabledByProperty',
+          sourceOnly: true,
+          manifestOnly: true,
+          autolinkWhen: {
+            podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+            equals: 'true',
+          },
+        },
+        {
+          name: 'ExpoConditionBothValues',
+          podName: 'ExpoConditionBothValues',
+          autolinkWhen: {
+            podfileProperty: 'expo.flag',
+            disabledValue: 'false',
+            equals: 'true',
+          },
+        },
+        {
           name: 'ExpoGatedByPod',
           podName: 'ExpoGatedByPod',
           autolinkWhen: { podName: 'ExpoCamera', reason: 'companion' },
@@ -586,6 +605,15 @@ describe('resolvePrebuiltMetadataAsync', () => {
 
     expect(document.ExpoModulesCore).toMatchObject({ productName: 'ExpoModulesCore' });
     expect(document.ExpoModulesCore).not.toHaveProperty('sourceOnly');
+  });
+
+  // Only the package's checked-in Package.swift exports such a product, so a consumer must not
+  // read its entry as a pod.
+  it('marks a manifest-only product, and only that one', async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoEnabledByProperty).toMatchObject({ manifestOnly: true });
+    expect(document.ExpoModulesWorkletsAdapter).not.toHaveProperty('manifestOnly');
   });
 
   // The iOS floor belongs to the product, and consumers outside CocoaPods have
@@ -763,6 +791,15 @@ describe('resolvePrebuiltMetadataAsync', () => {
     });
   });
 
+  it('publishes the enabled value of an opt-in condition', async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoEnabledByProperty?.autolinkWhen).toEqual({
+      podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+      equals: 'true',
+    });
+  });
+
   it('publishes the autolinking condition of an external product too', async () => {
     const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
@@ -773,7 +810,7 @@ describe('resolvePrebuiltMetadataAsync', () => {
   });
 
   // A key this cannot honour would read as a condition the consumer must
-  // evaluate, so only the four the gate understands survive.
+  // evaluate, so only the five the gate understands survive.
   it('keeps only the keys the condition is made of', async () => {
     const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
@@ -856,10 +893,19 @@ describe('resolvePrebuiltMetadataAsync', () => {
     expect(warningsAbout('ExpoConditionValueOnly')).toHaveLength(1);
   });
 
+  it('warns about a condition declaring both a disabled and an enabled value', async () => {
+    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(warningsAbout('ExpoConditionBothValues')).toEqual([
+      expect.stringContaining('declares both disabledValue and equals'),
+    ]);
+  });
+
   it('stays silent about a condition it reads whole', async () => {
     await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
     expect(warningsAbout('ExpoGatedByProperty')).toEqual([]);
+    expect(warningsAbout('ExpoEnabledByProperty')).toEqual([]);
     expect(warningsAbout('RNWorkletsCompanion')).toEqual([]);
     expect(warningsAbout('ExpoConditionNullCondition')).toEqual([]);
     expect(warningsAbout('ExpoConditionObjectValue')).toEqual([]);
@@ -872,3 +918,146 @@ function warningsAbout(podName: string): string[] {
     .mock.calls.map(([message]) => String(message))
     .filter((message) => message.includes(podName));
 }
+
+// A product built from source imports these Expo products, so a generated manifest
+// must declare each one that is built from source too. ExpoModulesCore and
+// ExpoModulesJSI reach every module another way, and a bare name is no npm package.
+describe('resolvePrebuiltMetadataAsync expoDependencies', () => {
+  const productWith = (externalDependencies: unknown, fields: object = {}) => [
+    { name: 'ExpoWidgets', podName: 'ExpoWidgets', externalDependencies, ...fields },
+  ];
+
+  it('publishes each <package>/<product> entry, splitting a scoped package from its product', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith([
+        'ReactNativeDependencies',
+        'React',
+        'Hermes',
+        'RNWorklets',
+        'expo-modules-core/ExpoModulesCore',
+        'expo-modules-core/ExpoModulesWorklets',
+        'expo-modules-jsi/ExpoModulesJSI',
+        '@expo/ui/ExpoUI',
+        'expo-maps/ExpoMaps',
+      ])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+      { npmPackage: 'expo-maps', productName: 'ExpoMaps' },
+    ]);
+  });
+
+  it('keeps the field on a source-only product', async () => {
+    mockInternalPackage('expo-widgets', productWith(['@expo/ui/ExpoUI'], { sourceOnly: true }));
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets).toMatchObject({
+      sourceOnly: true,
+      expoDependencies: [{ npmPackage: '@expo/ui', productName: 'ExpoUI' }],
+    });
+  });
+
+  it('skips entries that name no product of an npm package, and repeats', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith([
+        '@expo/ui',
+        '@expo/ui/',
+        '/ExpoUI',
+        'a/b/c',
+        '',
+        42,
+        null,
+        '@expo/ui/ExpoUI',
+        '@expo/ui/ExpoUI',
+      ])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+    ]);
+  });
+
+  it('skips entries with a blank package, scope or product name', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith(['expo-ui/ ', ' /ExpoUI', '@/ui/ExpoUI', '@ /ui/ExpoUI', '@expo/ui/ExpoUI'])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+    ]);
+  });
+
+  it('skips entries whose package part is no npm package name', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith([
+        'provider@1/WidgetKit',
+        '../WidgetKit',
+        '.hidden/WidgetKit',
+        '_private/WidgetKit',
+        '@expo/ui@1/ExpoUI',
+        '@expo/ui/ExpoUI',
+      ])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+    ]);
+  });
+
+  it('reads the package part by the rules validate-npm-package-name applies', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith([
+        'node_modules/Kit',
+        'Favicon.ico/Kit',
+        '@expo/.hidden/Kit',
+        '@expo/_internal/Kit',
+        '@expo/ui/ExpoUI',
+      ])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/_internal', productName: 'Kit' },
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+    ]);
+  });
+
+  it('omits the field where no entry remains', async () => {
+    mockInternalPackage('expo-widgets', [
+      ...productWith(['@expo/ui/ExpoUI']),
+      ...[
+        ['React', 'expo-modules-core/ExpoModulesCore', 'expo-modules-jsi/ExpoModulesJSI'],
+        [],
+        undefined,
+      ].map((externalDependencies, index) => ({
+        name: `ExpoPlain${index}`,
+        podName: `ExpoPlain${index}`,
+        externalDependencies,
+      })),
+    ]);
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets).toHaveProperty('expoDependencies');
+    for (const podName of ['ExpoPlain0', 'ExpoPlain1', 'ExpoPlain2']) {
+      expect(document[podName]).toBeDefined();
+      expect(document[podName]).not.toHaveProperty('expoDependencies');
+    }
+  });
+});

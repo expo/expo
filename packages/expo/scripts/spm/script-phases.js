@@ -70,6 +70,43 @@ export EXPO_CONSTANTS_ALLOW_NON_PODS=1
 exec "$EXPO_CONSTANTS_DIR/scripts/get-app-config-ios.sh"
 `;
 
+// Mirrors EXUpdates.podspec's `script_phase`, resolving node, the project root and the package
+// at build time as APP_CONFIG_SCRIPT does. The shared script reads BUNDLE_FORMAT, which Xcode
+// sets for the platform. EXUpdates.podspec bakes FORCE_BUNDLING into its phase in the same way.
+const updatesResourcesScript = (forceBundling) => `set -eo pipefail
+
+if [ -z "\${NODE_BINARY:-}" ]; then
+  set +e
+  if [ -f "$SRCROOT/.xcode.env" ]; then . "$SRCROOT/.xcode.env"; fi
+  if [ -f "$SRCROOT/.xcode.env.local" ]; then . "$SRCROOT/.xcode.env.local"; fi
+  set -e
+fi
+if [ -z "\${NODE_BINARY:-}" ]; then
+  NODE_BINARY="$(command -v node || true)"
+fi
+if [ -z "$NODE_BINARY" ]; then
+  echo "error: expo-updates could not find node, so the embedded update resources were not generated. Set NODE_BINARY in $SRCROOT/.xcode.env, for example: echo \\"export NODE_BINARY=\\$(command -v node)\\" >> \\"$SRCROOT/.xcode.env\\"" >&2
+  exit 1
+fi
+export NODE_BINARY
+
+export PROJECT_ROOT="\${PROJECT_ROOT:-$SRCROOT/..}"
+
+EXPO_UPDATES_DIR="$("$NODE_BINARY" --print "require('path').dirname(require.resolve('expo-updates/package.json', { paths: [process.argv[1]] }))" "$PROJECT_ROOT" 2>/dev/null || true)"
+if [ -z "$EXPO_UPDATES_DIR" ] || [ ! -f "$EXPO_UPDATES_DIR/scripts/create-updates-resources-ios.sh" ]; then
+  echo "error: expo-updates could not be resolved from $PROJECT_ROOT, so the embedded update resources were not generated. Reinstall your dependencies, or remove expo-updates if it is no longer used." >&2
+  exit 1
+fi
+
+# SwiftPM has no Pods project. The shared script skips non-Pods builds; this asks it not to.
+export EX_UPDATES_ALLOW_NON_PODS=1
+# On the app target the script would write EXUpdates.bundle beside the .app. SwiftPM has no
+# copy-resources step, so the bundle must go straight into the app's resources.
+export EX_UPDATES_RESOURCES_DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+${forceBundling ? 'export FORCE_BUNDLING=1\n' : ''}
+exec "$EXPO_UPDATES_DIR/scripts/create-updates-resources-ios.sh"
+`;
+
 const EXPO_MODULES_JSI_LAUNCHER_SCRIPT = `set -euo pipefail
 
 if [ -z "\${NODE_BINARY:-}" ]; then
@@ -141,18 +178,39 @@ const SCRIPT_PHASES = [
       alwaysOutOfDate: true,
     },
   },
+  {
+    packageName: 'expo-updates',
+    // EXUpdates.podspec reads the same key, so one setting turns the phase off in both builds.
+    enabled: ({ podfileProperties }) =>
+      podfileProperties['expo.updates.createUpdatesResources'] !== 'false',
+    phase: ({ updatesNativeDebug }) => ({
+      id: 'expo-updates.resources',
+      name: 'Generate updates resources for expo-updates',
+      script: updatesResourcesScript(updatesNativeDebug),
+      position: 'beforeCompile',
+      alwaysOutOfDate: true,
+    }),
+  },
 ];
 
 /**
  * Script phases for the autolinked module set. `modulePackageNames` is the npm
  * names of the modules RN autolinked this run; a phase is emitted only when its
  * owning module is among them.
+ *
+ * @param options.updatesNativeDebug whether expo-updates is built for native debugging, which
+ *   makes its phase bundle in Debug builds too.
+ * @param options.podfileProperties the app's Podfile.properties.json.
  */
-function scriptPhasesForModules(modulePackageNames) {
+function scriptPhasesForModules(
+  modulePackageNames,
+  { updatesNativeDebug = false, podfileProperties = {} } = {}
+) {
   const modules = new Set(modulePackageNames);
-  return SCRIPT_PHASES.filter(({ packageName }) => modules.has(packageName)).map(
-    ({ phase }) => phase
-  );
+  const options = { updatesNativeDebug, podfileProperties };
+  return SCRIPT_PHASES.filter(
+    ({ packageName, enabled }) => modules.has(packageName) && (enabled?.(options) ?? true)
+  ).map(({ phase }) => (typeof phase === 'function' ? phase(options) : phase));
 }
 
 module.exports = { scriptPhasesForModules, APP_CONFIG_PHASE_ID, APP_CONFIG_OUTPUT };

@@ -28,7 +28,7 @@ internal final class SwiftUINativeView<Content: AnyNativeSwiftUIView>: ExpoSwift
 
   @MainActor
   var body: some View {
-    ExpoSwiftUI.NativeChild(model: model)
+    NativeChild(model: model)
   }
 
   @MainActor
@@ -45,18 +45,18 @@ internal final class SwiftUINativeView<Content: AnyNativeSwiftUIView>: ExpoSwift
   }
 
   @MainActor
-  func `as`<Requested: AnyNativeSwiftUIView>(_ type: Requested.Type) -> ExpoSwiftUI.NativeChild<Requested>? {
+  func `as`<Requested: AnyNativeSwiftUIView>(_ type: Requested.Type) -> NativeChild<Requested>? {
     return model.nativeChild(as: type)
   }
 }
 
 /// The props and the children of a SwiftUI view of Expo Modules v2, which its component view updates on the main
-/// thread. `ExpoSwiftUI.NativeChild` observes it and creates `Content` again when they change.
+/// thread. `NativeChild` observes it and creates `Content` again when they change.
 internal final class SwiftUINativeViewModel<Content: AnyNativeSwiftUIView>: ObservableObject {
   // Stored so `objectWillChange` is a plain property read instead of Combine's O(live objects) side-table lookup.
   let objectWillChange = ObservableObjectPublisher()
 
-  /// The app context that the view belongs to. `ExpoSwiftUI.NativeChild` passes it to `Content`.
+  /// The app context that the view belongs to. `NativeChild` passes it to `Content`.
   private(set) weak var appContext: AppContext?
 
   init() {
@@ -137,12 +137,12 @@ internal final class SwiftUINativeViewModel<Content: AnyNativeSwiftUIView>: Obse
 
   /// Returns the view as a child of the given type, or `nil` when `Content` is another type.
   @MainActor
-  func nativeChild<Requested: AnyNativeSwiftUIView>(as type: Requested.Type) -> ExpoSwiftUI.NativeChild<Requested>? {
+  func nativeChild<Requested: AnyNativeSwiftUIView>(as type: Requested.Type) -> NativeChild<Requested>? {
     guard Requested.self == Content.self else {
       return nil
     }
     // `Requested` is `Content`, so the model is a `SwiftUINativeViewModel<Requested>`.
-    return ExpoSwiftUI.NativeChild(model: unsafeDowncast(self, to: SwiftUINativeViewModel<Requested>.self))
+    return NativeChild(model: unsafeDowncast(self, to: SwiftUINativeViewModel<Requested>.self))
   }
 }
 

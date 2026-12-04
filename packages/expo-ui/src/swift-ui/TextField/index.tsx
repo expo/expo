@@ -5,8 +5,8 @@ import { getStateId, type ObservableState, useWorkletProp, worklets } from '../.
 import { useHostedTextInput } from '../../keyboard';
 import type { ViewEvent } from '../../types';
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import type { CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 /**
  * Can be used for imperatively focusing and setting text/selection on the `TextField` component.
@@ -108,16 +108,8 @@ function Placeholder({ children }: { children: React.ReactNode }) {
  * Renders a SwiftUI `TextField`.
  */
 export function TextField(props: TextFieldProps) {
-  const {
-    text,
-    selection,
-    onTextChange,
-    onFocusChange,
-    onSelectionChange,
-    modifiers,
-    ref,
-    ...restProps
-  } = props;
+  const { text, selection, onTextChange, onFocusChange, onSelectionChange, ref, ...restProps } =
+    props;
 
   const isWorklet = !!onTextChange && !!worklets?.isWorkletFunction?.(onTextChange);
   const workletCallback = useWorkletProp(isWorklet ? onTextChange : undefined, 'onTextChange');
@@ -128,10 +120,8 @@ export function TextField(props: TextFieldProps) {
 
   return (
     <TextFieldNativeView
-      {...restProps}
+      {...withModifiers(restProps)}
       ref={hosted.ref}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
       text={getStateId(text)}
       selection={getStateId(selection)}
       onTextChangeSync={getStateId(workletCallback)}

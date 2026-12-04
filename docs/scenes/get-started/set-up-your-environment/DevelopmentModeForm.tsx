@@ -39,7 +39,7 @@ export function DevelopmentModeForm() {
   }
 
   return (
-    <div className="flex flex-wrap gap-4">
+    <div role="group" aria-label="Development mode" className="flex flex-wrap gap-4">
       <SelectCard
         imgSrc="/static/images/get-started/expo-go.png"
         darkImgSrc="/static/images/get-started/expo-go-dark.png"

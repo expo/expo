@@ -1,6 +1,6 @@
 import AwaitLock from 'await-lock';
 
-import { openDatabaseAsync, openDatabaseSync, type SQLiteDatabase } from './index';
+import { openDatabaseAsync, openDatabaseSync, type SQLiteDatabase } from './SQLiteDatabase';
 import { normalizeStorageIndex } from './paramUtils';
 
 /**

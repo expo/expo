@@ -17,8 +17,8 @@ struct JavaScriptCodableTupleTests {
   }
 
   /// Evaluates `source` and passes the result to `body` as a borrowed value.
-  private func withValue<R>(_ source: String, _ body: (borrowing JavaScriptUnownedValue) throws -> R) throws -> R {
-    return try runtime.eval(source).withUnownedValue(in: runtime) { value in
+  private func withValue<R>(_ source: String, _ body: (borrowing JavaScriptBorrowedValue) throws -> R) throws -> R {
+    return try runtime.eval(source).withBorrowedValue(in: runtime) { value in
       return try body(value)
     }
   }
@@ -255,7 +255,7 @@ struct JavaScriptCodableTupleTests {
         }
       }
     }
-    let decoded: [String: (Int, Int)?] = try object.withUnownedValue(in: runtime) { value in
+    let decoded: [String: (Int, Int)?] = try object.withBorrowedValue(in: runtime) { value in
       return try JavaScriptValue.decodeDictionary(value, in: runtime) { value, runtime in
         return try JavaScriptValue.decodeOptional(value, in: runtime) { value, runtime in
           return try JavaScriptValue.decodeTuple(

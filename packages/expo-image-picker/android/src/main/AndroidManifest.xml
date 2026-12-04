@@ -30,8 +30,7 @@
     <activity
       android:name="expo.modules.imagepicker.ExpoCropImageActivity"
       android:theme="@style/Theme.AppCompat.DayNight"
-      android:exported="false"
-      tools:replace="android:exported" />
+      android:exported="false" />
     <!-- https://developer.android.com/guide/topics/manifest/provider-element.html -->
     <provider
       android:name=".fileprovider.ImagePickerFileProvider"
