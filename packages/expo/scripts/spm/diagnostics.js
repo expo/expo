@@ -736,13 +736,7 @@ function renderPartiallyPrecompiled({
  * Why CocoaPods links a companion for this app, and the app-side switch that stops it,
  * where one exists. The keys are read in `autolinkConditionMet`'s order.
  */
-function companionCondition({
-  podName,
-  npmPackage,
-  podfileProperty,
-  disabledValue,
-  equals,
-} = {}) {
+function companionCondition({ podName, npmPackage, podfileProperty, disabledValue, equals } = {}) {
   if (podName != null) return { because: `the app has the ${podName} pod` };
   if (npmPackage != null) return { because: `the app depends on ${npmPackage}` };
   if (podfileProperty != null) {
