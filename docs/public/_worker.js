@@ -64,14 +64,25 @@ async function pageCanonicalAsync(env, url) {
     return null;
   }
   let canonical = null;
-  await new HTMLRewriter()
+  let bodyStarted = false;
+  const reader = new HTMLRewriter()
     .on('link[rel="canonical"]', {
       element(link) {
         canonical ??= link.getAttribute("href");
       },
     })
+    .on("body", {
+      element() {
+        bodyStarted = true;
+      },
+    })
     .transform(page)
-    .arrayBuffer();
+    .body.getReader();
+  while (!canonical && !bodyStarted) {
+    const { done } = await reader.read();
+    if (done) break;
+  }
+  await reader.cancel();
   return canonical;
 }
 
