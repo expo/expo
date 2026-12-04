@@ -2621,7 +2621,7 @@ DEPENDENCIES:
   - "ReactNativeDependencies (from `../../../../node_modules/.pnpm/react-native@0.89.0-rc.4_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+co_93fee4980386749d0157ce93806a4115/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)"
   - "RNGestureHandler (from `../../../../node_modules/.pnpm/react-native-gesture-handler@3.5.0_react-native@0.89.0-rc.4_@babel+core@7.29.7_@react-n_fd7d9f0bbb5ea54284b7ac3d71eb4f11/node_modules/react-native-gesture-handler`)"
   - "RNReanimated (from `../../../../node_modules/.pnpm/react-native-reanimated@4.8.0_react-native-worklets@0.14.0_@babel+core@7.29.7_@react-na_235c0576fc290434311eacd992945ebb/node_modules/react-native-reanimated`)"
-  - "RNScreens (from `../../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0-rc.4_@babel+core@7.29.7_@react-native+m_d991531333296e82c23309d106600228/node_modules/react-native-screens`)"
+  - "RNScreens (from `../../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-native+m_78f45e50d34665b9b8277363634965fe/node_modules/react-native-screens`)"
   - "RNWorklets (from `../../../../node_modules/.pnpm/react-native-worklets@0.14.0_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_2b7eaa02ec3d07831566442d57e834cb/node_modules/react-native-worklets`)"
   - SocketRocket (from `build/rndeps-facades/SocketRocket`)
   - Yoga (from `build/rncore-facades/Yoga`)
@@ -2865,7 +2865,7 @@ EXTERNAL SOURCES:
   RNReanimated:
     :path: "../../../../node_modules/.pnpm/react-native-reanimated@4.8.0_react-native-worklets@0.14.0_@babel+core@7.29.7_@react-na_235c0576fc290434311eacd992945ebb/node_modules/react-native-reanimated"
   RNScreens:
-    :path: "../../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0-rc.4_@babel+core@7.29.7_@react-native+m_d991531333296e82c23309d106600228/node_modules/react-native-screens"
+    :path: "../../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0-rc.5_@babel+core@7.29.7_@react-native+m_78f45e50d34665b9b8277363634965fe/node_modules/react-native-screens"
   RNWorklets:
     :path: "../../../../node_modules/.pnpm/react-native-worklets@0.14.0_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_2b7eaa02ec3d07831566442d57e834cb/node_modules/react-native-worklets"
   SocketRocket:
