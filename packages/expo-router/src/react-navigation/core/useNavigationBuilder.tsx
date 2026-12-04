@@ -435,6 +435,7 @@ export function useNavigationBuilder<
 
   const registryEntry = React.useMemo<RouterRegistryEntry>(
     () => ({
+      type: router.type,
       reduce,
       shouldActionChangeFocus: router.shouldActionChangeFocus,
       getStateForRouteFocus: (registryState, routeKey) =>
