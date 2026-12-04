@@ -90,7 +90,7 @@ Add `--network-capture-recording` alongside `--network-capture` to save the capt
 
 While the session runs, the browser preview shows captured requests under **Network requests** in its **Tools** panel. You can also [follow requests in your terminal](#follow-requests-in-your-terminal).
 
-> **warning** Network capture decrypts HTTPS. It does not redact the bodies and query values that you keep, so they can contain credentials in cleartext. Keep only the fields you need, and treat the preview link and the downloaded file as secret. Apps that pin certificates fail to connect while capture is active.
+> **warning** Network capture decrypts HTTPS. The bodies and query values you keep can contain credentials in cleartext. With `--network-capture-recording`, Expo Simulators keeps the HAR as a session artifact until the session is deleted. Anyone who can view the project can get the artifact's download link. Keep only the fields you need. Treat the preview link, artifact download link, and HAR file as secret. Apps that pin certificates fail to connect while capture is active.
 
 ### What gets recorded
 
@@ -98,13 +98,13 @@ Capture records HTTP and HTTPS requests that an app sends through a `URLSession`
 
 - Relaunch an app that was already running to record its traffic. In agent-device and Argent sessions, capture can start after the installed app's initial launch. In that case, capture misses requests that the app sends only at startup. Relaunching the app might not send them again.
 - Capture does not record traffic from Apple system apps, such as Safari, or requests that use `URLSession.shared`.
-- Network capture is available on iOS. To use it with local egress, keep the egress client running while you capture traffic.
+- On iOS, you can combine network capture with `--egress local`.
 
 ### Choose what to keep
 
-By default, a recording keeps only the method, URL, status, timing, and size of each request, and redacts query values in URLs. Use `--network-capture-field` to keep more:
+By default, network capture keeps only the method, URL, status, timing, and size of each request, and redacts query values in URLs. Use `--network-capture-field` to keep more:
 
-| Field           | What the recording also keeps                                                                              |
+| Field           | What capture also keeps                                                                                    |
 | --------------- | ---------------------------------------------------------------------------------------------------------- |
 | `header`        | Request and response headers. Headers that usually hold credentials, such as `Authorization`, are redacted |
 | `query`         | Query values in URLs                                                                                       |
@@ -131,19 +131,19 @@ When you see a request you want to inspect, pass its number from the list:
 
 The details include headers and bodies only if capture kept those fields for that request. If you restart capture, check the list again before using a request number. The new capture can reuse the same numbers. See [`simulator:network-requests`](/eas/simulators/reference/cli/#simulatornetwork-requests).
 
-### Download the recording
+### Download the capture
 
 Download an HTTP Archive (HAR) file to open in browser developer tools or an HTTP debugging tool.
 
 To download it in the browser, open the **Tools** panel in the browser preview. Under **Network requests**, select the download icon, whose tooltip reads **Download session as HAR**.
 
-Use EAS CLI to download the live capture. For a private session, sign in to an Expo account that can view the project.
+Use EAS CLI to download the live capture. Sign in to EAS CLI with an Expo account that can view the project.
 
 <Terminal cmd={['$ eas simulator:network-requests --id <session-id> --output ./capture.har']} />
 
-If you enabled recording, use the same command after the session stops. Choose a new output path if you already saved the live capture. Use `--artifact <index>` to choose a part if there are several.
+If you started the session with `--network-capture-recording`, use the same command after the session stops. Choose a new output path if you already saved the live capture. Use `--artifact <index>` to choose a part if there are several.
 
-If you enabled capture without recording, download it while the session runs. Selecting **Turn off and restart** in the browser preview clears the live capture.
+Without `--network-capture-recording`, download the capture while the session runs. Selecting **Turn off and restart** in the browser preview clears the live capture.
 
 Each entry in the file has the request and response, the status, and timings, plus the headers and bodies that you chose to keep.
 
