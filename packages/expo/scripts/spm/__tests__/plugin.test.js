@@ -225,15 +225,18 @@ function restoreModuleMocks() {
   }));
 }
 
-// The plugin reads EXPO_USE_PRECOMPILED_MODULES, so a value exported in the shell must not
-// decide what a test sees.
-const shellPrecompiledModules = process.env.EXPO_USE_PRECOMPILED_MODULES;
+// The plugin reads these variables, so a value exported in the shell must not decide what a test
+// sees.
+const pluginEnvNames = ['EXPO_USE_PRECOMPILED_MODULES', 'EXPO_IMAGE_DISABLE_LIBDAV1D'];
+const shellPluginEnv = Object.fromEntries(pluginEnvNames.map((name) => [name, process.env[name]]));
 beforeEach(() => {
-  delete process.env.EXPO_USE_PRECOMPILED_MODULES;
+  for (const name of pluginEnvNames) delete process.env[name];
 });
 afterAll(() => {
-  if (shellPrecompiledModules == null) delete process.env.EXPO_USE_PRECOMPILED_MODULES;
-  else process.env.EXPO_USE_PRECOMPILED_MODULES = shellPrecompiledModules;
+  for (const name of pluginEnvNames) {
+    if (shellPluginEnv[name] == null) delete process.env[name];
+    else process.env[name] = shellPluginEnv[name];
+  }
 });
 
 const barcodeGate = {
@@ -1232,6 +1235,19 @@ describe('the SwiftPM packages a precompiled module links under Podfile properti
     }
   });
 
+  it.each(['1', 'true'])(
+    'leaves out libdav1d when EXPO_IMAGE_DISABLE_LIBDAV1D is "%s" and there is no key',
+    (value) => {
+      process.env.EXPO_IMAGE_DISABLE_LIBDAV1D = value;
+      expect(imageConsumer(null)).toEqual(
+        expect.objectContaining({
+          spmDependencies: ['SDWebImage', 'libavif'],
+          spmDependencyVariants: { libavif: { name: 'core', podfileProperty: DISABLE_LIBDAV1D } },
+        })
+      );
+    }
+  );
+
   it('names the linked packages that declare variants, whichever variant is selected', () => {
     for (const properties of [null, libdav1dDisabled]) {
       expect(imageConsumer(properties).spmDependenciesWithVariants).toEqual(['libavif']);
@@ -1887,7 +1903,6 @@ describe('a module with a checked-in manifest', () => {
       'USE_CCACHE',
       'EXPO_USE_COMMUNITY_AUTOLINKING',
       'EXPO_USE_SOURCE',
-      'EXPO_IMAGE_DISABLE_LIBDAV1D',
     ];
     const savedEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
 
@@ -1918,6 +1933,12 @@ describe('a module with a checked-in manifest', () => {
           'react-native-google-maps pod (ios/Podfile, added for react-native-maps)',
         ]),
       ]);
+    });
+
+    it('does not warn about EXPO_IMAGE_DISABLE_LIBDAV1D, which the plugin reads', () => {
+      process.env.EXPO_IMAGE_DISABLE_LIBDAV1D = '1';
+      sync({ onCoreHeaders: true, precompiled: true });
+      expect(podfileOnlyWarnings()).toEqual([]);
     });
 
     it('warns about the autolinking flags the resolved modules carry', () => {
