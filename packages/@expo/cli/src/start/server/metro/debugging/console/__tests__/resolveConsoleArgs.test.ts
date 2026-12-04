@@ -273,6 +273,22 @@ test('prints a nested error as its headline, with its cause', async () => {
   ]);
 });
 
+test('sends one key of an object past the depth limit', async () => {
+  const store = Object.fromEntries(
+    Array.from({ length: 5000 }, (_, index) => [`entry${index}`, 1])
+  );
+  const create = () => ({ a: { b: { store, list: Object.keys(store), empty: {} } } });
+  const session = createSession({ '1': create() });
+
+  expect(await resolveConsoleArgsAsync(session, [object('1')], 80)).toEqual([
+    formatWithOptions({ breakLength: 80 }, create()),
+  ]);
+  const serialized = (await session.send.mock.results.at(-2)!.value) as {
+    result: { value: string };
+  };
+  expect(serialized.result.value.length).toBeLessThan(1000);
+});
+
 test('installs the serializer once for each JavaScript context of the app', async () => {
   const session = createSession({ '1': { a: 1 } });
   const installs = () =>
