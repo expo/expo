@@ -29,41 +29,33 @@ jobs:
     steps:
       - uses: eas/checkout
       - run: pnpm install --filter observe-tester --frozen-lockfile --ignore-scripts
-      - run: npm install --prefix /tmp/observe-cli --no-save eas-cli@27.11.0
-      - run: |
+      - name: Run Android E2E test
+        id: run_e2e
+        run: |
           set -eu
           : "${OBSERVE_ANDROID_BUILD_ID:?Missing Android build ID}"
           export OBSERVE_RUN_ID="$(node -p 'new Date().toISOString() + "-" + require("node:crypto").randomUUID()')"
           pnpm exec e2e run --target android
-          node <<'JS'
-          const { execFileSync } = require('node:child_process');
-          const { setTimeout: delay } = require('node:timers/promises');
-
-          async function checkEvent() {
-            const { OBSERVE_PROJECT_ID: projectId, OBSERVE_RUN_ID: runId } = process.env;
-            let failedQueries = 0;
-            for (let attempt = 1; attempt <= 12; attempt++) {
-              let output;
-              try {
-                output = execFileSync('/tmp/observe-cli/node_modules/.bin/eas', [
-                  'observe:events', 'workflow-check', '--project-id', projectId,
-                  '--property', `run_id=${runId}`, '--json',
-                ], { encoding: 'utf8', timeout: 15_000 });
-              } catch (error) {
-                failedQueries++;
-                console.warn(`Observe query ${attempt} failed (${error.code ?? error.status}).`);
-              }
-              if (output !== undefined && JSON.parse(output).events.length > 0) {
-                console.info(`Found Observe event ${runId} on attempt ${attempt}.`);
-                return;
-              }
-              if (attempt < 12) await delay(10_000);
-            }
-            throw new Error(`Observe event ${runId} was not found after 12 attempts (${failedQueries} query failures).`);
-          }
-
-          checkEvent().catch(error => {
-            console.error(error.message);
-            process.exitCode = 1;
-          });
-          JS
+          set-output run_id "$OBSERVE_RUN_ID"
+      - name: Check the event in EAS Observe
+        env:
+          OBSERVE_RUN_ID: ${{ steps.run_e2e.outputs.run_id }}
+        run: |
+          set -eu
+          : "${OBSERVE_RUN_ID:?Missing run ID from the Android test}"
+          npm install --prefix /tmp/observe-cli --no-save eas-cli@27.11.0
+          for attempt in $(seq 1 12); do
+            if result=$(timeout 15s /tmp/observe-cli/node_modules/.bin/eas \
+                observe:events workflow-check \
+                --project-id "$OBSERVE_PROJECT_ID" \
+                --property "run_id=$OBSERVE_RUN_ID" --json) &&
+              jq -e '.events | length > 0' >/dev/null <<<"$result"; then
+              echo "Found Observe event $OBSERVE_RUN_ID on attempt $attempt."
+              exit 0
+            fi
+            if [ "$attempt" -lt 12 ]; then
+              sleep 10
+            fi
+          done
+          echo "Observe event $OBSERVE_RUN_ID was not found after 12 attempts." >&2
+          exit 1
