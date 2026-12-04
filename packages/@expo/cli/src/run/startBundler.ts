@@ -5,9 +5,14 @@ import * as Log from '../log';
 import { startInterfaceAsync } from '../start/interface/startInterface';
 import type { BundlerStartOptions } from '../start/server/BundlerDevServer';
 import { DevServerManager } from '../start/server/DevServerManager';
+import { waitForActionAsync } from '../utils/delay';
 import { env } from '../utils/env';
+import { isPortListeningAsync } from '../utils/freeport';
 import { isInteractive } from '../utils/interactive';
 import type { EnvironmentMode } from '../utils/nodeEnv';
+
+const EXTERNAL_DEV_SERVER_WAIT_LIMIT_MS = 60_000;
+const EXTERNAL_DEV_SERVER_POLL_INTERVAL_MS = 250;
 
 export async function startBundlerAsync(
   projectRoot: string,
@@ -36,6 +41,10 @@ export async function startBundlerAsync(
   };
 
   const devServerManager = await DevServerManager.startMetroAsync(projectRoot, options);
+
+  if (headless && mode === 'development') {
+    await waitForExternalDevServerAsync(port);
+  }
 
   // Present the Terminal UI.
   if (!headless && isInteractive()) {
@@ -67,4 +76,22 @@ export async function startBundlerAsync(
   }
 
   return devServerManager;
+}
+
+async function waitForExternalDevServerAsync(port: number) {
+  if (await isPortListeningAsync(port)) {
+    return;
+  }
+
+  Log.log(chalk`\u203A Waiting for the dev server on port ${port} to start`);
+  const isListening = await waitForActionAsync({
+    action: () => isPortListeningAsync(port),
+    interval: EXTERNAL_DEV_SERVER_POLL_INTERVAL_MS,
+    maxWaitTime: EXTERNAL_DEV_SERVER_WAIT_LIMIT_MS,
+  });
+  if (!isListening) {
+    Log.warn(
+      chalk`No dev server is running on port ${port}, so the app can't load its JavaScript yet. Start one with {bold npx expo start --port ${port}}, then reload the app.`
+    );
+  }
 }

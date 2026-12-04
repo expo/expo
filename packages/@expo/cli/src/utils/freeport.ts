@@ -1,5 +1,7 @@
 import net from 'node:net';
 
+const LISTENING_PROBE_TIMEOUT_MS = 1_000;
+
 async function testHostPortAsync(port: number, host: string | null): Promise<boolean> {
   return new Promise((resolve) => {
     const server = net.createServer();
@@ -37,4 +39,20 @@ export async function freePortAsync(
     }
   }
   return null;
+}
+
+export async function isPortListeningAsync(port: number): Promise<boolean> {
+  return new Promise((resolve) => {
+    const socket = net.connect({ port, host: 'localhost' });
+    socket.setTimeout(LISTENING_PROBE_TIMEOUT_MS);
+    socket.once('connect', () => {
+      socket.destroy();
+      resolve(true);
+    });
+    socket.once('timeout', () => {
+      socket.destroy();
+      resolve(false);
+    });
+    socket.once('error', () => resolve(false));
+  });
 }
