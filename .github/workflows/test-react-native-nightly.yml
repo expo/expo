@@ -9,10 +9,14 @@ on:
     paths:
       - .github/workflows/test-react-native-nightly.yml
       - packages/create-expo-nightly/**
+      - packages/@expo/cli/src/prebuild/**
+      - templates/expo-template-bare-minimum/**
   pull_request:
     paths:
       - .github/workflows/test-react-native-nightly.yml
       - packages/create-expo-nightly/**
+      - packages/@expo/cli/src/prebuild/**
+      - templates/expo-template-bare-minimum/**
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -22,9 +26,11 @@ jobs:
   ios-build:
     if: github.repository == 'expo/expo'
     strategy:
-      fail-fast: true
+      # A failing Swift Package Manager leg must not cancel the CocoaPods legs, and the reverse.
+      fail-fast: false
       matrix:
         build-type: [debug, release]
+        dependency-manager: [cocoapods, swiftpm]
     runs-on: blacksmith-6vcpu-macos-26
     steps:
       - name: 👀 Checkout
@@ -56,7 +62,7 @@ jobs:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo
       - name: ⭐️ Create test-nightlies Project
-        run: bun src/index.ts --expo-repo ${{ github.workspace }} --no-install ${{ runner.temp }}
+        run: bun src/index.ts --expo-repo ${{ github.workspace }} ${{ matrix.dependency-manager == 'swiftpm' && '--swiftpm' || '--no-install' }} ${{ runner.temp }}
         working-directory: packages/create-expo-nightly
       - name: 🍏 Query available simulator device ID
         run: |
@@ -66,18 +72,23 @@ jobs:
           echo "DEVICE_ID=$DEVICE_ID" >> $GITHUB_ENV
       - name: 🍏 Build iOS Project
         run: |
-          pod install --project-directory=ios
-          xcodebuild -workspace ios/testnightlies.xcworkspace -scheme testnightlies -configuration $CONFIGURATION -sdk iphonesimulator -destination "id=$DEVICE_ID" -derivedDataPath "ios/build" | xcpretty
+          if [ "$DEPENDENCY_MANAGER" = swiftpm ]; then
+            xcodebuild -project ios/testnightlies.xcodeproj -scheme testnightlies -configuration "$CONFIGURATION" -destination "id=$DEVICE_ID" -derivedDataPath "ios/build" | xcpretty
+          else
+            pod install --project-directory=ios
+            xcodebuild -workspace ios/testnightlies.xcworkspace -scheme testnightlies -configuration $CONFIGURATION -sdk iphonesimulator -destination "id=$DEVICE_ID" -derivedDataPath "ios/build" | xcpretty
+          fi
         shell: bash
         working-directory: ${{ runner.temp }}/test-nightlies
         env:
           NODE_ENV: production
           CONFIGURATION: ${{ matrix.build-type == 'release' && 'Release' || 'Debug' }}
+          DEPENDENCY_MANAGER: ${{ matrix.dependency-manager }}
       - name: 📸 Upload builds
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         if: ${{ github.event_name == 'workflow_dispatch' && matrix.build-type == 'release' }} # Only archive release builds
         with:
-          name: ios-builds-arch-${{ matrix.build-type }}
+          name: ios-builds-arch-${{ matrix.dependency-manager }}-${{ matrix.build-type }}
           path: ${{ runner.temp }}/test-nightlies/ios/build/**/testnightlies.app/
       - name: 🔔 Notify on Slack
         uses: ./.github/actions/slack-notify
@@ -85,7 +96,7 @@ jobs:
         with:
           webhook: ${{ secrets.slack_webhook_ios }}
           channel: '#expo-ios'
-          author_name: React Native Nightly (iOS)
+          author_name: React Native Nightly (iOS, ${{ matrix.dependency-manager }})
 
   android-build:
     if: github.repository == 'expo/expo'
