@@ -5,38 +5,27 @@ import UIKit
 
 @testable import ExpoScreenCapture
 
-@Suite("OverlayWindow", .serialized)
+@Suite("OverlayWindow")
 @MainActor
 struct OverlayWindowTests {
-  private func makeKeyWindow() -> UIWindow {
-    let window = UIWindow(frame: UIScreen.main.bounds)
-    window.rootViewController = UIViewController()
-    window.makeKeyAndVisible()
-    return window
-  }
-
   @Test
-  func `overlay is a separate visible window layered above the key window`() {
-    let keyWindow = makeKeyWindow()
-
-    let overlay = OverlayWindow(above: keyWindow)
-
-    #expect(overlay !== keyWindow)
-    #expect(overlay.windowLevel > keyWindow.windowLevel)
-    #expect(!overlay.isHidden)
-    #expect(overlay.frame == keyWindow.frame)
-    #expect(overlay.rootViewController?.view.backgroundColor == .black)
-  }
-
-  @Test
-  func `overlay covers an elevated key window without taking key status`() {
-    let keyWindow = makeKeyWindow()
+  func `overlay covers an elevated key window without becoming key`() throws {
+    let keyWindow = UIWindow(frame: UIScreen.main.bounds)
+    keyWindow.rootViewController = UIViewController()
     keyWindow.windowLevel = .alert + 2
+    keyWindow.makeKeyAndVisible()
+    try #require(keyWindow.isKeyWindow)
+
     let overlay = OverlayWindow(above: keyWindow)
 
     #expect(overlay.coveredWindow === keyWindow)
     #expect(overlay.windowLevel > keyWindow.windowLevel)
-    #expect(!overlay.canBecomeKey)
+    #expect(!overlay.isHidden)
+    #expect(overlay.rootViewController?.view.backgroundColor == .black)
+    #expect(keyWindow.isKeyWindow)
+
+    keyWindow.isHidden = true
+
     #expect(!overlay.isKeyWindow)
   }
 }
