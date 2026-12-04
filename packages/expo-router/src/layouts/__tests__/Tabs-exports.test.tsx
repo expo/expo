@@ -1,4 +1,6 @@
+import { Tabs as RootTabs } from '../../exports';
 import * as VendoredTabs from '../../react-navigation/bottom-tabs';
+import { Screen } from '../../views/Screen';
 import * as TabsEntry from '../Tabs';
 
 describe('expo-router/js-tabs re-exports', () => {
@@ -8,9 +10,9 @@ describe('expo-router/js-tabs re-exports', () => {
   });
 
   it('exports the Tabs navigator with its static components', () => {
-    expect(TabsEntry.Tabs).toBeDefined();
+    expect(RootTabs).toBe(TabsEntry.Tabs);
     expect(TabsEntry.default).toBe(TabsEntry.Tabs);
-    expect(TabsEntry.Tabs.Screen).toBeDefined();
+    expect(TabsEntry.Tabs.Screen).toBe(Screen);
     expect(TabsEntry.Tabs.Protected).toBeDefined();
   });
 
