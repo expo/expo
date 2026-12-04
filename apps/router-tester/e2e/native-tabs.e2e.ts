@@ -94,12 +94,15 @@ test(
 );
 
 test(
-  'Native Tabs bar leaves out a hidden tab',
+  'Native Tabs bar leaves out a hidden tab and names a tab by its hidden label',
   { platforms: ['ios', 'android'] },
   async ({ app, device, platform, screen }) => {
     await coldOpenLink({ app, device, platform }, 'router-tester://native-tabs/bar-options');
 
-    await expect(screen.getByTestId('e2e-tab-image-icon')).toBeVisible();
+    await expect(screen.getByTestId('e2e-tab-image-icon')).toHaveAccessibleName(
+      // Android adds the badge to the name.
+      platform === 'android' ? 'Expo logo, 3 new notifications' : 'Expo logo'
+    );
     await expect(screen.getByTestId('e2e-tab-hidden')).toHaveCount(0);
   }
 );
