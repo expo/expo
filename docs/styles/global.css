@@ -491,8 +491,7 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
   .home-anim-breathe,
   .home-anim-orbit,
   .home-anim-meridian,
-  .home-anim-globe,
-  .home-anim-pulse {
+  .home-anim-globe {
     transform-box: fill-box;
     transform-origin: center;
   }
@@ -513,22 +512,21 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
     animation: home-meridian 6s ease-in-out infinite;
   }
 
-  .home-anim-pulse {
-    animation: home-pulse 5s ease-in-out infinite;
+  /* The value arc and the ticker turn around the center of the gauge ring. */
+  .home-anim-gauge {
+    transform-box: view-box;
+    transform-origin: 293px 293px;
+    animation: home-gauge 9s ease-in-out infinite;
   }
 
-  .home-anim-sweep {
-    animation: home-sweep 6s cubic-bezier(0.45, 0, 0.25, 1) infinite;
+  /* Grid lines stay hidden until the illustration is in view, then they draw in once. */
+  .home-anim-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
   }
 
-  .home-anim-static {
-    display: none;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-anim-sweep {
-    display: none;
+  [data-revealed] .home-anim-draw {
+    animation: home-draw 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
   }
 }
 
@@ -558,29 +556,21 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
   }
 }
 
-@keyframes home-pulse {
+@keyframes home-gauge {
   0%,
   100% {
-    transform: scale(1);
+    transform: rotate(0deg);
   }
-  50% {
-    transform: scale(0.9);
+  40% {
+    transform: rotate(40deg);
+  }
+  75% {
+    transform: rotate(-16deg);
   }
 }
 
-/* The path runs from right to left. The dashes move from its left end to its right end, then the arc rests. */
-@keyframes home-sweep {
-  0% {
-    stroke-dashoffset: -100;
-    opacity: 0;
-  }
-  8%,
-  50% {
-    opacity: 1;
-  }
-  55%,
-  100% {
-    stroke-dashoffset: 25;
-    opacity: 0;
+@keyframes home-draw {
+  to {
+    stroke-dashoffset: 0;
   }
 }

@@ -37,9 +37,9 @@ export function LatestTalks() {
               decoding="async"
               className="aspect-video w-30 shrink-0 rounded-sm object-cover"
             />
-            <div className="flex flex-col gap-1 leading-[1.4]">
-              <span className="text-base font-semibold text-default">{title}</span>
-              <span className="text-sm font-medium text-secondary">
+            <div className="flex flex-col gap-1">
+              <span className="heading-base text-default">{title}</span>
+              <span className="text-sm leading-[1.4] font-medium text-secondary">
                 {description ? `${description} @ ${event}` : event}
               </span>
             </div>

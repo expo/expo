@@ -1,36 +1,103 @@
-import { type SVGProps } from 'react';
+import { type RefObject, type SVGProps, useEffect, useRef, useState } from 'react';
 
 // Strokes use currentColor, so the illustrations follow the theme and keep a transparent background.
 
+// The keyline grid of the app icon. Each line draws from the center to both ends, and the
+// circles draw from the top to the bottom on both sides.
+const MOBILE_GRID_LINES = [
+  { line: [99.8104, -3.68047, 99.8104, 204.223], step: 0 },
+  { line: [-4.14141, 100.271, 203.762, 100.271], step: 0 },
+  { line: [8.76912, 9.23005, 190.642, 191.103], step: 1 },
+  { line: [190.642, 9.43966, 8.97872, 191.103], step: 1 },
+  { line: [62.4685, -3.68047, 62.4685, 204.223], step: 2 },
+  { line: [137.152, -3.68047, 137.152, 204.223], step: 2 },
+  { line: [-4.14141, 62.9294, 203.762, 62.9294], step: 2 },
+  { line: [-4.14141, 137.613, 203.762, 137.613], step: 2 },
+];
+
+const MOBILE_GRID_CIRCLES = [
+  { cx: 99.8276, cy: 100.2887, r: 51.9439, step: 3 },
+  { cx: 99.5715, cy: 100.0325, r: 90.3316, step: 4 },
+];
+
+const MOBILE_GRID_STEP_MS = 140;
+
+function getMobileGridPaths() {
+  const paths: { d: string; step: number }[] = [];
+  for (const { line, step } of MOBILE_GRID_LINES) {
+    const [x1, y1, x2, y2] = line;
+    const midX = (x1 + x2) / 2;
+    const midY = (y1 + y2) / 2;
+    paths.push(
+      { d: `M${midX} ${midY}L${x1} ${y1}`, step },
+      { d: `M${midX} ${midY}L${x2} ${y2}`, step }
+    );
+  }
+  for (const { cx, cy, r, step } of MOBILE_GRID_CIRCLES) {
+    paths.push(
+      { d: `M${cx} ${cy - r}A${r} ${r} 0 0 1 ${cx} ${cy + r}`, step },
+      { d: `M${cx} ${cy - r}A${r} ${r} 0 0 0 ${cx} ${cy + r}`, step }
+    );
+  }
+  return paths;
+}
+
+const MOBILE_GRID_PATHS = getMobileGridPaths();
+
+// Becomes true the first time the element is mostly in view, and stays true.
+function useHasBeenInView(ref: RefObject<Element | null>) {
+  const [hasBeenInView, setHasBeenInView] = useState(false);
+
+  useEffect(
+    function observeVisibility() {
+      const element = ref.current;
+      if (!element || typeof IntersectionObserver === 'undefined') {
+        return;
+      }
+      const observer = new IntersectionObserver(
+        entries => {
+          if (entries.some(entry => entry.isIntersecting)) {
+            setHasBeenInView(true);
+            observer.disconnect();
+          }
+        },
+        { threshold: 0.5 }
+      );
+      observer.observe(element);
+      return function didUnmount() {
+        observer.disconnect();
+      };
+    },
+    [ref]
+  );
+
+  return hasBeenInView;
+}
+
 export function MobileDevIllustration(props: SVGProps<SVGSVGElement>) {
+  const ref = useRef<SVGSVGElement>(null);
+  const hasBeenInView = useHasBeenInView(ref);
+
   return (
-    <svg viewBox="0 0 199.2 200.12" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
-      <g>
-        <g clipPath="url(#mobile-dev-clip0_0_31)">
-          <rect
-            x="9.23984"
-            y="9.70098"
-            width="180.663"
-            height="180.663"
-            rx="90.3316"
-            stroke="currentColor"
-          />
-          <rect
-            className="home-anim-pulse"
-            x="47.8836"
-            y="48.3447"
-            width="103.888"
-            height="103.888"
-            rx="51.9439"
-            stroke="currentColor"
-          />
+    <svg
+      ref={ref}
+      viewBox="0 0 199.2 200.12"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      data-revealed={hasBeenInView || undefined}
+      {...props}>
+      <g clipPath="url(#mobile-dev-clip0_0_31)" stroke="currentColor">
+        {MOBILE_GRID_PATHS.map(({ d, step }) => (
           <path
-            d="M8.76912 9.23005L190.642 191.103M190.642 9.43966L8.97872 191.103M62.4685 -3.68047V204.223M137.152 -3.68047V204.223M-4.14141 62.9294H203.762M-4.14141 137.613H203.762M99.8104 -3.68047V204.223M-4.14141 100.271H203.762"
-            stroke="currentColor"
+            key={d}
+            d={d}
+            pathLength={1}
+            className="home-anim-draw"
+            style={{ animationDelay: `${step * MOBILE_GRID_STEP_MS}ms` }}
           />
-        </g>
-        <rect x="0.5" y="0.5" width="198.2" height="199.12" rx="57.7711" stroke="currentColor" />
+        ))}
       </g>
+      <rect x="0.5" y="0.5" width="198.2" height="199.12" rx="57.7711" stroke="currentColor" />
       <defs>
         <clipPath id="mobile-dev-clip0_0_31">
           <rect width="199.2" height="200.12" rx="58.2711" fill="white" />
@@ -228,7 +295,6 @@ export function AgenticWorkflowsIllustration(props: SVGProps<SVGSVGElement>) {
         </mask>
         <ellipse
           className="home-anim-orbit"
-          style={{ animationDuration: '48s' }}
           cx="130"
           cy="100"
           rx="100"
@@ -242,7 +308,6 @@ export function AgenticWorkflowsIllustration(props: SVGProps<SVGSVGElement>) {
         </mask>
         <ellipse
           className="home-anim-orbit"
-          style={{ animationDuration: '56s' }}
           cx="130"
           cy="100"
           rx="55"
@@ -256,7 +321,6 @@ export function AgenticWorkflowsIllustration(props: SVGProps<SVGSVGElement>) {
         </mask>
         <path
           className="home-anim-orbit"
-          style={{ animationDuration: '64s' }}
           d="M168.891 138.891C129.838 177.943 80.7682 192.19 59.2893 170.711C37.8105 149.232 52.0567 100.162 91.1091 61.1091C130.162 22.0567 179.232 7.81048 200.711 29.2893C222.19 50.7682 207.943 99.8384 168.891 138.891Z"
           strokeWidth="2"
           stroke="currentColor"
@@ -267,7 +331,6 @@ export function AgenticWorkflowsIllustration(props: SVGProps<SVGSVGElement>) {
         </mask>
         <path
           className="home-anim-orbit"
-          style={{ animationDuration: '72s' }}
           d="M91.1091 138.891C52.0567 99.8384 37.8105 50.7681 59.2893 29.2893C80.7682 7.81046 129.838 22.0567 168.891 61.1091C207.943 100.162 222.19 149.232 200.711 170.711C179.232 192.189 130.162 177.943 91.1091 138.891Z"
           strokeWidth="2"
           stroke="currentColor"
@@ -284,20 +347,15 @@ export function AgenticWorkflowsIllustration(props: SVGProps<SVGSVGElement>) {
   );
 }
 
-// Three dashes of different length move together, so the sweep has a fading tail.
-// The path runs from right to left, so the dashes share their leading end.
-const GAUGE_SWEEP_TAIL = [
-  { length: 22, opacity: 0.15 },
-  { length: 12, opacity: 0.35 },
-  { length: 5, opacity: 1 },
-];
-
 const GAUGE_TICKS = [
   [154.5, 53.1, 171, 81.7],
   [431.5, 53.1, 415, 81.7],
   [53.1, 154.5, 81.7, 171],
   [532.9, 154.5, 504.3, 171],
 ];
+
+// The value arc of the gauge, from its faded end to the ticker at the top.
+const GAUGE_VALUE_ARC = 'M68.9 104.9A292.5 292.5 0 0 1 293 0.5';
 
 export function GetStartedIllustration(props: SVGProps<SVGSVGElement>) {
   return (
@@ -314,33 +372,32 @@ export function GetStartedIllustration(props: SVGProps<SVGSVGElement>) {
           <stop stopColor="currentColor" stopOpacity="0.15" />
           <stop offset="1" stopColor="currentColor" />
         </linearGradient>
+        {/* Hides the dashed ring below the value arc. It turns with the value arc. */}
+        <mask
+          id="get-started-ring-mask"
+          maskUnits="userSpaceOnUse"
+          x="0"
+          y="0"
+          width="586"
+          height="293">
+          <rect width="586" height="293" fill="white" />
+          <path d={GAUGE_VALUE_ARC} stroke="black" strokeWidth="6" className="home-anim-gauge" />
+        </mask>
       </defs>
       <g className="stroke-palette-gray6">
         <path
-          d="M0.5 293A292.5 292.5 0 0 1 68.9 104.9M293 0.5A292.5 292.5 0 0 1 585.5 293"
+          d="M0.5 293A292.5 292.5 0 0 1 585.5 293"
           strokeDasharray="6 6"
+          mask="url(#get-started-ring-mask)"
         />
         {GAUGE_TICKS.map(([x1, y1, x2, y2]) => (
           <line key={`${x1}-${y1}`} x1={x1} y1={y1} x2={x2} y2={y2} />
         ))}
       </g>
-      <path
-        d="M68.9 104.9A292.5 292.5 0 0 1 293 0.5"
-        stroke="url(#get-started-gauge)"
-        className="home-anim-static"
-      />
-      {GAUGE_SWEEP_TAIL.map(({ length, opacity }) => (
-        <path
-          key={length}
-          d="M585.5 293A292.5 292.5 0 0 0 0.5 293"
-          pathLength={100}
-          strokeLinecap="round"
-          strokeDasharray={`${length} 200`}
-          strokeOpacity={opacity}
-          className="home-anim-sweep stroke-palette-gray12"
-        />
-      ))}
-      <line x1="293" y1="16" x2="293" y2="49" className="stroke-palette-gray12" />
+      <g className="home-anim-gauge">
+        <path d={GAUGE_VALUE_ARC} stroke="url(#get-started-gauge)" />
+        <line x1="293" y1="16" x2="293" y2="49" className="stroke-palette-gray12" />
+      </g>
     </svg>
   );
 }

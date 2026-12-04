@@ -33,9 +33,11 @@ export function HomeCard({
         className
       )}>
       {icon}
-      <div className="flex flex-col gap-1 leading-[1.4]">
-        <span className="text-base font-semibold text-default">{title}</span>
-        {description && <span className="text-sm font-medium text-secondary">{description}</span>}
+      <div className="flex flex-col gap-1">
+        <span className="heading-base text-default">{title}</span>
+        {description && (
+          <span className="text-sm leading-[1.4] font-medium text-secondary">{description}</span>
+        )}
       </div>
       {children}
     </A>
