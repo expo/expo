@@ -71,6 +71,45 @@ describe('scriptPhasesForModules', () => {
     const twice = scriptPhasesForModules(['expo-constants', 'expo', 'expo-constants']);
     expect(twice).toEqual(once);
   });
+
+  describe('launcher', () => {
+    let tmp;
+
+    beforeEach(() => {
+      tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'expo-constants-launcher-')));
+    });
+
+    afterEach(() => {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    // pnpm layout: expo-constants is a dependency of expo, not of the app.
+    it('resolves expo-constants through expo when the app root cannot reach it', () => {
+      const app = path.join(tmp, 'app');
+      const srcRoot = path.join(app, 'ios');
+      const expoDir = path.join(app, 'node_modules', 'expo');
+      const constantsDir = path.join(expoDir, 'node_modules', 'expo-constants');
+      const packageScript = path.join(constantsDir, 'scripts', 'get-app-config-ios.sh');
+      fs.mkdirSync(srcRoot, { recursive: true });
+      fs.mkdirSync(path.dirname(packageScript), { recursive: true });
+      fs.writeFileSync(path.join(expoDir, 'package.json'), JSON.stringify({ name: 'expo' }));
+      fs.writeFileSync(
+        path.join(constantsDir, 'package.json'),
+        JSON.stringify({ name: 'expo-constants' })
+      );
+      fs.writeFileSync(packageScript, '#!/usr/bin/env bash\necho "SCRIPT=$0"\n', { mode: 0o755 });
+
+      const [{ script }] = scriptPhasesForModules(['expo-constants']);
+      const result = spawnSync('bash', ['-c', script], {
+        cwd: srcRoot,
+        encoding: 'utf8',
+        env: { HOME: tmp, PATH: process.env.PATH, SRCROOT: srcRoot, NODE_BINARY: process.execPath },
+      });
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(`SCRIPT=${packageScript}\n`);
+    });
+  });
 });
 
 describe('the expo-updates resources phase', () => {
@@ -204,6 +243,21 @@ describe('the expo-updates resources phase', () => {
       const result = runLauncher({ updatesNativeDebug: true });
       expect(result.status).toBe(0);
       expect(result.stdout).toContain('FORCE_BUNDLING=1\n');
+    });
+
+    // pnpm layout: expo-updates is a dependency of expo, not of the app.
+    it('resolves expo-updates through expo when the app root cannot reach it', () => {
+      const expoDir = path.join(app, 'node_modules', 'expo');
+      const nestedDir = path.join(expoDir, 'node_modules', 'expo-updates');
+      fs.mkdirSync(path.dirname(nestedDir), { recursive: true });
+      fs.writeFileSync(path.join(expoDir, 'package.json'), JSON.stringify({ name: 'expo' }));
+      fs.renameSync(updatesDir, nestedDir);
+      const result = runLauncher();
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        `SCRIPT=${path.join(nestedDir, 'scripts', 'create-updates-resources-ios.sh')}\n`
+      );
     });
 
     it('fails with a clear error when expo-updates cannot be resolved', () => {
