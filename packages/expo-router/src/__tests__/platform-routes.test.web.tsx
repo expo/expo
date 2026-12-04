@@ -1,7 +1,19 @@
+/** @jest-environment jsdom */
+import '@testing-library/jest-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Platform } from 'react-native';
 
+import { ExpoRoot } from '../ExpoRoot';
 import { getRoutes } from '../getRoutes';
+import { useLocalSearchParams } from '../hooks';
+import { Link } from '../link';
 import { inMemoryContext } from '../testing-library/context-stubs';
+import { getMockContext } from '../testing-library/mock-config';
+import { Slot } from '../views/Navigator';
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
 
 // This test needs to run in a web environment, as it needs to follow the platform extensions for `ctx-web.tsx`
 
@@ -277,4 +289,35 @@ it(`should work with layout routes`, () => {
     route: '',
     type: 'layout',
   });
+});
+
+it('opens the web catch-all at the universal pathname', async () => {
+  jest.replaceProperty(process, 'env', { ...process.env, EXPO_ROUTER_IMPORT_MODE: 'sync' });
+  window.history.replaceState(null, '', '/guide/setup/linux');
+
+  render(
+    <ExpoRoot
+      context={getMockContext({
+        _layout: () => <Slot />,
+        'guide/[...rest]': () => <p>Universal guide</p>,
+        'guide/[...rest].ios': () => <p>iOS guide</p>,
+        'guide/[...rest].native': () => <p>Native guide</p>,
+        'guide/[...rest].web': function WebGuide() {
+          const { rest } = useLocalSearchParams();
+          return (
+            <>
+              <p>{`Web ${JSON.stringify(rest)}`}</p>
+              <Link href="/guide/intro">Open intro</Link>
+            </>
+          );
+        },
+      })}
+      location={new URL(window.location.href)}
+    />
+  );
+  expect(screen.getByText('Web ["setup","linux"]')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('link', { name: 'Open intro' }));
+  expect(await screen.findByText('Web ["intro"]')).toBeVisible();
+  await waitFor(() => expect(window.location.pathname).toBe('/guide/intro'));
 });

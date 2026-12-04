@@ -1,7 +1,16 @@
-import { Platform } from 'react-native';
+import { act } from '@testing-library/react-native';
+import { Platform, Text } from 'react-native';
 
 import { getRoutes } from '../getRoutes';
+import { useLocalSearchParams } from '../hooks';
+import { router } from '../imperative-api';
+import Stack from '../layouts/Stack';
+import { renderRouter, screen } from '../testing-library';
 import { inMemoryContext } from '../testing-library/context-stubs';
+
+afterEach(() => {
+  jest.useRealTimers();
+});
 
 // This test needs to run in a web environment, as it needs to follow the platform extensions for `ctx-web.tsx`
 
@@ -112,4 +121,26 @@ it(`should work with layout routes`, () => {
     route: '',
     type: 'layout',
   });
+});
+
+it('opens the iOS catch-all before the native fallback', async () => {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'guide/[...rest]': () => <Text>Universal guide</Text>,
+      'guide/[...rest].ios': function IOSGuide() {
+        const { rest } = useLocalSearchParams();
+        return <Text>{`iOS ${JSON.stringify(rest)}`}</Text>;
+      },
+      'guide/[...rest].native': () => <Text>Native guide</Text>,
+      'guide/[...rest].web': () => <Text>Web guide</Text>,
+    },
+    { initialUrl: '/guide/setup/linux' }
+  );
+  expect(screen.getByText('iOS ["setup","linux"]')).toBeVisible();
+  expect(screen).toHavePathname('/guide/setup/linux');
+
+  await act(() => router.push('/guide/intro'));
+  expect(screen.getByText('iOS ["intro"]')).toBeVisible();
+  expect(screen).toHavePathname('/guide/intro');
 });

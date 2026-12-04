@@ -260,6 +260,18 @@ describe('tutorial', () => {
 });
 
 describe('duplicate routes', () => {
+  it('rejects duplicate names in an array group', () => {
+    expect(() =>
+      getRoutes(
+        inMemoryContext({
+          '(a,a)/profile': () => null,
+        })
+      )
+    ).toThrow(
+      new Error('Array syntax cannot contain duplicate group name "a,a" in "(a,a)/profile".')
+    );
+  });
+
   it(`throws if there are duplicate routes`, () => {
     expect(() => {
       getRoutes(

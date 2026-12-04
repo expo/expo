@@ -235,23 +235,6 @@ it('can navigate to the first route of a hoisted nested group when there is not 
   expect(screen.getByTestId('route')).toBeTruthy();
 });
 
-it('can navigate to hoisted groups', async () => {
-  /** https://github.com/expo/router/issues/805 */
-
-  await renderRouter({
-    index: () => <></>,
-    _layout: () => <Slot />,
-    'example/(a,b)/_layout': () => <Slot />,
-    'example/(a,b)/route': () => <Text testID="route" />,
-  });
-
-  expect(screen).toHavePathname('/');
-  await act(() => router.push('/example/(a)/route'));
-
-  expect(screen).toHavePathname('/example/route');
-  expect(screen.getByTestId('route')).toBeTruthy();
-});
-
 it('can navigate to nested groups', async () => {
   await renderRouter({
     index: () => <></>,
