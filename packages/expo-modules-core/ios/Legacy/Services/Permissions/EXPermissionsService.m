@@ -57,11 +57,6 @@ NSString * const EXPermissionExpiresNever = @"never";
   return [self getPermissionUsingRequester:[self getPermissionRequesterForClass:requesterClass]];
 }
 
-- (NSDictionary *)getPermissionsForResource:(NSString *)type
-{
-  return [self getPermissionUsingRequester:[self getPermissionRequesterForType:type]];
-}
-
 - (NSDictionary *)getPermissionUsingRequester:(id<EXPermissionsRequester>)requester
 {
   if (requester) {
