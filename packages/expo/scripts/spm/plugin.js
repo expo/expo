@@ -131,6 +131,7 @@ const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
 const { swiftPMIdentity, swiftPackageProblem } = require('./swift-packages');
 const { updatesNativeDebug } = require('./settings-packages');
+const { guardSQLiteSync } = require('./sqlite-guard');
 
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
@@ -1641,6 +1642,8 @@ function writeWidgetsXcconfig(records, flavoredFrameworks, xcodeRoot) {
  * resolution; the registry's app-target inputs — app groups come from the
  * entitlements file, inline-module registration from Podfile.properties.json;
  * and `extraPaths`, such as the package.json files settings packages read versions from.
+ * Podfile.properties.json in `xcodeProjectDir` is watched even when absent, since RN
+ * re-syncs when an absent watched path appears and the property gates must then run.
  * Known gap: repointing CODE_SIGN_ENTITLEMENTS at a different file is not noticed,
  * because that would mean watching project.pbxproj — which RN rewrites during the
  * sync itself.
@@ -1648,12 +1651,13 @@ function writeWidgetsXcconfig(records, flavoredFrameworks, xcodeRoot) {
 function watchPaths(
   identities,
   { entitlementPath, podfilePropertiesPath },
-  { extraPaths = [] } = {}
+  { xcodeProjectDir, extraPaths = [] } = {}
 ) {
   const moduleRoots = new Set([...identities.values()].map((identity) => identity.moduleRoot));
   return [
     ...collectWatchPaths([...moduleRoots]),
-    ...[entitlementPath, podfilePropertiesPath].filter((p) => p != null),
+    ...(entitlementPath != null ? [entitlementPath] : []),
+    podfilePropertiesPath ?? path.join(xcodeProjectDir, 'Podfile.properties.json'),
     ...extraPaths,
   ];
 }
@@ -1985,6 +1989,7 @@ module.exports = function expoSpmPlugin(context) {
     },
   };
   const outDir = path.join(outputDir, 'expo');
+  guardSQLiteSync(settingsInputs, outDir);
   // The old contract generated mutable binaryTarget packages here. They are
   // invalid under automatic configuration selection and must never survive a
   // regeneration as apparent SwiftPM runtime products.
@@ -2287,7 +2292,10 @@ module.exports = function expoSpmPlugin(context) {
     ],
     generatedSources,
     flavoredFrameworks,
-    watchPaths: watchPaths(identities, appTarget, { extraPaths: versionSources }),
+    watchPaths: watchPaths(identities, appTarget, {
+      xcodeProjectDir: context.appRoot,
+      extraPaths: versionSources,
+    }),
     scriptPhases,
   };
 };
