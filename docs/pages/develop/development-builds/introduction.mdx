@@ -1,4 +1,10 @@
----
+Set up a development build for my Expo project and compile it on my machine.
+
+Run `npx expo install expo-dev-client`, then run `npx expo run:android` or `npx expo run:ios` for the platform I name. Add `--device` to install on a physical device. Start the development server with `npx expo start` once the build is installed.
+
+Run `npx expo prebuild --clean` for the first time to complete development builds setup. Later, use the same command to before rebuilding whenever a native dependency or the app config changes. Match the package manager this project already uses, and report what you ran.
+
+For the introduction to development builds, see https://docs.expo.dev/develop/development-builds/introduction/?buildenv=build-locally.---
 title: Introduction to development builds
 sidebar_title: Introduction and setup
 description: Learn how to create a development build in your Expo project and why use a development build instead of Expo Go.
