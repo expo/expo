@@ -61,19 +61,13 @@ export const SidebarLink = ({ info, className, children }: SidebarLinkProps) => 
       href={info.href}
       ref={ref}
       className={mergeClasses(
-        'group -ml-2.5 flex w-full scroll-m-15 items-center p-1 pr-0 text-sm text-secondary decoration-0',
-        'hocus:text-link [&_svg]:hocus:text-icon-info',
-        isSelected && 'text-link [&_svg]:text-icon-info',
+        'group flex w-full scroll-m-15 items-center rounded-lg px-3 py-2 text-sm leading-[1.4] font-medium text-default decoration-0',
+        'hocus:bg-element',
+        isSelected && 'bg-selected hocus:bg-selected',
         info.isDeprecated && 'line-through',
         className
       )}
       {...customDataAttributes}>
-      <div
-        className={mergeClasses(
-          'mx-1.5 my-2 size-1.5 shrink-0 self-start rounded-full',
-          isSelected && 'bg-palette-blue11'
-        )}
-      />
       {children}
       {info.isDeprecated && <span className="sr-only">Deprecated</span>}
       {info.hasVideoLink && !isSelected && (
@@ -133,10 +127,7 @@ export const SidebarLink = ({ info, className, children }: SidebarLinkProps) => 
         </div>
       )}
       {isExternal && (
-        <ArrowUpRightIcon
-          aria-hidden="true"
-          className="ml-auto icon-sm text-icon-secondary group-hover:text-icon-info"
-        />
+        <ArrowUpRightIcon aria-hidden="true" className="ml-auto icon-sm text-icon-secondary" />
       )}
     </LinkBase>
   );

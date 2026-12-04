@@ -17,7 +17,7 @@ export const SidebarFooter = ({ isMobileMenuVisible }: SideBarFooterProps) => {
   const router = useRouter();
   const isArchive = router?.pathname ? getPageSection(router.pathname) === 'archive' : false;
   return (
-    <div className="flex flex-col gap-0.5 border-t border-t-default bg-default p-4">
+    <div className="flex flex-col gap-0.5 pb-4 max-lg:border-t max-lg:border-t-default max-lg:bg-default max-lg:p-4">
       <SidebarSingleEntry
         secondary
         href="/archive"

@@ -19,7 +19,8 @@ export function ApiVersionSelect() {
   return (
     <div
       className={mergeClasses(
-        'flex flex-col gap-1 border-b border-b-default bg-default px-4 pt-3 pb-4',
+        'flex flex-col gap-1 px-4 pt-3 pb-4 max-lg:border-b max-lg:border-b-default max-lg:bg-default',
+        'lg:px-0',
         'max-lg:sticky max-lg:top-0 max-lg:z-10'
       )}>
       <FOOTNOTE theme="secondary">Reference version</FOOTNOTE>

@@ -110,7 +110,7 @@ export const SidebarGroup = ({ route, parentRoute }: SidebarNodeProps) => {
     };
 
     return (
-      <div className="mb-5">
+      <div className="mb-4">
         {!shouldSkipTitle(route, parentRoute) && title && (
           <div className="flex flex-row items-center justify-between py-0">
             <SidebarTitle Icon={Icon} sectionName={title}>
@@ -170,7 +170,7 @@ export const SidebarGroup = ({ route, parentRoute }: SidebarNodeProps) => {
   }
 
   return (
-    <div className="mb-5">
+    <div className="mb-4">
       {!shouldSkipTitle(route, parentRoute) && title && (
         <SidebarTitle Icon={Icon} sectionName={title}>
           {title}
