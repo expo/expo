@@ -60,6 +60,19 @@ Initial device runs passed typed events, HTTP spans, and oversized images on iOS
 
 To capture an identifiable session for a manual scenario, open `observe://e2e-scenario?scenario=background&runId=<unique-id>`, tap **Run scenario**, then background the app. Query `eas observe:events observe-e2e.marker --property run_id=<unique-id> --project-id <project-id> --json` for its session ID.
 
+## Run the native E2E suite on EAS
+
+Expo team members with Developer access can start **Observe Tester E2E** from the Workflows tab for the `expo/observability` project. You can also run it from `apps/observe-tester` against a pushed Git ref.
+
+```sh
+eas workflow:run .eas/workflows/e2e.yml --ref my-pushed-branch
+eas workflow:run .eas/workflows/e2e.yml --ref my-pushed-branch -F platform=ios -F 'test_filter=typed events'
+```
+
+The workflow builds the selected platforms and runs the existing suite on Expo Simulators. It uses the linked Observe project for telemetry and the workflow job token for EAS CLI queries. Both platforms run by default. If a title filter matches a case on only one platform, select that platform.
+
+Download the JSON and JUnit reports and available traces and videos from the test job's artifacts. Use the local suite for Android offline recovery, standalone React Navigation, and OTA attribution.
+
 ## Deploy the hosted fixtures
 
 From `apps/observe-tester`, export the web app and deploy to the fixture alias on the linked EAS project.

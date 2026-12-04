@@ -39,15 +39,24 @@ try {
       }
     }
     const queryFlags = ['--project-id', projectId, '--json', '--non-interactive'];
-    check(cli, ['observe:events', 'observe-e2e.marker', '--limit', '1', ...queryFlags], {
-      timeout: 30_000,
-    });
+    const testEnvironment = ['--environment', 'observe-tester-e2e'];
+    check(
+      cli,
+      ['observe:events', 'observe-e2e.marker', '--limit', '1', ...testEnvironment, ...queryFlags],
+      {
+        timeout: 30_000,
+      }
+    );
     check(cli, ['observe:session', '00000000-0000-4000-8000-000000000000', ...queryFlags], {
       timeout: 30_000,
     });
-    check(cli, ['observe:traces', '--all-spans', '--limit', '1', ...queryFlags], {
-      timeout: 30_000,
-    });
+    check(
+      cli,
+      ['observe:traces', '--all-spans', '--limit', '1', ...testEnvironment, ...queryFlags],
+      {
+        timeout: 30_000,
+      }
+    );
     console.info(`Observe test run ${env.OBSERVE_E2E_RUN_ID}`);
     for (const [name, reason] of [
       ['network', !env.OBSERVE_E2E_HTTP_URL && 'set OBSERVE_E2E_HTTP_URL'],

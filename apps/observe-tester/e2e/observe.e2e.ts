@@ -206,7 +206,7 @@ test(
 
 test(
   'Dispatches queued events after Android connectivity returns',
-  { platforms: ['android'], timeout: 180_000 },
+  { platforms: ['android'], tags: ['local-only'], timeout: 180_000 },
   async ({ app, device, screen }) => {
     const fixture = { app, device, screen };
     const { runId } = await start(fixture, 'background');
@@ -334,6 +334,7 @@ test(
   'Sends standalone React Navigation metrics',
   {
     timeout: 180_000,
+    tags: ['local-only'],
     skip: !reactNavigation && 'Build with OBSERVE_E2E_NAVIGATION=react-navigation',
   },
   async ({ app, device, screen }) => {
@@ -621,7 +622,7 @@ test(
   'Sends an update download metric and attributes events to the loaded update',
   {
     timeout: 270_000,
-    tags: ['ota'],
+    tags: ['ota', 'local-only'],
     skip: !updateId && 'Publish a fixture to the test channel and set OBSERVE_E2E_UPDATE_ID',
   },
   async ({ app, device, screen }) => {
