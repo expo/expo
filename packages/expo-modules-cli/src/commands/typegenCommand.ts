@@ -13,7 +13,8 @@ const HELP = `Usage: expo-modules typegen [options] [packageDir]
 Generates TypeScript types for the native API an Expo module exports to
 JavaScript: its @ExpoModule, @SharedObject, @Record, and @Union types,
 Enumerable enums, @ExpoView views, and NativePackage, the type of the object
-that requireNative returns for the package. Scans the package directory
+that requireNative returns for the package. The default export of the file is
+that object, or null on platforms without it. Scans the package directory
 (default: the current directory) for Swift sources and writes them to a single
 TypeScript file. Doc comments written in that file stay on the next run.
 

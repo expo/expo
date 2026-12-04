@@ -559,4 +559,32 @@ export type PlayerProps = ViewProps & {
 `)
     );
   });
+
+  it('keeps the comment of the default export', () => {
+    const body = (packageName: string) => `export type NativePackage = {
+  Player: typeof Player;
+};
+
+export default requireOptionalNative<NativePackage>('${packageName}');
+`;
+    const previous = generated(
+      body('expo-video').replace('export default', '/** The native package. */\nexport default')
+    );
+
+    const result = preserveDocComments(generated(body('expo-player')), previous, FILE);
+
+    expect(result.source).toBe(
+      generated(
+        body('expo-player').replace('export default', '/** The native package. */\nexport default')
+      )
+    );
+    expect(result.warnings).toEqual([
+      {
+        kind: 'changed',
+        file: FILE,
+        location: 'default',
+        message: 'the declaration changed, so check that its doc comment is still accurate',
+      },
+    ]);
+  });
 });
