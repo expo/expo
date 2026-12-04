@@ -1,6 +1,7 @@
 import {
   CommonActions,
   RouterActionHandling,
+  StackActions,
   type StackNavigationState,
   StackRouter as RNStackRouter,
 } from '../../react-navigation/routers';
@@ -26,6 +27,33 @@ test('stackRouterOverride does not handle an action targeting another navigator'
   );
 
   expect(result).toBe(RouterActionHandling.Unhandled);
+});
+
+test('stackRouterOverride adds a browser visit when a singular push prunes duplicate routes', () => {
+  const { getStateForAction } = stackRouterOverride(RNStackRouter({}));
+  const state: StackNavigationState<{ index: undefined; detail: undefined }> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 2,
+    routeNames: ['index', 'detail'],
+    routes: [
+      { key: 'detail:0', name: 'detail' },
+      { key: 'detail:1', name: 'detail' },
+      { key: 'index:2', name: 'index' },
+    ],
+  };
+  const push = StackActions.push('detail');
+  const action = { ...push, payload: { ...push.payload, singular: true } };
+
+  const result = expectHandled(
+    getStateForAction!(state, action, { routeNames: state.routeNames, routeGetIdList: {} })
+  );
+
+  expect(result.state.index).toBe(1);
+  expect(result.affectedRouteKey).toBe('detail:1');
+  expect(result.browserHistory).toEqual({ type: 'push' });
 });
 
 test('same-route navigation preserves merge semantics without consuming another preload', () => {

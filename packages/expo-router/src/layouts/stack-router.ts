@@ -78,6 +78,23 @@ const getZoomTransitionIdFromAction = (action: NavigationAction): string | undef
   return undefined;
 };
 
+function getSingularPushBrowserHistory(
+  previous: StackNavigationState<ParamListBase>,
+  next: StackNavigationState<ParamListBase>,
+  action: NavigationAction
+): ReturnType<typeof getStackBrowserHistoryAction> {
+  if (
+    action.type === 'PUSH' &&
+    action.payload &&
+    'singular' in action.payload &&
+    action.payload.singular &&
+    next.routes[next.index]?.key !== previous.routes[previous.index]?.key
+  ) {
+    return { type: 'push' };
+  }
+  return undefined;
+}
+
 /**
  * React Navigation matches a screen by its name or a 'getID' function that uniquely identifies a screen.
  * When a screen has been uniquely identified, the Stack can only have one instance of that screen.
@@ -95,7 +112,8 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
     getBrowserHistoryForAction: (previous, next, action) =>
       action.type === SYNC_REQUIRED_SCREENS
         ? undefined
-        : original.getBrowserHistoryForAction?.(previous, next, action),
+        : (getSingularPushBrowserHistory(previous, next, action) ??
+          original.getBrowserHistoryForAction?.(previous, next, action)),
     getStateForAction: (state, action, options) => {
       state = ensureStateType(state, 'stack');
 
@@ -248,7 +266,9 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
             return {
               ...actionResult,
               state: filteredState,
-              browserHistory: getStackBrowserHistoryAction(state, filteredState, action),
+              browserHistory:
+                getSingularPushBrowserHistory(state, filteredState, action) ??
+                getStackBrowserHistoryAction(state, filteredState, action),
             };
           }
 
