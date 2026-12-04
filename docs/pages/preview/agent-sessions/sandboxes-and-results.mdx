@@ -74,26 +74,31 @@ The function has these outputs:
 | `artifact_id`   | string | The ID of the downloaded artifact.                                                                   |
 | `artifact_path` | string | The path of the downloaded file. The file is in a temporary directory, not in the working directory. |
 
-In this example, the agent uploads a report with the name `report`. The next job downloads the report and prints it:
+In this example, the agent reviews a pull request and uploads a report with the name `report`. The next job downloads the report and prints it:
 
 ```yaml .eas/workflows/download-agent-report.yml
+on:
+  pull_request: {}
+
 jobs:
-  investigate:
+  review:
     type: agent
     params:
       agent_kind: claude-code
       prompt: |
-        Investigate the issue and write your findings to report.md.
+        You work on the Expo project @${{ account.name }}/${{ app.slug }} (app ID ${{ app.id }}).
+        Review pull request ${{ github.event.pull_request.number }} at commit ${{ github.sha }}.
+        Write your findings to report.md.
         Upload report.md with sandbox_artifact_create and the name "report".
 
   read_report:
-    needs: [investigate]
+    needs: [review]
     steps:
       # @info #
       - uses: eas/download_sandbox_artifact
         id: download_report
         with:
-          agent_run_id: ${{ needs.investigate.outputs.agent_run_id }}
+          agent_run_id: ${{ needs.review.outputs.agent_run_id }}
           name: report
       # @end #
       - name: Print the report
