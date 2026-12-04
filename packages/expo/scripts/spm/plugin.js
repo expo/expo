@@ -120,6 +120,7 @@ const {
   emitPureSwiftSourcePackage,
   emitSourceManifestPackage,
   JSI_HEADERS,
+  raiseFloor,
 } = require('./manifests');
 const { readPrebuiltMetadata } = require('./metadata');
 const { linkPatchedPackages } = require('./patched-packages');
@@ -246,12 +247,13 @@ function productAutolinkCondition(autolinkConditions, moduleRoot, productName) {
 function indexGatedCompanions(metadata, resolvedPodNames) {
   const byRoot = new Map();
   for (const [podName, record] of metadata) {
-    const { packageRoot, productName, sourceOnly, spmPackages, autolinkWhen } = record;
+    const { packageRoot, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget } =
+      record;
     if (autolinkWhen == null || packageRoot == null || resolvedPodNames.has(podName)) continue;
     const root = realPathOrSelf(path.resolve(packageRoot));
     byRoot.set(root, [
       ...(byRoot.get(root) ?? []),
-      { podName, productName, sourceOnly, spmPackages, autolinkWhen },
+      { podName, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget },
     ]);
   }
   return byRoot;
@@ -860,9 +862,10 @@ function recordRefusal(refusals, root, reason, refusalFor) {
  * After pass 3: each pure-Swift module `linkSourceModules` left awaiting the Expo products it
  * depends on, emitted once all of them are linked, declaring the package of each one built from
  * source, a generated companion's included. A precompiled product needs no declaration: the
- * interface tree carries it. A module is refused when a product it depends on is not linked, is
- * not a product of the package named for it, or has an unmet autolinkWhen condition, however it
- * is linked; every module in a cycle of these dependencies is refused too.
+ * interface tree carries it, and only its iOS floor raises the module's. A module is refused
+ * when a product it depends on is not linked, is not a product of the package named for it, or
+ * has an unmet autolinkWhen condition, however it is linked; every module in a cycle of these
+ * dependencies is refused too.
  *
  * @param dependents the identity of each module left awaiting.
  * @param emitted what passes 2 and 3 emitted, which each module emitted here joins.
@@ -881,7 +884,10 @@ function linkExpoDependents(
   );
   const awaiting = new Set(dependents);
 
-  /** `{}` for a precompiled product, else `declared`, `awaits` (a module awaiting) or `unavailable`. */
+  /**
+   * `floor`, the iOS floor of a precompiled product, else `declared`, `awaits` (a module awaiting)
+   * or `unavailable`.
+   */
   const resolve = ({ npmPackage, productName }) => {
     const dependency = { npmPackage, productName };
     const unlessGatedOff = (condition, linked) =>
@@ -898,7 +904,9 @@ function linkExpoDependents(
     if (pods.length === 0) return { unavailable: { ...dependency, inApp: false } };
     const precompiled = pods.filter((pod) => linkedAs(pod) === 'precompiled');
     const binary = precompiled.find((pod) => pod.productName === productName);
-    if (binary != null) return unlessGatedOff(binary.autolinkWhen, {});
+    if (binary != null) {
+      return unlessGatedOff(binary.autolinkWhen, { floor: binary.iosDeploymentTarget });
+    }
     // Every listing of a module root links the packages emitted for it, whichever listing emitted
     // them: its own, or the companions generated beside its precompiled pods.
     const root = rootOf(pods[0]);
@@ -929,7 +937,9 @@ function linkExpoDependents(
       );
       return unlessGatedOff(
         companion.autolinkWhen,
-        linkedPrecompiled ? {} : { unavailable: { ...dependency, inApp: true } }
+        linkedPrecompiled
+          ? { floor: companion.iosDeploymentTarget }
+          : { unavailable: { ...dependency, inApp: true } }
       );
     }
     if (entries.length === 0 && precompiled.length < pods.length) {
@@ -971,8 +981,12 @@ function linkExpoDependents(
       }
       awaiting.delete(identity);
       const expoPackages = resolved.flatMap((r) => r.declared ?? []);
+      const iosDeploymentTarget = resolved.reduce(
+        (floor, r) => raiseFloor(floor, r.floor),
+        identity.iosDeploymentTarget
+      );
       const { refusal, ok } = emitSourceModule(
-        identity,
+        { ...identity, iosDeploymentTarget },
         false,
         emitContext,
         dumpManifest,

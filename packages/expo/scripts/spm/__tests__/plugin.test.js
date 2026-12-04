@@ -2435,6 +2435,27 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     expect(manifestOf('ExpoWidgets')).toContain('platforms: [.iOS("17.0")],');
   });
 
+  it('raises its iOS floor to that of a precompiled provider, which it declares no package for', () => {
+    const { thrown, manifestOf } = syncPureSwift(
+      makeTempDir('expo-spm-expo-dependency-'),
+      [
+        ['expo-provider', 'ExpoProvider'],
+        ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'ExpoProvider')]],
+      ],
+      {
+        precompiled: ['ExpoProvider'],
+        metadata: {
+          ExpoProvider: { iosDeploymentTarget: '17.0' },
+          ExpoWidgets: { iosDeploymentTarget: '16.4' },
+        },
+      }
+    );
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('ExpoWidgets')).toContain('platforms: [.iOS("17.0")],');
+    expect(manifestOf('ExpoWidgets')).not.toContain('ExpoProvider"');
+  });
+
   it.each(['precompiled', 'pure-Swift'])(
     'fails the sync for it, and declares nothing, when the %s product it depends on is gated off',
     (route) => {
@@ -2475,9 +2496,10 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
   /**
    * Syncs expo-widgets, depending on BKit, the companion product of pkg-b's precompiled pod B,
    * gated by `kitGate`. `emitKit` replaces the generation of BKit's package. `precompiled` names
-   * the products linked precompiled.
+   * the products linked precompiled. `floors` gives the iOS floors of BKit and ExpoWidgets in the
+   * metadata.
    */
-  function syncCompanionDependent(tmp, kitGate, emitKit, precompiled = ['B']) {
+  function syncCompanionDependent(tmp, kitGate, emitKit, precompiled = ['B'], floors = {}) {
     const providerRoot = path.join(tmp, 'pkg-b');
     fs.mkdirSync(providerRoot, { recursive: true });
     writeSpmConfig(providerRoot, {
@@ -2511,7 +2533,14 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
       {
         precompiled,
         metadata: {
-          BKit: metadataEntry(providerRoot, 'BKit', { sourceOnly: true, autolinkWhen: kitGate }),
+          BKit: metadataEntry(providerRoot, 'BKit', {
+            sourceOnly: true,
+            autolinkWhen: kitGate,
+            iosDeploymentTarget: floors.BKit,
+          }),
+          ...(floors.ExpoWidgets != null && {
+            ExpoWidgets: { iosDeploymentTarget: floors.ExpoWidgets },
+          }),
         },
       }
     );
@@ -2610,6 +2639,24 @@ describe('the Expo products a pure-Swift module depends on, resolved against wha
     expect(thrown).toBeNull();
     expect(manifestOf('ExpoWidgets')).not.toBeNull();
     expect(manifestOf('ExpoWidgets')).not.toContain('BKit');
+  });
+
+  it('raises its iOS floor to that of a companion product linked from its own XCFramework', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    withPodfileProperties(tmp, { 'expo.kit-enabled': 'true' });
+
+    const { thrown, manifestOf } = syncCompanionDependent(
+      tmp,
+      { podfileProperty: 'expo.kit-enabled', disabledValue: 'false' },
+      () => {
+        throw new Error('A companion linked precompiled is never generated.');
+      },
+      ['B', 'BKit'],
+      { BKit: '17.0', ExpoWidgets: '16.4' }
+    );
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('ExpoWidgets')).toContain('platforms: [.iOS("17.0")],');
   });
 
   it.each([

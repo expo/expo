@@ -24,7 +24,7 @@ const path = require('path');
 
 const { runDumpPackage } = require('./cli');
 const { pluginError, rerunSpmUpdate } = require('./diagnostics');
-const { raiseFloor } = require('./manifests');
+const { dumpedIosFloor, raiseFloor } = require('./manifests');
 const { reactPackageDeclarations, reactProductDependencies } = require('./react-descriptor');
 const { SETTINGS_PACKAGES, settingsPackageFiles } = require('./settings-packages');
 
@@ -345,6 +345,16 @@ let package = Package(
 `;
 }
 
+/** The iOS floor a companion's Package.swift declares, or null when it declares none. */
+function companionIosFloor({ platforms, placeholders }, minimumIosDeploymentTarget) {
+  const declaredIos =
+    platforms.map((platform) => platform.match(/^iOS\("(.+)"\)$/)?.[1]).find(Boolean) ?? null;
+  return raiseFloor(
+    raiseFloor(declaredIos, minimumIosDeploymentTarget),
+    placeholders.length > 0 ? PLACEHOLDER_IOS_FLOOR : null
+  );
+}
+
 /**
  * Mirrors the settings style of manifests.js. `includeDirectories` are relative to the target's
  * path, as SwiftPM reads a header search path.
@@ -358,12 +368,7 @@ function companionManifest(
 ) {
   const dependencies = [...standIns, ...placeholders];
   const lines = (indent, entries) => entries.map((entry) => `${indent}${entry},\n`).join('');
-  const declaredIos =
-    platforms.map((platform) => platform.match(/^iOS\("(.+)"\)$/)?.[1]).find(Boolean) ?? null;
-  const ios = raiseFloor(
-    raiseFloor(declaredIos, minimumIosDeploymentTarget),
-    placeholders.length > 0 ? PLACEHOLDER_IOS_FLOOR : null
-  );
+  const ios = companionIosFloor({ platforms, placeholders }, minimumIosDeploymentTarget);
   const platformsArgument = ios != null ? `\n    platforms: [.iOS("${ios}")],` : '';
   const packages = dependencies.map((dependency) => `.package(path: "../${dependency}")`);
   const products = dependencies.map(
@@ -544,6 +549,7 @@ function emitDirectPackage({
       ],
       partlyProvidedPackages: [],
       localPackages: [...localPackages, ...declaredLocalPackages(manifest)],
+      iosDeploymentTarget: dumpedIosFloor(manifest),
     },
   };
 }
@@ -611,6 +617,7 @@ function emitCompanionPackage({
       spmProductNames: [],
       partlyProvidedPackages: [],
       localPackages,
+      iosDeploymentTarget: companionIosFloor(companion, minimumIosDeploymentTarget),
     },
   };
 }
