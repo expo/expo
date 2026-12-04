@@ -147,13 +147,24 @@ export function replacePart(p: string) {
   return p.replace(/^[:*]/, '').replace(/\?$/, '');
 }
 
-export function getParamValue(p: string, value: string) {
-  if (p.startsWith('*')) {
-    const values = value.split('/').filter((v) => v !== '');
-    return values.length === 0 && p.endsWith('?') ? undefined : values;
-  } else {
-    return value;
+export function decodeWildcardParam(value: string) {
+  const segments = value.split('/').filter(Boolean);
+  try {
+    return segments.map((segment) => decodeURIComponent(segment));
+  } catch {
+    return segments;
   }
+}
+
+export function getParamValue(p: string, value: string | undefined) {
+  if (value === undefined) {
+    return undefined;
+  }
+  if (p.startsWith('*')) {
+    const values = decodeWildcardParam(value);
+    return values.length === 0 && p.endsWith('?') ? undefined : values;
+  }
+  return safelyDecodeURIComponent(value);
 }
 
 function formatRegexPattern(it: string): string {
