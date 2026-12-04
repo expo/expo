@@ -20,7 +20,7 @@ extension JavaScriptValue {
   /// Converts a borrowed JavaScript value to a native value. Takes the runtime as a parameter so that
   /// a nested closure doesn't capture the borrowed runtime of the enclosing one.
   public typealias ElementDecoder<Element> = (
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     _ runtime: borrowing JavaScriptRuntime
   ) throws -> Element
 
@@ -41,7 +41,7 @@ extension JavaScriptValue {
   /// the value has the wrong shape.
   @JavaScriptActor
   public static func decodeTuple<each Element>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     labels: [String]? = nil,
     in runtime: borrowing JavaScriptRuntime,
     _ elements: repeat ElementDecoder<each Element>
@@ -55,7 +55,7 @@ extension JavaScriptValue {
   /// ``decodeTuple(_:labels:in:_:)`` with each element decoded through its type's `decode`.
   @JavaScriptActor
   public static func decodeTuple<each Element: JavaScriptDecodable>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     labels: [String]? = nil,
     as types: repeat (each Element).Type,
     in runtime: borrowing JavaScriptRuntime
@@ -126,7 +126,7 @@ private struct TupleReader {
   /// tuple type, when the value isn't an array of the tuple's length (or an object, with `labels`).
   @JavaScriptActor
   init<each Element>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     labels: [String]?,
     of types: repeat (each Element).Type,
     in runtime: borrowing JavaScriptRuntime
@@ -172,7 +172,7 @@ private struct TupleReader {
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Element {
     defer { index += 1 }
-    return try decode(JavaScriptUnownedValue(jsiRuntime, elements + index), runtime)
+    return try decode(JavaScriptBorrowedValue(jsiRuntime, elements + index), runtime)
   }
 
   /// Decodes the next element with its type's `decode`.

@@ -1,6 +1,9 @@
 import spawnAsync from '@expo/spawn-async';
+import fs from 'fs';
 import path from 'path';
+import { fileURLToPath } from 'url';
 
+import { createTempFilePath } from '../../utils/createTempPath';
 import { CommandError } from '../../utils/errors';
 import type { BuildProps } from './resolveOptions';
 
@@ -19,6 +22,7 @@ export function getXcodeBuildArgs(
     '-hideShellScriptEnvironment',
     'COCOAPODS_PARALLEL_CODE_SIGN=true',
     'COMPILER_INDEX_STORE_ENABLE=NO',
+    'ARCHS=$(NATIVE_ARCH)',
   ];
 }
 
@@ -27,16 +31,74 @@ export async function buildAsync(
   props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
 ): Promise<void> {
   await removeExtendedAttributesAsync(projectRoot);
+  const resultBundlePath = createTempFilePath('build.xcresult');
   try {
-    await spawnAsync('xcodebuild', getXcodeBuildArgs(props), {
-      stdio: 'inherit',
-      env: { ...process.env, RCT_NO_LAUNCH_PACKAGER: 'true' },
-    });
-  } catch (error: any) {
-    throw new CommandError(
-      `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.`
+    await spawnAsync(
+      'xcodebuild',
+      [...getXcodeBuildArgs(props), '-resultBundlePath', resultBundlePath],
+      {
+        stdio: 'inherit',
+        env: { ...process.env, RCT_NO_LAUNCH_PACKAGER: 'true' },
+      }
     );
+  } catch (error: any) {
+    if (error.signal) {
+      throw new CommandError(
+        `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
+      );
+    }
+    if (error.code) {
+      throw new CommandError(
+        `Failed to build iOS project. Could not run "xcodebuild" (${error.code}).`
+      );
+    }
+    const setupError = await spawnAsync('xcodebuild', ['-version']).then(
+      () => null,
+      (versionError) => versionError
+    );
+    if (setupError) {
+      throw new CommandError(
+        `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
+      );
+    }
+    const buildErrors = await getBuildErrorsAsync(resultBundlePath);
+    throw new CommandError(
+      `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.${buildErrors}`
+    );
+  } finally {
+    await fs.promises.rm(path.dirname(resultBundlePath), { recursive: true, force: true });
   }
+}
+
+async function getBuildErrorsAsync(resultBundlePath: string): Promise<string> {
+  try {
+    const { stdout } = await spawnAsync('xcrun', [
+      'xcresulttool',
+      'get',
+      'build-results',
+      '--path',
+      resultBundlePath,
+    ]);
+    const { errors } = JSON.parse(stdout);
+    return errors
+      .map(({ message, sourceURL }: { message: string; sourceURL?: string }) =>
+        sourceURL ? `\n${formatSourceLocation(sourceURL)}: ${message}` : `\n${message}`
+      )
+      .join('');
+  } catch {
+    return '';
+  }
+}
+
+function formatSourceLocation(sourceURL: string): string {
+  const url = new URL(sourceURL);
+  const location = new URLSearchParams(url.hash.slice(1));
+  const line = location.get('StartingLineNumber');
+  if (line === null) {
+    return fileURLToPath(url);
+  }
+  const column = Number(location.get('StartingColumnNumber')) + 1;
+  return `${fileURLToPath(url)}:${Number(line) + 1}:${column}`;
 }
 
 async function removeExtendedAttributesAsync(projectRoot: string): Promise<void> {

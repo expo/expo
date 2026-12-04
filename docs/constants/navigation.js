@@ -85,6 +85,8 @@ export const home = [
         makePage('agents/claude.mdx'),
         makePage('agents/codex.mdx'),
         makePage('agents/cursor.mdx'),
+        makePage('agents/devin.mdx'),
+        makePage('agents/grok-bot.mdx'),
         makePage('agents/grok.mdx'),
       ],
       {
@@ -648,6 +650,7 @@ export const eas = [
     makePage('eas/observe/ai-agents.mdx'),
     makePage('eas/observe/eas-update.mdx'),
     makePage('eas/observe/events.mdx'),
+    makePage('eas/observe/traces.mdx'),
     makePage('eas/observe/errors.mdx'),
     makePage('eas/observe/configuration.mdx'),
     makeGroup('Integrations', [
@@ -840,7 +843,33 @@ export const learn = [
   makeSection('More', [makePage('additional-resources/index.mdx')]),
 ];
 
-const preview = [makeSection('Preview', [makePage('preview/introduction.mdx')])];
+const preview = [
+  makeSection('Preview', [
+    makePage('preview/introduction.mdx'),
+    makeGroup(
+      'Agent Sessions',
+      [
+        makePage('preview/agent-sessions/introduction.mdx'),
+        makePage('preview/agent-sessions/get-started.mdx'),
+        makePage('preview/agent-sessions/agent-job-reference.mdx'),
+        makePage('preview/agent-sessions/budgets.mdx'),
+        makePage('preview/agent-sessions/permissions-and-security.mdx'),
+        makePage('preview/agent-sessions/mcp-tools.mdx'),
+        makePage('preview/agent-sessions/sandboxes-and-results.mdx'),
+        makeGroup(
+          'Examples',
+          [
+            makePage('preview/agent-sessions/examples/test-pull-request-changes.mdx'),
+            makePage('preview/agent-sessions/examples/observe-error-to-fix.mdx'),
+            makePage('preview/agent-sessions/examples/reproduce-and-verify-an-issue.mdx'),
+          ],
+          { expanded: false }
+        ),
+      ],
+      { expanded: true }
+    ),
+  ]),
+];
 
 const archive = [
   makeSection('More', [

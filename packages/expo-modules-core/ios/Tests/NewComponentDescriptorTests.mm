@@ -45,18 +45,20 @@ namespace {
 class RecordingDecoder final : public views::NewPropsDecoder {
 public:
   mutable int decodeCount = 0;
-  mutable std::vector<std::string> skippedPropNames;
+  // How many times `propNames` was called. The decode methods read the names with `ownPropNames`, which isn't counted.
+  mutable int propNamesCount = 0;
   // When set, a decode returns no decoded props, as a decoder that has nothing to decode may.
   bool returnsNothing = false;
 
   std::vector<std::string> propNames() const override {
-    return {"title", "opacity"};
+    propNamesCount++;
+    return ownPropNames();
   }
 
   views::DecodedProps decode(jsi::Runtime &runtime, const jsi::Value &props, const views::DecodedProps &previous)
     const override {
     // Like the Swift decoder, it decodes only its own props and skips the other keys.
-    const auto ownNames = propNames();
+    const auto ownNames = ownPropNames();
     std::vector<std::string> keys;
     auto names = props.getObject(runtime).getPropertyNames(runtime);
     for (size_t i = 0; i < names.size(runtime); i++) {
@@ -73,7 +75,7 @@ public:
     const std::vector<std::pair<size_t, jsi::Value>> &values,
     const views::DecodedProps &previous
   ) const override {
-    const auto ownNames = propNames();
+    const auto ownNames = ownPropNames();
     std::vector<std::string> keys;
     for (const auto &[index, value] : values) {
       keys.push_back(ownNames.at(index));
@@ -81,20 +83,25 @@ public:
     return record(keys, previous);
   }
 
-  void didSkipProps(const std::vector<std::string_view> &propNames) const override {
-    // Sorted, because a `folly::dynamic` object doesn't keep the order of its keys. Only the decoder's own
-    // props, because the descriptor may pass the other keys too.
-    const auto ownNames = this->propNames();
-    skippedPropNames.clear();
-    for (const auto &name : propNames) {
-      if (std::find(ownNames.begin(), ownNames.end(), name) != ownNames.end()) {
-        skippedPropNames.emplace_back(name);
-      }
+  views::DecodedProps decodeDynamicValues(
+    const std::vector<std::pair<size_t, const folly::dynamic *>> &values,
+    const views::DecodedProps &previous
+  ) const override {
+    // Sorted, because a `folly::dynamic` object doesn't keep the order of its keys.
+    const auto ownNames = ownPropNames();
+    std::vector<std::string> keys;
+    for (const auto &[index, value] : values) {
+      keys.push_back(ownNames.at(index));
     }
-    std::sort(skippedPropNames.begin(), skippedPropNames.end());
+    std::sort(keys.begin(), keys.end());
+    return record(keys, previous);
   }
 
 private:
+  static std::vector<std::string> ownPropNames() {
+    return {"title", "opacity"};
+  }
+
   views::DecodedProps record(const std::vector<std::string> &keys, const views::DecodedProps &previous) const {
     decodeCount++;
     if (returnsNothing) {
@@ -262,6 +269,22 @@ NSString *joined(const std::vector<std::string> &names) {
   XCTAssertFalse(decode->previous);
 }
 
+- (void)testPropNamesAreReadOnceAtTheFirstClone
+{
+  // React Native constructs a descriptor for every registered view, also for the views that the app never renders,
+  // so the constructor doesn't read the names. Reading them creates the decoder. The props are `folly::dynamic`,
+  // because they use the prop index on every React Native version, while JSI props skip it before React Native 0.87.
+  XCTAssertEqual(_decoder->propNamesCount, 0);
+
+  auto createdRawProps = react::RawProps(folly::dynamic::object("title", "Title"));
+  auto created = [self cloneProps:nullptr rawProps:&createdRawProps];
+  XCTAssertEqual(_decoder->propNamesCount, 1);
+
+  auto updatedRawProps = react::RawProps(folly::dynamic::object("title", "New title"));
+  [self cloneProps:created rawProps:&updatedRawProps];
+  XCTAssertEqual(_decoder->propNamesCount, 1);
+}
+
 - (void)testBaseViewPropsAreStillParsed
 {
   auto props = [self cloneProps:nullptr jsi:"({ title: 'Title', opacity: 0.5 })"];
@@ -282,15 +305,16 @@ NSString *joined(const std::vector<std::string> &names) {
   XCTAssertEqual(newViewProps(updated).opacity, 0.5);
 }
 
-- (void)testDynamicPropsAreSkipped
+- (void)testDynamicPropsGoToTheDecoder
 {
   auto created = [self cloneProps:nullptr jsi:"({ title: 'Title' })"];
-  auto rawProps = react::RawProps(folly::dynamic::object("title", "New title")("opacity", 0.5));
+  auto rawProps = react::RawProps(folly::dynamic::object("title", "New title")("opacity", 0.5)("width", 10));
   auto updated = [self cloneProps:created rawProps:&rawProps];
+  RecordedDecode *decode = decodeOf(updated);
 
-  XCTAssertEqual(_decoder->decodeCount, 1);
-  XCTAssertTrue((_decoder->skippedPropNames == std::vector<std::string>{"opacity", "title"}));
-  XCTAssertTrue(newViewProps(updated).decodedProps == newViewProps(created).decodedProps);
+  XCTAssertEqual(_decoder->decodeCount, 2);
+  XCTAssertTrue((decode->keys == std::vector<std::string>{"opacity", "title"}));
+  XCTAssertTrue(decode->previous == newViewProps(created).decodedProps);
   // The base view props are still parsed from `folly::dynamic`.
   XCTAssertEqual(newViewProps(updated).opacity, 0.5);
 }
@@ -360,9 +384,10 @@ NSString *joined(const std::vector<std::string> &names) {
 
 - (void)testBaseViewPropsMatchTheClassicParser
 {
-  // What `ConcreteComponentDescriptor` prepares for the classic path, which parses with `RawPropsParser`.
+  // What `ConcreteComponentDescriptor` prepares for the classic path, which parses with `RawPropsParser`. The parser
+  // of `NewViewProps` isn't prepared, see `NewViewProps.h`, and `NewViewProps` parses the base view props only.
   react::RawPropsParser parser;
-  parser.prepare<views::NewViewProps>();
+  parser.prepare<react::ViewProps>();
   react::PropsParserContext context{-1, *_contextContainer};
 
   auto classicClone = [&](const views::NewViewProps &sourceProps, const jsi::Value &value) {

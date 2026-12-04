@@ -22,8 +22,11 @@ void *createReactSchedulerHandle(const std::shared_ptr<facebook::react::RuntimeS
   return new SchedulerHandle{scheduler};
 }
 
-void dispatchOnReactScheduler(void *schedulerHandle, int priority, void (^callback)()) noexcept
+void dispatchOnReactScheduler(void *schedulerHandle, int priority, void *task,
+                              ScheduledTask::PerformTaskAction performAction) noexcept
 {
+  // Releases the task on every path that doesn't hand it to the scheduler.
+  ScheduledTask scheduledTask(task, performAction);
   auto *handle = static_cast<SchedulerHandle *>(schedulerHandle);
   if (handle == nullptr) {
     // `createReactSchedulerHandle` returns null when there was no scheduler to reference.
@@ -38,8 +41,8 @@ void dispatchOnReactScheduler(void *schedulerHandle, int priority, void (^callba
   }
   scheduler->scheduleTask(
     static_cast<facebook::react::SchedulerPriority>(priority),
-    [callback](facebook::jsi::Runtime &) {
-      callback();
+    [scheduledTask = std::move(scheduledTask)](facebook::jsi::Runtime &) {
+      scheduledTask.run();
     });
 }
 

@@ -162,6 +162,15 @@ struct ExpoPackagesTests {
   }
 
   @Test
+  func `modules with the same name keep their objects in an attached runtime`() throws {
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    try attachedRuntime.eval("modulesAudio = expo.modules.Audio")
+    #expect(try attachedRuntime.eval("expo.packages['other-audio'].Audio !== modulesAudio").asBool())
+    #expect(try attachedRuntime.eval("expo.modules.Audio === modulesAudio").asBool())
+  }
+
+  @Test
   func `package lists its modules and classes`() throws {
     let names = try runtime.eval("Object.keys(expo.packages['expo-audio']).join(',')").asString()
     #expect(names == "Audio,AudioModule,Player")
@@ -247,5 +256,31 @@ struct ExpoPackagesProviderTests {
   func `package can have only shared object classes`() throws {
     #expect(try runtime.eval("Object.keys(expo.packages['expo-player']).join(',')").asString() == "Player")
     #expect(try runtime.eval("new expo.packages['expo-player'].Player('song').play()").asString() == "playing")
+  }
+
+  @Test
+  func `package module in an attached runtime belongs to that runtime`() throws {
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    #expect(
+      try attachedRuntime.eval("expo.packages['expo-counter'].PackageCounterModule instanceof expo.NativeModule")
+        .asBool()
+    )
+    #expect(
+      try attachedRuntime.eval(
+        "expo.packages['expo-counter'].PackageCounterModule === expo.modules.PackageCounterModule"
+      ).asBool()
+    )
+    #expect(
+      try attachedRuntime.eval("expo.packages['expo-package-only'].PackageOnlyModule instanceof expo.NativeModule")
+        .asBool()
+    )
+  }
+
+  @Test
+  func `package class is undefined in an attached runtime`() throws {
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    #expect(try attachedRuntime.eval("expo.packages['expo-player'].Player === undefined").asBool())
   }
 }

@@ -97,7 +97,6 @@ export function validateRequestOptions(options: InternalRequestOptions) {
  * @platform macos 26.0+
  * @platform android
  * @platform web
- * @experimental
  */
 export class LanguageModelSession {
   private active?: ActiveRequest;

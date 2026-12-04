@@ -21,7 +21,7 @@ This project requires a newer version of Expo Go.
 
 Each build of Expo Go includes one Expo SDK version. The `expo` package version in **package.json** sets the project's SDK version. The project and Expo Go SDK versions must match.
 
-Expo Go on the Apple App Store stops at SDK 54, and SDK 55 and later are not available there. The Google Play version can also lag behind a new SDK release. If your project uses a newer SDK than the store build, use one of the options below instead of waiting for a store update.
+Expo Go on the Apple App Store and Google Play Store supports the [latest Expo SDK version](/versions/latest/#each-expo-sdk-version-depends-on-a-react-native-version). If your project uses a different SDK version, install a compatible version of Expo Go or upgrade the project to the latest SDK.
 
 ## Install a compatible version of Expo Go
 
@@ -29,7 +29,9 @@ Use the instructions for the device where you are testing your project.
 
 ### Physical iPhone or iPad
 
-For projects using SDK 54 or later, use [`eas go`](https://expo.fyi/deploy-expo-go-testflight) to build Expo Go and distribute it through your TestFlight internal team, which needs an Apple Developer Program membership. For projects using SDK 54, you can also install Expo Go from the Apple App Store.
+For projects using the latest SDK, install Expo Go from the Apple App Store.
+
+For projects using SDK 54 or later, use [`eas go`](https://expo.fyi/deploy-expo-go-testflight) to build Expo Go and distribute it through your TestFlight internal team, which needs an Apple Developer Program membership.
 
 For projects using SDK 53 or earlier, you cannot install an older version of Expo Go on a physical iOS device. Upgrade the project, use an Android device or iOS Simulator, or create a development build.
 

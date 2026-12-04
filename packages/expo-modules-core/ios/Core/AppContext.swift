@@ -72,6 +72,15 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     return holders
   }
 
+  /// Whether a package has the holder. It doesn't create the package registry.
+  internal func packageRegistryHas(_ holder: ModuleHolder) -> Bool {
+    return isPackageRegistryInitialized && packageRegistry.moduleHolders.contains { $0 === holder }
+  }
+
+  /// The holders that the module registry dropped, until the release that each of them scheduled on the JavaScript
+  /// thread runs (see `ModuleHolder.endEventTarget()`).
+  internal let droppedModuleHolders = Mutex<[ModuleHolder]>([])
+
   /**
    The legacy module registry with modules written in the old-fashioned way.
    */
@@ -148,7 +157,25 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   */
   nonisolated(unsafe) public static var uiRuntimeFactory: UIRuntimeFactory?
 
+  /// Finds the worklets UI runtime of a holder that `react-native-worklets` returns in `runtime`, with JSI calls only on
+  /// `runtime`. Returns a function that makes the wrapper of the UI runtime on the main thread while it holds the lock of
+  /// the UI runtime, or `nil` when the holder has no UI runtime. The function returns `nil` when the UI runtime is gone.
+  @_spi(Internal)
+  public typealias UIRuntimeLocator = (
+    _ holder: borrowing JavaScriptValue,
+    _ runtime: JavaScriptRuntime
+  ) -> (@Sendable () -> JavaScriptRuntime?)?
+
+  /// Set by `ExpoModulesWorklets`, like ``uiRuntimeFactory``.
+  @_spi(Internal)
+  nonisolated(unsafe) public static var uiRuntimeLocator: UIRuntimeLocator?
+
   public var _uiRuntime: JavaScriptRuntime?
+
+  /// The wrapper of the worklets UI runtime, with or without Expo installed on it. `installOnUIRuntime` and the lookup
+  /// for the props of v2 views make it on the main thread and share it: a second wrapper would replace the first one in
+  /// the runtime registry.
+  internal let workletsUIRuntime = Mutex<JavaScriptRuntime?>(nil)
 
   public var uiRuntime: JavaScriptRuntime {
     get throws {
@@ -272,7 +299,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// Creates a new JavaScript object with the class prototype associated with the given native class.
   /// Returns `nil` when the native class has no JavaScript class.
   /// - ToDo: Move this to `ModuleHolder` along the `classRegistry` property.
-  internal func newObject(of type: any AnySharedObject.Type) throws -> JavaScriptObject? {
+  internal func newObject(of type: any AnyJavaScriptClass.Type) throws -> JavaScriptObject? {
     let runtime = try self.runtime
     let nativeClassId = ObjectIdentifier(type)
     if let object = classRegistry.withPrototype(nativeClassId: nativeClassId, { (prototype: borrowing JavaScriptObject) in
@@ -293,7 +320,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     // Native values are converted to JS on the JavaScript thread.
     return try JavaScriptActor.assumeIsolated {
       // Building the class registers its prototype in `classRegistry`.
-      _ = try JavaScriptBindings.buildSharedObjectClass(type, appContext: self)
+      _ = try JavaScriptBindings.buildClass(type, appContext: self)
       return classRegistry.withPrototype(nativeClassId: nativeClassId) { (prototype: borrowing JavaScriptObject) in
         return runtime.createObject(prototype: prototype)
       }
@@ -314,17 +341,32 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
    */
   public lazy var constants: EXConstantsInterface? = ConstantsProvider.shared
 
+  // Created on first access, like a `lazy var`, but under a lock: concurrent functions can read it on several threads at once.
+  private let fileSystemStorage = Mutex<FileSystemManager?>(nil)
+
   /**
    Provides access to the file system utilities. Can be overridden if the app should use different directories or file permissions.
    For instance, Expo Go uses sandboxed environment per project where the cache and document directories must be scoped.
    It's an optional type for historical reasons, for now let's keep it like this for backwards compatibility.
    */
-  public lazy var fileSystem: FileSystemManager? = FileSystemManager(appGroupSharedDirectories: self.config.appGroupSharedDirectories)
+  public var fileSystem: FileSystemManager? {
+    get {
+      fileSystemStorage.withLock { stored in
+        if let stored {
+          return stored
+        }
+        let fileSystem = FileSystemManager(appGroupSharedDirectories: config.appGroupSharedDirectories)
+        stored = fileSystem
+        return fileSystem
+      }
+    }
+    set { fileSystemStorage.withLock { $0 = newValue } }
+  }
 
   /**
    Provides access to the permissions manager.
    */
-  public lazy var permissions: EXPermissionsService? = EXPermissionsService()
+  public var permissions: EXPermissionsService? = EXPermissionsService()
 
   /**
    Provides access to the image loader from legacy module registry.
@@ -462,20 +504,20 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   }
 
   /**
-   Returns the JavaScript class of the given `@SharedObject` class, and builds it on the first call. There is one
-   class for each native type, so a class that a package exports and a module registers in `_classTypes` too is
-   the same object in both places.
+   Returns the JavaScript class of the given `@SharedObject` or `@JSClass` class, and builds it on the first call.
+   There is one class for each native type, so a class that a package exports and a module registers in
+   `_classTypes` too is the same object in both places.
    */
   @JavaScriptActor
-  func getSharedObjectClass(_ sharedObjectType: any AnySharedObject.Type) throws -> JavaScriptObject {
-    let cachedClass = classRegistry.withPrototype(nativeClassId: ObjectIdentifier(sharedObjectType)) {
+  func getJavaScriptClass(_ type: any AnyJavaScriptClass.Type) throws -> JavaScriptObject {
+    let cachedClass = classRegistry.withPrototype(nativeClassId: ObjectIdentifier(type)) {
       (prototype: borrowing JavaScriptObject) in
       return prototype.getProperty("constructor").getObject()
     }
     if let cachedClass {
       return cachedClass
     }
-    return try JavaScriptBindings.buildSharedObjectClass(sharedObjectType, appContext: self)
+    return try JavaScriptBindings.buildClass(type, appContext: self)
   }
 
   /**
@@ -527,11 +569,19 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
       for viewName in holder.definition.views.keys {
         ExpoFabricView.registerComponent(moduleName: holder.name, viewName: viewName)
       }
-      // Views of Expo Modules v2, the `@ExpoView` classes in `@ExpoModule(views:)`.
-      for (viewName, viewType) in holder.nativeViewTypes {
+      // Views of Expo Modules v2, the `@ExpoView` classes in `@ExpoModule(views:)`. The default view is also under its
+      // own name, and a class can be one component only. The named views are registered first, so the named
+      // component always gets the class, and the default view gets a subclass.
+      for (viewName, viewType) in holder.nativeViewTypes where viewName != DEFAULT_MODULE_VIEW {
         ExpoNativeView.registerComponent(
           viewType,
           componentName: ExpoFabricView.componentName(moduleName: holder.name, viewName: viewName)
+        )
+      }
+      if let defaultViewType = holder.nativeViewTypes[DEFAULT_MODULE_VIEW] {
+        ExpoNativeView.registerComponent(
+          defaultViewType,
+          componentName: ExpoFabricView.componentName(moduleName: holder.name, viewName: DEFAULT_MODULE_VIEW)
         )
       }
     }
@@ -548,6 +598,9 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   }
 
   // MARK: - Mounting views
+
+  /// The mounted UIKit views of Expo Modules API 2.0 in this app context, by their React tag.
+  internal let nativeViewRegistry = NativeViewRegistry()
 
   /// The app context whose host is mounting views right now. It's set by `SurfacePresenterObserver`.
   @MainActor
@@ -583,33 +636,35 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 
   /**
    Sets the JavaScript runtime from raw pointers. Called by `ExpoReactNativeFactory`
-   when React Native initializes the runtime. When `scheduler` and `dispatch`
+   when React Native initializes the runtime. When `scheduler` and `dispatchTask`
    are both provided, `JavaScriptRuntime.schedule(...)` / `.execute(...)` dispatch
    onto the JS thread through them. When either is `nil`, the runtime falls back
    to a synchronous no-op scheduler — callers can detect this via
    `JavaScriptRuntime.supportsAsyncScheduling`.
 
-   `scheduler` is an opaque handle that `dispatch` understands; the factories pass
+   `scheduler` is an opaque handle that `dispatchTask` understands; the factories pass
    a handle created by `expo::createReactSchedulerHandle` that references the React
    runtime scheduler weakly (see `EXReactSchedulerDispatch.h`).
 
-   `dispatch` is a raw pointer to a C function with signature
-   `void (*)(void *scheduler, int priority, void (^callback)())` — cast back
-   to the typed pointer inside `ExpoModulesJSI`. It's typed as `UnsafeRawPointer`
-   here rather than `@convention(c)` so the symbol can cross the Objective-C
-   bridge without needing a Swift-typed entry point.
+   `dispatchTask` is a raw pointer to a C function with signature
+   `void (*)(void *scheduler, int priority, void *task, void (*performAction)(void *task, int action))`,
+   such as `expo::dispatchOnReactScheduler` — cast back to the typed pointer inside
+   `ExpoModulesJSI`, which describes the contract of the task in
+   `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)`. It's typed as
+   `UnsafeRawPointer` here rather than `@convention(c)` so the symbol can cross the
+   Objective-C bridge without needing a Swift-typed entry point.
    */
   @objc
   public func setRuntime(
     _ runtimePointer: UnsafeMutableRawPointer,
     scheduler: UnsafeMutableRawPointer?,
-    dispatch: UnsafeRawPointer?
+    dispatchTask: UnsafeRawPointer?
   ) {
-    if let scheduler, let dispatch {
+    if let scheduler, let dispatchTask {
       _runtime = ExpoRuntime(
         unsafePointer: runtimePointer,
         scheduler: scheduler,
-        dispatch: dispatch
+        dispatchTask: dispatchTask
       )
     } else {
       _runtime = ExpoRuntime(unsafePointer: runtimePointer)
@@ -652,6 +707,14 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     // the main runtime runs the app context's `destroy()`.
     installer.installAppContextNativeState(on: coreObject, ownsLifecycle: isMainRuntime)
 
+    if isMainRuntime {
+      // The main runtime is prepared on its own thread, which decodes the props of v2 views that come without a
+      // runtime there, for example from Reanimated's commit hook during a React commit. The main runtime also
+      // finds the worklets UI runtime, which decodes them on the main thread.
+      ViewPropsRuntimes.registerForCurrentThread(runtime)
+      ViewPropsRuntimes.addAppContext(self, mainRuntime: runtime)
+    }
+
     // Bind the `@JS` members of the core module.
     try coreModule._decorateModule(object: coreObject, in: runtime)
 
@@ -659,12 +722,16 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     let eventEmitterClass = try EventEmitterMethods.installClass(on: coreObject, in: runtime)
 
     // Install `global.expo.SharedObject`.
-    installer.installSharedObjectClass() { [weak sharedObjectRegistry] objectId in
+    let sharedObjectClass = try SharedObject.installBaseClass(
+      on: coreObject,
+      inheriting: eventEmitterClass.asValue().getFunction(),
+      in: runtime
+    ) { [weak sharedObjectRegistry] objectId in
       sharedObjectRegistry?.release(objectId, inMainRuntime: isMainRuntime)
     }
 
     // Install `global.expo.SharedRef`.
-    try installer.installSharedRefClass(on: coreObject, inheriting: coreObject.getPropertyAsFunction("SharedObject"))
+    try installer.installSharedRefClass(on: coreObject, inheriting: sharedObjectClass)
 
     // Install `global.expo.NativeModule`.
     try installer.installNativeModuleClass(on: coreObject, inheriting: eventEmitterClass)
@@ -673,7 +740,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     try installer.installExpoModulesHostObject(isMainRuntime: isMainRuntime)
 
     // Install the packages host object as the `global.expo.packages`.
-    try installer.installExpoPackagesHostObject()
+    try installer.installExpoPackagesHostObject(isMainRuntime: isMainRuntime)
 
     // Install `global.expo.SharedObject.__resolveInWorklet`.
     try installSharedObjectResolver(in: runtime, isMainRuntime: isMainRuntime)
@@ -694,7 +761,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     // engine alive forever.
     let resolveInWorklet = runtime.createFunction("__resolveInWorklet") {
       [weak self] (
-        _: borrowing JavaScriptUnownedValue,
+        _: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -761,7 +828,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// the main runtime. Not paired yet.
   @JavaScriptActor
   private func newSharedObjectInstance(of nativeType: SharedObject.Type, in runtime: JavaScriptRuntime) throws -> JavaScriptObject {
-    let prototypes = runtime.cached(sharedObjectPrototypesCacheKey, SharedObjectPrototypes.init)
+    let prototypes = runtime.coreRuntimeCache.sharedObjectPrototypes
     let typeId = ObjectIdentifier(nativeType)
 
     if let instance = prototypes.instancePrototypes[typeId]?.withUnwrappedValue({ (prototype: borrowing JavaScriptObject) in
@@ -805,7 +872,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// the base prototype. Like in the main runtime, a superclass gets a prototype also when no module registers it.
   @JavaScriptActor
   private func classPrototype(
-    for type: any AnySharedObject.Type,
+    for type: any AnyJavaScriptClass.Type,
     in runtime: JavaScriptRuntime,
     prototypes: SharedObjectPrototypes
   ) throws -> JavaScriptObject {
@@ -835,7 +902,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// Returns the prototype of the base `SharedRef` class for a `SharedRef` type, otherwise of the base `SharedObject`
   /// class, in the given runtime.
   @JavaScriptActor
-  private func basePrototype(for type: any AnySharedObject.Type, in runtime: JavaScriptRuntime) throws -> JavaScriptObject {
+  private func basePrototype(for type: any AnyJavaScriptClass.Type, in runtime: JavaScriptRuntime) throws -> JavaScriptObject {
     return try runtime.global()
       .getPropertyAsObject(globalCoreObjectPropertyName)
       .getPropertyAsObject(type is AnySharedRef.Type ? "SharedRef" : "SharedObject")
@@ -857,9 +924,9 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     return nil
   }
 
-  /// Finds the `@SharedObject` class for a given native type identifier among the classes that modules
-  /// register in `_classTypes` and the classes that packages export.
-  private func findClassType(for typeId: ObjectIdentifier) -> SharedObject.Type? {
+  /// Finds the class for a given native type identifier among the classes that modules register in `_classTypes`
+  /// and the classes that packages export.
+  private func findClassType(for typeId: ObjectIdentifier) -> (any AnyJavaScriptClass.Type)? {
     for module in allModuleHolders {
       if let classType = type(of: module.module)._classTypes.first(where: { ObjectIdentifier($0) == typeId }) {
         return classType
@@ -879,6 +946,16 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     for module in allModuleHolders {
       module.releaseJavaScriptObject()
     }
+    // The scheduled release of a dropped holder doesn't run after the runtime is gone.
+    let droppedHolders = droppedModuleHolders.withLock { holders in
+      defer {
+        holders.removeAll()
+      }
+      return holders
+    }
+    for holder in droppedHolders {
+      holder.releaseJavaScriptObject()
+    }
   }
 
   // MARK: - Recovery
@@ -889,13 +966,21 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// witness that has the runtime but not the context.
   @JavaScriptActor
   public static func from(runtime: borrowing JavaScriptRuntime) -> AppContext? {
-    // Recovery may happen on every conversion, so look the core object up through a cached
-    // prop name id to avoid re-interning the "expo" string into JSI on each call.
+    // Recovery may happen on every conversion, so the app context is cached in the runtime. `global.expo` is not
+    // writable or configurable and gets its native state once, so the app context found once stays the same. A miss
+    // is not cached, so a runtime that gets `global.expo` later still finds it.
+    if let appContext = runtime.unretainedCoreRuntimeCache?._withUnsafeGuaranteedRef({ $0.appContext }) {
+      return appContext
+    }
     let coreObjectPropName = JavaScriptPropNameID.cached(runtime, globalCoreObjectPropertyName)
-    guard let coreObject = try? runtime.global().getPropertyAsObject(coreObjectPropName) else {
+    guard
+      let coreObject = try? runtime.global().getPropertyAsObject(coreObjectPropName),
+      let appContext = coreObject.getNativeState(as: NativeState.self)?.appContext
+    else {
       return nil
     }
-    return coreObject.getNativeState(as: NativeState.self)?.appContext
+    runtime.coreRuntimeCache.appContext = appContext
+    return appContext
   }
 
   /// Native state attached to the `global.expo` object that holds a strong reference to the
@@ -1118,14 +1203,12 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 @JavaScriptActor
 /// The prototypes of shared object classes in a runtime other than the main runtime, by native class. Prototypes
 /// are kept behind `JavaScriptRef` because `JavaScriptObject` is ~Copyable and cannot be a Dictionary value.
-private final class SharedObjectPrototypes {
+internal final class SharedObjectPrototypes {
   /// The prototype for an instance of each native class, which can be the prototype of a superclass.
   var instancePrototypes: [ObjectIdentifier: JavaScriptObject.Ref] = [:]
   /// The prototype of the JS class of each native class.
   var classPrototypes: [ObjectIdentifier: JavaScriptObject.Ref] = [:]
 }
-
-private let sharedObjectPrototypesCacheKey = JavaScriptRuntime.Cache.Key<SharedObjectPrototypes>()
 
 // MARK: - Public exceptions
 

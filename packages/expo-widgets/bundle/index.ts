@@ -100,6 +100,7 @@ const __expoWidgetHandlePress = function (
       onIsOnChange?: (event: { nativeEvent: { isOn: boolean } }) => Dictionary;
       isOn?: boolean;
       target?: string;
+      modifiers?: { $type?: string; target?: string; eventListener?: () => Dictionary }[];
       children?: unknown;
     };
     // TODO(@jakex7): on iOS it's named `onButtonPress` while on Android it's named `onButtonPressed`. We should unify this in the future.
@@ -109,6 +110,12 @@ const __expoWidgetHandlePress = function (
     }
     if (props?.onIsOnChange && props.target === target) {
       return props.onIsOnChange({ nativeEvent: { isOn: !props.isOn } });
+    }
+    const clickable = props?.modifiers?.find(
+      (modifier) => modifier?.$type === 'clickable' && modifier.target === target
+    );
+    if (clickable?.eventListener) {
+      return clickable.eventListener();
     }
 
     for (const child of React.Children.toArray(props?.children)) {

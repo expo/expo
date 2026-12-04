@@ -56,7 +56,6 @@ function snapshotRequirements<T extends ModelRequirements>(requirements: T): T {
  * @platform macos
  * @platform android
  * @platform web
- * @experimental
  */
 export async function getAvailabilityAsync(
   requirements: ModelRequirements = {}
@@ -103,7 +102,6 @@ function removePreparationListener(subscription: { remove(): void } | undefined,
  * @platform macos
  * @platform android
  * @platform web
- * @experimental
  */
 export async function prepareAsync(
   options: ModelRequirements & {
@@ -227,7 +225,6 @@ export async function prepareAsync(
  * @platform macos 26.0+
  * @platform android
  * @platform web
- * @experimental
  */
 export async function createSessionAsync<const T extends readonly ObjectSchema[]>(
   options: SessionOptions<T> = {}

@@ -6,15 +6,13 @@ import ExpoModulesJSI
 internal let globalCoreObjectPropertyName = "expo"
 
 @JavaScriptActor
-internal class ExpoRuntimeInstaller: EXJavaScriptRuntimeManager {
+internal class ExpoRuntimeInstaller {
   private let appContext: AppContext
   private let runtime: JavaScriptRuntime
 
   internal init(appContext: AppContext, runtime: JavaScriptRuntime) {
     self.appContext = appContext
     self.runtime = runtime
-    let pointer = runtime.withUnsafePointee { $0 }
-    super.init(runtime: pointer)
   }
 
   /**
@@ -52,8 +50,7 @@ internal class ExpoRuntimeInstaller: EXJavaScriptRuntimeManager {
     on coreObject: borrowing JavaScriptObject,
     inheriting sharedObjectClass: consuming JavaScriptFunction
   ) throws {
-    let sharedRefClass = try runtime.createClass(name: "SharedRef", inheriting: sharedObjectClass) { this, _ in
-      return this
+    let sharedRefClass = try runtime.createClass(name: "SharedRef", inheriting: sharedObjectClass) { _, _, _, _ in
     }
     coreObject.setProperty("SharedRef", value: sharedRefClass.asValue())
   }
@@ -66,8 +63,7 @@ internal class ExpoRuntimeInstaller: EXJavaScriptRuntimeManager {
     on coreObject: borrowing JavaScriptObject,
     inheriting eventEmitterClass: consuming JavaScriptFunction
   ) throws {
-    let nativeModuleClass = try runtime.createClass(name: "NativeModule", inheriting: eventEmitterClass) { this, _ in
-      return this
+    let nativeModuleClass = try runtime.createClass(name: "NativeModule", inheriting: eventEmitterClass) { _, _, _, _ in
     }
     coreObject.setProperty("NativeModule", value: nativeModuleClass.asValue())
   }
@@ -120,7 +116,7 @@ internal class ExpoRuntimeInstaller: EXJavaScriptRuntimeManager {
    (its modules and shared object classes) by the package name, for example `expo.packages['expo-audio']`.
    */
   @JavaScriptActor
-  internal func installExpoPackagesHostObject() throws {
+  internal func installExpoPackagesHostObject(isMainRuntime: Bool) throws {
     let coreObject = try runtime.global().getPropertyAsObject(globalCoreObjectPropertyName)
 
     if coreObject.hasProperty("packages") {
@@ -142,7 +138,12 @@ internal class ExpoRuntimeInstaller: EXJavaScriptRuntimeManager {
         guard let package = appContext.package(named: packageName) else {
           return .undefined()
         }
-        let packageObject = Self.createPackageObject(package, appContext: appContext, runtime: runtime)
+        let packageObject = Self.createPackageObject(
+          package,
+          appContext: appContext,
+          runtime: runtime,
+          isMainRuntime: isMainRuntime
+        )
         packageObjects.store[packageName] = packageObject.refToValue()
         return packageObject.asValue()
       },
@@ -161,27 +162,34 @@ internal class ExpoRuntimeInstaller: EXJavaScriptRuntimeManager {
   /**
    Creates the object that is installed as `expo.packages[packageName]`. It has a read-only lazy property
    for each export of the package: a module, a shared object class or the React component of a view.
-   The first read creates the export, and later reads don't call native code.
+   The first read creates the export, and later reads don't call native code. In a runtime other than
+   the main runtime, only modules are available, and the other exports are `undefined`.
    */
   @JavaScriptActor
   static func createPackageObject(
     _ package: PackageHolder,
     appContext: AppContext,
-    runtime: JavaScriptRuntime
+    runtime: JavaScriptRuntime,
+    isMainRuntime: Bool
   ) -> JavaScriptObject {
     let packageName = package.name
     let packageObject = runtime.createObject()
 
     for exportName in package.exportNames {
       packageObject.defineLazyProperty(exportName, options: .enumerable) {
-        [weak appContext] (_: borrowing JavaScriptUnownedValue, runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue in
+        [weak appContext] (_: borrowing JavaScriptBorrowedValue, runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue in
         guard let appContext, let package = appContext.package(named: packageName) else {
           return .undefined()
+        }
+        guard isMainRuntime else {
+          // `export(named:appContext:)` returns values of the main runtime. This runtime builds its own module
+          // objects, and it can't create the classes and the views of the package.
+          return package.moduleHolder(named: exportName)?.getJavaScriptValue(inAttachedRuntime: copy runtime)
+            ?? .undefined()
         }
         if let export = try package.export(named: exportName, appContext: appContext) {
           return export
         }
-        // Only the React runtime can create components, so a view is `undefined` in the UI runtime.
         guard let viewType = package.viewType(named: exportName), NativeViewComponentFactory.isAvailable(in: runtime)
         else {
           return .undefined()

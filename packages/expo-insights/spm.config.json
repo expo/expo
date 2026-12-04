@@ -1,0 +1,38 @@
+{
+  "$schema": "../../tools/src/prebuilds/schemas/spm.config.schema.json",
+  "products": [
+    {
+      "name": "ExpoInsights",
+      "podName": "ExpoInsights",
+      "platforms": ["iOS(\"16.4\")"],
+      "externalDependencies": [
+        "ReactNativeDependencies",
+        "React",
+        "Hermes",
+        "expo-modules-core/ExpoModulesCore",
+        "expo-eas-client/EASClient"
+      ],
+      "swiftLanguageVersions": ["5"],
+      "targets": [
+        {
+          "type": "cpp",
+          "name": "ExpoInsightsObjC",
+          "dependencies": ["Hermes", "React", "ReactNativeDependencies"],
+          "linkedFrameworks": ["Foundation", "QuartzCore"]
+        },
+        {
+          "type": "swift",
+          "name": "ExpoInsights",
+          "dependencies": [
+            "Hermes",
+            "React",
+            "ReactNativeDependencies",
+            "expo-modules-core/ExpoModulesCore",
+            "expo-eas-client/EASClient"
+          ],
+          "linkedFrameworks": ["Foundation", "UIKit"]
+        }
+      ]
+    }
+  ]
+}

@@ -14,7 +14,7 @@ public struct JavaScriptUndefined: JavaScriptCodable, Sendable {
   }
 
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptUndefined
   {
     guard value.isUndefined() else {

@@ -56,7 +56,7 @@ public extension ExpoSwiftUI.AnyChild {
     .object(id)
   }
 
-  func `as`<Content: AnyNativeSwiftUIView>(_ type: Content.Type) -> ExpoSwiftUI.NativeChild<Content>? {
+  func `as`<Content: AnyNativeSwiftUIView>(_ type: Content.Type) -> NativeChild<Content>? {
     return nil
   }
 }

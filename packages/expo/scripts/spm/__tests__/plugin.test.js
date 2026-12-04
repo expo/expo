@@ -68,6 +68,7 @@ const {
   UnsupportedModulesError,
   pluginError,
   renderBuildFromSourceFallbackWarning,
+  renderPodfileOnlySettingsWarning,
 } = require('../diagnostics');
 const { emitCompanionPackage, emitDirectPackage } = require('../direct');
 const { emitPureSwiftSourcePackage } = require('../manifests');
@@ -83,6 +84,7 @@ const {
 } = require('../flavored-frameworks');
 const {
   captureConsole,
+  makeGitRepo,
   makeTempDir,
   metadataEntry,
   printed,
@@ -179,6 +181,12 @@ function providerWrittenTo(outDir) {
 /** Returns the module-level mocks to the defaults every describe starts from. */
 function restoreModuleMocks() {
   prebuiltMetadata.mockReturnValue({});
+  resolveAppTarget.mockReset();
+  resolveAppTarget.mockReturnValue({
+    targetName: null,
+    entitlementPath: null,
+    podfilePropertiesPath: null,
+  });
   generateModulesProvider.mockReset();
   generateModulesProvider.mockReturnValue(null);
   resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
@@ -197,6 +205,17 @@ function restoreModuleMocks() {
     source: null,
   }));
 }
+
+// The plugin reads EXPO_USE_PRECOMPILED_MODULES, so a value exported in the shell must not
+// decide what a test sees.
+const shellPrecompiledModules = process.env.EXPO_USE_PRECOMPILED_MODULES;
+beforeEach(() => {
+  delete process.env.EXPO_USE_PRECOMPILED_MODULES;
+});
+afterAll(() => {
+  if (shellPrecompiledModules == null) delete process.env.EXPO_USE_PRECOMPILED_MODULES;
+  else process.env.EXPO_USE_PRECOMPILED_MODULES = shellPrecompiledModules;
+});
 
 const barcodeGate = {
   podfileProperty: 'expo.camera.barcode-scanner-enabled',
@@ -1071,11 +1090,23 @@ describe('a module with a checked-in manifest', () => {
   /**
    * Syncs expo-haptics (pod ExpoHaptics) with a checked-in manifest that depends on the
    * ExpoModulesCore headers when `onCoreHeaders`, an artifact when `precompiled`, the app's
-   * `buildFromSource` patterns, and `spmConfig` as its spm.config.json. `manifest` replaces
-   * that dumped manifest.
+   * `buildFromSource` patterns, `spmConfig` as its spm.config.json, `podfileProperties` as
+   * the app's Podfile.properties.json, `podfile` as its Podfile, and `flags` as the
+   * autolinking flags every resolved module carries. `manifest` replaces that dumped manifest.
    */
-  function sync({ onCoreHeaders, precompiled, buildFromSource, spmConfig, manifest }) {
+  function sync({
+    onCoreHeaders,
+    precompiled,
+    buildFromSource,
+    spmConfig,
+    manifest,
+    podfileProperties = null,
+    podfile = null,
+    flags,
+  }) {
     const tmp = makeTempDir('expo-spm-direct-rule-');
+    withPodfileProperties(tmp, podfileProperties);
+    if (podfile != null) fs.writeFileSync(path.join(tmp, 'app', 'ios', 'Podfile'), podfile);
     const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
     const moduleRoot = path.join(tmp, 'expo-haptics');
     const podspecDir = pureSwiftModule(moduleRoot, 'ExpoHaptics', spec());
@@ -1084,8 +1115,10 @@ describe('a module with a checked-in manifest', () => {
     runDumpPackage.mockReturnValue(
       manifest ?? dumpedManifest('expo-haptics', 'ExpoHaptics', { onCoreHeaders })
     );
+    const resolved = modulesOf([coreAt(core), ['expo-haptics', [['ExpoHaptics', podspecDir]]]]);
     resolveExpoModules.mockReturnValue({
-      ...modulesOf([coreAt(core), ['expo-haptics', [['ExpoHaptics', podspecDir]]]]),
+      ...resolved,
+      modules: resolved.modules.map((module) => (flags ? { ...module, flags } : module)),
       ...(buildFromSource != null ? { buildFromSource } : {}),
     });
     resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
@@ -1099,6 +1132,7 @@ describe('a module with a checked-in manifest', () => {
         productDeps: [{ name: 'ExpoHaptics', package: 'expo-haptics' }],
         spmProductNames: [],
         partlyProvidedPackages: [],
+        localPackages: [],
       },
     });
     const outDir = path.join(tmp, 'out');
@@ -1109,7 +1143,9 @@ describe('a module with a checked-in manifest', () => {
     });
     return {
       thrown,
+      result,
       moduleRoot,
+      outDir,
       generatedManifest: path.join(outDir, 'expo', 'expo-source', 'expo-haptics', 'Package.swift'),
       frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort(),
     };
@@ -1243,6 +1279,125 @@ describe('a module with a checked-in manifest', () => {
     ]);
   });
 
+  it('is built from source when the Podfile properties set EXPO_USE_PRECOMPILED_MODULES to "false"', () => {
+    builtDirect(
+      sync({
+        onCoreHeaders: true,
+        precompiled: true,
+        podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+      })
+    );
+  });
+
+  it('is built from source when EXPO_USE_PRECOMPILED_MODULES is "false" and buildFromSource lists another module', () => {
+    builtDirect(
+      sync({
+        onCoreHeaders: true,
+        precompiled: true,
+        buildFromSource: ['expo-camera'],
+        podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+      })
+    );
+  });
+
+  it('does not warn that ExpoModulesCore stays precompiled when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    sync({
+      onCoreHeaders: true,
+      precompiled: true,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(fallbackWarnings(logs)).toEqual([]);
+  });
+
+  it('keeps the warning for a buildFromSource pattern that matches ExpoModulesCore when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    sync({
+      onCoreHeaders: true,
+      precompiled: true,
+      buildFromSource: ['.*'],
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(fallbackWarnings(logs)).toEqual([
+      renderBuildFromSourceFallbackWarning([coreFallback('.*')]),
+    ]);
+  });
+
+  it.each([
+    ['"0"', {}],
+    ['"1" and the Podfile property is "false"', { EXPO_USE_PRECOMPILED_MODULES: 'false' }],
+  ])(
+    'is built from source when the EXPO_USE_PRECOMPILED_MODULES environment variable is %s',
+    (_, podfileProperties) => {
+      process.env.EXPO_USE_PRECOMPILED_MODULES = podfileProperties.EXPO_USE_PRECOMPILED_MODULES
+        ? '1'
+        : '0';
+      builtDirect(sync({ onCoreHeaders: true, precompiled: true, podfileProperties }));
+    }
+  );
+
+  it('links its artifact when the EXPO_USE_PRECOMPILED_MODULES environment variable is "1"', () => {
+    process.env.EXPO_USE_PRECOMPILED_MODULES = '1';
+    linkedPrecompiled(sync({ onCoreHeaders: true, precompiled: true }));
+  });
+
+  it.each([
+    ['"true"', { EXPO_USE_PRECOMPILED_MODULES: 'true' }],
+    ['the boolean false', { EXPO_USE_PRECOMPILED_MODULES: false }],
+    ['unset', {}],
+  ])('links its artifact when EXPO_USE_PRECOMPILED_MODULES is %s', (_, podfileProperties) => {
+    linkedPrecompiled(sync({ onCoreHeaders: true, precompiled: true, podfileProperties }));
+  });
+
+  describe('CocoaPods-only settings', () => {
+    const podfileOnlyWarnings = () =>
+      logs.warn.mock.calls.map(([text]) => text).filter((text) => text.includes('CocoaPods-only'));
+    const envNames = [
+      'USE_FRAMEWORKS',
+      'USE_CCACHE',
+      'EXPO_USE_COMMUNITY_AUTOLINKING',
+      'EXPO_USE_SOURCE',
+      'EXPO_IMAGE_DISABLE_LIBDAV1D',
+    ];
+    const savedEnv = Object.fromEntries(envNames.map((name) => [name, process.env[name]]));
+
+    beforeEach(() => {
+      for (const name of envNames) delete process.env[name];
+    });
+
+    afterEach(() => {
+      for (const name of envNames) {
+        if (savedEnv[name] === undefined) delete process.env[name];
+        else process.env[name] = savedEnv[name];
+      }
+    });
+
+    it('warns about each one the app sets', () => {
+      process.env.USE_FRAMEWORKS = 'dynamic';
+      sync({
+        onCoreHeaders: true,
+        precompiled: true,
+        podfileProperties: { 'ios.useFrameworks': 'static' },
+        podfile:
+          "# @generated begin react-native-maps - expo prebuild\npod 'react-native-google-maps'\n",
+      });
+      expect(podfileOnlyWarnings()).toEqual([
+        renderPodfileOnlySettingsWarning([
+          'ios.useFrameworks = "static" (ios/Podfile.properties.json)',
+          'USE_FRAMEWORKS = "dynamic" (environment variable)',
+          'react-native-google-maps pod (ios/Podfile, added for react-native-maps)',
+        ]),
+      ]);
+    });
+
+    it('warns about the autolinking flags the resolved modules carry', () => {
+      sync({ onCoreHeaders: true, precompiled: true, flags: { inhibit_warnings: true } });
+      expect(podfileOnlyWarnings()).toEqual([
+        renderPodfileOnlySettingsWarning([
+          'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
+        ]),
+      ]);
+    });
+  });
+
   // The plugin decides from the manifest alone; the flag an earlier preview read means nothing.
   it('ignores a "directManifest" flag left in its spm.config.json', () => {
     linkedPrecompiled(
@@ -1259,6 +1414,35 @@ describe('a module with a checked-in manifest', () => {
     expect(thrown).toBeNull();
     expect(emitDirectPackage).not.toHaveBeenCalled();
     expect(fs.existsSync(generatedManifest)).toBe(true);
+  });
+
+  it('links a patched copy of a package its spm.config.json patches', () => {
+    const url = makeGitRepo(makeTempDir('expo-spm-remote-'), 'libdav1d-Xcode', '1.2.0', {
+      'Package.swift': 'exclude: ["dav1d/src/arm", "dav1d/tools"]\n',
+    });
+    const libdav1d = {
+      url,
+      productName: 'libdav1d',
+      version: { exact: '1.2.0' },
+      manifestPatches: [{ find: '"dav1d/src/arm", ', replace: '' }],
+    };
+
+    const { thrown, result, outDir } = sync({
+      onCoreHeaders: true,
+      precompiled: false,
+      spmConfig: { products: [{ name: 'ExpoHaptics', spmPackages: [libdav1d] }] },
+    });
+
+    expect(thrown).toBeNull();
+    const copy = path.join(outDir, 'expo', 'patched', 'libdav1d-Xcode');
+    expect(result.packageDependencies).toContainEqual({ name: 'libdav1d-Xcode', path: copy });
+    expect(result.productDependencies).toContainEqual({
+      name: 'libdav1d',
+      package: 'libdav1d-Xcode',
+    });
+    expect(fs.readFileSync(path.join(copy, 'Package.swift'), 'utf8')).toBe(
+      'exclude: ["dav1d/tools"]\n'
+    );
   });
 
   it('syncs when its spm.config.json is not valid JSON', () => {
@@ -1279,8 +1463,9 @@ describe('a module with a checked-in manifest', () => {
  */
 function syncWithoutManifest(
   tmp,
-  { sources, precompiled, buildFromSource, packageNames = ['expo-mixed'] }
+  { sources, precompiled, buildFromSource, packageNames = ['expo-mixed'], podfileProperties = null }
 ) {
+  withPodfileProperties(tmp, podfileProperties);
   const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
   const moduleRoot = path.join(tmp, 'expo-mixed');
   const podspecs = {
@@ -1421,6 +1606,37 @@ describe('a module without a checked-in manifest that a buildFromSource pattern 
     ]);
   });
 
+  it('is linked precompiled, and the warning names EXPO_USE_PRECOMPILED_MODULES, when that Podfile property is "false"', () => {
+    const { thrown, frameworks } = sync({
+      sources: 'mixed',
+      precompiled: true,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    expect(fallbackWarnings(logs)).toEqual([
+      renderBuildFromSourceFallbackWarning([
+        {
+          podName: 'ExpoMixed',
+          packageName: 'expo-mixed',
+          exact: false,
+          fromSetting: 'podfile-property',
+        },
+      ]),
+    ]);
+    expect(fallbackWarnings(logs)[0]).toContain('EXPO_USE_PRECOMPILED_MODULES is "false"');
+  });
+
+  it('names the EXPO_USE_PRECOMPILED_MODULES environment variable in the warning when it was the trigger', () => {
+    process.env.EXPO_USE_PRECOMPILED_MODULES = '0';
+    const { thrown, frameworks } = sync({ sources: 'mixed', precompiled: true });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('the EXPO_USE_PRECOMPILED_MODULES environment variable is not "1"');
+    expect(warning).not.toContain('Podfile.properties.json');
+  });
+
   it('is linked precompiled whatever blocks its source build', () => {
     const { thrown, frameworks } = sync({
       sources: 'pure-swift with podspec linkage',
@@ -1492,7 +1708,14 @@ describe('a module without a checked-in manifest that a buildFromSource pattern 
  * for each pod `artifacts` names. The resolver links none of the pods `incomplete` names, though
  * an artifact is found for them.
  */
-function syncWithPattern(tmp, modules, artifacts, incomplete = []) {
+function syncWithPattern(
+  tmp,
+  modules,
+  artifacts,
+  incomplete = [],
+  { buildFromSource = ['.*'], podfileProperties = null } = {}
+) {
+  withPodfileProperties(tmp, podfileProperties);
   const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
   const listed = modules.map(([packageName, podNames, kind]) => {
     const root = path.join(tmp, packageName);
@@ -1504,7 +1727,7 @@ function syncWithPattern(tmp, modules, artifacts, incomplete = []) {
   });
   resolveExpoModules.mockReturnValue({
     ...modulesOf([coreAt(core), ...listed]),
-    buildFromSource: ['.*'],
+    buildFromSource,
   });
   const hasArtifact = (frameworkName) =>
     frameworkName === 'ExpoModulesCore' || artifacts.includes(frameworkName);
@@ -1525,6 +1748,934 @@ function syncWithPattern(tmp, modules, artifacts, incomplete = []) {
     frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort(),
   };
 }
+
+describe('a pure-Swift module that depends on another Expo product', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(() => {
+    emitDirectPackage.mockReset();
+    runDumpPackage.mockReset();
+    restoreModuleMocks();
+  });
+
+  /**
+   * Syncs expo-widgets (pod ExpoWidgets), a pure-Swift module whose prebuilt metadata names
+   * the ExpoUI product of @expo/ui as an Expo dependency, with @expo/ui (pod ExpoUI) linked by
+   * `route`: 'direct', 'mirrored', 'pure-swift', 'refused' (pure Swift with podspec linkage) or
+   * 'absent' (not in the app). `dependentFirst` lists expo-widgets before @expo/ui.
+   */
+  function sync({ route, dependentFirst = false }) {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const outDir = path.join(tmp, 'out', 'expo');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const widgetsRoot = path.join(tmp, 'expo-widgets');
+    const widgets = [
+      'expo-widgets',
+      [['ExpoWidgets', pureSwiftModule(widgetsRoot, 'ExpoWidgets', spec())]],
+    ];
+    const uiRoot = path.join(tmp, 'expo-ui');
+    const uiPodspec = route === 'refused' ? spec("  s.frameworks = 'Photos'") : spec();
+    const ui = ['@expo/ui', [['ExpoUI', pureSwiftModule(uiRoot, 'ExpoUI', uiPodspec)]]];
+    if (route === 'direct' || route === 'mirrored') {
+      fs.writeFileSync(path.join(uiRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      runDumpPackage.mockReturnValue(
+        dumpedManifest('expo-ui', 'ExpoUI', { onCoreHeaders: route === 'direct' })
+      );
+    }
+    emitDirectPackage.mockImplementation(
+      ({ packageName, outDir, manifest: { name, products } }) => ({
+        ok: {
+          packageDep: { name, path: path.join(outDir, 'direct', packageName) },
+          productDeps: products.map((product) => ({ name: product.name, package: name })),
+          spmProductNames: [],
+          partlyProvidedPackages: [],
+        },
+      })
+    );
+    const listed = route === 'absent' ? [widgets] : dependentFirst ? [widgets, ui] : [ui, widgets];
+    resolveExpoModules.mockReturnValue(modulesOf([coreAt(core), ...listed]));
+    prebuiltMetadata.mockReturnValue({
+      ExpoWidgets: metadataEntry(widgetsRoot, 'ExpoWidgets', {
+        expoDependencies: [{ npmPackage: '@expo/ui', productName: 'ExpoUI' }],
+      }),
+    });
+    providerWrittenTo(path.join(tmp, 'out'));
+    const thrown = thrownBy(() => runPlugin(tmp));
+    const manifestPath = path.join(outDir, 'expo-source', 'ExpoWidgets', 'Package.swift');
+    return {
+      thrown,
+      outDir,
+      manifest: fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : null,
+    };
+  }
+
+  describe.each([false, true])('listed first: %s', (dependentFirst) => {
+    it.each([
+      ['direct', 'expo-ui', path.join('direct', '@expo', 'ui')],
+      ['mirrored', 'expo-ui', path.join('expo-source', 'expo-ui')],
+      ['pure-swift', 'ExpoUI', path.join('expo-source', 'ExpoUI')],
+    ])(
+      'declares the package of a dependency built from source by the %s route',
+      (route, packageName, packagePath) => {
+        const { thrown, outDir, manifest } = sync({ route, dependentFirst });
+
+        expect(thrown).toBeNull();
+        expect(manifest).toContain(
+          `.package(name: "${packageName}", path: "${path.join(outDir, packagePath)}"),`
+        );
+        expect(manifest).toContain(`.product(name: "ExpoUI", package: "${packageName}"),`);
+      }
+    );
+
+    it('fails the sync for it, and emits no package for it, when the dependency is refused', () => {
+      const { thrown, manifest } = sync({ route: 'refused', dependentFirst });
+
+      expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+      expect(thrown.unsupported).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ podName: 'ExpoUI', reason: 'needs-manifest-for-linkage' }),
+          expect.objectContaining({
+            podName: 'ExpoWidgets',
+            reason: 'unavailable-expo-dependency',
+            dependencies: [{ npmPackage: '@expo/ui', productName: 'ExpoUI', inApp: true }],
+          }),
+        ])
+      );
+      expect(manifest).toBeNull();
+    });
+  });
+
+  it('fails the sync for it, naming the missing package and how to add it, when the dependency is not in the app', () => {
+    const { thrown, manifest } = sync({ route: 'absent' });
+
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    expect(thrown.unsupported).toEqual([
+      expect.objectContaining({
+        podName: 'ExpoWidgets',
+        reason: 'unavailable-expo-dependency',
+        dependencies: [{ npmPackage: '@expo/ui', productName: 'ExpoUI', inApp: false }],
+      }),
+    ]);
+    expect(manifest).toBeNull();
+    const report = printed(logs.error);
+    expect(report).toContain(
+      'error: Expo module "expo-widgets" (pod ExpoWidgets) depends on Expo products it cannot link, so it was skipped.'
+    );
+    expect(report).toContain('"ExpoUI" (@expo/ui) is not in the app.');
+    expect(report).toContain('npx expo install @expo/ui');
+  });
+
+  it('points at the error of a dependency that is in the app', () => {
+    sync({ route: 'refused' });
+
+    expect(printed(logs.error)).toContain(
+      '"ExpoUI" (@expo/ui) is in the app, but its own error in this report says why it is not linked.'
+    );
+  });
+});
+
+describe('the Expo products a pure-Swift module depends on, resolved against what the sync links', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(() => {
+    emitDirectPackage.mockReset();
+    emitCompanionPackage.mockReset();
+    runDumpPackage.mockReset();
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
+    restoreModuleMocks();
+  });
+
+  const dependsOn = (npmPackage, productName) => ({ npmPackage, productName });
+  const manifestAt = (manifestPath) =>
+    fs.existsSync(manifestPath) ? fs.readFileSync(manifestPath, 'utf8') : null;
+
+  /**
+   * Syncs pure-Swift `modules`, `[packageName, podName, expoDependencies, productName]` each, the
+   * last two optional, with the products `precompiled` names linked precompiled. `podspecs` gives
+   * a pod its podspec, and `metadata` adds fields to a pod's prebuilt-metadata entry, or adds an
+   * entry for a pod no module lists, by pod name.
+   */
+  function syncPureSwift(
+    tmp,
+    modules,
+    { precompiled = [], podspecs = {}, metadata: extra = {} } = {}
+  ) {
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const metadata = { ...extra };
+    const listed = modules.map(
+      ([packageName, podName, expoDependencies = [], productName = podName]) => {
+        const root = path.join(tmp, packageName);
+        metadata[podName] = metadataEntry(root, productName, {
+          expoDependencies,
+          ...extra[podName],
+        });
+        const podspec = podspecs[podName] ?? spec();
+        return [packageName, [[podName, pureSwiftModule(root, podName, podspec)]]];
+      }
+    );
+    resolveExpoModules.mockReturnValue(modulesOf([coreAt(core), ...listed]));
+    prebuiltMetadata.mockReturnValue(metadata);
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      frameworkName === 'ExpoModulesCore' || precompiled.includes(frameworkName)
+        ? { id: frameworkName, frameworkName }
+        : null
+    );
+    providerWrittenTo(path.join(tmp, 'out'));
+    return {
+      thrown: thrownBy(() => runPlugin(tmp)),
+      manifestOf: (podName) =>
+        manifestAt(path.join(tmp, 'out', 'expo', 'expo-source', podName, 'Package.swift')),
+    };
+  }
+
+  /**
+   * Syncs expo-widgets (pod ExpoWidgets), a pure-Swift module depending on `dependencies`, beside
+   * a checked-in manifest "ExpoShared" exporting ExpoA and ExpoB, which each of `listings`
+   * (`[packageName, [podName, …]]`) lists. With `direct`, its targets compile against the
+   * ExpoModulesCore headers, so it is built as it stands. `metadata` adds prebuilt-metadata
+   * entries for the manifest's module root; `precompiled` names the products linked precompiled.
+   */
+  function syncManifestDependent(
+    tmp,
+    { listings, dependencies, direct = false, metadata = () => ({}), precompiled = [], dumpFails }
+  ) {
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const shared = path.join(tmp, 'shared');
+    const podspecDir = pureSwiftModule(shared, 'ExpoA', spec());
+    fs.writeFileSync(path.join(podspecDir, 'ExpoB.podspec'), spec());
+    fs.mkdirSync(path.join(podspecDir, 'b'), { recursive: true });
+    fs.writeFileSync(path.join(podspecDir, 'b', 'B.swift'), '// swift\n');
+    fs.writeFileSync(path.join(shared, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    const coreHeaders = direct
+      ? [{ product: ['ExpoModulesCoreHeaders', 'ExpoModulesCoreHeaders', null, null] }]
+      : [];
+    const dump = JSON.stringify({
+      name: 'ExpoShared',
+      dependencies: direct ? [{ fileSystem: [{ identity: 'expomodulescoreheaders' }] }] : [],
+      products: ['ExpoA', 'ExpoB'].map((name) => ({
+        name,
+        type: { library: ['automatic'] },
+        targets: [name],
+      })),
+      targets: [
+        { name: 'ExpoA', type: 'regular', path: 'ios', dependencies: coreHeaders },
+        { name: 'ExpoB', type: 'regular', path: 'ios/b', dependencies: coreHeaders },
+      ],
+    });
+    runDumpPackage.mockImplementation(() => {
+      if (dumpFails) throw new Error('error: manifest parse failed');
+      return dump;
+    });
+    emitDirectPackage.mockImplementation(
+      ({ packageName, outDir, manifest: { name, products } }) => ({
+        ok: {
+          packageDep: { name, path: path.join(outDir, 'direct', packageName) },
+          productDeps: products.map((product) => ({ name: product.name, package: name })),
+          spmProductNames: [],
+          partlyProvidedPackages: [],
+        },
+      })
+    );
+    const widgetsRoot = path.join(tmp, 'expo-widgets');
+    const widgets = pureSwiftModule(widgetsRoot, 'ExpoWidgets', spec());
+    resolveExpoModules.mockReturnValue(
+      modulesOf([
+        coreAt(core),
+        ...listings.map(([packageName, pods]) => [
+          packageName,
+          pods.map((podName) => [podName, podspecDir]),
+        ]),
+        ['expo-widgets', [['ExpoWidgets', widgets]]],
+      ])
+    );
+    prebuiltMetadata.mockReturnValue({
+      ...metadata(shared),
+      ExpoWidgets: metadataEntry(widgetsRoot, 'ExpoWidgets', { expoDependencies: dependencies }),
+    });
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      frameworkName === 'ExpoModulesCore' || precompiled.includes(frameworkName)
+        ? { id: frameworkName, frameworkName }
+        : null
+    );
+    providerWrittenTo(path.join(tmp, 'out'));
+    const outDir = path.join(tmp, 'out', 'expo');
+    return {
+      thrown: thrownBy(() => runPlugin(tmp)),
+      outDir,
+      manifest: manifestAt(path.join(outDir, 'expo-source', 'ExpoWidgets', 'Package.swift')),
+    };
+  }
+
+  it('names a package built from source after its product, so a module depending on that product links it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const { thrown, manifestOf } = syncPureSwift(tmp, [
+      ['expo-provider', 'ProviderPod', [], 'PublicKit'],
+      ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'PublicKit')]],
+    ]);
+
+    expect(thrown).toBeNull();
+    const sourceDir = path.join(tmp, 'out', 'expo', 'expo-source');
+    const manifest = manifestOf('ExpoWidgets');
+    expect(manifest).toContain(
+      `.package(name: "PublicKit", path: "${path.join(sourceDir, 'PublicKit')}"),`
+    );
+    expect(manifest).toContain('.product(name: "PublicKit", package: "PublicKit"),');
+  });
+
+  it.each([
+    ['built from source', []],
+    ['precompiled', ['PublicKit']],
+  ])('registers the module of a pod %s under the Swift module of its product', (_, precompiled) => {
+    const { thrown } = syncPureSwift(
+      makeTempDir('expo-spm-expo-dependency-'),
+      [['expo-provider', 'ProviderPod', [], 'PublicKit']],
+      { precompiled }
+    );
+
+    expect(thrown).toBeNull();
+    expect(generateModulesProvider.mock.calls[0][0].swiftModuleNamesByPod).toEqual(
+      new Map([['ProviderPod', 'PublicKit']])
+    );
+  });
+
+  it('registers the module of a pod under its product name as it is, for autolinking to turn into a Swift module name', () => {
+    const { thrown } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
+      ['expo-provider', 'ProviderPod', [], 'Public-Kit'],
+    ]);
+
+    expect(thrown).toBeNull();
+    expect(generateModulesProvider.mock.calls[0][0].swiftModuleNamesByPod).toEqual(
+      new Map([['ProviderPod', 'Public-Kit']])
+    );
+  });
+
+  it('removes the package an earlier sync named after the pod, once it is named after its product', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const podNamedDir = path.join(tmp, 'out', 'expo', 'expo-source', 'ProviderPod');
+    fs.mkdirSync(podNamedDir, { recursive: true });
+    fs.writeFileSync(path.join(podNamedDir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [
+      ['expo-provider', 'ProviderPod', [], 'PublicKit'],
+    ]);
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('PublicKit')).not.toBeNull();
+    expect(fs.existsSync(podNamedDir)).toBe(false);
+  });
+
+  it('removes the package an earlier sync named after the pod, once the module is linked precompiled and is no longer pure Swift', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const podNamedDir = path.join(tmp, 'out', 'expo', 'expo-source', 'ProviderPod');
+    fs.mkdirSync(podNamedDir, { recursive: true });
+    fs.writeFileSync(path.join(podNamedDir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    const sourceDir = path.join(tmp, 'expo-provider', 'ios');
+    fs.mkdirSync(sourceDir, { recursive: true });
+    fs.writeFileSync(path.join(sourceDir, 'Provider.mm'), '// objc++\n');
+
+    const { thrown } = syncPureSwift(tmp, [['expo-provider', 'ProviderPod', [], 'PublicKit']], {
+      precompiled: ['PublicKit'],
+    });
+
+    expect(thrown).toBeNull();
+    expect(fs.existsSync(podNamedDir)).toBe(false);
+  });
+
+  // On a case-insensitive file system, `expo-source/kit` is the package just emitted as `Kit`.
+  it('keeps the package named after its product when the pod name differs from it only in case', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const rmSync = jest.spyOn(fs, 'rmSync');
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [['expo-kit', 'kit', [], 'Kit']]);
+    const removed = rmSync.mock.calls.map(([target]) => target);
+    rmSync.mockRestore();
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('Kit')).not.toBeNull();
+    expect(removed).not.toContain(path.join(tmp, 'out', 'expo', 'expo-source', 'kit'));
+  });
+
+  // `ſ` lowercases to itself, yet a case-insensitive file system folds `ſcripts` to `Scripts`.
+  it('keeps the package named after its product when the pod name is a case alias of it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const rmSync = jest.spyOn(fs, 'rmSync');
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [['expo-scripts', 'ſcripts', [], 'Scripts']]);
+    const removed = rmSync.mock.calls.map(([target]) => target);
+    rmSync.mockRestore();
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('Scripts')).not.toBeNull();
+    expect(removed).not.toContain(path.join(tmp, 'out', 'expo', 'expo-source', 'ſcripts'));
+  });
+
+  it('registers the module of a pod named like its product under the Swift module of the pod', () => {
+    const { thrown } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
+      ['expo-provider', 'ProviderPod'],
+    ]);
+
+    expect(thrown).toBeNull();
+    expect(generateModulesProvider.mock.calls[0][0].swiftModuleNamesByPod).toEqual(new Map());
+  });
+
+  it('says the product name is wrong, not that the package is missing, when a precompiled package does not export the product', () => {
+    const { thrown } = syncPureSwift(
+      makeTempDir('expo-spm-expo-dependency-'),
+      [
+        ['@expo/ui', 'ExpoUI'],
+        ['expo-widgets', 'ExpoWidgets', [dependsOn('@expo/ui', 'ExpoUi')]],
+      ],
+      { precompiled: ['ExpoUI'] }
+    );
+
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    const report = printed(logs.error);
+    expect(report).toContain(
+      '"ExpoUi" (@expo/ui) is not a product of that package, which exports "ExpoUI".'
+    );
+    expect(report).not.toContain('not in the app');
+  });
+
+  it('declares a checked-in manifest for a product of it that no autolinked pod is named after', () => {
+    const { thrown, outDir, manifest } = syncManifestDependent(
+      makeTempDir('expo-spm-expo-dependency-'),
+      {
+        listings: [['expo-shared', ['ExpoA']]],
+        dependencies: [dependsOn('expo-shared', 'ExpoB')],
+      }
+    );
+
+    expect(thrown).toBeNull();
+    expect(manifest).toContain(
+      `.package(name: "ExpoShared", path: "${path.join(outDir, 'expo-source', 'ExpoShared')}"),`
+    );
+    expect(manifest).toContain('.product(name: "ExpoB", package: "ExpoShared"),');
+  });
+
+  it('declares a direct checked-in manifest where it is built, when named by its second package name', () => {
+    const { thrown, outDir, manifest } = syncManifestDependent(
+      makeTempDir('expo-spm-expo-dependency-'),
+      {
+        listings: [
+          ['alias-one', ['ExpoA']],
+          ['alias-two', ['ExpoA']],
+        ],
+        dependencies: [dependsOn('alias-two', 'ExpoA')],
+        direct: true,
+      }
+    );
+
+    expect(thrown).toBeNull();
+    expect(manifest).toContain(
+      `.package(name: "ExpoShared", path: "${path.join(outDir, 'direct', 'alias-one')}"),`
+    );
+  });
+
+  it('fails the sync for it, and declares nothing, when the product it depends on is gated off', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    withPodfileProperties(tmp, { 'expo.b-enabled': 'false' });
+    const { thrown, manifest } = syncManifestDependent(tmp, {
+      listings: [['expo-shared', ['ExpoA', 'ExpoB']]],
+      dependencies: [dependsOn('expo-shared', 'ExpoB')],
+      metadata: (shared) => ({
+        ExpoB: metadataEntry(shared, 'ExpoB', {
+          autolinkWhen: { podfileProperty: 'expo.b-enabled', disabledValue: 'false' },
+        }),
+      }),
+    });
+
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    expect(thrown.unsupported).toEqual([
+      expect.objectContaining({
+        podName: 'ExpoWidgets',
+        reason: 'unavailable-expo-dependency',
+        dependencies: [
+          { ...dependsOn('expo-shared', 'ExpoB'), inApp: true, gatedOffBy: 'expo.b-enabled' },
+        ],
+      }),
+    ]);
+    expect(manifest).toBeNull();
+    expect(printed(logs.error)).toContain(
+      '"ExpoB" (expo-shared) is in the app, but its autolinkWhen condition (expo.b-enabled) is not met'
+    );
+  });
+
+  it('fails the sync for it when the product it depends on is gated off under a symlink to its package', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    withPodfileProperties(tmp, { 'expo.b-enabled': 'false' });
+    const { thrown, manifest } = syncManifestDependent(tmp, {
+      listings: [['expo-shared', ['ExpoA']]],
+      dependencies: [dependsOn('expo-shared', 'ExpoB')],
+      metadata: (shared) => {
+        const link = path.join(tmp, 'shared-link');
+        fs.symlinkSync(shared, link);
+        return {
+          ExpoB: metadataEntry(link, 'ExpoB', {
+            autolinkWhen: { podfileProperty: 'expo.b-enabled', disabledValue: 'false' },
+          }),
+        };
+      },
+    });
+
+    expect(thrown?.unsupported).toContainEqual(
+      expect.objectContaining({
+        podName: 'ExpoWidgets',
+        reason: 'unavailable-expo-dependency',
+        dependencies: [
+          { ...dependsOn('expo-shared', 'ExpoB'), inApp: true, gatedOffBy: 'expo.b-enabled' },
+        ],
+      })
+    );
+    expect(manifest).toBeNull();
+  });
+
+  it("reports a provider's own refusal, not a failure to read its manifest, when the provider is not built from source", () => {
+    const { thrown } = syncManifestDependent(makeTempDir('expo-spm-expo-dependency-'), {
+      listings: [['expo-shared', ['ExpoA', 'ExpoB']]],
+      dependencies: [dependsOn('expo-shared', 'ExpoB')],
+      precompiled: ['ExpoA'],
+      dumpFails: true,
+    });
+
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    expect(thrown.unsupported).toEqual([
+      expect.objectContaining({ podName: 'ExpoB', reason: 'partially-precompiled' }),
+      expect.objectContaining({ podName: 'ExpoWidgets', reason: 'unavailable-expo-dependency' }),
+    ]);
+  });
+
+  it('fails the sync for modules whose Expo dependencies form a cycle, and for a module depending on one', () => {
+    const { thrown, manifestOf } = syncPureSwift(makeTempDir('expo-spm-expo-dependency-'), [
+      ['expo-a', 'ExpoA', [dependsOn('expo-b', 'ExpoB')]],
+      ['expo-b', 'ExpoB', [dependsOn('expo-a', 'ExpoA')]],
+      ['expo-c', 'ExpoC', [dependsOn('expo-a', 'ExpoA')]],
+    ]);
+
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    expect(thrown.unsupported).toEqual([
+      expect.objectContaining({
+        podName: 'ExpoA',
+        reason: 'expo-dependency-cycle',
+        dependencies: [dependsOn('expo-b', 'ExpoB')],
+      }),
+      expect.objectContaining({
+        podName: 'ExpoB',
+        reason: 'expo-dependency-cycle',
+        dependencies: [dependsOn('expo-a', 'ExpoA')],
+      }),
+      expect.objectContaining({
+        podName: 'ExpoC',
+        reason: 'unavailable-expo-dependency',
+        dependencies: [{ ...dependsOn('expo-a', 'ExpoA'), inApp: true }],
+      }),
+    ]);
+    for (const podName of ['ExpoA', 'ExpoB', 'ExpoC']) {
+      expect(manifestOf(podName)).toBeNull();
+    }
+    expect(printed(logs.error)).toContain(
+      'error: Expo module "expo-a" (pod ExpoA) depends on Expo products that depend on it in turn, so it was skipped.'
+    );
+  });
+
+  it('removes the package an earlier sync generated for it once a dependency leaves the app', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const widgets = ['expo-widgets', 'ExpoWidgets', [dependsOn('@expo/ui', 'ExpoUI')]];
+    expect(
+      syncPureSwift(tmp, [['@expo/ui', 'ExpoUI'], widgets]).manifestOf('ExpoWidgets')
+    ).not.toBeNull();
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [widgets]);
+
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    expect(manifestOf('ExpoWidgets')).toBeNull();
+  });
+
+  it('removes the package an earlier sync generated for it when its podspec linkage refuses it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const widgets = ['expo-widgets', 'ExpoWidgets', [dependsOn('@expo/ui', 'ExpoUI')]];
+    expect(
+      syncPureSwift(tmp, [['@expo/ui', 'ExpoUI'], widgets]).manifestOf('ExpoWidgets')
+    ).not.toBeNull();
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [widgets], {
+      podspecs: { ExpoWidgets: spec("  s.frameworks = 'Photos'") },
+      metadata: { ExpoWidgets: { sourceOnly: true } },
+    });
+
+    expect(thrown?.unsupported).toEqual([
+      expect.objectContaining({ podName: 'ExpoWidgets', reason: 'needs-manifest-for-linkage' }),
+    ]);
+    expect(manifestOf('ExpoWidgets')).toBeNull();
+  });
+
+  it('removes the package an earlier sync generated for it when it no longer depends on Expo products and its podspec linkage refuses it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const ui = ['@expo/ui', 'ExpoUI'];
+    expect(
+      syncPureSwift(tmp, [
+        ui,
+        ['expo-widgets', 'ExpoWidgets', [dependsOn('@expo/ui', 'ExpoUI')]],
+      ]).manifestOf('ExpoWidgets')
+    ).not.toBeNull();
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [ui, ['expo-widgets', 'ExpoWidgets']], {
+      podspecs: { ExpoWidgets: spec("  s.frameworks = 'Photos'") },
+      metadata: { ExpoWidgets: { sourceOnly: true } },
+    });
+
+    expect(thrown?.unsupported).toEqual([
+      expect.objectContaining({ podName: 'ExpoWidgets', reason: 'needs-manifest-for-linkage' }),
+    ]);
+    expect(manifestOf('ExpoWidgets')).toBeNull();
+    expect(manifestOf('ExpoUI')).not.toBeNull();
+  });
+
+  it('removes the package an earlier sync generated, named after its product, when its podspec linkage refuses it', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const provider = ['expo-provider', 'ProviderPod', [], 'PublicKit'];
+    expect(syncPureSwift(tmp, [provider]).manifestOf('PublicKit')).not.toBeNull();
+
+    const { thrown, manifestOf } = syncPureSwift(tmp, [provider], {
+      podspecs: { ProviderPod: spec("  s.frameworks = 'Photos'") },
+      metadata: { ProviderPod: { sourceOnly: true } },
+    });
+
+    expect(thrown?.unsupported).toEqual([
+      expect.objectContaining({ podName: 'ProviderPod', reason: 'needs-manifest-for-linkage' }),
+    ]);
+    expect(manifestOf('PublicKit')).toBeNull();
+  });
+
+  it('raises its iOS floor to that of a provider built from source', () => {
+    const { thrown, manifestOf } = syncPureSwift(
+      makeTempDir('expo-spm-expo-dependency-'),
+      [
+        ['expo-provider', 'ExpoProvider'],
+        ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'ExpoProvider')]],
+      ],
+      {
+        metadata: {
+          ExpoProvider: { iosDeploymentTarget: '17.0' },
+          ExpoWidgets: { iosDeploymentTarget: '16.4' },
+        },
+      }
+    );
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('ExpoWidgets')).toContain('platforms: [.iOS("17.0")],');
+  });
+
+  it.each(['precompiled', 'pure-Swift'])(
+    'fails the sync for it, and declares nothing, when the %s product it depends on is gated off',
+    (route) => {
+      const { thrown, manifestOf } = syncPureSwift(
+        makeTempDir('expo-spm-expo-dependency-'),
+        [
+          ['expo-provider', 'ExpoProvider'],
+          ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'ExpoProvider')]],
+        ],
+        {
+          precompiled: route === 'precompiled' ? ['ExpoProvider'] : [],
+          metadata: { ExpoProvider: { autolinkWhen: { npmPackage: 'expo-absent' } } },
+        }
+      );
+
+      expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+      expect(thrown.unsupported).toEqual([
+        expect.objectContaining({
+          podName: 'ExpoWidgets',
+          reason: 'unavailable-expo-dependency',
+          dependencies: [
+            {
+              ...dependsOn('expo-provider', 'ExpoProvider'),
+              inApp: true,
+              gatedOffBy: 'expo-absent',
+            },
+          ],
+        }),
+        expect.objectContaining({
+          podName: 'ExpoProvider',
+          reason: 'unchecked-autolink-condition',
+        }),
+      ]);
+      expect(manifestOf('ExpoWidgets')).toBeNull();
+    }
+  );
+
+  /**
+   * Syncs expo-widgets, depending on BKit, the companion product of pkg-b's precompiled pod B,
+   * gated by `kitGate`. `emitKit` replaces the generation of BKit's package. `precompiled` names
+   * the products linked precompiled.
+   */
+  function syncCompanionDependent(tmp, kitGate, emitKit, precompiled = ['B']) {
+    const providerRoot = path.join(tmp, 'pkg-b');
+    fs.mkdirSync(providerRoot, { recursive: true });
+    writeSpmConfig(providerRoot, {
+      products: [
+        {
+          name: 'BKit',
+          podName: 'BKit',
+          sourceOnly: true,
+          platforms: ['iOS("16.4")'],
+          autolinkWhen: kitGate,
+          targets: [
+            {
+              type: 'objc',
+              name: 'BKit',
+              path: 'ios/BKit',
+              pattern: '**/*.{m,mm}',
+              headerPattern: '**/*.h',
+              dependencies: ['ExpoModulesCore'],
+            },
+          ],
+        },
+      ],
+    });
+    emitCompanionPackage.mockImplementation(emitKit);
+    return syncPureSwift(
+      tmp,
+      [
+        ['pkg-b', 'B'],
+        ['expo-widgets', 'ExpoWidgets', [dependsOn('pkg-b', 'BKit')]],
+      ],
+      {
+        precompiled,
+        metadata: {
+          BKit: metadataEntry(providerRoot, 'BKit', { sourceOnly: true, autolinkWhen: kitGate }),
+        },
+      }
+    );
+  }
+
+  it('declares the package generated for a companion product of a precompiled module', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    const kitPackage = path.join(tmp, 'out', 'expo', 'direct', 'BKit');
+
+    const { thrown, manifestOf } = syncCompanionDependent(tmp, { npmPackage: 'pkg-b' }, () => ({
+      ok: {
+        packageDep: { name: 'BKit', path: kitPackage },
+        productDeps: [{ name: 'BKit', package: 'BKit' }],
+        spmProductNames: [],
+        partlyProvidedPackages: [],
+      },
+    }));
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('ExpoWidgets')).toContain(`.package(name: "BKit", path: "${kitPackage}"),`);
+    expect(manifestOf('ExpoWidgets')).toContain('.product(name: "BKit", package: "BKit"),');
+  });
+
+  it('fails the sync for it, naming the condition, when the companion product it depends on is gated off', () => {
+    const { thrown, manifestOf } = syncCompanionDependent(
+      makeTempDir('expo-spm-expo-dependency-'),
+      { npmPackage: 'pkg-absent' },
+      () => {
+        throw new Error('A gated-off companion is never generated.');
+      }
+    );
+
+    expect(thrown?.unsupported).toEqual([
+      expect.objectContaining({
+        podName: 'ExpoWidgets',
+        reason: 'unavailable-expo-dependency',
+        dependencies: [{ ...dependsOn('pkg-b', 'BKit'), inApp: true, gatedOffBy: 'pkg-absent' }],
+      }),
+    ]);
+    expect(manifestOf('ExpoWidgets')).toBeNull();
+    expect(printed(logs.error)).toContain(
+      '"BKit" (pkg-b) is in the app, but its autolinkWhen condition (pkg-absent) is not met'
+    );
+  });
+
+  it.each([
+    [
+      'a Podfile property decides',
+      { podfileProperty: 'expo.kit-enabled', disabledValue: 'false' },
+      () => {
+        throw new Error('A companion a Podfile property decides is never generated.');
+      },
+    ],
+    [
+      'the plugin cannot generate',
+      { npmPackage: 'pkg-b' },
+      () => {
+        throw pluginError({ what: 'BKit cannot be generated.' });
+      },
+    ],
+  ])(
+    'fails the sync for it, pointing at the provider, when %s the companion product it depends on',
+    (_, kitGate, emitKit) => {
+      const tmp = makeTempDir('expo-spm-expo-dependency-');
+      withPodfileProperties(tmp, { 'expo.kit-enabled': 'true' });
+
+      const { thrown, manifestOf } = syncCompanionDependent(tmp, kitGate, emitKit);
+
+      expect(thrown?.unsupported).toContainEqual(
+        expect.objectContaining({
+          podName: 'ExpoWidgets',
+          reason: 'unavailable-expo-dependency',
+          dependencies: [{ ...dependsOn('pkg-b', 'BKit'), inApp: true }],
+        })
+      );
+      expect(manifestOf('ExpoWidgets')).toBeNull();
+      expect(printed(logs.error)).toContain(
+        '"BKit" (pkg-b) is in the app, but its own error in this report says why it is not linked.'
+      );
+    }
+  );
+
+  it('declares nothing for a companion product linked from its own XCFramework', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    withPodfileProperties(tmp, { 'expo.kit-enabled': 'true' });
+
+    const { thrown, manifestOf } = syncCompanionDependent(
+      tmp,
+      { podfileProperty: 'expo.kit-enabled', disabledValue: 'false' },
+      () => {
+        throw new Error('A companion linked precompiled is never generated.');
+      },
+      ['B', 'BKit']
+    );
+
+    expect(thrown).toBeNull();
+    expect(manifestOf('ExpoWidgets')).not.toBeNull();
+    expect(manifestOf('ExpoWidgets')).not.toContain('BKit');
+  });
+
+  it.each([
+    ['built from source', []],
+    ['precompiled', ['WidgetKit']],
+  ])(
+    'does not warn that a podspec dependency on a product it depends on, %s, has no SwiftPM counterpart',
+    (_, precompiled) => {
+      const { thrown } = syncPureSwift(
+        makeTempDir('expo-spm-expo-dependency-'),
+        [
+          ['pkg-b', 'WidgetKit'],
+          ['expo-widgets', 'ExpoWidgets', [dependsOn('pkg-b', 'WidgetKit')]],
+        ],
+        { precompiled, podspecs: { ExpoWidgets: spec("  s.dependency 'WidgetKit'") } }
+      );
+
+      expect(thrown).toBeNull();
+      expect(printed(logs.warn)).not.toContain('no Swift Package Manager counterpart');
+    }
+  );
+
+  it.each([
+    ['built from source', []],
+    ['precompiled', ['PublicKit']],
+  ])(
+    'does not warn that a podspec dependency on the pod of a product it depends on, %s, has no SwiftPM counterpart',
+    (_, precompiled) => {
+      const { thrown } = syncPureSwift(
+        makeTempDir('expo-spm-expo-dependency-'),
+        [
+          ['expo-provider', 'ProviderPod', [], 'PublicKit'],
+          ['expo-widgets', 'ExpoWidgets', [dependsOn('expo-provider', 'PublicKit')]],
+        ],
+        { precompiled, podspecs: { ExpoWidgets: spec("  s.dependency 'ProviderPod'") } }
+      );
+
+      expect(thrown).toBeNull();
+      expect(printed(logs.warn)).not.toContain('no Swift Package Manager counterpart');
+    }
+  );
+
+  it('declares the providers built from source of a module that waited for another provider to fall back', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    prebuiltMetadata.mockReturnValue({
+      ExpoConsumer: metadataEntry(path.join(tmp, 'expo-consumer'), 'ExpoConsumer', {
+        expoDependencies: [
+          dependsOn('expo-mixed', 'ExpoMixed'),
+          dependsOn('expo-swift', 'ExpoSwift'),
+        ],
+      }),
+    });
+
+    const { thrown, frameworks } = syncWithPattern(
+      tmp,
+      [
+        ['expo-mixed', ['ExpoMixed'], 'mixed'],
+        ['expo-swift', ['ExpoSwift'], 'pure-swift'],
+        ['expo-consumer', ['ExpoConsumer'], 'pure-swift'],
+      ],
+      ['ExpoMixed', 'ExpoConsumer']
+    );
+
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    const sourceDir = path.join(tmp, 'out', 'expo', 'expo-source');
+    const manifest = manifestAt(path.join(sourceDir, 'ExpoConsumer', 'Package.swift'));
+    expect(manifest).toContain(
+      `.package(name: "ExpoSwift", path: "${path.join(sourceDir, 'ExpoSwift')}"),`
+    );
+    expect(manifest).toContain('.product(name: "ExpoSwift", package: "ExpoSwift"),');
+    expect(manifest).not.toContain('ExpoMixed');
+  });
+
+  it('builds it from source against the binary of a provider that fell back for a dependency of its own', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    prebuiltMetadata.mockReturnValue({
+      ExpoProvider: metadataEntry(path.join(tmp, 'expo-provider'), 'ExpoProvider', {
+        expoDependencies: [dependsOn('expo-missing', 'ExpoMissing')],
+      }),
+      ExpoConsumer: metadataEntry(path.join(tmp, 'expo-consumer'), 'ExpoConsumer', {
+        expoDependencies: [dependsOn('expo-provider', 'ExpoProvider')],
+      }),
+    });
+
+    const { thrown, frameworks } = syncWithPattern(
+      tmp,
+      [
+        ['expo-provider', ['ExpoProvider'], 'pure-swift'],
+        ['expo-consumer', ['ExpoConsumer'], 'pure-swift'],
+      ],
+      ['ExpoProvider', 'ExpoConsumer']
+    );
+
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoModulesCore', 'ExpoProvider']);
+    const manifest = manifestAt(
+      path.join(tmp, 'out', 'expo', 'expo-source', 'ExpoConsumer', 'Package.swift')
+    );
+    expect(manifest).toContain('name: "ExpoConsumer"');
+    expect(manifest).not.toContain('ExpoProvider');
+  });
+
+  it('builds it from source when a source-only provider it depends on waits for its own provider to fall back', () => {
+    const tmp = makeTempDir('expo-spm-expo-dependency-');
+    prebuiltMetadata.mockReturnValue({
+      ExpoSwift: metadataEntry(path.join(tmp, 'expo-swift'), 'ExpoSwift', {
+        expoDependencies: [dependsOn('expo-mixed', 'ExpoMixed')],
+      }),
+      ExpoConsumer: metadataEntry(path.join(tmp, 'expo-consumer'), 'ExpoConsumer', {
+        expoDependencies: [dependsOn('expo-swift', 'ExpoSwift')],
+      }),
+    });
+
+    const { thrown, frameworks } = syncWithPattern(
+      tmp,
+      [
+        ['expo-mixed', ['ExpoMixed'], 'mixed'],
+        ['expo-swift', ['ExpoSwift'], 'pure-swift'],
+        ['expo-consumer', ['ExpoConsumer'], 'pure-swift'],
+      ],
+      ['ExpoMixed', 'ExpoConsumer']
+    );
+
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoMixed', 'ExpoModulesCore']);
+    const sourceDir = path.join(tmp, 'out', 'expo', 'expo-source');
+    expect(manifestAt(path.join(sourceDir, 'ExpoConsumer', 'Package.swift'))).toContain(
+      `.package(name: "ExpoSwift", path: "${path.join(sourceDir, 'ExpoSwift')}"),`
+    );
+  });
+});
 
 describe('modules linked precompiled because a buildFromSource pattern matched them', () => {
   const logs = captureConsole({ each: true });
@@ -1603,6 +2754,23 @@ describe('modules linked precompiled because a buildFromSource pattern matched t
       'error: The buildFromSource entry ".*" matches Expo module "expo-mixed" (pod ExpoMixed), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.'
     );
   });
+
+  it('fail the sync naming EXPO_USE_PRECOMPILED_MODULES, not buildFromSource, when that Podfile property matched it', () => {
+    const { thrown } = syncWithPattern(
+      makeTempDir('expo-spm-property-incomplete-'),
+      [['expo-mixed', ['ExpoMixed'], 'mixed']],
+      ['ExpoMixed'],
+      ['ExpoMixed'],
+      { buildFromSource: [], podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' } }
+    );
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    const report = printed(logs.error);
+    expect(report).toContain(
+      'error: Because EXPO_USE_PRECOMPILED_MODULES is "false" in ios/Podfile.properties.json, Expo module "expo-mixed" (pod ExpoMixed) is to be built from source, which Swift Package Manager cannot do, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.'
+    );
+    expect(report).not.toContain('buildFromSource entry');
+    expect(report).not.toContain('"EXPO_USE_PRECOMPILED_MODULES"');
+  });
 });
 
 describe('what a discarded round of the passes emitted', () => {
@@ -1670,6 +2838,7 @@ describe('what a discarded round of the passes emitted', () => {
           productDeps: [{ name: 'ExpoMultiA', package: 'expo-multi' }],
           spmProductNames: [],
           partlyProvidedPackages: [],
+          localPackages: [],
         },
       };
     });
@@ -1735,6 +2904,82 @@ describe.each([
         buildFromSourceEntry: 'alias-one',
       }),
     ]);
+  });
+
+  it('names the buildFromSource pattern, not EXPO_USE_PRECOMPILED_MODULES, when both match', () => {
+    const { thrown } = syncWithoutManifest(makeTempDir('expo-spm-forced-alias-'), {
+      sources: 'mixed',
+      precompiled: true,
+      buildFromSource: ['alias-o.*'],
+      packageNames,
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('ExpoMixed (alias-');
+    expect(warning).toContain('matched by "alias-o.*"');
+    expect(warning).not.toContain('EXPO_USE_PRECOMPILED_MODULES');
+  });
+});
+
+// expo-modules-core's expo-module.config.json lists both podspecs at one module root.
+describe('the pods of expo-modules-core, when every module is to be built from source', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(restoreModuleMocks);
+
+  function sync({ buildFromSource, podfileProperties }) {
+    const tmp = makeTempDir('expo-spm-core-pods-');
+    const coreRoot = path.join(tmp, 'expo-modules-core');
+    const podspecDir = pureSwiftModule(coreRoot, 'ExpoModulesCore', spec());
+    fs.writeFileSync(path.join(podspecDir, 'ExpoModulesWorklets.podspec'), spec());
+    withPodfileProperties(tmp, podfileProperties);
+    resolveExpoModules.mockReturnValue({
+      ...modulesOf([
+        [
+          'expo-modules-core',
+          [
+            ['ExpoModulesCore', podspecDir],
+            ['ExpoModulesWorklets', podspecDir],
+          ],
+        ],
+      ]),
+      buildFromSource,
+    });
+    prebuiltMetadata.mockReturnValue({
+      ExpoModulesWorklets: metadataEntry(coreRoot, 'ExpoModulesWorklets'),
+    });
+    hasPrecompiledArtifact.mockReturnValue(true);
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) => ({
+      id: frameworkName,
+      frameworkName,
+    }));
+    providerWrittenTo(path.join(tmp, 'out'));
+    let result = null;
+    const thrown = thrownBy(() => {
+      result = runPlugin(tmp);
+    });
+    return { thrown, frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort() };
+  }
+
+  it('links both precompiled without a warning when EXPO_USE_PRECOMPILED_MODULES is "false"', () => {
+    const { thrown, frameworks } = sync({
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoModulesCore', 'ExpoModulesWorklets']);
+    expect(fallbackWarnings(logs)).toEqual([]);
+  });
+
+  it('names both in the warning when a buildFromSource pattern matches them', () => {
+    const { thrown } = sync({
+      buildFromSource: ['.*'],
+      podfileProperties: { EXPO_USE_PRECOMPILED_MODULES: 'false' },
+    });
+    expect(thrown).toBeNull();
+    const [warning] = fallbackWarnings(logs);
+    expect(warning).toContain('ExpoModulesCore (expo-modules-core, matched by ".*")');
+    expect(warning).toContain('ExpoModulesWorklets (expo-modules-core, matched by ".*")');
   });
 });
 
@@ -1856,6 +3101,10 @@ describe('where precompiled modules and headers come from', () => {
     ExpoModulesJSI: 'expo-modules-jsi',
     ExpoModulesWorklets: 'expo-modules-core',
     ExpoUI: '@expo/ui',
+    EASClient: 'expo-eas-client',
+    EXUpdatesInterface: 'expo-updates-interface',
+    EXManifests: 'expo-manifests',
+    EXStructuredHeaders: 'expo-structured-headers',
     ExpoFont: 'expo-font',
   };
   const sourceAt = (kind, frameworkName) => ({
@@ -1930,6 +3179,7 @@ describe('where precompiled modules and headers come from', () => {
           productDeps: products.map(({ name }) => ({ name, package: products[0].name })),
           spmProductNames: [],
           partlyProvidedPackages: [],
+          localPackages: [],
         },
       }));
     }
@@ -2377,6 +3627,58 @@ describe('where precompiled modules and headers come from', () => {
       expect(thrown.message).toContain('prebuild expo-modules-core');
       expect(thrown.message).toContain(rerunSpmUpdate);
       expect(emitDirectPackage).not.toHaveBeenCalled();
+    });
+  });
+
+  describe.each([
+    ['EASClient', ['ExpoModulesCore']],
+    ['EXUpdatesInterface', ['ExpoModulesCore']],
+    ['EXManifests', ['ExpoModulesCore']],
+    ['EXStructuredHeaders', []],
+  ])('for a direct module depending only on the %s headers', (productName, dependedProducts) => {
+    const standIn = `${productName}Headers`;
+    const manifest = JSON.stringify({
+      name: 'expo-haptics',
+      dependencies: [{ fileSystem: [{ identity: standIn.toLowerCase() }] }],
+      products: [
+        { name: 'ExpoHaptics', type: { library: ['automatic'] }, targets: ['ExpoHaptics'] },
+      ],
+      targets: [
+        {
+          name: 'ExpoHaptics',
+          type: 'regular',
+          path: 'ios',
+          dependencies: [{ product: [standIn, standIn, null, null] }],
+        },
+      ],
+    });
+
+    it('hands it its headers and the headers they depend on, looked up in its package', () => {
+      resolveHeadersXCFrameworkWithSource.mockClear();
+      const { thrown } = sync({
+        frameworks: { ExpoModulesCore: 'env', [productName]: 'env' },
+        headers: { ExpoModulesCore: 'env', [productName]: 'env' },
+        manifest,
+      });
+      expect(thrown).toBeNull();
+      expect(emitDirectPackage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          headersXCFrameworks: Object.fromEntries(
+            [...dependedProducts, productName].map((name) => [
+              `${name}Headers`,
+              `/abs/${name}Headers.xcframework`,
+            ])
+          ),
+        })
+      );
+      const lookups = resolveHeadersXCFrameworkWithSource.mock.calls.map(([lookup]) => lookup);
+      expect(lookups.find((lookup) => lookup.productName === productName)).toEqual(
+        expect.objectContaining({
+          packageName: packageOf[productName],
+          moduleRoot: expect.stringMatching(new RegExp(`[/\\\\]${packageOf[productName]}$`)),
+          productName,
+        })
+      );
     });
   });
 
@@ -3058,6 +4360,739 @@ describe('the extra CocoaPods dependencies an app declares', () => {
     run([]);
 
     expect(printed(logs.warn)).not.toContain('Podfile.properties.json');
+  });
+});
+
+describe('the Swift packages an app declares', () => {
+  captureConsole({ each: true });
+  const COLLECTIONS = 'https://github.com/apple/swift-collections.git';
+  const collections = { url: COLLECTIONS, version: '1.1.4', products: ['Collections'] };
+
+  /**
+   * @param outputDir and `codegenAt` are relative to the app's temporary directory.
+   * @param directLocalPackages the `localPackages` that the emitter of a direct module reports,
+   *   or null for no direct module.
+   * @param directManifest the dumped manifest of a direct module that the real emitter links,
+   *   depending on the RNWorkletsHeaders placeholder, or null for none.
+   * @param generatedPackages the folders React Native generated under `<outputDir>/packages`, or
+   *   null when it generated none.
+   * @param outputEntries the entries in `<outputDir>`, by path relative to it such as
+   *   `libs/RNScreens`: a `'folder'`, a `'file'`, a `'link'` to a package folder, or a
+   *   `'dangling link'`.
+   */
+  const runWithProperty = (
+    propertyValue,
+    {
+      react = null,
+      outputDir = 'out',
+      codegenAt = null,
+      withJsi = false,
+      directLocalPackages = null,
+      directManifest = null,
+      generatedPackages = null,
+      outputEntries = {},
+    } = {}
+  ) => {
+    const tmp = makeTempDir('expo-spm-app-packages-');
+    withPodfileProperties(tmp, { 'apple.swiftPackages': propertyValue });
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const podspecDir = pureSwiftModule(path.join(tmp, 'expo-extra'), 'ExpoExtra', spec());
+    const modules = [coreAt(core), ['expo-extra', [['ExpoExtra', podspecDir]]]];
+    if (withJsi) {
+      const jsi = pureSwiftModule(path.join(tmp, 'expo-modules-jsi'), 'ExpoModulesJSI', spec());
+      modules.push(['expo-modules-jsi', [['ExpoModulesJSI', jsi]]]);
+      const headersXCFramework = path.join(tmp, 'npm', 'ExpoModulesJSIHeaders.xcframework');
+      fs.mkdirSync(headersXCFramework, { recursive: true });
+      fs.writeFileSync(path.join(headersXCFramework, 'Info.plist'), '<plist/>');
+      resolveHeadersXCFramework.mockReturnValue(headersXCFramework);
+    }
+    if (directLocalPackages != null) {
+      const moduleRoot = path.join(tmp, 'expo-haptics');
+      const haptics = pureSwiftModule(moduleRoot, 'ExpoHaptics', spec());
+      fs.writeFileSync(path.join(moduleRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      modules.push(['expo-haptics', [['ExpoHaptics', haptics]]]);
+      runDumpPackage.mockReturnValue(
+        dumpedManifest('expo-haptics', 'ExpoHaptics', { onCoreHeaders: true })
+      );
+      emitDirectPackage.mockReturnValue({
+        ok: {
+          packageDep: {
+            name: 'expo-haptics',
+            path: path.join(tmp, 'out', 'direct', 'expo-haptics'),
+          },
+          productDeps: [{ name: 'ExpoHaptics', package: 'expo-haptics' }],
+          spmProductNames: [],
+          partlyProvidedPackages: [],
+          localPackages: directLocalPackages,
+        },
+      });
+    }
+    if (directManifest != null) {
+      const moduleRoot = path.join(tmp, 'expo-haptics');
+      const haptics = pureSwiftModule(moduleRoot, 'ExpoHaptics', spec());
+      fs.writeFileSync(path.join(moduleRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      modules.push(['expo-haptics', [['ExpoHaptics', haptics]]]);
+      runDumpPackage.mockReturnValue(JSON.stringify(directManifest));
+      emitDirectPackage.mockImplementation(jest.requireActual('../direct').emitDirectPackage);
+      fs.mkdirSync(path.join(tmp, outputDir, 'libs', 'RNWorklets'), { recursive: true });
+    }
+    resolveExpoModules.mockReturnValue(modulesOf(modules));
+    for (const name of generatedPackages ?? []) {
+      const packageDir = path.join(tmp, outputDir, 'packages', name);
+      fs.mkdirSync(packageDir, { recursive: true });
+      fs.writeFileSync(path.join(packageDir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    }
+    for (const [relativePath, kind] of Object.entries(outputEntries)) {
+      const entry = path.join(tmp, outputDir, relativePath);
+      const packageDir = path.join(tmp, 'node_modules', path.basename(relativePath));
+      fs.mkdirSync(path.dirname(entry), { recursive: true });
+      if (kind === 'file') {
+        fs.writeFileSync(entry, '');
+      } else if (kind === 'folder') {
+        fs.mkdirSync(entry);
+      } else {
+        if (kind === 'link') fs.mkdirSync(packageDir, { recursive: true });
+        fs.symlinkSync(packageDir, entry);
+      }
+    }
+    if (codegenAt != null) {
+      fs.mkdirSync(path.join(tmp, codegenAt), { recursive: true });
+      fs.writeFileSync(path.join(tmp, codegenAt, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    }
+    providerWrittenTo(path.join(tmp, outputDir));
+    return runPlugin(tmp, { autolinking: {}, react, outputDir: path.join(tmp, outputDir) });
+  };
+  const run = (swiftPackages, options) => runWithProperty(JSON.stringify(swiftPackages), options);
+  const reactAt = (packageRef) => ({
+    packageRef,
+    products: [
+      { name: 'ReactHeaders', package: 'ReactNative' },
+      { name: 'ReactAppHeaders', package: 'React-GeneratedCode' },
+    ],
+  });
+
+  afterEach(() => {
+    emitDirectPackage.mockReset();
+    runDumpPackage.mockReset();
+    restoreModuleMocks();
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
+  });
+
+  it("links each product of a package after Expo's own", () => {
+    const result = run([{ ...collections, products: ['Collections', 'DequeModule'] }]);
+
+    expect(result.packageDependencies).toEqual([
+      expect.objectContaining({ name: 'ExpoExtra' }),
+      { name: 'swift-collections', url: COLLECTIONS, version: '1.1.4' },
+    ]);
+    expect(result.productDependencies).toEqual([
+      expect.objectContaining({ name: 'ExpoExtra' }),
+      { name: 'Collections', package: 'swift-collections' },
+      { name: 'DequeModule', package: 'swift-collections' },
+    ]);
+  });
+
+  it('names the package by the identity Swift Package Manager gives its URL', () => {
+    const result = run([
+      { url: 'https://github.com/acme/RePo.git', version: '1.0.0', products: ['A'] },
+      { url: 'https://github.com/acme/Other.GIT/', version: '1.0.0', products: ['B'] },
+    ]);
+
+    expect(result.packageDependencies.slice(1).map((dep) => dep.name)).toEqual([
+      'repo',
+      'other.git',
+    ]);
+    expect(result.productDependencies.slice(1)).toEqual([
+      { name: 'A', package: 'repo' },
+      { name: 'B', package: 'other.git' },
+    ]);
+  });
+
+  it('accepts only an exact SemVer version', () => {
+    const withVersion = (version) => [{ ...collections, version }];
+    for (const version of ['1.2.3', '1.2.3-beta.1', '1.2.3+build.5']) {
+      expect(thrownBy(() => run(withVersion(version)))).toBeNull();
+    }
+    for (const version of ['01.2.3', '1.2.3-01', '1.2.3-beta..1']) {
+      expect(thrownBy(() => run(withVersion(version)))?.message).toContain(`"${version}"`);
+    }
+  });
+
+  it.each([
+    ['a double quote in its url', { url: `${COLLECTIONS}"` }, '`url`'],
+    ['a backslash in its url', { url: `${COLLECTIONS}\\` }, '`url`'],
+    ['a newline in its url', { url: `${COLLECTIONS}\n` }, '`url`'],
+    ['a double quote in a product', { products: ['Coll"ections'] }, 'product'],
+    ['a control character in a product', { products: ['Collections\u0007'] }, 'product'],
+    ['a url that names no package', { url: '/' }, '"/"'],
+    ['a url ending in two slashes', { url: 'https://github.com/acme/repo//' }, 'repo//'],
+    [
+      'whitespace in its url',
+      { url: 'https://127.0.0.1/Kit With Spaces.git' },
+      'has the url "https://127.0.0.1/Kit With Spaces.git", which contains whitespace.',
+    ],
+  ])('fails the sync for an entry with %s', (_, override, detail) => {
+    const thrown = thrownBy(() => run([{ ...collections, ...override }]));
+
+    expect(thrown?.message).toContain('apple.swiftPackages');
+    expect(thrown.message).toContain(detail);
+  });
+
+  it.each([
+    ['null', null],
+    ['a list rather than a string', [collections]],
+  ])('fails the sync when the property holds %s', (_, propertyValue) => {
+    const thrown = thrownBy(() => runWithProperty(propertyValue));
+
+    expect(thrown?.message).toContain('`apple.swiftPackages`');
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+  });
+
+  it('fails the sync when the property is not JSON', () => {
+    const thrown = thrownBy(() => runWithProperty('[{"url": '));
+
+    expect(thrown?.message).toContain('apple.swiftPackages');
+    expect(thrown.message).toContain('Podfile.properties.json');
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+    expect(thrown.message).toContain(rerunSpmUpdate);
+  });
+
+  it.each([
+    ['a version range', [{ ...collections, version: '^1.1.4' }], '"^1.1.4"'],
+    ['no products', [{ ...collections, products: [] }], 'products'],
+    ['an unknown key', [{ ...collections, branch: 'main' }], '"branch"'],
+    ['an object instead of a list', collections, 'list'],
+  ])('fails the sync for an entry with %s', (_, swiftPackages, detail) => {
+    const thrown = thrownBy(() => run(swiftPackages));
+
+    expect(thrown?.message).toContain('apple.swiftPackages');
+    expect(thrown.message).toContain(detail);
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+  });
+
+  it.each(['https://[broken/Kit.git', 'github.com/acme/Kit.git'])(
+    'fails the sync for the url %s, which is neither a URL nor a Git SSH address',
+    (url) => {
+      const thrown = thrownBy(() => run([{ ...collections, url }]));
+
+      expect(thrown?.message).toContain(
+        `entry 1 has the url "${url}", which is neither a URL such as "https://github.com/owner/repo.git" nor a Git SSH address such as "git@github.com:owner/repo.git".`
+      );
+    }
+  );
+
+  it.each([
+    ['no version', undefined],
+    ['a version that is a number', 1.2],
+  ])('fails the sync for an entry with %s and asks for an exact version', (_, version) => {
+    const thrown = thrownBy(() => run([{ ...collections, version }]));
+
+    expect(thrown?.message).toContain(
+      'entry 1 has no `version` string. React Native pins each Swift package to one exact version.'
+    );
+    expect(thrown.message).toContain('an exact `version` such as "1.2.3"');
+  });
+
+  it('fails the sync for a version range and asks for an exact version', () => {
+    const thrown = thrownBy(() => run([{ ...collections, version: '^1.1.4' }]));
+
+    expect(thrown?.message).toContain(
+      'entry 1 has the version "^1.1.4", which is not an exact version. React Native pins each Swift package to one exact version.'
+    );
+    expect(thrown.message).toContain('an exact `version` such as "1.2.3"');
+  });
+
+  it('fails the sync for a package with the identity of one React Native contributes', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [
+          {
+            url: 'https://github.com/facebook/react-native.git',
+            version: '0.89.0',
+            products: ['React'],
+          },
+        ],
+        { react: reactAt({ name: 'ReactNative', path: '/abs/react-native' }) }
+      )
+    );
+
+    expect(thrown?.message).toContain('"react-native"');
+    expect(thrown.message).toContain('React Native');
+    expect(thrown.message).toContain('`ios.swiftPackages`');
+  });
+
+  it('fails the sync for a package with the identity of one Expo emits', () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/expoextra.git', version: '1.0.0', products: ['Extra'] }])
+    );
+
+    expect(thrown?.message).toContain('"expoextra"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it("fails the sync for a package with the identity of React Native's codegen package folder", () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/iOS.git', version: '1.0.0', products: ['Kit'] }], {
+        react: reactAt({ name: 'ReactNative', path: '/abs/react-native' }),
+        codegenAt: 'ios',
+      })
+    );
+
+    expect(thrown?.message).toContain('"ios"');
+    expect(thrown.message).toContain('React Native');
+    expect(thrown.message).toContain('folder name');
+  });
+
+  it.each([
+    ['Autolinked', '"autolinked"'],
+    ['autolinking', '"autolinking"'],
+  ])(
+    "fails the sync for a package named like React Native's Autolinked package or its folder: %s",
+    (repository, identity) => {
+      const thrown = thrownBy(() =>
+        run(
+          [{ url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] }],
+          { outputDir: path.join('app', 'ios', 'build', 'generated', 'autolinking') }
+        )
+      );
+
+      expect(thrown?.message).toContain(identity);
+      expect(thrown.message).toContain('React Native');
+    }
+  );
+
+  // React Native's descriptor lists no codegen products when `<outputDir>/../ios` is missing,
+  // yet the library packages it generates still declare build/generated/ios.
+  it.each([
+    ['iOS', '"ios"'],
+    ['React-GeneratedCode', '"react-generatedcode"'],
+  ])(
+    "fails the sync for a package named like React Native's codegen package under a custom output folder: %s",
+    (repository, identity) => {
+      const thrown = thrownBy(() =>
+        run(
+          [{ url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] }],
+          {
+            react: {
+              packageRef: { name: 'ReactNative', path: '/abs/react-native' },
+              products: [{ name: 'ReactHeaders', package: 'ReactNative' }],
+            },
+            outputDir: path.join('app', 'ios', 'custom', 'autolinking'),
+            codegenAt: path.join('app', 'ios', 'build', 'generated', 'ios'),
+          }
+        )
+      );
+
+      expect(thrown?.message).toContain(identity);
+      expect(thrown.message).toContain('React Native');
+    }
+  );
+
+  it('fails the sync for a package named like the ExpoModulesJSI headers package Expo emits', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [
+          {
+            url: 'https://github.com/acme/ExpoModulesJSIHeaders.git',
+            version: '1.0.0',
+            products: ['A'],
+          },
+        ],
+        { withJsi: true }
+      )
+    );
+
+    expect(thrown?.message).toContain('"expomodulesjsiheaders"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it('fails the sync for a package named like the ExpoModulesJSI headers package when every other module is precompiled', () => {
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      ['ExpoModulesCore', 'ExpoExtra'].includes(frameworkName)
+        ? { id: frameworkName, frameworkName }
+        : null
+    );
+    const thrown = thrownBy(() =>
+      run(
+        [
+          {
+            url: 'https://github.com/acme/ExpoModulesJSIHeaders.git',
+            version: '1.0.0',
+            products: ['A'],
+          },
+        ],
+        { withJsi: true }
+      )
+    );
+
+    expect(thrown?.message).toContain('"expomodulesjsiheaders"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it('fails the sync for a package with the identity of a folder an emitted direct module depends on', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: 'https://github.com/acme/SwiftMacrosKit.git', version: '1.0.0', products: ['A'] }],
+        {
+          directLocalPackages: [
+            { name: 'expo-modules-macros', path: '/abs/checkouts/SwiftMacrosKit' },
+          ],
+        }
+      )
+    );
+
+    expect(thrown?.message).toContain('"swiftmacroskit"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it.each([
+    'ExpoModulesJSIHeaders',
+    'ExpoModulesCoreHeaders',
+    'ExpoUIHeaders',
+    'RNWorkletsHeaders',
+  ])(
+    'links a package named like the %s package when this sync emits no such package',
+    (repository) => {
+      const result = run([
+        { url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] },
+      ]);
+
+      expect(result.packageDependencies.at(-1).name).toBe(repository.toLowerCase());
+    }
+  );
+
+  it('fails the sync for two packages whose identities differ only in Unicode normalization', () => {
+    const thrown = thrownBy(() =>
+      run([
+        { url: 'https://github.com/acme/Café.git', version: '1.0.0', products: ['A'] },
+        { url: 'https://github.com/fork/Café.git', version: '1.0.0', products: ['B'] },
+      ])
+    );
+
+    expect(thrown?.message).toContain('the identity "café"');
+  });
+
+  it('names a package by the NFC form of its identity', () => {
+    const result = run([
+      { url: 'https://github.com/acme/Café.git', version: '1.0.0', products: ['A'] },
+    ]);
+
+    expect(result.packageDependencies.at(-1).name).toBe('café');
+    expect(result.productDependencies.at(-1)).toEqual({ name: 'A', package: 'café' });
+  });
+
+  it.each([
+    ['https://github.com/acme/repo/', 'https://github.com/fork/Repo.git', 'repo'],
+    ['https://github.com/fork/repo.git', 'git@github.com:acme/REPO.git', 'repo'],
+    ['git@github.com:acme/repo.git', 'https://github.com/acme/Repo/', 'repo'],
+    [COLLECTIONS, 'https://github.com/acme/swift-collections', 'swift-collections'],
+  ])('fails the sync for %s and %s, which have one identity', (first, second, identity) => {
+    const thrown = thrownBy(() =>
+      run([
+        { url: first, version: '1.0.0', products: ['A'] },
+        { url: second, version: '1.2.0', products: ['B'] },
+      ])
+    );
+
+    expect(thrown?.message).toContain(`the identity "${identity}"`);
+    expect(thrown.message).toContain(first);
+    expect(thrown.message).toContain(second);
+    expect(thrown.message).toContain('distinct identities');
+    expect(thrown.message).toContain('fork or mirror');
+    expect(thrown.message).not.toContain('Keep one of the two entries');
+  });
+
+  it("asks for a fork or mirror, not React Native's products, for a clash with a folder React Native declares", () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/iOS.git', version: '1.0.0', products: ['Kit'] }], {
+        react: reactAt({ name: 'ReactNative', path: '/abs/react-native' }),
+        codegenAt: 'ios',
+      })
+    );
+
+    expect(thrown?.message).toContain('fork or mirror');
+    expect(thrown.message).not.toContain("the products React Native's package");
+  });
+
+  it.each([
+    ['the declared name', 'Autolinked', 'declared name', 'folder name'],
+    ['the identity', 'autolinking', 'folder name', 'declared name'],
+  ])(
+    'says that a package has %s of a package React Native declares',
+    (_, repository, said, unsaid) => {
+      const thrown = thrownBy(() =>
+        run([
+          { url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] },
+        ])
+      );
+
+      expect(thrown?.message).toContain('the package "Autolinked" that React Native declares');
+      expect(thrown.message).toContain(said);
+      expect(thrown.message).not.toContain(unsaid);
+    }
+  );
+
+  it.each([
+    ['the folder React Native names in its package reference', 'RNFrameworks', '/abs/RNFrameworks'],
+    [
+      "the folder the app's Xcode project references",
+      'xcframeworks',
+      path.join('app', 'ios', 'build', 'xcframeworks'),
+    ],
+  ])("calls React Native's package at %s its xcframework package", (_, repository, folder) => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: `https://github.com/acme/${repository}.git`, version: '1.0.0', products: ['A'] }],
+        {
+          react: reactAt({ name: 'ReactNative', path: '/abs/RNFrameworks' }),
+        }
+      )
+    );
+
+    expect(thrown?.message).toContain(`React Native's xcframework package "ReactNative" at`);
+    expect(thrown.message).toContain(folder);
+  });
+
+  it.each([
+    [
+      "React Native's own package",
+      ['ReactNative'],
+      { react: reactAt({ name: 'ReactNative', path: '/abs/react-native' }) },
+    ],
+    ['a package React Native declares', ['autolinking'], {}],
+    ['a package the Expo modules use', ['expoextra'], {}],
+    ['another entry', ['repo', 'Repo'], {}],
+  ])(
+    'says what failed, why, and what to do next for a package named like %s',
+    (_, repositories, options) => {
+      const entries = repositories.map((repository) => ({
+        url: `https://github.com/acme/${repository}.git`,
+        version: '1.0.0',
+        products: ['A'],
+      }));
+      const thrown = thrownBy(() => run(entries, options));
+
+      expect(thrown?.what).toContain(
+        `The Swift package ${entries.at(-1).url} in \`apple.swiftPackages\` cannot be linked because it has the identity`
+      );
+      expect(thrown.why).toContain('Swift Package Manager');
+      expect(thrown.message).toContain('`ios.swiftPackages`');
+      expect(thrown.message).toContain(rerunSpmUpdate);
+    }
+  );
+
+  it('fails the sync for a package with the identity of a local package a direct module declares', () => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: 'https://github.com/acme/TelemetryKit.git', version: '1.0.0', products: ['A'] }],
+        {
+          directManifest: {
+            name: 'expo-haptics',
+            dependencies: [
+              {
+                fileSystem: [
+                  { identity: 'telemetrykit', path: '/abs/expo-haptics/Vendor/TelemetryKit' },
+                ],
+              },
+            ],
+            products: [
+              { name: 'ExpoHaptics', type: { library: ['automatic'] }, targets: ['ExpoHaptics'] },
+            ],
+            targets: [
+              {
+                name: 'ExpoHaptics',
+                type: 'regular',
+                path: 'ios',
+                dependencies: [{ product: ['RNWorkletsHeaders', 'RNWorkletsHeaders', null, null] }],
+              },
+            ],
+          },
+        }
+      )
+    );
+
+    expect(thrown?.message).toContain('"telemetrykit"');
+    expect(thrown.message).toContain('Expo');
+  });
+
+  it("fails the sync for a package with the identity of the xcframeworks folder the app's Xcode project references", () => {
+    const thrown = thrownBy(() =>
+      run(
+        [{ url: 'https://github.com/acme/xcframeworks.git', version: '1.0.0', products: ['A'] }],
+        {
+          react: reactAt({ name: 'ReactNative', path: '/abs/custom/RNFrameworks' }),
+        }
+      )
+    );
+
+    expect(thrown?.message).toContain('"xcframeworks"');
+    expect(thrown.message).toContain('React Native');
+  });
+
+  it("fails the sync for a package with the identity of the autolinking folder the app's Xcode project references under a custom output folder", () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/autolinking.git', version: '1.0.0', products: ['A'] }], {
+        outputDir: path.join('app', 'ios', 'build', 'spm'),
+      })
+    );
+
+    expect(thrown?.message).toContain('"autolinking"');
+    expect(thrown.message).toContain('React Native');
+  });
+
+  // SwiftPM strips only a lowercase ".git", so the two identities differ.
+  it('links a package whose identity differs from a React Native folder name only past SwiftPM rules', () => {
+    const result = run(
+      [{ url: 'https://github.com/acme/Artifacts.GIT', version: '1.0.0', products: ['A'] }],
+      { react: reactAt({ name: 'ReactNative', path: '/custom/Artifacts.git' }) }
+    );
+
+    expect(result.packageDependencies.at(-1).name).toBe('artifacts.git');
+  });
+
+  it('fails the sync when the property holds the JSON string "null"', () => {
+    const thrown = thrownBy(() => runWithProperty('null'));
+
+    expect(thrown?.message).toContain('`apple.swiftPackages`');
+    expect(thrown.message).toContain('it is not a list');
+  });
+
+  it('fails the sync for a package with the identity of a package React Native generated for the app', () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://github.com/acme/Payments.git', version: '1.0.0', products: ['A'] }], {
+        generatedPackages: ['Payments'],
+      })
+    );
+
+    expect(thrown?.message).toContain('"payments"');
+    expect(thrown.message).toContain('React Native');
+  });
+
+  it('links a package named like a generated package when React Native generated none', () => {
+    const result = run([
+      { url: 'https://github.com/acme/Payments.git', version: '1.0.0', products: ['A'] },
+    ]);
+
+    expect(result.packageDependencies.at(-1).name).toBe('payments');
+  });
+
+  it.each([
+    ['folder', 'libs/RNScreens'],
+    ['link', 'libs/RNWorklets'],
+    ['dangling link', 'libs/RNMissing'],
+    ['link', 'packages/Kit'],
+  ])(
+    "fails the sync for a package named like the %s %s in React Native's output folder",
+    (kind, relativePath) => {
+      const name = path.basename(relativePath);
+      const thrown = thrownBy(() =>
+        run([{ url: `https://github.com/acme/${name}.git`, version: '1.0.0', products: ['A'] }], {
+          outputEntries: { [relativePath]: kind },
+        })
+      );
+
+      expect(thrown?.message).toContain(`"${name.toLowerCase()}"`);
+      expect(thrown.message).toContain('React Native');
+    }
+  );
+
+  it.each([
+    ['folder name', 'Kit.git.git', '"kit.git"'],
+    ['identity', 'Kit.git', '"kit"'],
+  ])(
+    "fails the sync for a package with the %s of a folder under React Native's libs folder",
+    (_, repository, identity) => {
+      const thrown = thrownBy(() =>
+        run([{ url: `https://github.com/acme/${repository}`, version: '1.0.0', products: ['A'] }], {
+          outputEntries: { 'libs/Kit.git': 'folder' },
+        })
+      );
+
+      expect(thrown?.message).toContain(`the identity ${identity}`);
+      expect(thrown.message).toContain('React Native');
+    }
+  );
+
+  it("fails the sync for a package named like a folder under React Native's libs folder, not for one named like a file there", () => {
+    const thrown = thrownBy(() =>
+      run(
+        [
+          { url: 'https://github.com/acme/README.git', version: '1.0.0', products: ['A'] },
+          { url: 'https://github.com/acme/RNScreens.git', version: '1.0.0', products: ['B'] },
+        ],
+        { outputEntries: { 'libs/README': 'file', 'libs/RNScreens': 'folder' } }
+      )
+    );
+
+    expect(thrown?.message).toContain('"rnscreens"');
+  });
+
+  it("completes the sync without reading React Native's output folder when the app declares no Swift packages", () => {
+    const { readdirSync } = fs;
+    const unreadableLibs = jest.spyOn(fs, 'readdirSync').mockImplementation((dir, options) => {
+      if (path.basename(dir) === 'libs') {
+        throw Object.assign(new Error(`EACCES: permission denied, scandir '${dir}'`), {
+          code: 'EACCES',
+        });
+      }
+      return readdirSync(dir, options);
+    });
+    try {
+      const result = runWithProperty(undefined, {
+        outputEntries: { 'libs/RNScreens': 'folder' },
+      });
+
+      expect(result.packageDependencies).toEqual([expect.objectContaining({ name: 'ExpoExtra' })]);
+    } finally {
+      unreadableLibs.mockRestore();
+    }
+  });
+
+  it('links a Git SSH address without a user by its last component, but not a local path', () => {
+    for (const url of ['192.0.2.1:org/Kit.git', 'host:org/Kit.git']) {
+      expect(run([{ url, version: '1.0.0', products: ['A'] }]).packageDependencies.at(-1)).toEqual({
+        name: 'kit',
+        url,
+        version: '1.0.0',
+      });
+    }
+    expect(
+      thrownBy(() => run([{ url: '/vendor/Kit.git', version: '1.0.0', products: ['A'] }]))?.message
+    ).toContain('"/vendor/Kit.git", which is neither a URL');
+  });
+
+  it.each(['file:///vendor/Kit.git/.', 'file:///vendor//Kit.git//'])(
+    'fails the sync for %s, whose normalized path has the identity of another entry',
+    (fileURL) => {
+      const thrown = thrownBy(() =>
+        run([
+          { url: 'https://example.org/Kit.git', version: '1.0.0', products: ['A'] },
+          { url: fileURL, version: '1.0.0', products: ['B'] },
+        ])
+      );
+
+      expect(thrown?.message).toContain('the identity "kit"');
+    }
+  );
+
+  it("fails the sync for a package with the identity of React Native's package at a path SwiftPM normalizes", () => {
+    const thrown = thrownBy(() =>
+      run([{ url: 'https://example.org/Kit.git', version: '1.0.0', products: ['A'] }], {
+        react: reactAt({ name: 'ReactNative', path: '/abs/Kit.git/.' }),
+      })
+    );
+
+    expect(thrown?.message).toContain('the identity "kit"');
+  });
+
+  it('names an scp-style URL without a slash by its whole location, as SwiftPM does', () => {
+    const result = run([{ url: 'git@github.com:repo.git', version: '1.0.0', products: ['A'] }]);
+
+    expect(result.packageDependencies.at(-1).name).toBe('git@github.com:repo');
   });
 });
 
@@ -5031,6 +7066,71 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
     }
   );
 
+  // expo-camera's default setup: the scanner property is unset, so CocoaPods links the
+  // scanner, as its own XCFramework beside ExpoCamera's.
+  describe('a gated companion with its own XCFramework, of a precompiled module', () => {
+    const zxing = {
+      url: 'https://github.com/zxingify/zxingify-objc.git',
+      productName: 'ZXingObjC',
+      version: { revision: '510db5f6ed293bf2f9e1905d3b8268c502f3fb55' },
+    };
+    const scannerFrameworks = ['ExpoCamera', 'ExpoCameraBarcodeScanning'];
+
+    const runScanner = (options = {}) => {
+      const camera = cameraCompanion({ precompiled: scannerFrameworks });
+      camera.metadata.ExpoCameraBarcodeScanning.spmPackages = [zxing];
+      return run({ ...camera, ...options });
+    };
+    const frameworkNames = (result) => result.flavoredFrameworks.map((f) => f.frameworkName);
+
+    beforeEach(() => {
+      resolveSpmDependencyFrameworks.mockImplementation((consumers) =>
+        consumers.some((consumer) => consumer.spmDependencies.includes('ZXingObjC'))
+          ? [{ id: 'zxingobjc', frameworkName: 'ZXingObjC' }]
+          : []
+      );
+    });
+
+    afterEach(restoreModuleMocks);
+
+    it('is linked precompiled with its SwiftPM dependencies when the condition is met', () => {
+      const { result, thrown } = runScanner();
+
+      expect(thrown).toBeNull();
+      expect(frameworkNames(result)).toEqual(
+        expect.arrayContaining(['ExpoCamera', 'ExpoCameraBarcodeScanning', 'ZXingObjC'])
+      );
+      expect(resolveSpmDependencyFrameworks).toHaveBeenCalledWith(
+        expect.arrayContaining([
+          {
+            podName: 'ExpoCameraBarcodeScanning',
+            packageName: 'expo-camera',
+            moduleRoot: path.join(tmp, 'expo-camera'),
+            spmDependencies: ['ZXingObjC'],
+          },
+        ])
+      );
+      expect(printed(logs.log)).toMatch(
+        /paired runtime frameworks \(\d+\): [^\n]*ExpoCameraBarcodeScanning/
+      );
+      expect(logs.error).not.toHaveBeenCalled();
+    });
+
+    it('is named when it comes from another place than ExpoModulesCore', () => {
+      frameworkSource.mockImplementation(({ frameworkName }) => ({
+        kind: frameworkName === 'ExpoCameraBarcodeScanning' ? 'env' : 'bundled',
+        dir: `/abs/${frameworkName}`,
+      }));
+
+      const { thrown } = runScanner();
+
+      expect(thrown).toBeNull();
+      expect(printed(logs.warn)).toContain(
+        'ExpoCameraBarcodeScanning (expo-camera) comes from EXPO_PRECOMPILED_MODULES_PATH'
+      );
+    });
+  });
+
   // The app cannot switch a pod or npm package gate off, so refusing such a companion
   // would block every app that installs what it names.
   it.each(
@@ -5170,6 +7270,7 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
           ],
           spmProductNames: [],
           partlyProvidedPackages: [],
+          localPackages: [],
         },
       });
 
@@ -5598,5 +7699,229 @@ describe('ExpoModulesJSI', () => {
       expect(app.assetManifest()).not.toContain('ExpoModulesJSIHeaders');
       expect(app.result.scriptPhases.map((p) => p.id)).not.toContain('expo-modules-jsi.build');
     });
+  });
+});
+
+describe('a precompiled expo-widgets whose widget extension references its source package', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(() => {
+    emitDirectPackage.mockReset();
+    runDumpPackage.mockReset();
+    restoreModuleMocks();
+  });
+
+  /** Syncs expo-widgets with an artifact, and a checked-in manifest when `withManifest`. */
+  function sync({ withManifest }) {
+    const tmp = makeTempDir('expo-spm-widgets-');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const moduleRoot = path.join(tmp, 'expo-widgets');
+    const podspecDir = mixedModule(moduleRoot, 'ExpoWidgets');
+    if (withManifest) {
+      fs.writeFileSync(path.join(moduleRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      runDumpPackage.mockReturnValue(
+        dumpedManifest('expo-widgets', 'ExpoWidgets', { onCoreHeaders: true })
+      );
+    }
+    const project = path.join(tmp, 'app', 'ios', 'App.xcodeproj');
+    fs.mkdirSync(project, { recursive: true });
+    fs.writeFileSync(
+      path.join(project, 'project.pbxproj'),
+      'relativePath = build/generated/autolinking/expo/direct/expo-widgets;\n'
+    );
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-widgets', [['ExpoWidgets', podspecDir]]]])
+    );
+    prebuiltMetadata.mockReturnValue({
+      ExpoWidgets: metadataEntry(moduleRoot, 'ExpoWidgets'),
+    });
+    hasPrecompiledArtifact.mockReturnValue(true);
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) => ({
+      id: frameworkName,
+      frameworkName,
+    }));
+    emitDirectPackage.mockReturnValue({
+      ok: {
+        packageDep: { name: 'expo-widgets', path: moduleRoot },
+        productDeps: [{ name: 'ExpoWidgets', package: 'expo-widgets' }],
+        spmProductNames: [],
+        partlyProvidedPackages: [],
+      },
+    });
+    providerWrittenTo(path.join(tmp, 'out'));
+    let result = null;
+    const thrown = thrownBy(() => {
+      result = runPlugin(tmp);
+    });
+    return {
+      thrown,
+      project,
+      frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort(),
+    };
+  }
+
+  it('is built from its checked-in manifest, though it has an artifact', () => {
+    const { thrown, frameworks } = sync({ withManifest: true });
+    expect(thrown).toBeNull();
+    expect(frameworks).toEqual(['ExpoModulesCore']);
+    expect(emitDirectPackage).toHaveBeenCalledWith(
+      expect.objectContaining({ packageName: 'expo-widgets' })
+    );
+    expect(printed(logs.log)).toContain('source via direct checked-in manifest (1): expo-widgets');
+  });
+
+  it('fails the sync naming the widget extension, not buildFromSource, when it cannot be built from source', () => {
+    const { thrown, project } = sync({ withManifest: false });
+    expect(thrown).toBeInstanceOf(UnsupportedModulesError);
+    expect(thrown.unsupported).toEqual([
+      expect.objectContaining({
+        reason: 'build-from-source-unsupported',
+        podName: 'ExpoWidgets',
+        cause: expect.objectContaining({ reason: 'mixed-no-manifest' }),
+      }),
+    ]);
+    const error = printed(logs.error);
+    expect(error).toContain(project);
+    expect(error).toContain('build/generated/autolinking/expo/direct/expo-widgets');
+    expect(error).not.toContain('listed in buildFromSource');
+    expect(error).not.toContain('Remove "expo-widgets"');
+    expect(error).toContain('Report it at https://github.com/expo/expo/issues');
+  });
+});
+
+describe('the xcconfig of the widget extension', () => {
+  captureConsole({ each: true });
+
+  afterEach(() => {
+    emitDirectPackage.mockReset();
+    runDumpPackage.mockReset();
+    restoreModuleMocks();
+  });
+
+  const spmPackage = (productName) => ({
+    url: `https://example.com/${productName}.git`,
+    productName,
+    version: { exact: '1.0.0' },
+  });
+  const rnCoreBinaries = [
+    '"$(RN_SPM_REACT_BINARY)"',
+    '"$(RN_SPM_REACT_NATIVE_DEPENDENCIES_BINARY)"',
+    '"$(RN_SPM_HERMES_BINARY)"',
+  ];
+
+  /**
+   * Syncs an app with expo-widgets (depending on ExpoModulesCore and ExpoUI, which links the
+   * UILib Swift package) and expo-file-system (linking FsLib), which the widget does not use.
+   * Every pod is precompiled, except ExpoWidgets when `widgetsFromSource`.
+   */
+  function sync({ widgetsFromSource }) {
+    const tmp = makeTempDir('expo-spm-widget-xcconfig-');
+    fs.mkdirSync(path.join(tmp, 'app', 'ios'), { recursive: true });
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const uiRoot = path.join(tmp, 'expo-ui');
+    const ui = pureSwiftModule(uiRoot, 'ExpoUI', spec("  s.dependency 'ExpoModulesCore'"));
+    const fileSystemRoot = path.join(tmp, 'expo-file-system');
+    const fileSystem = pureSwiftModule(
+      fileSystemRoot,
+      'ExpoFileSystem',
+      spec("  s.dependency 'ExpoModulesCore'")
+    );
+    const widgetsRoot = path.join(tmp, 'expo-widgets');
+    const widgets = pureSwiftModule(
+      widgetsRoot,
+      'ExpoWidgets',
+      spec("  s.dependency 'ExpoModulesCore'", "  s.dependency 'ExpoUI'")
+    );
+    if (widgetsFromSource) {
+      fs.writeFileSync(path.join(widgetsRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+      runDumpPackage.mockReturnValue(
+        dumpedManifest('expo-widgets', 'ExpoWidgets', { onCoreHeaders: true })
+      );
+      emitDirectPackage.mockReturnValue({
+        ok: {
+          packageDep: { name: 'expo-widgets', path: widgetsRoot },
+          productDeps: [{ name: 'ExpoWidgets', package: 'expo-widgets' }],
+          spmProductNames: [],
+          partlyProvidedPackages: [],
+        },
+      });
+    }
+    resolveExpoModules.mockReturnValue(
+      modulesOf([
+        coreAt(core),
+        ['expo-file-system', [['ExpoFileSystem', fileSystem]]],
+        ['@expo/ui', [['ExpoUI', ui]]],
+        ['expo-widgets', [['ExpoWidgets', widgets]]],
+      ])
+    );
+    prebuiltMetadata.mockReturnValue({
+      ExpoUI: metadataEntry(uiRoot, 'ExpoUI', { spmPackages: [spmPackage('UILib')] }),
+      ExpoFileSystem: metadataEntry(fileSystemRoot, 'ExpoFileSystem', {
+        spmPackages: [spmPackage('FsLib')],
+      }),
+    });
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      widgetsFromSource && frameworkName === 'ExpoWidgets'
+        ? null
+        : { id: frameworkName, frameworkName }
+    );
+    resolveSpmDependencyFrameworks.mockReturnValue([
+      { id: 'expo-fs-lib', frameworkName: 'FsLib' },
+      { id: 'expo-ui-lib', frameworkName: 'UILib' },
+    ]);
+    providerWrittenTo(path.join(tmp, 'out'));
+    const thrown = thrownBy(() => runPlugin(tmp));
+    const xcconfig = path.join(tmp, 'app', 'ios', 'ExpoSPM', 'ExpoWidgetsExtension.xcconfig');
+    return { tmp, thrown, xcconfig };
+  }
+
+  const linkerFlags = (xcconfig) => {
+    const lines = fs
+      .readFileSync(xcconfig, 'utf8')
+      .split('\n')
+      .filter((line) => /^OTHER_LDFLAGS\b/.test(line));
+    expect(lines).toHaveLength(1);
+    return lines[0].replace(/^OTHER_LDFLAGS\s*=\s*/, '').split(' ');
+  };
+
+  it('includes the React Native SwiftPM xcconfig', () => {
+    const { thrown, xcconfig } = sync({ widgetsFromSource: false });
+    expect(thrown).toBeNull();
+    expect(fs.readFileSync(xcconfig, 'utf8').split('\n')).toContain(
+      '#include "../ReactNativeSPM/ReactNativeSPM.xcconfig"'
+    );
+  });
+
+  it('links only the frameworks of a precompiled ExpoWidgets and its dependencies', () => {
+    const { thrown, xcconfig } = sync({ widgetsFromSource: false });
+    expect(thrown).toBeNull();
+    expect(linkerFlags(xcconfig)).toEqual([
+      '-ObjC',
+      ...rnCoreBinaries,
+      '"$(RN_SPM_EXPOMODULESCORE_BINARY)"',
+      '"$(RN_SPM_EXPOUI_BINARY)"',
+      '"$(RN_SPM_EXPOWIDGETS_BINARY)"',
+      '"$(RN_SPM_EXPO_UI_LIB_BINARY)"',
+    ]);
+  });
+
+  it('links only the frameworks the dependencies of a source ExpoWidgets need', () => {
+    const { thrown, xcconfig } = sync({ widgetsFromSource: true });
+    expect(thrown).toBeNull();
+    expect(linkerFlags(xcconfig)).toEqual([
+      '-ObjC',
+      ...rnCoreBinaries,
+      '"$(RN_SPM_EXPOMODULESCORE_BINARY)"',
+      '"$(RN_SPM_EXPOUI_BINARY)"',
+      '"$(RN_SPM_EXPO_UI_LIB_BINARY)"',
+    ]);
+  });
+
+  it('leaves an unchanged xcconfig untouched on the next sync', () => {
+    const { tmp, xcconfig } = sync({ widgetsFromSource: false });
+    const past = new Date('2020-01-01T00:00:00Z');
+    fs.utimesSync(xcconfig, past, past);
+    expect(thrownBy(() => runPlugin(tmp))).toBeNull();
+    expect(fs.statSync(xcconfig).mtime).toEqual(past);
   });
 });
