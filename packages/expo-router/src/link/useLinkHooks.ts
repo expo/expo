@@ -154,7 +154,7 @@ export interface LinkProps extends Omit<TextProps, 'href'>, WebAnchorProps {
    */
   replace?: boolean;
   /**
-   * Always pushes a new route, and never pops or replaces to existing route.
+   * Pushes a new route onto the stack, even when the `href` matches the current route.
    * You can push the current route multiple times or with new parameters.
    *
    * @example
