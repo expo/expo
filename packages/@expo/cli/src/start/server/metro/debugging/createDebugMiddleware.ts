@@ -3,19 +3,22 @@ import { WebSocketServer } from 'ws';
 
 import { env, envIsHeadless } from '../../../../utils/env';
 import { isLocalSocket, isMatchingOrigin } from '../../../../utils/net';
+import type { MetroTerminalReporter } from '../MetroTerminalReporter';
 import type { TerminalReporter } from '../TerminalReporter';
 import { event } from '../inspectorEvents';
+import { streamConsoleLogs } from './console/streamConsoleLogs';
 import { createHandlersFactory } from './createHandlersFactory';
 import { recordNetworkResponse } from './messageHandlers/NetworkResponse';
 
 interface DebugMiddleware {
   debugMiddleware: NextHandleFunction;
   debugWebsocketEndpoints: Record<string, WebSocketServer>;
+  close(): void;
 }
 
 interface DebugMiddlewareParams {
   serverBaseUrl: string;
-  reporter: TerminalReporter;
+  reporter: MetroTerminalReporter;
 }
 
 export function createDebugMiddleware({
@@ -63,6 +66,14 @@ export function createDebugMiddleware({
     websocketEndpoints['/inspector/network'] = createNetworkWebsocket(debuggerWebsocketEndpoint);
   }
 
+  const consoleTargetWatcher = env.EXPO_UNSTABLE_CDP_LOGS
+    ? streamConsoleLogs({
+        serverBaseUrl,
+        deviceSocketServer: websocketEndpoints['/inspector/device'] as WebSocketServer,
+        reporter,
+      })
+    : null;
+
   // Explicitly limit debugger websocket to loopback requests
   debuggerWebsocketEndpoint.on('connection', (socket, request) => {
     if (!isLocalSocket(request.socket) || !isMatchingOrigin(request, serverBaseUrl)) {
@@ -82,6 +93,9 @@ export function createDebugMiddleware({
       }
     },
     debugWebsocketEndpoints: websocketEndpoints,
+    close() {
+      consoleTargetWatcher?.close();
+    },
   };
 }
 
