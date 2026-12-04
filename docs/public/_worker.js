@@ -58,9 +58,6 @@ function listsHtml(accept) {
 
 const PAGE_RANGES = ["text/html", "text/markdown", "text/*", "*/*"];
 
-const NOT_ACCEPTABLE =
-  "This page is available as text/html and text/markdown only. Send an Accept header that includes one of them.";
-
 function acceptsPage(accept) {
   return accept.split(",").some(entry => {
     const [type, ...params] = entry.split(";");
@@ -70,22 +67,40 @@ function acceptsPage(accept) {
   });
 }
 
-function notAcceptable(request, url, page, accept) {
-  const links = {
-    html: `${url.origin}${url.pathname}`,
-    markdown: `${url.origin}${url.pathname.replace(/\/+$/, "") || "/index"}.md`,
-  };
+async function findMarkdownPathAsync(env, url, pairPath) {
+  const pagePath = `${url.pathname.replace(/\/+$/, "")}/index.md`;
+  for (const candidate of pairPath ? [pairPath, pagePath] : [pagePath]) {
+    const response = await env.ASSETS.fetch(new Request(new URL(candidate, url), { method: "HEAD" }));
+    if (response.ok && (response.headers.get("Content-Type") || "").includes("text/markdown")) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function notAcceptable(request, url, page, accept, markdownPath) {
+  const links = { html: `${url.origin}${url.pathname}${url.search}` };
+  if (markdownPath) links.markdown = `${url.origin}${markdownPath}`;
+  const types = markdownPath ? ["text/html", "text/markdown"] : ["text/html"];
+  const message = `This page is available as ${types.join(" and ")} only. Send an Accept header that includes ${types.join(" or ")}.`;
   const json = prefersType(accept, "application/json");
   const headers = new Headers(page.headers);
-  for (const name of ["Content-Length", "Content-Encoding", "ETag", "Last-Modified"]) {
+  for (const name of [
+    "Content-Length",
+    "Content-Encoding",
+    "Content-Range",
+    "Accept-Ranges",
+    "ETag",
+    "Last-Modified",
+  ]) {
     headers.delete(name);
   }
   headers.set("Content-Type", json ? "application/json; charset=utf-8" : "text/plain; charset=utf-8");
   headers.append("Vary", "Accept");
   page.body?.cancel().catch(() => {});
   const body = json
-    ? JSON.stringify({ error: { status: 406, code: "not_acceptable", message: NOT_ACCEPTABLE }, links })
-    : `${NOT_ACCEPTABLE}\n\ntext/html: ${links.html}\ntext/markdown: ${links.markdown}\n`;
+    ? JSON.stringify({ error: { status: 406, code: "not_acceptable", message }, links })
+    : `${message}\n\ntext/html: ${links.html}\n${markdownPath ? `text/markdown: ${links.markdown}\n` : ""}`;
   return new Response(request.method === "HEAD" ? null : body, { status: 406, headers });
 }
 
@@ -197,7 +212,8 @@ export default {
       accept.trim() &&
       !acceptsPage(accept)
     ) {
-      return notAcceptable(request, url, htmlResponse, accept);
+      const markdownPath = await findMarkdownPathAsync(env, url, pairPath);
+      return notAcceptable(request, url, htmlResponse, accept, markdownPath);
     }
     const response = new Response(htmlResponse.body, htmlResponse);
     response.headers.append("Vary", "Accept");
