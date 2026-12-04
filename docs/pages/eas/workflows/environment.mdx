@@ -44,6 +44,7 @@ Which Expo Services environment variables a job can read depends on its [environ
 Each job resolves its environment differently:
 
 - [`build`](/eas/workflows/pre-packaged-jobs/#build) jobs infer it from the build profile's `environment` in **eas.json**.
+- `build` jobs that [build an Xcode project](/eas/workflows/pre-packaged-jobs/#build-an-xcode-project) have no build profile. They use `production` for `store` builds and `preview` for other builds.
 - [`submit`](/eas/workflows/pre-packaged-jobs/#submit) jobs inherit it from the submitted build.
 - [`maestro`](/eas/workflows/pre-packaged-jobs/#maestro) and [`maestro-cloud`](/eas/workflows/pre-packaged-jobs/#maestro-cloud) jobs default to `preview`.
 - Other jobs default to `production`.
