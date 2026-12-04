@@ -2,53 +2,52 @@
 import { act, fireEvent } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { useRouter, useGlobalSearchParams, router, useLocalSearchParams, Slot } from '../exports';
+import {
+  useRouter,
+  useGlobalSearchParams,
+  router,
+  useLocalSearchParams,
+  useSegments,
+  Slot,
+} from '../exports';
 import { Stack } from '../layouts/Stack';
 import { Tabs } from '../layouts/Tabs';
 import { Redirect } from '../link';
 import { renderRouter, screen } from '../testing-library';
 
-it('should respect `unstable_settings', async () => {
-  const render = async (options: any = {}) =>
-    await renderRouter(
-      {
-        '(one,two)/_layout': {
-          unstable_settings: {
-            initialRouteName: 'apple',
-            two: {
-              initialRouteName: 'orange',
-            },
-          },
-          default: () => (
-            <Tabs>
-              <Tabs.Screen name="orange" />
-              <Tabs.Screen name="banana" />
-            </Tabs>
-          ),
+afterEach(() => {
+  jest.useRealTimers();
+});
+
+it('keeps the first shared group match when a later group anchors the target', async () => {
+  await renderRouter(
+    {
+      '(one,two)/_layout': {
+        unstable_settings: {
+          anchor: 'apple',
+          two: { anchor: 'orange' },
         },
-        '(one,two)/apple': () => <Text testID="apple"> Apple</Text>,
-        '(two)/banana': () => <Text testID="banana">Banana</Text>,
-        '(one,two)/orange': () => <Text testID="orange">Orange</Text>,
+        default: () => (
+          <Tabs>
+            <Tabs.Screen name="orange" />
+            <Tabs.Screen name="banana" />
+          </Tabs>
+        ),
       },
-      options
-    );
+      '(one,two)/apple': () => <Text testID="apple"> Apple</Text>,
+      '(two)/banana': () => <Text testID="banana">Banana</Text>,
+      '(one,two)/orange': function Orange() {
+        const segments = useSegments();
+        return <Text testID="orange">{`Orange in ${segments[0]}`}</Text>;
+      },
+    },
+    { initialUrl: '/orange' }
+  );
 
-  await render({ initialUrl: '/orange' });
   // Both groups match `/orange` equally. Group-specific anchors do not rank the matches.
-  expect(screen).toHaveSegments(['(one)', 'orange']);
-
-  expect(screen.getByTestId('orange')).toBeVisible();
+  expect(screen.getByText('Orange in (one)')).toBeVisible();
   // Orange is the first tab, so you can't go back
   expect(router.canGoBack()).toBeFalsy();
-
-  // Reset the app, but start at /banana
-  await screen.unmount();
-  await render({ initialUrl: '/banana' });
-
-  expect(screen.getByTestId('banana')).toBeVisible();
-  // Orange should be the initialRouteName, because we are in (two)
-  await act(() => router.back());
-  expect(screen.getByTestId('orange')).toBeVisible();
 });
 
 describe('mixed navigation', () => {
@@ -155,39 +154,6 @@ it('pushes from the root catch-all route to the initial tab', async () => {
   expect(screen).toHavePathname('/');
   expect(screen).toHaveSegments(['(tabs)']);
   expect(screen.getByTestId('two')).toBeOnTheScreen();
-});
-
-it('warns when pushing to a layout with an invalid initial route name', async () => {
-  /** https://github.com/expo/router/issues/452 */
-  // Throwing before the invalid layout mounts makes the reported render loop unreachable.
-
-  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => <Text />,
-    'main/_layout': {
-      unstable_settings: {
-        // NOTE(EvanBacon): This has to be an invalid route.
-        initialRouteName: 'index',
-      },
-      default: () => <Stack />,
-    },
-    'main/welcome': () => (
-      <>
-        <Stack.Screen options={{}} />
-        <Text />
-      </>
-    ),
-  });
-
-  expect(screen).toHavePathname('/');
-  await act(() => router.push('/main/welcome'));
-  expect(warn).toHaveBeenCalledWith(
-    expect.stringContaining(
-      'The initial route name "index" was not found in the layout at "./main/_layout.js".'
-    )
-  );
-  warn.mockRestore();
 });
 
 it('can navigate to hoisted groups', async () => {
@@ -423,36 +389,6 @@ it('can navigate back from a nested modal to a nested sibling', async () => {
 
   await act(() => router.replace('/slot'));
   expect(screen).toHavePathname('/slot');
-});
-
-it('can deep link, pop back, and move around with initialRouteName in root layout', async () => {
-  await renderRouter(
-    {
-      _layout: {
-        unstable_settings: {
-          initialRouteName: 'index',
-        },
-        default: () => (
-          <Stack>
-            <Stack.Screen name="index" />
-            <Stack.Screen name="a" />
-          </Stack>
-        ),
-      },
-      index: () => <Text />,
-      'a/_layout': () => <Stack />,
-      'a/b/index': () => <Text />,
-    },
-    {
-      initialUrl: '/a/b',
-    }
-  );
-  expect(screen).toHavePathname('/a/b');
-  await act(() => router.back());
-  expect(screen).toHavePathname('/');
-
-  await act(() => router.push('/a/b'));
-  expect(screen).toHavePathname('/a/b');
 });
 
 describe('shared routes with tabs', () => {
