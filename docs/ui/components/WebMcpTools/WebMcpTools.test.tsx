@@ -14,6 +14,7 @@ const reportWebMcpToolCall = jest.fn();
 jest.unstable_mockModule('~/providers/Analytics', () => ({ reportWebMcpToolCall }));
 
 const { WebMcpTools } = await import('./WebMcpTools');
+const { TOOL_CHECK_SCHEMAS } = await import('./tools');
 
 type FetchCall = [url: string, init?: { method?: string; body?: string }];
 
@@ -92,6 +93,26 @@ describe(WebMcpTools, () => {
     unmount();
 
     expect(options.every(({ signal: toolSignal }) => toolSignal.aborted)).toBe(true);
+  });
+
+  it('keeps each registered inputSchema in sync with its runtime check schema', () => {
+    const { tools } = renderTools();
+
+    expect(Object.keys(tools)).toEqual(Object.keys(TOOL_CHECK_SCHEMAS));
+
+    for (const [name, tool] of Object.entries(tools)) {
+      const properties = Object.fromEntries(
+        Object.entries(tool.inputSchema.properties).map(([key, prop]) => {
+          const { description: _description, ...check } = prop;
+          return [key, check];
+        })
+      );
+      const advertised = tool.inputSchema.required
+        ? { properties, required: tool.inputSchema.required }
+        : { properties };
+
+      expect(advertised).toEqual(TOOL_CHECK_SCHEMAS[name]);
+    }
   });
 
   it('reads page Markdown, the site overview, and a skill', async () => {

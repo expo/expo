@@ -421,57 +421,51 @@ export type ModelContext = {
 
 const PATH_CHECK: PropertyCheck = { type: 'string', maxLength: 500 };
 
-const SEARCH_DOCS_CHECK: InputCheckSchema = {
-  properties: {
-    query: { type: 'string', maxLength: 200 },
-    limit: { type: 'integer', minimum: 1, maximum: 20 },
+export const TOOL_CHECK_SCHEMAS: Record<string, InputCheckSchema> = {
+  search_docs: {
+    properties: {
+      query: { type: 'string', maxLength: 200 },
+      limit: { type: 'integer', minimum: 1, maximum: 20 },
+    },
+    required: ['query'],
   },
-  required: ['query'],
-};
-
-const GET_PAGE_MARKDOWN_CHECK: InputCheckSchema = {
-  properties: {
-    path: PATH_CHECK,
-    section: { type: 'string', maxLength: 200 },
+  get_page_markdown: {
+    properties: {
+      path: PATH_CHECK,
+      section: { type: 'string', maxLength: 200 },
+    },
   },
-};
-
-const GET_PAGE_INFO_CHECK: InputCheckSchema = {
-  properties: { path: PATH_CHECK },
-};
-
-const EMPTY_CHECK: InputCheckSchema = {
-  properties: {},
-};
-
-const LIST_SECTIONS_CHECK: InputCheckSchema = {
-  properties: {
-    area: { type: 'string', enum: NAVIGATION_AREAS },
-    section: { type: 'string', maxLength: 100 },
+  get_page_info: {
+    properties: { path: PATH_CHECK },
   },
-};
-
-const READ_SKILL_CHECK: InputCheckSchema = {
-  properties: { skill_name: { type: 'string', maxLength: 100 } },
-  required: ['skill_name'],
-};
-
-const ASK_DOCS_CHECK: InputCheckSchema = {
-  properties: { query: { type: 'string' } },
-  required: ['query'],
-};
-
-const NAVIGATE_PAGE_CHECK: InputCheckSchema = {
-  properties: { path: PATH_CHECK },
-  required: ['path'],
-};
-
-const SEND_FEEDBACK_CHECK: InputCheckSchema = {
-  properties: {
-    feedback: { type: 'string', maxLength: 1000 },
-    path: PATH_CHECK,
+  get_site_overview: {
+    properties: {},
   },
-  required: ['feedback'],
+  list_sections: {
+    properties: {
+      area: { type: 'string', enum: NAVIGATION_AREAS },
+      section: { type: 'string', maxLength: 100 },
+    },
+  },
+  read_skill: {
+    properties: { skill_name: { type: 'string', maxLength: 100 } },
+    required: ['skill_name'],
+  },
+  ask_docs: {
+    properties: { query: { type: 'string' } },
+    required: ['query'],
+  },
+  navigate_page: {
+    properties: { path: PATH_CHECK },
+    required: ['path'],
+  },
+  send_feedback: {
+    properties: {
+      feedback: { type: 'string', maxLength: 1000 },
+      path: PATH_CHECK,
+    },
+    required: ['feedback'],
+  },
 };
 
 function logRegistrationError(name: string, signal: AbortSignal, error: unknown) {
@@ -513,7 +507,13 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync('search_docs', SEARCH_DOCS_CHECK, searchDocsAsync, input, options),
+            runToolAsync(
+              'search_docs',
+              TOOL_CHECK_SCHEMAS.search_docs,
+              searchDocsAsync,
+              input,
+              options
+            ),
         },
         { signal }
       )
@@ -557,7 +557,7 @@ export function registerWebMcpTools() {
           execute: (input, options) =>
             runToolAsync(
               'get_page_markdown',
-              GET_PAGE_MARKDOWN_CHECK,
+              TOOL_CHECK_SCHEMAS.get_page_markdown,
               getPageMarkdownAsync,
               input,
               options
@@ -596,7 +596,13 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync('get_page_info', GET_PAGE_INFO_CHECK, getPageInfoAsync, input, options),
+            runToolAsync(
+              'get_page_info',
+              TOOL_CHECK_SCHEMAS.get_page_info,
+              getPageInfoAsync,
+              input,
+              options
+            ),
         },
         { signal }
       )
@@ -618,7 +624,13 @@ export function registerWebMcpTools() {
           inputSchema: { type: 'object', properties: {}, additionalProperties: false },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync('get_site_overview', EMPTY_CHECK, getSiteOverviewAsync, input, options),
+            runToolAsync(
+              'get_site_overview',
+              TOOL_CHECK_SCHEMAS.get_site_overview,
+              getSiteOverviewAsync,
+              input,
+              options
+            ),
         },
         { signal }
       )
@@ -657,7 +669,13 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync('list_sections', LIST_SECTIONS_CHECK, listSectionsAsync, input, options),
+            runToolAsync(
+              'list_sections',
+              TOOL_CHECK_SCHEMAS.list_sections,
+              listSectionsAsync,
+              input,
+              options
+            ),
         },
         { signal }
       )
@@ -691,7 +709,13 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync('read_skill', READ_SKILL_CHECK, readSkillAsync, input, options),
+            runToolAsync(
+              'read_skill',
+              TOOL_CHECK_SCHEMAS.read_skill,
+              readSkillAsync,
+              input,
+              options
+            ),
         },
         { signal }
       )
@@ -719,7 +743,7 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: true, untrustedContentHint: true },
           execute: (input, options) =>
-            runToolAsync('ask_docs', ASK_DOCS_CHECK, askDocsAsync, input, options),
+            runToolAsync('ask_docs', TOOL_CHECK_SCHEMAS.ask_docs, askDocsAsync, input, options),
         },
         { signal }
       )
@@ -751,7 +775,13 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: false },
           execute: (input, options) =>
-            runToolAsync('navigate_page', NAVIGATE_PAGE_CHECK, navigatePageAsync, input, options),
+            runToolAsync(
+              'navigate_page',
+              TOOL_CHECK_SCHEMAS.navigate_page,
+              navigatePageAsync,
+              input,
+              options
+            ),
         },
         { signal }
       )
@@ -791,7 +821,13 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: false, consequentialHint: true },
           execute: (input, options) =>
-            runToolAsync('send_feedback', SEND_FEEDBACK_CHECK, sendFeedbackAsync, input, options),
+            runToolAsync(
+              'send_feedback',
+              TOOL_CHECK_SCHEMAS.send_feedback,
+              sendFeedbackAsync,
+              input,
+              options
+            ),
         },
         { signal }
       )
