@@ -32,6 +32,8 @@ const LEVEL_BY_TYPE: Partial<Record<ConsoleApiType, ClientLogLevel>> = {
   dir: 'log',
   dirxml: 'log',
   table: 'log',
+  count: 'log',
+  timeEnd: 'log',
   trace: 'trace',
   startGroup: 'group',
   startGroupCollapsed: 'groupCollapsed',
