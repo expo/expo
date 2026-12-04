@@ -1,6 +1,7 @@
 import { events } from '2g';
 import { type ExpoConfig, getConfig, getPlatformsFromConfig } from '@expo/config';
 import { getMetroServerRoot } from '@expo/config/paths';
+import { getEnvFiles } from '@expo/env';
 import type { createStableModuleIdFactory, ExpoCustomTransformOptions } from '@expo/metro-config';
 import { loadUserConfig } from '@expo/metro-config';
 import type { Reporter } from '@expo/metro/metro';
@@ -44,6 +45,7 @@ import {
   type SecureServerOptions,
   type WebsocketUpgradeHandler,
 } from './runServer-fork';
+import { injectMetroFileMapWatcher } from './watch/injectMetroFileMapWatcher';
 import {
   patchGetDeltaForCacheVary,
   patchTransformFileForCacheVary,
@@ -532,6 +534,11 @@ export async function instantiateMetroAsync(
         mockServer: isExporting,
       }
     );
+  });
+
+  injectMetroFileMapWatcher({ metro, server }, metroConfig, {
+    files: getEnvFiles({ silent: true }).map((name) => path.join(projectRoot, name)),
+    watch,
   });
 
   doneInstantiate('instantiate', {
