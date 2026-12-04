@@ -227,22 +227,6 @@ const Menus = () => {
             </Link.Menu>
           </Link.Menu>
         </Link>
-        <Link href="/legacy/link-preview/one" style={{ backgroundColor: 'green' }}>
-          <Link.Trigger>
-            <Pressable style={{ backgroundColor: '#7C90A0', height: 150, width: '100%' }}>
-              <Text style={{ color: 'blue' }}>Custom Trigger</Text>
-            </Pressable>
-          </Link.Trigger>
-          <Link.Menu title="Actions" icon="ellipsis">
-            <Link.MenuAction
-              title="Share"
-              icon="square.and.arrow.up"
-              onPress={() => {
-                console.log('Share Pressed');
-              }}
-            />
-          </Link.Menu>
-        </Link>
         <Link href="https://expo.dev">
           <Link.Trigger>Link.Menu no preview: https://expo.dev</Link.Trigger>
           <Link.Menu title="Actions" icon="ellipsis">

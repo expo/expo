@@ -74,16 +74,6 @@ const HomeIndex = () => {
           </Link.Trigger>
           <Link.Preview />
         </Link>
-        <Link href="/legacy/link-preview/one" asChild>
-          <Link.Trigger>
-            <Pressable testID="preview-trigger-pressable" style={{ backgroundColor: '#fff' }}>
-              <Text>Link with preview and asChild: /one</Text>
-              <View style={{ width: 20, height: 20, backgroundColor: 'orange' }} />
-              <Text>Multiple children</Text>
-            </Pressable>
-          </Link.Trigger>
-          <Link.Preview />
-        </Link>
         <Spacer />
         <Link href="/legacy/link-preview/one">
           <Link.Trigger>Link.Preview 200x100: /one</Link.Trigger>
