@@ -12,10 +12,25 @@ OBSERVE_E2E_PROJECT_ID=$(node -p 'require("./app.json").expo.extra.eas.projectId
 export OBSERVE_E2E_PROJECT_ID
 export OBSERVE_E2E_NAVIGATION=router
 
-args=(--target "$target" --exclude-tag local-only --reporter list,junit --trace on --video retain-on-failure)
+OBSERVE_E2E_LOG_DIR=$(mktemp -d)
+export OBSERVE_E2E_LOG_DIR
+export OBSERVE_E2E_CLI="$PWD/scripts/log-eas-cli.sh"
+collect_logs() {
+  mkdir -p .e2e/cli
+  mv "$OBSERVE_E2E_LOG_DIR"/* .e2e/cli/
+  rmdir "$OBSERVE_E2E_LOG_DIR"
+}
+trap collect_logs EXIT
+
+args=(--target "$target" --exclude-tag local-only --reporter list,junit --trace on --video on)
 if [[ -n "${OBSERVE_E2E_TEST_FILTER:-}" ]]; then
   args+=(--grep "$OBSERVE_E2E_TEST_FILTER")
 fi
 
 echo "Testing $target build $build_id"
-exec pnpm test:e2e:device "${args[@]}"
+{
+  printf '$ pnpm test:e2e:device'
+  printf ' %q' "${args[@]}"
+  printf '\n'
+  pnpm test:e2e:device "${args[@]}"
+} 2>&1 | tee "$OBSERVE_E2E_LOG_DIR/runner.log"
