@@ -209,6 +209,104 @@
     ]
   },
   {
+    "name": "links an opt-in package when its property holds the equals value",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.enable-gated",
+          "equals": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.enable-gated": "true"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      },
+      {
+        "productName": "Gated",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out an opt-in package when its property is absent",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.enable-gated",
+          "equals": "true"
+        }
+      }
+    ],
+    "podfileProperties": {},
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
+    "name": "leaves out an opt-in package when its property holds another value",
+    "spmPackages": [
+      {
+        "url": "https://github.com/example/Plain.git",
+        "productName": "Plain",
+        "version": {
+          "exact": "1.0.0"
+        }
+      },
+      {
+        "url": "https://github.com/example/Gated.git",
+        "productName": "Gated",
+        "version": {
+          "exact": "1.0.0"
+        },
+        "autolinkWhen": {
+          "podfileProperty": "example.enable-gated",
+          "equals": "true"
+        }
+      }
+    ],
+    "podfileProperties": {
+      "example.enable-gated": "false"
+    },
+    "expected": [
+      {
+        "productName": "Plain",
+        "variant": null
+      }
+    ]
+  },
+  {
     "name": "leaves out a package gated on an installed pod",
     "spmPackages": [
       {

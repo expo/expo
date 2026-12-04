@@ -1753,8 +1753,8 @@ module Expo
           next unless pkg['productName']
           if (condition = pkg['autolinkWhen'])
             # selectSpmPackages reads no pod or npm package, so a condition naming one is never met.
-            property = condition['podfileProperty'] unless condition['podName'] || condition['npmPackage']
-            next unless property && properties[property] != condition['disabledValue']
+            next if condition['podName'] || condition['npmPackage']
+            next unless companion_autolink_condition_met?(condition, properties)
           end
 
           variant = (pkg['variants'] || []).find do |candidate|
