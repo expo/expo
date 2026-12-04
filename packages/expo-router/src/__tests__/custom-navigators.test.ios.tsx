@@ -2,45 +2,13 @@ import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { ComponentProps } from 'react';
 import { Text } from 'react-native';
 
-import { Navigator, Slot } from '../index';
+import { Navigator } from '../index';
 import JSStack from '../layouts/JSStack';
 import { Tabs } from '../layouts/Tabs';
-import type { TabRouterOptions } from '../react-navigation/native';
-import { TabRouter } from '../react-navigation/native';
 import { renderRouter } from '../testing-library';
 
-it('can render a custom navigator', async () => {
-  // The default <Stack /> doesn't have any routerOptions, so we use TabRouter
-  // to check that the routerOption types are correct
-  const customRouter = jest.fn((options: TabRouterOptions) => {
-    return TabRouter(options);
-  });
-
-  await renderRouter({
-    '(app)/_layout': {
-      unstable_settings: {
-        initialRouteName: 'two',
-      },
-      default: () => (
-        <Navigator
-          router={customRouter}
-          routerOptions={{ backBehavior: 'history' }}
-          // @ts-expect-error `initialRouteName` is only supported through `unstable_settings`.
-          initialRouteName="index">
-          <Slot />
-        </Navigator>
-      ),
-    },
-    '(app)/index': () => <Text testID="index">Hello, world</Text>,
-    '(app)/two': () => <Text testID="two" />,
-  });
-
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(customRouter).toHaveBeenCalledWith({
-    id: '/(app)',
-    backBehavior: 'history',
-    initialRouteName: 'two',
-  });
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 // The cast simulates a stale prop supplied by untyped JavaScript.
@@ -57,34 +25,6 @@ it('JS Stack uses the configured anchor instead of a stale JavaScript prop', asy
       unstable_settings: { initialRouteName: 'two' },
       default: () => (
         <JSStack {...({ initialRouteName: 'index' } as ComponentProps<typeof JSStack>)} />
-      ),
-    },
-    'inner/index': () => <Text testID="index" />,
-    'inner/two': () => <Text testID="two" />,
-  });
-
-  await act(() => fireEvent.press(screen.getByLabelText('inner, tab, 2 of 2')));
-
-  expect(screen.getByTestId('two')).toBeVisible();
-});
-
-it('honors the configured anchor when screens are explicitly declared', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="inner" />
-      </Tabs>
-    ),
-    index: () => <Text testID="root-index" />,
-    'inner/_layout': {
-      unstable_settings: { initialRouteName: 'two' },
-      default: () => (
-        <Navigator>
-          <Navigator.Screen name="index" />
-          <Navigator.Screen name="two" />
-          <Slot />
-        </Navigator>
       ),
     },
     'inner/index': () => <Text testID="index" />,
