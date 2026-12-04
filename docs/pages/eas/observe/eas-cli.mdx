@@ -26,6 +26,9 @@ The same metrics, events, and sessions are available to AI agents through the [E
     the current directory. Pass `--project-id` to query a project from anywhere, using an account
     that has access to it:
     <Terminal cmd={['$ eas observe:metrics-summary --project-id <project-id>']} />
+    The `eas observe` commands only read data. The [Runner
+    role](/accounts/account-types/#manage-access) on the account that owns the project is enough to
+    run them.
   </Requirement>
 </Prerequisites>
 
@@ -296,3 +299,5 @@ The table shows app version, first seen, events, users, builds, and updates. JSO
 **Gate a script or CI job on a metric:**
 
 <Terminal cmd={['$ eas observe:metrics-summary --metric tti --json --non-interactive']} />
+
+In an [Expo Workflows](/eas/workflows/introduction/) job, the job already has an `EXPO_TOKEN`, so you do not need to log in. Set [`permissions`](/eas/workflows/syntax/#permissions) to `role: runner` to limit the job to the access the `eas observe` commands need. In other CI services, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) with the Runner role and set its access token as the `EXPO_TOKEN` environment variable.
