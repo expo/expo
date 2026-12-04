@@ -1,0 +1,89 @@
+name: Check Observe event ingestion
+
+on:
+  workflow_dispatch: {}
+
+permissions:
+  account:
+    role: runner
+
+jobs:
+  check_observe_event:
+    name: Send and verify an Observe event
+    node: 22.23.5
+    env:
+      OBSERVE_PROJECT_ID: ${{ app.id }}
+    steps:
+      - run: |
+          npm install --prefix /tmp/observe-cli --no-save eas-cli@27.11.0
+      - run: |
+          node <<'JS'
+          const { randomUUID } = require('node:crypto');
+          const { execFileSync } = require('node:child_process');
+          const { setTimeout: delay } = require('node:timers/promises');
+
+          const projectId = process.env.OBSERVE_PROJECT_ID;
+          const name = 'workflow-check';
+          const sessionId = randomUUID();
+          const runId = new Date().toISOString() + '-' + sessionId;
+          const timeUnixNano = String(BigInt(Date.now()) * 1_000_000n);
+          const stringAttribute = (key, stringValue) => ({ key, value: { stringValue } });
+
+          async function checkEvent() {
+            const response = await fetch(`https://o.expo.dev/${projectId}/v1/logs`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              signal: AbortSignal.timeout(30_000),
+              body: JSON.stringify({
+                resourceLogs: [{
+                  resource: { attributes: [
+                    stringAttribute('service.name', 'observe-tester'),
+                    stringAttribute('os.type', 'darwin'),
+                    stringAttribute('os.name', 'iOS'),
+                    stringAttribute('telemetry.sdk.name', 'expo-observe'),
+                    stringAttribute('expo.eas_client.id', sessionId),
+                  ] },
+                  scopeLogs: [{
+                    scope: { name: 'observe-tester' },
+                    logRecords: [{
+                      timeUnixNano,
+                      observedTimeUnixNano: timeUnixNano,
+                      severityNumber: 9,
+                      severityText: 'INFO',
+                      body: { stringValue: name },
+                      attributes: [
+                        stringAttribute('event.name', name),
+                        stringAttribute('session.id', sessionId),
+                        stringAttribute('run_id', runId),
+                        { key: 'expo.in_sample_rate', value: { boolValue: true } },
+                      ],
+                    }],
+                  }],
+                }],
+              }),
+            });
+            const body = await response.text();
+            if (!response.ok || Number(JSON.parse(body || '{}').partialSuccess?.rejectedLogRecords) > 0) {
+              throw new Error(`Observe rejected event ${runId} (HTTP ${response.status}): ${body}`);
+            }
+
+            for (let attempt = 1; attempt <= 12; attempt++) {
+              const { events } = JSON.parse(execFileSync('/tmp/observe-cli/node_modules/.bin/eas', [
+                'observe:events', name, '--project-id', projectId, '--session-id', sessionId, '--json',
+              ], { encoding: 'utf8', timeout: 15_000 }));
+              if (events.some(event => event.properties.some(
+                property => property.key === 'run_id' && property.value === runId
+              ))) {
+                console.info(`Found Observe event ${runId} on attempt ${attempt}.`);
+                return;
+              }
+              if (attempt < 12) await delay(10_000);
+            }
+            throw new Error(`Observe event ${runId} was missing after 12 queries.`);
+          }
+
+          checkEvent().catch(error => {
+            console.error(error.message);
+            process.exitCode = 1;
+          });
+          JS
