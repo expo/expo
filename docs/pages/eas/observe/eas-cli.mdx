@@ -300,4 +300,4 @@ The table shows app version, first seen, events, users, builds, and updates. JSO
 
 <Terminal cmd={['$ eas observe:metrics-summary --metric tti --json --non-interactive']} />
 
-In an [EAS Workflows](/eas/workflows/introduction/) job, the job already has an `EXPO_TOKEN`, so you do not need to log in. Set [`permissions`](/eas/workflows/syntax/#permissions) to `role: runner` to limit the job to the access the `eas observe` commands need. In other CI services, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) with the Runner role and set its access token as the `EXPO_TOKEN` environment variable.
+In an [Expo Workflows](/eas/workflows/introduction/) job, the job already has an `EXPO_TOKEN`, so you do not need to log in. Set [`permissions`](/eas/workflows/syntax/#permissions) to `role: runner` to limit the job to the access the `eas observe` commands need. In other CI services, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) with the Runner role and set its access token as the `EXPO_TOKEN` environment variable.
