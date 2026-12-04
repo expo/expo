@@ -17,6 +17,7 @@ import {
   NavigationFocusedRouteStateContext,
 } from './NavigationFocusedRouteStateContext';
 import { NavigationStateContext } from './NavigationStateContext';
+import { PreloadedNavigatorTypesContext } from './PreloadedNavigatorTypesContext';
 import { StaticContainer } from './StaticContainer';
 import type { NavigationProp, RouteConfigComponent } from './types';
 import { useOptionsGetters } from './useOptionsGetters';
@@ -25,6 +26,7 @@ type Props<State extends NavigationState, ScreenOptions extends object> = {
   screen: RouteConfigComponent<ParamListBase, string> & { name: string };
   navigation: NavigationProp<ParamListBase, string, string | undefined, State, ScreenOptions>;
   route: Route<string>;
+  navigatorType: State['type'];
   routeState: NavigationState | PartialState<NavigationState> | undefined;
   options: object;
   clearOptions: () => void;
@@ -42,6 +44,7 @@ type Props<State extends NavigationState, ScreenOptions extends object> = {
 export function SceneView<State extends NavigationState, ScreenOptions extends object>({
   screen,
   route,
+  navigatorType,
   navigation,
   routeState,
   options,
@@ -61,6 +64,14 @@ export function SceneView<State extends NavigationState, ScreenOptions extends o
 
   const parentFocusedRouteState = use(NavigationFocusedRouteStateContext);
   const isPreloaded = use(IsPreloadedContext) || route.isPreloaded === true;
+  const parentPreloadedTypes = use(PreloadedNavigatorTypesContext);
+  const preloadedTypes = React.useMemo(
+    () =>
+      route.isPreloaded === true && navigatorType
+        ? [...parentPreloadedTypes, navigatorType]
+        : parentPreloadedTypes,
+    [navigatorType, parentPreloadedTypes, route.isPreloaded]
+  );
 
   const focusedRouteState = React.useMemo(() => {
     const state: FocusedRouteState = {
@@ -110,17 +121,19 @@ export function SceneView<State extends NavigationState, ScreenOptions extends o
         <NavigationStateContext.Provider value={context}>
           <NavigationFocusedRouteStateContext.Provider value={focusedRouteState}>
             <EnsureSingleNavigator>
-              <StaticContainer
-                name={screen.name}
-                render={ScreenComponent || screen.children}
-                navigation={navigation}
-                route={route}>
-                {ScreenComponent !== undefined ? (
-                  <ScreenComponent navigation={navigation} route={route} />
-                ) : screen.children !== undefined ? (
-                  screen.children({ navigation, route })
-                ) : null}
-              </StaticContainer>
+              <PreloadedNavigatorTypesContext value={preloadedTypes}>
+                <StaticContainer
+                  name={screen.name}
+                  render={ScreenComponent || screen.children}
+                  navigation={navigation}
+                  route={route}>
+                  {ScreenComponent !== undefined ? (
+                    <ScreenComponent navigation={navigation} route={route} />
+                  ) : screen.children !== undefined ? (
+                    screen.children({ navigation, route })
+                  ) : null}
+                </StaticContainer>
+              </PreloadedNavigatorTypesContext>
             </EnsureSingleNavigator>
           </NavigationFocusedRouteStateContext.Provider>
         </NavigationStateContext.Provider>
