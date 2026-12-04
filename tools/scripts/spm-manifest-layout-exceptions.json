@@ -160,6 +160,9 @@
   "packages/expo-updates-interface/Package.swift": {
     "EXUpdatesInterface": "Target files are in ios, not ios/EXUpdatesInterface"
   },
+  "packages/expo-updates/Package.swift": {
+    "EXUpdatesBSPatchVendor": "Target files are in vendor/bspatch, not ios/EXUpdatesBSPatchVendor"
+  },
   "packages/expo-video/Package.swift": {
     "ExpoVideo": "Target files are in ios, not ios/ExpoVideo"
   },

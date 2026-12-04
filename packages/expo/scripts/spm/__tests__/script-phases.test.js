@@ -88,6 +88,16 @@ describe('the expo-updates resources phase', () => {
     expect(ids).toEqual([APP_CONFIG_ID, UPDATES_ID]);
   });
 
+  // EXUpdates.podspec reads the same `expo.updates.createUpdatesResources` key under CocoaPods.
+  it('is left out when Podfile.properties.json turns off the update resources', () => {
+    const withProperties = (podfileProperties) =>
+      updatesPhase(['expo-updates'], { podfileProperties });
+    expect(withProperties({ 'expo.updates.createUpdatesResources': 'false' })).toBeUndefined();
+    expect(withProperties({})).toBeDefined();
+    expect(withProperties({ 'expo.updates.createUpdatesResources': 'true' })).toBeDefined();
+    expect(withProperties({ 'expo.updates.createUpdatesResources': false })).toBeDefined();
+  });
+
   // EXUpdates.podspec runs it before its pod compiles, on every build.
   it('runs before the app target compiles, on every build', () => {
     expect(updatesPhase(['expo-updates'])).toMatchObject({

@@ -17,7 +17,8 @@ fi
 
 EXPO_UPDATES_PACKAGE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 
-DEST="$CONFIGURATION_BUILD_DIR"
+# SwiftPM runs this on the app target, not on a pod target, so it passes the app's resources directory.
+DEST="${EX_UPDATES_RESOURCES_DEST:-$CONFIGURATION_BUILD_DIR}"
 RESOURCE_BUNDLE_NAME="EXUpdates.bundle"
 RCT_METRO_PORT=${RCT_METRO_PORT:=8081}
 
@@ -26,9 +27,13 @@ RCT_METRO_PORT=${RCT_METRO_PORT:=8081}
 # `$PROJECT_DIR` is passed by Xcode as the directory to the xcodeproj file.
 # in classic main project setup it is something like /path/to/app/ios
 # in new style pod project setup it is something like /path/to/app/ios/Pods
-PROJECT_DIR_BASENAME=$(basename "$PROJECT_DIR")
-if [ "x$PROJECT_DIR_BASENAME" != "xPods" ]; then
-  exit 0
+#
+# SwiftPM has no Pods project and injects exactly one phase, so it sets EX_UPDATES_ALLOW_NON_PODS.
+if [ -z "${EX_UPDATES_ALLOW_NON_PODS:-}" ]; then
+  PROJECT_DIR_BASENAME=$(basename "$PROJECT_DIR")
+  if [ "x$PROJECT_DIR_BASENAME" != "xPods" ]; then
+    exit 0
+  fi
 fi
 
 # If PROJECT_ROOT is not specified, fallback to use Xcode PROJECT_DIR

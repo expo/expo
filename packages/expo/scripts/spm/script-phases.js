@@ -180,6 +180,9 @@ const SCRIPT_PHASES = [
   },
   {
     packageName: 'expo-updates',
+    // EXUpdates.podspec reads the same key, so one setting turns the phase off in both builds.
+    enabled: ({ podfileProperties }) =>
+      podfileProperties['expo.updates.createUpdatesResources'] !== 'false',
     phase: ({ updatesNativeDebug }) => ({
       id: 'expo-updates.resources',
       name: 'Generate updates resources for expo-updates',
@@ -197,12 +200,17 @@ const SCRIPT_PHASES = [
  *
  * @param options.updatesNativeDebug whether expo-updates is built for native debugging, which
  *   makes its phase bundle in Debug builds too.
+ * @param options.podfileProperties the app's Podfile.properties.json.
  */
-function scriptPhasesForModules(modulePackageNames, { updatesNativeDebug = false } = {}) {
+function scriptPhasesForModules(
+  modulePackageNames,
+  { updatesNativeDebug = false, podfileProperties = {} } = {}
+) {
   const modules = new Set(modulePackageNames);
-  return SCRIPT_PHASES.filter(({ packageName }) => modules.has(packageName)).map(({ phase }) =>
-    typeof phase === 'function' ? phase({ updatesNativeDebug }) : phase
-  );
+  const options = { updatesNativeDebug, podfileProperties };
+  return SCRIPT_PHASES.filter(
+    ({ packageName, enabled }) => modules.has(packageName) && (enabled?.(options) ?? true)
+  ).map(({ phase }) => (typeof phase === 'function' ? phase(options) : phase));
 }
 
 module.exports = { scriptPhasesForModules, APP_CONFIG_PHASE_ID, APP_CONFIG_OUTPUT };
