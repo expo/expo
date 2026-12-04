@@ -93,6 +93,104 @@ describe(useWebCameraStream, () => {
     expect(onMountError).toHaveBeenCalledTimes(1);
     expect(onCameraReady).not.toHaveBeenCalled();
   });
+
+  it('syncs track capabilities on the active stream after switching cameras', async () => {
+    const firstStream = createStream('stream-front');
+    const secondStream = createStream('stream-back');
+    jest
+      .mocked(Utils.getPreferredStreamDevice)
+      .mockResolvedValueOnce(firstStream)
+      .mockResolvedValueOnce(secondStream);
+
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      cb(0);
+      return 0;
+    });
+
+    const video = createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA);
+    const ref = { current: video };
+    const { rerender, unmount } = await renderHook(
+      ({ facing }: { facing: 'front' | 'back' }) => useWebCameraStream(ref, facing, {}, {}),
+      { initialProps: { facing: 'front' } }
+    );
+
+    await waitFor(() => {
+      expect(Utils.setVideoSource).toHaveBeenCalledWith(video, firstStream);
+    });
+
+    await rerender({ facing: 'back' });
+
+    await waitFor(() => {
+      expect(Utils.setVideoSource).toHaveBeenCalledWith(video, secondStream);
+    });
+
+    jest.mocked(Utils.syncTrackCapabilities).mockClear();
+    await act(async () => {
+      video.dispatchEvent(new Event('loadedmetadata'));
+    });
+
+    expect(Utils.syncTrackCapabilities).toHaveBeenCalledWith(
+      'back',
+      secondStream,
+      expect.any(Object)
+    );
+
+    await unmount();
+    jest.mocked(Utils.syncTrackCapabilities).mockClear();
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(Utils.syncTrackCapabilities).not.toHaveBeenCalled();
+    raf.mockRestore();
+  });
+
+  it('cancels the pending frame of a loadedmetadata event on unmount', async () => {
+    const video = createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA);
+    const { unmount } = await renderCameraStream(video);
+
+    const frames = new Map<number, FrameRequestCallback>();
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      const id = frames.size + 1;
+      frames.set(id, cb);
+      return id;
+    });
+    const caf = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      frames.delete(id);
+    });
+
+    video.dispatchEvent(new Event('loadedmetadata'));
+    expect(frames.size).toBe(1);
+    await unmount();
+    jest.mocked(Utils.syncTrackCapabilities).mockClear();
+    frames.forEach((callback) => callback(0));
+
+    expect(Utils.syncTrackCapabilities).not.toHaveBeenCalled();
+    raf.mockRestore();
+    caf.mockRestore();
+  });
+
+  it('cancels every pending frame on unmount when loadedmetadata fires twice before a frame', async () => {
+    const video = createVideo(HTMLMediaElement.HAVE_ENOUGH_DATA);
+    const { unmount } = await renderCameraStream(video);
+
+    let lastId = 0;
+    const frames = new Map<number, FrameRequestCallback>();
+    const raf = jest.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+      frames.set(++lastId, cb);
+      return lastId;
+    });
+    const caf = jest.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+      frames.delete(id);
+    });
+
+    video.dispatchEvent(new Event('loadedmetadata'));
+    video.dispatchEvent(new Event('loadedmetadata'));
+    await unmount();
+    jest.mocked(Utils.syncTrackCapabilities).mockClear();
+    frames.forEach((callback) => callback(0));
+
+    expect(Utils.syncTrackCapabilities).not.toHaveBeenCalled();
+    raf.mockRestore();
+    caf.mockRestore();
+  });
 });
 
 describe(Utils.isVideoReadyForCapture, () => {
