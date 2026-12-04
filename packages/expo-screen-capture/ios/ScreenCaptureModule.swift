@@ -5,16 +5,12 @@ let onScreenshotEventName = "onScreenshot"
 public final class ScreenCaptureModule: Module {
   private var isBeingObserved = false
   private var isListening = false
-  private var recordingOverlay: OverlayWindow?
+  private var recordingOverlay: UIView?
   private var secureCanvas: SecureWindowCanvas?
   private var privacyOverlayView: UIView?
   private var blurIntensity: CGFloat = 0.5
   private var keyWindow: UIWindow? {
-    let window = SceneGeometry.keyWindow()
-    if let overlay = window as? OverlayWindow {
-      return overlay.windowScene?.windows.first { !($0 is OverlayWindow) }
-    }
-    return window
+    return SceneGeometry.keyWindow()
   }
 
   public func definition() -> ModuleDefinition {
@@ -101,10 +97,16 @@ public final class ScreenCaptureModule: Module {
       hideRecordingOverlay()
       return
     }
-    guard recordingOverlay?.coveredWindow !== keyWindow else { return }
+    guard recordingOverlay?.superview !== keyWindow else { return }
     let previousOverlay = recordingOverlay
-    recordingOverlay = OverlayWindow(above: keyWindow)
-    previousOverlay?.isHidden = true
+    let overlay = UIView(frame: keyWindow.bounds)
+    overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    overlay.backgroundColor = .black
+    // UIKit can insert a full-screen presentation after the recording blocker.
+    overlay.layer.zPosition = 1
+    keyWindow.addSubview(overlay)
+    recordingOverlay = overlay
+    previousOverlay?.removeFromSuperview()
     if previousOverlay == nil {
       NotificationCenter.default.addObserver(
         self,
@@ -125,7 +127,7 @@ public final class ScreenCaptureModule: Module {
   private func hideRecordingOverlay() {
     guard let recordingOverlay else { return }
     NotificationCenter.default.removeObserver(self, name: UIWindow.didBecomeKeyNotification, object: nil)
-    recordingOverlay.isHidden = true
+    recordingOverlay.removeFromSuperview()
     self.recordingOverlay = nil
   }
 
