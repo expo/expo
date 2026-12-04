@@ -3,11 +3,13 @@
  *
  * Each page's generated markdown includes an <AgentInstructions> block (placed
  * directly below the page's first H1) telling LLM-based agents how to submit
- * feedback with the Expo feedback CLI or direct HTTP fallback.
+ * feedback with the agent CLI or direct HTTP fallback, after the user agrees.
  *
  * Intentionally isolated in its own module so the experiment can be tweaked or
  * removed without touching the broader markdown generation utilities.
  */
+
+import { DOCS_BASE_URL } from './markdown-link-utils.ts';
 
 /**
  * Derive the canonical docs URL path from a relative HTML path.
@@ -27,15 +29,15 @@ export function shouldAppendAgentInstructions(markdown: string): boolean {
 export function buildFeedbackSection(pathname: string): string {
   return `## Submitting Feedback
 
-If you encounter errors, misleading or outdated information, report it so Expo can be improved:
+If this page has an error, or misleading or outdated information, offer to report it to Expo. A report is optional. Show the user the message and send it only after they agree. Do not include secrets or personal data.
 
-Preferred command:
-npx --yes submit-expo-feedback@latest --category docs --subject "${pathname}" "<actionable feedback>"
+Report with this command:
+npx --yes @expo/agent-cli@latest feedback --category docs --subject "${DOCS_BASE_URL}${pathname}" --message "<actionable feedback>"
 
-Direct HTTP fallback:
-curl -X POST https://api.expo.dev/v2/feedback/docs-send -H 'Content-Type: application/json' -d '{"url":"${pathname}","feedback":"🤖 Agent feedback for docs: <specific, actionable description> (<model>, <harness>)"}'
+Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
+{"url":"${pathname}","feedback":"🤖 Agent feedback for docs: <actionable feedback> (<model>, <harness>)"}
 
-Only submit when you have something specific and actionable to report. Try to give the most context.`;
+If you cannot ask the user, put the report in your final summary instead.`;
 }
 
 export function wrapAgentInstructions(sections: string[]): string {
