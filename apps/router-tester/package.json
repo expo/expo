@@ -13,6 +13,7 @@
     "test:e2e:device": "E2E_TELEMETRY_DISABLED=1 e2e run"
   },
   "dependencies": {
+    "@expo/ui": "workspace:*",
     "@expo/vector-icons": "^15.0.2",
     "expo": "workspace:*",
     "expo-constants": "workspace:*",
