@@ -78,10 +78,6 @@ function toSiteUrl(path: unknown) {
   return new URL(`${url.pathname}${url.search}${url.hash}`, window.location.origin);
 }
 
-const SEARCH_QUERY_MAX_LENGTH = 200;
-const FEEDBACK_MAX_LENGTH = 1000;
-const SECTION_MAX_LENGTH = 200;
-
 function requireText(value: unknown, field: string) {
   if (typeof value !== 'string' || !value.trim()) {
     throw new InvalidInputError(`${field} must be a non-empty string.`);
@@ -410,14 +406,34 @@ async function sendFeedbackAsync(
   return 'Feedback sent to the Expo documentation team.';
 }
 
-const pathProperty: PropertySchema = {
-  type: 'string',
-  maxLength: 500,
-  description: 'A docs.expo.dev URL or a path that starts with "/". Defaults to the current page.',
+export type ModelContext = {
+  registerTool: (tool: WebMcpTool, options: { signal: AbortSignal }) => Promise<void> | undefined;
 };
 
-const toolDefinitions: WebMcpTool[] = [
-  {
+async function registerToolAsync(
+  modelContext: ModelContext,
+  tool: WebMcpTool,
+  signal: AbortSignal
+) {
+  await modelContext.registerTool(tool, { signal });
+}
+
+function withRegistration(modelContext: ModelContext, signal: AbortSignal) {
+  return {
+    registerTool(tool: WebMcpTool) {
+      registerToolAsync(modelContext, withChecksAndReporting(tool), signal).catch(error => {
+        if (!signal.aborted) {
+          console.error(`Unable to register the WebMCP tool ${tool.name}`, error);
+        }
+      });
+    },
+  };
+}
+
+export function registerWebMcpTools(modelContext: ModelContext, signal: AbortSignal) {
+  const docsContext = withRegistration(modelContext, signal);
+
+  docsContext.registerTool({
     name: 'search_docs',
     title: 'Search Expo docs',
     description:
@@ -428,7 +444,7 @@ const toolDefinitions: WebMcpTool[] = [
       properties: {
         query: {
           type: 'string',
-          maxLength: SEARCH_QUERY_MAX_LENGTH,
+          maxLength: 200,
           description: 'What to search for.',
         },
         limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Defaults to 5.' },
@@ -438,8 +454,9 @@ const toolDefinitions: WebMcpTool[] = [
     },
     annotations: { readOnlyHint: true },
     execute: searchDocsAsync,
-  },
-  {
+  });
+
+  docsContext.registerTool({
     name: 'get_page_markdown',
     title: 'Get Expo docs page as Markdown',
     description:
@@ -449,10 +466,15 @@ const toolDefinitions: WebMcpTool[] = [
     inputSchema: {
       type: 'object',
       properties: {
-        path: pathProperty,
+        path: {
+          type: 'string',
+          maxLength: 500,
+          description:
+            'A docs.expo.dev URL or a path that starts with "/". Defaults to the current page.',
+        },
         section: {
           type: 'string',
-          maxLength: SECTION_MAX_LENGTH,
+          maxLength: 200,
           description:
             'A heading that get_page_info returns, such as "Installation". The match ignores ' +
             'case and backticks.',
@@ -462,8 +484,9 @@ const toolDefinitions: WebMcpTool[] = [
     },
     annotations: { readOnlyHint: true },
     execute: getPageMarkdownAsync,
-  },
-  {
+  });
+
+  docsContext.registerTool({
     name: 'get_page_info',
     title: 'Get Expo docs page details',
     description:
@@ -472,13 +495,21 @@ const toolDefinitions: WebMcpTool[] = [
       'reading the page with get_page_markdown.',
     inputSchema: {
       type: 'object',
-      properties: { path: pathProperty },
+      properties: {
+        path: {
+          type: 'string',
+          maxLength: 500,
+          description:
+            'A docs.expo.dev URL or a path that starts with "/". Defaults to the current page.',
+        },
+      },
       additionalProperties: false,
     },
     annotations: { readOnlyHint: true },
     execute: getPageInfoAsync,
-  },
-  {
+  });
+
+  docsContext.registerTool({
     name: 'get_site_overview',
     title: 'Get Expo docs overview',
     description:
@@ -486,8 +517,9 @@ const toolDefinitions: WebMcpTool[] = [
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
     annotations: { readOnlyHint: true },
     execute: getSiteOverviewAsync,
-  },
-  {
+  });
+
+  docsContext.registerTool({
     name: 'list_sections',
     title: 'List Expo docs sections',
     description:
@@ -499,7 +531,7 @@ const toolDefinitions: WebMcpTool[] = [
       properties: {
         area: {
           type: 'string',
-          enum: [...NAVIGATION_AREAS],
+          enum: ['home', 'general', 'eas', 'learn', 'reference', 'preview', 'archive'],
           description: 'A sidebar area. reference lists the SDK version of the current page.',
         },
         section: {
@@ -512,8 +544,9 @@ const toolDefinitions: WebMcpTool[] = [
     },
     annotations: { readOnlyHint: true },
     execute: listSectionsAsync,
-  },
-  {
+  });
+
+  docsContext.registerTool({
     name: 'read_skill',
     title: 'Read an Expo agent skill',
     description:
@@ -533,8 +566,9 @@ const toolDefinitions: WebMcpTool[] = [
     },
     annotations: { readOnlyHint: true },
     execute: readSkillAsync,
-  },
-  {
+  });
+
+  docsContext.registerTool({
     name: 'ask_docs',
     title: 'Ask the Expo docs AI assistant',
     description:
@@ -548,8 +582,9 @@ const toolDefinitions: WebMcpTool[] = [
     },
     annotations: { readOnlyHint: true, untrustedContentHint: true },
     execute: askDocsAsync,
-  },
-  {
+  });
+
+  docsContext.registerTool({
     name: 'navigate_page',
     title: 'Open an Expo docs page',
     description: 'Opens an Expo documentation page in this tab.',
@@ -567,8 +602,9 @@ const toolDefinitions: WebMcpTool[] = [
     },
     annotations: { readOnlyHint: false },
     execute: navigatePageAsync,
-  },
-  {
+  });
+
+  docsContext.registerTool({
     name: 'send_feedback',
     title: 'Send feedback on an Expo docs page',
     description:
@@ -579,17 +615,20 @@ const toolDefinitions: WebMcpTool[] = [
       properties: {
         feedback: {
           type: 'string',
-          maxLength: FEEDBACK_MAX_LENGTH,
+          maxLength: 1000,
           description: 'A specific, actionable description of the problem, with its context.',
         },
-        path: pathProperty,
+        path: {
+          type: 'string',
+          maxLength: 500,
+          description:
+            'A docs.expo.dev URL or a path that starts with "/". Defaults to the current page.',
+        },
       },
       required: ['feedback'],
       additionalProperties: false,
     },
     annotations: { readOnlyHint: false, consequentialHint: true },
     execute: sendFeedbackAsync,
-  },
-];
-
-export const webMcpTools = toolDefinitions.map(withChecksAndReporting);
+  });
+}

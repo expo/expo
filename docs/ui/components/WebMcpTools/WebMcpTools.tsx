@@ -1,10 +1,6 @@
 import { useEffect } from 'react';
 
-import { webMcpTools, type WebMcpTool } from './tools';
-
-type ModelContext = {
-  registerTool: (tool: WebMcpTool, options: { signal: AbortSignal }) => Promise<void> | undefined;
-};
+import { registerWebMcpTools, type ModelContext } from './tools';
 
 export function WebMcpTools() {
   useEffect(() => {
@@ -14,25 +10,11 @@ export function WebMcpTools() {
     }
 
     const controller = new AbortController();
-    for (const tool of webMcpTools) {
-      registerToolAsync(modelContext, tool, controller.signal).catch(error => {
-        if (!controller.signal.aborted) {
-          console.error(`Unable to register the WebMCP tool ${tool.name}`, error);
-        }
-      });
-    }
+    registerWebMcpTools(modelContext, controller.signal);
     return () => {
       controller.abort();
     };
   }, []);
 
   return null;
-}
-
-async function registerToolAsync(
-  modelContext: ModelContext,
-  tool: WebMcpTool,
-  signal: AbortSignal
-) {
-  await modelContext.registerTool(tool, { signal });
 }
