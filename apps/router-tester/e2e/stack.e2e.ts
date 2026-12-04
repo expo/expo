@@ -58,3 +58,24 @@ test(
     await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: false');
   }
 );
+
+test(
+  'Experimental Stack shows the react-native-screens 5 requirement and Stack still works',
+  { platforms: ['ios', 'android'] },
+  async (fixtures) => {
+    const { screen } = fixtures;
+    await coldOpenLink(fixtures, 'router-tester://stack-experimental');
+
+    await expect(screen.getByTestId('e2e-error-message')).toHaveText(
+      'ExperimentalStack requires react-native-screens 5. The installed version is older and does not have the native stack that ExperimentalStack uses. Install react-native-screens 5.0.0-beta.2 or newer and rebuild the native app, or use Stack.'
+    );
+    await screen.getByTestId('e2e-go-home').tap();
+
+    await expect(screen.getByTestId('e2e-router-tester-home')).toHaveText('Current Path: /');
+    await screen.getByText('Stack').tap();
+    await screen.getByTestId('e2e-push-details').tap();
+
+    await expect(screen.getByText('Details', { visible: true })).toBeVisible();
+    await expect(screen.getByTestId('e2e-use-can-go-back')).toHaveText('useCanGoBack: true');
+  }
+);
