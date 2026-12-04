@@ -2,6 +2,7 @@ import { router } from 'expo-router';
 import { Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
+import { TestCaseLinks } from '@/components/TestCaseLinks';
 import { useTheme } from '@/utils/theme';
 
 export default function ExpoImageIndex() {
@@ -49,6 +50,7 @@ export default function ExpoImageIndex() {
         description="Same image: warns on a phone, fine on an iPad"
         onPress={() => router.push('/examples/expo-image/too-big-phone')}
       />
+      <TestCaseLinks href="/examples/expo-image" />
     </ScrollView>
   );
 }
