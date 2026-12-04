@@ -69,6 +69,7 @@ const {
   collectRootConflicts,
   invalidAppSwiftPackagesError,
   isPluginError,
+  patchedSwiftPackageCollisionError,
   pluginError,
   realPathOrSelf,
   renderBuildFromSourceFallbackWarning,
@@ -1703,8 +1704,13 @@ function reactNativeOutputPackages(outputDir) {
  *   besides those `react` describes, with `xcframeworks` set on its xcframework package.
  * @param expoPackages `{ name, path }` for each package this sync emits or reaches by path, `name`
  *   null when the package is declared without one.
+ * @param patchedPackages the `copies` of `linkPatchedPackages`, which must not take an identity
+ *   React Native or Expo already has.
  */
-function appSwiftPackageDependencies(appPackages, { react, reactNativePackages, expoPackages }) {
+function appSwiftPackageDependencies(
+  appPackages,
+  { react, reactNativePackages, expoPackages, patchedPackages }
+) {
   const owners = new Map();
   const key = (name) => name.toLowerCase().normalize('NFC');
   const claim = (name, owner) => {
@@ -1728,6 +1734,13 @@ function appSwiftPackageDependencies(appPackages, { react, reactNativePackages, 
   }
   for (const pkg of reactNativePackages) claimPackage(pkg, 'react-native-declared');
   for (const pkg of expoPackages) claimPackage(pkg, 'expo');
+  for (const { name, url, packageName } of patchedPackages) {
+    const owner = owners.get(key(name));
+    if (owner != null) {
+      throw patchedSwiftPackageCollisionError({ identity: key(name), url, packageName }, owner);
+    }
+    owners.set(key(name), { kind: 'patched', by: 'identity', name, location: url, packageName });
+  }
   for (const pkg of appPackages) {
     const owner = owners.get(key(pkg.identity));
     if (owner != null) throw appSwiftPackageCollisionError(pkg, owner);
@@ -2005,7 +2018,7 @@ module.exports = function expoSpmPlugin(context) {
     outDir
   );
   const appDependencies =
-    appSwiftPackages.length === 0
+    appSwiftPackages.length === 0 && patched.copies.length === 0
       ? { packageDependencies: [], productDependencies: [] }
       : appSwiftPackageDependencies(appSwiftPackages, {
           react,
@@ -2018,6 +2031,7 @@ module.exports = function expoSpmPlugin(context) {
             ...summary.localPackages,
             ...(jsiHeadersPkgPath != null ? [{ name: JSI_HEADERS, path: jsiHeadersPkgPath }] : []),
           ],
+          patchedPackages: patched.copies,
         });
 
   // ExpoModulesProvider.swift — the module registry. Written to a stable path and

@@ -42,6 +42,7 @@ describe('linkPatchedPackages', () => {
     expect(result).toEqual({
       packageDependencies: [{ name: 'libdav1d-Xcode', path: copy }],
       productDependencies: [{ name: 'libdav1d', package: 'libdav1d-Xcode' }],
+      copies: [{ name: 'libdav1d-Xcode', path: copy, url: DAV1D_URL, packageName: 'expo-image' }],
     });
     expect(clone).toHaveBeenCalledTimes(1);
     expect(clone).toHaveBeenCalledWith(DAV1D_URL, '1.2.0', expect.any(String));
@@ -67,7 +68,7 @@ describe('linkPatchedPackages', () => {
       { clone }
     );
 
-    expect(result).toEqual({ packageDependencies: [], productDependencies: [] });
+    expect(result).toEqual({ packageDependencies: [], productDependencies: [], copies: [] });
     expect(clone).not.toHaveBeenCalled();
     expect(fs.existsSync(path.join(outDir, 'patched'))).toBe(false);
   });

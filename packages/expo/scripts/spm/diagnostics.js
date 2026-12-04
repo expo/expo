@@ -1135,11 +1135,44 @@ function invalidAppSwiftPackagesError(propertiesPath, reason, options) {
  *   `'name'`, as its declared name, with that `name` and its `location`, a URL or path, when known.
  *   Its `kind` is `'react-native-package'` for React Native's own package by name or URL,
  *   `'react-native-declared'` for another package or package folder React Native declares,
- *   `'expo'` for one the Expo modules use, or `'app'` for an earlier entry of the same property.
+ *   `'expo'` for one the Expo modules use, `'patched'` for the patched copy of a package that the
+ *   Expo module `packageName` uses, or `'app'` for an earlier entry of the same property.
  *   `xcframeworks` marks the package of React Native's xcframeworks.
  */
 function appSwiftPackageCollisionError({ url, identity }, owner) {
-  const { kind, by, name, location, xcframeworks } = owner;
+  const useFork =
+    'Use a fork or mirror of the package whose repository name differs, or remove the entry.';
+  const step = {
+    'react-native-package':
+      "Remove the entry and use the products React Native's package already provides, or use a fork or mirror whose repository name differs.",
+    'react-native-declared': useFork,
+    expo: useFork,
+    patched: useFork,
+    app: 'If both entries name one repository, merge them into one entry that lists every product. Otherwise the two packages need distinct identities: use a fork or mirror of one of them whose repository name differs.',
+  }[owner.kind];
+  return pluginError({
+    what: `The Swift package ${url} in \`${APP_SWIFT_PACKAGES_PROPERTY}\` cannot be linked because it has the identity "${identity}", the same as ${identityOwner(owner)}.`,
+    why: identityCollisionReason(owner),
+    how: `${step} ${FIX_APP_SWIFT_PACKAGES} ${rerunSpmUpdate()}`,
+  });
+}
+
+/**
+ * @param copy the patched copy, with its `identity`, the `url` it was cloned from, and the
+ *   `packageName` of the Expo module whose spm.config.json patches it.
+ * @param owner the package that already has that identity, as for `appSwiftPackageCollisionError`;
+ *   never an app or patched package.
+ */
+function patchedSwiftPackageCollisionError({ identity, url, packageName }, owner) {
+  return pluginError({
+    what: `The patched copy of ${url} that the Expo module "${packageName}" uses cannot be linked because it has the identity "${identity}", the same as ${identityOwner(owner)}.`,
+    why: identityCollisionReason(owner),
+    how: `Remove ${packageName} or the package that has the same identity from your app, or report it to the maintainers of ${packageName}: their spm.config.json patches the package, so they can make it use a fork or mirror whose repository name differs. ${rerunSpmUpdate()}`,
+  });
+}
+
+/** The phrase that names the package `owner` describes and what of it the identity matches. */
+function identityOwner({ kind, by, name, location, xcframeworks, packageName }) {
   const named = name != null ? ` "${name}"` : '';
   const at = location != null ? ` at ${location}` : '';
   const holder = xcframeworks
@@ -1148,25 +1181,16 @@ function appSwiftPackageCollisionError({ url, identity }, owner) {
         'react-native-package': `React Native's own package${named}${at}`,
         'react-native-declared': `the package${named} that React Native declares${at}`,
         expo: `the package${named} that the Expo modules use${at}`,
+        patched: `the patched copy${named} of ${location} that the Expo module "${packageName}" uses`,
         app: `${location}, another entry in \`${APP_SWIFT_PACKAGES_PROPERTY}\``,
       }[kind];
-  const useFork =
-    'Use a fork or mirror of the package whose repository name differs, or remove the entry.';
-  const step = {
-    'react-native-package':
-      "Remove the entry and use the products React Native's package already provides, or use a fork or mirror whose repository name differs.",
-    'react-native-declared': useFork,
-    expo: useFork,
-    app: 'If both entries name one repository, merge them into one entry that lists every product. Otherwise the two packages need distinct identities: use a fork or mirror of one of them whose repository name differs.',
-  }[kind];
-  return pluginError({
-    what: `The Swift package ${url} in \`${APP_SWIFT_PACKAGES_PROPERTY}\` cannot be linked because it has the identity "${identity}", the same as the ${by === 'name' ? 'declared name' : 'identity'} of ${holder}.`,
-    why:
-      by === 'name'
-        ? 'Swift Package Manager looks up the package of each linked product by the declared name of the package, or by its identity when it has no declared name, and ignores case. It could look for the products of one package in the other.'
-        : 'Swift Package Manager names a package by its identity: the last component of its URL, or the folder name of a local package, without ".git" and in lowercase. It resolves one identity to one package, so the app would link only one of the two.',
-    how: `${step} ${FIX_APP_SWIFT_PACKAGES} ${rerunSpmUpdate()}`,
-  });
+  return `the ${by === 'name' ? 'declared name' : 'identity'} of ${holder}`;
+}
+
+function identityCollisionReason({ by }) {
+  return by === 'name'
+    ? 'Swift Package Manager looks up the package of each linked product by the declared name of the package, or by its identity when it has no declared name, and ignores case. It could look for the products of one package in the other.'
+    : 'Swift Package Manager names a package by its identity: the last component of its URL, or the folder name of a local package, without ".git" and in lowercase. It resolves one identity to one package, so the app would link only one of the two.';
 }
 
 /**
@@ -1249,6 +1273,7 @@ module.exports = {
   reportUnsupported,
   invalidAppSwiftPackagesError,
   appSwiftPackageCollisionError,
+  patchedSwiftPackageCollisionError,
   USE_PRECOMPILED_MODULES_PROPERTY,
   APP_SWIFT_PACKAGES_PROPERTY,
 };
