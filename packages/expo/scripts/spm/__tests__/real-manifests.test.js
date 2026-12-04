@@ -99,7 +99,10 @@ const DIRECT_MANIFESTS = [
   ],
 ];
 
-const SETTINGS_PACKAGES_OF = { 'expo-observe': ['ExpoObserveSettings'] };
+const SETTINGS_PACKAGES_OF = {
+  'expo-observe': ['ExpoObserveSettings'],
+  'expo-updates': ['ExpoUpdatesSettings'],
+};
 
 // These run the real `swift package dump-package`, so they read the checked-in manifests as
 // SwiftPM does rather than a recorded dump of them.
