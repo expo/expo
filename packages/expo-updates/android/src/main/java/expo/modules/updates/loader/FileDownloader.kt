@@ -80,7 +80,13 @@ class FileDownloader(
   // If the configured launch wait milliseconds is greater than the okhttp default (10_000)
   // we should use that as the timeout. For example, let's say launchWaitMs is 20 seconds,
   // the HTTP timeout should be at least 20 seconds.
-  private var client: OkHttpClient = OkHttpClientProvider.getOkHttpClient().newBuilder()
+  private var client: OkHttpClient = (
+    if (configuration.useReactNativeHttpClient) {
+      OkHttpClientProvider.getOkHttpClient().newBuilder()
+    } else {
+      OkHttpClient.Builder()
+    }
+    )
     .cache(getCache())
     .connectTimeout(max(configuration.launchWaitMs.toLong(), 10_000L), TimeUnit.MILLISECONDS)
     .readTimeout(max(configuration.launchWaitMs.toLong(), 10_000L), TimeUnit.MILLISECONDS)
