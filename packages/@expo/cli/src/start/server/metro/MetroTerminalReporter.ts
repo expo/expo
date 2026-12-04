@@ -12,7 +12,7 @@ import { env } from '../../../utils/env';
 import { isInteractive, shouldReduceLogs } from '../../../utils/interactive';
 import { learnMore } from '../../../utils/link';
 import {
-  logLikeMetro,
+  printConsoleCallWithChip,
   maybeSymbolicateAndFormatJSErrorStackLogAsync,
   parseErrorStringToObject,
 } from '../serverLogLikeMetro';
@@ -49,8 +49,18 @@ const SERVER_LOG_MODE = 'server';
 const SERVER_LABEL = 'Server';
 const SOURCE_COLORS = [chalk.cyan, chalk.magenta, chalk.green, chalk.blueBright];
 
-// Level chips are padded to the widest one, ` ERROR `, so messages start in one column.
-const LEVEL_CHIP_WIDTH = 7;
+// One width for every chip, so messages start in one column.
+const LEVEL_CHIPS: Record<ClientLogLevel, string> = {
+  log: 'LOG',
+  info: 'INF',
+  debug: 'DBG',
+  warn: 'WRN',
+  error: 'ERR',
+  trace: 'TRC',
+  group: 'GRP',
+  groupCollapsed: 'GRP',
+  groupEnd: 'GRP',
+};
 const MIN_MESSAGE_WIDTH = 20;
 const DIM_BACKGROUND = 237;
 const DIVIDER_MAX_WIDTH = 120;
@@ -366,7 +376,7 @@ export class MetroTerminalReporter extends TerminalReporter {
       return undefined;
     }
     const deviceColumn = this.deviceColumnWidth();
-    const gutter = (deviceColumn && deviceColumn + 1) + LEVEL_CHIP_WIDTH + 1;
+    const gutter = (deviceColumn && deviceColumn + 1) + ` ${LEVEL_CHIPS.log}  `.length;
     return Math.max(MIN_MESSAGE_WIDTH, process.stdout.columns - gutter);
   }
 
@@ -578,7 +588,8 @@ export class MetroTerminalReporter extends TerminalReporter {
     const terminal = this.terminal;
     if (!usesDeviceColumn(mode) || isGroupLevel(level)) {
       this.#repeatedLog = null;
-      logLikeMetro(terminal.log.bind(terminal), level, platformTag, ...data);
+      const chip = usesDeviceColumn(mode) ? LEVEL_CHIPS[level] : null;
+      printConsoleCallWithChip(terminal.log.bind(terminal), level, chip, platformTag, ...data);
       return;
     }
     if (!(terminal instanceof LiveLineTerminal)) {
@@ -818,7 +829,7 @@ function isGroupLevel(level: ClientLogLevel): boolean {
 }
 
 /**
- * Formats a CDP, web or DOM log as `logLikeMetro` does, with its level chip padded, its lines
+ * Formats a CDP, web or DOM log as `printConsoleCall` does, with a three-letter level chip, its lines
  * wrapped and indented to the message column, and a repeat count badge.
  *
  * @returns `undefined` inside a collapsed group, which prints nothing.
@@ -831,19 +842,18 @@ function formatClientLog(
 ): FormattedClientLog | undefined {
   let formatted: FormattedClientLog | undefined;
   const badge = count > 1 ? [formatRepeatBadge(level, count)] : [];
-  logLikeMetro(
+  printConsoleCallWithChip(
     (prefix: string, ...args: unknown[]) => {
-      const paddedPrefix =
-        prefix + ' '.repeat(Math.max(0, LEVEL_CHIP_WIDTH - levelChipWidth(level)));
-      const messageColumn = stripVTControlCharacters(paddedPrefix).length + 1;
-      const message = utilFormat(paddedPrefix, ...args).slice(paddedPrefix.length + 1);
+      const messageColumn = stripVTControlCharacters(prefix).length + 1;
+      const message = utilFormat(prefix, ...args).slice(prefix.length + 1);
       const wrapped = process.stdout.isTTY
         ? wrapLines(message, Math.max(MIN_MESSAGE_WIDTH, process.stdout.columns - messageColumn))
         : message.replace(/ +$/gm, '');
-      const text = `${paddedPrefix} ${wrapped.replaceAll('\n', '\n' + ' '.repeat(messageColumn))}`;
+      const text = `${prefix} ${wrapped.replaceAll('\n', '\n' + ' '.repeat(messageColumn))}`;
       formatted = { text, messageColumn };
     },
     level,
+    LEVEL_CHIPS[level],
     platformTag,
     ...badge,
     ...data
@@ -888,10 +898,6 @@ function formatDivider(device: string, message: string): string {
       chalk.bold(device) +
       chalk.dim(`: ${message} ` + '-'.repeat(dashes - left))
   );
-}
-
-function levelChipWidth(level: ClientLogLevel): number {
-  return ` ${level === 'trace' ? 'log' : level} `.length;
 }
 
 function formatRepeatBadge(level: ClientLogLevel, count: number): string {

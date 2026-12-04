@@ -42,9 +42,20 @@ export function setServerLogPrinter(printer: ServerLogPrinter | null): void {
 const groupStack: any = [];
 let collapsedGuardTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function logLikeMetro(
+export function printConsoleCall(
   originalLogFunction: (...args: any[]) => void,
   level: ConsoleMethod,
+  platform: string | null,
+  ...data: any[]
+) {
+  printConsoleCallWithChip(originalLogFunction, level, null, platform, ...data);
+}
+
+/** Prints like `printConsoleCall`, with the level chip's text set by the caller. */
+export function printConsoleCallWithChip(
+  originalLogFunction: (...args: any[]) => void,
+  level: ConsoleMethod,
+  chip: string | null,
   platform: string | null,
   ...data: any[]
 ) {
@@ -91,7 +102,7 @@ export function logLikeMetro(
       platform && platform !== 'BRIDGE' && platform !== 'NOBRIDGE' ? chalk.bold`${platform} ` : '';
     originalLogFunction(
       modePrefix +
-        color.bold(` ${logFunction.toUpperCase()} `) +
+        color.bold(` ${chip ?? logFunction.toUpperCase()} `) +
         ''.padEnd(groupStack.length * 2, ' '),
       ...data
     );
@@ -215,7 +226,7 @@ function augmentLogsInternal(projectRoot: string) {
         if (serverLogPrinter) {
           serverLogPrinter(name, args);
         } else {
-          logLikeMetro(originalFn, name, 'λ', ...args);
+          printConsoleCall(originalFn, name, 'λ', ...args);
         }
       } else {
         originalFn(...args);
