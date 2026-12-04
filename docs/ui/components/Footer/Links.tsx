@@ -2,7 +2,6 @@ import { mergeClasses } from '@expo/styleguide';
 import { DiscordIcon } from '@expo/styleguide-icons/custom/DiscordIcon';
 import { GithubIcon } from '@expo/styleguide-icons/custom/GithubIcon';
 import { Edit05Icon } from '@expo/styleguide-icons/outline/Edit05Icon';
-import { File02Icon } from '@expo/styleguide-icons/outline/File02Icon';
 import { File04Icon } from '@expo/styleguide-icons/outline/File04Icon';
 import { Mail01Icon } from '@expo/styleguide-icons/outline/Mail01Icon';
 import { MessageCircle02Icon } from '@expo/styleguide-icons/outline/MessageCircle02Icon';
@@ -18,7 +17,7 @@ const LINK_CLASSES =
   'inline-flex items-center gap-1 text-sm leading-[1.4] font-medium text-secondary focus-visible:outline-offset-4 hocus:text-default hocus:opacity-100';
 const ICON_CLASSES = 'icon-sm text-icon-secondary shrink-0';
 const LI_CLASSES = 'm-0! flex items-center';
-const EMPHASIS_CLASSES = 'text-default focus-visible:outline-offset-4 hocus:underline';
+const EMPHASIS_CLASSES = 'font-medium text-default focus-visible:outline-offset-4 hocus:underline';
 
 export const IssuesLink = ({ title, repositoryUrl }: { title: string; repositoryUrl?: string }) => (
   <LI className={LI_CLASSES}>
@@ -71,31 +70,12 @@ export const EditPageLink = ({ pathname }: { pathname: string }) => {
   );
 };
 
-export const LlmsTxtLink = () => (
-  <LI
-    className={mergeClasses(LI_CLASSES, 'gap-1 text-sm leading-[1.4] font-medium text-secondary')}>
-    <File02Icon aria-hidden="true" className={ICON_CLASSES} />
-    <span>
-      <FormattedMessage
-        id="footerLlmsView"
-        values={{
-          llmsLink: (chunks: ReactNode) => (
-            <A openInNewTab href="/llms.txt" className={EMPHASIS_CLASSES}>
-              {chunks}
-            </A>
-          ),
-        }}
-      />
-    </span>
-  </LI>
-);
-
 export const ShareFeedbackLink = ({ pathname }: { pathname?: string }) => {
   const intl = useIntl();
   return (
     <LI className={LI_CLASSES}>
       <Dialog.Root>
-        <Dialog.Trigger className="h-5.5 focus-visible:outline-offset-4">
+        <Dialog.Trigger className="h-5 focus-visible:outline-offset-4">
           <A isStyled className={LINK_CLASSES}>
             <MessageCircle02Icon aria-hidden="true" className={ICON_CLASSES} />
             <span>{intl.formatMessage({ id: 'footerShareFeedback' })}</span>

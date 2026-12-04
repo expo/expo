@@ -446,7 +446,7 @@ export default function DocumentationPage({
           nextPage={nextPage}
           modificationDate={modificationDate}
           // The homepage content is a centered 960px column, so the footer lines up with it.
-          className={pathname === '/' ? 'mx-auto w-full max-w-268' : undefined}
+          className={pathname === '/' ? 'mx-auto w-full max-w-268 pt-0' : undefined}
         />
       </DocumentationNestedScrollLayout>
       {isAskAIEligiblePage && hasActivatedAskAI && (

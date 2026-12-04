@@ -1,24 +1,22 @@
 import { LinkBase, mergeClasses } from '@expo/styleguide';
 import { PrivacyChoicesButton } from '@expo/styleguide-cookie-consent';
-import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
 import { ChevronLeftIcon } from '@expo/styleguide-icons/outline/ChevronLeftIcon';
 import { ChevronRightIcon } from '@expo/styleguide-icons/outline/ChevronRightIcon';
 import { useRouter } from 'next/compat/router';
 import { useIntl } from 'react-intl';
 
 import { NavigationRouteWithSection } from '~/types/common';
-import { A } from '~/ui/components/Text';
 
 import {
   BlogAndChangelogLink,
   EditPageLink,
   ForumsLink,
   IssuesLink,
-  LlmsTxtLink,
   NewsletterLink,
   ShareFeedbackLink,
 } from './Links';
 import { PageVote } from './PageVote';
+import { SystemStatusLink } from './SystemStatusLink';
 import { ThemeSwitch } from './ThemeSwitch';
 
 type Props = {
@@ -124,7 +122,6 @@ export const Footer = ({
             <IssuesLink title={title} repositoryUrl={isExpoPackage ? undefined : sourceCodeUrl} />
           )}
           {title && router?.pathname && <EditPageLink pathname={router.pathname} />}
-          <LlmsTxtLink />
           {!isDev && shouldShowModifiedDate && modificationDate && (
             <li className="m-0! mt-2! text-xs text-tertiary">
               Last updated on <time dateTime={modificationDate}>{modificationDate}</time>
@@ -144,15 +141,11 @@ export const Footer = ({
         )}>
         <div className="flex flex-wrap items-center gap-4 text-xs leading-[1.6] font-medium text-secondary">
           <span>©{new Date().getFullYear()} Expo</span>
-          <A
-            href="https://status.expo.dev"
-            openInNewTab
-            isStyled
-            className="flex items-center gap-1 rounded-3xl px-2 py-1 text-xs text-default hocus:bg-element hocus:opacity-100">
-            System status
-            <ArrowUpRightIcon aria-hidden="true" className="icon-sm text-icon-tertiary" />
-          </A>
-          <PrivacyChoicesButton fallbackHref="https://expo.dev/privacy/cookies" />
+          <SystemStatusLink />
+          {/* The shared button has fixed styles. Match the size of the other footer text. */}
+          <span className="flex *:gap-2 *:text-xs *:leading-[1.6] **:font-medium">
+            <PrivacyChoicesButton fallbackHref="https://expo.dev/privacy/cookies" />
+          </span>
         </div>
         <ThemeSwitch />
       </div>
