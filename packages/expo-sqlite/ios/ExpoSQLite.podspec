@@ -67,18 +67,18 @@ Pod::Spec.new do |s|
     'OTHER_SWIFT_FLAGS' => '$(inherited) ' + swift_flags,
   }
   s.source_files = "**/*.{c,h,m,swift}"
-  s.exclude_files = ['Tests', 'Benchmarks']
+  s.exclude_files = ['ExpoSQLiteTests', 'ExpoSQLiteBenchmarks', 'ExpoSQLiteC']
 
   s.test_spec 'Tests' do |test_spec|
     test_spec.dependency 'ExpoModulesTestCore'
-    test_spec.source_files = 'Tests'
+    test_spec.source_files = 'ExpoSQLiteTests'
   end
 
   # Performance benchmarks, run with `et native-unit-tests --benchmarks`. A separate spec, so unit
   # test runs neither build nor run them.
   s.test_spec 'Benchmarks' do |test_spec|
     test_spec.dependency 'ExpoModulesTestCore'
-    test_spec.source_files = 'Benchmarks'
+    test_spec.source_files = 'ExpoSQLiteBenchmarks'
   end
 
   vendored_frameworks = []

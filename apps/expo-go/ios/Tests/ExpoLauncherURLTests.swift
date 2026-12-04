@@ -1,6 +1,6 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
-// XCTest mirror of packages/expo-dev-menu/ios/Tests/ExpoLauncherURLTests.swift for the Expo Go copy of the parser.
+// XCTest mirror of packages/expo-dev-menu/ios/EXDevMenuTests/ExpoLauncherURLTests.swift for the Expo Go copy of the parser.
 
 import XCTest
 

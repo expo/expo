@@ -8,7 +8,7 @@ import type {
   TypeNode,
 } from 'expo-modules-macros';
 
-import { renderSurface } from '../renderSurface';
+import { renderSurface, type PackageManifest } from '../renderSurface';
 
 /** A type with the `platforms` of every declaration and member left out. */
 type WithoutPlatforms<T> = T extends (infer Element)[]
@@ -22,8 +22,14 @@ type SurfaceFixture = WithoutPlatforms<ExportedSurface>;
 
 const IOS: ExportedAvailability = { platforms: [{ name: 'iOS' }] };
 
+/** The `package.json` of the package that the fixtures come from. */
+const MANIFEST: PackageManifest = {
+  path: '/repo/packages/expo-video/package.json',
+  name: 'expo-video',
+};
+
 /** Renders the fixture with every declaration and member built for iOS. */
-function render(fixture: SurfaceFixture) {
+function render(fixture: SurfaceFixture, manifest = MANIFEST) {
   const fn = (f: WithoutPlatforms<ExportedFunction>): ExportedFunction => ({ ...f, ...IOS });
   const property = (p: WithoutPlatforms<ExportedProperty>): ExportedProperty => ({ ...p, ...IOS });
   const event = (e: WithoutPlatforms<ExportedEvent>): ExportedEvent => ({ ...e, ...IOS });
@@ -35,40 +41,43 @@ function render(fixture: SurfaceFixture) {
     properties: c.properties.map(property),
     events: c.events.map(event),
   });
-  return renderSurface({
-    enums: fixture.enums.map((e) => ({
-      ...e,
-      ...IOS,
-      cases: e.cases.map((c) => ({ ...c, ...IOS })),
-    })),
-    records: fixture.records.map((r) => ({
-      ...r,
-      ...IOS,
-      properties: r.properties.map((p) => ({ ...p, ...IOS })),
-    })),
-    unions: fixture.unions.map((u) => ({
-      ...u,
-      ...IOS,
-      members: u.members.map((m) => ({ ...m, ...IOS })),
-    })),
-    sharedObjects: fixture.sharedObjects.map(jsClass),
-    classes: fixture.classes.map(jsClass),
-    modules: fixture.modules.map((m) => ({
-      ...m,
-      ...IOS,
-      functions: m.functions.map(fn),
-      properties: m.properties.map(property),
-      events: m.events.map(event),
-    })),
-    views: fixture.views.map((v) => ({
-      ...v,
-      ...IOS,
-      props: v.props?.map((p) => ({ ...p, ...IOS })),
-      events: v.events?.map((e) => ({ ...e, ...IOS })),
-      functions: v.functions.map(fn),
-      properties: v.properties.map(property),
-    })),
-  });
+  return renderSurface(
+    {
+      enums: fixture.enums.map((e) => ({
+        ...e,
+        ...IOS,
+        cases: e.cases.map((c) => ({ ...c, ...IOS })),
+      })),
+      records: fixture.records.map((r) => ({
+        ...r,
+        ...IOS,
+        properties: r.properties.map((p) => ({ ...p, ...IOS })),
+      })),
+      unions: fixture.unions.map((u) => ({
+        ...u,
+        ...IOS,
+        members: u.members.map((m) => ({ ...m, ...IOS })),
+      })),
+      sharedObjects: fixture.sharedObjects.map(jsClass),
+      classes: fixture.classes.map(jsClass),
+      modules: fixture.modules.map((m) => ({
+        ...m,
+        ...IOS,
+        functions: m.functions.map(fn),
+        properties: m.properties.map(property),
+        events: m.events.map(event),
+      })),
+      views: fixture.views.map((v) => ({
+        ...v,
+        ...IOS,
+        props: v.props?.map((p) => ({ ...p, ...IOS })),
+        events: v.events?.map((e) => ({ ...e, ...IOS })),
+        functions: v.functions.map(fn),
+        properties: v.properties.map(property),
+      })),
+    },
+    manifest
+  );
 }
 
 const Bool: TypeNode = { kind: 'primitive', name: 'Bool', typeof: 'boolean' };
@@ -2041,6 +2050,7 @@ export type CardView = React.ComponentType<CardViewProps>;
       });
       expect(result.source).toContain('export type NativePackage = {};');
       expect(result.source).not.toContain('Video: Video;');
+      expect(result.source).not.toContain('requireOptionalNative');
       expect(result.warnings).toEqual([
         {
           kind: 'skipped',
@@ -2050,6 +2060,50 @@ export type CardView = React.ComponentType<CardViewProps>;
             "another declaration already uses the TypeScript name 'NativePackage', so the package type was skipped",
         },
       ]);
+    });
+
+    it('is the default export of the file, from requireOptionalNative with the name of the package', () => {
+      const result = render({ ...emptySurface, modules: [module('Video', 'public')] });
+      expect(result.warnings).toEqual([]);
+      expect(result.source).toContain(
+        "import { requireOptionalNative, type NativeModule } from 'expo';\n"
+      );
+      expect(result.source).toMatch(
+        /\nexport type NativePackage = {\n  Video: Video;\n};\n\nexport default requireOptionalNative<NativePackage>\('expo-video'\);\n$/
+      );
+    });
+
+    it('is not exported, with a warning, when the package has no name', () => {
+      const manifest = { path: '/pkg/package.json', name: null };
+      const result = render({ ...emptySurface, modules: [module('Video', 'public')] }, manifest);
+      expect(result.source).toContain('export type NativePackage = {');
+      expect(result.source).not.toContain('requireOptionalNative');
+      expect(result.warnings).toEqual([
+        {
+          kind: 'skipped',
+          file: '/pkg/package.json',
+          location: 'name',
+          message:
+            'the package has no name, so the file does not export its native package. Add the npm name of the package',
+        },
+      ]);
+    });
+
+    it('takes the name of the requireOptionalNative import from the declarations', () => {
+      const result = render({
+        ...emptySurface,
+        modules: [module('Video', 'public'), module('requireOptionalNative', 'public')],
+      });
+      expect(result.warnings).toEqual([
+        {
+          kind: 'skipped',
+          file: FILE,
+          location: 'requireOptionalNativeModule',
+          message:
+            "the TypeScript name 'requireOptionalNative' belongs to the function imported from 'expo', so this declaration was skipped",
+        },
+      ]);
+      expect(result.source).toContain('export default requireOptionalNative<NativePackage>');
     });
   });
 });

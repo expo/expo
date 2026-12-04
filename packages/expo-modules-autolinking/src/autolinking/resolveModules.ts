@@ -81,19 +81,23 @@ export async function resolveModulesAsync(
 interface ResolveExtraBuildDependenciesParams {
   commandRoot: string;
   platform: SupportedPlatform;
+  /** Throw when the platform's build properties cannot be read, instead of treating them as unset. */
+  strict?: boolean;
 }
 
 /** Resolves the extra build dependencies for the project, such as additional Maven repositories or CocoaPods pods. */
 export async function resolveExtraBuildDependenciesAsync({
   commandRoot,
   platform,
+  strict,
 }: ResolveExtraBuildDependenciesParams): Promise<ExtraDependencies> {
   const platformLinking = getLinkingImplementationForPlatform(platform);
   const extraDependencies = await platformLinking.resolveExtraBuildDependenciesAsync(
     // NOTE: We assume we must be inside the native folder here
     // The `resolve` command either is invoked in the CWD of `./{android,ios}` or has a `--project-root`
     // that's in the native directory
-    commandRoot
+    commandRoot,
+    { strict }
   );
   return extraDependencies ?? [];
 }

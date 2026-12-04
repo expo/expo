@@ -9,10 +9,11 @@ import { printQRCode } from '../../utils/qr';
 import { getDependencyCheckMessage } from '../checkDependenciesOnStart';
 import type { DevServerManager } from '../server/DevServerManager';
 import type { DevToolsPlugin } from '../server/devtools/DevToolsPlugin';
+import type { MetroInspectorProxyApp } from '../server/middleware/inspector/JsInspector';
 import {
+  formatInspectorAppMenu,
   openJsInspector,
   queryAllInspectorAppsAsync,
-  promptInspectorAppAsync,
 } from '../server/middleware/inspector/JsInspector';
 import type { StartOptions } from './commandsTable';
 import { BLT, printHelp, printItem, printUsage } from './commandsTable';
@@ -61,7 +62,12 @@ export async function printDevToolsPluginCliBannersAsync(
 }
 
 /** Wraps the DevServerManager and adds an interface for user actions. */
+// Number keys 1 to 9 pick a debug target.
+const MAX_DEBUG_TARGETS = 9;
+
 export class DevServerManagerActions {
+  private debugTargets: MetroInspectorProxyApp[] | null = null;
+
   constructor(
     private devServerManager: DevServerManager,
     private options: Pick<StartOptions, 'devClient' | 'platforms'>
@@ -168,22 +174,49 @@ export class DevServerManagerActions {
         );
       }
 
-      const app = await promptInspectorAppAsync(apps);
-      if (!app) {
-        return Log.error(chalk`{bold Debug:} No inspectable device selected`);
+      if (apps.length === 1) {
+        return await this.openDebugTargetAsync(metroServerOrigin, apps[0]!);
       }
-
-      if (!(await openJsInspector(metroServerOrigin, app))) {
-        Log.warn(
-          chalk`{bold Debug:} Failed to open the React Native DevTools, see debug logs for more info.`
-        );
-      }
+      this.debugTargets = apps.slice(0, MAX_DEBUG_TARGETS);
+      this.devServerManager
+        .getDefaultDevServer()
+        .setTerminalMenu(formatInspectorAppMenu(this.debugTargets));
     } catch (error: any) {
       // Handle aborting prompt
       if (error.code === 'ABORTED') return;
 
-      Log.error('Failed to open the React Native DevTools.');
+      Log.error('Failed to open React Native DevTools.');
       Log.exception(error);
+    }
+  }
+
+  /** Opens the debugger for the target with the pressed number while the target menu shows. */
+  async selectDebugTargetAsync(key: string): Promise<boolean> {
+    const app = this.debugTargets?.[Number(key) - 1];
+    if (!app) {
+      return false;
+    }
+    this.dismissDebugTargets();
+    const metroServerOrigin = this.devServerManager.getDefaultDevServer().getJsInspectorBaseUrl();
+    await this.openDebugTargetAsync(metroServerOrigin, app);
+    return true;
+  }
+
+  /** Removes the debug target menu, if it shows. */
+  dismissDebugTargets(): boolean {
+    if (!this.debugTargets) {
+      return false;
+    }
+    this.debugTargets = null;
+    this.devServerManager.getDefaultDevServer().setTerminalMenu(null);
+    return true;
+  }
+
+  private async openDebugTargetAsync(metroServerOrigin: string, app: MetroInspectorProxyApp) {
+    if (!(await openJsInspector(metroServerOrigin, app))) {
+      Log.warn(
+        chalk`{bold Debug:} Failed to open React Native DevTools, see debug logs for more info.`
+      );
     }
   }
 

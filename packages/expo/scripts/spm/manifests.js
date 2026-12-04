@@ -186,6 +186,11 @@ function resolvablePackageName(written, declaredPackage) {
   return identity != null && identity.toLowerCase() !== written.toLowerCase() ? identity : written;
 }
 
+/** The iOS floor a `swift package dump-package` result declares, or null when it declares none. */
+function dumpedIosFloor(pkg) {
+  return (pkg.platforms ?? []).find((p) => p.platformName === 'ios')?.version ?? null;
+}
+
 /**
  * Keep only regular targets and library products; resolve each target's dependencies
  * against the targets and packages this package declares, in their declared order, and
@@ -280,8 +285,7 @@ function parseDumpedManifest(json, injectedNames = []) {
     .filter((p) => Object.keys(p.type ?? {})[0] === 'library')
     .map((p) => ({ name: p.name, targets: (p.targets ?? []).filter((n) => regularNames.has(n)) }))
     .filter((p) => p.targets.length);
-  const iosDeploymentTarget =
-    (pkg.platforms ?? []).find((p) => p.platformName === 'ios')?.version ?? null;
+  const iosDeploymentTarget = dumpedIosFloor(pkg);
   return {
     name: pkg.name,
     iosDeploymentTarget,
@@ -1063,9 +1067,11 @@ module.exports = {
   spmPackageIdentity,
   documentedPackage,
   packageDeclaration,
+  dumpedIosFloor,
   raiseFloor,
   emitSourceManifestPackage,
   emitPureSwiftSourcePackage,
   emitExpoModulesJSIHeadersPackage,
   JSI_HEADERS,
+  escapeSwiftString,
 };

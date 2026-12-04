@@ -36,6 +36,10 @@ describe('generateModulesProvider', () => {
     expect(valueOf(argv, '--target-platform')).toBe('ios');
   });
 
+  it('asks the generator to refuse an unusable Podfile properties file', () => {
+    expect(argvFor({})).toContain('--strict-podfile-properties');
+  });
+
   it('passes the app target name, entitlements and Podfile properties when resolved', () => {
     const argv = argvFor({
       targetName: 'minimalswiftpm',
@@ -121,7 +125,7 @@ describe('resolveExpoModules', () => {
   const resolve = (payload) => {
     execFileSync.mockClear();
     execFileSync.mockReturnValue(JSON.stringify(payload));
-    return resolveExpoModules('/app');
+    return resolveExpoModules('/app', '/app/ios');
   };
 
   it('returns the resolved modules and the extra pods declared beside them', () => {
@@ -133,6 +137,21 @@ describe('resolveExpoModules', () => {
       extraDependencies,
       buildFromSource: [],
     });
+  });
+
+  it('asks the resolver to refuse unusable extra pods', () => {
+    resolve({ modules: [] });
+    const [, argv] = execFileSync.mock.calls[0];
+    expect(argv).toContain('--strict-podfile-properties');
+  });
+
+  it('reads Podfile.properties.json from the native project, not the app package root', () => {
+    execFileSync.mockClear();
+    execFileSync.mockReturnValue(JSON.stringify({ modules: [] }));
+    resolveExpoModules('/app', '/app/ios');
+    const [, argv, options] = execFileSync.mock.calls[0];
+    expect(valueOf(argv, '--project-root')).toBe('/app/ios');
+    expect(options).toMatchObject({ cwd: '/app' });
   });
 
   // Every caller reads `extraDependencies.length`, so it is an array in every shape
