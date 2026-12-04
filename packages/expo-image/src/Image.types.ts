@@ -491,6 +491,23 @@ export interface ImageProps extends Omit<ViewProps, 'style' | 'children'> {
   decodeFormat?: ImageDecodeFormat;
 
   /**
+   * Whether the image can be decoded into a hardware bitmap.
+   *
+   * A hardware bitmap is stored in graphics memory. Android does not upload it as a texture and
+   * does not count it against the texture cache of the renderer. A list that keeps many large
+   * images mounted can otherwise exceed that cache, and the renderer then uploads the images
+   * again on every frame.
+   *
+   * A software canvas cannot draw a hardware bitmap. Keep this off for an image inside a view
+   * that is drawn into a bitmap, for example to capture a screenshot of the view. The image is
+   * still decoded into a software bitmap when it has a `blurRadius`.
+   *
+   * @default false
+   * @platform android
+   */
+  allowHardwareBitmaps?: boolean;
+
+  /**
    * Whether to use the Apple's default WebP codec.
    *
    * Set this prop to `false` to use the official standard-compliant [libwebp](https://github.com/webmproject/libwebp) codec for WebP images.
