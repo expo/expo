@@ -113,7 +113,10 @@ export default {
     `${TEST_DIR}/wrangler.toml`,
     'name = "docs-worker-test"\ncompatibility_date = "2026-02-07"\npages_build_output_dir = "."\n'
   );
-  fs.writeFileSync(`${TEST_DIR}/404.html`, '<html><body>Page not found</body></html>');
+  fs.writeFileSync(
+    `${TEST_DIR}/404.html`,
+    '<html><head><link rel="canonical" href="https://docs.expo.dev/404/"></head><body>Page not found</body></html>'
+  );
   fs.writeFileSync(
     `${TEST_DIR}/_url-recovery.json`,
     JSON.stringify([
