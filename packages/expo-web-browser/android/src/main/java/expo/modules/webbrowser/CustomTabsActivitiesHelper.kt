@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
+import android.net.Uri
 import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.browser.customtabs.CustomTabsService
@@ -58,6 +59,19 @@ internal class CustomTabsActivitiesHelper(
       val info = packageManager.resolveActivity(createDefaultCustomTabsIntent().intent, 0)
       return info?.activityInfo?.packageName
     }
+
+  /**
+   * Whether a plain `VIEW` intent for [uri] can be handled by this app, for example
+   * because the app declares an App Link for the URL.
+   *
+   * @throws PackageManagerNotFoundException
+   */
+  fun isHandledByCurrentApp(uri: Uri): Boolean {
+    val viewIntent = Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE)
+    val ownPackage = currentActivity.packageName
+    return packageManager.queryIntentActivities(viewIntent, PackageManager.MATCH_DEFAULT_ONLY)
+      .any { it.activityInfo.packageName == ownPackage }
+  }
 
   fun startCustomTabs(tabsIntent: CustomTabsIntent, options: OpenBrowserOptions) {
     val url = tabsIntent.intent.data ?: throw NoUrlProvidedException()
