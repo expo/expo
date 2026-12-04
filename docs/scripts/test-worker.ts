@@ -148,6 +148,7 @@ export default {
   );
   fs.writeFileSync(`${TEST_DIR}/bare/upgrade/index.md`, '# Default Upgrade Markdown');
   fs.writeFileSync(`${TEST_DIR}/bare/upgrade/52-to-57/index.md`, '# Upgrade Pair 52 To 57');
+  fs.writeFileSync(`${TEST_DIR}/asset.js`, 'export {};');
   fs.mkdirSync(`${TEST_DIR}/versions/v99.0.0/sdk/thing`, { recursive: true });
   fs.writeFileSync(
     `${TEST_DIR}/versions/v99.0.0/sdk/thing/index.html`,
@@ -733,6 +734,118 @@ async function testJsonNotFoundAsync(): Promise<void> {
   }
 }
 
+async function testNotAcceptableAsync(): Promise<void> {
+  console.log('\n--- Testing 406 for an Accept with no type the site serves ---');
+
+  for (const accept of [
+    'application/x-content-negotiation-probe',
+    'image/png',
+    'text/html;q=0, */*;q=0',
+  ]) {
+    const response = await fetch(`${BASE_URL}/test-page/`, { headers: { Accept: accept } });
+    const body = await response.text();
+    if (
+      response.status !== 406 ||
+      !(response.headers.get('content-type') ?? '').includes('text/plain') ||
+      !varyTokens(response).includes('accept') ||
+      response.headers.get('X-Llms-Txt') !== '/llms.txt' ||
+      !body.includes(`text/html: ${BASE_URL}/test-page/`) ||
+      !body.includes(`text/markdown: ${BASE_URL}/test-page/index.md`)
+    ) {
+      throw new Error(
+        `Expected a 406 that lists both URLs for Accept "${accept}", got: HTTP ${response.status} ${body.slice(0, 200)}`
+      );
+    }
+  }
+  console.log('✓ A page answers 406 with its HTML and Markdown URLs');
+
+  const json = await fetch(`${BASE_URL}/test-page/`, { headers: { Accept: 'application/json' } });
+  const jsonBody = (await json.json()) as {
+    error?: { code?: string };
+    links?: { markdown?: string };
+  };
+  if (
+    json.status !== 406 ||
+    jsonBody.error?.code !== 'not_acceptable' ||
+    jsonBody.links?.markdown !== `${BASE_URL}/test-page/index.md`
+  ) {
+    throw new Error(`Expected a JSON 406, got: HTTP ${json.status} ${JSON.stringify(jsonBody)}`);
+  }
+  const linked = [
+    {
+      route: '/bare/upgrade/?fromSdk=52&toSdk=57',
+      markdown: `${BASE_URL}/bare/upgrade/52-to-57/index.md`,
+    },
+    { route: '/bare/upgrade/?fromSdk=53&toSdk=57', markdown: `${BASE_URL}/bare/upgrade/index.md` },
+    { route: '/html-only-page/', markdown: undefined },
+  ];
+  for (const { route, markdown } of linked) {
+    const response = await fetch(`${BASE_URL}${route}`, {
+      headers: { Accept: 'application/json' },
+    });
+    const body = (await response.json()) as {
+      error?: { message?: string };
+      links?: { html?: string; markdown?: string };
+    };
+    const claimsMarkdown = body.error?.message?.includes('text/markdown') ?? false;
+    if (
+      response.status !== 406 ||
+      body.links?.html !== `${BASE_URL}${route}` ||
+      body.links?.markdown !== markdown ||
+      claimsMarkdown !== Boolean(markdown)
+    ) {
+      throw new Error(
+        `Expected a 406 for ${route} that links ${markdown ?? 'no Markdown'}, got: HTTP ${response.status} ${JSON.stringify(body)}`
+      );
+    }
+  }
+  console.log('✓ The 406 keeps the query and links only a Markdown file that exists');
+  const head = await fetch(`${BASE_URL}/test-page/`, {
+    method: 'HEAD',
+    headers: { Accept: 'application/json' },
+  });
+  if (head.status !== 406 || (await head.text()) !== '') {
+    throw new Error(`Expected an empty HEAD 406, got: HTTP ${head.status}`);
+  }
+  console.log('✓ A JSON request gets a JSON 406, and a HEAD gets no body');
+
+  const noAccept = await navigateAsync('/test-page/');
+  if (
+    noAccept.statusCode !== 200 ||
+    !(noAccept.headers['content-type'] ?? '').includes('text/html')
+  ) {
+    throw new Error(`Expected HTML without an Accept header, got: HTTP ${noAccept.statusCode}`);
+  }
+  const served = [
+    { accept: '*/*', type: 'text/html' },
+    {
+      accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      type: 'text/html',
+    },
+    { accept: 'application/json, */*;q=0.1', type: 'text/html' },
+    { accept: 'application/json', userAgent: 'Claude-User/1.0', type: 'text/markdown' },
+    { path: '/asset.js', accept: 'image/png', type: 'javascript' },
+  ];
+  for (const { path: route = '/test-page/', accept, userAgent, type } of served) {
+    const response = await fetch(`${BASE_URL}${route}`, {
+      headers: { Accept: accept, ...(userAgent ? { 'User-Agent': userAgent } : {}) },
+    });
+    const contentType = response.headers.get('content-type') ?? '';
+    if (response.status !== 200 || !contentType.includes(type)) {
+      throw new Error(
+        `Expected ${type} for ${route} with Accept "${accept}", got: HTTP ${response.status} ${contentType}`
+      );
+    }
+  }
+  const missing = await fetch(`${BASE_URL}/nonexistent-page`, { headers: { Accept: 'image/png' } });
+  if (missing.status !== 404) {
+    throw new Error(`Expected a missing page to stay 404, got: HTTP ${missing.status}`);
+  }
+  console.log(
+    '✓ No Accept, wildcards, browsers, chat fetchers, files and missing pages answer as before'
+  );
+}
+
 function navigateAsync(path: string, headers: http.OutgoingHttpHeaders = {}) {
   return new Promise<http.IncomingMessage>((resolve, reject) => {
     http
@@ -787,6 +900,7 @@ async function mainAsync(): Promise<void> {
     await testAgentDiscoveryRedirectsAsync();
     await testHtmlNotFoundAsync();
     await testJsonNotFoundAsync();
+    await testNotAcceptableAsync();
     await testUrlRecoveryAsync();
 
     console.log('\n=== All tests passed! ===');
