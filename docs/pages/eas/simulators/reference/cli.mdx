@@ -284,6 +284,8 @@ Live logs are available for iOS sessions. After any session stops, `--output` do
 
 ## `simulator:network-requests`
 
+Requires EAS CLI 28.1.0 or later.
+
 List completed requests from a running iOS session with [network capture](/eas/simulators/how-it-works/network-inspection/#record-network-traffic). The command reads the session ID from **.env.eas-simulator**. Use `--id <session-id>` to select a session explicitly.
 
 <Terminal
@@ -297,11 +299,13 @@ The list shows up to 100 recent requests by default. Use `--limit` to change the
 
 `--follow` replays up to 500 recent completed requests and streams new ones as they finish. Use `--timestamp` to include request start times. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop following.
 
-Run `--follow` separately from `--request-id`, `--output`, `--limit`, and `--json`. Use `--json` for snapshots and request details.
+You cannot combine `--follow` with `--request-id`, `--output`, `--limit`, or `--json`. Use `--json` for snapshots and request details.
 
-Use `--output <path>` to save an HTTP Archive (HAR) file while the session runs or to download a saved capture after it stops. To save a capture after stop, [enable recording at startup](/eas/simulators/how-it-works/network-inspection/#record-network-traffic). If a stopped session has multiple capture parts, use `--artifact <index>` to choose one. See [Download the capture](/eas/simulators/how-it-works/network-inspection/#download-the-recording).
+Use `--output <path>` to save an HTTP Archive (HAR) file while the session runs or to download a saved capture after it stops. To save a capture after stop, [enable recording at startup](/eas/simulators/how-it-works/network-inspection/#record-network-traffic). If a stopped session has multiple capture parts, use `--artifact <index>` to choose one. See [Download the capture](/eas/simulators/how-it-works/network-inspection/#download-the-capture).
 
 ## `simulator:crashes`
+
+Requires EAS CLI 28.1.0 or later.
 
 List crash reports from a running iOS session. The command reads the session ID from **.env.eas-simulator**. Use `--id <session-id>` to select a session explicitly.
 

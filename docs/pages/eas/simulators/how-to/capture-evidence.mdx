@@ -112,11 +112,13 @@ agent-device also has a `logs` command that collects the logs of the app that it
 
 ## Investigate an iOS crash
 
+To also follow HTTP requests, start the session with `--network-capture`.
+
 <Step label="1">
 
 ### Start the crash watcher
 
-List reports before you reproduce the crash.
+Listing reports starts the crash watcher, so run this command before you reproduce the crash.
 
 <Terminal cmd={['$ eas simulator:crashes --id <session-id>']} />
 
@@ -130,7 +132,7 @@ In another terminal, follow app and system logs from the same session.
 
 <Terminal cmd={['$ eas simulator:logs --id <session-id> --follow --scope all --timestamp']} />
 
-If the issue involves HTTP requests, [follow requests](/eas/simulators/how-it-works/network-inspection/#follow-requests-in-your-terminal) in a third terminal. Start the session with network capture to use that command.
+If the issue involves HTTP requests, [follow requests](/eas/simulators/how-it-works/network-inspection/#follow-requests-in-your-terminal) in a third terminal.
 
 </Step>
 
@@ -150,7 +152,7 @@ After the session stops, download a native **.ips** file.
 
 <Terminal cmd={['$ eas simulator:crashes --id <session-id> --output ./crash.ips']} />
 
-If the session has several reports, select one interactively or pass `--artifact <index>` with its number from the list. The index starts at 1. See [`simulator:crashes`](/eas/simulators/reference/cli/#simulatorcrashes).
+If the session has several reports, select one from the prompt. In non-interactive mode, the command prints a numbered list of reports and exits with an error. Rerun with `--artifact <index>` and the number from that list, starting at 1. See [`simulator:crashes`](/eas/simulators/reference/cli/#simulatorcrashes).
 
 ## Find artifacts on expo.dev
 
