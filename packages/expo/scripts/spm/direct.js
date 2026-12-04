@@ -107,7 +107,7 @@ const RN_LIBRARY_PLACEHOLDERS = {
   RNScreensHeaders: {
     packageName: 'react-native-screens',
     productName: 'RNScreens',
-    packageSwiftVersions: '5.x',
+    packageSwiftVersions: '4.31.x or 5.x',
   },
 };
 
