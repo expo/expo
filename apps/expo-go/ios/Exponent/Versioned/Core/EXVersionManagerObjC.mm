@@ -29,6 +29,7 @@
 #import <React/RCTInspectorDevServerHelper.h>
 #import <React/CoreModulesPlugins.h>
 #import <React/RCTReloadCommand.h>
+#import <React/RCTSettingsManager.h>
 
 #import <ExpoModulesCore/EXModuleRegistryHolderReactModule.h>
 #import <ReactCommon/RCTTurboModuleManager.h>
@@ -391,6 +392,10 @@ RCT_EXTERN void EXRegisterScopedModule(Class, ...);
         [RCTFileRequestHandler new],
       ];
     }];
+  }
+
+  if (moduleClass == RCTSettingsManager.class) {
+    return [[moduleClass alloc] initWithUserDefaults:_params[@"userDefaults"]];
   }
 
   // Expo-specific
