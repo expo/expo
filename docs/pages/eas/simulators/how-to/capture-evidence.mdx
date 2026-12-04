@@ -93,6 +93,22 @@ Follow new activity in another terminal while you or an agent use the device:
 
 Use `--json` to get the raw event records for a script or an agent. You cannot use `--json` together with `--follow`. Session activity shows controller actions. It does not show the logs of your app.
 
+## Read Android logs
+
+Android logs are available after the session stops. The session records emulator output by default. To keep both emulator output and the device logcat, select both sources when you start the session:
+
+<Terminal
+  cmd={[
+    '$ eas simulator:start --platform android --log-source emulator-output --log-source device-logcat',
+  ]}
+/>
+
+`--log-source` replaces the default selection, so pass `emulator-output` again to keep it. This flag needs EAS CLI 27.7.2 or later.
+
+Each source becomes one artifact, **emulator-output.log** or **device-logcat.log**. An artifact keeps at most the last 20 MiB of its log. The device logcat includes logs from all apps and from the system, which can contain credentials and personal data. Expo Simulators does not redact logs.
+
+After the session stops, run `eas simulator:logs --id <session-id> --output ./android.log` and select a file if the session has more than one. You can also download the files from the session's [artifacts](#find-artifacts-on-expodev).
+
 ## Read app logs
 
 For an iOS session, read the logs of the installed apps with EAS CLI. Start following before you reproduce the issue:
@@ -100,8 +116,6 @@ For an iOS session, read the logs of the installed apps with EAS CLI. Start foll
 <Terminal cmd={['$ eas simulator:logs --follow']} />
 
 After the session stops, download the saved app logs with `--id <session-id> --output <path>`. The saved logs cover only the first 30 minutes of the session. See [`simulator:logs`](/eas/simulators/reference/cli/#simulatorlogs).
-
-For an Android session, download its recorded logs with the same command after the session stops. By default, an Android session records only the output of the emulator process. To record logs from apps on the device, start the session with `--log-source device-logcat`. These logs come from the whole device, can contain credentials and personal data, and are not redacted.
 
 agent-device also has a `logs` command that collects the logs of the app that it opened. Logging is off by default. Open a log window for one reproduction instead of collecting all logs. Read the version-matched help for the syntax:
 
