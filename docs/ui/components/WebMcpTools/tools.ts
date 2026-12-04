@@ -517,7 +517,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('search_docs', signal, error));
+    ).catch(error => {
+      logRegistrationError('search_docs', signal, error);
+    });
   } catch (error) {
     logRegistrationError('search_docs', signal, error);
   }
@@ -563,7 +565,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('get_page_markdown', signal, error));
+    ).catch(error => {
+      logRegistrationError('get_page_markdown', signal, error);
+    });
   } catch (error) {
     logRegistrationError('get_page_markdown', signal, error);
   }
@@ -596,7 +600,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('get_page_info', signal, error));
+    ).catch(error => {
+      logRegistrationError('get_page_info', signal, error);
+    });
   } catch (error) {
     logRegistrationError('get_page_info', signal, error);
   }
@@ -616,7 +622,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('get_site_overview', signal, error));
+    ).catch(error => {
+      logRegistrationError('get_site_overview', signal, error);
+    });
   } catch (error) {
     logRegistrationError('get_site_overview', signal, error);
   }
@@ -653,7 +661,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('list_sections', signal, error));
+    ).catch(error => {
+      logRegistrationError('list_sections', signal, error);
+    });
   } catch (error) {
     logRegistrationError('list_sections', signal, error);
   }
@@ -685,7 +695,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('read_skill', signal, error));
+    ).catch(error => {
+      logRegistrationError('read_skill', signal, error);
+    });
   } catch (error) {
     logRegistrationError('read_skill', signal, error);
   }
@@ -711,7 +723,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('ask_docs', signal, error));
+    ).catch(error => {
+      logRegistrationError('ask_docs', signal, error);
+    });
   } catch (error) {
     logRegistrationError('ask_docs', signal, error);
   }
@@ -741,7 +755,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('navigate_page', signal, error));
+    ).catch(error => {
+      logRegistrationError('navigate_page', signal, error);
+    });
   } catch (error) {
     logRegistrationError('navigate_page', signal, error);
   }
@@ -779,7 +795,9 @@ export function registerWebMcpTools() {
         },
         { signal }
       )
-    ).catch(error => logRegistrationError('send_feedback', signal, error));
+    ).catch(error => {
+      logRegistrationError('send_feedback', signal, error);
+    });
   } catch (error) {
     logRegistrationError('send_feedback', signal, error);
   }
