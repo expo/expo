@@ -317,7 +317,7 @@ jobs:
             --tag "$BUILD_ID"
 ```
 
-If you use the [fingerprint and repack jobs](#skip-native-builds-with-fingerprint-and-repack), replace `needs` with `after: [repack_android, build_android, test_android]`, and take `BUILD_ID` from `after.repack_android.outputs.build_id || after.build_android.outputs.build_id`, as `test_android` does.
+If you use the [fingerprint and repack jobs](#skip-native-builds-with-fingerprint-and-repack), change `needs` to `needs: [test_android]`, add `after: [repack_android, build_android]`, and take `BUILD_ID` from `after.repack_android.outputs.build_id || after.build_android.outputs.build_id`, as `test_android` does.
 
 `qa start` prints a link to the session. Mo keeps testing in the cloud. The report is in your Momentic dashboard. To fix what Mo found with a coding agent, export the report with `qa report <session-id>` and give it to the agent. See [Mo's coding agent loop](https://momentic.ai/docs/mo/cli#export-the-report).
 
@@ -351,7 +351,7 @@ The Momentic CLI needs Node.js 22.12.0 or later. The workflow in [Add the workfl
 
 <Collapsible summary="Does the Android test job need the Android SDK?">
 
-Yes. The Momentic CLI connects to the remote Android Emulator through adb, so the job needs the Android SDK platform-tools with `ANDROID_HOME` set. Expo Workflows workers set `ANDROID_HOME`. For more information, see [Additional environment variables](/eas/workflows/environment/#additional-environment-variables) and [Momentic's Android app setup](https://momentic.ai/docs/platforms/android/app-setup).
+Yes. The Momentic CLI connects to the remote Android Emulator through `adb`, so the job needs the Android SDK platform-tools with `ANDROID_HOME` set. Expo Workflows workers set `ANDROID_HOME`. For more information, see [Additional environment variables](/eas/workflows/environment/#additional-environment-variables) and [Momentic's Android app setup](https://momentic.ai/docs/platforms/android/app-setup).
 
 </Collapsible>
 
