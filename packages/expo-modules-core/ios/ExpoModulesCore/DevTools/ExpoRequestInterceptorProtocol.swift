@@ -206,14 +206,6 @@ public final class ExpoRequestInterceptorProtocol: URLProtocol, URLSessionDataDe
       originalSession, task: originalTask, didSendBodyData: bytesSent, totalBytesSent: totalBytesSent, totalBytesExpectedToSend: totalBytesExpectedToSend
     )
   }
-
-  /**
-   Data structure to save the response for redirection
-   */
-  private struct RedirectResponse {
-    let requestId: String
-    let redirectResponse: HTTPURLResponse
-  }
 }
 
 /**

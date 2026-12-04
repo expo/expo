@@ -72,9 +72,3 @@ internal final class ArgumentCastException: GenericException<(index: Int, type: 
     return formatter.string(from: NSNumber(value: number)) ?? ""
   }
 }
-
-private final class ModuleUnavailableException: GenericException<String>, @unchecked Sendable {
-  override var reason: String {
-    "Module '\(param)' is no longer available"
-  }
-}
