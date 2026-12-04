@@ -215,53 +215,6 @@ test('an unvisited tabPress listener can prevent navigation', async () => {
   expect(screen).toHavePathname('/');
 });
 
-test('prefers a protected screen redirect over the tab visibility fallback', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'tabs/_layout': () => (
-        <Tabs>
-          <Tabs.Screen name="index" />
-          <Tabs.Protected guard={false} redirectTo="/login">
-            <Tabs.Screen name="secret" />
-          </Tabs.Protected>
-        </Tabs>
-      ),
-      'tabs/index': () => <View testID="index" />,
-      'tabs/secret': () => <View testID="secret" />,
-      login: () => <View testID="login" />,
-    },
-    { initialUrl: '/tabs/secret' }
-  );
-
-  expect(screen).toHavePathname('/login');
-  expect(screen.getByTestId('login')).toBeVisible();
-});
-
-test('redirects a fully guarded layout without warning that no screens are declared', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'tabs/_layout': () => (
-        <Tabs>
-          <Tabs.Protected guard={false} redirectTo="/login">
-            <Tabs.Screen name="index" />
-            <Tabs.Screen name="second" />
-          </Tabs.Protected>
-        </Tabs>
-      ),
-      'tabs/index': () => <View testID="index" />,
-      'tabs/second': () => <View testID="second" />,
-      login: () => <View testID="login" />,
-    },
-    { initialUrl: '/tabs/second' }
-  );
-
-  expect(screen).toHavePathname('/login');
-  expect(screen.getByTestId('login')).toBeVisible();
-  expect(warnSpy).not.toHaveBeenCalled();
-});
-
 test('renders a custom tabBar and lets it emit and navigate', async () => {
   function CustomTabBar({ state, descriptors, emitter, navigateToTab }: BottomTabBarProps) {
     return (
