@@ -1758,7 +1758,7 @@ module Expo
           end
 
           variant = (pkg['variants'] || []).find do |candidate|
-            properties[candidate.dig('when', 'podfileProperty')] == candidate.dig('when', 'equals')
+            candidate['when'].is_a?(Hash) && companion_autolink_condition_met?(candidate['when'], properties)
           end
           linked[pkg['productName']] = variant
         end
