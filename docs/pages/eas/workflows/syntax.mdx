@@ -302,13 +302,13 @@ on:
       # other event types
 ```
 
-> **warning** Any person who can comment on an issue in the repository can start a run. To limit runs to repository members, check `github.event.comment.author_association` in an [`if:`](#ontriggerif) condition.
+> **warning** Any person who can comment on an issue in the repository can start a run. To limit runs to people with access to the repository, check `github.event.comment.author_association` in an [`if:`](#ontriggerif) condition.
 
 ```yaml
 on:
   issue_comment:
     # @info #
-    if: ${{ startsWith(github.event.comment.body, '/build') && github.event.comment.author_association == 'MEMBER' }}
+    if: ${{ startsWith(github.event.comment.body, '/build') && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) }}
     # @end #
 ```
 
@@ -1614,7 +1614,7 @@ jobs:
 
 #### `contains(value, substring)`
 
-Checks whether `value` contains `substring`.
+Checks whether `value` contains `substring`. If `value` is an array, checks whether one of its elements is equal to `substring`.
 
 Example:
 
@@ -1624,6 +1624,11 @@ jobs:
     if: ${{ contains(github.ref_name, 'feature') }}
     steps:
       - run: echo "Feature branch"
+
+  my_other_job:
+    if: ${{ contains(fromJSON('["main", "develop"]'), github.ref_name) }}
+    steps:
+      - run: echo "main or develop branch"
 ```
 
 #### `startsWith(value, prefix)`
