@@ -12,6 +12,12 @@ import Tabs from '../layouts/Tabs';
 import { ExperimentalStack } from '../layouts/experimental-stack';
 import { renderRouter } from '../testing-library';
 
+// react-native-screens 5 exports `Stack` from the main entry.
+jest.mock('react-native-screens', () => ({
+  ...jest.requireActual('react-native-screens'),
+  Stack: jest.requireActual('react-native-screens/experimental').Stack,
+}));
+
 describe('stack unmounted by a mount effect', () => {
   let consoleErrorSpy: jest.SpyInstance<void, Parameters<typeof console.error>>;
   let consoleWarnSpy: jest.SpyInstance<void, Parameters<typeof console.warn>>;
