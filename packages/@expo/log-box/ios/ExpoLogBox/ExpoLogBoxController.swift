@@ -11,6 +11,15 @@ import ExpoLogBoxSettings
     @objc public static func makeHostingController(message: String?, stack: [RCTJSStackFrame]?, bundleURL: URL?) -> UIViewController {
         return ExpoLogBoxController(message: message, stack:stack, bundleURL: bundleURL)
     }
+
+#if canImport(ExpoLogBoxSettings)
+    // A SwiftPM sync turns the log box on, but only `setup-apple-spm.js update` adds the phase
+    // that copies ExpoLogBox.bundle into the app.
+    @objc public static var hasResources: Bool {
+        return ExpoLogBoxSettings.develop
+            || Bundle.main.url(forResource: "ExpoLogBox", withExtension: "bundle") != nil
+    }
+#endif
 }
 
 struct Colors {

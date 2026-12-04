@@ -454,7 +454,13 @@ adds the app target build phase "Prepare ExpoLogBox Resources", as
 ExpoLogBox Bundle", which runs `scripts/build-bundle.mjs`. Both phases run
 before the app's sources compile, on every build. They find `@expo/log-box`
 through `expo` at build time, so they cannot declare the podspec's input and
-output files. A change to `EXPO_UNSTABLE_LOG_BOX` needs `spm update`.
+output files. A change to `EXPO_UNSTABLE_LOG_BOX` needs `spm update`. Until
+then, an app without `ExpoLogBox.bundle` shows the React Native red box and
+logs this step.
+
+The log-box Swift sources compile in every SwiftPM build, also when
+`EXPO_UNSTABLE_LOG_BOX` is off, because a Swift `#if` cannot read the generated
+constant. Only the C macro turns the red box swap on.
 
 ## Unsupported modules
 

@@ -66,6 +66,11 @@ extern "C" UIViewController *ExpoLogBoxMakeHostingController(NSString *message,
     NSURL *bundleURL = self.overrideBundleURL ?: self.bundleManager.bundleURL;
 #if SWIFT_PACKAGE
     UIViewController *expoRedBox = ExpoLogBoxMakeHostingController(message, stack, bundleURL);
+    if (expoRedBox == nil) {
+      // After the swizzle, this selector holds the original RCTRedBox implementation.
+      [self showErrorMessageWithExpoLogBox:message withParsedStack:stack isUpdate:isUpdate errorCookie:errorCookie];
+      return;
+    }
 #else
     UIViewController *expoRedBox = [ExpoLogBoxScreenProvider makeHostingControllerWithMessage:message
                                                                                        stack:stack
