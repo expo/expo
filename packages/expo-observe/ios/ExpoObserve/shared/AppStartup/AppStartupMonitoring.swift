@@ -1,5 +1,10 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
+import UIKit
+#if canImport(ExpoObserveObjC)
+import ExpoObserveObjC
+#endif
+
 final class AppStartupMonitoring: MetricReporter, @unchecked Sendable {
   enum StartupState {
     case launching, launched, interrupted

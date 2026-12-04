@@ -1638,17 +1638,23 @@ function writeWidgetsXcconfig(records, flavoredFrameworks, xcodeRoot) {
  * The staleness inputs (`watchPaths` plugin contract) whose edits must trip RN's
  * in-build re-sync: each module's checked-in Package.swift and
  * expo-module.config.json, which drive the generated packages and module
- * resolution; and the registry's app-target inputs — app groups come from the
- * entitlements file, inline-module registration from Podfile.properties.json.
+ * resolution; the registry's app-target inputs — app groups come from the
+ * entitlements file, inline-module registration from Podfile.properties.json;
+ * and `extraPaths`, such as the package.json files settings packages read versions from.
  * Known gap: repointing CODE_SIGN_ENTITLEMENTS at a different file is not noticed,
  * because that would mean watching project.pbxproj — which RN rewrites during the
  * sync itself.
  */
-function watchPaths(identities, { entitlementPath, podfilePropertiesPath }) {
+function watchPaths(
+  identities,
+  { entitlementPath, podfilePropertiesPath },
+  { extraPaths = [] } = {}
+) {
   const moduleRoots = new Set([...identities.values()].map((identity) => identity.moduleRoot));
   return [
     ...collectWatchPaths([...moduleRoots]),
     ...[entitlementPath, podfilePropertiesPath].filter((p) => p != null),
+    ...extraPaths,
   ];
 }
 
@@ -1840,6 +1846,71 @@ function appSwiftPackageDependencies(
   };
 }
 
+/**
+ * The error a sync fails with when it cannot read the version of npm package `packageName`,
+ * because of `problem`. Installing the package again can leave a `corrupt` package.json in place.
+ */
+function versionFault(packageName, problem, { corrupt = false, ...options } = {}) {
+  const install = `\`npx expo install ${packageName}\``;
+  const fix = corrupt
+    ? `Reinstall ${packageName} with ${install}. If the file is still not valid JSON, delete node_modules and install your dependencies again.`
+    : `Install ${packageName} with ${install}.`;
+  return pluginError(
+    {
+      what: `Could not read the version of ${packageName}: ${problem}.`,
+      why: 'The plugin writes that version into a settings package that a checked-in Package.swift depends on.',
+      how: `${fix} ${rerunSpmUpdate()}`,
+    },
+    options
+  );
+}
+
+/**
+ * The version of npm package `packageName` in the package.json at `manifestPath`, as
+ * `{ version, manifestPath }`.
+ */
+function readPackageVersion(packageName, manifestPath) {
+  let manifest;
+  try {
+    // Node and npm accept a leading byte order mark; JSON.parse does not.
+    manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8').replace(/^\uFEFF/, ''));
+  } catch (error) {
+    const corrupt = error instanceof SyntaxError;
+    throw versionFault(
+      packageName,
+      `${manifestPath} ${corrupt ? 'is not valid JSON' : 'could not be read'}`,
+      { corrupt, cause: error }
+    );
+  }
+  const version = manifest?.version;
+  if (typeof version !== 'string' || version === '') {
+    throw versionFault(packageName, `${manifestPath} has no "version"`);
+  }
+  return { version, manifestPath };
+}
+
+/**
+ * The version of npm package `packageName`, from the package.json the app resolves, as
+ * `{ version, manifestPath }`.
+ */
+function readAppPackageVersion(appRoot, packageName) {
+  // Looked up, not resolved: Node's resolver parses each package.json on its way, and fails on a
+  // corrupt one with an error of its own.
+  const manifestPath = createRequire(path.join(appRoot, 'package.json'))
+    .resolve.paths(packageName)
+    ?.map((dir) => path.join(dir, packageName, 'package.json'))
+    .find((candidate) => fs.existsSync(candidate));
+  if (manifestPath == null) {
+    throw versionFault(
+      packageName,
+      `the app at ${appRoot} resolves no ${packageName}/package.json`
+    );
+  }
+  // Not the real path: after a package upgrade the link points to a new copy, and only the link
+  // path follows it.
+  return readPackageVersion(packageName, manifestPath);
+}
+
 module.exports = function expoSpmPlugin(context) {
   const { autolinking, react, outputDir } = context;
   // `context.appRoot` is the Xcode project dir (`<app>/ios`); the autolinking
@@ -1891,10 +1962,27 @@ module.exports = function expoSpmPlugin(context) {
     ]),
     podfileProperties,
   };
+  const moduleRoots = new Map(
+    [...identities.values()].map(({ packageName, moduleRoot }) => [packageName, moduleRoot])
+  );
+  const versionSources = new Set();
+  const recordVersion = ({ version, manifestPath }) => {
+    versionSources.add(manifestPath);
+    return version;
+  };
+  const packageVersion = (packageName) =>
+    recordVersion(readAppPackageVersion(appRoot, packageName));
   const settingsInputs = {
     env: process.env,
     podfileProperties: autolinkGate.podfileProperties,
     autolinkedPackages: autolinkGate.autolinkedPackages,
+    packageVersion,
+    moduleVersion: (packageName) => {
+      const moduleRoot = moduleRoots.get(packageName);
+      return moduleRoot == null
+        ? packageVersion(packageName)
+        : recordVersion(readPackageVersion(packageName, path.join(moduleRoot, 'package.json')));
+    },
   };
   const outDir = path.join(outputDir, 'expo');
   // The old contract generated mutable binaryTarget packages here. They are
@@ -2199,11 +2287,12 @@ module.exports = function expoSpmPlugin(context) {
     ],
     generatedSources,
     flavoredFrameworks,
-    watchPaths: watchPaths(identities, appTarget),
+    watchPaths: watchPaths(identities, appTarget, { extraPaths: versionSources }),
     scriptPhases,
   };
 };
 
 module.exports.macroPluginFlags = macroPluginFlags;
+module.exports.readAppPackageVersion = readAppPackageVersion;
 module.exports.resolvePodIdentities = resolvePodIdentities;
 module.exports.uncoveredPod = uncoveredPod;

@@ -1,5 +1,8 @@
 import EASClient
 import ExpoModulesCore
+#if canImport(ExpoObserveObjC)
+import ExpoObserveObjC
+#endif
 
 public class AppMetricsAppDelegateSubscriber: ExpoAppDelegateSubscriber {
   public func appDelegateWillBeginInitialization() {

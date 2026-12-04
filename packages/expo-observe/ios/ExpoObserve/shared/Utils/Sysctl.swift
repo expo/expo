@@ -1,4 +1,5 @@
 import Darwin.sys.sysctl
+import Foundation
 
 /// Contains utils that call into kernel's `sysctl` function.
 internal struct Sysctl {

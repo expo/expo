@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(ExpoObserveObjC)
+import ExpoObserveObjC
+#endif
 
 final class AppStartupMarkers: Sendable {
   let loadTime: TimeInterval = AppLoadTimeProvider.getLoadTime()

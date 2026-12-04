@@ -1,5 +1,6 @@
 'use strict';
 
+const { spawnSync } = require('child_process');
 const fs = require('fs');
 const path = require('path');
 
@@ -66,11 +67,13 @@ const { findModuleRoot } = require('../classify');
 const { spmUpdateCommand } = require('../commands');
 const {
   UnsupportedModulesError,
+  isPluginError,
   pluginError,
   renderBuildFromSourceFallbackWarning,
   renderPodfileOnlySettingsWarning,
 } = require('../diagnostics');
 const { emitCompanionPackage, emitDirectPackage } = require('../direct');
+const { SETTINGS_PACKAGES } = require('../settings-packages');
 const { emitPureSwiftSourcePackage } = require('../manifests');
 const {
   artifactBaseDirs,
@@ -1155,6 +1158,8 @@ describe('a module with a checked-in manifest', () => {
    * `buildFromSource` patterns, `spmConfig` as its spm.config.json, `podfileProperties` as
    * the app's Podfile.properties.json, `podfile` as its Podfile, and `flags` as the
    * autolinking flags every resolved module carries. `manifest` replaces that dumped manifest.
+   * `onEmit` gets the options the direct package is emitted with. `autolinked` lists more
+   * modules to autolink, as `modulesOf` takes them.
    */
   function sync({
     onCoreHeaders,
@@ -1165,6 +1170,8 @@ describe('a module with a checked-in manifest', () => {
     podfileProperties = null,
     podfile = null,
     flags,
+    onEmit,
+    autolinked = [],
   }) {
     const tmp = makeTempDir('expo-spm-direct-rule-');
     withPodfileProperties(tmp, podfileProperties);
@@ -1177,7 +1184,11 @@ describe('a module with a checked-in manifest', () => {
     runDumpPackage.mockReturnValue(
       manifest ?? dumpedManifest('expo-haptics', 'ExpoHaptics', { onCoreHeaders })
     );
-    const resolved = modulesOf([coreAt(core), ['expo-haptics', [['ExpoHaptics', podspecDir]]]]);
+    const resolved = modulesOf([
+      coreAt(core),
+      ['expo-haptics', [['ExpoHaptics', podspecDir]]],
+      ...autolinked,
+    ]);
     resolveExpoModules.mockReturnValue({
       ...resolved,
       modules: resolved.modules.map((module) => (flags ? { ...module, flags } : module)),
@@ -1188,14 +1199,17 @@ describe('a module with a checked-in manifest', () => {
         ? { id: frameworkName, frameworkName }
         : null
     );
-    emitDirectPackage.mockReturnValue({
-      ok: {
-        packageDep: { name: 'expo-haptics', path: moduleRoot },
-        productDeps: [{ name: 'ExpoHaptics', package: 'expo-haptics' }],
-        spmProductNames: [],
-        partlyProvidedPackages: [],
-        localPackages: [],
-      },
+    emitDirectPackage.mockImplementation((options) => {
+      onEmit?.(options);
+      return {
+        ok: {
+          packageDep: { name: 'expo-haptics', path: moduleRoot },
+          productDeps: [{ name: 'ExpoHaptics', package: 'expo-haptics' }],
+          spmProductNames: [],
+          partlyProvidedPackages: [],
+          localPackages: [],
+        },
+      };
     });
     const outDir = path.join(tmp, 'out');
     providerWrittenTo(outDir);
@@ -1210,6 +1224,7 @@ describe('a module with a checked-in manifest', () => {
       outDir,
       generatedManifest: path.join(outDir, 'expo', 'expo-source', 'expo-haptics', 'Package.swift'),
       frameworks: result?.flavoredFrameworks.map((f) => f.frameworkName).sort(),
+      watchPaths: result?.watchPaths,
     };
   }
 
@@ -1318,9 +1333,185 @@ describe('a module with a checked-in manifest', () => {
           env: process.env,
           podfileProperties: {},
           autolinkedPackages: new Set(['expo-modules-core', 'expo-haptics']),
+          packageVersion: expect.any(Function),
+          moduleVersion: expect.any(Function),
         },
       })
     );
+  });
+
+  const settingsManifest = (settingsPackage) =>
+    JSON.stringify({
+      name: 'expo-haptics',
+      dependencies: [{ fileSystem: [{ identity: settingsPackage.toLowerCase() }] }],
+      products: [
+        { name: 'ExpoHaptics', type: { library: ['automatic'] }, targets: ['ExpoHaptics'] },
+      ],
+      targets: [
+        {
+          name: 'ExpoHaptics',
+          type: 'regular',
+          path: 'ios',
+          dependencies: [{ product: [settingsPackage, settingsPackage, null, null] }],
+        },
+      ],
+    });
+
+  it('reads a version for a settings package from the package.json the app resolves', () => {
+    const { moduleRoot } = sync({ onCoreHeaders: true, precompiled: false });
+    const appRoot = path.join(path.dirname(moduleRoot), 'app');
+    const packageDir = path.join(appRoot, 'node_modules', 'expo-observe');
+    fs.mkdirSync(packageDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(packageDir, 'package.json'),
+      JSON.stringify({ name: 'expo-observe', version: '7.0.1' })
+    );
+    const { packageVersion } = emitDirectPackage.mock.lastCall[0].settingsInputs;
+
+    expect(packageVersion('expo-observe')).toBe('7.0.1');
+    const thrown = thrownBy(() => packageVersion('expo-missing'));
+    expect(thrown.message).toContain(
+      `Could not read the version of expo-missing: the app at ${appRoot} resolves no expo-missing/package.json.`
+    );
+    expect(thrown.message).toContain('npx expo install expo-missing');
+    expect(thrown.message).toContain(spmUpdateCommand());
+  });
+
+  it.each([
+    ['no "version"', JSON.stringify({ name: 'expo-observe' })],
+    ['a null "version"', JSON.stringify({ name: 'expo-observe', version: null })],
+  ])('fails the sync to read a settings package version when package.json has %s', (_, json) => {
+    const { moduleRoot } = sync({ onCoreHeaders: true, precompiled: false });
+    const packageDir = path.join(path.dirname(moduleRoot), 'app', 'node_modules', 'expo-observe');
+    fs.mkdirSync(packageDir, { recursive: true });
+    fs.writeFileSync(path.join(packageDir, 'package.json'), json);
+    const { packageVersion } = emitDirectPackage.mock.lastCall[0].settingsInputs;
+
+    const thrown = thrownBy(() => packageVersion('expo-observe'));
+    expect(isPluginError(thrown)).toBe(true);
+    expect(thrown.message).toContain(
+      `Could not read the version of expo-observe: ${fs.realpathSync(packageDir)}/package.json has no "version".`
+    );
+    expect(thrown.message).toContain('npx expo install expo-observe');
+    expect(thrown.message).toContain(spmUpdateCommand());
+  });
+
+  /** Writes `<app>/node_modules/<packageName>/package.json`, and returns its real path. */
+  function writeAppPackage(moduleRoot, packageName, text) {
+    const manifestPath = path.join(
+      path.dirname(moduleRoot),
+      'app',
+      'node_modules',
+      packageName,
+      'package.json'
+    );
+    fs.mkdirSync(path.dirname(manifestPath), { recursive: true });
+    fs.writeFileSync(manifestPath, text);
+    return fs.realpathSync(manifestPath);
+  }
+
+  // Node and CocoaPods accept a package.json with a byte order mark, which JSON.parse rejects.
+  it('reads a settings package version from a package.json with a byte order mark', () => {
+    const { moduleRoot } = sync({ onCoreHeaders: true, precompiled: false });
+    writeAppPackage(moduleRoot, 'expo-observe', '﻿{"name":"expo-observe","version":"7.0.1"}');
+    const { packageVersion } = emitDirectPackage.mock.lastCall[0].settingsInputs;
+
+    expect(packageVersion('expo-observe')).toBe('7.0.1');
+  });
+
+  it('fails the sync, naming the file, when the package.json of a settings package version is truncated', () => {
+    const { moduleRoot } = sync({ onCoreHeaders: true, precompiled: false });
+    const manifestPath = writeAppPackage(
+      moduleRoot,
+      'react-native',
+      '{"name":"react-native","version":"0.8'
+    );
+    const { packageVersion } = emitDirectPackage.mock.lastCall[0].settingsInputs;
+
+    const thrown = thrownBy(() => packageVersion('react-native'));
+    expect(isPluginError(thrown)).toBe(true);
+    expect(thrown.message).toContain(
+      `Could not read the version of react-native: ${manifestPath} is not valid JSON.`
+    );
+    expect(thrown.message).toContain(
+      'If the file is still not valid JSON, delete node_modules and install your dependencies again.'
+    );
+    expect(thrown.message).toContain(spmUpdateCommand());
+  });
+
+  // From inside the expo package, Node resolves `expo` to that package. Jest's resolver does not,
+  // so this runs in Node.
+  it("reads the version of expo from the app's expo, not from the expo the plugin runs from", () => {
+    const appRoot = makeTempDir('expo-spm-app-');
+    fs.writeFileSync(path.join(appRoot, 'package.json'), '{"name":"app"}');
+    fs.mkdirSync(path.join(appRoot, 'node_modules', 'expo'), { recursive: true });
+    fs.writeFileSync(
+      path.join(appRoot, 'node_modules', 'expo', 'package.json'),
+      JSON.stringify({ name: 'expo', version: '99.1.0' })
+    );
+
+    const { stdout, stderr } = spawnSync(
+      process.execPath,
+      [
+        '-e',
+        'const [plugin, appRoot] = process.argv.slice(1); console.log(require(plugin).readAppPackageVersion(appRoot, "expo").version);',
+        path.join(__dirname, '..', 'plugin.js'),
+        appRoot,
+      ],
+      { encoding: 'utf8' }
+    );
+
+    expect(stderr).toBe('');
+    expect(stdout).toBe('99.1.0\n');
+  });
+
+  it('watches the package.json of each version ExpoObserveSettings holds', () => {
+    const versionSources = [];
+    const { thrown, watchPaths } = sync({
+      precompiled: false,
+      manifest: settingsManifest('ExpoObserveSettings'),
+      onEmit: ({ moduleRoot, settingsInputs }) => {
+        for (const name of ['expo-observe', 'react-native', 'expo']) {
+          versionSources.push(
+            writeAppPackage(moduleRoot, name, JSON.stringify({ name, version: '1.0.0' }))
+          );
+        }
+        SETTINGS_PACKAGES.ExpoObserveSettings.constants(settingsInputs);
+      },
+    });
+    expect(thrown).toBeNull();
+    expect(watchPaths).toEqual(expect.arrayContaining(versionSources));
+  });
+
+  it('reads the version of expo-observe where autolinking found it, which the app does not resolve', () => {
+    const observeRoot = path.join(makeTempDir('expo-spm-autolinked-'), 'expo-observe');
+    const observePodspecDir = pureSwiftModule(observeRoot, 'ExpoObserve', spec());
+    const observeManifest = path.join(observeRoot, 'package.json');
+    fs.writeFileSync(observeManifest, JSON.stringify({ name: 'expo-observe', version: '7.0.1' }));
+    let versions = null;
+    const { thrown, watchPaths } = sync({
+      precompiled: false,
+      manifest: settingsManifest('ExpoObserveSettings'),
+      autolinked: [['expo-observe', [['ExpoObserve', observePodspecDir]]]],
+      onEmit: ({ moduleRoot, settingsInputs }) => {
+        writeAppPackage(moduleRoot, 'react-native', '{"name":"react-native","version":"0.88.0"}');
+        writeAppPackage(moduleRoot, 'expo', '{"name":"expo","version":"58.0.0"}');
+        versions = Object.fromEntries(
+          SETTINGS_PACKAGES.ExpoObserveSettings.constants(settingsInputs).map(({ name, value }) => [
+            name,
+            value,
+          ])
+        );
+      },
+    });
+
+    expect(thrown).toBeNull();
+    expect(versions).toMatchObject({
+      EXPO_OBSERVE_VERSION: '7.0.1',
+      REACT_NATIVE_VERSION: '0.88.0',
+      EXPO_SDK_VERSION: '58.0.0',
+    });
+    expect(watchPaths).toContain(observeManifest);
   });
 
   it.each([

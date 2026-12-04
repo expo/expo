@@ -1,5 +1,7 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
+import Foundation
+
 /// Values that only the host app knows. The host passes them to `AppMetrics.configure(_:)` once at
 /// launch, before the main session starts. The defaults describe a host without React Native and
 /// expo-updates.

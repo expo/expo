@@ -1,3 +1,5 @@
+import Foundation
+
 struct FrameRateMetrics: Metrics, CustomStringConvertible, Equatable, Sendable {
   enum MetricKeys: String, MetricKey {
     case renderedFrames
