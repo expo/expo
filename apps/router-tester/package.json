@@ -10,9 +10,10 @@
     "ios": "expo run:ios",
     "eas:build": "./scripts/eas-build.sh",
     "lint": "expo lint",
-    "test:e2e": "./maestro/test.sh"
+    "test:e2e:device": "E2E_TELEMETRY_DISABLED=1 e2e run"
   },
   "dependencies": {
+    "@expo/ui": "workspace:*",
     "@expo/vector-icons": "^15.0.2",
     "expo": "workspace:*",
     "expo-constants": "workspace:*",
@@ -37,6 +38,9 @@
     "sf-symbols-typescript": "^2.0.0"
   },
   "devDependencies": {
-    "@types/react": "~19.3.0"
+    "@e2e-dev/eas": "0.3.7",
+    "@e2e-dev/mobile": "0.13.0",
+    "@types/react": "~19.3.0",
+    "e2e": "0.26.0"
   }
 }

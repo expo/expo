@@ -1,19 +1,82 @@
 // Based on https://github.com/facebook/react-native/blob/9ab95dd2b5746e8323ad1d65591d5a4ec7718790/packages/react-native/Libraries/Utilities/HMRClient.js
 
-import { DevSettings, LogBox } from 'react-native';
+import { Appearance, DevSettings, LogBox, processColor, TurboModuleRegistry } from 'react-native';
+import type { TurboModule } from 'react-native';
 import { NativeRedBox } from 'react-native/unstable-internals-do-not-use';
 
 import getDevServer from '../utils/getDevServer';
 import { HMRMetroBuildError } from './buildErrors';
 
+function getDevBanner() {
+  const { isRunningInExpoGo } =
+    require('../environment/ExpoGo') as typeof import('../environment/ExpoGo');
+  if (isRunningInExpoGo()) {
+    return null;
+  }
+  const { requireOptionalNativeModule } =
+    require('expo-modules-core') as typeof import('expo-modules-core');
+  return requireOptionalNativeModule('ExpoDevBanner');
+}
+
+function getDevBannerColors(type: 'load' | 'refresh') {
+  if (type === 'refresh') {
+    return { color: '#ffffff', backgroundColor: '#1065af' };
+  }
+  return Appearance.getColorScheme() === 'dark'
+    ? { color: '#242526', backgroundColor: '#fafafa' }
+    : { color: '#ffffff', backgroundColor: '#404040' };
+}
+
 export function showLoading(message: string, type: 'load' | 'refresh') {
+  const devBanner = getDevBanner();
+  if (devBanner) {
+    const { color, backgroundColor } = getDevBannerColors(type);
+    devBanner.show(message, color, backgroundColor);
+    return;
+  }
   const { DevLoadingView } = require('react-native/unstable-internals-do-not-use');
   DevLoadingView.showMessage(message, type);
 }
 
 export function hideLoading() {
+  const devBanner = getDevBanner();
+  if (devBanner) {
+    devBanner.hide();
+    return;
+  }
   const { DevLoadingView } = require('react-native/unstable-internals-do-not-use');
   DevLoadingView.hide();
+}
+
+const AGENT_BANNER_MESSAGE = 'Agent is making changes';
+const AGENT_BANNER_TEXT_COLOR = '#ffffff';
+const AGENT_BANNER_BACKGROUND_COLOR = '#6d28d9';
+
+interface NativeDevLoadingView extends TurboModule {
+  showMessage(
+    message: string,
+    color: ReturnType<typeof processColor>,
+    backgroundColor: ReturnType<typeof processColor>,
+    dismissButton: boolean
+  ): void;
+}
+
+export function showAgentBanner() {
+  const devBanner = getDevBanner();
+  if (devBanner) {
+    devBanner.show(AGENT_BANNER_MESSAGE, AGENT_BANNER_TEXT_COLOR, AGENT_BANNER_BACKGROUND_COLOR);
+    return;
+  }
+  TurboModuleRegistry.get<NativeDevLoadingView>('DevLoadingView')?.showMessage(
+    AGENT_BANNER_MESSAGE,
+    processColor(AGENT_BANNER_TEXT_COLOR),
+    processColor(AGENT_BANNER_BACKGROUND_COLOR),
+    false
+  );
+}
+
+export function hideAgentBanner() {
+  hideLoading();
 }
 
 export function resetErrorOverlay() {
