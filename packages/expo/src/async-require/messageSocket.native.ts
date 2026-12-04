@@ -36,7 +36,7 @@ if (__DEV__) {
               }
               break;
             case 'fast-refresh-paused':
-              showAgentBanner();
+              showAgentBanner(data.params.agent);
               break;
             case 'fast-refresh-resumed':
               hideAgentBanner();

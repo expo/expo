@@ -1,5 +1,6 @@
 import * as devLoadingViewEmitter from '../devLoadingViewEmitter';
 import { getFullBundlerUrl as getFullBundlerUrlHelper } from '../utils/getFullBundlerUrl';
+import { getAgentBannerMessage } from './agentBanner';
 import { HMRMetroBuildError } from './buildErrors';
 
 export function getFullBundlerUrl(_: {
@@ -22,8 +23,8 @@ export function hideLoading() {
   devLoadingViewEmitter.emit('devLoadingView:hide', {});
 }
 
-export function showAgentBanner() {
-  showLoading('Agent is making changes', 'refresh');
+export function showAgentBanner(agent?: string) {
+  showLoading(getAgentBannerMessage(agent), 'refresh');
 }
 
 export function hideAgentBanner() {
