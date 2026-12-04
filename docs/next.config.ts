@@ -91,6 +91,19 @@ const nextConfig: NextConfig = {
           join(__dirname, 'empty-polyfill.js')
         )
       );
+
+      if (config.optimization?.splitChunks && typeof config.optimization.splitChunks === 'object') {
+        config.optimization.splitChunks.cacheGroups = {
+          ...config.optimization.splitChunks.cacheGroups,
+          webmcp: {
+            name: 'webmcp',
+            test: /[/\\]ui[/\\]components[/\\]WebMcpTools[/\\](WebMcpTools|tools)\.tsx?$/,
+            chunks: 'initial',
+            enforce: true,
+            priority: 50,
+          },
+        };
+      }
     }
 
     // Add support for MDX with our custom loader
