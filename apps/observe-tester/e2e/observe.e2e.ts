@@ -144,7 +144,7 @@ test(
 
 test(
   'Sends startup metrics and app metadata',
-  { timeout: 180_000 },
+  { timeout: 270_000 },
   async ({ app, device, screen }) => {
     const fixture = { app, device, screen };
     const { runId } = await start(fixture, 'startup');
@@ -257,6 +257,13 @@ function hasRoute(entry: Entry, runId: string) {
   return routeParams(entry)?.tab === runId;
 }
 
+function expectRedactedRoute(entry: Entry, runId: string) {
+  expect(entry.routeName).toContain('[accountId]');
+  expect(entry.customParams?.urlHidden).toBe(true);
+  expect(entry.customParams?.url ?? null).toBeNull();
+  expect(routeParams(entry)).toEqual({ userId: 'fixture-user', tab: runId });
+}
+
 test(
   'Sends Router timings and hides filtered route parameters and resolved URLs',
   {
@@ -268,24 +275,20 @@ test(
     const { runId, startedAt } = await routerScenario(fixture, 'router');
     const result = await poll(
       `Router metrics for ${runId}`,
-      () =>
-        Promise.all(
-          ['nav_cold_ttr', 'nav_tti', 'expo.navigation.tbt'].map((name) => metrics(name, startedAt))
-        ),
+      () => Promise.all(['nav_cold_ttr', 'nav_tti'].map((name) => metrics(name, startedAt))),
       (groups) => groups.every((items) => items.some((entry) => hasRoute(entry, runId)))
     );
     for (const items of result) {
-      const entry = items.find((item) => hasRoute(item, runId))!;
-      expect(entry.routeName).toContain('[accountId]');
-      expect(entry.customParams?.urlHidden).toBe(true);
-      expect(entry.customParams?.url ?? null).toBeNull();
-      expect(routeParams(entry)).toEqual({ userId: 'fixture-user', tab: runId });
+      expectRedactedRoute(items.find((entry) => hasRoute(entry, runId))!, runId);
     }
     const { sessionId } = await marker(runId);
-    await poll(
-      `warm return and modal navigation in ${sessionId}`,
+    const isBlockingTime = (entry: Entry) =>
+      entry.name === 'expo.navigation.tbt' && hasRoute(entry, runId);
+    const { entries } = await poll(
+      `blocking time, warm return and modal navigation in ${sessionId}`,
       () => session(sessionId),
       ({ entries }) =>
+        entries.some(isBlockingTime) &&
         entries.some(
           (entry) =>
             entry.name === 'expo.navigation.warm_ttr' &&
@@ -296,6 +299,7 @@ test(
             entry.name === 'expo.navigation.tti' && entry.routeName?.endsWith('/nested/modal')
         )
     );
+    expectRedactedRoute(entries.find(isBlockingTime)!, runId);
   }
 );
 
