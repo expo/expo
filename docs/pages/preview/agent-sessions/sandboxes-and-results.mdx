@@ -37,16 +37,16 @@ A sandbox can have up to 20 artifacts, and each one can be up to 4.995 GiB. To e
 
 Call `sandbox_artifact_list` with the sandbox ID to find its artifacts. Then call `sandbox_artifact_get` with the artifact ID to request a download URL. Both calls work after the sandbox stops.
 
-A download URL expires after 15 minutes, and each call returns a new one. Put the artifact ID in your report, because a signed URL is not a permanent reference. Assume that anyone who has a valid signed URL can use it until it expires.
+A download URL expires after 15 minutes, and each call returns a new one. Expo deletes artifact files 90 days after the upload. Put the artifact ID in your report, because a signed URL is not a permanent reference. Assume that anyone who has a valid signed URL can use it until it expires.
 
 Review files before you share them. Treat downloaded artifacts as untrusted input, especially when the project code or the prompt came from an untrusted source.
 
 ### Download an artifact in a later job
 
-Use the `eas/download_sandbox_artifact` function to download an artifact into the workspace of a later job. The function finds the artifact in one of two ways:
+Use the `eas/download_sandbox_artifact` function to download an artifact in a later job. The function finds the artifact in one of two ways:
 
-- By the `agent_run_id` output of the agent job and the name that the agent gave to the artifact. Use this when you know the name before the workflow runs.
-- By the artifact ID.
+- By the `agent_run_id` output of the agent job and the name that the agent gave to the artifact. Use this when the prompt sets the name, so that you know it before the workflow runs.
+- By the artifact ID. Use this when you already have the ID, for example from a report or from `sandbox_artifact_list`.
 
 ```yaml
 jobs:
@@ -54,17 +54,25 @@ jobs:
     steps:
       - uses: eas/download_sandbox_artifact
         with:
-          agent_run_id: string # Optional. The agent_run_id output of an agent job. Use it together with name.
-          name: string # Optional. The name of the artifact in the agent run. Use it together with agent_run_id.
-          artifact_id: string # Optional. The ID of the artifact. Do not use it together with agent_run_id or name.
+          agent_run_id: string # Required if artifact_id is not provided. The agent_run_id output of an agent job.
+          name: string # Required if artifact_id is not provided. The name of the artifact in the agent run.
+          artifact_id: string # Required if agent_run_id and name are not provided. The ID of the artifact.
 ```
+
+The function has these inputs:
+
+| Input          | Type   | Description                                                                                       |
+| -------------- | ------ | ------------------------------------------------------------------------------------------------- |
+| `agent_run_id` | string | The `agent_run_id` output of an agent job. Required if `artifact_id` is not provided.             |
+| `name`         | string | The name of the artifact in the agent run. Required if `artifact_id` is not provided.             |
+| `artifact_id`  | string | The ID of the artifact. Required if `agent_run_id` and `name` are not provided. Do not pass both. |
 
 The function has these outputs:
 
-| Output          | Type   | Description                        |
-| --------------- | ------ | ---------------------------------- |
-| `artifact_id`   | string | The ID of the downloaded artifact. |
-| `artifact_path` | string | The path of the downloaded file.   |
+| Output          | Type   | Description                                                                                          |
+| --------------- | ------ | ---------------------------------------------------------------------------------------------------- |
+| `artifact_id`   | string | The ID of the downloaded artifact.                                                                   |
+| `artifact_path` | string | The path of the downloaded file. The file is in a temporary directory, not in the working directory. |
 
 In this example, the agent uploads a report with the name `report`. The next job downloads the report and prints it:
 
@@ -92,7 +100,7 @@ jobs:
         run: cat "${{ steps.download_report.outputs.artifact_path }}"
 ```
 
-The step fails if the agent run has no artifact with that name, or if the upload did not finish. Expo deletes artifact files 90 days after the upload.
+The step fails if the agent run has no artifact with that name, or if the upload did not finish. The downloaded file is untrusted input, and the later job can have access to your project's secrets. Check the file before a step runs or publishes it.
 
 ## Turn evidence into a report
 
