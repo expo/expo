@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import { openDatabaseSync } from 'expo-sqlite';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 // FTS5 is on only when the SQLite amalgamation is compiled with expo-sqlite's flags, which
@@ -26,6 +26,8 @@ function probeSQLite(): string {
 export default function App() {
   const config = Constants.expoConfig;
   const [sqliteProbe] = useState(probeSQLite);
+  // .github/scripts/ios-swiftpm-app-launch.sh waits for this exact line in the device log.
+  useEffect(() => console.log('MINIMAL_SWIFTPM_JS_READY'), []);
 
   return (
     <View style={styles.container}>
