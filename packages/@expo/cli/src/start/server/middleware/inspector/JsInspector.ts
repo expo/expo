@@ -1,7 +1,6 @@
 import type { CustomMessageHandlerConnection } from '@react-native/dev-middleware';
 import chalk from 'chalk';
 
-import { selectAsync } from '../../../../utils/prompts';
 import { pageIsSupported } from '../../metro/debugging/pageIsSupported';
 import { event } from '../../metro/inspectorEvents';
 
@@ -91,27 +90,21 @@ export async function queryAllInspectorAppsAsync(
   return apps.filter((app) => pageIsSupported(app));
 }
 
-export async function promptInspectorAppAsync(apps: MetroInspectorProxyApp[]) {
-  if (apps.length === 1) {
-    return apps[0];
-  }
-
-  // Check if multiple devices are connected with the same device names
-  // In this case, append the actual app id (device ID + page number) to the prompt
+/**
+ * Formats the menu of debug targets shown under the terminal logs, one per number key.
+ * Apps on devices with the same name are told apart by their ID.
+ */
+export function formatInspectorAppMenu(apps: MetroInspectorProxyApp[]): string {
   const hasDuplicateNames = apps.some(
     (app, index) => index !== apps.findIndex((other) => app.deviceName === other.deviceName)
   );
-
-  const choices = apps.map((app) => {
+  const choices = apps.map((app, index) => {
     const name = app.deviceName ?? 'Unknown device';
-    return {
-      title: hasDuplicateNames ? chalk`${name}{dim  - ${app.id}}` : name,
-      value: app.id,
-      app,
-    };
+    const title = hasDuplicateNames ? chalk`${name}{dim  - ${app.id}}` : name;
+    return `  ${chalk.inverse(` ${index + 1} `)} ${title}`;
   });
-
-  const value = await selectAsync(chalk`Debug target {dim (Hermes only)}`, choices);
-
-  return choices.find((item) => item.value === value)?.app;
+  return [
+    chalk`Debug target {dim (Hermes only), press a number or Esc to cancel}`,
+    ...choices,
+  ].join('\n');
 }
