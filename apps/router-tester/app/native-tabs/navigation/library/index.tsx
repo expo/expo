@@ -1,8 +1,10 @@
-import { Link, Stack, usePathname } from 'expo-router';
+import { Link, Stack, useNavigation, usePathname } from 'expo-router';
 import { Button, ScrollView, Text } from 'react-native';
 
 export default function Library() {
   const pathname = usePathname();
+  // Pops the category stack, so the test fails when the cold link does not put the index below.
+  const categoryNavigation = useNavigation('/native-tabs');
 
   return (
     <ScrollView
@@ -13,9 +15,11 @@ export default function Library() {
       <Link href="/native-tabs/navigation/library/details" push asChild>
         <Button testID="e2e-push-library-details" title="Push details" />
       </Link>
-      <Link href="/native-tabs" dismissTo asChild>
-        <Button testID="e2e-back-to-native-tabs" title="Back to Native Tabs" />
-      </Link>
+      <Button
+        testID="e2e-back-to-native-tabs"
+        title="Back to Native Tabs"
+        onPress={() => categoryNavigation.goBack()}
+      />
     </ScrollView>
   );
 }
