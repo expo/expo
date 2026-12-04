@@ -148,7 +148,13 @@ export default {
     if (wantsMarkdown) {
       const passthrough = await env.ASSETS.fetch(request);
       if (directMarkdown && passthrough.ok) {
-        const canonical = await pageCanonicalAsync(env, url).catch(() => null);
+        const canonical = await pageCanonicalAsync(env, url).catch(error => {
+          console.error(
+            "Canonical lookup failed:",
+            error instanceof Error ? error.message : "Unknown error"
+          );
+          return null;
+        });
         if (!canonical) return passthrough;
         const response = new Response(passthrough.body, passthrough);
         response.headers.append("Link", `<${canonical}>; rel="canonical"`);
