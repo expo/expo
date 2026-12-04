@@ -75,17 +75,17 @@ function SplitViewNavigator({
     throw new Error('SplitView cannot be used inside another native navigator.');
   }
 
+  if ((isIOS || process.env.EXPO_OS === 'android') && !isScreens5) {
+    throw new Error(
+      'SplitView requires react-native-screens 5. The installed version is older and does not have the Split and Stack integration. Install react-native-screens 5.0.0-beta.2 or newer.'
+    );
+  }
+
   if (process.env.EXPO_OS !== 'ios') {
     console.warn(
       'SplitView is only supported on iOS. The SplitView will behave like a Slot navigator on other platforms.'
     );
     return <Slot activityEnabled={activityEnabled} />;
-  }
-
-  if (!isScreens5) {
-    throw new Error(
-      'SplitView requires react-native-screens 5. The installed version is older and does not have the Split and Stack integration. Install react-native-screens 5.0.0-beta.2 or newer.'
-    );
   }
 
   if (
