@@ -83,6 +83,34 @@ it('opens the same external redirect again after going back in Strict Mode', asy
   expect(screen).toHavePathname('/docs/intro');
 });
 
+it('opens the same external redirect on consecutive pushes in Strict Mode', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      '+not-found': () => <Text>Missing screen</Text>,
+      'docs/_layout': () => <Stack />,
+      'docs/first': () => <Text>First screen</Text>,
+      'docs/intro': () => <Text>Intro screen</Text>,
+    },
+    { initialUrl: '/docs/first', wrapper: StrictMode }
+  );
+
+  await act(() => router.push('/docs/intro'));
+  await act(() => router.push('/docs/away'));
+
+  expect(openURL.mock.calls).toEqual([['https://example.com/help?app=docs#intro']]);
+  expect(screen).toHavePathname('/docs/intro');
+
+  await act(() => router.push('/docs/away'));
+
+  expect(openURL.mock.calls).toEqual([
+    ['https://example.com/help?app=docs#intro'],
+    ['https://example.com/help?app=docs#intro'],
+  ]);
+  expect(screen).toHavePathname('/docs/intro');
+});
+
 it('opens an external redirect once when React replays the push after a pending transition', async () => {
   const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   let resolveSlow!: (value: string) => void;
