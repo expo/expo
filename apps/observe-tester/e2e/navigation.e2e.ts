@@ -97,6 +97,7 @@ test(
   'Sends standalone React Navigation metrics',
   {
     timeout: 180_000,
+    tags: ['local-only'],
     skip: !reactNavigation && 'Build with OBSERVE_E2E_NAVIGATION=react-navigation',
   },
   async ({ device, run, screen, tap }) => {

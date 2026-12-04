@@ -9,7 +9,7 @@ test(
   'Sends an update download metric and attributes events to the loaded update',
   {
     timeout: 270_000,
-    tags: ['ota'],
+    tags: ['ota', 'local-only'],
     skip: !updateId && 'Publish a fixture to the test channel and set OBSERVE_E2E_UPDATE_ID',
   },
   async ({ run, screen, tap }) => {
