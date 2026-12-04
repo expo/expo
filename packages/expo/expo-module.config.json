@@ -1,7 +1,7 @@
 {
   "platforms": ["apple", "android"],
   "apple": {
-    "modules": ["ExpoFetchModule"],
+    "modules": ["ExpoFetchModule", "ExpoDevBannerModule"],
     "podspecPath": "Expo.podspec"
   },
   "android": {
