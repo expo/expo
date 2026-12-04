@@ -55,7 +55,6 @@ function PageLink({
       <span className={PAGE_LINK_LABEL_CLASSES}>
         {!isNext && <ChevronLeftIcon aria-hidden="true" className="icon-sm text-icon-tertiary" />}
         {label}
-        {page.section ? ` (${page.section})` : ''}
         {isNext && <ChevronRightIcon aria-hidden="true" className="icon-sm text-icon-tertiary" />}
       </span>
       <span className="text-sm leading-[1.4] font-medium text-default">
@@ -80,6 +79,8 @@ export const Footer = ({
   const isTutorial = router?.pathname.includes('/tutorial/') ?? false;
   const isExpoPackage = packageName ? packageName.startsWith('expo-') : isAPIPage;
   const shouldShowModifiedDate = !isExpoPackage && !isTutorial && title;
+  // The homepage has no title, but it links to the first page of the docs.
+  const shouldShowPageLinks = (title || router?.pathname === '/') && (previousPage || nextPage);
 
   return (
     <footer
@@ -89,7 +90,7 @@ export const Footer = ({
         'max-lg:px-4 max-lg:pb-12',
         className
       )}>
-      {title && (previousPage || nextPage) && (
+      {shouldShowPageLinks && (
         <div className={mergeClasses('flex gap-4', 'max-md:flex-col-reverse')} data-nosnippet>
           {previousPage ? (
             <PageLink
