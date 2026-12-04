@@ -492,20 +492,20 @@ export function cleanHtml($: CheerioAPI, main: Cheerio<AnyNode>): void {
   // buttons hold nothing worth keeping.
   main.find('button').each((_, el) => {
     const $button = $(el);
+    const textBlocks = $button
+      .find(BLOCK_SELECTOR)
+      .filter(
+        (_, block) => $(block).find(BLOCK_SELECTOR).length === 0 && $(block).text().trim() !== ''
+      ).length;
     const isControl =
       $button.attr('role') === 'tab' ||
-      $button.attr('aria-pressed') !== undefined ||
+      ($button.attr('aria-pressed') !== undefined && textBlocks < 2) ||
       $button.closest('[data-md="skip"], [data-md="snippet-header"], [data-md="terminal"]').length >
         0;
     if (isControl) {
       $button.remove();
       return;
     }
-    const textBlocks = $button
-      .find(BLOCK_SELECTOR)
-      .filter(
-        (_, block) => $(block).find(BLOCK_SELECTOR).length === 0 && $(block).text().trim() !== ''
-      ).length;
     if ($button.parent().is('figure') || textBlocks > 1) {
       $button.replaceWith($button.contents());
       return;
