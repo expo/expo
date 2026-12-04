@@ -9,6 +9,7 @@ import type { CallFrame, ConsoleApiType, ConsoleEntry, ConsoleTarget } from './t
 
 interface DeviceConsoleReporter {
   logDeviceConsole(log: { level: ClientLogLevel; data: string[]; device?: string }): void;
+  logDeviceDivider(device: string, message: string): void;
   logServerConsole(level: ClientLogLevel, data: unknown[]): void;
   labelSource(key: string, name: string): string;
   setConsoleDevices(getNames: () => string[]): void;
@@ -63,6 +64,10 @@ export function streamConsoleLogs({
       printed = printed
         .then(async () => reporter.logDeviceConsole({ level, data: await resolved, device }))
         .catch(() => {});
+    },
+    onReload(target) {
+      const device = labelDevice(target);
+      printed = printed.then(() => reporter.logDeviceDivider(device, 'App reloaded'));
     },
   });
   setServerLogPrinter((level, data) => reporter.logServerConsole(level, data));

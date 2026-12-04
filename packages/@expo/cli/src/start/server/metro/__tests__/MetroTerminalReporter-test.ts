@@ -1211,10 +1211,70 @@ describe('EXPO_UNSTABLE_CDP_LOGS', () => {
     );
   });
 
+  it('prints a symbolicated stack directly under its message', async () => {
+    jest.mocked(maybeSymbolicateAndFormatJSErrorStackLogAsync).mockResolvedValueOnce({
+      isFallback: false,
+      stack: '\n\nCall Stack\n  render (App.js:1:1)',
+    });
+
+    reporter.logDeviceConsole({
+      level: 'error',
+      data: [
+        'Failed',
+        'Error: boom\n    at render (http://localhost:8081/index.bundle//&platform=ios:1:2)',
+      ],
+    });
+    await jest.runAllTimersAsync();
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' ERROR  Failed',
+      '        Call Stack',
+      '          render (App.js:1:1)',
+    ]);
+  });
+
   it('drops the same log sent by a native app over the HMR socket', () => {
     reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'NOBRIDGE' } as any);
 
     expect(terminal.log).not.toHaveBeenCalled();
+  });
+});
+
+describe('app dividers', () => {
+  const terminal = {
+    log: jest.fn(),
+    persistStatus: jest.fn(),
+    status: jest.fn(),
+    flush: jest.fn(),
+    _update: jest.fn(),
+  };
+  const reporter = new MetroTerminalReporter('/', terminal as any);
+  const columns = process.stdout.columns;
+
+  beforeEach(() => {
+    terminal.log.mockReset();
+  });
+
+  afterEach(() => {
+    process.stdout.columns = columns;
+  });
+
+  function printed() {
+    return stripVTControlCharacters(format(...terminal.log.mock.calls[0]));
+  }
+
+  it('centers the device and message in a divider as wide as the terminal', () => {
+    process.stdout.columns = 40;
+    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+
+    expect(printed()).toBe('----- iPhone 18 Pro: App reloaded ------');
+  });
+
+  it('stops the divider at 120 columns', () => {
+    process.stdout.columns = 200;
+    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+
+    expect(printed()).toHaveLength(120);
   });
 });
 
@@ -1301,6 +1361,24 @@ describe('repeated CDP logs', () => {
       ' LOG    Tapped send',
       '        ↳ repeated 2 more times',
       ' LOG    Sent 3 pages',
+    ]);
+  });
+
+  it('starts a new count after a divider', async () => {
+    const fake = createFakeTTYStream();
+    const terminal = new LiveLineTerminal(fake.stream);
+    const reporter = new MetroTerminalReporter('/', terminal);
+
+    reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
+    reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
+    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+    reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
+    await terminal.flush();
+
+    expect(fake.lines()).toEqual([
+      ' LOG    [x2] Tapped send',
+      expect.stringContaining(' iPhone 18 Pro: App reloaded '),
+      ' LOG    Tapped send',
     ]);
   });
 

@@ -53,6 +53,7 @@ const SOURCE_COLORS = [chalk.cyan, chalk.magenta, chalk.green, chalk.blueBright]
 const LEVEL_CHIP_WIDTH = 7;
 const MIN_MESSAGE_WIDTH = 20;
 const DIM_BACKGROUND = 237;
+const DIVIDER_MAX_WIDTH = 120;
 
 interface RepeatedLog {
   key: string;
@@ -335,6 +336,12 @@ export class MetroTerminalReporter extends TerminalReporter {
     return this.#labelSource(key, name);
   }
 
+  /** Prints a full-width divider that marks an event in an app, such as a reload. */
+  logDeviceDivider(device: string, message: string): void {
+    this.#repeatedLog = null;
+    this.terminal.log('%s', formatDivider(device, message));
+  }
+
   #consoleDeviceNames: () => string[] = () => [];
   #staticDeviceLabels = new Set<string>();
 
@@ -536,7 +543,9 @@ export class MetroTerminalReporter extends TerminalReporter {
               } else if (!(parsed[index] as { message: string }).message) {
                 fallbackIndices.push(index);
               }
-              return s.value.stack;
+              return usesDeviceColumn(evt.mode)
+                ? s.value.stack.replace(/^\n\n/, '\n')
+                : s.value.stack;
             }
           });
 
@@ -868,6 +877,17 @@ function wrapLines(message: string, width: number): string {
       wrapAnsi(line, width, { trim: false }).replace(/ +$/gm, '').replaceAll('\n ', '\n')
     )
     .join('\n');
+}
+
+function formatDivider(device: string, message: string): string {
+  const width = Math.min(process.stdout.columns ?? 80, DIVIDER_MAX_WIDTH);
+  const dashes = Math.max(0, width - ` ${stripVTControlCharacters(device)}: ${message} `.length);
+  const left = Math.floor(dashes / 2);
+  return chalk.bgAnsi256(DIM_BACKGROUND)(
+    chalk.dim('-'.repeat(left) + ' ') +
+      chalk.bold(device) +
+      chalk.dim(`: ${message} ` + '-'.repeat(dashes - left))
+  );
 }
 
 function levelChipWidth(level: ClientLogLevel): number {
