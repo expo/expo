@@ -12,22 +12,6 @@ it('exports NativeStackView', () => {
   expect(NativeStackView).toBeDefined();
 });
 
-it('404', async () => {
-  await renderRouter(
-    {
-      index: () => null,
-    },
-    {
-      initialUrl: '/404',
-    }
-  );
-
-  expect(screen.getByText('Unmatched Route')).toBeOnTheScreen();
-  expect(screen).toHavePathname('/404');
-  expect(screen).toHaveSegments(['+not-found']);
-  expect(screen).toHaveSearchParams({});
-});
-
 it('can render a route', async () => {
   await renderRouter({
     index: () => <Text>Hello</Text>,

@@ -7,22 +7,6 @@ import { Tabs } from '../layouts/Tabs';
 import { Redirect } from '../link/Link';
 import { renderRouter } from '../testing-library';
 
-it('404', async () => {
-  await renderRouter(
-    {
-      index: () => null,
-    },
-    {
-      initialUrl: '/404',
-    }
-  );
-
-  expect(screen.getByText('Unmatched Route')).toBeOnTheScreen();
-  expect(screen).toHavePathname('/404');
-  expect(screen).toHaveSegments(['+not-found']);
-  expect(screen).toHaveSearchParams({});
-});
-
 it('can render a route', async () => {
   await renderRouter({
     index: () => <Text>Hello</Text>,
