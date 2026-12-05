@@ -2,6 +2,15 @@
 
 @_spi(Internal) import ExpoModulesJSI
 
+/// Reference wrapper so a noncopyable `JavaScriptFunction` can be cached in `CoreRuntimeCache` and borrowed on use.
+internal final class CachedJavaScriptFunction {
+  let function: JavaScriptFunction
+
+  init(_ function: consuming JavaScriptFunction) {
+    self.function = function
+  }
+}
+
 /// Values that expo-modules-core caches in each runtime. They are cached under one key, so they take one slot in the
 /// cache of each runtime instead of one slot each. Add a new value here rather than a new key. `pairedObjects` is
 /// created together with the cache. The other values are created on their first use.
@@ -25,6 +34,7 @@ internal final class CoreRuntimeCache {
   private var cachedEventEmitterPropNames: EventEmitterPropNames?
   private var cachedBaseSharedObjectPrototypes: BaseSharedObjectPrototypes?
   private var cachedNativeTagPropName: JavaScriptPropNameID?
+  private var cachedCopyMissingOwnDescriptors: CachedJavaScriptFunction?
 
   /// Returns the name of the `__nativeTag` property of a host instance, which `make` creates on the first call.
   func nativeTagPropName(_ make: () -> JavaScriptPropNameID) -> JavaScriptPropNameID {
@@ -57,6 +67,19 @@ internal final class CoreRuntimeCache {
     let prototypes = try make()
     cachedBaseSharedObjectPrototypes = prototypes
     return prototypes
+  }
+
+  /// Returns the cached helper that copies missing own property descriptors from one object to another, evaluating
+  /// `make` on the first call. If `make` throws, nothing is stored and the next call tries again.
+  func copyMissingOwnDescriptors(
+    _ make: () throws -> JavaScriptFunction
+  ) rethrows -> CachedJavaScriptFunction {
+    if let cached = cachedCopyMissingOwnDescriptors {
+      return cached
+    }
+    let cached = CachedJavaScriptFunction(try make())
+    cachedCopyMissingOwnDescriptors = cached
+    return cached
   }
 }
 

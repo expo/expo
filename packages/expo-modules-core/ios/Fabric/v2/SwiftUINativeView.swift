@@ -7,6 +7,26 @@ import SwiftUI
 internal final class SwiftUINativeView<Content: AnyNativeSwiftUIView>: ExpoSwiftUIViewObjC, @MainActor ExpoSwiftUI.AnyChild {
   let model = SwiftUINativeViewModel<Content>()
 
+  /// Fabric sets the tag when it mounts the view, and sets it to 0 when it unmounts the view, on the main thread.
+  /// Views with a `ViewState` register the state object (not this component view) in `NativeViewRegistry`, so
+  /// calls on `ref.current` find the state without moving a view off the main thread.
+  override var tag: Int {
+    didSet {
+      guard tag != oldValue,
+        let state = Content._registeredState(from: model.state),
+        let registry = model.appContext?.nativeViewRegistry
+      else {
+        return
+      }
+      if oldValue != 0 {
+        registry.remove(state, tag: oldValue)
+      }
+      if tag != 0 {
+        registry.add(state, viewName: Content._jsName, tag: tag)
+      }
+    }
+  }
+
   override func updateDecodedProps(_ decodedProps: UnsafeRawPointer?) {
     model.apply(decodedProps, eventEmitter: self)
   }
@@ -20,7 +40,7 @@ internal final class SwiftUINativeView<Content: AnyNativeSwiftUIView>: ExpoSwift
   }
 
   override func removeFromSuperview() {
-    model.resignFirstResponderInChildren()
+    model.resignFirstResponderInSubtree()
     super.removeFromSuperview()
   }
 
@@ -59,9 +79,17 @@ internal final class SwiftUINativeViewModel<Content: AnyNativeSwiftUIView>: Obse
   /// The app context that the view belongs to. `NativeChild` passes it to `Content`.
   private(set) weak var appContext: AppContext?
 
+  /// The persistent state of the view, or `()` for a view without a `ViewState` subclass.
+  let state: Content.StateType
+
   init() {
     // Fabric creates the component views, and so their models, on the main thread.
-    appContext = MainActor.assumeIsolated { AppContext.appContextForNewViews }
+    let (appContext, state) = MainActor.assumeIsolated {
+      let appContext = AppContext.appContextForNewViews
+      return (appContext, UncheckedStateBox(value: Content._makeState(appContext: appContext)))
+    }
+    self.appContext = appContext
+    self.state = state.value
   }
 
   /// The mounted props, or `nil` before Fabric mounts the first props.
@@ -98,6 +126,7 @@ internal final class SwiftUINativeViewModel<Content: AnyNativeSwiftUIView>: Obse
     }
     objectWillChange.send()
     decodedProps = new
+    Content._applyDecodedProps(old: old, new: new, to: state)
   }
 
   @MainActor
@@ -126,10 +155,13 @@ internal final class SwiftUINativeViewModel<Content: AnyNativeSwiftUIView>: Obse
     children.remove(at: index)
   }
 
-  /// Resigns the first responder in the children, as `UIView.removeFromSuperview` does for its subviews. A text field
-  /// that stays the first responder while SwiftUI tears it down crashes.
+  /// Resigns the first responder in this view's state and its children, as `UIView.removeFromSuperview` does for its
+  /// subviews. A text field that stays the first responder while SwiftUI tears it down crashes.
   @MainActor
-  func resignFirstResponderInChildren() {
+  func resignFirstResponderInSubtree() {
+    if let focusableState = Content._registeredState(from: state) as? any ExpoSwiftUI.FocusableView {
+      focusableState.forceResignFirstResponder()
+    }
     for child in children {
       (child.base as? any ExpoSwiftUI.FocusableViewContainer)?.resignFirstResponderInSubtree()
     }
@@ -146,9 +178,15 @@ internal final class SwiftUINativeViewModel<Content: AnyNativeSwiftUIView>: Obse
   }
 }
 
+/// Transfers the initial `Content.StateType` out of `MainActor.assumeIsolated` during `SwiftUINativeViewModel.init()`,
+/// which always runs on the main thread, without forcing `ViewState` subclasses to declare `@unchecked Sendable`.
+private struct UncheckedStateBox<Value>: @unchecked Sendable {
+  let value: Value
+}
+
 extension SwiftUINativeView: ExpoSwiftUI.FocusableViewContainer {
   @MainActor
   func resignFirstResponderInSubtree() {
-    model.resignFirstResponderInChildren()
+    model.resignFirstResponderInSubtree()
   }
 }

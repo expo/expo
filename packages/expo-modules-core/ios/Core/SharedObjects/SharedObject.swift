@@ -201,6 +201,42 @@ extension SharedObject: EventEmitter {
 
 // MARK: - Recovering the native object from JS
 
+/// A receiver reference decoded on the JavaScript thread for `@MainActor` `@JS` functions on `@SharedObject` classes.
+/// A paired shared object resolves directly without touching `NativeViewRegistry`; a React view host instance captures
+/// `__nativeTag` and `AppContext` so `call(_:)` resolves the mounted SwiftUI `ViewState` after hopping to the main
+/// actor, matching `NativeViewReference.call(_:)`.
+public struct SharedObjectReference<Object: SharedObject>: @unchecked Sendable {
+  private let object: Object?
+  private let viewTag: Int
+  private weak let appContext: AppContext?
+
+  internal init(object: Object) {
+    self.object = object
+    self.viewTag = 0
+    self.appContext = nil
+  }
+
+  internal init(viewTag: Int, appContext: AppContext?) {
+    self.object = nil
+    self.viewTag = viewTag
+    self.appContext = appContext
+  }
+
+  /// Resolves the shared object (or mounted SwiftUI `ViewState` on the main actor) and calls `body` with it.
+  @MainActor
+  public func call<Result: ~Copyable>(
+    _ body: @MainActor (Object) async throws -> sending Result
+  ) async throws -> sending Result {
+    let target: Object
+    if let object {
+      target = object
+    } else {
+      target = try SharedObject._nativeFromViewRegistry(tag: viewTag, appContext: appContext, as: Object.self)
+    }
+    return try await body(target)
+  }
+}
+
 extension SharedObject {
   /// Recovers the native shared object paired with the given JS object, reading it off the object's
   /// `SharedObjectNativeState`. Callers holding a `JavaScriptValue` or borrowed `JavaScriptBorrowedValue`
@@ -232,6 +268,107 @@ extension SharedObject {
     let native = try native(from: jsObject)
     guard let typed = native as? SharedObjectType else {
       throw TypeMismatchException((expected: SharedObjectType.self, actual: Swift.type(of: native)))
+    }
+    return typed
+  }
+
+  /// Recovers the native shared object paired with `jsObject`, or resolves a mounted SwiftUI view's `ViewState`
+  /// when `jsObject` is a React host instance carrying `__nativeTag`. The fast path (an object paired via
+  /// `SharedObjectNativeState`) never touches the runtime or the view registry.
+  @JavaScriptActor
+  @inlinable
+  public static func native<SharedObjectType: SharedObject>(
+    from jsObject: borrowing JavaScriptObject,
+    in runtime: borrowing JavaScriptRuntime,
+    as type: SharedObjectType.Type
+  ) throws -> SharedObjectType {
+    if let native = try _nativeIfPaired(from: jsObject) {
+      guard let typed = native as? SharedObjectType else {
+        throw TypeMismatchException((expected: SharedObjectType.self, actual: Swift.type(of: native)))
+      }
+      return typed
+    }
+    return try _nativeFromViewHost(jsObject, in: runtime, as: type)
+  }
+
+  /// Decodes a receiver reference on the JavaScript thread for `@MainActor` `@JS` bindings.
+  /// Paired `SharedObject` instances resolve immediately without touching `NativeViewRegistry`; React view host
+  /// instances capture `__nativeTag` and `AppContext` so `call(_:)` resolves the mounted `ViewState` on the main
+  /// actor (allowing calls from `useEffect` / `useLayoutEffect` and rejecting if the view unmounts first).
+  @JavaScriptActor
+  public static func reference<SharedObjectType: SharedObject>(
+    from jsObject: borrowing JavaScriptObject,
+    in runtime: borrowing JavaScriptRuntime,
+    as type: SharedObjectType.Type
+  ) throws -> SharedObjectReference<SharedObjectType> {
+    if let native = try _nativeIfPaired(from: jsObject) {
+      guard let typed = native as? SharedObjectType else {
+        throw TypeMismatchException((expected: SharedObjectType.self, actual: Swift.type(of: native)))
+      }
+      return SharedObjectReference(object: typed)
+    }
+    let viewTag = try _viewTag(from: jsObject, in: runtime, as: type)
+    return SharedObjectReference(viewTag: viewTag, appContext: AppContext.from(runtime: runtime))
+  }
+
+  @JavaScriptActor
+  @usableFromInline
+  internal static func _nativeIfPaired(from jsObject: borrowing JavaScriptObject) throws -> SharedObject? {
+    guard let nativeState = jsObject.getNativeState(as: SharedObjectNativeState.self) else {
+      return nil
+    }
+    guard !nativeState.isReleased else {
+      throw NotFoundException()
+    }
+    return nativeState.native
+  }
+
+  @JavaScriptActor
+  @usableFromInline
+  internal static func _nativeFromViewHost<SharedObjectType: SharedObject>(
+    _ jsObject: borrowing JavaScriptObject,
+    in runtime: borrowing JavaScriptRuntime,
+    as type: SharedObjectType.Type
+  ) throws -> SharedObjectType {
+    let viewTag = try _viewTag(from: jsObject, in: runtime, as: type)
+    return try _nativeFromViewRegistry(tag: viewTag, appContext: AppContext.from(runtime: runtime), as: type)
+  }
+
+  @JavaScriptActor
+  internal static func _viewTag<SharedObjectType: SharedObject>(
+    from jsObject: borrowing JavaScriptObject,
+    in runtime: borrowing JavaScriptRuntime,
+    as type: SharedObjectType.Type
+  ) throws -> Int {
+    guard type == SharedObject.self || type is any _ViewRegistryResolvable.Type else {
+      throw NotFoundException()
+    }
+    let nativeTag = runtime.coreRuntimeCache.nativeTagPropName {
+      JavaScriptPropNameID(runtime, string: "__nativeTag")
+    }
+    let tag = jsObject.getProperty(nativeTag)
+    guard tag.isNumber() else {
+      throw NotFoundException()
+    }
+    guard let viewTag = Int(exactly: tag.getDouble()) else {
+      throw InvalidNativeViewReferenceException(type._jsName)
+    }
+    return viewTag
+  }
+
+  internal static func _nativeFromViewRegistry<SharedObjectType: SharedObject>(
+    tag viewTag: Int,
+    appContext: AppContext?,
+    as type: SharedObjectType.Type
+  ) throws -> SharedObjectType {
+    guard let appContext else {
+      throw Exceptions.AppContextLost()
+    }
+    guard let entry = appContext.nativeViewRegistry.mountedEntry(tag: viewTag) else {
+      throw NativeViewNotFoundException((view: type._jsName, tag: viewTag))
+    }
+    guard case .swiftUI(let state, _) = entry, let typed = state as? SharedObjectType else {
+      throw NativeViewTypeMismatchException((expected: type._jsName, actual: entry.viewName, tag: viewTag))
     }
     return typed
   }
