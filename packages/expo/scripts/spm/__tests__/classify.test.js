@@ -129,6 +129,31 @@ describe('scanAppleSources().pureSwift', () => {
   });
 });
 
+describe('scanAppleSources().hasSources', () => {
+  it.each([
+    ['a Swift source', { 'ios/A.swift': '// swift\n' }, true],
+    ['an Objective-C source', { 'ios/A.m': '// objc\n' }, true],
+    ['a vendored framework', { 'ios/A.podspec': '', 'ios/A.xcframework/Info.plist': '' }, true],
+    ['only headers', { 'ios/A.h': '// header\n' }, true],
+    ['only a podspec', { 'ios/expo-dev-client.podspec': '' }, false],
+    ['sources only in an ignored directory', { 'ios/Tests/T.swift': '// tests\n' }, false],
+  ])('with %s in ios/', (_, files, hasSources) => {
+    const root = tmpTree('expo-spm-has-sources-', files);
+    try {
+      expect(scanAppleSources(root)).toMatchObject({ hasSourceDir: true, hasSources });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('is false with no ios or apple directory', () => {
+    expect(scanAppleSources('/nonexistent')).toMatchObject({
+      hasSourceDir: false,
+      hasSources: false,
+    });
+  });
+});
+
 describe('collectWatchPaths', () => {
   it('returns only the manifest/config files that exist, per module root', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));

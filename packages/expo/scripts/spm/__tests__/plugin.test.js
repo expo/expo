@@ -128,6 +128,15 @@ function pureSwiftModule(root, podName, podspec) {
   return podspecDir;
 }
 
+/** A module whose ios directory holds only its podspec, as expo-dev-client's does. */
+function umbrellaModule(root, podName, podspec) {
+  const podspecDir = path.join(root, 'ios');
+  fs.mkdirSync(podspecDir, { recursive: true });
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"module"}');
+  fs.writeFileSync(path.join(podspecDir, `${podName}.podspec`), podspec);
+  return podspecDir;
+}
+
 /** Writes `spm.config.json` at a module root: an object as JSON, or raw text. */
 function writeSpmConfig(root, config) {
   fs.writeFileSync(
@@ -804,6 +813,45 @@ describe('the source-emit pass', () => {
     );
     expect(out).toContain('"-Xfrontend", "-load-plugin-executable", "-Xfrontend"');
     expect(out).toMatch(/expo-modules-macros\/apple\/ExpoModulesMacros#ExpoModulesMacros/);
+  });
+});
+
+// expo-dev-client is the case: its podspec only depends on modules autolinked on their own.
+describe('a module whose ios directory holds only its podspec', () => {
+  const logs = captureConsole();
+  let outDir;
+  let result;
+  let thrown;
+
+  beforeAll(() => {
+    const tmp = makeTempDir('expo-spm-umbrella-');
+    outDir = path.join(tmp, 'out');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const umbrella = umbrellaModule(path.join(tmp, 'expo-dev-client'), 'expo-dev-client', spec());
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-dev-client', [['expo-dev-client', umbrella]]]])
+    );
+    providerWrittenTo(outDir);
+    thrown = thrownBy(() => {
+      result = runPlugin(tmp);
+    });
+  });
+
+  afterAll(restoreModuleMocks);
+
+  it('links nothing for it and reports nothing about it', () => {
+    expect(thrown).toBeNull();
+    expect(
+      fs.existsSync(path.join(outDir, 'expo', 'expo-source', 'expo-dev-client', 'Package.swift'))
+    ).toBe(false);
+    expect(result.productDependencies.map((dep) => dep.name)).not.toContain('expo-dev-client');
+    expect(printed(logs.error)).not.toContain('expo-dev-client');
+    expect(printed(logs.warn)).not.toContain('expo-dev-client');
+  });
+
+  it('lists it as having nothing to compile', () => {
+    expect(printed(logs.log)).toContain('nothing to compile (1): expo-dev-client');
+    expect(printed(logs.log)).toContain('not supported (0): —');
   });
 });
 
