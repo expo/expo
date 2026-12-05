@@ -57,6 +57,41 @@ export function resolveLoaderContextKey(
   return `/${resolved}`;
 }
 
+const NO_SEGMENT = 0;
+const STATIC_SEGMENT = 1;
+const DYNAMIC_SEGMENT = 2;
+const CATCH_ALL_SEGMENT = 3;
+
+function getSegmentRanks(page: string): number[] {
+  const segments = page.split('/').filter((segment) => segment && !/^\(.*\)$/.test(segment));
+  if (segments.at(-1) === 'index') {
+    segments.pop();
+  }
+  return segments.map((segment) =>
+    matchDeepDynamicRouteName(segment)
+      ? CATCH_ALL_SEGMENT
+      : /^\[.*\]$/.test(segment)
+        ? DYNAMIC_SEGMENT
+        : STATIC_SEGMENT
+  );
+}
+
+export function isMoreSpecificRoute(route: Route, other: Route): boolean {
+  const ranks = getSegmentRanks(route.page);
+  const otherRanks = getSegmentRanks(other.page);
+  for (let index = 0; index < Math.max(ranks.length, otherRanks.length); index++) {
+    const rank = ranks[index] ?? NO_SEGMENT;
+    const otherRank = otherRanks[index] ?? NO_SEGMENT;
+    if (rank !== otherRank) {
+      return rank < otherRank;
+    }
+    if (rank === CATCH_ALL_SEGMENT) {
+      return false;
+    }
+  }
+  return false;
+}
+
 export function getRedirectRewriteLocation(url: URL, request: Request, route: Route): string {
   const originalQueryParams = url.searchParams.entries();
   const params = parseParams(request, route);
