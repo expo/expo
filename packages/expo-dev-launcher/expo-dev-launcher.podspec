@@ -50,11 +50,16 @@ Pod::Spec.new do |s|
     other_c_flags += ' -DUSE_HERMES'
   end
   base_swift_flags = "$(inherited) -enable-upcoming-feature ImportObjcForwardDeclarations"
+  # expo-build-properties writes this property beside the Info.plist key, for older dev launchers.
   if ENV['EX_DEV_CLIENT_NETWORK_INSPECTOR'] == 'false'
-    Pod::UI.warn "expo-dev-launcher: EX_DEV_CLIENT_NETWORK_INSPECTOR=false no longer turns off the network inspector, " \
-      "because expo-dev-launcher now reads the EXDevClientNetworkInspector key of the app's Info.plist at runtime. " \
-      "With expo-build-properties, run `npx expo prebuild`, which writes the key. " \
-      "Otherwise, add EXDevClientNetworkInspector to Info.plist as a Boolean set to NO."
+    app_info_plists = Dir.glob(File.join(Pod::Config.instance.project_root.to_s, '*', 'Info.plist'))
+    unless app_info_plists.any? { |path| File.read(path).include?('<key>EXDevClientNetworkInspector</key>') }
+      Pod::UI.warn "expo-dev-launcher: EX_DEV_CLIENT_NETWORK_INSPECTOR=false no longer turns off the network inspector, " \
+        "because expo-dev-launcher now reads the EXDevClientNetworkInspector key of the app's Info.plist at runtime. " \
+        "With expo-build-properties, run `npx expo prebuild`, which writes the key. " \
+        "Otherwise, add EXDevClientNetworkInspector to Info.plist as a Boolean set to NO. " \
+        "If Info.plist already sets the key, ignore this warning."
+    end
   end
 
   s.xcconfig = {
