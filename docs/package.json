@@ -64,7 +64,7 @@
     "@radix-ui/react-tooltip": "^1.4.1",
     "@sentry/nextjs": "^10.76.2",
     "@sentry/react": "^10.76.2",
-    "@xyflow/react": "^12.10.2",
+    "@xyflow/react": "^13.0.3",
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
     "framer-motion": "^12.38.0",
