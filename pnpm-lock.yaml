@@ -2952,6 +2952,9 @@ importers:
       expo:
         specifier: '*'
         version: link:../../expo
+      flow-parser:
+        specifier: ^0.340.0
+        version: 0.340.0
       hermes-parser:
         specifier: ^0.36.0
         version: 0.36.1
