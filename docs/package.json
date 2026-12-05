@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm generate-static-resources && next dev -p 3002 --webpack",
+    "dev": "pnpm generate-static-resources && SENTRY_SUPPRESS_INSTRUMENTATION_FILE_WARNING=1 next dev -p 3002 --webpack",
     "build": "pnpm copy-latest && NEXT_TELEMETRY_DISABLED=1 SENTRY_SUPPRESS_INSTRUMENTATION_FILE_WARNING=1 next build --webpack && pnpm generate-markdown-pages && pnpm check-markdown-pages && pnpm generate-docs-bundle && pnpm generate-llms && pnpm generate-agent-skills-index",
     "export": "pnpm copy-latest && pnpm generate-static-resources production && pnpm export-prep && NEXT_TELEMETRY_DISABLED=1 SENTRY_SUPPRESS_INSTRUMENTATION_FILE_WARNING=1 next build --webpack && pnpm generate-markdown-pages && pnpm check-markdown-pages && pnpm generate-docs-bundle && pnpm generate-llms && pnpm generate-agent-skills-index",
     "export-preview": "pnpm copy-latest && pnpm generate-static-resources preview && pnpm export-prep && NEXT_TELEMETRY_DISABLED=1 SENTRY_SUPPRESS_INSTRUMENTATION_FILE_WARNING=1 next build --webpack && pnpm generate-markdown-pages && pnpm check-markdown-pages && pnpm generate-docs-bundle && pnpm generate-llms && pnpm generate-agent-skills-index",
@@ -15,7 +15,7 @@
     "lint": "NODE_OPTIONS='--no-warnings' node scripts/lint.js --max-warnings 0",
     "lint-prose": ".vale/bin/vale --config='.vale.ini' pages scenes README.md",
     "watch": "tsc --noEmit -w",
-    "test": "pnpm generate-static-resources && node --experimental-strip-types --experimental-vm-modules ./node_modules/jest/bin/jest.js",
+    "test": "pnpm generate-static-resources && SENTRY_SUPPRESS_INSTRUMENTATION_FILE_WARNING=1 node --experimental-strip-types --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "remove-version": "node --unhandled-rejections=strict ./scripts/remove-version.js",
     "sdk-beta": "node --experimental-strip-types ./scripts/sdk-release/beta.ts",
     "sdk-promote": "node --experimental-strip-types ./scripts/sdk-release/promote.ts",
