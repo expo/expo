@@ -109,6 +109,7 @@ When neither `branches` nor `tags` are provided, `branches` defaults to `['*']` 
 
 With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run starts.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -149,6 +150,7 @@ With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run 
 
 Pair this trigger with the [`branch-delete`](/eas/workflows/pre-packaged-jobs#branch-delete) job to remove Expo Update branches when GitHub branches are deleted. See the [Clean up update branches example](/eas/workflows/examples/branch-cleanup) for a complete workflow.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -193,6 +195,7 @@ With the `paths` list, you can trigger the workflow only when changes are made t
 
 You can add an [`if:`](#ontriggerif) condition to decide whether a workflow run starts.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #

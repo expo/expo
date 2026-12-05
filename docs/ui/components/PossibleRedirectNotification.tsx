@@ -1,21 +1,26 @@
-import { PropsWithChildren, useState, useEffect } from 'react';
+import { PropsWithChildren, useSyncExternalStore } from 'react';
 
 import { A, P } from '~/ui/components/Text';
 
 type Props = PropsWithChildren<{ newUrl: string }>;
 
-export default function PossibleRedirectNotification({ newUrl }: Props) {
-  const [targetId, setTargetId] = useState<string | null>(null);
+const subscribeToNothing = () => () => {};
+const getServerTargetId = () => null;
 
+function getMissingHashTargetId() {
+  const hash = window.location.hash;
+  const id = hash ? hash.replace('#', '') : null;
+  return hash && !document.getElementById(id as string) ? id : null;
+}
+
+export default function PossibleRedirectNotification({ newUrl }: Props) {
   // We could add a listener on `window.onhashchange` but
   // I don't think this is actually needed.
-  useEffect(() => {
-    const hash = window.location.hash;
-    const id = hash ? hash.replace('#', '') : null;
-    if (hash && !document.getElementById(id as string)) {
-      setTargetId(id);
-    }
-  }, []);
+  const targetId = useSyncExternalStore(
+    subscribeToNothing,
+    getMissingHashTargetId,
+    getServerTargetId
+  );
 
   if (targetId) {
     return (
