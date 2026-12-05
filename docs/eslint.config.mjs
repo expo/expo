@@ -197,6 +197,8 @@ const config = defineConfig([
     },
     rules: {
       ...mdx.flat.rules,
+      'import/first': 'off',
+      'react/jsx-curly-brace-presence': 'off',
       'import/no-unresolved': 'error',
       'no-unused-vars': ['error', { vars: 'all', args: 'none', ignoreRestSiblings: true }],
       'no-unused-expressions': 'off',
