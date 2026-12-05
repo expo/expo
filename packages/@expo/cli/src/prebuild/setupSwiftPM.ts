@@ -58,9 +58,14 @@ export function getSwiftPMMarkerPath(projectRoot: string): string | null {
 /**
  * Returns whether prebuild sets up iOS with Swift Package Manager. Throws when the app config does
  * not opt into CocoaPods, the iOS project does not use Swift Package Manager yet, and the project's
- * React Native cannot set it up.
+ * React Native cannot set it up. With `ignoreMarker`, an existing marker does not count, because
+ * `--clean` deletes it.
  */
-export function shouldUseSwiftPM(projectRoot: string, exp: ExpoConfig): boolean {
+export function shouldUseSwiftPM(
+  projectRoot: string,
+  exp: ExpoConfig,
+  { ignoreMarker }: { ignoreMarker: boolean }
+): boolean {
   // `experiments.swiftPackageManager` is not in the generated ExpoConfig schema.
   const experiments: (ExpoConfig['experiments'] & { swiftPackageManager?: unknown }) | undefined =
     exp.experiments;
@@ -75,7 +80,10 @@ export function shouldUseSwiftPM(projectRoot: string, exp: ExpoConfig): boolean 
   if (!swiftPMEnabled) {
     return false;
   }
-  if (getSwiftPMMarkerPath(projectRoot) || resolveSetupAppleSpmScript(projectRoot)) {
+  if (
+    (!ignoreMarker && getSwiftPMMarkerPath(projectRoot)) ||
+    resolveSetupAppleSpmScript(projectRoot)
+  ) {
     return true;
   }
   throw new CommandError(
