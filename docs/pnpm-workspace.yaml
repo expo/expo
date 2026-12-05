@@ -24,6 +24,7 @@ patchedDependencies:
 # `ignoredBuiltDependencies` with this map, and pnpm 12 ignores both.
 allowBuilds:
   '@fingerprintjs/fingerprintjs-pro-react': false
+  '@parcel/watcher': false
   '@sentry/cli': true
   esbuild: false
   sharp: true
