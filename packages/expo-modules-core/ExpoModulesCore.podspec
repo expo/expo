@@ -28,6 +28,8 @@ use_hermes = ENV['USE_HERMES'] == nil || ENV['USE_HERMES'] == '1'
 new_arch_enabled = ENV['RCT_NEW_ARCH_ENABLED'] == '1'
 new_arch_compiler_flags = '-DRCT_NEW_ARCH_ENABLED'
 compiler_flags = get_folly_config()[:compiler_flags] + ' ' + "-DREACT_NATIVE_TARGET_VERSION=#{reactNativeTargetVersion}"
+# C-family only: keeping it out of GCC_PREPROCESSOR_DEFINITIONS keeps it away from the Swift Clang importer.
+compiler_flags << " -DEXPO_MODULES_CORE_VERSION=#{package['version']}"
 
 if use_hermes
   compiler_flags << ' -DUSE_HERMES'
@@ -88,7 +90,6 @@ Pod::Spec.new do |s|
     'SWIFT_COMPILATION_MODE' => 'wholemodule',
     'OTHER_SWIFT_FLAGS' => "$(inherited) #{new_arch_enabled ? new_arch_compiler_flags : ''}",
     'HEADER_SEARCH_PATHS' => header_search_paths.join(' '),
-    'GCC_PREPROCESSOR_DEFINITIONS' => "$(inherited) EXPO_MODULES_CORE_VERSION=" + package['version'],
   }
   s.user_target_xcconfig = {
     "HEADER_SEARCH_PATHS" => [
