@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.17
+
+### Patch Changes
+
+- [iOS] Fixed a crash when uploading a file that doesn't exist with a background session. `File.upload()`, `UploadTask.uploadAsync()` and the legacy `createUploadTask()` now reject instead, also for a foreground session, which used to send an empty body. ([#54775](https://github.com/expo/expo/pull/54775) by [@barthap](https://github.com/barthap))
+
 ## 58.0.16
 
 ### Patch Changes
