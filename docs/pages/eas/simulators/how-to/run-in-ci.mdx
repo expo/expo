@@ -12,7 +12,7 @@ A CI job can start an Expo Simulators session, install a build, run checks again
 
 ## Set up authentication
 
-Create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) on the account that owns the project. Give it the [Developer role](/accounts/account-types/#manage-access) or higher. Developer is the minimum role that can create and stop sessions. Store its access token in the secret store of your CI system as `EXPO_TOKEN`.
+Create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) on the account that owns the project. Give it the [Runner role](/accounts/account-types/#manage-access) or higher. Runner is the minimum role that can create and stop sessions. Store its access token in the secret store of your CI system as `EXPO_TOKEN`.
 
 CI jobs cannot use `eas login`. EAS CLI reads `EXPO_TOKEN` from the environment.
 

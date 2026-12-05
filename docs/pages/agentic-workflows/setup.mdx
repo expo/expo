@@ -182,7 +182,7 @@ If the app is in a subdirectory of the repository, such as **apps/my-app**, set 
 
 The jobs start sessions with the access token of a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens). A robot user cannot sign in to Expo, and it can do only what its role allows.
 
-In the account that owns the project, open [**Access tokens**](https://expo.dev/accounts/[account]/settings/access-tokens). Under **Robot users**, create a robot user with the [Developer role](/accounts/account-types/#manage-access). The Developer role is the lowest role that can start and stop sessions. Then create a token for the robot user. See [What the agent can do](#what-the-agent-can-do) for more information.
+In the account that owns the project, open [**Access tokens**](https://expo.dev/accounts/[account]/settings/access-tokens). Under **Robot users**, create a robot user with the [Runner role](/accounts/account-types/#manage-access). The Runner role is the lowest role that can start and stop sessions. Then create a token for the robot user. See [What the agent can do](#what-the-agent-can-do) for more information.
 
 Keep this token and the key of your agent out of files, logs, and chat.
 
@@ -583,4 +583,4 @@ Each agent also has its own limits:
 
 The code of a branch also runs in some workflows. In Agentic CI, the `check` job checks out the PR. In QA Swarm, each lane checks out the branch of `--ref`. So the code of that branch can change **.eas/agents/run-agent.sh** and the workflow files, and read `EXPO_TOKEN_SIMULATOR` and the key of your agent. It can also read `GITHUB_TOKEN` if you did [Add a GitHub token to Expo Services](#add-a-github-token-to-expo-services). Each person who can push a branch to the repository can add such code.
 
-So use a robot token with the Developer role, not your personal access token. A PR that reads the robot token can do only what the Developer role allows.
+So use a robot token with the Runner role, not your personal access token. A PR that reads the robot token can do only what the Runner role allows.
