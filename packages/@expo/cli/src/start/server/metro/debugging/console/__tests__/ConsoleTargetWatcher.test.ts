@@ -8,7 +8,7 @@ import type { WebSocket } from 'ws';
 import { event } from '../../../inspectorEvents';
 import { watchConsoleTargets } from '../ConsoleTargetWatcher';
 import type { ConsoleTargetWatcher } from '../ConsoleTargetWatcher';
-import type { ConsoleEntry } from '../types';
+import type { ConsoleEntry, ConsoleTarget } from '../types';
 
 jest.mock('../../../inspectorEvents', () => ({
   event: Object.assign(jest.fn(), { error: jest.fn((error) => error) }),
@@ -61,9 +61,23 @@ function connectDevice() {
   });
 }
 
-function watch(onEntry: (entry: ConsoleEntry) => void = () => {}, enableIntervalMs?: number) {
+function watch({
+  onEntry = () => {},
+  onReload,
+  enableIntervalMs,
+}: {
+  onEntry?: (entry: ConsoleEntry) => void;
+  onReload?: (target: ConsoleTarget) => void;
+  enableIntervalMs?: number;
+} = {}) {
   startedAt = Date.now();
-  watcher = watchConsoleTargets({ serverBaseUrl, deviceSocketServer, onEntry, enableIntervalMs });
+  watcher = watchConsoleTargets({
+    serverBaseUrl,
+    deviceSocketServer,
+    onEntry,
+    onReload,
+    enableIntervalMs,
+  });
   connectDevice();
   pagesTimer = setInterval(
     () => deviceSocket.emit('message', JSON.stringify({ event: 'getPages', payload: pages })),
@@ -129,7 +143,7 @@ test('enables a session again when its device reconnects', async () => {
 
 test('enables an open session again at an interval', async () => {
   pages = [page()];
-  watch(undefined, 20);
+  watch({ enableIntervalMs: 20 });
   const { socket } = await nextDebuggerSocket();
   await nextMessage(socket);
 
@@ -150,7 +164,7 @@ test('closes the session with an app its device stops listing', async () => {
 test('reports console calls, without host notices or calls replayed from an earlier session', async () => {
   pages = [page()];
   const entries: ConsoleEntry[] = [];
-  watch((entry) => entries.push(entry));
+  watch({ onEntry: (entry) => entries.push(entry) });
 
   const first = await nextDebuggerSocket();
   first.socket.send(consoleCall(-1000));
@@ -169,4 +183,19 @@ test('reports console calls, without host notices or calls replayed from an earl
   await new Promise((resolve) => setTimeout(resolve, 20));
 
   expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([2, 3, 4]);
+});
+
+test('reports a reload of an app with an open session', async () => {
+  pages = [page()];
+  const reloaded = new Promise<ConsoleTarget>((resolve) => watch({ onReload: resolve }));
+  const { socket } = await nextDebuggerSocket();
+  await nextMessage(socket);
+
+  socket.send(JSON.stringify({ method: 'Runtime.executionContextsCleared' }));
+
+  expect(await reloaded).toMatchObject({ deviceName: 'iPhone', title: 'com.example (iPhone)' });
+  expect(event).toHaveBeenCalledWith('console_app_reloaded', {
+    title: 'com.example (iPhone)',
+    device: 'iPhone',
+  });
 });
