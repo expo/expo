@@ -559,7 +559,7 @@ module Expo
           podfile_dir = File.dirname(installer.podfile.defined_in_file)
           props_path = File.join(podfile_dir, 'Podfile.properties.json')
           if File.exist?(props_path)
-            value = JSON.parse(File.read(props_path))['ios.useFrameworks']
+            value = JSON.parse(File.read(props_path, encoding: 'UTF-8'))['ios.useFrameworks']
           end
         end
         return nil if value.nil?
@@ -716,7 +716,7 @@ module Expo
       def read_podfile_properties(_project_directory)
         props_path = File.join(Pod::Config.instance.installation_root.to_s, 'Podfile.properties.json')
         return {} unless File.exist?(props_path)
-        JSON.parse(File.read(props_path)) rescue {}
+        JSON.parse(File.read(props_path, encoding: 'UTF-8')) rescue {}
       end
 
       def companion_autolink_condition_met?(condition, properties)
@@ -897,7 +897,7 @@ module Expo
         pkg_json = File.join(package_root, 'package.json')
         return nil unless File.exist?(pkg_json)
 
-        JSON.parse(File.read(pkg_json))['version']
+        JSON.parse(File.read(pkg_json, encoding: 'UTF-8'))['version']
       rescue JSON::ParserError, Errno::ENOENT
         nil
       end
@@ -963,7 +963,7 @@ module Expo
             xcconfig_path = pod_target.xcconfig_path(config_name)
             next unless File.exist?(xcconfig_path)
 
-            content = File.read(xcconfig_path)
+            content = File.read(xcconfig_path, encoding: 'UTF-8')
             next if content.include?('SWIFT_EMIT_MODULE_INTERFACE')
 
             File.open(xcconfig_path, 'a') do |f|
@@ -1016,7 +1016,7 @@ module Expo
 
         patched = 0
         Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |xcconfig_path|
-          content = File.read(xcconfig_path)
+          content = File.read(xcconfig_path, encoding: 'UTF-8')
           original = content.dup
 
           # Each flag is ensured INDEPENDENTLY (not "skip the pod if the module-map flag is present").
@@ -1054,7 +1054,7 @@ module Expo
         token = /(?<!")(\$[({]PODS_CONFIGURATION_BUILD_DIR[)}]\/[^\s"\/]+\/Swift Compatibility Header)(?!")/
         patched = 0
         Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |xcconfig_path|
-          content = File.read(xcconfig_path)
+          content = File.read(xcconfig_path, encoding: 'UTF-8')
           new_content = content.gsub(/^HEADER_SEARCH_PATHS\s*=.*$/) { |line| line.gsub(token, '"\1"') }
           next if new_content == content
           File.write(xcconfig_path, new_content)
@@ -1088,7 +1088,7 @@ module Expo
       # quotes and are left untouched by the negative-lookaround guards.
       def requote_swift_compat_header_paths(installer)
         Dir.glob(File.join(installer.sandbox.root, 'Target Support Files', '**', '*.xcconfig')).each do |xcconfig_path|
-          content = File.read(xcconfig_path)
+          content = File.read(xcconfig_path, encoding: 'UTF-8')
           fixed = content.gsub(%r{(?<!")(\$[({]PODS_CONFIGURATION_BUILD_DIR[)}]/[^ "\n]+/Swift Compatibility Header)(?!")}, '"\1"')
           File.write(xcconfig_path, fixed) if fixed != content
         end
@@ -1654,7 +1654,7 @@ module Expo
 
       # Processes a single external spm.config.json for a 3rd-party package.
       def process_external_config(config_path, npm_package, effective_root)
-        config = JSON.parse(File.read(config_path))
+        config = JSON.parse(File.read(config_path, encoding: 'UTF-8'))
         products = config['products'] || []
 
         # Resolve via rncli autolinking so we use real node resolution (handles pnpm,
@@ -1669,7 +1669,7 @@ module Expo
         installed_codegen_name = nil
         pkg_json_path = File.join(package_root, 'package.json')
         if File.exist?(pkg_json_path)
-          pkg_json = JSON.parse(File.read(pkg_json_path))
+          pkg_json = JSON.parse(File.read(pkg_json_path, encoding: 'UTF-8'))
           installed_codegen_name = pkg_json.dig('codegenConfig', 'name')
           pkg_version ||= pkg_json['version']
         end
@@ -1766,7 +1766,7 @@ module Expo
 
       # Processes a single spm.config.json file and adds entries to @pod_lookup_map.
       def process_spm_config(config_path, type, repo_root)
-        config = JSON.parse(File.read(config_path))
+        config = JSON.parse(File.read(config_path, encoding: 'UTF-8'))
         products = config['products'] || []
         package_dir = File.dirname(config_path)
         npm_package = resolve_npm_package_name(package_dir, type, repo_root)
@@ -1792,7 +1792,7 @@ module Expo
         else
           package_json_path = File.join(package_dir, 'package.json')
           if File.exist?(package_json_path)
-            JSON.parse(File.read(package_json_path))['name'] || File.basename(package_dir)
+            JSON.parse(File.read(package_json_path, encoding: 'UTF-8'))['name'] || File.basename(package_dir)
           else
             File.basename(package_dir)
           end
@@ -1893,7 +1893,7 @@ module Expo
         return codegen_name unless File.exist?(ext_pkg_json)
 
         begin
-          rn_codegen_name = JSON.parse(File.read(ext_pkg_json)).dig('codegenConfig', 'name')
+          rn_codegen_name = JSON.parse(File.read(ext_pkg_json, encoding: 'UTF-8')).dig('codegenConfig', 'name')
           if rn_codegen_name && rn_codegen_name != codegen_name
             Pod::UI.info "#{'[Expo-precompiled] '.blue}#{pod_name}: using codegenConfig.name '#{rn_codegen_name}' instead of '#{codegen_name}'"
             return rn_codegen_name
@@ -1966,7 +1966,7 @@ module Expo
       def invoke_autolinking(subcommand, platform:)
         args = ['node', '--no-warnings', '--eval', "require('expo/bin/autolinking')",
                 'expo-modules-autolinking', subcommand, '--platform', platform, '--json']
-        JSON.parse(IO.popen(args, &:read))
+        JSON.parse(IO.popen(args, external_encoding: 'UTF-8', &:read))
       rescue => error
         raise "Failed to invoke `expo-modules-autolinking #{subcommand}`: #{error}"
       end
@@ -2098,7 +2098,7 @@ module Expo
       def react_native_version
         @react_native_version ||= begin
           rn_pkg = react_native_path && File.join(react_native_path, 'package.json')
-          rn_pkg && File.exist?(rn_pkg) ? JSON.parse(File.read(rn_pkg))['version'] : nil
+          rn_pkg && File.exist?(rn_pkg) ? JSON.parse(File.read(rn_pkg, encoding: 'UTF-8'))['version'] : nil
         end
       end
 
@@ -2118,7 +2118,7 @@ module Expo
             # Fallback to tag files
             unless version
               tag_path = File.join(rn_path, 'sdks', is_v1 ? '.hermesv1version' : '.hermesversion')
-              version = File.read(tag_path).strip if File.exist?(tag_path)
+              version = File.read(tag_path, encoding: 'UTF-8').strip if File.exist?(tag_path)
             end
 
             # Normalize: strip "hermes-" prefix and "v" prefix
@@ -2130,7 +2130,7 @@ module Expo
       # Parses a Java-style .properties file into a Hash.
       def parse_version_properties(file_path)
         props = {}
-        File.readlines(file_path).each do |line|
+        File.readlines(file_path, encoding: 'UTF-8').each do |line|
           trimmed = line.strip
           next if trimmed.empty? || trimmed.start_with?('#')
           key, value = trimmed.split('=', 2)
@@ -2574,7 +2574,7 @@ module Expo
         return unless File.directory?(xcconfig_dir)
 
         Dir.glob(File.join(xcconfig_dir, '**', '*.xcconfig')).each do |xcconfig_path|
-          content = File.read(xcconfig_path)
+          content = File.read(xcconfig_path, encoding: 'UTF-8')
           original = content.dup
 
           lib_flags.each do |flag|
@@ -2593,7 +2593,7 @@ module Expo
       #
       # Updates HEADER_SEARCH_PATHS in an xcconfig file
       def update_xcconfig_header_search_paths(xcconfig_path, paths_string)
-        content = File.read(xcconfig_path)
+        content = File.read(xcconfig_path, encoding: 'UTF-8')
 
         if content.include?('HEADER_SEARCH_PATHS')
           updated_content = content.gsub(/^(HEADER_SEARCH_PATHS\s*=\s*)(.*)$/) do |match|

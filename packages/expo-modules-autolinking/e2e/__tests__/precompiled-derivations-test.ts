@@ -40,7 +40,11 @@ const canRun = rubyAvailable() && fs.existsSync(join(repoRoot, 'apps/bare-expo/n
       'dump.json'
     );
     try {
-      execFileSync('ruby', [runnerPath, bareExpoIosPath, outputPath], { stdio: 'pipe' });
+      // A C locale makes Ruby read files as US-ASCII unless the script asks for UTF-8.
+      execFileSync('ruby', [runnerPath, bareExpoIosPath, outputPath], {
+        stdio: 'pipe',
+        env: { ...process.env, LANG: 'C', LC_ALL: 'C' },
+      });
     } catch (error: any) {
       error.message = `${error.message}\n${error.stderr?.toString() ?? ''}`;
       throw error;
