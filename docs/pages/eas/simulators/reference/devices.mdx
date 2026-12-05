@@ -14,13 +14,15 @@ Expo Simulators starts one virtual device for each session. On Android, it is an
 
 Pass the profile ID to `--device`:
 
-| Profile ID       | Device                 |
-| ---------------- | ---------------------- |
-| `medium_phone`   | Medium Phone (default) |
-| `pixel_9`        | Pixel 9                |
-| `pixel_9_pro`    | Pixel 9 Pro            |
-| `pixel_9_pro_xl` | Pixel 9 Pro XL         |
-| `pixel_9a`       | Pixel 9a               |
+| Profile ID         | Device                 |
+| ------------------ | ---------------------- |
+| `medium_phone`     | Medium Phone (default) |
+| `pixel_9`          | Pixel 9                |
+| `pixel_9_pro`      | Pixel 9 Pro            |
+| `pixel_9_pro_xl`   | Pixel 9 Pro XL         |
+| `pixel_9_pro_fold` | Pixel 9 Pro Fold       |
+| `pixel_9a`         | Pixel 9a               |
+| `pixel_tablet`     | Pixel Tablet           |
 
 The default `medium_phone` profile uses a 720 x 1600 screen at density 300. Every other Android profile uses the screen resolution and density of its device.
 
@@ -44,18 +46,20 @@ To select another Android SDK system image, pass its full package name with `--s
 
 ## iOS Simulator devices
 
-Pass the device name or its unique device identifier (UDID) to `--device`:
+Expo Simulators rejects a Simulator unique device identifier (UDID) in `--device`. Pass one of these device names instead:
 
-| Device              | Notes                                      |
-| ------------------- | ------------------------------------------ |
-| `iPhone 17`         |                                            |
-| `iPhone 17 Pro`     |                                            |
-| `iPhone 17 Pro Max` |                                            |
-| `iPhone Air`        |                                            |
-| `iPhone 17e`        |                                            |
-| `iPhone Duo`        | Not in the default image. Uses Xcode 27.1. |
+| Device              | Notes            |
+| ------------------- | ---------------- |
+| `iPhone 17`         |                  |
+| `iPhone 17 Pro`     |                  |
+| `iPhone 17 Pro Max` |                  |
+| `iPhone Air`        |                  |
+| `iPhone 17e`        |                  |
+| `iPhone 18 Pro`     | Uses Xcode 27.1. |
+| `iPhone 18 Pro Max` | Uses Xcode 27.1. |
+| `iPhone Duo`        | Uses Xcode 27.1. |
 
-iOS sessions use a macOS Tahoe 26.5 image with Xcode 26.6. Sessions on iPhone Duo use a different image with Xcode 27.1.
+iOS sessions use a macOS Tahoe 26.5 image with Xcode 26.6. iPhone 18 Pro, iPhone 18 Pro Max, and iPhone Duo use a different image with Xcode 27.1.
 
 <Terminal
   cmd={[
@@ -106,7 +110,7 @@ No. Expo Simulators runs only Android Emulators and iOS Simulators. Use local de
 
 <Collapsible summary="Can I select an iOS version?">
 
-No. The iOS version comes from the session image. Only iPhone Duo uses a different image.
+The device you select determines the iOS version. See the device table above.
 
 </Collapsible>
 
