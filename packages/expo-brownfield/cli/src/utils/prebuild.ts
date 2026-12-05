@@ -7,6 +7,7 @@ import prompts from 'prompts';
 
 import CLIError from './error';
 import { withSpinner } from './spinner';
+import { findSwiftPMProject } from './swiftpm';
 import type { Platform } from './types';
 
 export const validatePrebuild = async (
@@ -47,7 +48,7 @@ export const validatePrebuild = async (
     }
   }
 
-  if (platform === 'ios' && !options.dryRun) {
+  if (platform === 'ios' && !options.dryRun && !findSwiftPMProject(process.cwd())) {
     await validateIosPodsInstalled();
   }
 };
