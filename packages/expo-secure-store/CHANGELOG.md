@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.4
+
+### Patch Changes
+
+- [iOS][Internal] Let a subclass of `SecureStoreModule` change the keychain service, so Expo Go can store the items of each project separately. ([#54780](https://github.com/expo/expo/pull/54780) by [@behenate](https://github.com/behenate))
+
 ## 58.0.3
 
 ### Patch Changes

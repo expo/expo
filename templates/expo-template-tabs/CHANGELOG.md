@@ -1,5 +1,13 @@
 # expo-template-tabs
 
+## 58.0.38
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo-router@58.0.35
+  - expo@58.1.2
+
 ## 58.0.37
 
 ### Patch Changes
