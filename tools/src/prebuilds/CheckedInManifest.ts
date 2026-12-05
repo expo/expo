@@ -719,6 +719,10 @@ function readDeclaredPackages(
   return packages;
 }
 
+function configuredPackageName(entry: SPMPackageDependencyConfig): string {
+  return entry.packageName || derivePackageNameFromUrl(entry.url);
+}
+
 function readConfiguredRequirement(
   entry: SPMPackageDependencyConfig,
   fail: ManifestError
@@ -1239,7 +1243,7 @@ export async function resolveCheckedInManifestAsync(
     ...packagesUsedBy(reachableRegular),
     ...(product.spmPackages ?? [])
       .filter((entry) => namedDependencies.has(entry.productName))
-      .map((entry) => (entry.packageName || derivePackageNameFromUrl(entry.url)).toLowerCase()),
+      .map((entry) => configuredPackageName(entry).toLowerCase()),
   ]);
   const usedByOtherProducts = packagesUsedBy(
     reachableRegularTargets(
@@ -1322,7 +1326,7 @@ export async function resolveCheckedInManifestAsync(
       // it against the package identity regardless of letter case.
       const configuredPackageNames = (product.spmPackages ?? [])
         .filter((entry) => entry.productName === productName)
-        .map((entry) => entry.packageName || derivePackageNameFromUrl(entry.url));
+        .map(configuredPackageName);
       if (configuredPackageNames.length === 0) {
         throw manifestError(
           product.name,

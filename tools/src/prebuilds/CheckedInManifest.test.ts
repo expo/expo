@@ -476,24 +476,32 @@ it('packages: leaves the requirement of a package only another product uses to t
   );
 });
 
-it('packages: checks a package that a sibling product uses when this product depends on it by name', async () => {
-  const input = fixture(
-    `.target(name: "Main", dependencies: ["Remote"], path: "ios"),
-     .target(name: "Sibling", dependencies: [.product(name: "Remote", package: "remote")], path: "sibling")`,
-    { 'ios/Main.swift': 'public let value = 1', 'sibling/Sibling.swift': 'public let sibling = 1' },
-    {
-      dependencies: REMOTE_PACKAGE,
-      otherProducts: '.library(name: "Sibling", targets: ["Sibling"])',
-    }
-  );
-  (input.product.targets[0] as SourceTarget).dependencies = ['Remote'];
-  input.product.spmPackages = [remote()];
-  const targets = await resolve(input.root, input.product, new Set(['Sibling']));
-  assert.deepEqual(
-    targets.map((target) => target.name),
-    ['Main']
-  );
-});
+for (const [label, packageName] of [
+  ['', undefined],
+  [' with a packageName in another letter case', 'Remote'],
+] as const) {
+  it(`packages: checks a package that a sibling product uses when this product depends on it by name${label}`, async () => {
+    const input = fixture(
+      `.target(name: "Main", dependencies: ["Remote"], path: "ios"),
+       .target(name: "Sibling", dependencies: [.product(name: "Remote", package: "remote")], path: "sibling")`,
+      {
+        'ios/Main.swift': 'public let value = 1',
+        'sibling/Sibling.swift': 'public let sibling = 1',
+      },
+      {
+        dependencies: REMOTE_PACKAGE,
+        otherProducts: '.library(name: "Sibling", targets: ["Sibling"])',
+      }
+    );
+    (input.product.targets[0] as SourceTarget).dependencies = ['Remote'];
+    input.product.spmPackages = [{ ...remote(), packageName }];
+    const targets = await resolve(input.root, input.product, new Set(['Sibling']));
+    assert.deepEqual(
+      targets.map((target) => target.name),
+      ['Main']
+    );
+  });
+}
 
 it('packages: rejects a package declared only in spmPackages', async () => {
   await rejectsPackageDifferences(withPackages('', [remote()]), [
