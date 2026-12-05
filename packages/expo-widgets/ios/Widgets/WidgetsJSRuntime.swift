@@ -1,5 +1,5 @@
+import ExpoModulesJSI
 import Foundation
-import JavaScriptCore
 
 struct WidgetJavaScriptError: Error {
   let message: String
@@ -11,123 +11,137 @@ private final class WidgetsJSRuntime {
   static let shared = WidgetsJSRuntime()
 
   private let lock = NSRecursiveLock()
-  private var context: JSContext?
-  private var bundleScript: String?
-  private var layoutCache: [String: JSValue] = [:]
+  private var runtime: JavaScriptRuntime?
+  private var layoutCache: [String: JavaScriptRef<JavaScriptValue>] = [:]
 
   private init() {}
 
   func render(layout: String, props: [String: Any]?, environment: [String: Any]) -> WidgetJavaScriptResult<[String: Any]> {
-    call(layout: layout, functionName: "__expoWidgetRender") { context in
-      [props.map { $0 } ?? JSValue(undefinedIn: context) as Any, environment]
-    }.flatMap { result in
-      guard let renderedNode = result?.toObject() as? [String: Any] else {
-        return .failure(WidgetJavaScriptError(message: "Expo widget render did not produce any results."))
+    call(layout: layout, functionName: "__expoWidgetRender", props: props, environment: environment)
+      .flatMap { result in
+        guard let renderedNode = result as? [String: Any] else {
+          return .failure(WidgetJavaScriptError(message: "Expo widget render did not produce any results."))
+        }
+        return .success(renderedNode)
       }
-      return .success(renderedNode)
-    }
   }
 
   func handlePress(layout: String, props: [String: Any], environment: [String: Any]) -> WidgetJavaScriptResult<[String: Any]?> {
-    call(layout: layout, functionName: "__expoWidgetHandlePress") { _ in [props, environment] }
-      .map { $0?.toObject() as? [String: Any] }
+    call(layout: layout, functionName: "__expoWidgetHandlePress", props: props, environment: environment)
+      .map { $0 as? [String: Any] }
   }
 
   private func call(
     layout: String,
     functionName: String,
-    arguments: (JSContext) -> [Any]
-  ) -> WidgetJavaScriptResult<JSValue?> {
+    props: [String: Any]?,
+    environment: [String: Any]
+  ) -> WidgetJavaScriptResult<Any> {
     lock.lock()
     defer { lock.unlock() }
 
-    guard let context = getContext() else {
-      return .failure(WidgetJavaScriptError(message: "Could not create context for layout evaluation."))
+    do {
+      // The standalone runtime has no thread of its own. The lock gives this call exclusive access,
+      // which is what the actor isolation needs.
+      let result = try JavaScriptActor.assumeIsolated {
+        return try isolatedCall(layout: layout, functionName: functionName, props: props, environment: environment)
+      }
+      return .success(result)
+    } catch let error as WidgetJavaScriptError {
+      return .failure(error)
+    } catch let error as ScriptEvaluationError {
+      return .failure(WidgetJavaScriptError(message: error.message))
+    } catch {
+      return .failure(WidgetJavaScriptError(message: String(describing: error)))
     }
-    guard let layoutValue = getLayoutValue(layout, in: context) else {
-      return .failure(WidgetJavaScriptError(message: contextExceptionMessage(context) ?? "Could not evaluate layout."))
-    }
-
-    context.exception = nil
-    context.setObject(layoutValue, forKeyedSubscript: "__expoWidgetLayout" as NSString)
-
-    let function = context.objectForKeyedSubscript(functionName)
-    guard let function, function.isObject else {
-      return .failure(WidgetJavaScriptError(message: "Expo widget runtime function \(functionName) is unavailable."))
-    }
-
-    let result = function.call(withArguments: arguments(context))
-    if let exceptionMessage = contextExceptionMessage(context) {
-      return .failure(WidgetJavaScriptError(message: exceptionMessage))
-    }
-    return .success(result)
   }
 
-  private func getContext() -> JSContext? {
-    if let context {
-      return context
+  @JavaScriptActor
+  private func isolatedCall(
+    layout: String,
+    functionName: String,
+    props: [String: Any]?,
+    environment: [String: Any]
+  ) throws -> Any {
+    let runtime = try getRuntime()
+    let global = runtime.global()
+    let layoutValue = try getLayoutValue(layout, in: runtime)
+    layoutValue.withUnwrappedValue { value in
+      global.setProperty("__expoWidgetLayout", value: value)
     }
 
-    guard let context = JSContext() else {
-      return nil
+    // The widget extension has a small memory limit, and the heap grows from call to call
+    // without a collection.
+    defer {
+      runtime.collectGarbage(cause: "expo-widgets")
     }
-
-    guard let script = getBundleScript() else {
-      print("[ExpoWidgets] Missing ExpoWidgets.bundle")
-      return nil
+    guard global.getProperty(functionName).isFunction() else {
+      throw WidgetJavaScriptError(message: "Expo widget runtime function \(functionName) is unavailable.")
     }
+    let function = try global.getPropertyAsFunction(functionName)
 
-    context.evaluateScript(script)
-    if let exceptionMessage = contextExceptionMessage(context) {
-      print("[ExpoWidgets] Bundle evaluation failed: \(exceptionMessage)")
-      return nil
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    if let props {
+      arguments.emplace(try JavaScriptValue.encodeAnyDictionary(props, in: runtime), at: 0)
     }
+    arguments.emplace(try JavaScriptValue.encodeAnyDictionary(environment, in: runtime), at: 1)
 
-    self.context = context
-    return context
+    let result = try function.call(arguments: arguments)
+    // The standalone runtime has no event loop, so nothing else runs the promise reactions
+    // that the call queued.
+    try? runtime.drainMicrotasks()
+
+    // The tree holds the event handlers of the buttons. JSON leaves a function out, and
+    // `JavaScriptValue.decodeAny` does not accept one.
+    let json = try result.jsonStringify() ?? "null"
+    return try JSONSerialization.jsonObject(with: Data(json.utf8), options: [.fragmentsAllowed])
   }
 
-  private func getBundleScript() -> String? {
-    if let bundleScript {
-      return bundleScript
+  @JavaScriptActor
+  private func getRuntime() throws -> JavaScriptRuntime {
+    if let runtime {
+      return runtime
     }
 
     guard let bundleURL = Bundle.main.url(forResource: "ExpoWidgets", withExtension: "bundle"),
           let bundle = Bundle(url: bundleURL),
-          let url = bundle.url(forResource: "ExpoWidgets", withExtension: "bundle"),
-          let script = try? String(contentsOf: url, encoding: .utf8) else {
-      return nil
+          let bytecodeURL = bundle.url(forResource: "ExpoWidgets", withExtension: "hbc") else {
+      throw WidgetJavaScriptError(
+        message: "The widget runtime could not start because the widget extension has no ExpoWidgets.hbc file. "
+          + "The build did not add the Hermes bytecode of the widget runtime. "
+          + "Build the app again, and look for an expo-widgets error in the build log."
+      )
     }
 
-    bundleScript = script
-    return script
+    let runtime = JavaScriptRuntime()
+    do {
+      try runtime.eval(label: "ExpoWidgets.bundle", contentsOf: bytecodeURL)
+    } catch let error as ScriptEvaluationError {
+      throw WidgetJavaScriptError(
+        message: "The widget runtime could not start because Hermes could not evaluate ExpoWidgets.hbc: \(error.message). "
+          + "The bytecode can be from another Hermes version than the app uses. Make a clean build of the app."
+      )
+    }
+    try? runtime.drainMicrotasks()
+
+    self.runtime = runtime
+    return runtime
   }
 
-  private func getLayoutValue(_ layout: String, in context: JSContext) -> JSValue? {
+  @JavaScriptActor
+  private func getLayoutValue(_ layout: String, in runtime: JavaScriptRuntime) throws -> JavaScriptRef<JavaScriptValue> {
     if let layoutValue = layoutCache[layout] {
       return layoutValue
     }
 
-    context.exception = nil
-    guard let layoutValue = context.evaluateScript("(\(layout))"),
-          !layoutValue.isUndefined else {
-      return nil
-    }
-    guard context.exception == nil else {
-      return nil
+    let layoutValue = try runtime.eval(label: "expo-widget-layout.js", "(\(layout))")
+    guard !layoutValue.isUndefined() else {
+      throw WidgetJavaScriptError(message: "Could not evaluate layout.")
     }
 
-    layoutCache[layout] = layoutValue
-    return layoutValue
-  }
-
-  private func contextExceptionMessage(_ context: JSContext) -> String? {
-    guard let exception = context.exception else {
-      return nil
-    }
-
-    context.exception = nil
-    return exception.toString() ?? "Unknown JavaScript exception."
+    let layoutRef = JavaScriptRef(layoutValue)
+    layoutCache[layout] = layoutRef
+    return layoutRef
   }
 }
 
