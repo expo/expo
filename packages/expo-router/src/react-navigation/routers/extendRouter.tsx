@@ -221,7 +221,11 @@ export function extendRouter<
           return RouterActionHandling.Unhandled;
         }
 
-        const finishedState = finish(resolved.state, typedState.type);
+        // A no-op preload should not create a state change just by stamping the router type.
+        const finishedState =
+          action.type === 'PRELOAD' && resolved.state === typedState
+            ? finish(state, state.type)
+            : finish(resolved.state, typedState.type);
         if (router.getBrowserHistoryForAction) {
           const browserHistory = router.getBrowserHistoryForAction(
             typedState,

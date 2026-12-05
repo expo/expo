@@ -115,6 +115,7 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
         : (getSingularPushBrowserHistory(previous, next, action) ??
           original.getBrowserHistoryForAction?.(previous, next, action)),
     getStateForAction: (state, action, options) => {
+      const previousState = state;
       state = ensureStateType(state, 'stack');
 
       if (action.target && action.target !== state.key) {
@@ -198,6 +199,13 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
           if (previewRoute) {
             // Native committed this exact React child. Name/getId matching can select a
             // different preload after reopen, or an active route in a nested navigator.
+            const retainedRoutes =
+              id === undefined || actionSingularOptions
+                ? activeRoutes
+                : activeRoutes.filter(
+                    (route) =>
+                      route.name !== previewRoute.name || id !== getId?.({ params: route.params })
+                  );
             const route = attachRouteState(
               {
                 ...previewRoute,
@@ -217,8 +225,8 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
             actionResult = {
               state: {
                 ...state,
-                index: activeRoutes.length,
-                routes: activeRoutes.concat(
+                index: retainedRoutes.length,
+                routes: retainedRoutes.concat(
                   route,
                   preloadedRoutes.filter((r) => r.key !== previewKey)
                 ),
@@ -303,6 +311,9 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
           const actionResult = original.getStateForAction(state, action, options);
           if (!isActionHandled(actionResult)) {
             return actionResult;
+          }
+          if (actionResult.state === state) {
+            return { ...actionResult, state: previousState };
           }
           const affectedRouteKey = actionResult.affectedRouteKey;
           const affectedIndex = actionResult.state.routes.findIndex(

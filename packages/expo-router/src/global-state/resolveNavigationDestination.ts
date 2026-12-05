@@ -2,7 +2,11 @@ import isEqual from '../../vendor/react-fast-compare';
 import type { RouteNode } from '../Route';
 import { INTERNAL_SLOT_NAME } from '../constants';
 import type { ResultState } from '../fork/getStateFromPath';
-import { appendInternalExpoRouterParams, type InternalExpoRouterParams } from '../navigationParams';
+import {
+  appendInternalExpoRouterParams,
+  INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
+  type InternalExpoRouterParams,
+} from '../navigationParams';
 import { createInitialState } from '../react-navigation/core/createInitialState';
 import type {
   NavigationAction,
@@ -70,22 +74,32 @@ export function resolveNavigationDestination({
   let current = navigationState;
   let node = routeNode;
   let descended = false;
+  const isPreload = action.type === 'PRELOAD';
+  const isOrdinaryPreload =
+    isPreload && internalParams[INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME] === undefined;
 
   while (true) {
     const targetRoute = getFocusedRoute(target);
-    const currentRoute =
-      current.type === 'tab' && action.type === 'PRELOAD'
-        ? current.routes.find((route) => route.name === targetRoute?.name)
-        : current.routes[current.index];
-    const childNode = findDestinationNode(node, targetRoute?.name);
     const childTarget = targetRoute?.state;
+    const entry = registry.get(current.key);
+    // A configured ID can match a covered stack layout or a different dynamic path.
+    const matchedStackLayout =
+      isOrdinaryPreload && (current.type ?? entry?.type) === 'stack' && targetRoute && childTarget
+        ? getActiveStackPreloadRoute(current, targetRoute, entry)
+        : undefined;
+    const currentRoute =
+      matchedStackLayout ??
+      (isPreload && (current.type === 'tab' || (isOrdinaryPreload && current.type === 'drawer'))
+        ? current.routes.find((route) => route.name === targetRoute?.name)
+        : current.routes[current.index]);
+    const childNode = findDestinationNode(node, targetRoute?.name);
     const childState = currentRoute?.state;
 
     if (
       !targetRoute ||
       !childNode ||
       !currentRoute ||
-      !routesMatch(targetRoute, currentRoute) ||
+      (!matchedStackLayout && !routesMatch(targetRoute, currentRoute)) ||
       !childTarget ||
       childState?.stale !== false ||
       !registry.has(childState.key)
@@ -130,6 +144,19 @@ export function resolveNavigationDestination({
     internalParams,
     push: action.type === 'PUSH' ? { singular: action.payload.singular } : undefined,
   });
+}
+
+function getActiveStackPreloadRoute(
+  state: NavigationState,
+  target: PartialRoute<Route<string>>,
+  entry: RouterRegistryEntry | undefined
+) {
+  const result = entry?.reduce(state, {
+    type: 'PRELOAD',
+    payload: { name: target.name, params: target.params ?? {} },
+  });
+  const selectedKey = getSelection(result)?.route.key;
+  return state.routes.slice(0, state.index + 1).find((route) => route.key === selectedKey);
 }
 
 function createResolvedAction({
