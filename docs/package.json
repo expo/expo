@@ -106,7 +106,7 @@
     "@types/gtag.js": "^0.0.20",
     "@types/jest": "^29.5.14",
     "@types/jest-axe": "^3.5.9",
-    "@types/lodash": "^4.17.27",
+    "@types/lodash": "^4.17.28",
     "@types/node": "^24.12.2",
     "@types/nprogress": "^0.2.3",
     "@types/prismjs": "^1.26.6",
