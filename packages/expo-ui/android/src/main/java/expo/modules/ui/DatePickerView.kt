@@ -487,7 +487,13 @@ fun ExpoTimePickerDialogContent(props: TimePickerDialogProps, onDateSelected: (D
     ?.let { ButtonDefaults.textButtonColors(contentColor = it) } ?: ButtonDefaults.textButtonColors()
 
   var displayMode by remember(props.variant) {
-    mutableStateOf(if (props.variant == Variant.INPUT) TimePickerDisplayMode.Input else TimePickerDisplayMode.Picker)
+    mutableStateOf(
+      if (props.variant == Variant.INPUT) {
+        TimePickerDisplayMode.Input
+      } else {
+        TimePickerDisplayMode.Picker
+      }
+    )
   }
 
   val confirmButton = @Composable { enabled: Boolean ->
@@ -541,7 +547,11 @@ fun ExpoTimePickerDialogContent(props: TimePickerDialogProps, onDateSelected: (D
         confirmButton(true)
       }
     },
-    dismissButton = if (props.showVariantToggle) null else dismissButton,
+    dismissButton = if (props.showVariantToggle) {
+      null
+    } else {
+      dismissButton
+    },
     containerColor = timePickerColors.containerColor,
     text = {
       if (displayMode == TimePickerDisplayMode.Input) {
