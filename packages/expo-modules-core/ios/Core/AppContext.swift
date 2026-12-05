@@ -355,7 +355,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
         if let stored {
           return stored
         }
-        let fileSystem = FileSystemManager(appGroupSharedDirectories: config.appGroupSharedDirectories)
+        let fileSystem = FileSystemManager(config: config)
         stored = fileSystem
         return fileSystem
       }
