@@ -70,6 +70,21 @@ describe('DateTimePicker (Android)', () => {
     );
   });
 
+  it.each([
+    ['default', true],
+    ['clock', true],
+    ['spinner', false],
+  ] as const)(
+    'sets the time dialog variant toggle for the %s display',
+    async (display, showVariantToggle) => {
+      await render(<DateTimePicker value={value} mode="time" display={display} />);
+
+      expect(getNativeProps('TimePickerDialogView')).toEqual(
+        expect.objectContaining({ showVariantToggle })
+      );
+    }
+  );
+
   it.each(['inline', 'dialog'] as const)(
     'applies themeVariant as the %s picker color scheme',
     async (presentation) => {
