@@ -14,6 +14,8 @@ import android.widget.ImageButton
 import androidx.media3.common.Tracks
 import androidx.media3.ui.PlayerView
 import com.facebook.react.bridge.ReactContext
+import com.facebook.react.uimanager.PointerEvents
+import com.facebook.react.uimanager.ReactPointerEventsView
 import com.facebook.react.uimanager.UIManagerHelper
 import com.facebook.react.uimanager.events.EventDispatcher
 import com.facebook.react.uimanager.events.TouchEventCoalescingKeyHelper
@@ -44,7 +46,7 @@ class SurfaceVideoView(context: Context, appContext: AppContext) : VideoView(con
 class TextureVideoView(context: Context, appContext: AppContext) : VideoView(context, appContext, true)
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
-open class VideoView(context: Context, appContext: AppContext, useTextureView: Boolean = false) : ExpoView(context, appContext), VideoPlayerListener {
+open class VideoView(context: Context, appContext: AppContext, useTextureView: Boolean = false) : ExpoView(context, appContext), VideoPlayerListener, ReactPointerEventsView {
   val videoViewId: String = UUID.randomUUID().toString()
   val playerView: PlayerView = LayoutInflater.from(context.applicationContext).inflate(getPlayerViewLayoutId(useTextureView), null) as PlayerView
   val onPictureInPictureStart by EventDispatcher<Unit>()
@@ -62,6 +64,7 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
     private set
   var showsAudioTracksButton = false
     private set
+  override val pointerEvents: PointerEvents = PointerEvents.BOX_ONLY
 
   var requiresLinearPlayback: Boolean = false
     set(value) {
