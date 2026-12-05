@@ -56,14 +56,16 @@ internal class ExpoRuntimeInstaller {
   }
 
   /**
-   Installs `expo.NativeModule`, the class of module objects, on the core object.
+   Installs `expo.NativeModule`, the class of module objects, on the core object. It extends `expo.SharedObject`. A
+   module object has no native state of a shared object, so its `release()` does nothing and its
+   `__expo_shared_object_id__` is 0.
    */
   @JavaScriptActor
   internal func installNativeModuleClass(
     on coreObject: borrowing JavaScriptObject,
-    inheriting eventEmitterClass: consuming JavaScriptFunction
+    inheriting sharedObjectClass: consuming JavaScriptFunction
   ) throws {
-    let nativeModuleClass = try runtime.createClass(name: "NativeModule", inheriting: eventEmitterClass) { _, _, _, _ in
+    let nativeModuleClass = try runtime.createClass(name: "NativeModule", inheriting: sharedObjectClass) { _, _, _, _ in
     }
     coreObject.setProperty("NativeModule", value: nativeModuleClass.asValue())
   }
