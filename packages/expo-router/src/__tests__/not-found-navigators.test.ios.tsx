@@ -45,17 +45,7 @@ jest.mock('react-native-screens', () => {
       Host: ({ children }: { children?: ReactNode }) => <View>{children}</View>,
       Screen: ({ children }: { children?: ReactNode }) => <View>{children}</View>,
     },
-  };
-});
-
-jest.mock('react-native-screens/experimental', () => {
-  const { View }: typeof import('react-native') = jest.requireActual('react-native');
-  const actual = jest.requireActual(
-    'react-native-screens/experimental'
-  ) as typeof import('react-native-screens/experimental');
-
-  return {
-    ...actual,
+    // react-native-screens 5 exports `Stack` from the main entry.
     Stack: {
       Host: ({ children }: { children?: ReactNode }) => <View>{children}</View>,
       Screen: ({ children }: { children?: ReactNode }) => <View>{children}</View>,

@@ -16,7 +16,7 @@ import { Collapsible } from '~/ui/components/Collapsible';
 
 > **important** `ExperimentalStack` is an [alpha](/more/release-statuses/#alpha) API available in **Expo SDK 56** and later. It is for testing only — the API and feature set may change before it is ready for production use.
 
-`ExperimentalStack` is a sibling to [`Stack`](./stack) powered by the new `react-native-screens/experimental` stack. It is opt-in per navigator: replace `<Stack />` with `<ExperimentalStack />` in the specific layout you want to migrate, and keep `<Stack />` everywhere else.
+`ExperimentalStack` is a sibling to [`Stack`](./stack) powered by the new native `Stack` from `react-native-screens` 5. It is opt-in per navigator: replace `<Stack />` with `<ExperimentalStack />` in the specific layout you want to migrate, and keep `<Stack />` everywhere else.
 
 We are sharing it early so you can try it in your app and tell us what is missing. The supported option surface is intentionally narrow and will grow over time.
 
@@ -36,6 +36,8 @@ On Android, `ExperimentalStack` ships with [predictive back gesture](https://dev
 ## Platform support
 
 `ExperimentalStack` is native-only. On Web, it falls back to the standard `Stack`, so the same layout works across platforms without conditional code.
+
+On Android and iOS, `ExperimentalStack` requires `react-native-screens` 5.0.0-beta.2 or later. With an older version, `ExperimentalStack` throws an error when it renders. Install `react-native-screens` 5 and rebuild your native app, or use `Stack`.
 
 ## Basic usage
 
