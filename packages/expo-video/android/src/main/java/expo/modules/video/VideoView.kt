@@ -397,17 +397,6 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
     pipParams = pipParams.copy(canEnter = false)
   }
 
-  override fun onInterceptTouchEvent(event: MotionEvent?): Boolean {
-    if (useNativeControls) {
-      event?.eventTime?.let {
-        touchEventCoalescingKeyHelper.addCoalescingKey(it)
-        reactNativeEventDispatcher?.dispatchMotionEvent(this@VideoView, MotionEvent.obtainNoHistory(event), touchEventCoalescingKeyHelper)
-      }
-    }
-    // Return false to receive all other events before the target `onTouchEvent`
-    return false
-  }
-
   private fun getPlayerViewLayoutId(useTextureView: Boolean): Int {
     return if (useTextureView) {
       R.layout.texture_player_view
