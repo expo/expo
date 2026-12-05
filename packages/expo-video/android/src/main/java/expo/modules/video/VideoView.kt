@@ -7,18 +7,13 @@ import android.graphics.Color
 import android.os.Build
 import android.view.accessibility.CaptioningManager
 import android.view.LayoutInflater
-import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
 import androidx.media3.common.Tracks
 import androidx.media3.ui.PlayerView
-import com.facebook.react.bridge.ReactContext
 import com.facebook.react.uimanager.PointerEvents
 import com.facebook.react.uimanager.ReactPointerEventsView
-import com.facebook.react.uimanager.UIManagerHelper
-import com.facebook.react.uimanager.events.EventDispatcher
-import com.facebook.react.uimanager.events.TouchEventCoalescingKeyHelper
 import expo.modules.kotlin.AppContext
 import expo.modules.kotlin.viewevent.EventDispatcher
 import expo.modules.kotlin.views.ExpoView
@@ -34,7 +29,6 @@ import expo.modules.video.records.VideoSource
 import expo.modules.video.records.VideoTrack
 import expo.modules.video.records.FullscreenOptions
 import expo.modules.video.utils.SubtitleUtils
-import expo.modules.video.utils.dispatchMotionEvent
 import expo.modules.video.managers.VideoManager
 import expo.modules.video.managers.calculateCurrentPipAspectRatio
 import expo.modules.video.records.PiPParams
@@ -83,8 +77,6 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
   private var listeners = mutableListOf<WeakReference<VideoViewListener>>()
   private val currentActivity = appContext.throwingActivity
   private val decorView = currentActivity.window.decorView
-  private val touchEventCoalescingKeyHelper = TouchEventCoalescingKeyHelper()
-  private var reactNativeEventDispatcher: EventDispatcher? = null
   private var captioningChangeListener: CaptioningManager.CaptioningChangeListener? = null
 
   private val windowFocusChangeListener = View.OnFocusChangeListener { _, hasFocus ->
@@ -213,8 +205,6 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
         ViewGroup.LayoutParams.MATCH_PARENT
       )
     )
-
-    reactNativeEventDispatcher = UIManagerHelper.getEventDispatcher(appContext.reactContext as ReactContext, id)
   }
 
   fun applySurfaceViewVisibility() {
