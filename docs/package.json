@@ -87,7 +87,7 @@
     "remark-gfm": "^4.0.1",
     "remark-mdx": "^3.1.1",
     "remark-mdx-disable-explicit-jsx": "^0.1.0",
-    "remark-mdx-frontmatter": "^5.2.0",
+    "remark-mdx-frontmatter": "^6.0.0",
     "svgo": "^4.1.0",
     "yet-another-react-lightbox": "^3.33.1"
   },
