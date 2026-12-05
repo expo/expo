@@ -869,6 +869,15 @@ private struct MacroSharedObjectTests {
   }
 
   @Test
+  func `release() in the main runtime removes the listeners of a frozen JS object`() throws {
+    _ = try createCounter()
+    let listener = try addListener()
+    try runtime.eval("Object.freeze(counter); counter.release(); listener = undefined")
+    #expect(try isCollected(listener))
+    #expect(try runtime.eval("counter.addListener('change', () => {}); counter.listenerCount('change')").asInt() == 0)
+  }
+
+  @Test
   func `a listener added after release() in the main runtime is collected`() throws {
     let id = try createCounter()
     let attachedRuntime = try appContext.addRuntime()

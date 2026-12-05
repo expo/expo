@@ -228,10 +228,9 @@ public final class SharedObjectRegistry: Sendable {
     delete(id, reason: .released)
   }
 
-  /// Deletes the pair with the given ID, for `release()` called in JS. When another runtime pairs a JS object with the
-  /// native state, the main runtime releases its values in it on its thread: right away for a release in the main
-  /// runtime, otherwise in a task. `clear()` releases them too. The other runtimes release their values on their
-  /// threads.
+  /// Deletes the pair with the given ID, for `release()` called in JS. The main runtime releases its values in the
+  /// native state on its thread: right away for a release in the main runtime, otherwise in a task (or in `clear()`).
+  /// The other runtimes release their values on their threads.
   internal func release(_ id: SharedObjectId, inMainRuntime: Bool) {
     delete(id, reason: inMainRuntime ? .releasedInMainRuntime : .released)
   }
@@ -258,9 +257,10 @@ public final class SharedObjectRegistry: Sendable {
       // Delete the entry from the dictionary.
       state.pairs[id] = nil
 
-      // A JS object of another runtime can hold the C++ state after the main runtime is destroyed. A frozen JS object
-      // of the main runtime keeps the native state after the release, so its listeners can come back.
-      if reason != .nativeStateDestroyed && isPairedInOtherRuntime {
+      // After a release on another thread, a task releases the values of the main runtime. A JS object of another
+      // runtime can hold the C++ state after the main runtime is destroyed, so `clear()` releases them too, in case
+      // the task doesn't run.
+      if reason == .released && isPairedInOtherRuntime {
         state.releasedNativeStates[id] = nativeState
       }
 
@@ -272,7 +272,7 @@ public final class SharedObjectRegistry: Sendable {
       return
     }
     let nativeState = deleted.nativeState
-    if reason == .releasedInMainRuntime && deleted.isPairedInOtherRuntime {
+    if reason == .releasedInMainRuntime {
       nativeState.releaseRuntimeValues()
     }
     if reason == .released && deleted.isPairedInOtherRuntime {
