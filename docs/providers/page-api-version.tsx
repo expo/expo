@@ -4,7 +4,7 @@ import { createContext, PropsWithChildren, useCallback, useContext } from 'react
 import { pathStartsWith } from '~/common/utilities';
 import navigation from '~/public/static/constants/navigation.json';
 
-export const PageApiVersionContext = createContext({
+export const PageApiVersionContext = createContext<PageApiVersionContextType>({
   /** The version selected in the URL, or the default version */
   version: 'latest',
   /** If the current URL has a version defined */
@@ -13,7 +13,7 @@ export const PageApiVersionContext = createContext({
   setVersion: newVersion => {
     throw new Error('PageApiVersionContext not found');
   },
-} as PageApiVersionContextType);
+});
 
 export type PageApiVersionContextType = {
   version: keyof typeof navigation.reference | 'latest';

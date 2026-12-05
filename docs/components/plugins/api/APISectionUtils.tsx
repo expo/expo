@@ -511,7 +511,7 @@ export const getAllTagData = (tagName: string, comment?: CommentData) =>
             {
               kind: 'text',
               text: tag.name.includes('`') ? tag.name : '`' + tag.name + '`',
-            } as CommentContentData,
+            },
           ],
         };
       }

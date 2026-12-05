@@ -183,6 +183,6 @@ export function useChatMarkdownComponents({ onNavigate }: UseChatMarkdownCompone
         </AnchorComponent>
       ),
       pre: ChatPre,
-    } as Components;
+    };
   }, [onNavigate]);
 }

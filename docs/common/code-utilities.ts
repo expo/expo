@@ -1,4 +1,4 @@
-import { Language, Prism } from 'prism-react-renderer';
+import { Prism } from 'prism-react-renderer';
 import { Children, ReactElement, ReactNode, PropsWithChildren, isValidElement } from 'react';
 
 import { sdkVersionValues } from '~/ui/components/SDKTables/utils';
@@ -67,16 +67,16 @@ function replaceCodeBlockVariables(value: string, version?: string): string {
 // Read more: https://github.com/FormidableLabs/prism-react-renderer#custom-language-support
 async function initPrismAsync() {
   (typeof global !== 'undefined' ? global : window).Prism = Prism;
-  await import('~/ui/components/Snippet/prism-bash' as Language);
-  await import('prismjs/components/prism-diff' as Language);
-  await import('prismjs/components/prism-groovy' as Language);
-  await import('prismjs/components/prism-ini' as Language);
-  await import('prismjs/components/prism-java' as Language);
-  await import('prismjs/components/prism-json' as Language);
-  await import('prismjs/components/prism-objectivec' as Language);
-  await import('prismjs/components/prism-properties' as Language);
-  await import('prismjs/components/prism-ruby' as Language);
-  await import('prismjs/components/prism-ignore' as Language);
+  await import('~/ui/components/Snippet/prism-bash');
+  await import('prismjs/components/prism-diff');
+  await import('prismjs/components/prism-groovy');
+  await import('prismjs/components/prism-ini');
+  await import('prismjs/components/prism-java');
+  await import('prismjs/components/prism-json');
+  await import('prismjs/components/prism-objectivec');
+  await import('prismjs/components/prism-properties');
+  await import('prismjs/components/prism-ruby');
+  await import('prismjs/components/prism-ignore');
 }
 
 await initPrismAsync();
