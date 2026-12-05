@@ -173,6 +173,9 @@ const getCommonBuildSettings = (
     SKIP_INSTALL: '"NO"',
     ENABLE_MODULE_VERIFIER: '"NO"',
     GCC_SYMBOLS_PRIVATE_EXTERN: '"YES"',
+    // Under Swift Package Manager, `expo prebuild` copies the app target's package wiring to
+    // framework targets with this setting. CocoaPods ignores it.
+    EXPO_SPM_INHERIT_APP_WIRING: 'YES',
   };
 };
 

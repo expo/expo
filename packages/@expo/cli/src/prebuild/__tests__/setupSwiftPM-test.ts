@@ -32,6 +32,9 @@ const templatePbxproj = jest
     ),
     'utf8'
   );
+const frameworkTargetsPbxproj = jest
+  .requireActual<typeof import('fs')>('fs')
+  .readFileSync(path.join(__dirname, 'fixtures/swiftpm-framework-targets.pbxproj'), 'utf8');
 const podsModulesProvider = 'Pods/Target Support Files/Pods-HelloWorld/ExpoModulesProvider.swift';
 const generatedModulesProvider = 'build/generated/autolinking/expo/ExpoModulesProvider.swift';
 
@@ -308,6 +311,29 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toMatchObject({ name: 'CommandError' });
     await expect(result).rejects.toThrow(/npx expo prebuild --clean/);
     expect(spawnAsync).toHaveBeenCalledTimes(1);
+    expect(spinner.fail).toHaveBeenCalledTimes(1);
+    expect(spinner.succeed).not.toHaveBeenCalled();
+  });
+
+  it(`wires the framework targets that inherit the app wiring`, async () => {
+    vol.writeFileSync(pbxprojPath, frameworkTargetsPbxproj);
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj.split('/* Build ExpoModulesJSI */ = {')).toHaveLength(3);
+    expect(spinner.succeed).toHaveBeenCalledTimes(1);
+  });
+
+  it(`fails the spinner and throws when a framework target cannot be wired`, async () => {
+    vol.writeFileSync(
+      pbxprojPath,
+      frameworkTargetsPbxproj.replace(/\t\t\t\tECB98CA00B6D45549880350B \/\* Sources \*\/,\n/, '')
+    );
+
+    const result = setupSwiftPMAsync(projectRoot, { install: true });
+    await expect(result).rejects.toMatchObject({ name: 'CommandError' });
+    await expect(result).rejects.toThrow(/"Brownfield" has no Sources build phase/);
     expect(spinner.fail).toHaveBeenCalledTimes(1);
     expect(spinner.succeed).not.toHaveBeenCalled();
   });
