@@ -648,7 +648,7 @@ function warnUnreadableAutolinkWhen(
     hasSubject
       ? 'The rest of the condition still decides the gate'
       : 'A condition naming no subject is never met, so the product is left out of the build',
-    'Check the condition for a typo, and use only podName, npmPackage, podfileProperty, and disabledValue, and give podName, npmPackage, and podfileProperty string values'
+    'Check the condition for a typo, and use only podName, npmPackage, podfileProperty, and one of disabledValue or equals, and give podName, npmPackage, and podfileProperty string values'
   );
 }
 
@@ -730,7 +730,7 @@ function addProducts(
   } catch (error) {
     warnPrebuiltMetadata(
       `Could not process ${configPath}: ${error}`,
-      'The config does not have the expected shape, so its products are left out of the prebuilt metadata',
+      'The config does not have the expected shape, so some or all of its products are left out of the prebuilt metadata',
       'Make `products` an array of objects'
     );
   }

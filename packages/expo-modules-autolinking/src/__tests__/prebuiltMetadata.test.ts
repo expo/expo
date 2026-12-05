@@ -1221,6 +1221,14 @@ describe('resolvePrebuiltMetadataAsync', () => {
     ]);
   });
 
+  it('names every accepted key, equals too, in the fix for a condition it cannot read whole', async () => {
+    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(warningsAbout('ExpoConditionBothValues')[0]).toContain(
+      'use only podName, npmPackage, podfileProperty, and one of disabledValue or equals'
+    );
+  });
+
   it('stays silent about a condition it reads whole', async () => {
     await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
