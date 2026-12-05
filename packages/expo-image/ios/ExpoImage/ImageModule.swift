@@ -38,6 +38,7 @@ public final class ImageModule: Module {
       )
 
       Prop("source") { (view: ImageView, sources: Either<[ImageSource], SharedRef<UIImage>>?) in
+        view.needsReload = true
         if let imageRef: SharedRef<UIImage> = sources?.get() {
           // Unset an array of traditional sources and just render the image ref right away.
           view.sources = nil
@@ -50,26 +51,32 @@ public final class ImageModule: Module {
       }
 
       Prop("placeholder") { (view, placeholders: [ImageSource]?) in
+        view.needsReload = true
         view.placeholderSources = placeholders ?? []
       }
 
       Prop("contentFit") { (view, contentFit: ContentFit?) in
+        view.needsReload = true
         view.contentFit = contentFit ?? .cover
       }
 
       Prop("placeholderContentFit") { (view, placeholderContentFit: ContentFit?) in
+        view.needsReload = true
         view.placeholderContentFit = placeholderContentFit ?? .scaleDown
       }
 
       Prop("contentPosition") { (view, contentPosition: ContentPosition?) in
+        view.needsReload = true
         view.contentPosition = contentPosition ?? .center
       }
 
       Prop("transition") { (view, transition: ImageTransition?) in
+        view.needsReload = true
         view.transition = transition
       }
 
       Prop("blurRadius") { (view, blurRadius: Double?) in
+        view.needsReload = true
         let radius = blurRadius ?? .zero
         // the implementation uses Apple's CIGaussianBlur internally
         // we divide the radius to achieve more consistent cross-platform appearance
@@ -78,14 +85,17 @@ public final class ImageModule: Module {
       }
 
       Prop("tintColor") { (view, tintColor: UIColor?) in
+        view.needsReload = true
         view.imageTintColor = tintColor
       }
 
       Prop("svgVariables") { (view, svgVariables: [String: String]?) in
+        view.needsReload = true
         view.svgVariables = svgVariables
       }
 
       Prop("priority") { (view, priority: ImagePriority?) in
+        view.needsReload = true
         view.loadingOptions.remove([.lowPriority, .highPriority])
 
         if let priority = priority?.toSDWebImageOptions() {
@@ -94,61 +104,75 @@ public final class ImageModule: Module {
       }
 
       Prop("cachePolicy") { (view, cachePolicy: ImageCachePolicy?) in
+        view.needsReload = true
         view.cachePolicy = cachePolicy ?? .disk
       }
 
       Prop("enableLiveTextInteraction") { (view, enableLiveTextInteraction: Bool?) in
+        view.needsReload = true
         #if !os(tvOS)
         view.enableLiveTextInteraction = enableLiveTextInteraction ?? false
         #endif
       }
 
       Prop("accessible") { (view, accessible: Bool?) in
+        view.needsReload = true
         view.sdImageView.isAccessibilityElement = accessible ?? false
       }
 
       Prop("accessibilityLabel") { (view, label: String?) in
+        view.needsReload = true
         view.sdImageView.accessibilityLabel = label
       }
 
       Prop("accessibilityElementsHidden") { (view, hidden: Bool?) in
+        view.needsReload = true
         view.accessibilityElementsHidden = hidden ?? false
         view.sdImageView.accessibilityElementsHidden = hidden ?? false
       }
 
       Prop("recyclingKey") { (view, key: String?) in
+        view.needsReload = true
         view.recyclingKey = key
       }
 
       Prop("allowDownscaling") { (view, allowDownscaling: Bool?) in
+        view.needsReload = true
         view.allowDownscaling = allowDownscaling ?? true
       }
 
       Prop("autoplay") { (view, autoplay: Bool?) in
+        view.needsReload = true
         view.autoplay = autoplay ?? true
       }
 
       Prop("sfEffect") { (view, sfEffect: [SFSymbolEffect]?) in
+        view.needsReload = true
         view.sfEffect = sfEffect
       }
 
       Prop("symbolWeight") { (view, symbolWeight: String?) in
+        view.needsReload = true
         view.symbolWeight = symbolWeight
       }
 
       Prop("symbolSize") { (view, symbolSize: Double?) in
+        view.needsReload = true
         view.symbolSize = symbolSize
       }
 
       Prop("useAppleWebpCodec", true) { (view, useAppleWebpCodec: Bool) in
+        view.needsReload = true
         view.useAppleWebpCodec = useAppleWebpCodec
       }
 
       Prop("enforceEarlyResizing", false) { (view, enforceEarlyResizing: Bool) in
+        view.needsReload = true
         view.enforceEarlyResizing = enforceEarlyResizing
       }
 
       Prop("preferHighDynamicRange", false) { (view, preferHighDynamicRange: Bool) in
+        view.needsReload = true
         if #available(iOS 17.0, macCatalyst 17.0, tvOS 17.0, *) {
           view.sdImageView.preferredImageDynamicRange = preferHighDynamicRange ? .constrainedHigh : .unspecified
         }
@@ -183,7 +207,7 @@ public final class ImageModule: Module {
       }
 
       OnViewDidUpdateProps { view in
-        view.reload()
+        view.reloadIfNeeded()
       }
     }
 
