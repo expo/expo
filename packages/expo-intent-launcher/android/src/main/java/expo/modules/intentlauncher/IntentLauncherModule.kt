@@ -32,65 +32,86 @@ class IntentLauncherModule : Module() {
     get() = appContext.reactContext ?: throw Exceptions.ReactContextLost()
   private var pendingPromise: Promise? = null
 
+  private fun launchActivity(
+    activityAction: String,
+    params: IntentLauncherParams,
+    promise: Promise,
+    chooser: IntentChooserParams? = null
+  ) {
+    if (pendingPromise != null) {
+      throw ActivityAlreadyStartedException()
+    }
+    val intent = Intent(activityAction)
+
+    if (chooser == null && params.className != null) {
+      intent.component = if (params.packageName != null) {
+        ComponentName(params.packageName, params.className)
+      } else {
+        ComponentName(context, params.className)
+      }
+    }
+
+    // `setData` and `setType` are exclusive, so we need to use `setDataAndType` in that case.
+    if (params.data != null && params.type != null) {
+      intent.setDataAndType(params.data.toUri(), params.type)
+    } else {
+      intent.apply {
+        if (params.data != null) {
+          data = params.data.toUri()
+        } else if (params.type != null) {
+          type = params.type
+        }
+      }
+    }
+
+    params.extra?.let {
+      val valuesList = it.mapValues { (_, value) ->
+        when {
+          value is Double -> {
+            // JavaScript sends all numbers as doubles. We need to convert them appropriately:
+            // - Large values (like calendar timestamps) need to be Long
+            // - Smaller values should remain Int for backward compatibility
+            if (value > Int.MAX_VALUE || value < Int.MIN_VALUE) {
+              value.toLong()
+            } else {
+              value.toInt()
+            }
+          }
+
+          else -> value
+        }
+      }
+      intent.putExtras(valuesList.toBundle())
+    }
+    params.flags?.let { intent.addFlags(it) }
+    params.category?.let { intent.addCategory(it) }
+
+    try {
+      val launchIntent = chooser?.let { options ->
+        Intent.createChooser(intent, options.title).apply {
+          val components = options.excludedComponents
+          if (!components.isNullOrEmpty()) {
+            val excluded = components.map { ComponentName(it.packageName, it.className) }
+            putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, excluded.toTypedArray())
+          }
+        }
+      } ?: intent
+      appContext.throwingActivity.startActivityForResult(launchIntent, REQUEST_CODE)
+      pendingPromise = promise
+    } catch (e: Throwable) {
+      promise.reject(e.toCodedException())
+    }
+  }
+
   override fun definition() = ModuleDefinition {
     Name("ExpoIntentLauncher")
 
     AsyncFunction("startActivity") { activityAction: String, params: IntentLauncherParams, promise: Promise ->
-      if (pendingPromise != null) {
-        throw ActivityAlreadyStartedException()
-      }
-      val intent = Intent(activityAction)
+      launchActivity(activityAction, params, promise)
+    }
 
-      params.className?.let {
-        intent.component =
-          if (params.packageName != null) {
-            ComponentName(params.packageName, params.className)
-          } else {
-            ComponentName(context, params.className)
-          }
-      }
-
-      // `setData` and `setType` are exclusive, so we need to use `setDataAndType` in that case.
-      if (params.data != null && params.type != null) {
-        intent.setDataAndType(params.data.toUri(), params.type)
-      } else {
-        intent.apply {
-          if (params.data != null) {
-            data = params.data.toUri()
-          } else if (params.type != null) {
-            type = params.type
-          }
-        }
-      }
-
-      params.extra?.let {
-        val valuesList = it.mapValues { (_, value) ->
-          when {
-            value is Double -> {
-              // JavaScript sends all numbers as doubles. We need to convert them appropriately:
-              // - Large values (like calendar timestamps) need to be Long
-              // - Smaller values should remain Int for backward compatibility
-              if (value > Int.MAX_VALUE || value < Int.MIN_VALUE) {
-                value.toLong()
-              } else {
-                value.toInt()
-              }
-            }
-
-            else -> value
-          }
-        }
-        intent.putExtras(valuesList.toBundle())
-      }
-      params.flags?.let { intent.addFlags(it) }
-      params.category?.let { intent.addCategory(it) }
-
-      try {
-        appContext.throwingActivity.startActivityForResult(intent, REQUEST_CODE)
-        pendingPromise = promise
-      } catch (e: Throwable) {
-        promise.reject(e.toCodedException())
-      }
+    AsyncFunction("startChooser") { activityAction: String, params: IntentChooserParams, promise: Promise ->
+      launchActivity(activityAction, params.intent, promise, params)
     }
 
     Function("openApplication") { packageName: String ->
