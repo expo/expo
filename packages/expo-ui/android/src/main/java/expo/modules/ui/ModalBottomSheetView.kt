@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package expo.modules.ui
 
@@ -7,8 +7,15 @@ import android.app.Dialog
 import android.content.Context
 import android.graphics.Color
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewGroup
+import android.view.ViewTreeObserver
+import android.widget.ScrollView
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.material3.BottomSheetDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -19,10 +26,15 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.takeOrElse
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.DialogWindowProvider
@@ -93,6 +105,141 @@ private fun ForwardKeyEventsToActivity(activity: Activity?) {
     }
     onDispose {
       dialog.setOnKeyListener(null)
+    }
+  }
+}
+
+/** The outermost vertical scroll view under [root], breadth first. */
+private fun findScrollView(root: View): ScrollView? {
+  val queue = ArrayDeque<View>()
+  queue.add(root)
+  while (queue.isNotEmpty()) {
+    val view = queue.removeFirst()
+    if (view is ScrollView) {
+      return view
+    }
+    if (view is ViewGroup) {
+      for (i in 0 until view.childCount) {
+        queue.add(view.getChildAt(i))
+      }
+    }
+  }
+  return null
+}
+
+/**
+ * Keeps a focused text field in the sheet above the keyboard.
+ *
+ * The sheet's React Native content keeps the size React Native gave it, so the keyboard covers
+ * the bottom of a scroll view in the sheet, and the scroll view can't scroll its last fields above
+ * the keyboard. While the keyboard is up, this gives the outermost scroll view extra bottom room
+ * for the part the keyboard covers, and scrolls the focused field into view.
+ */
+private class SheetKeyboardAvoidance(private val sheetView: View) {
+  private var scrollView: ScrollView? = null
+  private var originalPaddingBottom = 0
+  private var originalClipToPadding = true
+
+  /** [keyboardTop] is the keyboard's top edge in screen coordinates, or null when it is hidden. */
+  fun update(keyboardTop: Int?) {
+    if (keyboardTop == null) {
+      restore()
+      return
+    }
+    val scrollView = findScrollView(sheetView) ?: return
+    if (this.scrollView !== scrollView) {
+      restore()
+      this.scrollView = scrollView
+      originalPaddingBottom = scrollView.paddingBottom
+      originalClipToPadding = scrollView.clipToPadding
+    }
+    val location = IntArray(2)
+    scrollView.getLocationOnScreen(location)
+    val covered = (location[1] + scrollView.height - keyboardTop).coerceAtLeast(0)
+    scrollView.clipToPadding = false
+    scrollView.setPadding(
+      scrollView.paddingLeft,
+      scrollView.paddingTop,
+      scrollView.paddingRight,
+      originalPaddingBottom + covered
+    )
+    reveal(keyboardTop)
+  }
+
+  /** Scrolls the focused view, if it is in the scroll view, above [keyboardTop] with a 16dp gap. */
+  fun reveal(keyboardTop: Int) {
+    val scrollView = scrollView ?: return
+    val focused = sheetView.rootView.findFocus() ?: return
+    var parent = focused.parent
+    while (parent != null && parent !== scrollView) {
+      parent = parent.parent
+    }
+    if (parent == null) {
+      return
+    }
+    val location = IntArray(2)
+    scrollView.getLocationOnScreen(location)
+    val scrollTop = location[1]
+    val visibleBottom = minOf(keyboardTop, scrollTop + scrollView.height)
+    focused.getLocationOnScreen(location)
+    val gap = (16 * sheetView.resources.displayMetrics.density).toInt()
+    val fieldBottom = location[1] + focused.height + gap
+    when {
+      fieldBottom > visibleBottom -> scrollView.smoothScrollBy(0, fieldBottom - visibleBottom)
+      location[1] < scrollTop -> scrollView.smoothScrollBy(0, location[1] - scrollTop)
+    }
+  }
+
+  fun restore() {
+    val scrollView = scrollView ?: return
+    scrollView.setPadding(
+      scrollView.paddingLeft,
+      scrollView.paddingTop,
+      scrollView.paddingRight,
+      originalPaddingBottom
+    )
+    scrollView.clipToPadding = originalClipToPadding
+    this.scrollView = null
+  }
+}
+
+/** Runs [SheetKeyboardAvoidance] for the sheet's content while the keyboard is up. */
+@Composable
+private fun AvoidKeyboardInSheet() {
+  val sheetView = LocalView.current
+  val density = LocalDensity.current
+  val avoidance = remember(sheetView) { SheetKeyboardAvoidance(sheetView) }
+  val ime = WindowInsets.ime
+  val imeTarget = WindowInsets.imeAnimationTarget
+  // The keyboard has finished opening: its current height has reached the target height.
+  val keyboardHeight by remember(ime, imeTarget, density) {
+    derivedStateOf {
+      val target = imeTarget.getBottom(density)
+      if (target > 0 && ime.getBottom(density) == target) target else 0
+    }
+  }
+  fun keyboardTop(height: Int): Int? {
+    if (height == 0) {
+      return null
+    }
+    val root = sheetView.rootView
+    val location = IntArray(2)
+    root.getLocationOnScreen(location)
+    return location[1] + root.height - height
+  }
+  val currentKeyboardHeight by rememberUpdatedState(keyboardHeight)
+  LaunchedEffect(keyboardHeight) {
+    sheetView.post { avoidance.update(keyboardTop(keyboardHeight)) }
+  }
+  DisposableEffect(sheetView) {
+    // Moving to another field while the keyboard is up (for example with the Next key).
+    val listener = ViewTreeObserver.OnGlobalFocusChangeListener { _, _ ->
+      keyboardTop(currentKeyboardHeight)?.let { top -> sheetView.post { avoidance.reveal(top) } }
+    }
+    sheetView.viewTreeObserver.addOnGlobalFocusChangeListener(listener)
+    onDispose {
+      sheetView.viewTreeObserver.removeOnGlobalFocusChangeListener(listener)
+      avoidance.restore()
     }
   }
 }
@@ -190,6 +337,7 @@ fun FunctionalComposableScope.ModalBottomSheetContent(
     modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
   ) {
     ForwardKeyEventsToActivity(appContext.currentActivity)
+    AvoidKeyboardInSheet()
     Children(UIComposableScope(), filter = { !isSlotView(it) })
   }
 
