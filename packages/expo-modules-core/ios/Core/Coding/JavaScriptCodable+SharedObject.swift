@@ -16,10 +16,10 @@ extension SharedObject: JavaScriptDecodable, JavaScriptEncodable {
   @inlinable
   public static func decode(_ value: borrowing JavaScriptValue, in runtime: borrowing JavaScriptRuntime) throws -> Self
   {
-    // Reads the native object off the JS object's `SharedObjectNativeState` (no app context needed).
-    // Throws `NotFoundException` for a foreign object and `TypeMismatchException` when the paired
-    // object isn't `Self`.
-    return try native(from: value.asObject(), as: Self.self)
+    // Reads the native object off the JS object's `SharedObjectNativeState`, or resolves a SwiftUI view's `ViewState`
+    // from `__nativeTag`. Throws `NotFoundException` for a foreign object, `TypeMismatchException` when the paired
+    // object isn't `Self`, or `NativeViewNotFoundException` / `NativeViewTypeMismatchException` for a host instance.
+    return try native(from: value.asObject(), in: runtime, as: Self.self)
   }
 
   @JavaScriptActor
@@ -30,7 +30,7 @@ extension SharedObject: JavaScriptDecodable, JavaScriptEncodable {
     // Overrides the defaulted overload to stay zero-copy: `asObject(in:)` reads the object straight off
     // the borrowed value, skipping the owning `JavaScriptValue` the default would materialize before
     // discarding it. The argument-decode fast path the macro emits goes through here.
-    return try native(from: value.asObject(in: runtime), as: Self.self)
+    return try native(from: value.asObject(in: runtime), in: runtime, as: Self.self)
   }
 
   @JavaScriptActor

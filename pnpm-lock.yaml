@@ -952,10 +952,10 @@ importers:
         version: 2.5.7(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       '@react-native-vector-icons/ionicons':
         specifier: ^13.1.2
-        version: 13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       '@react-native-vector-icons/material-design-icons':
         specifier: ^13.1.2
-        version: 13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       '@shopify/flash-list':
         specifier: 2.3.2
         version: 2.3.2(@babel/runtime@7.29.7)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -1881,7 +1881,7 @@ importers:
         version: 2.2.0(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))
       '@react-native-vector-icons/material-design-icons':
         specifier: ^13.1.2
-        version: 13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        version: 13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       async-retry:
         specifier: ^1.1.4
         version: 1.3.3
@@ -5468,8 +5468,8 @@ importers:
         specifier: workspace:~
         version: link:../expo-modules-jsi
       expo-modules-macros:
-        specifier: 0.46.0
-        version: 0.46.0
+        specifier: 0.47.0
+        version: 0.47.0
       invariant:
         specifier: ^2.2.4
         version: 2.2.4
@@ -8443,25 +8443,25 @@ packages:
   '@expo/metro@58.1.0':
     resolution: {integrity: sha512-Jlhr3NkB1gDIngjy0kq4yT5TyQQvOLTjl8FZw6wOVQ4RM/Xdqcy8A2h1blmt0j2TdBo6FQcLsRmDh8lmxzcmpA==}
 
-  '@expo/modules-macros-linux-arm64@0.46.0':
-    resolution: {integrity: sha512-IayDfPXY81ot+Olx9qr9jqPFOWrJUe5IEtmix6VgDYR8iPP5r5NAzC/M11WJqHeYOnOrd3+FqRcV8u7WEMazDQ==}
+  '@expo/modules-macros-linux-arm64@0.47.0':
+    resolution: {integrity: sha512-JXptGs/cM4kCOSaZ5hSpFQ0M/GMAQPJ+oDemKCJ8zMIqMNqtWj7eLISGSDrI9de/i5Y5E0AxV8kmlM4VhvN6sQ==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@expo/modules-macros-linux-x64@0.46.0':
-    resolution: {integrity: sha512-RNEr119jlbahmVdvsBcLAegcVj+wHi5FQsocShEtzdWSnALBq8JZPcrfRoJrvEcurtIws2ZP7ZfwZPzsnf480A==}
+  '@expo/modules-macros-linux-x64@0.47.0':
+    resolution: {integrity: sha512-zDDwHv+16N88oPplqLgJIUtep7FF8j/l9xJIeHOPbI4p0lelLbPwE0S48AqnPeiWeeQ8MqcZnlCaBTA1sxsa0g==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@expo/modules-macros-win32-arm64@0.46.0':
-    resolution: {integrity: sha512-U6cWlX0a9HRUMU2gPm4CB+go7grkOX+ZY+n6wGrHRpmEA5s1bmCMWTZaH8Fxh0YVu2+rKfVewL266zbP/ANnlw==}
+  '@expo/modules-macros-win32-arm64@0.47.0':
+    resolution: {integrity: sha512-Va/BkgfAz9sCol6mQj414lTtI65mUwdswFqztpyw0h/QezHgkYE1K1t3MARAzaQ4tNWtEM9H4E2b7GoV7pnYtg==}
     cpu: [arm64]
     os: [win32]
 
-  '@expo/modules-macros-win32-x64@0.46.0':
-    resolution: {integrity: sha512-QXgQU7RpxYIe7nedrXYxfDyxmmsPHiyy4q37eWX908SsXESJ+nu116y/aqFeV5pyi2H81RBo39EZJXeNkjSPyg==}
+  '@expo/modules-macros-win32-x64@0.47.0':
+    resolution: {integrity: sha512-zcQqgeYIIdEqdl44uIg+ibHluNlyHz1cHKB4yJx2XSO/imdQqiMqjaWGj06wGlLXYvPi9Z1jR7nCkXKCSfynSA==}
     cpu: [x64]
     os: [win32]
 
@@ -12722,8 +12722,8 @@ packages:
     resolution: {integrity: sha512-rBomlm+085wNa+UF9YC3bXGZR6LlYPfOlUXwKBB5R7+dnASk0VjWFETuxyApdtXw9OItmOsAXolUxrAlEYfqSA==}
     hasBin: true
 
-  expo-modules-macros@0.46.0:
-    resolution: {integrity: sha512-bwqVXtbEJnRob8J2x8CDfMIk5tfMeooeeqjhPUJzx0WgauUlLRLBtm/QlBpxc4XoZZkaSnrXBk9VnS6WFNTqZg==}
+  expo-modules-macros@0.47.0:
+    resolution: {integrity: sha512-gMDnHGVFIj0IuHJsLSnQ0zESO9VM+W5HMQ5GF/0GIHD0EmuVJ/xSHwyK6/RsSfLHl5DQ6Rzh2fRtHEafhGdhWA==}
     hasBin: true
 
   expo-server@57.0.3:
@@ -18125,16 +18125,16 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@expo/modules-macros-linux-arm64@0.46.0':
+  '@expo/modules-macros-linux-arm64@0.47.0':
     optional: true
 
-  '@expo/modules-macros-linux-x64@0.46.0':
+  '@expo/modules-macros-linux-x64@0.47.0':
     optional: true
 
-  '@expo/modules-macros-win32-arm64@0.46.0':
+  '@expo/modules-macros-win32-arm64@0.47.0':
     optional: true
 
-  '@expo/modules-macros-win32-x64@0.46.0':
+  '@expo/modules-macros-win32-x64@0.47.0':
     optional: true
 
   '@expo/multipart-body-parser@1.1.0':
@@ -19596,37 +19596,31 @@ snapshots:
       '@react-native/assets-registry': 0.86.0
       expo-font: link:packages/expo-font
 
-  '@react-native-vector-icons/ionicons@13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
+  '@react-native-vector-icons/ionicons@13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@react-native-vector-icons/common': 13.0.1(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
-    optionalDependencies:
-      '@expo/config-plugins': link:packages/@expo/config-plugins
     transitivePeerDependencies:
       - '@react-native-vector-icons/get-image'
       - '@react-native/assets-registry'
       - expo-font
 
-  '@react-native-vector-icons/material-design-icons@13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
+  '@react-native-vector-icons/material-design-icons@13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@react-native-vector-icons/common': 13.0.1(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0)
-    optionalDependencies:
-      '@expo/config-plugins': link:packages/@expo/config-plugins
     transitivePeerDependencies:
       - '@react-native-vector-icons/get-image'
       - '@react-native/assets-registry'
       - expo-font
 
-  '@react-native-vector-icons/material-design-icons@13.1.2(@expo/config-plugins@packages+@expo+config-plugins)(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
+  '@react-native-vector-icons/material-design-icons@13.1.2(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)':
     dependencies:
       '@react-native-vector-icons/common': 13.0.1(@react-native/assets-registry@0.86.0)(expo-font@packages+expo-font)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react: 19.3.0
       react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
-    optionalDependencies:
-      '@expo/config-plugins': link:packages/@expo/config-plugins
     transitivePeerDependencies:
       - '@react-native-vector-icons/get-image'
       - '@react-native/assets-registry'
@@ -22508,12 +22502,12 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  expo-modules-macros@0.46.0:
+  expo-modules-macros@0.47.0:
     optionalDependencies:
-      '@expo/modules-macros-linux-arm64': 0.46.0
-      '@expo/modules-macros-linux-x64': 0.46.0
-      '@expo/modules-macros-win32-arm64': 0.46.0
-      '@expo/modules-macros-win32-x64': 0.46.0
+      '@expo/modules-macros-linux-arm64': 0.47.0
+      '@expo/modules-macros-linux-x64': 0.47.0
+      '@expo/modules-macros-win32-arm64': 0.47.0
+      '@expo/modules-macros-win32-x64': 0.47.0
 
   expo-server@57.0.3: {}
 

@@ -32,13 +32,11 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
     guard let appContext else {
       throw Exceptions.AppContextLost()
     }
-    guard let mountedView = appContext.nativeViewRegistry.mountedView(tag: tag) else {
+    guard let entry = appContext.nativeViewRegistry.mountedEntry(tag: tag) else {
       throw NativeViewNotFoundException((view: View._jsName, tag: tag))
     }
-    guard let view = mountedView as? View else {
-      let mountedType = type(of: mountedView)
-      let mountedName = (mountedType as? any AnyNativeView.Type)?._jsName ?? String(describing: mountedType)
-      throw NativeViewTypeMismatchException((expected: View._jsName, actual: mountedName, tag: tag))
+    guard case .uikit(let mountedView) = entry, let view = mountedView as? View else {
+      throw NativeViewTypeMismatchException((expected: View._jsName, actual: entry.viewName, tag: tag))
     }
     return try body(view)
   }
