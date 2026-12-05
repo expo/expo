@@ -89,7 +89,7 @@
     "remark-mdx-disable-explicit-jsx": "^0.1.0",
     "remark-mdx-frontmatter": "^5.2.0",
     "svgo": "^4.1.0",
-    "yet-another-react-lightbox": "^3.30.1"
+    "yet-another-react-lightbox": "^3.33.1"
   },
   "devDependencies": {
     "@apidevtools/json-schema-ref-parser": "^11.9.3",
