@@ -13,13 +13,15 @@ let package = Package(
     .library(name: "ExpoAudio", targets: ["ExpoAudio", "ExpoAudioObjC"])
   ],
   dependencies: [
-    .package(path: "../ExpoModulesCoreHeaders")
+    .package(path: "../ExpoModulesCoreHeaders"),
+    .package(path: "../ExpoMediaSessionHeaders")
   ],
   targets: [
     .target(
       name: "ExpoAudio",
       dependencies: [
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders"),
+        .product(name: "ExpoMediaSessionHeaders", package: "ExpoMediaSessionHeaders"),
         "ExpoAudioObjC"
       ],
       path: "ios/ExpoAudio"

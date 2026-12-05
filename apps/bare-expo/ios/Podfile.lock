@@ -268,8 +268,10 @@ PODS:
   - ExpoAsset (58.0.18):
     - ExpoModulesCore
   - ExpoAudio (58.0.10):
+    - ExpoMediaSession
     - ExpoModulesCore
   - ExpoAudio/Tests (58.0.10):
+    - ExpoMediaSession
     - ExpoModulesCore
     - ExpoModulesTestCore
   - ExpoBackgroundFetch (58.0.11):
@@ -4412,7 +4414,7 @@ SPEC CHECKSUMS:
   ExpoAppleAuthentication: 86e09d699399d4c09c2cb32bce32901a9d4ca334
   ExpoApplication: 8096f79f6d12b460da452e38db6976cf235bd0f7
   ExpoAsset: 9548991f0332bd8ed8819299e0b413d713104a1a
-  ExpoAudio: a34dd4ccdf9141699e1667c4f1278fd00f481995
+  ExpoAudio: ff6b8df952114622fa32858799d17946d4dda36a
   ExpoBackgroundFetch: a7f3f09822c310c201056cb86c167ed76036b048
   ExpoBackgroundTask: 58850693ca813a3da1f5410ad3dd5e2ef07e2a75
   ExpoBattery: e6af1798d056fa6be693fd48a9d41d4dda732065
