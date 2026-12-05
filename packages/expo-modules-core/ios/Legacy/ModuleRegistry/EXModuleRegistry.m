@@ -14,7 +14,6 @@
 @property NSMutableSet<id<EXInternalModule>> *internalModulesSet;
 @property NSMapTable<Protocol *, id<EXInternalModule>> *internalModules;
 @property NSMapTable<Protocol *, NSMutableArray<id<EXInternalModule>> *> *internalModulesPreResolution;
-@property NSMapTable<Class, EXExportedModule *> *exportedModulesByClass;
 @property NSMutableDictionary<const NSString *, EXExportedModule *> *exportedModules;
 @property NSMutableDictionary<const NSString *, id> *singletonModules;
 
@@ -30,7 +29,6 @@
 {
   if (self = [super init]) {
     _internalModulesPreResolution = [NSMapTable weakToStrongObjectsMapTable];
-    _exportedModulesByClass = [NSMapTable weakToWeakObjectsMapTable];
     _exportedModules = [NSMutableDictionary dictionary];
     _singletonModules = [NSMutableDictionary dictionary];
     _registryConsumers = [NSPointerArray weakObjectsPointerArray];
@@ -131,7 +129,6 @@
   }
 
   _exportedModules[exportedModuleName] = exportedModule;
-  [_exportedModulesByClass setObject:exportedModule forKey:[exportedModule class]];
   [self maybeAddRegistryConsumer:exportedModule];
 }
 
@@ -174,16 +171,6 @@
   return [_internalModules objectForKey:protocol];
 }
 
-- (EXExportedModule *)getExportedModuleForName:(NSString *)name
-{
-  return _exportedModules[name];
-}
-
-- (EXExportedModule *)getExportedModuleOfClass:(Class)moduleClass
-{
-  return [_exportedModulesByClass objectForKey:moduleClass];
-}
-
 - (id)getSingletonModuleForName:(NSString *)singletonModuleName
 {
   return [_singletonModules objectForKey:singletonModuleName];
@@ -193,16 +180,6 @@
 {
   [self resolveInternalModulesConflicts];
   return [_internalModulesSet allObjects];
-}
-
-- (NSArray<EXExportedModule *> *)getAllExportedModules
-{
-  return [_exportedModules allValues];
-}
-
-- (NSArray *)getAllSingletonModules
-{
-  return [_singletonModules allValues];
 }
 
 @end
