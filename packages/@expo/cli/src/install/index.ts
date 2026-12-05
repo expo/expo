@@ -60,7 +60,11 @@ export const expoInstall: Command = async (argv) => {
     loadEnvFiles(projectRoot, { mode: 'development' });
 
     const { installAsync } = require('./installAsync') as typeof import('./installAsync');
-    await installAsync(variadic, { ...options, projectRoot }, extras);
+    const { withDevServerTransactionAsync } =
+      require('../utils/devServerTransaction') as typeof import('../utils/devServerTransaction');
+    await withDevServerTransactionAsync(projectRoot, 'expo install', () =>
+      installAsync(variadic, { ...options, projectRoot }, extras)
+    );
     reportProgramResult({ state: 'done', msg: 'Installed packages' });
   })().catch(logCmdError);
 };
