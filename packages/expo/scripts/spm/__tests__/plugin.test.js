@@ -91,6 +91,7 @@ const {
   makeTempDir,
   metadataEntry,
   printed,
+  printedWarnings,
   releaseStubMarker,
   removeTempDirs,
   rerunSpmUpdate,
@@ -253,7 +254,7 @@ function withPodfileProperties(tmp, properties) {
 
 /** The warnings naming modules a buildFromSource pattern matched that were linked precompiled. */
 const fallbackWarnings = (logs) =>
-  logs.warn.mock.calls.map(([text]) => text).filter((text) => text.includes('buildFromSource'));
+  printedWarnings(logs.warn).filter((text) => text.includes('buildFromSource'));
 
 const coreFallback = (entry) => ({
   podName: 'ExpoModulesCore',
@@ -404,6 +405,7 @@ describe('the module registry', () => {
   let tmp;
   let outDir;
   let appIosDir;
+  let core;
 
   const run = () => runPlugin(tmp);
 
@@ -420,7 +422,7 @@ describe('the module registry', () => {
     appIosDir = path.join(tmp, 'app', 'ios');
     // ExpoModulesCore is the only pod the framework resolver mock covers, so it
     // is emitted as precompiled and nothing is left unsupported.
-    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
     resolveExpoModules.mockReturnValue(modulesOf([coreAt(core)]));
     generateModulesProvider.mockReset();
     generateModulesProvider.mockImplementation(writesProvider('ExpoModulesCore.self\n'));
@@ -440,7 +442,7 @@ describe('the module registry', () => {
     });
     const result = run();
 
-    expect(resolveAppTarget).toHaveBeenCalledWith(appIosDir);
+    expect(resolveAppTarget).toHaveBeenCalledWith(appIosDir, expect.anything());
     expect(generateModulesProvider).toHaveBeenCalledWith(
       expect.objectContaining({
         appRoot: path.dirname(appIosDir),
@@ -568,6 +570,40 @@ describe('the module registry', () => {
 
     expect(run).not.toThrow();
     expect(printed(logs.warn)).toContain('ExpoModulesProvider.swift is EMPTY');
+  });
+
+  it('prints every warning of a sync in one block', () => {
+    generateModulesProvider.mockImplementation(writesProvider('// no modules\n'));
+    run();
+
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    const [block] = logs.warn.mock.calls[0];
+    expect(block).toContain('do not link React');
+    expect(block).toContain('ExpoModulesProvider.swift is EMPTY');
+  });
+
+  it('says what to do next when React Native passes no React dependency', () => {
+    generateModulesProvider.mockImplementation(writesProvider('// no modules\n'));
+    run();
+
+    const [block] = logs.warn.mock.calls[0];
+    const reactLine = block.split('\n').find((line) => line.includes('do not link React'));
+    expect(reactLine).toContain('Update React Native');
+  });
+
+  it('prints the warnings of a sync that fails', () => {
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core)], [{ name: 'MyLocalPod', path: '../vendor/MyLocalPod' }])
+    );
+    generateModulesProvider.mockImplementation(() => {
+      throw new Error('expo-modules-autolinking exited with code 1');
+    });
+
+    expect(run).toThrow(/Generating ExpoModulesProvider\.swift/);
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    const [block] = logs.warn.mock.calls[0];
+    expect(block).toContain('do not link React');
+    expect(block).toContain('MyLocalPod');
   });
 });
 
@@ -1745,7 +1781,7 @@ describe('a module with a checked-in manifest', () => {
 
   describe('CocoaPods-only settings', () => {
     const podfileOnlyWarnings = () =>
-      logs.warn.mock.calls.map(([text]) => text).filter((text) => text.includes('CocoaPods-only'));
+      printedWarnings(logs.warn).filter((text) => text.includes('CocoaPods-only'));
     const envNames = [
       'USE_FRAMEWORKS',
       'USE_CCACHE',
@@ -1997,7 +2033,7 @@ describe('expo-sqlite when expo.sqlite.useSQLCipher is "true"', () => {
     expect(
       files['Sources/ExpoSQLiteConfigC/include/ExpoSQLiteConfig/ExpoSQLiteConfig.h']
     ).toContain('#define EXPO_SQLITE_USE_SQLCIPHER 1\n');
-    const flagWarnings = logs.warn.mock.calls.filter(([message]) => message.includes('`-O2`'));
+    const flagWarnings = printedWarnings(logs.warn).filter((message) => message.includes('`-O2`'));
     expect(flagWarnings).toHaveLength(1);
   });
 
@@ -2086,9 +2122,9 @@ describe('precompiled expo-sqlite when expo.sqlite.withSQLiteVecExtension is "tr
     );
 
     expect(thrown).toBeNull();
-    const vecWarnings = logs.warn.mock.calls
-      .map(([message]) => String(message))
-      .filter((message) => message.includes('expo.sqlite.withSQLiteVecExtension'));
+    const vecWarnings = printedWarnings(logs.warn).filter((message) =>
+      message.includes('expo.sqlite.withSQLiteVecExtension')
+    );
     expect(vecWarnings).toHaveLength(1);
     expect(vecWarnings[0]).toContain(
       'expo-sqlite is linked as a precompiled artifact, which does not link sqlite-vec.'
@@ -4058,7 +4094,7 @@ describe('where precompiled modules and headers come from', () => {
     expect(thrown).toBeNull();
     expect(result.flavoredFrameworks).toHaveLength(2);
     const warning = printed(logs.warn);
-    expect(warning).toContain('[expo-spm-plugin] WARNING: ExpoFont (expo-font)');
+    expect(warning).toContain('warning: ExpoFont (expo-font)');
     expect(warning).toContain(sourceAt('bundled', 'ExpoFont').dir);
     expect(warning).toContain(sourceAt('env', 'ExpoModulesCore').dir);
     expect(warning).toContain('EXPO_PRECOMPILED_MODULES_PATH');
@@ -4075,7 +4111,7 @@ describe('where precompiled modules and headers come from', () => {
       headers: { ExpoModulesCore: 'env' },
     });
     expect(thrown).toBeNull();
-    expect(printed(logs.warn)).toContain('[expo-spm-plugin] WARNING: ExpoFont (expo-font)');
+    expect(printed(logs.warn)).toContain('warning: ExpoFont (expo-font)');
     expect(emitDirectPackage).toHaveBeenCalled();
   });
 
@@ -6446,9 +6482,9 @@ describe('a source-emitted module keeping a package whose other product is preco
   afterAll(restoreModuleMocks);
 
   it('warns once, naming the package and its products, and the product named without one', () => {
-    const warnings = logs.warn.mock.calls
-      .map(([text]) => text)
-      .filter((text) => text.includes('from a precompiled framework'));
+    const warnings = printedWarnings(logs.warn).filter((text) =>
+      text.includes('from a precompiled framework')
+    );
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain(
       'Expo module "expo-maps-extra" still declares https://github.com/SDWebImage/SDWebImage.git for "SDWebImageMapKit", while "SDWebImage" comes from a precompiled framework.'
@@ -8406,13 +8442,10 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
       });
 
       expect(thrown).toBeNull();
-      const companionWarnings = logs.warn.mock.calls
-        .map(([text]) => text)
-        .filter(
-          (text) =>
-            text.includes('ExpoModulesWorkletsAdapter') ||
-            text.includes('ExpoCameraBarcodeScanning')
-        );
+      const companionWarnings = printedWarnings(logs.warn).filter(
+        (text) =>
+          text.includes('ExpoModulesWorkletsAdapter') || text.includes('ExpoCameraBarcodeScanning')
+      );
       expect(companionWarnings).toHaveLength(1);
       expect(companionWarnings[0]).toContain('"ExpoModulesWorkletsAdapter"');
       expect(companionWarnings[0]).toContain('"ExpoCameraBarcodeScanning"');
@@ -8492,9 +8525,9 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
       };
 
       const leftOutWarning = () =>
-        logs.warn.mock.calls
-          .map(([text]) => text)
-          .find((text) => text.includes('"ExpoModulesWorkletsAdapter" is left out of the app'));
+        printedWarnings(logs.warn).find((text) =>
+          text.includes('"ExpoModulesWorkletsAdapter" is left out of the app')
+        );
 
       it('links the product of the package it generates where the app declares RNWorklets', () => {
         const { result, thrown } = runWithAdapter();
