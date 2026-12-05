@@ -35,7 +35,7 @@ struct ImagePickerModuleTests {
     module.currentPickingContext = PickingContext(
       promise: promise,
       options: ImagePickerOptions(),
-      imagePickerHandler: ImagePickerHandler(onMediaPickingResultHandler: module, hideStatusBarWhenPresented: false)
+      imagePickerHandler: ImagePickerHandler(onMediaPickingResultHandler: module)
     )
     return (module, appContext, Box(0))
   }

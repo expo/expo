@@ -27,6 +27,9 @@ internal class ImagePickerHandler: NSObject,
                                    UIAdaptivePresentationControllerDelegate {
   private let onMediaPickingResultHandler: OnMediaPickingResultHandler
 
+  internal var cancelPendingLoad: (() -> Void)?
+  private var selfRetainDuringLoad: ImagePickerHandler?
+
   init(onMediaPickingResultHandler: OnMediaPickingResultHandler) {
     self.onMediaPickingResultHandler = onMediaPickingResultHandler
   }
@@ -36,7 +39,6 @@ internal class ImagePickerHandler: NSObject,
   }
 
   private func handlePickedMedia(selection: [PHPickerResult], picker: PHPickerViewController) {
-    statusBarVisibilityController.maybeRestoreStatusBarVisibility()
     selfRetainDuringLoad = self
     cancelPendingLoad = onMediaPickingResultHandler.didPickMultipleMedia(selection: selection) { [weak self] completion in
       DispatchQueue.main.async {

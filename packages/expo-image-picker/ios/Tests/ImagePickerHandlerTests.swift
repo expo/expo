@@ -42,7 +42,7 @@ struct ImagePickerHandlerTests {
   @Test
   func `tapping Cancel before any load is pending reports a normal cancellation`() {
     let spy = OnMediaPickingResultHandlerSpy()
-    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy, hideStatusBarWhenPresented: false)
+    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy)
     let picker = PHPickerViewController(configuration: PHPickerConfiguration())
 
     handler.picker(picker, didFinishPicking: [])
@@ -53,7 +53,7 @@ struct ImagePickerHandlerTests {
   @Test
   func `tapping Cancel while a load is pending aborts the load instead of reporting a normal cancellation`() {
     let spy = OnMediaPickingResultHandlerSpy()
-    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy, hideStatusBarWhenPresented: false)
+    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy)
     let picker = PHPickerViewController(configuration: PHPickerConfiguration())
 
     var abortedLoad = false
@@ -68,7 +68,7 @@ struct ImagePickerHandlerTests {
   @Test
   func `the pending-load cancel action is consumed and not invoked a second time`() {
     let spy = OnMediaPickingResultHandlerSpy()
-    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy, hideStatusBarWhenPresented: false)
+    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy)
     let picker = PHPickerViewController(configuration: PHPickerConfiguration())
 
     var abortCount = 0
@@ -86,7 +86,7 @@ struct ImagePickerHandlerTests {
   @Test
   func `an interactive dismissal before any load is pending reports a normal cancellation`() {
     let spy = OnMediaPickingResultHandlerSpy()
-    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy, hideStatusBarWhenPresented: false)
+    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy)
     let presentationController = UIPresentationController(
       presentedViewController: UIViewController(), presenting: UIViewController())
 
@@ -98,7 +98,7 @@ struct ImagePickerHandlerTests {
   @Test
   func `an interactive dismissal while a load is pending aborts the load instead of reporting a normal cancellation`() {
     let spy = OnMediaPickingResultHandlerSpy()
-    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy, hideStatusBarWhenPresented: false)
+    let handler = ImagePickerHandler(onMediaPickingResultHandler: spy)
     let presentationController = UIPresentationController(
       presentedViewController: UIViewController(), presenting: UIViewController())
 
