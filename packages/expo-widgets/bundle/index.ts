@@ -97,6 +97,8 @@ const __expoWidgetHandlePress = function (
     const props = node?.props as {
       onButtonPress?: () => Dictionary;
       onButtonPressed?: () => Dictionary;
+      onIsOnChange?: (event: { nativeEvent: { isOn: boolean } }) => Dictionary;
+      isOn?: boolean;
       target?: string;
       modifiers?: { $type?: string; target?: string; eventListener?: () => Dictionary }[];
       children?: unknown;
@@ -105,6 +107,9 @@ const __expoWidgetHandlePress = function (
     const onPress = props?.onButtonPress ?? props?.onButtonPressed;
     if (onPress && props?.target === target) {
       return onPress();
+    }
+    if (props?.onIsOnChange && props.target === target) {
+      return props.onIsOnChange({ nativeEvent: { isOn: !props.isOn } });
     }
     const clickable = props?.modifiers?.find(
       (modifier) => modifier?.$type === 'clickable' && modifier.target === target
