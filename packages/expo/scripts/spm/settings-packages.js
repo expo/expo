@@ -299,6 +299,30 @@ function expoSQLiteConfig({ podfileProperties }) {
   return { constants, warnings };
 }
 
+/** Whether environment variable `variable` is "1" or "true" in any case, as ExpoLogBox.podspec reads it. */
+function envTrue(env, variable) {
+  return ['1', 'true'].includes(env[variable]?.toLowerCase());
+}
+
+/** Whether the @expo/log-box overlay is built into the app, as ExpoLogBox.podspec decides it. */
+function logBoxEnabled({ env }) {
+  return envTrue(env, 'EXPO_UNSTABLE_LOG_BOX');
+}
+
+/** The defines ExpoLogBox.podspec sets, under the names its Swift sources read. */
+function expoLogBoxSettings(inputs) {
+  return [
+    {
+      name: 'enabled',
+      type: 'Bool',
+      value: logBoxEnabled(inputs),
+      macro: 'EXPO_UNSTABLE_LOG_BOX',
+    },
+    { name: 'develop', type: 'Bool', value: envTrue(inputs.env, 'EXPO_DEVELOP_LOG_BOX') },
+    { name: 'debug', type: 'Bool', value: envTrue(inputs.env, 'EXPO_DEBUG_LOG_BOX') },
+  ];
+}
+
 /**
  * The defines ExpoObserve.podspec sets, under the names its Swift and Objective-C sources read. As
  * in the podspec, the version of expo-observe is that of the module, and the others are the app's.
@@ -344,6 +368,13 @@ const SETTINGS_PACKAGES = {
     packageName: 'expo-sqlite',
     constants: (inputs) => expoSQLiteConfig(inputs).constants,
   },
+  ExpoLogBoxSettings: { packageName: '@expo/log-box', constants: expoLogBoxSettings },
 };
 
-module.exports = { SETTINGS_PACKAGES, expoSQLiteConfig, settingsPackageFiles, updatesNativeDebug };
+module.exports = {
+  SETTINGS_PACKAGES,
+  expoSQLiteConfig,
+  logBoxEnabled,
+  settingsPackageFiles,
+  updatesNativeDebug,
+};

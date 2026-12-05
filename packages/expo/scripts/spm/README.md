@@ -458,6 +458,17 @@ warns. For other companions that a Podfile property gates, a precompiled
 module fails the sync when the property turns the companion on and the plugin
 cannot link the companion from its own XCFramework.
 
+`ExpoLogBoxSettings` holds the defines `ExpoLogBox.podspec` sets. Each is on
+when its variable is `1` or `true`, in any case:
+
+- `enabled`: `EXPO_UNSTABLE_LOG_BOX`. It is also C macro `EXPO_UNSTABLE_LOG_BOX`,
+  which `ExpoRedBoxSwap.mm` reads under CocoaPods and SwiftPM.
+- `develop`: `EXPO_DEVELOP_LOG_BOX`.
+- `debug`: `EXPO_DEBUG_LOG_BOX`.
+
+`@expo/log-box` is scoped, so the plugin links it at `direct/@expo/log-box`, and
+its manifest names the package `../../ExpoLogBoxSettings`.
+
 ## expo-updates build phase
 
 When `expo-updates` is autolinked, the plugin adds the app target build phase
@@ -475,6 +486,24 @@ To turn the phase off, set `"expo.updates.createUpdatesResources": "false"` in
 `ios/Podfile.properties.json`. CocoaPods reads the same key. When the key is
 absent, CocoaPods falls back to the Podfile global
 `$expo_updates_create_updates_resources`. Run `spm update` after a change.
+
+## @expo/log-box build phases
+
+When `@expo/log-box` is autolinked and `EXPO_UNSTABLE_LOG_BOX` is on, the plugin
+adds the app target build phase "Prepare ExpoLogBox Resources", as
+`ExpoLogBox.podspec` does. In Debug builds, it copies
+`dist/ExpoLogBox.bundle` into the app's resources. When the package holds
+`.bundle-on-demand`, as in the Expo repository, the plugin first adds "Build
+ExpoLogBox Bundle", which runs `scripts/build-bundle.mjs`. Both phases run
+before the app's sources compile, on every build. They find `@expo/log-box`
+through `expo` at build time, so they cannot declare the podspec's input and
+output files. A change to `EXPO_UNSTABLE_LOG_BOX` needs `spm update`. Until
+then, an app without `ExpoLogBox.bundle` shows the React Native red box and
+logs this step.
+
+The log-box Swift sources compile in every SwiftPM build, also when
+`EXPO_UNSTABLE_LOG_BOX` is off, because a Swift `#if` cannot read the generated
+constant. Only the C macro turns the red box swap on.
 
 ## Unsupported modules
 
