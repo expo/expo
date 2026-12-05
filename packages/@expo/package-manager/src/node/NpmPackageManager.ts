@@ -34,6 +34,11 @@ export class NpmPackageManager extends BasePackageManager {
 
     const { flags, versioned, unversioned } = this.parsePackageSpecs(namesOrFlags);
 
+    // `npx expo install <package> -- -D` passes npm's own dev flag here
+    if (flags.some((flag) => flag === '-D' || flag === '--save-dev')) {
+      return this.addDevAsync(namesOrFlags);
+    }
+
     return createPendingSpawnAsync(
       () => this.updatePackageFileAsync(versioned, 'dependencies'),
       () =>
