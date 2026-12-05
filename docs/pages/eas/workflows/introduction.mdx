@@ -127,7 +127,7 @@ No matrix builds (cannot run multiple variations with different configurations i
 
 <Collapsible summary="Can I run custom scripts in a workflow?">
 
-Yes. [Custom jobs](/eas/workflows/syntax/#custom-jobs) with `steps` let you run shell commands, use built-in functions like `eas/checkout` and `eas/install_node_modules`, and set outputs for downstream jobs.
+Yes. [Custom jobs](/eas/workflows/syntax/#custom-jobs) with `steps` let you run shell commands, use built-in functions like `eas/checkout` and `eas/install_node_modules`, and set outputs for downstream jobs. Commands such as `eas update` authenticate with the job's `EXPO_TOKEN`, so you do not need to store a token as a secret. See [Running other EAS CLI commands](/eas/workflows/automating-eas-cli/#running-other-eas-cli-commands).
 
 </Collapsible>
 

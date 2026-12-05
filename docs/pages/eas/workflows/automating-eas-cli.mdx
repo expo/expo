@@ -123,6 +123,28 @@ Once you have this workflow file, you can kick it off by pushing a commit to any
 
 You can provide parameters to update specific branches or channels, and configure the update's message. Learn more about update job parameters with the [update job documentation](/eas/workflows/syntax/#update).
 
+## Running other EAS CLI commands
+
+To run an EAS CLI command that has no pre-packaged job, use a [custom job](/eas/workflows/syntax/#custom-jobs). You do not need to create a robot access token or store it as a secret. Each job that runs on a VM has an `EXPO_TOKEN` environment variable, and EAS CLI uses it to authenticate.
+
+The token acts with the role of the person or robot that starts the run, up to Release Manager. Runs triggered by GitHub events or a schedule act as the [GitHub App robot](/accounts/programmatic-access/#github-app-robot). To limit what the token can do, set [`permissions`](/eas/workflows/syntax/#permissions):
+
+```yaml .eas/workflows/whoami.yml
+name: Who am I
+
+# @info #
+permissions:
+  account:
+    role: runner
+# @end #
+
+jobs:
+  whoami:
+    name: Print the current user
+    steps:
+      - run: npx eas-cli whoami
+```
+
 ## Next step
 
 Workflows are a powerful way to automate your development and release processes. Learn how to create development builds, publish preview updates, and create production builds with the workflows examples guide:
