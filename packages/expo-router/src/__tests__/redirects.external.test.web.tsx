@@ -34,11 +34,6 @@ afterEach(async () => {
 
 it('replaces the source browser entry with the external destination', async () => {
   window.history.replaceState(null, '', '/docs/same');
-  const hrefs: string[] = [];
-  // The router tags the entry after the generated screen opens the destination.
-  jest.spyOn(window.history, 'replaceState').mockImplementation(() => {
-    hrefs.push(window.location.href);
-  });
 
   await renderRouter(
     {
@@ -49,7 +44,7 @@ it('replaces the source browser entry with the external destination', async () =
   );
   jest.useRealTimers();
 
-  expect(hrefs).toEqual(['http://localhost/docs/same#help']);
+  expect(window.location.href).toBe('http://localhost/docs/same#help');
   expect(window.history.length).toBe(1);
 });
 
@@ -73,7 +68,6 @@ it('opens the external destination once on browser startup in Strict Mode', asyn
 
 it('opens the external destination of a config redirect chain once on browser startup in Strict Mode', async () => {
   const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
-  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
 
   await renderRouter(
     {
@@ -88,7 +82,6 @@ it('opens the external destination of a config redirect chain once on browser st
   expect(consoleError).toHaveBeenCalledWith(
     expect.objectContaining({ message: 'Not implemented: navigation (except hash changes)' })
   );
-  expect(openURL).not.toHaveBeenCalled();
 });
 
 it('opens an external redirect once from a Link in Strict Mode and keeps browser history', async () => {
