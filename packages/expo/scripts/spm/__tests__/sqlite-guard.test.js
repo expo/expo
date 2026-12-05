@@ -46,9 +46,7 @@ describe('warnSQLiteProperties', () => {
     ).not.toThrow();
     const messages = warn.mock.calls.map(([message]) => message);
     expect(messages).toHaveLength(dropped.length);
-    expect(messages.every((message) => message.startsWith('[expo-spm-plugin] WARNING: '))).toBe(
-      true
-    );
+    expect(messages.every((message) => message.startsWith('warning: '))).toBe(true);
     dropped.forEach((flag, index) => expect(messages[index]).toContain(`\`${flag}\``));
   });
 
@@ -120,7 +118,7 @@ describe('warnUnlinkedSQLiteVec', () => {
     warnFor(VEC, linked);
     expect(warn).toHaveBeenCalledTimes(1);
     const [message] = warn.mock.calls[0];
-    expect(message).toMatch(/^\[expo-spm-plugin\] WARNING: /);
+    expect(message).toMatch(/^warning: /);
     expect(message).toContain('expo.sqlite.withSQLiteVecExtension');
     expect(message).toContain(why);
     expect(message).not.toContain('ExpoSQLiteConfig');

@@ -60,15 +60,20 @@ function describeValue(value) {
 
 // The producer validates every field it writes, so an entry that fails here was
 // written by an expo-modules-autolinking other than the one this plugin ships with.
-const REMEDY =
-  'The plugin links each Expo module from this document, so it stops rather than guess. ' +
-  'The document is the output of `expo-modules-autolinking prebuilt-metadata --json`; an entry it cannot have written usually means expo and expo-modules-autolinking come from different installs. ' +
-  'Reinstall your JavaScript dependencies and sync again. If the entry is still unusable, report it at https://github.com/expo/expo/issues with the output of that command.';
+function unusableDocumentError(what) {
+  return pluginError({
+    what,
+    why:
+      'The plugin links each Expo module from this document, so it stops rather than guess. ' +
+      'The document is the output of `expo-modules-autolinking prebuilt-metadata --json`; an entry it cannot have written usually means expo and expo-modules-autolinking come from different installs.',
+    how: 'Reinstall your JavaScript dependencies and sync again. If the entry is still unusable, report it at https://github.com/expo/expo/issues with the output of that command.',
+  });
+}
 
 function unusable(podName, field, expected, value) {
-  return new Error(
-    `[expo-spm-plugin] The prebuilt-metadata entry for pod ${podName} has an unusable ${field}: ` +
-      `expected ${expected}, got ${describeValue(value)}. ${REMEDY}`
+  return unusableDocumentError(
+    `The prebuilt-metadata entry for pod ${podName} has an unusable ${field}: ` +
+      `expected ${expected}, got ${describeValue(value)}.`
   );
 }
 
@@ -272,8 +277,8 @@ function spmPackagesError(podName, entry, packages) {
 /** @returns {PrebuiltMetadataRecord} */
 function readEntry(podName, entry) {
   if (!isObject(entry)) {
-    throw new Error(
-      `[expo-spm-plugin] The prebuilt-metadata entry for pod ${podName} is not an object: got ${describeValue(entry)}. ${REMEDY}`
+    throw unusableDocumentError(
+      `The prebuilt-metadata entry for pod ${podName} is not an object: got ${describeValue(entry)}.`
     );
   }
   const field = (name, isValid, expected, fallback) =>
@@ -301,8 +306,8 @@ function readEntry(podName, entry) {
 function readPrebuiltMetadata(appRoot) {
   const document = prebuiltMetadata(appRoot);
   if (!isObject(document)) {
-    throw new Error(
-      `[expo-spm-plugin] The prebuilt-metadata document is not an object keyed by pod name: got ${describeValue(document)}. ${REMEDY}`
+    throw unusableDocumentError(
+      `The prebuilt-metadata document is not an object keyed by pod name: got ${describeValue(document)}.`
     );
   }
   return new Map(

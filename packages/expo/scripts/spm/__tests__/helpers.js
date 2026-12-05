@@ -79,6 +79,12 @@ function captureConsole({ each = false } = {}) {
 const printed = (spy) => spy.mock.calls.map(([text]) => text).join('\n');
 
 /**
+ * Each warning a console spy printed. A sync prints all of its warnings in one call, one line
+ * apart; a warning that reports several entries puts a blank line between them.
+ */
+const printedWarnings = (spy) => printed(spy).split(/(?<!\n)\n(?=warning: )/);
+
+/**
  * Runs the plugin the way React Native does, for an app at `<tmp>/app` that
  * generates into `<tmp>/out`. `context` adds to or overrides those fields.
  */
@@ -146,6 +152,7 @@ module.exports = {
   makeTempDir,
   metadataEntry,
   printed,
+  printedWarnings,
   releaseStubMarker,
   removeTempDirs,
   rerunSpmUpdate,
