@@ -124,6 +124,7 @@ module.exports = ({ config }) => {
 
 It's common to have some different configuration in development, staging, and production environments, or to swap out configuration entirely to white label an app. To accomplish this, you can use **app.config.js** along with environment variables.
 
+{/* prettier-ignore */}
 ```js app.config.js
 module.exports = () => {
   if (process.env.MY_ENVIRONMENT === 'production') {

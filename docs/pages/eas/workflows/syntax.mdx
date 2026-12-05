@@ -117,20 +117,17 @@ on:
     branches:
       - main
       - feature/**
-      - !feature/test-** # other branch names and globs
-
+      - '!feature/test-**' # other branch names and globs
 
     tags:
       - v1
       - v2*
-      - !v2-preview** # other tag names and globs
-
+      - '!v2-preview**' # other tag names and globs
 
     paths:
       - apps/mobile/**
       - packages/shared/**
-      - !**/*.md # ignore markdown files
-
+      - '!**/*.md' # ignore markdown files
 ```
 
 ### `on.ref_delete`
@@ -156,13 +153,11 @@ on:
     # @end #
     branches:
       - feat/**
-      - !main # other branch names and globs
-
+      - '!main' # other branch names and globs
 
     tags:
       - v*
-      - !v2-preview** # other tag names and globs
-
+      - '!v2-preview**' # other tag names and globs
 ```
 
 ### `on.pull_request`
@@ -201,8 +196,7 @@ on:
     branches:
       - main
       - feature/**
-      - !feature/test-** # other branch names and globs
-
+      - '!feature/test-**' # other branch names and globs
 
     types:
       - opened
@@ -211,8 +205,7 @@ on:
     paths:
       - apps/mobile/**
       - packages/shared/**
-      - !**/*.md # ignore markdown files
-
+      - '!**/*.md' # ignore markdown files
 ```
 
 ### `on.pull_request_labeled`
