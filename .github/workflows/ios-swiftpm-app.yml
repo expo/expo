@@ -14,6 +14,19 @@ on:
       - packages/expo-modules-core/common/**
       - packages/expo-modules-core/ios/**
       - packages/expo-modules-jsi/apple/**
+      - packages/expo/Expo.podspec
+      - packages/expo/ios/**
+      - packages/@expo/dom-webview/ios/**
+      - packages/@expo/log-box/ExpoLogBox.podspec
+      - packages/@expo/log-box/ios/**
+      - packages/expo-asset/ios/**
+      - packages/expo-constants/ios/**
+      - packages/expo-crypto/ios/**
+      - packages/expo-file-system/ios/**
+      - packages/expo-font/ios/**
+      - packages/expo-image/ios/**
+      - packages/expo-keep-awake/ios/**
+      - packages/expo-sqlite/ios/**
       - packages/expo-modules-core/package.json
       - packages/expo-modules-jsi/package.json
       - tools/src/commands/PrebuildPackages.ts
