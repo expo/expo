@@ -241,19 +241,15 @@ PODS:
     - ExpoModulesTestCore
   - ExpoImage (58.0.17):
     - ExpoModulesCore
-    - libavif/libdav1d
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
-    - SDWebImageAVIFCoder (~> 0.11.0)
     - SDWebImageSVGCoder (~> 1.7.0)
     - SDWebImageWebPCoder (~> 0.14.6)
   - ExpoImage/Tests (58.0.17):
     - ExpoModulesCore
     - ExpoModulesTestCore
-    - libavif/libdav1d
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
-    - SDWebImageAVIFCoder (~> 0.11.0)
     - SDWebImageSVGCoder (~> 1.7.0)
     - SDWebImageWebPCoder (~> 0.14.6)
   - ExpoImageManipulator (58.0.15):
@@ -542,11 +538,6 @@ PODS:
   - hermes-engine (260318099.0.9):
     - hermes-engine/Pre-built (= 260318099.0.9)
   - hermes-engine/Pre-built (260318099.0.9)
-  - libavif/core (1.0.0)
-  - libavif/libdav1d (1.0.0):
-    - libavif/core
-    - libdav1d (>= 0.6.0)
-  - libdav1d (1.2.0)
   - libwebp (1.5.0):
     - libwebp/demux (= 1.5.0)
     - libwebp/mux (= 1.5.0)
@@ -2875,9 +2866,6 @@ PODS:
   - SDWebImage (5.21.7):
     - SDWebImage/Core (= 5.21.7)
   - SDWebImage/Core (5.21.7)
-  - SDWebImageAVIFCoder (0.11.1):
-    - libavif/core (>= 0.11.0)
-    - SDWebImage (~> 5.10)
   - SDWebImageSVGCoder (1.7.0):
     - SDWebImage/Core (~> 5.6)
   - SDWebImageWebPCoder (0.14.6):
@@ -3043,13 +3031,10 @@ DEPENDENCIES:
 
 SPEC REPOS:
   trunk:
-    - libavif
-    - libdav1d
     - libwebp
     - OHHTTPStubs
     - ReachabilitySwift
     - SDWebImage
-    - SDWebImageAVIFCoder
     - SDWebImageSVGCoder
     - SDWebImageWebPCoder
 
@@ -3336,7 +3321,7 @@ SPEC CHECKSUMS:
   ExpoClipboard: 244adf0a38b60ec7105e217042dd266a722f5a5e
   ExpoFileSystem: f5536c9b2172dda07fec55c0b5ae46b6b225b435
   ExpoFont: 593353eb734e925cb9650bb35fe73cc0c7825575
-  ExpoImage: 63280752a44c991ae1f57dac4c5e5112802ce03d
+  ExpoImage: 47b6d2cd30c99770959d7ebbc423674795eb2526
   ExpoImageManipulator: 87b7a20d3dac7194a04a789b286ffc247efdae69
   ExpoLinking: 4f7b8065d0f7979d8939add00cf4e49ce6184b3f
   ExpoMediaLibrary: 7e70cbd590acc2b1a21f486ade3134890197b184
@@ -3357,8 +3342,6 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: bd090efcd7c254d09b0ab6c74b409b0239277d4d
-  libavif: 5f8e715bea24debec477006f21ef9e95432e254d
-  libdav1d: 23581a4d8ec811ff171ed5e2e05cd27bad64c39f
   libwebp: 02b23773aedb6ff1fd38cec7a77b81414c6842a8
   OHHTTPStubs: 90eac6d8f2c18317baeca36698523dc67c513831
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
@@ -3445,7 +3428,6 @@ SPEC CHECKSUMS:
   RNScreens: 2bd87d7698d07d582f4553c8e0de3cd87002c80f
   RNWorklets: 26944786235c9401fa565a25bc3931f89731d59c
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
-  SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
   SDWebImageWebPCoder: e38c0a70396191361d60c092933e22c20d5b1380
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871
