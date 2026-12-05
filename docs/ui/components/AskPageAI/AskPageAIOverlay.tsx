@@ -2,6 +2,8 @@ import { mergeClasses } from '@expo/styleguide';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
+import { useIsHydrated } from '~/common/useIsHydrated';
+
 import { AskPageAIChat } from './AskPageAIChat';
 
 type AskPageAIOverlayProps = {
@@ -23,12 +25,8 @@ export function AskPageAIOverlay({
   isExpanded,
   onExpandedChange,
 }: AskPageAIOverlayProps) {
-  const [isMounted, setMounted] = useState(false);
+  const isMounted = useIsHydrated();
   const [isSmallScreen, setSmallScreen] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined') {

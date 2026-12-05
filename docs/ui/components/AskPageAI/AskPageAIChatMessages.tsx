@@ -23,7 +23,6 @@ type ConversationEntry = {
 
 type AskPageAIChatMessagesProps = {
   conversation: ConversationEntry[];
-  askedQuestions: string[];
   fallbackResponse: string;
   contextScope: ContextScope;
   basePath: string;
@@ -41,7 +40,6 @@ type AskPageAIChatMessagesProps = {
 
 export function AskPageAIChatMessages({
   conversation,
-  askedQuestions,
   fallbackResponse,
   contextScope,
   basePath,
@@ -77,7 +75,6 @@ export function AskPageAIChatMessages({
         const markers = markersByIndex[index] ?? [];
         const questionFromPrompt = extractUserQuestion(qa.question, qa.question);
         const normalizedQuestion = normalizeQuestion(questionFromPrompt);
-        const displayQuestion = askedQuestions[index] ?? questionFromPrompt;
         const normalizedAnswer = qa.answer
           ?.replace(/<br\s*\/?>((\n)?)/gi, '\n')
           ?.replace(/<sup[^>]*>(.*?)<\/sup>/gi, '$1');
@@ -125,7 +122,7 @@ export function AskPageAIChatMessages({
             ))}
             <div className="flex justify-end pr-1">
               <div className="ml-auto max-w-[85%] rounded-md border border-default bg-subtle px-3 py-1.5 text-right text-sm leading-snug text-secondary shadow-xs">
-                {displayQuestion}
+                {questionFromPrompt}
               </div>
             </div>
             <div className="px-0">
@@ -150,7 +147,7 @@ export function AskPageAIChatMessages({
                     className="inline-flex items-center gap-2 rounded-md border border-default bg-subtle px-3 py-1 text-sm font-medium text-default shadow-xs transition-colors hover:bg-element focus-visible:ring-2 focus-visible:ring-palette-blue9 focus-visible:ring-offset-2 focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
                     disabled={isBusy || hasTriggeredGlobalSearch || isPendingGlobal}
                     onClick={() => {
-                      onSearchAcrossDocs(displayQuestion);
+                      onSearchAcrossDocs(questionFromPrompt);
                     }}>
                     <FileSearch02Icon
                       aria-hidden="true"

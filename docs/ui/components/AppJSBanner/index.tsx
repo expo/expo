@@ -4,10 +4,12 @@ import { XIcon } from '@expo/styleguide-icons/outline/XIcon';
 import { isBefore } from 'date-fns/isBefore';
 import { useEffect, useState } from 'react';
 
+import { useIsHydrated } from '~/common/useIsHydrated';
+
 import { AppJSIcon } from './AppJSIcon';
 
 export function AppJSBanner() {
-  const [isLoaded, setIsLoaded] = useState(false);
+  const isLoaded = useIsHydrated();
   const [isOpen, setIsOpen] = useState(false);
   const [isAppJSBannerVisible, setIsAppJSBannerVisible] = useLocalStorage<boolean>({
     name: '2026-appjs-banner',
@@ -17,10 +19,6 @@ export function AppJSBanner() {
 
   const appJSConfEndDate = new Date('2026-05-29');
   const showAppJSConfShoutout = isBefore(new Date(), appJSConfEndDate);
-
-  useEffect(function didMount() {
-    setIsLoaded(true);
-  }, []);
 
   useEffect(() => {
     if (isLoaded && isAppJSBannerVisible && showAppJSConfShoutout) {

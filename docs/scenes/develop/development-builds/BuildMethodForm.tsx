@@ -1,7 +1,9 @@
 import { PlanEnterpriseIcon } from '@expo/styleguide-icons/custom/PlanEnterpriseIcon';
 import { TerminalSquareIcon } from '@expo/styleguide-icons/outline/TerminalSquareIcon';
 import { useRouter } from 'next/router';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
+
+import { useIsHydrated } from '~/common/useIsHydrated';
 
 import { EasCliLogo } from './EasCliLogo';
 import { MethodSelectCard } from './MethodSelectCard';
@@ -15,34 +17,29 @@ const RENAMED_BUILD_METHODS: Partial<Record<string, BuildMethod>> = {
 export function BuildMethodForm() {
   const router = useRouter();
   const { query, isReady } = router;
-  const [method, setMethod] = useState<BuildMethod | null>(null);
+  const renamedMethod =
+    typeof query.buildenv === 'string' ? RENAMED_BUILD_METHODS[query.buildenv] : undefined;
+  const queryMethod: BuildMethod =
+    query.buildenv === 'build-with-expo-services' || query.buildenv === 'eas-cli-local'
+      ? query.buildenv
+      : 'build-locally';
+  const isQueryReady = useIsHydrated() && isReady;
+  const method = isQueryReady && !renamedMethod ? queryMethod : null;
 
   useEffect(
-    function queryDidUpdate() {
-      if (isReady) {
-        const renamedMethod =
-          typeof query.buildenv === 'string' ? RENAMED_BUILD_METHODS[query.buildenv] : undefined;
-        if (renamedMethod) {
-          void router.replace(
-            { query: { ...query, buildenv: renamedMethod }, hash: window.location.hash },
-            undefined,
-            { shallow: true, scroll: false }
-          );
-          return;
-        }
-        if (query.buildenv === 'build-with-expo-services' || query.buildenv === 'eas-cli-local') {
-          setMethod(query.buildenv);
-        } else {
-          setMethod('build-locally');
-        }
+    function replaceRenamedMethod() {
+      if (isReady && renamedMethod) {
+        void router.replace(
+          { query: { ...query, buildenv: renamedMethod }, hash: window.location.hash },
+          undefined,
+          { shallow: true, scroll: false }
+        );
       }
     },
-    [query.buildenv, isReady]
+    [renamedMethod, isReady]
   );
 
   function onRadioChange(method: BuildMethod) {
-    setMethod(method);
-
     const newQuery = { ...query };
     if (method === 'build-locally') {
       delete newQuery.buildenv;

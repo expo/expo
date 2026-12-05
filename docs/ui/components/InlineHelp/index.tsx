@@ -8,13 +8,18 @@ import {
   cloneElement,
   HTMLAttributes,
   isValidElement,
-  ReactElement,
   type ComponentType,
   type PropsWithChildren,
   type ReactNode,
 } from 'react';
 
 type CalloutType = 'default' | 'important' | 'warning' | 'error' | 'info' | 'info-light';
+
+const CALLOUT_ICONS: Partial<Record<CalloutType, ComponentType<HTMLAttributes<SVGSVGElement>>>> = {
+  warning: AlertTriangleDuotoneIcon,
+  important: AlertCircleDuotoneIcon,
+  error: XSquareDuotoneIcon,
+};
 
 type Props = PropsWithChildren<{
   type?: CalloutType;
@@ -46,10 +51,10 @@ export const InlineHelp = ({ type = 'default', size = 'md', icon, children, clas
   );
 
   const extractedType = extractType(contentChildren);
-  const finalType = ['warning', 'error', 'info', 'important'].includes(extractedType)
+  const finalType: CalloutType = ['warning', 'error', 'info', 'important'].includes(extractedType)
     ? extractedType
     : type;
-  const Icon = icon ?? getCalloutIcon(finalType);
+  const Icon = icon ?? CALLOUT_ICONS[finalType] ?? InfoCircleDuotoneIcon;
 
   // A type marker sits inside the first child, so drop the marker from that child and keep
   // every later child. Rendering only the first child's remainder loses the rest of the callout.
@@ -132,19 +137,6 @@ function getCalloutColor(type: CalloutType) {
       return mergeClasses('bg-default');
     default:
       return null;
-  }
-}
-
-function getCalloutIcon(type: CalloutType): (props: HTMLAttributes<SVGSVGElement>) => ReactElement {
-  switch (type) {
-    case 'warning':
-      return AlertTriangleDuotoneIcon;
-    case 'important':
-      return AlertCircleDuotoneIcon;
-    case 'error':
-      return XSquareDuotoneIcon;
-    default:
-      return InfoCircleDuotoneIcon;
   }
 }
 

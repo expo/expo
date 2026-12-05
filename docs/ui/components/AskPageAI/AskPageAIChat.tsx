@@ -32,6 +32,19 @@ type AskPageAIChatProps = {
 const FALLBACK_TEMPLATE = (label: string) =>
   `I can only answer questions about the current ${label} documentation.`;
 const DEFAULT_CONTEXT_LABEL = 'This page';
+const LAST_PATH_STORAGE_KEY = 'expo-docs-ask-ai-last-path';
+
+function getInitialContextMarkers(
+  basePath: string,
+  label: string,
+  conversationLength: number
+): ContextMarker[] {
+  const storedPath = window.sessionStorage.getItem(LAST_PATH_STORAGE_KEY);
+  if (storedPath && storedPath !== basePath && conversationLength > 0) {
+    return [{ id: 'opened-on-another-page', at: conversationLength, label }];
+  }
+  return [];
+}
 
 const buildDisplayContextLabel = (label: string, shouldPrefixExpo: boolean) => {
   const trimmed = label.trim();
@@ -47,6 +60,16 @@ const buildDisplayContextLabel = (label: string, shouldPrefixExpo: boolean) => {
   }
   return `Expo ${trimmed}`;
 };
+
+type ChatContext = { basePath: string; displayContextLabel: string };
+
+function hasChatContextChanged(previous: ChatContext, next: ChatContext) {
+  const hasPathChanged = Boolean(previous.basePath) && previous.basePath !== next.basePath;
+  const hasLabelChanged =
+    Boolean(previous.displayContextLabel) &&
+    previous.displayContextLabel !== next.displayContextLabel;
+  return hasPathChanged || hasLabelChanged;
+}
 
 export function AskPageAIChat({
   onClose,
@@ -92,8 +115,9 @@ export function AskPageAIChat({
 
   const [contextScope, setContextScope] = useState<ContextScope>('page');
   const [question, setQuestion] = useState('');
-  const [askedQuestions, setAskedQuestions] = useState<string[]>([]);
-  const [contextMarkers, setContextMarkers] = useState<ContextMarker[]>([]);
+  const [contextMarkers, setContextMarkers] = useState<ContextMarker[]>(() =>
+    getInitialContextMarkers(basePath, displayContextLabel, conversation.length)
+  );
   const [globalSearchRequests, setGlobalSearchRequests] = useState<Record<string, boolean>>({});
   const [globalSwitchNotices, setGlobalSwitchNotices] = useState<
     Record<string, GlobalSwitchStatus>
@@ -102,57 +126,25 @@ export function AskPageAIChat({
 
   const extractUserQuestion = useCallback((fullPrompt: string, fallback: string) => {
     const marker = 'User question:';
-    const markerIndex = fullPrompt.lastIndexOf(marker);
+    const markerIndex = fullPrompt.indexOf(marker);
     if (markerIndex === -1) {
       return fallback;
     }
     return fullPrompt.slice(markerIndex + marker.length).trim();
   }, []);
 
-  useEffect(() => {
-    if (conversation.length === 0 && askedQuestions.length > 0) {
-      setAskedQuestions([]);
-    }
-  }, [conversation.length, askedQuestions.length]);
+  const resetLocalState = useCallback(() => {
+    setQuestion('');
+    setContextMarkers([]);
+    setGlobalSearchRequests({});
+    setGlobalSwitchNotices({});
+    setPendingGlobalQuestionKey(null);
+    setContextScope('page');
+  }, []);
 
-  const resetLocalState = useCallback(
-    (options: { resetConversation?: boolean; clearMarkers?: boolean } = {}) => {
-      const { resetConversation: shouldResetConversation = false, clearMarkers = true } = options;
-      setQuestion('');
-      setAskedQuestions([]);
-      if (clearMarkers) {
-        setContextMarkers([]);
-      }
-      setGlobalSearchRequests({});
-      setGlobalSwitchNotices({});
-      setPendingGlobalQuestionKey(null);
-      setContextScope('page');
-      if (shouldResetConversation) {
-        resetConversation();
-      }
-    },
-    [resetConversation]
-  );
-
-  useEffect(() => {
-    if (conversation.length === 0 && contextScope !== 'page') {
-      resetLocalState();
-    }
-  }, [conversation.length, contextScope, resetLocalState]);
-
-  useEffect(() => {
-    if (conversation.length <= askedQuestions.length) {
-      return;
-    }
-    setAskedQuestions(prev => {
-      const next = [...prev];
-      for (let index = prev.length; index < conversation.length; index += 1) {
-        const qa = conversation[index];
-        next[index] = extractUserQuestion(qa.question, qa.question);
-      }
-      return next;
-    });
-  }, [conversation, askedQuestions.length, extractUserQuestion]);
+  if (conversation.length === 0 && contextScope !== 'page') {
+    resetLocalState();
+  }
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollToBottom = useCallback(() => {
@@ -162,45 +154,28 @@ export function AskPageAIChat({
     }
   }, []);
 
-  const prevDisplayContextRef = useRef<string>(displayContextLabel);
-  const prevBasePathRef = useRef<string | null>(null);
+  const [chatContext, setChatContext] = useState({ basePath, displayContextLabel });
+  if (hasChatContextChanged(chatContext, { basePath, displayContextLabel })) {
+    setChatContext({ basePath, displayContextLabel });
+    resetLocalState();
+  }
+
+  const kapaChatContextRef = useRef({ basePath, displayContextLabel });
+  useEffect(() => {
+    const previousContext = kapaChatContextRef.current;
+    kapaChatContextRef.current = { basePath, displayContextLabel };
+    if (
+      hasChatContextChanged(previousContext, { basePath, displayContextLabel }) &&
+      conversation.length > 0
+    ) {
+      stopGeneration();
+      resetConversation();
+    }
+  }, [basePath, conversation.length, displayContextLabel, resetConversation, stopGeneration]);
 
   useEffect(() => {
-    const prevPath = prevBasePathRef.current;
-    const prevLabel = prevDisplayContextRef.current;
-    const pathChanged = Boolean(prevPath && prevPath !== basePath);
-    const labelChanged = Boolean(prevLabel && prevLabel !== displayContextLabel);
-
-    if (pathChanged || labelChanged) {
-      if (conversation.length > 0) {
-        stopGeneration();
-        resetLocalState({ resetConversation: true });
-      } else {
-        resetLocalState();
-      }
-    }
-
-    prevBasePathRef.current = basePath;
-    prevDisplayContextRef.current = displayContextLabel;
-  }, [basePath, conversation.length, displayContextLabel, resetLocalState, stopGeneration]);
-
-  useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    const storedPath = window.sessionStorage.getItem('expo-docs-ask-ai-last-path');
-    if (storedPath && storedPath !== basePath && conversation.length > 0) {
-      setContextMarkers(prev => [
-        ...prev,
-        {
-          id: `${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          at: conversation.length,
-          label: displayContextLabel,
-        },
-      ]);
-    }
-    window.sessionStorage.setItem('expo-docs-ask-ai-last-path', basePath);
-  }, [basePath, displayContextLabel, conversation.length]);
+    window.sessionStorage.setItem(LAST_PATH_STORAGE_KEY, basePath);
+  }, [basePath]);
 
   const lastEntry = conversation.at(-1);
   const lastEntryKey = `${conversation.length}-${lastEntry?.id ?? 'noid'}-${
@@ -213,11 +188,11 @@ export function AskPageAIChat({
     });
   }, [contextMarkers.length, lastEntryKey, scrollToBottom]);
 
-  useEffect(() => {
+  const isPendingGlobalQuestionAnswered = useMemo(() => {
     if (!pendingGlobalQuestionKey) {
-      return;
+      return false;
     }
-    const match = conversation.find(qa => {
+    return conversation.some(qa => {
       const normalizedAnswer = qa.answer
         ?.replace(/<br\s*\/?>((\n)?)/gi, '\n')
         ?.replace(/<sup[^>]*>(.*?)<\/sup>/gi, '$1')
@@ -231,22 +206,22 @@ export function AskPageAIChat({
       }
       return normalizedAnswer !== fallbackResponse;
     });
-
-    if (match) {
-      setGlobalSearchRequests(prev => {
-        const next = { ...prev };
-        delete next[pendingGlobalQuestionKey];
-        return next;
-      });
-      setGlobalSwitchNotices(prev => {
-        if (!prev[pendingGlobalQuestionKey]) {
-          return prev;
-        }
-        return { ...prev, [pendingGlobalQuestionKey]: 'done' };
-      });
-      setPendingGlobalQuestionKey(null);
-    }
   }, [conversation, extractUserQuestion, fallbackResponse, pendingGlobalQuestionKey]);
+
+  if (pendingGlobalQuestionKey && isPendingGlobalQuestionAnswered) {
+    setGlobalSearchRequests(prev => {
+      const next = { ...prev };
+      delete next[pendingGlobalQuestionKey];
+      return next;
+    });
+    setGlobalSwitchNotices(prev => {
+      if (!prev[pendingGlobalQuestionKey]) {
+        return prev;
+      }
+      return { ...prev, [pendingGlobalQuestionKey]: 'done' };
+    });
+    setPendingGlobalQuestionKey(null);
+  }
 
   const markersByIndex = useMemo(() => createMarkerMap(contextMarkers), [contextMarkers]);
 
@@ -288,7 +263,6 @@ export function AskPageAIChat({
       return;
     }
     submitQuery(buildPrompt(trimmed));
-    setAskedQuestions(prev => [...prev, trimmed]);
     setQuestion('');
   };
 
@@ -303,8 +277,9 @@ export function AskPageAIChat({
     if (isBusy && conversation.length > 0) {
       stopGeneration();
     }
-    resetLocalState({ resetConversation: true });
-  }, [conversation.length, isBusy, resetLocalState, stopGeneration]);
+    resetLocalState();
+    resetConversation();
+  }, [conversation.length, isBusy, resetConversation, resetLocalState, stopGeneration]);
 
   const handleFeedback = useCallback(
     (qaId: string, currentReaction: Reaction | null, reaction: Reaction) => {
@@ -352,7 +327,6 @@ export function AskPageAIChat({
         },
       ]);
       submitQuery(buildPrompt(trimmed, 'global'));
-      setAskedQuestions(prev => [...prev, trimmed]);
     },
     [buildPrompt, conversation.length, globalSearchRequests, isBusy, submitQuery]
   );
@@ -421,7 +395,6 @@ export function AskPageAIChat({
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
         <AskPageAIChatMessages
           conversation={messageEntries}
-          askedQuestions={askedQuestions}
           fallbackResponse={fallbackResponse}
           contextScope={contextScope}
           globalSearchRequests={globalSearchRequests}

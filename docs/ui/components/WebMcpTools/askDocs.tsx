@@ -1,5 +1,5 @@
 import { KapaProvider, useCaptcha, useChat } from '@kapaai/react-sdk';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { KAPA_INTEGRATION_ID } from '~/ui/components/AskPageAI/kapaIntegrationId';
@@ -10,8 +10,8 @@ const ANSWER_TIMEOUT_MS = 60_000;
 
 function useIsCaptchaReady() {
   const { executeCaptcha } = useCaptcha();
-  const executeCaptchaBeforeReady = useRef(executeCaptcha);
-  return executeCaptcha !== executeCaptchaBeforeReady.current;
+  const [executeCaptchaBeforeReady] = useState(() => executeCaptcha);
+  return executeCaptcha !== executeCaptchaBeforeReady;
 }
 
 type QuestionProps = {

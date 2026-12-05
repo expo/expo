@@ -1,41 +1,27 @@
 import { useRouter } from 'next/router';
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 
+import { useIsHydrated } from '~/common/useIsHydrated';
 import { Switch } from '~/ui/components/Switch';
 import { CALLOUT, HEADLINE } from '~/ui/components/Text';
 
 export function BuildEnvironmentSwitch() {
   const router = useRouter();
   const { query, isReady } = router;
-  const [buildEnv, setBuildEnv] = useState<'local' | null>(null);
-
-  useEffect(
-    function queryDidUpdate() {
-      if (isReady) {
-        if (query.buildEnv) {
-          setBuildEnv(query.buildEnv as 'local');
-        }
-      }
-    },
-    [query.buildEnv, isReady]
-  );
+  const isQueryReady = useIsHydrated() && isReady;
+  const isLocalBuild = isQueryReady && Boolean(query.buildEnv);
 
   function onSwitchChange(isOn: boolean) {
     if (isOn) {
-      setBuildEnv(null);
-
-      const _query = query;
-      delete _query.buildEnv;
+      const { buildEnv: _buildEnv, ...queryWithoutBuildEnv } = query;
       void router.push(
         {
-          query: _query,
+          query: queryWithoutBuildEnv,
         },
         undefined,
         { shallow: true }
       );
     } else {
-      setBuildEnv('local');
-
       void router.push(
         {
           query: {
@@ -52,7 +38,7 @@ export function BuildEnvironmentSwitch() {
   return (
     <div className="flex items-start gap-3 rounded-3xl border border-default bg-subtle px-4 py-3">
       <div className="mt-1">
-        <Switch onChange={onSwitchChange} value={!buildEnv} />{' '}
+        <Switch onChange={onSwitchChange} value={!isLocalBuild} />{' '}
       </div>
       <div>
         <HEADLINE>Build with Expo Services</HEADLINE>

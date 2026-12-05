@@ -9,9 +9,9 @@ import {
   useCallback,
   useEffect,
   useRef,
-  useState,
 } from 'react';
 
+import { useIsHydrated } from '~/common/useIsHydrated';
 import { ScrollContainer, type ScrollContainerHandle } from '~/components/ScrollContainer';
 import { SidebarFooter } from '~/ui/components/Sidebar/SidebarFooter';
 import { SidebarHead } from '~/ui/components/Sidebar/SidebarHead';
@@ -57,11 +57,7 @@ export default function DocumentationNestedScrollLayout({
   const sidebarRef = useRef<ScrollContainerHandle | null>(null);
   const contentRef = useRef<ScrollContainerHandle | null>(null);
   const sidebarRightRef = useRef<ScrollContainerHandle | null>(null);
-  const [isMounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const isMounted = useIsHydrated();
 
   const getSidebarScrollTop = useCallback(() => sidebarRef.current?.getScrollTop() ?? 0, []);
   const getContentScrollTop = useCallback(() => contentRef.current?.getScrollTop() ?? 0, []);

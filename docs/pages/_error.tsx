@@ -1,8 +1,9 @@
 import { Button } from '@expo/styleguide';
 import { captureMessage } from '@sentry/browser';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 
 import { getRedirectPath } from '~/common/client-redirects';
+import { useIsHydrated } from '~/common/useIsHydrated';
 import DocumentationHead from '~/components/DocumentationHead';
 import { NotFoundImage, RedirectImage, ServerErrorImage } from '~/ui/components/ErrorPage';
 import { Layout } from '~/ui/components/Layout';
@@ -10,42 +11,48 @@ import { H1, P } from '~/ui/components/Text';
 
 const REDIRECT_SUFFIX = '?redirected';
 
+type ErrorOutcome =
+  | { type: 'redirect-failed' }
+  | { type: 'redirect'; path: string }
+  | { type: 'not-found'; pathname: string };
+
+function getErrorOutcome({ pathname, search }: Location): ErrorOutcome {
+  if (search === REDIRECT_SUFFIX) {
+    return { type: 'redirect-failed' };
+  }
+  const newRedirectPath = getRedirectPath(pathname);
+  if (newRedirectPath !== pathname) {
+    return { type: 'redirect', path: newRedirectPath };
+  }
+  return { type: 'not-found', pathname };
+}
+
 const Error = () => {
-  const [notFound, setNotFound] = useState<boolean>(false);
-  const [redirectFailed, setRedirectFailed] = useState<boolean>(false);
-  const [redirectPath, setRedirectPath] = useState<string | undefined>(undefined);
+  const isHydrated = useIsHydrated();
+  const outcome = isHydrated ? getErrorOutcome(window.location) : null;
+  const redirectFailed = outcome?.type === 'redirect-failed';
+  const redirectPath = outcome?.type === 'redirect' ? outcome.path : undefined;
+  const notFoundPathname = outcome?.type === 'not-found' ? outcome.pathname : undefined;
+  const notFound = notFoundPathname !== undefined;
 
   useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-
-    const { pathname, search } = window.location;
-
-    if (search === REDIRECT_SUFFIX) {
+    if (redirectFailed) {
       captureMessage(`Redirect failed`);
-      setRedirectFailed(true);
-      return;
     }
-
-    const newRedirectPath = getRedirectPath(pathname);
-
-    if (newRedirectPath !== pathname) {
-      setRedirectPath(newRedirectPath);
-      return;
-    }
-
-    // We are confident now that we can render a not found error
-    setNotFound(true);
-    captureMessage(`Page not found (404)`, {
-      extra: {
-        '404': pathname,
-      },
-    });
-  }, []);
+  }, [redirectFailed]);
 
   useEffect(() => {
-    if (redirectPath && typeof window !== 'undefined') {
+    if (notFoundPathname !== undefined) {
+      captureMessage(`Page not found (404)`, {
+        extra: {
+          '404': notFoundPathname,
+        },
+      });
+    }
+  }, [notFoundPathname]);
+
+  useEffect(() => {
+    if (redirectPath) {
       setTimeout(() => (window.location.href = `${redirectPath}${REDIRECT_SUFFIX}`), 1200);
     }
   }, [redirectPath]);
