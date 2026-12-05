@@ -77,8 +77,6 @@
             "Tests/**",
             "Benchmarks/**",
             "WorkletsTests/**",
-            "BridgeModule/**",
-            "Views/**",
             "Worklets/**",
             "WorkletsAdapter/**"
           ],
