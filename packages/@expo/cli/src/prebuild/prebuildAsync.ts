@@ -89,6 +89,12 @@ export async function prebuildAsync(
       );
     }
   }
+  // Warn if the project is attempting to prebuild an unsupported platform (iOS on Windows).
+  const validPlatforms = ensureValidPlatforms(options.platforms);
+  // Decided before `--clean`, so an unsupported setup stops before any native folder is deleted.
+  const useSwiftPM =
+    validPlatforms.includes('ios') &&
+    shouldUseSwiftPM(projectRoot, initialExp, { ignoreMarker: !!options.clean });
   if (options.clean) {
     // Only run the destructive-path guards when there are native folders to delete, so a
     // first-ever prebuild doesn't prompt on git status or native module detection.
@@ -111,12 +117,10 @@ export async function prebuildAsync(
     await promptToClearMalformedNativeProjectsAsync(projectRoot, options.platforms);
   }
 
-  // Warn if the project is attempting to prebuild an unsupported platform (iOS on Windows).
-  options.platforms = ensureValidPlatforms(options.platforms);
+  options.platforms = validPlatforms;
   // Assert if no platforms are left over after filtering.
   assertPlatforms(options.platforms);
 
-  const useSwiftPM = options.platforms.includes('ios') && shouldUseSwiftPM(projectRoot, initialExp);
   // Runs after `--clean`, which already removed the ios directory.
   if (useSwiftPM) {
     assertNoCocoaPodsProject(projectRoot);

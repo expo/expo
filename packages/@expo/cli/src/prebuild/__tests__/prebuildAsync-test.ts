@@ -245,6 +245,41 @@ describe('Swift Package Manager', () => {
         expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: true });
         expect(installCocoaPodsAsync).not.toHaveBeenCalled();
       });
+
+      describe('with --clean', () => {
+        beforeEach(() => {
+          vol.fromJSON({ [`${projectRoot}/android/build.gradle`]: '' });
+          jest.mocked(getExistingNativePlatformsAsync).mockResolvedValue(['ios', 'android']);
+          jest.mocked(clearNativeFolder).mockImplementation(async (root, platforms) => {
+            for (const platform of platforms) {
+              vol.rmSync(`${root}/${platform}`, { recursive: true, force: true });
+            }
+          });
+        });
+
+        afterEach(() => {
+          jest.mocked(getExistingNativePlatformsAsync).mockResolvedValue([]);
+          jest.mocked(clearNativeFolder).mockResolvedValue(undefined);
+        });
+
+        it.each([
+          ['without a marker', () => {}],
+          ['with a marker that --clean would delete', () => vol.writeFileSync(marker, '{}')],
+        ])(`stops before deleting the native folders (%s)`, async (_, setUp) => {
+          setUp();
+
+          const result = prebuildAsync(projectRoot, {
+            platforms: ['ios', 'android'],
+            install: true,
+            clean: true,
+          });
+
+          await expect(result).rejects.toMatchObject({ code: 'SWIFTPM_UNSUPPORTED_REACT_NATIVE' });
+          expect(clearNativeFolder).not.toHaveBeenCalled();
+          expect(vol.existsSync(`${projectRoot}/ios`)).toBe(true);
+          expect(vol.existsSync(`${projectRoot}/android`)).toBe(true);
+        });
+      });
     });
   });
 
