@@ -124,6 +124,9 @@
   "packages/expo-print/Package.swift": {
     "ExpoPrint": "Target files are in ios, not ios/ExpoPrint"
   },
+  "packages/expo-router/Package.swift": {
+    "ExpoRouter": "Target files are in ios, not ios/ExpoRouter"
+  },
   "packages/expo-screen-capture/Package.swift": {
     "ExpoScreenCapture": "Target files are in ios, not ios/ExpoScreenCapture"
   },
