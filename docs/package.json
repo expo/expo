@@ -134,7 +134,7 @@
     "oxlint": "^1.96.0",
     "oxlint-tailwindcss": "^0.6.3",
     "oxlint-tsgolint": "^0.22.1",
-    "postcss": "^8.5.23",
+    "postcss": "^8.5.34",
     "react-test-renderer": "^19.3.1",
     "rehype-slug": "^6.0.0",
     "remark-supersub": "^1.0.0",
