@@ -120,12 +120,6 @@ final class VersionManager: EXVersionManagerObjC {
       scopeKey: manifest.scopeKey()
     ), name: nil, preventModuleOverriding: true)
 
-    appContext.moduleRegistry.register(
-      module: ExpoGoSecureStoreModule(appContext: appContext, scopeKey: manifest.scopeKey()),
-      name: nil,
-      preventModuleOverriding: true
-    )
-
     // Override expo-notifications modules
     registerExpoNotificationsModules(appContext)
   }
