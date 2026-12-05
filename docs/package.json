@@ -124,7 +124,7 @@
     "eslint-plugin-mdx": "^3.8.2",
     "eslint-plugin-oxlint": "^1.96.0",
     "eslint-plugin-testing-library": "^7.16.3",
-    "eslint-plugin-unicorn": "^62.0.0",
+    "eslint-plugin-unicorn": "^80.0.0",
     "fs-extra": "^11.4.1",
     "http-server": "^14.1.1",
     "jest": "^30.5.2",

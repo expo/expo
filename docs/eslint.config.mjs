@@ -12,8 +12,7 @@ import { defineConfig, globalIgnores } from 'eslint/config';
 const ACTIVE_RULES = {
   'no-return-await': 'off',
   'lodash/import-scope': [2, 'method'],
-  'unicorn/better-regex': 'error',
-  'unicorn/prevent-abbreviations': [
+  'unicorn/name-replacements': [
     'error',
     {
       extendDefaultReplacements: false,
