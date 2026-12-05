@@ -1,0 +1,28 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'host.exp.exponent'
+version = '0.0.1'
+
+expoModule {
+  canBePublished false
+}
+
+android {
+  namespace "expo.modules.videodashsupport"
+  defaultConfig {
+    versionCode 1
+    versionName '0.0.1'
+  }
+}
+
+dependencies {
+  // `expo-video` is a Gradle project when built from source, and a published artifact when prebuilt.
+  if (findProject(':expo-video') != null) {
+    implementation project(':expo-video')
+  } else {
+    implementation 'host.exp.exponent:expo.modules.video:+'
+  }
+}
