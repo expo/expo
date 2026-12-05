@@ -902,6 +902,22 @@ it('direct stand-ins: requires externalDependencies to list "expo-structured-hea
   );
 });
 
+it('direct stand-ins: replaces ExpoMediaSessionHeaders with expo-media-session/ExpoMediaSession', async () => {
+  const input = withHeadersStandIn('ExpoMediaSessionHeaders', [
+    'expo-media-session/ExpoMediaSession',
+  ]);
+  assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [
+    'expo-media-session/ExpoMediaSession',
+  ]);
+});
+
+it('direct stand-ins: requires externalDependencies to list "expo-media-session/ExpoMediaSession"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('ExpoMediaSessionHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "expo-media-session\/ExpoMediaSession", which the generated package/
+  );
+});
+
 for (const product of ['RNWorklets', 'RNScreens']) {
   it(`direct stand-ins: replaces ${product}Headers with ${product}`, async () => {
     const input = withHeadersStandIn(`${product}Headers`, [product]);
