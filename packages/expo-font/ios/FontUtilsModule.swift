@@ -45,9 +45,11 @@ public final class FontUtilsModule: Module {
       throw CreateImageException()
     }
 
-    let outputURL = URL(fileURLWithPath: "\(NSTemporaryDirectory())\(UUID().uuidString).png")
+    let temporaryDirectory = appContext?.config.temporaryDirectory ?? FileManager.default.temporaryDirectory
+    let outputURL = temporaryDirectory.appendingPathComponent("\(UUID().uuidString).png")
 
     do {
+      try FileManager.default.createDirectory(at: temporaryDirectory, withIntermediateDirectories: true)
       try data.write(to: outputURL, options: .atomic)
     } catch {
       throw SaveImageException(outputURL.absoluteString)
