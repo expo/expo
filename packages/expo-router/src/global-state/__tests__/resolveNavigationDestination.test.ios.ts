@@ -1,5 +1,6 @@
 import { StackRouter as ExpoStackRouter } from '../../layouts/stack-router';
 import {
+  DrawerRouter,
   TabRouter,
   StackRouter,
   type NavigationAction,
@@ -277,6 +278,52 @@ test('preloads into the mounted stack of an unfocused tab', () => {
       routes: [{ name: 'settings', state: { routes: [{ name: 'details' }] } }],
     },
     navigationState: tabs,
+    routeNode,
+    registry,
+    action: { type: 'PRELOAD', payload: {} },
+  });
+
+  expect(action.target).toBe('settings-stack');
+  expect(action.payload.name).toBe('details');
+  expect(action.payload.state).toBeUndefined();
+});
+
+test('preloads into the mounted stack of an unfocused drawer route', () => {
+  const settingsStack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'settings-stack',
+    index: 0,
+    routeNames: ['index', 'details'],
+    routes: [{ key: 'index-key', name: 'index' }],
+  };
+  const drawer: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'drawer',
+    key: 'drawer',
+    index: 0,
+    routeNames: ['home', 'settings'],
+    routes: [
+      { key: 'home-key', name: 'home' },
+      { key: 'settings:0', name: 'settings', state: settingsStack },
+    ],
+  };
+  const routeNode = node('drawer', [
+    node('home'),
+    node('settings', [node('index'), node('details')]),
+  ]);
+  const registry: RouterRegistry = new Map([
+    ['drawer', entry(DrawerRouter({}), drawer.routeNames)],
+    ['settings-stack', entry(StackRouter({}), settingsStack.routeNames)],
+  ]);
+
+  const action = resolveNavigationDestination({
+    targetState: {
+      routes: [{ name: 'settings', state: { routes: [{ name: 'details' }] } }],
+    },
+    navigationState: drawer,
     routeNode,
     registry,
     action: { type: 'PRELOAD', payload: {} },
