@@ -1,6 +1,6 @@
 'use client';
 import * as React from 'react';
-import { Animated, Platform, StyleSheet } from 'react-native';
+import { Animated, PixelRatio, Platform, StyleSheet } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { getHeaderTitle, Header, SafeAreaProviderCompat, Screen } from '../../elements';
@@ -195,6 +195,7 @@ export function BottomTabView(props: Props) {
         ...props.safeAreaInsets,
       },
       style: descriptors[state.routes[state.index]!.key]!.options.tabBarStyle,
+      fontScale: PixelRatio.getFontScale(),
     })
   );
 
