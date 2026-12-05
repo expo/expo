@@ -275,6 +275,43 @@ on:
       # other event types
 ```
 
+### `on.issue_comment`
+
+Runs your workflow when someone creates, edits, or deletes a comment on an issue. The run uses the workflow files and the latest commit on the repository's default branch. In the [`github`](#github) context, `ref_name` is the name of the default branch and `sha` is its latest commit.
+
+> **info** Comments on closed issues do not trigger workflow runs. Comments on pull requests trigger only [`pull_request_comment`](#onpull_request_comment) workflow runs.
+
+With the `types` list, you can specify which events trigger the workflow. Defaults to `['created']` when not provided. Supported event types:
+
+- `created`
+- `edited`
+- `deleted`
+
+This trigger has no `branches` or `paths` filter.
+
+With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run starts.
+
+```yaml
+on:
+  # @info #
+  issue_comment:
+    # @end #
+    types:
+      - created
+      - edited
+      # other event types
+```
+
+> **warning** Any person who can comment on an issue in the repository can start a run. To limit runs to people with access to the repository, check `github.event.comment.author_association` in an [`if:`](#ontriggerif) condition.
+
+```yaml
+on:
+  issue_comment:
+    # @info #
+    if: ${{ startsWith(github.event.comment.body, '/build') && contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.comment.author_association) }}
+    # @end #
+```
+
 ### `on.app_store_connect`
 
 Runs your workflow when one of the selected App Store Connect events occurs.
@@ -561,7 +598,7 @@ EAS converts numbers and booleans to strings. A missing value, for example the o
 
 The `if` condition on a trigger decides whether a workflow run starts.
 
-You can add `if:` under `push`, `ref_delete`, `pull_request`, `pull_request_labeled`, `pull_request_comment`, `sentry.issue`, `observe.new_error`, and each `app_store_connect` event domain (`app_version`, `build_upload`, `external_beta`, or `beta_feedback`).
+You can add `if:` under `push`, `ref_delete`, `pull_request`, `pull_request_labeled`, `pull_request_comment`, `issue_comment`, `sentry.issue`, `observe.new_error`, and each `app_store_connect` event domain (`app_version`, `build_upload`, `external_beta`, or `beta_feedback`).
 
 The value is a boolean or an expression string. You can write it with or without the `${{ }}` wrapper.
 
@@ -1171,7 +1208,7 @@ To ease the migration from GitHub Actions to Expo Workflows we expose some conte
 ```ts
 type GitHubContext = {
   triggering_actor?: string;
-  event_name: 'pull_request' | 'push' | 'schedule' | 'workflow_dispatch';
+  event_name: 'pull_request' | 'push' | 'schedule' | 'workflow_dispatch' | 'issue_comment';
   sha: string;
   ref: string; // e.g. refs/heads/main
   ref_name: string; // e.g. main
@@ -1199,6 +1236,13 @@ type GitHubContext = {
       merged: boolean | null;
       // ... Other fields from the GitHub Pull Request webhook payload
     };
+    issue?: {
+      number: number;
+      title: string;
+      body: string | null;
+      state: 'open' | 'closed';
+      // ... Other fields from the GitHub issue_comment webhook payload
+    };
     comment?: {
       body: string;
       // ... Other fields from the GitHub issue_comment webhook payload
@@ -1217,7 +1261,7 @@ type GitHubContext = {
 };
 ```
 
-> **info** The `event` object contains the full [GitHub webhook payload](https://docs.github.com/en/webhooks/webhook-events-and-payloads). For `pull_request` events, `event.pull_request` includes fields from GitHub's Pull Request webhook payload, such as `github.event.pull_request.title` and `github.event.pull_request.body`. For edited pull request events, `github.event.changes` contains the fields that changed, such as `github.event.changes.base.ref.from` when the base branch changed. For `pull_request_comment` events, `event.comment.body` contains the comment text, and `event.pull_request.number` and `event.number` contain the pull request number. The type above lists a few useful fields, but additional fields such as `user`, `labels`, `milestone`, and others are also available.
+> **info** The `event` object contains the full [GitHub webhook payload](https://docs.github.com/en/webhooks/webhook-events-and-payloads). For `pull_request` events, `event.pull_request` includes fields from GitHub's Pull Request webhook payload, such as `github.event.pull_request.title` and `github.event.pull_request.body`. For edited pull request events, `github.event.changes` contains the fields that changed, such as `github.event.changes.base.ref.from` when the base branch changed. For `pull_request_comment` events, `event.comment.body` contains the comment text, and `event.pull_request.number` and `event.number` contain the pull request number. For `issue_comment` events, `event.comment.body` contains the comment text, and `event.issue.number` contains the issue number. The type above lists a few useful fields, but additional fields such as `user`, `labels`, `milestone`, and others are also available.
 
 If a workflow run is started from `eas workflow:run`, its `event_name` will be `workflow_dispatch` and all the rest of the properties will be empty.
 
@@ -1570,7 +1614,7 @@ jobs:
 
 #### `contains(value, substring)`
 
-Checks whether `value` contains `substring`.
+Checks whether `value` contains `substring`. If `value` is an array, checks whether one of its elements is equal to `substring`.
 
 Example:
 
@@ -1580,6 +1624,11 @@ jobs:
     if: ${{ contains(github.ref_name, 'feature') }}
     steps:
       - run: echo "Feature branch"
+
+  my_other_job:
+    if: ${{ contains(fromJSON('["main", "develop"]'), github.ref_name) }}
+    steps:
+      - run: echo "main or develop branch"
 ```
 
 #### `startsWith(value, prefix)`
