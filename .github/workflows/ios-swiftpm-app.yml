@@ -27,6 +27,20 @@ on:
       - packages/expo-image/ios/**
       - packages/expo-keep-awake/ios/**
       - packages/expo-sqlite/ios/**
+      - packages/expo-modules-core/*.podspec
+      - packages/expo/expo-module.config.json
+      - packages/expo-modules-core/expo-module.config.json
+      - packages/expo-modules-jsi/expo-module.config.json
+      - packages/@expo/dom-webview/expo-module.config.json
+      - packages/@expo/log-box/expo-module.config.json
+      - packages/expo-asset/expo-module.config.json
+      - packages/expo-constants/expo-module.config.json
+      - packages/expo-crypto/expo-module.config.json
+      - packages/expo-file-system/expo-module.config.json
+      - packages/expo-font/expo-module.config.json
+      - packages/expo-image/expo-module.config.json
+      - packages/expo-keep-awake/expo-module.config.json
+      - packages/expo-sqlite/expo-module.config.json
       - packages/expo-modules-core/package.json
       - packages/expo-modules-jsi/package.json
       - tools/src/commands/PrebuildPackages.ts
@@ -89,7 +103,7 @@ jobs:
           path: |
             packages/precompile/.build/expo-modules-core/output/*/xcframeworks
             packages/precompile/.build/expo-modules-jsi/output/*/xcframeworks
-          key: ${{ runner.os }}-swiftpm-precompiled-rn-${{ steps.versions.outputs.react-native }}-xcode-${{ steps.versions.outputs.xcode }}-${{ hashFiles('packages/expo-modules-core/ios/**', 'packages/expo-modules-core/common/**', 'packages/expo-modules-core/package.json', 'packages/expo-modules-core/spm.config.json', 'packages/expo-modules-jsi/apple/**', 'packages/expo-modules-jsi/package.json', 'packages/expo-modules-jsi/spm.config.json', 'tools/src/prebuilds/**', 'tools/src/commands/PrebuildPackages.ts') }}
+          key: ${{ runner.os }}-swiftpm-precompiled-rn-${{ steps.versions.outputs.react-native }}-xcode-${{ steps.versions.outputs.xcode }}-${{ hashFiles('packages/expo-modules-core/ios/**', 'packages/expo-modules-core/common/**', 'packages/expo-modules-core/package.json', 'packages/expo-modules-core/spm.config.json', 'packages/expo-modules-core/*.podspec', 'packages/expo-modules-jsi/apple/**', 'packages/expo-modules-jsi/package.json', 'packages/expo-modules-jsi/spm.config.json', 'tools/src/prebuilds/**', 'tools/src/commands/PrebuildPackages.ts') }}
       - name: 🏗️ Precompile ExpoModulesCore and ExpoModulesJSI
         if: steps.precompiled-cache.outputs.cache-hit != 'true'
         env:
