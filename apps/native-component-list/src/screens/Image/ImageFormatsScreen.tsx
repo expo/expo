@@ -47,6 +47,15 @@ const data: SectionListData<ImageProps>[] = [
     ],
   },
   {
+    title: 'AVIF',
+    data: [
+      {
+        source:
+          'https://raw.githubusercontent.com/AOMediaCodec/av1-avif/master/testFiles/Microsoft/Chimera_8bit_cropped_480x256.avif',
+      },
+    ],
+  },
+  {
     title: 'Animated AVIF',
     data: [
       {

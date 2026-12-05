@@ -108,10 +108,8 @@ PODS:
     - ExpoModulesWorklets
   - ExpoImage (58.0.17):
     - ExpoModulesCore
-    - libavif/libdav1d
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
-    - SDWebImageAVIFCoder (~> 0.11.0)
     - SDWebImageSVGCoder (~> 1.7.0)
     - SDWebImageWebPCoder (~> 0.14.6)
   - ExpoImageManipulator (58.0.15):
@@ -427,11 +425,6 @@ PODS:
   - hermes-engine/cdp (260318099.0.9)
   - hermes-engine/Hermes (260318099.0.9)
   - hermes-engine/Public (260318099.0.9)
-  - libavif/core (1.0.0)
-  - libavif/libdav1d (1.0.0):
-    - libavif/core
-    - libdav1d (>= 0.6.0)
-  - libdav1d (1.2.0)
   - libwebp (1.6.0):
     - libwebp/demux (= 1.6.0)
     - libwebp/mux (= 1.6.0)
@@ -4422,9 +4415,6 @@ PODS:
   - SDWebImage (5.21.7):
     - SDWebImage/Core (= 5.21.7)
   - SDWebImage/Core (5.21.7)
-  - SDWebImageAVIFCoder (0.11.1):
-    - libavif/core (>= 0.11.0)
-    - SDWebImage (~> 5.10)
   - SDWebImageSVGCoder (1.7.0):
     - SDWebImage/Core (~> 5.6)
   - SDWebImageWebPCoder (0.14.6):
@@ -4783,8 +4773,6 @@ SPEC REPOS:
     - GoogleAppMeasurement
     - GoogleDataTransport
     - GoogleUtilities
-    - libavif
-    - libdav1d
     - libwebp
     - lottie-ios
     - MBProgressHUD
@@ -4793,7 +4781,6 @@ SPEC REPOS:
     - PromisesSwift
     - ReachabilitySwift
     - SDWebImage
-    - SDWebImageAVIFCoder
     - SDWebImageSVGCoder
     - SDWebImageWebPCoder
     - SocketRocket
@@ -5216,7 +5203,7 @@ SPEC CHECKSUMS:
   ExpoGlassEffect: 6594e055df1e0b88d34cc189ba0b21589adec6bf
   ExpoHaptics: c95d1e2162895e710b68dd912eec619900ebdf33
   ExpoHinge: 10aa4c293ba8b9a89c185b8a94db534df5cb4301
-  ExpoImage: 63280752a44c991ae1f57dac4c5e5112802ce03d
+  ExpoImage: 47b6d2cd30c99770959d7ebbc423674795eb2526
   ExpoImageManipulator: 87b7a20d3dac7194a04a789b286ffc247efdae69
   ExpoImagePicker: d1d480a62d4a3683e946cfd953a4b4b037ba2a33
   ExpoKeepAwake: fd18a5d233329013c578030ad399d8e10b252b5f
@@ -5277,8 +5264,6 @@ SPEC CHECKSUMS:
   GoogleDataTransport: aae35b7ea0c09004c3797d53c8c41f66f219d6a7
   GoogleUtilities: 00c88b9a86066ef77f0da2fab05f65d7768ed8e1
   hermes-engine: a48921461a0a7553f2d807c4a65485c49c857d0d
-  libavif: 5f8e715bea24debec477006f21ef9e95432e254d
-  libdav1d: 23581a4d8ec811ff171ed5e2e05cd27bad64c39f
   libwebp: af5937a13536ef73f3784d69cc342b98961acf33
   lottie-ios: 8f959969761e9c45d70353667d00af0e5b9cadb3
   lottie-react-native: 0d4c1a3d08f01ea9cc8e57134cf9a4d37d5b5356
@@ -5382,7 +5367,6 @@ SPEC CHECKSUMS:
   RNSVG: 7df7cd5103740dd608cb9185a34e2a8cb31924a9
   RNWorklets: 0f93d806be05bebdb2d9e331120ed66544066107
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
-  SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
   SDWebImageWebPCoder: e38c0a70396191361d60c092933e22c20d5b1380
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
