@@ -533,14 +533,15 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
     animation: home-gauge-complete 10s ease-in-out infinite;
   }
 
-  /* Grid lines stay hidden until the illustration is in view, then they draw in once. */
+  /* The grid draws in slowly from the center, holds, fades back to the faint copy, and rests. */
+  .home-anim-grid-base {
+    opacity: 0.4;
+  }
+
   .home-anim-draw {
     stroke-dasharray: 1;
     stroke-dashoffset: 1;
-  }
-
-  [data-revealed] .home-anim-draw {
-    animation: home-draw 1.2s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+    animation: home-grid-draw 12s cubic-bezier(0.45, 0, 0.55, 1) infinite both;
   }
 }
 
@@ -592,8 +593,19 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
   }
 }
 
-@keyframes home-draw {
-  to {
+@keyframes home-grid-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  25%,
+  65% {
     stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  85%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
   }
 }

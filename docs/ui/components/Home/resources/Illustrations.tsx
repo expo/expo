@@ -1,4 +1,4 @@
-import { type RefObject, type SVGProps, useEffect, useRef, useState } from 'react';
+import { type SVGProps } from 'react';
 
 // Strokes use currentColor, so the illustrations follow the theme and keep a transparent background.
 
@@ -20,7 +20,7 @@ const MOBILE_GRID_CIRCLES = [
   { cx: 99.5715, cy: 100.0325, r: 90.3316, step: 4 },
 ];
 
-const MOBILE_GRID_STEP_MS = 140;
+const MOBILE_GRID_STEP_MS = 250;
 
 function getMobileGridPaths() {
   const paths: { d: string; step: number }[] = [];
@@ -44,58 +44,27 @@ function getMobileGridPaths() {
 
 const MOBILE_GRID_PATHS = getMobileGridPaths();
 
-// Becomes true the first time the element is mostly in view, and stays true.
-function useHasBeenInView(ref: RefObject<Element | null>) {
-  const [hasBeenInView, setHasBeenInView] = useState(false);
-
-  useEffect(
-    function observeVisibility() {
-      const element = ref.current;
-      if (!element || typeof IntersectionObserver === 'undefined') {
-        return;
-      }
-      const observer = new IntersectionObserver(
-        entries => {
-          if (entries.some(entry => entry.isIntersecting)) {
-            setHasBeenInView(true);
-            observer.disconnect();
-          }
-        },
-        { threshold: 0.5 }
-      );
-      observer.observe(element);
-      return function didUnmount() {
-        observer.disconnect();
-      };
-    },
-    [ref]
-  );
-
-  return hasBeenInView;
-}
-
 export function MobileDevIllustration(props: SVGProps<SVGSVGElement>) {
-  const ref = useRef<SVGSVGElement>(null);
-  const hasBeenInView = useHasBeenInView(ref);
-
   return (
-    <svg
-      ref={ref}
-      viewBox="0 0 199.2 200.12"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      data-revealed={hasBeenInView || undefined}
-      {...props}>
+    <svg viewBox="0 0 199.2 200.12" fill="none" xmlns="http://www.w3.org/2000/svg" {...props}>
       <g clipPath="url(#mobile-dev-clip0_0_31)" stroke="currentColor">
-        {MOBILE_GRID_PATHS.map(({ d, step }) => (
-          <path
-            key={d}
-            d={d}
-            pathLength={1}
-            className="home-anim-draw"
-            style={{ animationDelay: `${step * MOBILE_GRID_STEP_MS}ms` }}
-          />
-        ))}
+        {/* A faint copy of the grid stays visible while the drawn grid fades out. */}
+        <g className="home-anim-grid-base">
+          {MOBILE_GRID_PATHS.map(({ d }) => (
+            <path key={d} d={d} />
+          ))}
+        </g>
+        <g className="home-anim-live">
+          {MOBILE_GRID_PATHS.map(({ d, step }) => (
+            <path
+              key={d}
+              d={d}
+              pathLength={1}
+              className="home-anim-draw"
+              style={{ animationDelay: `${step * MOBILE_GRID_STEP_MS}ms` }}
+            />
+          ))}
+        </g>
       </g>
       <rect x="0.5" y="0.5" width="198.2" height="199.12" rx="57.7711" stroke="currentColor" />
       <defs>
