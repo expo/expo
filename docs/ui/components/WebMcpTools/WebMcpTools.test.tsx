@@ -14,11 +14,12 @@ const reportWebMcpToolCall = jest.fn();
 jest.unstable_mockModule('~/providers/Analytics', () => ({ reportWebMcpToolCall }));
 
 const { WebMcpTools } = await import('./WebMcpTools');
+const { TOOL_CHECK_SCHEMAS } = await import('./tools');
 
 type FetchCall = [url: string, init?: { method?: string; body?: string }];
 
 const registerTool =
-  jest.fn<(tool: WebMcpTool, options: { signal: AbortSignal }) => Promise<void>>();
+  jest.fn<(tool: WebMcpTool, options: { signal: AbortSignal }) => Promise<void> | undefined>();
 const responses = new Map<string, unknown>();
 const fetchMock = jest.fn(async (...[url]: FetchCall) => {
   const body = responses.get(url) ?? `# ${url}`;
@@ -44,7 +45,7 @@ function renderTools() {
 
 beforeEach(() => {
   registerTool.mockReset();
-  registerTool.mockResolvedValue(undefined);
+  registerTool.mockImplementation(() => Promise.resolve());
   fetchMock.mockClear();
   responses.clear();
   global.fetch = fetchMock as unknown as typeof fetch;
@@ -92,6 +93,53 @@ describe(WebMcpTools, () => {
     unmount();
 
     expect(options.every(({ signal: toolSignal }) => toolSignal.aborted)).toBe(true);
+  });
+
+  it('keeps each registered inputSchema in sync with its runtime check schema', () => {
+    const { tools } = renderTools();
+
+    expect(Object.keys(tools)).toEqual(Object.keys(TOOL_CHECK_SCHEMAS));
+
+    for (const [name, tool] of Object.entries(tools)) {
+      const properties = Object.fromEntries(
+        Object.entries(tool.inputSchema.properties).map(([key, prop]) => {
+          const { description: _description, ...check } = prop;
+          return [key, check];
+        })
+      );
+      const advertised = tool.inputSchema.required
+        ? { properties, required: tool.inputSchema.required }
+        : { properties };
+
+      expect(advertised).toEqual(TOOL_CHECK_SCHEMAS[name as keyof typeof TOOL_CHECK_SCHEMAS]);
+    }
+  });
+
+  it('validates each registered tool at runtime against its advertised schema', async () => {
+    const { tools } = renderTools();
+
+    for (const [name, tool] of Object.entries(tools)) {
+      const expectedArgs = Object.keys(tool.inputSchema.properties);
+      const argsLabel = expectedArgs.length > 0 ? expectedArgs.join(', ') : 'none';
+
+      await expect(tool.execute({ foo: 1 }, { signal })).resolves.toBe(
+        `Error: Unknown argument "foo". Arguments: ${argsLabel}.`
+      );
+
+      const required = tool.inputSchema.required ?? [];
+      if (required.length > 0) {
+        await expect(tool.execute({}, { signal })).resolves.toBe(
+          `Error: Missing argument "${required[0]}".`
+        );
+      } else {
+        const emptyResult = await tool.execute({}, { signal });
+        expect(emptyResult).not.toMatch(/^Error: Missing argument /);
+      }
+
+      expect(reportWebMcpToolCall).toHaveBeenCalledWith(
+        expect.objectContaining({ webmcp_tool_name: name })
+      );
+    }
   });
 
   it('reads page Markdown, the site overview, and a skill', async () => {
@@ -333,6 +381,9 @@ describe(WebMcpTools, () => {
       await tools.list_sections.execute({ area: 'eas', section: 'Expo Build' }, { signal })
     );
 
+    expect(areas.map(({ area }: { area: string }) => area)).toEqual(
+      tools.list_sections.inputSchema.properties.area.enum
+    );
     expect(areas.map(({ area }: { area: string }) => area)).toEqual([
       'home',
       'general',
@@ -410,6 +461,36 @@ describe(WebMcpTools, () => {
         tools.send_feedback,
         { feedback: 'a'.repeat(1001) },
         'feedback must be at most 1000 characters.',
+      ],
+      [
+        tools.get_page_markdown,
+        { path: `/${'a'.repeat(500)}` },
+        'path must be at most 500 characters.',
+      ],
+      [
+        tools.get_page_markdown,
+        { section: 'a'.repeat(201) },
+        'section must be at most 200 characters.',
+      ],
+      [
+        tools.get_page_info,
+        { path: `/${'a'.repeat(500)}` },
+        'path must be at most 500 characters.',
+      ],
+      [
+        tools.list_sections,
+        { section: 'a'.repeat(101) },
+        'section must be at most 100 characters.',
+      ],
+      [
+        tools.navigate_page,
+        { path: `/${'a'.repeat(500)}` },
+        'path must be at most 500 characters.',
+      ],
+      [
+        tools.send_feedback,
+        { feedback: 'Typo', path: `/${'a'.repeat(500)}` },
+        'path must be at most 500 characters.',
       ],
     ];
 
@@ -493,5 +574,74 @@ describe(WebMcpTools, () => {
         webmcp_tool_page: '/',
       }))
     );
+  });
+
+  it('handles registerTool returning undefined without logging errors', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    registerTool.mockReturnValue(undefined);
+
+    const { tools } = renderTools();
+    await Promise.resolve();
+
+    expect(Object.keys(tools)).toHaveLength(9);
+    expect(errorSpy).not.toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it('catches synchronous registerTool throws and continues registering remaining tools', () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const duplicateError = new DOMException('Duplicate tool', 'InvalidStateError');
+    registerTool.mockImplementation(tool => {
+      if (tool.name === 'search_docs') {
+        throw duplicateError;
+      }
+      return undefined;
+    });
+
+    const { tools } = renderTools();
+
+    expect(Object.keys(tools)).toHaveLength(9);
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Unable to register the WebMCP tool search_docs',
+      duplicateError
+    );
+    errorSpy.mockRestore();
+  });
+
+  it('logs async registration failures while mounted and ignores them after unmount', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    let rejectUnmounted: ((reason?: unknown) => void) | undefined;
+    const mountedError = new Error('Registration rejected');
+
+    registerTool.mockImplementation(tool => {
+      if (tool.name === 'search_docs') {
+        return Promise.reject(mountedError);
+      }
+      if (tool.name === 'get_page_info') {
+        return new Promise((_resolve, reject) => {
+          rejectUnmounted = reject;
+        });
+      }
+      return Promise.resolve();
+    });
+
+    const { unmount } = renderTools();
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Unable to register the WebMCP tool search_docs',
+      mountedError
+    );
+
+    unmount();
+    rejectUnmounted?.(new DOMException('Aborted', 'AbortError'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(errorSpy).toHaveBeenCalledTimes(1);
+    errorSpy.mockRestore();
   });
 });
