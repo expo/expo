@@ -486,7 +486,8 @@ export interface TimePickerDialogProps {
   variant?: AndroidVariant;
   /**
    * Show a button next to the dialog buttons that switches between the clock dial and the text
-   * fields. The dialog opens in `variant`.
+   * fields. The dialog opens in `variant`. Unlike `DatePickerDialog`, the default is `false`, so
+   * existing time dialogs do not change.
    * @default false
    */
   showVariantToggle?: boolean;
