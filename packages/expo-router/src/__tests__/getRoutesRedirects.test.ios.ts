@@ -1,5 +1,12 @@
+import * as Linking from 'expo-linking';
+
 import type { RedirectConfig } from '../getRoutesCore';
-import { applyRedirects, convertRedirect, getRedirectSourceRegex } from '../getRoutesRedirects';
+import {
+  applyRedirects,
+  convertRedirect,
+  getRedirectSourceRegex,
+  resolveRedirects,
+} from '../getRoutesRedirects';
 
 function redirect(source: string, destination: string): RedirectConfig {
   return { source, destination } as RedirectConfig;
@@ -49,5 +56,30 @@ describe(applyRedirects, () => {
     ).toThrow(
       'Redirect loop: "/a" redirects back to itself through the redirects and rewrites. Change a "source" or "destination" in the "expo-router" config plugin options so that the redirects end on a route.'
     );
+  });
+});
+
+describe(resolveRedirects, () => {
+  it('resolves an external redirect chain without opening the URL', () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    try {
+      expect(
+        resolveRedirects('/old', [
+          [
+            getRedirectSourceRegex('/old'),
+            { source: '/old', destination: '/away', destinationContextKey: './away.tsx' },
+            false,
+          ],
+          [
+            getRedirectSourceRegex('/away'),
+            { source: '/away', destination: '//example.com/help', destinationContextKey: '' },
+            true,
+          ],
+        ])
+      ).toEqual({ externalHref: 'https://example.com/help' });
+      expect(openURL).not.toHaveBeenCalled();
+    } finally {
+      openURL.mockRestore();
+    }
   });
 });
