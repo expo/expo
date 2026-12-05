@@ -7,9 +7,6 @@ import getDevServer from '../utils/getDevServer';
 import { HMRMetroBuildError } from './buildErrors';
 
 function getDevBanner() {
-  if (process.env.EXPO_OS !== 'ios') {
-    return null;
-  }
   const { isRunningInExpoGo } =
     require('../environment/ExpoGo') as typeof import('../environment/ExpoGo');
   if (isRunningInExpoGo()) {
