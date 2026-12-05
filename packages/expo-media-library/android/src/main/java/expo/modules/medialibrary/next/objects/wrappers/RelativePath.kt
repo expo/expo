@@ -5,9 +5,7 @@ import android.os.Environment
 @JvmInline
 value class RelativePath(val value: String) {
   init {
-    require(
-      value.matches(Regex("""^[\w -]+(/[\w -]+)*/$"""))
-    ) { "Invalid relative path: $value" }
+    require(isValid(value)) { "Invalid relative path: $value" }
   }
 
   // Warning
@@ -20,6 +18,19 @@ value class RelativePath(val value: String) {
   }
 
   companion object {
+    // MediaStore accepts any folder name, but replaces characters that aren't valid
+    // on FAT filesystems with "_". Reject those, empty and "."/".." segments.
+    private val segmentPattern = Regex("""[^\\/:*?"<>|\x00-\x1F]+""")
+
+    internal fun isValid(value: String): Boolean {
+      if (!value.endsWith("/")) {
+        return false
+      }
+      return value.dropLast(1).split("/").all { segment ->
+        segment.matches(segmentPattern) && segment != "." && segment != ".."
+      }
+    }
+
     fun create(mimeType: MimeType, albumName: String? = null): RelativePath {
       if (albumName != null) {
         val rootDirectory = mimeType.albumRootDirectory()
