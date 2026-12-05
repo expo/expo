@@ -2131,6 +2131,11 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     // we can dedupe shared file-change events across multiple loader graphs.
     type DeltaChangeEvent = { changeId?: string };
     const onChange = async (changeEvent?: DeltaChangeEvent) => {
+      // Metro emits `change` for every watched file, also for a file that is not in this graph.
+      if (!(await this.hasLoaderGraphChangedAsync(graphId))) {
+        return;
+      }
+
       debugEvent('loader_graph_changed', { path: resolvedEntryFilePath });
 
       if (!this.shouldBroadcastLoaderInvalidation(changeEvent?.changeId)) {
@@ -2149,6 +2154,34 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     this.loaderGraphListeners.set(graphId, unlisten);
   }
 
+  private async hasLoaderGraphChangedAsync(graphId: string): Promise<boolean> {
+    try {
+      const bundler = this.metro?.getBundler();
+      const revision = await bundler?.getRevisionByGraphId(graphId);
+      if (!bundler || !revision) {
+        return false;
+      }
+      const { delta } = await bundler.updateGraph(revision, false);
+      if (!delta.added.size && !delta.modified.size && !delta.deleted.size) {
+        return false;
+      }
+      // The server also builds a loader graph for a route that has no loader.
+      const { graph } = revision;
+      return [...graph.entryPoints].some((entryPoint) =>
+        graph.dependencies
+          .get(entryPoint)
+          ?.output.some(
+            (output) =>
+              typeof (output.data as { loaderReference?: unknown } | null)?.loaderReference ===
+              'string'
+          )
+      );
+    } catch {
+      // The next loader request reports the build error.
+      return true;
+    }
+  }
+
   private shouldBroadcastLoaderInvalidation(changeId?: string) {
     if (!changeId) {
       return true;
@@ -2159,9 +2192,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     }
 
     this.pendingLoaderInvalidationChangeIds.add(changeId);
-    // All listeners for a single filesystem change are dispatched synchronously from one
-    // DeltaCalculator EventEmitter.emit(), so dedupe collisions resolve within microseconds.
-    // The timeout exists only to bound memory: without it, this Set would accumulate one entry
+    // All listeners for a single filesystem change get the same `changeId`, and each listener
+    // gets here after its graph update. A listener that takes longer than the timeout sends a
+    // second command. The timeout bounds memory: without it, this Set would accumulate one entry
     // per change for the lifetime of the dev server.
     setTimeout(() => {
       this.pendingLoaderInvalidationChangeIds.delete(changeId);
