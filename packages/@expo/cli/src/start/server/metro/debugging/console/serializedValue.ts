@@ -188,6 +188,17 @@ export const SERIALIZE_FUNCTION = `function () {
     return keys;
   }
 
+  function getFirstKey(value) {
+    for (var key in value) {
+      if (hasOwn.call(value, key)) return [key];
+    }
+    var symbols = Object.getOwnPropertySymbols(value);
+    for (var i = 0; i < symbols.length; i++) {
+      if (isEnumerable.call(value, symbols[i])) return [symbols[i]];
+    }
+    return [];
+  }
+
   function getOwnNonIndexProperties(value) {
     var keys = getKeys(value);
     var length = value.length;
@@ -224,23 +235,27 @@ export const SERIALIZE_FUNCTION = `function () {
     var base = {};
     var formatter = getEmptyFormatArray;
     var noIterator = true;
+    // Past the depth limit Node prints only what identifies the value. Its children are left out,
+    // and the CLI's \`util.inspect\` applies the same limit to what remains. Whether the value has
+    // any key decides what Node prints, so one key stands in for them all.
+    var isPastDepth = recurseTimes > DEPTH;
 
     if (Symbol.iterator in value || constructor === null) {
       noIterator = false;
       if (Array.isArray(value)) {
-        keys = getOwnNonIndexProperties(value);
+        keys = isPastDepth && value.length > 0 ? [] : getOwnNonIndexProperties(value);
         type = 'array';
         formatter = formatArray;
       } else if (isSet(value)) {
-        keys = getKeys(value);
+        keys = isPastDepth ? getFirstKey(value) : getKeys(value);
         type = 'set';
         formatter = formatSet;
       } else if (isMap(value)) {
-        keys = getKeys(value);
+        keys = isPastDepth ? getFirstKey(value) : getKeys(value);
         type = 'map';
         formatter = formatMap;
       } else if (isTypedArray(value)) {
-        keys = getOwnNonIndexProperties(value);
+        keys = isPastDepth && value.length > 0 ? [] : getOwnNonIndexProperties(value);
         type = 'typedArray';
         formatter = formatTypedArray;
       } else {
@@ -248,12 +263,12 @@ export const SERIALIZE_FUNCTION = `function () {
       }
     }
     if (noIterator) {
-      keys = getKeys(value);
+      keys = isPastDepth ? getFirstKey(value) : getKeys(value);
       if (typeof value === 'function') {
         type = 'function';
         base = getFunctionBase(value);
       } else if (isArgumentsObject(value)) {
-        keys = getOwnNonIndexProperties(value);
+        keys = isPastDepth ? [] : getOwnNonIndexProperties(value);
         type = 'arguments';
         formatter = formatArguments;
       } else if (isRegExp(value)) {
@@ -289,9 +304,6 @@ export const SERIALIZE_FUNCTION = `function () {
       }
     }
 
-    // Past the depth limit Node prints only what identifies the value. Its children are left out,
-    // and the CLI's \`util.inspect\` applies the same limit to what remains.
-    var isPastDepth = recurseTimes > DEPTH;
     recurseTimes += 1;
 
     var id = nextId++;
