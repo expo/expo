@@ -2,7 +2,7 @@ import { useRouter } from 'next/compat/router';
 import { createContext, PropsWithChildren, useCallback, useContext } from 'react';
 
 import { pathStartsWith } from '~/common/utilities';
-import navigation from '~/public/static/constants/navigation.json';
+import navigation from '~/public/static/constants/navigation.json' with { type: 'json' };
 
 export const PageApiVersionContext = createContext<PageApiVersionContextType>({
   /** The version selected in the URL, or the default version */

@@ -3,7 +3,7 @@ import { type ReactNode } from 'react';
 import { Terminal } from '~/ui/components/Snippet';
 import { CODE, H3, LI, P, UL } from '~/ui/components/Text';
 
-import easCliData from './data/eas-cli-commands.json';
+import easCliData from './data/eas-cli-commands.json' with { type: 'json' };
 import {
   countNonEmptyLines,
   formatDescription,

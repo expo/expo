@@ -3,7 +3,7 @@ import { Beaker02Icon } from '@expo/styleguide-icons/outline/Beaker02Icon';
 
 import { versionToText } from '~/common/utilities';
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { Select } from '~/ui/components/Select';
 import { A, FOOTNOTE } from '~/ui/components/Text';
 

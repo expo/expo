@@ -9,7 +9,7 @@ import {
 import * as Utilities from '~/common/utilities';
 import { stripVersionFromPath } from '~/common/utilities';
 import { PageApiVersionContextType } from '~/providers/page-api-version';
-import navigation from '~/public/static/constants/navigation.json';
+import navigation from '~/public/static/constants/navigation.json' with { type: 'json' };
 import { NavigationRoute, NavigationRouteWithSection } from '~/types/common';
 
 if (import.meta.webpackHot) {

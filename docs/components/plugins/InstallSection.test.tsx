@@ -4,7 +4,7 @@ import { type PropsWithChildren } from 'react';
 import { axe } from '~/common/test-utilities';
 import { PageApiVersionContext } from '~/providers/page-api-version';
 import { PageMetadataContext } from '~/providers/page-metadata';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { type PageMetadata } from '~/types/common';
 
 import { APIInstallSection } from './InstallSection';

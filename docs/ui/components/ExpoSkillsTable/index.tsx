@@ -2,7 +2,7 @@ import { Cell, Row, Table } from '~/ui/components/Table';
 import { A, CODE } from '~/ui/components/Text';
 import { renderDescription } from '~/ui/components/utils/renderDescription';
 
-import expoSkillsData from './data/expo-skills.json';
+import expoSkillsData from './data/expo-skills.json' with { type: 'json' };
 
 type Skill = {
   name: string;

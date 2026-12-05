@@ -3,7 +3,7 @@ import { CommandMenuTrigger, useCommandMenuShortcut } from '@expo/styleguide-sea
 import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 
 import { entries } from './expoEntries';
 

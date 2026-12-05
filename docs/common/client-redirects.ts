@@ -1,4 +1,4 @@
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 
 export function getRedirectPath(redirectPath: string): string {
   // Collapse leading slashes so the path can't become a protocol-relative

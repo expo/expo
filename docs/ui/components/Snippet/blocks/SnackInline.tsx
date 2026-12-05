@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, PropsWithChildren } from 'react';
 import { cleanCopyValue, getCodeBlockDataFromChildren } from '~/common/code-utilities';
 import { SNACK_URL, getSnackFiles } from '~/common/snack';
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { CopyAction } from '~/ui/components/Snippet/actions/CopyAction';
 import { SettingsAction } from '~/ui/components/Snippet/actions/SettingsAction';
 

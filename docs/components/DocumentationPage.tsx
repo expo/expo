@@ -21,7 +21,7 @@ import DocumentationNestedScrollLayout, {
 } from '~/components/DocumentationNestedScrollLayout';
 import { buildBreadcrumbListSchema, buildTechArticleSchema } from '~/constants/structured-data';
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { PageMetadata } from '~/types/common';
 import { AskPageAILoading } from '~/ui/components/AskPageAI/AskPageAILoading';
 import { Breadcrumbs } from '~/ui/components/Breadcrumbs';
