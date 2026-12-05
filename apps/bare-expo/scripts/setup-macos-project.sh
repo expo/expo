@@ -127,4 +127,4 @@ fi
 
 echo " Running pnpm from root..."
 cd ../../
-pnpm install --ignore-scripts
+pnpm install --ignore-scripts --config.minimum-release-age=0
