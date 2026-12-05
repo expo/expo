@@ -464,6 +464,7 @@ describe('the ExpoModulesJSI build phase', () => {
                 OBJROOT: path.join(tmp, 'obj'),
                 BUILT_PRODUCTS_DIR: path.join(tmp, 'products'),
                 TARGET_BUILD_DIR: path.join(tmp, 'target'),
+                WRAPPER_EXTENSION: 'app',
                 FRAMEWORKS_FOLDER_PATH: 'Frameworks',
                 CODE_SIGNING_ALLOWED: 'NO',
                 DWARF_DSYM_FOLDER_PATH: dsymFolder,
@@ -603,6 +604,21 @@ describe('the ExpoModulesJSI build phase', () => {
               holder.kill();
             }
           }, 20000);
+
+          it('links but does not embed the framework in a framework target', () => {
+            const result = runStubbedScript({
+              WRAPPER_EXTENSION: 'framework',
+              FRAMEWORKS_FOLDER_PATH: 'MyKit.framework/Frameworks',
+            });
+            expect(result.stderr).toBe('');
+            expect(result.status).toBe(0);
+            expect(
+              fs.existsSync(
+                path.join(tmp, 'products', 'ExpoModulesJSI.framework', 'ExpoModulesJSI')
+              )
+            ).toBe(true);
+            expect(fs.existsSync(path.join(tmp, 'target', 'MyKit.framework'))).toBe(false);
+          });
         }
       );
     });

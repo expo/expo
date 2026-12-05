@@ -96,6 +96,48 @@ describe('createXCframework', () => {
     );
     expect(exit).toHaveBeenCalledWith(1);
   });
+
+  it('fails when the built framework contains nested frameworks', async () => {
+    const config = makeConfig();
+    for (const slice of [config.device, config.simulator]) {
+      fs.mkdirSync(path.join(slice, 'MyKit.framework', 'Frameworks', 'ExpoModulesJSI.framework'), {
+        recursive: true,
+      });
+    }
+    const error = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const exit = jest.spyOn(process, 'exit').mockImplementation(() => {
+      throw new Error('process.exit');
+    });
+
+    await expect(iosUtils.createXCframework(config, config.artifacts)).rejects.toThrow(
+      'process.exit'
+    );
+    expect(exit).toHaveBeenCalledWith(1);
+    const message = error.mock.calls.map((args) => args.join(' ')).join('\n');
+    expect(message).toContain('ExpoModulesJSI.framework');
+    expect(message).toContain(path.join(config.device, 'MyKit.framework', 'Frameworks'));
+    expect(mockSpawn).not.toHaveBeenCalled();
+  });
+});
+
+describe('printFrameworksToEmbed', () => {
+  it('lists every xcframework written to the artifacts folder', () => {
+    const config = makeConfig();
+    for (const name of ['MyKit', 'hermesvm', 'ExpoModulesJSI']) {
+      fs.mkdirSync(path.join(config.artifacts, `${name}.xcframework`), { recursive: true });
+    }
+    fs.writeFileSync(path.join(config.artifacts, 'notes.txt'), '');
+
+    const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+    iosUtils.printFrameworksToEmbed(config);
+
+    const output = log.mock.calls.map((args) => args.join(' ')).join('\n');
+    expect(output).toContain('Embed & Sign');
+    for (const name of ['MyKit', 'hermesvm', 'ExpoModulesJSI']) {
+      expect(output).toContain(`${name}.xcframework`);
+    }
+    expect(output).not.toContain('notes.txt');
+  });
 });
 
 describe('enumerateSourceBuiltDeps', () => {

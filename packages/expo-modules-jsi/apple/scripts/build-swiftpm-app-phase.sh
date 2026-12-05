@@ -100,13 +100,20 @@ FRAMEWORK="$JSI_ROOT/custom-build/Products/ExpoModulesJSI.xcframework/$SLICE/Exp
 # search path.
 /usr/bin/rsync -a --delete "$FRAMEWORK/" "$BUILT_PRODUCTS_DIR/ExpoModulesJSI.framework/"
 
-EMBEDDED="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/ExpoModulesJSI.framework"
-# rsync creates only the last path component, and this phase can run before Xcode creates Frameworks/.
-mkdir -p "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
-/usr/bin/rsync -a --delete "$FRAMEWORK/" "$EMBEDDED/"
-if [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ]; then
-  /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none \
-    --preserve-metadata=identifier,entitlements,flags "$EMBEDDED"
+# The App Store rejects frameworks nested in a framework or an app extension, so only an app
+# target embeds ExpoModulesJSI. Other targets link it, and the app that hosts them embeds it.
+if [ "${WRAPPER_EXTENSION:-}" = "app" ]; then
+  EMBEDDED="$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/ExpoModulesJSI.framework"
+  # rsync creates only the last path component, and this phase can run before Xcode creates Frameworks/.
+  mkdir -p "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH"
+  /usr/bin/rsync -a --delete "$FRAMEWORK/" "$EMBEDDED/"
+  if [ "${CODE_SIGNING_ALLOWED:-YES}" != "NO" ]; then
+    /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none \
+      --preserve-metadata=identifier,entitlements,flags "$EMBEDDED"
+  fi
+elif [ "${WRAPPER_EXTENSION:-}" = "framework" ] && [ -n "${FRAMEWORKS_FOLDER_PATH:-}" ]; then
+  # Xcode keeps files that an earlier build copied into the bundle.
+  rm -rf "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/ExpoModulesJSI.framework"
 fi
 
 # Archives collect dSYMs from DWARF_DSYM_FOLDER_PATH; without this one, JSI crashes are not
