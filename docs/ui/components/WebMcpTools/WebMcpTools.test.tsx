@@ -111,7 +111,34 @@ describe(WebMcpTools, () => {
         ? { properties, required: tool.inputSchema.required }
         : { properties };
 
-      expect(advertised).toEqual(TOOL_CHECK_SCHEMAS[name]);
+      expect(advertised).toEqual(TOOL_CHECK_SCHEMAS[name as keyof typeof TOOL_CHECK_SCHEMAS]);
+    }
+  });
+
+  it('validates each registered tool at runtime against its advertised schema', async () => {
+    const { tools } = renderTools();
+
+    for (const [name, tool] of Object.entries(tools)) {
+      const expectedArgs = Object.keys(tool.inputSchema.properties);
+      const argsLabel = expectedArgs.length > 0 ? expectedArgs.join(', ') : 'none';
+
+      await expect(tool.execute({ foo: 1 }, { signal })).resolves.toBe(
+        `Error: Unknown argument "foo". Arguments: ${argsLabel}.`
+      );
+
+      const required = tool.inputSchema.required ?? [];
+      if (required.length > 0) {
+        await expect(tool.execute({}, { signal })).resolves.toBe(
+          `Error: Missing argument "${required[0]}".`
+        );
+      } else {
+        const emptyResult = await tool.execute({}, { signal });
+        expect(emptyResult).not.toMatch(/^Error: Missing argument /);
+      }
+
+      expect(reportWebMcpToolCall).toHaveBeenCalledWith(
+        expect.objectContaining({ webmcp_tool_name: name })
+      );
     }
   });
 

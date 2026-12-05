@@ -150,8 +150,7 @@ function errorOutcome(error: unknown) {
 }
 
 async function runToolAsync(
-  name: string,
-  schema: InputCheckSchema,
+  name: ToolName,
   handler: WebMcpTool['execute'],
   input: ToolInput,
   options: { signal: AbortSignal }
@@ -166,7 +165,7 @@ async function runToolAsync(
   };
 
   try {
-    checkInput(input, schema);
+    checkInput(input, TOOL_CHECK_SCHEMAS[name]);
     const result = await handler(input, options);
     report('success');
     return result;
@@ -421,7 +420,7 @@ export type ModelContext = {
 
 const PATH_CHECK: PropertyCheck = { type: 'string', maxLength: 500 };
 
-export const TOOL_CHECK_SCHEMAS: Record<string, InputCheckSchema> = {
+export const TOOL_CHECK_SCHEMAS = {
   search_docs: {
     properties: {
       query: { type: 'string', maxLength: 200 },
@@ -466,7 +465,9 @@ export const TOOL_CHECK_SCHEMAS: Record<string, InputCheckSchema> = {
     },
     required: ['feedback'],
   },
-};
+} satisfies Record<string, InputCheckSchema>;
+
+type ToolName = keyof typeof TOOL_CHECK_SCHEMAS;
 
 function logRegistrationError(name: string, signal: AbortSignal, error: unknown) {
   if (!signal.aborted) {
@@ -506,14 +507,7 @@ export function registerWebMcpTools() {
             additionalProperties: false,
           },
           annotations: { readOnlyHint: true },
-          execute: (input, options) =>
-            runToolAsync(
-              'search_docs',
-              TOOL_CHECK_SCHEMAS.search_docs,
-              searchDocsAsync,
-              input,
-              options
-            ),
+          execute: (input, options) => runToolAsync('search_docs', searchDocsAsync, input, options),
         },
         { signal }
       )
@@ -555,13 +549,7 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync(
-              'get_page_markdown',
-              TOOL_CHECK_SCHEMAS.get_page_markdown,
-              getPageMarkdownAsync,
-              input,
-              options
-            ),
+            runToolAsync('get_page_markdown', getPageMarkdownAsync, input, options),
         },
         { signal }
       )
@@ -596,13 +584,7 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync(
-              'get_page_info',
-              TOOL_CHECK_SCHEMAS.get_page_info,
-              getPageInfoAsync,
-              input,
-              options
-            ),
+            runToolAsync('get_page_info', getPageInfoAsync, input, options),
         },
         { signal }
       )
@@ -624,13 +606,7 @@ export function registerWebMcpTools() {
           inputSchema: { type: 'object', properties: {}, additionalProperties: false },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync(
-              'get_site_overview',
-              TOOL_CHECK_SCHEMAS.get_site_overview,
-              getSiteOverviewAsync,
-              input,
-              options
-            ),
+            runToolAsync('get_site_overview', getSiteOverviewAsync, input, options),
         },
         { signal }
       )
@@ -669,13 +645,7 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
-            runToolAsync(
-              'list_sections',
-              TOOL_CHECK_SCHEMAS.list_sections,
-              listSectionsAsync,
-              input,
-              options
-            ),
+            runToolAsync('list_sections', listSectionsAsync, input, options),
         },
         { signal }
       )
@@ -708,14 +678,7 @@ export function registerWebMcpTools() {
             additionalProperties: false,
           },
           annotations: { readOnlyHint: true },
-          execute: (input, options) =>
-            runToolAsync(
-              'read_skill',
-              TOOL_CHECK_SCHEMAS.read_skill,
-              readSkillAsync,
-              input,
-              options
-            ),
+          execute: (input, options) => runToolAsync('read_skill', readSkillAsync, input, options),
         },
         { signal }
       )
@@ -742,8 +705,7 @@ export function registerWebMcpTools() {
             additionalProperties: false,
           },
           annotations: { readOnlyHint: true, untrustedContentHint: true },
-          execute: (input, options) =>
-            runToolAsync('ask_docs', TOOL_CHECK_SCHEMAS.ask_docs, askDocsAsync, input, options),
+          execute: (input, options) => runToolAsync('ask_docs', askDocsAsync, input, options),
         },
         { signal }
       )
@@ -775,13 +737,7 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: false },
           execute: (input, options) =>
-            runToolAsync(
-              'navigate_page',
-              TOOL_CHECK_SCHEMAS.navigate_page,
-              navigatePageAsync,
-              input,
-              options
-            ),
+            runToolAsync('navigate_page', navigatePageAsync, input, options),
         },
         { signal }
       )
@@ -821,13 +777,7 @@ export function registerWebMcpTools() {
           },
           annotations: { readOnlyHint: false, consequentialHint: true },
           execute: (input, options) =>
-            runToolAsync(
-              'send_feedback',
-              TOOL_CHECK_SCHEMAS.send_feedback,
-              sendFeedbackAsync,
-              input,
-              options
-            ),
+            runToolAsync('send_feedback', sendFeedbackAsync, input, options),
         },
         { signal }
       )
