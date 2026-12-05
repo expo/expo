@@ -64,7 +64,7 @@ You can configure build-time settings for `expo-image` using its [config plugin]
       [
         "expo-image",
         {
-          "disableLibdav1d": true
+          "disableLibdav1d": false
         }
       ]
     ]
@@ -80,8 +80,8 @@ You can configure build-time settings for `expo-image` using its [config plugin]
       name: 'disableLibdav1d',
       platform: 'ios',
       description:
-        'When `true`, skips adding the bundled `libavif/libdav1d` Pod. Use this when another dependency (such as `FFmpegKit`) already links `libdav1d`. Disabling the Pod removes AVIF image support on iOS unless another decoder is available.',
-      default: 'false',
+        'When `true`, the app does not link the `libdav1d` decoder, and the system decodes AVIF images. This makes the app about 0.6 MB smaller. Set this to `false` to decode AVIF images with `libdav1d`. Do not set it to `false` when another dependency (such as `FFmpegKit`) already links `libdav1d`.',
+      default: 'true',
     },
   ]}
 />
@@ -89,9 +89,8 @@ You can configure build-time settings for `expo-image` using its [config plugin]
 <ConfigReactNative>
   If you are not using Continuous Native Generation ([CNG](/workflow/continuous-native-generation/))
   or you're using native **ios** project manually, then set the shell environment variable
-  `EXPO_IMAGE_DISABLE_LIBDAV1D=1` before running `pod install` to achieve the same effect.
-  Alternatively, you can add `ENV['EXPO_IMAGE_DISABLE_LIBDAV1D'] ||= '0'` to the top of your
-  `Podfile`.
+  `EXPO_IMAGE_DISABLE_LIBDAV1D=0` before running `pod install` to link `libdav1d`. Alternatively,
+  you can add `ENV['EXPO_IMAGE_DISABLE_LIBDAV1D'] ||= '0'` to the top of your `Podfile`.
 </ConfigReactNative>
 
 ## Usage
