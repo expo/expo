@@ -256,7 +256,8 @@ async function findAppPackagesAsync(
 
 function warnPrebuiltMetadata(what: string, why: string, next: string) {
   const sentences = [what, why, next].map((part) => part.trimEnd().replace(/\.$/, ''));
-  console.warn(`[prebuilt-metadata] ${sentences.join('. ')}.`);
+  // The SwiftPM sync runs this during an Xcode build; Xcode lists only lines that start with `warning:`.
+  console.warn(`warning: [prebuilt-metadata] ${sentences.join('. ')}.`);
 }
 
 function readJsonFile(filePath: string): any | null {

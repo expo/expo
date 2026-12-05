@@ -921,7 +921,9 @@ describe('resolvePrebuiltMetadataAsync', () => {
     expect(document).not.toHaveProperty('ExpoModulesCore');
     const warnings = warningsAbout(configPath);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatch(/^\[prebuilt-metadata\] Could not read .*spm\.config\.json/);
+    expect(warnings[0]).toMatch(
+      /^warning: \[prebuilt-metadata\] Could not read .*spm\.config\.json/
+    );
     expect(warnings[0]).toContain('is not valid JSON');
     expect(warnings[0]).toContain('Fix the JSON syntax');
   });
@@ -936,7 +938,9 @@ describe('resolvePrebuiltMetadataAsync', () => {
     expect(document).not.toHaveProperty('ExpoModulesCore');
     const warnings = warningsAbout(configPath);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatch(/^\[prebuilt-metadata\] Could not read .*spm\.config\.json/);
+    expect(warnings[0]).toMatch(
+      /^warning: \[prebuilt-metadata\] Could not read .*spm\.config\.json/
+    );
     expect(warnings[0]).toContain('EISDIR');
     expect(warnings[0]).not.toContain('not valid JSON');
   });
@@ -949,7 +953,9 @@ describe('resolvePrebuiltMetadataAsync', () => {
 
     const warnings = warningsAbout(configPath);
     expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toMatch(/^\[prebuilt-metadata\] Could not process .*spm\.config\.json/);
+    expect(warnings[0]).toMatch(
+      /^warning: \[prebuilt-metadata\] Could not process .*spm\.config\.json/
+    );
     expect(warnings[0]).toContain('left out of the prebuilt metadata');
     expect(warnings[0]).toContain('Make `products` an array of objects');
   });
