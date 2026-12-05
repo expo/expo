@@ -13,5 +13,5 @@ export function isRecordEqual(a: Record<string, unknown>, b: Record<string, unkn
     return false;
   }
 
-  return aKeys.every((key) => Object.is(a[key], b[key]));
+  return aKeys.every((key) => Object.hasOwn(b, key) && Object.is(a[key], b[key]));
 }
