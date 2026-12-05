@@ -1,19 +1,18 @@
 import type { ComponentType, HTMLAttributes, PropsWithChildren } from 'react';
 
-import { LABEL } from '../Text';
-
 type SidebarTitleProps = {
   Icon?: ComponentType<HTMLAttributes<SVGSVGElement>>;
   sectionName?: string;
 } & PropsWithChildren;
 
-export const SidebarTitle = ({ children, Icon, sectionName }: SidebarTitleProps) => (
+export const SidebarTitle = ({ children, sectionName }: SidebarTitleProps) => (
   <div
-    className="relative -mr-4 ml-3 flex items-center gap-2 pb-1"
+    className="relative flex items-center px-3 py-2"
     {...(sectionName && { 'data-section-name': sectionName })}>
-    {Icon && <Icon aria-hidden="true" className="icon-sm" />}
-    <LABEL weight="medium" crawlable={false}>
+    <span
+      className="font-mono text-xs leading-none font-medium tracking-[-0.5px] text-tertiary uppercase"
+      data-nosnippet>
       {children}
-    </LABEL>
+    </span>
   </div>
 );

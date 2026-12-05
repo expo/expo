@@ -474,3 +474,138 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
 :lang(ja) {
   line-break: strict;
 }
+
+@keyframes hero-icon-reveal {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Homepage bento illustrations. The motion is slow and only runs when the user allows motion. */
+.home-anim-live {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-anim-live {
+    display: inline;
+  }
+
+  .home-anim-static {
+    display: none;
+  }
+
+  .home-anim-breathe,
+  .home-anim-orbit,
+  .home-anim-meridian,
+  .home-anim-globe {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+
+  .home-anim-breathe {
+    animation: home-breathe 7s ease-in-out infinite;
+  }
+
+  .home-anim-orbit {
+    animation: home-spin 60s linear infinite;
+  }
+
+  .home-anim-globe {
+    animation: home-spin 90s linear infinite;
+  }
+
+  .home-anim-meridian {
+    animation: home-meridian 6s ease-in-out infinite;
+  }
+
+  /* The gauge ring fills, holds, fades out, and starts again. Both animations use one cycle. */
+  .home-anim-gauge-fill {
+    animation: home-gauge-fill 10s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  }
+
+  .home-anim-gauge-complete {
+    animation: home-gauge-complete 10s ease-in-out infinite;
+  }
+
+  /* The grid draws in slowly from the center, holds, fades back to the faint copy, and rests. */
+  .home-anim-grid-base {
+    opacity: 0.4;
+  }
+
+  .home-anim-draw {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+    animation: home-grid-draw 12s cubic-bezier(0.45, 0, 0.55, 1) infinite both;
+  }
+}
+
+@keyframes home-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes home-breathe {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.8);
+  }
+}
+
+@keyframes home-meridian {
+  0%,
+  100% {
+    transform: scaleX(1);
+  }
+  50% {
+    transform: scaleX(0.35);
+  }
+}
+
+@keyframes home-gauge-fill {
+  0%,
+  8% {
+    stroke-dashoffset: 100;
+  }
+  58%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes home-gauge-complete {
+  0%,
+  70% {
+    opacity: 1;
+  }
+  92%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes home-grid-draw {
+  0% {
+    stroke-dashoffset: 1;
+    opacity: 1;
+  }
+  25%,
+  65% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  85%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
