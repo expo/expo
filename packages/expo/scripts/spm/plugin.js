@@ -52,6 +52,8 @@ const {
   autolinkConditionKey,
   autolinkConditionLabel,
   autolinkConditionMet,
+  selectSpmPackages,
+  spmPackageConditionProblem,
 } = require('./autolink-gate');
 const { resolveExpoModules, generateModulesProvider } = require('./cli');
 const {
@@ -68,6 +70,7 @@ const {
   collectDuplicatePods,
   collectPodfileOnlySettings,
   collectRootConflicts,
+  gatedPackageInManifestError,
   invalidAppSwiftPackagesError,
   isPluginError,
   patchedSwiftPackageCollisionError,
@@ -112,6 +115,7 @@ const {
   emitCompanionPackage,
   emitDirectPackage,
   headersStandInsOf,
+  productDependenciesOf,
   rnLibraryLinks,
   rnLibraryPlaceholdersOf,
   writeIfChanged,
@@ -123,6 +127,7 @@ const {
   emitSourceManifestPackage,
   JSI_HEADERS,
   raiseFloor,
+  spmPackageIdentity,
 } = require('./manifests');
 const { readPrebuiltMetadata } = require('./metadata');
 const { linkPatchedPackages } = require('./patched-packages');
@@ -205,9 +210,11 @@ function resolvePodIdentities(modules, metadata, autolinkedRoots) {
   const identities = new Map();
   for (const mod of modules) {
     for (const pod of mod.pods ?? []) {
+      const record = metadata.get(pod.podName);
+      if (record?.spmPackagesError != null) throw record.spmPackagesError;
       identities.set(pod, {
         ...podIdentity(
-          metadata.get(pod.podName),
+          record,
           pod,
           mod.packageName,
           autolinkedRoots.get(mod.packageName),
@@ -256,14 +263,29 @@ function productAutolinkCondition(autolinkConditions, moduleRoot, productName) {
 function indexGatedCompanions(metadata, resolvedPodNames) {
   const byRoot = new Map();
   for (const [podName, record] of metadata) {
-    const { packageRoot, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget } =
-      record;
+    const {
+      packageRoot,
+      productName,
+      sourceOnly,
+      spmPackages,
+      spmPackagesError,
+      autolinkWhen,
+      iosDeploymentTarget,
+    } = record;
     if (autolinkWhen == null || packageRoot == null || resolvedPodNames.has(podName)) continue;
     if (record.manifestOnly) continue;
     const root = realPathOrSelf(path.resolve(packageRoot));
     byRoot.set(root, [
       ...(byRoot.get(root) ?? []),
-      { podName, productName, sourceOnly, spmPackages, autolinkWhen, iosDeploymentTarget },
+      {
+        podName,
+        productName,
+        sourceOnly,
+        spmPackages,
+        spmPackagesError,
+        autolinkWhen,
+        iosDeploymentTarget,
+      },
     ]);
   }
   return byRoot;
@@ -577,7 +599,8 @@ function linkPrecompiledCompanions(
     if (roots.has(root)) continue;
     roots.add(root);
     const companions = gatedCompanions.get(root) ?? [];
-    for (const { podName, productName, spmPackages, autolinkWhen } of companions) {
+    for (const companion of companions) {
+      const { podName, productName, spmPackages, autolinkWhen } = companion;
       if (
         autolinkConditionKey(autolinkWhen) !== 'podfileProperty' ||
         !autolinkConditionMet(autolinkWhen, autolinkGate) ||
@@ -592,6 +615,7 @@ function linkPrecompiledCompanions(
         cacheDir,
       });
       if (framework == null) continue;
+      if (companion.spmPackagesError != null) throw companion.spmPackagesError;
       linked.push({
         identity: { podName, packageName, moduleRoot, productName, spmPackages },
         linkedAs: 'precompiled',
@@ -745,6 +769,65 @@ function resolveHeadersStandIn({ packageName, productName }, precompiled, cacheD
 }
 
 /**
+ * Throws when a target of the checked-in `manifest` depends on a product of an `spmPackages` entry,
+ * of any product in the module's spm.config.json, whose `autolinkWhen` is not met: the gate cannot
+ * leave out a package that manifest names. A gate it cannot evaluate is `linkPatchedPackages`'s to
+ * report.
+ */
+function assertNoGatedPackageDependencies(
+  { packageName, moduleRoot },
+  manifest,
+  podfileProperties
+) {
+  const products = readSpmConfig(moduleRoot)?.products;
+  const leftOut = (Array.isArray(products) ? products : [])
+    .flatMap((product) => (Array.isArray(product?.spmPackages) ? product.spmPackages : []))
+    .filter(
+      (pkg) =>
+        pkg?.autolinkWhen != null &&
+        spmPackageConditionProblem(pkg) == null &&
+        !autolinkConditionMet(pkg.autolinkWhen, { podfileProperties })
+    );
+  if (leftOut.length === 0) return;
+  const declarations = (manifest.dependencies ?? []).flatMap(
+    (dependency) => Object.values(dependency ?? {})[0] ?? []
+  );
+  // A `.product`'s `package:` names a declaration by its identity or by the `name:` of its
+  // `.package`, without case, as `parsePackageDependencies` maps them; a name no declaration
+  // answers to is taken as an identity. A `.byName` dependency names no package.
+  const lower = (value) => (typeof value === 'string' ? value.toLowerCase() : null);
+  const identitiesNamedBy = (packageArgument) => {
+    const name = lower(packageArgument);
+    const named = declarations.filter((declaration) =>
+      [declaration?.identity, declaration?.nameForTargetDependencyResolutionOnly].some(
+        (declaredName) => lower(declaredName) === name
+      )
+    );
+    return named.length > 0 ? named.map((declaration) => lower(declaration.identity)) : [name];
+  };
+  const declares = (pkg, packageArgument) => {
+    if (packageArgument == null) return true;
+    if (typeof pkg.url !== 'string') return false;
+    return identitiesNamedBy(packageArgument).includes(spmPackageIdentity(pkg).toLowerCase());
+  };
+  for (const { target, product, package: packageArgument } of productDependenciesOf(manifest)) {
+    const pkg = leftOut.find(
+      (candidate) => candidate.productName === product && declares(candidate, packageArgument)
+    );
+    if (pkg == null) continue;
+    const { podfileProperty } = pkg.autolinkWhen;
+    throw gatedPackageInManifestError({
+      packageName,
+      moduleRoot,
+      target,
+      productName: product,
+      podfileProperty,
+      value: podfileProperties?.[podfileProperty] ?? null,
+    });
+  }
+}
+
+/**
  * Emits the source package of the module whose first pod is `identity`: its checked-in
  * manifest as it stands when that depends on a headers stand-in or placeholder (`direct` is then
  * set), else that manifest mirrored, or else one Swift target over its sources. A
@@ -770,6 +853,7 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
   } = identity;
   if (hasManifest) {
     const { json, manifest } = dumpManifest(moduleRoot, packageName);
+    assertNoGatedPackageDependencies(identity, manifest, emitContext.podfileProperties);
     const standIns = headersStandInsOf(manifest);
     const placeholders = rnLibraryPlaceholdersOf(manifest);
     const settingsPackages = settingsPackagesOf(manifest);
@@ -805,12 +889,15 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
   if (expoPackages == null && identity.expoDependencies.length > 0) {
     return { awaitsExpoProducts: true };
   }
+  const linkedSpmPackages = selectSpmPackages(spmPackages, emitContext.podfileProperties).map(
+    ({ pkg }) => pkg
+  );
   return emitPureSwiftSourcePackage(
     {
       moduleRoot,
       product: productName,
       iosDeploymentTarget,
-      spmPackages,
+      spmPackages: linkedSpmPackages,
       expoPackages: expoPackages ?? [],
       sources,
     },
@@ -1168,9 +1255,15 @@ function linkGeneratedCompanions(
  * none to read.
  */
 function spmConfigProduct(moduleRoot, productName) {
+  const products = readSpmConfig(moduleRoot)?.products;
+  if (!Array.isArray(products)) return null;
+  return products.find((product) => product?.name === productName) ?? null;
+}
+
+/** The spm.config.json at `moduleRoot`, or null when there is none to read. */
+function readSpmConfig(moduleRoot) {
   try {
-    const config = JSON.parse(fs.readFileSync(path.join(moduleRoot, 'spm.config.json'), 'utf8'));
-    return config.products?.find((product) => product?.name === productName) ?? null;
+    return JSON.parse(fs.readFileSync(path.join(moduleRoot, 'spm.config.json'), 'utf8'));
   } catch {
     return null;
   }
@@ -1233,12 +1326,26 @@ function linkPasses(
   // RN takes them in the same flat array. They join before the interface tree is
   // built, so source modules compile against their headers too.
   const dependencyFrameworks = resolveSpmDependencyFrameworks(
-    linkedFrameworks.map(({ identity: { podName, packageName, moduleRoot, spmPackages } }) => ({
-      podName,
-      packageName,
-      moduleRoot,
-      spmDependencies: spmPackages.map((pkg) => pkg.productName),
-    }))
+    linkedFrameworks.map(({ identity: { podName, packageName, moduleRoot, spmPackages } }) => {
+      const linked = selectSpmPackages(spmPackages, autolinkGate.podfileProperties);
+      return {
+        podName,
+        packageName,
+        moduleRoot,
+        spmDependencies: linked.map(({ pkg }) => pkg.productName),
+        spmDependenciesWithVariants: linked
+          .filter(({ pkg }) => pkg.variants?.length > 0)
+          .map(({ pkg }) => pkg.productName),
+        spmDependencyVariants: Object.fromEntries(
+          linked
+            .filter(({ variant }) => variant != null)
+            .map(({ pkg, variant }) => [
+              pkg.productName,
+              { name: variant.name, podfileProperty: variant.when.podfileProperty },
+            ])
+        ),
+      };
+    })
   );
   const flavoredFrameworks = [
     ...linkedFrameworks.map((r) => r.framework),
@@ -1265,6 +1372,7 @@ function linkPasses(
     const resolvedHeadersXCFrameworks = new Map();
     const emitContext = {
       ...sourceContext,
+      podfileProperties: autolinkGate.podfileProperties,
       frameworkSearchPath,
       minimumIosDeploymentTarget: core.iosDeploymentTarget,
       satisfiedDependencies,
@@ -2219,7 +2327,8 @@ module.exports = function expoSpmPlugin(context) {
       packageName: identity.packageName,
       spmPackages: spmConfigProduct(identity.moduleRoot, identity.productName)?.spmPackages ?? [],
     })),
-    outDir
+    outDir,
+    { podfileProperties: autolinkGate.podfileProperties }
   );
   const appDependencies =
     appSwiftPackages.length === 0 && patched.copies.length === 0
