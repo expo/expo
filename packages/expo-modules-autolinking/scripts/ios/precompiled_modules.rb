@@ -664,7 +664,8 @@ module Expo
           unless File.exist?(podspec_file)
             warn_precompiled("Companion pod #{pod_name}: podspec not found at #{podspec_file}",
               why: 'Its autolinkWhen condition is met, but the pod cannot be added without its podspec',
-              next_step: "Reinstall the package that declares #{pod_name} in its spm.config.json, or fix the podspec location it declares")
+              next_step: "Reinstall the package that declares #{pod_name} in its spm.config.json, or fix the podspec location it declares",
+              tag: 'Expo')
             next
           end
 
@@ -676,7 +677,8 @@ module Expo
           rescue => e
             warn_precompiled("Companion pod #{pod_name}: failed to parse podspec: #{e.message}",
               why: 'Its autolinkWhen condition is met, but the pod is not added to the build',
-              next_step: "Fix the error in #{podspec_file}, then run `pod install` again")
+              next_step: "Fix the error in #{podspec_file}, then run `pod install` again",
+              tag: 'Expo')
             next
           end
 
@@ -1009,7 +1011,8 @@ module Expo
         unless File.exist?(module_map_file)
           warn_precompiled('Prebuilt React-Core-prebuilt is missing Headers/module.modulemap, so Expo skips module-map coverage',
             why: 'The installed prebuilt React may not match React Native\'s CocoaPods scripts, and the build can fail with a missing module map or -Wnon-modular-include',
-            next_step: 'If it does, install a tarball that ships ReactNativeHeaders via RCT_TESTONLY_RNCORE_TARBALL_PATH')
+            next_step: 'If it does, install a tarball that ships ReactNativeHeaders via RCT_TESTONLY_RNCORE_TARBALL_PATH',
+            tag: 'Expo')
           return
         end
 
@@ -1744,8 +1747,9 @@ module Expo
         end
       rescue JSON::ParserError, StandardError => e
         warn_precompiled("Failed to read external config at #{config_path}: #{e.message}",
-          why: 'Some or all of the products it declares get no precompiled xcframework and build from source, and their companion pods (autolinkWhen) are not registered',
-          next_step: 'Fix the error in the config, then run `pod install` again')
+          why: 'Some or all of the companion pods (autolinkWhen) it declares are not registered, and with precompiled modules on, some or all of its products build from source',
+          next_step: 'Fix the error in the config, then run `pod install` again',
+          tag: 'Expo')
       end
 
       # Returns { productName => versionString } from a spm.config.json spmPackages array.
@@ -1793,8 +1797,9 @@ module Expo
         end
       rescue JSON::ParserError, StandardError => e
         warn_precompiled("Failed to read spm.config.json at #{config_path}: #{e.message}",
-          why: 'Some or all of the products it declares get no precompiled xcframework and build from source, and their companion pods (autolinkWhen) are not registered',
-          next_step: 'Fix the error in the config, then run `pod install` again')
+          why: 'Some or all of the companion pods (autolinkWhen) it declares are not registered, and with precompiled modules on, some or all of its products build from source',
+          next_step: 'Fix the error in the config, then run `pod install` again',
+          tag: 'Expo')
       end
 
       # Resolves the npm package name from a package directory.
@@ -2412,9 +2417,11 @@ module Expo
         text.respond_to?(:gray) ? text.gray : text
       end
 
-      def warn_precompiled(what, why:, next_step:)
+      # Warnings that also fire without precompiled modules pass `tag: 'Expo'`, so the
+      # tag does not point the user at the precompiled-modules setting.
+      def warn_precompiled(what, why:, next_step:, tag: 'Expo-precompiled')
         sentences = [what, why, next_step].map { |part| part.rstrip.delete_suffix('.') }
-        Pod::UI.warn "[Expo-precompiled] #{sentences.join('. ')}."
+        Pod::UI.warn "[#{tag}] #{sentences.join('. ')}."
       end
 
       def warn_unusable_artifact(what)

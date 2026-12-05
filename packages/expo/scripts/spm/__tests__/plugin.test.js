@@ -582,6 +582,15 @@ describe('the module registry', () => {
     expect(block).toContain('ExpoModulesProvider.swift is EMPTY');
   });
 
+  it('says what to do next when React Native passes no React dependency', () => {
+    generateModulesProvider.mockImplementation(writesProvider('// no modules\n'));
+    run();
+
+    const [block] = logs.warn.mock.calls[0];
+    const reactLine = block.split('\n').find((line) => line.includes('do not link React'));
+    expect(reactLine).toContain('Update React Native');
+  });
+
   it('prints the warnings of a sync that fails', () => {
     resolveExpoModules.mockReturnValue(
       modulesOf([coreAt(core)], [{ name: 'MyLocalPod', path: '../vendor/MyLocalPod' }])

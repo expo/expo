@@ -2308,7 +2308,8 @@ function syncExpoModules(context, diagnostics) {
   if (react == null) {
     diagnostics.warning({
       what: 'The generated Expo packages do not link React.',
-      why: 'React Native passed the plugin a null context.react, so no React dependency is available.',
+      why: 'React Native passed the plugin no context.react, so no React dependency is available.',
+      next: 'Update React Native to a version whose SwiftPM setup passes context.react to plugins, such as 0.89, then run the sync again.',
     });
   }
 
