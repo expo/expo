@@ -107,7 +107,7 @@
     "@types/jest": "^29.5.14",
     "@types/jest-axe": "^3.5.9",
     "@types/lodash": "^4.17.28",
-    "@types/node": "^24.12.2",
+    "@types/node": "^26.6.11",
     "@types/nprogress": "^0.2.3",
     "@types/prismjs": "^1.26.6",
     "@types/react": "^19.3.3",
