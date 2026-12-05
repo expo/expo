@@ -298,6 +298,23 @@ describe('NpmPackageManager', () => {
       );
     });
 
+    it.each(['-D', '--save-dev'])(
+      'installs versioned dependencies to devDependencies with %s',
+      async (flag) => {
+        vol.fromJSON({ 'package.json': '{}' }, projectRoot);
+
+        const npm = new NpmPackageManager({ cwd: projectRoot });
+        await npm.addAsync([flag, 'typescript@~5.9.2']);
+
+        const packageFile = JSON.parse(
+          vol.readFileSync(path.join(projectRoot, 'package.json')).toString()
+        );
+
+        expect(packageFile).not.toHaveProperty('dependencies');
+        expect(packageFile).toHaveProperty('devDependencies', { typescript: '~5.9.2' });
+      }
+    );
+
     it('installs dist-tag versions with --save', async () => {
       vol.fromJSON({ 'package.json': '{}' }, projectRoot);
 
