@@ -239,10 +239,10 @@ const nextConfigWithSentry = withSentryConfig(nextConfig, {
   debug: false, // Set to `true` to enable debug logging if having issues with missing source maps
   widenClientFileUpload: true, // Upload a larger set of source maps for prettier stack traces (increases build time)
   sourcemaps: {
-    disable: false, // Set `true` to kill sourcemaps upload
+    upload: true,
     assets: ['out/**/*.js', 'out/**/*.js.map', '.next/**/*.js', '.next/**/*.js.map'], // Specify which files to upload
     ignore: ['**/node_modules/**'], // Files to exclude
-    deleteSourcemapsAfterUpload: true, // Delete source maps after upload to avoid publicly exposing them
+    delete: true, // Delete source maps after upload to avoid publicly exposing them
   },
 });
 

@@ -25,7 +25,6 @@ patchedDependencies:
 allowBuilds:
   '@fingerprintjs/fingerprintjs-pro-react': false
   '@parcel/watcher': false
-  '@sentry/cli': true
   esbuild: false
   sharp: true
   unrs-resolver: false
