@@ -153,10 +153,13 @@ From your Expo project directory, run:
 
 This will build the XCFramework artifacts: compile the framework target for both device and simulator architectures, package them into XCFrameworks, and copy the Hermes engine framework.
 
-When the build process is completed, the output is placed in the **./artifacts** directory and contains:
+When the build process is completed, the output is placed in the **./artifacts** directory. Your host app must embed every XCFramework in this directory. It contains:
 
 - **\{TargetName\}.xcframework** - Your Expo project as a native library
 - **hermesvm.xcframework** - The Hermes JavaScript engine
+- Other frameworks that your project links, such as **React.xcframework**, **ReactNativeDependencies.xcframework**, and **ExpoModulesJSI.xcframework**, when present
+
+At the end of the build, `build:ios` prints the list of XCFrameworks to embed.
 
 See the [`expo-brownfield` API reference](/versions/latest/sdk/brownfield/) for more details on build options, such as building only debug or release, specifying a custom output directory, and more.
 
@@ -289,14 +292,14 @@ The integration steps depend on whether you built XCFrameworks or a Swift Packag
 <Tabs>
 <Tab label="XCFrameworks (default)">
 
-Drag both XCFramework files (\{TargetName\}**.xcframework** and **hermesvm.xcframework**) into your Xcode project navigator. In the dialog that appears:
+Drag every XCFramework file from the **artifacts** directory (such as \{TargetName\}**.xcframework** and **hermesvm.xcframework**) into your Xcode project navigator. The `build:ios` command prints the full list. In the dialog that appears:
 
 - Check **Copy items if needed**
 - Add them to your app target
 
 {/* vale off */}
 
-Then, in your target's **General** tab under **Frameworks, Libraries, and Embedded Content**, ensure both frameworks are set to **Embed & Sign**.
+Then, in your target's **General** tab under **Frameworks, Libraries, and Embedded Content**, ensure every framework is set to **Embed & Sign**.
 
 {/* vale on */}
 

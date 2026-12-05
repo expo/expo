@@ -374,6 +374,9 @@ export const createXCframework = async (config: IosConfig, at: string) => {
   const resolveSlice = (slicePath: string): string => {
     const framework = findSourceBuiltFramework(slicePath, config.scheme);
     if (framework) {
+      if (!config.dryRun) {
+        assertNoNestedFrameworks(framework);
+      }
       return framework;
     }
     const fallback = path.join(slicePath, `${config.scheme}.framework`);
@@ -403,6 +406,18 @@ export const createXCframework = async (config: IosConfig, at: string) => {
     errorMessage: 'Packaging framework into an XCFramework failed',
     verbose: config.verbose,
   });
+};
+
+const assertNoNestedFrameworks = (frameworkPath: string): void => {
+  const nestedDir = path.join(frameworkPath, 'Frameworks');
+  if (!fs.existsSync(nestedDir)) {
+    return;
+  }
+  const nested = fs.readdirSync(nestedDir);
+  CLIError.handle(
+    'ios-framework-nested-frameworks',
+    nested.length > 0 ? `${nested.join(', ')} in ${nestedDir}` : nestedDir
+  );
 };
 
 export const findScheme = (): string | undefined => {
@@ -774,6 +789,25 @@ export const shipFrameworks = async (config: IosConfig) => {
   // Copy/create XCFrameworks into the package
   await createXCframework(config, config.artifacts);
   await copyXCFrameworks(config, config.artifacts);
+  printFrameworksToEmbed(config);
+};
+
+export const printFrameworksToEmbed = (config: IosConfig) => {
+  if (config.dryRun) {
+    return;
+  }
+
+  const xcframeworks = fs
+    .readdirSync(config.artifacts)
+    .filter((name) => name.endsWith('.xcframework'))
+    .sort();
+  console.log();
+  console.log(
+    chalk.bold(`Add every XCFramework in ${config.artifacts} to the host app with Embed & Sign:`)
+  );
+  for (const name of xcframeworks) {
+    console.log(` - ${chalk.blue(name)}`);
+  }
 };
 
 export const shipSwiftPackage = async (config: IosConfig) => {
