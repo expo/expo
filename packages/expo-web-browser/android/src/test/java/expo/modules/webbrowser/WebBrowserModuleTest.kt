@@ -201,13 +201,14 @@ internal class WebBrowserModuleTest {
   }
 
   @Test
-  fun `test intent is pinned to preferred browser when no package given`() = withWebBrowserMock {
+  fun `test intent is pinned to preferred browser when the url is the app's own link`() = withWebBrowserMock {
     // given
     val intentSlot = slot<CustomTabsIntent>()
     val mock = mockkCustomTabsActivitiesHelper(
       preferredActivity = "com.preferred.browser",
       startIntentSlot = intentSlot,
-      defaultCanResolveIntent = true
+      defaultCanResolveIntent = true,
+      handledByCurrentApp = true
     )
     initialize(moduleSpy, customTabsActivitiesHelper = mock)
 
@@ -216,6 +217,26 @@ internal class WebBrowserModuleTest {
 
     // then
     assertEquals("com.preferred.browser", intentSlot.captured.intent.`package`)
+  }
+
+  @Test
+  fun `test intent is not pinned when the url is not the app's own link`() = withWebBrowserMock {
+    // given
+    val intentSlot = slot<CustomTabsIntent>()
+    val mock = mockkCustomTabsActivitiesHelper(
+      preferredActivity = "com.preferred.browser",
+      startIntentSlot = intentSlot,
+      defaultCanResolveIntent = true,
+      handledByCurrentApp = false
+    )
+    initialize(moduleSpy, customTabsActivitiesHelper = mock)
+
+    // when
+    module.openBrowserAsync("http://expo.io", OpenBrowserOptions())
+
+    // then
+    // Left unpinned so the browser can still hand a redirect to one of the app's App Links back to the app.
+    assertEquals(null, intentSlot.captured.intent.`package`)
   }
 
   @Test

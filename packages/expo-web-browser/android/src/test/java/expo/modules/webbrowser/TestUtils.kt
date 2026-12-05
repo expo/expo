@@ -13,10 +13,12 @@ internal fun mockkCustomTabsActivitiesHelper(
   preferredActivity: String? = null,
   defaultActivity: String? = null,
   startIntentSlot: CapturingSlot<CustomTabsIntent>? = null,
-  defaultCanResolveIntent: Boolean = false
+  defaultCanResolveIntent: Boolean = false,
+  handledByCurrentApp: Boolean = false
 ): CustomTabsActivitiesHelper {
   return mockk<CustomTabsActivitiesHelper>(relaxed = true).also {
     every { it.canResolveIntent(any()) } returns defaultCanResolveIntent
+    every { it.isHandledByCurrentApp(any()) } returns handledByCurrentApp
     every { it.customTabsResolvingActivities } returns activities
     every { it.customTabsResolvingServices } returns services
     every { it.getPreferredCustomTabsResolvingActivity(any()) } returns preferredActivity
