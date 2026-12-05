@@ -127,7 +127,7 @@
     "fs-extra": "^11.4.1",
     "http-server": "^14.1.1",
     "jest": "^30.5.2",
-    "jest-axe": "^10.0.0",
+    "jest-axe": "^11.0.0",
     "jest-environment-jsdom": "^30.5.2",
     "next-router-mock": "^1.0.5",
     "oxfmt": "^0.81.0",
