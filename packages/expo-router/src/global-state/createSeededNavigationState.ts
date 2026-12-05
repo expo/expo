@@ -93,7 +93,10 @@ export function createSeededNavigationState(
     targetState,
     routeNames,
     initialRouteName,
-    anchorParams,
+    anchorParams:
+      initialRouteName && anchorParams
+        ? getAnchorParams(routeNode, initialRouteName, anchorParams)
+        : undefined,
     parentChain,
     findChildNode: (routeName) => findRouteNodeByName(routeNode, routeName),
   });
@@ -179,6 +182,43 @@ type CreateSeededStateOptions = {
   findChildNode: (routeName: string) => RouteNode | undefined;
 };
 
+function getAnchorParams(layout: RouteNode, anchorName: string, params: object) {
+  const anchor = findRouteNodeByName(layout, anchorName);
+  const segments = [...(layout.dynamic ?? []), ...(anchor?.dynamic ?? [])];
+  return Object.fromEntries(
+    Object.entries(params).filter(([name]) => segments.some((segment) => segment.name === name))
+  );
+}
+
+// The parser also puts path params on ancestor layouts. If a seeded anchor drops a
+// param, its ancestors must drop that copy too, or Back adds it to the query string.
+function getLayoutParams(route: SeedRoute, state: NavigationState | undefined) {
+  const parsed = route.state;
+  if (!route.params || !parsed || !state) return route.params;
+
+  const target = parsed.routes[parsed.index ?? parsed.routes.length - 1];
+  const focused = state.routes[state.index];
+  if (!target?.params || target.name !== focused?.name) return route.params;
+
+  const anchor = state.routes.length > parsed.routes.length ? state.routes[0] : undefined;
+  if (!anchor && target.params === focused.params) return route.params;
+
+  const anchorParams = anchor?.params ?? {};
+  const focusedParams = focused.params ?? {};
+  let params: Record<string, unknown> | undefined;
+  for (const [name, value] of Object.entries(target.params)) {
+    if (
+      Object.hasOwn(route.params, name) &&
+      Reflect.get(route.params, name) === value &&
+      ((anchor && !Object.hasOwn(anchorParams, name)) || !Object.hasOwn(focusedParams, name))
+    ) {
+      params ??= { ...route.params };
+      delete params[name];
+    }
+  }
+  return params ?? route.params;
+}
+
 function createSeededState({
   targetState,
   routeNames,
@@ -214,7 +254,7 @@ function createSeededState({
             'state' in targetRoute ? targetRoute.state : undefined,
             childNode,
             getChainFromRouteKey(key),
-            'params' in targetRoute ? targetRoute.params : undefined
+            targetRoute.params
           )
         : undefined;
 
@@ -222,7 +262,9 @@ function createSeededState({
       key,
       name: targetRoute.name,
       ...('path' in targetRoute ? { path: targetRoute.path } : undefined),
-      ...('params' in targetRoute ? { params: targetRoute.params } : undefined),
+      ...('params' in targetRoute
+        ? { params: getLayoutParams(targetRoute, childState) }
+        : undefined),
       ...(childState ? { state: childState } : undefined),
     };
   });

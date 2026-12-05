@@ -58,7 +58,7 @@ it('mounts a deep-linked stack once with its anchor', async () => {
   expect(screen.getByTestId('profile-index')).toBeVisible();
 });
 
-it('gives a deep-linked anchor the path params of its target', async () => {
+it('gives a deep-linked anchor only its parent path params', async () => {
   const result = await renderRouter(
     {
       index: () => null,
@@ -74,9 +74,29 @@ it('gives a deep-linked anchor the path params of its target', async () => {
 
   const userState = result.getRouterState()!.routes[0]!.state!.routes[0]!.state!;
   expect(userState.routes.map(({ name, params }) => ({ name, params }))).toEqual([
-    { name: 'index', params: { user: 'alice', post: '42' } },
+    { name: 'index', params: { user: 'alice' } },
     { name: '[post]', params: { user: 'alice', post: '42', sort: 'new' } },
   ]);
+});
+
+it('keeps a dynamic anchor segment when going back through nested layouts', async () => {
+  await renderRouter(
+    {
+      'feed/_layout': () => <Stack />,
+      'feed/[user]/_layout': {
+        unstable_settings: { anchor: 'profile/[id]' },
+        default: () => <Stack />,
+      },
+      'feed/[user]/profile/[id]': () => null,
+      'feed/[user]/posts/[id]/[comment]': () => null,
+    },
+    { initialUrl: '/feed/alice/posts/1/2' }
+  );
+
+  await act(() => router.back());
+
+  expect(screen).toHavePathnameWithParams('/feed/alice/profile/1');
+  expect(screen).toHaveSearchParams({ user: 'alice', id: '1' });
 });
 
 class CatchError extends Component<PropsWithChildren, { error?: Error }> {
