@@ -10,7 +10,8 @@ interface ConsoleSessionOptions {
   seenUntil?: number;
   onEntry(entry: ConsoleEntry): void;
   onReload?(): void;
-  onClose(): void;
+  // `displaced` when another debugger opened the app on an inspector proxy that allows only one.
+  onClose(closed: { displaced: boolean }): void;
 }
 
 export interface ConsoleSession {
@@ -23,6 +24,7 @@ export interface ConsoleSession {
 }
 
 const HOST_NOTICE_CONTEXT_SUFFIX = '#InstanceAgent';
+const NEW_DEBUGGER_OPENED_REASON = '[NEW_DEBUGGER_OPENED]';
 
 /**
  * Opens a CDP session with an app and reports each console call it makes.
@@ -120,13 +122,17 @@ export function openConsoleSession({
     event('console_session_failed', { title: target.title, error: event.error(error) });
   });
 
-  socket.on('close', () => {
-    event('console_session_closed', { title: target.title, device: target.deviceName });
+  socket.on('close', (_code, reason) => {
+    const displaced = reason.toString().startsWith(NEW_DEBUGGER_OPENED_REASON);
+    event(displaced ? 'console_session_displaced' : 'console_session_closed', {
+      title: target.title,
+      device: target.deviceName,
+    });
     for (const request of pendingRequests.values()) {
       request.reject(new Error(`The console session with ${target.title} closed.`));
     }
     pendingRequests.clear();
-    onClose();
+    onClose({ displaced });
   });
 
   return session;
