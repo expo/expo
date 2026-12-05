@@ -5,6 +5,7 @@ import path from 'path';
 import stripAnsi from 'strip-ansi';
 
 import type { BuildFlavor } from '../Prebuilder.types';
+import type { SPMPackageDependencyConfig } from '../SPMConfig.types';
 import { readArchitectures } from './SymbolTable';
 
 export type SpmPackagesCheckName =
@@ -18,6 +19,8 @@ export interface SpmDependencyRef {
   productName: string;
   url?: string;
   packageName?: string;
+  /** Set when the app can leave the package out, so the product binary must not link it. */
+  autolinkWhen?: SPMPackageDependencyConfig['autolinkWhen'];
 }
 
 /** One built `.xcframework` and the product slice binaries found inside it. */
@@ -242,11 +245,14 @@ export function formatSpmPackageDiagnostics(diagnostics: SpmPackageDiagnostic[])
     .join('\n');
 }
 
-/** Reads the install names out of `otool -L` output. */
+/**
+ * Reads the install names out of `otool -L` output, whose lines are
+ * `\t<name> (compatibility version …)`. A name can hold spaces.
+ */
 export function parseOtoolLibraries(text: string): string[] {
   return text
     .split('\n')
-    .map((line) => line.trim().match(/^(\S+) \(compatibility version /)?.[1])
+    .map((line) => line.match(/^\s+(.+?) \(compatibility version /)?.[1])
     .filter((name): name is string => name !== undefined);
 }
 
@@ -369,6 +375,9 @@ function checkRuntimeLink(
         `least one slice.`
     );
   }
+  if (dependency.autolinkWhen != null) {
+    return checkGatedRuntimeLink(dependency, input, { artifact, images });
+  }
   if (missing.length === 0) {
     return pass(
       'runtime-link',
@@ -387,6 +396,45 @@ function checkRuntimeLink(
       `dependency present on one architecture and absent on another fails only on the device or ` +
       `simulator that needs the missing one. Inspect it with \`otool -arch <arch> -L <binary>\` ` +
       `and compare against a known-good build.`
+  );
+}
+
+/**
+ * The app can leave out a package with an `autolinkWhen` gate, so the product binary must not name
+ * it in its own load commands, whatever path prefix they use and whether or not the framework is
+ * versioned. Another package the product links may still load it.
+ */
+function checkGatedRuntimeLink(
+  dependency: SpmDependencyRef,
+  input: SpmPackagesCheckInput,
+  { artifact, images }: InspectedSide
+): SpmPackageDiagnostic {
+  const name = escapeRegExp(dependency.productName);
+  const frameworkBinary = new RegExp(`(^|/)${name}\\.framework/(Versions/[^/]+/)?${name}$`);
+  const gatedInstallNames = (image: LinkedImage) =>
+    [...image.installNames].filter((installName) => frameworkBinary.test(installName));
+  const linking = images.filter((image) => gatedInstallNames(image).length > 0);
+  const installNames = [...new Set(linking.flatMap(gatedInstallNames))].join(', ');
+
+  if (linking.length === 0) {
+    return pass(
+      'runtime-link',
+      dependency,
+      `not linked directly by any of the ${images.length} slice/architecture ` +
+        `${plural(images.length, 'pair')} of ${artifact.path}, as its autolinkWhen gate requires`
+    );
+  }
+
+  return fail(
+    'runtime-link',
+    dependency,
+    `In ${artifact.path}, ${linking.map((image) => image.label).join(', ')} ` +
+      `${linking.length === 1 ? 'links' : 'link'} ${installNames} directly, but ` +
+      `${dependency.productName} has an autolinkWhen gate on the Podfile property ` +
+      `${dependency.autolinkWhen?.podfileProperty}. An app whose Podfile properties leave ` +
+      `${dependency.productName} out would fail to launch with dyld "Library not loaded". ` +
+      `Remove ${dependency.productName} from the dependencies of the ${input.product} target, ` +
+      `then rebuild.`
   );
 }
 

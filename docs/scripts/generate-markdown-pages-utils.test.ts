@@ -217,6 +217,17 @@ describe('cleanHtml', () => {
     expect($('main').text()).toContain('content');
   });
 
+  it('keeps the title and description of a pressed card and removes a pressed toggle', () => {
+    const $ = cheerio.load(
+      '<main><button aria-pressed="true"><div><p>Expo Go</p></div><p>For students.</p></button><button aria-pressed="false"><p>Android</p></button></main>'
+    );
+    cleanHtml($, $('main'));
+    expect($('main').html()).not.toContain('button');
+    expect($('main').text()).toContain('Expo Go');
+    expect($('main').text()).toContain('For students.');
+    expect($('main').text()).not.toContain('Android');
+  });
+
   it('removes SVGs', () => {
     const $ = cheerio.load(
       '<main><svg viewBox="0 0 24 24"><path d="M0 0"/></svg><p>text</p></main>'

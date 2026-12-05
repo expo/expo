@@ -971,6 +971,44 @@ describe('emitDirectPackage', () => {
         )
       ).toContain('#define EXPO_SQLITE_USE_SQLCIPHER 1\n');
     });
+
+    describe('for expo-sqlite', () => {
+      const sqliteManifest = {
+        name: 'expo-sqlite',
+        products: [{ name: 'ExpoSQLite' }, { name: 'ExpoSQLiteVec' }],
+        targets: [
+          {
+            name: 'ExpoSQLiteC',
+            type: 'regular',
+            dependencies: [{ product: ['ExpoSQLiteConfig', 'ExpoSQLiteConfig', null, null] }],
+          },
+        ],
+      };
+      const emitSQLite = (podfileProperties) =>
+        emitDirectPackage({
+          moduleRoot: path.join(root, 'expo-sqlite'),
+          packageName: 'expo-sqlite',
+          outDir,
+          headersXCFrameworks: {},
+          jsiHeadersPkgPath,
+          macrosPackageRoot,
+          settingsPackages: settingsPackagesOf(sqliteManifest),
+          settingsInputs: {
+            env: {},
+            podfileProperties,
+            autolinkedPackages: new Set(['expo-sqlite']),
+          },
+          manifest: sqliteManifest,
+        });
+      // The plugin's autolinkWhen gate decides whether the app links ExpoSQLiteVec.
+      it('lists the ExpoSQLiteVec product whatever withSQLiteVecExtension is', () => {
+        expect(
+          emitSQLite({ 'expo.sqlite.withSQLiteVecExtension': 'false' }).ok.productDeps.map(
+            ({ name }) => name
+          )
+        ).toEqual(['ExpoSQLite', 'ExpoSQLiteVec']);
+      });
+    });
   });
 
   describe('with ExpoObserveSettings', () => {

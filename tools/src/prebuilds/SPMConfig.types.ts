@@ -181,7 +181,27 @@ export interface SPMPackageDependencyConfig {
   packageName?: string;
   /** Version requirement. Use `exact` for reproducible builds. */
   version: SPMPackageVersionConfig;
-  manifestPatches?: { find: string; replace: string }[];
+  manifestPatches?: ManifestPatch[];
+  /** Links the package under a Podfile property, as a product's `autolinkWhen` with
+   * `podfileProperty` does. Consumed by the SwiftPM plugin, not by the prebuild pipeline. */
+  autolinkWhen?: Extract<AutolinkWhen, { podfileProperty: string }>;
+  /** At most one build of the package with other manifest patches. The prebuild pipeline builds
+   * it into `.spm-deps/<productName>-<name>`; the SwiftPM plugin links it in place of the default
+   * build when its condition holds. */
+  variants?: SPMPackageVariantConfig[];
+}
+
+export interface ManifestPatch {
+  find: string;
+  replace: string;
+}
+
+export interface SPMPackageVariantConfig {
+  name: string;
+  /** Selects the variant when this Podfile property is set to `equals`. */
+  when: { podfileProperty: string; equals: string };
+  /** Applied instead of the package's own `manifestPatches`. */
+  manifestPatches: ManifestPatch[];
 }
 
 /**
@@ -217,14 +237,35 @@ export type ProductPlatform =
  */
 export type AutolinkWhen =
   /** Link when a pod with this name is known to autolinking. */
-  | { podName: string; npmPackage?: never; podfileProperty?: never; disabledValue?: never }
+  | {
+      podName: string;
+      npmPackage?: never;
+      podfileProperty?: never;
+      disabledValue?: never;
+      equals?: never;
+    }
   /** Link when this npm package is a React Native dependency. */
-  | { npmPackage: string; podName?: never; podfileProperty?: never; disabledValue?: never }
+  | {
+      npmPackage: string;
+      podName?: never;
+      podfileProperty?: never;
+      disabledValue?: never;
+      equals?: never;
+    }
   /** Opt-out: link unless the Podfile property equals `disabledValue`. */
   | {
       podfileProperty: string;
       /** Without this, the companion links whenever the property is absent or differs. */
       disabledValue?: string;
+      equals?: never;
+      podName?: never;
+      npmPackage?: never;
+    }
+  /** Opt-in: link only when the Podfile property has the value `equals`. */
+  | {
+      podfileProperty: string;
+      equals: string;
+      disabledValue?: never;
       podName?: never;
       npmPackage?: never;
     };
@@ -244,7 +285,8 @@ export interface CustomBuild {
 export interface SPMProduct {
   /** The name of the product */
   name: string;
-  /** The CocoaPods pod name for this product. Must match the name in the corresponding .podspec file. */
+  /** The CocoaPods pod name for this product. Must match the name in the corresponding .podspec file.
+   * A `manifestOnly` product has no pod: this only names its entry in the prebuilt metadata. */
   podName: string;
   /** When set, the product is built by an external script rather than the SPM generator. */
   customBuild?: CustomBuild;
@@ -261,8 +303,14 @@ export interface SPMProduct {
    * externalDependencies). The product remains declared so autolinking
    * (`autolinkWhen`) can still register the matching CocoaPods source pod.
    * Use this for companion adapters that must always compile from source
-   * because they bridge to a peer pod that may not be present. */
+   * because they bridge to a peer pod that may not be present. A `manifestOnly` product has no
+   * such pod; it sets this only so the prebuild flow skips it. */
   sourceOnly?: boolean;
+  /** When true, the product exists only in the package's checked-in Package.swift: it has no
+   * CocoaPods pod and no prebuild unit, and its `targets` stay empty. CocoaPods autolinking
+   * ignores it; the Swift Package Manager plugin links it when `autolinkWhen` holds.
+   * Requires `sourceOnly`. */
+  manifestOnly?: boolean;
   /** When set, this product's pod is registered as a companion pod and linked only when the
    * condition holds. Consumed by `precompiled_modules.rb`, not by the prebuild pipeline. */
   autolinkWhen?: AutolinkWhen;

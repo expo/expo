@@ -24,10 +24,16 @@ import {
   findFirstExisting,
   getBuildFolderPrefixForPlatform,
   getBuildPlatformsForProduct,
+  getSharedSPMDepStorageName,
   SPMBuild,
 } from './SPMBuild';
 import { BuiltFramework } from './SPMBuild.types';
-import { BuildPlatform, SPMConfig, SPMProduct } from './SPMConfig.types';
+import {
+  BuildPlatform,
+  SPMConfig,
+  SPMPackageDependencyConfig,
+  SPMProduct,
+} from './SPMConfig.types';
 import { SPMGenerator } from './SPMGenerator';
 import { assertSafeSPMIdentifier, swiftPMPackageName } from './SPMIdentifier';
 import { stripReleaseSymbolsAsync } from './StripSymbols';
@@ -555,6 +561,39 @@ export const copyResourceBundlesIntoXCFrameworkAsync = async (
 };
 
 /**
+ * Copies each variant of a prepared SPM dependency from `spmDepsRoot` to
+ * `<outputDir>/<storage name>/<productName>.xcframework`: a variant keeps the product's name.
+ */
+export async function copySPMDependencyVariantsAsync(
+  spmDepsRoot: string,
+  dep: SPMPackageDependencyConfig,
+  buildType: BuildFlavor,
+  outputDir: string
+): Promise<void> {
+  for (const variant of dep.variants ?? []) {
+    const storageName = getSharedSPMDepStorageName(dep, variant);
+    const xcframeworkName = `${dep.productName}.xcframework`;
+    const sourcePath = path.join(
+      spmDepsRoot,
+      storageName,
+      buildType.toLowerCase(),
+      xcframeworkName
+    );
+    if (!(await fs.pathExists(sourcePath))) {
+      throw new Error(
+        `The ${variant.name} variant of ${dep.productName} was not built: ${sourcePath} is missing. ` +
+          'Run the prebuild again so the shared SPM dependencies step builds it.'
+      );
+    }
+    const destPath = path.join(outputDir, storageName, xcframeworkName);
+    await fs.mkdirp(path.dirname(destPath));
+    await spawnAsync('rsync', ['-a', '--delete', `${sourcePath}/`, `${destPath}/`], {
+      stdio: 'pipe',
+    });
+  }
+}
+
+/**
  * Copies pre-built xcframeworks from SPM package dependencies into the output directory.
  *
  * When a product has `spmPackages` dependencies (e.g., lottie-react-native depends on Lottie
@@ -615,6 +654,12 @@ const copySPMDependencyXCFrameworksAsync = async (
           stdio: 'pipe',
         }
       );
+      await copySPMDependencyVariantsAsync(
+        path.join(pkg.buildPath, 'intermediates', 'spm-deps'),
+        spmPkg,
+        buildType,
+        outputDir
+      );
       continue;
     }
 
@@ -642,6 +687,12 @@ const copySPMDependencyXCFrameworksAsync = async (
       await spawnAsync('rsync', ['-a', '--delete', `${sharedPath}/`, `${destPath}/`], {
         stdio: 'pipe',
       });
+      await copySPMDependencyVariantsAsync(
+        Frameworks.getSharedSPMDepsRoot(),
+        spmPkg,
+        buildType,
+        outputDir
+      );
       logger.info(`✅ Bundled shared dep ${productName}.xcframework`);
       continue;
     }
@@ -766,7 +817,7 @@ const copySPMDependencyXCFrameworksAsync = async (
  * @param product SPM product
  * @param buildType Build flavor (Debug or Release)
  */
-const createProductTarballAsync = async (
+export const createProductTarballAsync = async (
   pkg: SPMPackageSource,
   product: SPMProduct,
   buildType: BuildFlavor,
@@ -797,6 +848,8 @@ const createProductTarballAsync = async (
       if (!bundleSharedDeps && Frameworks.hasSharedSPMDepFramework(depName, buildType)) {
         continue;
       }
+      // Variants stay out: each tarball root must be an .xcframework, and a variant's has its
+      // product's name. The SwiftPM plugin reads each from spm-deps/<product>-<variant> instead.
       const depXcframework = `${depName}.xcframework`;
       if (await fs.pathExists(path.join(outputDir, depXcframework))) {
         xcframeworkEntries.push(depXcframework);

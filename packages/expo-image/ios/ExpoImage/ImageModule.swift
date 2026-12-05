@@ -2,8 +2,15 @@
 
 import ExpoModulesCore
 internal import SDWebImage
-internal import SDWebImageAVIFCoder
 internal import SDWebImageSVGCoder
+
+#if canImport(SDWebImageAVIFCoder)
+internal import SDWebImageAVIFCoder
+#endif
+
+#if SWIFT_PACKAGE
+internal import libavif
+#endif
 
 public final class ImageModule: Module {
   // Loads through `SDImageLoadersManager`, like `<Image>`, so prefetches use the same loaders.
@@ -379,9 +386,22 @@ public final class ImageModule: Module {
   static func registerCoders() {
     SDImageCodersManager.shared.addCoder(WebPCoder.shared)
     SDImageCodersManager.shared.addCoder(PSDCoder.shared)
-    SDImageCodersManager.shared.addCoder(SDImageAVIFCoder.shared)
+    SDImageCodersManager.shared.addCoder(AVIFCoder.shared)
+    registerLibavifCoder()
     SDImageCodersManager.shared.addCoder(SVGCoder.shared)
     SDImageCodersManager.shared.addCoder(SDImageHEICCoder.shared)
+  }
+
+  private static func registerLibavifCoder() {
+    #if canImport(SDWebImageAVIFCoder)
+    #if SWIFT_PACKAGE
+    // A SwiftPM build always links libavif, which has a decoder only when the app links libdav1d.
+    guard avifCodecName(AVIF_CODEC_CHOICE_AUTO, avifCodecFlags(AVIF_CODEC_FLAG_CAN_DECODE.rawValue)) != nil else {
+      return
+    }
+    #endif
+    SDImageCodersManager.shared.addCoder(SDImageAVIFCoder.shared)
+    #endif
   }
 
   static func registerLoaders() {
