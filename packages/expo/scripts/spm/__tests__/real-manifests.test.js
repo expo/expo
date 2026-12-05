@@ -7,6 +7,8 @@ const {
   dumpModuleManifest,
   emitDirectPackage,
   headersStandInsOf,
+  rnLibraryPlaceholdersOf,
+  RN_LIBRARY_PLACEHOLDERS,
   settingsPackagesOf,
 } = require('../direct');
 const { gateProducts, indexAutolinkConditions } = require('../plugin');
@@ -74,6 +76,7 @@ const DIRECT_MANIFESTS = [
     ['ExpoModulesCoreHeaders', 'EASClientHeaders', 'EXUpdatesInterfaceHeaders'],
   ],
   ['expo-print', 'ExpoPrint', CORE_ONLY],
+  ['expo-router', 'ExpoRouter', CORE_ONLY],
   ['expo-secure-store', 'ExpoSecureStore', CORE_ONLY],
   ['expo-sensors', 'ExpoSensors', CORE_ONLY],
   ['expo-sms', 'ExpoSMS', CORE_ONLY],
@@ -107,6 +110,10 @@ const SETTINGS_PACKAGES_OF = {
   'expo-updates': ['ExpoUpdatesSettings'],
 };
 
+const RN_LIBRARY_PLACEHOLDERS_OF = {
+  'expo-router': ['RNScreensHeaders'],
+};
+
 // These run the real `swift package dump-package`, so they read the checked-in manifests as
 // SwiftPM does rather than a recorded dump of them.
 it.each(DIRECT_MANIFESTS)(
@@ -121,8 +128,16 @@ it.each(DIRECT_MANIFESTS)(
     expect(headersStandInsOf(manifest)).toEqual(standIns);
     const settingsPackages = settingsPackagesOf(manifest);
     expect(settingsPackages).toEqual(SETTINGS_PACKAGES_OF[packageName] ?? []);
+    const placeholders = rnLibraryPlaceholdersOf(manifest);
+    expect(placeholders).toEqual(RN_LIBRARY_PLACEHOLDERS_OF[packageName] ?? []);
 
     const outDir = path.join(tmp, 'out');
+    const reactNativeLibsDir = path.join(tmp, 'libs');
+    for (const name of placeholders) {
+      fs.mkdirSync(path.join(reactNativeLibsDir, RN_LIBRARY_PLACEHOLDERS[name].productName), {
+        recursive: true,
+      });
+    }
     const headersXCFrameworks = Object.fromEntries(
       standIns.map((name) => [name, path.join(tmp, 'headers', `${name}.xcframework`)])
     );
@@ -143,6 +158,8 @@ it.each(DIRECT_MANIFESTS)(
       headersXCFrameworks,
       jsiHeadersPkgPath: path.join(outDir, 'ExpoModulesJSIHeaders'),
       macrosPackageRoot,
+      placeholders,
+      reactNativeLibsDir,
       settingsPackages,
       settingsInputs: {
         env: {},
@@ -163,7 +180,7 @@ it.each(DIRECT_MANIFESTS)(
       [productNames].flat().map((name) => ({ name, package: swiftPackageName }))
     );
     expect(fs.realpathSync(link)).toBe(fs.realpathSync(moduleRoot));
-    for (const name of settingsPackages) {
+    for (const name of [...placeholders, ...settingsPackages]) {
       expect(fs.existsSync(path.join(outDir, 'direct', name, 'Package.swift'))).toBe(true);
     }
   },

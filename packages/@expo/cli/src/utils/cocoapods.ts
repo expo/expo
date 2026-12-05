@@ -1,6 +1,5 @@
 import type { PackageJSONConfig } from '@expo/config';
-import { getConfig, getPackageJson } from '@expo/config';
-import { IOSConfig } from '@expo/config-plugins';
+import { getPackageJson } from '@expo/config';
 import JsonFile from '@expo/json-file';
 import * as PackageManager from '@expo/package-manager';
 import chalk from 'chalk';
@@ -8,7 +7,7 @@ import fs from 'fs';
 import path from 'path';
 
 import * as Log from '../log';
-import { assertNoSwiftPMMarker, getSwiftPMMarkerPath } from '../prebuild/setupSwiftPM';
+import { getSwiftPMMarkerPath, setupSwiftPMAsync } from '../prebuild/setupSwiftPM';
 import { hashForDependencyMap } from '../prebuild/updatePackageJson';
 import { ensureDirectoryAsync } from './dir';
 import { env } from './env';
@@ -149,17 +148,12 @@ function isPodFolderCreated(projectRoot: string): boolean {
 // TODO: Same process but with app.config changes + default plugins.
 // This will ensure the user is prompted for extra setup.
 export async function maybePromptToSyncPodsAsync(projectRoot: string) {
-  const { exp } = getConfig(projectRoot, { skipSDKVersionRequirement: true });
-  if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(exp)) {
-    const skipping = chalk`Skipping CocoaPods because {bold experiments.swiftPackageManager} is enabled in the app config.`;
-    Log.log(
-      getSwiftPMMarkerPath(projectRoot)
-        ? skipping
-        : chalk`${skipping} The iOS project still uses CocoaPods. Run {bold npx expo prebuild} to switch it to Swift Package Manager.`
-    );
+  if (getSwiftPMMarkerPath(projectRoot)) {
+    // Xcode resolves packages before any build phase runs, so a native module added or removed
+    // since the last sync fails the next build unless the package list is synced first.
+    await setupSwiftPMAsync(projectRoot, { install: true });
     return;
   }
-  assertNoSwiftPMMarker(projectRoot);
   if (!doesProjectUseCocoaPods(projectRoot)) {
     // Project does not use CocoaPods
     return;
