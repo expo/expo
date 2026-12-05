@@ -18,3 +18,12 @@ export function writeDevServerInfo(projectRoot: string, info: DevServerInfo): vo
 export function removeDevServerInfo(projectRoot: string): void {
   fs.rmSync(path.join(projectRoot, '.expo', FILE_NAME), { force: true });
 }
+
+export function readDevServerInfo(projectRoot: string): DevServerInfo | null {
+  try {
+    const info = JSON.parse(fs.readFileSync(path.join(projectRoot, '.expo', FILE_NAME), 'utf8'));
+    return typeof info?.url === 'string' ? info : null;
+  } catch {
+    return null;
+  }
+}
