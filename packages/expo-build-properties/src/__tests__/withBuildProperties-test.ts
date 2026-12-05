@@ -1,4 +1,9 @@
-import type { AndroidConfig, ExportedConfig, InfoPlist } from 'expo/config-plugins';
+import type {
+  AndroidConfig,
+  ExportedConfig,
+  ExportedConfigWithProps,
+  InfoPlist,
+} from 'expo/config-plugins';
 import {
   WarningAggregator,
   withGradleProperties,
@@ -681,13 +686,30 @@ describe('ios.networkInspector', () => {
     expect(infoPlist.EXDevClientNetworkInspector).toBe(false);
   });
 
-  it.each([
-    ['enabled', { ios: { networkInspector: true } }],
-    ['unset', {}],
-  ])('removes an existing EXDevClientNetworkInspector when %s', async (_, pluginProps) => {
-    const infoPlist = await compileInfoPlistAsync(pluginProps, {
-      EXDevClientNetworkInspector: false,
-    });
+  it('removes an existing EXDevClientNetworkInspector when enabled', async () => {
+    const infoPlist = await compileInfoPlistAsync(
+      { ios: { networkInspector: true } },
+      { EXDevClientNetworkInspector: false }
+    );
     expect(infoPlist).not.toHaveProperty('EXDevClientNetworkInspector');
+  });
+
+  it('keeps an EXDevClientNetworkInspector set through ios.infoPlist when unset', () => {
+    const infoPlist: InfoPlist = { EXDevClientNetworkInspector: false };
+    jest
+      .mocked(withInfoPlist)
+      .mockImplementation(
+        (config, action) =>
+          action({
+            ...config,
+            modResults: infoPlist,
+          } as ExportedConfigWithProps<InfoPlist>) as ExportedConfig
+      );
+    try {
+      withBuildProperties({ name: 'app', slug: 'app' }, {});
+    } finally {
+      jest.mocked(withInfoPlist).mockImplementation((config) => config);
+    }
+    expect(infoPlist.EXDevClientNetworkInspector).toBe(false);
   });
 });

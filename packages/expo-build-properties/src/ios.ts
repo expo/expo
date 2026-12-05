@@ -95,9 +95,10 @@ export const withIosInfoPlist: ConfigPlugin<PluginConfigType> = (config, props) 
   if (reactNativeReleaseLevel) {
     config = withIosReactNativeReleaseLevel(config, { reactNativeReleaseLevel });
   }
-  config = withIosNetworkInspector(config, {
-    networkInspector: props.ios?.networkInspector ?? true,
-  });
+  const networkInspector = props.ios?.networkInspector;
+  if (networkInspector != null) {
+    config = withIosNetworkInspector(config, { networkInspector });
+  }
 
   return config;
 };
