@@ -10,6 +10,7 @@ import { Log } from '../log';
 import { env } from '../utils/env';
 import { CommandError } from '../utils/errors';
 import { logNewSection } from '../utils/ora';
+import { wireSwiftPMFrameworkTargets } from './wireSwiftPMFrameworkTargets';
 
 // The command the template Podfile passes to `use_native_modules!`. Without it, React Native
 // falls back to `@react-native-community/cli config`, which Expo projects do not install.
@@ -25,6 +26,8 @@ const AUTOLINKING_CONFIG_COMMAND = JSON.stringify([
   'ios',
 ]);
 
+const FRAMEWORK_TARGETS_FOLLOW_UP =
+  'Then run `npx expo prebuild --platform ios` again if a framework target sets EXPO_SPM_INHERIT_APP_WIRING, such as the expo-brownfield target. The command above wires only the app target.';
 const CONFIGURE_PROJECT_PHASE_NAME = '[Expo] Configure project';
 const MODULES_PROVIDERS_GROUP_NAME = 'ExpoModulesProviders';
 // CocoaPods writes no Swift files to `Pods/Target Support Files`, so any `.swift` file there is
@@ -101,6 +104,7 @@ export async function setupSwiftPMAsync(
         : chalk`Skipped setting up Swift Package Manager for iOS because of {bold --no-install}. To finish, run this command in the project directory:`
     );
     Log.log(chalk.bold(`  ${retryCommand}`));
+    Log.log(FRAMEWORK_TARGETS_FOLLOW_UP);
     return;
   }
 
@@ -129,10 +133,25 @@ export async function setupSwiftPMAsync(
         '',
         `Fix the error above, then run this command in the project directory to finish the setup:`,
         `  ${retryCommand}`,
+        FRAMEWORK_TARGETS_FOLLOW_UP,
       ].join('\n')
     );
   }
   removeExpoCocoaPodsIntegrationOrThrow(projectRoot, step);
+  try {
+    wireSwiftPMFrameworkTargets(projectRoot);
+  } catch (error) {
+    step.fail('Failed to wire Swift Package Manager into the framework targets');
+    throw new CommandError(
+      'SWIFTPM_FRAMEWORK_WIRING_FAILED',
+      [
+        `Swift Package Manager is set up for the iOS app target, but its dependencies could not be copied to the framework targets that set EXPO_SPM_INHERIT_APP_WIRING:`,
+        (error as Error).message,
+        '',
+        `Fix the error above, then run \`npx expo prebuild --platform ios\` again.`,
+      ].join('\n')
+    );
+  }
   step.succeed('Set up Swift Package Manager for iOS');
 }
 

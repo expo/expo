@@ -1,0 +1,399 @@
+import { IOSConfig } from '@expo/config-plugins';
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+
+const INHERIT_SETTING = 'EXPO_SPM_INHERIT_APP_WIRING';
+const JSI_PHASE_NAME = 'Build ExpoModulesJSI';
+const MODULES_PROVIDER_FILE_NAME = 'ExpoModulesProvider.swift';
+
+interface Ref {
+  value: string;
+  comment?: string;
+}
+interface NativeTarget {
+  name: string;
+  productType: string;
+  buildConfigurationList: string;
+  buildPhases: Ref[];
+  packageProductDependencies?: Ref[];
+}
+interface BuildPhase {
+  isa: string;
+  name?: string;
+  files?: Ref[];
+  [key: string]: unknown;
+}
+interface BuildFile {
+  isa: 'PBXBuildFile';
+  fileRef?: string;
+  fileRef_comment?: string;
+  productRef?: string;
+  productRef_comment?: string;
+}
+interface ProductDependency {
+  package: string;
+  productName: string;
+}
+interface BuildConfiguration {
+  name: string;
+  buildSettings: Record<string, unknown>;
+  baseConfigurationReference?: string;
+  baseConfigurationReference_comment?: string;
+}
+
+type Objects = Record<string, Record<string, unknown>>;
+
+/**
+ * Gives every framework target that sets `EXPO_SPM_INHERIT_APP_WIRING = YES` the Swift Package
+ * Manager wiring that React Native's `setup-apple-spm.js` adds to the app target only: the package
+ * products, the base xcconfig, the Expo modules provider, and the `Build ExpoModulesJSI` phase.
+ * Each run makes the copies match the app target again and leaves the project unchanged when
+ * they already match.
+ */
+export function wireSwiftPMFrameworkTargets(projectRoot: string): void {
+  const pbxprojPath = findInjectedPbxprojPath(projectRoot);
+  if (!fs.readFileSync(pbxprojPath, 'utf8').includes(INHERIT_SETTING)) {
+    return;
+  }
+  const project = IOSConfig.XcodeUtils.getPbxproj(projectRoot);
+  if (project.filepath !== pbxprojPath) {
+    // @expo/config-plugins parses only the first project in ios/, and @expo/cli does not depend
+    // on `xcode` to parse another one directly.
+    project.filepath = pbxprojPath;
+    project.parseSync();
+  }
+  const objects: Objects = project.hash.project.objects;
+  const before = project.writeSync();
+
+  const targets = entriesOf<NativeTarget>(objects, 'PBXNativeTarget');
+  const inheritingTargets = targets.filter(
+    ([, target]) =>
+      unquote(target.productType) === 'com.apple.product-type.framework' &&
+      configurationsOf(objects, target).some(
+        (configuration) => unquote(configuration.buildSettings[INHERIT_SETTING]) === 'YES'
+      )
+  );
+  if (!inheritingTargets.length) {
+    return;
+  }
+  const app = findAppTarget(targets, readInjectedTargetName(pbxprojPath));
+
+  for (const [targetId, target] of inheritingTargets) {
+    const wiring: Wiring = {
+      objects,
+      app,
+      target,
+      sources: findPhase(objects, target, 'PBXSourcesBuildPhase') ?? throwNoSources(target),
+      deriveId: (...parts) =>
+        crypto
+          .createHash('sha1')
+          .update([targetId, ...parts].join('\0'))
+          .digest('hex')
+          .slice(0, 24)
+          .toUpperCase(),
+    };
+    mirrorPackageProducts(wiring);
+    mirrorBaseConfiguration(wiring);
+    mirrorModulesProvider(wiring);
+    mirrorJSIPhase(wiring);
+  }
+
+  const after = project.writeSync();
+  if (after !== before) {
+    fs.writeFileSync(project.filepath, after);
+  }
+}
+
+interface Wiring {
+  objects: Objects;
+  app: NativeTarget;
+  target: NativeTarget;
+  sources: Ref & { phase: BuildPhase };
+  /**
+   * Every object this module creates gets an ID derived from the target and from what the object
+   * points to, so a later run recognizes its own copies and can remove the stale ones. React
+   * Native's IDs are never reused: `setup-apple-spm.js` strips them from every array in the file.
+   */
+  deriveId: (...parts: string[]) => string;
+}
+
+function mirrorPackageProducts({ objects, app, target, sources, deriveId }: Wiring): void {
+  const productId = (product: ProductDependency) => deriveId('product', productKey(product));
+  const isCopy = (id: string) => {
+    const product = getObject<ProductDependency>(objects, 'XCSwiftPackageProductDependency', id);
+    return !!product && id === productId(product);
+  };
+  const products = target.packageProductDependencies ?? [];
+  const linkedElsewhere = new Set(
+    products
+      .filter((ref) => !isCopy(ref.value))
+      .map((ref) =>
+        getObject<ProductDependency>(objects, 'XCSwiftPackageProductDependency', ref.value)
+      )
+      .map((product) => product && productKey(product))
+  );
+  const wanted = new Map<string, { product: ProductDependency; comment: string }>();
+  for (const ref of app.packageProductDependencies ?? []) {
+    const product = getObject<ProductDependency>(
+      objects,
+      'XCSwiftPackageProductDependency',
+      ref.value
+    );
+    if (product && !linkedElsewhere.has(productKey(product))) {
+      wanted.set(productId(product), { product, comment: ref.comment ?? product.productName });
+    }
+  }
+
+  let frameworks = findPhase(objects, target, 'PBXFrameworksBuildPhase');
+  const createdFrameworksId = deriveId('PBXFrameworksBuildPhase');
+  const kept = products.filter((ref) => !isCopy(ref.value) || wanted.has(ref.value));
+  for (const { value: id } of products.filter((ref) => !kept.includes(ref))) {
+    removeObject(objects, 'XCSwiftPackageProductDependency', id);
+    removeObject(objects, 'PBXBuildFile', deriveId('productRef', id));
+    if (frameworks) {
+      frameworks.phase.files = frameworks.phase.files?.filter(
+        (file) => file.value !== deriveId('productRef', id)
+      );
+    }
+  }
+
+  for (const [id, { product, comment }] of wanted) {
+    setObject(objects, 'XCSwiftPackageProductDependency', id, { ...product }, comment);
+    if (!kept.some((ref) => ref.value === id)) {
+      kept.push({ value: id, comment });
+    }
+    if (!frameworks) {
+      frameworks = {
+        value: createdFrameworksId,
+        comment: 'Frameworks',
+        phase: {
+          isa: 'PBXFrameworksBuildPhase',
+          buildActionMask: 2147483647,
+          files: [],
+          runOnlyForDeploymentPostprocessing: 0,
+        },
+      };
+      setObject(
+        objects,
+        'PBXFrameworksBuildPhase',
+        frameworks.value,
+        frameworks.phase,
+        'Frameworks'
+      );
+      const sourcesIndex = target.buildPhases.findIndex((ref) => ref.value === sources.value);
+      target.buildPhases.splice(sourcesIndex + 1, 0, {
+        value: frameworks.value,
+        comment: frameworks.comment,
+      });
+    }
+    const buildFileId = deriveId('productRef', id);
+    const buildFile: BuildFile = {
+      isa: 'PBXBuildFile',
+      productRef: id,
+      productRef_comment: comment,
+    };
+    setObject(objects, 'PBXBuildFile', buildFileId, buildFile, `${comment} in Frameworks`);
+    frameworks.phase.files ??= [];
+    if (!frameworks.phase.files.some((file) => file.value === buildFileId)) {
+      frameworks.phase.files.push({ value: buildFileId, comment: `${comment} in Frameworks` });
+    }
+  }
+
+  if (kept.length) {
+    target.packageProductDependencies = kept;
+  } else {
+    delete target.packageProductDependencies;
+  }
+  if (frameworks?.value === createdFrameworksId && !frameworks.phase.files?.length) {
+    removeObject(objects, 'PBXFrameworksBuildPhase', createdFrameworksId);
+    target.buildPhases = target.buildPhases.filter((ref) => ref.value !== createdFrameworksId);
+  }
+}
+
+function mirrorBaseConfiguration({ objects, app, target }: Wiring): void {
+  const appConfigurations = configurationsOf(objects, app);
+  for (const configuration of configurationsOf(objects, target)) {
+    const source =
+      appConfigurations.find((candidate) => candidate.name === configuration.name) ??
+      appConfigurations[0];
+    if (!source?.baseConfigurationReference) {
+      continue;
+    }
+    configuration.baseConfigurationReference = source.baseConfigurationReference;
+    if (source.baseConfigurationReference_comment) {
+      configuration.baseConfigurationReference_comment = source.baseConfigurationReference_comment;
+    }
+  }
+}
+
+function mirrorModulesProvider({ objects, app, sources, deriveId }: Wiring): void {
+  const buildFileOf = (ref: Ref) => getObject<BuildFile>(objects, 'PBXBuildFile', ref.value);
+  const provider = findPhase(objects, app, 'PBXSourcesBuildPhase')
+    ?.phase.files?.map(buildFileOf)
+    .find((buildFile) => buildFile?.fileRef && isModulesProvider(objects, buildFile.fileRef));
+  const wantedId = provider?.fileRef ? deriveId('fileRef', provider.fileRef) : null;
+
+  const files = (sources.phase.files ?? []).filter((ref) => {
+    const fileRef = buildFileOf(ref)?.fileRef;
+    const isStaleCopy =
+      !!fileRef && ref.value === deriveId('fileRef', fileRef) && ref.value !== wantedId;
+    if (isStaleCopy) {
+      removeObject(objects, 'PBXBuildFile', ref.value);
+    }
+    return !isStaleCopy;
+  });
+  sources.phase.files = files;
+
+  if (!provider?.fileRef || !wantedId) {
+    return;
+  }
+  const compiledElsewhere = files.some(
+    (ref) => ref.value !== wantedId && buildFileOf(ref)?.fileRef === provider.fileRef
+  );
+  if (compiledElsewhere) {
+    return;
+  }
+  const comment = provider.fileRef_comment ?? MODULES_PROVIDER_FILE_NAME;
+  const buildFile: BuildFile = {
+    isa: 'PBXBuildFile',
+    fileRef: provider.fileRef,
+    fileRef_comment: comment,
+  };
+  setObject(objects, 'PBXBuildFile', wantedId, buildFile, `${comment} in Sources`);
+  if (!files.some((ref) => ref.value === wantedId)) {
+    files.push({ value: wantedId, comment: `${comment} in Sources` });
+  }
+}
+
+function mirrorJSIPhase({ objects, app, target, sources, deriveId }: Wiring): void {
+  const id = deriveId('PBXShellScriptBuildPhase', JSI_PHASE_NAME);
+  target.buildPhases = target.buildPhases.filter((ref) => ref.value !== id);
+  const appPhase = app.buildPhases
+    .map((ref) => ({
+      ref,
+      phase: getObject<BuildPhase>(objects, 'PBXShellScriptBuildPhase', ref.value),
+    }))
+    .find(
+      ({ ref, phase }) => phase && unquote(phase.name ?? ref.comment) === JSI_PHASE_NAME
+    )?.phase;
+  if (!appPhase) {
+    removeObject(objects, 'PBXShellScriptBuildPhase', id);
+    return;
+  }
+  setObject(objects, 'PBXShellScriptBuildPhase', id, structuredClone(appPhase), JSI_PHASE_NAME);
+  target.buildPhases.splice(
+    target.buildPhases.findIndex((ref) => ref.value === sources.value),
+    0,
+    { value: id, comment: JSI_PHASE_NAME }
+  );
+}
+
+function findAppTarget(
+  targets: [string, NativeTarget][],
+  injectedName: string | null
+): NativeTarget {
+  const apps = targets
+    .map(([, target]) => target)
+    .filter((target) => unquote(target.productType) === 'com.apple.product-type.application');
+  const app =
+    apps.find((target) => injectedName != null && unquote(target.name) === injectedName) ??
+    (apps.length === 1 ? apps[0] : undefined);
+  if (!app) {
+    throw new Error(
+      `Could not find the app target that React Native set up for Swift Package Manager${injectedName ? ` (${injectedName})` : ''}, so the framework targets that set ${INHERIT_SETTING} cannot copy its wiring. Keep one application target in the Xcode project, or run \`npx expo prebuild --clean --platform ios\` to set up the project again.`
+    );
+  }
+  return app;
+}
+
+/** React Native's `setup-apple-spm.js` writes this marker into the project folder it set up. */
+const injectedMarkerPath = (pbxprojPath: string) =>
+  path.join(path.dirname(pbxprojPath), '.spm-injected.json');
+
+function findInjectedPbxprojPath(projectRoot: string): string {
+  return (
+    IOSConfig.Paths.getAllPBXProjectPaths(projectRoot).find((pbxprojPath) =>
+      fs.existsSync(injectedMarkerPath(pbxprojPath))
+    ) ?? IOSConfig.Paths.getPBXProjectPath(projectRoot)
+  );
+}
+
+/** The marker names the app target that `setup-apple-spm.js` wired. */
+function readInjectedTargetName(pbxprojPath: string): string | null {
+  try {
+    const { target } = JSON.parse(fs.readFileSync(injectedMarkerPath(pbxprojPath), 'utf8'));
+    return typeof target === 'string' ? target : null;
+  } catch {
+    return null;
+  }
+}
+
+function throwNoSources(target: NativeTarget): never {
+  throw new Error(
+    `The framework target "${unquote(target.name)}" has no Sources build phase, so it cannot compile the Expo modules provider that ${INHERIT_SETTING} adds to it. Add a Sources build phase to the target, or remove ${INHERIT_SETTING} from its build settings.`
+  );
+}
+
+function isModulesProvider(objects: Objects, fileRef: string): boolean {
+  const file = getObject<{ path?: string }>(objects, 'PBXFileReference', fileRef);
+  return !!file?.path && path.posix.basename(unquote(file.path)) === MODULES_PROVIDER_FILE_NAME;
+}
+
+function findPhase(
+  objects: Objects,
+  target: NativeTarget,
+  isa: string
+): (Ref & { phase: BuildPhase }) | undefined {
+  for (const ref of target.buildPhases) {
+    const phase = getObject<BuildPhase>(objects, isa, ref.value);
+    if (phase) {
+      return { ...ref, phase };
+    }
+  }
+  return undefined;
+}
+
+function configurationsOf(objects: Objects, target: NativeTarget): BuildConfiguration[] {
+  const list = getObject<{ buildConfigurations: Ref[] }>(
+    objects,
+    'XCConfigurationList',
+    target.buildConfigurationList
+  );
+  return (list?.buildConfigurations ?? [])
+    .map((ref) => getObject<BuildConfiguration>(objects, 'XCBuildConfiguration', ref.value))
+    .filter((configuration): configuration is BuildConfiguration => !!configuration);
+}
+
+const productKey = (product: ProductDependency) => `${product.package}\0${product.productName}`;
+
+const unquote = (value: unknown) => String(value).replace(/^"(.*)"$/, '$1');
+
+// Sections pair each ID with an `<id>_comment` string, which is not an object.
+function entriesOf<T>(objects: Objects, isa: string): [string, T][] {
+  return Object.entries(objects[isa] ?? {}).filter(([id]) => !id.endsWith('_comment')) as [
+    string,
+    T,
+  ][];
+}
+
+function getObject<T>(objects: Objects, isa: string, id: string): T | undefined {
+  return objects[isa]?.[id] as T | undefined;
+}
+
+function setObject(
+  objects: Objects,
+  isa: string,
+  id: string,
+  value: object,
+  comment: string
+): void {
+  objects[isa] ??= {};
+  objects[isa][id] = value;
+  objects[isa][`${id}_comment`] = comment;
+}
+
+function removeObject(objects: Objects, isa: string, id: string): void {
+  delete objects[isa]?.[id];
+  delete objects[isa]?.[`${id}_comment`];
+}
