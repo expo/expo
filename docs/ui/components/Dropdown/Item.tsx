@@ -68,8 +68,8 @@ export function Item({
                 className={mergeClasses(
                   'icon-sm text-icon-default transition-colors',
                   destructive
-                    ? 'group-hocus:text-icon-danger group-data-[highlighted]:text-icon-danger'
-                    : 'group-hocus:text-icon-secondary group-data-[highlighted]:text-icon-secondary'
+                    ? 'group-hocus:text-icon-danger group-data-highlighted:text-icon-danger'
+                    : 'group-hocus:text-icon-secondary group-data-highlighted:text-icon-secondary'
                 )}
               />
             )}
@@ -78,8 +78,8 @@ export function Item({
               className={mergeClasses(
                 'transition-colors',
                 destructive
-                  ? 'group-hocus:text-danger group-data-[highlighted]:text-danger'
-                  : 'group-hocus:text-secondary group-data-[highlighted]:text-secondary'
+                  ? 'group-hocus:text-danger group-data-highlighted:text-danger'
+                  : 'group-hocus:text-secondary group-data-highlighted:text-secondary'
               )}>
               {label}
             </CALLOUT>

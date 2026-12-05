@@ -82,7 +82,7 @@ export function AskPageAIOverlay({
         className={mergeClasses(
           'fixed right-4 bottom-4 flex h-full flex-col overflow-hidden rounded-2xl border border-default bg-default transition-all duration-200 ease-out',
           shouldShowExpandedLayout
-            ? 'top-4 bottom-4 h-auto w-[min(600px,calc(100vw-72px))] max-w-[min(600px,calc(100vw-72px))]'
+            ? 'inset-y-4 h-auto w-[min(600px,calc(100vw-72px))] max-w-[min(600px,calc(100vw-72px))]'
             : 'max-h-[min(85vh,600px)] w-[min(420px,calc(100vw-24px))]',
           isVisible
             ? 'pointer-events-auto translate-y-0 opacity-100 shadow-xl'

@@ -132,7 +132,7 @@
     "next-router-mock": "^1.0.5",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
-    "oxlint-tailwindcss": "^0.6.3",
+    "oxlint-tailwindcss": "^1.17.2",
     "oxlint-tsgolint": "^7.0.2009",
     "postcss": "^8.5.34",
     "react-test-renderer": "^19.3.1",
