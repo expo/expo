@@ -84,8 +84,8 @@ Code that is copied into dependents:
   requirement that the old generated code does not meet, such as a protocol requirement without
   a default implementation. The macros source is in https://github.com/expo/expo-modules-macros,
   not in this repository. Here, the macro declarations in
-  `packages/expo-modules-core/ios/Core/ExpoModulesMacros.swift` name the members each macro
-  generates, and the tests in `packages/expo-modules-core/ios/Tests/Macros/` use the generated
+  `packages/expo-modules-core/ios/ExpoModulesCore/Core/ExpoModulesMacros.swift` name the members each macro
+  generates, and the tests in `packages/expo-modules-core/ios/ExpoModulesCoreTests/Macros/` use the generated
   code.
 
 Objective-C, C and C++ headers that dependents import, for example `ExpoModulesCore.h`:
@@ -158,7 +158,7 @@ affected dependents and the release step.
 <!-- @ref glob:**/ExpoModulesCore.h -->
 <!-- @ref glob:**/spm.config.json -->
 <!-- @ref glob:.changeset/*.md -->
-<!-- @ref packages/expo-modules-core/ios/Core/ExpoModulesMacros.swift -->
-<!-- @ref packages/expo-modules-core/ios/Tests/Macros/ -->
+<!-- @ref packages/expo-modules-core/ios/ExpoModulesCore/Core/ExpoModulesMacros.swift -->
+<!-- @ref packages/expo-modules-core/ios/ExpoModulesCoreTests/Macros/ -->
 <!-- @ref glob:packages/expo-modules-core/package.json -->
 <!-- @ref-ignore CHANGELOG.md package.json -->

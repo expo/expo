@@ -1087,7 +1087,7 @@ describe('emitDirectPackage', () => {
   });
 });
 
-// expo-modules-core's entry, as its spm.config.json declares it.
+// The worklets adapter's entry in the shape that names its folder and source patterns.
 const workletsAdapter = {
   name: 'ExpoModulesWorkletsAdapter',
   podName: 'ExpoModulesWorkletsAdapter',
@@ -1124,6 +1124,17 @@ const workletsAdapter = {
   ],
 };
 
+// expo-modules-core's entry, as its checked-in Package.swift lays out the target folder.
+const coreWorkletsAdapter = JSON.parse(
+  fs.readFileSync(path.join(__dirname, '../../../../expo-modules-core/spm.config.json'), 'utf8')
+).products.find((product) => product.name === 'ExpoModulesWorkletsAdapter');
+
+/** The worklets adapter's entry with its target's `fields` replaced. */
+const workletsAdapterWith = (fields) => ({
+  ...workletsAdapter,
+  targets: [{ ...workletsAdapter.targets[0], ...fields }],
+});
+
 /** The worklets adapter's entry with one objc target that depends on `dependencies` alone. */
 const companionDependingOn = (...dependencies) => ({
   ...workletsAdapter,
@@ -1146,6 +1157,38 @@ describe('companionPackage', () => {
       standIns: ['ExpoModulesCoreHeaders'],
       placeholders: [],
     });
+  });
+
+  it("plans expo-modules-core's entry from the target folder its Package.swift declares", () => {
+    expect(companionPackage(coreWorkletsAdapter)).toMatchObject({
+      name: 'ExpoModulesWorkletsAdapter',
+      targetPath: 'ios/ExpoModulesWorkletsAdapter',
+      publicHeadersPath: 'include',
+      defines: [{ name: 'WORKLETS_STABLE_API_TARGET', value: '"0.14.0"' }],
+      standIns: ['ExpoModulesCoreHeaders', 'ExpoModulesWorkletsHeaders'],
+      placeholders: ['RNWorkletsHeaders'],
+    });
+  });
+
+  it('plans an entry that names its folder from that folder, with every header public', () => {
+    expect(companionPackage(workletsAdapter)).toMatchObject({
+      targetPath: 'ios/WorkletsAdapter',
+      publicHeadersPath: '.',
+      defines: [],
+    });
+  });
+
+  it.each([
+    [['-DFOO'], [{ name: 'FOO', value: null }]],
+    [
+      ['-DFOO=1', '-D_BAR2='],
+      [
+        { name: 'FOO', value: '1' },
+        { name: '_BAR2', value: '' },
+      ],
+    ],
+  ])('plans the compiler flags %j as definitions', (compilerFlags, defines) => {
+    expect(companionPackage(workletsAdapterWith({ compilerFlags }))).toMatchObject({ defines });
   });
 
   it.each([
@@ -1198,12 +1241,20 @@ describe('companionPackage', () => {
     ['an iOS platform in Swift syntax', { ...workletsAdapter, platforms: ['iOS(.v17)'] }],
     ['a platform other than iOS', { ...workletsAdapter, platforms: ['tvOS("16")'] }],
     [
-      'compiler flags on its target',
-      {
-        ...workletsAdapter,
-        targets: [{ ...workletsAdapter.targets[0], compilerFlags: ['-DWORKLETS=1'] }],
-      },
+      'a compiler flag other than a definition',
+      workletsAdapterWith({ compilerFlags: ['-DWORKLETS=1', '-fno-objc-arc'] }),
     ],
+    [
+      'a definition whose name is not a C identifier',
+      workletsAdapterWith({ compilerFlags: ['-D1WORKLETS'] }),
+    ],
+    ['compiler flags that are not a list', workletsAdapterWith({ compilerFlags: '-DWORKLETS' })],
+    [
+      'a path but no source or header pattern',
+      workletsAdapterWith({ pattern: undefined, headerPattern: undefined }),
+    ],
+    ['patterns but no path', workletsAdapterWith({ path: undefined })],
+    ['an unknown product field', { ...coreWorkletsAdapter, swiftSettings: [] }],
     [
       'Swift packages of its own',
       {
@@ -1364,6 +1415,39 @@ let package = Package(
     expect(path.isAbsolute(fs.readlinkSync(link))).toBe(false);
     expect(fs.realpathSync(link)).toBe(
       fs.realpathSync(path.join(moduleRoot, 'ios', 'WorkletsAdapter'))
+    );
+  });
+
+  describe("for expo-modules-core's entry", () => {
+    beforeEach(() => {
+      fs.mkdirSync(path.join(moduleRoot, 'ios', 'ExpoModulesWorkletsAdapter'));
+    });
+
+    it('reaches the target folder its Package.swift declares', () => {
+      emit(coreWorkletsAdapter);
+      expect(fs.realpathSync(path.join(companionDir(), 'ExpoModulesWorkletsAdapter'))).toBe(
+        fs.realpathSync(path.join(moduleRoot, 'ios', 'ExpoModulesWorkletsAdapter'))
+      );
+    });
+
+    it('publishes the include folder and defines its compiler flags for C and C++', () => {
+      emit(coreWorkletsAdapter);
+      const settings =
+        '[.headerSearchPath("."), .define("WORKLETS_STABLE_API_TARGET", to: "\\"0.14.0\\"")]';
+      expect(companionManifest()).toContain(`            path: "ExpoModulesWorkletsAdapter",
+            publicHeadersPath: "include",
+            cSettings: ${settings},
+            cxxSettings: ${settings},
+`);
+    });
+  });
+
+  it('escapes a definition value for a Swift string and defines a name with no value', () => {
+    emit(
+      workletsAdapterWith({ includeDirectories: [], compilerFlags: ['-DPATH=a\\"b', '-DFLAG'] })
+    );
+    expect(companionManifest()).toContain(
+      '            cSettings: [.define("PATH", to: "a\\\\\\"b"), .define("FLAG")],\n'
     );
   });
 
