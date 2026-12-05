@@ -104,6 +104,14 @@ export function useTriggersToScreens(
 ) {
   const configs: TriggerConfig[] = [];
 
+  // The focused route can be outside this layout, for example a screen pushed over the tabs.
+  // Its groups would then pick the wrong match for an href that several groups answer, such as `/`.
+  const layoutSegments = contextKey.split('/').filter(Boolean);
+  const isFocusedWithinLayout = layoutSegments.every(
+    (segment, index) => routeInfo.segments[index] === segment
+  );
+  const preferredSegments = isFocusedWithinLayout ? routeInfo.segments : layoutSegments;
+
   for (const trigger of triggers) {
     if (trigger.name in parentTriggerMap) {
       const parentTrigger = parentTriggerMap[trigger.name]!;
@@ -142,7 +150,7 @@ export function useTriggersToScreens(
       { relativeToDirectory: true }
     );
 
-    let state = linking.getStateFromPath?.(resolvedHref, linking.config, routeInfo.segments)
+    let state = linking.getStateFromPath?.(resolvedHref, linking.config, preferredSegments)
       ?.routes[0];
 
     if (!state) {
