@@ -93,6 +93,7 @@
   },
   "devDependencies": {
     "@apidevtools/json-schema-ref-parser": "^16.1.1",
+    "@eslint/compat": "^2.1.1",
     "@expo/spawn-async": "^1.8.0",
     "@oxlint/plugins": "^1.96.0",
     "@tailwindcss/postcss": "^4.3.5",
@@ -116,7 +117,7 @@
     "@types/turndown": "^5.0.6",
     "acorn": "^8.17.0",
     "cheerio": "^1.2.0",
-    "eslint": "^9.39.4",
+    "eslint": "^10.16.0",
     "eslint-config-universe": "^15.0.3",
     "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-lodash": "^8.1.0",

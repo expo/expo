@@ -1,3 +1,4 @@
+import { fixupConfigRules } from '@eslint/compat';
 import universeNodeConfig from 'eslint-config-universe/flat/node.js';
 import universeTypescriptAnalysisConfig from 'eslint-config-universe/flat/shared/typescript-analysis.js';
 import universeWebConfig from 'eslint-config-universe/flat/web.js';
@@ -49,7 +50,7 @@ const MIGRATED_RULES_MANUAL = {
   'import/no-named-as-default-member': 'off',
 };
 
-export default defineConfig([
+const config = defineConfig([
   globalIgnores([
     '**/.cache',
     '**/.next/',
@@ -206,3 +207,5 @@ export default defineConfig([
     },
   },
 ]);
+
+export default fixupConfigRules(config);
