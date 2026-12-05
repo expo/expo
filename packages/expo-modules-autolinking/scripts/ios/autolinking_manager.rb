@@ -2,6 +2,7 @@ require_relative 'constants'
 require_relative 'package'
 require_relative 'packages_config'
 require_relative 'precompiled_modules'
+require_relative 'swift_packages_warning'
 
 # Require extensions to CocoaPods' classes
 require_relative 'cocoapods/sandbox'
@@ -57,6 +58,7 @@ module Expo
       # Add any additional framework modules to patch using the patched Podfile class in installer.rb
       # We'll be reading from Podfile.properties.json and optionally parameters passed to use_expo_modules!
       podfile_properties = JSON.parse(File.read(File.join(Pod::Config.instance.project_root, 'Podfile.properties.json'))) rescue {}
+      Expo::SwiftPackagesWarning.warn_if_ignored(podfile_properties)
       additional_framework_modules_to_patch = @options.fetch(:additionalFrameworkModulesToPatch, []) +
         JSON.parse(podfile_properties['ios.forceStaticLinking'] || "[]")
 
