@@ -1,5 +1,4 @@
 import AppMetrics from './app-metrics';
-import { warnIfUserContentEntryMissing } from './privacyManifestWarning';
 import type { ObserveFeedback, ObserveModule } from './types';
 
 const DEFAULT_SCALE = { min: 0, max: 10 };
@@ -64,6 +63,8 @@ export function reportFeedback(feedback: ObserveFeedback, native: ObserveModule)
       ...(rest.rating != null ? { scale: scale ?? DEFAULT_SCALE } : null),
     });
     if (__DEV__) {
+      const { warnIfUserContentEntryMissing } =
+        require('./privacyManifestWarning') as typeof import('./privacyManifestWarning');
       warnIfUserContentEntryMissing(native);
     }
   } catch (error) {
