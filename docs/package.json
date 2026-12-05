@@ -92,7 +92,7 @@
     "yet-another-react-lightbox": "^3.33.1"
   },
   "devDependencies": {
-    "@apidevtools/json-schema-ref-parser": "^11.9.3",
+    "@apidevtools/json-schema-ref-parser": "^16.1.1",
     "@expo/spawn-async": "^1.8.0",
     "@oxlint/plugins": "^1.96.0",
     "@tailwindcss/postcss": "^4.3.5",
