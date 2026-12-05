@@ -1177,6 +1177,9 @@ const coreWorkletsAdapter = JSON.parse(
 ).products.find((product) => product.name === 'ExpoModulesWorkletsAdapter');
 
 /** The worklets adapter's entry with its target's `fields` replaced. */
+const CXX_CONFIG_DEFINES =
+  '.define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))';
+
 const workletsAdapterWith = (fields) => ({
   ...workletsAdapter,
   targets: [{ ...workletsAdapter.targets[0], ...fields }],
@@ -1421,7 +1424,7 @@ let package = Package(
             path: "ExpoModulesWorkletsAdapter",
             publicHeadersPath: ".",
             cSettings: [.headerSearchPath(".")],
-            cxxSettings: [.headerSearchPath(".")],
+            cxxSettings: [.define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release)), .headerSearchPath(".")],
             linkerSettings: [.linkedFramework("Foundation")]
         ),
     ],
@@ -1480,13 +1483,20 @@ let package = Package(
     it('publishes the include folder and defines its compiler flags for C and C++', () => {
       emit(coreWorkletsAdapter);
       const settings =
-        '[.headerSearchPath("."), .define("WORKLETS_STABLE_API_TARGET", to: "\\"0.14.0\\"")]';
+        '.headerSearchPath("."), .define("WORKLETS_STABLE_API_TARGET", to: "\\"0.14.0\\"")';
       expect(companionManifest()).toContain(`            path: "ExpoModulesWorkletsAdapter",
             publicHeadersPath: "include",
-            cSettings: ${settings},
-            cxxSettings: ${settings},
+            cSettings: [${settings}],
+            cxxSettings: [${CXX_CONFIG_DEFINES}, ${settings}],
 `);
     });
+  });
+
+  it('compiles C++ with the Debug and Release defines when it declares no other setting', () => {
+    emit(workletsAdapterWith({ includeDirectories: [], compilerFlags: [] }));
+    const manifest = companionManifest();
+    expect(manifest).not.toContain('cSettings');
+    expect(manifest).toContain(`            cxxSettings: [${CXX_CONFIG_DEFINES}],\n`);
   });
 
   it('escapes a definition value for a Swift string and defines a name with no value', () => {
