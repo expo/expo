@@ -76,6 +76,7 @@ const __dirname = dirname(__filename);
       const maestroNativeModulesFlowFilePath = await createMaestroFlowAsync({
         appId: APP_ID,
         e2eDir,
+        platform: 'android',
       });
       const nativeModulesFlowRelativePath = path.relative(e2eDir, maestroNativeModulesFlowFilePath);
 
