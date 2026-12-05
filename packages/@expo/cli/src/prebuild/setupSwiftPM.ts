@@ -56,9 +56,9 @@ export function getSwiftPMMarkerPath(projectRoot: string): string | null {
 }
 
 /**
- * Returns whether prebuild sets up iOS with Swift Package Manager. Falls back to CocoaPods with a
- * warning when the project's React Native cannot set up Swift Package Manager and the iOS project
- * does not use it yet.
+ * Returns whether prebuild sets up iOS with Swift Package Manager. Throws when the app config does
+ * not opt into CocoaPods, the iOS project does not use Swift Package Manager yet, and the project's
+ * React Native cannot set it up.
  */
 export function shouldUseSwiftPM(projectRoot: string, exp: ExpoConfig): boolean {
   // `experiments.swiftPackageManager` is not in the generated ExpoConfig schema.
@@ -78,10 +78,10 @@ export function shouldUseSwiftPM(projectRoot: string, exp: ExpoConfig): boolean 
   if (getSwiftPMMarkerPath(projectRoot) || resolveSetupAppleSpmScript(projectRoot)) {
     return true;
   }
-  Log.warn(
-    'Could not set up Swift Package Manager for iOS because the installed react-native does not include scripts/setup-apple-spm.js, so prebuild uses CocoaPods. Swift Package Manager requires React Native 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To keep CocoaPods without this warning, add "ios": { "useCocoaPods": true } to the app config.'
+  throw new CommandError(
+    'SWIFTPM_UNSUPPORTED_REACT_NATIVE',
+    'Prebuild stopped because it could not set up Swift Package Manager for iOS. The installed react-native does not include scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later, and prebuild uses it for iOS unless the app config sets ios.useCocoaPods. Upgrade react-native to 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.'
   );
-  return false;
 }
 
 /**

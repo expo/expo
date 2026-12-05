@@ -476,7 +476,7 @@ Native source code must be generated before a native app can compile. Expo CLI p
 
 ### iOS dependency manager
 
-In SDK 59 and later, prebuild sets up the iOS project with Swift Package Manager by default. In SDK 58 and earlier, prebuild uses CocoaPods. Swift Package Manager requires React Native 0.88 or later. If your project uses an older React Native version, prebuild uses CocoaPods and shows a warning.
+In SDK 59 and later, prebuild sets up the iOS project with Swift Package Manager by default. In SDK 58 and earlier, prebuild uses CocoaPods. Swift Package Manager requires React Native 0.88 or later. If your project uses an older React Native version, prebuild stops with an error. Upgrade React Native, or set `ios.useCocoaPods` to `true`.
 
 To keep CocoaPods, set `ios.useCocoaPods` to `true` in your [app config](/workflow/configuration/):
 
