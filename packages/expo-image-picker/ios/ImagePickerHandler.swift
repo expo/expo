@@ -6,7 +6,7 @@ import PhotosUI
  Protocol that describes scenarios we care about while the user is picking media.
  */
 protocol OnMediaPickingResultHandler {
-  func didPickMultipleMedia(selection: [PHPickerResult])
+  func didPickMultipleMedia(selection: [PHPickerResult], dismissPicker: @escaping (@escaping () -> Void) -> Void) -> () -> Void
   func didPickMedia(mediaInfo: MediaInfo)
   func didCancelPicking()
 }
@@ -35,8 +35,15 @@ internal class ImagePickerHandler: NSObject,
     onMediaPickingResultHandler.didPickMedia(mediaInfo: mediaInfo)
   }
 
-  private func handlePickedMedia(selection: [PHPickerResult]) {
-    onMediaPickingResultHandler.didPickMultipleMedia(selection: selection)
+  private func handlePickedMedia(selection: [PHPickerResult], picker: PHPickerViewController) {
+    statusBarVisibilityController.maybeRestoreStatusBarVisibility()
+    selfRetainDuringLoad = self
+    cancelPendingLoad = onMediaPickingResultHandler.didPickMultipleMedia(selection: selection) { [weak self] completion in
+      DispatchQueue.main.async {
+        picker.dismiss(animated: true, completion: completion)
+        self?.selfRetainDuringLoad = nil
+      }
+    }
   }
 
   private func handlePickingCancellation() {
@@ -60,16 +67,29 @@ internal class ImagePickerHandler: NSObject,
   func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
     // The PHPickerViewController returns empty collection when canceled
     if results.isEmpty {
+      if let cancelPendingLoad {
+        self.cancelPendingLoad = nil
+        cancelPendingLoad()
+        return
+      }
       handlePickingCancellation()
-    } else {
-      handlePickedMedia(selection: results)
+      picker.dismiss(animated: true)
+      return
     }
-    picker.dismiss(animated: true)
+    // The picker stays open (showing its own per-item download progress, e.g. for iCloud-only
+    // photos) until the selection has loaded; the handler dismisses it, and the promise is settled
+    // only after the dismissal, so the app never presents over a closing picker.
+    handlePickedMedia(selection: results, picker: picker)
   }
 
   // MARK: - UIAdaptivePresentationControllerDelegate
 
   func presentationControllerDidDismiss(_ presentationController: UIPresentationController) {
+    if let cancelPendingLoad {
+      self.cancelPendingLoad = nil
+      cancelPendingLoad()
+      return
+    }
     handlePickingCancellation()
   }
 }
