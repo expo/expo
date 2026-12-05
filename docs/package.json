@@ -79,7 +79,7 @@
     "react": "^19.3.1",
     "react-diff-view": "^3.3.3",
     "react-dom": "^19.3.1",
-    "react-intl": "^10.1.18",
+    "react-intl": "^12.2.3",
     "react-markdown": "^10.1.0",
     "react-player": "^3.4.0",
     "react-qr-code": "^2.2.0",
