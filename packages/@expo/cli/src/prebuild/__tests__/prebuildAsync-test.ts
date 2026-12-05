@@ -3,7 +3,11 @@ import { vol } from 'memfs';
 import Module from 'module';
 
 import { Log } from '../../log';
-import { clearNativeFolder, getExistingNativePlatformsAsync } from '../clearNativeFolder';
+import {
+  clearNativeFolder,
+  getExistingNativePlatformsAsync,
+  promptToClearMalformedNativeProjectsAsync,
+} from '../clearNativeFolder';
 import { configureProjectAsync } from '../configureProjectAsync';
 import { prebuildAsync } from '../prebuildAsync';
 import { setupSwiftPMAsync } from '../setupSwiftPM';
@@ -244,6 +248,19 @@ describe('Swift Package Manager', () => {
 
         expect(setupSwiftPMAsync).toHaveBeenCalledWith(projectRoot, { install: true });
         expect(installCocoaPodsAsync).not.toHaveBeenCalled();
+      });
+
+      it(`stops before generating the iOS project when its marker was in a malformed project that prebuild cleared`, async () => {
+        vol.writeFileSync(marker, '{}');
+        vol.unlinkSync(`${projectRoot}/ios/App.xcodeproj/project.pbxproj`);
+        jest.mocked(promptToClearMalformedNativeProjectsAsync).mockImplementationOnce(async () => {
+          vol.rmSync(`${projectRoot}/ios`, { recursive: true, force: true });
+        });
+
+        const result = prebuildAsync(projectRoot, { platforms: ['ios'], install: true });
+
+        await expect(result).rejects.toMatchObject({ code: 'SWIFTPM_UNSUPPORTED_REACT_NATIVE' });
+        expect(updateFromTemplateAsync).not.toHaveBeenCalled();
       });
 
       describe('with --clean', () => {
