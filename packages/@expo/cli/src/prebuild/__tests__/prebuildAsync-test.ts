@@ -222,14 +222,29 @@ describe('Swift Package Manager', () => {
         vol.unlinkSync(setupScript);
       });
 
-      it(`falls back to CocoaPods and warns how to fix or silence it`, async () => {
+      it(`stops before generating the iOS project and says how to upgrade or keep CocoaPods`, async () => {
+        const result = prebuildAsync(projectRoot, { platforms: ['ios'], install: true });
+
+        await expect(result).rejects.toMatchObject({
+          name: 'CommandError',
+          code: 'SWIFTPM_UNSUPPORTED_REACT_NATIVE',
+          message:
+            'Prebuild stopped because it could not set up Swift Package Manager for iOS. The installed react-native does not include scripts/setup-apple-spm.js. Swift Package Manager requires React Native 0.88 or later, and prebuild uses it for iOS unless the app config sets ios.useCocoaPods. Upgrade react-native to 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To use CocoaPods instead, add "ios": { "useCocoaPods": true } to the app config.',
+        });
+        expect(updateFromTemplateAsync).not.toHaveBeenCalled();
+        expect(configureProjectAsync).not.toHaveBeenCalled();
+        expect(setupSwiftPMAsync).not.toHaveBeenCalled();
+        expect(installCocoaPodsAsync).not.toHaveBeenCalled();
+      });
+
+      it(`installs CocoaPods without an error when the app config sets ios.useCocoaPods`, async () => {
+        mockAppConfig({ ios: { useCocoaPods: true } });
+
         await prebuildAsync(projectRoot, { platforms: ['ios'], install: true });
 
-        expect(setupSwiftPMAsync).not.toHaveBeenCalled();
         expect(installCocoaPodsAsync).toHaveBeenCalledWith(projectRoot);
-        expect(warnings()).toEqual([
-          'Could not set up Swift Package Manager for iOS because the installed react-native does not include scripts/setup-apple-spm.js, so prebuild uses CocoaPods. Swift Package Manager requires React Native 0.88 or later. If package.json already requires it, install dependencies and run prebuild again. To keep CocoaPods without this warning, add "ios": { "useCocoaPods": true } to the app config.',
-        ]);
+        expect(setupSwiftPMAsync).not.toHaveBeenCalled();
+        expect(Log.warn).not.toHaveBeenCalled();
       });
 
       it(`keeps Swift Package Manager when the iOS project already uses it`, async () => {
