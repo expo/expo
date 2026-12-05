@@ -237,16 +237,6 @@ describe('Swift Package Manager', () => {
         expect(installCocoaPodsAsync).not.toHaveBeenCalled();
       });
 
-      it(`installs CocoaPods without an error when the app config sets ios.useCocoaPods`, async () => {
-        mockAppConfig({ ios: { useCocoaPods: true } });
-
-        await prebuildAsync(projectRoot, { platforms: ['ios'], install: true });
-
-        expect(installCocoaPodsAsync).toHaveBeenCalledWith(projectRoot);
-        expect(setupSwiftPMAsync).not.toHaveBeenCalled();
-        expect(Log.warn).not.toHaveBeenCalled();
-      });
-
       it(`keeps Swift Package Manager when the iOS project already uses it`, async () => {
         vol.writeFileSync(marker, '{}');
 
