@@ -24,7 +24,7 @@ const path = require('path');
 
 const { runDumpPackage } = require('./cli');
 const { pluginError, rerunSpmUpdate } = require('./diagnostics');
-const { dumpedIosFloor, raiseFloor } = require('./manifests');
+const { REACT_CXX_CONFIG_DEFINES, dumpedIosFloor, raiseFloor } = require('./manifests');
 const { reactPackageDeclarations, reactProductDependencies } = require('./react-descriptor');
 const { SETTINGS_PACKAGES, settingsPackageFiles } = require('./settings-packages');
 
@@ -424,14 +424,16 @@ function companionManifest(
   const products = dependencies.map(
     (dependency) => `.product(name: "${dependency}", package: "${dependency}")`
   );
-  const cSettings = [
+  const settings = [
     ...(target.includeDirectories ?? []).map((directory) => `.headerSearchPath("${directory}")`),
     ...defines.map((define) =>
       define.value == null
         ? `.define("${define.name}")`
         : `.define("${define.name}", to: "${swiftStringContent(define.value)}")`
     ),
-  ].join(', ');
+  ];
+  const cSettings = settings.join(', ');
+  const cxxSettings = [...REACT_CXX_CONFIG_DEFINES, ...settings].join(', ');
   const linkedFrameworks = (target.linkedFrameworks ?? [])
     .map((framework) => `.linkedFramework("${framework}")`)
     .join(', ');
@@ -440,7 +442,8 @@ function companionManifest(
     `dependencies: [\n${lines('                ', products)}            ]`,
     `path: "${target.name}"`,
     `publicHeadersPath: "${publicHeadersPath}"`,
-    ...(cSettings ? [`cSettings: [${cSettings}]`, `cxxSettings: [${cSettings}]`] : []),
+    ...(cSettings ? [`cSettings: [${cSettings}]`] : []),
+    `cxxSettings: [${cxxSettings}]`,
     ...(linkedFrameworks ? [`linkerSettings: [${linkedFrameworks}]`] : []),
   ];
   return `// swift-tools-version: 6.0
