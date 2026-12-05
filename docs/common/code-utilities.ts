@@ -298,16 +298,25 @@ export function getCollapseHeight(params?: Record<string, string>) {
   return customCollapseHeight ? Number(customCollapseHeight) : EXPAND_SNIPPET_BOUND;
 }
 
+function getPrismLanguageName(className?: string) {
+  const lang = className?.split('-').at(-1)?.toLowerCase();
+  if (!lang) {
+    return undefined;
+  }
+  return lang in LANGUAGES_REMAP ? LANGUAGES_REMAP[lang] : lang;
+}
+
+export function isPrismLanguageSupported(className?: string) {
+  const lang = getPrismLanguageName(className);
+  return !lang || lang in Prism.languages;
+}
+
 export function getCodeData(value: string, className?: string, version?: string) {
   // mdx will add the class `language-foo` to codeblocks with the tag `foo`
   // if this class is present, we want to slice out `language-`
-  let lang = className?.split('-').at(-1)?.toLowerCase();
+  const lang = getPrismLanguageName(className);
   if (!lang) {
     return value;
-  }
-
-  if (lang in LANGUAGES_REMAP) {
-    lang = LANGUAGES_REMAP[lang];
   }
 
   const grammar = Prism.languages[lang as keyof typeof Prism.languages];
