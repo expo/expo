@@ -1129,10 +1129,10 @@ const coreWorkletsAdapter = JSON.parse(
   fs.readFileSync(path.join(__dirname, '../../../../expo-modules-core/spm.config.json'), 'utf8')
 ).products.find((product) => product.name === 'ExpoModulesWorkletsAdapter');
 
-/** The worklets adapter's entry with its target's `fields` replaced. */
 const CXX_CONFIG_DEFINES =
   '.define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))';
 
+/** The worklets adapter's entry with its target's `fields` replaced. */
 const workletsAdapterWith = (fields) => ({
   ...workletsAdapter,
   targets: [{ ...workletsAdapter.targets[0], ...fields }],
