@@ -397,23 +397,6 @@ open class VideoView(context: Context, appContext: AppContext, useTextureView: B
     pipParams = pipParams.copy(canEnter = false)
   }
 
-  // After adding the `PlayerView` to the hierarchy the touch events stop being emitted to the JS side.
-  // The only workaround I have found is to dispatch the touch events manually using the `EventDispatcher`.
-  // The behavior is different when the native controls are enabled and disabled.
-  override fun onTouchEvent(event: MotionEvent?): Boolean {
-    if (!useNativeControls) {
-      event?.eventTime?.let {
-        touchEventCoalescingKeyHelper.addCoalescingKey(it)
-        reactNativeEventDispatcher?.dispatchMotionEvent(this@VideoView, event, touchEventCoalescingKeyHelper)
-      }
-    }
-    if (event?.actionMasked == MotionEvent.ACTION_UP) {
-      performClick()
-    }
-    // Mark the event as handled
-    return true
-  }
-
   override fun onInterceptTouchEvent(event: MotionEvent?): Boolean {
     if (useNativeControls) {
       event?.eventTime?.let {
