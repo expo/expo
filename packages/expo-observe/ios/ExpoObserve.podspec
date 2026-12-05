@@ -37,7 +37,7 @@ Pod::Spec.new do |s|
     "-DEXPO_OBSERVE_VERSION=#{package['version']}",
     "-DREACT_NATIVE_VERSION=#{reactNativeVersion}",
     "-DEXPO_SDK_VERSION=#{expoSdkVersion}",
-    easBuildId ? "-DEXPO_EAS_BUILD_ID=#{easBuildId}" : nil
+    easBuildId ? "-DEXPO_EAS_BUILD_ID=\"#{easBuildId}\"" : nil
   ].compact.join(' ')
 
   install_modules_dependencies(s)
