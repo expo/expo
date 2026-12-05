@@ -138,7 +138,7 @@
     "react-test-renderer": "^19.3.1",
     "rehype-slug": "^6.0.0",
     "remark-supersub": "^1.0.0",
-    "semver": "^7.8.5",
+    "semver": "^7.8.6",
     "sitemap": "^9.0.1",
     "tailwindcss": "^4.3.3",
     "turndown": "^7.2.4",
