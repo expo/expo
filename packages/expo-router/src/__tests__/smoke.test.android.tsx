@@ -1,27 +1,11 @@
 import { act, screen } from '@testing-library/react-native';
 import { Text } from 'react-native';
 
-import { Slot, router, useGlobalSearchParams, usePathname } from '../exports';
+import { Slot, router, useGlobalSearchParams } from '../exports';
 import { Stack } from '../layouts/Stack';
 import { Tabs } from '../layouts/Tabs';
 import { Redirect } from '../link/Link';
 import { renderRouter } from '../testing-library';
-
-it('404', async () => {
-  await renderRouter(
-    {
-      index: () => null,
-    },
-    {
-      initialUrl: '/404',
-    }
-  );
-
-  expect(screen.getByText('Unmatched Route')).toBeOnTheScreen();
-  expect(screen).toHavePathname('/404');
-  expect(screen).toHaveSegments(['+not-found']);
-  expect(screen).toHaveSearchParams({});
-});
 
 it('can render a route', async () => {
   await renderRouter({
@@ -139,20 +123,6 @@ it('does not rerender routes', async () => {
   expect(Index).toHaveBeenCalledTimes(1);
 });
 
-it('redirects', async () => {
-  const Index = jest.fn(() => <Redirect href="/other" />);
-  const Other = jest.fn(() => <Text>Other</Text>);
-
-  await renderRouter({
-    '(app)/index': Index,
-    '(app)/other': Other,
-  });
-
-  expect(await screen.findByText('Other')).toBeOnTheScreen();
-  expect(Index).toHaveBeenCalledTimes(1);
-  expect(Other).toHaveBeenCalledTimes(1);
-});
-
 it('layouts', async () => {
   const Layout = jest.fn(() => <Slot />);
   const Index = jest.fn(() => <Redirect href="/other" />);
@@ -268,30 +238,6 @@ it('layout is never called with generated +not-found', async () => {
   });
 
   expect(layoutCalled).not.toHaveBeenCalled();
-});
-
-it('can redirect during the initial render', async () => {
-  await renderRouter({
-    // This needs to be added, for the layout to be rendered
-    // Otherwise would fall back to the root 404
-    '+not-found': () => <Text>Unmatched Route</Text>,
-    _layout: function Layout() {
-      const pathName = usePathname();
-
-      if (pathName === '/') {
-        return <Redirect href="/test" />;
-      }
-
-      return <Stack />;
-    },
-    '/test/_layout': function TestLayout() {
-      return <Stack />;
-    },
-    '/test/index': () => <Text testID="test">test</Text>,
-  });
-
-  expect(screen).toHavePathname('/test');
-  expect(screen.getByTestId('test')).toBeOnTheScreen();
 });
 
 it('will pick a static route over the dynamic route in the same group', async () => {

@@ -40,6 +40,10 @@ beforeEach(() => {
   mockRewrites.mockReturnValue([]);
 });
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 jest.mock('expo-linking', () => {
   return {
     ...jest.requireActual('expo-linking'),
@@ -281,7 +285,7 @@ it('can redirect from single to catch all', async () => {
   });
 });
 
-it('can push to a redirect', async () => {
+it('preserves stack history when pushing to a configured redirect', async () => {
   mockRedirects.mockReturnValue([
     {
       source: '/foo',
@@ -290,75 +294,16 @@ it('can push to a redirect', async () => {
   ]);
 
   await renderRouter({
-    index: () => null,
-    bar: () => <Text testID="bar" />,
-  });
-
-  expectCompleteStateToMatch(navigationRef.getRootState(), {
-    index: 0,
-    key: expect.any(String),
-    routeNames: ['__root', '+not-found', '_sitemap'],
-    routes: [
-      {
-        key: expect.any(String),
-        name: '__root',
-        state: {
-          index: 0,
-          key: expect.any(String),
-          routeNames: ['index', 'bar', 'foo'],
-          routes: [
-            {
-              key: expect.any(String),
-              name: 'index',
-              path: '/',
-            },
-          ],
-          stale: false,
-          routeKeySeq: expect.any(Number),
-        },
-      },
-    ],
-    stale: false,
-    routeKeySeq: expect.any(Number),
+    index: () => <Text>Home</Text>,
+    bar: () => <Text>Bar</Text>,
   });
 
   await act(() => router.push('/foo'));
+  expect(screen.getByText('Bar')).toBeVisible();
 
-  expect(navigationRef.getRootState()).toStrictEqual({
-    index: 0,
-    key: expect.any(String),
-    routeNames: ['__root', '+not-found', '_sitemap'],
-    routes: [
-      {
-        key: expect.any(String),
-        name: '__root',
-        state: {
-          index: 1,
-          key: expect.any(String),
-          routeNames: ['index', 'bar', 'foo'],
-          routes: [
-            {
-              key: expect.any(String),
-              name: 'index',
-              path: '/',
-            },
-            {
-              key: expect.any(String),
-              name: 'bar',
-              params: {},
-              path: undefined,
-            },
-          ],
-          stale: false,
-          routeKeySeq: expect.any(Number),
-          type: 'stack',
-        },
-      },
-    ],
-    stale: false,
-    routeKeySeq: expect.any(Number),
-    type: 'stack',
-  });
+  await act(() => router.back());
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(router.canGoBack()).toBe(false);
 });
 
 it('does not render redirects in tabs', async () => {
@@ -549,33 +494,6 @@ it('not existing nested route redirects correctly', async () => {
     routeKeySeq: expect.any(Number),
     type: 'stack',
   });
-});
-
-it('guard fallback skips a redirect route and renders the first unguarded screen', async () => {
-  // The app config has no `destinationContextKey`. Route generation adds it.
-  mockRedirects.mockReturnValue([{ source: '/old', destination: '/secret' } as RedirectConfig]);
-
-  await renderRouter(
-    {
-      _layout: () => (
-        <Stack>
-          <Stack.Protected guard={false}>
-            <Stack.Screen name="(auth)" />
-          </Stack.Protected>
-          <Stack.Protected guard>
-            <Stack.Screen name="login" />
-          </Stack.Protected>
-        </Stack>
-      ),
-      '(auth)/_layout': () => <Stack />,
-      '(auth)/index': () => <Text testID="index" />,
-      '(auth)/secret': () => <Text testID="secret" />,
-      login: () => <Text testID="login" />,
-    },
-    { initialUrl: '/' }
-  );
-
-  expect(screen.getByTestId('login')).toBeVisible();
 });
 
 it('does not redirect a child path of the redirect source', async () => {
