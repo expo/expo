@@ -37,7 +37,7 @@ if (params[@"fileSystemDirectories"]) {
   // Override the FileSystem module with custom document and cache directories
   NSString *documentDirectory = params[@"fileSystemDirectories"][@"documentDirectory"];
   NSString *cachesDirectory = params[@"fileSystemDirectories"][@"cachesDirectory"];
-  NSString *applicationSupportDirectory = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
+  NSString *applicationSupportDirectory = params[@"fileSystemDirectories"][@"applicationSupportDirectory"];
   EXFileSystemLegacyUtilities *fileSystemModule = [[EXFileSystemLegacyUtilities alloc] initWithDocumentDirectory:documentDirectory cachesDirectory:cachesDirectory applicationSupportDirectory:applicationSupportDirectory];
   
   [moduleRegistry registerInternalModule:fileSystemModule];
