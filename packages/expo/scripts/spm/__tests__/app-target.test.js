@@ -4,7 +4,11 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 
-const { readPodfileProperties, resolveAppTarget } = require('../app-target');
+const {
+  applyEnvironmentDefaults,
+  readPodfileProperties,
+  resolveAppTarget,
+} = require('../app-target');
 const { spmUpdateCommand } = require('../commands');
 
 // The real project of apps/minimal-swiftpm: the entitlements derivation reads an
@@ -471,5 +475,48 @@ describe('the Podfile properties', () => {
     const depth = 50_000;
     const file = propertiesFile('too-deep', '['.repeat(depth) + ']'.repeat(depth));
     expect(thrownBy(file).message).toContain('it holds an array, not an object');
+  });
+});
+
+describe('applyEnvironmentDefaults', () => {
+  const DISABLE_LIBDAV1D = 'expo-image.disable-libdav1d';
+
+  it.each([
+    ['true', '0'],
+    ['false', '1'],
+    ['false', 'true'],
+  ])('keeps an expo-image.disable-libdav1d key of "%s" over a variable of "%s"', (key, value) => {
+    expect(
+      applyEnvironmentDefaults({ [DISABLE_LIBDAV1D]: key }, { EXPO_IMAGE_DISABLE_LIBDAV1D: value })
+    ).toEqual({ [DISABLE_LIBDAV1D]: key });
+  });
+
+  it.each([
+    ['1', { [DISABLE_LIBDAV1D]: 'true' }],
+    ['true', { [DISABLE_LIBDAV1D]: 'true' }],
+    ['0', { [DISABLE_LIBDAV1D]: 'false' }],
+    ['', {}],
+  ])('reads a variable of "%s" when there is no key', (value, expected) => {
+    expect(applyEnvironmentDefaults({}, { EXPO_IMAGE_DISABLE_LIBDAV1D: value })).toEqual(expected);
+  });
+
+  it('keeps the properties when the variable is unset', () => {
+    const properties = { 'expo.jsEngine': 'hermes' };
+    expect(applyEnvironmentDefaults(properties, {})).toEqual(properties);
+  });
+
+  it('passes the EXPO_USE_PRECOMPILED_MODULES key through untouched', () => {
+    const env = { EXPO_USE_PRECOMPILED_MODULES: '0' };
+    expect(applyEnvironmentDefaults({ EXPO_USE_PRECOMPILED_MODULES: 'true' }, env)).toEqual({
+      EXPO_USE_PRECOMPILED_MODULES: 'true',
+    });
+    expect(applyEnvironmentDefaults({}, env)).toEqual({});
+  });
+
+  it('does not change the properties it is given', () => {
+    const properties = {};
+    const result = applyEnvironmentDefaults(properties, { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' });
+    expect(properties).toEqual({});
+    expect(result).not.toBe(properties);
   });
 });
