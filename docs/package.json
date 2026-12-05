@@ -52,7 +52,7 @@
     "@expo/styleguide-icons": "^5.1.1",
     "@expo/styleguide-search-ui": "^11.1.4",
     "@floating-ui/dom": "^1.8.0",
-    "@kapaai/react-sdk": "^0.9.6",
+    "@kapaai/react-sdk": "^0.17.3",
     "@mdx-js/loader": "^3.1.1",
     "@mdx-js/mdx": "^3.1.1",
     "@mdx-js/react": "^3.1.1",
