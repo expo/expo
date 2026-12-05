@@ -82,7 +82,7 @@
     "react-intl": "^10.1.18",
     "react-markdown": "^10.1.0",
     "react-player": "^3.4.0",
-    "react-qr-code": "^2.0.18",
+    "react-qr-code": "^2.2.0",
     "remark-frontmatter": "^5.0.0",
     "remark-gfm": "^4.0.1",
     "remark-mdx": "^3.1.1",
