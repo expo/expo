@@ -120,10 +120,41 @@ jobs:
         with:
           platform: ios
 
+  compilation_test_ios_swiftpm:
+    name: Compilation Test (iOS, Swift Package Manager)
+    needs: [detect_platform]
+    if: ${{ needs.detect_platform.outputs.should_run_ios == 'true' }}
+    runs_on: macos-large
+    image: latest
+    env:
+      EAS_USE_CACHE: '1'
+    steps:
+      - uses: eas/checkout
+      - uses: eas/use_npm_token
+      - uses: eas/install_node_modules
+      - uses: eas/restore_build_cache
+        with:
+          platform: ios
+      - name: Enable Swift Package Manager
+        working_directory: ../brownfield-tester/expo-app
+        run: |
+          node -e "const fs = require('fs'); const c = JSON.parse(fs.readFileSync('app.json', 'utf8')); c.expo.experiments = { ...c.expo.experiments, swiftPackageManager: true }; fs.writeFileSync('app.json', JSON.stringify(c, null, 2) + '\n');"
+      - name: Build iOS artifacts (Release)
+        working_directory: ../brownfield-tester/expo-app
+        run: |
+          npx expo prebuild --clean --platform ios
+          npx expo-brownfield build:ios --release --verbose
+      - name: Build iOS artifacts (Debug)
+        working_directory: ../brownfield-tester/expo-app
+        run: npx expo-brownfield build:ios --debug --verbose
+      - uses: eas/save_build_cache
+        with:
+          platform: ios
+
   notify_ios_failure:
     if: ${{ failure() && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/sdk-')) }}
     name: Notify iOS failure on Slack
-    after: [compilation_test_ios]
+    after: [compilation_test_ios, compilation_test_ios_swiftpm]
     steps:
       - run: |
           COMMIT_SHA="${{ github.sha }}"

@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import { buildPublishingTask, findBrownfieldLibrary } from './android';
-import { findScheme, findWorkspace } from './ios';
+import { findScheme, findWorkspace, isFlavoredPackage } from './ios';
 import { enumeratePrecompiledModules } from './precompiled';
+import { findSwiftPMProject } from './swiftpm';
 import type {
   AndroidConfig,
   BuildConfiguration,
@@ -37,7 +38,12 @@ export const resolveBuildConfigIos = (options: OptionValues): IosConfig => {
     artifacts = path.join(process.cwd(), artifacts);
   }
 
-  const derivedDataPath = path.join(process.cwd(), 'ios/build');
+  const swiftPMProject = findSwiftPMProject(process.cwd());
+  // React Native's Swift Package Manager setup owns ios/build/xcframeworks and ios/build/generated.
+  const derivedDataPath = path.join(
+    process.cwd(),
+    swiftPMProject ? 'ios/build/DerivedData' : 'ios/build'
+  );
   const buildProductsPath = path.join(derivedDataPath, 'Build/Products');
 
   const buildConfiguration = resolveBuildConfiguration(options);
@@ -53,13 +59,15 @@ export const resolveBuildConfigIos = (options: OptionValues): IosConfig => {
   // expo-build-properties config sets `ios.usePrecompiledModules` (or the user ran
   // `EXPO_USE_PRECOMPILED_MODULES=1 pod install` manually). When present we bundle every
   // precompiled module into the SPM output and emit the aggregate-product Package.swift.
-  const usePrebuilds = enumeratePrecompiledModules(path.join(process.cwd(), 'ios')).length > 0;
+  const usePrebuilds =
+    !swiftPMProject && enumeratePrecompiledModules(path.join(process.cwd(), 'ios')).length > 0;
 
   const basePackageName =
     options.package && typeof options.package === 'string' ? options.package : `${scheme}Artifacts`;
-  // SPM .binaryTarget has no per-configuration overload, so when prebuilds are bundled we
+  // SPM .binaryTarget has no per-configuration overload, so when per-configuration binaries
+  // (prebuilt modules, or a Swift Package Manager project's xcframeworks) are bundled we
   // produce one flavored package per build configuration (e.g. "MyAppPackage-release").
-  const packageName = usePrebuilds
+  const packageName = isFlavoredPackage({ swiftPM: swiftPMProject != null, usePrebuilds })
     ? `${basePackageName}-${buildConfiguration.toLowerCase()}`
     : basePackageName;
   const output = options.package
@@ -79,8 +87,11 @@ export const resolveBuildConfigIos = (options: OptionValues): IosConfig => {
     hostProvidedFrameworks: resolveHostProvidedFrameworks(options),
     simulator,
     scheme: resolveScheme(options),
+    swiftPM: swiftPMProject != null,
     usePrebuilds,
-    workspace: resolveWorkspace(options),
+    ...(swiftPMProject && !options.xcworkspace
+      ? { project: swiftPMProject }
+      : { workspace: resolveWorkspace(options) }),
   };
 };
 

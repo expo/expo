@@ -38,10 +38,14 @@ export interface IosConfig extends CommonConfig {
   destinations: string[];
   hostProvidedFrameworks: string[];
   output: 'frameworks' | PackageConfiguration;
+  /** The `.xcodeproj` that `xcodebuild` builds. Set instead of `workspace` for a Swift Package Manager project. */
+  project?: string;
   scheme: string;
   simulator: string;
+  /** Whether React Native set up the iOS project with Swift Package Manager instead of CocoaPods. */
+  swiftPM?: boolean;
   usePrebuilds: boolean;
-  workspace: string;
+  workspace?: string;
 }
 
 export interface ModuleXCFramework {

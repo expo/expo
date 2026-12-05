@@ -12,6 +12,7 @@ import {
   resolvedFixedXCFrameworks,
 } from './precompiled';
 import { withSpinner } from './spinner';
+import { readSwiftPMXCFrameworks } from './swiftpm';
 import type { IosConfig } from './types';
 
 /**
@@ -30,7 +31,7 @@ export const enumerateSourceBuiltDeps = async (
   config: IosConfig,
   alreadyCovered: Set<string>
 ): Promise<string[]> => {
-  const frameworkDir = findSourceBuiltFramework(config.simulator, config.scheme);
+  const frameworkDir = findSourceBuiltFramework(config, config.simulator, config.scheme);
   if (!frameworkDir) {
     return [];
   }
@@ -86,12 +87,18 @@ const xcframeworkSliceArgs = (frameworkPath: string): string[] => {
  * Locate a source-built `.framework` for `name` inside one of the brownfield build product
  * slices. Pods that set `FRAMEWORK_SEARCH_PATHS` to `${PODS_CONFIGURATION_BUILD_DIR}/XCFrameworkIntermediates/<name>`
  * (e.g. `ExpoModulesJSI`) land in `XCFrameworkIntermediates/<name>/<name>.framework` rather
- * than at the slice root, so we check both locations.
+ * than at the slice root, so we check both locations. With Swift Package Manager, Xcode puts
+ * dynamic package products in `PackageFrameworks/`.
  */
-const findSourceBuiltFramework = (slicePath: string, name: string): string | null => {
+const findSourceBuiltFramework = (
+  config: IosConfig,
+  slicePath: string,
+  name: string
+): string | null => {
   const candidates = [
     path.join(slicePath, `${name}.framework`),
     path.join(slicePath, 'XCFrameworkIntermediates', name, `${name}.framework`),
+    ...(config.swiftPM ? [path.join(slicePath, 'PackageFrameworks', `${name}.framework`)] : []),
   ];
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
 };
@@ -107,8 +114,8 @@ const bundleSourceBuiltFramework = async (
   name: string,
   dest: string
 ): Promise<boolean> => {
-  const deviceFramework = findSourceBuiltFramework(config.device, name);
-  const simulatorFramework = findSourceBuiltFramework(config.simulator, name);
+  const deviceFramework = findSourceBuiltFramework(config, config.device, name);
+  const simulatorFramework = findSourceBuiltFramework(config, config.simulator, name);
 
   if (!deviceFramework || !simulatorFramework) {
     console.warn(
@@ -164,10 +171,20 @@ export const cleanUpArtifacts = async (config: IosConfig) => {
   });
 };
 
+const xcodeProjectArgs = (config: IosConfig): string[] =>
+  config.project ? ['-project', config.project] : ['-workspace', config.workspace!];
+
+/**
+ * Prebuilt module and Swift Package Manager xcframeworks are built per build configuration, and a
+ * Swift package cannot pick a binary target per configuration. Such a package is built per
+ * configuration and exposes all its frameworks through one library.
+ */
+export const isFlavoredPackage = (config: Pick<IosConfig, 'swiftPM' | 'usePrebuilds'>): boolean =>
+  config.usePrebuilds || !!config.swiftPM;
+
 export const buildFramework = async (config: IosConfig) => {
   const args = [
-    '-workspace',
-    config.workspace,
+    ...xcodeProjectArgs(config),
     '-scheme',
     config.scheme,
     '-derivedDataPath',
@@ -203,26 +220,45 @@ export const copyXCFrameworks = async (config: IosConfig, dest: string) => {
     return;
   }
 
-  const xcframeworks = Object.values(XCFramework);
-  for (const xcframework of xcframeworks) {
-    if (fs.existsSync(xcframework.path)) {
+  if (config.swiftPM) {
+    for (const xcframework of readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration)) {
       await withSpinner({
+        // The flavor folder links into React Native's artifact cache. Copy the files the link
+        // points to, and keep the relative symlinks inside the framework bundles as they are.
         operation: async () =>
-          fs.promises.cp(xcframework.path, path.join(dest, `${xcframework.name}.xcframework`), {
-            force: true,
-            recursive: true,
-          }),
+          fs.promises.cp(
+            fs.realpathSync(xcframework.path),
+            path.join(dest, `${xcframework.name}.xcframework`),
+            { force: true, recursive: true, verbatimSymlinks: true }
+          ),
         loaderMessage: `Copying ${xcframework.name} to the artifacts directory...`,
         successMessage: `Copying ${xcframework.name} to the artifacts directory succeeded`,
         errorMessage: `Copying ${xcframework.name} to the artifacts directory failed`,
         verbose: config.verbose,
       });
-    } else if (xcframework.name === XCFramework.Hermes.name) {
-      CLIError.handle('ios-hermes-framework-not-found', xcframework.path);
-    } else {
-      console.warn(
-        `${xcframework.name} not found in source path: ${xcframework.path}. Assuming it's built from sources`
-      );
+    }
+  } else {
+    const xcframeworks = Object.values(XCFramework);
+    for (const xcframework of xcframeworks) {
+      if (fs.existsSync(xcframework.path)) {
+        await withSpinner({
+          operation: async () =>
+            fs.promises.cp(xcframework.path, path.join(dest, `${xcframework.name}.xcframework`), {
+              force: true,
+              recursive: true,
+            }),
+          loaderMessage: `Copying ${xcframework.name} to the artifacts directory...`,
+          successMessage: `Copying ${xcframework.name} to the artifacts directory succeeded`,
+          errorMessage: `Copying ${xcframework.name} to the artifacts directory failed`,
+          verbose: config.verbose,
+        });
+      } else if (xcframework.name === XCFramework.Hermes.name) {
+        CLIError.handle('ios-hermes-framework-not-found', xcframework.path);
+      } else {
+        console.warn(
+          `${xcframework.name} not found in source path: ${xcframework.path}. Assuming it's built from sources`
+        );
+      }
     }
   }
 
@@ -279,12 +315,17 @@ export const copyXCFrameworks = async (config: IosConfig, dest: string) => {
 };
 
 /**
- * Set of xcframework names the brownfield CLI already plans to ship (fixed XCFrameworks +
- * prebuilt modules when enabled). Used to dedupe against `enumerateSourceBuiltDeps` so a
+ * Set of xcframework names the brownfield CLI already plans to ship (fixed XCFrameworks, plus
+ * the Swift Package Manager manifest's frameworks or the prebuilt modules). Used to dedupe against `enumerateSourceBuiltDeps` so a
  * dep that's already covered by a prebuilt artifact isn't re-built from source.
  */
 const collectCoveredFrameworkNames = (config: IosConfig): Set<string> => {
   const covered = new Set<string>([config.scheme, ...resolvedFixedXCFrameworks()]);
+  if (config.swiftPM) {
+    for (const { name } of readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration)) {
+      covered.add(name);
+    }
+  }
   if (config.usePrebuilds) {
     for (const module of enumerateAllPrebuildModules(
       process.cwd(),
@@ -337,7 +378,7 @@ export const createXCframework = async (config: IosConfig, at: string) => {
   // `XCFrameworkIntermediates/<scheme>/` instead of the products-dir root. In dry-run mode
   // nothing has been built, so fall back to the root path to print the command.
   const resolveSlice = (slicePath: string): string => {
-    const framework = findSourceBuiltFramework(slicePath, config.scheme);
+    const framework = findSourceBuiltFramework(config, slicePath, config.scheme);
     if (framework) {
       return framework;
     }
@@ -449,8 +490,15 @@ export const generatePackageMetadataFile = async (config: IosConfig, packagePath
   const prebuiltFrameworks = fs.existsSync(XCFramework.React.path);
   const baseFrameworks = [
     { name: config.scheme, targets: [config.scheme] },
-    { name: 'hermesvm', targets: ['hermesvm'] },
-    ...(prebuiltFrameworks ? [XCFramework.React, XCFramework.ReactDependencies] : []),
+    ...(config.swiftPM
+      ? readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration).map(({ name }) => ({
+          name,
+          targets: [name],
+        }))
+      : [
+          { name: 'hermesvm', targets: ['hermesvm'] },
+          ...(prebuiltFrameworks ? [XCFramework.React, XCFramework.ReactDependencies] : []),
+        ]),
   ];
 
   // Use the same enumeration + completeness check that `copyXCFrameworks` runs, so every
@@ -491,10 +539,10 @@ export const generatePackageMetadataFile = async (config: IosConfig, packagePath
     }
   );
 
-  // With prebuilds the module graph is large; expose a single aggregate library so consumers
+  // A flavored package has a large module graph; expose a single aggregate library so consumers
   // `import <PackageName>` once and Xcode links every underlying binary target automatically.
-  // Without prebuilds keep one `.library` per framework for backwards compatibility.
-  const products = config.usePrebuilds
+  // Otherwise keep one `.library` per framework for backwards compatibility.
+  const products = isFlavoredPackage(config)
     ? [
         libraryProduct(
           config.output.packageName,
@@ -523,7 +571,7 @@ ${xcframeworks.map(({ name }) => binaryTarget(name)).join('\n')}
 
 export const getSupportedPlatforms = async (config: IosConfig): Promise<string[]> => {
   // Try to infer `IPHONEOS_DEPLOYMENT_TARGET` from the project
-  const args = ['-workspace', config.workspace, '-scheme', config.scheme, '-showBuildSettings'];
+  const args = [...xcodeProjectArgs(config), '-scheme', config.scheme, '-showBuildSettings'];
 
   try {
     const { stdout } = await spawnAsync('xcodebuild', args);
@@ -573,7 +621,11 @@ export const printIosConfig = (config: IosConfig) => {
   console.log(chalk.bold('Resolved build configuration'));
   console.log(` - Build configuration: ${chalk.blue(config.buildConfiguration)}`);
   console.log(` - Scheme: ${chalk.blue(config.scheme)}`);
-  console.log(` - Workspace: ${chalk.blue(config.workspace)}`);
+  if (config.project) {
+    console.log(` - Project: ${chalk.blue(config.project)}`);
+  } else {
+    console.log(` - Workspace: ${chalk.blue(config.workspace)}`);
+  }
   console.log(` - Dry run: ${chalk.blue(config.dryRun)}`);
   console.log(` - Verbose: ${chalk.blue(config.verbose)}`);
   console.log(` - Artifacts path: ${chalk.blue(config.artifacts)}`);
@@ -582,6 +634,9 @@ export const printIosConfig = (config: IosConfig) => {
     console.log(` - Package name: ${chalk.blue(config.output.packageName)}`);
   }
   console.log(` - Bundle precompiled modules: ${chalk.blue(config.usePrebuilds)}`);
+  if (config.swiftPM) {
+    console.log(` - Swift Package Manager: ${chalk.blue(true)}`);
+  }
   if (config.hostProvidedFrameworks.length > 0) {
     console.log(
       ` - Host-provided frameworks: ${chalk.blue(config.hostProvidedFrameworks.join(', '))}`
@@ -598,6 +653,11 @@ export const printIosConfig = (config: IosConfig) => {
  */
 export const validateSchemeCollision = (config: IosConfig): void => {
   const bundled = new Set(resolvedFixedXCFrameworks());
+  if (config.swiftPM) {
+    for (const { name } of readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration)) {
+      bundled.add(name);
+    }
+  }
   if (config.usePrebuilds) {
     for (const module of enumerateAllPrebuildModules(
       process.cwd(),
@@ -614,6 +674,11 @@ export const validateSchemeCollision = (config: IosConfig): void => {
 
 export const validateHostProvided = (config: IosConfig): void => {
   if (config.hostProvidedFrameworks.length === 0) {
+    return;
+  }
+
+  if (config.swiftPM) {
+    CLIError.handle('ios-swiftpm-host-provided-unsupported');
     return;
   }
 
