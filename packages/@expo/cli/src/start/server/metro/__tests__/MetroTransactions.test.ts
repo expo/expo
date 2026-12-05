@@ -258,7 +258,7 @@ test('signals a pause at the first held change and a resume as delivery starts',
   emitChange('1');
   emitChange('2');
   expect(onPause).toHaveBeenCalledTimes(1);
-  expect(onPause).toHaveBeenCalledWith(['agent']);
+  expect(onPause).toHaveBeenCalledWith({ labels: ['agent'], agent: undefined });
   expect(onResume).not.toHaveBeenCalled();
 
   transactions.end(id);
@@ -309,4 +309,20 @@ test('keeps a graph with listeners at its revision while changes are held', asyn
 
   expect(deliveredRevision).toBe(updatedRevision);
   await expect(update()).resolves.toBe(updatedRevision);
+});
+
+test('names the agent of a pause when the open transactions agree on one', () => {
+  const { transactions, onPause, emitChange, unlisten } = createGatedGraph();
+
+  transactions.begin({ id: 'first', agent: 'Claude' });
+  transactions.begin({ id: 'second', agent: 'Claude' });
+  emitChange('1');
+  expect(onPause).toHaveBeenLastCalledWith({ labels: [], agent: 'Claude' });
+
+  unlisten();
+  const other = createGatedGraph();
+  other.transactions.begin({ agent: 'Claude' });
+  other.transactions.begin({ agent: 'Codex' });
+  other.emitChange('1');
+  expect(other.onPause).toHaveBeenLastCalledWith({ labels: [], agent: undefined });
 });

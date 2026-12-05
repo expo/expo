@@ -19,9 +19,9 @@ class MockWebSocket {
   }
 }
 
-function receiveDevCommand(name: string) {
+function receiveDevCommand(name: string, params: object = {}) {
   MockWebSocket.instances[0]?.onmessage?.({
-    data: JSON.stringify({ method: 'sendDevCommand', params: { name } }),
+    data: JSON.stringify({ method: 'sendDevCommand', params: { name, ...params } }),
   });
 }
 
@@ -39,9 +39,9 @@ it('connects to the message socket of the dev server', () => {
 });
 
 it('shows the agent banner while Fast Refresh is paused', () => {
-  receiveDevCommand('fast-refresh-paused');
+  receiveDevCommand('fast-refresh-paused', { agent: 'Claude' });
 
-  expect(showAgentBanner).toHaveBeenCalled();
+  expect(showAgentBanner).toHaveBeenCalledWith('Claude');
   expect(hideAgentBanner).not.toHaveBeenCalled();
 });
 

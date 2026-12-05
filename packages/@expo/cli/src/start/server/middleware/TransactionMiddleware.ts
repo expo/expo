@@ -7,6 +7,7 @@ import type { ServerNext, ServerRequest, ServerResponse } from './server.types';
 const BEGIN_PATH = '/_expo/transaction/begin';
 const END_PATH = '/_expo/transaction/end';
 const FLUSH_PATH = '/_expo/transaction/flush';
+const MAX_AGENT_LENGTH = 20;
 
 interface TransactionMiddlewareOptions {
   transactions: MetroTransactions;
@@ -27,7 +28,7 @@ async function readJsonBody(req: ServerRequest): Promise<Record<string, unknown>
   return body as Record<string, unknown>;
 }
 
-function parseBeginInput({ id, ttlMs, label }: Record<string, unknown>): BeginInput {
+function parseBeginInput({ id, ttlMs, label, agent }: Record<string, unknown>): BeginInput {
   if (id !== undefined && (typeof id !== 'string' || !id)) {
     throw new Error('Expected "id" in body to be a non-empty string');
   }
@@ -37,7 +38,15 @@ function parseBeginInput({ id, ttlMs, label }: Record<string, unknown>): BeginIn
   if (label !== undefined && typeof label !== 'string') {
     throw new Error('Expected "label" in body to be a string');
   }
-  return { id, ttlMs, label };
+  if (
+    agent !== undefined &&
+    (typeof agent !== 'string' || !agent || agent.length > MAX_AGENT_LENGTH)
+  ) {
+    throw new Error(
+      `Expected "agent" in body to be a string of 1 to ${MAX_AGENT_LENGTH} characters`
+    );
+  }
+  return { id, ttlMs, label, agent };
 }
 
 function parseEndInput({ id }: Record<string, unknown>): string {
@@ -51,8 +60,9 @@ function parseEndInput({ id }: Record<string, unknown>): string {
  * Middleware for holding Fast Refresh while a tool changes the project. It serves `POST`
  * requests from this device only.
  *
- * - `/_expo/transaction/begin` with an optional `{ id, ttlMs, label }` returns `{ id, expiresAt }`.
- *   Beginning again with the same `id` renews the lease.
+ * - `/_expo/transaction/begin` with an optional `{ id, ttlMs, label, agent }` returns
+ *   `{ id, expiresAt }`. Beginning again with the same `id` renews the lease. The app's banner
+ *   names `agent`, of at most 20 characters, as the one making changes.
  * - `/_expo/transaction/end` with `{ id }` responds once held updates were sent, or at once
  *   while another transaction is open.
  * - `/_expo/transaction/flush` sends held updates and keeps transactions open.
