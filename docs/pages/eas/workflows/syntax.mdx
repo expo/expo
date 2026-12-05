@@ -109,6 +109,7 @@ When neither `branches` nor `tags` are provided, `branches` defaults to `['*']` 
 
 With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run starts.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -117,17 +118,20 @@ on:
     branches:
       - main
       - feature/**
-      - '!feature/test-**' # other branch names and globs
+      - !feature/test-** # other branch names and globs
+
 
     tags:
       - v1
       - v2*
-      - '!v2-preview**' # other tag names and globs
+      - !v2-preview** # other tag names and globs
+
 
     paths:
       - apps/mobile/**
       - packages/shared/**
-      - '!**/*.md' # ignore markdown files
+      - !**/*.md # ignore markdown files
+
 ```
 
 ### `on.ref_delete`
@@ -146,6 +150,7 @@ With the [`if:`](#ontriggerif) condition, you can decide whether a workflow run 
 
 Pair this trigger with the [`branch-delete`](/eas/workflows/pre-packaged-jobs#branch-delete) job to remove Expo Update branches when GitHub branches are deleted. See the [Clean up update branches example](/eas/workflows/examples/branch-cleanup) for a complete workflow.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -153,11 +158,13 @@ on:
     # @end #
     branches:
       - feat/**
-      - '!main' # other branch names and globs
+      - !main # other branch names and globs
+
 
     tags:
       - v*
-      - '!v2-preview**' # other tag names and globs
+      - !v2-preview** # other tag names and globs
+
 ```
 
 ### `on.pull_request`
@@ -188,6 +195,7 @@ With the `paths` list, you can trigger the workflow only when changes are made t
 
 You can add an [`if:`](#ontriggerif) condition to decide whether a workflow run starts.
 
+{/* prettier-ignore */}
 ```yaml
 on:
   # @info #
@@ -196,7 +204,8 @@ on:
     branches:
       - main
       - feature/**
-      - '!feature/test-**' # other branch names and globs
+      - !feature/test-** # other branch names and globs
+
 
     types:
       - opened
@@ -205,7 +214,8 @@ on:
     paths:
       - apps/mobile/**
       - packages/shared/**
-      - '!**/*.md' # ignore markdown files
+      - !**/*.md # ignore markdown files
+
 ```
 
 ### `on.pull_request_labeled`
