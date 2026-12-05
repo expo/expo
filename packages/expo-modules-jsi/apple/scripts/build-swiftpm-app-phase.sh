@@ -92,6 +92,7 @@ if [ "${WRAPPER_EXTENSION:-}" = "app" ]; then
 elif [ "${WRAPPER_EXTENSION:-}" = "framework" ] && [ -n "${FRAMEWORKS_FOLDER_PATH:-}" ]; then
   # Xcode keeps files that an earlier build copied into the bundle.
   rm -rf "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/ExpoModulesJSI.framework"
+  rmdir "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH" 2>/dev/null || true
 fi
 
 # Archives collect dSYMs from DWARF_DSYM_FOLDER_PATH; without this one, JSI crashes are not

@@ -521,6 +521,18 @@ describe('the ExpoModulesJSI build phase', () => {
             ).toBe(true);
             expect(fs.existsSync(path.join(tmp, 'target', 'MyKit.framework'))).toBe(false);
           });
+
+          it('removes an embedded copy left by an earlier build of a framework target', () => {
+            const nested = path.join(tmp, 'target', 'MyKit.framework', 'Frameworks');
+            fs.mkdirSync(path.join(nested, 'ExpoModulesJSI.framework'), { recursive: true });
+            const result = runStubbedScript({
+              WRAPPER_EXTENSION: 'framework',
+              FRAMEWORKS_FOLDER_PATH: 'MyKit.framework/Frameworks',
+            });
+            expect(result.status).toBe(0);
+            expect(fs.existsSync(nested)).toBe(false);
+            expect(fs.existsSync(path.join(tmp, 'target', 'MyKit.framework'))).toBe(true);
+          });
         }
       );
     });
