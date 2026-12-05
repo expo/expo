@@ -139,7 +139,7 @@
     "rehype-slug": "^6.0.0",
     "remark-supersub": "^1.0.0",
     "semver": "^7.8.6",
-    "sitemap": "^9.0.1",
+    "sitemap": "^10.0.0",
     "tailwindcss": "^4.3.5",
     "turndown": "^7.2.5",
     "turndown-plugin-gfm": "^1.0.2",
