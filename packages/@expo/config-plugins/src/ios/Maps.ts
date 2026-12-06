@@ -6,6 +6,7 @@ import type { ConfigPlugin, InfoPlist } from '../Plugin.types';
 import { createInfoPlistPlugin, withAppDelegate, withPodfile } from '../plugins/ios-plugins';
 import type { MergeResults } from '../utils/generateCode';
 import { mergeContents, removeContents } from '../utils/generateCode';
+import { isSwiftPMEnabled } from './SwiftPackageManager';
 
 const debug = require('debug')('expo:config-plugins:ios:maps') as typeof console.log;
 
@@ -131,6 +132,9 @@ function isReactNativeMapsAutolinked(config: Pick<ExpoConfig, '_internal'>): boo
 }
 
 const withMapsCocoaPods: ConfigPlugin<{ useGoogleMaps: boolean }> = (config, { useGoogleMaps }) => {
+  if (isSwiftPMEnabled(config)) {
+    return config;
+  }
   return withPodfile(config, async (config) => {
     // Only add the block if react-native-maps is installed in the project (best effort).
     // Generally prebuild runs after a yarn install so this should always work as expected.

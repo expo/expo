@@ -75,6 +75,11 @@ export const addPlugin = async (
     ...appConfig.expo.android,
     ...android,
   };
+  // expo-brownfield builds its iOS framework from the CocoaPods workspace.
+  appConfig.expo.ios = {
+    ...appConfig.expo.ios,
+    useCocoaPods: true,
+  };
 
   appConfig.expo.experiments.autolinkingModuleResolution = true;
 
