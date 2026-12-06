@@ -54,17 +54,19 @@ function transformClient({
   platform = 'ios',
   isDev = false,
   filename,
+  projectRoot = ENABLED_CALLER.projectRoot,
   presetOptions,
 }: {
   sourceCode: string;
   platform?: string;
   isDev?: boolean;
   filename?: string;
+  projectRoot?: string;
   presetOptions?: BabelPresetExpoOptions;
 }) {
   const options = {
     ...createBabelOptions({ filename, presetOptions }),
-    caller: getCaller({ ...ENABLED_CALLER, isReactServer: false, platform, isDev }),
+    caller: getCaller({ ...ENABLED_CALLER, isReactServer: false, platform, isDev, projectRoot }),
   };
 
   const results = babel.transform(sourceCode, options);
@@ -95,7 +97,7 @@ export default function App() {
     expect(res.code).toMatchInlineSnapshot(`
       "import React from 'react';
       import { WebView } from 'expo/dom/internal';
-      var filePath = "unknown?file=" + "file:///unknown";
+      var filePath = "unknown?file=" + "unknown";
       var _Expo_DOMProxyComponent = React.forwardRef((props, ref) => {
         return React.createElement(WebView, Object.assign({
           ref
@@ -107,6 +109,22 @@ export default function App() {
       export default _Expo_DOMProxyComponent;"
     `);
   });
+});
+
+it(`does not embed the project's location in dev`, () => {
+  // The Metro cache is shared by copies of a project, like git worktrees, so the output must not
+  // depend on where the project is.
+  const transformIn = (projectRoot: string) =>
+    transformClient({
+      sourceCode,
+      isDev: true,
+      projectRoot,
+      filename: `${projectRoot}/components/my dom.tsx`,
+    });
+  const first = transformIn('/a/app');
+  const second = transformIn('/b/app-second');
+  expect(first.code).toBe(second.code);
+  expect(first.code).toMatch('var filePath = "my dom.tsx?file=" + "components/my%20dom.tsx";');
 });
 
 it(`does nothing on web`, () => {
