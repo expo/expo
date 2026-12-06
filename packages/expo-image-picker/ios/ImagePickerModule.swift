@@ -68,7 +68,20 @@ public class ImagePickerModule: Module, OnMediaPickingResultHandler {
     .runOnQueue(DispatchQueue.main)
   }
 
-  private var currentPickingContext: PickingContext?
+  // `internal` (rather than `private`) so tests can seed a picking session directly, without going
+  // through the full `presentPickerUI` flow (which needs a real presented view controller).
+  internal var currentPickingContext: PickingContext?
+
+  /// Promise and handler for the multi-selection fetch currently in flight. Kept separately from
+  /// `currentPickingContext` (which is cleared as soon as the fetch starts) so that if the user picks
+  /// a different item while the previous one is still loading, we can cancel that fetch and start a
+  /// new one for the same promise instead of losing track of it.
+  private struct PendingMultiSelection {
+    let promise: Promise
+    let mediaHandler: MediaHandler
+  }
+  private var pendingMultiSelection: PendingMultiSelection?
+  private var pendingMultiSelectionTask: Task<Void, Never>?
 
   private func handlePermissionRequest(requesterClass: AnyClass, operationType: OperationType, promise: Promise) {
     guard let permissions = self.appContext?.permissions else {
@@ -191,28 +204,69 @@ public class ImagePickerModule: Module, OnMediaPickingResultHandler {
     self.currentPickingContext = nil
   }
 
-  func didPickMultipleMedia(selection: [PHPickerResult]) {
-    guard let options = self.currentPickingContext?.options,
-          let promise = self.currentPickingContext?.promise else {
-      log.error("Picking operation context has been lost.")
-      return
+  func didPickMultipleMedia(selection: [PHPickerResult], dismissPicker: @escaping (@escaping () -> Void) -> Void) -> () -> Void {
+    let pending: PendingMultiSelection
+
+    if let existingPending = pendingMultiSelection {
+      // The user picked a different item while the previous selection was still loading: abandon
+      // that fetch (best-effort) and reuse the same promise for the new one, rather than treating
+      // this as a brand new picking session.
+      pendingMultiSelectionTask?.cancel()
+      pending = existingPending
+    } else {
+      guard let options = self.currentPickingContext?.options,
+            let promise = self.currentPickingContext?.promise else {
+        log.error("Picking operation context has been lost.")
+        dismissPicker({})
+        return {}
+      }
+      guard let fileSystem = self.appContext?.fileSystem else {
+        dismissPicker { promise.reject(FileSystemModuleNotFoundException()) }
+        return {}
+      }
+
+      pending = PendingMultiSelection(promise: promise, mediaHandler: MediaHandler(fileSystem: fileSystem, options: options))
+      pendingMultiSelection = pending
+
+      // Ownership of the promise/options has moved to `pendingMultiSelection` above.
+      self.currentPickingContext = nil
     }
-    guard let fileSystem = self.appContext?.fileSystem else {
-      return promise.reject(FileSystemModuleNotFoundException())
-    }
 
-    let mediaHandler = MediaHandler(fileSystem: fileSystem,
-                                    options: options)
-
-    // Clean up the currently stored picking context
-    self.currentPickingContext = nil
-
-    Task {
+    // Load (and, for iCloud-only photos, download) while the picker is still on screen, then
+    // dismiss it and settle the promise once it is gone.
+    let task = Task {
       do {
-        let assets = try await mediaHandler.handleMultipleMedia(selection)
-        promise.resolve(ImagePickerResponse(assets: assets, canceled: false))
+        let assets = try await pending.mediaHandler.handleMultipleMedia(selection)
+        guard !Task.isCancelled else {
+          return
+        }
+        dismissPicker {
+          self.pendingMultiSelection = nil
+          self.pendingMultiSelectionTask = nil
+          pending.promise.resolve(ImagePickerResponse(assets: assets, canceled: false))
+        }
       } catch {
-        promise.reject(error)
+        guard !Task.isCancelled else {
+          return
+        }
+        dismissPicker {
+          self.pendingMultiSelection = nil
+          self.pendingMultiSelectionTask = nil
+          pending.promise.reject(error)
+        }
+      }
+    }
+    pendingMultiSelectionTask = task
+
+    // `task.cancel()` is best-effort: it only stops the loop over remaining items in the selection,
+    // since the underlying iCloud download/export APIs for the item already in flight don't observe
+    // Swift concurrency cancellation. The user still gets their picker back immediately either way.
+    return {
+      task.cancel()
+      dismissPicker {
+        self.pendingMultiSelection = nil
+        self.pendingMultiSelectionTask = nil
+        pending.promise.resolve(ImagePickerResponse(assets: nil, canceled: true))
       }
     }
   }
