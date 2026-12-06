@@ -111,15 +111,4 @@ public struct FileSystemUtilities {
     // Defer permission checks for external paths to the underlying system at the time of file operations
     return [.read, .write]
   }
-
-  private static func getAppGroupSharedDirectories(_ appContext: AppContext) -> [String] {
-    let appGroups = appContext.appCodeSignEntitlements.appGroups ?? []
-    var appGroupSharedDirectories: [String] = []
-    for appGroup in appGroups {
-      if let directory = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup) {
-        appGroupSharedDirectories.append(directory.standardized.path)
-      }
-    }
-    return appGroups
-  }
 }
