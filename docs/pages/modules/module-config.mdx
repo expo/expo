@@ -10,6 +10,8 @@ Expo modules are configured in **expo-module.config.json**. This file currently 
 - `apple` — Config with options specific to Apple platforms
   - `modules` — Names of Swift native modules classes to put to the generated modules provider file.
   - `appDelegateSubscribers` — Names of Swift classes that hook into `ExpoAppDelegate` to receive AppDelegate lifecycle events.
-  - `reactNativeSourceDir` — Path, relative to the package root, of a folder that holds a separate React Native (non-Expo) iOS library and its own **Package.swift**. React Native's Swift Package Manager autolinking reads the library's manifest from this folder.
+  - `reactNativeSourceDir` — Path, relative to the package root, of a folder that holds a separate React Native (non-Expo) iOS library and its own **Package.swift**. React Native's Swift Package Manager autolinking reads the library's manifest from this folder. The option has an effect only when the package meets both of these conditions:
+    - The package root has a podspec for the React Native library, separate from the Expo module's podspec. Without it, React Native does not link the package as a React Native library and ignores this option.
+    - The package's **package.json** sets `swiftpmConfig.scaffold` to `false`. React Native's `spm scaffold` command looks for **Package.swift** only in the package root and in its **ios** folder, and does not read this option.
 - `android` — Config with options specific to Android platform
   - `modules` — Full names (package + class name) of Kotlin native modules classes to put to the generated package provider file.

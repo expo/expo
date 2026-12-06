@@ -143,6 +143,56 @@ describe(resolveDependencyConfigImplIosAsync, () => {
     });
   });
 
+  describe('reactNativeSourceDir outside the package', () => {
+    const resolveWithSourceDir = (reactNativeSourceDir: string) => {
+      vol.fromJSON({
+        '/app/node_modules/expo-test/ExpoTestImageLoader.podspec': '',
+        '/app/node_modules/expo-test/ios/ExpoTest.podspec': '',
+      });
+      return resolveDependencyConfigImplIosAsync(
+        { path: '/app/node_modules/expo-test', version: '1.0.0' },
+        undefined,
+        new ExpoModuleConfig({
+          platforms: ['apple'],
+          apple: { podspecPath: 'ios/ExpoTest.podspec', reactNativeSourceDir },
+        })
+      );
+    };
+
+    let warnSpy: jest.SpyInstance;
+    beforeEach(() => {
+      warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    });
+    afterEach(() => {
+      warnSpy.mockRestore();
+    });
+
+    it.each(['../other-lib/ios', '/app/node_modules/other-lib/ios', 'ios/../../expo-test-other'])(
+      'drops %s and warns with the package name and the configured value',
+      async (reactNativeSourceDir) => {
+        const result = await resolveWithSourceDir(reactNativeSourceDir);
+        expect(result).not.toBeNull();
+        expect(result).not.toHaveProperty('sourceDir');
+        expect(warnSpy).toHaveBeenCalledTimes(1);
+        expect(warnSpy.mock.calls[0][0]).toContain('/app/node_modules/expo-test');
+        expect(warnSpy.mock.calls[0][0]).toContain(`"${reactNativeSourceDir}"`);
+      }
+    );
+
+    it.each([
+      ['.', '/app/node_modules/expo-test'],
+      [
+        '/app/node_modules/expo-test/ios/ImageLoader',
+        '/app/node_modules/expo-test/ios/ImageLoader',
+      ],
+      ['ios/../ios/ImageLoader', '/app/node_modules/expo-test/ios/ImageLoader'],
+    ])('keeps %s inside the package', async (reactNativeSourceDir, expected) => {
+      const result = await resolveWithSourceDir(reactNativeSourceDir);
+      expect(result?.sourceDir).toBe(expected);
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+  });
+
   describe('out-of-tree Apple platforms', () => {
     const resolution = { path: '/app/node_modules/react-native-test', version: '1.0.0' };
     const podspec = (contents: string) => {
