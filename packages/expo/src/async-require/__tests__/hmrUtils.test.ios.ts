@@ -2,7 +2,7 @@ import { requireOptionalNativeModule } from 'expo-modules-core';
 import { DevLoadingView } from 'react-native/unstable-internals-do-not-use';
 
 import { isRunningInExpoGo } from '../../environment/ExpoGo';
-import { hideLoading, showLoading } from '../hmrUtils';
+import { hideAgentBanner, hideLoading, showAgentBanner, showLoading } from '../hmrUtils';
 
 jest.mock('expo-modules-core', () => ({
   ...jest.requireActual('expo-modules-core'),
@@ -51,4 +51,23 @@ test.each([
   expect(DevLoadingView.showMessage).toHaveBeenCalledWith('Refreshing...', 'refresh');
   expect(DevLoadingView.hide).toHaveBeenCalled();
   expect(devBanner.show).not.toHaveBeenCalled();
+});
+
+test('keeps the agent banner until Fast Refresh resumes', () => {
+  showAgentBanner();
+  hideLoading();
+  expect(devBanner.hide).not.toHaveBeenCalled();
+
+  hideAgentBanner();
+  expect(devBanner.hide).toHaveBeenCalledTimes(1);
+});
+
+test('keeps a Fast Refresh message that took the place of the agent banner', () => {
+  showAgentBanner();
+  showLoading('Refreshing...', 'refresh');
+  hideAgentBanner();
+  expect(devBanner.hide).not.toHaveBeenCalled();
+
+  hideLoading();
+  expect(devBanner.hide).toHaveBeenCalledTimes(1);
 });
