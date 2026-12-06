@@ -106,8 +106,10 @@ export async function resolveDependencyConfigImplIosAsync(
     }
   }
 
+  const sourceDir = expoModuleConfig?.appleReactNativeSourceDir();
   return {
     podspecPath,
+    ...(sourceDir != null && { sourceDir: path.join(resolution.path, sourceDir) }),
     version: resolution.version,
     configurations: reactNativeConfig?.configurations || [],
     scriptPhases: reactNativeConfig?.scriptPhases || [],

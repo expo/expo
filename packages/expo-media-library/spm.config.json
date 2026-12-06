@@ -25,7 +25,7 @@
             "expo-modules-core/ExpoModulesCore"
           ],
           "linkedFrameworks": ["Foundation", "UIKit", "Photos", "PhotosUI"],
-          "exclude": ["Tests/**"],
+          "exclude": ["Tests/**", "ImageLoader/**"],
           "resources": [{ "path": "ios/PrivacyInfo.xcprivacy", "rule": "copy" }]
         }
       ]

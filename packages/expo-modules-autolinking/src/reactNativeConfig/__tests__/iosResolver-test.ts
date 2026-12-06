@@ -118,6 +118,31 @@ describe(resolveDependencyConfigImplIosAsync, () => {
     expect(result?.podspecPath).toBe(undefined);
   });
 
+  it('should resolve reactNativeSourceDir from the Expo module config against the package root', async () => {
+    vol.fromJSON({
+      '/app/node_modules/expo-test/ExpoTestImageLoader.podspec': '',
+      '/app/node_modules/expo-test/ios/ExpoTest.podspec': '',
+    });
+    const result = await resolveDependencyConfigImplIosAsync(
+      { path: '/app/node_modules/expo-test', version: '1.0.0' },
+      undefined,
+      new ExpoModuleConfig({
+        platforms: ['apple'],
+        apple: {
+          podspecPath: 'ios/ExpoTest.podspec',
+          reactNativeSourceDir: 'ios/ImageLoader',
+        },
+      })
+    );
+    expect(result).toEqual({
+      podspecPath: '/app/node_modules/expo-test/ExpoTestImageLoader.podspec',
+      sourceDir: '/app/node_modules/expo-test/ios/ImageLoader',
+      version: '1.0.0',
+      configurations: [],
+      scriptPhases: [],
+    });
+  });
+
   describe('out-of-tree Apple platforms', () => {
     const resolution = { path: '/app/node_modules/react-native-test', version: '1.0.0' };
     const podspec = (contents: string) => {
