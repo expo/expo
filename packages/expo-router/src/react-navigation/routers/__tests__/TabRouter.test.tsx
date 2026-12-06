@@ -855,6 +855,95 @@ test('falls back to first route if route is removed on route names change', () =
   });
 });
 
+test('getStateForDeclaredRoutes shows the fallback route when every route is removed', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 1,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+    history: [
+      { type: 'route', key: 'bar-test' },
+      { type: 'route', key: 'baz-test' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['qux'])).toEqual({
+    stale: false,
+    routeKeySeq: 4,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 0,
+    routeNames: ['qux'],
+    routes: [{ key: 'qux:tab-3', name: 'qux' }],
+    history: [{ type: 'route', key: 'qux:tab-3' }],
+  });
+});
+
+test('ROUTE_NAMES_CHANGED adds the fallback route to a navigator that has no routes', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: -1,
+    routeNames: [],
+    routes: [],
+    history: [],
+  };
+
+  const result = expectHandled(
+    router.getStateForAction(
+      state,
+      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['home'] } },
+      { routeNames: ['home'], routeGetIdList: {} }
+    )
+  ).state;
+
+  expect(result.index).toBe(0);
+  expect(result.routes).toEqual([{ key: 'home:tab-1', name: 'home' }]);
+  expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual(result);
+});
+
+test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED stores', () => {
+  const router = TabRouter({ backBehavior: 'history' });
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 2,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+      { key: 'qux-test', name: 'qux' },
+    ],
+    history: [
+      { type: 'route', key: 'bar-test' },
+      { type: 'route', key: 'baz-test' },
+      { type: 'route', key: 'qux-test' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['bar', 'baz'])).toEqual(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['bar', 'baz'] } },
+        { routeNames: ['bar', 'baz'], routeGetIdList: {} }
+      )
+    ).state
+  );
+});
+
 test('falls back to the first surviving route in state order', () => {
   const router = TabRouter({});
   const options: RouterConfigOptions = {
