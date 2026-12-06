@@ -6,6 +6,7 @@ struct NetworkState {
   var type: String
   var isConnected: Bool
   var isInternetReachable: Bool
+  var isConnectionExpensive: Bool
 }
 
 @ExpoModule("ExpoNetwork")
@@ -152,7 +153,8 @@ public final class NetworkModule: Module {
       return NetworkState(
         type: NetworkType.none.description,
         isConnected: isConnected,
-        isInternetReachable: isConnected
+        isInternetReachable: isConnected,
+        isConnectionExpensive: false
       )
     }
 
@@ -177,7 +179,8 @@ public final class NetworkModule: Module {
     return NetworkState(
       type: currentNetworkType.description,
       isConnected: isConnected,
-      isInternetReachable: isConnected
+      isInternetReachable: isConnected,
+      isConnectionExpensive: path?.isExpensive == true
     )
   }
 }

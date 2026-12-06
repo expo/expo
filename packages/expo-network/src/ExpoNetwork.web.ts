@@ -5,12 +5,24 @@ import { NetworkStateType } from './Network.types';
 
 const onNetworkStateEventName = 'onNetworkStateChanged';
 
+// The Network Information API is not in the TypeScript DOM library.
+type NetworkInformation = {
+  saveData?: boolean;
+};
+
+function getConnection(): NetworkInformation | undefined {
+  return typeof navigator !== 'undefined'
+    ? (navigator as Navigator & { connection?: NetworkInformation }).connection
+    : undefined;
+}
+
 function getNetworkState(): NetworkState {
   const isOnline = typeof navigator !== 'undefined' && navigator.onLine;
   return {
     type: isOnline ? NetworkStateType.UNKNOWN : NetworkStateType.NONE,
     isConnected: isOnline,
     isInternetReachable: isOnline,
+    isConnectionExpensive: isOnline ? getConnection()?.saveData : false,
   };
 }
 
