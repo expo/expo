@@ -2,7 +2,7 @@ import { Cell, Row, Table } from '~/ui/components/Table';
 import { CODE } from '~/ui/components/Text';
 import { renderDescription } from '~/ui/components/utils/renderDescription';
 
-import mcpData from './data/expo-mcp-tools.json';
+import mcpData from './data/expo-mcp-tools.json' with { type: 'json' };
 
 type MCPTool = {
   name: string;

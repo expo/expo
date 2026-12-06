@@ -17,14 +17,14 @@ minimumReleaseAgeExclude:
 
 # pnpm no longer reads the `pnpm` field in package.json, so these live here.
 patchedDependencies:
-  next@16.4.6: patches/next@16.4.6.patch
+  next@16.5.0: patches/next@16.5.0.patch
 
 # Native-binary deps whose install scripts we need at build or runtime, and the
 # ones we deliberately skip. pnpm 11 replaced `onlyBuiltDependencies` and
 # `ignoredBuiltDependencies` with this map, and pnpm 12 ignores both.
 allowBuilds:
   '@fingerprintjs/fingerprintjs-pro-react': false
-  '@sentry/cli': true
+  '@parcel/watcher': false
   esbuild: false
   sharp: true
   unrs-resolver: false

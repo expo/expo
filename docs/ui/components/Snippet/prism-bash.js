@@ -1,5 +1,4 @@
 // Base code has been copied over from `prismjs/components/prism-bash`
-/* eslint-disable unicorn/better-regex */
 
 import { Prism } from 'prism-react-renderer';
 

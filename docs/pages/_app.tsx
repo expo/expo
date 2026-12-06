@@ -41,6 +41,8 @@ export const monospaceFont = JetBrains_Mono({
   subsets: ['latin'],
 });
 
+const sentrySensitiveKeyParts = { deny: ['forwarded', '-ip', 'remote-', 'via', '-user'] };
+
 Sentry.init({
   dsn: 'https://1a2f5c8cec574bcea3971b74f91504d6@o30871.ingest.sentry.io/1526800',
   beforeSend: preprocessSentryError,
@@ -51,10 +53,29 @@ Sentry.init({
     /https:\/\/docs\.expo\.dev\/index\.html/,
     /https:\/\/expo\.nodejs\.cn/,
   ],
-  integrations: [Sentry.browserTracingIntegration(), Sentry.extraErrorDataIntegration()],
+  integrations: [
+    Sentry.browserTracingIntegration({
+      webVitals: { softNavigations: false, bfcacheNavigations: false },
+    }),
+    Sentry.extraErrorDataIntegration(),
+    Sentry.browserSessionIntegration({ lifecycle: 'route' }),
+  ],
+  attachStacktrace: false,
+  traceLifecycle: 'static',
   tracesSampleRate: 0.00001,
   replaysSessionSampleRate: 0.000005,
   replaysOnErrorSampleRate: 0.002,
+  dataCollection: {
+    userInfo: false,
+    cookies: false,
+    httpHeaders: { request: sentrySensitiveKeyParts, response: sentrySensitiveKeyParts },
+    httpBodies: [],
+    urlQueryParams: sentrySensitiveKeyParts,
+    genAI: { inputs: false, outputs: false },
+    databaseQueryData: false,
+    queues: false,
+    graphQL: { document: false, variables: false },
+  },
 });
 
 await import('@sentry/react').then(lazyLoadedSentry => {

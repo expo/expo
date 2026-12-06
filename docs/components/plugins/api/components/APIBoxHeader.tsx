@@ -1,10 +1,10 @@
 import { mergeClasses } from '@expo/styleguide';
 
 import { AdditionalProps } from '~/common/headingManager';
-import { MONOSPACE, RawH3 } from '~/ui/components/Text';
+import { MONOSPACE } from '~/ui/components/Text';
 
 import { CommentData, CommentTagData } from '../APIDataTypes';
-import { getCodeHeadingWithBaseNestingLevel, getTagNamesList } from '../APISectionUtils';
+import { CodeHeading, getTagNamesList } from '../APISectionUtils';
 import { APISectionPlatformTags } from './APISectionPlatformTags';
 
 type Props = AdditionalProps & {
@@ -23,7 +23,6 @@ export function APIBoxHeader({
   deprecated = false,
   ...additionalProps
 }: Props) {
-  const HeaderComponent = getCodeHeadingWithBaseNestingLevel(baseNestingLevel, RawH3);
   const tags = [...(getTagNamesList(comment) ?? []), ...(additionalProps?.tags ?? [])];
   return (
     <div
@@ -32,7 +31,7 @@ export function APIBoxHeader({
         'max-md:flex-col max-md:gap-y-1.5',
         '[&_h3]:mb-0!'
       )}>
-      <HeaderComponent {...additionalProps} tags={tags}>
+      <CodeHeading baseNestingLevel={baseNestingLevel} {...additionalProps} tags={tags}>
         <MONOSPACE
           weight="medium"
           className={mergeClasses(
@@ -41,7 +40,7 @@ export function APIBoxHeader({
           )}>
           {name}
         </MONOSPACE>
-      </HeaderComponent>
+      </CodeHeading>
       <APISectionPlatformTags comment={comment} platforms={platforms} className="mb-0" />
     </div>
   );

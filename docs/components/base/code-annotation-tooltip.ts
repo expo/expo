@@ -150,7 +150,9 @@ function addTooltip() {
     annotation.setAttribute('aria-describedby', TOOLTIP_ID);
     content.replaceChildren(buildTooltipContent(target.dataset.tooltip ?? ''));
     fitWidthToText(content);
-    stopAutoUpdate = autoUpdate(target, tooltip, () => void updatePositionAsync(target));
+    stopAutoUpdate = autoUpdate(target, tooltip, () => {
+      void updatePositionAsync(target);
+    });
   }
 
   function hideNow() {
