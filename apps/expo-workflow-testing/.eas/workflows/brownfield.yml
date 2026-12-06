@@ -139,6 +139,11 @@ jobs:
         working_directory: ../brownfield-tester/expo-app
         run: |
           node -e "const fs = require('fs'); const c = JSON.parse(fs.readFileSync('app.json', 'utf8')); c.expo.experiments = { ...c.expo.experiments, swiftPackageManager: true }; fs.writeFileSync('app.json', JSON.stringify(c, null, 2) + '\n');"
+      # SwiftPM prebuild needs the ExpoModulesJSI headers xcframework and the prebuilt Debug and
+      # Release frameworks of the debug-only dev-menu modules. The repository does not check them in.
+      - name: Prebuild the frameworks that SwiftPM needs
+        working_directory: ../..
+        run: bin/et prebuild expo-modules-jsi expo-dev-menu expo-dev-menu-interface
       - name: Build iOS artifacts (Release)
         working_directory: ../brownfield-tester/expo-app
         run: |
