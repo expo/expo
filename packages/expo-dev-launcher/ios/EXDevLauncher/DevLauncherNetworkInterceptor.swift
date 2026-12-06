@@ -3,7 +3,21 @@
 import ExpoModulesCore
 import React
 
-#if DEBUG && EX_DEV_CLIENT_NETWORK_INSPECTOR
+/**
+ Reads the `EXDevClientNetworkInspector` Info.plist key that expo-build-properties writes.
+ This key is the only switch for the inspector: when it is missing or `true`, a Debug build turns the inspector on.
+ */
+@objc(EXDevLauncherNetworkInspectorSettings)
+public final class DevLauncherNetworkInspectorSettings: NSObject {
+  static let infoPlistKey = "EXDevClientNetworkInspector"
+
+  @objc
+  public static func isEnabled(infoDictionary: [String: Any]?) -> Bool {
+    return infoDictionary?[infoPlistKey] as? Bool ?? true
+  }
+}
+
+#if DEBUG
 
 var isHookInstalled = false
 
