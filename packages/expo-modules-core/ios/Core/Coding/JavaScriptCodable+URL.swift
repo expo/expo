@@ -27,7 +27,9 @@ extension URL: @retroactive JavaScriptDecodable, @retroactive JavaScriptEncodabl
 }
 
 // Internal for the `Convertible` conformance, can become private when the Convertibles are removed.
-internal func urlFromString(_ value: String) throws -> URL {
+internal func urlFromString(_ string: String) throws -> URL {
+  let value = normalizeUrlBackslashes(string)
+
   // First we try to create a URL without extra encoding, as it came.
   if let url = convertToUrl(string: value) {
     return url
