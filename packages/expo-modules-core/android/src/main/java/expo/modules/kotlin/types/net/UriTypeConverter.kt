@@ -12,12 +12,12 @@ import java.net.URI
 
 class UriTypeConverter : DynamicAwareTypeConverters<Uri>() {
   override fun convertFromDynamic(value: Dynamic, context: ConverterContext, forceConversion: Boolean): Uri {
-    val stringUri = value.asString()
+    val stringUri = value.asString()?.normalizeUrlBackslashes()
     return stringUri?.toUri() ?: throw DynamicCastException(Uri::class)
   }
 
   override fun convertFromAny(value: Any, context: ConverterContext, forceConversion: Boolean): Uri {
-    val stringUri = value as String
+    val stringUri = (value as String).normalizeUrlBackslashes()
     return stringUri.toUri()
   }
 
@@ -28,12 +28,12 @@ class UriTypeConverter : DynamicAwareTypeConverters<Uri>() {
 
 class JavaURITypeConverter : DynamicAwareTypeConverters<URI>() {
   override fun convertFromDynamic(value: Dynamic, context: ConverterContext, forceConversion: Boolean): URI {
-    val stringUri = value.asString()
+    val stringUri = value.asString()?.normalizeUrlBackslashes()
     return URI.create(stringUri)
   }
 
   override fun convertFromAny(value: Any, context: ConverterContext, forceConversion: Boolean): URI {
-    val stringUri = value as String
+    val stringUri = (value as String).normalizeUrlBackslashes()
     return URI.create(stringUri)
   }
 
