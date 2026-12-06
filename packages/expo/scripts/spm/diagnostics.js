@@ -1139,16 +1139,6 @@ function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, a
   if (autolinkingFlags != null && Object.keys(autolinkingFlags).length > 0) {
     settings.push(`expo.autolinking flags = ${JSON.stringify(autolinkingFlags)} (package.json)`);
   }
-  // ExpoImage.podspec lets expo-image.disable-libdav1d override the variable.
-  const disableLibdav1d = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
-  if (
-    (disableLibdav1d === '1' || disableLibdav1d === 'true') &&
-    podfileProperties['expo-image.disable-libdav1d'] == null
-  ) {
-    settings.push(
-      `EXPO_IMAGE_DISABLE_LIBDAV1D = ${JSON.stringify(disableLibdav1d)} (environment variable)`
-    );
-  }
   return settings;
 }
 
