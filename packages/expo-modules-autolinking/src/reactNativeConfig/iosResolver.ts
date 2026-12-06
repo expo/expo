@@ -60,6 +60,37 @@ export async function readPodspecPlatformsAsync(podspecPath: string): Promise<Se
   return platforms.size > 0 ? platforms : null;
 }
 
+/**
+ * Resolves `apple.reactNativeSourceDir` against the package root. A folder outside the package is
+ * dropped with a warning rather than thrown, so one misconfigured package does not fail
+ * autolinking for the whole app.
+ */
+function resolveReactNativeSourceDir(
+  packageRoot: string,
+  expoModuleConfig: ExpoModuleConfig | null | undefined
+): string | null {
+  const configuredSourceDir = expoModuleConfig?.appleReactNativeSourceDir();
+  if (configuredSourceDir == null) {
+    return null;
+  }
+  const sourceDir = path.resolve(packageRoot, configuredSourceDir);
+  const relativeSourceDir = path.relative(packageRoot, sourceDir);
+  if (
+    relativeSourceDir === '..' ||
+    relativeSourceDir.startsWith(`..${path.sep}`) ||
+    path.isAbsolute(relativeSourceDir)
+  ) {
+    console.warn(
+      `warning: expo-modules-autolinking ignored "apple.reactNativeSourceDir": "${configuredSourceDir}" ` +
+        `in the expo-module.config.json of the package at ${packageRoot}, because it points outside that package. ` +
+        'React Native looks for the Package.swift in the package root and its ios folder instead. ' +
+        'Set reactNativeSourceDir to a folder inside the package, relative to the package root, such as "ios/ImageLoader".'
+    );
+    return null;
+  }
+  return sourceDir;
+}
+
 export async function resolveDependencyConfigImplIosAsync(
   resolution: { path: string; version: string },
   reactNativeConfig: RNConfigReactNativePlatformsConfigIos | null | undefined,
@@ -106,10 +137,10 @@ export async function resolveDependencyConfigImplIosAsync(
     }
   }
 
-  const sourceDir = expoModuleConfig?.appleReactNativeSourceDir();
+  const sourceDir = resolveReactNativeSourceDir(resolution.path, expoModuleConfig);
   return {
     podspecPath,
-    ...(sourceDir != null && { sourceDir: path.join(resolution.path, sourceDir) }),
+    ...(sourceDir != null && { sourceDir }),
     version: resolution.version,
     configurations: reactNativeConfig?.configurations || [],
     scriptPhases: reactNativeConfig?.scriptPhases || [],
