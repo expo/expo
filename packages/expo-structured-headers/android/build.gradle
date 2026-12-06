@@ -19,8 +19,6 @@ android {
 }
 
 dependencies {
-  implementation "androidx.core:core:1.17.0"
-
   testImplementation 'junit:junit:4.13.2'
   testImplementation 'commons-codec:commons-codec:1.14'
   testImplementation 'org.apache.johnzon:johnzon-core:1.2.5'
