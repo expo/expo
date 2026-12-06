@@ -37,6 +37,13 @@ class KotlinVersionsTest {
   }
 
   @Test
+  fun `uses the latest KSP when AGP compiles Kotlin itself`() {
+    assertThat(resolveKspVersion("2.2.10", builtInKotlin = true)).isEqualTo(latestKspVersion)
+    assertThat(resolveKspVersion("2.2.10", builtInKotlin = false)).isEqualTo("2.2.10-2.0.2")
+    assertThrows(IllegalStateException::class.java) { resolveKspVersion("2.0.21", builtInKotlin = true) }
+  }
+
+  @Test
   fun `compares Kotlin versions numerically`() {
     assertThat(resolveKspVersion("2.10.0")).isEqualTo(latestKspVersion)
     assertThat(resolveKspVersion("10.0.0")).isEqualTo(latestKspVersion)
