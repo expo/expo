@@ -1,5 +1,13 @@
 # Changelog
 
+## 58.1.2
+
+### Patch Changes
+
+- Updated dependencies. ([#54775](https://github.com/expo/expo/pull/54775))
+  - expo-file-system@58.0.17
+  - babel-preset-expo@58.0.29
+
 ## 58.1.1
 
 ### Patch Changes
