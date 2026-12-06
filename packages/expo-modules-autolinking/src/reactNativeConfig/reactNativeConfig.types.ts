@@ -17,6 +17,8 @@ export interface RNConfigDependencyAndroid {
 /** Dependency configuration for iOS platform. */
 export interface RNConfigDependencyIos {
   podspecPath: string;
+  /** Absolute path where React Native's SwiftPM autolinking looks for `Package.swift`. Defaults to the package root. */
+  sourceDir?: string;
   version: string;
   configurations: string[];
   scriptPhases: any[];

@@ -2,6 +2,7 @@
   "platforms": ["apple", "android"],
   "apple": {
     "podspecPath": "ios/ExpoMediaLibrary.podspec",
+    "reactNativeSourceDir": "ios/ImageLoader",
     "modules": ["MediaLibraryModule", "MediaLibraryNextModule"]
   },
   "android": {

@@ -112,6 +112,13 @@ export class ExpoModuleConfig {
   }
 
   /**
+   * Returns the React Native iOS source directory relative to the package root, if defined by the module author.
+   */
+  appleReactNativeSourceDir(): string | null {
+    return this.getAppleConfig()?.reactNativeSourceDir ?? null;
+  }
+
+  /**
    * Returns the product module names, if defined by the module author.
    */
   appleSwiftModuleNames(): string[] {
