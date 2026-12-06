@@ -140,6 +140,16 @@ if (typeof window === 'undefined') {
       expect(sheet.cssRules[0]?.style.fontFamily).toBe('"Other"');
     });
   });
+
+  describe('unloadAllAsync', () => {
+    it(`removes every loaded font`, async () => {
+      installFontFaceRules(['"DIN 2014"', '"Other"']);
+
+      await ExpoFontLoader.unloadAllAsync();
+
+      expect(ExpoFontLoader.getLoadedFonts()).toEqual([]);
+    });
+  });
 }
 
 function rule(style: Partial<CSSStyleDeclaration>): { style: CSSStyleDeclaration } {
