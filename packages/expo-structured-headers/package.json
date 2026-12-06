@@ -3,6 +3,10 @@
   "version": "58.0.1",
   "description": "Expo module implementation of a parser based on https://httpwg.org/specs/rfc8941.html",
   "main": "index.js",
+  "scripts": {
+    "precompile-ios": "et prebuild-package-for-publish",
+    "prepack": "expo-module prepack"
+  },
   "keywords": [
     "react-native",
     "expo",
@@ -18,5 +22,9 @@
   },
   "author": "650 Industries, Inc.",
   "license": "MIT",
-  "homepage": "https://github.com/expo/expo/tree/main/packages/expo-structured-headers"
+  "homepage": "https://github.com/expo/expo/tree/main/packages/expo-structured-headers",
+  "devDependencies": {
+    "@expo/internal-scripts": "workspace:*",
+    "react-native": "0.89.0-rc.5"
+  }
 }
