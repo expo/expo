@@ -91,7 +91,11 @@ internal final class VideoPlayer: SharedRef<AVPlayer>, Hashable, VideoPlayerObse
         let payload = MutedChangedEventPayload(muted: isMuted, oldMuted: oldValue)
         safeEmit(event: "mutedChange", payload: payload)
       }
-      ref.isMuted = isMuted
+      // Only write a real change back. KVO reports the out-of-process player's state late,
+      // and echoing a stale value starts an endless mute/unmute loop.
+      if ref.isMuted != isMuted {
+        ref.isMuted = isMuted
+      }
       VideoManager.shared.setAppropriateAudioSessionOrWarn()
     }
   }
