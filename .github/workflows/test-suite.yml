@@ -185,6 +185,7 @@ jobs:
               ccache: 'true'
               bare-expo-pods: 'true'
               ccache-variant: 'e2e-release'
+              expo-modules-jsi-xcframework: 'true'
       - name: Reset ccache stats
         run: ccache -z
       - name: 📦 Install node modules

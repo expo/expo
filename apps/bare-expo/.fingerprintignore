@@ -1,1 +1,2 @@
 ../../packages/@expo/log-box/dist/**/*
+../../packages/expo-modules-jsi/apple/{Products,.build,.DerivedData,.generated}/**/*
