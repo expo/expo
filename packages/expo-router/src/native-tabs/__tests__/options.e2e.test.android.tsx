@@ -18,7 +18,7 @@ jest.mock('../../color', (): typeof import('../../color') => ({
       dynamic: {
         onSurfaceVariant: 'mock-onSurfaceVariant',
         onSecondaryContainer: 'mock-onSecondaryContainer',
-        onSurface: 'mock-onSurface',
+        onSurface: '#1d1b20',
         surfaceContainer: 'mock-surfaceContainer',
         primary: 'mock-primary',
         secondaryContainer: 'mock-secondaryContainer',
@@ -1449,10 +1449,10 @@ describe('Material Design 3 dynamic color defaults', () => {
           },
           selected: {
             tabBarItemIconColor: 'mock-onSecondaryContainer',
-            tabBarItemTitleFontColor: 'mock-onSurface',
+            tabBarItemTitleFontColor: '#1d1b20',
           },
           tabBarBackgroundColor: 'mock-surfaceContainer',
-          tabBarItemRippleColor: 'mock-primary',
+          tabBarItemRippleColor: '#1d1b201a',
           tabBarItemActiveIndicatorColor: 'mock-secondaryContainer',
         },
       },
@@ -1483,7 +1483,7 @@ describe('Material Design 3 dynamic color defaults', () => {
             tabBarItemTitleFontColor: 'red',
           },
           tabBarBackgroundColor: 'mock-surfaceContainer',
-          tabBarItemRippleColor: 'mock-primary',
+          tabBarItemRippleColor: '#1d1b201a',
         },
       },
     } as Partial<TabsScreenProps>);
