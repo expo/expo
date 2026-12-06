@@ -2277,6 +2277,34 @@ for (const [label, secondHeader] of [
   });
 }
 
+it('header directories: copies the same header of two targets with different module names into their own folders', async () => {
+  const input = twoCTargetsFixture({
+    'native/include/Foo.h': 'int alpha(void);',
+    'second/include/Foo.h': 'int beta(void);',
+  });
+  input.product.targets = [
+    { type: 'objc', name: 'Main', moduleName: 'Alpha', linkedFrameworks: [] },
+    { type: 'objc', name: 'Second', moduleName: 'Beta', linkedFrameworks: [] },
+  ];
+  const headers = path.join(input.root, 'Fixture.xcframework', 'Headers');
+
+  const { targetModuleNames } = await collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+    input.pkg,
+    input.product,
+    path.dirname(headers)
+  );
+
+  assert.deepEqual(
+    targetModuleNames,
+    new Map([
+      ['Alpha', ['Foo.h']],
+      ['Beta', ['Foo.h']],
+    ])
+  );
+  assert.equal(fs.readFileSync(path.join(headers, 'Alpha/Foo.h'), 'utf8'), 'int alpha(void);');
+  assert.equal(fs.readFileSync(path.join(headers, 'Beta/Foo.h'), 'utf8'), 'int beta(void);');
+});
+
 it('header directories: rejects a C target with no publicHeadersPath and no include/ directory', async () => {
   const input = cFixture();
   const missingPath = path.join(fs.realpathSync.native(input.root), 'native/include');
