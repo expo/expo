@@ -127,13 +127,19 @@ Pod::Spec.new do |s|
   s.vendor_bsdiff_src!
 
   if !ex_updates_native_debug && !$ExpoUseSources&.include?(package['name']) && ENV['EXPO_USE_SOURCE'].to_i == 0 && File.exist?("#{s.name}.xcframework") && Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.10.0')
-    s.source_files = "#{s.name}/**/*.h", "EXUpdates/BSPatch/*.{c,h}"
+    s.source_files = "#{s.name}/**/*.h", "EXUpdatesObjC/**/*.h", "EXUpdates/BSPatch/*.{c,h}"
     s.vendored_frameworks = "#{s.name}.xcframework"
   else
-    s.source_files = "#{s.name}/**/*.{h,m,swift}", "EXUpdates/BSPatch/*.{c}"
+    s.source_files = "#{s.name}/**/*.{h,m,swift}", "EXUpdatesObjC/**/*.{h,m}", "EXUpdates/BSPatch/*.{c}"
   end
 
-  if $expo_updates_create_updates_resources != false
+  # The Podfile global is kept for existing Podfiles that set it.
+  create_updates_resources = if podfile_properties.key?('expo.updates.createUpdatesResources')
+    podfile_properties['expo.updates.createUpdatesResources'] != 'false'
+  else
+    $expo_updates_create_updates_resources != false
+  end
+  if create_updates_resources
     # `bash -l -c` re-parses its argument as a fresh command line, so the script path has to stay
     # quoted through that second round of parsing - otherwise a project path containing a space is
     # word-split and the phase fails.
@@ -154,20 +160,22 @@ Pod::Spec.new do |s|
     # Generate EXUpdates.bundle without existing resources
     # `create-updates-resources-ios.sh` will generate updates resources in EXUpdates.bundle
     s.resource_bundles = {
-      'EXUpdates' => []
+      'EXUpdates' => [],
+      'EXUpdates_privacy' => ['PrivacyInfo.xcprivacy']
     }
+  else
+    s.resource_bundles = {'EXUpdates_privacy' => ['PrivacyInfo.xcprivacy']}
   end
 
-  s.exclude_files = 'Tests/'
+  s.exclude_files = 'EXUpdatesTests/'
   s.test_spec 'Tests' do |test_spec|
-    test_spec.source_files = 'Tests/*.{h,m,swift}'
-    test_spec.resources = 'Tests/Support/**/*'
+    test_spec.source_files = 'EXUpdatesTests/*.{h,m,swift}'
+    test_spec.resources = 'EXUpdatesTests/Support/**/*'
 
     # ExpoModulesCore requires React-hermes or React-jsc in tests, add ExpoModulesTestCore for the underlying dependencies
     test_spec.dependency 'ExpoModulesTestCore'
 
     test_spec.pod_target_xcconfig = {
-      'OTHER_LDFLAGS' => '$(inherited) -lc++',
       'USER_HEADER_SEARCH_PATHS' => '"${CONFIGURATION_TEMP_DIR}/EXUpdates.build/DerivedSources"',
       'GCC_TREAT_INCOMPATIBLE_POINTER_TYPE_WARNINGS_AS_ERRORS' => 'YES',
       'GCC_TREAT_IMPLICIT_FUNCTION_DECLARATIONS_AS_ERRORS' => 'YES',

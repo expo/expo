@@ -1,8 +1,8 @@
-import type { VerticalBarEdgeIOS } from 'expo-status-bar';
 import * as React from 'react';
 import { Animated, type LayoutChangeEvent, Platform, StyleSheet, View } from 'react-native';
 import type { EdgeInsets } from 'react-native-safe-area-context';
 
+import type { VerticalBarEdgeIOS } from '../../../../utils/useVerticalBarEdgeIOS';
 import { getDefaultHeaderHeight, SafeAreaProviderCompat } from '../../../elements';
 import { getHeaderStatusBarHeight } from '../../../elements/Header/getHeaderStatusBarHeight';
 import type { LocaleDirection, Route } from '../../../native';
@@ -159,12 +159,9 @@ const getHeaderHeights = (
       headerStyle,
     } = curr.descriptor.options;
 
-    const style = StyleSheet.flatten(headerStyle || {});
+    const style = StyleSheet.flatten(headerStyle);
 
-    const height =
-      'height' in style && typeof style.height === 'number'
-        ? style.height
-        : previous[curr.route.key];
+    const height = typeof style?.height === 'number' ? style.height : previous[curr.route.key];
 
     const interpolationIndex = getInterpolationIndex(scenes, index);
     const isModal = getIsModal(curr, interpolationIndex, isParentModal);

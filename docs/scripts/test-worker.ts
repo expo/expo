@@ -113,7 +113,10 @@ export default {
     `${TEST_DIR}/wrangler.toml`,
     'name = "docs-worker-test"\ncompatibility_date = "2026-02-07"\npages_build_output_dir = "."\n'
   );
-  fs.writeFileSync(`${TEST_DIR}/404.html`, '<html><body>Page not found</body></html>');
+  fs.writeFileSync(
+    `${TEST_DIR}/404.html`,
+    '<html><head><link rel="canonical" href="https://docs.expo.dev/404/"></head><body>Page not found</body></html>'
+  );
   fs.writeFileSync(
     `${TEST_DIR}/_url-recovery.json`,
     JSON.stringify([
@@ -127,7 +130,7 @@ export default {
   fs.writeFileSync(`${TEST_DIR}/index.html`, '<html><body><h1>Test Page</h1></body></html>');
   fs.writeFileSync(
     `${TEST_DIR}/test-page/index.html`,
-    '<html><body><h1>Test Page HTML</h1></body></html>'
+    '<html><head><link rel="canonical" href="https://docs.expo.dev/test-page/"></head><body><h1>Test Page HTML</h1></body></html>'
   );
   fs.writeFileSync(
     `${TEST_DIR}/test-page/index.md`,
@@ -145,6 +148,13 @@ export default {
   );
   fs.writeFileSync(`${TEST_DIR}/bare/upgrade/index.md`, '# Default Upgrade Markdown');
   fs.writeFileSync(`${TEST_DIR}/bare/upgrade/52-to-57/index.md`, '# Upgrade Pair 52 To 57');
+  fs.writeFileSync(`${TEST_DIR}/asset.js`, 'export {};');
+  fs.mkdirSync(`${TEST_DIR}/versions/v99.0.0/sdk/thing`, { recursive: true });
+  fs.writeFileSync(
+    `${TEST_DIR}/versions/v99.0.0/sdk/thing/index.html`,
+    '<html><head><link rel="canonical" href="https://docs.expo.dev/versions/latest/sdk/thing/"></head><body><h1>Thing</h1></body></html>'
+  );
+  fs.writeFileSync(`${TEST_DIR}/versions/v99.0.0/sdk/thing/index.md`, '# Thing');
 
   console.log('✓ Test directory created');
 }
@@ -194,12 +204,43 @@ async function testDirectMarkdownAccessAsync(): Promise<void> {
     throw new Error('Direct .md request did not return markdown content');
   }
   if (
-    response.headers.get('Link') !== '</llms.txt>; rel="llms-txt"' ||
+    response.headers.get('Link') !==
+      '</llms.txt>; rel="llms-txt", </sitemap.xml>; rel="sitemap", <https://docs.expo.dev/test-page/>; rel="canonical"' ||
     response.headers.get('X-Llms-Txt') !== '/llms.txt'
   ) {
-    throw new Error('Direct .md response lost the asset discovery headers');
+    throw new Error(
+      `Direct .md response lost the asset discovery headers, got: ${response.headers.get('Link')}`
+    );
   }
   console.log('✓ Direct .md file request serves content correctly');
+}
+
+async function testMarkdownCanonicalAsync(): Promise<void> {
+  console.log('\n--- Testing the canonical link of .md copies ---');
+
+  const cases = [
+    { route: '/test-page.md', canonical: 'https://docs.expo.dev/test-page/' },
+    { route: '/test-page/index.md', canonical: 'https://docs.expo.dev/test-page/' },
+    {
+      route: '/versions/v99.0.0/sdk/thing.md',
+      canonical: 'https://docs.expo.dev/versions/latest/sdk/thing/',
+    },
+    { route: '/bare/upgrade/52-to-57/index.md', canonical: null },
+  ];
+  for (const { route, canonical } of cases) {
+    for (const method of ['GET', 'HEAD']) {
+      const response = await fetch(`${BASE_URL}${route}`, { method });
+      const link = response.headers.get('Link') ?? '';
+      const found = /<([^>]+)>;\s*rel="canonical"/.exec(link)?.[1] ?? null;
+      if (response.status !== 200 || found !== canonical || !link.includes('rel="llms-txt"')) {
+        throw new Error(
+          `Expected ${method} ${route} to name canonical ${canonical}, got: HTTP ${response.status} Link: ${link}`
+        );
+      }
+    }
+  }
+  console.log("✓ A page's .md copy names the canonical URL from the page's HTML");
+  console.log('✓ A .md file without an HTML page names no canonical');
 }
 
 async function testMarkdownContentNegotiationAsync(): Promise<void> {
@@ -350,6 +391,55 @@ async function testAcceptQualityValuesAsync(): Promise<void> {
     );
   }
   console.log('✓ Markdown with the higher q is served');
+}
+
+async function testAiUserAgentMarkdownAsync(): Promise<void> {
+  console.log('\n--- Testing markdown for AI user agents ---');
+
+  const aiUserAgents = [
+    'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+    'Claude-User/1.0',
+    'Perplexity-User/1.0',
+  ];
+
+  for (const userAgent of aiUserAgents) {
+    const response = await fetch(`${BASE_URL}/test-page`, {
+      headers: { 'User-Agent': userAgent, Accept: 'text/html' },
+    });
+    const contentType = response.headers.get('content-type') ?? '';
+    const body = await response.text();
+
+    if (!contentType.includes('text/markdown') || !body.includes('Test Markdown Content')) {
+      throw new Error(`Expected markdown for "${userAgent}", got: ${contentType}`);
+    }
+    if (!varyTokens(response).includes('user-agent')) {
+      throw new Error(
+        `Expected Vary header listing User-Agent, got: ${response.headers.get('vary') ?? '(absent)'}`
+      );
+    }
+    console.log(`✓ ${userAgent.match(/[\w-]+-User/)?.[0]} gets markdown when it requests HTML`);
+  }
+
+  const expectations = [
+    { route: '/html-only-page', userAgent: 'Claude-User/1.0', status: 200 },
+    { route: '/nonexistent-page', userAgent: 'Claude-User/1.0', status: 404 },
+    { route: '/test-page', userAgent: 'ClaudeBot/1.0', status: 200 },
+    { route: '/test-page', userAgent: 'Mozilla/5.0 (Macintosh) Chrome/157.0', status: 200 },
+  ];
+
+  for (const { route, userAgent, status } of expectations) {
+    const response = await fetch(`${BASE_URL}${route}`, {
+      headers: { 'User-Agent': userAgent, Accept: 'text/html' },
+    });
+    const contentType = response.headers.get('content-type') ?? '';
+
+    if (response.status !== status || !contentType.includes('text/html')) {
+      throw new Error(
+        `Expected an HTML ${status} for ${route} with "${userAgent}", got: HTTP ${response.status} ${contentType}`
+      );
+    }
+    console.log(`✓ ${route} with "${userAgent}" returns an HTML ${status}`);
+  }
 }
 
 async function testUpgradePairNegotiationAsync(): Promise<void> {
@@ -535,28 +625,54 @@ async function testRemovedSdkRedirectsAsync(): Promise<void> {
 async function testAgentDiscoveryRedirectsAsync(): Promise<void> {
   console.log('\n--- Testing agent discovery redirects ---');
 
-  const api = await fetch(`${BASE_URL}/api`, { redirect: 'manual' });
-  const apiLocation = api.headers.get('location') ?? '';
+  const { version } = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string };
+  const nativeModulesUrl = `https://api.expo.dev/v2/sdks/${version}/native-modules`;
 
-  if (api.status !== 301 || !apiLocation.includes('/versions/latest')) {
-    throw new Error(
-      `Expected /api to redirect to /versions/latest, got: HTTP ${api.status} -> ${apiLocation}`
-    );
+  for (const from of ['/api', '/api/']) {
+    const response = await fetch(`${BASE_URL}${from}`, { redirect: 'manual' });
+    const location = response.headers.get('location') ?? '';
+
+    if (response.status !== 302 || location !== nativeModulesUrl) {
+      throw new Error(
+        `Expected ${from} to 302 to ${nativeModulesUrl}, the native modules of the latest SDK in ` +
+          `package.json, got: HTTP ${response.status} -> ${location}`
+      );
+    }
+    console.log(`✓ ${from} redirects to the SDK ${version} native modules`);
   }
-  console.log('✓ /api redirects to the API reference');
 
-  const developers = await fetch(`${BASE_URL}/developers`, { redirect: 'manual' });
-  const developersLocation = developers.headers.get('location') ?? '';
+  const programmaticAccessPath = '/accounts/programmatic-access/';
+  for (const from of ['/developers', '/developers/']) {
+    const response = await fetch(`${BASE_URL}${from}`, { redirect: 'manual' });
+    const location = response.headers.get('location') ?? '';
 
-  if (
-    developers.status !== 301 ||
-    !(developersLocation === '/' || developersLocation === `${BASE_URL}/`)
-  ) {
-    throw new Error(
-      `Expected /developers to redirect to /, got: HTTP ${developers.status} -> ${developersLocation}`
-    );
+    if (response.status !== 301 || location !== programmaticAccessPath) {
+      throw new Error(
+        `Expected ${from} to 301 to ${programmaticAccessPath}, got: HTTP ${response.status} -> ${location}`
+      );
+    }
+    console.log(`✓ ${from} redirects to the programmatic access page`);
   }
-  console.log('✓ /developers redirects to the docs home');
+
+  const pricingCases: { from: string; to: string; headers: Record<string, string> }[] = [
+    { from: '/pricing', to: 'https://expo.dev/pricing', headers: {} },
+    { from: '/pricing/', to: 'https://expo.dev/pricing', headers: {} },
+    { from: '/pricing.md', to: 'https://expo.dev/pricing.md', headers: {} },
+    { from: '/pricing', to: 'https://expo.dev/pricing', headers: { Accept: 'text/markdown' } },
+  ];
+
+  for (const { from, to, headers } of pricingCases) {
+    const response = await fetch(`${BASE_URL}${from}`, { headers, redirect: 'manual' });
+    const location = response.headers.get('location') ?? '';
+    const accept = headers.Accept ? ` with Accept: ${headers.Accept}` : '';
+
+    if (response.status !== 301 || location !== to) {
+      throw new Error(
+        `Expected ${from}${accept} to 301 to ${to}, got: HTTP ${response.status} -> ${location}`
+      );
+    }
+    console.log(`✓ ${from}${accept} redirects to ${to}`);
+  }
 }
 
 async function testHtmlNotFoundAsync(): Promise<void> {
@@ -569,6 +685,165 @@ async function testHtmlNotFoundAsync(): Promise<void> {
     throw new Error(`Expected HTTP 404 for nonexistent page, got ${response.status}`);
   }
   console.log(`✓ Nonexistent HTML page returns HTTP ${response.status} (not a server error)`);
+}
+
+async function testJsonNotFoundAsync(): Promise<void> {
+  console.log('\n--- Testing JSON 404 responses ---');
+
+  const response = await fetch(`${BASE_URL}/nonexistent-page`, {
+    headers: { Accept: 'application/json' },
+  });
+  const contentType = response.headers.get('content-type') ?? '';
+
+  if (response.status !== 404 || !contentType.includes('application/json')) {
+    throw new Error(`Expected a JSON 404, got: HTTP ${response.status} ${contentType}`);
+  }
+  if (!varyTokens(response).includes('accept')) {
+    throw new Error(
+      `Expected Vary header listing Accept on the JSON 404, got: ${response.headers.get('vary') ?? '(absent)'}`
+    );
+  }
+
+  const body = (await response.json()) as {
+    error?: { code?: string };
+    links?: { index?: string };
+  };
+
+  if (body.error?.code !== 'not_found' || !body.links?.index?.endsWith('/llms.txt')) {
+    throw new Error(`Expected an error code and recovery links, got: ${JSON.stringify(body)}`);
+  }
+  console.log('✓ JSON 404 responds with a JSON error body and recovery links');
+
+  const expectations = [
+    { route: '/nonexistent-page', accept: '*/*', type: 'text/html' },
+    { route: '/nonexistent-page', accept: 'text/html, application/json;q=0.9', type: 'text/html' },
+    { route: '/api/v1/nonexistent', accept: '*/*', type: 'application/json' },
+    { route: '/api/v1/nonexistent', accept: 'text/html,application/xml;q=0.9', type: 'text/html' },
+  ];
+
+  for (const { route, accept, type } of expectations) {
+    const result = await fetch(`${BASE_URL}${route}`, { headers: { Accept: accept } });
+    const resultType = result.headers.get('content-type') ?? '';
+
+    if (result.status !== 404 || !resultType.includes(type)) {
+      throw new Error(
+        `Expected a ${type} 404 for ${route} with Accept "${accept}", got: HTTP ${result.status} ${resultType}`
+      );
+    }
+    console.log(`✓ ${route} with Accept "${accept}" returns a ${type} 404`);
+  }
+}
+
+async function testNotAcceptableAsync(): Promise<void> {
+  console.log('\n--- Testing 406 for an Accept with no type the site serves ---');
+
+  for (const accept of [
+    'application/x-content-negotiation-probe',
+    'image/png',
+    'text/html;q=0, */*;q=0',
+  ]) {
+    const response = await fetch(`${BASE_URL}/test-page/`, { headers: { Accept: accept } });
+    const body = await response.text();
+    if (
+      response.status !== 406 ||
+      !(response.headers.get('content-type') ?? '').includes('text/plain') ||
+      !varyTokens(response).includes('accept') ||
+      response.headers.get('X-Llms-Txt') !== '/llms.txt' ||
+      !body.includes(`text/html: ${BASE_URL}/test-page/`) ||
+      !body.includes(`text/markdown: ${BASE_URL}/test-page/index.md`)
+    ) {
+      throw new Error(
+        `Expected a 406 that lists both URLs for Accept "${accept}", got: HTTP ${response.status} ${body.slice(0, 200)}`
+      );
+    }
+  }
+  console.log('✓ A page answers 406 with its HTML and Markdown URLs');
+
+  const json = await fetch(`${BASE_URL}/test-page/`, { headers: { Accept: 'application/json' } });
+  const jsonBody = (await json.json()) as {
+    error?: { code?: string };
+    links?: { markdown?: string };
+  };
+  if (
+    json.status !== 406 ||
+    jsonBody.error?.code !== 'not_acceptable' ||
+    jsonBody.links?.markdown !== `${BASE_URL}/test-page/index.md`
+  ) {
+    throw new Error(`Expected a JSON 406, got: HTTP ${json.status} ${JSON.stringify(jsonBody)}`);
+  }
+  const linked = [
+    {
+      route: '/bare/upgrade/?fromSdk=52&toSdk=57',
+      markdown: `${BASE_URL}/bare/upgrade/52-to-57/index.md`,
+    },
+    { route: '/bare/upgrade/?fromSdk=53&toSdk=57', markdown: `${BASE_URL}/bare/upgrade/index.md` },
+    { route: '/html-only-page/', markdown: undefined },
+  ];
+  for (const { route, markdown } of linked) {
+    const response = await fetch(`${BASE_URL}${route}`, {
+      headers: { Accept: 'application/json' },
+    });
+    const body = (await response.json()) as {
+      error?: { message?: string };
+      links?: { html?: string; markdown?: string };
+    };
+    const claimsMarkdown = body.error?.message?.includes('text/markdown') ?? false;
+    if (
+      response.status !== 406 ||
+      body.links?.html !== `${BASE_URL}${route}` ||
+      body.links?.markdown !== markdown ||
+      claimsMarkdown !== Boolean(markdown)
+    ) {
+      throw new Error(
+        `Expected a 406 for ${route} that links ${markdown ?? 'no Markdown'}, got: HTTP ${response.status} ${JSON.stringify(body)}`
+      );
+    }
+  }
+  console.log('✓ The 406 keeps the query and links only a Markdown file that exists');
+  const head = await fetch(`${BASE_URL}/test-page/`, {
+    method: 'HEAD',
+    headers: { Accept: 'application/json' },
+  });
+  if (head.status !== 406 || (await head.text()) !== '') {
+    throw new Error(`Expected an empty HEAD 406, got: HTTP ${head.status}`);
+  }
+  console.log('✓ A JSON request gets a JSON 406, and a HEAD gets no body');
+
+  const noAccept = await navigateAsync('/test-page/');
+  if (
+    noAccept.statusCode !== 200 ||
+    !(noAccept.headers['content-type'] ?? '').includes('text/html')
+  ) {
+    throw new Error(`Expected HTML without an Accept header, got: HTTP ${noAccept.statusCode}`);
+  }
+  const served = [
+    { accept: '*/*', type: 'text/html' },
+    {
+      accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+      type: 'text/html',
+    },
+    { accept: 'application/json, */*;q=0.1', type: 'text/html' },
+    { accept: 'application/json', userAgent: 'Claude-User/1.0', type: 'text/markdown' },
+    { path: '/asset.js', accept: 'image/png', type: 'javascript' },
+  ];
+  for (const { path: route = '/test-page/', accept, userAgent, type } of served) {
+    const response = await fetch(`${BASE_URL}${route}`, {
+      headers: { Accept: accept, ...(userAgent ? { 'User-Agent': userAgent } : {}) },
+    });
+    const contentType = response.headers.get('content-type') ?? '';
+    if (response.status !== 200 || !contentType.includes(type)) {
+      throw new Error(
+        `Expected ${type} for ${route} with Accept "${accept}", got: HTTP ${response.status} ${contentType}`
+      );
+    }
+  }
+  const missing = await fetch(`${BASE_URL}/nonexistent-page`, { headers: { Accept: 'image/png' } });
+  if (missing.status !== 404) {
+    throw new Error(`Expected a missing page to stay 404, got: HTTP ${missing.status}`);
+  }
+  console.log(
+    '✓ No Accept, wildcards, browsers, chat fetchers, files and missing pages answer as before'
+  );
 }
 
 function navigateAsync(path: string, headers: http.OutgoingHttpHeaders = {}) {
@@ -614,14 +889,18 @@ async function mainAsync(): Promise<void> {
     await startWranglerAsync();
     await testHttpResponseAsync();
     await testDirectMarkdownAccessAsync();
+    await testMarkdownCanonicalAsync();
     await testMarkdownContentNegotiationAsync();
     await testMarkdownNotFoundAsync();
     await testAcceptQualityValuesAsync();
+    await testAiUserAgentMarkdownAsync();
     await testUpgradePairNegotiationAsync();
     await testDeletedPageRedirectsAsync();
     await testRemovedSdkRedirectsAsync();
     await testAgentDiscoveryRedirectsAsync();
     await testHtmlNotFoundAsync();
+    await testJsonNotFoundAsync();
+    await testNotAcceptableAsync();
     await testUrlRecoveryAsync();
 
     console.log('\n=== All tests passed! ===');

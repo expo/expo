@@ -24,12 +24,20 @@ import {
   findFirstExisting,
   getBuildFolderPrefixForPlatform,
   getBuildPlatformsForProduct,
+  getSharedSPMDepStorageName,
   SPMBuild,
 } from './SPMBuild';
 import { BuiltFramework } from './SPMBuild.types';
-import { BuildPlatform, SPMConfig, SPMProduct } from './SPMConfig.types';
+import {
+  BuildPlatform,
+  SPMConfig,
+  SPMPackageDependencyConfig,
+  SPMProduct,
+} from './SPMConfig.types';
 import { SPMGenerator } from './SPMGenerator';
-import { assertSafeSPMIdentifier } from './SPMIdentifier';
+import { assertSafeSPMIdentifier, swiftPMPackageName } from './SPMIdentifier';
+import { stripReleaseSymbolsAsync } from './StripSymbols';
+import { isReleaseStub, makeStubXCFrameworkAsync } from './StubXCFramework';
 import { createAsyncSpinner, SpinnerError } from './Utils';
 import { spawnXcodeBuildWithSpinner } from './XCodeRunner';
 
@@ -159,6 +167,8 @@ export const Frameworks = {
     // and must be embedded in the app bundle at runtime.
     await copySPMDependencyXCFrameworksAsync(pkg, product, buildType, options?.bundleSharedDeps);
 
+    await stripReleaseSymbolsAsync(xcframeworkOutputPath, product.name, slices, buildType);
+
     // Sign the XCFramework if a signing identity is provided
     if (signing?.identity) {
       await signXCFramework(xcframeworkOutputPath, signing.identity, signing.useTimestamp ?? true);
@@ -167,6 +177,48 @@ export const Frameworks = {
     // Create tarball containing the product xcframework and any SPM dependency xcframeworks
     if (!usesPackageLocalBuildPath(pkg)) {
       await createProductTarballAsync(pkg, product, buildType, options?.bundleSharedDeps);
+    }
+  },
+
+  /**
+   * Composes the Release XCFramework of a product of a debug-only package from its Debug
+   * XCFramework, then signs and packs it like any Release XCFramework.
+   */
+  composeReleaseStubXCFrameworkAsync: async (
+    pkg: SPMPackageSource,
+    product: SPMProduct,
+    signing?: SigningOptions
+  ): Promise<void> => {
+    const debugXCFramework = Frameworks.getFrameworkPath(
+      pkg.buildPath,
+      product.name,
+      'Debug',
+      pkg.outputVersionPrefix
+    );
+    if (!(await fs.pathExists(debugXCFramework))) {
+      throw new Error(
+        `Cannot compose the Release flavor of ${product.name}: its package is debug-only ` +
+          `(debugOnly in expo-module.config.json), so the Release flavor is made from the Debug ` +
+          `XCFramework, and there is none at ${debugXCFramework}. Build the Debug flavor too: run the ` +
+          `prebuild without --flavor, or with --flavor Debug before --flavor Release.`
+      );
+    }
+
+    const xcframeworkOutputPath = Frameworks.getFrameworkPath(
+      pkg.buildPath,
+      product.name,
+      'Release',
+      pkg.outputVersionPrefix
+    );
+    await makeStubXCFrameworkAsync(debugXCFramework, xcframeworkOutputPath);
+    logger.info(`✅ Made the Release stub of ${chalk.green(product.name)} from its Debug flavor`);
+
+    if (signing?.identity) {
+      await signXCFramework(xcframeworkOutputPath, signing.identity, signing.useTimestamp ?? true);
+    }
+
+    if (!usesPackageLocalBuildPath(pkg)) {
+      await createProductTarballAsync(pkg, product, 'Release');
     }
   },
 
@@ -464,8 +516,8 @@ export const copyResourceBundlesIntoXCFrameworkAsync = async (
   const spinner = createAsyncSpinner(`Copying resource bundles`, pkg, product);
 
   for (const target of targetsWithResources) {
-    // SPM names the resource bundle as {packageName}_{targetName}.bundle
-    const bundleName = `${pkg.packageName}_${target.name}.bundle`;
+    // SPM names the resource bundle {SwiftPM package name}_{targetName}.bundle, not the npm name.
+    const bundleName = `${swiftPMPackageName(pkg.packageName)}_${target.name}.bundle`;
 
     for (const slice of slices) {
       // Map slice name to build folder prefix (e.g., 'ios-arm64' -> 'iphoneos')
@@ -507,6 +559,39 @@ export const copyResourceBundlesIntoXCFrameworkAsync = async (
 
   spinner.succeed(`Copied resource bundles for ${product.name}`);
 };
+
+/**
+ * Copies each variant of a prepared SPM dependency from `spmDepsRoot` to
+ * `<outputDir>/<storage name>/<productName>.xcframework`: a variant keeps the product's name.
+ */
+export async function copySPMDependencyVariantsAsync(
+  spmDepsRoot: string,
+  dep: SPMPackageDependencyConfig,
+  buildType: BuildFlavor,
+  outputDir: string
+): Promise<void> {
+  for (const variant of dep.variants ?? []) {
+    const storageName = getSharedSPMDepStorageName(dep, variant);
+    const xcframeworkName = `${dep.productName}.xcframework`;
+    const sourcePath = path.join(
+      spmDepsRoot,
+      storageName,
+      buildType.toLowerCase(),
+      xcframeworkName
+    );
+    if (!(await fs.pathExists(sourcePath))) {
+      throw new Error(
+        `The ${variant.name} variant of ${dep.productName} was not built: ${sourcePath} is missing. ` +
+          'Run the prebuild again so the shared SPM dependencies step builds it.'
+      );
+    }
+    const destPath = path.join(outputDir, storageName, xcframeworkName);
+    await fs.mkdirp(path.dirname(destPath));
+    await spawnAsync('rsync', ['-a', '--delete', `${sourcePath}/`, `${destPath}/`], {
+      stdio: 'pipe',
+    });
+  }
+}
 
 /**
  * Copies pre-built xcframeworks from SPM package dependencies into the output directory.
@@ -569,6 +654,12 @@ const copySPMDependencyXCFrameworksAsync = async (
           stdio: 'pipe',
         }
       );
+      await copySPMDependencyVariantsAsync(
+        path.join(pkg.buildPath, 'intermediates', 'spm-deps'),
+        spmPkg,
+        buildType,
+        outputDir
+      );
       continue;
     }
 
@@ -596,6 +687,12 @@ const copySPMDependencyXCFrameworksAsync = async (
       await spawnAsync('rsync', ['-a', '--delete', `${sharedPath}/`, `${destPath}/`], {
         stdio: 'pipe',
       });
+      await copySPMDependencyVariantsAsync(
+        Frameworks.getSharedSPMDepsRoot(),
+        spmPkg,
+        buildType,
+        outputDir
+      );
       logger.info(`✅ Bundled shared dep ${productName}.xcframework`);
       continue;
     }
@@ -720,7 +817,7 @@ const copySPMDependencyXCFrameworksAsync = async (
  * @param product SPM product
  * @param buildType Build flavor (Debug or Release)
  */
-const createProductTarballAsync = async (
+export const createProductTarballAsync = async (
   pkg: SPMPackageSource,
   product: SPMProduct,
   buildType: BuildFlavor,
@@ -743,13 +840,16 @@ const createProductTarballAsync = async (
 
   // Include SPM dependency xcframeworks (e.g., Lottie.xcframework for lottie-react-native)
   // Skip shared deps unless bundleSharedDeps is true (npm bundling mode)
-  const spmPackages = product.spmPackages;
+  // A Release stub links nothing, so a dependency framework in its output folder is a leftover.
+  const spmPackages = isReleaseStub(pkg, buildType) ? undefined : product.spmPackages;
   if (spmPackages && spmPackages.length > 0) {
     for (const spmPkg of spmPackages) {
       const depName = spmPkg.productName;
       if (!bundleSharedDeps && Frameworks.hasSharedSPMDepFramework(depName, buildType)) {
         continue;
       }
+      // Variants stay out: each tarball root must be an .xcframework, and a variant's has its
+      // product's name. The SwiftPM plugin reads each from spm-deps/<product>-<variant> instead.
       const depXcframework = `${depName}.xcframework`;
       if (await fs.pathExists(path.join(outputDir, depXcframework))) {
         xcframeworkEntries.push(depXcframework);

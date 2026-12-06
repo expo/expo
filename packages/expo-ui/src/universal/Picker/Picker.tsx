@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import View from 'react-native-web/dist/exports/View';
 
 import { useFocusVisible } from '../hooks';
 import { colors, createWebComponent, durations, easings, shadows } from '../webUtils';
@@ -57,6 +58,7 @@ export function Picker<T extends PickerItemValue>({
   selectedValue,
   onValueChange,
   enabled = true,
+  accessibilityLabel,
   children,
   testID,
 }: PickerProps<T>) {
@@ -66,6 +68,7 @@ export function Picker<T extends PickerItemValue>({
   return (
     <View>
       <Select
+        aria-label={accessibilityLabel}
         disabled={!enabled}
         value={String(selectedValue)}
         onFocus={onFocus}

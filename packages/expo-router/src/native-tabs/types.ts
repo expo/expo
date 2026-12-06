@@ -192,6 +192,8 @@ export interface NativeTabOptions extends DefaultRouterOptions {
    * @platform iOS
    */
   tabBarItemAccessibilityLabel?: string;
+  // Internal. The text of a hidden `Label`, used as the accessibility label.
+  hiddenTitle?: string;
   /**
    * @platform iOS
    */
@@ -239,9 +241,9 @@ export interface NativeTabOptions extends DefaultRouterOptions {
 }
 
 /**
- * How an image-based icon is tinted on iOS: `template` lets the tab bar recolor the icon,
- * `original` keeps the image's own colors. SF Symbols are always tinted by the system.
- * @platform ios
+ * How a tab icon is drawn: `template` draws the icon in the tab's icon color,
+ * `original` keeps the icon's own colors. For SF Symbols, `template` is the monochrome
+ * rendering and `original` is the multicolor rendering.
  */
 export type IconRenderingMode = 'template' | 'original';
 
@@ -262,6 +264,10 @@ export type SymbolOrImageSource =
        * @platform android
        */
       drawable?: string;
+      /**
+       * Controls how the SF Symbol or drawable icon is drawn. `xcasset` icons ignore it.
+       */
+      renderingMode?: IconRenderingMode;
     }
   | {
       /**
@@ -269,9 +275,11 @@ export type SymbolOrImageSource =
        */
       src?: ImageSourcePropType | Promise<ImageSourcePropType | null>;
       /**
-       * Controls how the icon is rendered on iOS.
-       * @platform ios
-       * @default 'template'
+       * Controls how the icon is drawn.
+       *
+       * When not set:
+       * - iOS uses `template` if the tab state has an icon color, and `original` if it does not.
+       * - Android always uses `template`.
        */
       renderingMode?: IconRenderingMode;
     };
@@ -691,7 +699,7 @@ export interface NativeTabTriggerProps {
   testID?: string;
   /**
    * The accessibility label of the tab bar item, announced by screen readers.
-   * Defaults to the visible tab label.
+   * Defaults to the visible tab label. When the label is hidden, defaults to the text of the hidden label.
    *
    * On Android, maps to the item's `contentDescription` and requires API 26 or above.
    *

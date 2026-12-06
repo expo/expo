@@ -16,6 +16,7 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 
 const { spmUpdateCommand } = require('./commands');
 
@@ -61,13 +62,85 @@ function rerunSpmUpdate() {
 const BUILD_FROM_SOURCE_OPTION =
   '`"expo": { "autolinking": { "buildFromSource": [...] } }` (or its `"ios"` section) in your package.json';
 
+/** The Podfile property that, set to "false", builds every Expo module from source. */
+const USE_PRECOMPILED_MODULES_PROPERTY = 'EXPO_USE_PRECOMPILED_MODULES';
+
+/** What turned precompiled modules off, by the `fromSetting` of a match. */
+const PRECOMPILED_MODULES_OFF = {
+  'podfile-property': `${USE_PRECOMPILED_MODULES_PROPERTY} is "false" in ios/Podfile.properties.json`,
+  environment: `the ${USE_PRECOMPILED_MODULES_PROPERTY} environment variable is not "1"`,
+};
+
+/** The Podfile property that expo-build-properties writes `ios.swiftPackages` to, as a JSON string. */
+const APP_SWIFT_PACKAGES_PROPERTY = 'apple.swiftPackages';
+
+class PluginError extends Error {
+  constructor({ what, why, how }, options) {
+    super(`[expo-spm-plugin] ${[what, why, how].filter(Boolean).join(' ')}`, options);
+    this.what = what;
+    this.why = why;
+  }
+}
+
 /**
  * An error the plugin fails the sync with, namespaced so the failure is
  * attributable to it: what failed, then why and what to do next when known.
- * `options` goes to the Error, so a `cause` passed there is kept.
+ * `options` goes to the Error, so a `cause` passed there is kept. It keeps `what` and `why`, so
+ * a caller that recovers can report them without the `how` advice.
  */
 function pluginError({ what, why, how }, options) {
-  return new Error(`[expo-spm-plugin] ${[what, why, how].filter(Boolean).join(' ')}`, options);
+  return new PluginError({ what, why, how }, options);
+}
+
+function isPluginError(error) {
+  return error instanceof PluginError;
+}
+
+/** The SwiftPM package `productName` declares variants, and every module in `moduleNames` links it. */
+function sharedVariantPackageError(productName, moduleNames) {
+  return pluginError({
+    what: `Could not link ${productName}: more than one module declares it (${moduleNames.join(', ')}), and it declares variants.`,
+    why: `Sharing a package with variants between modules is not supported yet. The app links one build of ${productName}, so the variant one module selects would replace the build another module declares.`,
+    how: `Declare ${productName} and its variants in one module only.`,
+  });
+}
+
+/**
+ * `target` in the checked-in Package.swift at `moduleRoot` depends on `productName`, whose package
+ * the `autolinkWhen` gate on `podfileProperty` leaves out while the property has `value`.
+ */
+function gatedPackageInManifestError({
+  packageName,
+  moduleRoot,
+  target,
+  productName,
+  podfileProperty,
+  value,
+}) {
+  const manifestPath = path.join(moduleRoot, 'Package.swift');
+  return pluginError({
+    what: `Could not link ${packageName}: target "${target}" in ${manifestPath} depends on ${productName}, which the spm.config.json of ${packageName} leaves out while the Podfile property "${podfileProperty}" is ${value == null ? 'unset' : JSON.stringify(value)}.`,
+    why: `An autolinkWhen gate leaves a package out only of a manifest the plugin generates. The plugin keeps every dependency a checked-in Package.swift declares, so the app would still link ${productName}.`,
+    how: `Remove ${productName} from the dependencies of target "${target}" in ${manifestPath}. If you do not maintain ${packageName}, report it to its maintainers, with the version of ${packageName} your app uses.`,
+  });
+}
+
+/** The gates and variants on one Podfile property in the spm.config.json of `owner` disagree. */
+function spmPackageSwitchError(owner, problem) {
+  return pluginError({
+    what: `Could not link the SwiftPM packages of ${owner}: the package gates and variants in its spm.config.json disagree.`,
+    why: problem,
+    how: `Report it to the maintainers of ${owner}, with the version of ${owner} your app uses.`,
+  });
+}
+
+/** A product in the spm.config.json of `owner` declares one SwiftPM package in two entries. */
+function duplicateSpmPackageError(owner, problem) {
+  return pluginError({
+    what: `Could not link the SwiftPM packages of ${owner}: a product in its spm.config.json declares one package twice.`,
+    why: problem,
+    how: `Report it to the maintainers of ${owner}, with the version of ${owner} your app uses.`,
+  });
 }
 
 class UnsupportedModulesError extends Error {
@@ -96,15 +169,33 @@ function classifyUnsupported({ pending, coreAvailable }) {
   if (!coreAvailable) {
     return [{ reason: 'core-unavailable', pods: pending.map((p) => p.podName) }];
   }
-  return pending.map(({ refusals, buildFromSourceEntry, precompiledIncomplete, ...subject }) => {
-    if (buildFromSourceEntry == null) return { ...subject, ...mostSpecific(refusals) };
-    // The artifact exists; buildFromSource is why it was not linked.
-    const cause = mostSpecific(refusals.filter((r) => r.reason !== 'prebuild-available'));
-    const reason = precompiledIncomplete
-      ? 'build-from-source-fallback-incomplete'
-      : 'build-from-source-unsupported';
-    return { ...subject, reason, buildFromSourceEntry, cause };
-  });
+  return pending.map(
+    ({
+      refusals,
+      buildFromSourceEntry,
+      buildFromSourceSetting,
+      buildFromSourceAddedBecause,
+      precompiledIncomplete,
+      ...subject
+    }) => {
+      if (buildFromSourceEntry == null && buildFromSourceSetting == null) {
+        return { ...subject, ...mostSpecific(refusals) };
+      }
+      // The artifact exists; buildFromSource is why it was not linked.
+      const cause = mostSpecific(refusals.filter((r) => r.reason !== 'prebuild-available'));
+      const reason = precompiledIncomplete
+        ? 'build-from-source-fallback-incomplete'
+        : 'build-from-source-unsupported';
+      return {
+        ...subject,
+        reason,
+        buildFromSourceEntry,
+        buildFromSourceSetting,
+        buildFromSourceAddedBecause,
+        cause,
+      };
+    }
+  );
 }
 
 function mostSpecific(refusals) {
@@ -285,6 +376,10 @@ const SOURCE_BUILD_BLOCKERS = {
     `Its Package.swift exports no "${productName}" library product.`,
   'partially-precompiled': ({ precompiledSiblings }) =>
     `Other pods of the module are linked precompiled (${precompiledSiblings.join(', ')}), and building the module from source would link them a second time.`,
+  'unavailable-expo-dependency': ({ dependencies }) =>
+    `It depends on Expo products it cannot link: ${dependencies.map(expoProductLabel).join(', ')}.`,
+  'expo-dependency-cycle': ({ dependencies }) =>
+    `It depends on Expo products that depend on it in turn: ${dependencies.map(expoProductLabel).join(', ')}.`,
 };
 
 function renderBuildFromSourceUnsupported({
@@ -292,13 +387,26 @@ function renderBuildFromSourceUnsupported({
   packageName,
   moduleRoot,
   buildFromSourceEntry,
+  buildFromSourceAddedBecause,
   cause,
 }) {
+  const blocker =
+    SOURCE_BUILD_BLOCKERS[cause.reason]?.(cause) ??
+    `The plugin found no way to build it from source with Swift Package Manager (reason: ${cause.reason}).`;
+  if (buildFromSourceAddedBecause != null) {
+    return renderBlock(
+      `error: Expo module "${packageName}" (pod ${podName}) must be built from source because ${buildFromSourceAddedBecause}, but Swift Package Manager cannot build it from source.`,
+      [
+        blocker,
+        `Expo adds this entry itself, so the app cannot change it. Report it at https://github.com/expo/expo/issues and include this error.`,
+      ],
+      moduleRoot
+    );
+  }
   return renderBlock(
     `error: Expo module "${packageName}" (pod ${podName}) is listed in buildFromSource, but Swift Package Manager cannot build it from source.`,
     [
-      SOURCE_BUILD_BLOCKERS[cause.reason]?.(cause) ??
-        `The plugin found no way to build it from source with Swift Package Manager (reason: ${cause.reason}).`,
+      blocker,
       `Remove "${buildFromSourceEntry}" from ${BUILD_FROM_SOURCE_OPTION}, or narrow it so it no longer matches ${podName} or ${packageName}. The module's precompiled XCFramework is then used. ${rerunSpmUpdate()}`,
     ],
     moduleRoot
@@ -310,14 +418,25 @@ function renderBuildFromSourceFallbackIncomplete({
   packageName,
   moduleRoot,
   buildFromSourceEntry,
+  buildFromSourceSetting,
   cause,
 }) {
+  const [what, rule] =
+    buildFromSourceSetting != null
+      ? [
+          `error: Because ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}, Expo module "${packageName}" (pod ${podName}) is to be built from source, which Swift Package Manager cannot do, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
+          `While ${PRECOMPILED_MODULES_OFF[buildFromSourceSetting]}, the plugin links a module precompiled when Swift Package Manager cannot build it from source, and it links a precompiled XCFramework only when both its Debug and Release flavors are present.`,
+        ]
+      : [
+          `error: The buildFromSource entry "${buildFromSourceEntry}" matches Expo module "${packageName}" (pod ${podName}), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
+          'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build it from source, and the plugin links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+        ];
   return renderBlock(
-    `error: The buildFromSource entry "${buildFromSourceEntry}" matches Expo module "${packageName}" (pod ${podName}), which Swift Package Manager cannot build from source, and its precompiled XCFramework is incomplete, so it cannot be linked precompiled either.`,
+    what,
     [
       SOURCE_BUILD_BLOCKERS[cause.reason]?.(cause) ??
         `The plugin found no way to build it from source with Swift Package Manager (reason: ${cause.reason}).`,
-      'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build it from source, and the plugin links a precompiled XCFramework only when both its Debug and Release flavors are present.',
+      rule,
       `Reinstall ${packageName} so it ships both flavors, or, in the Expo repository, from its root, build both with \`node tools/bin/expotools.js prebuild ${packageName}\`. ${rerunSpmUpdate()}`,
     ],
     moduleRoot
@@ -548,6 +667,55 @@ function renderUnsupportedPackageDependency({ podName, packageName, moduleRoot, 
   );
 }
 
+const expoProductLabel = ({ npmPackage, productName }) => `"${productName}" (${npmPackage})`;
+
+/**
+ * A pure-Swift module imports Expo products that its generated package would have to declare,
+ * and at least one of them is not in the graph: building the module would fail at its import.
+ */
+function renderUnavailableExpoDependency({ podName, packageName, moduleRoot, dependencies }) {
+  return renderBlock(
+    `error: Expo module "${packageName}" (pod ${podName}) depends on Expo products it cannot link, so it was skipped.`,
+    [
+      ...dependencies.map(unavailableExpoProductLine),
+      `The externalDependencies of ${packageName}'s spm.config.json list these products. The package generated for ${packageName} must declare each one that is built from source, and it can only declare a package that is generated too.`,
+      `Fix those products first. ${rerunSpmUpdate()}`,
+      remedy.exclude(packageName),
+    ],
+    moduleRoot
+  );
+}
+
+function unavailableExpoProductLine({ inApp, exportedProducts, gatedOffBy, ...product }) {
+  const label = expoProductLabel(product);
+  if (!inApp) {
+    return `${label} is not in the app. Install it with \`npx expo install ${product.npmPackage}\`, or remove it from the app's autolinking exclusions.`;
+  }
+  if (exportedProducts != null) {
+    return `${label} is not a product of that package, which exports ${quotedList(exportedProducts)}. Correct the product name in that externalDependencies entry.`;
+  }
+  if (gatedOffBy != null) {
+    return `${label} is in the app, but its autolinkWhen condition (${gatedOffBy}) is not met, so it is not linked. Meet that condition to link it.`;
+  }
+  return `${label} is in the app, but its own error in this report says why it is not linked.`;
+}
+
+/**
+ * Pure-Swift modules whose Expo dependencies lead back to themselves: each generated package
+ * would declare the next, and Swift Package Manager rejects packages that depend on each other.
+ */
+function renderExpoDependencyCycle({ podName, packageName, moduleRoot, dependencies }) {
+  return renderBlock(
+    `error: Expo module "${packageName}" (pod ${podName}) depends on Expo products that depend on it in turn, so it was skipped.`,
+    [
+      `The externalDependencies of ${packageName}'s spm.config.json list ${dependencies.map(expoProductLabel).join(', ')}, and through their own externalDependencies those depend on ${packageName} again. Swift Package Manager cannot build packages that depend on each other.`,
+      `Remove the entry that closes the cycle from one of those spm.config.json files. ${rerunSpmUpdate()}`,
+      remedy.exclude(packageName),
+    ],
+    moduleRoot
+  );
+}
+
 function renderNeedsManifestForLinkage({ podName, packageName, moduleRoot, file, line, snippet }) {
   return renderBlock(
     `error: Expo module "${packageName}" (pod ${podName}) declares native linkage in its podspec, which the Swift Package Manager plugin does not read, so it was skipped.`,
@@ -616,10 +784,16 @@ function renderPartiallyPrecompiled({
  * Why CocoaPods links a companion for this app, and the app-side switch that stops it,
  * where one exists. The keys are read in `autolinkConditionMet`'s order.
  */
-function companionCondition({ podName, npmPackage, podfileProperty, disabledValue } = {}) {
+function companionCondition({ podName, npmPackage, podfileProperty, disabledValue, equals } = {}) {
   if (podName != null) return { because: `the app has the ${podName} pod` };
   if (npmPackage != null) return { because: `the app depends on ${npmPackage}` };
   if (podfileProperty != null) {
+    if (equals != null) {
+      return {
+        because: `the Podfile property "${podfileProperty}" is "${equals}"`,
+        turnOff: `remove "${podfileProperty}" from ios/Podfile.properties.json, or set it to a value other than "${equals}"`,
+      };
+    }
     return disabledValue != null
       ? {
           because: `the Podfile property "${podfileProperty}" is not "${disabledValue}"`,
@@ -706,6 +880,8 @@ const REFUSALS = new Map(
     ['build-from-source-unsupported', { render: renderBuildFromSourceUnsupported }],
     ['build-from-source-fallback-incomplete', { render: renderBuildFromSourceFallbackIncomplete }],
     ['partially-precompiled', { render: renderPartiallyPrecompiled }],
+    ['unavailable-expo-dependency', { render: renderUnavailableExpoDependency }],
+    ['expo-dependency-cycle', { render: renderExpoDependencyCycle }],
     ['prebuild-available', { render: renderPrebuildAvailable }],
     ['needs-manifest-for-linkage', { render: renderNeedsManifestForLinkage }],
     ['unsupported-target-dependency', { render: renderUnsupportedTargetDependency }],
@@ -746,19 +922,32 @@ function renderUnmappedDependencyWarning(entries) {
 /**
  * Gated companions left out where CocoaPods would link them. Their condition names a
  * pod or an npm package the app installs for its own reasons, so failing the sync
- * would block the app over a feature it may not use.
+ * would block the app over a feature it may not use. An entry's `skipReason`, when set, says
+ * why the plugin could not generate the companion's package.
  */
 function renderLeftOutCompanionWarning(entries) {
   return entries
-    .map(({ packageName, moduleRoot, productName, precompiled, linkedThrough, autolinkWhen }) =>
-      renderBlock(
-        `warning: Expo module "${packageName}" links its pod ${linkedThrough} ${linkedAsPhrase(precompiled)}, so its product "${productName}" is left out of the app.`,
-        [
-          `CocoaPods links "${productName}" because ${companionCondition(autolinkWhen).because}. The sync continues without it, so the feature "${productName}" provides is unavailable at runtime.`,
-          `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
-        ],
-        moduleRoot
-      )
+    .map(
+      ({
+        packageName,
+        moduleRoot,
+        productName,
+        precompiled,
+        linkedThrough,
+        autolinkWhen,
+        skipReason,
+      }) =>
+        renderBlock(
+          `warning: Expo module "${packageName}" links its pod ${linkedThrough} ${linkedAsPhrase(precompiled)}, so its product "${productName}" is left out of the app.`,
+          [
+            `CocoaPods links "${productName}" because ${companionCondition(autolinkWhen).because}. The sync continues without it, so the feature "${productName}" provides is unavailable at runtime.`,
+            `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
+            ...(skipReason != null
+              ? [`The plugin could not generate a package for "${productName}": ${skipReason}`]
+              : []),
+          ],
+          moduleRoot
+        )
     )
     .join('\n\n');
 }
@@ -870,17 +1059,226 @@ function renderExtraPodsWarning(pods) {
     ...pods.map((pod) => `      ${pod.name} (${extraPodOrigin(pod)})`),
     `  ${one ? 'It comes' : 'They come'} from \`extraPods\` in your app config, which expo-build-properties writes into ios/Podfile.properties.json. The plugin reads that file — that is how ${one ? 'the pod is' : 'these pods are'} named here — but it contributes no CocoaPods dependency to the Swift Package Manager graph, whatever ${one ? 'it is' : 'they are'} installed from.`,
     `  Native code that imports ${one ? 'it' : 'one of them'} fails to compile or link. Code that reaches a pod at runtime instead — a class looked up by name, an Objective-C category, a bundled resource — builds and then fails on device, so a pod nothing imports is not necessarily unused.`,
-    `  There is no Swift Package Manager route for ${one ? 'it' : 'them'} today. Add a Swift package providing the same code to your Xcode project and drop the \`extraPods\` entry, or keep this app on CocoaPods.`,
+    `  To link the same code with Swift Package Manager, add the Swift package that provides it to \`ios.swiftPackages\` in the expo-build-properties config plugin and drop the \`extraPods\` entry. Or keep this app on CocoaPods.`,
   ].join('\n');
+}
+
+/** expo-build-properties always writes this key, as `"[]"` when nothing is listed. */
+function isForceStaticLinkingSet(value) {
+  if (typeof value !== 'string' || value.length === 0) return false;
+  try {
+    const parsed = JSON.parse(value);
+    return !Array.isArray(parsed) || parsed.length > 0;
+  } catch {
+    return true;
+  }
+}
+
+// The exact block expo-brownfield writes (getTargetNameLines in its podfile.ts). The React Native
+// template's test target also uses `inherit! :complete`, but with a comment line before `end`.
+const BROWNFIELD_TARGET_BLOCK =
+  /^[ \t]*target[ \t]+['"][^'"\n]+['"][ \t]+do[ \t]*\r?\n[ \t]*inherit! :complete[ \t]*\r?\n[ \t]*end\b/m;
+
+/**
+ * Settings the app has set that only the CocoaPods install reads, one display line each.
+ *
+ * @param podfileContents the app's Podfile text, or null when there is none.
+ * @param autolinkingFlags the `expo.autolinking` flags from package.json, if any.
+ */
+function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, autolinkingFlags }) {
+  const settings = [];
+  const fromProperties = '(ios/Podfile.properties.json)';
+  const useFrameworks = podfileProperties['ios.useFrameworks'];
+  if (typeof useFrameworks === 'string' && useFrameworks.length > 0) {
+    settings.push(`ios.useFrameworks = ${JSON.stringify(useFrameworks)} ${fromProperties}`);
+  }
+  const forceStaticLinking = podfileProperties['ios.forceStaticLinking'];
+  if (isForceStaticLinkingSet(forceStaticLinking)) {
+    settings.push(`ios.forceStaticLinking = ${forceStaticLinking} ${fromProperties}`);
+  }
+  if (podfileProperties['ios.buildReactNativeFromSource'] === 'true') {
+    settings.push(`ios.buildReactNativeFromSource = "true" ${fromProperties}`);
+  }
+  if (env.USE_FRAMEWORKS) {
+    settings.push(`USE_FRAMEWORKS = ${JSON.stringify(env.USE_FRAMEWORKS)} (environment variable)`);
+  }
+  if (podfileContents != null) {
+    if (
+      BROWNFIELD_TARGET_BLOCK.test(podfileContents) ||
+      podfileContents.includes('ExpoBrownfield::Mangle.run!')
+    ) {
+      settings.push('brownfield framework target (ios/Podfile, added by expo-brownfield)');
+    }
+    if (podfileContents.includes('# @generated begin react-native-maps')) {
+      settings.push('react-native-google-maps pod (ios/Podfile, added for react-native-maps)');
+    }
+  }
+  const jsEngine = podfileProperties['expo.jsEngine'];
+  if (typeof jsEngine === 'string' && jsEngine.length > 0 && jsEngine !== 'hermes') {
+    settings.push(`expo.jsEngine = ${JSON.stringify(jsEngine)} ${fromProperties}`);
+  }
+  // The Podfile lets USE_CCACHE override apple.ccacheEnabled whenever the variable is set.
+  if (env.USE_CCACHE !== undefined) {
+    if (env.USE_CCACHE === '1') {
+      settings.push('USE_CCACHE = "1" (environment variable)');
+    }
+  } else if (podfileProperties['apple.ccacheEnabled'] === 'true') {
+    settings.push(`apple.ccacheEnabled = "true" ${fromProperties}`);
+  }
+  if (env.EXPO_USE_COMMUNITY_AUTOLINKING === '1') {
+    settings.push('EXPO_USE_COMMUNITY_AUTOLINKING = "1" (environment variable)');
+  }
+  if (isRubyTruthyInteger(env.EXPO_USE_SOURCE)) {
+    settings.push(
+      `EXPO_USE_SOURCE = ${JSON.stringify(env.EXPO_USE_SOURCE)} (environment variable)`
+    );
+  }
+  if (podfileProperties['expo.updates.useThirdPartySQLitePod'] === 'true') {
+    settings.push(`expo.updates.useThirdPartySQLitePod = "true" ${fromProperties}`);
+  }
+  if (autolinkingFlags != null && Object.keys(autolinkingFlags).length > 0) {
+    settings.push(`expo.autolinking flags = ${JSON.stringify(autolinkingFlags)} (package.json)`);
+  }
+  // ExpoImage.podspec lets expo-image.disable-libdav1d override the variable.
+  const disableLibdav1d = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
+  if (
+    (disableLibdav1d === '1' || disableLibdav1d === 'true') &&
+    podfileProperties['expo-image.disable-libdav1d'] == null
+  ) {
+    settings.push(
+      `EXPO_IMAGE_DISABLE_LIBDAV1D = ${JSON.stringify(disableLibdav1d)} (environment variable)`
+    );
+  }
+  return settings;
+}
+
+/** Mirrors Ruby's `value.to_i != 0`, which reads only a leading integer. */
+function isRubyTruthyInteger(value) {
+  const leadingInteger = typeof value === 'string' ? value.match(/^\s*[+-]?\d+/) : null;
+  return leadingInteger != null && parseInt(leadingInteger[0], 10) !== 0;
+}
+
+function renderPodfileOnlySettingsWarning(settings) {
+  if (!settings.length) return '';
+  const one = settings.length === 1;
+  const pronoun = one ? 'it' : 'them';
+  return [
+    `warning: This app sets ${settings.length} CocoaPods-only ${one ? 'setting' : 'settings'}. ${one ? 'It has' : 'They have'} no effect when the app builds with Swift Package Manager:`,
+    ...settings.map((setting) => `      ${setting}`),
+    `  Only the CocoaPods install reads ${pronoun}. Remove ${pronoun}, or keep this app on CocoaPods if you need ${pronoun}.`,
+  ].join('\n');
+}
+
+const FIX_APP_SWIFT_PACKAGES = `Fix the entry in \`ios.swiftPackages\` of the expo-build-properties config plugin and run \`npx expo prebuild\`, or fix the \`${APP_SWIFT_PACKAGES_PROPERTY}\` value in ios/Podfile.properties.json directly.`;
+
+/** @param reason why the value is unusable, such as "entry 2 lists no `products`". */
+function invalidAppSwiftPackagesError(propertiesPath, reason, options) {
+  return pluginError(
+    {
+      what: `The \`${APP_SWIFT_PACKAGES_PROPERTY}\` value in ${propertiesPath} could not be read as a list of Swift packages: ${reason}.`,
+      why: 'The plugin links these packages into the app, so it stops rather than build the app without them.',
+      how: `Each entry needs a \`url\`, an exact \`version\` such as "1.2.3", and a non-empty \`products\` list, and nothing else. ${FIX_APP_SWIFT_PACKAGES} ${rerunSpmUpdate()}`,
+    },
+    options
+  );
+}
+
+/**
+ * @param pkg the app's package, with the `identity` Swift Package Manager resolves its URL to.
+ * @param owner the package that already has that identity as its identity or, when `by` is
+ *   `'name'`, as its declared name, with that `name` and its `location`, a URL or path, when known.
+ *   Its `kind` is `'react-native-package'` for React Native's own package by name or URL,
+ *   `'react-native-declared'` for another package or package folder React Native declares,
+ *   `'expo'` for one the Expo modules use, `'patched'` for the patched copy of a package that the
+ *   Expo module `packageName` uses, or `'app'` for an earlier entry of the same property.
+ *   `xcframeworks` marks the package of React Native's xcframeworks.
+ */
+function appSwiftPackageCollisionError({ url, identity }, owner) {
+  const useFork =
+    'Use a fork or mirror of the package whose repository name differs, or remove the entry.';
+  const step = {
+    'react-native-package':
+      "Remove the entry and use the products React Native's package already provides, or use a fork or mirror whose repository name differs.",
+    'react-native-declared': useFork,
+    expo: useFork,
+    patched: useFork,
+    app: 'If both entries name one repository, merge them into one entry that lists every product. Otherwise the two packages need distinct identities: use a fork or mirror of one of them whose repository name differs.',
+  }[owner.kind];
+  return pluginError({
+    what: `The Swift package ${url} in \`${APP_SWIFT_PACKAGES_PROPERTY}\` cannot be linked because it has the identity "${identity}", the same as ${identityOwner(owner)}.`,
+    why: identityCollisionReason(owner),
+    how: `${step} ${FIX_APP_SWIFT_PACKAGES} ${rerunSpmUpdate()}`,
+  });
+}
+
+/**
+ * @param copy the patched copy, with its `identity`, the `url` it was cloned from, and the
+ *   `packageName` of the Expo module whose spm.config.json patches it.
+ * @param owner the package that already has that identity, as for `appSwiftPackageCollisionError`;
+ *   never an app or patched package.
+ */
+function patchedSwiftPackageCollisionError({ identity, url, packageName }, owner) {
+  return pluginError({
+    what: `The patched copy of ${url} that the Expo module "${packageName}" uses cannot be linked because it has the identity "${identity}", the same as ${identityOwner(owner)}.`,
+    why: identityCollisionReason(owner),
+    how: `Remove ${packageName} or the package that has the same identity from your app, or report it to the maintainers of ${packageName}: their spm.config.json patches the package, so they can make it use a fork or mirror whose repository name differs. ${rerunSpmUpdate()}`,
+  });
+}
+
+/** The phrase that names the package `owner` describes and what of it the identity matches. */
+function identityOwner({ kind, by, name, location, xcframeworks, packageName }) {
+  const named = name != null ? ` "${name}"` : '';
+  const at = location != null ? ` at ${location}` : '';
+  const holder = xcframeworks
+    ? `React Native's xcframework package${named}${at}`
+    : {
+        'react-native-package': `React Native's own package${named}${at}`,
+        'react-native-declared': `the package${named} that React Native declares${at}`,
+        expo: `the package${named} that the Expo modules use${at}`,
+        patched: `the patched copy${named} of ${location} that the Expo module "${packageName}" uses`,
+        app: `${location}, another entry in \`${APP_SWIFT_PACKAGES_PROPERTY}\``,
+      }[kind];
+  return `the ${by === 'name' ? 'declared name' : 'identity'} of ${holder}`;
+}
+
+function identityCollisionReason({ by }) {
+  return by === 'name'
+    ? 'Swift Package Manager looks up the package of each linked product by the declared name of the package, or by its identity when it has no declared name, and ignores case. It could look for the products of one package in the other.'
+    : 'Swift Package Manager names a package by its identity: the last component of its URL, or the folder name of a local package, without ".git" and in lowercase. It resolves one identity to one package, so the app would link only one of the two.';
 }
 
 /**
  * Modules a buildFromSource pattern matched that are linked precompiled, because Swift
  * Package Manager cannot build them from source.
  *
- * @param fallbacks `{ podName, packageName, entry }` per module, `entry` being the pattern.
+ * @param fallbacks the match per module, with its `podName` and `packageName`: `entry` the
+ *   pattern, or `fromSetting` when only the precompiled-modules setting matched the module.
  */
 function renderBuildFromSourceFallbackWarning(fallbacks) {
+  const isFromSetting = (f) => f.fromSetting != null;
+  return [
+    renderPatternFallbacks(fallbacks.filter((f) => !isFromSetting(f))),
+    renderSettingFallbacks(fallbacks.filter(isFromSetting)),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+const SEE_SOURCE_BUILD_BLOCKER = `To see what blocks a module's source build, list it by its exact pod or npm package name in ${BUILD_FROM_SOURCE_OPTION}: the sync then fails and names the cause.`;
+
+function renderSettingFallbacks(fallbacks) {
+  if (!fallbacks.length) return '';
+  const one = fallbacks.length === 1;
+  const modules = fallbacks
+    .map(({ podName, packageName }) => `${podName} (${packageName})`)
+    .join(', ');
+  return [
+    `warning: Swift Package Manager cannot build ${fallbacks.length} Expo ${one ? 'module' : 'modules'} from source, so ${one ? 'it is' : 'they are'} linked precompiled though ${PRECOMPILED_MODULES_OFF[fallbacks[0].fromSetting]}: ${modules}.`,
+    SEE_SOURCE_BUILD_BLOCKER,
+  ].join(' ');
+}
+
+function renderPatternFallbacks(fallbacks) {
   if (!fallbacks.length) return '';
   const one = fallbacks.length === 1;
   const them = one ? 'it' : 'them';
@@ -891,7 +1289,7 @@ function renderBuildFromSourceFallbackWarning(fallbacks) {
   return [
     `warning: buildFromSource matches ${fallbacks.length} Expo ${one ? 'module' : 'modules'} that Swift Package Manager cannot build from source, so ${one ? 'it is' : 'they are'} linked precompiled instead: ${modules}.`,
     'A buildFromSource pattern links a module precompiled when Swift Package Manager cannot build that module from source; an entry that names a module exactly fails the sync instead.',
-    `To see what blocks a module's source build, list it by its exact pod or npm package name in ${BUILD_FROM_SOURCE_OPTION}: the sync then fails and names the cause.`,
+    SEE_SOURCE_BUILD_BLOCKER,
     `To keep ${them} precompiled without this warning, narrow ${entries.map((e) => `"${e}"`).join(', ')} so that no entry matches ${one ? 'this module' : 'these modules'}. ${rerunSpmUpdate()}`,
   ].join(' ');
 }
@@ -904,7 +1302,12 @@ function reportUnsupported(entries) {
 }
 
 module.exports = {
+  duplicateSpmPackageError,
+  gatedPackageInManifestError,
+  isPluginError,
   pluginError,
+  sharedVariantPackageError,
+  spmPackageSwitchError,
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
   UnsupportedModulesError,
@@ -922,6 +1325,13 @@ module.exports = {
   renderRootConflictWarning,
   renderPartlyProvidedPackageWarning,
   renderExtraPodsWarning,
+  collectPodfileOnlySettings,
+  renderPodfileOnlySettingsWarning,
   renderBuildFromSourceFallbackWarning,
   reportUnsupported,
+  invalidAppSwiftPackagesError,
+  appSwiftPackageCollisionError,
+  patchedSwiftPackageCollisionError,
+  USE_PRECOMPILED_MODULES_PROPERTY,
+  APP_SWIFT_PACKAGES_PROPERTY,
 };

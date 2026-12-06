@@ -90,15 +90,33 @@ public struct JavaScriptValuesBuffer: JavaScriptType, ~Copyable {
     return JavaScriptValue(runtime, copying: bufferPointer[index])
   }
 
+  /// Returns a buffer of the values in `range`, without copying them. Like the arguments of a host function, the
+  /// returned buffer doesn't own its values, so it is valid only while this buffer is alive. Use it within the scope of
+  /// this buffer, for example to pass the arguments after the first one to another function. `range` must be within
+  /// `0..<count`, or end at `count`.
+  public func slice(_ range: Range<Int>) -> JavaScriptValuesBuffer {
+    guard range.lowerBound >= 0, range.upperBound <= count else {
+      FatalError.valuesBufferIndexOutRange(index: range.upperBound, capacity: count)
+    }
+    return JavaScriptValuesBuffer(runtime, start: baseAddress.map { $0 + range.lowerBound }, count: range.count)
+  }
+
+  /// Returns a buffer of the values in `range`, without copying them, for example `arguments.slice(1...)`. See
+  /// `slice(_:)` with a `Range<Int>`.
+  @inlinable
+  public func slice(_ range: some RangeExpression<Int>) -> JavaScriptValuesBuffer {
+    return slice(range.relative(to: 0..<count))
+  }
+
   /// Returns a non-owning, non-copyable value borrowing the element at `index` for the zero-copy decode
   /// path. It borrows the `jsi::Value` this buffer owns, so it is valid only while the buffer is alive
-  /// and must not be stored or escaped — see ``JavaScriptUnownedValue``.
+  /// and must not be stored or escaped — see ``JavaScriptBorrowedValue``.
   ///
   /// Unlike `subscript(_:)`, this is unchecked: `index` must be in `0..<count`. The accessor force-unwraps
   /// `baseAddress`, so passing any index into an empty buffer crashes, and an out-of-range index reads past
   /// the buffer. The caller is responsible for the bounds check.
-  public func unownedValue(at index: Int) -> JavaScriptUnownedValue {
-    return JavaScriptUnownedValue(iRuntime, bufferPointer.baseAddress! + index)
+  public func borrowedValue(at index: Int) -> JavaScriptBorrowedValue {
+    return JavaScriptBorrowedValue(iRuntime, bufferPointer.baseAddress! + index)
   }
 
   @discardableResult
@@ -255,32 +273,29 @@ public struct JavaScriptValuesBuffer: JavaScriptType, ~Copyable {
     emplace(try A.encode(value, in: runtime), at: index)
   }
 
-  /// Allocates new values buffer with the given JS representables.
-  /// Note that parameter packs still do not support non-copyable types so they need to be passed as `JavaScriptRef`.
-  public static func allocate<each T: JavaScriptRepresentable>(
+  /// Allocates a buffer with the given values. Each value is encoded straight into its slot.
+  ///
+  /// Parameter packs accept copyable types only. To fill a buffer with a `JavaScriptValue` or another
+  /// non-copyable value, allocate it with ``allocate(in:capacity:)`` and move the values in with ``emplace(_:at:)``.
+  @inlinable
+  @JavaScriptActor
+  public static func allocate<each T: JavaScriptEncodable>(
     in runtime: JavaScriptRuntime,
     with values: repeat each T
-  ) -> JavaScriptValuesBuffer {
-    // First we count parameters in a pack to find the proper buffer capacity. This is still the simplest way.
-    var capacity = 0
+  ) throws -> JavaScriptValuesBuffer {
+    var count = 0
     for _ in repeat each values {
-      capacity += 1
+      count += 1
     }
-
-    // Allocate the buffer
-    let buffer = UnsafeMutableBufferPointer<facebook.jsi.Value>.allocate(capacity: capacity)
-    var index: Int = 0
-
-    // Iterate over the values again to initialize buffer's elements
+    // The slots hold `undefined` until they are replaced, so the buffer stays valid to destroy when an
+    // encode throws.
+    let buffer = allocateUndefined(in: runtime, count: count)
+    var index = 0
     for value in repeat each values {
-      if let value = value as? JSIRepresentable {
-        buffer.initializeElement(at: index, to: value.toJSIValue(in: runtime.pointee))
-      } else {
-        buffer.initializeElement(at: index, to: value.toJavaScriptValue(in: runtime).toJSIValue(in: runtime.pointee))
-      }
+      try buffer.emplace(value, at: index, in: runtime)
       index += 1
     }
-    return JavaScriptValuesBuffer(runtime, buffer: buffer, ownsMemory: true)
+    return buffer
   }
 
   internal static func copying(in runtime: JavaScriptRuntime, buffer: UnsafeMutableBufferPointer<facebook.jsi.Value>)

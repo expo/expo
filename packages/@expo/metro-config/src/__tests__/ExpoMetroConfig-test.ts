@@ -1,4 +1,5 @@
 import { Cache } from '@expo/metro/metro-cache';
+import { getDefaultConfig as getDefaultMetroConfig, mergeConfig } from '@expo/metro/metro-config';
 import { vol } from 'memfs';
 import os from 'os';
 import path from 'path';
@@ -145,8 +146,61 @@ describe(getDefaultConfig, () => {
     );
   });
 
-  it("neutralizes Metro's `useWatchman` default so the Node watcher is used by default", () => {
-    expect(getDefaultConfig(projectRoot).resolver?.useWatchman).toBeNull();
+  it("turns off Watchman by default, overriding Metro's default", () => {
+    expect(getDefaultConfig(projectRoot).resolver?.useWatchman).toBe(false);
+  });
+
+  it('lets a user config turn Watchman on', () => {
+    const config = mergeConfig(getDefaultConfig(projectRoot), { resolver: { useWatchman: true } });
+    expect(config.resolver.useWatchman).toBe(true);
+  });
+
+  it(`defaults the empty module to a file path`, () => {
+    const { emptyModulePath } = getDefaultConfig(projectRoot).resolver;
+    expect(path.isAbsolute(emptyModulePath)).toBe(true);
+    expect(emptyModulePath).toMatch(/[\\/]metro-runtime[\\/]src[\\/]modules[\\/]empty-module\.js$/);
+  });
+
+  it('leaves the run statement to the Metro that loads the config', () => {
+    const hostDefaults = getDefaultMetroConfig.getDefaultValues(projectRoot);
+    const getRunModuleStatement = () => '';
+    // As Metro's `loadConfig` puts its own defaults under the config
+    const config = mergeConfig(
+      { ...hostDefaults, serializer: { ...hostDefaults.serializer, getRunModuleStatement } },
+      getDefaultConfig(projectRoot)
+    );
+    expect(config.serializer.getRunModuleStatement).toBe(getRunModuleStatement);
+  });
+
+  describe('file map extensions', () => {
+    // Matches as `@expo/metro-file-map` does, i.e. an extension matches after any dot.
+    function isInFileMap(basename: string): boolean {
+      const { resolver, watcher } = getDefaultConfig(projectRoot);
+      const extensions = new Set([
+        ...(resolver?.sourceExts ?? []),
+        ...(resolver?.assetExts ?? []),
+        ...(watcher?.additionalExts ?? []),
+      ]);
+      const parts = basename.split('.');
+      return parts.some((_, i) => i > 0 && extensions.has(parts.slice(i).join('.')));
+    }
+
+    test.each([
+      ['.env'],
+      ['.env.local'],
+      ['.env.development'],
+      ['.env.development.local'],
+      ['.env.production.local'],
+    ])('includes %s', (basename) => {
+      expect(isInFileMap(basename)).toBe(true);
+    });
+
+    test.each([['secrets.local'], ['config.development'], ['.env.test.local'], ['.env.example']])(
+      'excludes %s',
+      (basename) => {
+        expect(isInFileMap(basename)).toBe(false);
+      }
+    );
   });
 });
 

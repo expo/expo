@@ -1,4 +1,4 @@
-import { Button, mergeClasses } from '@expo/styleguide';
+import { Button, copyToClipboardAsync, mergeClasses } from '@expo/styleguide';
 import { CheckIcon } from '@expo/styleguide-icons/outline/CheckIcon';
 import { ClipboardIcon } from '@expo/styleguide-icons/outline/ClipboardIcon';
 import type { AnchorHTMLAttributes, ComponentType, MouseEvent } from 'react';
@@ -51,7 +51,7 @@ export function useChatMarkdownComponents({ onNavigate }: UseChatMarkdownCompone
         if (!codeToCopy) {
           return;
         }
-        void navigator.clipboard?.writeText(codeToCopy);
+        void copyToClipboardAsync(codeToCopy);
         setCopied(true);
       };
 

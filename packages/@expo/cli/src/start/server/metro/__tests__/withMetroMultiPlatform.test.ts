@@ -55,14 +55,14 @@ function getDefaultRequestContext(): CustomResolutionContext {
   return getResolverContext();
 }
 
-function getMetroBundlerGetter() {
+function getMetroBundlerGetter({ setVirtualModule = jest.fn() } = {}) {
   return jest.fn((): Bundler => {
     const transformFile = jest.fn();
     // @ts-expect-error
     transformFile.__patched = true;
     return {
       hasVirtualModule: jest.fn((path) => false),
-      setVirtualModule: jest.fn(),
+      setVirtualModule,
       transformFile,
       _depGraph: {
         doesFileExist: jest.fn(() => false),
@@ -139,6 +139,32 @@ describe(withExtendedResolver, () => {
   }
   afterEach(() => {
     vol.reset();
+  });
+
+  it(`requires weak externals of client boundaries with the global prefix`, () => {
+    mockMinFs();
+    const setVirtualModule = jest.fn();
+    const config = asMetroConfig({ projectRoot: '/root/' });
+    const modified = withExtendedResolver(
+      { ...config, transformer: { ...config.transformer, globalPrefix: '__app' } },
+      {
+        isTsconfigPathsEnabled: false,
+        isReactServerComponentsEnabled: true,
+        getMetroBundler: getMetroBundlerGetter({ setVirtualModule }),
+      }
+    );
+
+    const result = modified.resolver.resolveRequest!(
+      getResolverContext({ customResolverOptions: { clientboundary: true } }),
+      'react',
+      'web'
+    );
+
+    expectVirtual(result, '\0weak:react');
+    expect(setVirtualModule).toHaveBeenCalledWith(
+      '\0weak:react',
+      'module.exports=/*react*/__app__r("react")'
+    );
   });
 
   it(`resolves a file for web`, async () => {
@@ -324,6 +350,47 @@ describe(withExtendedResolver, () => {
       );
 
       expect(getResolveFunc()).toHaveBeenCalled();
+    });
+  });
+
+  describe('HMR client aliases', () => {
+    function resolveHMRClient(dev: boolean) {
+      mockMinFs();
+      jest
+        .mocked(getResolveFunc())
+        .mockReturnValueOnce({
+          type: 'sourceFile',
+          filePath: '/root/node_modules/react-native/Libraries/Utilities/HMRClient.js',
+        })
+        .mockImplementationOnce((_context, moduleName) => ({
+          type: 'sourceFile',
+          filePath: `/root/node_modules/${moduleName}`,
+        }));
+
+      const modified = withExtendedResolver(asMetroConfig({ projectRoot: '/root/' }), {
+        isTsconfigPathsEnabled: false,
+        getMetroBundler: getMetroBundlerGetter(),
+      });
+
+      return modified.resolver.resolveRequest!(
+        getResolverContext({
+          dev,
+          originModulePath: '/root/node_modules/react-native/src/unstable-internals-do-not-use.js',
+        }),
+        '../Libraries/Utilities/HMRClient',
+        'ios'
+      );
+    }
+
+    it('aliases the HMR client to the Expo HMR client in development', () => {
+      expect(resolveHMRClient(true)).toEqual({
+        type: 'sourceFile',
+        filePath: '/root/node_modules/expo/src/async-require/hmr.ts',
+      });
+    });
+
+    it('replaces the HMR client with a virtual no-op shim in production', () => {
+      expectVirtual(resolveHMRClient(false), '\0shim:HMRClientProdShim.js');
     });
   });
 
@@ -587,6 +654,8 @@ describe(withExtendedResolver, () => {
         unstable_conditionsByPlatform: {},
         unstable_enablePackageExports: true,
         getPackage: expect.any(Function),
+        doesFileExist: expect.any(Function),
+        redirectModulePath: expect.any(Function),
       },
       'react-foobar',
       platform
@@ -628,6 +697,8 @@ describe(withExtendedResolver, () => {
         unstable_conditionsByPlatform: {},
         unstable_enablePackageExports: true,
         getPackage: expect.any(Function),
+        doesFileExist: expect.any(Function),
+        redirectModulePath: expect.any(Function),
       },
       'react-foobar',
       platform
@@ -669,6 +740,8 @@ describe(withExtendedResolver, () => {
         unstable_conditionsByPlatform: {},
         unstable_enablePackageExports: true,
         getPackage: expect.any(Function),
+        doesFileExist: expect.any(Function),
+        redirectModulePath: expect.any(Function),
       },
       'react-foobar',
       platform
@@ -678,7 +751,7 @@ describe(withExtendedResolver, () => {
   it(`aliases react-native-web modules to virtual shims on web`, async () => {
     vol.fromJSON(
       {
-        'node_modules/react-native-web/dist/cjs/exports/AppRegistry/AppContainer.js': '',
+        'node_modules/react-native-web/dist/exports/AppRegistry/AppContainer.js': '',
 
         'node_modules/@react-native/assets-registry/registry.js': '',
 
@@ -691,7 +764,7 @@ describe(withExtendedResolver, () => {
       .mocked(shouldCreateVirtualShim)
       .mockClear()
       .mockImplementationOnce((path: string) =>
-        path.includes('react-native-web/dist/cjs/exports') ? '/mock' : null
+        path.includes('react-native-web/dist/exports') ? '/mock' : null
       );
     // Emulate throwing when the module doesn't exist...
     jest
@@ -700,7 +773,7 @@ describe(withExtendedResolver, () => {
       .mockImplementationOnce(() => {
         return {
           type: 'sourceFile',
-          filePath: '/node_modules/react-native-web/dist/cjs/exports/AppRegistry/AppContainer.js',
+          filePath: '/node_modules/react-native-web/dist/exports/AppRegistry/AppContainer.js',
         };
       });
 
@@ -711,19 +784,19 @@ describe(withExtendedResolver, () => {
 
     const result = modified.resolver.resolveRequest!(
       getDefaultRequestContext(),
-      '/node_modules/react-native-web/dist/cjs/exports/AppRegistry/AppContainer.js',
+      '/node_modules/react-native-web/dist/exports/AppRegistry/AppContainer.js',
       'web'
     );
 
     expect(result).toEqual({
-      filePath: '\0shim:react-native-web/dist/cjs/exports/AppRegistry/AppContainer.js',
+      filePath: '\0shim:react-native-web/dist/exports/AppRegistry/AppContainer.js',
       type: 'sourceFile',
     });
 
     expect(getResolveFunc()).toHaveBeenCalledTimes(1);
     expect(getResolveFunc()).toHaveBeenCalledWith(
       expect.anything(),
-      '/node_modules/react-native-web/dist/cjs/exports/AppRegistry/AppContainer.js',
+      '/node_modules/react-native-web/dist/exports/AppRegistry/AppContainer.js',
       'web'
     );
   });

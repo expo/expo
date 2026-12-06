@@ -13,7 +13,11 @@ import path from 'path';
 import stripAnsi from 'strip-ansi';
 
 import type { SPMPackageSource } from '../ExternalPackage';
-import type { SPMProduct, SPMPackageDependencyConfig } from '../SPMConfig.types';
+import type {
+  SPMProduct,
+  SPMPackageDependencyConfig,
+  SPMPackageVariantConfig,
+} from '../SPMConfig.types';
 import {
   resolveFlavorTemplatedPath,
   sortPackagesByDependencies,
@@ -1035,5 +1039,309 @@ describe('collectSharedSPMDependencies', () => {
     assert.equal(result.length, 1);
     assert.equal(result[0].dep.productName, 'SDWebImage');
     assert.deepEqual(result[0].usedBy, ['expo-image']);
+  });
+
+  describe('a dependency with variants that more than one package declares', () => {
+    const plain = makeSPMDep('libavif');
+    const withVariants: SPMPackageDependencyConfig = {
+      ...plain,
+      variants: [
+        {
+          name: 'core',
+          when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+          manifestPatches: [{ find: 'libaom', replace: '' }],
+        },
+      ],
+    };
+
+    for (const [label, first, second] of [
+      ['the first declaration has variants', withVariants, plain],
+      ['a later declaration has variants', plain, withVariants],
+    ] as const) {
+      it(`fails when ${label}`, () => {
+        const a = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [first])]);
+        const b = makePkg('expo-other', [makeProductWithSPMDeps('ExpoOther', [second])]);
+
+        assert.throws(
+          () => collectSharedSPMDependencies([a, b]),
+          (error: Error) =>
+            ['libavif', 'expo-image', 'expo-other', 'not supported yet'].every((part) =>
+              error.message.includes(part)
+            )
+        );
+      });
+    }
+  });
+
+  it('fails when a gate and a variant on one Podfile property of a product disagree', () => {
+    const property = 'expo-image.disable-libdav1d';
+    const avif: SPMPackageDependencyConfig = {
+      ...makeSPMDep('libavif'),
+      variants: [
+        {
+          name: 'core',
+          when: { podfileProperty: property, equals: 'false' },
+          manifestPatches: [{ find: 'libaom', replace: '' }],
+        },
+      ],
+    };
+    const dav1d: SPMPackageDependencyConfig = {
+      ...makeSPMDep('libdav1d'),
+      autolinkWhen: { podfileProperty: property, disabledValue: 'true' },
+    };
+    const pkg = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [avif, dav1d])]);
+
+    assert.throws(
+      () => collectSharedSPMDependencies([pkg]),
+      (error: Error) =>
+        ['ExpoImage', 'expo-image', property, '"core"'].every((part) =>
+          error.message.includes(part)
+        )
+    );
+  });
+
+  describe('two dependencies that would build into one .spm-deps folder', () => {
+    const coreVariant = (equals: string): SPMPackageVariantConfig => ({
+      name: 'core',
+      when: { podfileProperty: 'expo-image.disable-libdav1d', equals },
+      manifestPatches: [{ find: 'libaom', replace: '' }],
+    });
+
+    it('fails for a package with two variants', () => {
+      const avif: SPMPackageDependencyConfig = {
+        ...makeSPMDep('libavif'),
+        variants: [coreVariant('true'), { ...coreVariant('true'), name: 'lite' }],
+      };
+      const pkg = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [avif])]);
+
+      assert.throws(
+        () => collectSharedSPMDependencies([pkg]),
+        (error: Error) =>
+          ['libavif', 'ExpoImage', 'expo-image', 'at most one variant'].every((part) =>
+            error.message.includes(part)
+          )
+      );
+    });
+
+    it('fails for a package whose product name is the folder of another package variant', () => {
+      const avif: SPMPackageDependencyConfig = {
+        ...makeSPMDep('libavif'),
+        variants: [coreVariant('true')],
+      };
+      const image = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [avif])]);
+      const other = makePkg('expo-other', [
+        makeProductWithSPMDeps('ExpoOther', [makeSPMDep('libavif-core')]),
+      ]);
+
+      assert.throws(
+        () => collectSharedSPMDependencies([image, other]),
+        (error: Error) =>
+          [
+            'the "core" variant of libavif',
+            'expo-image',
+            'libavif-core, which expo-other declares',
+            '"libavif-core"',
+            'Rename the variant',
+          ].every((part) => error.message.includes(part))
+      );
+    });
+
+    it('fails for two folder names that differ only in case', () => {
+      const avif: SPMPackageDependencyConfig = {
+        ...makeSPMDep('libavif'),
+        variants: [coreVariant('true')],
+      };
+      const image = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [avif])]);
+      const other = makePkg('expo-other', [
+        makeProductWithSPMDeps('ExpoOther', [makeSPMDep('libavif-Core')]),
+      ]);
+
+      assert.throws(
+        () => collectSharedSPMDependencies([image, other]),
+        (error: Error) =>
+          ['the "core" variant of libavif', 'libavif-Core, which expo-other declares'].every(
+            (part) => error.message.includes(part)
+          )
+      );
+    });
+
+    it('tells the authors to rename a package product when two products differ only in case', () => {
+      const upper = makePkg('expo-image', [
+        makeProductWithSPMDeps('ExpoImage', [makeSPMDep('Foo')]),
+      ]);
+      const lower = makePkg('expo-other', [
+        makeProductWithSPMDeps('ExpoOther', [makeSPMDep('foo')]),
+      ]);
+
+      assert.throws(
+        () => collectSharedSPMDependencies([upper, lower]),
+        (error: Error) =>
+          [
+            'Foo, which expo-image declares',
+            'foo, which expo-other declares',
+            'case',
+            'Rename one of the two package products',
+          ].every((part) => error.message.includes(part)) && !error.message.includes('variant')
+      );
+    });
+  });
+
+  it('fails when two products of one package declare one SPM package differently', () => {
+    const avif = makeSPMDep('libavif');
+    const coreAvif: SPMPackageDependencyConfig = {
+      ...avif,
+      variants: [
+        {
+          name: 'core',
+          when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+          manifestPatches: [{ find: 'libaom', replace: '' }],
+        },
+      ],
+    };
+    const pkg = makePkg('expo-image', [
+      makeProductWithSPMDeps('ExpoImage', [avif]),
+      makeProductWithSPMDeps('ExpoImageAVIF', [coreAvif]),
+    ]);
+
+    assert.throws(
+      () => collectSharedSPMDependencies([pkg]),
+      (error: Error) =>
+        ['libavif', 'ExpoImage', 'ExpoImageAVIF', 'expo-image'].every((part) =>
+          error.message.includes(part)
+        )
+    );
+  });
+
+  describe('two products of one package that declare one SPM package', () => {
+    const avif = makeSPMDep('libavif');
+    const coreVariant: SPMPackageVariantConfig = {
+      name: 'core',
+      when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+      manifestPatches: [{ find: 'libaom', replace: '' }],
+    };
+    const declaredBy = (
+      first: SPMPackageDependencyConfig,
+      second: SPMPackageDependencyConfig
+    ): SPMPackageSource =>
+      makePkg('expo-image', [
+        makeProductWithSPMDeps('ExpoImage', [first]),
+        makeProductWithSPMDeps('ExpoImageAVIF', [second]),
+      ]);
+
+    const sameBuild: [string, SPMPackageDependencyConfig][] = [
+      [
+        'with a gate in one product only',
+        { ...avif, autolinkWhen: { podfileProperty: 'expo.p', disabledValue: 'true' } },
+      ],
+      ['with an empty manifestPatches in one product only', { ...avif, manifestPatches: [] }],
+      ['with an empty variants in one product only', { ...avif, variants: [] }],
+    ];
+    for (const [label, second] of sameBuild) {
+      it(`accepts it ${label}, which builds the same package`, () => {
+        const result = collectSharedSPMDependencies([declaredBy(avif, second)]);
+
+        assert.deepEqual(
+          result.map(({ dep }) => dep.productName),
+          ['libavif']
+        );
+      });
+    }
+
+    const otherBuild: [string, SPMPackageDependencyConfig][] = [
+      ['url', { ...avif, url: 'https://github.com/example/libavif-fork.git' }],
+      ['version', { ...avif, version: { exact: '2.0.0' } }],
+      ['manifestPatches', { ...avif, manifestPatches: [{ find: 'a', replace: 'b' }] }],
+      ['variants', { ...avif, variants: [coreVariant] }],
+      ['packageName', { ...avif, packageName: 'libavif-fork' }],
+    ];
+    for (const [field, second] of otherBuild) {
+      it(`fails, naming the ${field} the two declarations differ in`, () => {
+        assert.throws(
+          () => collectSharedSPMDependencies([declaredBy(avif, second)]),
+          (error: Error) =>
+            ['ExpoImage', 'ExpoImageAVIF', 'libavif', `differ in their ${field}`].every((part) =>
+              error.message.includes(part)
+            )
+        );
+      });
+    }
+  });
+
+  describe('one product that declares one SPM package twice', () => {
+    const dav1d = makeSPMDep('libdav1d', 'https://github.com/SDWebImage/libdav1d-Xcode.git');
+
+    for (const [label, second] of [
+      ['the same declaration', dav1d],
+      [
+        'the same package under a URL that differs only in letter case',
+        { ...dav1d, url: 'https://github.com/sdwebimage/LIBDAV1D-xcode.git', productName: 'dav1d' },
+      ],
+      [
+        'the same declaration with a gate',
+        { ...dav1d, autolinkWhen: { podfileProperty: 'expo.p', disabledValue: 'true' } },
+      ],
+    ] as const) {
+      it(`fails for ${label}`, () => {
+        const pkg = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [dav1d, second])]);
+
+        assert.throws(
+          () => collectSharedSPMDependencies([pkg]),
+          (error: Error) =>
+            [
+              'ExpoImage',
+              'expo-image',
+              'spmPackages[0] and spmPackages[1] both declare',
+              'Declare it in one entry',
+            ].every((part) => error.message.includes(part))
+        );
+      });
+    }
+  });
+
+  describe('a malformed variant', () => {
+    for (const [label, variant] of [
+      ['has no "when"', { name: 'core', manifestPatches: [] }],
+      [
+        'has a "podfileProperty" that is not a string',
+        { name: 'core', when: { podfileProperty: 1, equals: 'true' }, manifestPatches: [] },
+      ],
+      [
+        'has an "equals" that is not a string',
+        { name: 'core', when: { podfileProperty: 'p', equals: true }, manifestPatches: [] },
+      ],
+    ] as const) {
+      it(`fails with a clear error when it ${label}`, () => {
+        const avif = {
+          ...makeSPMDep('libavif'),
+          variants: [variant as unknown as SPMPackageVariantConfig],
+        };
+        const pkg = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [avif])]);
+
+        assert.throws(
+          () => collectSharedSPMDependencies([pkg]),
+          (error: Error) =>
+            !(error instanceof TypeError) &&
+            ['libavif', 'ExpoImage', 'expo-image', '"variants[0].when"'].every((part) =>
+              error.message.includes(part)
+            )
+        );
+      });
+    }
+  });
+
+  it('fails with a clear error for a gate without a Podfile property', () => {
+    const dav1d = {
+      ...makeSPMDep('libdav1d'),
+      autolinkWhen: { disabledValue: 'true' },
+    } as unknown as SPMPackageDependencyConfig;
+    const pkg = makePkg('expo-image', [makeProductWithSPMDeps('ExpoImage', [dav1d])]);
+
+    assert.throws(
+      () => collectSharedSPMDependencies([pkg]),
+      (error: Error) =>
+        ['libdav1d', 'ExpoImage', 'expo-image', '"autolinkWhen"'].every((part) =>
+          error.message.includes(part)
+        )
+    );
   });
 });

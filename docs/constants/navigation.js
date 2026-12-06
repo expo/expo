@@ -81,7 +81,14 @@ export const home = [
     makePage('mcp.mdx'),
     makeGroup(
       'AI agents',
-      [makePage('agents/claude.mdx'), makePage('agents/codex.mdx'), makePage('agents/cursor.mdx')],
+      [
+        makePage('agents/claude.mdx'),
+        makePage('agents/codex.mdx'),
+        makePage('agents/cursor.mdx'),
+        makePage('agents/devin.mdx'),
+        makePage('agents/grok-bot.mdx'),
+        makePage('agents/grok.mdx'),
+      ],
       {
         expanded: false,
       }
@@ -413,12 +420,10 @@ export const general = [
     makeGroup('Feature flags', [makePage('guides/using-feature-flags.mdx')]),
     makeGroup('In-app purchases', [makePage('guides/in-app-purchases.mdx')]),
     makeGroup('Push notifications', [makePage('guides/using-push-notifications-services.mdx')]),
-    makeGroup('Testing', [
-      makePage('guides/using-e2e.mdx'),
-      makePage('guides/using-testerarmy.mdx'),
-    ]),
+    makeGroup('Testing', [makePage('guides/using-e2e.mdx')]),
     makeGroup('Tools', [makePage('guides/using-eslint.mdx'), makePage('guides/typescript.mdx')]),
     makeGroup('TV apps', [makePage('guides/building-for-tv.mdx')]),
+    makeGroup('Voice and video', [makePage('guides/using-livekit.mdx')]),
     makeGroup('Web apps', [makePage('guides/using-nextjs.mdx')]),
   ]),
   makeSection(
@@ -451,6 +456,7 @@ export const general = [
         makePage('troubleshooting/windows-long-paths.mdx'),
         makePage('troubleshooting/expo-go-version-mismatch.mdx'),
         makePage('troubleshooting/expo-go-sign-in-required.mdx'),
+        makePage('troubleshooting/development-server-connection.mdx'),
         makePage('troubleshooting/react-native-version-mismatch.mdx'),
         makePage('troubleshooting/proxies.mdx'),
       ]),
@@ -493,6 +499,7 @@ export const eas = [
     makePage('eas/workflows/manage-workflow-runs.mdx'),
     makePage('eas/workflows/pre-packaged-jobs.mdx'),
     makePage('eas/workflows/syntax.mdx'),
+    makePage('eas/workflows/debug-with-ssh.mdx'),
     makePage('eas/workflows/reusable-workflows.mdx'),
     makePage('eas/workflows/custom-functions.mdx'),
     makePage('eas/workflows/environment.mdx'),
@@ -641,6 +648,7 @@ export const eas = [
     makePage('eas/observe/ai-agents.mdx'),
     makePage('eas/observe/eas-update.mdx'),
     makePage('eas/observe/events.mdx'),
+    makePage('eas/observe/traces.mdx'),
     makePage('eas/observe/errors.mdx'),
     makePage('eas/observe/configuration.mdx'),
     makeGroup('Integrations', [
@@ -656,6 +664,70 @@ export const eas = [
       makePage('eas/observe/reference/store-privacy-declarations.mdx'),
       makePage('eas/observe/reference/troubleshooting.mdx'),
     ]),
+  ]),
+  makeSection('Expo Simulators', [
+    makePage('eas/simulators/introduction.mdx'),
+    makePage('eas/simulators/get-started.mdx'),
+    makeGroup(
+      'How-to',
+      [
+        makePage('eas/simulators/how-to/start-a-session.mdx'),
+        makePage('eas/simulators/how-to/install-your-app.mdx'),
+        makePage('eas/simulators/how-to/drive-the-device.mdx'),
+        makePage('eas/simulators/how-to/control-with-eas-cli.mdx'),
+        makePage('eas/simulators/how-to/iterate-on-your-code.mdx'),
+        makePage('eas/simulators/how-to/capture-evidence.mdx'),
+        makePage('eas/simulators/how-to/organize-sessions.mdx'),
+        makePage('eas/simulators/how-to/verify-a-change-with-an-agent.mdx'),
+        makePage('eas/simulators/how-to/work-without-a-mac.mdx'),
+        makePage('eas/simulators/how-to/review-a-pull-request.mdx'),
+        makePage('eas/simulators/how-to/run-in-ci.mdx'),
+        makePage('eas/simulators/how-to/hand-off-a-session.mdx'),
+        makePage('eas/simulators/how-to/embed-a-session.mdx'),
+      ],
+      { expanded: false }
+    ),
+    makeGroup(
+      'Works with',
+      [
+        makePage('eas/simulators/works-with/overview.mdx'),
+        makePage('eas/simulators/works-with/expo-and-react-native.mdx'),
+        makePage('eas/simulators/works-with/expo-go.mdx'),
+        makePage('eas/simulators/works-with/native-ios-and-android.mdx'),
+        makePage('eas/simulators/works-with/flutter.mdx'),
+        makePage('eas/simulators/works-with/unity-and-hybrid.mdx'),
+        makePage('eas/simulators/works-with/appium.mdx'),
+        makePage('eas/simulators/works-with/maestro.mdx'),
+      ],
+      { expanded: false }
+    ),
+    makeGroup(
+      'Reference',
+      [
+        makePage('eas/simulators/reference/session-types.mdx'),
+        makePage('eas/simulators/reference/cli.mdx'),
+        makePage('eas/simulators/reference/rest-api.mdx'),
+        makePage('eas/simulators/reference/devices.mdx'),
+        makePage('eas/simulators/reference/usage-and-billing.mdx'),
+        makePage('eas/simulators/reference/security-and-data.mdx'),
+      ],
+      { expanded: false }
+    ),
+    makeGroup(
+      'How it works',
+      [
+        makePage('eas/simulators/how-it-works/sessions.mdx'),
+        makePage('eas/simulators/how-it-works/security-model.mdx'),
+        makePage('eas/simulators/how-it-works/network-inspection.mdx'),
+        makePage('eas/simulators/how-it-works/builds-and-bundles.mdx'),
+        makePage('eas/simulators/how-it-works/agent-targeting.mdx'),
+        makePage('eas/simulators/how-it-works/devices-compared.mdx'),
+        makePage('eas/simulators/how-it-works/session-lifetime.mdx'),
+      ],
+      { expanded: false }
+    ),
+    makePage('eas/simulators/troubleshooting.mdx'),
+    makePage('eas/simulators/limitations.mdx'),
   ]),
   makeSection('Expo Metadata', [
     makePage('eas/metadata/index.mdx'),
@@ -773,70 +845,24 @@ const preview = [
   makeSection('Preview', [
     makePage('preview/introduction.mdx'),
     makeGroup(
-      'Expo Simulators',
+      'Agent Sessions',
       [
-        makePage('preview/simulators/introduction.mdx'),
-        makePage('preview/simulators/get-started.mdx'),
+        makePage('preview/agent-sessions/introduction.mdx'),
+        makePage('preview/agent-sessions/get-started.mdx'),
+        makePage('preview/agent-sessions/agent-job-reference.mdx'),
+        makePage('preview/agent-sessions/budgets.mdx'),
+        makePage('preview/agent-sessions/permissions-and-security.mdx'),
+        makePage('preview/agent-sessions/mcp-tools.mdx'),
+        makePage('preview/agent-sessions/sandboxes-and-results.mdx'),
         makeGroup(
-          'How-to',
+          'Examples',
           [
-            makePage('preview/simulators/how-to/start-a-session.mdx'),
-            makePage('preview/simulators/how-to/install-your-app.mdx'),
-            makePage('preview/simulators/how-to/drive-the-device.mdx'),
-            makePage('preview/simulators/how-to/control-with-eas-cli.mdx'),
-            makePage('preview/simulators/how-to/iterate-on-your-code.mdx'),
-            makePage('preview/simulators/how-to/capture-evidence.mdx'),
-            makePage('preview/simulators/how-to/organize-sessions.mdx'),
-            makePage('preview/simulators/how-to/verify-a-change-with-an-agent.mdx'),
-            makePage('preview/simulators/how-to/work-without-a-mac.mdx'),
-            makePage('preview/simulators/how-to/review-a-pull-request.mdx'),
-            makePage('preview/simulators/how-to/run-in-ci.mdx'),
-            makePage('preview/simulators/how-to/hand-off-a-session.mdx'),
-            makePage('preview/simulators/how-to/embed-a-session.mdx'),
+            makePage('preview/agent-sessions/examples/test-pull-request-changes.mdx'),
+            makePage('preview/agent-sessions/examples/observe-error-to-fix.mdx'),
+            makePage('preview/agent-sessions/examples/reproduce-and-verify-an-issue.mdx'),
           ],
           { expanded: false }
         ),
-        makeGroup(
-          'Works with',
-          [
-            makePage('preview/simulators/works-with/overview.mdx'),
-            makePage('preview/simulators/works-with/expo-and-react-native.mdx'),
-            makePage('preview/simulators/works-with/expo-go.mdx'),
-            makePage('preview/simulators/works-with/native-ios-and-android.mdx'),
-            makePage('preview/simulators/works-with/flutter.mdx'),
-            makePage('preview/simulators/works-with/unity-and-hybrid.mdx'),
-            makePage('preview/simulators/works-with/appium.mdx'),
-            makePage('preview/simulators/works-with/maestro.mdx'),
-          ],
-          { expanded: false }
-        ),
-        makeGroup(
-          'Reference',
-          [
-            makePage('preview/simulators/reference/session-types.mdx'),
-            makePage('preview/simulators/reference/cli.mdx'),
-            makePage('preview/simulators/reference/rest-api.mdx'),
-            makePage('preview/simulators/reference/devices.mdx'),
-            makePage('preview/simulators/reference/usage-and-billing.mdx'),
-            makePage('preview/simulators/reference/security-and-data.mdx'),
-          ],
-          { expanded: false }
-        ),
-        makeGroup(
-          'How it works',
-          [
-            makePage('preview/simulators/how-it-works/sessions.mdx'),
-            makePage('preview/simulators/how-it-works/security-model.mdx'),
-            makePage('preview/simulators/how-it-works/network-inspection.mdx'),
-            makePage('preview/simulators/how-it-works/builds-and-bundles.mdx'),
-            makePage('preview/simulators/how-it-works/agent-targeting.mdx'),
-            makePage('preview/simulators/how-it-works/devices-compared.mdx'),
-            makePage('preview/simulators/how-it-works/session-lifetime.mdx'),
-          ],
-          { expanded: false }
-        ),
-        makePage('preview/simulators/troubleshooting.mdx'),
-        makePage('preview/simulators/limitations.mdx'),
       ],
       { expanded: true }
     ),

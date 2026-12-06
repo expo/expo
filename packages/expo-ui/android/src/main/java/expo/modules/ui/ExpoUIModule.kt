@@ -184,7 +184,7 @@ class ExpoUIModule : Module() {
       val isDark = resolvedScheme == ExpoColorScheme.DARK
       val seedArgb = options?.seedColor?.composeOrNull?.toArgb()
       val colorScheme = if (seedArgb != null) {
-        seedColorScheme(seedArgb, isDark)
+        seedColorScheme(seedArgb, isDark, options?.contrastLevel)
       } else {
         resolvedScheme.toColorScheme(context)
       }
@@ -370,6 +370,15 @@ class ExpoUIModule : Module() {
 
       Content { props ->
         SliderContent(props, { onValueChange(it) }, { onValueChangeFinished(it) })
+      }
+    }
+
+    ExpoUIView<RangeSliderProps>("RangeSliderView") {
+      val onValueChange by Event<RangeSliderRange>()
+      val onValueChangeFinished by Event<Unit>()
+
+      Content { props ->
+        RangeSliderContent(props, { onValueChange(it) }, { onValueChangeFinished(it) })
       }
     }
 

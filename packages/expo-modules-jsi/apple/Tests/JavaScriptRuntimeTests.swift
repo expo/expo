@@ -28,16 +28,15 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `create function`() {
-    let fn = runtime.createFunction("function name") { this, arguments in
-      return .undefined()
+    let fn = runtime.createFunction("function name") { _, _, _, _ in
     }
     #expect(fn.asValue().isFunction() == true)
   }
 
   @Test
   func `host function returns a fresh string`() throws {
-    let fn = runtime.createFunction("greet") { [runtime] _, _ in
-      return JavaScriptValue(runtime, "hello")
+    let fn = runtime.createFunction("greet") { _, _, result, runtime in
+      result.emplace(JavaScriptValue(runtime, "hello"))
     }
     runtime.global().setProperty("greet", value: fn)
     #expect(try runtime.eval("greet() + ' ' + greet()").getString() == "hello hello")
@@ -48,8 +47,8 @@ struct JavaScriptRuntimeTests {
     // The same instance is returned on every call, so the host call must copy the engine handle
     // instead of moving it out: the captured value has to stay valid for the next call.
     let shared = JavaScriptValue(runtime, "shared")
-    let fn = runtime.createFunction("shared") { _, _ in
-      return shared.copy()
+    let fn = runtime.createFunction("shared") { _, _, result, _ in
+      result.emplace(shared.copy())
     }
     runtime.global().setProperty("shared", value: fn)
     #expect(try runtime.eval("shared() + ' ' + shared()").getString() == "shared shared")
@@ -60,8 +59,8 @@ struct JavaScriptRuntimeTests {
   func `host function returns an object it keeps`() throws {
     let kept = runtime.createObject()
     kept.setProperty("answer", value: 42)
-    let fn = runtime.createFunction("kept") { _, _ in
-      return kept.asValue()
+    let fn = runtime.createFunction("kept") { _, _, result, _ in
+      result.emplace(kept.asValue())
     }
     runtime.global().setProperty("kept", value: fn)
     #expect(try runtime.eval("kept().answer + kept().answer").getInt() == 84)
@@ -87,6 +86,65 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test
+  func `evaluate script from a file`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try "globalThis.fromFile = 6 * 7; fromFile".write(to: fileURL, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    #expect(try runtime.eval(contentsOf: fileURL).getInt() == 42)
+    #expect(try runtime.eval("fromFile").getInt() == 42)
+  }
+
+  @Test
+  func `evaluate from a file throws when the file is missing`() {
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: URL(fileURLWithPath: "/nonexistent/\(UUID().uuidString).js"))
+    }
+  }
+
+  @Test
+  func `evaluate from a file throws for a URL that is not a file URL`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try "1".write(to: fileURL, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let remoteURL = try #require(URL(string: "https://example.com\(fileURL.path)"))
+
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: remoteURL)
+    }
+  }
+
+  @Test
+  func `evaluate an empty file`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try Data().write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    #expect(try runtime.eval(contentsOf: fileURL).isUndefined())
+  }
+
+  @Test
+  func `evaluate from a file throws for a file that is not a regular file`() {
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: URL(fileURLWithPath: "/dev/null"))
+    }
+  }
+
+  @Test
+  func `evaluate from a file throws for bytecode from another Hermes version`() throws {
+    // The Hermes magic number followed by zeros, so the version field is 0.
+    let hermesBytecodeMagic: [UInt8] = [0xC6, 0x1F, 0xBC, 0x03, 0xC1, 0x03, 0x19, 0x1F]
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).hbc")
+    try Data(hermesBytecodeMagic + [UInt8](repeating: 0, count: 1024)).write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    let error = try #require(throws: ScriptEvaluationError.self) {
+      try runtime.eval(contentsOf: fileURL)
+    }
+    #expect(error.message.contains("Wrong bytecode version"))
+  }
+
+  @Test
   func `evaluate to promise`() async throws {
     let result = try await runtime.evalAsync("'hello'")
     #expect(result.getString() == "hello")
@@ -99,8 +157,8 @@ struct JavaScriptRuntimeTests {
     let testRuntime = await TestRuntimeScheduler().makeRuntime()
     let runtime = testRuntime.runtime
     try await testRuntime.scheduler.runIsolated {
-      let isOnJavaScriptThread = runtime.createFunction("isOnJavaScriptThread") { _, _ in
-        return JavaScriptValue(runtime, runtime.isOnJavaScriptThread())
+      let isOnJavaScriptThread = runtime.createFunction("isOnJavaScriptThread") { _, _, result, runtime in
+        result.emplace(JavaScriptValue(runtime, runtime.isOnJavaScriptThread()))
       }
       runtime.global().setProperty("isOnJavaScriptThread", value: isOnJavaScriptThread.asValue())
     }
@@ -192,7 +250,7 @@ struct JavaScriptRuntimeTests {
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
           scheduler: scheduler.opaquePointer,
-          dispatch: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
         )
       }
     }
@@ -231,7 +289,7 @@ struct JavaScriptRuntimeTests {
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
           scheduler: scheduler.opaquePointer,
-          dispatch: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
         )
       }
       // Queued behind this block, so it runs after the runtime below is gone.
@@ -269,6 +327,16 @@ struct JavaScriptRuntimeTests {
       }
     }
     #expect(blockingResults == [true, true])
+    await testRuntime.tearDown()
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `execute returns the result when the host keeps a copy of the task`() async throws {
+    let testRuntime = await ReleasableTestRuntime(dispatch: copyOnTestRuntime)
+    let runtime = try #require(testRuntime.runtime)
+
+    // Called off the runtime's JavaScript thread, so the call schedules a task that the host copies.
+    #expect(try await runtime.execute { 1 } == 1)
     await testRuntime.tearDown()
   }
 
@@ -374,6 +442,43 @@ struct JavaScriptRuntimeTests {
     #expect(elapsed < .milliseconds(500))
   }
 
+  @Test
+  func `execute sync from run loop thread pumps run loop while waiting`() async throws {
+    let testRuntime = await TestRuntimeScheduler().makeRuntime()
+    let runtime = testRuntime.runtime
+    let pumped = try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Bool, any Error>) in
+      let thread = Thread {
+        nonisolated(unsafe) let runLoop = CFRunLoopGetCurrent()!
+        let mode = CFRunLoopMode.defaultMode!
+        let didPump = InlineRunFlag()
+        CFRunLoopPerformBlock(runLoop, mode.rawValue) {
+          defer { CFRunLoopStop(runLoop) }
+          do {
+            let value: Int = try runtime.execute { @JavaScriptActor in
+              // Schedule work on the caller's run loop while the caller is blocked inside `execute`.
+              let pumpedWhileWaiting = DispatchSemaphore(value: 0)
+              CFRunLoopPerformBlock(runLoop, CFRunLoopMode.defaultMode.rawValue) {
+                didPump.value = true
+                pumpedWhileWaiting.signal()
+              }
+              CFRunLoopWakeUp(runLoop)
+              // Returns only after the caller ran the block, so the result does not depend on timing.
+              _ = pumpedWhileWaiting.wait(timeout: .now() + 5)
+              return 42
+            }
+            #expect(value == 42)
+            continuation.resume(returning: didPump.value)
+          } catch {
+            continuation.resume(throwing: error)
+          }
+        }
+        CFRunLoopRunInMode(mode, 10, false)
+      }
+      thread.start()
+    }
+    #expect(pumped == true)
+  }
+
   // MARK: - Host objects
 
   @Test
@@ -439,6 +544,41 @@ struct JavaScriptRuntimeTests {
     hostObject.setProperty("value", value: 99)
     #expect(storedValue == 99)
     #expect(hostObject.getProperty("value").getInt() == 99)
+  }
+
+  @Test
+  func `host object setter does not mutate caller-owned value`() throws {
+    var received: [String] = []
+    let hostObject = runtime.createHostObject(
+      get: { _ in .undefined() },
+      set: { _, value in
+        received.append(try value.asString())
+      }
+    )
+
+    let value = JavaScriptValue(runtime, "hello")
+    try runtime.invokeHostObjectSetter(on: hostObject, propertyName: "greeting", value: value)
+    #expect(try value.asString() == "hello")
+
+    try runtime.invokeHostObjectSetter(on: hostObject, propertyName: "greeting", value: value)
+    #expect(try value.asString() == "hello")
+    #expect(received == ["hello", "hello"])
+  }
+
+  @Test
+  func `sync host function does not mutate caller-owned this value`() throws {
+    let fn = runtime.createFunction("readThis") { this, _, result, runtime in
+      result.emplace(this.copied(in: runtime))
+    }
+
+    let thisValue = JavaScriptValue(runtime, "receiver")
+    let first = try runtime.invokeHostFunction(fn, this: thisValue)
+    #expect(try first.asString() == "receiver")
+    #expect(try thisValue.asString() == "receiver")
+
+    let second = try runtime.invokeHostFunction(fn, this: thisValue)
+    #expect(try second.asString() == "receiver")
+    #expect(try thisValue.asString() == "receiver")
   }
 
   @Test
@@ -819,7 +959,7 @@ struct JavaScriptRuntimeTests {
       var description: String { "something went wrong" }
     }
 
-    let fn = runtime.createFunction("failing") { this, arguments in
+    let fn = runtime.createFunction("failing") { _, _, _, _ in
       throw TestError()
     }
 
@@ -840,7 +980,7 @@ struct JavaScriptRuntimeTests {
       var description: String { "custom error message" }
     }
 
-    let fn = runtime.createFunction("throwIt") { this, arguments in
+    let fn = runtime.createFunction("throwIt") { _, _, _, _ in
       throw TestError()
     }
 
@@ -861,8 +1001,8 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `non-throwing host function does not trigger error`() throws {
-    let fn = runtime.createFunction("ok") { this, arguments in
-      return JavaScriptValue(self.runtime, 42)
+    let fn = runtime.createFunction("ok") { _, _, result, runtime in
+      result.emplace(JavaScriptValue(runtime, 42))
     }
 
     runtime.global().setProperty("ok", value: fn.asValue())
@@ -874,66 +1014,19 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `host function results of primitive kinds reach JavaScript unchanged`() throws {
-    runtime.global().setProperty("yes", value: runtime.createFunction("yes") { _, _ in .true() }.asValue())
-    runtime.global().setProperty("no", value: runtime.createFunction("no") { _, _ in .false() }.asValue())
-    runtime.global().setProperty("nothing", value: runtime.createFunction("nothing") { _, _ in .null() }.asValue())
-    runtime.global().setProperty("half", value: runtime.createFunction("half") { _, _ in .number(0.5) }.asValue())
+    let yes = runtime.createFunction("yes") { _, _, result, _ in result.emplace(.true()) }
+    let no = runtime.createFunction("no") { _, _, result, _ in result.emplace(.false()) }
+    let nothing = runtime.createFunction("nothing") { _, _, result, _ in result.emplace(.null()) }
+    let half = runtime.createFunction("half") { _, _, result, _ in result.emplace(.number(0.5)) }
+    runtime.global().setProperty("yes", value: yes.asValue())
+    runtime.global().setProperty("no", value: no.asValue())
+    runtime.global().setProperty("nothing", value: nothing.asValue())
+    runtime.global().setProperty("half", value: half.asValue())
     let result = try runtime.eval("[yes() === true, no() === false, nothing() === null, half() === 0.5]").getArray()
     #expect(result[0].getBool() == true)
     #expect(result[1].getBool() == true)
     #expect(result[2].getBool() == true)
     #expect(result[3].getBool() == true)
-  }
-
-  // MARK: - Void host functions
-
-  @Test
-  func `void host function runs its closure and returns undefined`() throws {
-    let fn = runtime.createFunction("record") {
-      [runtime] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
-      try this.asObject(in: runtime).setProperty("seen", value: arguments[0])
-    }
-    runtime.global().setProperty("record", value: fn.asValue())
-
-    let result = try runtime.eval("var target = {}; [record.call(target, 3), target.seen]").getArray()
-
-    #expect(result[0].isUndefined() == true)
-    #expect(result[1].getInt() == 3)
-  }
-
-  @Test
-  func `throwing void host function propagates error to JavaScript`() throws {
-    struct TestError: Error, CustomStringConvertible {
-      var description: String { "void failure" }
-    }
-
-    let fn = runtime.createFunction("failing") {
-      (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) throws -> Void in
-      throw TestError()
-    }
-    runtime.global().setProperty("failing", value: fn.asValue())
-
-    let result = try runtime.eval("try { failing(); 'no error' } catch (e) { e.message }")
-
-    #expect(result.getString().contains("void failure"))
-  }
-
-  @Test
-  func `setProperty with a void closure installs a function returning undefined`() throws {
-    let object = runtime.createObject()
-    object.setProperty("bump") {
-      [runtime] (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) -> Void in
-      let target = try this.asObject(in: runtime)
-      target.setProperty("calls", value: JavaScriptValue(runtime, target.getProperty("calls").getInt() + 1))
-    }
-    object.setProperty("calls", value: JavaScriptValue(runtime, 0))
-    runtime.global().setProperty("counter", value: object.asValue())
-
-    let result = try runtime.eval("[counter.bump(), counter.bump(), counter.calls]").getArray()
-
-    #expect(result[0].isUndefined() == true)
-    #expect(result[1].isUndefined() == true)
-    #expect(result[2].getInt() == 2)
   }
 
   // MARK: - Host functions with a result slot
@@ -942,13 +1035,13 @@ struct JavaScriptRuntimeTests {
   func `host function writes its result into the slot`() throws {
     let fn = runtime.createFunction("add") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
       ) in
-      let a = try Int.decode(arguments.unownedValue(at: 0), in: runtime)
-      let b = try Int.decode(arguments.unownedValue(at: 1), in: runtime)
+      let a = try Int.decode(arguments.borrowedValue(at: 0), in: runtime)
+      let b = try Int.decode(arguments.borrowedValue(at: 1), in: runtime)
       try Int.encode(a + b, into: result, in: runtime)
     }
     runtime.global().setProperty("add", value: fn.asValue())
@@ -961,17 +1054,17 @@ struct JavaScriptRuntimeTests {
     let object = runtime.createObject()
     object.setProperty("greet") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
       ) in
-      let name = try String.decode(arguments.unownedValue(at: 0), in: runtime)
+      let name = try String.decode(arguments.borrowedValue(at: 0), in: runtime)
       try String.encode("hello \(name)", into: result, in: runtime)
     }
     object.setProperty("pair") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -990,7 +1083,7 @@ struct JavaScriptRuntimeTests {
   func `host function that writes nothing returns undefined`() throws {
     let fn = runtime.createFunction("nothing") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -1005,7 +1098,7 @@ struct JavaScriptRuntimeTests {
   func `throwing host function with a result slot propagates error to JavaScript`() throws {
     let fn = runtime.createFunction("unsafe") {
       (
-        this: borrowing JavaScriptUnownedValue,
+        this: borrowing JavaScriptBorrowedValue,
         arguments: consuming JavaScriptValuesBuffer,
         result: borrowing JavaScriptValue.Slot,
         runtime: borrowing JavaScriptRuntime
@@ -1023,9 +1116,9 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `async function returns promise`() throws {
-    let fn = runtime.createAsyncFunction("asyncFn") { this, arguments in
-      return {
-        return JavaScriptValue(self.runtime, 42)
+    let fn = runtime.createAsyncFunction("asyncFn") { this, arguments, _ in
+      return { runtime in
+        return JavaScriptValue(runtime, 42)
       }
     }
     let result = try fn.call()
@@ -1036,9 +1129,9 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `async function propagates promise construction failure`() throws {
-    let fn = runtime.createAsyncFunction("asyncFn") { this, arguments in
-      return {
-        return JavaScriptValue(self.runtime, 42)
+    let fn = runtime.createAsyncFunction("asyncFn") { this, arguments, _ in
+      return { runtime in
+        return JavaScriptValue(runtime, 42)
       }
     }
     runtime.global().setProperty("asyncFn", value: fn.asValue())
@@ -1052,8 +1145,8 @@ struct JavaScriptRuntimeTests {
   @Test
   func `async function resolves with value`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
-      let fn = runtime.createAsyncFunction("asyncFn") { this, arguments in
-        return {
+      let fn = runtime.createAsyncFunction("asyncFn") { this, arguments, _ in
+        return { runtime in
           return JavaScriptValue(runtime, 42)
         }
       }
@@ -1066,11 +1159,11 @@ struct JavaScriptRuntimeTests {
   @Test
   func `async function receives arguments`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
-      let fn = runtime.createAsyncFunction("add") { this, arguments in
+      let fn = runtime.createAsyncFunction("add") { this, arguments, _ in
         // Decode phase: the buffer is only borrowed here and cannot escape into the body.
         let a = arguments[0].getInt()
         let b = arguments[1].getInt()
-        return {
+        return { runtime in
           return JavaScriptValue(runtime, a + b)
         }
       }
@@ -1087,8 +1180,8 @@ struct JavaScriptRuntimeTests {
         var localizedDescription: String { "something went wrong" }
       }
 
-      let fn = runtime.createAsyncFunction("failing") { this, arguments in
-        return {
+      let fn = runtime.createAsyncFunction("failing") { this, arguments, _ in
+        return { _ in
           throw TestError()
         }
       }
@@ -1106,7 +1199,7 @@ struct JavaScriptRuntimeTests {
         var localizedDescription: String { "something went wrong" }
       }
 
-      let fn = runtime.createAsyncFunction("failing") { this, arguments in
+      let fn = runtime.createAsyncFunction("failing") { this, arguments, _ in
         throw TestError()
       }
 
@@ -1116,15 +1209,206 @@ struct JavaScriptRuntimeTests {
       await #expect(throws: Error.self) {
         _ = try await promise.await()
       }
+      // Only the test's own `promise` wrapper should be registered; the settler was never registered.
+      #expect(try await runtime.execute { runtime.longLivedObjects.count } == 1)
     }
+  }
+
+  @Test
+  func `async function suspending off-thread resolves with JS object and deregisters settler`() async throws {
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let ranOffJSThread = InlineRunFlag()
+      let fn = runtime.createAsyncFunction("suspendedResolve") { _, _, _ in
+        let object = runtime.createObject()
+        object.setProperty("answer", value: 42)
+        let objectRef = object.asValue().ref()
+        return { _ in
+          try await Task.sleep(nanoseconds: 5_000_000)
+          ranOffJSThread.value = !runtime.isOnJavaScriptThread()
+          return try objectRef.take()
+        }
+      }
+      runtime.global().setProperty("suspendedResolve", value: fn.asValue())
+
+      let promise = try runtime.eval("suspendedResolve().then((o) => o.answer)").getPromise()
+      let answer = try await promise.await()
+      #expect(answer.getInt() == 42)
+      #expect(ranOffJSThread.value == true)
+      // Only the test's wrapped `promise` stays registered; `PromiseSettler` deregistered on settlement.
+      #expect(try await runtime.execute { runtime.longLivedObjects.count } == 1)
+      let isDeferred = promise.isDeferred
+      #expect(!isDeferred)
+    }
+  }
+
+  @Test
+  func `async function suspending off-thread rejects with JavaScriptThrowable and deregisters settler`() async throws {
+    struct OffThreadError: JavaScriptThrowable {
+      var message: String { "off-thread boom" }
+      var code: String { "ERR_OFF_THREAD" }
+    }
+
+    try await TestRuntimeScheduler().makeRuntime().run { runtime in
+      let ranOffJSThread = InlineRunFlag()
+      let fn = runtime.createAsyncFunction("suspendedReject") { _, _, _ in
+        return { _ in
+          try await Task.sleep(nanoseconds: 5_000_000)
+          ranOffJSThread.value = !runtime.isOnJavaScriptThread()
+          throw OffThreadError()
+        }
+      }
+      runtime.global().setProperty("suspendedReject", value: fn.asValue())
+
+      let promise = try runtime.eval(
+        "suspendedReject().then(() => null, (e) => [e instanceof Error, e.message, e.code])"
+      ).getPromise()
+      let resultRef = try await promise.await().ref()
+      try await runtime.execute {
+        let result = try resultRef.take().getArray()
+        #expect(result[0].getBool() == true)
+        #expect(result[1].getString() == "off-thread boom")
+        #expect(result[2].getString() == "ERR_OFF_THREAD")
+        // Only the test's wrapped `promise` stays registered; `PromiseSettler` deregistered on settlement.
+        #expect(runtime.longLivedObjects.count == 1)
+      }
+      let isDeferred = promise.isDeferred
+      #expect(!isDeferred)
+      #expect(ranOffJSThread.value == true)
+    }
+  }
+
+  @Test(.timeLimit(.minutes(1)))
+  func `async function off-thread pending JS value and error are released on teardown`() async throws {
+    final class DeinitSignal: Sendable {
+      private let onDeinit: @Sendable () -> Void
+
+      init(_ onDeinit: @escaping @Sendable () -> Void) {
+        self.onDeinit = onDeinit
+      }
+
+      deinit {
+        onDeinit()
+      }
+    }
+
+    let holder = HeldTaskScheduler()
+    let testRuntime = await ReleasableTestRuntime(
+      schedulerPointer: holder.opaquePointer,
+      dispatch: holdOnTestRuntime
+    )
+    defer {
+      holder.dropAll()
+    }
+
+    let resolveGate = AsyncStream<Void>.makeStream()
+    let rejectGate = AsyncStream<Void>.makeStream()
+    let resolveDone = AsyncStream<Void>.makeStream()
+    let rejectDone = AsyncStream<Void>.makeStream()
+
+    let (weakResolveObj, weakRejectObj) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime!
+      let resolveObj = runtime.createObject()
+      let weakResolveObj = resolveObj.createWeak().ref()
+      let resolveObjRef = resolveObj.asValue().ref()
+
+      let rejectObj = runtime.createObject()
+      let weakRejectObj = rejectObj.createWeak().ref()
+      let rejectObjRef = rejectObj.asValue().ref()
+
+      let resolveFn = runtime.createAsyncFunction("suspendedResolveObj") { _, _, _ in
+        let signal = DeinitSignal {
+          resolveDone.continuation.yield()
+          resolveDone.continuation.finish()
+        }
+        return { _ in
+          defer { _ = signal }
+          for await _ in resolveGate.stream {
+            break
+          }
+          return try resolveObjRef.take()
+        }
+      }
+      let rejectFn = runtime.createAsyncFunction("suspendedRejectJSError") { _, _, _ in
+        let error = JavaScriptError(runtime, value: try rejectObjRef.take())
+        let signal = DeinitSignal {
+          rejectDone.continuation.yield()
+          rejectDone.continuation.finish()
+        }
+        return { _ in
+          defer { _ = signal }
+          for await _ in rejectGate.stream {
+            break
+          }
+          throw error
+        }
+      }
+      _ = try resolveFn.call()
+      _ = try rejectFn.call()
+      return (weakResolveObj, weakRejectObj)
+    }
+
+    // Flush the two queued `createAsyncFunction` kickoff tasks on the JS thread so both async
+    // bodies start and suspend on their gates while their `PromiseSettler`s stay registered.
+    let kickoffsQueued = await testRuntime.scheduler.run {
+      let queued = holder.waitUntilCount(2)
+      holder.runAll()
+      return queued
+    }
+    try #require(kickoffsQueued)
+
+    // Unblock both off-thread; each calls `settler.resolve` / `settler.reject`, tracking its payload in
+    // `PendingSettlePayloads` and queueing a settle task on `holder`.
+    resolveGate.continuation.yield()
+    resolveGate.continuation.finish()
+    rejectGate.continuation.yield()
+    rejectGate.continuation.finish()
+
+    // Wait for both tasks to enqueue their settle closures AND finish unwinding, so only the
+    // held settle closures retain `resolveObj` and `rejectError`.
+    let settlesQueued = await testRuntime.scheduler.run {
+      holder.waitUntilCount(2)
+    }
+    try #require(settlesQueued)
+    for await _ in resolveDone.stream {
+      break
+    }
+    for await _ in rejectDone.stream {
+      break
+    }
+
+    // `longLivedObjects.clear()` must invoke `PromiseSettler.allowRelease()`, releasing both tracked
+    // payloads while Hermes is still alive.
+    let (resolveCollected, rejectCollected) = try await testRuntime.scheduler.runIsolated {
+      let runtime = testRuntime.runtime!
+      #expect(runtime.longLivedObjects.count == 2)
+      runtime.longLivedObjects.clear()
+      let bothCollected = {
+        (weakResolveObj.withUnwrappedValue { $0.lock() == nil } ?? false)
+          && (weakRejectObj.withUnwrappedValue { $0.lock() == nil } ?? false)
+      }
+      runtime.collectGarbage(until: bothCollected)
+      let res = weakResolveObj.withUnwrappedValue { $0.lock() == nil } ?? false
+      let rej = weakRejectObj.withUnwrappedValue { $0.lock() == nil } ?? false
+      weakResolveObj.release()
+      weakRejectObj.release()
+      return (res, rej)
+    }
+    #expect(resolveCollected)
+    #expect(rejectCollected)
+
+    // Destroy Hermes while `holder` still owns both settle closures; dropping them afterwards
+    // must not touch freed Hermes memory.
+    await testRuntime.tearDown()
+    holder.dropAll()
+    withExtendedLifetime(holder) {}
   }
 
   @Test
   func `async function callable from JavaScript`() async throws {
     try await TestRuntimeScheduler().makeRuntime().run { runtime in
-      let fn = runtime.createAsyncFunction("greet") { this, arguments in
+      let fn = runtime.createAsyncFunction("greet") { this, arguments, _ in
         let name = arguments[0].getString()
-        return {
+        return { runtime in
           return JavaScriptValue(runtime, "Hello, \(name)!")
         }
       }
@@ -1142,7 +1426,7 @@ struct JavaScriptRuntimeTests {
     // async host function tasks still queued, and the dropped task closures used to own a copy of
     // the arguments buffer (and `this`). Their `jsi::Value` destructors then ran wherever the
     // dropped closures were released, against the already destroyed Hermes runtime — the
-    // `JavaScriptValuesBuffer.deinit` use-after-free. With the two-phase `AsyncFunctionClosure`,
+    // `JavaScriptValuesBuffer.deinit` use-after-free. With the two-phase `AsyncHostFunctionClosure`,
     // the decode happens within the host call and the scheduled task captures no JSI-owned values,
     // so dropping it after teardown is harmless.
     heldSchedulerTasks.removeAll()
@@ -1153,19 +1437,21 @@ struct JavaScriptRuntimeTests {
           unsafePointer: pointer,
           // Opaque scheduler handle, never dereferenced by `holdSchedulerTask`.
           scheduler: UnsafeMutableRawPointer(bitPattern: 0x1)!,
-          dispatch: unsafeBitCast(holdSchedulerTask, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(holdSchedulerTask, to: UnsafeRawPointer.self)
         )
       }
       // The body deliberately captures nothing: a captured runtime wrapper would outlive the
       // runtime inside the dropped task and tear down its cached `jsi::PropNameID`s against freed
       // memory — a separate, pre-existing hazard of wrappers outliving their runtime.
-      let fn = schedulerRuntime.createAsyncFunction("asyncFn") { this, arguments in
-        return {
+      let fn = schedulerRuntime.createAsyncFunction("asyncFn") { this, arguments, _ in
+        return { _ in
           return .undefined()
         }
       }
       // Call with a JS object argument — the kind whose destruction after teardown crashes.
-      _ = try fn.call(arguments: schedulerRuntime.createObject().asValue().ref())
+      let arguments = JavaScriptValuesBuffer.allocate(in: schedulerRuntime, capacity: 1)
+      arguments.emplace(schedulerRuntime.createObject().takeValue(), at: 0)
+      _ = try fn.call(arguments: arguments)
       // The decode phase ran synchronously within the call; the async body is queued on the
       // scheduler, emulating a task that React never gets to run before the reload.
       #expect(heldSchedulerTasks.count == 1)
@@ -1188,11 +1474,10 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `create class and construct instance`() throws {
-    let klass = try runtime.createClass(name: "Point") { this, arguments in
-      let obj = this.getObject()
+    let klass = try runtime.createClass(name: "Point") { this, arguments, _, runtime in
+      let obj = this.getObject(in: runtime)
       obj.setProperty("x", value: arguments[0])
       obj.setProperty("y", value: arguments[1])
-      return this
     }
 
     let instance = try klass.callAsConstructor(10, 20)
@@ -1201,15 +1486,30 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test
+  func `new returns the object that the class constructor writes into the result slot`() throws {
+    let klass = try runtime.createClass(name: "Replaced") { _, _, result, runtime in
+      let replacement = runtime.createObject()
+      replacement.setProperty("isReplacement", value: true)
+      result.emplace(replacement)
+    }
+    runtime.global().setProperty("Replaced", value: klass.asValue())
+
+    let result = try runtime.eval(
+      "const instance = new Replaced(); [instance.isReplacement, instance instanceof Replaced]"
+    ).getArray()
+
+    #expect(result[0].getBool() == true)
+    #expect(result[1].getBool() == false)
+  }
+
+  @Test
   func `create class with inheritance`() throws {
-    let baseClass = try runtime.createClass(name: "Base") { this, arguments in
-      this.getObject().setProperty("base", value: true)
-      return this
+    let baseClass = try runtime.createClass(name: "Base") { this, _, _, runtime in
+      this.getObject(in: runtime).setProperty("base", value: true)
     }
 
-    let childClass = try runtime.createClass(name: "Child", inheriting: baseClass) { this, arguments in
-      this.getObject().setProperty("child", value: true)
-      return this
+    let childClass = try runtime.createClass(name: "Child", inheriting: baseClass) { this, _, _, runtime in
+      this.getObject(in: runtime).setProperty("child", value: true)
     }
 
     let instance = try childClass.callAsConstructor()
@@ -1218,9 +1518,8 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `create class is callable from JavaScript`() throws {
-    let klass = try runtime.createClass(name: "Greeter") { this, arguments in
-      this.getObject().setProperty("name", value: arguments[0])
-      return this
+    let klass = try runtime.createClass(name: "Greeter") { this, arguments, _, runtime in
+      this.getObject(in: runtime).setProperty("name", value: arguments[0])
     }
 
     runtime.global().setProperty("Greeter", value: klass.asValue())
@@ -1231,8 +1530,7 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `created class has correct name`() throws {
-    let klass = try runtime.createClass(name: "MyClass") { this, arguments in
-      return this
+    let klass = try runtime.createClass(name: "MyClass") { _, _, _, _ in
     }
 
     #expect(klass.asObject().getProperty("name").getString() == "MyClass")
@@ -1240,13 +1538,11 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `classes from the shared factory are independent`() throws {
-    let first = try runtime.createClass(name: "First") { this, _ in
-      this.getObject().setProperty("kind", value: "first")
-      return this
+    let first = try runtime.createClass(name: "First") { this, _, _, runtime in
+      this.getObject(in: runtime).setProperty("kind", value: "first")
     }
-    let second = try runtime.createClass(name: "Second") { this, _ in
-      this.getObject().setProperty("kind", value: "second")
-      return this
+    let second = try runtime.createClass(name: "Second") { this, _, _, runtime in
+      this.getObject(in: runtime).setProperty("kind", value: "second")
     }
     runtime.global().setProperty("First", value: first.asValue())
     runtime.global().setProperty("Second", value: second.asValue())
@@ -1265,27 +1561,27 @@ struct JavaScriptRuntimeTests {
   @Test
   func `create class throws on invalid name with special characters`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "bad); evil(") { this, _ in this }
+      _ = try runtime.createClass(name: "bad); evil(") { _, _, _, _ in }
     }
   }
 
   @Test
   func `create class throws on empty name`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "") { this, _ in this }
+      _ = try runtime.createClass(name: "") { _, _, _, _ in }
     }
   }
 
   @Test
   func `create class throws on name starting with digit`() {
     #expect(throws: JavaScriptRuntime.InvalidIdentifierError.self) {
-      _ = try runtime.createClass(name: "1Foo") { this, _ in this }
+      _ = try runtime.createClass(name: "1Foo") { _, _, _, _ in }
     }
   }
 
   @Test
   func `create class accepts valid identifier with dollar and underscore`() throws {
-    let klass = try runtime.createClass(name: "$_Foo123") { this, _ in this }
+    let klass = try runtime.createClass(name: "$_Foo123") { _, _, _, _ in }
     #expect(klass.asObject().getProperty("name").getString() == "$_Foo123")
   }
 
@@ -1479,9 +1775,8 @@ struct JavaScriptRuntimeTests {
 
   @Test
   func `drainMicrotasks called from a microtask leaves the rest of the queue for later`() throws {
-    let drain = runtime.createFunction("drain") { [runtime] _, _ in
+    let drain = runtime.createFunction("drain") { _, _, _, runtime in
       try runtime.drainMicrotasks()
-      return .undefined()
     }
     runtime.global().setProperty("drain", value: drain)
     try runtime.eval(
@@ -1548,6 +1843,50 @@ struct JavaScriptRuntimeTests {
     let survives = weakObject.lock()?.getProperty("survives").getBool()
     #expect(survives == true)
   }
+
+  // MARK: - Side table
+
+  // A `weak` reference to the runtime or its handle gives that object a side table, and then every retain and release
+  // of the object takes the slow path. Host functions get the runtime as an argument, and other code that must not
+  // keep the runtime alive holds `runtime.handle`. This test uses the APIs that keep the runtime or its handle, on a
+  // runtime with a host scheduler, so it fails when one of them references either object weakly.
+  @Test
+  func `using the runtime gives it and its handle no side table`() async throws {
+    let testRuntime = await TestRuntimeScheduler().makeRuntime()
+    try await testRuntime.run { runtime in
+      let add = runtime.createFunction("add") { _, arguments, result, _ in
+        result.emplace(number: arguments[0].getDouble() + arguments[1].getDouble())
+      }
+      runtime.global().setProperty("add", value: add)
+      let point = try runtime.createClass(name: "Point") { _, _, _, _ in
+      }
+      runtime.global().setProperty("Point", value: point)
+      let hostObject = runtime.createHostObject(get: { _ in .undefined() })
+      runtime.global().setProperty("hostObject", value: hostObject.asValue())
+      try runtime.eval("add(1, 2); new Point(); hostObject.value")
+
+      // Scoped, so the promise schedules its release before `execute` below, which then waits until the
+      // release ran on the scheduler's thread.
+      do {
+        let promise = try JavaScriptPromise(runtime)
+        promise.resolve(1.0)
+        // `await()` resumes off the JavaScript thread, so the result is released from another thread.
+        _ = try await promise.await()
+      }
+      try await runtime.execute {
+        _ = runtime.createObject()
+      }
+    }
+    // `hasSideTable` must see the side table that a `weak` reference creates, or the checks below would pass
+    // for any object.
+    let probe = SideTableProbe()
+    #expect(!hasSideTable(probe))
+    weak var weakProbe = probe
+    #expect(hasSideTable(probe))
+    _ = weakProbe
+    #expect(!hasSideTable(testRuntime.runtime))
+    #expect(!hasSideTable(testRuntime.runtime.handle))
+  }
 }
 
 /// Returns the CPU time the calling thread spent in `body`, in seconds.
@@ -1572,17 +1911,14 @@ private final class InlineRunFlag: @unchecked Sendable {
 /// Tasks captured by `holdSchedulerTask` instead of being executed, emulating a React
 /// `RuntimeScheduler` that is torn down with work still queued (the #47716 reload scenario).
 /// Safe without synchronization: the dispatch always runs synchronously on the test's thread.
-nonisolated(unsafe) private var heldSchedulerTasks: [() -> Void] = []
+nonisolated(unsafe) private var heldSchedulerTasks: [HostTask] = []
 
-/// A `dispatch` trampoline for `JavaScriptRuntime.init(unsafePointer:scheduler:dispatch:)` that
+/// A `dispatchTask` trampoline for `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)` that
 /// holds the scheduled tasks instead of running them, so a test controls when (and whether) they
-/// are released. Matches `expo.RuntimeScheduler.ScheduleFn`.
-private let holdSchedulerTask:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { _, _, callback in
-    heldSchedulerTasks.append(callback)
-  }
+/// are released. Matches `expo.RuntimeScheduler.DispatchTask`.
+private let holdSchedulerTask: HostDispatchTask = { _, _, task, performAction in
+  heldSchedulerTasks.append(HostTask(task, performAction))
+}
 
 /// Runs `body` on a freshly spawned synchronous thread and bridges the result back into the
 /// async test. The thread has a real run loop, which the cross-thread `execute` path pumps.
@@ -1608,4 +1944,14 @@ private func isRuntimeLostError(_ body: () throws -> Int) -> Bool {
   } catch {
     return error is JavaScriptCallback.RuntimeLostError
   }
+}
+
+private final class SideTableProbe {}
+
+/// Whether the object has a side table, which a `weak` reference to it creates and which stays for the rest of its
+/// life. Reads an ABI detail of 64-bit platforms: the top two bits of the reference count word, `UseSlowRC` and
+/// `SideTableMark`, are both set. `AppContextTests.swift` in `expo-modules-core` has the same function.
+private func hasSideTable(_ object: AnyObject) -> Bool {
+  let referenceCountBits = Unmanaged.passUnretained(object).toOpaque().load(fromByteOffset: 8, as: UInt64.self)
+  return referenceCountBits >> 62 == 0b11
 }

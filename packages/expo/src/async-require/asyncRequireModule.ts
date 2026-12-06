@@ -20,6 +20,11 @@ type DependencyMapPaths = { [moduleID: number | string]: unknown } | null;
 declare const crossOriginIsolated: boolean | undefined;
 declare let __METRO_GLOBAL_PREFIX__: string;
 
+// A later bundle in the same realm (e.g. a Module Federation remote) may
+// reassign `__METRO_GLOBAL_PREFIX__`. Read it once, so that this module keeps
+// using its own bundle's loader.
+const GLOBAL_PREFIX: string = __METRO_GLOBAL_PREFIX__ ?? '';
+
 // Shim script that wraps around a given worker entrypoint and:
 // - Remaps `fetch` to the base URL given
 // - Remaps `importScripts` to the base URL given
@@ -45,7 +50,7 @@ function makeWorkerContent(url: string): string {
 
 function maybeLoadBundle(moduleID: number, paths: DependencyMapPaths): void | Promise<void> {
   const loadBundle: (bundlePath: unknown) => Promise<void> = (globalThis as any)[
-    `${__METRO_GLOBAL_PREFIX__ ?? ''}__loadBundleAsync`
+    `${GLOBAL_PREFIX}__loadBundleAsync`
   ];
 
   if (loadBundle != null) {
@@ -76,7 +81,7 @@ function asyncRequireImpl<T>(
   if (process.env.EXPO_OS === 'web') {
     const bundlePath = paths?.[String(moduleID)];
     if (Array.isArray(bundlePath)) {
-      const loadBundle = (globalThis as any)[`${__METRO_GLOBAL_PREFIX__ ?? ''}__loadBundleAsync`];
+      const loadBundle = (globalThis as any)[`${GLOBAL_PREFIX}__loadBundleAsync`];
       if (loadBundle?.isReady?.(bundlePath)) return importAll();
       const maybeLoadBundlePromise = maybeLoadBundle(moduleID, paths);
       if (maybeLoadBundlePromise != null) return maybeLoadBundlePromise.then(importAll);
@@ -96,8 +101,6 @@ function asyncRequireImpl<T>(
     }
   }
 
-  // On native, requiring a missing module reports a fatal error via `global.ErrorUtils`
-  // instead of throwing, so the split bundle must be loaded before importing
   const maybeLoadBundlePromise = maybeLoadBundle(moduleID, paths);
   if (maybeLoadBundlePromise != null) {
     return maybeLoadBundlePromise.then(importAll);

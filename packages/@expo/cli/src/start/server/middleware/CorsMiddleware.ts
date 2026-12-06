@@ -47,7 +47,7 @@ export const _isLocalHostname = (hostname: string) => {
   }
 };
 
-export function createCorsMiddleware(exp: ExpoConfig) {
+function getAllowedCorsHosts(exp: ExpoConfig): string[] {
   const allowedHosts = [...DEFAULT_ALLOWED_CORS_HOSTS];
   // Support for expo-router API routes
   if (exp.extra?.router?.headOrigin) {
@@ -56,15 +56,56 @@ export function createCorsMiddleware(exp: ExpoConfig) {
   if (exp.extra?.router?.origin) {
     allowedHosts.push(new URL(exp.extra.router.origin).host);
   }
+  return allowedHosts;
+}
+
+function getOriginAccess(req: ServerRequest, origin: string, allowedHosts: string[]) {
+  const { host, hostname } = new URL(origin);
+  // A forwarded request reaches us with the proxy's address in `Origin` and, depending on the
+  // proxy, our own address in `Host`. Both name this dev server, so both count as same-origin.
+  const isSameOrigin = host === req.headers.host || host === getForwardedHost(req);
+  const isLocalhost = _isLocalHostname(hostname);
+  const isConfiguredHost = allowedHosts.includes(host);
+  return { isSameOrigin, isLocalhost, isConfiguredHost };
+}
+
+/**
+ * Creates an `Origin` check for WebSocket upgrades, which skip the middleware stack. It allows
+ * the origins that can read dev server responses over HTTP: this dev server and the configured
+ * hosts. Other localhost pages pass the CORS middleware, but the browser blocks them from reading
+ * the response. Browsers do not block WebSocket messages, so those pages are rejected here.
+ * Requests without an `Origin` header pass.
+ */
+export function createWebSocketOriginValidator(exp: ExpoConfig): (req: ServerRequest) => boolean {
+  const allowedHosts = getAllowedCorsHosts(exp);
+  return (req) => {
+    if (typeof req.headers.origin !== 'string') {
+      return true;
+    }
+    try {
+      const { isSameOrigin, isConfiguredHost } = getOriginAccess(
+        req,
+        req.headers.origin,
+        allowedHosts
+      );
+      return isSameOrigin || isConfiguredHost;
+    } catch {
+      return false;
+    }
+  };
+}
+
+export function createCorsMiddleware(exp: ExpoConfig) {
+  const allowedHosts = getAllowedCorsHosts(exp);
 
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
     if (typeof req.headers.origin === 'string') {
-      const { host, hostname } = new URL(req.headers.origin);
-      // A forwarded request reaches us with the proxy's address in `Origin` and, depending on the
-      // proxy, our own address in `Host`. Both name this dev server, so both count as same-origin.
-      const isSameOrigin = host === req.headers.host || host === getForwardedHost(req);
-      const isLocalhost = _isLocalHostname(hostname);
-      const isAllowedHost = allowedHosts.includes(host) || isLocalhost;
+      const { isSameOrigin, isLocalhost, isConfiguredHost } = getOriginAccess(
+        req,
+        req.headers.origin,
+        allowedHosts
+      );
+      const isAllowedHost = isConfiguredHost || isLocalhost;
       if (!isSameOrigin && !isAllowedHost) {
         next(
           new Error(

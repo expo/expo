@@ -1,0 +1,53 @@
+---
+title: Introduction to Agent Sessions
+sidebar_title: Introduction
+description: Run coding agents as part of Expo Workflows, with scoped Expo permissions and resource budgets.
+---
+
+import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+
+> **important** **Agent Sessions is a private beta.** Expo turns it on for one account at a time. Contact Expo support to request access for your account.
+
+Agent Sessions runs coding agents as part of Expo Workflows, with scoped Expo permissions and resource budgets.
+
+Use Agent Sessions for tasks such as creating targeted end-to-end tests for a pull request, investigating an error, or reproducing a bug. Combine agent jobs with deterministic build, test, and deployment jobs in the same workflow.
+
+To run agents in continuous integration (CI) for Expo projects, use Agent Sessions. It manages the agent runtime and the provider connection, so you do not need scripts that install and launch the agent.
+
+## Get started
+
+Connect your Claude Code or Codex subscription to your Expo account, then add a `type: agent` job to your workflow. An agent job runs for at most 1 hour 55 minutes.
+
+See [Get started](/preview/agent-sessions/get-started/).
+
+## Key features
+
+- **Managed agent execution:** Run Claude Code or Codex with your account's provider connection.
+- **Scoped Expo permissions:** Expo checks supported operations against the job's permissions. Give the agent only the access that its task requires. See [Permissions and security](/preview/agent-sessions/permissions-and-security/).
+- **Resource budgets:** Limit builds, simulator minutes, sandbox minutes, and concurrent sandboxes. See [Budgets](/preview/agent-sessions/budgets/).
+- **App development tools:** Use sandboxes to run code and remote simulators to test app behavior, through Model Context Protocol (MCP) tools. See [MCP tools](/preview/agent-sessions/mcp-tools/).
+
+## Examples
+
+<BoxLink
+  title="Test pull request changes on Android and iOS"
+  description="Build a pull request, test the affected journeys on remote simulators, and report the result."
+  href="/preview/agent-sessions/examples/test-pull-request-changes/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="Turn an Expo Observe error into a proposed fix"
+  description="Investigate each new error group and return a tested patch for review."
+  href="/preview/agent-sessions/examples/observe-error-to-fix/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="Reproduce and independently verify an issue"
+  description="Reproduce an issue with one agent and check it independently with a second agent."
+  href="/preview/agent-sessions/examples/reproduce-and-verify-an-issue/"
+  Icon={BookOpen02Icon}
+/>

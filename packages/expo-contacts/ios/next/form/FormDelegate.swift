@@ -7,32 +7,36 @@ class FormDelegate: OnContactPickingResultHandler {
   private let contactRepository: ContactRepository
   private let groupRepository: GroupRepository
   private let contactFactory: ContactFactory
+  private let imageService: ImageService
 
   init(
     store: CNContactStore,
     appContext: AppContext?,
     contactRepository: ContactRepository,
     groupRepository: GroupRepository,
-    contactFactory: ContactFactory
+    contactFactory: ContactFactory,
+    imageService: ImageService
   ) {
     self.store = store
     self.appContext = appContext
     self.contactRepository = contactRepository
     self.groupRepository = groupRepository
     self.contactFactory = contactFactory
+    self.imageService = imageService
   }
 
   private let delegate = ContactControllerDelegate()
   private var presentingViewController: UIViewController?
-  private var contactPickerDelegate: ContactPickerControllerDelegate?
+  private var contactPickerDelegate: CNContactPickerDelegate?
   private var contactPickingPromise: Promise?
+  private var onContactPicked: ((CNContact) throws -> Void)?
   private var contactManipulationPromise: Promise?
 
   func editWithForm(for contact: ContactNext, options: EditFormOptions?, promise: Promise) throws {
     if contactManipulationPromise != nil {
       throw ContactManipulationInProgressException()
     }
-    guard let foundContact = contactRepository.getById(
+    guard let foundContact = try contactRepository.getById(
       id: contact.id,
       keysToFetch: [CNContactViewController.descriptorForRequiredKeys()]
     ) else {
@@ -87,10 +91,73 @@ class FormDelegate: OnContactPickingResultHandler {
   }
 
   func presentPicker(promise: Promise) throws {
+    try presentPicker(promise: promise) { [contactFactory] contact in
+      promise.resolve(contactFactory.create(id: contact.identifier))
+    }
+  }
+
+  func pickDetails(fields: [ContactField], promise: Promise) throws {
+    let detailsMapper = GetContactDetailsMapper(imageService: imageService)
+    try presentPicker(promise: promise) { contact in
+      let details = try detailsMapper.map(contact: contact, fields: fields).format { formatter in
+        getDetailsFormat(formatter: formatter, fields: fields)
+      }
+      promise.resolve(details)
+    }
+  }
+
+  private func presentPicker(promise: Promise, onContactPicked: @escaping (CNContact) throws -> Void) throws {
     if contactPickingPromise != nil {
       throw ContactPickingInProgressException()
     }
     let pickerDelegate = ContactPickerControllerDelegate(onContactPickingResultHandler: self)
+
+    let pickerController = CNContactPickerViewController()
+    pickerController.delegate = pickerDelegate
+
+    guard let currentController = appContext?.utilities?.currentViewController() else {
+      throw MissingViewControllerException()
+    }
+    currentController.present(pickerController, animated: true)
+
+    contactPickerDelegate = pickerDelegate
+    contactPickingPromise = promise
+    self.onContactPicked = onContactPicked
+  }
+
+  func pickMultipleDetails(fields: [ContactField], promise: Promise) throws {
+    let detailsMapper = GetContactDetailsMapper(imageService: imageService)
+    try presentMultiplePicker(promise: promise) { contacts in
+      let details = try contacts.map { contact in
+        try detailsMapper.map(contact: contact, fields: fields).format { formatter in
+          getDetailsFormat(formatter: formatter, fields: fields)
+        }
+      }
+      promise.resolve(details)
+    }
+  }
+
+  private func presentMultiplePicker(promise: Promise, onContactsPicked: @escaping ([CNContact]) throws -> Void) throws {
+    if contactPickingPromise != nil {
+      throw ContactPickingInProgressException()
+    }
+    let pickerDelegate = MultipleContactsPickerControllerDelegate(
+      onPick: { [weak self] contacts in
+        do {
+          try onContactsPicked(contacts)
+        } catch {
+          promise.reject(error)
+        }
+        self?.contactPickingPromise = nil
+        self?.contactPickerDelegate = nil
+      },
+      onCancel: { [weak self] in
+        let noContacts: [Any] = []
+        promise.resolve(noContacts)
+        self?.contactPickingPromise = nil
+        self?.contactPickerDelegate = nil
+      }
+    )
 
     let pickerController = CNContactPickerViewController()
     pickerController.delegate = pickerDelegate
@@ -164,14 +231,18 @@ class FormDelegate: OnContactPickingResultHandler {
   internal func didPickContact(contact: CNContact) throws {
     defer {
       contactPickingPromise = nil
+      onContactPicked = nil
     }
-    contactPickingPromise?.resolve(
-      contactFactory.create(id: contact.identifier)
-    )
+    do {
+      try onContactPicked?(contact)
+    } catch {
+      contactPickingPromise?.reject(error)
+    }
   }
 
   internal func didCancelPickingContact() {
     contactPickingPromise?.resolve(NSNull())
     contactPickingPromise = nil
+    onContactPicked = nil
   }
 }

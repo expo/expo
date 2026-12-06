@@ -1,12 +1,16 @@
 import type { Terminal } from '@expo/metro/metro-core';
-import { stripVTControlCharacters } from 'node:util';
+import chalk from 'chalk';
+import { format, stripVTControlCharacters } from 'node:util';
 
 import { stripAnsi } from '../../../../utils/ansi';
 import {
   maybeSymbolicateAndFormatJSErrorStackLogAsync,
   parseErrorStringToObject,
 } from '../../serverLogLikeMetro';
+import { LiveLineTerminal } from '../LiveLineTerminal';
 import {
+  createSourceLabeler,
+  event,
   extractCodeFrame,
   formatUsingNodeStandardLibraryError,
   isNodeStdLibraryModule,
@@ -14,6 +18,7 @@ import {
   stripMetroInfo,
 } from '../MetroTerminalReporter';
 import type { BundleDetails } from '../TerminalReporter.types';
+import { createFakePipeStream, createFakeTTYStream } from './fixtures/fakeTerminalStream';
 import {
   LOG_ERROR_TEXT_STRINGS_MUST_WRAPPED_SDK_52,
   LOG_ERROR_TEXT_STRINGS_MUST_WRAPPED_SDK_54,
@@ -678,9 +683,9 @@ describe('non-interactive terminal output', () => {
       isPrefetch: false,
     } as any);
 
-    // Progress updates (normally throttled at 100ms, we simulate the throttled event directly)
+    // Progress updates
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID1,
       transformedFileCount: 500,
       totalFileCount: 964,
@@ -703,7 +708,7 @@ describe('non-interactive terminal output', () => {
 
     // Progress update for second bundle
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID2,
       transformedFileCount: 97,
       totalFileCount: 210,
@@ -770,7 +775,7 @@ describe('non-interactive terminal output', () => {
 
     // Add some progress
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID1,
       transformedFileCount: 50,
       totalFileCount: 100,
@@ -787,14 +792,9 @@ describe('status cleared before log lines', () => {
   afterEach(() => mockIsInteractive.mockReturnValue(false));
 
   /**
-   * Metro's Terminal.#update() is async and snapshots #nextStatusStr when it starts.
-   * When _log() calls terminal.log(), Terminal starts #update() which captures
-   * whatever status is currently set. If it's a progress bar, that progress bar
-   * gets written as permanent output between log lines (it can't be reliably
-   * cleared before more output arrives).
-   *
-   * The fix: update() clears the status to empty before _log() runs, so Terminal's
-   * #update() captures an empty status and writes no progress bars alongside log lines.
+   * While a status is set, Metro's Terminal.log() writes the last written status again below
+   * each log line, which is often a stale progress bar. update() clears the status before _log()
+   * runs, so log lines are written on their own.
    */
 
   const buildID1 = 'build-1';
@@ -839,7 +839,7 @@ describe('status cleared before log lines', () => {
       isPrefetch: false,
     } as any);
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID1,
       transformedFileCount: 50,
       totalFileCount: 100,
@@ -873,7 +873,7 @@ describe('status cleared before log lines', () => {
       isPrefetch: false,
     } as any);
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID1,
       transformedFileCount: 883,
       totalFileCount: 886,
@@ -911,7 +911,7 @@ describe('status cleared before log lines', () => {
 
     // Progress event should NOT clear the status
     reporter.update({
-      type: 'bundle_transform_progressed_throttled',
+      type: 'bundle_transform_progressed',
       buildID: buildID1,
       transformedFileCount: 50,
       totalFileCount: 100,
@@ -920,6 +920,44 @@ describe('status cleared before log lines', () => {
     // Should not start with a clear
     const firstStatus = callOrder.find((c) => c.type === 'status');
     expect(firstStatus?.content).not.toBe('');
+  });
+});
+
+describe('bundling events', () => {
+  const buildID = 'build-1';
+  const bundleDetails = asBundleDetails({
+    buildID,
+    entryFile: 'node_modules/expo-router/entry.js',
+    platform: 'ios',
+    bundleType: 'bundle',
+  });
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('reports the last progress total when a bundle is done', () => {
+    const end = jest.fn();
+    jest.spyOn(event, 'span').mockReturnValue(end);
+    const terminal = { log: jest.fn(), status: jest.fn(), flush: jest.fn() };
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+    reporter._getElapsedTime = jest.fn(() => BigInt(100_000_000));
+
+    reporter.update({ type: 'bundle_build_started', buildID, bundleDetails } as any);
+    // Within one progress event interval, so only the first emits an event
+    reporter.update({
+      type: 'bundle_transform_progressed',
+      buildID,
+      transformedFileCount: 1,
+      totalFileCount: 5,
+    } as any);
+    reporter.update({
+      type: 'bundle_transform_progressed',
+      buildID,
+      transformedFileCount: 9,
+      totalFileCount: 10,
+    } as any);
+    reporter.update({ type: 'bundle_build_done', buildID, bundleDetails } as any);
+
+    expect(end).toHaveBeenCalledWith('bundling:done', expect.objectContaining({ total: 10 }));
   });
 });
 
@@ -1008,5 +1046,310 @@ Caused by: Another message
 
     const actualCodeFrame = extractCodeFrame(inputMessage);
     expect(actualCodeFrame).toBe(expectedCodeFrame);
+  });
+});
+
+describe('EXPO_UNSTABLE_CDP_LOGS', () => {
+  const terminal = {
+    log: jest.fn(),
+    persistStatus: jest.fn(),
+    status: jest.fn(),
+    flush: jest.fn(),
+    _update: jest.fn(),
+  };
+  const reporter = new MetroTerminalReporter('/', terminal as any);
+
+  beforeEach(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '1';
+    terminal.log.mockReset();
+    reporter.setConsoleDevices(() => []);
+  });
+
+  afterEach(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
+  it('prints a console call read over CDP without formatting it again', () => {
+    reporter.logDeviceConsole({ level: 'log', data: ['100%s', 'done'] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      ' LOG    100%s done'
+    );
+  });
+
+  it('prefixes a console call with its device when several devices are connected', () => {
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro', 'Pixel 10a']);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'Pixel 10a' });
+
+    expect(
+      terminal.log.mock.calls.map((call) => stripVTControlCharacters(format(...call)))
+    ).toEqual(['iPhone 18 Pro  LOG    hello', 'Pixel 10a      LOG    hello']);
+  });
+
+  it('labels server logs in the device column', () => {
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+
+    reporter.logServerConsole('log', ['GET /api/articles %d', 200, { cached: true }]);
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      'Server         LOG    GET /api/articles 200 { cached: true }'
+    );
+  });
+
+  it('omits the device while a single device is connected', () => {
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(' LOG    hello');
+  });
+
+  it('labels web and DOM logs in the device column', () => {
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+    reporter.setConsoleDevices(() => ['iPhone 18 Pro']);
+
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'web' } as any);
+    reporter.logDeviceConsole({ level: 'log', data: ['hello'], device: 'iPhone 18 Pro' });
+    reporter._log({ type: 'client_log', level: 'warn', data: ['hello'], mode: 'dom' } as any);
+
+    expect(
+      terminal.log.mock.calls.map((call) => stripVTControlCharacters(format(...call)))
+    ).toEqual([
+      'Web            LOG    hello',
+      'iPhone 18 Pro  LOG    hello',
+      'DOM            WARN   hello',
+    ]);
+  });
+
+  it('indents continuation lines to the message column', () => {
+    reporter.logDeviceConsole({ level: 'warn', data: ['Parsed article {\n  words: 1\n}'] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+      ' WARN   Parsed article {',
+      '          words: 1',
+      '        }',
+    ]);
+  });
+
+  describe('in an 80-column terminal', () => {
+    const { isTTY, columns } = process.stdout;
+
+    beforeEach(() => {
+      process.stdout.isTTY = true;
+      process.stdout.columns = 80;
+    });
+
+    afterEach(() => {
+      process.stdout.isTTY = isTTY;
+      process.stdout.columns = columns;
+    });
+
+    it('wraps a long message under the message column', () => {
+      reporter.logDeviceConsole({ level: 'log', data: [Array(20).fill('word').join(' ')] });
+
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+        ' LOG    word word word word word word word word word word word word word word',
+        '        word word word word word word',
+      ]);
+    });
+
+    it('starts a wrapped line at the message column when the line before fills the width', () => {
+      reporter.logDeviceConsole({ level: 'log', data: ['x'.repeat(72) + ' tail'] });
+
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0])).split('\n')).toEqual([
+        ' LOG    ' + 'x'.repeat(72),
+        '        tail',
+      ]);
+    });
+
+    it('leaves a word longer than the line whole, such as a URL', () => {
+      const url = 'https://example.com/' + 'a'.repeat(80);
+      reporter.logDeviceConsole({ level: 'log', data: [`Fetching ${url}`] });
+
+      expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toContain(url);
+    });
+  });
+
+  it('does not wrap a message when output is not a terminal', () => {
+    const message = Array(40).fill('word').join(' ');
+    reporter.logDeviceConsole({ level: 'log', data: [message] });
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      ` LOG    ${message}`
+    );
+  });
+
+  it('labels a server log when server code is the only source', () => {
+    const reporter = new MetroTerminalReporter('/', terminal as any);
+
+    reporter.logServerConsole('log', ['GET /api/articles 200']);
+
+    expect(stripVTControlCharacters(format(...terminal.log.mock.calls[0]))).toBe(
+      'Server  LOG    GET /api/articles 200'
+    );
+  });
+
+  it('prints an error string that names a bundle URL without being a stack', async () => {
+    jest.mocked(parseErrorStringToObject).mockReturnValueOnce(null);
+    jest.mocked(maybeSymbolicateAndFormatJSErrorStackLogAsync).mockResolvedValueOnce({
+      isFallback: false,
+      stack: '\n\n  at App.js:1:1',
+    });
+
+    reporter.logDeviceConsole({
+      level: 'error',
+      data: [
+        'Failed to load http://localhost:8081/index.bundle//&platform=ios',
+        'Error: boom\n    at render (http://localhost:8081/index.bundle//&platform=ios:1:2)',
+      ],
+    });
+    await jest.runAllTimersAsync();
+
+    expect(terminal.log.mock.calls[0].join(' ')).toContain(
+      'Failed to load http://localhost:8081/index.bundle//&platform=ios'
+    );
+  });
+
+  it('drops the same log sent by a native app over the HMR socket', () => {
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'NOBRIDGE' } as any);
+
+    expect(terminal.log).not.toHaveBeenCalled();
+  });
+});
+
+describe('repeated CDP logs', () => {
+  beforeEach(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '1';
+  });
+
+  afterEach(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
+  function createReporter(fake: { stream: NodeJS.WritableStream; lines(): string[] }) {
+    const terminal = new LiveLineTerminal(fake.stream as any);
+    const reporter = new MetroTerminalReporter('/', terminal);
+    return {
+      setDevices(names: string[]) {
+        reporter.setConsoleDevices(() => names);
+      },
+      log(data: string, options: { level?: 'log' | 'warn' | 'error'; device?: string } = {}) {
+        reporter.logDeviceConsole({
+          level: options.level ?? 'log',
+          data: [data],
+          device: options.device,
+        });
+      },
+      async lines() {
+        await terminal.flush();
+        return fake.lines();
+      },
+    };
+  }
+
+  it('collapses consecutive repeats into one line with a count', async () => {
+    const reporter = createReporter(createFakeTTYStream());
+
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+
+    expect(await reporter.lines()).toEqual([' LOG    [x3] Tapped send']);
+  });
+
+  it('starts a new line when a different message is logged', async () => {
+    const reporter = createReporter(createFakeTTYStream());
+
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+    reporter.log('Sent 3 pages');
+    reporter.log('Tapped send');
+
+    expect(await reporter.lines()).toEqual([
+      ' LOG    [x2] Tapped send',
+      ' LOG    Sent 3 pages',
+      ' LOG    Tapped send',
+    ]);
+  });
+
+  it('counts repeats per device and level', async () => {
+    const reporter = createReporter(createFakeTTYStream());
+    reporter.setDevices(['iPhone 18 Pro', 'Pixel 10a']);
+
+    reporter.log('Polling inbox', { device: 'iPhone 18 Pro' });
+    reporter.log('Polling inbox', { device: 'iPhone 18 Pro' });
+    reporter.log('Polling inbox', { device: 'Pixel 10a' });
+    reporter.log('Polling inbox', { device: 'Pixel 10a', level: 'warn' });
+
+    expect(await reporter.lines()).toEqual([
+      'iPhone 18 Pro  LOG    [x2] Polling inbox',
+      'Pixel 10a      LOG    Polling inbox',
+      'Pixel 10a      WARN   Polling inbox',
+    ]);
+  });
+
+  it('prints a summary under the first call in a pipe', async () => {
+    const reporter = createReporter(createFakePipeStream());
+
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+    reporter.log('Tapped send');
+    reporter.log('Sent 3 pages');
+
+    expect(await reporter.lines()).toEqual([
+      ' LOG    Tapped send',
+      '        ↳ repeated 2 more times',
+      ' LOG    Sent 3 pages',
+    ]);
+  });
+
+  it('collapses repeats of a web log', async () => {
+    const fake = createFakeTTYStream();
+    const terminal = new LiveLineTerminal(fake.stream);
+    const reporter = new MetroTerminalReporter('/', terminal);
+
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'web' } as any);
+    reporter._log({ type: 'client_log', level: 'log', data: ['hello'], mode: 'web' } as any);
+    await terminal.flush();
+
+    expect(fake.lines()).toEqual(['Web  LOG    [x2] hello']);
+  });
+});
+
+describe(createSourceLabeler, () => {
+  const originalLevel = chalk.level;
+
+  beforeAll(() => {
+    chalk.level = 1;
+  });
+
+  afterAll(() => {
+    chalk.level = originalLevel;
+  });
+
+  it('labels the first source plainly and each later source in the next color', () => {
+    const labelSource = createSourceLabeler();
+
+    expect(labelSource('a', 'iPhone 18 Pro')).toBe('iPhone 18 Pro');
+    expect(labelSource('static:Web', 'Web')).toBe(chalk.cyan('Web'));
+    expect(labelSource('c', 'Pixel 10a')).toBe(chalk.magenta('Pixel 10a'));
+    expect(labelSource('a', 'iPhone 18 Pro')).toBe('iPhone 18 Pro');
+  });
+
+  it('gives two sources with the same name different colors', () => {
+    const labelSource = createSourceLabeler();
+
+    labelSource('a', 'iPhone 18 Pro');
+
+    expect(labelSource('b', 'iPhone 18 Pro')).toBe(chalk.cyan('iPhone 18 Pro'));
+  });
+
+  it('repeats the colors after the last one', () => {
+    const labelSource = createSourceLabeler();
+
+    const labels = ['a', 'b', 'c', 'd', 'e', 'f'].map((key) => labelSource(key, key));
+
+    expect(labels[5]).toBe(chalk.cyan('f'));
   });
 });

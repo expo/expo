@@ -9,7 +9,7 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
-This guide shows how to verify our configuration so that we can find the source of problems like an app not showing a published update. It's important to tell the current state of our app at any given time, so Expo Update was built with this in mind. Once we know which updates are running on which builds, we can make changes so that our apps are in the state we expect.
+This guide shows how to verify your configuration so that you can find the source of problems like an app not showing a published update. It's important to tell the current state of your app at any given time, so Expo Update was built with this in mind. Once you know which updates are running on which builds, you can make changes so that your apps are in the state you expect.
 
 <VideoBoxLink
   videoId="m9PLTr3t3S4"
@@ -19,81 +19,87 @@ This guide shows how to verify our configuration so that we can find the source 
 
 <br />
 
-> If we are not using Expo Build, our Deployments page will be empty. Follow the guide on [debugging configuration without Expo Build](/eas-update/debug/#configuration-without-expo-build) instead.
+> If you are not using Expo Build, your channels do not show any builds. Follow the guide on [debugging configuration without Expo Build](/eas-update/debug/#configuration-without-expo-build) instead.
 
-## Go to the Deployments page
+## Go to the Over-the-air updates pages
 
-The Expo website has a [Deployments page](https://expo.dev/accounts/[account]/projects/[project]/deployments) that shows the current state of our app. The term _deployment_ refers to a group of builds and their corresponding updates. If we've made builds and updates with Expo Services, we can see our project's status on the website in the Deployments tab.
+The Expo dashboard shows the current state of your app under **Over-the-air updates** in the project sidebar. This section has four pages:
+
+- [**Channels**](https://expo.dev/accounts/[account]/projects/[project]/channels): each channel, its status, and the branch it is linked to.
+- [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates): each published update, with its channel, runtime version, and platforms.
+- [**Branches**](https://expo.dev/accounts/[account]/projects/[project]/branches): each branch and its latest update.
+- [**Runtimes**](https://expo.dev/accounts/[account]/projects/[project]/runtimes): each runtime version. A runtime version's page has a **Native deployments** table.
+
+The term _deployment_ refers to a group of builds that have the same runtime version and channel. A deployment also includes the branch and updates that these builds receive. When a build has a deployment, its page on the [**Builds**](https://expo.dev/accounts/[account]/projects/[project]/builds) page shows the runtime version and the channel of the build in the **Deployment** field.
 
 <ContentSpotlight
-  alt="Deployments tab"
-  src="/static/images/eas-update/deployments-website-tab.png"
+  alt="Over-the-air updates pages in the project sidebar"
+  src="/static/images/eas-update/over-the-air-updates-sidebar.png"
+  darkSrc="/static/images/eas-update/over-the-air-updates-sidebar-dark.png"
   className="max-w-[240px]"
 />
 
 ## Common problems
 
-The following section describes common problems and how to fix them. Below is a diagram of how Expo Update works and the spots that are useful to inspect when finding the root cause of an issue. In the following sections, we'll inspect and verify these spots and more.
+The following section describes common problems and how to fix them. Below is a diagram of how Expo Update works and the spots that are useful to inspect when finding the root cause of an issue. In the following sections, you'll inspect and verify these spots and more.
 
 <ContentSpotlight alt="Map of debugging spots" src="/static/images/eas-update/debug-map.png" />
 
 ### Unexpected channel
 
 <ContentSpotlight
-  alt="Deployment has unexpected channel"
-  src="/static/images/eas-update/deployments-wrong-channel.png"
+  alt="Deployment field on a build's page with the runtime version and the channel"
+  src="/static/images/eas-update/build-deployment-field.png"
+  darkSrc="/static/images/eas-update/build-deployment-field-dark.png"
   className="max-w-[600px]"
 />
 
-If the deployment channel is unexpected, it means our build was not built with the correct channel. To fix this, [configure our channel](#configure-channel) and rebuild our app.
+Open the build's page from the [**Builds**](https://expo.dev/accounts/[account]/projects/[project]/builds) page. The **Deployment** field shows the runtime version and the channel of the build. If the channel is unexpected, you did not build your app with the correct channel. To fix this, [configure your channel](#configure-channel) and rebuild your app.
 
 ### Unexpected runtime version
 
 <ContentSpotlight
-  alt="Deployment has unexpected runtime version"
-  src="/static/images/eas-update/deployments-wrong-runtime.png"
+  alt="Runtime version page with a native deployment and no updates"
+  src="/static/images/eas-update/runtime-no-updates.png"
+  darkSrc="/static/images/eas-update/runtime-no-updates-dark.png"
   className="max-w-[600px]"
 />
 
-If the deployment runtime version is unexpected, it means our build was not built with the correct runtime version. To fix this, [configure our runtime version](#configure-runtime-version) and rebuild our app.
+If the runtime version in the build's **Deployment** field is unexpected, you did not build your app with the correct runtime version. Open that runtime version from the [**Runtimes**](https://expo.dev/accounts/[account]/projects/[project]/runtimes) page. Its page shows the build's deployment but no updates. To fix this, [configure your runtime version](#configure-runtime-version) and rebuild your app.
 
 ### Unexpected branch
 
 <ContentSpotlight
-  alt="Deployment has unexpected branch"
-  src="/static/images/eas-update/deployments-wrong-branch.png"
+  alt="Channel–branch mapping on a channel's page with the branch the channel is linked to"
+  src="/static/images/eas-update/channel-unexpected-branch.png"
+  darkSrc="/static/images/eas-update/channel-unexpected-branch-dark.png"
   className="max-w-[600px]"
 />
 
-If the deployment has an unexpected branch, we need to [map our channel to the correct branch](#map-channel-to-branch).
+Open the channel's page from the [**Channels**](https://expo.dev/accounts/[account]/projects/[project]/channels) page. The **Channel–branch mapping** section shows the branch that the channel is linked to. If the branch is unexpected, you need to [map your channel to the correct branch](#map-channel-to-branch).
 
 ### Missing updates
 
 <ContentSpotlight
-  alt="Deployment has no updates"
-  src="/static/images/eas-update/deployments-no-updates.png"
+  alt="Channel–branch mapping on a channel's page with a branch that has no updates"
+  src="/static/images/eas-update/channel-no-updates.png"
+  darkSrc="/static/images/eas-update/channel-no-updates-dark.png"
   className="max-w-[600px]"
 />
 
-The displayed deployment does not have any updates. To fix this, [publish an update to the branch](#publish-update). If an update was already published, check the [Updates page](https://expo.dev/accounts/[account]/projects/[project]/updates) to make sure it matches the runtime version of our build.
+If the branch in the **Channel–branch mapping** section shows **No updates yet**, builds on this channel use their embedded code and assets. To fix this, [publish an update to the branch](#publish-update). If you already published an update, check the [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates) page to make sure it matches the runtime version of your build.
 
 ### Missing branch
 
-<ContentSpotlight
-  alt="Deployment has no branch"
-  src="/static/images/eas-update/deployments-no-branch.png"
-  className="max-w-[600px]"
-/>
-
-The displayed deployment has the correct channel, but it is not linked to a branch. To fix this, [map the channel to the correct branch](#map-channel-to-branch).
+If your channel is not linked to a branch, builds on this channel do not receive updates. On the channel's page, the **Channel–branch mapping** section shows **No branches are mapped to this channel**. To fix this, [map the channel to the correct branch](#map-channel-to-branch).
 
 ### Missing deployment
 
-If our deployment is not displayed, it means our build is not configured properly for Expo Update. To fix this, [configure our channel](#configure-channel), [configure our runtime version](#configure-runtime-version) and verify our [general configuration](/eas-update/debug/#verifying-app-configuration). We'll need to rebuild our app after making these changes.
+If the **Native deployments** table on the page of your runtime version does not show your build's channel, your build does not have the correct Expo Update configuration. To fix this, [configure your channel](#configure-channel), [configure your runtime version](#configure-runtime-version), and verify your [general configuration](/eas-update/debug/#verifying-app-configuration). You'll need to rebuild your app after making these changes.
 
 ### Automatic roll back when an update crashes
 
-If everything looks correct on the Deployments page, but your app still shows the previous update or the code embedded with the build, your new update's code may be crashing. This can happen when this new update crashes before the root component renders after the app downloads and applies the new update.
+If everything looks correct on the over-the-air updates pages, but your app still shows the previous update or the code embedded with the build, your new update's code may be crashing. This can happen when this new update crashes before the root component renders after the app downloads and applies the new update.
 
 Expo Update is designed to automatically roll back to the previous update if it detects that a new update crashed shortly after launch. See [how Expo Update detects crashes and rolls back to a previous working version](/eas-update/error-recovery/#explaining-the-error-recovery-flow) for more information.
 
@@ -122,7 +128,7 @@ To diagnose the asset loading issue:
 
 ### Configure channel
 
-To verify that a build has a specific channel, make sure our build profile in **eas.json** has a channel property:
+To verify that a build has a specific channel, make sure your build profile in **eas.json** has a channel property:
 
 ```json eas.json
 {
@@ -138,11 +144,11 @@ To verify that a build has a specific channel, make sure our build profile in **
 }
 ```
 
-Then, we can run a command like `eas build --profile preview` to create a build with a channel named "preview".
+Then, you can run a command like `eas build --profile preview` to create a build with a channel named "preview".
 
 ### Configure runtime version
 
-To verify our runtime version, we make sure our app config (**app.json**/**app.config.js**) has a `runtimeVersion` property:
+To verify your runtime version, make sure your app config (**app.json**/**app.config.js**) has a `runtimeVersion` property:
 
 ```json app.json
 {
@@ -154,11 +160,11 @@ To verify our runtime version, we make sure our app config (**app.json**/**app.c
 }
 ```
 
-By default, it is `{ "policy": "appVersion" }`, but we can change our runtime to [use a different policy or a specific version](/eas-update/runtime-versions). Then, we can run a command like `eas build --profile preview` to create a build with the runtime version we expect.
+By default, it is `{ "policy": "appVersion" }`, but you can change your runtime to [use a different policy or a specific version](/eas-update/runtime-versions). Then, you can run a command like `eas build --profile preview` to create a build with the runtime version you expect.
 
 ### Map channel to branch
 
-If the channel is not mapped to the branch we expect, we can change the link with:
+If the channel is not mapped to the branch you expect, you can change the link with:
 
 <Terminal
   cmd={[
@@ -169,15 +175,15 @@ If the channel is not mapped to the branch we expect, we can change the link wit
   ]}
 />
 
-If our branch is not listed, we can create a new branch with `eas branch:create`.
+If your branch is not listed, you can create a new branch with `eas branch:create`.
 
 ### Publish update
 
-To create and publish an update, we can run the following command:
+To create and publish an update, you can run the following command:
 
 <Terminal cmd={['$ eas update']} />
 
-After publishing, the output will display the branch and the runtime version. This information can help us verify that we're creating an update with the configuration we expect.
+After publishing, the output displays the branch and the runtime version. This information can help you verify that you're creating an update with the configuration you expect.
 
 ## General strategies
 
@@ -185,19 +191,19 @@ Try these strategies before using the more specific ones mentioned in this guide
 
 ### Use `expo-dev-client`
 
-Create a [development version of our build](/eas-update/expo-dev-client). It will help us preview published updates inside a problematic build.
+Create a [development version of your build](/eas-update/expo-dev-client). It will help you preview published updates inside a problematic build.
 
 ### In-app debugging
 
-The `expo-updates` library exports a variety of functions to interact with updates once the app is already running. In certain cases, making a call to fetch an update and seeing an error message can help us narrow down the root cause. We can make a simulator build of the project and manually check to see if updates are available or if there are errors when fetching updates.
+The `expo-updates` library exports a variety of functions to interact with updates once the app is already running. In certain cases, making a call to fetch an update and seeing an error message can help you narrow down the root cause. You can make a simulator build of the project and manually check to see if updates are available or if there are errors when fetching updates.
 
-- Print the [Update.Constants](/versions/latest/sdk/updates/#constants) to verify our configuration.
+- Print the [`Updates.Constants`](/versions/latest/sdk/updates/#constants) to verify your configuration.
 - [Examine log entries](/versions/latest/sdk/updates/#updatesreadlogentriesasyncmaxage) surfaced from the native layer.
 - Fetch and [load updates manually](/versions/latest/sdk/updates/#example-check-for-updates-manually).
 
 ## Configuration issues
 
-Our app is still not receiving the expected update despite following the [basic guide](/eas-update/debug).
+Your app is still not receiving the expected update despite following the [basic guide](/eas-update/debug).
 
 ### `expo-updates` configuration
 
@@ -205,10 +211,10 @@ The `expo-updates` library runs inside an end-user's app and makes requests to a
 
 #### Verifying app configuration
 
-When we set up Expo Update, we likely ran `eas update:configure` to configure expo-updates to work with Expo Update. This command makes changes to our app config (**app.json**/**app.config.js**). Here are the fields we'd expect to see:
+When you set up Expo Update, you likely ran `eas update:configure` to configure expo-updates to work with Expo Update. This command makes changes to your app config (**app.json**/**app.config.js**). Here are the fields you'd expect to see:
 
-- `runtimeVersion` should be set. By default, it is `{ "policy": "appVersion" }`. If our project has **android** and **ios** directories, we'll have to set the `runtimeVersion` manually.
-- `updates.url` should be a value like `https://u.expo.dev/your-project-id`, where `your-project-id` matches the ID of our project. We can see this ID on [our website](https://expo.dev/accounts/[account]/projects/[project]).
+- `runtimeVersion` should be set. By default, it is `{ "policy": "appVersion" }`. If your project has **android** and **ios** directories, you'll have to set the `runtimeVersion` manually.
+- `updates.url` should be a value like `https://u.expo.dev/your-project-id`, where `your-project-id` matches the ID of your project. You can see this ID on [the Expo dashboard](https://expo.dev/accounts/[account]/projects/[project]).
 - `updates.enabled` should not be `false`. It's `true` by default if it is not specified.
 
 Finally, make sure that `expo-updates` is included in **package.json**. If it's not, run:
@@ -224,11 +230,11 @@ Finally, make sure that `expo-updates` is included in **package.json**. If it's 
 
 #### Inspecting expo-updates configuration after prebuild
 
-Whenever we run `eas build`, the `npx expo prebuild` command is run on our project on Expo servers to unpack the **android** and **ios** directories that contain native files. This makes it so Expo Build can build any project, whether it includes the native files or not.
+Whenever you run `eas build`, the `npx expo prebuild` command is run on your project on Expo servers to unpack the **android** and **ios** directories that contain native files. This makes it so Expo Build can build any project, whether it includes the native files or not.
 
-If our project does not have **android** or **ios** directories, we can make commit any existing changes, then run `npx expo prebuild` to inspect the project state that Expo Build will act on. After running this, look for the following files: **android/app/src/main/AndroidManifest.xml** and **ios/your-project-name/Supporting/Expo.plist**.
+If your project does not have **android** or **ios** directories, you can commit any existing changes, then run `npx expo prebuild` to inspect the project state that Expo Build will act on. After running this, look for the following files: **android/app/src/main/AndroidManifest.xml** and **ios/your-project-name/Supporting/Expo.plist**.
 
-In each, we expect to see configuration for the Expo Update URL and the runtime version. Here are the properties we'd expect to see in each file:
+In each, you expect to see configuration for the Expo Update URL and the runtime version. Here are the properties you'd expect to see in each file:
 
 ```xml AndroidManifest.xml
 <!-- @hide ... --><!-- @end -->
@@ -248,21 +254,21 @@ In each, we expect to see configuration for the Expo Update URL and the runtime 
 
 ### Configuration without Expo Build
 
-If we aren't using Expo Build, this section will walk through debugging the state of Expo Update in our project. We'll need to look at multiple spots in the system. Below is a diagram of how Expo Update works and the spots that are useful to inspect when finding the root cause of an issue. In the sections following, we'll inspect and verify these spots and more.
+If you aren't using Expo Build, this section walks through debugging the state of Expo Update in your project. You'll need to look at multiple spots in the system. Below is a diagram of how Expo Update works and the spots that are useful to inspect when finding the root cause of an issue. In the sections following, you'll inspect and verify these spots and more.
 
 <ContentSpotlight alt="Map of debugging spots" src="/static/images/eas-update/debug-map.png" />
 
 #### Verify build configuration
 
-Follow the [Building Locally guide](/eas-update/standalone-service/) to configure our app's channel and runtime version. We'll also need to make sure our [general configuration](/eas-update/debug/#expo-updates-configuration) is correct.
+Follow the [Building Locally guide](/eas-update/standalone-service/) to configure your app's channel and runtime version. You'll also need to make sure your [general configuration](/eas-update/debug/#expo-updates-configuration) is correct.
 
 #### Verify the channel
 
-Builds have a property named `channel`, which Expo Update uses to link to a branch. A channel is often given to multiple platform-specific builds. For instance, we might have an Android build and an iOS build, both with a channel named `"production"`.
+Builds have a property named `channel`, which Expo Update uses to link to a branch. A channel is often given to multiple platform-specific builds. For instance, you might have an Android build and an iOS build, both with a channel named `"production"`.
 
-Once a build has a channel name, we can make sure that Expo servers know about it by checking the [Channels page](https://expo.dev/accounts/[account]/projects/[project]/channels).
+Once a build has a channel name, you can make sure that Expo servers know about it by checking the [Channels page](https://expo.dev/accounts/[account]/projects/[project]/channels).
 
-We'd expect the page to display the same channel name that our build has. If it's not there, we can create the channel on Expo servers with:
+You'd expect the page to display the same channel name that your build has. If it's not there, you can create the channel on Expo servers with:
 
 {/* prettier-ignore */}
 <Terminal
@@ -286,7 +292,7 @@ The [Channels page](https://expo.dev/accounts/[account]/projects/[project]/chann
   className="max-w-[400px]"
 />
 
-If the channel is not linked to the branch we expect, we can change the link with:
+If the channel is not linked to the branch you expect, you can change the link with:
 
 <Terminal
   cmd={[
@@ -299,11 +305,11 @@ If the channel is not linked to the branch we expect, we can change the link wit
 
 #### Verify the update
 
-Every branch contains a list of updates. When a build makes a call for an update, we find the channel of the build, then the branch linked to that channel. Once the branch is found, Expo Update will return the most recent compatible update on that branch. A build and an update are compatible when they share the same runtime version and platform.
+Every branch contains a list of updates. When a build makes a call for an update, Expo Update finds the channel of the build, then the branch linked to that channel. Once the branch is found, Expo Update returns the most recent compatible update on that branch. A build and an update are compatible when they share the same runtime version and platform.
 
-To inspect which updates are on a branch, we can go to the [Branches page](https://expo.dev/accounts/[account]/projects/[project]/branches) and choose our branch of interest.
+To inspect which updates are on a branch, you can go to the [Branches page](https://expo.dev/accounts/[account]/projects/[project]/branches) and choose your branch of interest.
 
-The Branch Detail page will show us a list of updates and their runtime versions and platforms. From this list, we should be able to figure out which update should apply to a given build, by matching the build's runtime version and platform to update's runtime version and platform. The most recent update that is compatible will be available for a build to download and execute.
+The Branch Detail page shows you a list of updates and their runtime versions and platforms. From this list, you should be able to figure out which update should apply to a given build, by matching the build's runtime version and platform to update's runtime version and platform. The most recent update that is compatible is available for a build to download and execute.
 
 <ContentSpotlight
   alt="List of updates on the branch detail page"
@@ -313,11 +319,11 @@ The Branch Detail page will show us a list of updates and their runtime versions
 
 ## Debugging Expo Update
 
-After verifying `expo-updates` and Expo Update configurations, we can move on to debugging how our project is interacting with updates.
+After verifying `expo-updates` and Expo Update configurations, you can move on to debugging how your project is interacting with updates.
 
 ### In-app debugging
 
-The `expo-updates` library exports a variety of functions to interact with updates once the app is already running. In certain cases, making a call to fetch an update and seeing an error message can help us narrow down the root cause. We can make a simulator build of the project and manually check to see if updates are available or if there are errors when fetching updates. See the code example to [check for updates manually](/versions/latest/sdk/updates/#example-check-for-updates-manually).
+The `expo-updates` library exports a variety of functions to interact with updates once the app is already running. In certain cases, making a call to fetch an update and seeing an error message can help you narrow down the root cause. You can make a simulator build of the project and manually check to see if updates are available or if there are errors when fetching updates. See the code example to [check for updates manually](/versions/latest/sdk/updates/#example-check-for-updates-manually).
 
 ### Inspecting a build manually
 
@@ -328,9 +334,9 @@ Here are the steps for inspecting an iOS Simulator build on macOS:
 1. Create an iOS Simulator build of the app using Expo Build. This is done by adding `"ios": { "simulator": true }` to a build profile.
 2. Once the build is finished, download the result and unzip it.
 3. Then, right click on the app and select "Show Package Contents".
-4. From there, we can inspect the **Expo.plist** file.
+4. From there, you can inspect the **Expo.plist** file.
 
-Inside the **Expo.plist** file, we expect to see the following configurations:
+Inside the **Expo.plist** file, you expect to see the following configurations:
 
 ```xml Expo.plist
 <!-- @hide ... --><!-- @end -->
@@ -348,11 +354,11 @@ Inside the **Expo.plist** file, we expect to see the following configurations:
 
 ### Inspecting manifests manually
 
-When an update is published with Expo Update, we create a manifest that end-user app's request. The manifest has information like which assets and versions are needed for an update to load. We can inspect the manifest by going to a specific URL in a browser or by using `curl`.
+When you publish an update with Expo Update, Expo Update creates a manifest that end-user apps request. The manifest has information like which assets and versions are needed for an update to load. You can inspect the manifest by going to a specific URL in a browser or by using `curl`.
 
-Inside our project's app config (**app.json**/**app.config.json**), the URL we can GET is under `updates.url`.
+Inside your project's app config (**app.json**/**app.config.json**), the URL you can GET is under `updates.url`.
 
-This `url` is Expo Update's "https://u.expo.dev" domain, followed by the project's ID on Expo servers. If we go to the URL directly, we'll see an error about missing a header. We can view a manifest by adding three query parameters to the URL: `runtime-version`, `channel-name`, and `platform`. If we published an update with a runtime version of `1.0.0`, a channel of `production` and a platform of `android`, the full URL we could visit would be similar to this:
+This `url` is Expo Update's "https://u.expo.dev" domain, followed by the project's ID on Expo servers. If you go to the URL directly, you'll see an error about missing a header. You can view a manifest by adding three query parameters to the URL: `runtime-version`, `channel-name`, and `platform`. If you published an update with a runtime version of `1.0.0`, a channel of `production`, and a platform of `android`, the full URL you could visit would be similar to this:
 
 ```text
 https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production&platform=android
@@ -360,19 +366,19 @@ https://u.expo.dev/your-project-id?runtime-version=1.0.0&channel-name=production
 
 ### Viewing network requests
 
-Another way to identify the root cause of an issue is to look at the network requests that the app is making to Expo servers, then viewing the responses. We recommend using a program like [Proxyman](https://proxyman.com/) or [Charles Proxy](https://www.charlesproxy.com/) to watch network requests from our app.
+Another way to identify the root cause of an issue is to look at the network requests that the app is making to Expo servers, then viewing the responses. Use a program like [Proxyman](https://proxyman.com/) or [Charles Proxy](https://www.charlesproxy.com/) to watch network requests from your app.
 
-With either program, we'll need to follow their instructions for installing an SSL certificate, so that the program can decode HTTPS requests. Once that's set up in a simulator or on an actual device, we can open our app and watch requests.
+With either program, you'll need to follow their instructions for installing an SSL certificate, so that the program can decode HTTPS requests. Once that's set up in a simulator or on an actual device, you can open your app and watch requests.
 
-The requests we're interested in are from https://u.expo.dev and https://assets.eascdn.net. Responses from https://u.expo.dev will contain an update manifest, which specifies which assets the app will need to fetch to run the update. Responses from https://assets.eascdn.net will contain assets, like images, font files, and so on, that are required for the update to run.
+The requests you're interested in are from https://u.expo.dev and https://assets.eascdn.net. Responses from https://u.expo.dev contain an update manifest, which specifies which assets the app needs to fetch to run the update. Responses from https://assets.eascdn.net contain assets, like images, font files, and so on, that are required for the update to run.
 
-When inspecting the request to https://u.expo.dev, we can look for the following request headers:
+When inspecting the request to https://u.expo.dev, you can look for the following request headers:
 
-- `Expo-Runtime-Version`: this should make the runtime version we made our build and update with.
+- `Expo-Runtime-Version`: this should match the runtime version you made your build and update with.
 - `expo-channel-name`: this should be the channel name specified in the **eas.json** build profile.
 - `Expo-Platform`: this should be either "android" or "ios".
 
-As for all requests, we expect to see either `200` response codes, or `304` if nothing has changed.
+As for all requests, you expect to see either `200` response codes, or `304` if nothing has changed.
 
 Below is a screenshot showing the request of a successful update manifest request:
 
@@ -383,11 +389,11 @@ Below is a screenshot showing the request of a successful update manifest reques
 
 ## Runtime issues
 
-We are able to load the expected update but our project is displaying unexpected behavior.
+You are able to load the expected update but your project is displaying unexpected behavior.
 
 ### Debugging of native code while loading the app through expo-updates
 
-By default, we need to make a release build for `expo-updates` to be enabled and to load updates rather than reading from a development server. This is because debug builds behave like normal React Native project debug builds.
+By default, you need to make a release build for `expo-updates` to be enabled and to load updates rather than reading from a development server. This is because debug builds behave like normal React Native project debug builds.
 
 To make it easier to test and debug native code in an environment that is closer to production, follow the steps below to create a debug build of the app with `expo-updates` enabled.
 
@@ -403,7 +409,7 @@ We also provide a [step-by-step guide to try out Expo Update quickly](/eas-updat
 
 - Set the debug environment variable: `export EX_UPDATES_NATIVE_DEBUG=1`
 - Reinstall pods with `npx pod-install`. The `expo-updates` podspec now detects this environment variable, and makes changes so that the debug code that would normally load from the Metro packager is bypassed, and the app is built with the EXUpdates bundle and other dependencies needed to load updates from Expo Update.
-- [Ensure the desired channel is set in our **Expo.plist**](/eas-update/getting-started/#configure-the-update-channel)
+- [Ensure the desired channel is set in your **Expo.plist**](/eas-update/getting-started/#configure-the-update-channel)
 - Modify the application Xcode project file to force bundling of the application JavaScript for both release and debug builds:
   <Terminal
     cmd={[
@@ -414,7 +420,7 @@ We also provide a [step-by-step guide to try out Expo Update quickly](/eas-updat
 
 #### Expo Build
 
-Alternatively, we can use Expo Build to create a debug build where `expo-updates` is enabled. The environment variable is set in **eas.json**, as shown in the example below:
+Alternatively, you can use Expo Build to create a debug build where `expo-updates` is enabled. The environment variable is set in **eas.json**, as shown in the example below:
 
 ```json eas.json
 {
@@ -440,17 +446,17 @@ Alternatively, we can use Expo Build to create a debug build where `expo-updates
 
 ## Publishing issues
 
-We are not able to publish an update, or parts of our update are not being published as expected.
+You are not able to publish an update, or parts of your update are not being published as expected.
 
 ### Inspecting the latest update locally
 
-When we publish an update with Expo Update, it creates a **/dist** directory in the root of our project locally, which includes the assets that were uploaded as a part of the update.
+When you publish an update with Expo Update, it creates a **/dist** directory in the root of your project locally, which includes the assets that were uploaded as a part of the update.
 
 <ContentSpotlight alt="Dist directory" src="/static/images/eas-update/dist.png" />
 
 ### Viewing all assets included in an update
 
-It may be helpful to see which assets are included in our update bundle. We can see a list of named assets from the [Updates Detail](https://expo.dev/accounts/[account]/projects/[project]/updates) page:
+It may be helpful to see which assets are included in your update bundle. Open an update group from the [**Update groups**](https://expo.dev/accounts/[account]/projects/[project]/updates) page, then open its Android or iOS update to see the list of named assets:
 
 <ContentSpotlight alt="Asset list" src="/static/images/eas-update/asset-list.png" />
 
@@ -467,11 +473,11 @@ Or run locally:
 
 ## Mitigation steps
 
-Once we've found the root cause of the issue, there are various mitigation steps we might want to take. One of the most common problems is pushing an update that has a bug inside it. When this happens, we can re-publish a previous update to resolve the issue.
+Once you've found the root cause of the issue, there are various mitigation steps you might want to take. One of the most common problems is pushing an update that has a bug inside it. When this happens, you can re-publish a previous update to resolve the issue.
 
 ### Re-publishing a previous update
 
-The fastest way to "undo" a bad publish is to re-publish a known good update. Imagine we have a branch with two updates:
+The fastest way to "undo" a bad publish is to re-publish a known good update. Imagine you have a branch with two updates:
 
 <Terminal
   cmd={[
@@ -483,7 +489,7 @@ The fastest way to "undo" a bad publish is to re-publish a known good update. Im
   ]}
 />
 
-If "update 2" turned out to be a bad update, we can re-publish "update 1" with a command like this:
+If "update 2" turned out to be a bad update, you can re-publish "update 1" with a command like this:
 
 <Terminal
   cmd={[
@@ -511,4 +517,4 @@ The example command above would result in a branch that now appears like this:
 
 Since "update 3" is now the most recent update on the "production" branch, all users who query for an update in the future will receive "update 3" instead of the bad update, "update 2".
 
-While this will prevent all new users from seeing the bad update, users who've already received the bad update will run it until they can download the latest update. Since mobile networks are not always able to download the most recent update, sometimes users may run a bad update for a long time. When viewing error logs for our app, it's normal to see a lingering long tail of errors as our users' apps get the most recent update or build. We'll know we solved the bug when we see the error rate decline dramatically; however, it likely will not disappear completely if we have a diverse user base across many locations and mobile networks.
+While this will prevent all new users from seeing the bad update, users who've already received the bad update will run it until they can download the latest update. Since mobile networks are not always able to download the most recent update, sometimes users may run a bad update for a long time. When viewing error logs for your app, it's normal to see a lingering long tail of errors as your users' apps get the most recent update or build. You'll know you solved the bug when you see the error rate decline dramatically; however, it likely will not disappear completely if you have a diverse user base across many locations and mobile networks.

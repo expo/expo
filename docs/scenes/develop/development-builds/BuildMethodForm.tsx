@@ -60,7 +60,7 @@ export function BuildMethodForm() {
   }
 
   return (
-    <div className="flex flex-wrap gap-4">
+    <div role="group" aria-label="Build method" className="flex flex-wrap gap-4">
       <MethodSelectCard
         Icon={TerminalSquareIcon}
         title="Build locally"

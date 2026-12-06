@@ -44,7 +44,7 @@ You can skip installing `react-native-safe-area-context` if you have created a p
 
 ### Usage
 
-You can directly use [`SafeAreaView`](https://appandflow.github.io/react-native-safe-area-context/api/safe-area-view) to wrap the content of your screen's component. It is a regular `<View>` with the safe area insets applied as extra padding or margin.
+You can directly use [`SafeAreaView`](https://rnsac.appandflow.com/docs/api/safe-area-view) to wrap the content of your screen's component. It is a regular `<View>` with the safe area insets applied as extra padding or margin.
 
 ```tsx src/app/index.tsx
 import { Text } from 'react-native';
@@ -61,7 +61,7 @@ export default function HomeScreen() {
 
 <Collapsible summary="Using a different Expo template and don't have Expo Router installed?">
 
-Import and add [`SafeAreaProvider`](https://appandflow.github.io/react-native-safe-area-context/api/safe-area-provider) to the root component file (such as **App.tsx**) before using `SafeAreaView` in your screen component.
+Import and add [`SafeAreaProvider`](https://rnsac.appandflow.com/docs/api/safe-area-provider) to the root component file (such as **App.tsx**) before using `SafeAreaView` in your screen component.
 
 {/* prettier-ignore */}
 ```tsx App.tsx
@@ -80,7 +80,7 @@ export default function App() {
 
 ## Alternate: `useSafeAreaInsets` hook
 
-Alternate to `SafeAreaView`, you can use [`useSafeAreaInsets`](https://appandflow.github.io/react-native-safe-area-context/api/use-safe-area-insets) hook in your screen component. It provides direct access to the safe area insets, allowing you to apply padding for each edge of the `<View>` using an inset from this hook.
+Alternate to `SafeAreaView`, you can use [`useSafeAreaInsets`](https://rnsac.appandflow.com/docs/api/use-safe-area-insets) hook in your screen component. It provides direct access to the safe area insets, allowing you to apply padding for each edge of the `<View>` using an inset from this hook.
 
 The example below uses the `useSafeAreaInsets` hook. It applies top padding to a `<View>` using `insets.top`.
 

@@ -36,59 +36,52 @@ public extension EventEmitter {
    Schedules an event with the given name and a pre-converted JavaScript payload to be emitted
    to the associated JavaScript object. This is the lowest-level emit overload - use it when the
    value is already a `JavaScriptValue` to skip the native-to-JS conversion step.
+
+   The payload is a value of the main runtime, so only the listeners in the main runtime get the event.
    */
   func emit(event: String, payload: consuming JavaScriptValue) {
-    guard let appContext, let runtime = try? appContext.runtime else {
-      log.warn("Trying to send event '\(event)' to \(type(of: self)), but the JS runtime has been lost")
+    if let eventDispatcher = ownEventDispatcher {
+      eventDispatcher._dispatch(event, javaScriptValue: payload)
       return
     }
+    guard let runtime = eventRuntime(forEvent: event) else {
+      return
+    }
+    // The emitter is not necessarily `Sendable` - some modules hold non-sendable state — so we can't let
+    // the compiler send `self` into the `@JavaScriptActor` region. Wrapping it in an `@unchecked Sendable`
+    // reference is safe here because the scheduled closure only reaches the JS object through it.
+    let emitter = WeakEventEmitterReference(value: self)
     // The payload is moved into a `JavaScriptRef` so the scheduled closure can capture it.
     let payload = payload.ref()
-    // The emitter is not necessarily `Sendable` - some modules hold non-sendable state — so we can't let
-    // the compiler send `self` into the `@JavaScriptActor` region. Wrapping it in a weak, `@unchecked
-    // Sendable` reference is safe here because the scheduled closure only calls `withEventTarget`, which touches
-    // `@JavaScriptActor`-isolated or `Sendable` state (the JS object, the registry, `appContext`) and the
-    // emitter's identity - never the module's own mutable state.
-    let emitter = WeakEventEmitterReference(value: self)
 
     runtime.schedule {
-      guard let emitter = emitter.value else {
-        return
-      }
       // The event is dispatched once, so the payload can be moved out of the ref.
       guard let payload = payload.take() else {
         return
       }
-      let dispatched = emitter.withEventTarget { target in
-        dispatchEvent(event: event, payload: payload, to: target, in: runtime)
-        return true
-      }
-      if dispatched == nil {
-        log.warn("Trying to send event '\(event)' to JS, but the JS object is no longer associated with the native instance")
-      }
+      dispatchEvent(event: event, payload: payload, from: emitter, in: runtime)
     }
   }
 
   /**
    Schedules an event with the given name and payload to be emitted to the associated JavaScript object.
+   A shared object also sends the event to its listeners in the other runtimes, converting the payload in each of them.
    */
   @inlinable
   func emit<P: JavaScriptEncodable>(event: String, payload: sending P) {
     // Inlinable, so `P` and the scheduled closure specialize in the caller's module. Unspecialized, the
     // payload is boxed and `P.encode` goes through the witness table on every event. The non-generic
     // parts are calls into this module.
+    if let eventDispatcher = ownEventDispatcher {
+      eventDispatcher._dispatch(event, payload)
+      return
+    }
     guard let runtime = eventRuntime(forEvent: event) else {
       return
     }
-    // See the note in `emit(event:payload:)` above - the emitter is captured in a weak, `@unchecked
-    // Sendable` reference because it isn't necessarily `Sendable`, and the scheduled closure only reaches
-    // `@JavaScriptActor`-isolated or `Sendable` state through it.
+    // See the note in `emit(event:payload:)` above.
     let emitter = WeakEventEmitterReference(value: self)
-
     runtime.schedule {
-      guard let emitter = emitter.value else {
-        return
-      }
       let jsPayload: JavaScriptValue
       do {
         jsPayload = try P.encode(payload, in: runtime)
@@ -102,8 +95,8 @@ public extension EventEmitter {
 
   /// Schedules an event with the given name and payload to be emitted to the associated JavaScript object,
   /// converting the payload with `encode`, which writes it into a slot like
-  /// `JavaScriptEncodable.encode(_:into:in:)`. The `@Event` macro uses it for payload types that can't
-  /// conform to `JavaScriptEncodable`, such as tuples.
+  /// `JavaScriptEncodable.encode(_:into:in:)`, for payload types that can't conform to
+  /// `JavaScriptEncodable`, such as tuples.
   @inlinable
   func emit<P>(
     event: String,
@@ -111,16 +104,16 @@ public extension EventEmitter {
     encode: @escaping @JavaScriptActor @Sendable (P, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws
       -> Void
   ) {
+    if let eventDispatcher = ownEventDispatcher {
+      eventDispatcher._dispatch(event, payload, encode: encode)
+      return
+    }
     guard let runtime = eventRuntime(forEvent: event) else {
       return
     }
     // See the note in `emit(event:payload:)` above.
     let emitter = WeakEventEmitterReference(value: self)
-
     runtime.schedule {
-      guard let emitter = emitter.value else {
-        return
-      }
       let jsPayload: JavaScriptValue
       do {
         jsPayload = try JavaScriptValue.encoding(in: runtime) { slot in
@@ -138,36 +131,35 @@ public extension EventEmitter {
    Schedules an event with the given name and payload to be emitted to the associated JavaScript object.
    Payloads that are `JavaScriptEncodable` use the `emit(event:payload:)` overload for them, which converts
    them statically.
+
+   Only the listeners in the main runtime get the event: the conversions of these payloads create some values in the
+   main runtime, whichever runtime they are given.
    */
   @_disfavoredOverload
   func emit<P: AnyArgument>(event: String, payload: sending P) {
-    guard let appContext, let runtime = try? appContext.runtime else {
-      log.warn("Trying to send event '\(event)' to \(type(of: self)), but the JS runtime has been lost")
+    if let eventDispatcher = ownEventDispatcher {
+      eventDispatcher._dispatch(event, dynamicPayload: payload)
       return
     }
-    // See the note in `emit(event:payload:)` above - the emitter is captured in a weak, `@unchecked
-    // Sendable` reference because it isn't necessarily `Sendable`, and the scheduled closure only reaches
-    // `@JavaScriptActor`-isolated or `Sendable` state through it.
+    guard let appContext, let runtime = try? appContext.runtime else {
+      warnRuntimeLost(event: event, emitterType: type(of: self))
+      return
+    }
+    // See the note in `emit(event:payload:)` above.
     let emitter = WeakEventEmitterReference(value: self)
 
     runtime.schedule { [weak appContext] in
-      guard let emitter = emitter.value, let appContext else {
+      guard let appContext else {
         return
       }
       let jsPayload: JavaScriptValue
       do {
         jsPayload = try (~P.self).castToJS(payload, appContext: appContext, in: runtime)
       } catch {
-        log.warn("Failed to convert payload for event '\(event)' on \(P.self); the event will not be emitted: \(error)")
+        warnPayloadNotEncoded(event: event, payloadType: P.self, error: error)
         return
       }
-      let dispatched = emitter.withEventTarget { target in
-        dispatchEvent(event: event, payload: jsPayload, to: target, in: runtime)
-        return true
-      }
-      if dispatched == nil {
-        log.warn("Trying to send event '\(event)' to JS, but the JS object is no longer associated with the native instance")
-      }
+      dispatchEvent(event: event, payload: jsPayload, from: emitter, in: runtime)
     }
   }
 }
@@ -175,7 +167,7 @@ public extension EventEmitter {
 public extension EventEmitter {
   /// Emits an event with the given name to the associated JavaScript object. On the JavaScript thread,
   /// the listeners run before this function returns; on any other thread, the event is scheduled, the
-  /// same as with `emit`. It never blocks. The `@Event(.inline)` macro calls it.
+  /// same as with `emit`. It never blocks.
   @inlinable
   func emitInline(event: String) {
     emitInline(event: event, payload: JavaScriptUndefined())
@@ -188,7 +180,8 @@ public extension EventEmitter {
   /// Listeners that run inline can call back into the emitter before this function returns, so emit
   /// after the emitter's state is up to date. On the JavaScript thread, the event can reach the
   /// listeners before events that `emit` scheduled earlier. An event emitted before the emitter is paired
-  /// with its JavaScript object, for example from a shared object's initializer, is dropped.
+  /// with its JavaScript object, for example from a shared object's initializer, is dropped. Only the
+  /// listeners in the main runtime get the event.
   @inlinable
   func emitInline<P: JavaScriptEncodable & ~Copyable>(event: String, payload: consuming sending P) {
     emitInline(event: event, payload: payload) { payload, slot, runtime in
@@ -196,9 +189,8 @@ public extension EventEmitter {
     }
   }
 
-  /// Emits an event like `emitInline(event:payload:)`, converting the payload with `encode`. The
-  /// `@Event(.inline)` macro uses it for payload types that can't conform to `JavaScriptEncodable`, such
-  /// as tuples.
+  /// Emits an event like `emitInline(event:payload:)`, converting the payload with `encode`, for payload
+  /// types that can't conform to `JavaScriptEncodable`, such as tuples.
   @inlinable
   func emitInline<P: ~Copyable>(
     event: String,
@@ -206,6 +198,10 @@ public extension EventEmitter {
     encode: @escaping @JavaScriptActor @Sendable (consuming P, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime)
       throws -> Void
   ) {
+    if let eventDispatcher = ownEventDispatcher {
+      eventDispatcher._dispatchInline(event, payload, encode: encode)
+      return
+    }
     guard let runtime = eventRuntime(forEvent: event) else {
       return
     }
@@ -215,9 +211,6 @@ public extension EventEmitter {
     if runtime.isOnJavaScriptThread() {
       // Emits right away, without the closure and the box that scheduling needs.
       JavaScriptActor.assumeIsolated {
-        guard let emitter = emitter.value else {
-          return
-        }
         emitEventNow(event: event, payload: &payload, encode: encode, from: emitter, in: runtime)
       }
       return
@@ -226,16 +219,13 @@ public extension EventEmitter {
     let box = EventPayloadBox(payload)
 
     runtime.schedule {
-      guard let emitter = emitter.value else {
-        return
-      }
       emitEventNow(event: event, payload: &box.value, encode: encode, from: emitter, in: runtime)
     }
   }
 
   /// Emits an event with the given name to the associated JavaScript object. The listeners run before
   /// this function returns, on any thread: a call from another thread blocks until the JavaScript thread
-  /// runs them. The `@Event(.blocking)` macro calls it.
+  /// runs them.
   @available(*, noasync)
   @inlinable
   func emitBlocking(event: String) {
@@ -252,11 +242,7 @@ public extension EventEmitter {
   /// a synchronous function waits for the main thread with `DispatchQueue.main.sync` while the main
   /// thread emits. The event is scheduled with immediate priority, so it can reach the listeners before
   /// events that `emit` scheduled earlier. Use `emitInline(event:payload:)` when the caller doesn't need
-  /// to wait.
-  ///
-  /// `noasync` covers direct calls only. An `@Event(.blocking)` property calls this method from the
-  /// closure it returns, so calling the property from an `async` function compiles and blocks a thread
-  /// of the cooperative pool.
+  /// to wait. Only the listeners in the main runtime get the event.
   @available(*, noasync)
   @inlinable
   func emitBlocking<P: JavaScriptEncodable & ~Copyable>(event: String, payload: consuming sending P) {
@@ -265,9 +251,8 @@ public extension EventEmitter {
     }
   }
 
-  /// Emits an event like `emitBlocking(event:payload:)`, converting the payload with `encode`. The
-  /// `@Event(.blocking)` macro uses it for payload types that can't conform to `JavaScriptEncodable`,
-  /// such as tuples.
+  /// Emits an event like `emitBlocking(event:payload:)`, converting the payload with `encode`, for
+  /// payload types that can't conform to `JavaScriptEncodable`, such as tuples.
   @available(*, noasync)
   @inlinable
   func emitBlocking<P: ~Copyable>(
@@ -276,6 +261,10 @@ public extension EventEmitter {
     encode: @escaping @JavaScriptActor @Sendable (consuming P, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime)
       throws -> Void
   ) {
+    if let eventDispatcher = ownEventDispatcher {
+      eventDispatcher._dispatchBlocking(event, payload, encode: encode)
+      return
+    }
     guard let runtime = eventRuntime(forEvent: event) else {
       return
     }
@@ -285,9 +274,6 @@ public extension EventEmitter {
     if runtime.isOnJavaScriptThread() {
       // See the note in `emitInline(event:payload:encode:)` above.
       JavaScriptActor.assumeIsolated {
-        guard let emitter = emitter.value else {
-          return
-        }
         emitEventNow(event: event, payload: &payload, encode: encode, from: emitter, in: runtime)
       }
       return
@@ -297,9 +283,6 @@ public extension EventEmitter {
 
     do {
       try runtime.execute {
-        guard let emitter = emitter.value else {
-          return
-        }
         emitEventNow(event: event, payload: &box.value, encode: encode, from: emitter, in: runtime)
       }
     } catch {
@@ -323,6 +306,30 @@ internal final class EventPayloadBox<P: ~Copyable>: @unchecked Sendable {
   }
 }
 
+/// Takes the payload out of `payload` and converts it with `encode`. Returns `nil` after logging a warning when the
+/// conversion fails.
+@JavaScriptActor
+@inlinable
+internal func encodeEventPayload<P: ~Copyable>(
+  event: String,
+  payload: inout P?,
+  encode: (consuming P, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void,
+  in runtime: JavaScriptRuntime
+) -> JavaScriptValue? {
+  guard payload != nil else {
+    return nil
+  }
+  do {
+    // A closure can't consume a captured non-copyable value, but it can take it out of an optional.
+    return try JavaScriptValue.encoding(in: runtime) { slot in
+      try encode(payload.take()!, slot, runtime)
+    }
+  } catch {
+    warnNonCopyablePayloadNotEncoded(event: event, payloadType: P.self, error: error)
+    return nil
+  }
+}
+
 /// Takes the payload out of `payload`, converts it with `encode` and sends it to the JavaScript object of
 /// the emitter. Logs a warning when the conversion fails.
 @JavaScriptActor
@@ -331,28 +338,19 @@ internal func emitEventNow<P: ~Copyable>(
   event: String,
   payload: inout P?,
   encode: (consuming P, borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void,
-  from emitter: any EventEmitter,
+  from emitter: WeakEventEmitterReference,
   in runtime: JavaScriptRuntime
 ) {
-  guard payload != nil else {
-    return
-  }
-  let jsPayload: JavaScriptValue
-  do {
-    // A closure can't consume a captured non-copyable value, but it can take it out of an optional.
-    jsPayload = try JavaScriptValue.encoding(in: runtime) { slot in
-      try encode(payload.take()!, slot, runtime)
-    }
-  } catch {
-    warnNonCopyablePayloadNotEncoded(event: event, payloadType: P.self, error: error)
+  guard let jsPayload = encodeEventPayload(event: event, payload: &payload, encode: encode, in: runtime) else {
     return
   }
   dispatchEvent(event: event, payload: jsPayload, from: emitter, in: runtime)
 }
 
-/// A weak reference to an event emitter that the scheduled `emit` closures capture by value, so it is stored
-/// in the closure context without an allocation of its own. Frozen, because with library evolution the
-/// inlinable initializer can't assign the stored property of a struct whose layout isn't fixed.
+/// A weak reference to an event emitter that is neither a shared object nor a module, which the scheduled `emit`
+/// closures capture. It never keeps the emitter alive: an emitter can emit from its `deinit`, and a strong reference to
+/// it that outlives `deinit` crashes. The weak reference is `nil` while the emitter is in `deinit`, and it is read only
+/// at dispatch.
 @frozen
 @usableFromInline
 internal struct WeakEventEmitterReference: @unchecked Sendable {
@@ -362,6 +360,21 @@ internal struct WeakEventEmitterReference: @unchecked Sendable {
   @inlinable
   init(value: any EventEmitter) {
     self.value = value
+  }
+}
+
+extension EventEmitter {
+  /// The event dispatcher of a module or a shared object, or `nil` for any other emitter. Inlinable, so in an inlinable
+  /// `emit` the kind of emitter is known at compile time.
+  @inlinable
+  internal var ownEventDispatcher: EventDispatcher? {
+    if let module = self as? BaseModule {
+      return module._eventDispatcher
+    }
+    if let sharedObject = self as? SharedObject {
+      return sharedObject._eventDispatcher
+    }
+    return nil
   }
 }
 
@@ -407,6 +420,38 @@ internal func warnNonCopyablePayloadNotEncoded(event: String, payloadType: any (
 internal func dispatchEvent(
   event: String,
   payload: borrowing JavaScriptValue,
+  from emitter: WeakEventEmitterReference,
+  in runtime: JavaScriptRuntime
+) {
+  if let emitter = emitter.value {
+    dispatchEventToTarget(event: event, payload: payload, from: emitter, in: runtime)
+  } else {
+    warnEventTargetLost(event: event)
+  }
+}
+
+/// A payload that the closures of an event sent to several runtimes share. The closures encode it on the threads of
+/// their runtimes at the same time, so encoding must only read it. Encoding a shared object pairs it with a JS object of
+/// the runtime, which `SharedObjectRegistry.add` does under one lock.
+@frozen
+@usableFromInline
+internal struct SharedEventPayload<P>: @unchecked Sendable {
+  @usableFromInline
+  let value: P
+
+  @inlinable
+  init(_ value: P) {
+    self.value = value
+  }
+}
+
+/// Sends a pre-converted event payload to the JavaScript object that `withEventTarget` of the emitter lends. Logs a
+/// warning when the emitter is no longer associated with a JavaScript object.
+@JavaScriptActor
+@usableFromInline
+internal func dispatchEventToTarget(
+  event: String,
+  payload: borrowing JavaScriptValue,
   from emitter: any EventEmitter,
   in runtime: JavaScriptRuntime
 ) {
@@ -415,25 +460,23 @@ internal func dispatchEvent(
     return true
   }
   if dispatched == nil {
-    log.warn("Trying to send event '\(event)' to JS, but the JS object is no longer associated with the native instance")
+    warnEventTargetLost(event: event)
   }
 }
 
-/**
- Sends a pre-converted event payload to the given JavaScript object via the JSI emitter helper.
- Must run on the JS thread; the public `emit` overloads schedule onto the runtime before calling in.
- */
+/// Logs that the emitter is no longer associated with a JavaScript object, so the event is not emitted.
+@usableFromInline
+internal func warnEventTargetLost(event: String) {
+  log.warn("Trying to send event '\(event)' to JS, but the JS object is no longer associated with the native instance")
+}
+
+/// Calls the listeners of the event that the native state of `target` keeps, with the payload and `target` as `this`.
+/// Must run on the JS thread; the public `emit` overloads schedule onto the runtime before calling in.
 @JavaScriptActor
 internal func dispatchEvent(event: String, payload: borrowing JavaScriptValue, to target: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) {
-  runtime.withUnsafePointees(object: target, value: payload) { runtimePtr, objectPtr, payloadPtr in
-    event.withCString { eventName in
-      emitJSEvent(
-        utf8Name: eventName,
-        runtimePointer: runtimePtr,
-        objectPointer: objectPtr,
-        argumentsPointer: payloadPtr,
-        argumentCount: 1
-      )
-    }
+  let nativeState = target.getNativeState(as: EventEmitterNativeState.self)
+  guard let eventListeners = nativeState?.listeners(in: runtime)?.listeners(of: event) else {
+    return
   }
+  EventListeners.call(eventListeners, this: target, payload: payload, in: runtime)
 }

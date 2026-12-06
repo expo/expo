@@ -1,13 +1,8 @@
 import { requireOptionalNativeModule, type NativeModule } from 'expo';
 
-import type { VerticalBarBehaviorIOS, VerticalBarEdgeIOS } from './types';
+import type { VerticalBarBehaviorIOS } from './types';
 
-type ExpoStatusBarEvents = {
-  onVerticalBarEdgeChange(event: { edge: VerticalBarEdgeIOS | null }): void;
-};
-
-declare class ExpoStatusBarModule extends NativeModule<ExpoStatusBarEvents> {
-  getVerticalBarEdge(): VerticalBarEdgeIOS | null;
+declare class ExpoStatusBarModule extends NativeModule {
   setVerticalBarBehavior(behavior: VerticalBarBehaviorIOS): void;
 }
 

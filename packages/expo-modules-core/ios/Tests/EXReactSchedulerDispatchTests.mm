@@ -8,6 +8,32 @@
 
 using facebook::react::RuntimeScheduler;
 
+namespace {
+
+// A task for `dispatchOnReactScheduler` that counts how often it runs and how many references to it are left.
+struct TestTask {
+  int runs = 0;
+  int references = 1;
+};
+
+void performTestTask(void *task, int action)
+{
+  auto *testTask = static_cast<TestTask *>(task);
+  switch (action) {
+    case expo::ScheduledTask::runAction:
+      testTask->runs++;
+      break;
+    case expo::ScheduledTask::retainAction:
+      testTask->references++;
+      break;
+    case expo::ScheduledTask::releaseAction:
+      testTask->references--;
+      break;
+  }
+}
+
+} // namespace
+
 @interface EXReactSchedulerDispatchTests : XCTestCase
 @end
 
@@ -21,13 +47,13 @@ using facebook::react::RuntimeScheduler;
 - (void)testDispatchDropsTaskWhenHandleIsNull
 {
   // A null handle is what `createReactSchedulerHandle` returns when there was no
-  // scheduler to reference, so dispatching through it must be a safe no-op.
-  __block BOOL called = NO;
-  expo::dispatchOnReactScheduler(nullptr, /* NormalPriority */ 3, ^{
-    called = YES;
-  });
+  // scheduler to reference, so dispatching through it must be a safe no-op that
+  // releases the task.
+  TestTask task;
+  expo::dispatchOnReactScheduler(nullptr, /* NormalPriority */ 3, &task, performTestTask);
 
-  XCTAssertFalse(called);
+  XCTAssertEqual(task.runs, 0);
+  XCTAssertEqual(task.references, 0);
 }
 
 - (void)testDispatchForwardsTaskToLiveScheduler
@@ -40,12 +66,20 @@ using facebook::react::RuntimeScheduler;
   void *handle = expo::createReactSchedulerHandle(scheduler);
   XCTAssertNotEqual(handle, nullptr);
 
-  expo::dispatchOnReactScheduler(handle, /* UserBlockingPriority */ 2, ^{});
+  TestTask task;
+  expo::dispatchOnReactScheduler(handle, /* UserBlockingPriority */ 2, &task, performTestTask);
 
   // The scheduler requested a work loop from the runtime executor, which is how a scheduled
   // task reaches the JS thread. Running the loop requires a jsi::Runtime, so this test only
-  // asserts that the task was handed over to the scheduler.
+  // asserts that the task was handed over to the scheduler, which keeps a reference to it.
   XCTAssertEqual(*scheduledWorkCount, 1);
+  XCTAssertEqual(task.runs, 0);
+  XCTAssertGreaterThan(task.references, 0);
+
+  // Destroying the scheduler destroys the queued task without running it, which releases it.
+  scheduler.reset();
+  XCTAssertEqual(task.runs, 0);
+  XCTAssertEqual(task.references, 0);
 }
 
 - (void)testDispatchDropsTaskWhenSchedulerIsGone
@@ -63,12 +97,11 @@ using facebook::react::RuntimeScheduler;
   // dispatching cannot reach the scheduler at all anymore.
   scheduler.reset();
 
-  __block BOOL called = NO;
-  expo::dispatchOnReactScheduler(handle, /* ImmediatePriority */ 1, ^{
-    called = YES;
-  });
+  TestTask task;
+  expo::dispatchOnReactScheduler(handle, /* ImmediatePriority */ 1, &task, performTestTask);
 
-  XCTAssertFalse(called);
+  XCTAssertEqual(task.runs, 0);
+  XCTAssertEqual(task.references, 0);
   XCTAssertEqual(*scheduledWorkCount, 0);
 }
 

@@ -18,16 +18,16 @@ import {
   type SearchResults,
   type SupportedPlatform,
 } from '../../types';
-import { listFilesInDirectories, fileExistsAsync } from '../../utils';
+import { fileExistsAsync, isPathInside, listFilesInDirectories, maybeRealpath } from '../../utils';
 import {
   collectPackageRoots,
-  groupScannedModules,
+  groupScannedPackageClasses,
   loadModulesScanner,
   scanExpoModulesAsync,
+  type PackageClass,
+  type ScannedPackageClasses,
 } from './moduleScanner';
-
-const APPLE_PROPERTIES_FILE = 'Podfile.properties.json';
-const APPLE_EXTRA_BUILD_DEPS_KEY = 'apple.extraPods';
+import { APPLE_PROPERTIES_FILE, readExtraPods, readPodfileProperties } from './podfileProperties';
 
 interface AppleConfigurationOutput {
   buildFromSource: string[];
@@ -53,27 +53,39 @@ async function findPodspecFiles(revision: PackageRevision): Promise<string[]> {
 
 export function getSwiftModuleNames(
   pods: ModuleIosPodspecInfo[],
-  swiftModuleNames: string[] | undefined
+  swiftModuleNames: string[] | undefined,
+  swiftModuleNamesByPod: ReadonlyMap<string, string> = new Map()
 ): string[] {
-  if (swiftModuleNames && swiftModuleNames.length) {
+  const hasPodModuleNames = pods.some((pod) => swiftModuleNamesByPod.has(pod.podName));
+  if (swiftModuleNames && swiftModuleNames.length && !hasPodModuleNames) {
     return swiftModuleNames;
   }
-  // by default, non-alphanumeric characters in the pod name are replaced by _ in the module name
-  return pods.map((pod) => pod.podName.replace(/[^a-zA-Z0-9]/g, '_'));
+  return pods.map((pod) => {
+    const givenName = swiftModuleNamesByPod.get(pod.podName);
+    if (givenName != null) {
+      return swiftPMModuleName(givenName);
+    }
+    // by default, non-alphanumeric characters in the pod name are replaced by _ in the module name
+    return pod.podName.replace(/[^a-zA-Z0-9]/g, '_');
+  });
 }
 
 /**
- * Scans all packages for `@ExpoModule` classes that compile for the given platform, in one scanner
- * run. Returns the classes by package name, or null when the scan is unavailable or fails.
+ * The name of the Swift module SwiftPM builds for a target: every character that can't be in an
+ * identifier becomes `_`, and so does a leading digit, so `3DKit` builds as `_DKit`.
+ */
+function swiftPMModuleName(targetName: string): string {
+  return targetName.replace(/[^\p{L}\p{Nd}_]/gu, '_').replace(/^\p{Nd}/u, '_');
+}
+
+/**
+ * Scans all packages for `@ExpoModule`, `@SharedObject` and `@ExpoView` classes that compile for the given
+ * platform, in one scanner run. Returns the classes by package name, or null when the scan is unavailable or fails.
  */
 export async function scanNativeModulesAsync(
   searchResults: SearchResults,
   platform: SupportedPlatform
-): Promise<Record<string, ModuleIosConfig[]> | null> {
-  // The scanner is a macOS binary.
-  if (process.platform !== 'darwin') {
-    return null;
-  }
+): Promise<ScannedPackageClasses | null> {
   // Without expo-modules-core nothing can use the macro.
   const coreRevision = searchResults['expo-modules-core'];
   if (!coreRevision) {
@@ -89,7 +101,7 @@ export async function scanNativeModulesAsync(
 
   const packageRoots = collectPackageRoots(searchResults);
   const output = await scanExpoModulesAsync(scanner, packageRoots);
-  return output ? groupScannedModules(output, packageRoots, platform) : null;
+  return output ? groupScannedPackageClasses(output, packageRoots, platform) : null;
 }
 
 /**
@@ -107,10 +119,17 @@ function pickModules(
 }
 
 /**
- * Splits a class name such as `ExpoFoo.FooModule` into the Swift module name and the class name. The module name is
- * null when the class name isn't qualified.
+ * Splits a class name such as `ExpoFoo::FooModule` or `ExpoFoo.FooModule` into the Swift module name and the class
+ * name. The module name is null when the class name isn't qualified.
  */
 function splitQualifiedClassName(qualifiedClassName: string): [string | null, string] {
+  const selectorIndex = qualifiedClassName.lastIndexOf('::');
+  if (selectorIndex !== -1) {
+    return [
+      qualifiedClassName.slice(0, selectorIndex),
+      qualifiedClassName.slice(selectorIndex + 2),
+    ];
+  }
   const separatorIndex = qualifiedClassName.lastIndexOf('.');
   if (separatorIndex === -1) {
     return [null, qualifiedClassName];
@@ -121,13 +140,65 @@ function splitQualifiedClassName(qualifiedClassName: string): [string | null, st
   ];
 }
 
+/**
+ * Returns a function that qualifies a class name of the package with its Swift module, as in
+ * `ExpoFoo::FooModule`. The generated provider imports the Swift modules of all packages and is compiled in the
+ * app target, so a bare name is ambiguous when two packages have a class of that name, and a type of that name in
+ * the app target shadows it. A module selector (`Module::Class`, Swift 6.3) also works when the module has a type
+ * named like the module, unlike `Module.Class`.
+ *
+ * The class is qualified with the only Swift module of the package. In a package with several Swift modules, it's
+ * qualified with the module of the pod in the closest directory above its source file, when that pod is the only
+ * one there and its module name comes from the pod name. Otherwise, and for a class name that's already qualified,
+ * the name stays as it is.
+ */
+async function createClassNameQualifierAsync(
+  pods: ModuleIosPodspecInfo[],
+  swiftModuleNames: string[],
+  podsHaveOwnSwiftModuleNames: boolean
+): Promise<(className: string, file?: string) => string> {
+  // The scanner reports real paths.
+  const podDirs = await Promise.all(
+    pods.map(async (pod) => (await maybeRealpath(pod.podspecDir)) ?? path.resolve(pod.podspecDir))
+  );
+
+  const findSwiftModuleName = (file: string | undefined): string | null => {
+    if (swiftModuleNames.length === 1) {
+      return swiftModuleNames[0] ?? null;
+    }
+    if (!file || !podsHaveOwnSwiftModuleNames) {
+      return null;
+    }
+    const containingDirs = podDirs.filter((podDir) => isPathInside(file, podDir));
+    const closestDir = containingDirs.reduce<string | null>(
+      (closest, podDir) => (closest && closest.length >= podDir.length ? closest : podDir),
+      null
+    );
+    const closestPodIndices = podDirs.flatMap((podDir, index) =>
+      podDir === closestDir ? [index] : []
+    );
+    return closestPodIndices.length === 1
+      ? (swiftModuleNames[closestPodIndices[0]!] ?? null)
+      : null;
+  };
+
+  return (className, file) => {
+    if (splitQualifiedClassName(className)[0] !== null) {
+      return className;
+    }
+    const swiftModuleName = findSwiftModuleName(file);
+    return swiftModuleName ? `${swiftModuleName}::${className}` : className;
+  };
+}
+
 /** Resolves module search result with additional details required for iOS platform. */
 export async function resolveModuleAsync(
   packageName: string,
   revision: PackageRevision,
   extraOutput: {
     flags?: Record<string, any>;
-    scannedModules?: Record<string, ModuleIosConfig[]> | null;
+    scannedModules?: ScannedPackageClasses | null;
+    swiftModuleNamesByPod?: ReadonlyMap<string, string>;
   }
 ): Promise<ModuleDescriptorIos | null> {
   const podspecFiles = await findPodspecFiles(revision);
@@ -140,7 +211,12 @@ export async function resolveModuleAsync(
     podspecDir: path.dirname(path.join(revision.path, podspecFile)),
   }));
 
-  const swiftModuleNames = getSwiftModuleNames(pods, revision.config?.appleSwiftModuleNames());
+  const configSwiftModuleNames = revision.config?.appleSwiftModuleNames() ?? [];
+  const swiftModuleNames = getSwiftModuleNames(
+    pods,
+    configSwiftModuleNames,
+    extraOutput.swiftModuleNamesByPod
+  );
   const coreFeatures = revision.config?.coreFeatures() ?? [];
 
   const configModules =
@@ -148,21 +224,40 @@ export async function resolveModuleAsync(
       ?.appleModules()
       .map((module) => (typeof module === 'string' ? { name: null, class: module } : module)) ?? [];
 
-  const scannedModules = extraOutput.scannedModules?.[packageName] ?? [];
-  const modules = pickModules(
+  const qualify = await createClassNameQualifierAsync(
+    pods,
+    swiftModuleNames,
+    !configSwiftModuleNames.length ||
+      pods.some((pod) => extraOutput.swiftModuleNamesByPod?.has(pod.podName))
+  );
+  const qualifyScanned = ({ name, file }: PackageClass) => qualify(name, file);
+
+  const scannedModules = extraOutput.scannedModules?.modules[packageName] ?? [];
+  const expoSharedObjects = (extraOutput.scannedModules?.sharedObjects[packageName] ?? []).map(
+    qualifyScanned
+  );
+  const expoViews = (extraOutput.scannedModules?.views[packageName] ?? []).map(qualifyScanned);
+  // A null name keeps the module's own name, as for config-declared string entries.
+  const pickedModules = pickModules(
     revision.config?.declaresAppleModules() ? configModules : null,
-    scannedModules
+    scannedModules.map((module) => ({ name: null, class: module.name }))
   );
   // A module that the config declares is declared with the macro too when the scan found it. The config can
-  // qualify the class with the Swift module of the package, as in `ExpoFoo.FooModule`.
-  const scannedClassNames = new Set(scannedModules.map((module) => module.class));
-  const expoModules = modules.filter((module) => {
+  // qualify the class with the Swift module of the package, as in `ExpoFoo::FooModule`.
+  const scannedFiles = new Map(scannedModules.map((module) => [module.name, module.file]));
+  const isExpoModule = (module: ModuleIosConfig) => {
     const [swiftModuleName, className] = splitQualifiedClassName(module.class);
     return (
-      scannedClassNames.has(className) &&
+      scannedFiles.has(className) &&
       (swiftModuleName === null || swiftModuleNames.includes(swiftModuleName))
     );
+  };
+  const qualifyModule = (module: ModuleIosConfig): ModuleIosConfig => ({
+    ...module,
+    class: qualify(module.class, scannedFiles.get(module.class)),
   });
+  const modules = pickedModules.map(qualifyModule);
+  const expoModules = pickedModules.filter(isExpoModule).map(qualifyModule);
 
   return {
     packageName,
@@ -172,27 +267,26 @@ export async function resolveModuleAsync(
     flags: extraOutput.flags,
     modules,
     ...(expoModules.length > 0 ? { expoModules } : {}),
-    appDelegateSubscribers: revision.config?.appleAppDelegateSubscribers() ?? [],
-    reactDelegateHandlers: revision.config?.appleReactDelegateHandlers() ?? [],
+    ...(expoSharedObjects.length > 0 ? { expoSharedObjects } : {}),
+    ...(expoViews.length > 0 ? { expoViews } : {}),
+    appDelegateSubscribers: (revision.config?.appleAppDelegateSubscribers() ?? []).map(
+      (className) => qualify(className)
+    ),
+    reactDelegateHandlers: (revision.config?.appleReactDelegateHandlers() ?? []).map((className) =>
+      qualify(className)
+    ),
     debugOnly: revision.config?.appleDebugOnly() ?? false,
     ...(coreFeatures.length > 0 ? { coreFeatures } : {}),
   };
 }
 
 export async function resolveExtraBuildDependenciesAsync(
-  projectNativeRoot: string
+  projectNativeRoot: string,
+  { strict = false }: { strict?: boolean } = {}
 ): Promise<ExtraDependencies | null> {
-  const propsFile = path.join(projectNativeRoot, APPLE_PROPERTIES_FILE);
-  try {
-    const contents = await fs.promises.readFile(propsFile, 'utf8');
-    const podfileJson = JSON.parse(contents);
-    if (podfileJson[APPLE_EXTRA_BUILD_DEPS_KEY]) {
-      // expo-build-properties would serialize the extraPods as JSON string, we should parse it again.
-      const extraPods = JSON.parse(podfileJson[APPLE_EXTRA_BUILD_DEPS_KEY]);
-      return extraPods;
-    }
-  } catch {}
-  return null;
+  const propertiesPath = path.join(projectNativeRoot, APPLE_PROPERTIES_FILE);
+  const properties = readPodfileProperties(propertiesPath, { strict });
+  return readExtraPods(properties, { strict, propertiesPath });
 }
 
 interface GenerateModulesProviderParams {
@@ -261,6 +355,8 @@ async function generatePackageListFileContentAsync(
   const iosModules = modules.filter(
     (module) =>
       module.modules.length ||
+      module.expoSharedObjects?.length ||
+      module.expoViews?.length ||
       module.appDelegateSubscribers.length ||
       module.reactDelegateHandlers.length
   );
@@ -272,8 +368,18 @@ async function generatePackageListFileContentAsync(
     .concat(...modulesToImport.map((module) => module.swiftModuleNames))
     .filter(Boolean);
 
+  // The `packages` property references the debug-only package exports by type, in Debug only.
   const debugOnlySwiftModules = ([] as string[])
-    .concat(...debugOnlyModules.map((module) => module.swiftModuleNames))
+    .concat(
+      ...debugOnlyModules
+        .filter(
+          (module) =>
+            module.expoModules?.length ||
+            module.expoSharedObjects?.length ||
+            module.expoViews?.length
+        )
+        .map((module) => module.swiftModuleNames)
+    )
     .filter(Boolean);
 
   let modulesClassNames = ([] as ModuleIosConfig[])
@@ -284,12 +390,9 @@ async function generatePackageListFileContentAsync(
   if (isTargetInInlineModulesTargets(params)) {
     const inlineModules = await getIosInlineModulesClassNames(params);
     modulesClassNames = modulesClassNames.concat(inlineModules.modules);
-    addToPackage(packages, LOCAL_PACKAGE_NAME, inlineModules.expoModules);
+    addToPackage(packages, LOCAL_PACKAGE_NAME, { modules: inlineModules.expoModules });
   }
 
-  const debugOnlyModulesClassNames = ([] as ModuleIosConfig[])
-    .concat(...debugOnlyModules.map((module) => module.modules))
-    .filter(Boolean);
   const debugOnlyPackages = groupByPackage(debugOnlyModules);
   const supportsPackages = await coreSupportsPackagesAsync(params.corePath);
 
@@ -297,16 +400,15 @@ async function generatePackageListFileContentAsync(
     ...modulesToImport.map((module) => module.appDelegateSubscribers)
   );
 
-  const debugOnlyAppDelegateSubscribers = ([] as string[]).concat(
-    ...debugOnlyModules.map((module) => module.appDelegateSubscribers)
-  );
-
   const reactDelegateHandlerModules = modulesToImport.filter(
     (module) => !!module.reactDelegateHandlers.length
   );
 
-  const debugOnlyReactDelegateHandlerModules = debugOnlyModules.filter(
-    (module) => !!module.reactDelegateHandlers.length
+  const hasDebugOnlyLookups = debugOnlyModules.some(
+    (module) =>
+      module.modules.length ||
+      module.appDelegateSubscribers.length ||
+      module.reactDelegateHandlers.length
   );
 
   return `/**
@@ -318,25 +420,25 @@ async function generatePackageListFileContentAsync(
 
 internal import ExpoModulesCore
 ${generateCommonImportList(swiftModules)}
-${generateDebugOnlyImportList(debugOnlySwiftModules)}
+${generateDebugOnlyImportList(supportsPackages ? debugOnlySwiftModules : [])}
 @objc(${className})
 internal class ${className}: ModulesProvider {
 ${supportsPackages ? generatePackagesProperty(packages, debugOnlyPackages) : ''}  public override func getModuleClasses() -> [ExpoModuleTupleType] {
-${generateModuleClasses(modulesClassNames, debugOnlyModulesClassNames)}
+${generateModuleClasses(modulesClassNames, debugOnlyModules)}
   }
 
   public override func getAppDelegateSubscribers() -> [ExpoAppDelegateSubscriber.Type] {
-${generateClasses(appDelegateSubscribers, debugOnlyAppDelegateSubscribers)}
+${generateAppDelegateSubscribers(appDelegateSubscribers, debugOnlyModules)}
   }
 
   public override func getReactDelegateHandlers() -> [ExpoReactDelegateHandlerTupleType] {
-${generateReactDelegateHandlers(reactDelegateHandlerModules, debugOnlyReactDelegateHandlerModules)}
+${generateReactDelegateHandlers(reactDelegateHandlerModules, debugOnlyModules)}
   }
 
   public override func getAppCodeSignEntitlements() -> AppCodeSignEntitlements {
     return AppCodeSignEntitlements.from(json: #"${JSON.stringify(entitlements)}"#)
   }
-}
+${hasDebugOnlyLookups ? `\n${lookUpDebugOnlyClassFunction}` : ''}}
 `;
 }
 
@@ -357,20 +459,79 @@ function generateDebugOnlyImportList(swiftModules: string[]): string {
   );
 }
 
+/**
+ * Formats a Swift expression that finds a debug-only class by its runtime name, as an optional of the given type.
+ * The provider can't reference the class: in Release, a debug-only package built with SwiftPM is an empty
+ * framework with the same Swift module, and a reference to its class fails to link. An unqualified class is looked
+ * up in each Swift module of the package.
+ */
+function formatClassLookup(className: string, swiftModuleNames: string[], type: string): string {
+  const [swiftModuleName, name] = splitQualifiedClassName(className);
+  const candidateModuleNames = swiftModuleName
+    ? [swiftModuleName]
+    : swiftModuleNames.filter(Boolean);
+  const runtimeNames = candidateModuleNames.length
+    ? candidateModuleNames.map((moduleName) => `${moduleName}.${name}`)
+    : [name];
+  const names = runtimeNames.map((runtimeName) => `"${runtimeName}"`).join(', ');
+  return `lookUpDebugOnlyClass([${names}], as: ${type}.self)`;
+}
+
+/**
+ * The class is bound as `AnyClass` before the cast to `T`: a direct `NSClassFromString(name) as? T` with
+ * `T` = `ExpoAppDelegateSubscriber.Type` crashes swift-frontend 6.4.2 with -O ("Instruction does not dominate all uses").
+ */
+const lookUpDebugOnlyClassFunction = `${indent}private func lookUpDebugOnlyClass<T>(_ names: [String], as type: T.Type) -> T? {
+${indent.repeat(2)}for name in names {
+${indent.repeat(3)}if let foundClass: AnyClass = NSClassFromString(name), let found = foundClass as? T {
+${indent.repeat(4)}return found
+${indent.repeat(3)}}
+${indent.repeat(2)}}
+${indent.repeat(2)}return nil
+${indent}}
+`;
+
+interface DebugOnlyEntry {
+  lookup: string;
+  /** The array element, made of the class that the lookup `found`. */
+  entry: string;
+}
+
+function formatReturnOfEntries(
+  variableName: string,
+  arrayType: string,
+  commonEntries: string,
+  debugOnlyEntries: DebugOnlyEntry[]
+): string {
+  if (!debugOnlyEntries.length) {
+    return `${indent.repeat(2)}return ${commonEntries}`;
+  }
+  const appends = debugOnlyEntries.map(
+    ({ lookup, entry }) =>
+      `${indent.repeat(2)}if let found = ${lookup} {\n${indent.repeat(3)}${variableName}.append(${entry})\n${indent.repeat(2)}}`
+  );
+  return [
+    `${indent.repeat(2)}var ${variableName}: ${arrayType} = ${commonEntries}`,
+    ...appends,
+    `${indent.repeat(2)}return ${variableName}`,
+  ].join('\n');
+}
+
 function generateModuleClasses(
   modules: ModuleIosConfig[],
-  debugOnlyModules: ModuleIosConfig[]
+  debugOnlyModules: ModuleDescriptorIos[]
 ): string {
-  const commonClassNames = formatArrayOfModuleTuples(modules);
-  if (debugOnlyModules.length > 0) {
-    return wrapInDebugConfigurationCheck(
-      2,
-      `return ${formatArrayOfModuleTuples(modules.concat(debugOnlyModules))}`,
-      `return ${commonClassNames}`
-    );
-  } else {
-    return `${indent.repeat(2)}return ${commonClassNames}`;
-  }
+  return formatReturnOfEntries(
+    'moduleClasses',
+    '[ExpoModuleTupleType]',
+    formatArrayOfModuleTuples(modules),
+    debugOnlyModules.flatMap(({ modules, swiftModuleNames }) =>
+      modules.map((module) => ({
+        lookup: formatClassLookup(module.class, swiftModuleNames, 'AnyModule.Type'),
+        entry: `(module: found, name: ${module.name ? `"${module.name}"` : 'nil'})`,
+      }))
+    )
+  );
 }
 
 /**
@@ -383,20 +544,25 @@ ${indent.repeat(2)}]`;
 
 interface PackageExports {
   modules: ModuleIosConfig[];
+  /** Names of the `@SharedObject` classes. */
+  sharedObjects: string[];
+  /** Names of the `@ExpoView` classes. */
+  views: string[];
 }
 
 /**
- * Groups the modules declared with the `@ExpoModule` macro by the package they are exported in: the npm package
- * name, or the name that the descriptor overrides it with (for example, for local modules).
+ * Groups the classes declared with the `@ExpoModule`, `@SharedObject` and `@ExpoView` macros by the package they
+ * are exported in: the npm package name, or the name that the descriptor overrides it with (for example, for local
+ * modules).
  */
 function groupByPackage(modules: ModuleDescriptorIos[]): Map<string, PackageExports> {
   const packages = new Map<string, PackageExports>();
   for (const module of modules) {
-    addToPackage(
-      packages,
-      module.exportedPackageName ?? module.packageName,
-      module.expoModules ?? []
-    );
+    addToPackage(packages, module.exportedPackageName ?? module.packageName, {
+      modules: module.expoModules,
+      sharedObjects: module.expoSharedObjects,
+      views: module.expoViews,
+    });
   }
   return packages;
 }
@@ -404,13 +570,15 @@ function groupByPackage(modules: ModuleDescriptorIos[]): Map<string, PackageExpo
 function addToPackage(
   packages: Map<string, PackageExports>,
   packageName: string,
-  modules: ModuleIosConfig[]
+  { modules = [], sharedObjects = [], views = [] }: Partial<PackageExports>
 ) {
-  if (!modules.length) {
+  if (!modules.length && !sharedObjects.length && !views.length) {
     return;
   }
-  const exports = packages.get(packageName) ?? { modules: [] };
+  const exports = packages.get(packageName) ?? { modules: [], sharedObjects: [], views: [] };
   exports.modules.push(...modules);
+  exports.sharedObjects.push(...sharedObjects);
+  exports.views.push(...views);
   packages.set(packageName, exports);
 }
 
@@ -434,11 +602,9 @@ function generatePackages(
 ): string {
   const commonPackages = formatPackages(packages);
   if (debugOnlyPackages.size > 0) {
-    const allPackages = new Map(
-      [...packages].map(([packageName, { modules }]) => [packageName, { modules: [...modules] }])
-    );
-    for (const [packageName, { modules }] of debugOnlyPackages) {
-      addToPackage(allPackages, packageName, modules);
+    const allPackages = new Map<string, PackageExports>();
+    for (const [packageName, exports] of [...packages, ...debugOnlyPackages]) {
+      addToPackage(allPackages, packageName, exports);
     }
     return wrapInDebugConfigurationCheck(
       2,
@@ -469,24 +635,39 @@ function formatPackages(packages: Map<string, PackageExports>): string {
     return '[:]';
   }
   const sortedPackages = [...packages].sort(([a], [b]) => comparePackageNames(a, b));
-  const entries = sortedPackages.map(([packageName, { modules }]) => {
-    const moduleClassNames = formatInlineArrayOfClassNames(modules.map((module) => module.class));
-    return `\n${indent.repeat(3)}"${packageName}": ExpoPackage(\n${indent.repeat(4)}modules: ${moduleClassNames}\n${indent.repeat(3)})`;
+  const entries = sortedPackages.map(([packageName, { modules, sharedObjects, views }]) => {
+    // Only the non-empty lists are passed, the others have empty defaults.
+    const lists: [string, string[]][] = [
+      ['modules', modules.map((module) => module.class)],
+      ['sharedObjects', sharedObjects],
+      ['views', views],
+    ];
+    const args = lists
+      .filter(([, classNames]) => classNames.length > 0)
+      .map(
+        ([label, classNames]) =>
+          `\n${indent.repeat(4)}${label}: ${formatInlineArrayOfClassNames(classNames)}`
+      );
+    return `\n${indent.repeat(3)}"${packageName}": ExpoPackage(${args.join(',')}\n${indent.repeat(3)})`;
   });
   return `[${entries.join(',')}\n${indent.repeat(2)}]`;
 }
 
-function generateClasses(classNames: string[], debugOnlyClassName: string[]): string {
-  const commonClassNames = formatArrayOfClassNames(classNames);
-  if (debugOnlyClassName.length > 0) {
-    return wrapInDebugConfigurationCheck(
-      2,
-      `return ${formatArrayOfClassNames(classNames.concat(debugOnlyClassName))}`,
-      `return ${commonClassNames}`
-    );
-  } else {
-    return `${indent.repeat(2)}return ${commonClassNames}`;
-  }
+function generateAppDelegateSubscribers(
+  classNames: string[],
+  debugOnlyModules: ModuleDescriptorIos[]
+): string {
+  return formatReturnOfEntries(
+    'subscribers',
+    '[ExpoAppDelegateSubscriber.Type]',
+    formatArrayOfClassNames(classNames),
+    debugOnlyModules.flatMap(({ appDelegateSubscribers, swiftModuleNames }) =>
+      appDelegateSubscribers.map((className) => ({
+        lookup: formatClassLookup(className, swiftModuleNames, 'ExpoAppDelegateSubscriber.Type'),
+        entry: 'found',
+      }))
+    )
+  );
 }
 
 /**
@@ -508,16 +689,17 @@ function generateReactDelegateHandlers(
   module: ModuleDescriptorIos[],
   debugOnlyModules: ModuleDescriptorIos[]
 ): string {
-  const commonModules = formatArrayOfReactDelegateHandler(module);
-  if (debugOnlyModules.length > 0) {
-    return wrapInDebugConfigurationCheck(
-      2,
-      `return ${formatArrayOfReactDelegateHandler(module.concat(debugOnlyModules))}`,
-      `return ${commonModules}`
-    );
-  } else {
-    return `${indent.repeat(2)}return ${commonModules}`;
-  }
+  return formatReturnOfEntries(
+    'handlers',
+    '[ExpoReactDelegateHandlerTupleType]',
+    formatArrayOfReactDelegateHandler(module),
+    debugOnlyModules.flatMap(({ packageName, reactDelegateHandlers, swiftModuleNames }) =>
+      reactDelegateHandlers.map((className) => ({
+        lookup: formatClassLookup(className, swiftModuleNames, 'ExpoReactDelegateHandler.Type'),
+        entry: `(packageName: "${packageName}", handler: found)`,
+      }))
+    )
+  );
 }
 
 /**

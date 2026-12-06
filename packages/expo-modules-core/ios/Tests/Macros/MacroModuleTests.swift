@@ -36,6 +36,11 @@ private final class MacroGreeter: Module, @unchecked Sendable {
   @JS
   var nickname: String = ""
 
+  @JS(.cached)
+  var cachedNickname: String {
+    return nickname
+  }
+
   // A `Record` argument and return.
   @JS
   func repeated(options: MacroOptions) -> MacroOptions {
@@ -245,36 +250,58 @@ private struct MacroModuleTests {
     #expect(try value.asString() == "Ada")
   }
 
+  @Test
+  func `stores the first value of a @JS(.cached) property on the module object`() throws {
+    register(MacroGreeter(appContext: appContext))
+    let value = try runtime.eval(
+      """
+      (() => {
+        const module = expo.modules.MacroGreeter
+        module.nickname = 'Ada'
+        const first = module.cachedNickname
+        module.nickname = 'Grace'
+        const descriptor = Object.getOwnPropertyDescriptor(module, 'cachedNickname')
+        return [first, module.cachedNickname, descriptor.value, descriptor.writable]
+      })()
+      """)
+    let result = try value.asArray()
+    #expect(try result[0].asString() == "Ada")
+    #expect(try result[1].asString() == "Ada")
+    #expect(try result[2].asString() == "Ada")
+    #expect(try result[3].asBool() == false)
+  }
+
   // MARK: - Async functions
 
   @Test
   func `binds an async @JS function that returns a promise`() async throws {
     register(MacroGreeter(appContext: appContext))
-    let result = try await runtime.evalAsync("expo.modules.MacroGreeter.delayed('done')")
-    #expect(try await result.asString() == "done")
+    let result = try await runtime.evalAsync("expo.modules.MacroGreeter.delayed('done')").ref()
+    // `evalAsync` resumes off the JavaScript thread, so the result is read on it.
+    #expect(try await runtime.execute { try result.take().asString() } == "done")
   }
 
   @Test
   func `binds a @JS(.concurrent) async function that returns a promise`() async throws {
     register(MacroGreeter(appContext: appContext))
-    let result = try await runtime.evalAsync("expo.modules.MacroGreeter.offThread('done')")
-    #expect(try await result.asString() == "done")
+    let result = try await runtime.evalAsync("expo.modules.MacroGreeter.offThread('done')").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "done")
   }
 
   @Test
   func `honors the @JS name override combined with .concurrent`() async throws {
     register(MacroGreeter(appContext: appContext))
-    let result = try await runtime.evalAsync("expo.modules.MacroGreeter.renamedOffThread('done')")
-    #expect(try await result.asString() == "done")
-    #expect(try runtime.eval("'offThreadWithName' in expo.modules.MacroGreeter").asBool() == false)
+    let result = try await runtime.evalAsync("expo.modules.MacroGreeter.renamedOffThread('done')").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "done")
+    #expect(try await runtime.execute { try runtime.eval("'offThreadWithName' in expo.modules.MacroGreeter").asBool() } == false)
   }
 
   @Test
   func `binds a @JS(.withAsync) variant that returns a promise`() async throws {
     register(MacroGreeter(appContext: appContext))
     #expect(try runtime.eval("expo.modules.MacroGreeter.joinSync('a', 'b')").asString() == "ab")
-    let result = try await runtime.evalAsync("expo.modules.MacroGreeter.join('a', 'b').then((value) => value + '!')")
-    #expect(try await result.asString() == "ab!")
+    let result = try await runtime.evalAsync("expo.modules.MacroGreeter.join('a', 'b').then((value) => value + '!')").ref()
+    #expect(try await runtime.execute { try result.take().asString() } == "ab!")
   }
 
   // MARK: - Non-primitive decode/encode
@@ -463,4 +490,27 @@ private struct MacroModuleTests {
       #expect(try message.asString().contains("TypeError"))
     }
   }
+
+  // MARK: - Attached runtimes
+
+  @Test
+  func `binds the module in an attached runtime`() throws {
+    register(MacroGreeter(appContext: appContext))
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    #expect(try attachedRuntime.eval("expo.modules.MacroGreeter.greet('Expo')").asString() == "Hi, Expo")
+  }
+
+  @Test
+  func `rebuilds the module object in an attached runtime when the module is replaced`() throws {
+    register(MacroGreeter(appContext: appContext))
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    try attachedRuntime.eval("first = expo.modules.MacroGreeter")
+    #expect(try attachedRuntime.eval("expo.modules.MacroGreeter === first").getBool())
+
+    register(MacroGreeter(appContext: appContext))
+    #expect(try attachedRuntime.eval("expo.modules.MacroGreeter !== first").getBool())
+  }
+
 }

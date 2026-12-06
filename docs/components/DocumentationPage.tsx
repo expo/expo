@@ -4,6 +4,7 @@ import { useRouter } from 'next/compat/router';
 import dynamic from 'next/dynamic';
 import { useEffect, useState, type PropsWithChildren, useRef, useCallback, useMemo } from 'react';
 
+import { trackServicesPageClick } from '~/common/click-tracking';
 import { getLocaleFromPath } from '~/common/i18n';
 import * as RoutesUtils from '~/common/routes';
 import {
@@ -23,12 +24,14 @@ import { usePageApiVersion } from '~/providers/page-api-version';
 import versions from '~/public/static/constants/versions.json';
 import { PageMetadata } from '~/types/common';
 import { AskPageAILoading } from '~/ui/components/AskPageAI/AskPageAILoading';
+import { Breadcrumbs } from '~/ui/components/Breadcrumbs';
 import { Footer } from '~/ui/components/Footer';
 import { Header } from '~/ui/components/Header';
 import { InlineHelp } from '~/ui/components/InlineHelp';
 import { PageHeader } from '~/ui/components/PageHeader';
 import { Separator } from '~/ui/components/Separator';
 import { Sidebar } from '~/ui/components/Sidebar/Sidebar';
+import { MAIN_CONTENT_ID, SkipToMainContentLink } from '~/ui/components/SkipToMainContentLink';
 import { StructuredData } from '~/ui/components/StructuredData';
 import {
   TableOfContentsHandles,
@@ -212,6 +215,14 @@ export default function DocumentationPage({
   }, [isAskAIVisible]);
 
   useEffect(() => {
+    const appRoot = document.getElementById('__next');
+    appRoot?.addEventListener('click', trackServicesPageClick);
+    return () => {
+      appRoot?.removeEventListener('click', trackServicesPageClick);
+    };
+  }, []);
+
+  useEffect(() => {
     if (!layoutRef.current) {
       return;
     }
@@ -340,6 +351,7 @@ export default function DocumentationPage({
 
   return (
     <>
+      <SkipToMainContentLink />
       <DocumentationNestedScrollLayout
         layoutRef={layoutRef}
         header={headerElement}
@@ -380,7 +392,12 @@ export default function DocumentationPage({
             'bg-linear-to-b from-default to-transparent opacity-90'
           )}
         />
-        <main className={mergeClasses('mx-auto px-14 pt-10', 'max-lg:px-4 max-lg:pt-5')}>
+        <main
+          id={MAIN_CONTENT_ID}
+          className={mergeClasses(
+            'mx-auto px-14 pt-10 focus-visible:outline-none!',
+            'max-lg:px-4 max-lg:pt-5'
+          )}>
           <p className="sr-only">
             This documentation is available as Markdown for AI agents and LLMs. See the{' '}
             <A openInNewTab href="/llms.txt">
@@ -399,6 +416,9 @@ export default function DocumentationPage({
                 </>
               )}
             </InlineHelp>
+          )}
+          {title && (
+            <Breadcrumbs trail={breadcrumbTrail} pathname={pathname} section={sidebarActiveGroup} />
           )}
           {title && (
             <PageHeader

@@ -1,5 +1,5 @@
 import type { RouteNode } from '../Route';
-import type { NavigationState } from '../react-navigation/routers';
+import type { NavigationAction, NavigationState } from '../react-navigation/routers';
 import type { PathLinking } from './getPathForState';
 import type { RoutingIntent } from './routingQueue';
 
@@ -11,6 +11,17 @@ export type BrowserHistoryEntry = {
   state: NavigationState;
 };
 
+// Dispatch copies actions with object spread, which preserves enumerable symbols.
+export const browserHistoryTraversal = Symbol('browserHistoryTraversal');
+
+export type BrowserHistoryResetAction = NavigationAction & {
+  [browserHistoryTraversal]?: {
+    sourceVisit: number;
+    destination: BrowserHistoryEntry;
+    path: string;
+  };
+};
+
 /** Browser entries tracked by this page, in browser order. */
 export type BrowserHistory = {
   entries: readonly BrowserHistoryEntry[];
@@ -18,6 +29,7 @@ export type BrowserHistory = {
   // Random per page load, so an id stored before a reload never matches a new entry.
   idPrefix: string;
   entrySeq: number;
+  visit: number;
 };
 
 /** A browser command produced by the reducer and run after commit. */

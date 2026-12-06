@@ -5,7 +5,7 @@ let onScreenshotEventName = "onScreenshot"
 public final class ScreenCaptureModule: Module {
   private var isBeingObserved = false
   private var isListening = false
-  private var blockView: UIView?
+  private var recordingOverlay: UIView?
   private var secureCanvas: SecureWindowCanvas?
   private var privacyOverlayView: UIView?
   private var blurIntensity: CGFloat = 0.5
@@ -23,6 +23,7 @@ public final class ScreenCaptureModule: Module {
       self.secureCanvas = nil
       DispatchQueue.main.async {
         canvas?.restore()
+        self.hideRecordingOverlay()
         self.disableAppSwitcherProtection()
       }
     }
@@ -49,7 +50,7 @@ public final class ScreenCaptureModule: Module {
 
     AsyncFunction("allowScreenCapture") {
       self.allowScreenshots()
-      self.blockView?.removeFromSuperview()
+      self.hideRecordingOverlay()
 
       NotificationCenter.default.removeObserver(
         self,
@@ -92,15 +93,32 @@ public final class ScreenCaptureModule: Module {
 
   @objc
   func preventScreenRecording() {
-    guard let keyWindow = keyWindow,
-      let visibleView = keyWindow.subviews.first else { return }
-    let blockView = getOrCreateBlockView()
+    let window = keyWindow
+    updateRecordingOverlay(in: window?.screen.isCaptured == true ? window : nil)
+  }
 
-    if keyWindow.screen.isCaptured {
-      blockView.frame = visibleView.bounds
-      visibleView.addSubview(blockView)
-    } else {
-      blockView.removeFromSuperview()
+  func updateRecordingOverlay(in window: UIWindow?) {
+    guard let window else {
+      hideRecordingOverlay()
+      return
+    }
+    guard recordingOverlay?.superview !== window else { return }
+    let previousOverlay = recordingOverlay
+    let overlay = UIView(frame: window.bounds)
+    overlay.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    overlay.backgroundColor = .black
+    // UIKit can insert a full-screen presentation after the recording blocker.
+    overlay.layer.zPosition = 1
+    window.addSubview(overlay)
+    recordingOverlay = overlay
+    previousOverlay?.removeFromSuperview()
+    if previousOverlay == nil {
+      NotificationCenter.default.addObserver(
+        self,
+        selector: #selector(self.preventScreenRecording),
+        name: UIWindow.didBecomeKeyNotification,
+        object: nil
+      )
     }
   }
 
@@ -111,17 +129,11 @@ public final class ScreenCaptureModule: Module {
     ])
   }
 
-  private func getOrCreateBlockView() -> UIView {
-    guard let blockView else {
-      let view = UIView()
-      view.backgroundColor = .black
-      // The view is cached, so let it track its superview instead of a fixed size.
-      view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-
-      self.blockView = view
-      return view
-    }
-    return blockView
+  private func hideRecordingOverlay() {
+    guard let recordingOverlay else { return }
+    NotificationCenter.default.removeObserver(self, name: UIWindow.didBecomeKeyNotification, object: nil)
+    recordingOverlay.removeFromSuperview()
+    self.recordingOverlay = nil
   }
 
   private func preventScreenshots() throws {
@@ -158,7 +170,7 @@ public final class ScreenCaptureModule: Module {
 
     NotificationCenter.default.addObserver(
       self,
-      selector: #selector(appDidBecomeActive),
+      selector: #selector(onAppDidBecomeActive),
       name: UIApplication.didBecomeActiveNotification,
       object: nil
     )
@@ -186,7 +198,7 @@ public final class ScreenCaptureModule: Module {
   }
 
   @objc
-  private func appDidBecomeActive() {
+  private func onAppDidBecomeActive() {
     removePrivacyOverlay()
   }
 

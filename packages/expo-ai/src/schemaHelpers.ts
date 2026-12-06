@@ -196,7 +196,6 @@ function optional<const S extends ModelSchema>(definition: S): OptionalSchema<S>
  * schemas can also be used directly or combined with helpers. See the schema
  * helper reference for supported methods and options.
  * @hideType
- * @experimental
  */
 export const schema = Object.freeze({
   string,

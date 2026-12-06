@@ -13,6 +13,7 @@ import com.facebook.react.modules.network.ForwardingCookieHandler
 import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.modules.network.ReactCookieJarContainer
 import expo.modules.image.events.OkHttpProgressListener
+import expo.modules.kotlin.devtools.ExpoNetworkReporter
 import okhttp3.Authenticator
 import okhttp3.Call
 import okhttp3.Cookie
@@ -82,6 +83,9 @@ class GlideUrlWithCustomCacheKey(
 data class GlideUrlWrapper(val glideUrl: GlideUrl) {
   var progressListener: OkHttpProgressListener? = null
 
+  /** The React Native DevTools request id the download is reported under, when JS created one. */
+  var devToolsRequestId: String? = null
+
   override fun toString(): String {
     return glideUrl.toString()
   }
@@ -149,6 +153,9 @@ internal fun OkHttpClient.withSharedCookies(): Call.Factory {
 class ExpoImageOkHttpClientGlideModule : LibraryGlideModule() {
   override fun registerComponents(context: Context, glide: Glide, registry: Registry) {
     val client = OkHttpClientProvider.createClient()
+      .newBuilder()
+      .addInterceptor(ExpoNetworkReporter())
+      .build()
     // We don't use the `GlideUrl` directly but we want to replace the default okhttp loader anyway
     // to make sure that the app will use only one client.
     registry.replace(GlideUrl::class.java, InputStream::class.java, OkHttpUrlLoader.Factory(client.withSharedCookies()))

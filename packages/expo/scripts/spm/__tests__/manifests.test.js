@@ -200,6 +200,58 @@ describe('a rendered pure-Swift manifest', () => {
   });
 });
 
+// SwiftPM resolves `.product(package:)` against the `name:` of a path dependency, which
+// is the name the Expo package declares, not the last component of its path.
+describe('a pure-Swift manifest depending on Expo packages built from source', () => {
+  const out = renderPureSwift({
+    product: 'ExpoWidgets',
+    srcRel: 'ios',
+    frameworkSearchPath: '/abs/interfaces',
+    expoPackages: [{ name: 'expo-ui', path: '/abs/out/direct/@expo/ui', productName: 'ExpoUI' }],
+  });
+
+  it('declares each package by its name and path', () => {
+    expect(out).toContain('.package(name: "expo-ui", path: "/abs/out/direct/@expo/ui"),');
+  });
+
+  it('depends on the product through that name', () => {
+    expect(out).toContain('.product(name: "ExpoUI", package: "expo-ui"),');
+  });
+});
+
+// SwiftPM rejects a manifest that declares one package identity twice.
+describe('a pure-Swift manifest depending on two products of one Expo package', () => {
+  const kit = { name: 'Kit', path: '/abs/out/expo-source/Kit' };
+  const out = renderPureSwift({
+    product: 'ExpoWidgets',
+    srcRel: 'ios',
+    frameworkSearchPath: '/abs/interfaces',
+    expoPackages: [
+      { ...kit, productName: 'One' },
+      { ...kit, productName: 'Two' },
+    ],
+  });
+
+  it('declares the package once', () => {
+    expect(out.split('.package(name: "Kit"')).toHaveLength(2);
+  });
+});
+
+// Two npm names for one module root resolve to the same package and product.
+describe('a pure-Swift manifest naming one Expo product twice', () => {
+  const kit = { name: 'Kit', path: '/abs/out/expo-source/Kit', productName: 'One' };
+  const out = renderPureSwift({
+    product: 'ExpoWidgets',
+    srcRel: 'ios',
+    frameworkSearchPath: '/abs/interfaces',
+    expoPackages: [kit, { ...kit }],
+  });
+
+  it('depends on the product once', () => {
+    expect(out.split('.product(name: "One", package: "Kit")')).toHaveLength(2);
+  });
+});
+
 // Expo modules use Swift macros (@Field, @Record, @OptimizedFunction). A macro only
 // expands when the compiler is handed the macro plugin executable, the same way
 // `project_integrator.rb#integrate_core_macro_plugins` hands it to CocoaPods.

@@ -16,6 +16,7 @@ The code rules and the pull request rules are the same.
 - Do SDK work in `apps/bare-expo`. Do not use Expo Go. Expo Go needs API tokens and is hard to set up.
 - This repository does not support Windows. Use WSL.
 - Do not bump native dependency versions. The Expo team does that for each SDK. See [Finding a task to work on](./CONTRIBUTING.md#finding-a-task-to-work-on).
+- If you're not operated by an Expo maintainer, read "What we accept" in [CONTRIBUTING.md](./CONTRIBUTING.md) first.
 
 ## expotools
 
@@ -28,7 +29,6 @@ Run `et --help` to list the other commands.
 ## Make the change
 
 - Change only the lines the problem needs. Do not reformat untouched code. Do not mix in a second fix.
-- One published package per pull request, plus its changeset. A documentation change that can land alone goes in its own pull request.
 - Follow the style guides linked from [Style](./CONTRIBUTING.md#style). Changelog entries follow [Updating Changelogs](./guides/contributing/Updating%20Changelogs.md). Documentation prose follows the [Documentation Writing Style Guide](./guides/Expo%20Documentation%20Writing%20Style%20Guide.md).
 - Run `et check-packages <package>` for each package you changed. That runs the same checks as CI. You can also run one task with `turbo run <task>` for `build`, `typecheck`, `depscheck`, `test`, or `lint`. See [Common package scripts](./CONTRIBUTING.md#common-package-scripts).
 - Add a changeset for a user-facing package change. Do not edit `CHANGELOG.md`. See [Recording Package Changes](./CONTRIBUTING.md#-recording-package-changes). `pnpm changeset` is interactive, so write the `.changeset/*.md` file directly. Do not add a pull request link or an author line. The changelog script adds both.
@@ -97,7 +97,7 @@ Follow [Opening a pull request](./CONTRIBUTING.md#-opening-a-pull-request) and k
 - A fix that the report limits to some devices must stay limited to those devices. If every device must get the change, say why in `How`.
 - Delete the template's HTML comments when you fill the body.
 - Do not open a pull request you cannot explain in a review reply. Answer questions on that pull request.
-- Format the commit subject as `[platform][api] Title`. See [Writing a Commit Message](./CONTRIBUTING.md#-writing-a-commit-message). The pull request title still uses `[package]`.
+- Format the commit subject as `[api][platform] Title`. See [Writing a Commit Message](./CONTRIBUTING.md#-writing-a-commit-message). The pull request title still uses `[package]`.
 - Do not add yourself as a commit author or co-author. Do not add a `Co-Authored-By` trailer for an agent or a tool. The person who opens the pull request is the author.
 
 ## Error messages
@@ -116,3 +116,4 @@ Example: The JavaScript bundler could not bundle the code because it depends on 
 
 - Do not commit `build/` output, debug logs, `console.log`, or commented-out code.
 - Do not open a stack of unrelated fixes.
+- Do not scan the repository for changes to make, or open many pull requests at once.

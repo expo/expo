@@ -5,7 +5,6 @@ import type { createStableModuleIdFactory, ExpoCustomTransformOptions } from '@e
 import { loadUserConfig } from '@expo/metro-config';
 import type { Reporter } from '@expo/metro/metro';
 import getMaxWorkers from '@expo/metro/metro-config/defaults/getMaxWorkers';
-import { Terminal } from '@expo/metro/metro-core';
 import type Bundler from '@expo/metro/metro/Bundler';
 import type { ReadOnlyGraph } from '@expo/metro/metro/DeltaBundler';
 import type { TransformOptions } from '@expo/metro/metro/DeltaBundler/Worker';
@@ -25,19 +24,26 @@ import { CommandError } from '../../../utils/errors';
 import { shouldReduceLogs } from '../../../utils/interactive';
 import type DevToolsPluginManager from '../devtools/DevToolsPluginManager';
 import { DevToolsPluginEndpoint } from '../devtools/DevToolsPluginManager';
-import { createCorsMiddleware } from '../middleware/CorsMiddleware';
+import { createDevToolsPluginUpgradeHandler } from '../devtools/DevToolsPluginUpgradeHandler';
+import { createCorsMiddleware, createWebSocketOriginValidator } from '../middleware/CorsMiddleware';
 import { createJsInspectorMiddleware } from '../middleware/inspector/createJsInspectorMiddleware';
 import { prependMiddleware } from '../middleware/mutations';
 import { getPlatformBundlers } from '../platformBundlers';
 import { createDevToolsPluginWebsocketEndpoint } from './DevToolsPluginWebsocketEndpoint';
 import type { ExpoMetroConfig } from './ExpoMetroConfig';
+import { LiveLineTerminal } from './LiveLineTerminal';
 import type { MetroBundlerDevServer } from './MetroBundlerDevServer';
 import { MetroTerminalReporter } from './MetroTerminalReporter';
 import { replaceMetroFileMap } from './createFileMap-fork';
 import { attachAtlasAsync } from './debugging/attachAtlas';
 import { createDebugMiddleware } from './debugging/createDebugMiddleware';
 import { createMetroMiddleware } from './dev-server/createMetroMiddleware';
-import { runServer, type ServerAddressInfo, type SecureServerOptions } from './runServer-fork';
+import {
+  runServer,
+  type ServerAddressInfo,
+  type SecureServerOptions,
+  type WebsocketUpgradeHandler,
+} from './runServer-fork';
 import {
   patchGetDeltaForCacheVary,
   patchTransformFileForCacheVary,
@@ -107,9 +113,10 @@ function asWritable<T>(input: T): { -readonly [K in keyof T]: T[K] } {
  * Without this, unmanaged stderr writes shift the cursor and cause
  * progress bars to get stuck as permanent output.
  */
-class LogRespectingTerminal extends Terminal {
+export class LogRespectingTerminal extends LiveLineTerminal {
   #stderrQueue: string[] = [];
   #drainingStderr = false;
+  #writeStderr = (text: string) => process.stderr.write(text);
 
   constructor(stream: import('node:net').Socket | import('node:stream').Writable) {
     super(stream, { ttyPrint: true });
@@ -143,21 +150,41 @@ class LogRespectingTerminal extends Terminal {
     console.warn = (...msg) => sendStderr('warn', ...msg);
     console.error = (...msg) => sendStderr('error', ...msg);
 
+    if ((process.stdout as any).isTTY) {
+      this.#routeStderrLines();
+    }
+
     // NOTE(@kitten): We flush the stderr queue immediately when we're about to exit
     process.on('exit', () => {
       if (!this.#drainingStderr && this.#stderrQueue.length) {
         this.#drainingStderr = true;
         this.status('');
         const lines = this.#stderrQueue.splice(0);
-        process.stderr.write(lines.join('\n') + '\n');
+        this.#writeStderr(lines.join('\n') + '\n');
       }
     });
   }
 
+  // `2g` writes `LOG_DEBUG` events straight to stderr, which moves the cursor under a status.
+  #routeStderrLines(): void {
+    const write = process.stderr.write;
+    this.#writeStderr = (text) => Reflect.apply(write, process.stderr, [text]);
+    process.stderr.write = ((chunk: unknown, ...rest: unknown[]) => {
+      if (typeof chunk !== 'string' || !chunk.endsWith('\n')) {
+        return Reflect.apply(write, process.stderr, [chunk, ...rest]);
+      }
+      this.logStderr(chunk.slice(0, -1));
+      const callback = rest.find((arg) => typeof arg === 'function') as (() => void) | undefined;
+      callback?.();
+      return true;
+    }) as typeof process.stderr.write;
+  }
+
   /** Write to stderr without corrupting Terminal's cursor tracking. */
   logStderr(line: string): void {
+    this.commitLiveLine();
     if (!(process.stdout as any).isTTY) {
-      process.stderr.write(line + '\n');
+      this.#writeStderr(line + '\n');
       return;
     }
     this.#stderrQueue.push(line);
@@ -171,11 +198,14 @@ class LogRespectingTerminal extends Terminal {
     while (this.#stderrQueue.length > 0) {
       // Clear status, flush to ensure it's removed from screen
       const prev = this.status('');
-      await this.flush();
+      do {
+        this.commitLiveLine();
+        await this.flush();
+      } while (this.hasLiveLine);
 
       // Write to stderr while status is cleared
       const lines = this.#stderrQueue.splice(0);
-      process.stderr.write(lines.join('\n') + '\n');
+      this.#writeStderr(lines.join('\n') + '\n');
 
       // Restore status
       this.status(prev);
@@ -252,6 +282,11 @@ export async function loadMetroConfigAsync(
     // Compare to `LoadOptions` type (disregard `reporter` as we don't expose this)
     resetCache: !!options.resetCache,
     maxWorkers: options.maxWorkers ?? config.maxWorkers,
+    resolver: {
+      ...config.resolver,
+      // Expo CLI uses the Node crawler and watcher unless Watchman is explicitly enabled
+      useWatchman: config.resolver.useWatchman ?? false,
+    },
     server: {
       ...config.server,
       port: options.port ?? config.server.port,
@@ -327,7 +362,7 @@ export async function loadMetroConfigAsync(
 
   if (!reduceLogs && serverActionsEnabled) {
     Log.warn(
-      `React Server Functions (beta) are enabled. Route rendering mode: ${exp.experiments?.reactServerComponentRoutes ? 'server' : 'client'}`
+      `Experimental React Server Functions are enabled. Route rendering mode: ${exp.experiments?.reactServerComponentRoutes ? 'server' : 'client'}`
     );
   }
 
@@ -395,6 +430,7 @@ export async function instantiateMetroAsync(
   address: ServerAddressInfo | null;
   middleware: any;
   messageSocket: MessageSocket;
+  reporter: MetroTerminalReporter;
 }> {
   const projectRoot = metroBundler.projectRoot;
   const getMetroBundler = () => metro.getBundler().getBundler();
@@ -422,15 +458,23 @@ export async function instantiateMetroAsync(
     { getMetroBundler, serverBaseUrl }
   );
 
+  let websocketUpgradeHandler: WebsocketUpgradeHandler | undefined;
+  let closeDebugMiddleware: (() => void) | undefined;
+
   if (!isExporting) {
     // Enable correct CORS headers for Expo Router features
     prependMiddleware(middleware, createCorsMiddleware(exp));
 
     // Enable debug middleware for CDP-related debugging
-    const { debugMiddleware, debugWebsocketEndpoints } = createDebugMiddleware({
+    const {
+      debugMiddleware,
+      debugWebsocketEndpoints,
+      close: closeDebug,
+    } = createDebugMiddleware({
       serverBaseUrl,
       reporter,
     });
+    closeDebugMiddleware = closeDebug;
     Object.assign(websocketEndpoints, debugWebsocketEndpoints);
     middleware.use(debugMiddleware);
     middleware.use('/_expo/debugger', createJsInspectorMiddleware({ serverBaseUrl }));
@@ -451,6 +495,12 @@ export async function instantiateMetroAsync(
 
     const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint();
     Object.assign(websocketEndpoints, devtoolsWebsocketEndpoints);
+
+    const pluginUpgradeHandler = createDevToolsPluginUpgradeHandler(devToolsPluginManager, {
+      isAllowedOrigin: createWebSocketOriginValidator(exp),
+    });
+    websocketUpgradeHandler = pluginUpgradeHandler.upgradeHandler;
+    Object.assign(websocketEndpoints, pluginUpgradeHandler.dummyUpgradeEndpoint);
 
     // Register WebSocket endpoints contributed by DevTools plugins. A plugin's `serverEntryPoint`
     // exports a `webSocketHandlers` map (route -> connection handler); each becomes a `ws` server
@@ -505,6 +555,7 @@ export async function instantiateMetroAsync(
       {
         host: options.host,
         websocketEndpoints,
+        websocketUpgradeHandler,
         watch,
         secureServerOptions,
       },
@@ -513,6 +564,10 @@ export async function instantiateMetroAsync(
       }
     );
   });
+
+  if (closeDebugMiddleware) {
+    server.once('close', closeDebugMiddleware);
+  }
 
   doneInstantiate('instantiate', {
     atlas: env.EXPO_ATLAS,
@@ -675,6 +730,7 @@ export async function instantiateMetroAsync(
     middleware,
     messageSocket: messagesSocket,
     address,
+    reporter,
   };
 }
 

@@ -1,4 +1,10 @@
-import type { Code, CompositeFragment, DefinedNativePlugin, SourceFragment } from 'noxcturnal';
+import type {
+  Code,
+  CompositeFragment,
+  DefinedNativePlugin,
+  NodePathView,
+  SourceFragment,
+} from 'noxcturnal';
 
 import type { Noxcturnal } from '../noxcturnal-transformer';
 
@@ -10,9 +16,9 @@ const REACT_NATIVE_WEB_EXPORTS = new Set<string>([
   'AppRegistry',
   'AppState',
   'Appearance',
+  'AssetRegistry',
   'BackHandler',
   'Button',
-  'CheckBox',
   'Clipboard',
   'DeviceEventEmitter',
   'Dimensions',
@@ -22,7 +28,6 @@ const REACT_NATIVE_WEB_EXPORTS = new Set<string>([
   'Image',
   'ImageBackground',
   'InputAccessoryView',
-  'InteractionManager',
   'Keyboard',
   'KeyboardAvoidingView',
   'LayoutAnimation',
@@ -32,11 +37,10 @@ const REACT_NATIVE_WEB_EXPORTS = new Set<string>([
   'NativeEventEmitter',
   'NativeModules',
   'PanResponder',
-  'Picker',
   'PixelRatio',
   'Platform',
+  'PlatformColor',
   'Pressable',
-  'ProgressBar',
   'RefreshControl',
   'SafeAreaView',
   'ScrollView',
@@ -47,7 +51,6 @@ const REACT_NATIVE_WEB_EXPORTS = new Set<string>([
   'Switch',
   'Text',
   'TextInput',
-  'Touchable',
   'TouchableHighlight',
   'TouchableNativeFeedback',
   'TouchableOpacity',
@@ -56,12 +59,14 @@ const REACT_NATIVE_WEB_EXPORTS = new Set<string>([
   'Vibration',
   'View',
   'VirtualizedList',
-  'YellowBox',
   'createElement',
   'findNodeHandle',
   'processColor',
   'render',
   'unmountComponentAtNode',
+  'useAnimatedColor',
+  'useAnimatedValue',
+  'useAnimatedValueXY',
   'useColorScheme',
   'useLocaleContext',
   'useWindowDimensions',
@@ -93,7 +98,7 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
         },
         (importPath) => {
           if (!isRoot(importPath.node.source)) return;
-          const specifiers = importPath.getChildList('specifiers');
+          const specifiers = importPath.getChildList('specifiers', { filter: true });
           if (specifiers.length === 0) return;
           importPath.replaceWithMultiple(
             specifiers.map((specifier) => {
@@ -102,9 +107,9 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
                 if (location) {
                   return `import ${String(specifier.node.local)} from ${JSON.stringify(location)};`;
                 }
-                return `import { ${specifier.sourceText()} } from "react-native-web/dist/index";`;
+                return `import { ${specifier.sourceText()} } from "react-native-web/dist/index.js";`;
               }
-              return `import ${specifier.sourceText()} from "react-native-web/dist/index";`;
+              return `import ${specifier.sourceText()} from "react-native-web/dist/index.js";`;
             })
           );
         }
@@ -116,22 +121,26 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
           children: {
             specifiers: {
               route: 'ExportSpecifier',
-              fields: ['local', 'exported'],
+              fields: ['local', 'exported', 'exportedKind'],
             },
           },
         },
         (exportPath) => {
           if (!isRoot(exportPath.node.source)) return;
-          const specifiers = exportPath.getChildList('specifiers');
+          const specifiers = exportPath.getChildList('specifiers', { filter: true });
           if (specifiers.length === 0) return;
           exportPath.replaceWithMultiple(
             specifiers.map((specifier) => {
               const local = String(specifier.node.local);
-              const exported = String(specifier.node.exported);
+              const exported = exportPath.context.code.moduleExportName(
+                specifier.node.exported,
+                specifier.node.exportedKind
+              );
               const location = reactNativeWebLocation(local);
               return location
-                ? `export { default as ${exported} } from ${JSON.stringify(location)};`
-                : `export { ${specifier.sourceText()} } from "react-native-web/dist/index";`;
+                ? exportPath.context.code
+                    .template`export { default as ${exported} } from ${exportPath.context.code.stringLiteral(location)};`
+                : `export { ${specifier.sourceText()} } from "react-native-web/dist/index.js";`;
             })
           );
         }
@@ -170,7 +179,7 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
         },
         (declaration) => {
           const kind = declaration.node.kind;
-          const retained: { getSource(): SourceFragment }[] = [];
+          const retained: NodePathView[] = [];
           const replacements: Code[] = [];
           let changed = false;
 
@@ -190,7 +199,7 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
 
             if (id.node.type === 'Identifier') {
               replacements.push(
-                `${kind} ${String(id.node.name)} = require("react-native-web/dist/index");`
+                `${kind} ${String(id.node.name)} = require("react-native-web/dist/index.js");`
               );
               changed = true;
               continue;
@@ -253,7 +262,7 @@ export function createReactNativeWebPlugin(nox: Noxcturnal): DefinedNativePlugin
                 if (index > 0) parts.push(', ');
                 parts.push(property);
               }
-              parts.push(' } = require("react-native-web/dist/index");');
+              parts.push(' } = require("react-native-web/dist/index.js");');
               replacements.push({ kind: 'composite', parts });
             }
             changed = true;

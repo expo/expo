@@ -8,9 +8,12 @@ import ExpoModulesJSI
 open class BaseModule {
   public private(set) weak var appContext: AppContext?
 
-  /// The holder that registered this module. Emitting events reaches the module's JavaScript object
-  /// through it, without searching the module registry.
+  /// The holder that registered this module. `withEventTarget` reaches the module's JavaScript object through it,
+  /// without searching the module registry.
   internal weak var holder: ModuleHolder?
+
+  /// Sends the events of the module to the listeners of its JavaScript object.
+  public let _eventDispatcher = EventDispatcher(forModule: true)
 
   @available(
     *, unavailable,
@@ -51,11 +54,27 @@ open class BaseModule {
   /// A lifecycle hook that is called when the last JavaScript listener for the given event is removed.
   /// An equivalent of the `OnStopObserving` DSL component.
   open func didStopListening(event: String) {}
+
+  /// A lifecycle hook that is called when the app is about to enter the foreground.
+  /// An equivalent of the `OnAppEntersForeground` DSL component.
+  @MainActor
+  open func appWillEnterForeground() {}
+
+  /// A lifecycle hook that is called when the app becomes active.
+  /// An equivalent of the `OnAppBecomesActive` DSL component.
+  @MainActor
+  open func appDidBecomeActive() {}
+
+  /// A lifecycle hook that is called when the app enters the background.
+  /// An equivalent of the `OnAppEntersBackground` DSL component.
+  @MainActor
+  open func appDidEnterBackground() {}
 }
 
 extension BaseModule: EventEmitter {
   /**
-   Lends the module's JavaScript object for the duration of `body`.
+   Lends the module's JavaScript object for the duration of `body`, or returns `nil` when the module has no JavaScript
+   object.
    */
   @JavaScriptActor
   public func withEventTarget<R>(_ body: (borrowing JavaScriptObject) throws -> R) rethrows -> R? {

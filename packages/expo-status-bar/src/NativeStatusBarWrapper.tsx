@@ -1,4 +1,5 @@
 import React from 'react';
+import * as ReactNative from 'react-native';
 import {
   Appearance,
   StatusBar as NativeStatusBar,
@@ -14,6 +15,12 @@ import type {
   VerticalBarBehaviorIOS,
   VerticalBarEdgeIOS,
 } from './types';
+
+// React Native's legacy types, which Expo builds against, do not declare the vertical bar APIs.
+const NativeVerticalBar = ReactNative as unknown as {
+  StatusBar: { getVerticalBarEdgeIOS(): VerticalBarEdgeIOS | null | undefined };
+  useVerticalBarEdgeIOS(): VerticalBarEdgeIOS | null | undefined;
+};
 
 /**
  * A component that allows you to configure your status bar declaratively.
@@ -139,7 +146,7 @@ export const setStatusBarHidden = StatusBar.setHidden;
  * ```
  */
 StatusBar.getVerticalBarEdgeIOS = (): VerticalBarEdgeIOS | null =>
-  ExpoStatusBar?.getVerticalBarEdge() ?? null;
+  NativeVerticalBar.StatusBar.getVerticalBarEdgeIOS() ?? null;
 
 /**
  * Set whether the system may move the status bar into a vertical bar beside the content, as on
@@ -165,41 +172,7 @@ StatusBar.setVerticalBarBehaviorIOS = (behavior: VerticalBarBehaviorIOS): void =
  * @platform ios
  */
 export function useVerticalBarEdgeIOS(): VerticalBarEdgeIOS | null {
-  return React.useSyncExternalStore(
-    subscribeToVerticalBarEdge,
-    getVerticalBarEdgeSnapshot,
-    getVerticalBarEdgeSnapshot
-  );
-}
-
-let cachedVerticalBarEdge: VerticalBarEdgeIOS | null | undefined;
-let verticalBarEdgeSubscription: { remove(): void } | null = null;
-const verticalBarEdgeListeners = new Set<() => void>();
-
-function subscribeToVerticalBarEdge(listener: () => void): () => void {
-  verticalBarEdgeListeners.add(listener);
-  if (ExpoStatusBar && !verticalBarEdgeSubscription) {
-    verticalBarEdgeSubscription = ExpoStatusBar.addListener('onVerticalBarEdgeChange', (event) => {
-      cachedVerticalBarEdge = event.edge;
-      verticalBarEdgeListeners.forEach((notify) => notify());
-    });
-    cachedVerticalBarEdge = undefined;
-  }
-  return () => {
-    verticalBarEdgeListeners.delete(listener);
-    if (verticalBarEdgeListeners.size === 0) {
-      verticalBarEdgeSubscription?.remove();
-      verticalBarEdgeSubscription = null;
-      cachedVerticalBarEdge = undefined;
-    }
-  };
-}
-
-function getVerticalBarEdgeSnapshot(): VerticalBarEdgeIOS | null {
-  if (cachedVerticalBarEdge === undefined) {
-    cachedVerticalBarEdge = StatusBar.getVerticalBarEdgeIOS();
-  }
-  return cachedVerticalBarEdge;
+  return NativeVerticalBar.useVerticalBarEdgeIOS() ?? null;
 }
 
 function styleToBarStyle(

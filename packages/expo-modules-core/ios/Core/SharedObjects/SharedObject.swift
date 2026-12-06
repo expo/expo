@@ -2,7 +2,7 @@
 
 import ExpoModulesJSI
 
-public protocol AnySharedObject: AnyArgument, AnyObject {
+public protocol AnySharedObject: AnyJavaScriptClass, AnyArgument {
   var sharedObjectId: SharedObjectId { get }
 }
 
@@ -24,12 +24,35 @@ open class SharedObject: AnySharedObject {
    */
   public internal(set) weak var appContext: AppContext?
 
+  /// Sends the events of the object to the listeners of its JavaScript objects.
+  public let _eventDispatcher = EventDispatcher(forModule: false)
+
   /**
-   Weak reference to the native state that owns this `SharedObject` and bridges
-   it to its JS counterpart. Populated by `SharedObjectRegistry.add` and used to
-   recover the paired JS object without going through the registry's id table.
+   The native state that owns this `SharedObject` and bridges it to its JS counterpart, or `nil` when the object
+   isn't paired. Populated by `SharedObjectRegistry.add` and used to recover the paired JS object without going
+   through the registry's id table.
+
+   The event dispatcher keeps it as the target of the events. The reference is strong: a weak reference would give the
+   native state a side table, which makes every retain and release of it slower, also when a JS method finds it on its
+   JS object. The native state holds this object too, so the registry ends the pair with `endPairing(with:)` when the
+   object is released, when its JS objects are collected and when the registry is cleared.
    */
-  internal weak var nativeState: SharedObjectNativeState?
+  internal var nativeState: SharedObjectNativeState? {
+    return _eventDispatcher.sharedObjectNativeState
+  }
+
+  /// Pairs the object with the native state. Events go to its listeners on the main runtime.
+  internal func pair(with nativeState: SharedObjectNativeState) {
+    _eventDispatcher.pairSharedObject(with: nativeState)
+  }
+
+  /// Ends the pair with the native state: clears `nativeState` when it is the given native state. Another native state
+  /// can be there already, when the object was paired again. Returns the reference that the pair held, so the caller
+  /// can release it after it unlocks its own locks.
+  @discardableResult
+  internal func endPairing(with nativeState: SharedObjectNativeState) -> SharedObjectNativeState? {
+    return _eventDispatcher.endSharedObjectPairing(with: nativeState)
+  }
 
   /**
    The default public initializer of the shared object.
@@ -132,20 +155,34 @@ open class SharedObject: AnySharedObject {
     return unqualifiedTypeName(self)
   }
 
+  /// The class whose `@SharedObject` macro gives this class its JavaScript class: the class itself, or its nearest
+  /// superclass with the macro. `nil` when no class in the chain has the macro. Overridden by the `@SharedObject` macro
+  /// with the type of the class, written as its name, so a subclass without the macro inherits the value.
+  open class var _jsClassType: (any AnyJavaScriptClass.Type)? {
+    return nil
+  }
+
+  /// The nearest superclass with the `@SharedObject` macro, whose JavaScript class the JavaScript class of this class
+  /// extends, or `nil` for the base `SharedObject` or `SharedRef` class. Overridden by the `@SharedObject` macro with
+  /// `super._jsClassType`, which skips the superclasses without the macro.
+  open class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? {
+    return nil
+  }
+
   /// Binds the class's `@JS` members onto its JavaScript prototype. Overridden by the `@SharedObject`
-  /// macro; a `class func` (not a protocol requirement) so dispatch resolves per subclass.
+  /// macro; a `class func`, so a call through `AnyJavaScriptClass` resolves per subclass.
   @JavaScriptActor
-  open class func _decorateSharedObject(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+  open class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 
   /// Binds the class's `static` and `class` `@JS` members onto its JavaScript constructor. Overridden by
   /// the `@SharedObject` macro.
   @JavaScriptActor
-  open class func _decorateSharedObject(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
+  open class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 
   /// Builds a native instance from the JS constructor arguments, or `nil` to use the DSL `Constructor`
   /// path. Overridden by the `@SharedObject` macro from the class's `@JS init`.
   @JavaScriptActor
-  open class func _constructSharedObject(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> SharedObject? {
+  open class func _constructInstance(this: borrowing JavaScriptValue, arguments: borrowing JavaScriptValuesBuffer, in runtime: JavaScriptRuntime) throws -> (any AnyJavaScriptClass)? {
     return nil
   }
 }
@@ -166,7 +203,7 @@ extension SharedObject: EventEmitter {
 
 extension SharedObject {
   /// Recovers the native shared object paired with the given JS object, reading it off the object's
-  /// `SharedObjectNativeState`. Callers holding a `JavaScriptValue` or borrowed `JavaScriptUnownedValue`
+  /// `SharedObjectNativeState`. Callers holding a `JavaScriptValue` or borrowed `JavaScriptBorrowedValue`
   /// convert it first via `asObject()` / `asObject(in:)`.
   ///
   /// Returns the base `SharedObject`. Callers wanting a concrete subclass use the `as:` overload, which
@@ -222,5 +259,26 @@ extension SharedObject {
     override var reason: String {
       "Expected the native shared object to be '\(param.expected)', but found '\(param.actual)'"
     }
+  }
+}
+
+extension SharedObjectNativeState {
+  /// Calls the listeners of the event in the given runtime with the payload, and the JS object in that runtime as
+  /// `this`. Logs a warning when the native object was released or has no JS object in that runtime.
+  @JavaScriptActor
+  internal func dispatchEvent(event: String, payload: borrowing JavaScriptValue, in runtime: JavaScriptRuntime) {
+    guard !isReleased else {
+      warnEventTargetLost(event: event)
+      return
+    }
+    // Only a JS object can add listeners, so without listeners there is nothing to look up.
+    guard let eventListeners = listeners(in: runtime)?.listeners(of: event) else {
+      return
+    }
+    guard let target = javaScriptObject(in: runtime) else {
+      warnEventTargetLost(event: event)
+      return
+    }
+    EventListeners.call(eventListeners, this: target, payload: payload, in: runtime)
   }
 }

@@ -1,7 +1,7 @@
 import { requireNativeView } from 'expo';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface HStackProps extends CommonViewModifierProps {
   children: React.ReactNode;
@@ -27,12 +27,5 @@ const HStackNativeView: React.ComponentType<HStackProps> = requireNativeView(
 );
 
 export function HStack(props: HStackProps) {
-  const { modifiers, ...restProps } = props;
-  return (
-    <HStackNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
-    />
-  );
+  return <HStackNativeView {...withModifiers(props)} />;
 }

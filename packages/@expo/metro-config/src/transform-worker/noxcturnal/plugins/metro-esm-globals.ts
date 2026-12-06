@@ -25,7 +25,15 @@ export function createMetroEsmGlobalsPlugin(
     createState: () => ({ names: { global: 'g', module: 'm', exports: 'e' } }),
     visitors: [
       nox.defineVisitor('Program', { scope: true }, (program, state) => {
-        for (const name of ['global', 'require', 'module', 'exports']) {
+        for (const name of [
+          'global',
+          'require',
+          'module',
+          'exports',
+          ...(metroPluginData(program.context).input.options.inlineRequires
+            ? ['__noxcturnalImport', '__noxcturnalImportDefault', '__noxcturnalImportAll']
+            : []),
+        ]) {
           if (program.scope.hasBinding(name)) {
             program.scope.rename(name, program.scope.generateUid(name));
           }

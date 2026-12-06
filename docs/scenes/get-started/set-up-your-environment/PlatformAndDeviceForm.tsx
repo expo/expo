@@ -48,7 +48,7 @@ export function PlatformAndDeviceForm() {
   }
 
   return (
-    <div className="flex flex-wrap gap-4">
+    <div role="group" aria-label="Platform and device" className="flex flex-wrap gap-4">
       <div className="flex flex-wrap gap-4">
         <SelectCard
           imgSrc="/static/images/get-started/android-device.webp"

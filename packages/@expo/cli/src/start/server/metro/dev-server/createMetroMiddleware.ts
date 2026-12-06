@@ -118,7 +118,7 @@ function createMetroOpenStackFrameMiddleware(
       await openInEditorAsync(file, frame.lineNumber);
       return res.end('OK');
     } catch {
-      res.statusCode = 5006;
+      res.statusCode = 500;
       return res.end('Open stack frame failed to open local editor');
     }
   };

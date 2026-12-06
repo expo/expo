@@ -10,11 +10,16 @@ import com.bumptech.glide.load.model.GlideUrl
 import com.bumptech.glide.load.model.LazyHeaders
 import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.modules.network.ReactCookieJarContainer
+import expo.modules.kotlin.devtools.ExpoNetworkReporter
+import io.mockk.every
+import io.mockk.mockkConstructor
+import io.mockk.unmockkConstructor
 import okhttp3.Authenticator
 import okhttp3.Cache
 import okhttp3.Cookie
 import okhttp3.CookieJar
 import okhttp3.HttpUrl
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -23,6 +28,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -39,8 +45,19 @@ class ExpoImageOkHttpClientGlideModuleTest {
   @get:Rule
   val server = MockWebServer()
 
+  // Robolectric cannot load React Native's network reporter JNI library.
+  @Before
+  fun stubNetworkReporter() {
+    mockkConstructor(ExpoNetworkReporter::class)
+    every { anyConstructed<ExpoNetworkReporter>().intercept(any()) } answers {
+      val chain = firstArg<Interceptor.Chain>()
+      chain.proceed(chain.request())
+    }
+  }
+
   @After
   fun tearDown() {
+    unmockkConstructor(ExpoNetworkReporter::class)
     OkHttpClientProvider.setOkHttpClientFactory(null)
     CookieManager.getInstance().removeAllCookies(null)
     Glide.tearDown()

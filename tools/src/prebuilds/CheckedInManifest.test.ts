@@ -7,6 +7,7 @@ import { afterEach, it, type TestContext } from 'node:test';
 
 import { getExpoRepositoryRootDir } from '../Directories';
 import {
+  getSiblingProductNames,
   isFirstPartyPackagePath,
   listCheckedInTargetInputs,
   resolveCheckedInHeaderDirectoriesAsync,
@@ -50,6 +51,7 @@ function fixture(
   options: {
     dependencies?: string;
     members?: string;
+    otherProducts?: string;
     imports?: string;
     packageName?: string;
     packageJson?: Record<string, unknown>;
@@ -65,7 +67,7 @@ ${options.imports ?? ''}
 let package = Package(
   name: "${options.packageName ?? 'fixture'}",
   platforms: [.macOS(.v13)],
-  products: [.library(name: "Fixture", targets: [${options.members ?? '"Main"'}])],
+  products: [.library(name: "Fixture", targets: [${options.members ?? '"Main"'}])${options.otherProducts ? `, ${options.otherProducts}` : ''}],
   dependencies: [${options.dependencies ?? ''}],
   targets: [${targets}]
 )
@@ -151,7 +153,7 @@ it('transforms manifest layout and drops test targets', async () => {
     ['Main', 'ObjC']
   );
   assert.equal(targets[0].path, 'Main');
-  assert.deepEqual(targets[0].sources, ['src', 'Fixture+Exports.swift']);
+  assert.deepEqual(targets[0].sources, ['src/Main.swift', 'Fixture+Exports.swift']);
   assert.deepEqual(targets[0].exclude, ['src/Tests']);
   assert.deepEqual(targets[0].resources, [{ path: 'src/PrivacyInfo.xcprivacy', rule: 'copy' }]);
   assert.equal(targets[1].publicHeadersPath, 'src/headers');
@@ -232,6 +234,30 @@ it('accepts a manifest target that spm.config.json does not list', async () => {
   const input = fixture(undefined, { 'ios/Main.m': '// source' });
   input.product.targets = [];
   assert.equal((await resolve(input.root, input.product))[0].type, 'objc');
+});
+
+it('lists source files instead of the source directory when a resource lies inside it', async () => {
+  const input = fixture(
+    '.target(name: "Main", path: "ios", exclude: ["Skipped"], resources: [.copy("PrivacyInfo.xcprivacy"), .process("Assets")])',
+    {
+      'ios/Zeta.swift': 'public let zeta = 1',
+      'ios/Nested/Alpha.swift': 'public let alpha = 1',
+      'ios/Skipped/Gone.swift': 'public let gone = 1',
+      'ios/Assets/Bundled.swift': 'public let bundled = 1',
+      'ios/PrivacyInfo.xcprivacy': '<plist/>',
+    }
+  );
+  const [target] = await resolve(input.root, input.product);
+  assert.deepEqual(target.sources, [
+    'src/Nested/Alpha.swift',
+    'src/Zeta.swift',
+    'Fixture+Exports.swift',
+  ]);
+  assert.deepEqual(target.exclude, ['src/Skipped']);
+  assert.deepEqual(target.resources, [
+    { path: 'src/PrivacyInfo.xcprivacy', rule: 'copy' },
+    { path: 'src/Assets', rule: 'process' },
+  ]);
 });
 
 it('applies explicit sources and excludes before inferring language', async () => {
@@ -360,6 +386,96 @@ it('packages: rejects a package declared only in the manifest', async () => {
   ]);
 });
 
+it('packages: checks a package only against the spmPackages of the product whose targets use it', async () => {
+  const input = fixture(
+    `.target(name: "Main", dependencies: [.product(name: "Remote", package: "remote")], path: "ios"),
+     .target(name: "Plain", path: "plain")`,
+    { 'ios/Main.swift': 'public let value = 1', 'plain/Plain.swift': 'public let plain = 1' },
+    {
+      dependencies: REMOTE_PACKAGE,
+      otherProducts: '.library(name: "Plain", targets: ["Plain"])',
+    }
+  );
+  const plain: SPMProduct = {
+    name: 'Plain',
+    podName: 'Plain',
+    platforms: ['macOS(.v11)'],
+    targets: [{ type: 'swift', name: 'Plain' }],
+  };
+  const targets = await resolve(input.root, plain, new Set(['Fixture']));
+  assert.deepEqual(
+    targets.map((target) => target.name),
+    ['Plain']
+  );
+  await rejectsPackageDifferences(input, [
+    `${REMOTE_URL} (exact: "1.2.3") is declared in Package.swift but missing from spmPackages`,
+  ]);
+});
+
+function fixtureWithOtherProductUsing(remotePackage: string, extraTargets = '') {
+  return fixture(
+    `.target(name: "Main", path: "ios"),
+     .target(name: "Other", dependencies: [.product(name: "Remote", package: "remote")], path: "other")
+     ${extraTargets}`,
+    {
+      'ios/Main.swift': 'public let value = 1',
+      'other/Other.swift': 'public let other = 1',
+      'tests/MainTests.swift': 'import Main',
+    },
+    { dependencies: remotePackage, otherProducts: '.library(name: "Other", targets: ["Other"])' }
+  );
+}
+
+it('packages: skips a package only another product uses, but not one only a test target uses', async () => {
+  const extraUrl = 'https://example.com/extra.git';
+  const input = fixtureWithOtherProductUsing(
+    `${REMOTE_PACKAGE}, .package(url: "${extraUrl}", exact: "1.2.3")`,
+    `, .testTarget(name: "MainTests", dependencies: ["Main", .product(name: "Extra", package: "extra")], path: "tests")`
+  );
+  await assert.rejects(resolve(input.root, input.product), (error: Error) => {
+    assertManifestDiagnostic(error, PACKAGES_DIFFER, 'Main');
+    assert.ok(
+      error.message.includes(
+        `${extraUrl} (exact: "1.2.3") is declared in Package.swift but missing from spmPackages`
+      ),
+      error.message
+    );
+    assert.ok(!error.message.includes(REMOTE_URL), error.message);
+    return true;
+  });
+});
+
+it('packages: recognizes a package only another product uses when its URL ends in a slash', async () => {
+  const input = fixtureWithOtherProductUsing(
+    '.package(url: "https://example.com/Remote.git/", exact: "1.2.3")'
+  );
+  const targets = await resolve(input.root, input.product);
+  assert.deepEqual(
+    targets.map((target) => target.name),
+    ['Main']
+  );
+});
+
+it('packages: leaves the requirement of a package only another product uses to that product', async () => {
+  const input = fixtureWithOtherProductUsing(`.package(url: "${REMOTE_URL}", from: "1.0.0")`);
+  const targets = await resolve(input.root, input.product, new Set(['Other']));
+  assert.deepEqual(
+    targets.map((target) => target.name),
+    ['Main']
+  );
+  const other: SPMProduct = {
+    name: 'Other',
+    podName: 'Other',
+    platforms: ['macOS(.v11)'],
+    spmPackages: [remote({ exact: '1.0.0' })],
+    targets: [{ type: 'swift', name: 'Other' }],
+  };
+  await assert.rejects(
+    resolve(input.root, other, new Set(['Fixture'])),
+    /the manifest declares https:\/\/example\.com\/remote\.git with a version range/
+  );
+});
+
 it('packages: rejects a package declared only in spmPackages', async () => {
   await rejectsPackageDifferences(withPackages('', [remote()]), [
     `${REMOTE_URL} (exact: "1.2.3", product "Remote") is in spmPackages but not declared in Package.swift`,
@@ -468,6 +584,7 @@ for (const [label, dependency] of [
   ['an empty sourceControl list', { sourceControl: [] }],
   ['two sourceControl entries', { sourceControl: [pinned, pinned] }],
   ['an unknown dependency kind', { git: [pinned] }],
+  ['a missing identity', { sourceControl: [{ ...pinned, identity: undefined }] }],
   ['a missing location', { sourceControl: [{ ...pinned, location: undefined }] }],
   ['an empty remote list', { sourceControl: [{ ...pinned, location: { remote: [] } }] }],
   ['an empty URL', { sourceControl: [{ ...pinned, location: { remote: [{ urlString: '' }] } }] }],
@@ -493,6 +610,23 @@ for (const [label, dependency] of [
     );
   });
 }
+
+it('packages: explains a dumped package dependency without an identity', async () => {
+  const input = fixture();
+  input.product.spmPackages = [remote()];
+  const dependency = { sourceControl: [{ ...pinned, identity: undefined }] };
+  await withSwiftOnPath(stubSwiftDump(input, {}, { dependencies: [dependency] }), () =>
+    assert.rejects(resolve(input.root, input.product), (error: Error) => {
+      assertManifestDiagnostic(
+        error,
+        /: the dumped manifest declares a package dependency that et prebuild cannot read: the source-control dependency on https:\/\/example\.com\/remote\.git has no identity, which et prebuild needs to tell which library products use the package\. .*the `swift` on PATH .*\. Check that `swift --version` and `xcrun swift --version` print the same version/,
+        'Main'
+      );
+      assert.doesNotMatch(error.message, /Declare each package as/);
+      return true;
+    })
+  );
+});
 
 it('packages: rejects a dumped dependency list that is not a list', async () => {
   const input = fixture();
@@ -670,6 +804,118 @@ it('direct stand-ins: rejects a product of a stand-in package that has no stand-
   );
 });
 
+function withHeadersStandIn(standIn: string, externalDependencies: string[]) {
+  const input = fixture(
+    `.target(name: "Main", dependencies: [.product(name: "${standIn}", package: "${standIn}")], path: "ios")`,
+    undefined,
+    { dependencies: `.package(name: "${standIn}", path: "../${standIn}")` }
+  );
+  input.product.externalDependencies = externalDependencies;
+  return input;
+}
+
+it('direct stand-ins: replaces ExpoModulesWorkletsHeaders with expo-modules-core/ExpoModulesWorklets', async () => {
+  const input = withHeadersStandIn('ExpoModulesWorkletsHeaders', [
+    'expo-modules-core/ExpoModulesWorklets',
+  ]);
+  assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [
+    'expo-modules-core/ExpoModulesWorklets',
+  ]);
+});
+
+it('direct stand-ins: requires externalDependencies to list "expo-modules-core/ExpoModulesWorklets"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('ExpoModulesWorkletsHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "expo-modules-core\/ExpoModulesWorklets", which the generated package/
+  );
+});
+
+it('direct stand-ins: replaces ExpoUIHeaders with @expo/ui/ExpoUI', async () => {
+  const input = withHeadersStandIn('ExpoUIHeaders', ['@expo/ui/ExpoUI']);
+  assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, ['@expo/ui/ExpoUI']);
+});
+
+it('direct stand-ins: requires externalDependencies to list "@expo/ui/ExpoUI"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('ExpoUIHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "@expo\/ui\/ExpoUI", which the generated package/
+  );
+});
+
+it('direct stand-ins: replaces EASClientHeaders with expo-eas-client/EASClient', async () => {
+  const input = withHeadersStandIn('EASClientHeaders', ['expo-eas-client/EASClient']);
+  assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [
+    'expo-eas-client/EASClient',
+  ]);
+});
+
+it('direct stand-ins: requires externalDependencies to list "expo-eas-client/EASClient"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('EASClientHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "expo-eas-client\/EASClient", which the generated package/
+  );
+});
+
+it('direct stand-ins: replaces EXUpdatesInterfaceHeaders with expo-updates-interface/EXUpdatesInterface', async () => {
+  const input = withHeadersStandIn('EXUpdatesInterfaceHeaders', [
+    'expo-updates-interface/EXUpdatesInterface',
+  ]);
+  assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [
+    'expo-updates-interface/EXUpdatesInterface',
+  ]);
+});
+
+it('direct stand-ins: requires externalDependencies to list "expo-updates-interface/EXUpdatesInterface"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('EXUpdatesInterfaceHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "expo-updates-interface\/EXUpdatesInterface", which the generated package/
+  );
+});
+
+it('direct stand-ins: replaces EXManifestsHeaders with expo-manifests/EXManifests', async () => {
+  const input = withHeadersStandIn('EXManifestsHeaders', ['expo-manifests/EXManifests']);
+  assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [
+    'expo-manifests/EXManifests',
+  ]);
+});
+
+it('direct stand-ins: requires externalDependencies to list "expo-manifests/EXManifests"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('EXManifestsHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "expo-manifests\/EXManifests", which the generated package/
+  );
+});
+
+it('direct stand-ins: replaces EXStructuredHeadersHeaders with expo-structured-headers/EXStructuredHeaders', async () => {
+  const input = withHeadersStandIn('EXStructuredHeadersHeaders', [
+    'expo-structured-headers/EXStructuredHeaders',
+  ]);
+  assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [
+    'expo-structured-headers/EXStructuredHeaders',
+  ]);
+});
+
+it('direct stand-ins: requires externalDependencies to list "expo-structured-headers/EXStructuredHeaders"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('EXStructuredHeadersHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "expo-structured-headers\/EXStructuredHeaders", which the generated package/
+  );
+});
+
+for (const product of ['RNWorklets', 'RNScreens']) {
+  it(`direct stand-ins: replaces ${product}Headers with ${product}`, async () => {
+    const input = withHeadersStandIn(`${product}Headers`, [product]);
+    assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [product]);
+  });
+}
+
+it('direct stand-ins: requires externalDependencies to list "RNWorklets"', async () => {
+  await rejectsManifest(
+    withHeadersStandIn('RNWorkletsHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "RNWorklets", which the generated package/
+  );
+});
+
 it('product dependency: rejects a .product naming a product absent from spm.config.json', async () => {
   await rejectsManifest(
     withPackages(
@@ -798,7 +1044,7 @@ it('rejects uncovered nested test sources', async () => {
       'ios/Main.swift': 'public let value = 1',
       'ios/Nested/Tests/Bad.swift': 'INVALID SWIFT',
     }),
-    /: its Tests directory contains source "[^"]+" that is not excluded and would ship in the artifact\./
+    /: its tests directory contains source "[^"]+" that is not excluded and would ship in the artifact\./
   );
 });
 
@@ -840,7 +1086,17 @@ it('rejects a Tests directory inside explicit sources', async () => {
       'ios/Main.swift': 'public let value = 1',
       'ios/Tests/Bad.swift': 'INVALID SWIFT',
     }),
-    /: its Tests directory contains source "[^"]+" that is not excluded and would ship in the artifact\./
+    /: its tests directory contains source "[^"]+" that is not excluded and would ship in the artifact\./
+  );
+});
+
+it('rejects an unexcluded <Target>Tests directory', async () => {
+  await rejectsManifest(
+    fixture('.target(name: "Main", path: "ios")', {
+      'ios/Main.swift': 'public let value = 1',
+      'ios/MainTests/Bad.swift': 'INVALID SWIFT',
+    }),
+    /: its tests directory contains source "[^"]+" that is not excluded and would ship in the artifact\./
   );
 });
 
@@ -1102,6 +1358,47 @@ it(
   }
 );
 
+it(
+  'compiles a target that keeps a resource in its source directory',
+  { skip: process.platform !== 'darwin' && 'links Foundation, which needs an Apple platform' },
+  async () => {
+    const input = fixture(
+      '.target(name: "Main", path: "ios", resources: [.copy("PrivacyInfo.xcprivacy")])',
+      {
+        'ios/Value.swift': 'public func fixtureDate() -> Date { Date() }',
+        'ios/PrivacyInfo.xcprivacy': '<plist/>',
+      }
+    );
+    await SPMGenerator.generateIsolatedSourcesForTargetsAsync(input.pkg, input.product);
+    await SPMGenerator.generateSwiftPackageAsync(input.pkg, input.product, 'Debug');
+    const generated = SPMGenerator.getGeneratedProductFilesPath(input.pkg, input.product);
+    const described = execFileSync(
+      'swift',
+      [
+        'package',
+        '--disable-sandbox',
+        '--package-path',
+        generated,
+        '--cache-path',
+        path.join(input.root, 'cache'),
+        '--config-path',
+        path.join(input.root, 'config'),
+        '--security-path',
+        path.join(input.root, 'security'),
+        '--scratch-path',
+        path.join(input.root, 'swift-build'),
+        'describe',
+      ],
+      {
+        encoding: 'utf8',
+        env: { ...process.env, CLANG_MODULE_CACHE_PATH: path.join(input.root, 'clang-cache') },
+      }
+    );
+    assert.match(described, /Value.swift/);
+    assert.match(described, /PrivacyInfo.xcprivacy/);
+  }
+);
+
 it('keeps config settings and platforms while replacing structure and membership', async () => {
   const input = fixture(
     '.target(name: "Main", path: "ios"), .target(name: "Unused", path: "unused")',
@@ -1227,6 +1524,386 @@ it('preserves resolved SPM product references and sibling transitive dependencie
     manifest,
     /dependencies: \[\.product\(name: "Remote", package: "remote"\), "Sibling", "React"\]/
   );
+});
+
+function fixtureDependingOnSiblingProduct(siblingExternalDependencies: string[] = []) {
+  const input = fixture(
+    `.target(name: "Sibling", path: "sibling"),
+     .target(name: "Main", dependencies: ["Sibling"], path: "ios")`,
+    {
+      'ios/Main.swift': 'import Sibling\npublic let value = sibling',
+      'sibling/Sibling.swift': 'public let sibling = 1',
+    },
+    { otherProducts: '.library(name: "Sibling", targets: ["Sibling"])' }
+  );
+  (input.product.targets[0] as SourceTarget).dependencies = ['Sibling'];
+  const sibling: SPMProduct = {
+    name: 'Sibling',
+    podName: 'Sibling',
+    platforms: ['macOS(.v11)'],
+    externalDependencies: siblingExternalDependencies,
+    targets: [{ name: 'Sibling', type: 'swift' }],
+  };
+  input.pkg.getSwiftPMConfiguration = () => ({ products: [sibling, input.product] });
+  return input;
+}
+
+it('resolves a dependency on the target of a sibling product as that sibling, not as a source target', async () => {
+  const input = fixtureDependingOnSiblingProduct();
+  const targets = await resolve(input.root, input.product, new Set(['Sibling']));
+  assert.deepEqual(
+    targets.map((target) => target.name),
+    ['Main']
+  );
+  assert.ok(targets[0].dependencies.includes('Sibling'));
+});
+
+it('rejects a dependency named after a sibling product that the manifest does not declare as a library', async () => {
+  const input = fixture('.target(name: "Main", dependencies: ["Ghost"], path: "ios")');
+  (input.product.targets[0] as SourceTarget).dependencies = ['Ghost'];
+  await assert.rejects(resolve(input.root, input.product, new Set(['Ghost'])), (error: Error) => {
+    assertManifestDiagnostic(error, /it names unknown dependency "Ghost"/, 'Main');
+    return true;
+  });
+});
+
+it('rejects a sibling target dependency and a remote product that share one name', async () => {
+  const input = fixture(
+    `.target(name: "Sibling", path: "sibling"),
+     .target(name: "Main", dependencies: ["Sibling", .product(name: "Sibling", package: "remote")], path: "ios")`,
+    { 'ios/Main.swift': 'public let value = 1', 'sibling/Sibling.swift': 'public let sibling = 1' },
+    {
+      dependencies: REMOTE_PACKAGE,
+      otherProducts: '.library(name: "Sibling", targets: ["Sibling"])',
+    }
+  );
+  (input.product.targets[0] as SourceTarget).dependencies = ['Sibling'];
+  input.product.spmPackages = [remote(undefined, REMOTE_URL, 'Sibling')];
+  await assert.rejects(resolve(input.root, input.product, new Set(['Sibling'])), (error: Error) => {
+    assertManifestDiagnostic(
+      error,
+      /dependency \.product\(name: "Sibling", package: "remote"\) has the same name as regular target "Sibling"/,
+      'Main'
+    );
+    return true;
+  });
+});
+
+it('rejects a dependency on the target of a sibling product that spm.config.json does not list', async () => {
+  const input = fixtureDependingOnSiblingProduct();
+  (input.product.targets[0] as SourceTarget).dependencies = [];
+  await assert.rejects(resolve(input.root, input.product, new Set(['Sibling'])), (error: Error) => {
+    assertManifestDiagnostic(
+      error,
+      /it depends on "Sibling", the target of sibling product "Sibling", but spm\.config\.json does not list "Sibling" in this target's dependencies.*\. Add "Sibling" to the dependencies of target "Main" in spm\.config\.json\.$/,
+      'Main'
+    );
+    return true;
+  });
+});
+
+for (const [label, dependency, siblingProduct, declared, nextStep] of [
+  [
+    'lists the dependency as its second target',
+    'Helper',
+    '.library(name: "Sibling", targets: ["Sibling", "Helper"])',
+    /declares \.library\(name: "Sibling", targets: \["Sibling", "Helper"\]\)\./,
+    /, and depend on "Sibling" instead of "Helper"\.$/,
+  ],
+  [
+    'lists one target named unlike the product',
+    'Helper',
+    '.library(name: "Sibling", targets: ["Helper"])',
+    /declares \.library\(name: "Sibling", targets: \["Helper"\]\)\./,
+    /, and depend on "Sibling" instead of "Helper"\.$/,
+  ],
+  [
+    'declares as an executable',
+    'Sibling',
+    '.executable(name: "Sibling", targets: ["Sibling"])',
+    /declares no library product named "Sibling"\./,
+    /Declare \.library\(name: "Sibling", targets: \["Sibling"\]\) in Package\.swift\.$/,
+  ],
+  [
+    'does not declare',
+    'Sibling',
+    undefined,
+    /declares no library product named "Sibling"\./,
+    /Declare \.library\(name: "Sibling", targets: \["Sibling"\]\) in Package\.swift\.$/,
+  ],
+] as const) {
+  it(`rejects a dependency on a sibling product that Package.swift ${label}`, async () => {
+    const input = fixture(
+      `.target(name: "Main", dependencies: ["${dependency}"], path: "ios"),
+       .target(name: "Sibling", path: "sibling"),
+       .target(name: "Helper", path: "helper")`,
+      {
+        'ios/Main.swift': 'public let value = 1',
+        'sibling/Sibling.swift': 'public let sibling = 1',
+        'helper/Helper.swift': 'public let helper = 1',
+      },
+      { otherProducts: siblingProduct }
+    );
+    (input.product.targets[0] as SourceTarget).dependencies = [dependency];
+    await assert.rejects(
+      resolve(input.root, input.product, new Set(['Sibling'])),
+      (error: Error) => {
+        assertManifestDiagnostic(
+          error,
+          new RegExp(
+            `: it depends on target "${dependency}" of "Sibling", another product in spm\\.config\\.json, but Package\\.swift `
+          ),
+          'Main'
+        );
+        assert.match(error.message, declared);
+        assert.match(error.message, nextStep);
+        return true;
+      }
+    );
+  });
+}
+
+it('rejects a library product that lists a target another library product lists', async () => {
+  const input = fixture(
+    '.target(name: "Main", path: "ios"), .target(name: "Sibling", path: "sibling")',
+    { 'ios/Main.swift': 'public let value = 1', 'sibling/Sibling.swift': 'public let sibling = 1' },
+    {
+      members: '"Main", "Sibling"',
+      otherProducts: '.library(name: "Sibling", targets: ["Sibling"])',
+    }
+  );
+  const sibling: SPMProduct = {
+    name: 'Sibling',
+    podName: 'Sibling',
+    platforms: ['macOS(.v11)'],
+    targets: [{ type: 'swift', name: 'Sibling' }],
+  };
+  for (const [product, siblingName] of [
+    [input.product, 'Sibling'],
+    [sibling, 'Fixture'],
+  ] as const) {
+    await assert.rejects(resolve(input.root, product, new Set([siblingName])), (error: Error) => {
+      assert.match(
+        error.message,
+        /, target "Sibling": library products "(Fixture|Sibling)" and "(Fixture|Sibling)" both list this target, .*\. Remove "Sibling" from the targets of \.library\(name: "Fixture"\), and add it to the dependencies of a target that "Fixture" lists if that product uses it\.$/
+      );
+      return true;
+    });
+  }
+});
+
+/** expo-location's shape: each library lists a Swift target named after the product and an ObjC
+ * companion, and Fixture's Swift target depends on `dependency` of sibling product "Sibling". */
+function fixtureWithMultiTargetSibling(dependency = 'Sibling') {
+  const input = fixture(
+    `.target(name: "Sibling", dependencies: ["SiblingObjC", "SiblingHelper"], path: "sibling"),
+     .target(name: "SiblingObjC", path: "sibling-objc"),
+     .target(name: "SiblingHelper", path: "sibling-helper"),
+     .target(name: "Main", dependencies: ["${dependency}"], path: "ios"),
+     .target(name: "MainObjC", dependencies: ["Main"], path: "objc")`,
+    {
+      'sibling/Sibling.swift': 'public let sibling = 1',
+      'sibling-objc/SiblingObjC.m': 'int siblingObjC(void) { return 1; }',
+      'sibling-helper/SiblingHelper.swift': 'public let helper = 1',
+      'ios/Main.swift': 'public let value = 1',
+      'objc/MainObjC.m': 'int mainObjC(void) { return 1; }',
+    },
+    {
+      members: '"Main", "MainObjC"',
+      otherProducts: '.library(name: "Sibling", targets: ["Sibling", "SiblingObjC"])',
+    }
+  );
+  input.product.targets = [
+    { type: 'swift', name: 'Main', dependencies: [dependency] },
+    { type: 'objc', name: 'MainObjC', dependencies: ['Main'] },
+  ];
+  const sibling: SPMProduct = {
+    name: 'Sibling',
+    podName: 'Sibling',
+    platforms: ['macOS(.v11)'],
+    targets: [
+      { type: 'swift', name: 'Sibling', dependencies: ['SiblingObjC'] },
+      { type: 'objc', name: 'SiblingObjC' },
+    ],
+  };
+  input.pkg.getSwiftPMConfiguration = () => ({ products: [sibling, input.product] });
+  return { ...input, sibling };
+}
+
+it('resolves each product of a package whose sibling library lists several targets', async () => {
+  const input = fixtureWithMultiTargetSibling();
+  const targets = await resolve(input.root, input.product, new Set(['Sibling']));
+  assert.deepEqual(
+    targets.map((target) => target.name),
+    ['Main', 'MainObjC']
+  );
+  assert.ok(targets[0].dependencies.includes('Sibling'));
+  assert.deepEqual(
+    (await resolve(input.root, input.sibling, new Set(['Fixture']))).map((target) => target.name),
+    ['Sibling', 'SiblingObjC', 'SiblingHelper']
+  );
+});
+
+for (const [label, dependency] of [
+  ['lists', 'SiblingObjC'],
+  ['reaches', 'SiblingHelper'],
+] as const) {
+  it(`rejects a dependency on a target that a sibling product ${label} but is not named after it`, async () => {
+    const input = fixtureWithMultiTargetSibling(dependency);
+    await assert.rejects(
+      resolve(input.root, input.product, new Set(['Sibling'])),
+      (error: Error) => {
+        assertManifestDiagnostic(
+          error,
+          new RegExp(
+            `: it depends on target "${dependency}" of "Sibling", another product in spm\\.config\\.json, .*\\. Update the dependencies of target "Main" in Package\\.swift, and depend on "Sibling" instead of "${dependency}"\\.$`
+          ),
+          'Main'
+        );
+        return true;
+      }
+    );
+  });
+}
+
+for (const [label, siblingProduct, dependency, nextStep] of [
+  [
+    'lists no target named after the product',
+    '.library(name: "Sibling", targets: ["SiblingCore", "SiblingObjC"])',
+    'SiblingCore',
+    /\. Add a target named "Sibling" to the targets of \.library\(name: "Sibling"\) in Package\.swift, and depend on "Sibling" instead of "SiblingCore"\.$/,
+  ],
+  [
+    'only reaches the target named after the product',
+    '.library(name: "Sibling", targets: ["SiblingCore", "SiblingObjC"])',
+    'Sibling',
+    /\. Add "Sibling" to the targets of \.library\(name: "Sibling"\) in Package\.swift\.$/,
+  ],
+] as const) {
+  it(`rejects a dependency on a sibling library that ${label}`, async () => {
+    const input = fixture(
+      `.target(name: "SiblingCore", dependencies: ["Sibling"], path: "core"),
+       .target(name: "SiblingObjC", path: "sibling-objc"),
+       .target(name: "Sibling", path: "sibling"),
+       .target(name: "Main", dependencies: ["${dependency}"], path: "ios")`,
+      {
+        'core/SiblingCore.swift': 'public let core = 1',
+        'sibling-objc/SiblingObjC.m': 'int siblingObjC(void) { return 1; }',
+        'sibling/Sibling.swift': 'public let sibling = 1',
+        'ios/Main.swift': 'public let value = 1',
+      },
+      { otherProducts: siblingProduct }
+    );
+    (input.product.targets[0] as SourceTarget).dependencies = [dependency];
+    await assert.rejects(
+      resolve(input.root, input.product, new Set(['Sibling'])),
+      (error: Error) => {
+        assertManifestDiagnostic(
+          error,
+          new RegExp(
+            `: it depends on target "${dependency}" of "Sibling", another product in spm\\.config\\.json, but Package\\.swift declares \\.library\\(name: "Sibling", targets: \\["SiblingCore", "SiblingObjC"\\]\\)\\.`
+          ),
+          'Main'
+        );
+        assert.match(error.message, nextStep);
+        return true;
+      }
+    );
+  });
+}
+
+/** expo-modules-core's shape: Worklets and Adapter use the Fixture product only through
+ * spm.config.json, and Package.swift declares no edge from their targets to it. */
+function fixtureWithConfigOnlySiblings() {
+  const input = fixture(
+    `.target(name: "FixtureObjC", path: "objc"),
+     .target(name: "Fixture", dependencies: ["FixtureObjC"], path: "ios"),
+     .target(name: "WorkletsObjC", path: "worklets-objc"),
+     .target(name: "Worklets", dependencies: ["WorkletsObjC"], path: "worklets"),
+     .target(name: "Adapter", path: "adapter")`,
+    {
+      'objc/FixtureObjC.m': 'int fixtureObjC(void) { return 1; }',
+      'ios/Fixture.swift': 'public let value = 1',
+      'worklets-objc/WorkletsObjC.m': 'int workletsObjC(void) { return 1; }',
+      'worklets/Worklets.swift': 'public let worklets = 1',
+      'adapter/Adapter.m': 'int adapter(void) { return 1; }',
+    },
+    {
+      members: '"FixtureObjC", "Fixture"',
+      otherProducts: `.library(name: "Worklets", targets: ["WorkletsObjC", "Worklets"]),
+        .library(name: "Adapter", targets: ["Adapter"])`,
+    }
+  );
+  input.product.targets = [
+    { type: 'objc', name: 'FixtureObjC' },
+    { type: 'swift', name: 'Fixture', dependencies: ['FixtureObjC'] },
+  ];
+  const product = (name: string, targets: SPMProduct['targets']): SPMProduct => ({
+    name,
+    podName: name,
+    platforms: ['macOS(.v11)'],
+    targets,
+  });
+  const worklets = product('Worklets', [
+    { type: 'objc', name: 'WorkletsObjC', dependencies: ['Fixture'] },
+    { type: 'swift', name: 'Worklets', dependencies: ['Fixture', 'WorkletsObjC'] },
+  ]);
+  const adapter = product('Adapter', [
+    { type: 'objc', name: 'Adapter', dependencies: ['Fixture', 'Worklets'] },
+  ]);
+  input.pkg.getSwiftPMConfiguration = () => ({ products: [input.product, worklets, adapter] });
+  return { ...input, worklets, adapter };
+}
+
+it('links a sibling product that only spm.config.json lists, though a regular target shares its name', async () => {
+  const input = fixtureWithConfigOnlySiblings();
+  const dependenciesOf = async (product: SPMProduct) =>
+    Object.fromEntries(
+      (await resolve(input.root, product, getSiblingProductNames(input.pkg, product))).map(
+        (target) => [target.name, target.dependencies]
+      )
+    );
+  assert.deepEqual(await dependenciesOf(input.worklets), {
+    WorkletsObjC: ['Fixture'],
+    Worklets: ['WorkletsObjC', 'Fixture'],
+  });
+  assert.deepEqual(await dependenciesOf(input.adapter), { Adapter: ['Fixture', 'Worklets'] });
+});
+
+it('links the target of a sibling product as the sibling binary', async () => {
+  const input = fixtureDependingOnSiblingProduct();
+  fs.mkdirSync(path.join(input.pkg.buildPath, 'output/debug/xcframeworks/Sibling.xcframework'), {
+    recursive: true,
+  });
+  await SPMGenerator.generateSwiftPackageAsync(input.pkg, input.product, 'Debug');
+  const manifest = fs.readFileSync(
+    SPMGenerator.getSwiftPackagePath(input.pkg, input.product),
+    'utf8'
+  );
+  assert.match(manifest, /\.binaryTarget\(\s*name: "Sibling"/);
+  assert.doesNotMatch(manifest, /\.target\(\s*name: "Sibling"/);
+});
+
+it('keeps resolving a product that inherits external dependencies from a sibling across flavors', async () => {
+  const input = fixtureDependingOnSiblingProduct(['React']);
+  const siblingNames = new Set(['Sibling']);
+  for (const flavor of ['Debug', 'Release'] as const) {
+    fs.mkdirSync(
+      path.join(
+        input.pkg.buildPath,
+        `output/${flavor.toLowerCase()}/xcframeworks/Sibling.xcframework`
+      ),
+      { recursive: true }
+    );
+    await SPMGenerator.generateIsolatedSourcesForTargetsAsync(input.pkg, input.product);
+    await SPMGenerator.generateSwiftPackageAsync(input.pkg, input.product, flavor);
+    const manifest = fs.readFileSync(
+      SPMGenerator.getSwiftPackagePath(input.pkg, input.product),
+      'utf8'
+    );
+    assert.match(manifest, /name: "Main",[\s\S]*?dependencies: \["Sibling", "React"\]/);
+    await resolve(input.root, input.product, siblingNames);
+  }
 });
 
 it('rejects a config dependency that names nothing the generated package can resolve', async () => {
@@ -2349,7 +3026,10 @@ async function resolveRealPackage(packageName: string, productName: string) {
     fs.realpathSync.native(packagePath),
     `${packageName} must opt into Mode B by carrying a checked-in Package.swift`
   );
-  return { packagePath, targets: await resolve(packagePath, product) };
+  return {
+    packagePath,
+    targets: await resolve(packagePath, product, getSiblingProductNames(pkg, product)),
+  };
 }
 
 type DumpedTargetDependency = { product?: [string, ...unknown[]]; byName?: [string, unknown] };
@@ -2417,4 +3097,47 @@ it('expo-sensors resolves its real direct manifest against its real sources', as
       'SensorsUtils.swift',
     ]
   );
+});
+
+it('expo-camera resolves each of its two products to only its own target', async () => {
+  for (const productName of ['ExpoCamera', 'ExpoCameraBarcodeScanning']) {
+    const { packagePath, targets } = await resolveRealPackage('expo-camera', productName);
+    assert.deepEqual(
+      targets.map((target) => target.name),
+      [productName]
+    );
+    if (productName === 'ExpoCameraBarcodeScanning') {
+      assert.ok(targets[0].dependencies.includes('ExpoCamera'));
+      assert.ok(targets[0].dependencies.includes('ZXingObjC'));
+    } else {
+      const [target] = targets;
+      const siblingDirectories = ['ExpoCameraBarcodeScanning', 'ExpoCameraTests'].map(
+        (directory) => path.join(fs.realpathSync.native(packagePath), 'ios', directory) + path.sep
+      );
+      assert.deepEqual(
+        listCheckedInTargetInputs(target).filter((file) =>
+          siblingDirectories.some((directory) => file.startsWith(directory))
+        ),
+        [],
+        'ExpoCamera must leave the barcode-scanning and test sources out of its target'
+      );
+    }
+  }
+});
+
+it('expo-location links ExpoLocation into ExpoLocationMotionActivity instead of building it again', async () => {
+  const location = await resolveRealPackage('expo-location', 'ExpoLocation');
+  assert.deepEqual(location.targets.map((target) => target.name).sort(), [
+    'ExpoLocation',
+    'ExpoLocationObjC',
+  ]);
+  const motionActivity = await resolveRealPackage('expo-location', 'ExpoLocationMotionActivity');
+  assert.deepEqual(motionActivity.targets.map((target) => target.name).sort(), [
+    'ExpoLocationMotionActivity',
+    'ExpoLocationMotionActivityObjC',
+  ]);
+  const swiftTarget = motionActivity.targets.find(
+    (target) => target.name === 'ExpoLocationMotionActivity'
+  );
+  assert.ok(swiftTarget?.dependencies.includes('ExpoLocation'));
 });
