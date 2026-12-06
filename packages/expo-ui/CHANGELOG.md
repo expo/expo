@@ -1,5 +1,13 @@
 # Changelog
 
+## 58.1.1
+
+### Patch Changes
+
+- [Android] Add `showVariantToggle` to `TimePickerDialog`, and show the keyboard button in the community `DateTimePicker` time dialog like `@react-native-community/datetimepicker`. ([#54992](https://github.com/expo/expo/pull/54992) by [@nishan-agent](https://github.com/nishan-agent))
+- [Web] Fix `Host` with `matchContents` ignoring its parent's `alignItems`, and `matchContents={{ vertical: true }}` shrinking the width of the `Host`. Each matched axis now fits its content, and the parent controls the alignment, as on iOS and Android. ([#54872](https://github.com/expo/expo/pull/54872) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Fix the compact `DatePicker` showing a numeric date when the initial `selection` is wider than today's date. ([#54936](https://github.com/expo/expo/pull/54936) by [@expo-bot](https://github.com/expo-bot))
+
 ## 58.1.0
 
 ### Minor Changes
