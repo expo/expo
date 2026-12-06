@@ -1199,7 +1199,7 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
           `Could not compose the Headers folder of ${product.name}: ` +
             `${collidingSourcePath} and ${sourcePath} both map to ${path.join('Headers', destination)}. ` +
             `Headers of all targets of a product are copied into one Headers folder, and headers in ` +
-            `include/<moduleName>/ are copied without that folder, so two headers with the same ` +
+            `include/${moduleName}/ are copied without that folder, so two headers with the same ` +
             `resulting path collide. Paths that differ only in letter case also collide on a ` +
             `case-insensitive volume. Rename or move one of them.`
         );
