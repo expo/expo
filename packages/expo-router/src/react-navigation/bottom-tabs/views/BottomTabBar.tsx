@@ -6,6 +6,7 @@ import {
   Platform,
   type StyleProp,
   StyleSheet,
+  useWindowDimensions,
   View,
   type ViewStyle,
 } from 'react-native';
@@ -16,7 +17,7 @@ import { NavigationProvider, useLinkBuilder, useLocale, useTheme } from '../../n
 import type { BottomTabBarProps, BottomTabDescriptorMap, BottomTabViewState } from '../types';
 import { BottomTabBarHeightCallbackContext } from '../utils/BottomTabBarHeightCallbackContext';
 import { useIsKeyboardShown } from '../utils/useIsKeyboardShown';
-import { BottomTabItem } from './BottomTabItem';
+import { BottomTabItem, SUPPORTS_LARGE_CONTENT_VIEWER } from './BottomTabItem';
 
 type Props = BottomTabBarProps & {
   style?: Animated.WithAnimatedValue<StyleProp<ViewStyle>>;
@@ -24,6 +25,8 @@ type Props = BottomTabBarProps & {
 
 const TABBAR_HEIGHT_UIKIT = 49;
 const TABBAR_HEIGHT_UIKIT_COMPACT = 32;
+// The part of `TABBAR_HEIGHT_UIKIT` that is left for the label below the icon.
+const TABBAR_LABEL_HEIGHT_UIKIT = 11;
 const SPACING_UIKIT = 15;
 const SPACING_MATERIAL = 12;
 const DEFAULT_MAX_TAB_ITEM_WIDTH = 125;
@@ -98,11 +101,14 @@ export const getTabBarHeight = ({
   dimensions,
   insets,
   style,
+  fontScale,
 }: Options & {
   insets: EdgeInsets;
   style: Animated.WithAnimatedValue<StyleProp<ViewStyle>> | undefined;
+  fontScale: number;
 }) => {
-  const { tabBarPosition } = descriptors[state.routes[state.index]!.key]!.options;
+  const { tabBarPosition, tabBarShowLabel, tabBarAllowFontScaling } =
+    descriptors[state.routes[state.index]!.key]!.options;
 
   const flattenedStyle = StyleSheet.flatten(style);
   const customHeight =
@@ -118,7 +124,14 @@ export const getTabBarHeight = ({
     return TABBAR_HEIGHT_UIKIT_COMPACT + inset;
   }
 
-  return TABBAR_HEIGHT_UIKIT + inset;
+  // The label grows with the system font size unless `BottomTabItem` turns scaling off.
+  const allowFontScaling = tabBarAllowFontScaling ?? !SUPPORTS_LARGE_CONTENT_VIEWER;
+  const labelGrowth =
+    tabBarShowLabel !== false && allowFontScaling && fontScale > 1
+      ? TABBAR_LABEL_HEIGHT_UIKIT * (fontScale - 1)
+      : 0;
+
+  return TABBAR_HEIGHT_UIKIT + labelGrowth + inset;
 };
 
 export function BottomTabBar({ state, descriptors, emitter, navigateToTab, insets, style }: Props) {
@@ -227,6 +240,8 @@ export function BottomTabBar({ state, descriptors, emitter, navigateToTab, inset
 
   const { routes } = state;
 
+  const { fontScale } = useWindowDimensions();
+
   const tabBarHeight = useFrameSize((dimensions) =>
     getTabBarHeight({
       state,
@@ -234,6 +249,7 @@ export function BottomTabBar({ state, descriptors, emitter, navigateToTab, inset
       insets,
       dimensions,
       style: [tabBarStyle, style],
+      fontScale,
     })
   );
 
