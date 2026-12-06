@@ -21,6 +21,7 @@ import com.facebook.react.runtime.ReactHostDelegate
 import com.facebook.react.runtime.ReactHostImpl
 import com.facebook.react.runtime.hermes.HermesInstance
 import expo.modules.core.interfaces.ReactNativeHostHandler
+import expo.modules.v2.ExpoModulesV2Host
 import java.lang.ref.WeakReference
 
 object ExpoReactHostFactory {
@@ -112,6 +113,7 @@ object ExpoReactHostFactory {
 
       val devSupportManagerFactory = hostHandlers.firstNotNullOfOrNull { it.devSupportManagerFactory as? DevSupportManagerFactory }
 
+      var createdHost: ReactHostImpl? = null
       val reactHostDelegate = ExpoReactHostDelegate(
         WeakReference(context),
         packageList,
@@ -119,7 +121,9 @@ object ExpoReactHostFactory {
         jsBundleAssetPath,
         jsBundleFilePath,
         useDevSupport,
-        bindingsInstaller,
+        // React Native takes one BindingsInstaller. When the app passes its own, Expo Modules v2
+        // installs later, together with expo-modules-core.
+        bindingsInstaller ?: ExpoModulesV2Host.bindingsInstaller { createdHost?.currentReactContext },
         hostHandlers = hostHandlers,
         jsRuntimeFactory = jsRuntimeFactory ?: HermesInstance()
       )
@@ -139,6 +143,7 @@ object ExpoReactHostFactory {
           useDevSupport = useDevSupport,
           devSupportManagerFactory = devSupportManagerFactory
         )
+      createdHost = reactHostImpl
 
       hostHandlers.forEach { handler ->
         handler.onDidCreateReactHost(context, reactHostImpl)

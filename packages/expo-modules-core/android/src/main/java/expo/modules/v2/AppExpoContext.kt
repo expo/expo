@@ -8,13 +8,19 @@ import io.github.expo.modules.v2.react.ReactExpoContext
 import java.lang.ref.WeakReference
 
 internal class AppExpoContext(
-  appContext: AppContext,
+  appContext: AppContext?,
   reactContext: ReactApplicationContext
 ) : ReactExpoContext(reactContext) {
-  private val appContextHolder = WeakReference(appContext)
+  // Null until `bind`: a runtime attached before the bundle runs exists before the AppContext.
+  @Volatile
+  private var appContextHolder = WeakReference(appContext)
 
   val appContext: AppContext?
     get() = appContextHolder.get()
+
+  fun bind(appContext: AppContext) {
+    appContextHolder = WeakReference(appContext)
+  }
 }
 
 /**
