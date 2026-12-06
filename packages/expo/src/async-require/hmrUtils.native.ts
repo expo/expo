@@ -5,6 +5,7 @@ import type { TurboModule } from 'react-native';
 import { NativeRedBox } from 'react-native/unstable-internals-do-not-use';
 
 import getDevServer from '../utils/getDevServer';
+import { getAgentBannerMessage } from './agentBanner';
 import { HMRMetroBuildError } from './buildErrors';
 
 function getDevBanner() {
@@ -55,7 +56,6 @@ export function hideLoading() {
   DevLoadingView.hide();
 }
 
-const AGENT_BANNER_MESSAGE = 'Agent is making changes';
 const AGENT_BANNER_TEXT_COLOR = '#ffffff';
 const AGENT_BANNER_BACKGROUND_COLOR = '#6d28d9';
 
@@ -68,15 +68,16 @@ interface NativeDevLoadingView extends TurboModule {
   ): void;
 }
 
-export function showAgentBanner() {
+export function showAgentBanner(agent?: string) {
+  const message = getAgentBannerMessage(agent);
   const devBanner = getDevBanner();
   isAgentBannerVisible = true;
   if (devBanner) {
-    devBanner.show(AGENT_BANNER_MESSAGE, AGENT_BANNER_TEXT_COLOR, AGENT_BANNER_BACKGROUND_COLOR);
+    devBanner.show(message, AGENT_BANNER_TEXT_COLOR, AGENT_BANNER_BACKGROUND_COLOR);
     return;
   }
   TurboModuleRegistry.get<NativeDevLoadingView>('DevLoadingView')?.showMessage(
-    AGENT_BANNER_MESSAGE,
+    message,
     processColor(AGENT_BANNER_TEXT_COLOR),
     processColor(AGENT_BANNER_BACKGROUND_COLOR),
     false

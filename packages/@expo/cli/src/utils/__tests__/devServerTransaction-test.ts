@@ -41,7 +41,7 @@ test('begins a transaction before the action and ends it after', async () => {
   expect(requests).toEqual([
     [
       'http://localhost:8081/_expo/transaction/begin',
-      { id: expect.any(String), label: 'test', ttlMs: 30_000 },
+      { id: expect.any(String), label: 'test', agent: 'Expo CLI', ttlMs: 30_000 },
     ],
     ['http://localhost:8081/_expo/transaction/end', { id: requests[0]?.[1].id }],
   ]);

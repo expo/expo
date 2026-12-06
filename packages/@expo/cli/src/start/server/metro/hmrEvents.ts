@@ -8,7 +8,12 @@ declare module '2g' {
     'hmr:message_parse_failed': { error: SerializedError };
     'hmr:protocol_version_mismatch': { expected: number; received: unknown };
     'hmr:events_unknown_message': { type: string };
-    'hmr:transaction_begin': { id: string; label: string | null; ttl: number };
+    'hmr:transaction_begin': {
+      id: string;
+      label: string | null;
+      agent: string | null;
+      ttl: number;
+    };
     'hmr:transaction_end': { id: string; open: number };
     'hmr:transaction_flush': { graphs: number };
   }
