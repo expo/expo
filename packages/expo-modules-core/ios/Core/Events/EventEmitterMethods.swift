@@ -112,8 +112,8 @@ internal enum EventEmitterMethods {
     let hadListeners = !listeners.isEmpty
     let functionPointer = argumentPointer(at: 2, in: arguments)
     let firstListenerEvent = try listeners.add(functionAt: functionPointer, to: event, in: runtime)
-    if !hadListeners {
-      nativeState.listenersDidChange(in: runtime, hasListeners: true)
+    if !hadListeners && !nativeState.didAddFirstListener(in: runtime) {
+      return
     }
     if let firstListenerEvent {
       try nativeState.listeningDidChange(
@@ -201,7 +201,7 @@ internal enum EventEmitterMethods {
     }
     if let removedEvent = listeners.removeAll(from: event) {
       if listeners.isEmpty {
-        nativeState.listenersDidChange(in: runtime, hasListeners: false)
+        nativeState.didRemoveLastListener(in: runtime)
       }
       try nativeState.listeningDidChange(
         emitter,
@@ -306,7 +306,7 @@ internal enum EventEmitterMethods {
     }
     if let removedEvent = listeners.remove(functionAt: functionPointer, from: event) {
       if listeners.isEmpty {
-        nativeState.listenersDidChange(in: runtime, hasListeners: false)
+        nativeState.didRemoveLastListener(in: runtime)
       }
       try nativeState.listeningDidChange(
         emitter,
