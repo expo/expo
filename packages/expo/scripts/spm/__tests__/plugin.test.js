@@ -3944,7 +3944,7 @@ describe('where precompiled modules and headers come from', () => {
     EASClient: 'expo-eas-client',
     EXUpdatesInterface: 'expo-updates-interface',
     EXManifests: 'expo-manifests',
-    EXStructuredHeaders: 'expo-structured-headers',
+    ExpoStructuredHeaders: 'expo-structured-headers',
     ExpoFont: 'expo-font',
   };
   const sourceAt = (kind, frameworkName) => ({
@@ -4474,7 +4474,7 @@ describe('where precompiled modules and headers come from', () => {
     ['EASClient', ['ExpoModulesCore']],
     ['EXUpdatesInterface', ['ExpoModulesCore']],
     ['EXManifests', ['ExpoModulesCore']],
-    ['EXStructuredHeaders', []],
+    ['ExpoStructuredHeaders', []],
   ])('for a direct module depending only on the %s headers', (productName, dependedProducts) => {
     const standIn = `${productName}Headers`;
     const manifest = JSON.stringify({

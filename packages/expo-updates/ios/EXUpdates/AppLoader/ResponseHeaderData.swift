@@ -1,6 +1,6 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
-import EXStructuredHeaders
+import ExpoStructuredHeaders
 
 /**
  * Data from the update response headers.
@@ -52,29 +52,33 @@ public final class ResponseHeaderData {
   }()
 
   static func dictionaryWithStructuredHeader(_ headerString: String) -> [String: Any]? {
-    let parser = EXStructuredHeadersParser(
-      rawInput: headerString,
-      fieldType: EXStructuredHeadersParserFieldType.dictionary,
-      ignoringParameters: true
-    )
-    let parserOutput: Any
+    let dictionary: StructuredDictionary
     do {
-      parserOutput = try parser.parseStructuredFields()
-    } catch let error as NSError {
+      dictionary = try StructuredHeaders.parseDictionary(headerString)
+    } catch {
       NSLog("Error parsing header value: %@", error.localizedDescription)
       return nil
     }
 
-    guard let parserOutputDictionary = parserOutput as? [String: Any] else {
-      NSLog("Error parsing header value: %@", "Header was not a structured fields dictionary")
-      return nil
+    var result: [String: Any] = [:]
+    for (key, member) in dictionary {
+      guard let bareItem = member.item?.value else {
+        continue
+      }
+      switch bareItem {
+      case let .string(value):
+        result[key] = value
+      case let .boolean(value):
+        result[key] = value
+      case let .integer(value):
+        result[key] = value
+      case let .decimal(value):
+        result[key] = value.doubleValue
+      case .token, .byteSequence:
+        continue
+      }
     }
-
-    // ignore any dictionary entries whose type is not string, number, or boolean
-    // since this will be re-serialized to JSON
-    // The only way I can figure out how to detect numbers is to do a is NSNumber (is any Numeric didn't work)
-    // swiftlint:disable:next legacy_objc_type
-    return parserOutputDictionary.filter { $0.value is String || $0.value is NSNumber || $0.value is Bool }
+    return result
   }
 }
 

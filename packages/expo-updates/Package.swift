@@ -17,7 +17,7 @@ let package = Package(
     .package(path: "../EXUpdatesInterfaceHeaders"),
     .package(path: "../EASClientHeaders"),
     .package(path: "../EXManifestsHeaders"),
-    .package(path: "../EXStructuredHeadersHeaders"),
+    .package(path: "../ExpoStructuredHeadersHeaders"),
     .package(path: "../ExpoUpdatesSettings"),
     .package(url: "https://github.com/ashleymills/Reachability.swift", from: "5.2.4")
   ],
@@ -30,7 +30,7 @@ let package = Package(
         .product(name: "EXUpdatesInterfaceHeaders", package: "EXUpdatesInterfaceHeaders"),
         .product(name: "EASClientHeaders", package: "EASClientHeaders"),
         .product(name: "EXManifestsHeaders", package: "EXManifestsHeaders"),
-        .product(name: "EXStructuredHeadersHeaders", package: "EXStructuredHeadersHeaders"),
+        .product(name: "ExpoStructuredHeadersHeaders", package: "ExpoStructuredHeadersHeaders"),
         .product(name: "ExpoUpdatesSettings", package: "ExpoUpdatesSettings"),
         .product(name: "Reachability", package: "Reachability.swift")
       ],

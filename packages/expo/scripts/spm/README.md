@@ -95,13 +95,13 @@ The plugin decides each module in this order:
 2. Otherwise, when its `Package.swift` depends on the `ExpoModulesCoreHeaders`,
    `ExpoModulesWorkletsHeaders`, `ExpoUIHeaders`, `EASClientHeaders`,
    `EXUpdatesInterfaceHeaders`, `EXManifestsHeaders` or
-   `EXStructuredHeadersHeaders` product, the plugin builds it from that manifest
+   `ExpoStructuredHeadersHeaders` product, the plugin builds it from that manifest
    as it stands. The manifest compiles against the headers xcframework of each
    product it depends on, and of each product those depend on.
    `ExpoModulesWorkletsHeaders`, `ExpoUIHeaders`, `EASClientHeaders`,
    `EXUpdatesInterfaceHeaders` and `EXManifestsHeaders` depend on
    `ExpoModulesCoreHeaders`, and `ExpoUIHeaders` also depends on
-   `ExpoModulesWorkletsHeaders`. `EXStructuredHeadersHeaders` depends on no
+   `ExpoModulesWorkletsHeaders`. `ExpoStructuredHeadersHeaders` depends on no
    other headers product. `ExpoModulesCoreHeaders` brings the
    `ExpoModulesJSIHeaders` xcframework along. `ExpoModulesCoreHeaders`
    depends on the `expo-modules-macros` package, so SwiftPM builds the Expo macro

@@ -36,6 +36,24 @@ struct SignatureHeaderInfoTests {
     #expect {
       try SignatureHeaderInfo.parseSignatureHeader(signatureHeader: "fs=1")
     } throws: { error in
+      guard case CodeSigningError.SignatureHeaderSigMissing = error else {
+        return false
+      }
+      return true
+    }
+
+    #expect {
+      try SignatureHeaderInfo.parseSignatureHeader(signatureHeader: "sig=token")
+    } throws: { error in
+      guard case CodeSigningError.SignatureHeaderSigMissing = error else {
+        return false
+      }
+      return true
+    }
+
+    #expect {
+      try SignatureHeaderInfo.parseSignatureHeader(signatureHeader: "bad dictionary")
+    } throws: { error in
       guard case CodeSigningError.SignatureHeaderStructuredFieldParseError = error else {
         return false
       }
