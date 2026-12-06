@@ -5235,8 +5235,8 @@ SPEC CHECKSUMS:
   ExpoLogBox: 0516bb65fc52c87db08c08730ac56bf3a42ad8e1
   ExpoMailComposer: c2930c6ce0d11b61c2c774d82174a42dc703764c
   ExpoMaps: 9878be41a141b8973e91f3449b9d24c460e23faf
-  ExpoMediaLibrary: a8694f52b155cb565a93a0e0a02e88610b13d149
-  ExpoMediaLibraryImageLoader: 55107b9fc478fb0a47abd5f2c66ee317b45c7974
+  ExpoMediaLibrary: 1bb30fe6a8bab72158db0ca5f1b856787b995fcc
+  ExpoMediaLibraryImageLoader: 2a4f24efae6bc2652a619b3d8a8cd2d05056f9e2
   ExpoMediaSession: b05882a7aacf7df1339f111367b06b801a1fc3ec
   ExpoMeshGradient: 7ee8b14c8bbcdfadf3e22530d6a6a4c8845dc8ba
   ExpoModulesCore: 497d69363233e93b09b8bd54c4f7bd69a238c4f6

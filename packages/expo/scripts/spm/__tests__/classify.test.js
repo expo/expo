@@ -116,6 +116,24 @@ describe('scanAppleSources().pureSwift', () => {
     }
   });
 
+  it('skips a nested directory that is its own Swift package', () => {
+    const root = tmpTree('expo-spm-pureswift-nested-package-', {
+      'ios/A.swift': 'import ExpoModulesCore\n',
+      'ios/ImageLoader/Package.swift': '// swift-tools-version: 6.0\n',
+      'ios/ImageLoader/Loader.m': '#import <React/RCTImageURLLoader.h>\n',
+    });
+    try {
+      expect(scanAppleSources(root)).toEqual({
+        hasSources: true,
+        pureSwift: true,
+        importsReact: false,
+        ignoredDirs: ['ImageLoader'],
+      });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('ignores test/build directories when scanning for non-Swift sources', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-spm-pureswift-ignore-'));
     try {
