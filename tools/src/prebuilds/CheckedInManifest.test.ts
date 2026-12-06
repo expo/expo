@@ -2068,6 +2068,162 @@ it('header directories: frameworks copy the public headers from the sources, not
   assert.deepEqual(fs.readdirSync(path.join(xcframework, 'Headers')), ['Thing.h']);
 });
 
+it('header directories: frameworks copy the headers of include/<module>/ flat into Headers', async () => {
+  const input = cFixture(undefined, { 'native/include/Fixture/Thing.h': 'int thing(void);' });
+  const xcframework = path.join(input.root, 'Fixture.xcframework');
+
+  const { headerFiles } = await collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+    input.pkg,
+    input.product,
+    xcframework
+  );
+
+  assert.deepEqual(headerFiles, ['Thing.h']);
+  assert.deepEqual(fs.readdirSync(path.join(xcframework, 'Headers')), ['Thing.h']);
+});
+
+it('header directories: frameworks keep the headers beside include/<module>/ at their include/ path', async () => {
+  const input = cFixture(undefined, {
+    'native/include/Fixture/Thing.h': 'int thing(void);',
+    'native/include/Root.h': 'int root(void);',
+    'native/include/Detail/Types.h': 'typedef int detail_t;',
+  });
+  const xcframework = path.join(input.root, 'Fixture.xcframework');
+
+  const { headerFiles } = await collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+    input.pkg,
+    input.product,
+    xcframework
+  );
+
+  const expected = ['Detail/Types.h', 'Root.h', 'Thing.h'];
+  assert.deepEqual([...headerFiles].sort(), expected);
+  assert.deepEqual(
+    (fs.readdirSync(path.join(xcframework, 'Headers'), { recursive: true }) as string[])
+      .filter((entry) => entry.endsWith('.h'))
+      .sort(),
+    expected
+  );
+});
+
+it('header directories: rejects two include/ headers that map to the same Headers path', async () => {
+  const input = cFixture(undefined, {
+    'native/include/Fixture/Thing.h': 'int thing(void);',
+    'native/include/Thing.h': 'int other(void);',
+  });
+  const include = path.join(fs.realpathSync.native(input.root), 'native/include');
+
+  await assert.rejects(
+    collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+      input.pkg,
+      input.product,
+      path.join(input.root, 'Fixture.xcframework')
+    ),
+    (error: Error) => {
+      assert.ok(error.message.includes(path.join(include, 'Fixture/Thing.h')), error.message);
+      assert.ok(error.message.includes(path.join(include, 'Thing.h')), error.message);
+      assert.match(error.message, /Headers\/Thing\.h/);
+      assert.match(error.message, /Rename or move one of them/);
+      return true;
+    }
+  );
+});
+
+it('header directories: rejects two include/ headers whose Headers paths differ only in case', async () => {
+  const input = cFixture(undefined, {
+    'native/include/Fixture/Thing.h': 'int thing(void);',
+    'native/include/thing.h': 'int other(void);',
+  });
+
+  await assert.rejects(
+    collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+      input.pkg,
+      input.product,
+      path.join(input.root, 'Fixture.xcframework')
+    ),
+    /Rename or move one of them/
+  );
+});
+
+function twoCTargetsFixture(files: Record<string, string>) {
+  const input = fixture(
+    `.target(name: "Main", path: "native"), .target(name: "Second", path: "second")`,
+    {
+      'native/Thing.c': 'int thing(void) { return 1; }',
+      'second/Other.c': 'int other(void) { return 2; }',
+      ...files,
+    },
+    { members: '"Main", "Second"' }
+  );
+  input.product.targets = [
+    { type: 'objc', name: 'Main', linkedFrameworks: [] },
+    { type: 'objc', name: 'Second', linkedFrameworks: [] },
+  ];
+  return input;
+}
+
+for (const [label, secondHeader] of [
+  ['the same Headers path', 'Thing.h'],
+  ['Headers paths that differ only in case', 'thing.h'],
+] as const) {
+  it(`header directories: rejects headers of two targets that map to ${label}`, async () => {
+    const input = twoCTargetsFixture({
+      'native/include/Fixture/Thing.h': 'int thing(void);',
+      [`second/include/${secondHeader}`]: 'int other(void);',
+    });
+    const root = fs.realpathSync.native(input.root);
+
+    await assert.rejects(
+      collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+        input.pkg,
+        input.product,
+        path.join(input.root, 'Fixture.xcframework')
+      ),
+      (error: Error) => {
+        assert.ok(
+          error.message.includes(path.join(root, 'native/include/Fixture/Thing.h')),
+          error.message
+        );
+        assert.ok(
+          error.message.includes(path.join(root, 'second/include', secondHeader)),
+          error.message
+        );
+        assert.match(error.message, new RegExp(`Headers/${secondHeader.replace('.', '\\.')}`));
+        assert.match(error.message, /Rename or move one of them/);
+        return true;
+      }
+    );
+  });
+}
+
+it('header directories: copies the same header of two targets with different module names into their own folders', async () => {
+  const input = twoCTargetsFixture({
+    'native/include/Foo.h': 'int alpha(void);',
+    'second/include/Foo.h': 'int beta(void);',
+  });
+  input.product.targets = [
+    { type: 'objc', name: 'Main', moduleName: 'Alpha', linkedFrameworks: [] },
+    { type: 'objc', name: 'Second', moduleName: 'Beta', linkedFrameworks: [] },
+  ];
+  const headers = path.join(input.root, 'Fixture.xcframework', 'Headers');
+
+  const { targetModuleNames } = await collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+    input.pkg,
+    input.product,
+    path.dirname(headers)
+  );
+
+  assert.deepEqual(
+    targetModuleNames,
+    new Map([
+      ['Alpha', ['Foo.h']],
+      ['Beta', ['Foo.h']],
+    ])
+  );
+  assert.equal(fs.readFileSync(path.join(headers, 'Alpha/Foo.h'), 'utf8'), 'int alpha(void);');
+  assert.equal(fs.readFileSync(path.join(headers, 'Beta/Foo.h'), 'utf8'), 'int beta(void);');
+});
+
 it('header directories: rejects a C target with no publicHeadersPath and no include/ directory', async () => {
   const input = cFixture();
   const missingPath = path.join(fs.realpathSync.native(input.root), 'native/include');

@@ -1,6 +1,6 @@
 #include "NativeStatePropsGetter.h"
 #include "AndroidExpoViewState.h"
-#include "ContentOriginRegistry.h"
+#include <ExpoModulesCore/ContentOriginRegistry.h>
 #include <react/fabric/StateWrapperImpl.h>
 
 #include <react/renderer/core/ConcreteState.h>

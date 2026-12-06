@@ -118,6 +118,9 @@
   "packages/expo-mesh-gradient/Package.swift": {
     "ExpoMeshGradient": "Target files are in ios, not ios/ExpoMeshGradient"
   },
+  "packages/expo-modules-core/Package.swift": {
+    "ExpoModulesCore_common_cpp": "Target files are in common/cpp, because Android compiles the same C++ sources"
+  },
   "packages/expo-network/Package.swift": {
     "ExpoNetwork": "Target files are in ios, not ios/ExpoNetwork"
   },
