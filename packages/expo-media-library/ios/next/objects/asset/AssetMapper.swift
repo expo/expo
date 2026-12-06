@@ -2,12 +2,12 @@ import Foundation
 import Photos
 
 class AssetMapper {
-  func toDto(_ phAsset: PHAsset) async throws -> AssetInfo {
+  func toDto(_ phAsset: PHAsset, temporaryDirectory: URL) async throws -> AssetInfo {
     return AssetInfo(
       id: "ph://\(phAsset.localIdentifier)",
       creationTime: mapCreationTime(phAsset.creationDate),
       duration: mapDuration(phAsset.duration),
-      uri: try await mapUri(phAsset, version: .CURRENT),
+      uri: try await mapUri(phAsset, version: .CURRENT, temporaryDirectory: temporaryDirectory),
       filename: try mapFilename(phAsset),
       height: phAsset.pixelHeight,
       width: phAsset.pixelWidth,
@@ -41,8 +41,8 @@ class AssetMapper {
     return duration > 0 ? Int(duration * 1000) : nil
   }
 
-  func mapUri(_ phAsset: PHAsset, version: AssetUriVersion) async throws -> String {
-    return try await UriExtractor.extract(from: phAsset, version: version).absoluteString
+  func mapUri(_ phAsset: PHAsset, version: AssetUriVersion, temporaryDirectory: URL) async throws -> String {
+    return try await UriExtractor.extract(from: phAsset, version: version, temporaryDirectory: temporaryDirectory).absoluteString
   }
 
   func mapFilename(_ phAsset: PHAsset) throws -> String {
