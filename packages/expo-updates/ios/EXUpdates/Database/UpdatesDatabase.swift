@@ -15,6 +15,7 @@ import sqlite3
 import SQLite3
 #endif
 import EXManifests
+import ExpoStructuredHeaders
 
 internal enum UpdatesDatabaseError: Error, Sendable, LocalizedError {
   case addExistingAssetInsertOrReplaceIntoError(cause: Error)
@@ -647,11 +648,9 @@ public final class UpdatesDatabase: NSObject {
         extraParamsToWrite.removeValue(forKey: key)
       }
 
-      // ensure that this can be serialized to a structured-header dictionary
-      // this will throw for invalid values
-      _ = try StringDictionary(value: extraParamsToWrite.mapValues({ value in
-        try StringItem(value: value)
-      }))
+      _ = try StructuredHeaders.serialize(
+        StructuredDictionary(extraParamsToWrite.map { ($0.key, .string($0.value)) })
+      )
 
       _ = try setJsonData(extraParamsToWrite, withKey: JSONDataKey.ExtraParmasKey, scopeKey: scopeKey, isInTransaction: true)
     } catch {
