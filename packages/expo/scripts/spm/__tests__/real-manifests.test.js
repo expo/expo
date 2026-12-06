@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 const {
+  HEADERS_STAND_INS,
   dumpModuleManifest,
   emitDirectPackage,
   headersStandInsOf,
@@ -329,3 +330,27 @@ it('links the real @expo/log-box with every package its manifest depends on besi
     expect(fs.existsSync(path.join(dependencyPath, 'Package.swift'))).toBe(true);
   }
 }, 60_000);
+
+// An app installed from npm links each stand-in's product from the published package, so the
+// package must ship its prebuilds, Headers flavor included: the release builds them, and
+// `prepack` stages them into the tarball.
+describe('the real packages behind the headers stand-ins', () => {
+  it('publish the iOS prebuilds their stand-ins compile against', () => {
+    const unpublished = Object.values(HEADERS_STAND_INS)
+      .filter(({ packageName, productName }) => {
+        const root = path.join(REPO_ROOT, 'packages', REPO_FOLDERS[packageName] ?? packageName);
+        const readJson = (file) => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+        const config = readJson('spm.config.json');
+        const product = config.products.find(({ name }) => name === productName);
+        const { scripts } = readJson('package.json');
+        return !(
+          config.publishPrebuilds === true &&
+          product?.headersXCFramework === true &&
+          scripts?.['precompile-ios'] &&
+          scripts?.prepack === 'expo-module prepack'
+        );
+      })
+      .map(({ packageName }) => packageName);
+    expect([...new Set(unpublished)].sort()).toEqual([]);
+  });
+});
