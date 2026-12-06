@@ -1,5 +1,4 @@
 ---
-'@expo/ui': patch
 'expo-eas-client': patch
 'expo-manifests': patch
 'expo-structured-headers': patch
