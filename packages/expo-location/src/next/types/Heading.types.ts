@@ -1,3 +1,5 @@
+import type { WatchError, WatchStatus, WatchUpdate } from './Watch.types';
+
 export type Heading = {
   trueHeading: number | null;
   magneticHeading: number;
@@ -5,24 +7,22 @@ export type Heading = {
   timestamp: number;
 };
 
-export type HeadingWatchError = {
-  code: string;
-  message: string;
-};
+export type HeadingWatchError = WatchError;
 
-export type HeadingUpdate =
-  | { data: Heading; error: null }
-  | { data: null; error: HeadingWatchError };
+export type HeadingUpdate = WatchUpdate<Heading>;
 
-export type HeadingWatchStatus = {
-  isSubscribed: boolean;
-  isHandleAlive: boolean;
-  isStarted: boolean;
-  isPaused: boolean;
-};
+/**
+ * A snapshot of the heading watcher's flags, returned by `status()`.
+ */
+export type HeadingWatchStatus = WatchStatus;
 
 export type WatchHeadingParams = {
   filter?: number;
   onHeading: (heading: Heading) => void;
+  /**
+   * Called when the heading source reports an error. On iOS, the watcher stops and needs
+   * `resume()` or `restart()`. On Android, the error reports an unreliable sensor and headings
+   * keep arriving.
+   */
   onError?: (error: HeadingWatchError) => void;
 };
