@@ -3,7 +3,7 @@
  */
 import type { ConfigAPI, PluginObj } from '@babel/core';
 import crypto from 'node:crypto';
-import { basename } from 'node:path';
+import { basename, relative, sep } from 'node:path';
 import url from 'node:url';
 
 import { getIsProd, getPossibleProjectRoot } from '../common';
@@ -106,6 +106,12 @@ export function expoUseDomDirectivePlugin(
         }
 
         const outputKey = url.pathToFileURL(filePath).href;
+        // In development, refer to the file relative to the project root, which the dev server
+        // resolves. The Metro cache is shared by copies of a project, like git worktrees, so the
+        // output must not contain the absolute path.
+        const devFileReference = projectRoot
+          ? relative(projectRoot, filePath).split(sep).map(encodeURIComponent).join('/')
+          : outputKey;
 
         // Removes all imports using babel API, that will disconnect import bindings from the program.
         // plugin-transform-typescript TSX uses the bindings to remove type imports.
@@ -127,7 +133,7 @@ export function expoUseDomDirectivePlugin(
           ${
             isProduction
               ? `const filePath = "${crypto.createHash('md5').update(outputKey).digest('hex')}.html";`
-              : `const filePath = "${fileBasename}?file=" + ${JSON.stringify(outputKey)};`
+              : `const filePath = "${fileBasename}?file=" + ${JSON.stringify(devFileReference)};`
           }
           const _Expo_DOMProxyComponent = React.forwardRef((props, ref) => {
             return React.createElement(WebView, { ref, ...props, filePath });

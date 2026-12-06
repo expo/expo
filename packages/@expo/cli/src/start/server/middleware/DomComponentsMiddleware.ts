@@ -35,7 +35,7 @@ export function createDomComponentsMiddleware(
 
     const file = url.searchParams.get('file');
 
-    if (!file || !file.startsWith('file://')) {
+    if (!file) {
       res.statusCode = 400;
       res.statusMessage = 'Invalid file path: ' + file;
       return res.end();
@@ -44,9 +44,11 @@ export function createDomComponentsMiddleware(
     // NOTE(@kitten): Keep in sync with `src/export/exportDomComponents.ts`
     // Generate a unique entry file for the webview.
     const virtualEntry = resolveFrom(projectRoot, 'expo/dom/entry.js');
-    const generatedEntryPath = path.resolve(
-      file.startsWith('file://') ? fileURLToFilePath(file) : file
-    );
+    // `babel-preset-expo` refers to the file relative to the project root in development.
+    // Older versions use a `file://` URL.
+    const generatedEntryPath = file.startsWith('file://')
+      ? path.resolve(fileURLToFilePath(file))
+      : path.resolve(projectRoot, file);
     // The relative import path will be used like URI so it must be POSIX.
     const relativeImport =
       './' + toPosixPath(path.relative(path.dirname(virtualEntry), generatedEntryPath));
