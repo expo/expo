@@ -80,8 +80,30 @@ struct ExpoModulesTests {
   }
 
   @Test
-  func `expo.NativeModule inherits the static members of expo.EventEmitter`() throws {
-    #expect(try runtime.eval("Object.getPrototypeOf(expo.NativeModule) === expo.EventEmitter").asBool() == true)
+  func `expo.NativeModule extends expo.SharedObject`() throws {
+    #expect(try runtime.eval("Object.getPrototypeOf(expo.NativeModule) === expo.SharedObject").asBool() == true)
+    #expect(
+      try runtime.eval("Object.getPrototypeOf(expo.NativeModule.prototype) === expo.SharedObject.prototype").asBool()
+        == true
+    )
+    #expect(
+      try runtime.eval("Object.prototype.toString.call(expo.modules.\(testModuleName))").asString()
+        == "[object NativeModule]"
+    )
+  }
+
+  @Test
+  func `release() of a native module does nothing`() throws {
+    try runtime.eval(
+      """
+      calls = 0;
+      expo.modules.\(testModuleName).addListener('test', () => { calls += 1; });
+      expo.modules.\(testModuleName).release();
+      expo.modules.\(testModuleName).emit('test');
+      """
+    )
+    #expect(try runtime.eval("calls").asInt() == 1)
+    #expect(try runtime.eval("expo.modules.\(testModuleName).__expo_shared_object_id__").asInt() == 0)
   }
 
   @Test
