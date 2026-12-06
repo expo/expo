@@ -10,25 +10,23 @@ import UIKit
 public class ImageManipulatorModule: Module {
   @JS
   func manipulate(source: ImageSource, options: ImageLoadOptions?) -> ImageManipulatorContext {
-    let context = ImageManipulatorContext { [weak appContext] in
+    return ImageManipulatorContext { [weak appContext] in
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }
+      let image: UIImage
       switch source {
       case .url(let url):
-        return try await loadImage(atUrl: url, appContext: appContext, options: options)
-      case .image(let image):
-        return downscaledIfExceedsBounds(
-          image.ref,
+        image = try await loadImage(atUrl: url, appContext: appContext, options: options)
+      case .image(let sourceImage):
+        image = downscaledIfExceedsBounds(
+          sourceImage.ref,
           maxWidth: options?.maxWidth.map(Double.init),
           maxHeight: options?.maxHeight.map(Double.init)
         )
       }
+      // `reset()` runs only the loader again, so the loader must fix the orientation.
+      return try await ImageFixOrientationTransformer().transform(image: image)
     }
-
-    // Immediately try to fix the orientation once the image is loaded
-    context.addTransformer(ImageFixOrientationTransformer())
-
-    return context
   }
 }
