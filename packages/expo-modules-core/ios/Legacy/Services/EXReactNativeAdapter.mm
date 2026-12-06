@@ -1,7 +1,5 @@
 // Copyright 2018-present 650 Industries. All rights reserved.
 
-#import <JavaScriptCore/JavaScriptCore.h>
-
 #import <React/RCTUIManager.h>
 #import <React/RCTUIManagerUtils.h>
 
@@ -18,8 +16,6 @@
 
 @interface RCTBridge ()
 
-- (JSGlobalContextRef)jsContextRef;
-- (void *)runtime;
 - (void)dispatchBlock:(dispatch_block_t)block queue:(dispatch_queue_t)queue;
 
 @end
@@ -35,7 +31,7 @@ EX_REGISTER_MODULE();
 
 + (const NSArray<Protocol *> *)exportedInterfaces
 {
-  return @[@protocol(EXAppLifecycleService), @protocol(EXUIManager), @protocol(EXJavaScriptContextProvider)];
+  return @[@protocol(EXAppLifecycleService), @protocol(EXUIManager)];
 }
 
 # pragma mark - Lifecycle methods
@@ -170,27 +166,6 @@ EX_REGISTER_MODULE();
   // -(void)compact doesn't work, that's why we have this `|| !pointer` above
   // http://www.openradar.me/15396578
   [_lifecycleListeners compact];
-}
-
-# pragma mark - EXJavaScriptContextProvider
-
-- (JSGlobalContextRef)javaScriptContextRef
-{
-  if ([_bridge respondsToSelector:@selector(jsContextRef)]) {
-    return _bridge.jsContextRef;
-  } else if (_bridge.runtime) {
-    // In react-native 0.59 vm is abstracted by JSI and all JSC specific references are removed
-    // To access jsc context we are extracting specific offset in jsi::Runtime, JSGlobalContextRef
-    // is first field inside Runtime class and in memory it's preceded only by pointer to virtual method table.
-    // WARNING: This is temporary solution that may break with new react-native releases.
-    return *(((JSGlobalContextRef *)(_bridge.runtime)) + 1);
-  }
-  return nil;
-}
-
-- (void *)javaScriptRuntimePointer
-{
-  return _bridge.runtime;
 }
 
 # pragma mark - App state observing
