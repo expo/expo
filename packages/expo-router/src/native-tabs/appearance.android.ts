@@ -1,3 +1,4 @@
+import type { ColorValue } from 'react-native';
 import type {
   TabsScreenAppearanceAndroid,
   TabsScreenItemStateAppearanceAndroid,
@@ -5,6 +6,18 @@ import type {
 
 import { Color } from '../color';
 import type { NativeTabOptions } from './types';
+
+/**
+ * Material's default `itemRippleColor` for the navigation bar
+ * (`m3_navigation_bar_ripple_color_selector`) is `colorOnSurface` at the pressed state layer
+ * opacity of 10%. The ripple color is applied as one solid color, so the opacity is added here.
+ */
+function getDefaultRippleColor(): ColorValue {
+  const onSurface = Color.android.dynamic.onSurface;
+  return typeof onSurface === 'string' && /^#[0-9a-f]{6}$/i.test(onSurface)
+    ? `${onSurface}1a`
+    : onSurface;
+}
 
 export function createAndroidScreenAppearance(
   options: NativeTabOptions
@@ -32,7 +45,7 @@ export function createAndroidScreenAppearance(
 
   return {
     tabBarBackgroundColor: options.backgroundColor ?? Color.android.dynamic.surfaceContainer,
-    tabBarItemRippleColor: options.rippleColor ?? Color.android.dynamic.primary,
+    tabBarItemRippleColor: options.rippleColor ?? getDefaultRippleColor(),
     tabBarItemLabelVisibilityMode: options.labelVisibilityMode,
     tabBarItemActiveIndicatorColor:
       options.indicatorColor ?? Color.android.dynamic.secondaryContainer,
