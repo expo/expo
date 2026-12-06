@@ -1190,6 +1190,8 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
   const textualHeaderModules = new Set<string>(); // modules that need textual headers
 
   const checkedInHeaderPaths = await resolveCheckedInHeaderDirectoriesAsync(pkg, product);
+  // macOS volumes are usually case-insensitive, so `Thing.h` and `thing.h` are one file.
+  const headerSourcePathsByCaseFoldedDestination = new Map<string, string>();
 
   for (const target of product.targets) {
     if (target.type === 'swift' || target.type === 'framework') {
@@ -1235,27 +1237,27 @@ export const collectAndCopyHeaderFilesFromBuiltFrameworksAsync = async (
 
     const useSubdirectory = moduleName !== product.name;
     const headerSourcesByDestination = new Map<string, string>();
-    // macOS volumes are usually case-insensitive, so `Thing.h` and `thing.h` are one file.
-    const headerSourcesByCaseFoldedDestination = new Map<string, string>();
     for (const sourceHeaderFile of await collectHeadersRecursively(targetHeaderFilesPath)) {
       const headerFile =
         strippedModulePrefix && sourceHeaderFile.startsWith(strippedModulePrefix)
           ? sourceHeaderFile.slice(strippedModulePrefix.length)
           : sourceHeaderFile;
-      const caseFoldedHeaderFile = headerFile.toLowerCase();
-      const collidingHeaderFile = headerSourcesByCaseFoldedDestination.get(caseFoldedHeaderFile);
-      if (collidingHeaderFile) {
+      const destination = path.join(useSubdirectory ? moduleName : '', headerFile);
+      const sourcePath = path.join(targetHeaderFilesPath, sourceHeaderFile);
+      const collidingSourcePath = headerSourcePathsByCaseFoldedDestination.get(
+        destination.toLowerCase()
+      );
+      if (collidingSourcePath) {
         throw new Error(
           `Could not compose the Headers folder of ${product.name}: ` +
-            `${path.join(targetHeaderFilesPath, collidingHeaderFile)} and ` +
-            `${path.join(targetHeaderFilesPath, sourceHeaderFile)} both map to ` +
-            `${path.join('Headers', useSubdirectory ? moduleName : '', headerFile)}. ` +
-            `Headers in include/${moduleName}/ are copied without the ${moduleName}/ folder, so a header with ` +
-            `the same path beside that folder collides. Paths that differ only in letter case also ` +
-            `collide on a case-insensitive volume. Rename or move one of them.`
+            `${collidingSourcePath} and ${sourcePath} both map to ${path.join('Headers', destination)}. ` +
+            `Headers of all targets of a product are copied into one Headers folder, and headers in ` +
+            `include/<moduleName>/ are copied without that folder, so two headers with the same ` +
+            `resulting path collide. Paths that differ only in letter case also collide on a ` +
+            `case-insensitive volume. Rename or move one of them.`
         );
       }
-      headerSourcesByCaseFoldedDestination.set(caseFoldedHeaderFile, sourceHeaderFile);
+      headerSourcePathsByCaseFoldedDestination.set(destination.toLowerCase(), sourcePath);
       headerSourcesByDestination.set(headerFile, sourceHeaderFile);
     }
 

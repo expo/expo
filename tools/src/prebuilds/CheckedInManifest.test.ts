@@ -2226,6 +2226,57 @@ it('header directories: rejects two include/ headers whose Headers paths differ 
   );
 });
 
+function twoCTargetsFixture(files: Record<string, string>) {
+  const input = fixture(
+    `.target(name: "Main", path: "native"), .target(name: "Second", path: "second")`,
+    {
+      'native/Thing.c': 'int thing(void) { return 1; }',
+      'second/Other.c': 'int other(void) { return 2; }',
+      ...files,
+    },
+    { members: '"Main", "Second"' }
+  );
+  input.product.targets = [
+    { type: 'objc', name: 'Main', linkedFrameworks: [] },
+    { type: 'objc', name: 'Second', linkedFrameworks: [] },
+  ];
+  return input;
+}
+
+for (const [label, secondHeader] of [
+  ['the same Headers path', 'Thing.h'],
+  ['Headers paths that differ only in case', 'thing.h'],
+] as const) {
+  it(`header directories: rejects headers of two targets that map to ${label}`, async () => {
+    const input = twoCTargetsFixture({
+      'native/include/Fixture/Thing.h': 'int thing(void);',
+      [`second/include/${secondHeader}`]: 'int other(void);',
+    });
+    const root = fs.realpathSync.native(input.root);
+
+    await assert.rejects(
+      collectAndCopyHeaderFilesFromBuiltFrameworksAsync(
+        input.pkg,
+        input.product,
+        path.join(input.root, 'Fixture.xcframework')
+      ),
+      (error: Error) => {
+        assert.ok(
+          error.message.includes(path.join(root, 'native/include/Fixture/Thing.h')),
+          error.message
+        );
+        assert.ok(
+          error.message.includes(path.join(root, 'second/include', secondHeader)),
+          error.message
+        );
+        assert.match(error.message, new RegExp(`Headers/${secondHeader.replace('.', '\\.')}`));
+        assert.match(error.message, /Rename or move one of them/);
+        return true;
+      }
+    );
+  });
+}
+
 it('header directories: rejects a C target with no publicHeadersPath and no include/ directory', async () => {
   const input = cFixture();
   const missingPath = path.join(fs.realpathSync.native(input.root), 'native/include');
