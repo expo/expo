@@ -1,9 +1,10 @@
+import type { ColorValue } from 'react-native';
 import type {
   TabsScreenAppearanceAndroid,
   TabsScreenItemStateAppearanceAndroid,
 } from 'react-native-screens';
 
-import type { ColorType } from '../../color';
+import { Color, type ColorType } from '../../color';
 import { createAndroidScreenAppearance } from '../appearance';
 import type {
   NativeTabOptions,
@@ -246,6 +247,19 @@ describe(createAndroidScreenAppearance, () => {
   )[])('forwards options.labelVisibilityMode=%p verbatim', (labelVisibilityMode) => {
     const result = createAndroidScreenAppearance({ labelVisibilityMode });
     expect(result.tabBarItemLabelVisibilityMode).toBe(labelVisibilityMode);
+  });
+
+  describe('default tabBarItemRippleColor', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('passes a null onSurface through unchanged', () => {
+      // The native module returns `null` when it cannot resolve the color, but the type is `ColorValue`.
+      jest.replaceProperty(Color.android.dynamic, 'onSurface', null as unknown as ColorValue);
+      const result = createAndroidScreenAppearance({});
+      expect(result.tabBarItemRippleColor).toBe(null);
+    });
   });
 
   it('reads rippleColor from options', () => {
