@@ -5,7 +5,10 @@ declare module '2g' {
   interface EventRegistry {
     // android/activateWindow.ts
     'platform:activate_window_lsof': { args: string };
+    'platform:activate_window_lsof_error': { error: SerializedError };
+    'platform:activate_window_lsappinfo_error': { error: SerializedError };
     'platform:activate_window_pid': { pid: string };
+    'platform:activate_window_error': { error: SerializedError };
     // android/adb.ts
     'platform:adb_property_data': {
       devicePid: string | undefined;
