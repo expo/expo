@@ -12,9 +12,10 @@ import type { IosConfig } from '../types';
 
 jest.mock('@expo/spawn-async', () => jest.fn());
 jest.mock('prompts', () => jest.fn());
+let mockAppConfig: Record<string, unknown>;
 jest.mock('expo/config', () => ({
   getPackageJson: () => ({ dependencies: { 'expo-brownfield': '*' } }),
-  getConfig: () => ({ exp: { plugins: ['expo-brownfield'] } }),
+  getConfig: () => ({ exp: mockAppConfig }),
 }));
 
 const mockSpawn = spawnAsync as jest.MockedFunction<typeof spawnAsync>;
@@ -99,6 +100,7 @@ const mockExit = () => {
 };
 
 beforeEach(() => {
+  mockAppConfig = { plugins: ['expo-brownfield'] };
   tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'brownfield-swiftpm-')));
   xcodeproj = path.join(tmpDir, 'ios/App.xcodeproj');
   fs.mkdirSync(xcodeproj, { recursive: true });
@@ -231,6 +233,32 @@ describe('validatePrebuild with Swift Package Manager', () => {
     await validatePrebuild('ios');
     expect(prompts).not.toHaveBeenCalled();
     expect(exit).not.toHaveBeenCalled();
+  });
+
+  it('fails without offering pod install when the project is not set up yet', async () => {
+    fs.rmSync(path.join(xcodeproj, '.spm-injected.json'));
+    mockAppConfig.experiments = { swiftPackageManager: true };
+    const { error } = exitSpies;
+
+    await expect(validatePrebuild('ios')).rejects.toThrow('process.exit');
+
+    expect(prompts).not.toHaveBeenCalled();
+    expect(mockSpawn).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('not set up for Swift Package Manager')
+    );
+  });
+
+  it('fails the same way in a dry run', async () => {
+    fs.rmSync(path.join(xcodeproj, '.spm-injected.json'));
+    mockAppConfig.experiments = { swiftPackageManager: true };
+    const { error } = exitSpies;
+
+    await expect(validatePrebuild('ios', { dryRun: true })).rejects.toThrow('process.exit');
+
+    expect(error).toHaveBeenCalledWith(
+      expect.stringContaining('not set up for Swift Package Manager')
+    );
   });
 });
 
