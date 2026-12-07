@@ -58,6 +58,53 @@
                         "required": [ "find", "replace" ],
                         "additionalProperties": false
                     }
+                },
+                "autolinkWhen": {
+                    "description": "Links the package under a Podfile property, as a product's autolinkWhen with podfileProperty does. Consumed by the SwiftPM plugin.",
+                    "allOf": [
+                        { "$ref": "#/definitions/product/properties/autolinkWhen" },
+                        { "required": [ "podfileProperty" ] }
+                    ]
+                },
+                "variants": {
+                    "type": "array",
+                    "maxItems": 1,
+                    "description": "A build of the package with other manifest patches. The prebuild pipeline builds it into .spm-deps/<productName>-<name>; the SwiftPM plugin links it in place of the default build when its condition holds. A package has at most one variant: the app links one build of a package, so with two variants a gate on the Podfile property of one could leave out a package that the build of the other needs.",
+                    "items": {
+                        "type": "object",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "One directory name: the build is stored under <productName>-<name>, so it must not contain \"..\".",
+                                "pattern": "^[A-Za-z0-9_][A-Za-z0-9_.+-]{0,127}$",
+                                "not": {
+                                    "pattern": "\\.\\."
+                                }
+                            },
+                            "when": {
+                                "type": "object",
+                                "description": "Selects the variant when the Podfile property is set to equals.",
+                                "properties": {
+                                    "podfileProperty": {
+                                        "type": "string",
+                                        "minLength": 1,
+                                        "description": "The Podfile property whose value selects the variant."
+                                    },
+                                    "equals": {
+                                        "type": "string",
+                                        "description": "The value of podfileProperty that selects the variant."
+                                    }
+                                },
+                                "required": [ "podfileProperty", "equals" ],
+                                "additionalProperties": false
+                            },
+                            "manifestPatches": {
+                                "$ref": "#/definitions/spmPackageDependency/properties/manifestPatches"
+                            }
+                        },
+                        "required": [ "name", "when", "manifestPatches" ],
+                        "additionalProperties": false
+                    }
                 }
             },
             "required": [ "url", "productName", "version" ],
@@ -237,6 +284,7 @@
                         },
                         "podfileProperty": {
                             "type": "string",
+                            "minLength": 1,
                             "description": "Link unless this Podfile property equals disabledValue or, when equals is given, only when it has that value."
                         },
                         "disabledValue": {

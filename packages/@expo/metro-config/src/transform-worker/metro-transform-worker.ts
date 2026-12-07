@@ -67,7 +67,7 @@ import {
   transformAssetWithNoxcturnalSync,
   type NoxcturnalMetroTransformAttempt,
 } from './noxcturnal/noxcturnal-transformer';
-import { shouldMinify } from './resolveOptions';
+import { resolveMinifierConfig, shouldMinify } from './resolveOptions';
 import type { ExpoBabelFileMetadata, ExpoJsTransformerConfig } from './types';
 import { getMinifier, resolveMinifier } from './utils/getMinifier';
 
@@ -589,11 +589,18 @@ async function transformJS(
   let lineCount: number;
   let map: VlqMap;
 
+  const minifierConfig = minify
+    ? resolveMinifierConfig(config.minifierConfig, options)
+    : config.minifierConfig;
+
   // NOTE: We might want to enable this on native + hermes when tree shaking is enabled.
   if (minify) {
     let minifiedMap: EncodedMappings;
     ({ map: minifiedMap, code } = await minifyCode(
-      config,
+      {
+        minifierPath: config.minifierPath,
+        minifierConfig,
+      },
       file.filename,
       result.code,
       file.code,
@@ -630,7 +637,7 @@ async function transformJS(
           minify: minify
             ? {
                 minifierPath: config.minifierPath,
-                minifierConfig: config.minifierConfig,
+                minifierConfig,
               }
             : undefined,
           unstable_dependencyMapReservedName: config.unstable_dependencyMapReservedName,
@@ -885,7 +892,10 @@ async function completeFullNoxcturnalTransform(
         : [context.config.unstable_dependencyMapReservedName];
     let minifiedMap: EncodedMappings;
     ({ code, map: minifiedMap } = await minifyCode(
-      context.config,
+      {
+        minifierPath: context.config.minifierPath,
+        minifierConfig: resolveMinifierConfig(context.config.minifierConfig, context.options),
+      },
       file.filename,
       code,
       file.code,

@@ -125,7 +125,7 @@ export default function DocumentationNestedScrollLayout({
               <div
                 className={mergeClasses(
                   'mx-auto max-w-screen-xl pb-[calc(var(--nested-scroll-layout-height)-100dvh)] transition-[padding,max-width,margin] duration-200 ease-out will-change-[padding,max-width,margin] lg:pb-0',
-                  isChatExpanded && 'max-lg:max-w-screen-xl max-lg:pr-0 max-lg:pl-0'
+                  isChatExpanded && 'max-lg:max-w-screen-xl max-lg:px-0'
                 )}>
                 {children}
               </div>

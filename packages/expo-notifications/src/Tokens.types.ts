@@ -1,5 +1,3 @@
-import type { Platform } from 'expo';
-
 // @docsMissing
 export interface NativeDevicePushToken {
   type: 'ios' | 'android';
@@ -27,16 +25,19 @@ export type WebDevicePushTokenKeys = {
   auth: string;
 };
 
-// @docsMissing
+/**
+ * @deprecated Use `NativeDevicePushToken` instead.
+ * @hidden
+ */
 export type ExplicitlySupportedDevicePushToken = NativeDevicePushToken;
 
 export type ImplicitlySupportedDevicePushToken = {
   /**
-   * Either `android` or `ios`.
+   * Platform identifier for the token.
    */
-  type: Exclude<typeof Platform.OS, ExplicitlySupportedDevicePushToken['type']>;
+  type: string;
   /**
-   * The push token as a string for a native platform.
+   * Push token data in the format used by the platform.
    */
   data: any;
 };
@@ -45,9 +46,7 @@ export type ImplicitlySupportedDevicePushToken = {
  * In simple terms, an object of `type: Platform.OS` and `data: any`. The `data` type depends on the environment - on a native device it will be a string,
  * which you can then use to send notifications via Firebase Cloud Messaging (Android) or APNs (iOS).
  */
-export type DevicePushToken =
-  | ExplicitlySupportedDevicePushToken
-  | ImplicitlySupportedDevicePushToken;
+export type DevicePushToken = NativeDevicePushToken | ImplicitlySupportedDevicePushToken;
 
 /**
  * Object which contains the Expo push token in the `data` field. Use the value from `data` to send notifications via Expo Notifications service.

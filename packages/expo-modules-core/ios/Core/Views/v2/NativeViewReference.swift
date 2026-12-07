@@ -2,12 +2,13 @@
 
 import ExpoModulesJSI
 
-/// A mounted view of Expo Modules API 2.0. It decodes from the host instance of the view, which is the value of
-/// the view's ref in JavaScript, for example `ref.current`. The binding of a view function that `@ExpoView`
-/// generates decodes it from the JavaScript `this` of the call. A `@JS` function can also take it as an argument.
-/// Call ``call(_:)`` to use the view on the main actor, or ``withMountedView(_:)`` to use its `nonisolated` members on
-/// the JavaScript thread. Both find the view by its tag in the `NativeViewRegistry` of the app context.
-public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
+/// A mounted view of Expo Modules API 2.0, either a UIKit view (`AnyNativeUIKitView`) or the `ViewState` of a SwiftUI
+/// view. It decodes from the host instance of the view, which is the value of the view's ref in JavaScript, for example
+/// `ref.current`. The binding of a view function that `@ExpoView` or `@ViewState` generates decodes it from the
+/// JavaScript `this` of the call. A `@JS` function can also take it as an argument. Call ``call(_:)`` to use the view
+/// on the main actor, or ``withMountedView(_:)`` to use its `nonisolated` members on the JavaScript thread. Both find
+/// the view by its tag in the `NativeViewRegistry` of the app context.
+public struct NativeViewReference<View: AnyNativeViewTarget>: Sendable {
   /// The React tag of the view.
   public let tag: Int
 
@@ -32,13 +33,11 @@ public struct NativeViewReference<View: AnyNativeUIKitView>: Sendable {
     guard let appContext else {
       throw Exceptions.AppContextLost()
     }
-    guard let mountedView = appContext.nativeViewRegistry.mountedView(tag: tag) else {
+    guard let entry = appContext.nativeViewRegistry.mountedEntry(tag: tag) else {
       throw NativeViewNotFoundException((view: View._jsName, tag: tag))
     }
-    guard let view = mountedView as? View else {
-      let mountedType = type(of: mountedView)
-      let mountedName = (mountedType as? any AnyNativeView.Type)?._jsName ?? String(describing: mountedType)
-      throw NativeViewTypeMismatchException((expected: View._jsName, actual: mountedName, tag: tag))
+    guard let view = entry.target as? View else {
+      throw NativeViewTypeMismatchException((expected: View._jsName, actual: entry.viewName, tag: tag))
     }
     return try body(view)
   }

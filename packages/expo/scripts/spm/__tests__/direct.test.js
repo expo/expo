@@ -615,10 +615,7 @@ describe('emitDirectPackage', () => {
     const standInManifest = () =>
       fs.readFileSync(path.join(standInPkgDir, 'Package.swift'), 'utf8');
 
-    beforeEach(() => {
-      standInPkgDir = path.join(outDir, 'direct', standIn);
-      headersXCFramework = path.join(root, packageName, 'headers', `${standIn}.xcframework`);
-      fs.mkdirSync(headersXCFramework, { recursive: true });
+    const emit = (minimumIosDeploymentTarget) =>
       emitDirectPackage({
         moduleRoot: path.join(root, 'expo-haptics'),
         packageName: 'expo-haptics',
@@ -629,9 +626,28 @@ describe('emitDirectPackage', () => {
         },
         jsiHeadersPkgPath,
         macrosPackageRoot,
+        minimumIosDeploymentTarget,
         manifest: hapticsManifest,
       });
+
+    beforeEach(() => {
+      standInPkgDir = path.join(outDir, 'direct', standIn);
+      headersXCFramework = path.join(root, packageName, 'headers', `${standIn}.xcframework`);
+      fs.mkdirSync(headersXCFramework, { recursive: true });
+      emit(undefined);
     });
+
+    it.each([
+      [null, '15.1'],
+      ['13.4', '15.1'],
+      ['16.4', '16.4'],
+    ])(
+      'declares the iOS floor for a minimum iOS deployment target of %s as %s',
+      (target, floor) => {
+        emit(target);
+        expect(standInManifest()).toContain(`platforms: [.iOS("${floor}")],`);
+      }
+    );
 
     it('declares one product over its headers binary target', () => {
       expect(standInManifest().match(/\.binaryTarget\(/g)).toHaveLength(1);
@@ -921,6 +937,37 @@ describe('emitDirectPackage', () => {
       const first = snapshot();
       emitWithSettings();
       expect(snapshot()).toEqual(first);
+    });
+
+    // A scoped package is linked one directory deeper, so its manifest names `../../<name>`.
+    it('is written where the manifest of a scoped package finds it, at ../../<name>', () => {
+      const manifest = manifestDependingOn({
+        product: ['ExpoLogBoxSettings', 'ExpoLogBoxSettings', null, null],
+      });
+      emitDirectPackage({
+        moduleRoot: path.join(root, 'log-box'),
+        packageName: '@expo/log-box',
+        outDir,
+        headersXCFrameworks: {},
+        jsiHeadersPkgPath,
+        macrosPackageRoot,
+        settingsPackages: settingsPackagesOf(manifest),
+        settingsInputs: {
+          env: { EXPO_UNSTABLE_LOG_BOX: '1' },
+          podfileProperties: {},
+          autolinkedPackages: new Set(['@expo/log-box']),
+        },
+        manifest,
+      });
+      const link = path.join(outDir, 'direct', '@expo', 'log-box');
+      const settings = path.resolve(link, '../../ExpoLogBoxSettings');
+      expect(settings).toBe(path.join(outDir, 'direct', 'ExpoLogBoxSettings'));
+      expect(
+        fs.readFileSync(
+          path.join(settings, 'Sources', 'ExpoLogBoxSettings', 'ExpoLogBoxSettings.swift'),
+          'utf8'
+        )
+      ).toContain('public let enabled: Bool = true\n');
     });
 
     it('fails, writing no package, when expo-updates is not autolinked', () => {

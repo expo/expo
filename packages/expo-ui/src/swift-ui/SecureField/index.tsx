@@ -1,12 +1,12 @@
-import { requireNativeView } from 'expo';
+import { type SharedObject } from 'expo';
 import type { Ref } from 'react';
 
-import { getStateId, type ObservableState, useWorkletProp, worklets } from '../../State';
+import { type ObservableState, useWorkletProp, worklets } from '../../State';
 import { useHostedTextInput } from '../../keyboard';
 import type { ViewEvent } from '../../types';
 import { Slot } from '../SlotView';
 import type { CommonViewModifierProps } from '../types';
-import { withModifiers } from '../utils';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 /**
  * Can be used for imperatively setting text and focus on the `SecureField` component.
@@ -52,20 +52,13 @@ export interface SecureFieldProps extends CommonViewModifierProps {
   children?: React.ReactNode;
 }
 
-export type NativeSecureFieldProps = Omit<
-  SecureFieldProps,
-  'text' | 'onTextChange' | 'onFocusChange'
-> &
+type NativeSecureFieldProps = Omit<SecureFieldProps, 'onTextChange' | 'onFocusChange'> &
   ViewEvent<'onTextChange', { value: string }> &
   ViewEvent<'onFocusChange', { value: boolean }> & {
-    text?: number | null;
-    onTextChangeSync?: number | null;
+    onTextChangeSync?: SharedObject | null;
   };
 
-const SecureFieldNativeView: React.ComponentType<NativeSecureFieldProps> = requireNativeView(
-  'ExpoUI',
-  'SecureFieldView'
-);
+const SecureFieldNativeView = requireExpoUIView<NativeSecureFieldProps>('SecureFieldView');
 
 function Placeholder({ children }: { children: React.ReactNode }) {
   return <Slot name="placeholder">{children}</Slot>;
@@ -88,8 +81,8 @@ export function SecureField(props: SecureFieldProps) {
     <SecureFieldNativeView
       {...withModifiers(restProps)}
       ref={hosted.ref}
-      text={getStateId(text)}
-      onTextChangeSync={getStateId(workletCallback)}
+      text={text}
+      onTextChangeSync={workletCallback}
       onTextChange={
         !isWorklet && onTextChange ? (event) => onTextChange(event.nativeEvent.value) : undefined
       }

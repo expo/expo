@@ -4,7 +4,11 @@ import { vol } from 'memfs';
 import os from 'os';
 import path from 'path';
 
-import { getDefaultConfig, createStableModuleIdFactory } from '../ExpoMetroConfig';
+import {
+  getDefaultConfig,
+  createStableModuleIdFactory,
+  type MetroConfig,
+} from '../ExpoMetroConfig';
 import { FileStore } from '../binary-file-store';
 
 const projectRoot = '/';
@@ -155,6 +159,16 @@ describe(getDefaultConfig, () => {
     expect(config.resolver.useWatchman).toBe(true);
   });
 
+  it('defaults minifierConfig compress.arrows to false while preserving Metro defaults', () => {
+    const config: MetroConfig = getDefaultConfig(projectRoot);
+    expect(config.transformer.minifierConfig).toMatchObject({
+      compress: {
+        reduce_funcs: false,
+        arrows: false,
+      },
+    });
+  });
+
   it(`defaults the empty module to a file path`, () => {
     const { emptyModulePath } = getDefaultConfig(projectRoot).resolver;
     expect(path.isAbsolute(emptyModulePath)).toBe(true);
@@ -170,6 +184,37 @@ describe(getDefaultConfig, () => {
       getDefaultConfig(projectRoot)
     );
     expect(config.serializer.getRunModuleStatement).toBe(getRunModuleStatement);
+  });
+
+  describe('file map extensions', () => {
+    // Matches as `@expo/metro-file-map` does, i.e. an extension matches after any dot.
+    function isInFileMap(basename: string): boolean {
+      const { resolver, watcher } = getDefaultConfig(projectRoot);
+      const extensions = new Set([
+        ...(resolver?.sourceExts ?? []),
+        ...(resolver?.assetExts ?? []),
+        ...(watcher?.additionalExts ?? []),
+      ]);
+      const parts = basename.split('.');
+      return parts.some((_, i) => i > 0 && extensions.has(parts.slice(i).join('.')));
+    }
+
+    test.each([
+      ['.env'],
+      ['.env.local'],
+      ['.env.development'],
+      ['.env.development.local'],
+      ['.env.production.local'],
+    ])('includes %s', (basename) => {
+      expect(isInFileMap(basename)).toBe(true);
+    });
+
+    test.each([['secrets.local'], ['config.development'], ['.env.test.local'], ['.env.example']])(
+      'excludes %s',
+      (basename) => {
+        expect(isInFileMap(basename)).toBe(false);
+      }
+    );
   });
 });
 

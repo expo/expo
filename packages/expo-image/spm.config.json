@@ -64,6 +64,33 @@
               "find": "cSettings: [.define(\"AVIF_CODEC_AOM\", to: \"1\"), .define(\"AVIF_CODEC_AOM_DECODE\", to: \"1\"), .define(\"AVIF_CODEC_AOM_ENCODE\", to: \"1\")]",
               "replace": "cSettings: [.define(\"AVIF_CODEC_DAV1D\", to: \"1\")]"
             }
+          ],
+          "variants": [
+            {
+              "name": "core",
+              "when": {
+                "podfileProperty": "expo-image.disable-libdav1d",
+                "equals": "true"
+              },
+              "manifestPatches": [
+                {
+                  "find": ".package(url: \"https://github.com/SDWebImage/libaom-Xcode.git\", from: \"3.0.0\")",
+                  "replace": ""
+                },
+                {
+                  "find": "dependencies: [\"libaom\"]",
+                  "replace": "dependencies: []"
+                },
+                {
+                  "find": "\"src/codec_dav1d.c\"",
+                  "replace": "\"src/codec_aom.c\", \"src/codec_dav1d.c\""
+                },
+                {
+                  "find": "cSettings: [.define(\"AVIF_CODEC_AOM\", to: \"1\"), .define(\"AVIF_CODEC_AOM_DECODE\", to: \"1\"), .define(\"AVIF_CODEC_AOM_ENCODE\", to: \"1\")]",
+                  "replace": "cSettings: []"
+                }
+              ]
+            }
           ]
         },
         {
@@ -71,6 +98,10 @@
           "productName": "libdav1d",
           "version": {
             "exact": "1.2.0"
+          },
+          "autolinkWhen": {
+            "podfileProperty": "expo-image.disable-libdav1d",
+            "disabledValue": "true"
           },
           "manifestPatches": [
             {
@@ -102,7 +133,6 @@
             "SDWebImageSVGCoder",
             "SDWebImageWebPCoder",
             "libavif",
-            "libdav1d",
             "libwebp"
           ],
           "linkedFrameworks": ["Foundation", "UIKit"]

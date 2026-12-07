@@ -353,8 +353,16 @@ export function getDefaultConfig(
     },
     cacheStores,
     watcher: {
-      // strip starting dot from env files. We only support watching development variants of env files as production is inlined using a different system.
-      additionalExts: ['env', 'local', 'development'],
+      // The `.env` files that Expo reads during development: the dev env module reads the
+      // development variants, and Expo CLI also reloads `.env.production.local` with `--no-dev`.
+      // An extension matches after any dot, so `env.local` matches `.env.local`.
+      additionalExts: [
+        'env',
+        'env.local',
+        'env.development',
+        'env.development.local',
+        'env.production.local',
+      ],
     },
     serializer: {
       isThirdPartyModule(module) {
@@ -460,6 +468,20 @@ export function getDefaultConfig(
       enableBabelRuntime: babelRuntimeVersion ?? undefined,
       // Allows additional babelrc lookups (mostly unused). The default of `undefined` enables the project's custom Babel config without enabling babelrc/configFile discovery
       enableBabelRCLookup: undefined,
+      // NOTE(@kitten): Disable Terser's `compress.arrows` by default so async object methods
+      // are not rewritten into async arrow functions after the Hermes v1 workaround transforms
+      // (meta/hermes#2260, meta/hermes#1761). `resolveMinifierConfig` also enforces this default
+      // for Hermes transforms if a user overrides `minifierConfig`.
+      minifierConfig: {
+        ...metroDefaultValues.transformer.minifierConfig,
+        compress: {
+          ...(metroDefaultValues.transformer.minifierConfig?.compress != null &&
+          typeof metroDefaultValues.transformer.minifierConfig.compress === 'object'
+            ? metroDefaultValues.transformer.minifierConfig.compress
+            : undefined),
+          arrows: false,
+        },
+      },
       // hermesParser: true,
       getTransformOptions: async () => ({
         transform: {

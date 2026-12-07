@@ -57,12 +57,12 @@ export function observeFileChanges(
   const watcher = runner.metro.getBundler().getBundler().getWatcher() as FileMap;
   const watchFilePaths = new Set(files);
 
-  const listener = ({ changes }: ChangeEvent) => {
+  const listener = ({ changes, rootDir }: ChangeEvent) => {
     for (const change of changes.addedFiles) {
       if (/node_modules/.test(change[0])) {
         // We need to ignore node_modules because Metro will add all of the files in node_modules to the watcher.
         continue;
-      } else if (watchFilePaths.has(change[0])) {
+      } else if (watchFilePaths.has(path.resolve(rootDir, change[0]))) {
         debugEvent('file_observed', { path: debugEvent.path(change[0]) });
         callback();
         return;
@@ -72,7 +72,7 @@ export function observeFileChanges(
       if (/node_modules/.test(change[0])) {
         // We need to ignore node_modules because Metro will add all of the files in node_modules to the watcher.
         continue;
-      } else if (watchFilePaths.has(change[0])) {
+      } else if (watchFilePaths.has(path.resolve(rootDir, change[0]))) {
         debugEvent('file_observed', { path: debugEvent.path(change[0]) });
         callback();
         return;

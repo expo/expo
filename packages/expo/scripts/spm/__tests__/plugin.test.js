@@ -91,6 +91,7 @@ const {
   makeTempDir,
   metadataEntry,
   printed,
+  printedWarnings,
   releaseStubMarker,
   removeTempDirs,
   rerunSpmUpdate,
@@ -124,6 +125,15 @@ function pureSwiftModule(root, podName, podspec) {
   fs.mkdirSync(podspecDir, { recursive: true });
   fs.writeFileSync(path.join(root, 'package.json'), '{"name":"module"}');
   fs.writeFileSync(path.join(podspecDir, 'A.swift'), '// swift\n');
+  fs.writeFileSync(path.join(podspecDir, `${podName}.podspec`), podspec);
+  return podspecDir;
+}
+
+/** A module whose ios directory holds only its podspec, as expo-dev-client's does. */
+function umbrellaModule(root, podName, podspec) {
+  const podspecDir = path.join(root, 'ios');
+  fs.mkdirSync(podspecDir, { recursive: true });
+  fs.writeFileSync(path.join(root, 'package.json'), '{"name":"module"}');
   fs.writeFileSync(path.join(podspecDir, `${podName}.podspec`), podspec);
   return podspecDir;
 }
@@ -253,7 +263,7 @@ function withPodfileProperties(tmp, properties) {
 
 /** The warnings naming modules a buildFromSource pattern matched that were linked precompiled. */
 const fallbackWarnings = (logs) =>
-  logs.warn.mock.calls.map(([text]) => text).filter((text) => text.includes('buildFromSource'));
+  printedWarnings(logs.warn).filter((text) => text.includes('buildFromSource'));
 
 const coreFallback = (entry) => ({
   podName: 'ExpoModulesCore',
@@ -399,11 +409,64 @@ describe('the expo-updates script phase', () => {
   });
 });
 
+describe('the @expo/log-box script phases', () => {
+  captureConsole({ each: true });
+  const savedEnv = process.env.EXPO_UNSTABLE_LOG_BOX;
+
+  afterEach(() => {
+    if (savedEnv === undefined) delete process.env.EXPO_UNSTABLE_LOG_BOX;
+    else process.env.EXPO_UNSTABLE_LOG_BOX = savedEnv;
+    restoreModuleMocks();
+  });
+
+  /** The ids of the @expo/log-box phases a sync emits, with `.bundle-on-demand` in its root or not. */
+  function logBoxPhaseIds({ unstableLogBox, bundleOnDemand = false }) {
+    if (unstableLogBox == null) delete process.env.EXPO_UNSTABLE_LOG_BOX;
+    else process.env.EXPO_UNSTABLE_LOG_BOX = unstableLogBox;
+    const tmp = makeTempDir('expo-spm-log-box-phases-');
+    const logBoxRoot = path.join(tmp, '@expo', 'log-box');
+    const listed = [
+      ['expo-modules-core', 'ExpoModulesCore'],
+      ['@expo/log-box', 'ExpoLogBox'],
+    ].map(([packageName, podName]) => [
+      packageName,
+      [
+        [
+          podName,
+          pureSwiftModule(
+            packageName === '@expo/log-box' ? logBoxRoot : path.join(tmp, packageName),
+            podName,
+            spec()
+          ),
+        ],
+      ],
+    ]);
+    if (bundleOnDemand) fs.writeFileSync(path.join(logBoxRoot, '.bundle-on-demand'), '');
+    resolveExpoModules.mockReturnValue(modulesOf(listed));
+    withPodfileProperties(tmp, null);
+    providerWrittenTo(path.join(tmp, 'out'));
+    return runPlugin(tmp)
+      .scriptPhases.map((phase) => phase.id)
+      .filter((id) => id.startsWith('expo-log-box.'));
+  }
+
+  it('adds them when EXPO_UNSTABLE_LOG_BOX is on, the bundle phase only for a root with .bundle-on-demand', () => {
+    expect(logBoxPhaseIds({ unstableLogBox: 'true' })).toEqual(['expo-log-box.resources']);
+    expect(logBoxPhaseIds({ unstableLogBox: '1', bundleOnDemand: true })).toEqual([
+      'expo-log-box.bundle',
+      'expo-log-box.resources',
+    ]);
+    expect(logBoxPhaseIds({ unstableLogBox: undefined, bundleOnDemand: true })).toEqual([]);
+    expect(logBoxPhaseIds({ unstableLogBox: '0', bundleOnDemand: true })).toEqual([]);
+  });
+});
+
 describe('the module registry', () => {
   const logs = captureConsole({ each: true });
   let tmp;
   let outDir;
   let appIosDir;
+  let core;
 
   const run = () => runPlugin(tmp);
 
@@ -420,7 +483,7 @@ describe('the module registry', () => {
     appIosDir = path.join(tmp, 'app', 'ios');
     // ExpoModulesCore is the only pod the framework resolver mock covers, so it
     // is emitted as precompiled and nothing is left unsupported.
-    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
     resolveExpoModules.mockReturnValue(modulesOf([coreAt(core)]));
     generateModulesProvider.mockReset();
     generateModulesProvider.mockImplementation(writesProvider('ExpoModulesCore.self\n'));
@@ -440,7 +503,7 @@ describe('the module registry', () => {
     });
     const result = run();
 
-    expect(resolveAppTarget).toHaveBeenCalledWith(appIosDir);
+    expect(resolveAppTarget).toHaveBeenCalledWith(appIosDir, expect.anything());
     expect(generateModulesProvider).toHaveBeenCalledWith(
       expect.objectContaining({
         appRoot: path.dirname(appIosDir),
@@ -568,6 +631,40 @@ describe('the module registry', () => {
 
     expect(run).not.toThrow();
     expect(printed(logs.warn)).toContain('ExpoModulesProvider.swift is EMPTY');
+  });
+
+  it('prints every warning of a sync in one block', () => {
+    generateModulesProvider.mockImplementation(writesProvider('// no modules\n'));
+    run();
+
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    const [block] = logs.warn.mock.calls[0];
+    expect(block).toContain('do not link React');
+    expect(block).toContain('ExpoModulesProvider.swift is EMPTY');
+  });
+
+  it('says what to do next when React Native passes no React dependency', () => {
+    generateModulesProvider.mockImplementation(writesProvider('// no modules\n'));
+    run();
+
+    const [block] = logs.warn.mock.calls[0];
+    const reactLine = block.split('\n').find((line) => line.includes('do not link React'));
+    expect(reactLine).toContain('Update React Native');
+  });
+
+  it('prints the warnings of a sync that fails', () => {
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core)], [{ name: 'MyLocalPod', path: '../vendor/MyLocalPod' }])
+    );
+    generateModulesProvider.mockImplementation(() => {
+      throw new Error('expo-modules-autolinking exited with code 1');
+    });
+
+    expect(run).toThrow(/Generating ExpoModulesProvider\.swift/);
+    expect(logs.warn).toHaveBeenCalledTimes(1);
+    const [block] = logs.warn.mock.calls[0];
+    expect(block).toContain('do not link React');
+    expect(block).toContain('MyLocalPod');
   });
 });
 
@@ -807,6 +904,45 @@ describe('the source-emit pass', () => {
   });
 });
 
+// expo-dev-client is the case: its podspec only depends on modules autolinked on their own.
+describe('a module whose ios directory holds only its podspec', () => {
+  const logs = captureConsole();
+  let outDir;
+  let result;
+  let thrown;
+
+  beforeAll(() => {
+    const tmp = makeTempDir('expo-spm-umbrella-');
+    outDir = path.join(tmp, 'out');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const umbrella = umbrellaModule(path.join(tmp, 'expo-dev-client'), 'expo-dev-client', spec());
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-dev-client', [['expo-dev-client', umbrella]]]])
+    );
+    providerWrittenTo(outDir);
+    thrown = thrownBy(() => {
+      result = runPlugin(tmp);
+    });
+  });
+
+  afterAll(restoreModuleMocks);
+
+  it('links nothing for it and reports nothing about it', () => {
+    expect(thrown).toBeNull();
+    expect(
+      fs.existsSync(path.join(outDir, 'expo', 'expo-source', 'expo-dev-client', 'Package.swift'))
+    ).toBe(false);
+    expect(result.productDependencies.map((dep) => dep.name)).not.toContain('expo-dev-client');
+    expect(printed(logs.error)).not.toContain('expo-dev-client');
+    expect(printed(logs.warn)).not.toContain('expo-dev-client');
+  });
+
+  it('lists it as having nothing to compile', () => {
+    expect(printed(logs.log)).toContain('nothing to compile (1): expo-dev-client');
+    expect(printed(logs.log)).toContain('not supported (0): —');
+  });
+});
+
 // CocoaPods raises every Expo module to ExpoModulesCore's deployment floor, and the
 // prebuilt-metadata document is the only place that floor comes from.
 describe('the iOS deployment floor', () => {
@@ -1003,6 +1139,106 @@ describe('the SwiftPM packages a precompiled module links', () => {
   });
 });
 
+// expo-image's podspec drops libdav1d, and with it libavif's dav1d codec, under this property.
+const DISABLE_LIBDAV1D = 'expo-image.disable-libdav1d';
+const libdav1dDisabled = { [DISABLE_LIBDAV1D]: 'true' };
+
+const libavifWithCoreVariant = (url) => ({
+  url,
+  productName: 'libavif',
+  version: { exact: '1.0.0' },
+  manifestPatches: [{ find: '"libaom"', replace: '"libdav1d"' }],
+  variants: [
+    {
+      name: 'core',
+      when: { podfileProperty: DISABLE_LIBDAV1D, equals: 'true' },
+      manifestPatches: [{ find: '"libaom"', replace: '' }],
+    },
+  ],
+});
+
+const gatedLibdav1d = (url) => ({
+  url,
+  productName: 'libdav1d',
+  version: { exact: '1.2.0' },
+  manifestPatches: [{ find: '"dav1d/src/arm", ', replace: '' }],
+  autolinkWhen: { podfileProperty: DISABLE_LIBDAV1D, disabledValue: 'true' },
+});
+
+describe('the SwiftPM packages a precompiled module links under Podfile properties', () => {
+  captureConsole();
+
+  afterEach(() => {
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
+    restoreModuleMocks();
+  });
+
+  /** What the plugin resolves precompiled ExpoImage's SwiftPM frameworks from, under `properties`. */
+  function imageConsumer(properties) {
+    const tmp = makeTempDir('expo-spm-deps-variant-');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const imageRoot = path.join(tmp, 'expo-image');
+    const image = mixedModule(imageRoot, 'ExpoImage');
+    const spmPackages = [
+      {
+        url: 'https://github.com/SDWebImage/SDWebImage.git',
+        productName: 'SDWebImage',
+        version: { exact: '5.21.6' },
+      },
+      libavifWithCoreVariant('https://github.com/SDWebImage/libavif-Xcode.git'),
+      gatedLibdav1d('https://github.com/SDWebImage/libdav1d-Xcode.git'),
+    ];
+    writeSpmConfig(imageRoot, { products: [{ name: 'ExpoImage', spmPackages }] });
+    prebuiltMetadata.mockReturnValue({
+      ExpoImage: { packageRoot: imageRoot, productName: 'ExpoImage', spmPackages },
+    });
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-image', [['ExpoImage', image]]]])
+    );
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      frameworkName === 'ExpoModulesCore' || frameworkName === 'ExpoImage'
+        ? { id: frameworkName, frameworkName }
+        : null
+    );
+    withPodfileProperties(tmp, properties);
+    providerWrittenTo(path.join(tmp, 'out'));
+    resolveSpmDependencyFrameworks.mockClear();
+    runPlugin(tmp);
+    return resolveSpmDependencyFrameworks.mock.calls[0][0].find(
+      (consumer) => consumer.podName === 'ExpoImage'
+    );
+  }
+
+  it('leaves out a package whose autolinkWhen condition is not met, and resolves the selected variant', () => {
+    expect(imageConsumer(libdav1dDisabled)).toEqual(
+      expect.objectContaining({
+        spmDependencies: ['SDWebImage', 'libavif'],
+        spmDependencyVariants: { libavif: { name: 'core', podfileProperty: DISABLE_LIBDAV1D } },
+      })
+    );
+  });
+
+  it('resolves libdav1d and the default libavif unless the property is "true"', () => {
+    const defaults = { spmDependencies: ['SDWebImage', 'libavif', 'libdav1d'] };
+    expect(imageConsumer(libdav1dDisabled)).not.toEqual(expect.objectContaining(defaults));
+    for (const properties of [null, { [DISABLE_LIBDAV1D]: 'false' }]) {
+      const consumer = imageConsumer(properties);
+      expect(consumer).toEqual(expect.objectContaining(defaults));
+      expect(consumer.spmDependencyVariants ?? {}).toEqual({});
+    }
+  });
+
+  it('names the linked packages that declare variants, whichever variant is selected', () => {
+    for (const properties of [null, libdav1dDisabled]) {
+      expect(imageConsumer(properties).spmDependenciesWithVariants).toEqual(['libavif']);
+    }
+  });
+});
+
 describe('a dependency that collides with a precompiled module', () => {
   captureConsole();
   let thrown;
@@ -1155,6 +1391,11 @@ describe('a module with a checked-in manifest', () => {
   afterEach(() => {
     emitDirectPackage.mockReset();
     runDumpPackage.mockReset();
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
     restoreModuleMocks();
   });
 
@@ -1640,7 +1881,7 @@ describe('a module with a checked-in manifest', () => {
 
   describe('CocoaPods-only settings', () => {
     const podfileOnlyWarnings = () =>
-      logs.warn.mock.calls.map(([text]) => text).filter((text) => text.includes('CocoaPods-only'));
+      printedWarnings(logs.warn).filter((text) => text.includes('CocoaPods-only'));
     const envNames = [
       'USE_FRAMEWORKS',
       'USE_CCACHE',
@@ -1734,6 +1975,41 @@ describe('a module with a checked-in manifest', () => {
     expect(fs.readFileSync(path.join(copy, 'Package.swift'), 'utf8')).toBe(
       'exclude: ["dav1d/tools"]\n'
     );
+  });
+
+  it('links the patched copies its spm.config.json selects by Podfile property', () => {
+    const remotes = makeTempDir('expo-spm-remote-');
+    const libavif = libavifWithCoreVariant(
+      makeGitRepo(remotes, 'libavif-Xcode', '1.0.0', {
+        'Package.swift': 'dependencies: ["libaom"]\n',
+      })
+    );
+    const libdav1d = gatedLibdav1d(
+      makeGitRepo(remotes, 'libdav1d-Xcode', '1.2.0', {
+        'Package.swift': 'exclude: ["dav1d/src/arm", "dav1d/tools"]\n',
+      })
+    );
+
+    const { thrown, result, outDir } = sync({
+      onCoreHeaders: true,
+      precompiled: false,
+      spmConfig: { products: [{ name: 'ExpoHaptics', spmPackages: [libavif, libdav1d] }] },
+      podfileProperties: libdav1dDisabled,
+    });
+
+    expect(thrown).toBeNull();
+    const patched = path.join(outDir, 'expo', 'patched');
+    const copy = path.join(patched, 'libavif-Xcode-core', 'libavif-Xcode');
+    expect(result.packageDependencies).toContainEqual({ name: 'libavif-Xcode', path: copy });
+    expect(result.packageDependencies.map((dependency) => dependency.name)).not.toContain(
+      'libdav1d-Xcode'
+    );
+    expect(result.productDependencies).not.toContainEqual({
+      name: 'libdav1d',
+      package: 'libdav1d-Xcode',
+    });
+    expect(fs.readFileSync(path.join(copy, 'Package.swift'), 'utf8')).toBe('dependencies: []\n');
+    expect(fs.readdirSync(patched)).toEqual(['libavif-Xcode-core']);
   });
 
   it('syncs when its spm.config.json is not valid JSON', () => {
@@ -1857,7 +2133,7 @@ describe('expo-sqlite when expo.sqlite.useSQLCipher is "true"', () => {
     expect(
       files['Sources/ExpoSQLiteConfigC/include/ExpoSQLiteConfig/ExpoSQLiteConfig.h']
     ).toContain('#define EXPO_SQLITE_USE_SQLCIPHER 1\n');
-    const flagWarnings = logs.warn.mock.calls.filter(([message]) => message.includes('`-O2`'));
+    const flagWarnings = printedWarnings(logs.warn).filter((message) => message.includes('`-O2`'));
     expect(flagWarnings).toHaveLength(1);
   });
 
@@ -1946,9 +2222,9 @@ describe('precompiled expo-sqlite when expo.sqlite.withSQLiteVecExtension is "tr
     );
 
     expect(thrown).toBeNull();
-    const vecWarnings = logs.warn.mock.calls
-      .map(([message]) => String(message))
-      .filter((message) => message.includes('expo.sqlite.withSQLiteVecExtension'));
+    const vecWarnings = printedWarnings(logs.warn).filter((message) =>
+      message.includes('expo.sqlite.withSQLiteVecExtension')
+    );
     expect(vecWarnings).toHaveLength(1);
     expect(vecWarnings[0]).toContain(
       'expo-sqlite is linked as a precompiled artifact, which does not link sqlite-vec.'
@@ -3918,7 +4194,7 @@ describe('where precompiled modules and headers come from', () => {
     expect(thrown).toBeNull();
     expect(result.flavoredFrameworks).toHaveLength(2);
     const warning = printed(logs.warn);
-    expect(warning).toContain('[expo-spm-plugin] WARNING: ExpoFont (expo-font)');
+    expect(warning).toContain('warning: ExpoFont (expo-font)');
     expect(warning).toContain(sourceAt('bundled', 'ExpoFont').dir);
     expect(warning).toContain(sourceAt('env', 'ExpoModulesCore').dir);
     expect(warning).toContain('EXPO_PRECOMPILED_MODULES_PATH');
@@ -3935,7 +4211,7 @@ describe('where precompiled modules and headers come from', () => {
       headers: { ExpoModulesCore: 'env' },
     });
     expect(thrown).toBeNull();
-    expect(printed(logs.warn)).toContain('[expo-spm-plugin] WARNING: ExpoFont (expo-font)');
+    expect(printed(logs.warn)).toContain('warning: ExpoFont (expo-font)');
     expect(emitDirectPackage).toHaveBeenCalled();
   });
 
@@ -5922,6 +6198,209 @@ describe('the SwiftPM packages a source-emitted module declares', () => {
   });
 });
 
+describe('the SwiftPM packages a source-emitted module declares under Podfile properties', () => {
+  captureConsole();
+
+  afterAll(() => {
+    resolveAppTarget.mockReturnValue({
+      targetName: null,
+      entitlementPath: null,
+      podfilePropertiesPath: null,
+    });
+    restoreModuleMocks();
+  });
+
+  it('leaves out of the generated manifest a package whose autolinkWhen condition is not met', () => {
+    const tmp = makeTempDir('expo-spm-source-deps-gated-');
+    const outDir = path.join(tmp, 'out');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const imageRoot = path.join(tmp, 'expo-image');
+    const image = pureSwiftModule(imageRoot, 'ExpoImage', spec("  s.dependency 'ExpoModulesCore'"));
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-image', [['ExpoImage', image]]]])
+    );
+    prebuiltMetadata.mockReturnValue({
+      ExpoImage: {
+        packageRoot: imageRoot,
+        productName: 'ExpoImage',
+        sourceOnly: true,
+        spmPackages: [
+          {
+            url: 'https://github.com/SDWebImage/SDWebImage.git',
+            productName: 'SDWebImage',
+            version: { exact: '5.21.6' },
+          },
+          gatedLibdav1d('https://github.com/SDWebImage/libdav1d-Xcode.git'),
+        ],
+      },
+    });
+    withPodfileProperties(tmp, libdav1dDisabled);
+    providerWrittenTo(outDir);
+    runPlugin(tmp);
+
+    const manifest = fs.readFileSync(
+      path.join(outDir, 'expo', 'expo-source', 'ExpoImage', 'Package.swift'),
+      'utf8'
+    );
+    expect(manifest).toContain('.product(name: "SDWebImage", package: "SDWebImage"),');
+    expect(manifest).not.toContain('libdav1d-Xcode');
+    expect(manifest).not.toContain('.product(name: "libdav1d"');
+  });
+});
+
+describe('a checked-in manifest whose target names a package whose autolinkWhen condition is not met', () => {
+  captureConsole();
+
+  afterAll(restoreModuleMocks);
+
+  const libdav1dUrl = 'https://github.com/SDWebImage/libdav1d-Xcode.git';
+  const gatedProducts = [{ name: 'ExpoImage', spmPackages: [gatedLibdav1d(libdav1dUrl)] }];
+  const remote = (identity, url, name) => ({
+    sourceControl: [
+      {
+        identity,
+        location: { remote: [{ urlString: url }] },
+        ...(name != null && { nameForTargetDependencyResolutionOnly: name }),
+        productFilter: null,
+        requirement: { exact: ['1.2.0'] },
+      },
+    ],
+  });
+
+  /**
+   * Syncs expo-image with a checked-in manifest whose ExpoImage target has `dependency`, its
+   * spm.config.json declaring `products`, and a prebuilt-metadata record unless `metadata` is false.
+   * The manifest declares libdav1d with `.package(name: libdav1dName, url:)` when that is given,
+   * and another package, unless `declarations` replaces both.
+   */
+  function sync(
+    dependency,
+    {
+      products = gatedProducts,
+      metadata = true,
+      libdav1dName,
+      declarations = [
+        remote('libdav1d-xcode', libdav1dUrl, libdav1dName),
+        remote('other-package', 'https://github.com/example/other-package.git'),
+      ],
+    } = {}
+  ) {
+    const tmp = makeTempDir('expo-spm-manifest-gated-');
+    const core = pureSwiftModule(path.join(tmp, 'expo-modules-core'), 'ExpoModulesCore', spec());
+    const imageRoot = path.join(tmp, 'expo-image');
+    const image = pureSwiftModule(imageRoot, 'ExpoImage', spec("  s.dependency 'ExpoModulesCore'"));
+    fs.writeFileSync(
+      path.join(imageRoot, 'Package.swift'),
+      '// swift-tools-version: 6.0\n// checked in by the module\n'
+    );
+    writeSpmConfig(imageRoot, { products });
+    runDumpPackage.mockReturnValue(
+      JSON.stringify({
+        name: 'ExpoImage',
+        dependencies: declarations,
+        products: [{ name: 'ExpoImage', type: { library: ['automatic'] }, targets: ['ExpoImage'] }],
+        targets: [{ name: 'ExpoImage', type: 'regular', path: 'ios', dependencies: [dependency] }],
+      })
+    );
+    resolveExpoModules.mockReturnValue(
+      modulesOf([coreAt(core), ['expo-image', [['ExpoImage', image]]]])
+    );
+    prebuiltMetadata.mockReturnValue(
+      metadata
+        ? {
+            ExpoImage: {
+              packageRoot: imageRoot,
+              productName: 'ExpoImage',
+              sourceOnly: true,
+              spmPackages: products[0].spmPackages ?? [],
+            },
+          }
+        : {}
+    );
+    withPodfileProperties(tmp, libdav1dDisabled);
+    providerWrittenTo(path.join(tmp, 'out'));
+    return { thrown: thrownBy(() => runPlugin(tmp)), imageRoot };
+  }
+
+  it.each([
+    ['.product', { product: ['libdav1d', 'libdav1d-Xcode', null, null] }],
+    ['.byName', { byName: ['libdav1d', null] }],
+  ])('fails the sync for a target that names the package product with %s', (_, dependency) => {
+    const { thrown, imageRoot } = sync(dependency);
+
+    expect(isPluginError(thrown)).toBe(true);
+    expect(thrown.message).toContain('target "ExpoImage"');
+    expect(thrown.message).toContain('libdav1d');
+    expect(thrown.message).toContain(`"${DISABLE_LIBDAV1D}" is "true"`);
+    expect(thrown.message).toContain(path.join(imageRoot, 'Package.swift'));
+  });
+
+  it.each([
+    ['a module with no prebuilt-metadata record', { metadata: false }],
+    [
+      'a package that another product of the module declares',
+      {
+        products: [
+          { name: 'ExpoImage' },
+          { name: 'ExpoImageAVIF', sourceOnly: true, spmPackages: [gatedLibdav1d(libdav1dUrl)] },
+        ],
+      },
+    ],
+  ])('fails the sync for %s', (_, options) => {
+    const { thrown } = sync({ product: ['libdav1d', 'libdav1d-Xcode', null, null] }, options);
+
+    expect(isPluginError(thrown)).toBe(true);
+    expect(thrown.message).toContain('target "ExpoImage" in');
+    expect(thrown.message).toContain('depends on libdav1d');
+  });
+
+  it.each([['Dav1dAlias'], ['dav1dalias']])(
+    'fails the sync for a target that names the package by the name its declaration gives it, as %s',
+    (packageArgument) => {
+      const { thrown } = sync(
+        { product: ['libdav1d', packageArgument, null, null] },
+        { libdav1dName: 'Dav1dAlias' }
+      );
+
+      expect(isPluginError(thrown)).toBe(true);
+      expect(thrown.message).toContain('target "ExpoImage" in');
+      expect(thrown.message).toContain('depends on libdav1d');
+    }
+  );
+
+  it('fails the sync for a .byName target dependency on a gated package declared without a URL', () => {
+    const urlless = { ...gatedLibdav1d(libdav1dUrl), url: undefined };
+    const { thrown } = sync(
+      { byName: ['libdav1d', null] },
+      { products: [{ name: 'ExpoImage', spmPackages: [urlless] }], metadata: false }
+    );
+
+    expect(isPluginError(thrown)).toBe(true);
+    expect(thrown.message).toContain('target "ExpoImage" in');
+    expect(thrown.message).toContain('depends on libdav1d');
+  });
+
+  it('does not fail the sync for a product of the same name from another package', () => {
+    const { thrown } = sync({ product: ['libdav1d', 'other-package', null, null] });
+
+    expect(thrown).toBeNull();
+  });
+
+  // SwiftPM resolves `package:` to the declaration with that name, which here is not libdav1d's.
+  it('does not fail the sync for another package whose declaration gives it the gated identity as its name', () => {
+    const { thrown } = sync(
+      { product: ['libdav1d', 'libdav1d-Xcode', null, null] },
+      {
+        declarations: [
+          remote('other-package', 'https://github.com/example/other-package.git', 'libdav1d-Xcode'),
+        ],
+      }
+    );
+
+    expect(thrown).toBeNull();
+  });
+});
+
 describe('a source-emitted module depending on a package a precompiled module links', () => {
   captureConsole();
   let manifest;
@@ -6103,9 +6582,9 @@ describe('a source-emitted module keeping a package whose other product is preco
   afterAll(restoreModuleMocks);
 
   it('warns once, naming the package and its products, and the product named without one', () => {
-    const warnings = logs.warn.mock.calls
-      .map(([text]) => text)
-      .filter((text) => text.includes('from a precompiled framework'));
+    const warnings = printedWarnings(logs.warn).filter((text) =>
+      text.includes('from a precompiled framework')
+    );
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toContain(
       'Expo module "expo-maps-extra" still declares https://github.com/SDWebImage/SDWebImage.git for "SDWebImageMapKit", while "SDWebImage" comes from a precompiled framework.'
@@ -7880,6 +8359,8 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
             packageName: 'expo-camera',
             moduleRoot: path.join(tmp, 'expo-camera'),
             spmDependencies: ['ZXingObjC'],
+            spmDependenciesWithVariants: [],
+            spmDependencyVariants: {},
           },
         ])
       );
@@ -7901,6 +8382,69 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
       expect(printed(logs.warn)).toContain(
         'ExpoCameraBarcodeScanning (expo-camera) comes from EXPO_PRECOMPILED_MODULES_PATH'
       );
+    });
+  });
+
+  // The document lists every module the install holds, and an app links only some of them.
+  describe('an entry whose SPM packages the plugin cannot link', () => {
+    const problems = ['spmPackages[0] ("ZXingObjC") has no url.'];
+    const unlinkable = (entry) => ({
+      ...entry,
+      npmPackage: 'expo-camera',
+      spmPackageProblems: problems,
+    });
+    const expectRefused = (thrown, podName) => {
+      expect(isPluginError(thrown)).toBe(true);
+      expect(thrown.message).toContain(`Could not link pod ${podName}`);
+      expect(thrown.message).toContain('spm.config.json of expo-camera');
+      expect(thrown.message).toContain(problems[0]);
+    };
+
+    it('does not stop the sync when the app does not link its pod', () => {
+      const { result, thrown } = run({
+        packages: ['expo-image'],
+        metadata: {
+          ExpoImage: documented('expo-image', 'ExpoImage'),
+          ExpoCamera: unlinkable(documented('expo-camera', 'ExpoCamera')),
+        },
+        precompiled: ['ExpoImage'],
+      });
+
+      expect(thrown).toBeNull();
+      expect(result.flavoredFrameworks.map((f) => f.frameworkName)).toContain('ExpoImage');
+    });
+
+    it('fails the sync when the app links its pod', () => {
+      const { thrown } = run({
+        packages: ['expo-image', 'expo-camera'],
+        metadata: {
+          ExpoImage: documented('expo-image', 'ExpoImage'),
+          ExpoCamera: unlinkable(documented('expo-camera', 'ExpoCamera')),
+        },
+        precompiled: ['ExpoImage', 'ExpoCamera'],
+      });
+
+      expectRefused(thrown, 'ExpoCamera');
+    });
+
+    const unlinkableCompanion = (properties) => {
+      const camera = cameraCompanion({
+        precompiled: ['ExpoCamera', 'ExpoCameraBarcodeScanning'],
+      });
+      const { ExpoCameraBarcodeScanning } = camera.metadata;
+      camera.metadata.ExpoCameraBarcodeScanning = unlinkable(ExpoCameraBarcodeScanning);
+      return run({ ...camera, properties });
+    };
+
+    it('fails the sync for a gated companion whose condition links it', () => {
+      expectRefused(unlinkableCompanion(scannerEnabled).thrown, 'ExpoCameraBarcodeScanning');
+    });
+
+    it('does not stop the sync for a gated companion whose condition leaves it out', () => {
+      const { result, thrown } = unlinkableCompanion(scannerDisabled);
+
+      expect(thrown).toBeNull();
+      expect(JSON.stringify(result)).not.toContain('ExpoCameraBarcodeScanning');
     });
   });
 
@@ -7998,13 +8542,10 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
       });
 
       expect(thrown).toBeNull();
-      const companionWarnings = logs.warn.mock.calls
-        .map(([text]) => text)
-        .filter(
-          (text) =>
-            text.includes('ExpoModulesWorkletsAdapter') ||
-            text.includes('ExpoCameraBarcodeScanning')
-        );
+      const companionWarnings = printedWarnings(logs.warn).filter(
+        (text) =>
+          text.includes('ExpoModulesWorkletsAdapter') || text.includes('ExpoCameraBarcodeScanning')
+      );
       expect(companionWarnings).toHaveLength(1);
       expect(companionWarnings[0]).toContain('"ExpoModulesWorkletsAdapter"');
       expect(companionWarnings[0]).toContain('"ExpoCameraBarcodeScanning"');
@@ -8084,9 +8625,9 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
       };
 
       const leftOutWarning = () =>
-        logs.warn.mock.calls
-          .map(([text]) => text)
-          .find((text) => text.includes('"ExpoModulesWorkletsAdapter" is left out of the app'));
+        printedWarnings(logs.warn).find((text) =>
+          text.includes('"ExpoModulesWorkletsAdapter" is left out of the app')
+        );
 
       it('links the product of the package it generates where the app declares RNWorklets', () => {
         const { result, thrown } = runWithAdapter();

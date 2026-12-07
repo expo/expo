@@ -487,7 +487,56 @@ public macro ViewProps<Base: AnyViewProps>(extending: Base.Type) =
 public macro ExpoView<Props: AnyViewProps>(_ name: String? = nil) =
   #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")
 
-/// Peer and accessor macro that `@ExpoView` adds to a `nonisolated` stored `@JS` property of a UIKit view. Don't write
+/// Member and extension macro applied to a stateful SwiftUI view struct of Expo Modules v2. In addition to `Props`,
+/// `props`, `children`, and `appContext`, it binds a ``ViewState`` subclass through a synthesized `StateType`
+/// typealias, `@ObservedObject public var state: StateType`, and `init(props:state:children:appContext:)`.
+///
+/// Usage:
+///
+///     @ViewState
+///     final class TextFieldState: ViewState<TextFieldProps> {
+///       @Published var isFocused = false
+///
+///       @JS func focus() {
+///         isFocused = true
+///       }
+///     }
+///
+///     @ExpoView<TextFieldProps, TextFieldState>
+///     struct TextFieldView: View {
+///       var body: some View { ... }
+///     }
+@attached(
+  member,
+  names: named(Props), named(StateType), named(_jsName), named(props), named(state), named(children),
+  named(appContext), named(init))
+@attached(extension, conformances: AnyNativeSwiftUIView)
+public macro ExpoView<Props: AnyViewProps, State: ViewState<Props>>(_ name: String? = nil) =
+  #externalMacro(module: "ExpoModulesMacros", type: "ExpoViewMacro")
+
+/// Member and member attribute macro applied to a ``ViewState`` subclass that exposes `@JS` functions or synchronous
+/// properties on the SwiftUI view's ref. It overrides `ViewState._hasJSMembers` and
+/// `ViewState._decorateView(prototype:in:)` using the same `NativeViewReference` and `@_MutexStored` rules as
+/// `@ExpoView` on a UIKit view.
+///
+/// Usage:
+///
+///     @ViewState
+///     final class PlayerState: ViewState<PlayerProps> {
+///       @JS nonisolated var position = 0.0
+///
+///       @JS func play() {
+///         ...
+///       }
+///     }
+@attached(
+  member,
+  names: named(_hasJSMembers), named(_decorateView), named(_assertTypesConformance))
+@attached(memberAttribute)
+public macro ViewState() =
+  #externalMacro(module: "ExpoModulesMacros", type: "ViewStateMacro")
+
+/// Peer and accessor macro that `@ExpoView` and `@ViewState` add to a `nonisolated` stored `@JS` property. Don't write
 /// it. It keeps the value in a private `_Mutex`, named after the property with a `_` prefix, and makes the property
 /// computed, with an `init` accessor, a getter and a setter that take the lock. So the view and JavaScript can use the
 /// property on different threads. Each read and each write takes the lock once, so `position += 1` isn't atomic.

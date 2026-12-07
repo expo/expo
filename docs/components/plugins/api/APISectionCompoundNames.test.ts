@@ -7,13 +7,12 @@ const makeComponentType = (propsName: string): TypeDefinitionData => ({
   typeArguments: [{ type: 'reference', name: propsName }],
 });
 
-const makeProp = (name: string, type?: TypeDefinitionData, defaultValue?: string): PropData =>
-  ({
-    name,
-    kind: TypeDocKind.Property,
-    type,
-    defaultValue,
-  }) as PropData;
+const makeProp = (name: string, type?: TypeDefinitionData, defaultValue?: string): PropData => ({
+  name,
+  kind: TypeDocKind.Property,
+  type,
+  defaultValue,
+});
 
 const makeComponent = (name: string, propsName: string, children: PropData[] = []): GeneratedData =>
   ({

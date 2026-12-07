@@ -146,11 +146,15 @@ all of `dav1d/src/arm`.
 
 The plugin applies these patches at sync time, because Xcode resolves packages
 before any build phase runs. For each entry with patches and an `exact`
-version, `patched-packages.js` does these steps:
+version, `patched-packages.js` does these steps. It skips an entry whose
+`autolinkWhen` is not met. For a variant that the app's Podfile properties
+select, it uses the variant's `manifestPatches`.
 
 1. It clones the package at that version, with submodules, into
-   `<outDir>/patched/<repository name>`. The sync needs `git` and network
-   access the first time.
+   `<outDir>/patched/<repository name>`. A variant copy goes into
+   `<outDir>/patched/<repository name>-<variant>/<repository name>`, because
+   SwiftPM takes the package identity from the folder name. The sync needs
+   `git` and network access the first time.
 2. It applies the patches. A `find` that the manifest does not contain fails
    the sync with an error that names the package.
 3. It adds the copy to the root manifest as a path dependency. A path package
@@ -183,7 +187,6 @@ these three rules, in this order:
      leave out a whole Swift package, or to swap it for a build with other
      patches. Example: when `expo-image.disable-libdav1d` is `"true"`,
      expo-image leaves out `libdav1d` and links a `libavif` with no codecs.
-     This is not available on `main` yet.
    - **A debug-only prebuilt pair.** Use it for code that must not ship in
      Release. The Debug flavor is the real framework. The Release flavor is an
      empty framework with the same headers and Swift module files. Example: the
@@ -215,10 +218,50 @@ An `autolinkWhen` condition on a Podfile property (`podfileProperty`) has two
 forms. With `disabledValue`, the product is linked unless the property has
 that value. With `equals`, the product is linked only when the property
 has that value. A condition cannot have both. Example: `ExpoSQLiteVec` in
-`packages/expo-sqlite/spm.config.json` uses `equals`. Only a product's
-`autolinkWhen` accepts `equals`. The `autolinkWhen` of an `spmPackages`
-entry (rule 1) will accept only the `disabledValue` form. This is not available
-on `main` yet.
+`packages/expo-sqlite/spm.config.json` uses `equals`. The `autolinkWhen` of an
+`spmPackages` entry (rule 1) accepts the same two forms, but only on a Podfile
+property.
+
+A product declares each package in one `spmPackages` entry only. Two entries
+with the same package identity (from the URL, in any letter case) or the same
+`productName` could have different gates, variants or versions. `et prebuild`
+fails on them, and the sync fails on them for a product that the app links. The check derives a package's identity from its
+URL. SwiftPM can treat two different local file URLs, such as one with a
+trailing `/.`, as one package, and the check does not catch that.
+
+A variant of an `spmPackages` entry has a `when` condition in the `equals`
+form. Within one product, a variant on a Podfile property must be selected
+exactly when each gate on that property leaves its package out. So the
+variant's `equals` is the same value as the `disabledValue` of each gate. These
+rules follow:
+
+- A package has at most one variant. The app links one build of a package. With
+  two variants, the app would link the first variant that is selected, while a
+  gate on the property of the other variant could leave out a package that this
+  build needs.
+- All variants on one property have the same `equals`.
+- A variant cannot go with an `equals` gate on the same property, because a
+  variant cannot be selected for "any value but this one".
+- A variant cannot go on the package that the gate leaves out, because the
+  app never links that variant.
+
+The gates on a property that has no variant do not have to agree. Each gate
+decides its own package, so one gate can have `equals: "av1"` and another
+`equals: "h264"`.
+
+`et prebuild` fails when a product breaks these rules. The sync fails when a
+product that the app links breaks them. The check
+sees one product of one `spm.config.json` only. If another module links the
+gated package without the gate, the app still links that package.
+
+A gate leaves a package out only of a manifest that the plugin generates. The
+sync fails when a target of a checked-in `Package.swift` names a product of a
+package that the gate leaves out. The sync fails only while the gate leaves
+the package out. With an opt-out gate (`disabledValue`), a module author who
+builds with the default Podfile properties does not see the error. With an
+opt-in gate (`equals`), the author sees the error unless the property has the
+gate's value. Keep gated products out of the targets of a checked-in
+`Package.swift`.
 
 A product with `manifestOnly: true` exists only in the module's checked-in
 `Package.swift`. It has no pod and no prebuild unit, and it also sets
@@ -291,9 +334,9 @@ The plugin does not follow the rules everywhere yet. This list is not complete:
   `motionUsagePermission: false`, a SwiftPM build keeps the CoreMotion code,
   but the config plugin removes `NSMotionUsageDescription`.
 - `readPodfileProperties` reads no environment variable.
-- The plugin does not read the `EXPO_USE_PRECOMPILED_MODULES` or
-  `expo-image.disable-libdav1d` switch: not the key, and not the environment
-  variable. CocoaPods reads both.
+- The plugin reads the `expo-image.disable-libdav1d` key, but not the
+  `EXPO_IMAGE_DISABLE_LIBDAV1D` environment variable. CocoaPods reads both, so
+  that variable has no effect with SwiftPM.
 - The log-box switches (`EXPO_UNSTABLE_LOG_BOX`, `EXPO_DEVELOP_LOG_BOX`, and
   `EXPO_DEBUG_LOG_BOX`) have no `Podfile.properties.json` key. They are podspec
   compiler flags with no SwiftPM carrier, so a SwiftPM build leaves the log box
@@ -415,6 +458,17 @@ warns. For other companions that a Podfile property gates, a precompiled
 module fails the sync when the property turns the companion on and the plugin
 cannot link the companion from its own XCFramework.
 
+`ExpoLogBoxSettings` holds the defines `ExpoLogBox.podspec` sets. Each is on
+when its variable is `1` or `true`, in any case:
+
+- `enabled`: `EXPO_UNSTABLE_LOG_BOX`. It is also C macro `EXPO_UNSTABLE_LOG_BOX`,
+  which `ExpoRedBoxSwap.mm` reads under CocoaPods and SwiftPM.
+- `develop`: `EXPO_DEVELOP_LOG_BOX`.
+- `debug`: `EXPO_DEBUG_LOG_BOX`.
+
+`@expo/log-box` is scoped, so the plugin links it at `direct/@expo/log-box`, and
+its manifest names the package `../../ExpoLogBoxSettings`.
+
 ## expo-updates build phase
 
 When `expo-updates` is autolinked, the plugin adds the app target build phase
@@ -432,6 +486,24 @@ To turn the phase off, set `"expo.updates.createUpdatesResources": "false"` in
 `ios/Podfile.properties.json`. CocoaPods reads the same key. When the key is
 absent, CocoaPods falls back to the Podfile global
 `$expo_updates_create_updates_resources`. Run `spm update` after a change.
+
+## @expo/log-box build phases
+
+When `@expo/log-box` is autolinked and `EXPO_UNSTABLE_LOG_BOX` is on, the plugin
+adds the app target build phase "Prepare ExpoLogBox Resources", as
+`ExpoLogBox.podspec` does. In Debug builds, it copies
+`dist/ExpoLogBox.bundle` into the app's resources. When the package holds
+`.bundle-on-demand`, as in the Expo repository, the plugin first adds "Build
+ExpoLogBox Bundle", which runs `scripts/build-bundle.mjs`. Both phases run
+before the app's sources compile, on every build. They find `@expo/log-box`
+through `expo` at build time, so they cannot declare the podspec's input and
+output files. A change to `EXPO_UNSTABLE_LOG_BOX` needs `spm update`. Until
+then, an app without `ExpoLogBox.bundle` shows the React Native red box and
+logs this step.
+
+The log-box Swift sources compile in every SwiftPM build, also when
+`EXPO_UNSTABLE_LOG_BOX` is off, because a Swift `#if` cannot read the generated
+constant. Only the C macro turns the red box swap on.
 
 ## Unsupported modules
 
