@@ -40,8 +40,10 @@ import host.exp.exponent.nsd.PackagerInfo
 import host.exp.exponent.services.ApolloClientService
 import host.exp.exponent.services.ExponentHistoryService
 import host.exp.exponent.services.RESTApiClient
+import host.exp.exponent.services.RestoreCredentialService
 import host.exp.exponent.services.SessionRepository
 import host.exp.exponent.services.SessionsState
+import host.exp.exponent.services.StoredSession
 import host.exp.exponent.services.isRevokedSession
 import host.exp.exponent.services.toSessionProfile
 import kotlinx.coroutines.CoroutineScope
@@ -207,6 +209,19 @@ class HomeAppViewModel(
     RESTApiClient(sessionRepository = sessionRepository)
 
   private val sessionStore get() = sessionRepository.sessionStore
+  private val restoreCredentialService = RestoreCredentialService(application)
+
+  private fun syncRestoreCredential(removed: StoredSession? = null) {
+    viewModelScope.launch {
+      restoreCredentialService.sync(sessionStore.activeSession, removed, sessions.value.sessions)
+    }
+  }
+
+  private fun removeSessionAndRestoreCredential(id: String) {
+    val removed = sessions.value.sessions.firstOrNull { it.id == id }
+    sessionStore.remove(id)
+    syncRestoreCredential(removed)
+  }
   val sessions: StateFlow<SessionsState> = sessionRepository.sessionStore.state
 
   val account = refreshableFlow(
@@ -233,7 +248,7 @@ class HomeAppViewModel(
           Toast.makeText(getApplication<Application>(), "You're already signed in as ${profile.username}.", Toast.LENGTH_SHORT).show()
         }
       }
-      response.isRevokedSession() -> sessionStore.remove(sessionId)
+      response.isRevokedSession() -> removeSessionAndRestoreCredential(sessionId)
     }
     return actor
   }
@@ -412,6 +427,7 @@ class HomeAppViewModel(
       clearRecents()
     }
     sessionStore.add(sessionSecret)
+    syncRestoreCredential()
   }
 
   private val nsdPreferencesListener: () -> Unit = {
@@ -419,6 +435,13 @@ class HomeAppViewModel(
   }
 
   init {
+    viewModelScope.launch {
+      if (sessions.value.sessions.isEmpty()) {
+        restoreCredentialService.restore()?.let { sessionStore.add(it) }
+      }
+      restoreCredentialService.sync(sessionStore.activeSession, knownSessions = sessions.value.sessions)
+    }
+
     sessions
       .map { it.activeSessionId }
       .distinctUntilChanged()
@@ -489,7 +512,7 @@ class HomeAppViewModel(
     )
 
   fun logout() {
-    sessionStore.activeSession?.let { sessionStore.remove(it.id) }
+    sessionStore.activeSession?.let { removeSessionAndRestoreCredential(it.id) }
     clearRecents()
   }
 
@@ -504,10 +527,11 @@ class HomeAppViewModel(
   fun switchSession(id: String) {
     clearRecents()
     sessionStore.activate(id)
+    syncRestoreCredential()
   }
 
   fun removeSession(id: String) {
-    sessionStore.remove(id)
+    removeSessionAndRestoreCredential(id)
   }
 
   fun clearRecents() {
