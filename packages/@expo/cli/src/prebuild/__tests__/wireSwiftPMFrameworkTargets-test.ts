@@ -130,6 +130,46 @@ describe(wireSwiftPMFrameworkTargets, () => {
     }
   });
 
+  it(`throws instead of replacing a base configuration that the framework target sets itself`, () => {
+    editProject(({ configurations }) => {
+      Object.assign(configurations(brownfieldTarget)[0]!, {
+        baseConfigurationReference: 'F00DF00DF00DF00DF00DF00D',
+        baseConfigurationReference_comment: 'Brownfield.xcconfig',
+      });
+    });
+    const before = readPbxproj();
+
+    expect(wire).toThrow(
+      /"Brownfield".*"Debug".*own base configuration.*EXPO_SPM_INHERIT_APP_WIRING/s
+    );
+    expect(readPbxproj()).toBe(before);
+  });
+
+  it(`throws when the app target has no configuration with the framework configuration's name`, () => {
+    editProject(({ objects }) => {
+      Object.assign(objects.XCBuildConfiguration!['1B2C3D4E5F60718293A4B5C6']!, {
+        name: 'Staging',
+      });
+    });
+
+    expect(wire).toThrow(/"Brownfield".*"Staging".*Debug, Release/s);
+  });
+
+  it(`removes the copied base configuration when the app configuration no longer has one`, () => {
+    wire();
+    editProject(({ configurations }) => {
+      delete configurations(appTarget)[0]!.baseConfigurationReference;
+    });
+
+    wire();
+
+    expect(
+      readProject()
+        .configurations(brownfieldTarget)
+        .map((configuration) => configuration.baseConfigurationReference)
+    ).toEqual([undefined, xcconfigFile]);
+  });
+
   it(`compiles the app's modules provider in the marked framework target`, () => {
     wire();
 

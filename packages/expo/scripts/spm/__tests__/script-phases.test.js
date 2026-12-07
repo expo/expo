@@ -1,6 +1,6 @@
 'use strict';
 
-const { execFileSync, spawnSync } = require('child_process');
+const { execFileSync, spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -413,6 +413,11 @@ describe('the ExpoModulesJSI build phase', () => {
                 `SLICE_DIR="$EXPO_CUSTOM_BUILD_ROOT/Products/ExpoModulesJSI.xcframework/${SLICE}"`,
                 'mkdir -p "$SLICE_DIR/ExpoModulesJSI.framework"',
                 'touch "$SLICE_DIR/ExpoModulesJSI.framework/ExpoModulesJSI" "$SLICE_DIR/ExpoModulesJSI.framework/Info.plist"',
+                'if [ -n "${STUB_BUILD_LOG:-}" ]; then',
+                '  echo start >>"$STUB_BUILD_LOG"',
+                '  sleep 1',
+                '  echo end >>"$STUB_BUILD_LOG"',
+                'fi',
                 'if [ -n "${STUB_WITH_DSYM:-}" ]; then',
                 '  mkdir -p "$SLICE_DIR/ExpoModulesJSI.framework.dSYM/Contents"',
                 '  touch "$SLICE_DIR/ExpoModulesJSI.framework.dSYM/Contents/Info.plist"',
@@ -505,6 +510,42 @@ describe('the ExpoModulesJSI build phase', () => {
             expectFrameworkCopied();
             expect(fs.existsSync(dsymFolder)).toBe(false);
           });
+
+          it('runs one build at a time when two targets share the build folder', async () => {
+            const buildLog = path.join(tmp, 'build.log');
+            const runInBackground = (targetBuildDir) =>
+              new Promise((resolve) => {
+                const child = spawn('bash', [script], {
+                  env: {
+                    PATH: process.env.PATH,
+                    RN_DIR: tmp,
+                    PLATFORM_NAME: 'iphonesimulator',
+                    SRCROOT: tmp,
+                    OBJROOT: path.join(tmp, 'obj'),
+                    BUILT_PRODUCTS_DIR: path.join(tmp, 'products'),
+                    TARGET_BUILD_DIR: path.join(tmp, targetBuildDir),
+                    FRAMEWORKS_FOLDER_PATH: 'Frameworks',
+                    CODE_SIGNING_ALLOWED: 'NO',
+                    STUB_BUILD_LOG: buildLog,
+                  },
+                });
+                child.on('close', resolve);
+              });
+
+            const statuses = await Promise.all([
+              runInBackground('app'),
+              runInBackground('framework'),
+            ]);
+
+            expect(statuses).toEqual([0, 0]);
+            expect(fs.readFileSync(buildLog, 'utf8').split('\n')).toEqual([
+              'start',
+              'end',
+              'start',
+              'end',
+              '',
+            ]);
+          }, 20000);
         }
       );
     });

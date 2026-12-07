@@ -22,9 +22,8 @@ case "${PLATFORM_NAME:-}" in
     ;;
 esac
 
-# One per build folder, so Clean Build Folder rebuilds it and builds in different build folders
-# never race. Every configuration in the folder shares it: build-xcframework.sh always builds
-# Release.
+# One per build folder, so Clean Build Folder rebuilds it. Every configuration in the folder
+# shares it: build-xcframework.sh always builds Release.
 JSI_ROOT="$OBJROOT/ExpoModulesJSI"
 
 # build-xcframework.sh reads headers from a CocoaPods-shaped Headers/Public tree. A SwiftPM app has
@@ -40,6 +39,27 @@ for required in "$REACT_HEADERS/hermes/hermes.h" "$DEPENDENCIES_HEADERS/folly"; 
     exit 1
   fi
 done
+
+# Targets in the same build folder, such as an app and the expo-brownfield framework, each run
+# this phase and share JSI_ROOT, the framework in BUILT_PRODUCTS_DIR and the dSYM folder. Xcode can
+# run their phases in parallel, so each run holds this lock until it exits. mkdir is atomic: only
+# one run creates the directory.
+LOCK="$JSI_ROOT/.lock"
+LOCK_TIMEOUT_SECONDS=900
+mkdir -p "$JSI_ROOT"
+waited=0
+until mkdir "$LOCK" 2>/dev/null; do
+  if [ "$waited" -ge "$LOCK_TIMEOUT_SECONDS" ]; then
+    echo "error: ExpoModulesJSI could not be built because another Build ExpoModulesJSI phase held the lock $LOCK for ${LOCK_TIMEOUT_SECONDS}s. If no other build uses this build folder, a build that was killed left the lock behind. Delete $LOCK, then build again." >&2
+    exit 1
+  fi
+  if [ "$waited" -eq 0 ]; then
+    echo "Waiting for another Build ExpoModulesJSI phase in this build folder to finish"
+  fi
+  sleep 1
+  waited=$((waited + 1))
+done
+trap 'rm -rf "$LOCK"' EXIT
 
 stage_link() {
   mkdir -p "$(dirname "$PUBLIC/$2")"
