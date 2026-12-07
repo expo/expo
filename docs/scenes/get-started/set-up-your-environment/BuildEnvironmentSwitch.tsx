@@ -1,5 +1,5 @@
 import { useRouter } from 'next/router';
-import React from 'react';
+import React, { useState } from 'react';
 
 import { useIsHydrated } from '~/common/useIsHydrated';
 import { Switch } from '~/ui/components/Switch';
@@ -9,9 +9,11 @@ export function BuildEnvironmentSwitch() {
   const router = useRouter();
   const { query, isReady } = router;
   const isQueryReady = useIsHydrated() && isReady;
-  const isLocalBuild = isQueryReady && Boolean(query.buildEnv);
+  const [chosenLocalBuild, setChosenLocalBuild] = useState<boolean | null>(null);
+  const isLocalBuild = chosenLocalBuild ?? (isQueryReady && Boolean(query.buildEnv));
 
   function onSwitchChange(isOn: boolean) {
+    setChosenLocalBuild(!isOn);
     if (isOn) {
       const { buildEnv: _buildEnv, ...queryWithoutBuildEnv } = query;
       void router.push(

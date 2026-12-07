@@ -262,8 +262,9 @@ export function AskPageAIChat({
     if (!trimmed) {
       return;
     }
-    submitQuery(buildPrompt(trimmed));
-    setQuestion('');
+    if (submitQuery(buildPrompt(trimmed))) {
+      setQuestion('');
+    }
   };
 
   const handleClose = () => {
