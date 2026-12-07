@@ -1,9 +1,6 @@
 import { mergeClasses } from '@expo/styleguide';
-import { DiscordIcon } from '@expo/styleguide-icons/custom/DiscordIcon';
 import { GithubIcon } from '@expo/styleguide-icons/custom/GithubIcon';
-import { Edit05Icon } from '@expo/styleguide-icons/outline/Edit05Icon';
 import { File04Icon } from '@expo/styleguide-icons/outline/File04Icon';
-import { Mail01Icon } from '@expo/styleguide-icons/outline/Mail01Icon';
 import { MessageCircle02Icon } from '@expo/styleguide-icons/outline/MessageCircle02Icon';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ReactNode } from 'react';
@@ -11,7 +8,6 @@ import { FormattedMessage, useIntl } from 'react-intl';
 
 import { A, LI } from '../Text';
 import { FeedbackDialog } from './FeedbackDialog';
-import { githubUrl } from './utils';
 
 const LINK_CLASSES =
   'inline-flex items-center gap-1 text-sm leading-[1.4] font-medium text-secondary focus-visible:outline-offset-4 hocus:text-default hocus:opacity-100';
@@ -33,42 +29,6 @@ export const IssuesLink = ({ title, repositoryUrl }: { title: string; repository
     </A>
   </LI>
 );
-
-export const ForumsLink = ({ isAPIPage, title }: { isAPIPage: boolean; title: string }) => {
-  const intl = useIntl();
-  return isAPIPage ? (
-    <LI className={LI_CLASSES}>
-      <A isStyled openInNewTab href="https://chat.expo.dev/" className={LINK_CLASSES}>
-        <DiscordIcon aria-hidden="true" className={ICON_CLASSES} />
-        <span>Ask a question on the forums about {title}</span>
-      </A>
-    </LI>
-  ) : (
-    <LI className={LI_CLASSES}>
-      <A
-        isStyled
-        openInNewTab
-        href="https://chat.expo.dev/"
-        className={LINK_CLASSES}
-        shouldLeakReferrer>
-        <DiscordIcon aria-hidden="true" className={ICON_CLASSES} />
-        <span>{intl.formatMessage({ id: 'footerAskOnForums' })}</span>
-      </A>
-    </LI>
-  );
-};
-
-export const EditPageLink = ({ pathname }: { pathname: string }) => {
-  const intl = useIntl();
-  return (
-    <LI className={LI_CLASSES}>
-      <A isStyled openInNewTab href={githubUrl(pathname)} className={LINK_CLASSES}>
-        <Edit05Icon aria-hidden="true" className={ICON_CLASSES} />
-        <span>{intl.formatMessage({ id: 'footerEditPage' })}</span>
-      </A>
-    </LI>
-  );
-};
 
 export const ShareFeedbackLink = ({ pathname }: { pathname?: string }) => {
   const intl = useIntl();
@@ -106,27 +66,6 @@ export const BlogAndChangelogLink = () => (
           ),
           changelogLink: (chunks: ReactNode) => (
             <A openInNewTab href="https://expo.dev/changelog" className={EMPHASIS_CLASSES}>
-              {chunks}
-            </A>
-          ),
-        }}
-      />
-    </span>
-  </LI>
-);
-
-export const NewsletterLink = () => (
-  <LI className={TEXT_LINK_CLASSES}>
-    <Mail01Icon aria-hidden="true" className={ICON_CLASSES} />
-    <span>
-      <FormattedMessage
-        id="footerNewsletterLink"
-        values={{
-          newsletterLink: (chunks: ReactNode) => (
-            <A
-              openInNewTab
-              href="https://expo.dev/mailing-list/signup"
-              className={EMPHASIS_CLASSES}>
               {chunks}
             </A>
           ),

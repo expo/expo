@@ -1,6 +1,7 @@
 import { SnackLogo } from '@expo/styleguide';
 import { ChangelogIcon } from '@expo/styleguide-icons/custom/ChangelogIcon';
 import { DiscordIcon } from '@expo/styleguide-icons/custom/DiscordIcon';
+import { GithubIcon } from '@expo/styleguide-icons/custom/GithubIcon';
 import { Mail01Icon } from '@expo/styleguide-icons/outline/Mail01Icon';
 import { useRouter } from 'next/compat/router';
 
@@ -24,6 +25,13 @@ export const SidebarFooter = ({ isMobileMenuVisible }: SideBarFooterProps) => {
         title="Archive"
         Icon={ArchiveIcon}
         isActive={isArchive}
+      />
+      <SidebarSingleEntry
+        secondary
+        href="https://github.com/expo/expo"
+        title="GitHub"
+        Icon={GithubIcon}
+        isExternal
       />
       <SidebarSingleEntry
         secondary

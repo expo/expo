@@ -10,8 +10,11 @@ type Line = {
   command: string;
   comment: string;
   href: string;
+  // A prompt is text for an AI agent. It wraps, and its link goes on the next line.
+  isPrompt?: boolean;
 };
 
+// Keep each tab short: the commands that get a new project running, not every command.
 const TABS: { label: string; description: string; lines: Line[] }[] = [
   {
     label: 'CLI',
@@ -25,22 +28,7 @@ const TABS: { label: string; description: string; lines: Line[] }[] = [
       {
         command: 'npx expo start',
         comment: 'Start the development server',
-        href: '/more/expo-cli/#develop',
-      },
-      {
-        command: 'npx expo install expo-camera',
-        comment: 'Add a library version that matches your SDK',
-        href: '/more/expo-cli/#install',
-      },
-      {
-        command: 'npx expo run:ios',
-        comment: 'Compile and run the native app on your computer',
-        href: '/more/expo-cli/#compiling',
-      },
-      {
-        command: 'npx expo-doctor',
-        comment: 'Find common project problems',
-        href: '/develop/tools/',
+        href: '/get-started/start-developing/',
       },
       {
         command: 'npx testflight',
@@ -51,44 +39,20 @@ const TABS: { label: string; description: string; lines: Line[] }[] = [
   },
   {
     label: 'AI agents',
-    description:
-      'Install the Expo plugin in your agent. It adds Expo Skills and connects the Expo MCP Server.',
+    description: 'Paste this prompt into your AI agent to create a new Expo app.',
     lines: [
       {
-        command: 'claude plugin install expo@claude-plugins-official',
-        comment: 'Claude Code',
-        href: '/agents/claude/',
-      },
-      {
-        command: 'codex plugin add expo2@openai-curated-remote',
-        comment: 'Codex',
-        href: '/agents/codex/',
-      },
-      {
-        command: '/add-plugin expo',
-        comment: 'Cursor, in the Agent panel',
-        href: '/agents/cursor/',
-      },
-      {
-        command: "devin plugins install 'expo/skills#plugins/expo'",
-        comment: 'Devin',
-        href: '/agents/devin/',
-      },
-      {
-        command: 'grok plugin install expo --trust',
-        comment: 'Grok Build',
-        href: '/agents/grok/',
-      },
-      {
-        command: 'npx skills add expo/skills',
-        comment: 'Expo Skills for any other agent',
-        href: '/skills/',
+        command:
+          'Add Expo Skills with npx skills add expo/skills. Then create a new Expo app with npx create-expo-app@latest and tell me how to run it on my phone.',
+        comment: 'Set up your agent',
+        href: '/agents/',
+        isPrompt: true,
       },
     ],
   },
   {
     label: 'Services',
-    description: 'Build, ship, and monitor your app in the cloud with EAS CLI.',
+    description: 'Build, submit, and update your app in the cloud with EAS CLI.',
     lines: [
       {
         command: 'npm install --global eas-cli && eas login',
@@ -109,26 +73,6 @@ const TABS: { label: string; description: string; lines: Line[] }[] = [
         command: 'eas update --channel production',
         comment: 'Send an over-the-air update',
         href: '/eas-update/introduction/',
-      },
-      {
-        command: 'eas workflow:run .eas/workflows/hello.yml',
-        comment: 'Run a CI/CD workflow',
-        href: '/eas/workflows/get-started/',
-      },
-      {
-        command: 'eas deploy',
-        comment: 'Deploy your web app and API routes',
-        href: '/eas/hosting/introduction/',
-      },
-      {
-        command: 'eas simulator:start',
-        comment: 'Start a cloud simulator for you or your agent',
-        href: '/eas/simulators/get-started/',
-      },
-      {
-        command: 'eas observe:metrics-summary',
-        comment: 'See app performance per version',
-        href: '/eas/observe/eas-cli/',
       },
     ],
   },
@@ -179,7 +123,9 @@ export function SetupExpo() {
           <button
             type="button"
             onClick={onCopyAsync}
-            aria-label="Copy commands"
+            aria-label={
+              activeTab.lines.some(line => line.isPrompt) ? 'Copy prompt' : 'Copy commands'
+            }
             className="ml-auto rounded-sm p-2 transition hocus:bg-element">
             {copied ? (
               <CheckIcon aria-hidden="true" className="icon-xs text-success" />
@@ -198,7 +144,12 @@ export function SetupExpo() {
           </p>
           <ul className="m-0! flex list-none flex-col gap-4 p-0 font-mono text-sm leading-[1.4] tracking-[-0.42px] whitespace-pre">
             {activeTab.lines.map(line => (
-              <li key={line.command} className="m-0!">
+              <li
+                key={line.command}
+                className={mergeClasses(
+                  'm-0!',
+                  line.isPrompt && 'flex flex-col gap-4 whitespace-normal'
+                )}>
                 <span className="text-default">{line.command}</span>{' '}
                 <A
                   href={line.href}

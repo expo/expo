@@ -11,6 +11,7 @@ import {
 } from 'react';
 
 import { ScrollContainer, type ScrollContainerHandle } from '~/components/ScrollContainer';
+import { Search } from '~/ui/components/Search';
 import { SidebarFooter } from '~/ui/components/Sidebar/SidebarFooter';
 import { SidebarHead } from '~/ui/components/Sidebar/SidebarHead';
 import { TableOfContentsProps } from '~/ui/components/TableOfContents';
@@ -147,16 +148,18 @@ export default function DocumentationNestedScrollLayout({
           )}
         </div>
         <div className="relative flex h-full lg:col-start-1 lg:row-start-1 max-lg:hidden">
-          {/* A narrow rail keeps the button at the height it has in the open sidebar. */}
+          {/* A narrow rail keeps the toggle at the height it has in the open sidebar, with search below it. */}
           {onSidebarToggle && isSidebarCollapsed ? (
-            <div className="flex w-14 shrink-0 justify-center pt-3">
+            <div className="flex w-14 shrink-0 flex-col items-center gap-1 pt-3">
               <SidebarToggleButton isSidebarCollapsed onSidebarToggle={onSidebarToggle} />
+              <Search isCompact />
             </div>
           ) : null}
           <div
             className={mergeClasses(
-              'flex h-full max-w-66.5 flex-col overflow-hidden pl-4 transition-[max-width,opacity,width] duration-200 ease-out will-change-[max-width,width,opacity]',
-              isSidebarCollapsed ? 'w-0 max-w-0 pl-0 opacity-0' : 'w-66.5 opacity-100'
+              // The sidebar has the same 16px gap on both sides, to match the gap at the right of the content card.
+              'flex h-full max-w-70.5 flex-col overflow-hidden px-4 transition-[max-width,opacity,width] duration-200 ease-out will-change-[max-width,width,opacity]',
+              isSidebarCollapsed ? 'w-0 max-w-0 px-0 opacity-0' : 'w-70.5 opacity-100'
             )}>
             {isSidebarCollapsed ? null : (
               <>

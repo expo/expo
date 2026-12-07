@@ -6,15 +6,9 @@ import { useRouter } from 'next/compat/router';
 import { useIntl } from 'react-intl';
 
 import { NavigationRouteWithSection } from '~/types/common';
+import { A } from '~/ui/components/Text';
 
-import {
-  BlogAndChangelogLink,
-  EditPageLink,
-  ForumsLink,
-  IssuesLink,
-  NewsletterLink,
-  ShareFeedbackLink,
-} from './Links';
+import { BlogAndChangelogLink, IssuesLink, ShareFeedbackLink } from './Links';
 import { PageVote } from './PageVote';
 import { SystemStatusLink } from './SystemStatusLink';
 import { ThemeSwitch } from './ThemeSwitch';
@@ -117,12 +111,10 @@ export const Footer = ({
         <ul className="m-0! flex list-none! flex-col gap-2 p-0">
           <ShareFeedbackLink pathname={router?.pathname} />
           <BlogAndChangelogLink />
-          <NewsletterLink />
-          {title && <ForumsLink isAPIPage={isAPIPage} title={title} />}
+          {/* Discord, the newsletter, and page editing are in the sidebar and the page header. */}
           {title && isAPIPage && (
             <IssuesLink title={title} repositoryUrl={isExpoPackage ? undefined : sourceCodeUrl} />
           )}
-          {title && router?.pathname && <EditPageLink pathname={router.pathname} />}
           {!isDev && shouldShowModifiedDate && modificationDate && (
             <li className="m-0! mt-2! text-xs text-tertiary">
               Last updated on <time dateTime={modificationDate}>{modificationDate}</time>
@@ -141,7 +133,15 @@ export const Footer = ({
           'max-md:flex-col max-md:items-start'
         )}>
         <div className="flex flex-wrap items-center gap-4 text-xs leading-[1.6] font-medium text-secondary">
-          <span>©{new Date().getFullYear()} Expo</span>
+          <span>
+            ©{new Date().getFullYear()}{' '}
+            <A
+              href="https://expo.dev"
+              isStyled
+              className="text-secondary hocus:text-default hocus:opacity-100">
+              Expo
+            </A>
+          </span>
           <SystemStatusLink />
           {/* The shared button has fixed styles. Match the size of the other footer text. */}
           <span className="flex *:gap-2 *:text-xs *:leading-[1.6] **:font-medium">
