@@ -66,6 +66,10 @@ jest.mock('@expo/ui/jetpack-compose', () => {
 jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({
   background: jest.fn((color: string) => ({ type: 'background', color })),
   height: jest.fn((value: number) => ({ type: 'height', value })),
+  semantics: ({ contentDescription }: { contentDescription: string }) => ({
+    $type: 'semantics',
+    contentDescription,
+  }),
   verticalScroll: jest.fn(() => ({ type: 'verticalScroll' })),
 }));
 
@@ -579,6 +583,26 @@ describe('NativeToolbarMenu', () => {
         </NativeToolbarMenu>
       );
     }
+
+    it('sets the content description on the visible submenu text when a label is provided', async () => {
+      await render(
+        <NativeToolbarMenu source={{ uri: 'root-icon' }}>
+          <NativeToolbarMenu label="More actions" accessibilityLabel="More message actions">
+            <NativeToolbarMenuAction>Copy message</NativeToolbarMenuAction>
+          </NativeToolbarMenu>
+          <NativeToolbarMenu label="Share actions">
+            <NativeToolbarMenuAction>Forward message</NativeToolbarMenuAction>
+          </NativeToolbarMenu>
+        </NativeToolbarMenu>
+      );
+
+      const text = screen.getByText('More actions');
+      expect(text.props.testID).toBe('ComposeText');
+      expect(text.props.modifiers).toEqual([
+        { $type: 'semantics', contentDescription: 'More message actions' },
+      ]);
+      expect(screen.getByText('Share actions').props.modifiers).toBeUndefined();
+    });
 
     it('renders a DropdownMenuItem trigger and a DropdownMenuPopup in one Box', async () => {
       await renderNested();
