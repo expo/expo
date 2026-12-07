@@ -167,9 +167,13 @@ export class NpmPackageManager extends BasePackageManager {
     const pkg =
       await JsonFile.readAsync<Record<typeof packageType, { [pkgName: string]: string }>>(pkgPath);
 
+    // npm moves a package between the two lists instead of keeping it in both
+    const otherType = packageType === 'dependencies' ? 'devDependencies' : 'dependencies';
+
     packageSpecs.forEach((spec) => {
       pkg[packageType] = pkg[packageType] || {};
       pkg[packageType][spec.name!] = spec.rawSpec;
+      delete pkg[otherType]?.[spec.name!];
     });
 
     pkg[packageType] = this.orderDependencies(pkg[packageType]);

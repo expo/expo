@@ -315,6 +315,51 @@ describe('NpmPackageManager', () => {
       }
     );
 
+    it.each(['-D', '--save-dev'])(
+      'moves an existing versioned dependency to devDependencies with %s',
+      async (flag) => {
+        vol.fromJSON(
+          {
+            'package.json': JSON.stringify({
+              dependencies: { 'expo-constants': '~18.0.0', react: '19.1.0' },
+            }),
+          },
+          projectRoot
+        );
+
+        const npm = new NpmPackageManager({ cwd: projectRoot });
+        await npm.addAsync([flag, 'expo-constants@~18.0.9']);
+
+        const packageFile = JSON.parse(
+          vol.readFileSync(path.join(projectRoot, 'package.json')).toString()
+        );
+
+        expect(packageFile).toHaveProperty('dependencies', { react: '19.1.0' });
+        expect(packageFile).toHaveProperty('devDependencies', { 'expo-constants': '~18.0.9' });
+      }
+    );
+
+    it('moves an existing versioned devDependency to dependencies', async () => {
+      vol.fromJSON(
+        {
+          'package.json': JSON.stringify({
+            devDependencies: { 'expo-constants': '~18.0.0', typescript: '~5.9.2' },
+          }),
+        },
+        projectRoot
+      );
+
+      const npm = new NpmPackageManager({ cwd: projectRoot });
+      await npm.addAsync(['expo-constants@~18.0.9']);
+
+      const packageFile = JSON.parse(
+        vol.readFileSync(path.join(projectRoot, 'package.json')).toString()
+      );
+
+      expect(packageFile).toHaveProperty('dependencies', { 'expo-constants': '~18.0.9' });
+      expect(packageFile).toHaveProperty('devDependencies', { typescript: '~5.9.2' });
+    });
+
     it('installs dist-tag versions with --save', async () => {
       vol.fromJSON({ 'package.json': '{}' }, projectRoot);
 
