@@ -54,7 +54,6 @@
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",
     "@types/jest": "^30.0.0",
-    "expo": "workspace:*",
     "react-native": "0.89.0"
   },
   "peerDependencies": {

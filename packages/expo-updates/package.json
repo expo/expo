@@ -71,6 +71,7 @@
     "debug": "^4.3.4",
     "expo-eas-client": "workspace:~",
     "expo-manifests": "workspace:~",
+    "expo-observe-interface": "workspace:~",
     "expo-structured-headers": "workspace:~",
     "expo-updates-interface": "workspace:~",
     "ignore": "^5.3.1",
