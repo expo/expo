@@ -2,7 +2,7 @@ import Router from 'next/router';
 
 import { reportWebMcpToolCall, type WebMcpToolCallParams } from '~/providers/Analytics';
 import { getVersionFromPath } from '~/providers/page-api-version';
-import navigation from '~/public/static/constants/navigation.json';
+import navigation from '~/public/static/constants/navigation.json' with { type: 'json' };
 import { NavigationRoute } from '~/types/common';
 import { FEEDBACK_URL } from '~/ui/components/Footer/feedbackUrl';
 import { getMarkdownFilePath } from '~/ui/components/MarkdownActions/paths';

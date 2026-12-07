@@ -17,45 +17,64 @@ type PermalinkedComponentProps = PropsWithChildren<
   { level?: number; id?: string } & AdditionalProps & TextComponentProps
 >;
 
-export const createPermalinkedComponent = (
-  BaseComponent: ComponentType<PropsWithChildren<TextComponentProps>>,
-  options?: {
-    baseNestingLevel?: number;
-    sidebarType?: HeadingType;
-    iconSize?: 'sm' | 'xs';
-    className?: string;
-  }
-) => {
-  const { baseNestingLevel, iconSize = 'sm', sidebarType = HeadingType.TEXT } = options ?? {};
-  return ({ children, level, id, className, ...props }: PermalinkedComponentProps) => {
-    const cleanChildren = Children.map(children, child => {
-      if (isValidElement<PropsWithChildren<{ href: string }>>(child) && child?.props?.href) {
-        if (isDev) {
-          console.warn(
-            `It looks like the header on this page includes a link, this is an invalid pattern, nested link will be removed!`,
-            child?.props?.href
-          );
-        }
-        return child?.props?.children;
-      }
-      return child;
-    });
-    const nestingLevel = baseNestingLevel != null ? (level ?? 0) + baseNestingLevel : undefined;
-    return (
-      <Permalink
-        nestingLevel={nestingLevel}
-        additionalProps={{
-          ...props,
-          sidebarType,
-          iconSize,
-          className: mergeClasses(className, options?.className),
-        }}
-        id={id}>
-        <BaseComponent>{cleanChildren}</BaseComponent>
-      </Permalink>
-    );
-  };
+type PermalinkedOptions = {
+  baseNestingLevel?: number;
+  sidebarType?: HeadingType;
+  iconSize?: 'sm' | 'xs';
+  className?: string;
 };
+
+type PermalinkedTextProps = PermalinkedComponentProps & {
+  BaseComponent: ComponentType<PropsWithChildren<TextComponentProps>>;
+  options?: PermalinkedOptions;
+};
+
+export function PermalinkedText({
+  BaseComponent,
+  options,
+  children,
+  level,
+  id,
+  className,
+  ...props
+}: PermalinkedTextProps) {
+  const { baseNestingLevel, iconSize = 'sm', sidebarType = HeadingType.TEXT } = options ?? {};
+  const cleanChildren = Children.map(children, child => {
+    if (isValidElement<PropsWithChildren<{ href: string }>>(child) && child?.props?.href) {
+      if (isDev) {
+        console.warn(
+          `It looks like the header on this page includes a link, this is an invalid pattern, nested link will be removed!`,
+          child?.props?.href
+        );
+      }
+      return child?.props?.children;
+    }
+    return child;
+  });
+  const nestingLevel = baseNestingLevel != null ? (level ?? 0) + baseNestingLevel : undefined;
+  return (
+    <Permalink
+      nestingLevel={nestingLevel}
+      additionalProps={{
+        ...props,
+        sidebarType,
+        iconSize,
+        className: mergeClasses(className, options?.className),
+      }}
+      id={id}>
+      <BaseComponent>{cleanChildren}</BaseComponent>
+    </Permalink>
+  );
+}
+
+export const createPermalinkedComponent =
+  (
+    BaseComponent: ComponentType<PropsWithChildren<TextComponentProps>>,
+    options?: PermalinkedOptions
+  ) =>
+  (props: PermalinkedComponentProps) => (
+    <PermalinkedText BaseComponent={BaseComponent} options={options} {...props} />
+  );
 
 export function createTextComponent(Element: TextElement, textClassName?: string) {
   function TextComponent(props: TextComponentProps) {

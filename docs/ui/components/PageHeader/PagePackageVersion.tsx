@@ -5,7 +5,7 @@ import { useRouter } from 'next/compat/router';
 import { useState } from 'react';
 
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 import { WithTestRequire } from '~/types/common';
 import { MarkdownActionsDropdown } from '~/ui/components/MarkdownActions/MarkdownActionsDropdown';
 import { hasDynamicData } from '~/ui/components/MarkdownActions/paths';

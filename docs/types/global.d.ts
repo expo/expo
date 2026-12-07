@@ -24,6 +24,7 @@ declare module NodeJS {
 }
 
 // Module declarations for non-typed libraries or types not exposed;
+declare module 'prismjs/components/*';
 declare module 'react-diff-view';
 declare module 'react-player/lib/players/FilePlayer';
 declare module 'turndown-plugin-gfm' {

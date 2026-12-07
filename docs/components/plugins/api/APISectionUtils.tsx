@@ -1,6 +1,6 @@
 import { mergeClasses } from '@expo/styleguide';
 import { slug } from 'github-slugger';
-import { type ComponentType, type ReactNode, createContext, useContext } from 'react';
+import { type ComponentProps, type ReactNode, createContext, useContext } from 'react';
 import { type Components } from 'react-markdown';
 
 import { HeadingType } from '~/common/headingManager';
@@ -12,10 +12,11 @@ import {
   BOLD,
   CALLOUT,
   CODE,
-  createPermalinkedComponent,
   H4,
   LI,
   OL,
+  PermalinkedText,
+  RawH3,
   UL,
 } from '~/ui/components/Text';
 
@@ -511,7 +512,7 @@ export const getAllTagData = (tagName: string, comment?: CommentData) =>
             {
               kind: 'text',
               text: tag.name.includes('`') ? tag.name : '`' + tag.name + '`',
-            } as CommentContentData,
+            },
           ],
         };
       }
@@ -567,24 +568,21 @@ export const getCommentContent = (content: CommentContentData[]) => {
     .trim();
 };
 
-const getMonospaceHeader = (
-  element: ComponentType<any>,
-  baseNestingLevel: number,
-  className?: string
-) => {
-  return createPermalinkedComponent(element, {
-    baseNestingLevel,
-    sidebarType: HeadingType.INLINE_CODE,
-    className,
-  });
+type CodeHeadingProps = Omit<
+  ComponentProps<typeof PermalinkedText>,
+  'BaseComponent' | 'options'
+> & {
+  baseNestingLevel: number;
 };
 
-export function getCodeHeadingWithBaseNestingLevel(
-  baseNestingLevel: number,
-  Element: ComponentType<any>,
-  className?: string
-) {
-  return getMonospaceHeader(Element, baseNestingLevel, className);
+export function CodeHeading({ baseNestingLevel, ...props }: CodeHeadingProps) {
+  return (
+    <PermalinkedText
+      BaseComponent={RawH3}
+      options={{ baseNestingLevel, sidebarType: HeadingType.INLINE_CODE }}
+      {...props}
+    />
+  );
 }
 
 export const getComponentName = (name?: string, children: PropData[] = []) => {
