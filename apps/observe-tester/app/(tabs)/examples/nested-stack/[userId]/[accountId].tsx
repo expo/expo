@@ -1,7 +1,10 @@
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
+import { blockJSThread } from '@/components/hangTriggers.shared';
+import { e2eNavigation } from '@/utils/observeConfig';
 import { useTheme } from '@/utils/theme';
 
 export default function FilteredParamsScreen() {
@@ -12,6 +15,12 @@ export default function FilteredParamsScreen() {
     tab?: string;
   }>();
   const theme = useTheme();
+  useEffect(() => {
+    if (e2eNavigation !== 'router') return;
+    // Queue a long task inside the navigation measurement window.
+    const timer = setTimeout(() => blockJSThread(300), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <ScrollView

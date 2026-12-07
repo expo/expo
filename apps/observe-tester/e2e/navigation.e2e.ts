@@ -63,6 +63,7 @@ test(
       expect(entry.customParams?.url ?? null).toBeNull();
       expect(routeParams(entry)).toEqual({ userId: '42', tab: 'posts' });
     }
+    expect(entries.find((entry) => isFiltered(entry, 'tbt'))!.value).toBeGreaterThan(0);
   }
 );
 
