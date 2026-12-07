@@ -20,6 +20,12 @@ internal struct ContactAccessPicker: View {
         isPickerPresented = false
         completion?(contactIds)
       }
+      // A swipe-dismiss closes the picker without calling the completion handler above.
+      .onChange(of: isPickerPresented) { _, isPresented in
+        if !isPresented {
+          completion?([])
+        }
+      }
       .onAppear {
         isPickerPresented = true
       }
@@ -38,10 +44,12 @@ internal struct ContactAccessPicker: View {
     // so we mount a dedicated SwiftUI view wherever to then present the picker.
     // The completion handler is called when the picker is dismissed by either canceling or saving the selection.
     let accessPicker = ContactAccessPicker { contactIds in
-      presentedPickerPromise?.resolve(contactIds)
-
       // SwiftUI doesn't guarantee that the completion is called on the main thread.
       DispatchQueue.main.async {
+        // Settle once: the dismissal that follows a completion finds no promise left.
+        guard let promise = presentedPickerPromise else { return }
+        promise.resolve(contactIds)
+
         // Unmount the hosting controller and a view that presented the picker.
         presentedHostingController?.view.removeFromSuperview()
         presentedHostingController?.removeFromParent()
