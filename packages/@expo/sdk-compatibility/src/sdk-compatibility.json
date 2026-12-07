@@ -6,7 +6,7 @@
       "android": {
         "minimumVersion": 7,
         "compileSdkVersion": 37,
-        "targetSdkVersion": 36,
+        "targetSdkVersion": 37,
         "buildToolsVersion": "37.0.0"
       },
       "ios": {
@@ -14,9 +14,9 @@
         "xcodeVersionRange": ">=26.4.0"
       },
       "runtime": {
-        "reactNative": "89",
-        "reactNativeWeb": "0.21.0",
-        "reactNativeTvos": "0.87-stable",
+        "reactNative": "0.89",
+        "reactNativeWeb": "0.22.0",
+        "reactNativeTvos": "0.89-stable",
         "react": "19.3.0"
       },
       "node": {
