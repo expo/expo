@@ -61,22 +61,15 @@ function connectDevice() {
   });
 }
 
-function watch({
-  onEntry = () => {},
-  onReload,
-  enableIntervalMs,
-}: {
-  onEntry?: (entry: ConsoleEntry) => void;
-  onReload?: (target: ConsoleTarget) => void;
-  enableIntervalMs?: number;
-} = {}) {
+function watch(
+  options: Partial<Omit<Parameters<typeof watchConsoleTargets>[0], 'deviceSocketServer'>> = {}
+) {
   startedAt = Date.now();
   watcher = watchConsoleTargets({
     serverBaseUrl,
     deviceSocketServer,
-    onEntry,
-    onReload,
-    enableIntervalMs,
+    onEntry: () => {},
+    ...options,
   });
   connectDevice();
   pagesTimer = setInterval(
@@ -198,4 +191,32 @@ test('reports a reload of an app with an open session', async () => {
     title: 'com.example (iPhone)',
     device: 'iPhone',
   });
+});
+
+test('gives way to another debugger until its device reconnects', async () => {
+  pages = [page()];
+  const onDisplaced = jest.fn();
+  const onResumed = jest.fn();
+  watch({ onDisplaced, onResumed });
+  const { socket } = await nextDebuggerSocket();
+  await nextMessage(socket);
+
+  socket.close(1000, '[NEW_DEBUGGER_OPENED] New debugger opened for the same app instance');
+  const reopened = await Promise.race([
+    nextDebuggerSocket(),
+    new Promise((resolve) => setTimeout(resolve, 50, 'idle')),
+  ]);
+
+  expect(reopened).toBe('idle');
+  expect(onDisplaced).toHaveBeenCalledWith(expect.objectContaining({ deviceName: 'iPhone' }));
+  expect(event).toHaveBeenCalledWith('console_session_displaced', {
+    title: 'com.example (iPhone)',
+    device: 'iPhone',
+  });
+
+  const reconnected = nextDebuggerSocket();
+  connectDevice();
+
+  await reconnected;
+  expect(onResumed).toHaveBeenCalledWith(expect.objectContaining({ deviceName: 'iPhone' }));
 });
