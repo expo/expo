@@ -49,6 +49,7 @@ declare module '2g' {
     // ios/AppleDeviceManager.ts
     'platform:apple_bundle_id_resolved': { filePath: string; bundleId: string };
     'platform:apple_bundle_id_fallback': Record<string, never>;
+    'platform:simulator_open_failed': { error: SerializedError };
     // ios/ensureSimulatorAppRunning.ts
     'platform:simulator_running_check_error': { error: SerializedError };
     'platform:simulator_open_error': {
