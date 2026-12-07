@@ -3959,6 +3959,48 @@ describe('the pods of expo-modules-core, when every module is to be built from s
   });
 });
 
+// The plugin never builds expo-modules-core from source, so its Package.swift is no way out.
+describe('expo-modules-core with a Package.swift, when only ExpoModulesCore is precompiled', () => {
+  const logs = captureConsole({ each: true });
+
+  afterEach(restoreModuleMocks);
+
+  it('asks for the ExpoModulesWorklets prebuild', () => {
+    const tmp = makeTempDir('expo-spm-core-partial-');
+    const coreRoot = path.join(tmp, 'expo-modules-core');
+    const podspecDir = mixedModule(coreRoot, 'ExpoModulesCore');
+    fs.writeFileSync(path.join(podspecDir, 'ExpoModulesWorklets.podspec'), spec());
+    fs.writeFileSync(path.join(coreRoot, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    resolveExpoModules.mockReturnValue(
+      modulesOf([
+        [
+          'expo-modules-core',
+          [
+            ['ExpoModulesCore', podspecDir],
+            ['ExpoModulesWorklets', podspecDir],
+          ],
+        ],
+      ])
+    );
+    prebuiltMetadata.mockReturnValue({
+      ExpoModulesWorklets: metadataEntry(coreRoot, 'ExpoModulesWorklets'),
+    });
+    resolveFlavoredFramework.mockImplementation(({ frameworkName }) =>
+      frameworkName === 'ExpoModulesCore' ? { id: frameworkName, frameworkName } : null
+    );
+    providerWrittenTo(path.join(tmp, 'out'));
+
+    const thrown = thrownBy(() => runPlugin(tmp));
+
+    expect(thrown?.unsupported).toEqual([
+      expect.objectContaining({ reason: 'prebuild-available', podName: 'ExpoModulesWorklets' }),
+    ]);
+    const report = printed(logs.error);
+    expect(report).toContain('node tools/bin/expotools.js prebuild expo-modules-core');
+    expect(report).not.toContain('precompiled');
+  });
+});
+
 describe('a buildFromSource entry matching ExpoModulesCore', () => {
   const logs = captureConsole({ each: true });
 

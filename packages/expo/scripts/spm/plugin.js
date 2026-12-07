@@ -943,7 +943,9 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
 
     const [first] = pods;
     const { moduleRoot, sources } = first;
-    const hasManifest = fs.existsSync(path.join(moduleRoot, 'Package.swift'));
+    // The plugin never builds expo-modules-core from source, so its Package.swift is no route.
+    const hasManifest =
+      mod.packageName !== CORE_PACKAGE && fs.existsSync(path.join(moduleRoot, 'Package.swift'));
 
     const precompiledSiblings = pods.filter((p) => linkedAs(p) === 'precompiled');
     if (precompiledSiblings.length > 0 && (hasManifest || sources.pureSwift)) {
