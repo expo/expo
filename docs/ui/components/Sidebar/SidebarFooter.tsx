@@ -5,6 +5,7 @@ import { Mail01Icon } from '@expo/styleguide-icons/outline/Mail01Icon';
 import { useRouter } from 'next/compat/router';
 
 import { getPageSection } from '~/common/routes';
+import { ExactLogoIcon } from '~/ui/components/CustomIcons/ExactLogoIcon';
 
 import { SidebarSingleEntry } from './SidebarSingleEntry';
 import { ArchiveIcon } from './icons/Archive';
@@ -31,6 +32,14 @@ export const SidebarFooter = ({ isMobileMenuVisible }: SideBarFooterProps) => {
         title="Expo Snack"
         Icon={SnackLogo}
         isExternal
+      />
+      <SidebarSingleEntry
+        secondary
+        href="https://exact.expo.dev/"
+        title="Exact Docs"
+        Icon={ExactLogoIcon}
+        isExternal
+        shouldLeakReferrer
       />
       <SidebarSingleEntry
         secondary
