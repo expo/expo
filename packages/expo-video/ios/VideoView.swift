@@ -176,7 +176,11 @@ public final class VideoView: ExpoView, AVPlayerViewControllerDelegate {
 
   public override func safeAreaInsetsDidChange() {
     super.safeAreaInsetsDidChange()
-    playerViewControllerWrapper.refreshSafeAreaInsets()
+    // The refresh re-adds the player view so native controls re-lay out. Without controls it only
+    // re-runs the view's appearance callbacks, every frame while the view scrolls under the status bar.
+    if playerViewController.showsPlaybackControls {
+      playerViewControllerWrapper.refreshSafeAreaInsets()
+    }
   }
 
   #if !os(tvOS)
