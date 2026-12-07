@@ -28,6 +28,7 @@ on:
     paths: *trigger_paths
   schedule:
     - cron: 0 14 * * *
+  workflow_dispatch:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
@@ -131,6 +132,7 @@ jobs:
        github.event.pull_request.head.repo.full_name != github.repository ||
        !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-24.04
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -176,11 +178,13 @@ jobs:
 
   jest-windows:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'schedule' && github.repository == 'expo/expo')
     # GitHub-hosted: on Blacksmith's Windows 2025 runners the CLI e2e setup fails with
     # `ENOENT: no such file or directory, mkdir '\\?'`.
     runs-on: windows-2022
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -250,6 +254,7 @@ jobs:
        github.event.pull_request.head.repo.full_name != github.repository ||
        !startsWith(github.head_ref, 'changeset-release/'))
     runs-on: ubuntu-24.04
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
@@ -316,11 +321,13 @@ jobs:
 
   playwright-windows:
     if: >-
+      github.event_name == 'workflow_dispatch' ||
       (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
       (github.event_name == 'schedule' && github.repository == 'expo/expo')
     # GitHub-hosted: on Blacksmith's Windows 2025 runners the CLI e2e setup fails with
     # `ENOENT: no such file or directory, mkdir '\\?'`.
     runs-on: windows-2022
+    timeout-minutes: 50
     strategy:
       fail-fast: false
       matrix:
