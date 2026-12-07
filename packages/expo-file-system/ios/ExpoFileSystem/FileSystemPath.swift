@@ -110,6 +110,10 @@ internal class FileSystemPath: SharedObject {
 
   func rename(_ newName: String) throws {
     try validatePermission(.write)
+    // Only the current location passed the permission check, so the new name has to stay in the same directory.
+    guard directChildUrl(of: url.deletingLastPathComponent(), name: newName) != nil else {
+      throw UnableToCreateException("child name must be a single path segment")
+    }
     let newUrl = getRenamedUrl(newName: newName)
     try FileManager.default.moveItem(at: url, to: newUrl)
     // Refetch the URL to ensure it has the correct trailing slash, which differs for directories and files.
