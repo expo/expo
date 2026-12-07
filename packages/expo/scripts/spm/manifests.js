@@ -401,6 +401,16 @@ const SETTING_FAMILIES = [
 ];
 const SETTING_TOOLS = new Set(SETTING_FAMILIES.map(([tool]) => tool));
 
+/**
+ * The configuration defines React Native builds its prebuilt frameworks and its generated
+ * packages' C++ with. NDEBUG changes what React Native's headers declare and compile, so C++
+ * built without it in Release fails to link against them.
+ */
+const REACT_CXX_CONFIG_DEFINES = [
+  '.define("DEBUG", .when(configuration: .debug))',
+  '.define("NDEBUG", .when(configuration: .release))',
+];
+
 function renderSettingCondition(condition, targetName) {
   const platforms = swiftPlatformCases(condition?.platformNames, `target "${targetName}"`);
   const clauses = [];
@@ -701,8 +711,8 @@ function escapeSwiftString(value) {
 }
 
 /**
- * A target's `*Settings:` arguments: Expo's binary-free interface tree first, then
- * whatever the module itself declared, in its own order.
+ * A target's `*Settings:` arguments: Expo's binary-free interface tree, and for C++ also
+ * `REACT_CXX_CONFIG_DEFINES`, first, then whatever the module itself declared, in its own order.
  */
 function renderTargetSettings(frameworkSearchPath, settings, targetName, extraSwiftFlags = []) {
   const unsafeFlags = (flags) =>
@@ -722,8 +732,13 @@ function renderTargetSettings(frameworkSearchPath, settings, targetName, extraSw
     const own = (settings ?? [])
       .filter((s) => s.tool === tool)
       .map((s) => renderSetting(s, targetName));
-    const injected = tool === 'swift' ? swiftInterfaceFlags : interfaceFlags;
-    const values = tool === 'linker' ? own : [injected, ...own];
+    const injected = {
+      c: [interfaceFlags],
+      cxx: [interfaceFlags, ...REACT_CXX_CONFIG_DEFINES],
+      swift: [swiftInterfaceFlags],
+      linker: [],
+    }[tool];
+    const values = [...injected, ...own];
     return values.length ? `\n            ${label}: [${values.join(', ')}],` : '';
   }).join('');
 }
@@ -1073,5 +1088,6 @@ module.exports = {
   emitPureSwiftSourcePackage,
   emitExpoModulesJSIHeadersPackage,
   JSI_HEADERS,
+  REACT_CXX_CONFIG_DEFINES,
   escapeSwiftString,
 };

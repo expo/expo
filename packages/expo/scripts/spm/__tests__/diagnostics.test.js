@@ -819,6 +819,19 @@ describe('renderLeftOutCompanionWarning', () => {
     expect(text).not.toContain('error: ');
   });
 
+  // The checked-in Package.swift advice cannot help a companion the plugin tried to generate.
+  it('says why the plugin could not generate the package, then that CocoaPods links it', () => {
+    const text = renderLeftOutCompanionWarning([
+      { ...adapter({ podName: 'RNWorklets' }), skipReason: 'Its target has no name.' },
+    ]);
+
+    expect(text).toContain(
+      'The plugin could not generate a package for "ExpoModulesWorkletsAdapter": Its target has no name.\n' +
+        '  If the app needs "ExpoModulesWorkletsAdapter", build the app with CocoaPods.'
+    );
+    expect(text).not.toContain('checked-in Package.swift');
+  });
+
   it('names every left-out companion', () => {
     const text = renderLeftOutCompanionWarning([
       adapter({ podName: 'RNWorklets' }),
