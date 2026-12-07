@@ -2,126 +2,93 @@ package expo.modules.kotlin.activityresult
 
 import android.app.Activity
 import android.content.Context
-import android.os.Bundle
-import android.os.Parcel
 import android.util.Base64
 import android.util.Log
-import java.util.WeakHashMap
+import org.json.JSONObject
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
+import java.io.ObjectStreamClass
+import java.io.Serializable
 
-private const val TAG = "ActivityResultStore"
+internal data class ActivityResultOrigin(val taskId: Int, val component: String) {
+  constructor(activity: Activity) : this(activity.taskId, activity.componentName.flattenToString())
+}
 
-// A replacement Activity has the same task and component. Different tasks or components
-// must never use each other's launches, even when their contracts have the same keys.
-internal fun Activity.activityResultHost() = "$taskId:${componentName.flattenToString()}"
+internal data class ActivityResultLaunch(
+  val origin: ActivityResultOrigin,
+  val key: String,
+  val contractClassName: String,
+  val input: Serializable,
+  val expiresAt: Long
+)
 
-/** Stores one launch per request code in its originating Activity's task and component. */
-internal class ActivityResultStore(activity: Activity) {
-  data class LiveRequest(val preferenceKey: String)
+/** Persists launch descriptors only. Returned Intents stay in the receiving process. */
+internal class ActivityResultStore(context: Context) {
+  private val preferences = context.applicationContext.getSharedPreferences("expo.modules.kotlin.ActivityResults.v1", Context.MODE_PRIVATE)
+  private val classLoader = context.applicationContext.classLoader
 
-  companion object {
-    // The original launch keeps its key alive while it can still deliver the primary callback.
-    private val liveRequests = WeakHashMap<LiveRequest, Unit>()
-  }
+  fun contains(requestCode: Int): Boolean = preferences.contains(requestCode.toString())
 
-  val host = activity.activityResultHost()
-  private val prefix = "$host:"
-  private val preferences = activity.getSharedPreferences("expo.modules.kotlin.ActivityResults", Context.MODE_PRIVATE)
-
-  fun persist(requestCode: Int, expiresAt: Long, state: Bundle): Boolean {
-    val value = "$expiresAt:${state.toBase64()}"
-    return preferences.edit().putString("$prefix$requestCode", value).commit()
-  }
-
-  fun contains(requestCode: Int): Boolean = preferences.contains("$prefix$requestCode")
-
-  fun isTracked(requestCode: Int): Boolean = LiveRequest("$prefix$requestCode") in liveRequests
-
-  fun trackLiveRequest(requestCode: Int) = LiveRequest("$prefix$requestCode").also { liveRequests[it] = Unit }
-
-  fun stopTracking(request: LiveRequest) {
-    liveRequests.remove(request)
-  }
-
-  fun discardRecovery(requestCode: Int) {
-    if (!isTracked(requestCode)) {
-      consume(requestCode)
+  fun save(requestCode: Int, launch: ActivityResultLaunch) {
+    val bytes = ByteArrayOutputStream().use { output ->
+      ObjectOutputStream(output).use { it.writeObject(launch.input) }
+      output.toByteArray()
+    }
+    val record = JSONObject()
+      .put("taskId", launch.origin.taskId)
+      .put("component", launch.origin.component)
+      .put("key", launch.key)
+      .put("contract", launch.contractClassName)
+      .put("expiresAt", launch.expiresAt)
+      .put("input", Base64.encodeToString(bytes, Base64.NO_WRAP))
+    check(preferences.edit().putString(requestCode.toString(), record.toString()).commit()) {
+      "Could not save activity result launch"
     }
   }
 
-  /** The registry calls this on the main thread, before it invokes a result callback. */
-  fun consume(requestCode: Int): Boolean {
-    if (!contains(requestCode)) {
-      return false
+  fun load(requestCode: Int, origin: ActivityResultOrigin): ActivityResultLaunch? {
+    val value = preferences.getString(requestCode.toString(), null) ?: return null
+    return try {
+      val record = JSONObject(value)
+      val expiresAt = record.getLong("expiresAt")
+      if (expiresAt <= System.currentTimeMillis()) {
+        remove(requestCode)
+        return null
+      }
+      if (origin != ActivityResultOrigin(record.getInt("taskId"), record.getString("component"))) {
+        return null
+      }
+      val input = object : ObjectInputStream(ByteArrayInputStream(Base64.decode(record.getString("input"), Base64.NO_WRAP))) {
+        override fun resolveClass(desc: ObjectStreamClass): Class<*> =
+          runCatching { Class.forName(desc.name, false, classLoader) }.getOrElse { super.resolveClass(desc) }
+      }.use { it.readObject() as Serializable }
+      ActivityResultLaunch(origin, record.getString("key"), record.getString("contract"), input, expiresAt)
+    } catch (e: Exception) {
+      Log.w("ActivityResultStore", "Could not restore activity result launch", e)
+      remove(requestCode)
+      null
     }
-    val removed = preferences.edit().remove("$prefix$requestCode").commit()
-    if (!removed) {
-      Log.w(TAG, "Could not remove saved activity result")
-    }
-    return removed
   }
 
-  fun getLaunchExpiry(requestCode: Int): Long? =
-    preferences.getString("$prefix$requestCode", null)?.run { expiry() }?.takeIf { it > System.currentTimeMillis() }
+  fun remove(requestCode: Int) {
+    val key = requestCode.toString()
+    if (preferences.contains(key) && !preferences.edit().remove(key).commit()) {
+      Log.w("ActivityResultStore", "Could not remove activity result launch")
+    }
+  }
 
-  fun restore(): Map<Int, Bundle> {
+  fun pruneExpired() {
     val now = System.currentTimeMillis()
-    val states = mutableMapOf<Int, Bundle>()
+    val expired = preferences.all.filterValues { value ->
+      runCatching { JSONObject(value as String).getLong("expiresAt") <= now }.getOrDefault(true)
+    }.keys
+    if (expired.isEmpty()) {
+      return
+    }
     val editor = preferences.edit()
-    var hasObsoleteEntries = false
-    for ((key, value) in preferences.all) {
-      val record = value as? String
-      val expiresAt = record?.expiry()
-      if (record == null || expiresAt == null || expiresAt <= now) {
-        // Expiration closes recovery. Keep the record available for an original live callback.
-        if (LiveRequest(key) !in liveRequests) {
-          editor.remove(key)
-          hasObsoleteEntries = true
-        }
-        continue
-      }
-      if (!key.startsWith(prefix)) {
-        continue
-      }
-      val requestCode = key.removePrefix(prefix).toIntOrNull()
-      val state = requestCode?.let { record.readState() }
-      if (requestCode == null || state == null) {
-        editor.remove(key)
-        hasObsoleteEntries = true
-        continue
-      }
-      state.putLong(EXPIRE_KEY, expiresAt)
-      states[requestCode] = state
-    }
-    if (hasObsoleteEntries) {
-      editor.commit()
-    }
-    return states
-  }
-}
-
-private fun String.expiry(): Long? = substringBefore(':').toLongOrNull()
-
-private fun String.readState(): Bundle? {
-  val parcel = Parcel.obtain()
-  return try {
-    val bytes = Base64.decode(substringAfter(':'), Base64.DEFAULT)
-    parcel.unmarshall(bytes, 0, bytes.size)
-    parcel.setDataPosition(0)
-    parcel.readBundle(ActivityResultStore::class.java.classLoader)
-  } catch (_: RuntimeException) {
-    Log.w(TAG, "Could not restore saved activity result")
-    null
-  } finally {
-    parcel.recycle()
-  }
-}
-
-private fun Bundle.toBase64(): String {
-  val parcel = Parcel.obtain()
-  return try {
-    parcel.writeBundle(this)
-    Base64.encodeToString(parcel.marshall(), Base64.DEFAULT)
-  } finally {
-    parcel.recycle()
+    expired.forEach { editor.remove(it) }
+    editor.commit()
   }
 }

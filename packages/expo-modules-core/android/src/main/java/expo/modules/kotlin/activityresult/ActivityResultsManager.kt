@@ -12,6 +12,8 @@ import expo.modules.kotlin.activityaware.AppCompatActivityAwareHelper
 import expo.modules.kotlin.activityaware.OnActivityAvailableListener
 import expo.modules.kotlin.activityaware.withActivityAvailable
 import expo.modules.kotlin.providers.CurrentActivityProvider
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.Serializable
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -30,7 +32,7 @@ class ActivityResultsManager(
     @MainThread
     @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
     fun captureActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
-      EarlyActivityResults.capture(activity, requestCode, resultCode, data)
+      ActivityResultRequests.receive(activity, requestCode, resultCode, data)
     }
   }
 
@@ -62,9 +64,7 @@ class ActivityResultsManager(
 
   @MainThread
   internal fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
-    EarlyActivityResults.take(activity, requestCode)
-    restoreAndReplay(activity)
-    registry.dispatchResult(requestCode, resultCode, data)
+    registry.dispatchResult(activity, requestCode, resultCode, data)
   }
 
   /**
@@ -72,7 +72,7 @@ class ActivityResultsManager(
    */
   @MainThread
   fun onHostResume(activity: AppCompatActivity) {
-    restoreAndReplay(activity)
+    registry.restoreInstanceState(activity)
     activityAwareHelper.dispatchOnActivityAvailable(activity)
   }
 
@@ -80,12 +80,7 @@ class ActivityResultsManager(
   @Suppress("UNUSED_PARAMETER")
   fun onHostDestroy(activity: AppCompatActivity) = Unit
 
-  private fun restoreAndReplay(activity: Activity) {
-    registry.restoreInstanceState(activity)
-    for ((requestCode, result) in EarlyActivityResults.takeAll(activity)) {
-      registry.dispatchResult(requestCode, result.resultCode, result.data)
-    }
-  }
+  internal fun onDestroy() = registry.destroy()
 
   // endregion
 
@@ -104,7 +99,7 @@ class ActivityResultsManager(
     key: String,
     contract: AppContextActivityResultContract<I, O>,
     fallbackCallback: AppContextActivityResultFallbackCallback<I, O>
-  ): AppContextActivityResultLauncher<I, O> =
+  ): AppContextActivityResultLauncher<I, O> = withContext(Dispatchers.Main.immediate) {
     withActivityAvailable { activity ->
       registry.restoreInstanceState(activity)
       registry.register(
@@ -114,6 +109,7 @@ class ActivityResultsManager(
         fallbackCallback
       )
     }
+  }
 
   // endregion
 

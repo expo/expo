@@ -284,6 +284,8 @@ class AppContext(
       removeActivityEventListener(reactLifecycleDelegate)
     }
 
+    activityResultsManager.onDestroy()
+
     with(registry) {
       post(EventName.MODULE_DESTROY)
       cleanUp()
@@ -311,13 +313,14 @@ class AppContext(
       "Current Activity is of incorrect class, expected AppCompatActivity, received ${currentActivity?.localClassName}"
     }
 
+    activityResultsManager.onHostResume(activity)
+
     // We need to re-register activity contracts when reusing AppContext with new Activity after host destruction.
     if (hostWasDestroyed) {
       hostWasDestroyed = false
       registry.registerActivityContracts()
     }
 
-    activityResultsManager.onHostResume(activity)
     registry.post(EventName.ACTIVITY_ENTERS_FOREGROUND)
   }
 
