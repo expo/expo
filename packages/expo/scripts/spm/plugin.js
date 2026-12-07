@@ -44,6 +44,7 @@ const { createRequire } = require('module');
 const path = require('path');
 
 const {
+  applyEnvironmentDefaults,
   readPodfileProperties,
   resolveAppTarget,
   xcodeProjectsContaining,
@@ -2070,7 +2071,10 @@ function syncExpoModules(context, diagnostics) {
   // Read once so gating and registry agree. Read before `resolve`, which also reads the file
   // strictly, so a broken file reports this plugin's error rather than the autolinking one.
   const appTarget = resolveAppTarget(context.appRoot, diagnostics);
-  const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
+  const podfileProperties = applyEnvironmentDefaults(
+    readPodfileProperties(appTarget.podfilePropertiesPath),
+    process.env
+  );
   const {
     modules,
     extraDependencies,
