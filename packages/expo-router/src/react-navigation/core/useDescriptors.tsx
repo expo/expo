@@ -220,7 +220,6 @@ export function useDescriptors<
       <SceneView
         navigation={navigation}
         route={route}
-        navigatorType={router.type}
         screen={screen}
         routeState={routeState}
         options={customOptions}

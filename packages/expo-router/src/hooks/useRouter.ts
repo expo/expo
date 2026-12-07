@@ -5,7 +5,7 @@ import { use, useMemo } from 'react';
 import { useRouterActions } from '../global-state/useRouterActions';
 import type { ImperativeRouter } from '../imperative-api';
 import { usePreviewInfo } from '../link/preview/PreviewRouteContext';
-import { PreloadedNavigatorTypesContext } from '../react-navigation/core/PreloadedNavigatorTypesContext';
+import { IsPreloadedContext } from '../react-navigation/core/IsPreloadedContext';
 
 const displayWarningForProp = (prop: string) => {
   if (process.env.NODE_ENV !== 'production') {
@@ -59,12 +59,12 @@ const routerWithWarnings: ImperativeRouter = {
  */
 export function useRouter(): ImperativeRouter {
   const { isPreview } = usePreviewInfo();
-  const isPreloadedStack = use(PreloadedNavigatorTypesContext).includes('stack');
+  const isPreloaded = use(IsPreloadedContext);
   const router = useRouterActions();
   return useMemo(() => {
     if (isPreview) {
       return routerWithWarnings;
     }
-    return isPreloadedStack ? { ...router, prefetch: () => {} } : router;
-  }, [isPreview, isPreloadedStack, router]);
+    return isPreloaded ? { ...router, prefetch: () => {} } : router;
+  }, [isPreview, isPreloaded, router]);
 }
