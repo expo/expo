@@ -80,7 +80,8 @@ it('waits for a deep-linked layout and mounts it once with its anchor', async ()
 
     await act(() => router.back());
 
-    expect(screen).toHavePathname('/profile');
+    expect(screen).toHavePathnameWithParams('/profile');
+    expect(window.location.search).toBe('');
   } finally {
     await result.unmount();
     jest.useRealTimers();
