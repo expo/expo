@@ -1,5 +1,5 @@
 import type FileMap from '@expo/metro/metro-file-map';
-import type { ChangeEvent, ChangedFileMetadata } from '@expo/metro/metro-file-map/flow-types';
+import type { ChangeEvent } from '@expo/metro/metro-file-map/flow-types';
 import type MetroServer from '@expo/metro/metro/Server';
 import path from 'path';
 
@@ -51,16 +51,16 @@ export function metroWatchTypeScriptFiles({
   const watchDelete = eventTypes.includes('delete');
 
   const listener = ({ changes, rootDir }: ChangeEvent) => {
-    const isQualifiedChange = (change: readonly [string, ChangedFileMetadata]) => {
-      if (/node_modules/.test(change[0])) {
+    const isQualifiedChange = (relativePath: string, filePath: string) => {
+      if (/node_modules/.test(relativePath)) {
         return false;
-      } else if (/\.d\.ts$/.test(change[0])) {
+      } else if (/\.d\.ts$/.test(relativePath)) {
         return false;
       } else if (
         // If the user adds a TypeScript file to the observable files in their project.
-        /\.tsx?$/.test(change[0]) ||
+        /\.tsx?$/.test(relativePath) ||
         // Or if the user adds a tsconfig.json file to the project root.
-        (tsconfig && path.resolve(rootDir, change[0]) === tsconfigPath)
+        (tsconfig && filePath === tsconfigPath)
       ) {
         return true;
       } else {
@@ -69,30 +69,39 @@ export function metroWatchTypeScriptFiles({
     };
 
     if (watchAdd) {
-      for (const change of changes.addedFiles) {
-        if (isQualifiedChange(change)) {
-          debugEvent('ts_file_changed', { path: debugEvent.path(change[0]), eventType: 'add' });
-          callback(path.resolve(rootDir, change[0]), 'add');
+      for (const [relativePath] of changes.addedFiles) {
+        const filePath = path.resolve(rootDir, relativePath);
+        if (isQualifiedChange(relativePath, filePath)) {
+          debugEvent('ts_file_changed', { path: debugEvent.path(relativePath), eventType: 'add' });
+          callback(filePath, 'add');
           if (throttle) return;
         }
       }
     }
 
     if (watchChange) {
-      for (const change of changes.modifiedFiles) {
-        if (isQualifiedChange(change)) {
-          debugEvent('ts_file_changed', { path: debugEvent.path(change[0]), eventType: 'change' });
-          callback(path.resolve(rootDir, change[0]), 'change');
+      for (const [relativePath] of changes.modifiedFiles) {
+        const filePath = path.resolve(rootDir, relativePath);
+        if (isQualifiedChange(relativePath, filePath)) {
+          debugEvent('ts_file_changed', {
+            path: debugEvent.path(relativePath),
+            eventType: 'change',
+          });
+          callback(filePath, 'change');
           if (throttle) return;
         }
       }
     }
 
     if (watchDelete) {
-      for (const change of changes.removedFiles) {
-        if (isQualifiedChange(change)) {
-          debugEvent('ts_file_changed', { path: debugEvent.path(change[0]), eventType: 'delete' });
-          callback(path.resolve(rootDir, change[0]), 'delete');
+      for (const [relativePath] of changes.removedFiles) {
+        const filePath = path.resolve(rootDir, relativePath);
+        if (isQualifiedChange(relativePath, filePath)) {
+          debugEvent('ts_file_changed', {
+            path: debugEvent.path(relativePath),
+            eventType: 'delete',
+          });
+          callback(filePath, 'delete');
           if (throttle) return;
         }
       }
