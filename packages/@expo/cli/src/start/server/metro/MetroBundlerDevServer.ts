@@ -1518,11 +1518,10 @@ export class MetroBundlerDevServer extends BundlerDevServer {
 
       if (env.EXPO_UNSTABLE_AGENT_TRANSACTIONS) {
         const transactions = new MetroTransactions({
-          onPause: (labels) => {
-            Log.log(
-              chalk.dim(`› Fast Refresh paused${labels.length ? ` by ${labels.join(', ')}` : ''}`)
-            );
-            this.broadcastMessage('sendDevCommand', { name: 'fast-refresh-paused' });
+          onPause: ({ labels, agent }) => {
+            const holder = labels.join(', ') || agent;
+            Log.log(chalk.dim(`› Fast Refresh paused${holder ? ` by ${holder}` : ''}`));
+            this.broadcastMessage('sendDevCommand', { name: 'fast-refresh-paused', agent });
           },
           onResume: () => {
             this.broadcastMessage('sendDevCommand', { name: 'fast-refresh-resumed' });
