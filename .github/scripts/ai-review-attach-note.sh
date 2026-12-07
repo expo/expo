@@ -8,7 +8,7 @@
 set -euo pipefail
 
 note_line() {
-  printf 'Expo staff can reopen a stored review with `ecr attach --pr %s` from an expo/expo clone. Add `--checkout` to read the reviewed commit.' "$1"
+  printf 'Expo staff can reopen a stored review with `ecr attach --pr %s` from an expo/expo clone.' "$1"
 }
 
 # Print the body with the line at the end, or the body unchanged when it is there.
