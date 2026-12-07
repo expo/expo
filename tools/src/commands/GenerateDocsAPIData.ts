@@ -138,6 +138,10 @@ const uiPackagesMapping: Record<string, CommandAdditionalParams> = {
     'jetpack-compose/ListDetailPaneScaffold/index.tsx',
     'expo-ui',
   ],
+  'expo-ui/jetpack-compose/supportingpanescaffold': [
+    'jetpack-compose/SupportingPaneScaffold/index.tsx',
+    'expo-ui',
+  ],
   'expo-ui/jetpack-compose/box': ['jetpack-compose/Box/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/row': ['jetpack-compose/Row/index.tsx', 'expo-ui'],
   'expo-ui/jetpack-compose/column': ['jetpack-compose/Column/index.tsx', 'expo-ui'],

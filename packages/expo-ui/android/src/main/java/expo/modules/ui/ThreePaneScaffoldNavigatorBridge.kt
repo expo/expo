@@ -37,8 +37,12 @@ enum class BackNavigationBehaviorValue(val value: String) : Enumerable {
   }
 }
 
-// The default adapt strategies only hide panes, so a pane is either expanded or hidden.
-internal fun PaneAdaptedValue.toJs(): String = if (this == PaneAdaptedValue.Expanded) "expanded" else "hidden"
+// The default adapt strategies do not levitate panes.
+internal fun PaneAdaptedValue.toJs(): String = when (this) {
+  PaneAdaptedValue.Expanded -> "expanded"
+  is PaneAdaptedValue.Reflowed -> "reflowed"
+  else -> "hidden"
+}
 
 /**
  * Connects a three-pane scaffold navigator to the view's imperative functions and events.

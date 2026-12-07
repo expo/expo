@@ -4,6 +4,7 @@ import type { ComponentType, ReactNode, Ref } from 'react';
 import { type ModifierConfig } from '../../types';
 import { createViewModifierEventListener } from '../modifiers/utils';
 import type {
+  BackNavigationBehavior,
   ThreePaneScaffoldDestinationItem,
   ThreePaneScaffoldNavigator,
   ThreePaneScaffoldValue,
@@ -11,6 +12,8 @@ import type {
 
 type NativeThreePaneScaffoldViewProps<Role extends string> = {
   ref?: Ref<ThreePaneScaffoldNavigator<Role>>;
+  navigable?: boolean;
+  defaultBackBehavior?: BackNavigationBehavior;
   initialDestinationHistory?: ThreePaneScaffoldDestinationItem<Role>[];
   modifiers?: ModifierConfig[];
   children: ReactNode;

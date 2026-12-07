@@ -1,0 +1,95 @@
+---
+title: SupportingPaneScaffold
+description: Jetpack Compose SupportingPaneScaffold and NavigableSupportingPaneScaffold components for a main pane with a supporting pane.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+
+Expo UI SupportingPaneScaffold matches the Material 3 Adaptive [`SupportingPaneScaffold`](https://developer.android.com/develop/ui/compose/layouts/adaptive/build-a-supporting-pane-layout) API. It shows a main pane and a supporting pane with related content.
+
+The window size decides how the panes are shown:
+
+- On a window 840dp or wider, both panes show side by side.
+- On a narrower window that is 900dp or taller, or in tabletop posture, the supporting pane shows under the main pane. For example, most phones in portrait show both panes this way. `onScaffoldValueChange` then reports the supporting pane as `reflowed`.
+- On a narrower window that is less than 900dp tall, only the main pane shows. Call `navigateTo('supporting')` on the ref to show the supporting pane instead.
+
+## Installation
+
+<APIInstallSection />
+
+## Usage
+
+### Main and supporting panes with system Back
+
+`NavigableSupportingPaneScaffold` handles the system Back gesture with a predictive back animation. On a narrow window, Back closes the supporting pane and shows the main pane again. Use `onScaffoldValueChange` to show a button that opens the supporting pane only when the pane is hidden.
+
+```tsx
+import {
+  Button,
+  Column,
+  Host,
+  NavigableSupportingPaneScaffold,
+  type SupportingPaneScaffoldRef,
+  type SupportingPaneScaffoldRole,
+  Text,
+  type ThreePaneScaffoldValue,
+} from '@expo/ui/jetpack-compose';
+import { useState } from 'react';
+
+export default function SupportingPaneExample() {
+  const [scaffold, setScaffold] = useState<SupportingPaneScaffoldRef | null>(null);
+  const [value, setValue] = useState<ThreePaneScaffoldValue<SupportingPaneScaffoldRole> | null>(
+    null
+  );
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <NavigableSupportingPaneScaffold ref={setScaffold} onScaffoldValueChange={setValue}>
+        <NavigableSupportingPaneScaffold.MainPane>
+          <Column>
+            <Text>Main content</Text>
+            {value?.supporting === 'hidden' && (
+              <Button onClick={() => scaffold?.navigateTo('supporting')}>
+                <Text>Show details</Text>
+              </Button>
+            )}
+          </Column>
+        </NavigableSupportingPaneScaffold.MainPane>
+        <NavigableSupportingPaneScaffold.SupportingPane>
+          <Text>Related content</Text>
+        </NavigableSupportingPaneScaffold.SupportingPane>
+      </NavigableSupportingPaneScaffold>
+    </Host>
+  );
+}
+```
+
+### Handle Back yourself
+
+`SupportingPaneScaffold` does not handle the system Back gesture. Call `navigateBack` on the ref when your app decides to go back, for example from a navigator or a header button. `navigateBack` resolves to `false` when there is no entry to go back to.
+
+### Open the supporting pane on mount
+
+Use `initialDestinationHistory` to open the supporting pane without an animation, for example from a deep link. Start the history with the main entry. On a narrow window, Back then returns to the main pane. On a wide window, both entries show the same panes, so the default `navigateBack()` resolves to `false`. Call `navigateBack('popLatest')` to remove the supporting entry at any window size.
+
+```tsx
+<SupportingPaneScaffold
+  initialDestinationHistory={[{ pane: 'main' }, { pane: 'supporting', contentKey: 'weather' }]}>
+  {/* ... */}
+</SupportingPaneScaffold>
+```
+
+## API
+
+```tsx
+import { SupportingPaneScaffold, NavigableSupportingPaneScaffold } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/supportingpanescaffold"
+  apiName="SupportingPaneScaffold"
+/>

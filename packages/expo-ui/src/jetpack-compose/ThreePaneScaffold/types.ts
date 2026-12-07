@@ -1,7 +1,10 @@
 /**
  * How a pane is shown. Mirrors Compose's `PaneAdaptedValue`.
+ * - `expanded`: The pane shows in its own column.
+ * - `reflowed`: The pane shows under another pane in the same column. Only the supporting pane of `SupportingPaneScaffold` reflows.
+ * - `hidden`: The pane is not visible.
  */
-export type PaneAdaptedValue = 'expanded' | 'hidden';
+export type PaneAdaptedValue = 'expanded' | 'reflowed' | 'hidden';
 
 /**
  * The visible state of each pane. Mirrors Compose's `ThreePaneScaffoldValue`, keyed by pane role.

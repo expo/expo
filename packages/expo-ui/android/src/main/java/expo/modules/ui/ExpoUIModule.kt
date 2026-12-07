@@ -660,6 +660,23 @@ class ExpoUIModule : Module() {
       }
     }
 
+    ExpoUIView<SupportingPaneScaffoldProps>("SupportingPaneScaffoldView") {
+      val navigateTo by AsyncFunction<SupportingPaneScaffoldRoleValue, String?>()
+      val navigateBack by AsyncFunction<BackNavigationBehaviorValue?>()
+      val onScaffoldValueChange by Event<SupportingPaneScaffoldValueChangeEvent>()
+      val onCurrentDestinationChange by Event<SupportingPaneScaffoldDestinationItem>()
+
+      Content { props ->
+        SupportingPaneScaffoldContent(
+          props = props,
+          navigateTo = navigateTo,
+          navigateBack = navigateBack,
+          onScaffoldValueChange = { onScaffoldValueChange(it) },
+          onCurrentDestinationChange = { onCurrentDestinationChange(it) }
+        )
+      }
+    }
+
     ExpoUIView<HorizontalCenteredHeroCarouselProps>("HorizontalCenteredHeroCarouselView") {
       Content { props ->
         HorizontalCenteredHeroCarouselContent(props)

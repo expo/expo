@@ -53,6 +53,7 @@ export * from './ModalBottomSheet';
 export * from './NavigationBar';
 export * from './Carousel';
 export * from './ListDetailPaneScaffold';
+export * from './SupportingPaneScaffold';
 export {
   HorizontalPager,
   type HorizontalPagerHandle,
