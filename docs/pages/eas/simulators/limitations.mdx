@@ -28,7 +28,6 @@ The Expo Simulators commands are experimental. Their flags and behavior can chan
 | A session runs for at most 115 minutes.                                                                                                                                   | Start a new session when the old one stops.                        |
 | A session started with `--non-interactive` does not stop when the command returns.                                                                                        | Run `eas simulator:stop`, and set `--max-duration-minutes`.        |
 | Watching the preview does not count as activity. The idle timeout can stop a session that a person only watches, for example while the app plays a video or an animation. | Set `--max-duration-minutes` instead of `--max-idle-time-minutes`. |
-| Android `web-preview-only` sessions do not support an idle timeout.                                                                                                       | Use `--max-duration-minutes`.                                      |
 
 See [How long an Expo Simulators session runs](/eas/simulators/how-it-works/session-lifetime/).
 
