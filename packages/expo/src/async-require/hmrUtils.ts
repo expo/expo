@@ -1,5 +1,6 @@
 import * as devLoadingViewEmitter from '../devLoadingViewEmitter';
 import { getFullBundlerUrl as getFullBundlerUrlHelper } from '../utils/getFullBundlerUrl';
+import { getAgentBannerMessage } from './agentBanner';
 import { HMRMetroBuildError } from './buildErrors';
 
 export function getFullBundlerUrl(_: {
@@ -11,7 +12,10 @@ export function getFullBundlerUrl(_: {
   return getFullBundlerUrlHelper();
 }
 
+let isAgentBannerVisible = false;
+
 export function showLoading(message: string, _type: 'load' | 'refresh') {
+  isAgentBannerVisible = false;
   // Ensure events are sent so custom Fast Refresh views are shown.
   devLoadingViewEmitter.emit('devLoadingView:showMessage', {
     message,
@@ -19,7 +23,28 @@ export function showLoading(message: string, _type: 'load' | 'refresh') {
 }
 
 export function hideLoading() {
+  // Updates end while changes are held, such as the first update of a lazy bundle.
+  if (isAgentBannerVisible) {
+    return;
+  }
   devLoadingViewEmitter.emit('devLoadingView:hide', {});
+}
+
+// The Fast Refresh indicator on web shows no text and has no way to dismiss it.
+export function showDisconnectedBanner() {}
+
+export function showAgentBanner(agent?: string) {
+  showLoading(getAgentBannerMessage(agent), 'refresh');
+  isAgentBannerVisible = true;
+}
+
+export function hideAgentBanner() {
+  // The dev server sends the resume command and Fast Refresh's `update-start` on separate sockets,
+  // so the "Refreshing..." message can already be in place of the agent banner.
+  if (isAgentBannerVisible) {
+    isAgentBannerVisible = false;
+    hideLoading();
+  }
 }
 
 export function resetErrorOverlay() {

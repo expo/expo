@@ -10,6 +10,9 @@ interface ConsoleTargetWatcherOptions {
   serverBaseUrl: string;
   deviceSocketServer: WebSocketServer;
   onEntry(entry: ConsoleEntry): void;
+  onReload?(target: ConsoleTarget): void;
+  onDisplaced?(target: ConsoleTarget): void;
+  onResumed?(target: ConsoleTarget): void;
   enableIntervalMs?: number;
 }
 
@@ -36,15 +39,22 @@ const PAGE_LIST_MARKER = '"event":"getPages"';
  *
  * Each session is enabled again when its device reconnects, and at an interval. The inspector proxy
  * moves an open session to a device that reconnects under the same ID, where nothing is enabled.
+ *
+ * A session closed by another debugger, on an inspector proxy that allows one debugger per app, is
+ * not opened again until its device reconnects, since the proxy reports no debugger leaving.
  */
 export function watchConsoleTargets({
   serverBaseUrl,
   deviceSocketServer,
   onEntry,
+  onReload,
+  onDisplaced,
+  onResumed,
   enableIntervalMs = 5000,
 }: ConsoleTargetWatcherOptions): ConsoleTargetWatcher {
   const sessions = new Map<string, ConsoleSession>();
   const targets = new Map<string, ConsoleTarget>();
+  const displacedTargets = new Map<string, ConsoleTarget>();
   const seenUntilByDevice = new Map<string, number>();
   const startedAt = Date.now();
   let enabledAt = startedAt;
@@ -57,8 +67,13 @@ export function watchConsoleTargets({
         session.close();
       }
     }
+    for (const [id, target] of displacedTargets) {
+      if (target.logicalDeviceId === deviceId && !targetIds.has(id)) {
+        displacedTargets.delete(id);
+      }
+    }
     for (const target of deviceTargets) {
-      if (!sessions.has(target.id)) {
+      if (!sessions.has(target.id) && !displacedTargets.has(target.id)) {
         openSession(target);
       }
     }
@@ -68,13 +83,19 @@ export function watchConsoleTargets({
     const session = openConsoleSession({
       target,
       serverBaseUrl,
-      seenUntil: seenUntilByDevice.get(target.logicalDeviceId) ?? startedAt,
+      seenUntil: seenUntilByDevice.get(target.logicalDeviceId),
+      startedAt,
       onEntry,
-      onClose() {
+      onReload: () => onReload?.(target),
+      onClose({ displaced }) {
         seenUntilByDevice.set(target.logicalDeviceId, session.seenUntil);
         if (sessions.get(target.id) === session) {
           sessions.delete(target.id);
           targets.delete(target.id);
+        }
+        if (displaced && !isClosed) {
+          displacedTargets.set(target.id, target);
+          onDisplaced?.(target);
         }
       },
     });
@@ -110,6 +131,12 @@ export function watchConsoleTargets({
     if (deviceSessions.length) {
       event('console_device_reconnected', { device: deviceName, sessions: deviceSessions.length });
       deviceSessions.forEach((session) => session.enable());
+    }
+    for (const [id, target] of displacedTargets) {
+      if (target.logicalDeviceId === deviceId) {
+        displacedTargets.delete(id);
+        onResumed?.(target);
+      }
     }
     socket.on('message', (data) => onDeviceMessage(deviceId, deviceName, data));
   }

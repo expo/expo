@@ -1,4 +1,5 @@
 /* eslint-env browser */
+import { hideAgentBanner, showAgentBanner } from './hmrUtils';
 
 // Setup websocket messages for reloading the page from the command line.
 // This is normally setup on the native client.
@@ -27,6 +28,12 @@ if (__DEV__) {
             break;
           case 'loader-invalidate':
             globalThis.__EXPO_LOADER_INVALIDATE_LISTENERS__?.forEach((l) => l());
+            break;
+          case 'fast-refresh-paused':
+            showAgentBanner(data.params.agent);
+            break;
+          case 'fast-refresh-resumed':
+            hideAgentBanner();
             break;
           // Inject CSS modules from server components into the root client bundle in development.
           case 'module-import':
@@ -58,4 +65,5 @@ if (__DEV__) {
         break;
     }
   };
+  messageSocket.onclose = () => hideAgentBanner();
 }

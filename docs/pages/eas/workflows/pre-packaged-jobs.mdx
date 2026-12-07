@@ -240,21 +240,29 @@ jobs:
       alias: string # optional
       prod: boolean # optional
       source_maps: boolean # optional
+      client_source_maps: boolean # optional
     hooks:
       after_checkout: step[] # optional - steps to run after the job checks out your project.
       before_install_node_modules: step[] # optional - steps to run before the job installs dependencies.
       after_install_node_modules: step[] # optional - steps to run after the job installs dependencies.
+      before_deploy: step[] # optional - steps to run before the job deploys your project.
+      after_deploy: step[] # optional - steps to run after the job deploys your project.
 ```
 
 #### Parameters
 
 You can pass the following parameters into the `params` list:
 
-| Parameter   | Type    | Description                                                                        |
-| ----------- | ------- | ---------------------------------------------------------------------------------- |
-| alias       | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to. |
-| prod        | boolean | Optional. Whether to deploy to production.                                         |
-| source_maps | boolean | Optional. Whether to upload source maps with the deployment.                       |
+| Parameter          | Type    | Description                                                                                                                                |
+| ------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| alias              | string  | Optional. The [alias](/eas/hosting/deployments-and-aliases/#aliases) to deploy to.                                                         |
+| prod               | boolean | Optional. Whether to deploy to production.                                                                                                 |
+| source_maps        | boolean | Optional. Whether to upload server source maps with the deployment. Defaults to `true`. This parameter does not affect client source maps. |
+| client_source_maps | boolean | Optional. Whether to export client source maps. Defaults to `false`.                                                                       |
+
+To upload client source maps to an error monitoring service, such as Sentry, set the `client_source_maps` parameter to `true`. The job then exports your project with client source maps, and a `before_deploy` hook can upload them.
+
+> **warning** Client source maps contain the source code of your app. The job deploys them with the rest of your exported project, which makes them public. To keep them private, remove them in a `before_deploy` hook after the upload.
 
 #### Outputs
 
@@ -276,6 +284,8 @@ The following hooks are supported for the Deploy job:
 - `after_checkout`: steps to run after the job checks out your project.
 - `before_install_node_modules`: steps to run before the job installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the job installs your project's dependencies.
+- `before_deploy`: steps to run before the job deploys your project. These steps can access the exported project in the **dist** directory. If one of them fails, the job does not deploy your project.
+- `after_deploy`: steps to run after the job deploys your project.
 
 See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
 
@@ -335,6 +345,36 @@ jobs:
     params:
       alias: my-custom-alias
       prod: true
+```
+
+</Collapsible>
+
+<Collapsible summary="Upload source maps before deploying">
+
+This workflow uploads your client source maps to Sentry, and then removes them from **dist** before the production deployment. The removal step keeps the server source maps in **dist/server**.
+
+To use this workflow, first [set up Sentry in your project](/guides/using-sentry/#install-and-configure-sentry). The upload command needs `SENTRY_AUTH_TOKEN`. Hook steps inherit the job's environment variables. Add the token to the `production` environment with [sensitive visibility](/eas/environment-variables/#visibility-settings-for-environment-variables). To upload to a different service, run its upload command instead.
+
+```yaml .eas/workflows/upload-source-maps-and-deploy.yml
+name: Upload source maps and deploy
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  deploy:
+    name: Deploy to production
+    type: deploy
+    params:
+      prod: true
+      client_source_maps: true
+    hooks:
+      before_deploy:
+        - name: Upload source maps to Sentry
+          run: npx sentry-expo-upload-sourcemaps dist
+        - name: Remove client source maps
+          run: find dist -type f -name '*.map' -not -path 'dist/server/*' -delete
 ```
 
 </Collapsible>

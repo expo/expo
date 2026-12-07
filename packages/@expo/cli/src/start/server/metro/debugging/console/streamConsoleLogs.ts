@@ -9,6 +9,7 @@ import type { CallFrame, ConsoleApiType, ConsoleEntry, ConsoleTarget } from './t
 
 interface DeviceConsoleReporter {
   logDeviceConsole(log: { level: ClientLogLevel; data: string[]; device?: string }): void;
+  logDeviceDivider(device: string, message: string): void;
   logServerConsole(level: ClientLogLevel, data: unknown[]): void;
   labelSource(key: string, name: string): string;
   setConsoleDevices(getNames: () => string[]): void;
@@ -31,6 +32,8 @@ const LEVEL_BY_TYPE: Partial<Record<ConsoleApiType, ClientLogLevel>> = {
   dir: 'log',
   dirxml: 'log',
   table: 'log',
+  count: 'log',
+  timeEnd: 'log',
   trace: 'trace',
   startGroup: 'group',
   startGroupCollapsed: 'groupCollapsed',
@@ -64,7 +67,15 @@ export function streamConsoleLogs({
         .then(async () => reporter.logDeviceConsole({ level, data: await resolved, device }))
         .catch(() => {});
     },
+    onReload: (target) => printDivider(target, 'App reloaded'),
+    onDisplaced: (target) => printDivider(target, 'Logs moved to React Native DevTools'),
+    onResumed: (target) => printDivider(target, 'App reconnected'),
   });
+
+  function printDivider(target: ConsoleTarget, message: string) {
+    const device = labelDevice(target);
+    printed = printed.then(() => reporter.logDeviceDivider(device, message));
+  }
   setServerLogPrinter((level, data) => reporter.logServerConsole(level, data));
   reporter.setConsoleDevices(() =>
     [...watcher.targets.values()].map((target) => target.deviceName)

@@ -1,8 +1,8 @@
 {
   "source": {
     "url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/README.md",
-    "fetchedAt": "2026-12-05T08:07:25.567Z",
-    "cliVersion": "28.1.1"
+    "fetchedAt": "2026-12-06T08:07:26.499Z",
+    "cliVersion": "28.2.0"
   },
   "totalCommands": 178,
   "commands": [

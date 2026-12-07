@@ -1,5 +1,6 @@
 /* eslint-env browser */
 import getDevServer from '../utils/getDevServer';
+import { hideAgentBanner, showAgentBanner } from './hmrUtils';
 
 declare namespace globalThis {
   const __EXPO_RSC_RELOAD_LISTENERS__: (() => unknown)[] | undefined;
@@ -34,10 +35,17 @@ if (__DEV__) {
                 globalThis.__EXPO_RSC_RELOAD_LISTENERS__?.forEach((l) => l());
               }
               break;
+            case 'fast-refresh-paused':
+              showAgentBanner(data.params.agent);
+              break;
+            case 'fast-refresh-resumed':
+              hideAgentBanner();
+              break;
           }
           break;
         // NOTE: All other cases are handled in the native runtime.
       }
     };
+    socket.onclose = () => hideAgentBanner();
   }
 }

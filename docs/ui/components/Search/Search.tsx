@@ -1,9 +1,9 @@
 import type { SharedAskAiEntry } from '@expo/styleguide-search-ui';
 import { CommandMenuTrigger, useCommandMenuShortcut } from '@expo/styleguide-search-ui/trigger';
-import { lazy, ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, ReactNode, Suspense, useEffect, useState } from 'react';
 
 import { usePageApiVersion } from '~/providers/page-api-version';
-import versions from '~/public/static/constants/versions.json';
+import versions from '~/public/static/constants/versions.json' with { type: 'json' };
 
 import { entries } from './expoEntries';
 
@@ -23,13 +23,13 @@ export const Search = ({ mainSection }: SearchProps) => {
   const [open, setOpen] = useState(false);
   const [expoDashboardItems, setExpoDashboardItems] = useState<ReactNode[]>([]);
   const [sharedAiEntry, setSharedAiEntry] = useState<SharedAskAiEntry | null>(null);
-  const hasOpened = useRef(false);
+  const [hasOpened, setHasOpened] = useState(false);
 
-  if (open) {
-    hasOpened.current = true;
+  if (open && !hasOpened) {
+    setHasOpened(true);
   }
 
-  useCommandMenuShortcut(setOpen, { enabled: !hasOpened.current });
+  useCommandMenuShortcut(setOpen, { enabled: !hasOpened });
 
   useEffect(() => {
     // Cheap literal pre-check so anchor hashes never trigger loading the search bundle.
@@ -64,7 +64,7 @@ export const Search = ({ mainSection }: SearchProps) => {
 
   return (
     <>
-      {hasOpened.current && (
+      {hasOpened && (
         <Suspense>
           <CommandMenu
             open={open}

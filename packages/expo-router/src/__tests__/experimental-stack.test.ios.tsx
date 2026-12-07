@@ -48,6 +48,7 @@ jest.mock('../optional-libraries/react-native-screens', () => {
 
   return {
     ...actual,
+    isScreens5: true,
     StackV5: {
       Host,
       Screen,

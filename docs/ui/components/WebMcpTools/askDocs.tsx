@@ -1,4 +1,4 @@
-import { KapaProvider, useCaptcha, useChat } from '@kapaai/react-sdk';
+import { KapaProvider, useChat } from '@kapaai/react-sdk';
 import { useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 
@@ -8,12 +8,6 @@ export type DocsAnswer = { answer: string; sources: { title: string; url: string
 
 const ANSWER_TIMEOUT_MS = 60_000;
 
-function useIsCaptchaReady() {
-  const { executeCaptcha } = useCaptcha();
-  const executeCaptchaBeforeReady = useRef(executeCaptcha);
-  return executeCaptcha !== executeCaptchaBeforeReady.current;
-}
-
 type QuestionProps = {
   question: string;
   onAnswer: (answer: DocsAnswer) => void;
@@ -22,15 +16,14 @@ type QuestionProps = {
 
 function Question({ question, onAnswer, onError }: QuestionProps) {
   const { submitQuery, conversation, isGeneratingAnswer, error } = useChat();
-  const isCaptchaReady = useIsCaptchaReady();
   const hasSubmitted = useRef(false);
 
   useEffect(() => {
-    if (isCaptchaReady && !hasSubmitted.current) {
+    if (!hasSubmitted.current) {
       hasSubmitted.current = true;
       submitQuery(question);
     }
-  }, [isCaptchaReady, question, submitQuery]);
+  }, [question, submitQuery]);
 
   useEffect(() => {
     if (!hasSubmitted.current) {

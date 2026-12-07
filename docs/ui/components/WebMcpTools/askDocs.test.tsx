@@ -1,5 +1,5 @@
 import { jest } from '@jest/globals';
-import { useEffect, useState, type PropsWithChildren } from 'react';
+import { type PropsWithChildren } from 'react';
 
 type ChatState = {
   error: string | null;
@@ -11,29 +11,18 @@ type ChatState = {
   };
 };
 
-type ExecuteCaptcha = () => Promise<{ token: string; key: string } | null>;
-
-const executeCaptchaBeforeReadyAsync: ExecuteCaptcha = async () => null;
-const executeCaptchaWhenReadyAsync: ExecuteCaptcha = async () => ({
-  token: 'token',
-  key: 'X-RECAPTCHA-ENTERPRISE-TOKEN',
+let isRequestActive = false;
+const submitQuery = jest.fn((_question: string) => {
+  if (isRequestActive) {
+    return false;
+  }
+  isRequestActive = true;
+  return true;
 });
-let currentExecuteCaptcha = executeCaptchaBeforeReadyAsync;
-const submitQuery = jest.fn(
-  (_question: string) => currentExecuteCaptcha === executeCaptchaWhenReadyAsync
-);
 let chatState: ChatState;
 
 jest.unstable_mockModule('@kapaai/react-sdk', () => ({
   KapaProvider: ({ children }: PropsWithChildren) => children,
-  useCaptcha: () => {
-    const [executeCaptcha, setExecuteCaptcha] = useState(() => executeCaptchaBeforeReadyAsync);
-    useEffect(() => {
-      setExecuteCaptcha(() => executeCaptchaWhenReadyAsync);
-    }, []);
-    currentExecuteCaptcha = executeCaptcha;
-    return { executeCaptcha };
-  },
   useChat: () => ({
     submitQuery,
     error: chatState.error,
@@ -46,6 +35,7 @@ const { askKapaAsync } = await import('./askDocs');
 
 beforeEach(() => {
   submitQuery.mockClear();
+  isRequestActive = false;
 });
 
 describe(askKapaAsync, () => {
