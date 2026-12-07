@@ -452,8 +452,9 @@ describe('the ExpoModulesJSI build phase', () => {
             dsymFolder = path.join(tmp, 'dsyms');
           });
 
-          const runStubbedScript = (env) =>
+          const runStubbedScript = (env, options) =>
             spawnSync('bash', [script], {
+              ...options,
               encoding: 'utf8',
               env: {
                 PATH: process.env.PATH,
@@ -545,6 +546,62 @@ describe('the ExpoModulesJSI build phase', () => {
               'end',
               '',
             ]);
+          }, 20000);
+
+          const lockFile = () => {
+            const lock = path.join(tmp, 'obj', 'ExpoModulesJSI', 'build.lock');
+            fs.mkdirSync(path.dirname(lock), { recursive: true });
+            return lock;
+          };
+
+          it('does not wait for a build that was killed while it held the lock', async () => {
+            const buildLog = path.join(tmp, 'build.log');
+            const killed = spawn('bash', [script], {
+              detached: true,
+              env: {
+                PATH: process.env.PATH,
+                RN_DIR: tmp,
+                PLATFORM_NAME: 'iphonesimulator',
+                SRCROOT: tmp,
+                OBJROOT: path.join(tmp, 'obj'),
+                BUILT_PRODUCTS_DIR: path.join(tmp, 'products'),
+                TARGET_BUILD_DIR: path.join(tmp, 'target'),
+                FRAMEWORKS_FOLDER_PATH: 'Frameworks',
+                CODE_SIGNING_ALLOWED: 'NO',
+                STUB_BUILD_LOG: buildLog,
+              },
+            });
+            const closed = new Promise((resolve) => killed.on('close', resolve));
+            while (!fs.existsSync(buildLog)) {
+              await new Promise((resolve) => setTimeout(resolve, 50));
+            }
+            process.kill(-killed.pid, 'SIGKILL');
+            await closed;
+
+            const result = runStubbedScript(
+              { EXPO_JSI_LOCK_TIMEOUT_SECONDS: '2' },
+              { timeout: 10000 }
+            );
+            expect(result.stderr).toBe('');
+            expect(result.status).toBe(0);
+            expectFrameworkCopied();
+          }, 20000);
+
+          it('fails after the lock timeout while a running build holds the lock', async () => {
+            const lock = lockFile();
+            const holder = spawn('/usr/bin/lockf', [lock, 'sh', '-c', 'echo locked; sleep 10']);
+            try {
+              await new Promise((resolve) => holder.stdout.once('data', resolve));
+              const result = runStubbedScript(
+                { EXPO_JSI_LOCK_TIMEOUT_SECONDS: '2' },
+                { timeout: 10000 }
+              );
+              expect(result.stdout).toContain('Waiting');
+              expect(result.status).toBe(1);
+              expect(result.stderr).toContain(`held the lock ${lock} for 2s`);
+            } finally {
+              holder.kill();
+            }
           }, 20000);
         }
       );
