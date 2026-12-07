@@ -12,6 +12,7 @@
 - Prevent false fatal errors when loading split chunks that have not been preloaded. ([#54284](https://github.com/expo/expo/pull/54284) by [@kitten](https://github.com/kitten))
 - Fix `/open-stack-frame` to respond with status `500` when opening the editor throws. ([#54664](https://github.com/expo/expo/pull/54664) by [@vonovak](https://github.com/vonovak))
 - Read iOS app and Xcode Simulator `Info.plist` files directly instead of spawning `defaults read` for reliability. ([#55053](https://github.com/expo/expo/pull/55053) by [@kitten](https://github.com/kitten))
+- Make Android emulator window focusing on macOS error-resilient and skip focusing in non-interactive sessions. ([#55059](https://github.com/expo/expo/pull/55059) by [@kitten](https://github.com/kitten))
 
 ### 💡 Others
 
