@@ -3,10 +3,43 @@
 import ExpoModulesCore
 import SwiftUI
 
+@ExpoModule("ExpoUI", classes: [ObservableState.self, WorkletCallback.self])
 public final class ExpoUIModule: Module {
-  public func definition() -> ModuleDefinition {
-    Name("ExpoUI")
+  @JS
+  func completeRefresh(id: String) async {
+    RefreshableManager.shared.completeRefresh(id: id)
+  }
 
+  @JS
+  func withAnimation(
+    animation: AnimationConfig?,
+    body: WorkletCallback,
+    completion: WorkletCallback?,
+    completionCriteria: AnimationCompletionCriteriaType?
+  ) async {
+    let swiftUIAnimation = animation?.toSwiftUIAnimation()
+
+    await MainActor.run {
+      if let completion {
+        if #available(iOS 17.0, tvOS 17.0, *) {
+          let criteria: SwiftUI.AnimationCompletionCriteria =
+            completionCriteria == .removed ? .removed : .logicallyComplete
+          SwiftUI.withAnimation(swiftUIAnimation, completionCriteria: criteria) {
+            body.invoke()
+          } completion: {
+            completion.invoke()
+          }
+          return
+        }
+      }
+
+      SwiftUI.withAnimation(swiftUIAnimation) {
+        body.invoke()
+      }
+    }
+  }
+
+  public func definition() -> ModuleDefinition {
     View(RNHostView.self)
 
     OnDestroy {
@@ -17,65 +50,6 @@ public final class ExpoUIModule: Module {
         NamespaceRegistry.shared.removeAll()
       }
     }
-
-    // MARK: - Observable State
-
-    makeWorkletCallbackClass()
-
-    Class(ObservableState.self) {
-      Constructor { (initial: [String: Any]) -> ObservableState in
-        return ObservableState(value: initial["value"])
-      }
-
-      Property("__expo_ui_shared_object__") { (_: ObservableState) -> Bool in
-        true
-      }
-
-      Function("getValue") { (state: ObservableState) -> Any in
-        return state.value ?? NSNull()
-      }
-
-      Function("setValue") { (state: ObservableState, wrapper: [String: Any]) in
-        state.setValueOnMainThread(wrapper["value"])
-      }
-
-      Function("setOnChange") { (state: ObservableState, callback: WorkletCallback?) in
-        state.onChange = callback
-      }
-    }
-
-    // MARK: - Module Functions
-
-    AsyncFunction("completeRefresh") { (id: String) in
-      RefreshableManager.shared.completeRefresh(id: id)
-    }
-
-    AsyncFunction("withAnimation") { (
-      animation: AnimationConfig?,
-      body: WorkletCallback,
-      completion: WorkletCallback?,
-      completionCriteria: AnimationCompletionCriteriaType?
-    ) in
-      let swiftUIAnimation = animation?.toSwiftUIAnimation()
-
-      if let completion {
-        if #available(iOS 17.0, tvOS 17.0, *) {
-          let criteria: SwiftUI.AnimationCompletionCriteria =
-            completionCriteria == .removed ? .removed : .logicallyComplete
-          withAnimation(swiftUIAnimation, completionCriteria: criteria) {
-            body.invoke()
-          } completion: {
-            completion.invoke()
-          }
-          return
-        }
-      }
-
-      withAnimation(swiftUIAnimation) {
-        body.invoke()
-      }
-    }
-    .runOnQueue(.main)
 
     // MARK: - Expo UI Views with AsyncFunctions
 
@@ -138,10 +112,6 @@ public final class ExpoUIModule: Module {
     ExpoUIView(HStackView.self)
     ExpoUIView(ImageView.self)
     ExpoUIView(LabelView.self)
-    ExpoUIView(DataListForEachView.self)
-    View(DataListForEachItemView.self)
-    View(DataListForEachPoolView.self)
-    ExpoUIView(ListForEachView.self)
 
     ExpoUIView(ExpoUI.ProgressView.self)
 
@@ -159,7 +129,5 @@ public final class ExpoUIModule: Module {
     ExpoUIView(BackgroundView.self)
     ExpoUIView(MaskView.self)
     ExpoUIView(LinkView.self)
-    ExpoUIView(TabView.self)
-    ExpoUIView(Tab.self)
   }
 }

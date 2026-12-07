@@ -463,6 +463,152 @@ describe('resolvePrebuiltMetadataAsync', () => {
             { productName: 'libavif' },
           ],
         },
+        {
+          name: 'ExpoSpmGated',
+          podName: 'ExpoSpmGated',
+          spmPackages: [
+            {
+              url: 'https://github.com/SDWebImage/libavif-Xcode.git',
+              productName: 'libavif',
+              version: { exact: '1.0.0' },
+              manifestPatches: [{ find: 'aom', replace: 'dav1d' }],
+              variants: [
+                {
+                  name: 'core',
+                  when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+                  manifestPatches: [{ find: 'aom', replace: '' }],
+                },
+              ],
+            },
+            {
+              url: 'https://github.com/SDWebImage/libdav1d-Xcode.git',
+              productName: 'libdav1d',
+              version: { exact: '1.2.0' },
+              autolinkWhen: {
+                podfileProperty: 'expo-image.disable-libdav1d',
+                disabledValue: 'true',
+              },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-opt-in.git',
+              productName: 'GateOptIn',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podfileProperty: 'expo.flag', equals: 'true' },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-both-values.git',
+              productName: 'GateBothValues',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podfileProperty: 'expo.flag', disabledValue: 'true', equals: 'true' },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-string.git',
+              productName: 'GateString',
+              version: { exact: '1.0.0' },
+              autolinkWhen: 'never',
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-no-property.git',
+              productName: 'GateNoProperty',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { disabledValue: 'true' },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-empty-property.git',
+              productName: 'GateEmptyProperty',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podfileProperty: '' },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-number-property.git',
+              productName: 'GateNumberProperty',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podfileProperty: 1 },
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-unnamed.git',
+              productName: 'VariantUnnamed',
+              version: { exact: '1.0.0' },
+              variants: [{ when: { podfileProperty: 'expo.flag', equals: 'true' } }],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-boolean.git',
+              productName: 'VariantBoolean',
+              version: { exact: '1.0.0' },
+              variants: [{ name: 'off', when: { podfileProperty: 'expo.flag', equals: true } }],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-escaping.git',
+              productName: 'VariantEscaping',
+              version: { exact: '1.0.0' },
+              variants: [{ name: '..', when: { podfileProperty: 'expo.flag', equals: 'true' } }],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-double-dot.git',
+              productName: 'VariantDoubleDot',
+              version: { exact: '1.0.0' },
+              variants: [
+                { name: 'core..v2', when: { podfileProperty: 'expo.flag', equals: 'true' } },
+              ],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-value-key.git',
+              productName: 'VariantValueKey',
+              version: { exact: '1.0.0' },
+              variants: [{ name: 'core', when: { podfileProperty: 'expo.flag', value: 'true' } }],
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-null-equals.git',
+              productName: 'GateNullEquals',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podfileProperty: 'expo.flag', equals: null },
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-boolean-disabled.git',
+              productName: 'GateBooleanDisabled',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podfileProperty: 'expo.flag', disabledValue: true },
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-extra-key.git',
+              productName: 'VariantExtraKey',
+              version: { exact: '1.0.0' },
+              variants: [
+                {
+                  name: 'core',
+                  when: { podfileProperty: 'expo.flag', equals: 'true', disabledValue: 'true' },
+                },
+              ],
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-two.git',
+              productName: 'VariantTwo',
+              version: { exact: '1.0.0' },
+              variants: [
+                { name: 'core', when: { podfileProperty: 'expo.flag', equals: 'true' } },
+                { name: 'Core', when: { podfileProperty: 'expo.other', equals: 'true' } },
+              ],
+            },
+            {
+              url: 'https://github.com/expo/spm-gate-pod-name.git',
+              productName: 'GatePodName',
+              version: { exact: '1.0.0' },
+              autolinkWhen: { podName: 'ExpoCamera' },
+            },
+            {
+              url: 'https://github.com/expo/spm-variants-null.git',
+              productName: 'VariantsNull',
+              version: { exact: '1.0.0' },
+              variants: null,
+            },
+            {
+              url: 'https://github.com/expo/spm-variant-no-patches.git',
+              productName: 'VariantNoPatches',
+              version: { exact: '1.0.0' },
+              variants: [{ name: 'core', when: { podfileProperty: 'expo.flag', equals: 'true' } }],
+            },
+          ],
+        },
         { name: 'ExpoMacOnly', podName: 'ExpoMacOnly', platforms: ['macOS("13.0")'] },
         { name: 'ExpoOddFloor', podName: 'ExpoOddFloor', platforms: ['iOS(SomeConstant)'] },
         {
@@ -476,6 +622,25 @@ describe('resolvePrebuiltMetadataAsync', () => {
           autolinkWhen: {
             podfileProperty: 'expo.camera.barcode-scanner-enabled',
             disabledValue: 'false',
+          },
+        },
+        {
+          name: 'ExpoEnabledByProperty',
+          podName: 'ExpoEnabledByProperty',
+          sourceOnly: true,
+          manifestOnly: true,
+          autolinkWhen: {
+            podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+            equals: 'true',
+          },
+        },
+        {
+          name: 'ExpoConditionBothValues',
+          podName: 'ExpoConditionBothValues',
+          autolinkWhen: {
+            podfileProperty: 'expo.flag',
+            disabledValue: 'false',
+            equals: 'true',
           },
         },
         {
@@ -586,6 +751,15 @@ describe('resolvePrebuiltMetadataAsync', () => {
 
     expect(document.ExpoModulesCore).toMatchObject({ productName: 'ExpoModulesCore' });
     expect(document.ExpoModulesCore).not.toHaveProperty('sourceOnly');
+  });
+
+  // Only the package's checked-in Package.swift exports such a product, so a consumer must not
+  // read its entry as a pod.
+  it('marks a manifest-only product, and only that one', async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoEnabledByProperty).toMatchObject({ manifestOnly: true });
+    expect(document.ExpoModulesWorkletsAdapter).not.toHaveProperty('manifestOnly');
   });
 
   // The iOS floor belongs to the product, and consumers outside CocoaPods have
@@ -717,33 +891,159 @@ describe('resolvePrebuiltMetadataAsync', () => {
     expect(products).not.toContain('Renamed');
   });
 
-  // CocoaPods links every entry that names a product, so an entry skipped here
-  // without a word links under CocoaPods and silently not under SwiftPM.
+  // CocoaPods links every entry that names a product, so a product linked without an entry
+  // skipped here would miss a package under SwiftPM. The plugin refuses a product with problems.
   it.each([
-    ['ExpoSpmCoordinates', '"Floating"', 'no version requirement'],
-    ['ExpoSpmCoordinates', '"Numeric"', 'no version requirement'],
-    ['ExpoSpmCoordinates', '"Ambiguous"', 'no version requirement'],
-    ['ExpoSpmCoordinates', '"Renamed"', 'packageName'],
-    ['ExpoSpmCoordinates', '"Urlless"', 'no url'],
+    ['ExpoSpmCoordinates', 'spmPackages[4] ("Floating")', 'no version requirement'],
+    ['ExpoSpmCoordinates', 'spmPackages[5] ("Numeric")', 'no version requirement'],
+    ['ExpoSpmCoordinates', 'spmPackages[6] ("Ambiguous")', 'no version requirement'],
+    ['ExpoSpmCoordinates', 'spmPackages[7] ("Renamed")', 'packageName'],
+    ['ExpoSpmCoordinates', 'spmPackages[8] ("Urlless")', 'no url'],
     ['ExpoSpmCoordinates', 'spmPackages[9]', 'no productName'],
-    ['ExpoWithDeps', '"SDWebImage"', 'no url'],
+    ['ExpoWithDeps', 'spmPackages[0] ("SDWebImage")', 'no url'],
     ['ExpoWithDeps', 'spmPackages[1]', 'no productName'],
-    ['RNWorklets', '"Unpinned"', 'no version requirement'],
-  ])('warns once, naming %s and %s, about an SPM package it skips', async (podName, pkg, why) => {
-    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+    ['RNWorklets', 'spmPackages[1] ("Unpinned")', 'no version requirement'],
+  ])('lists why %s cannot link its %s', async (podName, pkg, why) => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
-    const warnings = warningsAbout(podName).filter((message) => message.includes(pkg));
-    expect(warnings).toEqual([expect.stringContaining(why)]);
-    expect(warnings[0]).toMatch(/^\[prebuilt-metadata\] /);
-    expect(warnings[0]).toContain('spm.config.json');
+    const problems = document[podName]?.spmPackageProblems?.filter((problem) =>
+      problem.startsWith(`${pkg} `)
+    );
+    expect(problems).toEqual([expect.stringContaining(why)]);
   });
 
-  it('warns about the entries it skips and no others', async () => {
-    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+  it('lists one problem for each entry it cannot read, in the document and not as a warning', async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
-    expect(warningsAbout('ExpoSpmCoordinates')).toHaveLength(6);
-    expect(warningsAbout('ExpoWithDeps')).toHaveLength(3);
-    expect(warningsAbout('RNWorklets')).toHaveLength(1);
+    expect(document.ExpoSpmCoordinates?.spmPackageProblems).toHaveLength(6);
+    expect(document.ExpoWithDeps?.spmPackageProblems).toHaveLength(3);
+    expect(document.RNWorklets?.spmPackageProblems).toHaveLength(1);
+    expect(document.ExpoModulesCore).not.toHaveProperty('spmPackageProblems');
+    expect(warningsAbout('ExpoSpmCoordinates')).toEqual([]);
+    expect(warningsAbout('RNWorklets')).toEqual([]);
+  });
+
+  it('lists a problem for spmPackages that is not a list', async () => {
+    vol.writeFileSync(
+      '/app/node_modules/expo-modules-core/spm.config.json',
+      config([
+        {
+          name: 'ExpoSpmMap',
+          podName: 'ExpoSpmMap',
+          spmPackages: { SDWebImage: { url: 'https://github.com/SDWebImage/SDWebImage.git' } },
+        },
+      ])
+    );
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoSpmMap?.spmPackageProblems).toEqual([
+      expect.stringContaining('not a list'),
+    ]);
+  });
+
+  // The plugin links one build of a package, so it could follow only one of two entries.
+  it.each([
+    [
+      'one Swift package',
+      'https://github.com/sdwebimage/LIBDAV1D-xcode/',
+      'libdav1d',
+      'the Swift package libdav1d-xcode',
+    ],
+    [
+      'one package product',
+      'https://github.com/example/dav1d-fork.git',
+      'libdav1d',
+      'the package product libdav1d',
+    ],
+  ])('lists a problem for two entries that declare %s', async (_, url, productName, shared) => {
+    const libdav1d = {
+      url: 'https://github.com/SDWebImage/libdav1d-Xcode.git',
+      productName: 'libdav1d',
+      version: { exact: '1.2.0' },
+    };
+    vol.writeFileSync(
+      '/app/node_modules/expo-modules-core/spm.config.json',
+      config([
+        {
+          name: 'ExpoSpmTwice',
+          podName: 'ExpoSpmTwice',
+          spmPackages: [
+            { ...libdav1d, autolinkWhen: { podfileProperty: 'p', disabledValue: 'true' } },
+            { ...libdav1d, url, productName },
+          ],
+        },
+      ])
+    );
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoSpmTwice?.spmPackageProblems).toEqual([
+      expect.stringContaining(`spmPackages[0] and spmPackages[1] both declare ${shared}`),
+    ]);
+  });
+
+  // The plugin leaves out a package whose gate is not met, and links the variant the app's
+  // Podfile properties select; the variants' patches matter only to the producer.
+  it("publishes an SPM package's autolinking condition and the name and condition of each variant", async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoSpmGated?.spmPackages).toEqual([
+      {
+        url: 'https://github.com/SDWebImage/libavif-Xcode.git',
+        productName: 'libavif',
+        version: { exact: '1.0.0' },
+        variants: [
+          {
+            name: 'core',
+            when: { podfileProperty: 'expo-image.disable-libdav1d', equals: 'true' },
+          },
+        ],
+      },
+      {
+        url: 'https://github.com/SDWebImage/libdav1d-Xcode.git',
+        productName: 'libdav1d',
+        version: { exact: '1.2.0' },
+        autolinkWhen: { podfileProperty: 'expo-image.disable-libdav1d', disabledValue: 'true' },
+      },
+      {
+        url: 'https://github.com/expo/spm-gate-opt-in.git',
+        productName: 'GateOptIn',
+        version: { exact: '1.0.0' },
+        autolinkWhen: { podfileProperty: 'expo.flag', equals: 'true' },
+      },
+    ]);
+  });
+
+  // The plugin evaluates neither a gate it cannot read nor a variant it cannot read, and linking
+  // the default build in place of either would link what the config leaves out.
+  it.each([
+    ['GateBothValues', 'disabledValue or equals, not both'],
+    ['GateString', 'podfileProperty'],
+    ['GateNoProperty', 'podfileProperty'],
+    ['GateEmptyProperty', 'podfileProperty'],
+    ['GateNumberProperty', 'podfileProperty'],
+    ['VariantUnnamed', 'variant'],
+    ['VariantBoolean', 'variant'],
+    ['VariantEscaping', 'variant'],
+    ['VariantDoubleDot', 'variant'],
+    ['VariantValueKey', 'variant'],
+    ['VariantExtraKey', 'variant'],
+    ['GateNullEquals', 'not a string'],
+    ['GateBooleanDisabled', 'not a string'],
+    ['VariantTwo', 'at most one variant'],
+    ['GatePodName', 'podName', 'gate it on a podfileProperty'],
+    ['VariantsNull', 'not a list'],
+    ['VariantNoPatches', 'manifestPatches'],
+  ])('leaves out %s, and lists why ExpoSpmGated cannot link it', async (productName, ...why) => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoSpmGated?.spmPackages?.map((pkg) => pkg.productName)).not.toContain(
+      productName
+    );
+    const problems = document.ExpoSpmGated?.spmPackageProblems?.filter((problem) =>
+      problem.includes(`("${productName}")`)
+    );
+    expect(problems).toHaveLength(1);
+    for (const part of why) expect(problems?.[0]).toContain(part);
   });
 
   it('omits the coordinates of a product that declares none', async () => {
@@ -763,6 +1063,15 @@ describe('resolvePrebuiltMetadataAsync', () => {
     });
   });
 
+  it('publishes the enabled value of an opt-in condition', async () => {
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoEnabledByProperty?.autolinkWhen).toEqual({
+      podfileProperty: 'expo.sqlite.withSQLiteVecExtension',
+      equals: 'true',
+    });
+  });
+
   it('publishes the autolinking condition of an external product too', async () => {
     const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
@@ -773,7 +1082,7 @@ describe('resolvePrebuiltMetadataAsync', () => {
   });
 
   // A key this cannot honour would read as a condition the consumer must
-  // evaluate, so only the four the gate understands survive.
+  // evaluate, so only the five the gate understands survive.
   it('keeps only the keys the condition is made of', async () => {
     const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
@@ -856,10 +1165,19 @@ describe('resolvePrebuiltMetadataAsync', () => {
     expect(warningsAbout('ExpoConditionValueOnly')).toHaveLength(1);
   });
 
+  it('warns about a condition declaring both a disabled and an enabled value', async () => {
+    await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(warningsAbout('ExpoConditionBothValues')).toEqual([
+      expect.stringContaining('declares both disabledValue and equals'),
+    ]);
+  });
+
   it('stays silent about a condition it reads whole', async () => {
     await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
 
     expect(warningsAbout('ExpoGatedByProperty')).toEqual([]);
+    expect(warningsAbout('ExpoEnabledByProperty')).toEqual([]);
     expect(warningsAbout('RNWorkletsCompanion')).toEqual([]);
     expect(warningsAbout('ExpoConditionNullCondition')).toEqual([]);
     expect(warningsAbout('ExpoConditionObjectValue')).toEqual([]);
@@ -872,3 +1190,146 @@ function warningsAbout(podName: string): string[] {
     .mock.calls.map(([message]) => String(message))
     .filter((message) => message.includes(podName));
 }
+
+// A product built from source imports these Expo products, so a generated manifest
+// must declare each one that is built from source too. ExpoModulesCore and
+// ExpoModulesJSI reach every module another way, and a bare name is no npm package.
+describe('resolvePrebuiltMetadataAsync expoDependencies', () => {
+  const productWith = (externalDependencies: unknown, fields: object = {}) => [
+    { name: 'ExpoWidgets', podName: 'ExpoWidgets', externalDependencies, ...fields },
+  ];
+
+  it('publishes each <package>/<product> entry, splitting a scoped package from its product', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith([
+        'ReactNativeDependencies',
+        'React',
+        'Hermes',
+        'RNWorklets',
+        'expo-modules-core/ExpoModulesCore',
+        'expo-modules-core/ExpoModulesWorklets',
+        'expo-modules-jsi/ExpoModulesJSI',
+        '@expo/ui/ExpoUI',
+        'expo-maps/ExpoMaps',
+      ])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+      { npmPackage: 'expo-maps', productName: 'ExpoMaps' },
+    ]);
+  });
+
+  it('keeps the field on a source-only product', async () => {
+    mockInternalPackage('expo-widgets', productWith(['@expo/ui/ExpoUI'], { sourceOnly: true }));
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets).toMatchObject({
+      sourceOnly: true,
+      expoDependencies: [{ npmPackage: '@expo/ui', productName: 'ExpoUI' }],
+    });
+  });
+
+  it('skips entries that name no product of an npm package, and repeats', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith([
+        '@expo/ui',
+        '@expo/ui/',
+        '/ExpoUI',
+        'a/b/c',
+        '',
+        42,
+        null,
+        '@expo/ui/ExpoUI',
+        '@expo/ui/ExpoUI',
+      ])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+    ]);
+  });
+
+  it('skips entries with a blank package, scope or product name', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith(['expo-ui/ ', ' /ExpoUI', '@/ui/ExpoUI', '@ /ui/ExpoUI', '@expo/ui/ExpoUI'])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+    ]);
+  });
+
+  it('skips entries whose package part is no npm package name', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith([
+        'provider@1/WidgetKit',
+        '../WidgetKit',
+        '.hidden/WidgetKit',
+        '_private/WidgetKit',
+        '@expo/ui@1/ExpoUI',
+        '@expo/ui/ExpoUI',
+      ])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+    ]);
+  });
+
+  it('reads the package part by the rules validate-npm-package-name applies', async () => {
+    mockInternalPackage(
+      'expo-widgets',
+      productWith([
+        'node_modules/Kit',
+        'Favicon.ico/Kit',
+        '@expo/.hidden/Kit',
+        '@expo/_internal/Kit',
+        '@expo/ui/ExpoUI',
+      ])
+    );
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets?.expoDependencies).toEqual([
+      { npmPackage: '@expo/_internal', productName: 'Kit' },
+      { npmPackage: '@expo/ui', productName: 'ExpoUI' },
+    ]);
+  });
+
+  it('omits the field where no entry remains', async () => {
+    mockInternalPackage('expo-widgets', [
+      ...productWith(['@expo/ui/ExpoUI']),
+      ...[
+        ['React', 'expo-modules-core/ExpoModulesCore', 'expo-modules-jsi/ExpoModulesJSI'],
+        [],
+        undefined,
+      ].map((externalDependencies, index) => ({
+        name: `ExpoPlain${index}`,
+        podName: `ExpoPlain${index}`,
+        externalDependencies,
+      })),
+    ]);
+
+    const document = await resolvePrebuiltMetadataAsync(optionsLoader, { mode: 'app-plan' });
+
+    expect(document.ExpoWidgets).toHaveProperty('expoDependencies');
+    for (const podName of ['ExpoPlain0', 'ExpoPlain1', 'ExpoPlain2']) {
+      expect(document[podName]).toBeDefined();
+      expect(document[podName]).not.toHaveProperty('expoDependencies');
+    }
+  });
+});

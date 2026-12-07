@@ -18,6 +18,7 @@
 #include "HostFunctionClosure.h"
 #include "CppError.h"
 #include "IRuntimeCompat.h"
+#include "MappedFileBuffer.h"
 #include "MemoryBuffer.h"
 #include "Public/NativeState.h"
 #include "TypedArray.h"
@@ -254,6 +255,14 @@ inline bool isHostObject(jsi::IRuntime &runtime, const jsi::Object &object) {
 inline jsi::Value evaluateJavaScript(jsi::IRuntime &runtime, const std::shared_ptr<const jsi::Buffer>& buffer, const std::string& sourceURL) {
   return expo::CppError::tryCatch(runtime, [&] {
     return runtime.evaluateJavaScript(buffer, sourceURL);
+  });
+}
+
+// Evaluates a file that holds JavaScript source or Hermes bytecode. The buffer is made inside `tryCatch`,
+// because it throws when it cannot open or map the file.
+inline jsi::Value evaluateJavaScriptFile(jsi::IRuntime &runtime, const char *path, const char *sourceURL) {
+  return expo::CppError::tryCatch(runtime, [&] {
+    return runtime.evaluateJavaScript(std::make_shared<MappedFileBuffer>(path), sourceURL);
   });
 }
 

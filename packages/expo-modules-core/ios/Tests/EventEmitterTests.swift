@@ -140,7 +140,6 @@ struct EventEmitterTests {
     var calls: Int = 0
     var receivedEventName: String?
     let eventName = "testEvent"
-    let eventNameValue = JavaScriptValue(try runtime, eventName)
     let listenerA = try runtime.createFunction("listenerA") { _, _, _, _ in }
     let listenerB = try runtime.createFunction("listenerB") { _, _, _, _ in }
     let observer = try setupEventObserver(runtime: runtime, functionName: "startObserving") { arguments in
@@ -148,8 +147,8 @@ struct EventEmitterTests {
       calls = calls + 1
     }
 
-    try observer.addListener.call(this: observer.emitter, arguments: eventName, listenerA.refToValue())
-    try observer.addListener.call(this: observer.emitter, arguments: eventName, listenerB.refToValue())
+    try observer.addListener.call(this: observer.emitter, arguments: listenerArguments(eventName, listenerA, in: runtime))
+    try observer.addListener.call(this: observer.emitter, arguments: listenerArguments(eventName, listenerB, in: runtime))
 
     #expect(calls == 1)
     #expect(receivedEventName == eventName)
@@ -160,16 +159,15 @@ struct EventEmitterTests {
     var calls: Int = 0
     var receivedEventName: String?
     let eventName = "testEvent"
-    let eventNameValue = JavaScriptValue(try runtime, eventName)
     let listener = try runtime.createFunction("listener") { _, _, _, _ in }
     let observer = try setupEventObserver(runtime: runtime, functionName: "stopObserving") { arguments in
       receivedEventName = try arguments[0].asString()
       calls = calls + 1
     }
 
-    try observer.addListener.call(this: observer.emitter, arguments: eventNameValue.refToValue(), listener.refToValue())
-    try observer.removeListener.call(this: observer.emitter, arguments: eventNameValue.refToValue(), listener.refToValue())
-    try observer.removeListener.call(this: observer.emitter, arguments: eventNameValue.refToValue(), listener.refToValue())
+    try observer.addListener.call(this: observer.emitter, arguments: listenerArguments(eventName, listener, in: runtime))
+    try observer.removeListener.call(this: observer.emitter, arguments: listenerArguments(eventName, listener, in: runtime))
+    try observer.removeListener.call(this: observer.emitter, arguments: listenerArguments(eventName, listener, in: runtime))
 
     #expect(calls == 1)
     #expect(receivedEventName == eventName)
@@ -180,16 +178,15 @@ struct EventEmitterTests {
     var calls: Int = 0
     var receivedEventName: String?
     let eventName = "testEvent"
-    let eventNameValue = JavaScriptValue(try runtime, eventName)
     let listener = try runtime.createFunction("listener") { _, _, _, _ in }
     let observer = try setupEventObserver(runtime: runtime, functionName: "stopObserving") { arguments in
       receivedEventName = try arguments[0].asString()
       calls = calls + 1
     }
 
-    try observer.addListener.call(this: observer.emitter, arguments: eventNameValue.refToValue(), listener.refToValue())
-    try observer.removeAllListeners.call(this: observer.emitter, arguments: eventNameValue.refToValue())
-    try observer.removeAllListeners.call(this: observer.emitter, arguments: eventNameValue.refToValue())
+    try observer.addListener.call(this: observer.emitter, arguments: listenerArguments(eventName, listener, in: runtime))
+    try observer.removeAllListeners.call(this: observer.emitter, arguments: eventName)
+    try observer.removeAllListeners.call(this: observer.emitter, arguments: eventName)
 
     #expect(calls == 1)
     #expect(receivedEventName == eventName)
@@ -451,6 +448,19 @@ private struct EventObserver: ~Copyable {
     self.removeAllListeners = removeAllListeners
     self.emitter = emitter
   }
+}
+
+/// The arguments of `addListener` and `removeListener`: the event name and the listener.
+@JavaScriptActor
+private func listenerArguments(
+  _ eventName: String,
+  _ listener: borrowing JavaScriptFunction,
+  in runtime: JavaScriptRuntime
+) throws -> JavaScriptValuesBuffer {
+  let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+  try arguments.emplace(eventName, at: 0, in: runtime)
+  arguments.emplace(listener.asValue(), at: 1)
+  return arguments
 }
 
 @JavaScriptActor

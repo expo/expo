@@ -54,6 +54,11 @@ class FileSystemUploadTask: SharedObject {
       let session = NetworkTaskSessionManager.shared.session(for: sessionType)
 
       sourceAccess = try makeScopedAccess(for: file, permission: .read)
+      // A background session raises an Objective-C exception when it can't read the file,
+      // and a foreground session uploads an empty body.
+      guard file.exists else {
+        throw UnableToUploadException("File does not exist")
+      }
 
       var request = URLRequest(url: url)
       request.httpMethod = options.httpMethod
@@ -92,7 +97,7 @@ class FileSystemUploadTask: SharedObject {
 
       task.resume()
     } catch {
-      promise.reject(UnableToUploadException(error.localizedDescription))
+      promise.reject(error as? UnableToUploadException ?? UnableToUploadException(error.localizedDescription))
       cleanup(unregisterDelegate: true)
     }
   }

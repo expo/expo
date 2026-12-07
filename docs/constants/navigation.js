@@ -420,10 +420,7 @@ export const general = [
     makeGroup('Feature flags', [makePage('guides/using-feature-flags.mdx')]),
     makeGroup('In-app purchases', [makePage('guides/in-app-purchases.mdx')]),
     makeGroup('Push notifications', [makePage('guides/using-push-notifications-services.mdx')]),
-    makeGroup('Testing', [
-      makePage('guides/using-e2e.mdx'),
-      makePage('guides/using-testerarmy.mdx'),
-    ]),
+    makeGroup('Testing', [makePage('guides/using-e2e.mdx')]),
     makeGroup('Tools', [makePage('guides/using-eslint.mdx'), makePage('guides/typescript.mdx')]),
     makeGroup('TV apps', [makePage('guides/building-for-tv.mdx')]),
     makeGroup('Voice and video', [makePage('guides/using-livekit.mdx')]),
@@ -459,6 +456,7 @@ export const general = [
         makePage('troubleshooting/windows-long-paths.mdx'),
         makePage('troubleshooting/expo-go-version-mismatch.mdx'),
         makePage('troubleshooting/expo-go-sign-in-required.mdx'),
+        makePage('troubleshooting/development-server-connection.mdx'),
         makePage('troubleshooting/react-native-version-mismatch.mdx'),
         makePage('troubleshooting/proxies.mdx'),
       ]),
@@ -843,7 +841,33 @@ export const learn = [
   makeSection('More', [makePage('additional-resources/index.mdx')]),
 ];
 
-const preview = [makeSection('Preview', [makePage('preview/introduction.mdx')])];
+const preview = [
+  makeSection('Preview', [
+    makePage('preview/introduction.mdx'),
+    makeGroup(
+      'Agent Sessions',
+      [
+        makePage('preview/agent-sessions/introduction.mdx'),
+        makePage('preview/agent-sessions/get-started.mdx'),
+        makePage('preview/agent-sessions/agent-job-reference.mdx'),
+        makePage('preview/agent-sessions/budgets.mdx'),
+        makePage('preview/agent-sessions/permissions-and-security.mdx'),
+        makePage('preview/agent-sessions/mcp-tools.mdx'),
+        makePage('preview/agent-sessions/sandboxes-and-results.mdx'),
+        makeGroup(
+          'Examples',
+          [
+            makePage('preview/agent-sessions/examples/test-pull-request-changes.mdx'),
+            makePage('preview/agent-sessions/examples/observe-error-to-fix.mdx'),
+            makePage('preview/agent-sessions/examples/reproduce-and-verify-an-issue.mdx'),
+          ],
+          { expanded: false }
+        ),
+      ],
+      { expanded: true }
+    ),
+  ]),
+];
 
 const archive = [
   makeSection('More', [

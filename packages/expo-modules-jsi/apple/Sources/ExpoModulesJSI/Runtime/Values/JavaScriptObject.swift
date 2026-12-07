@@ -749,18 +749,26 @@ public struct JavaScriptObject: JavaScriptType, Sendable, ~Copyable {
   // MARK: - Calling owned functions
 
   /// Compact form of `object.getPropertyAsFunction(functionName).call(this: object, arguments: ...)`.
+  ///
+  /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
+  /// get the function with ``getPropertyAsFunction(_:)`` and call it with a ``JavaScriptValuesBuffer``.
+  @inlinable
   @discardableResult
   @JavaScriptActor
-  public func callFunction<each T: JavaScriptRepresentable>(_ functionName: String, arguments: repeat each T) throws
+  public func callFunction<each T: JavaScriptEncodable>(_ functionName: String, arguments: repeat each T) throws
     -> JavaScriptValue
   {
     return try getPropertyAsFunction(functionName).call(this: self, arguments: repeat each arguments)
   }
 
   /// Compact form of `object.getPropertyAsFunction(functionName).call(this: object, arguments: ...)`.
+  ///
+  /// Parameter packs accept copyable types only. To pass a `JavaScriptValue` or another non-copyable value,
+  /// get the function with ``getPropertyAsFunction(_:)`` and call it with a ``JavaScriptValuesBuffer``.
+  @inlinable
   @discardableResult
   @JavaScriptActor
-  public func callFunction<each T: JavaScriptRepresentable>(
+  public func callFunction<each T: JavaScriptEncodable>(
     _ functionName: JavaScriptPropNameID,
     arguments: repeat each T
   ) throws -> JavaScriptValue {
@@ -1160,7 +1168,7 @@ private func definePropertyFunction(in runtime: JavaScriptRuntime) -> DefineProp
 ///
 /// Nonisolated, like `JavaScriptValuesBuffer.withEmplacedValues`: an isolated closure passed to the
 /// standard library checks the current executor on every call, so only `encode` runs isolated.
-private func withEncodedValue(
+internal func withEncodedValue(
   _ encode: @JavaScriptActor (borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void,
   in runtime: Unmanaged<JavaScriptRuntime>,
   _ body: (borrowing facebook.jsi.Value) -> Void

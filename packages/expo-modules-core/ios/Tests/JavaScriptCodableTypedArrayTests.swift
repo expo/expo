@@ -64,7 +64,8 @@ struct JavaScriptCodableTypedArrayTests {
   @Test
   func `concrete decode of a borrowed value throws on a kind mismatch`() throws {
     let runtime = try runtime
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("new Int16Array([1, 2])").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("new Int16Array([1, 2])"), at: 0)
     let error = try #require(throws: TypedArray.KindMismatchException.self) {
       _ = try Uint8Array.decode(buffer.borrowedValue(at: 0), in: runtime)
     }
@@ -75,7 +76,8 @@ struct JavaScriptCodableTypedArrayTests {
   @Test
   func `concrete decode of a borrowed value throws when it is not a typed array`() throws {
     let runtime = try runtime
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("[1, 2, 3]").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("[1, 2, 3]"), at: 0)
     #expect(throws: TypedArray.NotATypedArrayException.self) {
       _ = try Uint8Array.decode(buffer.borrowedValue(at: 0), in: runtime)
     }
@@ -98,10 +100,8 @@ struct JavaScriptCodableTypedArrayTests {
   @Test
   func `base TypedArray decodes a borrowed value into the matching concrete subclass`() throws {
     let runtime = try runtime
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: try runtime.eval("new Int32Array([1])").ref()
-    )
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("new Int32Array([1])"), at: 0)
     let decoded = try TypedArray.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded is Int32Array)
     #expect(decoded.kind == .Int32Array)
@@ -126,7 +126,9 @@ struct JavaScriptCodableTypedArrayTests {
     let encoded = try Uint8Array.encode(decoded, in: runtime)
 
     // The conversion preserves identity: re-encoding hands back the original JS object, not a copy.
-    let isSame = try runtime.eval("v => v === globalThis.original").getFunction().call(arguments: encoded.refToValue())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(encoded.asValue(), at: 0)
+    let isSame = try runtime.eval("v => v === globalThis.original").getFunction().call(arguments: arguments)
     #expect(try isSame.asBool() == true)
   }
 

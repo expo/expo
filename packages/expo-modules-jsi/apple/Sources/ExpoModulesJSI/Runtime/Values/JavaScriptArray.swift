@@ -83,53 +83,80 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
     self.pointee = pointee
   }
 
-  /// Creates a new JavaScript array from variadic arguments of any types conforming to `JavaScriptRepresentable`.
+  /// Creates a new JavaScript array from variadic arguments of any types conforming to `JavaScriptEncodable`.
   ///
   /// This generic initializer uses Swift's parameter pack feature to accept a variable number of
-  /// arguments of potentially different types, as long as each type conforms to `JavaScriptRepresentable`.
-  /// This provides a type-safe and ergonomic way to create JavaScript arrays from Swift values without
-  /// needing to manually convert them to `JavaScriptValue` first.
+  /// arguments of potentially different types, as long as each type conforms to `JavaScriptEncodable`.
+  /// Each item is encoded with its `JavaScriptEncodable` conformance.
   ///
   /// - Parameters:
   ///   - runtime: The JavaScript runtime in which to create the array
-  ///   - items: A variadic parameter pack of values conforming to `JavaScriptRepresentable`
+  ///   - items: A variadic parameter pack of values conforming to `JavaScriptEncodable`
+  /// - Throws: The error of an encode that fails.
   ///
   /// ## Examples
   ///
   /// ```swift
   /// // Mix different Swift types directly
-  /// let array = JavaScriptArray(runtime, items: 42, "hello", true, 3.14)
+  /// let array = try JavaScriptArray(runtime, items: 42, "hello", true, 3.14)
   ///
   /// // All same type works too
-  /// let numbers = JavaScriptArray(runtime, items: 1, 2, 3, 4, 5)
-  ///
-  /// // Use with custom types that conform to JavaScriptRepresentable
-  /// struct Person: JavaScriptRepresentable {
-  ///   let name: String
-  ///   let age: Int
-  /// }
-  /// let people = [Person(name: "Alice", age: 30), Person(name: "Bob", age: 25)]
-  /// let array = JavaScriptArray(runtime, items: people[0], people[1])
+  /// let numbers = try JavaScriptArray(runtime, items: 1, 2, 3, 4, 5)
   /// ```
   ///
-  /// - Note: This initializer automatically converts each item to a `JavaScriptValue` using
-  ///   its `toJavaScriptValue(in:)` method, providing compile-time type safety.
-  /// - Note: Parameter packs accept copyable types only, so a non-copyable value goes through its
-  ///   `ref()`. To fill an array from a Swift collection of values, create it with `init(_:length:)`
-  ///   and assign the elements through the subscript.
-  public init<each T: JavaScriptRepresentable>(_ runtime: borrowing JavaScriptRuntime, items: repeat each T) {
-    var length: Int = 0
+  /// - Note: Parameter packs accept copyable types only. To fill an array with non-copyable values, or
+  ///   from a Swift collection of values, create it with `init(_:length:)` and set the elements.
+  @inlinable
+  @JavaScriptActor
+  public init<each T: JavaScriptEncodable>(_ runtime: borrowing JavaScriptRuntime, items: repeat each T) throws {
+    // Inlinable, so the encodes specialize for the item types in the caller's module.
+    var count = 0
     for _ in repeat each items {
-      length += 1
+      count += 1
     }
-
-    self.init(runtime, length: length)
-    var index: Int = 0
-
-    for item in repeat each items {
-      self[index] = item.toJavaScriptValue(in: runtime)
-      index += 1
+    try self.init(runtime, count: count) { buffer, runtime in
+      var index = 0
+      for item in repeat each items {
+        try buffer.emplace(item, at: index, in: runtime)
+        index += 1
+      }
     }
+  }
+
+  /// Creates an array of `count` elements, which the `emplacing` closure moves into a buffer on the stack, as in
+  /// ``JavaScriptFunction/call(argumentCount:emplacing:)``. The elements then go into the array together, with one
+  /// engine call on React Native 0.86 and later.
+  @usableFromInline
+  internal init(
+    _ runtime: borrowing JavaScriptRuntime,
+    count: Int,
+    emplacing: @JavaScriptActor (borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    guard count > 0 else {
+      self.init(runtime, length: 0)
+      return
+    }
+    let jsiRuntime = runtime.pointee
+    let array = expo.createArrayForPushing(jsiRuntime, count)
+    try withUnsafeTemporaryAllocation(of: facebook.jsi.Value.self, capacity: count) { storage in
+      // The isolated closure below runs synchronously on this thread.
+      nonisolated(unsafe) let values = storage.baseAddress!
+      // The slots hold `undefined` first, so they stay valid to destroy when an encode throws.
+      for index in 0..<count {
+        expo.emplaceUndefined(values + index)
+      }
+      do {
+        try JavaScriptActor.assumeIsolated {
+          try emplacing(JavaScriptValuesBuffer(copy runtime, start: values, count: count), runtime)
+        }
+      } catch {
+        expo.destroyValues(values, count)
+        throw error
+      }
+      // `pushValues` destroys the values after it adds them to the array.
+      expo.pushValues(jsiRuntime, array, 0, values, count)
+    }
+    self.init(runtime, array)
   }
 
   /// The length of the JavaScript array, equivalent to the `length` property in JavaScript.
@@ -220,19 +247,54 @@ public struct JavaScriptArray: JavaScriptType, ~Copyable {
   /// Sets the element at the specified index.
   ///
   /// - Parameters:
-  ///   - value: The value to set, conforming to `JavaScriptRepresentable`
+  ///   - value: The value to set, encoded with its `JavaScriptEncodable` conformance
   ///   - index: The zero-based index where the value should be set
-  /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds
-  public func set<T: JavaScriptRepresentable & ~Copyable>(value: borrowing T, at index: Int) throws {
-    guard let runtime else {
+  /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds, or the error of the encode
+  @inlinable
+  @JavaScriptActor
+  public func set<T: JavaScriptEncodable & ~Copyable>(value: consuming T, at index: Int) throws {
+    // Inlinable, so the encode specializes in the caller's module. The closure can't consume a captured
+    // value, so the value moves out of an optional, as in `JavaScriptObject.setProperty(_:encoding:)`.
+    var pending: T? = .some(value)
+    try set(at: index) { slot, runtime in
+      try T.encode(pending.take()!, into: slot, in: runtime)
+    }
+  }
+
+  /// Sets the element at `index` to the value that `encode` writes into a temporary slot, so a number, a
+  /// boolean or a string never becomes a ``JavaScriptValue``. See ``JavaScriptObject/setProperty(_:encodingWith:)``.
+  ///
+  /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds, or the error of `encode`
+  @usableFromInline
+  internal func set(
+    at index: Int,
+    encodingWith encode: @JavaScriptActor (borrowing JavaScriptValue.Slot, borrowing JavaScriptRuntime) throws -> Void
+  ) throws {
+    guard let jsiRuntime, let runtime = runtimeHandle.unretainedRuntime else {
       FatalError.runtimeLost()
     }
     let length = self.length
     guard (0..<length).contains(index) else {
       throw Errors.indexOutOfRange(index: index, length: length)
     }
-    let jsiValue = value.toJavaScriptValue(in: runtime).toJSIValue(in: runtime.pointee)
-    expo.setValueAtIndex(runtime.pointee, pointee, index, jsiValue)
+    try withEncodedValue(encode, in: runtime) { value in
+      expo.setValueAtIndex(jsiRuntime, pointee, index, value)
+    }
+  }
+
+  /// Sets the element at the specified index to `value`. Unlike the generic overload, it borrows `value`, so the
+  /// caller keeps it, and it is not isolated to `JavaScriptActor`.
+  ///
+  /// - Throws: `JavaScriptArray.Errors.indexOutOfRange` if the index is out of bounds
+  public func set(value: borrowing JavaScriptValue, at index: Int) throws {
+    guard let jsiRuntime else {
+      FatalError.runtimeLost()
+    }
+    let length = self.length
+    guard (0..<length).contains(index) else {
+      throw Errors.indexOutOfRange(index: index, length: length)
+    }
+    expo.setValueAtIndex(jsiRuntime, pointee, index, value.pointee)
   }
 
   /// Accesses array elements by numeric index with safe, non-throwing behavior.

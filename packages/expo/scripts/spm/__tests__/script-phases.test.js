@@ -73,6 +73,148 @@ describe('scriptPhasesForModules', () => {
   });
 });
 
+describe('the expo-updates resources phase', () => {
+  const UPDATES_ID = 'expo-updates.resources';
+  const updatesPhase = (modules, options) =>
+    scriptPhasesForModules(modules, options).find((p) => p.id === UPDATES_ID);
+
+  it('is emitted only when expo-updates is autolinked', () => {
+    expect(updatesPhase(['expo', 'expo-constants'])).toBeUndefined();
+    expect(updatesPhase(['expo', 'expo-updates'])).toBeDefined();
+  });
+
+  it('comes after the app.config phase', () => {
+    const ids = scriptPhasesForModules(['expo-updates', 'expo-constants']).map((p) => p.id);
+    expect(ids).toEqual([APP_CONFIG_ID, UPDATES_ID]);
+  });
+
+  // EXUpdates.podspec reads the same `expo.updates.createUpdatesResources` key under CocoaPods.
+  it('is left out when Podfile.properties.json turns off the update resources', () => {
+    const withProperties = (podfileProperties) =>
+      updatesPhase(['expo-updates'], { podfileProperties });
+    expect(withProperties({ 'expo.updates.createUpdatesResources': 'false' })).toBeUndefined();
+    expect(withProperties({})).toBeDefined();
+    expect(withProperties({ 'expo.updates.createUpdatesResources': 'true' })).toBeDefined();
+    expect(withProperties({ 'expo.updates.createUpdatesResources': false })).toBeDefined();
+  });
+
+  // EXUpdates.podspec runs it before its pod compiles, on every build.
+  it('runs before the app target compiles, on every build', () => {
+    expect(updatesPhase(['expo-updates'])).toMatchObject({
+      name: 'Generate updates resources for expo-updates',
+      position: 'beforeCompile',
+      alwaysOutOfDate: true,
+    });
+  });
+
+  describe('launcher', () => {
+    let tmp;
+    let app;
+    let srcRoot;
+    let updatesDir;
+
+    beforeEach(() => {
+      tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'expo-updates-launcher-')));
+      app = path.join(tmp, 'app');
+      srcRoot = path.join(app, 'ios');
+      fs.mkdirSync(srcRoot, { recursive: true });
+      updatesDir = path.join(app, 'node_modules', 'expo-updates');
+      fs.mkdirSync(path.join(updatesDir, 'scripts'), { recursive: true });
+      fs.writeFileSync(
+        path.join(updatesDir, 'package.json'),
+        JSON.stringify({ name: 'expo-updates' })
+      );
+      fs.writeFileSync(
+        path.join(updatesDir, 'scripts', 'create-updates-resources-ios.sh'),
+        [
+          '#!/usr/bin/env bash',
+          'echo "SCRIPT=$0"',
+          'echo "PROJECT_ROOT=$PROJECT_ROOT"',
+          'echo "EX_UPDATES_ALLOW_NON_PODS=${EX_UPDATES_ALLOW_NON_PODS:-unset}"',
+          'echo "FORCE_BUNDLING=${FORCE_BUNDLING:-unset}"',
+          'echo "EX_UPDATES_RESOURCES_DEST=${EX_UPDATES_RESOURCES_DEST:-unset}"',
+          'echo "BUNDLE_FORMAT=${BUNDLE_FORMAT:-unset}"',
+          '',
+        ].join('\n'),
+        { mode: 0o755 }
+      );
+    });
+
+    afterEach(() => {
+      fs.rmSync(tmp, { recursive: true, force: true });
+    });
+
+    const runLauncher = (options, env) =>
+      spawnSync('bash', ['-c', updatesPhase(['expo-updates'], options).script], {
+        cwd: srcRoot,
+        encoding: 'utf8',
+        env: {
+          HOME: tmp,
+          PATH: process.env.PATH,
+          SRCROOT: srcRoot,
+          NODE_BINARY: process.execPath,
+          BUNDLE_FORMAT: 'shallow',
+          ...env,
+        },
+      });
+
+    it('is valid bash with no host-specific path baked in', () => {
+      const { script } = updatesPhase(['expo-updates']);
+      execFileSync('bash', ['-n'], { input: script });
+      expect(script).not.toMatch(/\/Users\//);
+      expect(script).not.toMatch(/node_modules/);
+    });
+
+    it('runs the expo-updates script from the app root, allowed outside the Pods project', () => {
+      const result = runLauncher();
+      expect(result.stderr).toBe('');
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        `SCRIPT=${path.join(updatesDir, 'scripts', 'create-updates-resources-ios.sh')}\n`
+      );
+      expect(result.stdout).toContain(`PROJECT_ROOT=${srcRoot}/..\n`);
+      expect(result.stdout).toContain('EX_UPDATES_ALLOW_NON_PODS=1\n');
+      expect(result.stdout).toContain('FORCE_BUNDLING=unset\n');
+    });
+
+    // On the app target the script would write EXUpdates.bundle beside the .app, and SwiftPM has
+    // no copy-resources step that moves it in.
+    it("points the expo-updates script at the app's resources folder", () => {
+      const result = runLauncher(undefined, {
+        TARGET_BUILD_DIR: '/build/Products/Release-iphoneos',
+        UNLOCALIZED_RESOURCES_FOLDER_PATH: 'App.app',
+      });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain(
+        'EX_UPDATES_RESOURCES_DEST=/build/Products/Release-iphoneos/App.app\n'
+      );
+    });
+
+    // Xcode sets BUNDLE_FORMAT for the platform: shallow on iOS and tvOS, deep on macOS.
+    it("keeps Xcode's bundle format for the platform", () => {
+      expect(runLauncher({}, { BUNDLE_FORMAT: 'deep' }).stdout).toContain('BUNDLE_FORMAT=deep\n');
+      expect(runLauncher({}, { BUNDLE_FORMAT: 'shallow' }).stdout).toContain(
+        'BUNDLE_FORMAT=shallow\n'
+      );
+    });
+
+    // EXUpdates.podspec exports FORCE_BUNDLING=1 under native debugging, so a Debug build
+    // embeds the update resources too.
+    it('forces bundling under native debugging', () => {
+      const result = runLauncher({ updatesNativeDebug: true });
+      expect(result.status).toBe(0);
+      expect(result.stdout).toContain('FORCE_BUNDLING=1\n');
+    });
+
+    it('fails with a clear error when expo-updates cannot be resolved', () => {
+      fs.rmSync(updatesDir, { recursive: true });
+      const result = runLauncher();
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain('expo-updates could not be resolved');
+    });
+  });
+});
+
 describe('the ExpoModulesJSI build phase', () => {
   const JSI_BUILD_ID = 'expo-modules-jsi.build';
   const PACKAGE_SCRIPT = 'apple/scripts/build-swiftpm-app-phase.sh';

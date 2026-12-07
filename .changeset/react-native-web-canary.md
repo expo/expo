@@ -15,4 +15,4 @@
 'expo-system-ui': patch
 ---
 
-Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-canary-20261202-18668de (ESM only). `expo/types` now uses `react-native-web/types`.
+Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`.

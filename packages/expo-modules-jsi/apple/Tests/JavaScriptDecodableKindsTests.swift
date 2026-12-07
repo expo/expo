@@ -28,7 +28,8 @@ struct JavaScriptDecodableKindsTests {
       let value = try runtime.eval(source)
       #expect(JavaScriptValueKinds(of: value) == expected[source], "owning \(source)")
 
-      let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: value.ref())
+      let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+      buffer.emplace(value, at: 0)
       let borrowedKind = JavaScriptValueKinds(of: buffer.borrowedValue(at: 0))
       #expect(borrowedKind == expected[source], "borrowed \(source)")
     }

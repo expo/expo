@@ -105,9 +105,10 @@ export function FlowDiagram({ nodes, edges, height = 320, minWidth = 700, alt }:
           panOnDrag={false}
           zoomOnPinch={false}
           connectionMode={ConnectionMode.Strict}
+          forceColorMode="light"
           fitView
           fitViewOptions={{
-            padding: 0.15,
+            padding: '6.52%',
             minZoom: 0.25,
             maxZoom: 1,
           }}

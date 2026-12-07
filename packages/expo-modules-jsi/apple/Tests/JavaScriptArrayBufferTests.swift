@@ -211,16 +211,17 @@ struct JavaScriptArrayBufferTests {
     #expect(buffer.data()[2] == 3)
     let encoded = try JavaScriptArrayBuffer.encode(buffer, in: runtime)
     let isSame = try runtime.eval("(value) => value === globalThis.buffer").getFunction()
-    #expect(try isSame.call(arguments: encoded.ref()).getBool() == true)
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(encoded, at: 0)
+    let matches = try isSame.call(arguments: arguments).getBool()
+    #expect(matches == true)
   }
 
   @Test
   func `decodes from a borrowed value`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: try runtime.eval("new ArrayBuffer(8)").ref(),
-      try runtime.eval("new Uint8Array(8)").ref()
-    )
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("new ArrayBuffer(8)"), at: 0)
+    buffer.emplace(try runtime.eval("new Uint8Array(8)"), at: 1)
     let arrayBuffer = try JavaScriptArrayBuffer.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(arrayBuffer.size == 8)
     #expect(throws: JavaScriptValue.TypeError.self) {

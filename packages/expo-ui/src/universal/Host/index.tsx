@@ -3,13 +3,13 @@ import type { LayoutChangeEvent } from 'react-native';
 import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
 import View from 'react-native-web/dist/exports/View';
 
+import { resolveMatchContents } from '../../utils/matchContents';
 import { generatePrimaryColorScale, globalCss, type WebStyle } from '../webUtils';
 import type { UniversalHostProps } from './types';
 
 const styles = StyleSheet.create({
-  matchContents: {
-    alignSelf: 'flex-start',
-  },
+  fitWidth: { width: 'fit-content' },
+  fitHeight: { height: 'fit-content' },
   matchViewport: {
     height: '100dvh',
     width: '100dvw',
@@ -56,10 +56,7 @@ export function Host({
         ? 'rtl'
         : undefined;
 
-  const shouldMatchContents =
-    typeof matchContents === 'object'
-      ? matchContents.horizontal || matchContents.vertical
-      : matchContents;
+  const { horizontal, vertical } = resolveMatchContents(matchContents);
 
   return (
     <>
@@ -85,9 +82,9 @@ export function Host({
           primaryColorScale,
           ignoreSafeArea !== 'all' &&
             (ignoreSafeArea === 'keyboard' ? styles.safeAreaWithoutKeyboard : styles.safeArea),
-          shouldMatchContents
-            ? styles.matchContents
-            : useViewportSizeMeasurement && styles.matchViewport,
+          horizontal && styles.fitWidth,
+          vertical && styles.fitHeight,
+          !horizontal && !vertical && useViewportSizeMeasurement && styles.matchViewport,
           style as WebStyle,
         ]}
         {...rest}>

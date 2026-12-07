@@ -75,11 +75,13 @@ export type ExpoModuleConfig = {
     subdirectory?: string;
     podName?: string;
     podspecPath?: string;
+    debugOnly?: boolean;
   };
   apple?: {
     subdirectory?: string;
     podName?: string;
     podspecPath?: string | string[];
+    debugOnly?: boolean;
   };
   android?: {
     subdirectory?: string;
@@ -230,6 +232,10 @@ export class Package {
 
   get appleSubdirectory(): string {
     return this.expoModuleConfig?.apple?.subdirectory ?? 'apple';
+  }
+
+  get appleDebugOnly(): boolean {
+    return isAppleDebugOnly(this.expoModuleConfig);
   }
 
   get androidSubdirectory(): string {
@@ -452,6 +458,14 @@ export class Package {
     const podspecPath = path.join(this.path, this.podspecPath);
     return await readPodspecAsync(podspecPath);
   }
+}
+
+/**
+ * Mirrors `appleDebugOnly()` in expo-modules-autolinking, where an `apple` section replaces the
+ * legacy `ios` section entirely.
+ */
+export function isAppleDebugOnly(config: ExpoModuleConfig | null | undefined): boolean {
+  return (config?.apple ?? config?.ios)?.debugOnly ?? false;
 }
 
 /**

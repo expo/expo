@@ -29,9 +29,9 @@ export function transformSync(
 
   if (
     !isTypeScript &&
-    // The Hermes parser doesn't support comments or babel proposals such as export default from, meaning it has lower compatibility with larger parts
+    // The Flow parser doesn't support comments or babel proposals such as export default from, meaning it has lower compatibility with larger parts
     // of the ecosystem.
-    // However, React Native ships with flow syntax that isn't supported in Babel so we need to use Hermes for those files.
+    // However, React Native ships with flow syntax that isn't supported in Babel so we need to use the Flow parser for those files.
     // We can try to quickly detect if the file uses flow syntax by checking for the @flow pragma which is present in every React Native file.
     (hermesParser || src.includes(' @flow'))
   ) {
@@ -42,7 +42,7 @@ export function transformSync(
 }
 
 function parseWithHermes(src: string, babelConfig: babel.TransformOptions) {
-  const sourceAst = require('hermes-parser').parse(src, {
+  const sourceAst = require('flow-parser').parse(src, {
     babel: true,
     reactRuntimeTarget: '19',
     sourceType: babelConfig.sourceType,

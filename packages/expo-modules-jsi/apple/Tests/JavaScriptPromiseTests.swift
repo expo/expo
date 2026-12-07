@@ -1417,8 +1417,12 @@ struct JavaScriptPromiseTests {
         let secondRef = second.asValue().ref()
         let thenable = runtime.createObject()
         let then = runtime.createFunction("then") { _, arguments, _, _ in
-          _ = try arguments[0].getFunction().call(arguments: firstRef)
-          _ = try arguments[0].getFunction().call(arguments: secondRef)
+          _ = try arguments[0].getFunction().call(argumentCount: 1) { buffer, _ in
+            buffer.emplace(firstRef.asValue(), at: 0)
+          }
+          _ = try arguments[0].getFunction().call(argumentCount: 1) { buffer, _ in
+            buffer.emplace(secondRef.asValue(), at: 0)
+          }
           firstRef.release()
           secondRef.release()
         }
@@ -1482,8 +1486,12 @@ struct JavaScriptPromiseTests {
         let ignoredRef = ignored.asValue().ref()
         let thenable = runtime.createObject()
         let then = runtime.createFunction("then") { _, arguments, _, _ in
-          _ = try arguments[1].getFunction().call(arguments: reasonRef)
-          _ = try arguments[0].getFunction().call(arguments: ignoredRef)
+          _ = try arguments[1].getFunction().call(argumentCount: 1) { buffer, _ in
+            buffer.emplace(reasonRef.asValue(), at: 0)
+          }
+          _ = try arguments[0].getFunction().call(argumentCount: 1) { buffer, _ in
+            buffer.emplace(ignoredRef.asValue(), at: 0)
+          }
           reasonRef.release()
           ignoredRef.release()
         }
@@ -1524,8 +1532,12 @@ struct JavaScriptPromiseTests {
         let secondRef = second.asValue().ref()
         let thenable = runtime.createObject()
         let then = runtime.createFunction("then") { _, arguments, _, _ in
-          _ = try arguments[1].getFunction().call(arguments: firstRef)
-          _ = try arguments[1].getFunction().call(arguments: secondRef)
+          _ = try arguments[1].getFunction().call(argumentCount: 1) { buffer, _ in
+            buffer.emplace(firstRef.asValue(), at: 0)
+          }
+          _ = try arguments[1].getFunction().call(argumentCount: 1) { buffer, _ in
+            buffer.emplace(secondRef.asValue(), at: 0)
+          }
         }
         thenable.setProperty("then", value: then.asValue())
         return (UncheckedSendable(value: try JavaScriptPromise(runtime, thenable)), UncheckedSendable(value: weakFirst))

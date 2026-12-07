@@ -897,7 +897,9 @@ struct JavaScriptObjectTests {
 
   @Test
   func `decodes from a borrowed value`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: try runtime.eval("({ answer: 42 })").ref(), 42)
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("({ answer: 42 })"), at: 0)
+    try buffer.emplace(42, at: 1, in: runtime)
     let object = try JavaScriptObject.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(object.getProperty("answer").getInt() == 42)
     #expect(throws: JavaScriptValue.TypeError.self) {

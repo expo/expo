@@ -95,8 +95,8 @@ public extension EventEmitter {
 
   /// Schedules an event with the given name and payload to be emitted to the associated JavaScript object,
   /// converting the payload with `encode`, which writes it into a slot like
-  /// `JavaScriptEncodable.encode(_:into:in:)`. The `@Event` macro uses it for payload types that can't
-  /// conform to `JavaScriptEncodable`, such as tuples.
+  /// `JavaScriptEncodable.encode(_:into:in:)`, for payload types that can't conform to
+  /// `JavaScriptEncodable`, such as tuples.
   @inlinable
   func emit<P>(
     event: String,
@@ -167,7 +167,7 @@ public extension EventEmitter {
 public extension EventEmitter {
   /// Emits an event with the given name to the associated JavaScript object. On the JavaScript thread,
   /// the listeners run before this function returns; on any other thread, the event is scheduled, the
-  /// same as with `emit`. It never blocks. The `@Event(.inline)` macro calls it.
+  /// same as with `emit`. It never blocks.
   @inlinable
   func emitInline(event: String) {
     emitInline(event: event, payload: JavaScriptUndefined())
@@ -189,9 +189,8 @@ public extension EventEmitter {
     }
   }
 
-  /// Emits an event like `emitInline(event:payload:)`, converting the payload with `encode`. The
-  /// `@Event(.inline)` macro uses it for payload types that can't conform to `JavaScriptEncodable`, such
-  /// as tuples.
+  /// Emits an event like `emitInline(event:payload:)`, converting the payload with `encode`, for payload
+  /// types that can't conform to `JavaScriptEncodable`, such as tuples.
   @inlinable
   func emitInline<P: ~Copyable>(
     event: String,
@@ -226,7 +225,7 @@ public extension EventEmitter {
 
   /// Emits an event with the given name to the associated JavaScript object. The listeners run before
   /// this function returns, on any thread: a call from another thread blocks until the JavaScript thread
-  /// runs them. The `@Event(.blocking)` macro calls it.
+  /// runs them.
   @available(*, noasync)
   @inlinable
   func emitBlocking(event: String) {
@@ -244,10 +243,6 @@ public extension EventEmitter {
   /// thread emits. The event is scheduled with immediate priority, so it can reach the listeners before
   /// events that `emit` scheduled earlier. Use `emitInline(event:payload:)` when the caller doesn't need
   /// to wait. Only the listeners in the main runtime get the event.
-  ///
-  /// `noasync` covers direct calls only. An `@Event(.blocking)` property calls this method from the
-  /// closure it returns, so calling the property from an `async` function compiles and blocks a thread
-  /// of the cooperative pool.
   @available(*, noasync)
   @inlinable
   func emitBlocking<P: JavaScriptEncodable & ~Copyable>(event: String, payload: consuming sending P) {
@@ -256,9 +251,8 @@ public extension EventEmitter {
     }
   }
 
-  /// Emits an event like `emitBlocking(event:payload:)`, converting the payload with `encode`. The
-  /// `@Event(.blocking)` macro uses it for payload types that can't conform to `JavaScriptEncodable`,
-  /// such as tuples.
+  /// Emits an event like `emitBlocking(event:payload:)`, converting the payload with `encode`, for
+  /// payload types that can't conform to `JavaScriptEncodable`, such as tuples.
   @available(*, noasync)
   @inlinable
   func emitBlocking<P: ~Copyable>(

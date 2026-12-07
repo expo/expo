@@ -86,6 +86,65 @@ struct JavaScriptRuntimeTests {
   }
 
   @Test
+  func `evaluate script from a file`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try "globalThis.fromFile = 6 * 7; fromFile".write(to: fileURL, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    #expect(try runtime.eval(contentsOf: fileURL).getInt() == 42)
+    #expect(try runtime.eval("fromFile").getInt() == 42)
+  }
+
+  @Test
+  func `evaluate from a file throws when the file is missing`() {
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: URL(fileURLWithPath: "/nonexistent/\(UUID().uuidString).js"))
+    }
+  }
+
+  @Test
+  func `evaluate from a file throws for a URL that is not a file URL`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try "1".write(to: fileURL, atomically: true, encoding: .utf8)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+    let remoteURL = try #require(URL(string: "https://example.com\(fileURL.path)"))
+
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: remoteURL)
+    }
+  }
+
+  @Test
+  func `evaluate an empty file`() throws {
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).js")
+    try Data().write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    #expect(try runtime.eval(contentsOf: fileURL).isUndefined())
+  }
+
+  @Test
+  func `evaluate from a file throws for a file that is not a regular file`() {
+    #expect(throws: ScriptEvaluationError.self) {
+      _ = try runtime.eval(contentsOf: URL(fileURLWithPath: "/dev/null"))
+    }
+  }
+
+  @Test
+  func `evaluate from a file throws for bytecode from another Hermes version`() throws {
+    // The Hermes magic number followed by zeros, so the version field is 0.
+    let hermesBytecodeMagic: [UInt8] = [0xC6, 0x1F, 0xBC, 0x03, 0xC1, 0x03, 0x19, 0x1F]
+    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).hbc")
+    try Data(hermesBytecodeMagic + [UInt8](repeating: 0, count: 1024)).write(to: fileURL)
+    defer { try? FileManager.default.removeItem(at: fileURL) }
+
+    let error = try #require(throws: ScriptEvaluationError.self) {
+      try runtime.eval(contentsOf: fileURL)
+    }
+    #expect(error.message.contains("Wrong bytecode version"))
+  }
+
+  @Test
   func `evaluate to promise`() async throws {
     let result = try await runtime.evalAsync("'hello'")
     #expect(result.getString() == "hello")
@@ -1390,7 +1449,9 @@ struct JavaScriptRuntimeTests {
         }
       }
       // Call with a JS object argument — the kind whose destruction after teardown crashes.
-      _ = try fn.call(arguments: schedulerRuntime.createObject().asValue().ref())
+      let arguments = JavaScriptValuesBuffer.allocate(in: schedulerRuntime, capacity: 1)
+      arguments.emplace(schedulerRuntime.createObject().takeValue(), at: 0)
+      _ = try fn.call(arguments: arguments)
       // The decode phase ran synchronously within the call; the async body is queued on the
       // scheduler, emulating a task that React never gets to run before the reload.
       #expect(heldSchedulerTasks.count == 1)

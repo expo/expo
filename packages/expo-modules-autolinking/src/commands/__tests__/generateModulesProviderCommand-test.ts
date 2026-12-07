@@ -1,7 +1,20 @@
+import commander from 'commander';
 import { vol } from 'memfs';
 
+import { findModulesAsync } from '../../autolinking/findModules';
+import { generateModulesProviderAsync } from '../../autolinking/generatePackageList';
+import { resolveModulesAsync } from '../../autolinking/resolveModules';
+import { PodfilePropertiesError } from '../../platforms/apple/podfileProperties';
 import type { ModuleDescriptorIos, SearchResults } from '../../types';
-import { findPackagesMissingScannedModules } from '../generateModulesProviderCommand';
+import {
+  findPackagesMissingScannedModules,
+  generateModulesProviderCommand,
+  parseSwiftModuleName,
+} from '../generateModulesProviderCommand';
+
+jest.mock('../../autolinking/findModules');
+jest.mock('../../autolinking/resolveModules');
+jest.mock('../../autolinking/generatePackageList');
 
 function descriptor(partial: Partial<ModuleDescriptorIos>): ModuleDescriptorIos {
   return {
@@ -126,5 +139,98 @@ describe(findPackagesMissingScannedModules, () => {
     expect(
       findPackagesMissingScannedModules([], [descriptor({})], false, searchResultsFor({}))
     ).toEqual([]);
+  });
+});
+
+describe(parseSwiftModuleName, () => {
+  it('collects the repeated values into Swift module names by pod name', () => {
+    const first = parseSwiftModuleName('ProviderPod=PublicKit', undefined);
+    expect(parseSwiftModuleName('expo-ui=ExpoUI', first)).toEqual(
+      new Map([
+        ['ProviderPod', 'PublicKit'],
+        ['expo-ui', 'ExpoUI'],
+      ])
+    );
+  });
+
+  it('takes everything after the first `=` as the target name', () => {
+    expect(parseSwiftModuleName('ProviderPod=Public=Kit', undefined)).toEqual(
+      new Map([['ProviderPod', 'Public=Kit']])
+    );
+  });
+
+  it.each(['ProviderPod', '=PublicKit', 'ProviderPod=', '='])(
+    'rejects %p, which is not in the <podName>=<targetName> form',
+    (value) => {
+      expect(() => parseSwiftModuleName(value, undefined)).toThrow('<podName>=<targetName>');
+    }
+  );
+});
+
+describe(generateModulesProviderCommand, () => {
+  it('resolves the modules with the Swift module names given for the pods', async () => {
+    vol.fromJSON({ '/app/package.json': '{}' });
+    jest.mocked(findModulesAsync).mockResolvedValue({});
+    jest.mocked(resolveModulesAsync).mockResolvedValue([]);
+    const cli = new commander.Command().exitOverride() as commander.CommanderStatic;
+    generateModulesProviderCommand(cli);
+
+    await cli.parseAsync(
+      [
+        'generate-modules-provider',
+        '--project-root',
+        '/app',
+        '--target',
+        '/app/ExpoModulesProvider.swift',
+        '--swift-module-name',
+        'ProviderPod=PublicKit',
+        '--swift-module-name',
+        'expo-ui=ExpoUI',
+      ],
+      { from: 'user' }
+    );
+
+    expect(jest.mocked(resolveModulesAsync).mock.calls[0]?.[2]?.swiftModuleNamesByPod).toEqual(
+      new Map([
+        ['ProviderPod', 'PublicKit'],
+        ['expo-ui', 'ExpoUI'],
+      ])
+    );
+  });
+});
+
+describe('generate-modules-provider --strict-podfile-properties', () => {
+  function runGenerate(...args: string[]) {
+    const cli = new commander.Command().exitOverride() as commander.CommanderStatic;
+    generateModulesProviderCommand(cli);
+    return cli.parseAsync(
+      [
+        'generate-modules-provider',
+        '--project-root',
+        '/app/ios',
+        '--target',
+        '/app/ios/ExpoModulesProvider.swift',
+        '--podfile-properties-file-path',
+        '/app/ios/Podfile.properties.json',
+        ...args,
+      ],
+      { from: 'user' }
+    );
+  }
+
+  beforeEach(() => {
+    jest.mocked(findModulesAsync).mockResolvedValue({});
+    jest.mocked(resolveModulesAsync).mockResolvedValue([]);
+    vol.fromJSON({
+      '/app/package.json': '{"name": "app"}',
+      '/app/ios/Podfile.properties.json': '{"expo.jsEngine": }',
+    });
+  });
+
+  it('rejects a broken Podfile properties file when the flag is given', async () => {
+    await expect(runGenerate('--strict-podfile-properties')).rejects.toThrow(
+      PodfilePropertiesError
+    );
+    expect(generateModulesProviderAsync).not.toHaveBeenCalled();
   });
 });

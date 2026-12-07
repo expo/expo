@@ -10,15 +10,14 @@ jest.mock('expo', () => {
   const { createElement } = require('react');
   const { View } = require('react-native');
   return {
-    requireNativeView: (_module: string, name: string) => (props: any) => {
-      if (name === 'DataListForEachView') mockForEach(props);
-      return createElement(View, props);
-    },
     requireOptionalNative: () =>
       new Proxy(
         {},
         {
-          get: () => (props: any) => createElement(View, props),
+          get: (_target, name: string) => (props: any) => {
+            if (name === 'DataListForEachView') mockForEach(props);
+            return createElement(View, props);
+          },
         }
       ),
   };

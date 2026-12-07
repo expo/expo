@@ -106,6 +106,8 @@ it('builds the app for the simulator', async () => {
       'COCOAPODS_PARALLEL_CODE_SIGN=true',
       'COMPILER_INDEX_STORE_ENABLE=NO',
       'ARCHS=$(NATIVE_ARCH)',
+      '-resultBundlePath',
+      expect.stringMatching(/build\.xcresult$/),
     ],
     { stdio: 'inherit', env: expect.objectContaining({ RCT_NO_LAUNCH_PACKAGER: 'true' }) }
   );
@@ -231,6 +233,43 @@ it('reports a failed build', async () => {
     error: expect.objectContaining({ message: expect.stringContaining('error code 65') }),
   });
   expect(Log.log).not.toHaveBeenCalledWith(expect.stringContaining('Build complete'));
+});
+
+it('reports the errors from the build', async () => {
+  const buildResults = {
+    errors: [
+      {
+        message: "Cannot convert value of type 'String' to specified type 'Int'",
+        sourceURL:
+          'file:///app/ios/ReactNativeProject/AppDelegate.swift#EndingColumnNumber=28&EndingLineNumber=16&StartingColumnNumber=28&StartingLineNumber=16',
+      },
+      {
+        message: 'Undefined symbol: _missingFunction',
+        sourceURL:
+          'file:///app/ios/ReactNativeProject.xcodeproj#Timestamp=817937618.3082629&XcodeLocation=%7B%22Selection%22:%7B%22Targets%22:%5B%22ReactNativeProject%22%5D%7D%7D',
+      },
+      {
+        message:
+          "The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.",
+      },
+    ],
+  };
+  jest.mocked(spawnAsync).mockImplementation(
+    (command, args) =>
+      (command === 'xcodebuild' && !args?.includes('-version')
+        ? Promise.reject(Object.assign(new Error(), { status: 65 }))
+        : Promise.resolve({
+            stdout: command === 'xcrun' ? JSON.stringify(buildResults) : '',
+          })) as any
+  );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: `Failed to build iOS project. "xcodebuild" exited with error code 65.\n/app/ios/ReactNativeProject/AppDelegate.swift:17:29: Cannot convert value of type 'String' to specified type 'Int'\n/app/ios/ReactNativeProject.xcodeproj: Undefined symbol: _missingFunction\nThe sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.`,
+    })
+  );
 });
 
 it(`reports when Xcode isn't set up`, async () => {

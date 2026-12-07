@@ -166,7 +166,6 @@ extension Benchmarks {
   @Test
   func `emit: [String: Any] payload`() async throws {
     try await eventBenchmarkCase { module, runtime in
-      // `[String: Any]` isn't `Sendable`, so an `@Event` with this payload type doesn't compile.
       try benchmark("emit: [String: Any] payload", runtime: runtime) { iterations in
         for index in 0..<iterations {
           module.emit(event: "dictionary", payload: ["percent": index, "label": "loading"] as [String: Any])

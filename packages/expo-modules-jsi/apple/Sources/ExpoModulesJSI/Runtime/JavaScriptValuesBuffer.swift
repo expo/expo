@@ -273,32 +273,29 @@ public struct JavaScriptValuesBuffer: JavaScriptType, ~Copyable {
     emplace(try A.encode(value, in: runtime), at: index)
   }
 
-  /// Allocates new values buffer with the given JS representables.
-  /// Note that parameter packs still do not support non-copyable types so they need to be passed as `JavaScriptRef`.
-  public static func allocate<each T: JavaScriptRepresentable>(
+  /// Allocates a buffer with the given values. Each value is encoded straight into its slot.
+  ///
+  /// Parameter packs accept copyable types only. To fill a buffer with a `JavaScriptValue` or another
+  /// non-copyable value, allocate it with ``allocate(in:capacity:)`` and move the values in with ``emplace(_:at:)``.
+  @inlinable
+  @JavaScriptActor
+  public static func allocate<each T: JavaScriptEncodable>(
     in runtime: JavaScriptRuntime,
     with values: repeat each T
-  ) -> JavaScriptValuesBuffer {
-    // First we count parameters in a pack to find the proper buffer capacity. This is still the simplest way.
-    var capacity = 0
+  ) throws -> JavaScriptValuesBuffer {
+    var count = 0
     for _ in repeat each values {
-      capacity += 1
+      count += 1
     }
-
-    // Allocate the buffer
-    let buffer = UnsafeMutableBufferPointer<facebook.jsi.Value>.allocate(capacity: capacity)
-    var index: Int = 0
-
-    // Iterate over the values again to initialize buffer's elements
+    // The slots hold `undefined` until they are replaced, so the buffer stays valid to destroy when an
+    // encode throws.
+    let buffer = allocateUndefined(in: runtime, count: count)
+    var index = 0
     for value in repeat each values {
-      if let value = value as? JSIRepresentable {
-        buffer.initializeElement(at: index, to: value.toJSIValue(in: runtime.pointee))
-      } else {
-        buffer.initializeElement(at: index, to: value.toJavaScriptValue(in: runtime).toJSIValue(in: runtime.pointee))
-      }
+      try buffer.emplace(value, at: index, in: runtime)
       index += 1
     }
-    return JavaScriptValuesBuffer(runtime, buffer: buffer, ownsMemory: true)
+    return buffer
   }
 
   internal static func copying(in runtime: JavaScriptRuntime, buffer: UnsafeMutableBufferPointer<facebook.jsi.Value>)

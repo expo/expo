@@ -171,6 +171,37 @@ describe(getDefaultConfig, () => {
     );
     expect(config.serializer.getRunModuleStatement).toBe(getRunModuleStatement);
   });
+
+  describe('file map extensions', () => {
+    // Matches as `@expo/metro-file-map` does, i.e. an extension matches after any dot.
+    function isInFileMap(basename: string): boolean {
+      const { resolver, watcher } = getDefaultConfig(projectRoot);
+      const extensions = new Set([
+        ...(resolver?.sourceExts ?? []),
+        ...(resolver?.assetExts ?? []),
+        ...(watcher?.additionalExts ?? []),
+      ]);
+      const parts = basename.split('.');
+      return parts.some((_, i) => i > 0 && extensions.has(parts.slice(i).join('.')));
+    }
+
+    test.each([
+      ['.env'],
+      ['.env.local'],
+      ['.env.development'],
+      ['.env.development.local'],
+      ['.env.production.local'],
+    ])('includes %s', (basename) => {
+      expect(isInFileMap(basename)).toBe(true);
+    });
+
+    test.each([['secrets.local'], ['config.development'], ['.env.test.local'], ['.env.example']])(
+      'excludes %s',
+      (basename) => {
+        expect(isInFileMap(basename)).toBe(false);
+      }
+    );
+  });
 });
 
 describe(createStableModuleIdFactory, () => {

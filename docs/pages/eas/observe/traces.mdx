@@ -109,6 +109,20 @@ span.end({ status: 'error', message: 'The server rejected the payment.' });
 
 Leave the status unset for a successful operation. Set `'ok'` only to mark a success explicitly. Expo Observe sends the message only with the `'error'` status. `withSpan` sets the `'error'` status and the message automatically when its callback fails.
 
+## Spans in the background
+
+Expo Observe does not end a span when the app goes to the background. The span keeps running, and its duration includes the time in the background. To stop measuring when the app goes to the background, end the span yourself in an [`AppState`](https://reactnative.dev/docs/appstate) listener:
+
+```tsx
+import { AppState } from 'react-native';
+
+AppState.addEventListener('change', state => {
+  if (state === 'background') {
+    span.end({ status: 'error', message: 'canceled' });
+  }
+});
+```
+
 ## Naming conventions
 
 - Use lowercase, dot-separated names, such as `checkout`, `feed.load`, or `photo.upload`.

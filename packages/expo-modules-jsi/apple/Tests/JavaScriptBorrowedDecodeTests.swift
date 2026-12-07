@@ -13,7 +13,8 @@ struct JavaScriptBorrowedDecodeTests {
 
   private func borrowed<T: JavaScriptDecodable>(_ type: T.Type, from source: String) throws -> T {
     let value = try runtime.eval(source)
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: value.ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(value, at: 0)
     return try T.decode(buffer.borrowedValue(at: 0), in: runtime)
   }
 
@@ -98,7 +99,8 @@ struct JavaScriptBorrowedDecodeTests {
   @Test
   func `decodeAny decodes a borrowed BigInt`() throws {
     let value = try runtime.eval("42n")
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: value.ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(value, at: 0)
     #expect(try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime) as? Int64 == 42)
   }
 

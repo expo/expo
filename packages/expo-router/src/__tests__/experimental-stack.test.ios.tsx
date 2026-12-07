@@ -48,6 +48,7 @@ jest.mock('../optional-libraries/react-native-screens', () => {
 
   return {
     ...actual,
+    isScreens5: true,
     StackV5: {
       Host,
       Screen,
@@ -159,9 +160,7 @@ describe('ExperimentalStack — basic navigation', () => {
     await act(() => setGuard(false));
     await act(() => router.back());
 
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining("ignoring unsupported screenOption 'hidden'")
-    );
+    expect(warnSpy).not.toHaveBeenCalled();
     expect(screen).toHavePathname('/');
     expect(router.canGoBack()).toBe(false);
   });
@@ -577,6 +576,35 @@ describe('ExperimentalStack — unsupported option warning', () => {
           call[0].includes('ExperimentalStack: ignoring unsupported screenOption')
       );
       expect(matched).toBeUndefined();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+
+  it('does not warn for internal hidden option injected by ExperimentalStack.Protected', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      await renderRouter(
+        {
+          a: () => null,
+          b: () => null,
+          _layout: () => (
+            <ExperimentalStack>
+              <ExperimentalStack.Protected guard>
+                <ExperimentalStack.Screen name="a" />
+              </ExperimentalStack.Protected>
+              <ExperimentalStack.Protected guard={false}>
+                <ExperimentalStack.Screen name="b" />
+              </ExperimentalStack.Protected>
+            </ExperimentalStack>
+          ),
+        },
+        { initialUrl: '/b' }
+      );
+
+      expect(screen).toHavePathname('/a');
+      expect(warnSpy).not.toHaveBeenCalled();
     } finally {
       warnSpy.mockRestore();
     }

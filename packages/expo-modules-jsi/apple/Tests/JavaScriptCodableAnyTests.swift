@@ -49,7 +49,8 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes from a borrowed value`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("({ a: 'x' })").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("({ a: 'x' })"), at: 0)
     let decoded = try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime)
     #expect((decoded as? [String: Any])?["a"] as? String == "x")
   }
@@ -92,7 +93,8 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `throws TypeError for a borrowed function`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("(() => {})").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("(() => {})"), at: 0)
     #expect(throws: JavaScriptValue.TypeError.self) {
       try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime)
     }
@@ -100,7 +102,8 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes a borrowed bigint as Int64`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("7n").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("7n"), at: 0)
     let decoded = try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded as? Int64 == 7)
   }
@@ -113,7 +116,8 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes a borrowed Date as Date`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("new Date(1500)").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("new Date(1500)"), at: 0)
     let decoded = try JavaScriptValue.decodeAny(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded as? Date == Date(timeIntervalSince1970: 1.5))
   }
@@ -278,7 +282,8 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes a borrowed top-level Set as its elements`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("new Set([1, 'two'])").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("new Set([1, 'two'])"), at: 0)
     let decoded = try JavaScriptValue.decodeAnyArray(buffer.borrowedValue(at: 0), in: runtime)
     try #require(decoded.count == 2)
     #expect(decoded[1] as? String == "two")
@@ -293,7 +298,8 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes an array from a borrowed value`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("[1, 2]").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("[1, 2]"), at: 0)
     let decoded = try JavaScriptValue.decodeAnyArray(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded.compactMap { $0 as? Double } == [1, 2])
   }
@@ -334,7 +340,8 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes a borrowed top-level Map with string keys as a dictionary`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("new Map([['a', 1]])").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("new Map([['a', 1]])"), at: 0)
     let decoded = try JavaScriptValue.decodeAnyDictionary(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded["a"] as? Double == 1)
   }
@@ -357,7 +364,8 @@ struct JavaScriptCodableAnyTests {
 
   @Test
   func `decodes an object from a borrowed value`() throws {
-    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: runtime.eval("({ k: true })").ref())
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    buffer.emplace(try runtime.eval("({ k: true })"), at: 0)
     let decoded = try JavaScriptValue.decodeAnyDictionary(buffer.borrowedValue(at: 0), in: runtime)
     #expect(decoded["k"] as? Bool == true)
   }

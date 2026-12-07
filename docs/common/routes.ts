@@ -9,7 +9,7 @@ import {
 import * as Utilities from '~/common/utilities';
 import { stripVersionFromPath } from '~/common/utilities';
 import { PageApiVersionContextType } from '~/providers/page-api-version';
-import navigation from '~/public/static/constants/navigation.json';
+import navigation from '~/public/static/constants/navigation.json' with { type: 'json' };
 import { NavigationRoute, NavigationRouteWithSection } from '~/types/common';
 
 if (import.meta.webpackHot) {
@@ -172,13 +172,13 @@ function collectVisiblePages(nodes: NavigationRoute[] = [], pages: NavigationRou
     if (node.type === 'page' && node.href) {
       pages.push(node);
     }
-    collectVisiblePages(node.children as NavigationRoute[], pages);
+    collectVisiblePages(node.children, pages);
   }
   return pages;
 }
 
 function getAncestorUrl(node: NavigationRoute): string {
-  const pages = collectVisiblePages(node.children as NavigationRoute[]);
+  const pages = collectVisiblePages(node.children);
   const page = pages.find(child => child.isIndex) ?? pages[0];
   return page ? getPageUrl(page.href) : DOCS_ROOT;
 }

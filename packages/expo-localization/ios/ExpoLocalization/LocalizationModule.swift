@@ -139,15 +139,12 @@ public class LocalizationModule: Module {
   }
 
   static func getMeasurementSystemForLocale(_ locale: Locale) -> String {
-    if #available(iOS 16, tvOS 16, *) {
-      let measurementSystems = [
-        Locale.MeasurementSystem.us: "us",
-        Locale.MeasurementSystem.uk: "uk",
-        Locale.MeasurementSystem.metric: "metric",
-      ]
-      return measurementSystems[locale.measurementSystem] ?? "metric"
-    }
-    return locale.usesMetricSystem ? "metric" : "us"
+    let measurementSystems = [
+      Locale.MeasurementSystem.us: "us",
+      Locale.MeasurementSystem.uk: "uk",
+      Locale.MeasurementSystem.metric: "metric",
+    ]
+    return measurementSystems[locale.measurementSystem] ?? "metric"
   }
 
   @JS
@@ -158,37 +155,19 @@ public class LocalizationModule: Module {
       .map { languageTag -> LocaleInfo in
         let languageLocale = Locale.init(identifier: languageTag)
 
-        if #available(iOS 16, tvOS 16, *) {
-          return LocaleInfo(
-            languageTag: languageTag,
-            languageCode: languageLocale.language.languageCode?.identifier,
-            languageScriptCode: languageLocale.language.script?.identifier,
-            languageRegionCode: languageLocale.region?.identifier,
-            regionCode: userSettingsLocale.region?.identifier,
-            textDirection: languageLocale.language.characterDirection == .rightToLeft ? "rtl" : "ltr",
-            decimalSeparator: userSettingsLocale.decimalSeparator,
-            digitGroupingSeparator: userSettingsLocale.groupingSeparator,
-            measurementSystem: Self.getMeasurementSystemForLocale(userSettingsLocale),
-            currencyCode: userSettingsLocale.currencyCode,
-            currencySymbol: userSettingsLocale.currencySymbol,
-            languageCurrencyCode: languageLocale.currencyCode,
-            languageCurrencySymbol: languageLocale.currencySymbol,
-            temperatureUnit: Self.getTemperatureUnit()
-          )
-        }
         return LocaleInfo(
           languageTag: languageTag,
-          languageCode: languageLocale.languageCode,
-          languageScriptCode: languageLocale.scriptCode,
-          languageRegionCode: languageLocale.regionCode,
-          regionCode: userSettingsLocale.regionCode,
-          textDirection: Locale.characterDirection(forLanguage: languageTag) == .rightToLeft ? "rtl" : "ltr",
+          languageCode: languageLocale.language.languageCode?.identifier,
+          languageScriptCode: languageLocale.language.script?.identifier,
+          languageRegionCode: languageLocale.region?.identifier,
+          regionCode: userSettingsLocale.region?.identifier,
+          textDirection: languageLocale.language.characterDirection == .rightToLeft ? "rtl" : "ltr",
           decimalSeparator: userSettingsLocale.decimalSeparator,
           digitGroupingSeparator: userSettingsLocale.groupingSeparator,
           measurementSystem: Self.getMeasurementSystemForLocale(userSettingsLocale),
-          currencyCode: userSettingsLocale.currencyCode,
+          currencyCode: userSettingsLocale.currency?.identifier,
           currencySymbol: userSettingsLocale.currencySymbol,
-          languageCurrencyCode: languageLocale.currencyCode,
+          languageCurrencyCode: languageLocale.currency?.identifier,
           languageCurrencySymbol: languageLocale.currencySymbol,
           temperatureUnit: Self.getTemperatureUnit()
         )

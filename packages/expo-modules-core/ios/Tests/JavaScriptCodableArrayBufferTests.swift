@@ -165,12 +165,10 @@ struct JavaScriptCodableArrayBufferTests {
   @Test
   func `decode of a borrowed value reports the kind of a non-buffer`() throws {
     let runtime = try runtime
-    let values = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: 42,
-      try runtime.eval("({})").ref(),
-      try runtime.eval("(() => 1)").ref()
-    )
+    let values = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 3)
+    try values.emplace(42, at: 0, in: runtime)
+    values.emplace(try runtime.eval("({})"), at: 1)
+    values.emplace(try runtime.eval("(() => 1)"), at: 2)
     let number = try #require(throws: ArrayBufferJavaScriptValueConversionException.self) {
       _ = try ArrayBuffer.decode(values.borrowedValue(at: 0), in: runtime)
     }

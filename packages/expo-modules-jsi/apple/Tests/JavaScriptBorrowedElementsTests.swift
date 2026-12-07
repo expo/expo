@@ -67,13 +67,11 @@ struct JavaScriptBorrowedElementsTests {
 
   @Test
   func `a borrowed value tells arrays apart and reads them`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: try runtime.eval("[1, 2, 3]").ref(),
-      try runtime.eval("({ length: 3 })").ref(),
-      try runtime.eval("new Uint8Array(3)").ref(),
-      try runtime.eval("3").ref()
-    )
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 4)
+    buffer.emplace(try runtime.eval("[1, 2, 3]"), at: 0)
+    buffer.emplace(try runtime.eval("({ length: 3 })"), at: 1)
+    buffer.emplace(try runtime.eval("new Uint8Array(3)"), at: 2)
+    buffer.emplace(try runtime.eval("3"), at: 3)
     // `#expect` can't capture the `~Copyable` value, so compare the results instead.
     let isArray = (0..<4).map { buffer.borrowedValue(at: $0).isArray() }
     #expect(isArray == [true, false, false, false])

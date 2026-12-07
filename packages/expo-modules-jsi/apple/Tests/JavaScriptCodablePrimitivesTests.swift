@@ -179,7 +179,7 @@ struct JavaScriptCodablePrimitivesTests {
   func `decodes primitives from a borrowed argument buffer`() throws {
     // Each `decode` resolves to the borrowing `JavaScriptBorrowedValue` overload (the fast path the
     // macro emits for arguments), exercising the per-type overrides rather than the owning form.
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: 42, 3.5, "expo", true)
+    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: 42, 3.5, "expo", true)
     #expect(try Int.decode(buffer.borrowedValue(at: 0), in: runtime) == 42)
     #expect(try Double.decode(buffer.borrowedValue(at: 1), in: runtime) == 3.5)
     #expect(try String.decode(buffer.borrowedValue(at: 2), in: runtime) == "expo")
@@ -189,11 +189,9 @@ struct JavaScriptCodablePrimitivesTests {
   @Test
   func `decodes a 64-bit bigint from a borrowed argument buffer`() throws {
     // Exercises the borrowing `bigint` decode path for values beyond the safe-integer range.
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: JavaScriptValue(runtime, bigInt: Self.firstUnsafeInteger).ref(),
-      JavaScriptValue(runtime, bigInt: UInt64.max).ref()
-    )
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(JavaScriptValue(runtime, bigInt: Self.firstUnsafeInteger), at: 0)
+    buffer.emplace(JavaScriptValue(runtime, bigInt: UInt64.max), at: 1)
     #expect(try Int64.decode(buffer.borrowedValue(at: 0), in: runtime) == Self.firstUnsafeInteger)
     #expect(try UInt64.decode(buffer.borrowedValue(at: 1), in: runtime) == UInt64.max)
   }

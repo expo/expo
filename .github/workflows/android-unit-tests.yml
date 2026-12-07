@@ -78,7 +78,36 @@ jobs:
       - name: ➕ Add `bin` to GITHUB_PATH
         run: echo "$(pwd)/bin" >> $GITHUB_PATH
       - name: 📦 Install node modules
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: 🏗️ Build expotools and bare-expo config plugins
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const { execFileSync } = require("child_process");
+            const wsNames = new Set();
+            for (const entry of fs.readdirSync("packages", { withFileTypes: true })) {
+              if (!entry.isDirectory()) continue;
+              const dirs = entry.name.startsWith("@")
+                ? fs.readdirSync(path.join("packages", entry.name), { withFileTypes: true })
+                    .filter((d) => d.isDirectory())
+                    .map((d) => path.join(entry.name, d.name))
+                : [entry.name];
+              for (const dir of dirs) {
+                const pj = path.join("packages", dir, "package.json");
+                if (fs.existsSync(pj)) wsNames.add(JSON.parse(fs.readFileSync(pj, "utf8")).name);
+              }
+            }
+            const { expo } = require("./apps/bare-expo/app.json");
+            const filters = new Set(["--filter=expotools..."]);
+            for (const entry of expo.plugins || []) {
+              const raw = Array.isArray(entry) ? entry[0] : entry;
+              if (typeof raw !== "string" || raw.startsWith(".")) continue;
+              const pkg = raw.startsWith("@") ? raw.split("/").slice(0, 2).join("/") : raw.split("/")[0];
+              if (wsNames.has(pkg)) filters.add(`--filter=${pkg}...`);
+            }
+            execFileSync("pnpm", ["turbo", "build", ...filters], { stdio: "inherit" });
+          '
         env:
           TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
           TURBO_TEAM: expo

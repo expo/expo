@@ -1,6 +1,7 @@
 // Copyright 2025-present 650 Industries. All rights reserved.
 
 import ExpoModulesJSI
+import Foundation
 import Testing
 
 @Suite
@@ -31,6 +32,15 @@ struct JavaScriptArrayTests {
     #expect(try array.getValue(at: 2).getBool() == true)
     #expect(try array.getValue(at: 3).isNull() == true)
     #expect(try array.getValue(at: 4).isObject() == true)
+  }
+
+  @Test
+  func `create array from items encodes them with their JavaScriptEncodable conformances`() throws {
+    let array = try JavaScriptArray(runtime, items: Date(timeIntervalSince1970: 0), Int64(1) << 60)
+    let describe = try runtime.eval("(items) => (items[0] instanceof Date) + ' ' + typeof items[1]").getFunction()
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(array.takeValue(), at: 0)
+    #expect(try describe.call(arguments: arguments).getString() == "true bigint")
   }
 
   // MARK: - Length Property Tests
@@ -374,7 +384,9 @@ struct JavaScriptArrayTests {
       .getPropertyAsObject("JSON")
       .getPropertyAsFunction("stringify")
 
-    let json = try stringify.call(arguments: array.asValue().ref())
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 1)
+    arguments.emplace(array.asValue(), at: 0)
+    let json = try stringify.call(arguments: arguments)
     #expect(json.getString() == "[1,2,3]")
   }
 
@@ -577,11 +589,9 @@ struct JavaScriptArrayTests {
 
   @Test
   func `decodes from a borrowed value`() throws {
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: try runtime.eval("[1, 2, 3]").ref(),
-      try runtime.eval("({ length: 3 })").ref()
-    )
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(try runtime.eval("[1, 2, 3]"), at: 0)
+    buffer.emplace(try runtime.eval("({ length: 3 })"), at: 1)
     let array = try JavaScriptArray.decode(buffer.borrowedValue(at: 0), in: runtime)
     #expect(array.length == 3)
     #expect(throws: JavaScriptValue.TypeError.self) {
