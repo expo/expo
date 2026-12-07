@@ -30,7 +30,7 @@ export function Column({
   testID,
   modifiers: extraModifiers,
 }: ColumnProps) {
-  const autoHost = useAutoHost('style', style);
+  const autoHost = useAutoHost('fullWidth', style);
   const modifiers = transformToModifiers(
     autoHost.style,
     { onPress, onAppear, onDisappear, disabled, hidden, testID },

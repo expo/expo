@@ -24,13 +24,16 @@ export function Button({
   modifiers: extraModifiers,
 }: ButtonProps) {
   useUniversalLifecycle(onAppear, onDisappear);
-  const autoHost = useAutoHost('content');
+  const autoHost = useAutoHost('style', style);
 
   if (hidden) return null;
 
-  const modifiers = transformToModifiers(style, { disabled, hidden, testID }, extraModifiers, {
-    componentName: 'Button',
-  });
+  const modifiers = transformToModifiers(
+    autoHost.style,
+    { disabled, hidden, testID },
+    extraModifiers,
+    { componentName: 'Button' }
+  );
 
   const content = children ?? <Text>{label ?? ''}</Text>;
   const commonProps = {

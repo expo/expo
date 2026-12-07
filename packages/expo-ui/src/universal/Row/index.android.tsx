@@ -26,7 +26,7 @@ export function Row({
   modifiers: extraModifiers,
 }: RowProps) {
   useUniversalLifecycle(onAppear, onDisappear);
-  const autoHost = useAutoHost('style', style);
+  const autoHost = useAutoHost('fullWidth', style);
 
   if (hidden) return null;
 

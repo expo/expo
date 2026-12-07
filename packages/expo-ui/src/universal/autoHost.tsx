@@ -10,9 +10,11 @@ import type { UniversalStyle } from './types';
  * - `content`: the component's own size on both axes.
  * - `style`: the `width` and `height` in the component's style, and the component's own size on
  *   an axis the style leaves out.
+ * - `fullWidth`: like `style`, but the full width of the parent when the style sets no `width`,
+ *   as a React Native `View` stretches in a column.
  * - `fill`: the parent's size, with the `width` and `height` in the component's style on top.
  */
-export type AutoHostSizing = 'content' | 'style' | 'fill';
+export type AutoHostSizing = 'content' | 'style' | 'fullWidth' | 'fill';
 
 export type AutoHost = {
   /**
@@ -52,14 +54,14 @@ function getHostProps(sizing: AutoHostSizing, style: UniversalStyle | undefined)
   if (sizing === 'content') {
     return { matchContents: true } satisfies UniversalHostProps;
   }
-  const width = style?.width ?? undefined;
   const height = style?.height ?? undefined;
   if (sizing === 'fill') {
     return {
-      style: { flex: 1, width, height },
+      style: { flex: 1, width: style?.width ?? undefined, height },
       useViewportSizeMeasurement: true,
     } satisfies UniversalHostProps;
   }
+  const width = style?.width ?? (sizing === 'fullWidth' ? '100%' : undefined);
   return {
     style: { width, height },
     matchContents: { horizontal: width == null, vertical: height == null },

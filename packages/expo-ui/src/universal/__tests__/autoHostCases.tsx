@@ -126,10 +126,43 @@ export function describeAutoHost() {
 
   describe('host sizing', () => {
     it('sizes the host to the content when the component has no size', async () => {
-      await render(<Column />);
+      await render(<Text>Text</Text>);
       expect(hostProps()).toMatchObject({
         matchContentsHorizontal: true,
         matchContentsVertical: true,
+      });
+    });
+
+    it.each([
+      { name: 'Column', element: <Column /> },
+      { name: 'Row', element: <Row /> },
+    ])('gives a $name with no width the full width of the parent', async ({ element }) => {
+      await render(element);
+      expect(hostProps()).toMatchObject({
+        style: { width: '100%' },
+        matchContentsHorizontal: false,
+        matchContentsVertical: true,
+      });
+    });
+
+    it('gives a Column with only a height the full width and that height', async () => {
+      await render(<Column style={{ height: 40 }} />);
+      expect(hostProps()).toMatchObject({
+        style: { width: '100%', height: 40 },
+        matchContentsHorizontal: false,
+        matchContentsVertical: false,
+      });
+    });
+
+    it('gives a standalone Button its percentage width once', async () => {
+      await render(<Button label="Press me" style={{ width: '50%' }} />);
+      expect(hostProps()).toMatchObject({
+        style: { width: '50%' },
+        matchContentsHorizontal: false,
+        matchContentsVertical: true,
+      });
+      expect(universalLayoutOf(findNativeViewProps('Button'))).toMatchObject({
+        widthFraction: 1,
       });
     });
 

@@ -26,7 +26,7 @@ export function Button({
   testID,
   modifiers: extraModifiers,
 }: ButtonProps) {
-  const autoHost = useAutoHost('content');
+  const autoHost = useAutoHost('style', style);
   // A user-supplied buttonStyle modifier replaces the variant's.
   const buttonSpecificModifiers: ModifierConfig[] = omitUserOverridden(
     [buttonStyle(variantButtonStyle[variant])],
@@ -34,7 +34,7 @@ export function Button({
   );
 
   const universalModifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Button' }
