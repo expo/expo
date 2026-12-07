@@ -27,6 +27,8 @@ export type WptRunnerOptions = {
   fetch: typeof globalThis.fetch;
   /** Wall-clock limit for one file. `META: timeout=long` doubles it. */
   fileTimeoutMs?: number;
+  /** Globals that the test sees instead of the app's, for example a prototype `Headers` class. */
+  globalOverrides?: Record<string, unknown>;
 };
 
 const SUBTEST_STATUSES: WptSubtestStatus[] = [
@@ -148,6 +150,9 @@ export async function runWptFileAsync(
     isShadowRealm: () => false,
   });
   defineGlobal('META_TITLE', directives.title);
+  for (const [name, value] of Object.entries(options.globalOverrides ?? {})) {
+    defineGlobal(name, value);
+  }
 
   try {
     // `get_title()` in testharness.js reads `location` and `META_TITLE` as free identifiers.

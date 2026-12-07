@@ -2,10 +2,13 @@
 // `fetch`, which is `expo/fetch` on iOS and Android. It needs a local wptserve; see
 // `fetch-wpt/README.md`.
 
+import { Headers as PrototypeHeaders } from 'expo/src/winter/fetch/Headers';
+
 import type { JasmineInterface } from '../types';
 import { gateOnHostAsync } from '../utils/HostReachability';
 import { runWptFileAsync, type WptFileResult } from './fetch-wpt/WptTestRunner';
 import manifest from './fetch-wpt/manifest.json';
+import { runRuntimeProbesAsync } from './fetch-wpt/runtimeProbes';
 
 export const name = 'FetchWPT';
 
@@ -13,6 +16,8 @@ const WPT_SERVER_ORIGIN = process.env.EXPO_PUBLIC_WPT_SERVER_ORIGIN ?? 'http://l
 const FILE_TIMEOUT_MS = 30_000;
 /** A regular expression that limits the run to matching test paths, for debugging one file. */
 const TEST_PATH_FILTER = process.env.EXPO_PUBLIC_WPT_TEST_FILTER;
+/** When set, the tests see the prototype `Headers` from `expo/src/winter/fetch/Headers`. */
+const USE_PROTOTYPE_HEADERS = process.env.EXPO_PUBLIC_WPT_HEADERS_PROTOTYPE === '1';
 const LOG_PREFIX = '[FETCH-WPT]';
 const MAX_LOGGED_MESSAGE_LENGTH = 300;
 
@@ -89,6 +94,14 @@ export async function test({ describe, it, expect, ...t }: JasmineInterface) {
       ...selectedPaths.filter((testPath) => !isBlocking(testPath)),
       ...selectedPaths.filter(isBlocking),
     ];
+    it('runtime probes', async () => {
+      const result = await runRuntimeProbesAsync({
+        probeUrl: `${WPT_SERVER_ORIGIN}/fetch/api/resources/top.txt`,
+        prototypeHeaders: PrototypeHeaders as any,
+      });
+      console.log(`${LOG_PREFIX} ${JSON.stringify({ type: 'probe', ...result })}`);
+    });
+
     for (const testPath of testPaths) {
       it(
         testPath,
@@ -98,6 +111,7 @@ export async function test({ describe, it, expect, ...t }: JasmineInterface) {
             loadTextAsync,
             fetch: globalThis.fetch,
             fileTimeoutMs: FILE_TIMEOUT_MS,
+            globalOverrides: USE_PROTOTYPE_HEADERS ? { Headers: PrototypeHeaders } : {},
           });
           logResult(result);
           const failures = result.subtests
