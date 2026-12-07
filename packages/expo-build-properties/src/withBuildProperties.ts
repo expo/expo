@@ -14,6 +14,7 @@ import {
   withIosBuildProperties,
   withIosDeploymentTarget,
   withIosInfoPlist,
+  withIosRegions,
   withIosSwiftPackagesRemoval,
 } from './ios';
 import { withIosSceneSupport } from './iosSceneSupport';
@@ -60,6 +61,7 @@ export const withBuildProperties: ConfigPlugin<PluginConfigType> = (config, prop
   config = withIosBuildProperties(config, pluginConfig);
   config = withIosDeploymentTarget(config, pluginConfig);
   config = withIosInfoPlist(config, pluginConfig);
+  config = withIosRegions(config, pluginConfig);
   config = withIosSceneSupport(config, pluginConfig);
 
   return config;
