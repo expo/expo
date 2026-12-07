@@ -347,6 +347,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'ListDetailPaneScaffold component',
+    route: 'ui/list-detail-pane-scaffold',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./ListDetailPaneScaffoldScreen'));
+    },
+  },
+  {
     name: 'Carousel component',
     route: 'ui/carousel',
     options: {},
