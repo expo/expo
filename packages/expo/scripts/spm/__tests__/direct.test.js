@@ -939,6 +939,37 @@ describe('emitDirectPackage', () => {
       expect(snapshot()).toEqual(first);
     });
 
+    // A scoped package is linked one directory deeper, so its manifest names `../../<name>`.
+    it('is written where the manifest of a scoped package finds it, at ../../<name>', () => {
+      const manifest = manifestDependingOn({
+        product: ['ExpoLogBoxSettings', 'ExpoLogBoxSettings', null, null],
+      });
+      emitDirectPackage({
+        moduleRoot: path.join(root, 'log-box'),
+        packageName: '@expo/log-box',
+        outDir,
+        headersXCFrameworks: {},
+        jsiHeadersPkgPath,
+        macrosPackageRoot,
+        settingsPackages: settingsPackagesOf(manifest),
+        settingsInputs: {
+          env: { EXPO_UNSTABLE_LOG_BOX: '1' },
+          podfileProperties: {},
+          autolinkedPackages: new Set(['@expo/log-box']),
+        },
+        manifest,
+      });
+      const link = path.join(outDir, 'direct', '@expo', 'log-box');
+      const settings = path.resolve(link, '../../ExpoLogBoxSettings');
+      expect(settings).toBe(path.join(outDir, 'direct', 'ExpoLogBoxSettings'));
+      expect(
+        fs.readFileSync(
+          path.join(settings, 'Sources', 'ExpoLogBoxSettings', 'ExpoLogBoxSettings.swift'),
+          'utf8'
+        )
+      ).toContain('public let enabled: Bool = true\n');
+    });
+
     it('fails, writing no package, when expo-updates is not autolinked', () => {
       const thrown = thrownBy(() => emitWithSettings({ autolinked: ['expo-dev-client'] }));
       expect(thrown.message).toContain(
