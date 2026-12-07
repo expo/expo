@@ -27,6 +27,10 @@ class PictureSavedEvent(
   @Field val data: Bundle
 ) : Record
 
+class AvailableLensesEvent(
+  @Field val lenses: ArrayList<Bundle>
+) : Record
+
 @OptimizedRecord
 class RecordingProgressEvent(
   @Field val duration: Double,

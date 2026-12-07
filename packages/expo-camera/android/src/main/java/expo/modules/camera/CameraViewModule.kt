@@ -348,6 +348,10 @@ class CameraViewModule : Module() {
         view.animateShutter = animate ?: true
       }
 
+      Prop("selectedLens") { view, lens: String? ->
+        view.selectedLens = lens
+      }
+
       Prop("zoom") { view, zoom: Float? ->
         zoom?.let {
           if (view.zoom != it) {
@@ -504,6 +508,10 @@ class CameraViewModule : Module() {
       AsyncFunction("getAvailablePictureSizes") { view: ExpoCameraView ->
         return@AsyncFunction view.getAvailablePictureSizes()
       }
+
+      AsyncFunction("getAvailableLenses") { view: ExpoCameraView ->
+        return@AsyncFunction view.getAvailableLenses()
+      }.runOnQueue(Queues.MAIN)
 
       AsyncFunction("record") { view: ExpoCameraView, options: RecordingOptions, promise: Promise ->
         if (!view.mute && !permissionsManager.hasGrantedPermissions(Manifest.permission.RECORD_AUDIO)) {
