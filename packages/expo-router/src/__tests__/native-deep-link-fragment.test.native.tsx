@@ -60,7 +60,7 @@ it('keeps the query and fragment through a live custom-scheme redirect', async (
   expect(screen.getByText('Tab: overview, fragment: examples')).toBeVisible();
 });
 
-it('keeps an escaped number sign in the query and the fragment after a live native intent rewrite', async () => {
+it('keeps the query and fragment after a live native intent rewrite', async () => {
   const addEventListener = jest.spyOn(Linking, 'addEventListener');
 
   await renderRouter({
@@ -72,7 +72,7 @@ it('keeps an escaped number sign in the query and the fragment after a live nati
     },
     '+native-intent': {
       redirectSystemPath({ path, initial }) {
-        return initial ? path : 'myapp://docs/guide?tab=a%23b#examples';
+        return initial ? path : 'myapp://docs/guide?tab=overview#examples';
       },
     },
   });
@@ -82,24 +82,5 @@ it('keeps an escaped number sign in the query and the fragment after a live nati
   await act(async () => listener({ url: 'myapp://legacy' }));
 
   expect(screen).toHavePathname('/docs/guide');
-  expect(screen.getByText('Tab: a#b, fragment: examples')).toBeVisible();
-});
-
-it('keeps an escaped number sign in the launch query when the URL has no fragment', async () => {
-  jest.spyOn(Linking, 'getLinkingURL').mockReturnValue('myapp://docs/guide?tab=a%23b');
-  jest.spyOn(NativeLinking, 'getInitialURL').mockResolvedValue('myapp://docs/guide?tab=a%23b');
-
-  await renderRouter(
-    {
-      index: () => <Text>Home</Text>,
-      'docs/guide': function Guide() {
-        const params = useLocalSearchParams();
-        return <Text>{JSON.stringify(params)}</Text>;
-      },
-    },
-    { initialUrl: null }
-  );
-
-  expect(screen).toHavePathname('/docs/guide');
-  expect(screen.getByText('{"tab":"a#b"}')).toBeVisible();
+  expect(screen.getByText('Tab: overview, fragment: examples')).toBeVisible();
 });

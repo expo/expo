@@ -112,8 +112,7 @@ function fromDeepLink(url: string): string {
         .join('&');
 
   if (qs) {
-    // A decoded "#" would start the fragment.
-    results += '?' + qs.replaceAll('#', '%23');
+    results += '?' + qs;
   }
 
   return results + res.hash;
