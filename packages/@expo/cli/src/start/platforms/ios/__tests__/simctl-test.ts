@@ -1,4 +1,8 @@
+import plist from '@expo/plist';
 import spawnAsync from '@expo/spawn-async';
+import bplistCreator from 'bplist-creator';
+import { vol } from 'memfs';
+import path from 'node:path';
 
 import * as Log from '../../../../log';
 import {
@@ -52,14 +56,25 @@ describe(getDevicesAsync, () => {
 });
 
 describe(getInfoPlistValueAsync, () => {
+  beforeEach(() => {
+    vol.reset();
+    jest.mocked(spawnAsync).mockReset();
+  });
+
+  afterEach(() => {
+    vol.reset();
+  });
+
   it(`fetches a value from the Info.plist of an app`, async () => {
-    jest
-      .mocked(spawnAsync)
-      .mockResolvedValueOnce({
-        // Like: '/Users/evanbacon/Library/Developer/CoreSimulator/Devices/EFEEA6EF-E3F5-4EDE-9B72-29EAFA7514AE/data/Containers/Bundle/Application/FA43A0C6-C2AD-442D-B8B1-EAF3E88CF3BF/Exponent-2.23.2.tar.app'
-        stdout: '  /path/to/my-app.app ',
-      } as any)
-      .mockReturnValueOnce({ output: ['2.23.2 '] } as any);
+    const infoPlistPath = path.join('/path/to/my-app.app', 'Info.plist');
+    vol.fromJSON({
+      [infoPlistPath]: plist.build({ CFBundleShortVersionString: '2.23.2 ' }),
+    });
+
+    jest.mocked(spawnAsync).mockResolvedValueOnce({
+      // Like: '/Users/evanbacon/Library/Developer/CoreSimulator/Devices/EFEEA6EF-E3F5-4EDE-9B72-29EAFA7514AE/data/Containers/Bundle/Application/FA43A0C6-C2AD-442D-B8B1-EAF3E88CF3BF/Exponent-2.23.2.tar.app'
+      stdout: '  /path/to/my-app.app ',
+    } as any);
 
     await expect(
       getInfoPlistValueAsync(
@@ -67,12 +82,55 @@ describe(getInfoPlistValueAsync, () => {
         { appId: 'com.my-app', key: 'CFBundleShortVersionString' }
       )
     ).resolves.toEqual('2.23.2');
-    expect(spawnAsync).toHaveBeenNthCalledWith(
-      2,
-      'defaults',
-      ['read', '/path/to/my-app.app/Info', 'CFBundleShortVersionString'],
-      expect.anything()
-    );
+    expect(spawnAsync).not.toHaveBeenCalledWith('defaults', expect.anything(), expect.anything());
+  });
+
+  it(`fetches a value from a binary Info.plist`, async () => {
+    const infoPlistPath = path.join('/path/to/my-app.app', 'Info.plist');
+    vol.mkdirSync(path.dirname(infoPlistPath), { recursive: true });
+    vol.writeFileSync(infoPlistPath, bplistCreator({ CFBundleShortVersionString: '2.23.2' }));
+
+    await expect(
+      getInfoPlistValueAsync(
+        { udid: 'FA43A0C6-C2AD-442D-B8B1-EAF3E88CF3BF' },
+        {
+          appId: 'com.my-app',
+          key: 'CFBundleShortVersionString',
+          containerPath: '/path/to/my-app.app',
+        }
+      )
+    ).resolves.toEqual('2.23.2');
+    expect(spawnAsync).not.toHaveBeenCalled();
+  });
+
+  it(`returns null when the key or Info.plist is missing`, async () => {
+    const infoPlistPath = path.join('/path/to/my-app.app', 'Info.plist');
+    vol.fromJSON({
+      [infoPlistPath]: plist.build({ CFBundleIdentifier: 'com.my-app' }),
+    });
+
+    await expect(
+      getInfoPlistValueAsync(
+        { udid: 'FA43A0C6-C2AD-442D-B8B1-EAF3E88CF3BF' },
+        {
+          appId: 'com.my-app',
+          key: 'CFBundleShortVersionString',
+          containerPath: '/path/to/my-app.app',
+        }
+      )
+    ).resolves.toBeNull();
+
+    await expect(
+      getInfoPlistValueAsync(
+        { udid: 'FA43A0C6-C2AD-442D-B8B1-EAF3E88CF3BF' },
+        {
+          appId: 'com.my-app',
+          key: 'CFBundleShortVersionString',
+          containerPath: '/path/to/missing.app',
+        }
+      )
+    ).resolves.toBeNull();
+    expect(spawnAsync).not.toHaveBeenCalled();
   });
 });
 
