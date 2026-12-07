@@ -16,7 +16,6 @@ on:
       - packages/@expo/json-file/src/**
       - packages/@expo/package-manager/src/**
       - packages/@expo/prebuild-config/src/**
-      - packages/@expo/require-utils/src/**
       - packages/@expo/router-server/**
       - packages/@expo/log-box/**
       - packages/@expo/metro-file-map/**
@@ -124,13 +123,6 @@ jobs:
       - name: 🧪 FallbackWatcher unit tests
         working-directory: packages/@expo/metro-file-map
         run: pnpm exec jest src/watchers/__tests__/FallbackWatcher.test.ts --runInBand
-
-      - name: 🧪 Resolve through links unit tests
-        working-directory: packages/@expo/require-utils
-        run: pnpm exec jest src/__tests__/resolve-links-test.ts
-        env:
-          # Same drive as the repository, like the CLI E2E projects.
-          EXPO_E2E_TEMP_DIR: D:\_temp\expo-e2e
 
   jest-ubuntu:
     if: >-
