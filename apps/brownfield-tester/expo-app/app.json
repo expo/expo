@@ -9,7 +9,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "host.exp.exponent"
+      "bundleIdentifier": "host.exp.exponent",
+      "useCocoaPods": true
     },
     "android": {
       "adaptiveIcon": {
