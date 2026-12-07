@@ -11,6 +11,7 @@ import com.facebook.react.bridge.JSBundleLoader
 import com.facebook.react.bridge.ReactContext
 import com.facebook.react.common.annotations.UnstableReactNativeAPI
 import com.facebook.react.common.build.ReactBuildConfig
+import com.facebook.react.devsupport.DevSupportManagerBase
 import com.facebook.react.devsupport.DevSupportManagerFactory
 import com.facebook.react.defaults.DefaultComponentsRegistry
 import com.facebook.react.defaults.DefaultTurboModuleManagerDelegate
@@ -21,6 +22,7 @@ import com.facebook.react.runtime.ReactHostDelegate
 import com.facebook.react.runtime.ReactHostImpl
 import com.facebook.react.runtime.hermes.HermesInstance
 import expo.modules.core.interfaces.ReactNativeHostHandler
+import expo.modules.devbanner.ExpoDevLoadingViewManager
 import java.lang.ref.WeakReference
 
 object ExpoReactHostFactory {
@@ -139,6 +141,10 @@ object ExpoReactHostFactory {
           useDevSupport = useDevSupport,
           devSupportManagerFactory = devSupportManagerFactory
         )
+
+      (reactHostImpl.devSupportManager as? DevSupportManagerBase)?.let { devSupportManager ->
+        devSupportManager.devLoadingViewManager = ExpoDevLoadingViewManager { devSupportManager.currentActivity }
+      }
 
       hostHandlers.forEach { handler ->
         handler.onDidCreateReactHost(context, reactHostImpl)
