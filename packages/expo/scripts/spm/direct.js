@@ -24,7 +24,12 @@ const path = require('path');
 
 const { runDumpPackage } = require('./cli');
 const { pluginError, rerunSpmUpdate } = require('./diagnostics');
-const { REACT_CXX_CONFIG_DEFINES, dumpedIosFloor, raiseFloor } = require('./manifests');
+const {
+  REACT_CXX_CONFIG_DEFINES,
+  dumpedIosFloor,
+  escapeSwiftString,
+  raiseFloor,
+} = require('./manifests');
 const { reactPackageDeclarations, reactProductDependencies } = require('./react-descriptor');
 const { SETTINGS_PACKAGES, settingsPackageFiles } = require('./settings-packages');
 
@@ -455,11 +460,6 @@ function companionIosFloor({ platforms, placeholders }, minimumIosDeploymentTarg
   );
 }
 
-/** `text` as the body of a Swift string literal. */
-function swiftStringContent(text) {
-  return text.replace(/[\\"]/g, '\\$&');
-}
-
 /**
  * Mirrors the settings style of manifests.js. `includeDirectories` are relative to the target's
  * folder, as SwiftPM reads a header search path, and the definitions apply to C and C++ alike.
@@ -484,7 +484,7 @@ function companionManifest(
     ...defines.map((define) =>
       define.value == null
         ? `.define("${define.name}")`
-        : `.define("${define.name}", to: "${swiftStringContent(define.value)}")`
+        : `.define("${define.name}", to: "${escapeSwiftString(define.value)}")`
     ),
   ];
   const cSettings = settings.join(', ');
