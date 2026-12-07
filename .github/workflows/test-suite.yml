@@ -292,7 +292,8 @@ jobs:
           # audio pipeline (CoreAudio error -66680), so player items never become ready to play and
           # the expo-video flows fail. BlackHole is a virtual output device; coreaudiod restarts to load it.
           # The installer runs as root, so it's pinned by checksum rather than installed through Homebrew.
-          - name: 🔊 Add a virtual audio output device
+          # Pre-boot the target simulator right after coreaudiod restarts so boot overlaps with setup.
+          - name: 🔊 Setup virtual audio and pre-boot simulator
             env:
               BLACKHOLE_VERSION: 0.6.1
               BLACKHOLE_SHA256: c829afa041a9f6e1b369c01953c8f079740dd1f02421109855829edc0d3c1988
@@ -302,13 +303,16 @@ jobs:
               echo "$BLACKHOLE_SHA256  $pkg" | shasum -a 256 -c -
               sudo installer -pkg "$pkg" -target /
               sudo killall coreaudiod || true
-          - name: 🧹 Cleanup unused simulator runtimes
-            run: |
-              xcrun simctl list devices -j | jq -r '.devices | to_entries[] | select(.key | contains("iOS") | not) | .value[].udid' | xargs -r -n1 xcrun simctl delete
-              xcrun simctl list devices --json
-              xcrun simctl erase all
-              xcrun simctl shutdown all
               sudo xcodebuild -runFirstLaunch
+              udid=$(xcrun simctl list devices available --json | jq -r '
+                [
+                  (.devices | to_entries[] | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-26-")) | .value[] | select(.name == "iPhone 17 Pro") | .udid),
+                  (.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-")) | .value[] | select(.name | contains("iPhone")) | .udid)
+                ] | first // empty
+              ')
+              if [ -n "$udid" ]; then
+                xcrun simctl boot "$udid" || true
+              fi
           - name: 🍺 Install Maestro
             uses: ./.github/actions/setup-maestro
             with:
