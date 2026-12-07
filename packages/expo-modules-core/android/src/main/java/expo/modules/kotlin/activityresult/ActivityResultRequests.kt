@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.activity.result.ActivityResult
 import androidx.annotation.MainThread
 import java.lang.ref.WeakReference
@@ -57,6 +58,14 @@ internal object ActivityResultRequests {
       if (request.recipient?.get() === registry) {
         request.recipient = null
       }
+      // Detaching a registry can leave the receiving Activity with a single eligible registry.
+      if (request.result != null && request.owner.get()?.hasLiveRecipient(request) != true) {
+        try {
+          deliver(request)
+        } catch (e: Exception) {
+          Log.e("ActivityResultRequests", "Failed to deliver a buffered activity result during registry teardown", e)
+        }
+      }
     }
   }
 
@@ -80,19 +89,16 @@ internal object ActivityResultRequests {
       request.activity = WeakReference(activity)
       request.result = ActivityResult(resultCode, data)
     }
-    if (request.owner.get() == null && request.recipient?.get() == null && forwardingRegistry != null) {
+    if (forwardingRegistry != null && request.recipient?.get() == null && request.owner.get()?.hasLiveRecipient(request) != true) {
       request.recipient = WeakReference(forwardingRegistry)
     }
     deliver(request)
     return true
   }
 
-  fun receiveWithoutActivity(code: Int, resultCode: Int, data: Intent?, registry: AppContextActivityResultRegistry): Boolean {
-    val request = requests[code] ?: return false
-    val owner = request.owner.get()
-    if (owner != null && owner !== registry) {
-      return false
-    }
+  // Null means the legacy caller can still look for a cold descriptor using its current Activity.
+  fun receiveWithoutActivity(code: Int, resultCode: Int, data: Intent?, registry: AppContextActivityResultRegistry): Boolean? {
+    val request = requests[code] ?: return null
     val boundActivity = request.activity.get()
     val activity = if (request.result != null || boundActivity?.isDestroyed == false) {
       boundActivity
@@ -123,8 +129,8 @@ internal object ActivityResultRequests {
       return
     }
     val result = request.result ?: return
-    val owner = request.owner.get()
-    if (owner?.hasLiveRecipient(request) != true) {
+    val liveOwner = request.owner.get()?.takeIf { it.hasLiveRecipient(request) }
+    if (liveOwner == null) {
       if (request.expiresAt <= System.currentTimeMillis()) {
         finish(request)
         return
@@ -133,7 +139,7 @@ internal object ActivityResultRequests {
     }
     val activity = request.activity.get() ?: return
     val registeredOwner = activities[activity]?.keys?.singleOrNull()
-    val target = owner ?: request.recipient?.get() ?: registeredOwner ?: return
+    val target = liveOwner ?: request.recipient?.get() ?: registeredOwner ?: return
     target.deliver(request, activity, result)
   }
 

@@ -54,12 +54,7 @@ class ActivityResultsManager(
 
   @MainThread
   fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-    val activity = currentActivityProvider.currentActivity
-    if (activity != null) {
-      onActivityResult(activity, requestCode, resultCode, data)
-    } else {
-      registry.dispatchResult(requestCode, resultCode, data)
-    }
+    registry.dispatchResult(requestCode, resultCode, data)
   }
 
   @MainThread

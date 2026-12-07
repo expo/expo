@@ -246,6 +246,81 @@ class AppContextActivityResultRegistryTest {
   }
 
   @Test
+  fun `destroying a supplied lifecycle owner releases its callback while the Activity stays started`() {
+    val host = startedActivity().get()
+    provider.currentActivity = host
+    val registry = newRegistry(host)
+    val results = mutableListOf<String>()
+    val viewOwner = startedOwner()
+    val launcher = registry.register("picker", viewOwner, contract) { _, result -> results.add("fallback:$result") }
+    launcher.launch("photo") { results.add("callback:$it") }
+    viewOwner.lifecycle.currentState = Lifecycle.State.DESTROYED
+
+    assertTrue(host.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    registry.register("picker", host, contract) { _, result -> results.add("fallback:$result") }
+    assertTrue(registry.dispatchResult(host, host.requestCode, Activity.RESULT_OK, null))
+    assertEquals(listOf("fallback:photo:-1"), results)
+  }
+
+  @Test
+  fun `a replacement registry receives the orphan when raw capture arrives first`() {
+    assertReplacementReceivesOrphan(captureFirst = true)
+  }
+
+  @Test
+  fun `a replacement registry receives the orphan when React forwarding arrives first`() {
+    assertReplacementReceivesOrphan(captureFirst = false)
+  }
+
+  private fun assertReplacementReceivesOrphan(captureFirst: Boolean) {
+    val original = startedActivity()
+    provider.currentActivity = original.get()
+    val originalRegistry = newRegistry(original.get())
+    originalRegistry.register("picker", original.get(), contract) { _, _ -> error("Unexpected original fallback") }
+      .launch("photo") { error("Destroyed Activity callback") }
+    val code = original.get().requestCode
+    original.stop().destroy()
+
+    val replacement = startedActivity().get()
+    provider.currentActivity = replacement
+    val results = mutableListOf<String>()
+    val replacementRegistry = newRegistry(replacement)
+    replacementRegistry.register("picker", replacement, contract) { _, result -> results.add(result) }
+    if (captureFirst) {
+      ActivityResultsManager.captureActivityResult(replacement, code, Activity.RESULT_OK, null)
+      replacementRegistry.dispatchResult(replacement, code, Activity.RESULT_CANCELED, null)
+    } else {
+      replacementRegistry.dispatchResult(replacement, code, Activity.RESULT_OK, null)
+      ActivityResultsManager.captureActivityResult(replacement, code, Activity.RESULT_CANCELED, null)
+    }
+    assertEquals(listOf("photo:-1"), results)
+    originalRegistry.destroy()
+    assertEquals(listOf("photo:-1"), results)
+  }
+
+  @Test
+  fun `tearing down an old registry retries a buffered orphan when the receiver becomes unambiguous`() {
+    val original = startedActivity()
+    provider.currentActivity = original.get()
+    val originalRegistry = newRegistry(original.get())
+    originalRegistry.register("picker", original.get(), contract) { _, _ -> error("Unexpected original fallback") }
+      .launch("photo") { error("Destroyed Activity callback") }
+    val code = original.get().requestCode
+    original.stop().destroy()
+
+    val replacement = startedActivity().get()
+    provider.currentActivity = replacement
+    originalRegistry.restoreInstanceState(replacement)
+    val results = mutableListOf<String>()
+    newRegistry(replacement).register("picker", replacement, contract) { _, result -> results.add(result) }
+    ActivityResultsManager.captureActivityResult(replacement, code, Activity.RESULT_OK, null)
+    assertTrue(results.isEmpty())
+
+    originalRegistry.destroy()
+    assertEquals(listOf("photo:-1"), results)
+  }
+
+  @Test
   fun `same component Activity instances in the same task receive only their own request`() {
     val other = Robolectric.buildActivity(TestActivity::class.java).get()
     val registry = newRegistry()
@@ -285,6 +360,32 @@ class AppContextActivityResultRegistryTest {
     assertFalse(ActivityResultStore(activity).contains(code))
     shadowOf(Looper.getMainLooper()).idle()
     assertFalse(registry.dispatchResult(code, Activity.RESULT_OK, null))
+  }
+
+  @Test
+  fun `worker cancellation before AppContext teardown cannot become a recovered result`() = runBlocking {
+    val host = startedActivity().get()
+    provider.currentActivity = host
+    val manager = newManager()
+    manager.onHostResume(host)
+    val launcher = manager.registerForActivityResult("picker", contract) { _, _ -> error("Unexpected original fallback") }
+    val waiting = async(start = CoroutineStart.UNDISPATCHED) { launcher.launch("photo") }
+    val code = host.requestCode
+    Thread { waiting.cancel() }.apply {
+      start()
+      join()
+    }
+    manager.onDestroy()
+    shadowOf(Looper.getMainLooper()).idle()
+    val persistedAfterTeardown = ActivityResultStore(host).contains(code)
+
+    val results = mutableListOf<String>()
+    val replacement = newManager()
+    replacement.onHostResume(host)
+    replacement.registerForActivityResult("picker", contract) { _, output -> results.add(output) }
+    replacement.onActivityResult(host, code, Activity.RESULT_OK, null)
+    assertEquals(emptyList<String>(), results)
+    assertFalse(persistedAfterTeardown)
   }
 
   @Test
@@ -337,6 +438,49 @@ class AppContextActivityResultRegistryTest {
     provider.currentActivity = null
     manager.onActivityResult(activity.requestCode, Activity.RESULT_OK, null)
     assertEquals(listOf("photo:-1"), results)
+  }
+
+  @Test
+  fun `the no Activity overload finds the originating Activity when another is foreground`() = runBlocking {
+    val original = startedActivity().get()
+    val foreground = startedActivity().get()
+    provider.currentActivity = original
+    val manager = newManager()
+    manager.onHostResume(original)
+    val results = mutableListOf<String>()
+    manager.registerForActivityResult("picker", contract) { _, _ -> error("Unexpected fallback") }
+      .launch("photo") { results.add(it) }
+    provider.currentActivity = foreground
+    manager.onHostResume(foreground)
+
+    manager.onActivityResult(original.requestCode, Activity.RESULT_OK, null)
+    assertEquals(listOf("photo:-1"), results)
+  }
+
+  @Test
+  fun `the no Activity overload cannot choose a foreground Activity among ambiguous replacements`() = runBlocking {
+    val original = startedActivity()
+    provider.currentActivity = original.get()
+    val manager = newManager()
+    manager.onHostResume(original.get())
+    val launcher = manager.registerForActivityResult("picker", contract) { _, _ -> error("Unexpected fallback") }
+    val waiting = async(start = CoroutineStart.UNDISPATCHED) { launcher.launch("photo") }
+    try {
+      val code = original.get().requestCode
+      original.stop().destroy()
+      val first = startedActivity().get()
+      val second = startedActivity().get()
+      provider.currentActivity = first
+      manager.onHostResume(first)
+      manager.onHostResume(second)
+
+      manager.onActivityResult(code, Activity.RESULT_CANCELED, null)
+      assertTrue(ActivityResultStore(first).contains(code))
+      manager.onActivityResult(second, code, Activity.RESULT_OK, null)
+      assertEquals("photo:-1", withTimeout(1000) { waiting.await() })
+    } finally {
+      waiting.cancel()
+    }
   }
 
   @Test

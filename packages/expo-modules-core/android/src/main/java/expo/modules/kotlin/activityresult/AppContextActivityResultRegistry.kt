@@ -161,14 +161,14 @@ class AppContextActivityResultRegistry(
     return object : AppContextActivityResultLauncher<I, O>() {
       override fun launch(input: I, callback: ActivityResultCallback<O>) {
         runOnMainThread {
-          launchRequest(key, contract, fallbackCallback, input, null) { callback.onActivityResult(it.getOrThrow()) }
+          launchRequest(key, registration, input, null) { callback.onActivityResult(it.getOrThrow()) }
         }
       }
 
       override fun launchSuspending(input: I, continuation: CancellableContinuation<O>) {
         runOnMainThread {
           if (continuation.isActive) {
-            launchRequest(key, contract, fallbackCallback, input, continuation, continuation::resumeWith)
+            launchRequest(key, registration, input, continuation, continuation::resumeWith)
           }
         }
       }
@@ -179,8 +179,7 @@ class AppContextActivityResultRegistry(
 
   private fun <I : Serializable, O> launchRequest(
     key: String,
-    contract: AppContextActivityResultContract<I, O>,
-    fallback: AppContextActivityResultFallbackCallback<I, O>,
+    registration: Registration<I, O>,
     input: I,
     continuation: CancellableContinuation<O>?,
     complete: (Result<O>) -> Unit
@@ -188,8 +187,11 @@ class AppContextActivityResultRegistry(
     check(!destroyed) { "Activity result registry was destroyed" }
     val host = activity
     restoreInstanceState(host)
-    if (registrations[key]?.none { it.lifecycle === host.lifecycle } != false) {
-      register(key, host, contract, fallback)
+    val contract = registration.contract
+    val lifecycle = registrations[key]?.firstOrNull { it.activity.get() === host && it.lifecycle === registration.lifecycle }?.lifecycle
+      ?: host.lifecycle
+    if (registrations[key]?.none { it.lifecycle === lifecycle } != false) {
+      register(key, host, contract, registration.fallback)
     }
     val descriptor = ActivityResultLaunch(
       ActivityResultOrigin(host),
@@ -203,7 +205,7 @@ class AppContextActivityResultRegistry(
     launches[request.code] = Launch(
       request,
       descriptor,
-      host.lifecycle.takeIf { continuation == null },
+      lifecycle.takeIf { continuation == null },
       continuation,
       { result -> complete(runCatching { contract.parseResult(input, result.resultCode, result.data) }) }
     )
@@ -293,12 +295,9 @@ class AppContextActivityResultRegistry(
     if (destroyed) {
       return false
     }
-    val host = currentActivityProvider.currentActivity
-    return if (host != null) {
-      ActivityResultRequests.receive(host, requestCode, resultCode, data, this)
-    } else {
-      ActivityResultRequests.receiveWithoutActivity(requestCode, resultCode, data, this)
-    }
+    ActivityResultRequests.receiveWithoutActivity(requestCode, resultCode, data, this)?.let { return it }
+    val host = currentActivityProvider.currentActivity ?: return false
+    return ActivityResultRequests.receive(host, requestCode, resultCode, data, this)
   }
 
   @MainThread
@@ -323,7 +322,8 @@ class AppContextActivityResultRegistry(
       return
     }
 
-    val descriptor = launch?.descriptor ?: request.recoveredLaunch ?: request.store.load(request.code, request.origin)
+    val descriptor = request.owner.get()?.launches?.get(request.code)?.descriptor
+      ?: request.recoveredLaunch ?: request.store.load(request.code, request.origin)
     if (descriptor == null) {
       ActivityResultRequests.finish(request)
       return
@@ -344,15 +344,18 @@ class AppContextActivityResultRegistry(
 
   internal fun destroy() = runOnMainThread {
     destroyed = true
-    ActivityResultRequests.detach(this)
-    for (launch in launches.values.toList()) {
-      ActivityResultRequests.releaseOwner(launch.request)
-      launch.continuation?.cancel()
-    }
-    launches.clear()
     for ((key, values) in registrations.toMap()) {
       values.toList().forEach { removeRegistration(key, it) }
     }
+    for (launch in launches.values.toList()) {
+      ActivityResultRequests.releaseOwner(launch.request)
+      // If the caller cancelled first, its posted cleanup may not have run yet.
+      if (launch.continuation?.cancel() == false) {
+        ActivityResultRequests.finish(launch.request)
+      }
+    }
+    launches.clear()
+    ActivityResultRequests.detach(this)
   }
 
   private class Launch(
