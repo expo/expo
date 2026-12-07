@@ -8,9 +8,19 @@
   "arrowParens": "avoid",
   "sortImports": {
     "groups": [
-      ["builtin", "external"],
-      ["internal", "subpath"],
-      ["parent", "sibling", "index"],
+      [
+        "builtin",
+        "external"
+      ],
+      [
+        "internal",
+        "subpath"
+      ],
+      [
+        "parent",
+        "sibling",
+        "index"
+      ],
       "unknown"
     ],
     "ignoreCase": false
@@ -39,7 +49,9 @@
         "pages/versions/v57.0.0/sdk/ui/swift-ui/*.mdx",
         "pages/versions/v57.0.0/sdk/ui/jetpack-compose/*.mdx",
         "pages/versions/v58.0.0/sdk/ui/swift-ui/*.mdx",
-        "pages/versions/v58.0.0/sdk/ui/jetpack-compose/*.mdx"
+        "pages/versions/v58.0.0/sdk/ui/jetpack-compose/*.mdx",
+        "pages/versions/v59.0.0/sdk/ui/swift-ui/*.mdx",
+        "pages/versions/v59.0.0/sdk/ui/jetpack-compose/*.mdx"
       ],
       "options": {
         "printWidth": 68
