@@ -81,6 +81,16 @@ export async function logCmdError(error: any): Promise<never> {
     error.name === 'ConfigError'
   ) {
     // Print the stack trace in debug mode only.
+    if (error instanceof CommandError && typeof error.exitCode === 'number') {
+      if (typeof error.signal === 'string') {
+        exception(error);
+        process.removeAllListeners(error.signal);
+        process.kill(process.pid, error.signal);
+        await new Promise((resolve) => setTimeout(resolve, 500));
+        exit('', error.exitCode);
+      }
+      exit(error, error.exitCode);
+    }
     exit(error);
   }
 

@@ -1,8 +1,10 @@
 import spawnAsync from '@expo/spawn-async';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 
 import { CommandError } from '../../utils/errors';
+import { spawnBuildAsync } from '../spawnBuildAsync';
 import type { BuildProps } from './resolveOptions';
 
 export function getGradleArgs(props: Pick<BuildProps, 'variant' | 'outputType'>): string[] {
@@ -24,15 +26,21 @@ export async function buildAsync(
 ): Promise<void> {
   const androidProjectRoot = path.join(projectRoot, 'android');
   try {
-    await spawnAsync(
+    await spawnBuildAsync(
       path.join(androidProjectRoot, process.platform === 'win32' ? 'gradlew.bat' : 'gradlew'),
       getGradleArgs(props),
       { cwd: androidProjectRoot, stdio: 'inherit' }
     );
   } catch (error: any) {
     if (error.signal) {
-      throw new CommandError(
-        `Failed to build Android project. "gradlew" was stopped by ${error.signal}.`
+      throw Object.assign(
+        new CommandError(
+          `Failed to build Android project. "gradlew" was stopped by ${error.signal}.`
+        ),
+        {
+          exitCode: 128 + os.constants.signals[error.signal as NodeJS.Signals],
+          signal: error.receivedSignal,
+        }
       );
     }
     if (error.code) {

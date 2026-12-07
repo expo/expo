@@ -1,10 +1,12 @@
 import spawnAsync from '@expo/spawn-async';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
 import { createTempFilePath } from '../../utils/createTempPath';
 import { CommandError } from '../../utils/errors';
+import { spawnBuildAsync } from '../spawnBuildAsync';
 import type { BuildProps } from './resolveOptions';
 
 export function getXcodeBuildArgs(
@@ -33,7 +35,7 @@ export async function buildAsync(
   await removeExtendedAttributesAsync(projectRoot);
   const resultBundlePath = createTempFilePath('build.xcresult');
   try {
-    await spawnAsync(
+    await spawnBuildAsync(
       'xcodebuild',
       [...getXcodeBuildArgs(props), '-resultBundlePath', resultBundlePath],
       {
@@ -43,8 +45,14 @@ export async function buildAsync(
     );
   } catch (error: any) {
     if (error.signal) {
-      throw new CommandError(
-        `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
+      throw Object.assign(
+        new CommandError(
+          `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
+        ),
+        {
+          exitCode: 128 + os.constants.signals[error.signal as NodeJS.Signals],
+          signal: error.receivedSignal,
+        }
       );
     }
     if (error.code) {
