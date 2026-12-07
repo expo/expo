@@ -229,6 +229,18 @@ describe('setupDependenciesAsync for iOS', () => {
         'Setting up Swift Package Manager for iOS failed. The app is still created. Run the command below to finish the setup.',
       ]);
     });
+
+    it(`does not run prebuild or claim Swift Package Manager when the installed react-native is older than 0.88`, async () => {
+      vol.fromJSON({ [`${projectRoot}/node_modules/react-native/package.json`]: '{}' });
+
+      await setupDependenciesAsync(projectRoot, useSwiftPM);
+
+      expect(spawnAsync).not.toHaveBeenCalled();
+      const output = loggedOutput();
+      expect(output).not.toContain('This project uses Swift Package Manager');
+      expect(output).toContain('React Native 0.88 or later');
+      expect(output).toContain('"ios": { "useCocoaPods": true }');
+    });
   });
 
   describe('with an ios directory and CocoaPods', () => {

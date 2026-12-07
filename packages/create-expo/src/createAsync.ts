@@ -87,14 +87,24 @@ export async function setupDependenciesAsync(
   const needsPodsInstalled = hasIosProject && props.useCocoaPods;
   const needsSwiftPMSetup = hasIosProject && !props.useCocoaPods;
   let swiftPMSetUp = false;
+  let swiftPMUnsupported = false;
   if (shouldInstall) {
     nodeModulesInstalled = await installNodeDependenciesAsync(projectRoot, packageManager);
     if (needsPodsInstalled) {
       podsInstalled = await installCocoaPodsAsync(projectRoot);
     }
+    // The template step cannot read every react-native version (a tag or a URL), so check the
+    // installed package for the script that prebuild needs.
+    swiftPMUnsupported =
+      needsSwiftPMSetup && nodeModulesInstalled && !hasSwiftPMSetupScript(projectRoot);
     // Prebuild runs from the project's node modules, and SwiftPM needs Xcode, so like
     // CocoaPods this is skipped outside macOS.
-    if (needsSwiftPMSetup && nodeModulesInstalled && process.platform === 'darwin') {
+    if (
+      needsSwiftPMSetup &&
+      nodeModulesInstalled &&
+      !swiftPMUnsupported &&
+      process.platform === 'darwin'
+    ) {
       swiftPMSetUp = await runSwiftPMSetupAsync(projectRoot);
     }
   }
@@ -105,8 +115,26 @@ export async function setupDependenciesAsync(
   if (!nodeModulesInstalled) {
     logNodeInstallWarning(cdPath, packageManager, needsPodsInstalled && !podsInstalled);
   }
-  if (needsSwiftPMSetup) {
+  if (swiftPMUnsupported) {
+    logSwiftPMUnsupportedNote(cdPath);
+  } else if (needsSwiftPMSetup) {
     logSwiftPMNote(cdPath, swiftPMSetUp);
+  }
+}
+
+/**
+ * Returns false only when react-native is installed and has no `scripts/setup-apple-spm.js`
+ * (React Native older than 0.88). Prebuild then stops with an error.
+ */
+function hasSwiftPMSetupScript(projectRoot: string): boolean {
+  for (let dir = projectRoot; ; dir = path.dirname(dir)) {
+    const reactNativeDir = path.join(dir, 'node_modules', 'react-native');
+    if (fs.existsSync(path.join(reactNativeDir, 'package.json'))) {
+      return fs.existsSync(path.join(reactNativeDir, 'scripts', 'setup-apple-spm.js'));
+    }
+    if (path.dirname(dir) === dir) {
+      return true;
+    }
   }
 }
 
@@ -382,6 +410,15 @@ function logSwiftPMNote(cdPath: string, isSetUp: boolean): void {
     console.log(`  npx ${SWIFTPM_PREBUILD_ARGS.join(' ')}`);
     console.log();
   }
+}
+
+function logSwiftPMUnsupportedNote(cdPath: string): void {
+  console.log(
+    `\nSwift Package Manager is the default for iOS and requires React Native 0.88 or later. The installed react-native is older, so \`npx expo prebuild\` stops with an error. To use CocoaPods, add "ios": { "useCocoaPods": true } to app.json. To use Swift Package Manager, upgrade react-native to 0.88 or later. Then run:\n`
+  );
+  console.log(`  cd ${cdPath || '.'}${path.sep}`);
+  console.log(`  npx ${SWIFTPM_PREBUILD_ARGS.join(' ')}`);
+  console.log();
 }
 
 function getDeprecatedExampleErrorMessage(example: string, metadata: ExamplesMetadata) {
