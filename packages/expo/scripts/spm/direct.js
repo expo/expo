@@ -332,7 +332,8 @@ function companionPackage(product) {
     });
   }
   const [target] = product.targets;
-  if (target === null || typeof target !== 'object') throw pluginError({ what: 'Its target is not an object.' });
+  if (target === null || typeof target !== 'object')
+    throw pluginError({ what: 'Its target is not an object.' });
   if (!COMPANION_TARGET_TYPES.has(target.type)) {
     throw pluginError({
       what: `Its target type ${JSON.stringify(target.type)} is not supported. The generated package builds only an "objc" or a "cpp" target.`,
