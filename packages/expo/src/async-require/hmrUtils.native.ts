@@ -16,6 +16,19 @@ export function hideLoading() {
   DevLoadingView.hide();
 }
 
+export function showDisconnectedBanner() {
+  const { isRunningInExpoGo } =
+    require('../environment/ExpoGo') as typeof import('../environment/ExpoGo');
+  // Expo Go on iOS shows these messages in a banner of its own, which has no way to dismiss one.
+  if (process.env.EXPO_OS === 'ios' && isRunningInExpoGo()) {
+    return;
+  }
+  const { DevLoadingView } = require('react-native/unstable-internals-do-not-use');
+  DevLoadingView.showMessage('Fast Refresh disconnected. Reload app to reconnect.', 'error', {
+    dismissButton: true,
+  });
+}
+
 export function resetErrorOverlay() {
   dismissRedbox();
   LogBox.clearAllLogs();
