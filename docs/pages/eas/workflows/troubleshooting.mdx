@@ -30,7 +30,7 @@ The [Expo Tools VS Code extension](https://marketplace.visualstudio.com/items?it
 If a workflow with an [`on` trigger](/eas/workflows/syntax/#on) never starts, check the following:
 
 - **GitHub connection**: triggers such as `push`, `pull_request`, and `ref_delete` require your Expo Services project to be [linked to a GitHub repository](/eas/workflows/get-started/#automate-workflows-with-github-events).
-- **Workflow file location and ref**: the file must be inside the **.eas/workflows** directory. For `push` and `pull_request` events, Expo Workflows reads the workflow file from the triggering commit, so the file must exist on that branch. For `schedule` and `ref_delete` events, Expo Workflows reads the workflow file from the default branch.
+- **Workflow file location and ref**: the file must be inside the **.eas/workflows** directory. For `push` and `pull_request` events, Expo Workflows reads the workflow file from the triggering commit, so the file must exist on that branch. For `schedule`, `ref_delete`, and `issue_comment` events, Expo Workflows reads the workflow file from the default branch.
 - **Trigger filters**: `branches`, `tags`, `paths`, `types`, and `labels` filters must match the event. For example, `on.push.branches: ['main']` ignores pushes to every other branch.
 - **Commit message skip markers**: runs triggered by `push` and `pull_request` events are skipped when the commit message contains `[eas skip]`, `[skip eas]`, or `[no eas]`.
 - **Scheduled workflows**: `on.schedule` workflows only run from the repository's default branch, run in the GMT time zone, and may be delayed during periods of high load.
