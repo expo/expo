@@ -100,6 +100,11 @@ export declare function getDefaultConfig(projectRoot: string, { mode, isCSSEnabl
         assetRegistryPath: string;
         enableBabelRuntime: string | undefined;
         enableBabelRCLookup: undefined;
+        minifierConfig: {
+            compress: {
+                arrows: boolean;
+            };
+        };
         getTransformOptions: () => Promise<{
             transform: {
                 experimentalImportSupport: true;

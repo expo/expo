@@ -42,7 +42,7 @@ import type {
 import collectDependencies, {
   InvalidRequireCallError as InternalInvalidRequireCallError,
 } from './collect-dependencies';
-import { shouldMinify } from './resolveOptions';
+import { resolveMinifierConfig, shouldMinify } from './resolveOptions';
 import type { ExpoJsOutput, ReconcileTransformSettings } from '../serializer/jsOutput';
 import {
   countLinesAndTerminateSourceMap,
@@ -514,10 +514,17 @@ async function transformJS(
   let code = result.code;
   let sourceMap: SerializableSourceMap;
 
+  const minifierConfig = minify
+    ? resolveMinifierConfig(config.minifierConfig, options)
+    : config.minifierConfig;
+
   // NOTE: We might want to enable this on native + hermes when tree shaking is enabled.
   if (minify) {
     ({ sourceMap, code } = await minifyCode(
-      config,
+      {
+        minifierPath: config.minifierPath,
+        minifierConfig,
+      },
       file.filename,
       result.code,
       file.code,
@@ -541,7 +548,7 @@ async function transformJS(
           minify: minify
             ? {
                 minifierPath: config.minifierPath,
-                minifierConfig: config.minifierConfig,
+                minifierConfig,
               }
             : undefined,
           unstable_dependencyMapReservedName: config.unstable_dependencyMapReservedName,
