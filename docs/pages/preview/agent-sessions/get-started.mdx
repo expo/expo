@@ -1,0 +1,99 @@
+---
+title: Get started with Agent Sessions
+sidebar_title: Get started
+description: Connect your Claude Code or Codex subscription, then use your agent inside a workflow run.
+---
+
+import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
+
+import { BoxLink } from '~/ui/components/BoxLink';
+import { Prerequisites, Requirement } from '~/ui/components/Prerequisites';
+import { Terminal } from '~/ui/components/Snippet';
+
+Connect your Claude Code or Codex subscription to your Expo account, then use your agent inside a workflow run.
+
+<Prerequisites>
+  <Requirement title="Link an Expo project">
+    Your workflow runs against a project on the account that owns the connection. If the project does not have a project ID, run:
+
+    <Terminal cmd={['$ eas init']} />
+
+  </Requirement>
+  <Requirement title="Install EAS CLI">
+    You need EAS CLI to run a workflow from your terminal:
+
+    <Terminal cmd={['$ npm install -g eas-cli', '$ eas login']} />
+
+  </Requirement>
+  <Requirement title="Have a Claude Code or Codex account">
+    You need a Claude Code or Codex account with a subscription that you can connect to Expo. To
+    manage connections, you need the Owner or Admin role on the Expo account.
+  </Requirement>
+</Prerequisites>
+
+## Connect an agent provider
+
+Open your account's [connection settings](https://expo.dev/accounts/[account]/settings/connections) and connect Claude Code or Codex.
+
+The workflow uses the connection on the Expo account that owns the project, not a login on your local machine. Do not put provider credentials in the workflow file or the prompt.
+
+## Add an agent job
+
+Create **.eas/workflows/agent-smoke-test.yml** in your project:
+
+```yaml .eas/workflows/agent-smoke-test.yml
+name: Agent smoke test
+
+jobs:
+  inspect:
+    type: agent
+    params:
+      agent_kind: claude-code
+      max_duration_minutes: 10
+      limits:
+        builds: 0
+        simulator_minutes: 0
+        sandbox_minutes: 5
+        concurrent_sandboxes: 1
+      prompt: |
+        Use the Expo MCP sandbox tools for this project.
+        Create one empty Linux sandbox with maxDurationMinutes set to 5.
+        Wait until it is running, then run node --version.
+        Write a short report.md with the command, output, and any errors.
+        Upload report.md with sandbox_artifact_create and report its ID.
+        Do not build, start a simulator, edit the app, push, or publish.
+        Stop the sandbox and verify it is stopped before finishing.
+```
+
+This job allows 10 minutes of agent runtime and up to 5 sandbox minutes, with no builds or simulator use. See [Budgets](/preview/agent-sessions/budgets/).
+
+## Run the workflow
+
+From your project directory, run:
+
+<Terminal cmd={['$ eas workflow:run .eas/workflows/agent-smoke-test.yml']} />
+
+Open the workflow URL that the CLI returns. Inspect the agent job's progress and final response.
+
+## Next steps
+
+<BoxLink
+  title="Test pull request changes on Android and iOS"
+  description="Build a pull request, test the affected journeys on remote simulators, and report the result."
+  href="/preview/agent-sessions/examples/test-pull-request-changes/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="Turn an Expo Observe error into a proposed fix"
+  description="Investigate each new error group and return a tested patch for review."
+  href="/preview/agent-sessions/examples/observe-error-to-fix/"
+  Icon={BookOpen02Icon}
+/>
+
+<BoxLink
+  title="Reproduce and independently verify an issue"
+  description="Reproduce an issue with one agent and check it independently with a second agent."
+  href="/preview/agent-sessions/examples/reproduce-and-verify-an-issue/"
+  Icon={BookOpen02Icon}
+/>

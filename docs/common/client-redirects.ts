@@ -656,6 +656,7 @@ const RENAMED_PAGES: Record<string, string> = {
   '/module-config/': '/modules/module-config/',
   '/troubleshooting/clear-cache-mac/': '/troubleshooting/clear-cache-macos-linux/',
   '/router/advance/router-setttings/': '/router/advanced/router-settings/',
+  '/guides/using-testerarmy/': '/guides/using-e2e/',
 
   // After removing the Vexo guide
   '/guides/using-vexo/': '/guides/using-analytics/',

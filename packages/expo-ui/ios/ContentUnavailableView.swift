@@ -3,27 +3,29 @@
 import ExpoModulesCore
 import SwiftUI
 
-public final class ContentUnavailableViewProps: UIBaseViewProps {
-  @Field var title: String = ""
-  @Field var systemImage: String = ""
-  @Field var description: String = ""
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct ContentUnavailableViewProps {
+  var title: String = ""
+  var systemImage: String = ""
+  var description: String = ""
 }
 
-public struct ContentUnavailableView: ExpoSwiftUI.View {
-  @ObservedObject public var props: ContentUnavailableViewProps
-
-  public init(props: ContentUnavailableViewProps) {
-    self.props = props
+@ExpoView<ContentUnavailableViewProps>
+public struct ContentUnavailableView: View {
+  public var body: some View {
+    contentUnavailable
+      .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 
-  public var body: some View {
+  @ViewBuilder
+  private var contentUnavailable: some View {
     if #available(iOS 17.0, tvOS 17.0, *) {
       SwiftUI.ContentUnavailableView {
         Label(props.title, systemImage: props.systemImage)
       } description: {
         Text(props.description)
       } actions: {
-        if let actions = props.children?.slot("actions") {
+        if let actions = children.slot("actions") {
           actions
         }
       }

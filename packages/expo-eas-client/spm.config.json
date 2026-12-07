@@ -4,6 +4,7 @@
     {
       "name": "EASClient",
       "podName": "EASClient",
+      "headersXCFramework": true,
       "platforms": ["iOS(\"16.4\")"],
       "externalDependencies": [
         "ReactNativeDependencies",
@@ -23,7 +24,7 @@
             "expo-modules-core/ExpoModulesCore"
           ],
           "linkedFrameworks": ["Foundation"],
-          "resources": [{ "path": "ios/PrivacyInfo.xcprivacy", "rule": "copy" }]
+          "resources": [{ "path": "ios/EASClient/PrivacyInfo.xcprivacy", "rule": "copy" }]
         }
       ]
     }

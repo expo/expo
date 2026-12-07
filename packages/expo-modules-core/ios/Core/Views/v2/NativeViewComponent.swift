@@ -16,11 +16,15 @@ internal struct NativeViewComponentConfig: Sendable {
   let propNames: [String]
   let eventNames: [String]
 
+  /// The view type, which binds the `@JS` members of the view.
+  let viewType: any AnyNativeView.Type
+
   init(viewType: any AnyNativeView.Type, componentName: String) {
     self.name = componentName
     self.displayName = viewType._jsName
     self.propNames = viewType.propNames
     self.eventNames = viewType.eventNames
+    self.viewType = viewType
   }
 }
 
@@ -38,8 +42,9 @@ internal enum NativeViewComponentFactory {
   }
 
   /**
-   Calls the factory with the name, the display name, the valid attributes and the direct event types
-   of the view, and returns the component.
+   Calls the factory with the name, the display name, the valid attributes, the direct event types
+   and the `@JS` members of the view, and returns the component. A view without members passes `undefined`
+   for them.
    */
   @JavaScriptActor
   static func create(_ config: NativeViewComponentConfig, in runtime: JavaScriptRuntime) throws -> JavaScriptValue {
@@ -61,12 +66,16 @@ internal enum NativeViewComponentFactory {
       eventType.setProperty(registrationNamePropName, value: JavaScriptValue.representing(value: eventName, in: runtime))
       directEventTypes.setProperty(normalizedEventName, eventType)
     }
-    // TODO: Pass the view functions once `@ExpoView` views can have them.
-    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 4)
+    let arguments = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 5)
     try arguments.emplace(config.name, at: 0, in: runtime)
     try arguments.emplace(config.displayName, at: 1, in: runtime)
     arguments.emplace(validAttributes.takeValue(), at: 2)
     arguments.emplace(directEventTypes.takeValue(), at: 3)
+    if config.viewType._hasJSMembers {
+      let members = runtime.createObject()
+      try config.viewType._decorateView(prototype: members, in: runtime)
+      arguments.emplace(members.takeValue(), at: 4)
+    }
     return try factory.call(arguments: arguments)
   }
 

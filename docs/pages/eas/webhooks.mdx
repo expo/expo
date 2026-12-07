@@ -154,6 +154,8 @@ The submit webhook payload may look as the example below:
 
 A webhook server handles the HTTP POST request and verifies the `expo-signature` header. The examples below show an Expo Router API route and an Express server.
 
+If Expo Workflows runs your builds, you don't need a server to post build results to Slack. Add a [`slack` job](/eas/workflows/pre-packaged-jobs/#slack) to the workflow that runs after the build job. To also post when the build fails, use [`after`](/eas/workflows/syntax/#jobsjob_idafter) instead of `needs`.
+
 ### Expo Router API route
 
 If your project uses Expo Router, you can handle the webhook in an [API route](/router/web/api-routes/) and deploy it with [Expo Hosting](/eas/hosting/introduction/). The following route handles requests to `/webhook`:

@@ -255,6 +255,9 @@ export type CallStackTree = {
  *   exist for JVM exceptions).
  * - Android native crashes: `signal` and `terminationReason` from the OS exit
  *   record; no call stack.
+ * - Android ANRs and foreground low-memory kills: `exitKind`, `isForeground`,
+ *   and `terminationReason` from the OS exit record (plus `callStackTree` for
+ *   ANRs when a trace is available).
  */
 export type CrashReport = {
   /**
@@ -305,6 +308,17 @@ export type CrashReport = {
    * @platform android
    */
   sessionId?: string | null;
+  /**
+   * Why the system killed the app, when it was not a crash.
+   * @platform android
+   */
+  exitKind?: 'anr' | 'lowMemoryKill' | null;
+  /**
+   * Whether the app was in the foreground or visible when it died. Set when the OS exit record
+   * is available.
+   * @platform android
+   */
+  isForeground?: boolean | null;
   /** App version at the time of the crash. */
   appVersion: string;
   /**
@@ -704,6 +718,14 @@ export interface ExpoAppMetricsModuleType {
     componentStack?: string;
     isFatal: boolean;
   }): void;
+
+  /**
+   * Records a long task on the JavaScript thread as a `js.long_task` log event at `warn` severity.
+   * The duration is recorded as the `expo.long_task.duration_ms` attribute.
+   *
+   * @private This API is unstable and may change without notice.
+   */
+  reportLongTask(durationMs: number): void;
 
   /**
    * Records user feedback as an `expo.feedback` log event. `expo-observe` validates the feedback

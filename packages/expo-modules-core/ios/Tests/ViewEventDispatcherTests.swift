@@ -79,7 +79,7 @@ struct ViewEventDispatcherTests {
         // Valid only during this call, which runs the closure below synchronously.
         nonisolated(unsafe) let valuePointer = valuePointer
         json = JavaScriptActor.assumeIsolated {
-          let payload = JavaScriptUnownedValue(runtime, unsafeValuePointer: valuePointer).copied(in: runtime)
+          let payload = JavaScriptBorrowedValue(runtime, unsafeValuePointer: valuePointer).copied(in: runtime)
           runtime.global().setProperty("payload", value: payload)
           return try? runtime.eval("JSON.stringify(payload)").asString()
         }

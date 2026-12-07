@@ -124,7 +124,7 @@ public final class SharedObjectRegistry: Sendable {
       of: nativeObject,
       to: jsObject,
       isMainRuntime: isMainRuntime,
-      mainRuntimeId: mainRuntime?.id
+      mainRuntime: mainRuntime
     )
 
     // Assign the app context to the object.
@@ -156,7 +156,7 @@ public final class SharedObjectRegistry: Sendable {
     of nativeObject: SharedObject,
     to jsObject: borrowing JavaScriptObject,
     isMainRuntime: Bool,
-    mainRuntimeId: JavaScriptRuntime.ID?
+    mainRuntime: JavaScriptRuntime?
   ) -> (nativeState: SharedObjectNativeState, id: SharedObjectId) {
     while true {
       let registered = registeredNativeState(of: nativeObject)
@@ -174,7 +174,7 @@ public final class SharedObjectRegistry: Sendable {
       let nativeState = SharedObjectNativeState(
         native: nativeObject,
         objectId: id,
-        mainRuntimeId: mainRuntimeId,
+        mainRuntime: mainRuntime,
         isPairedInOtherRuntime: !isMainRuntime,
         releaser: releaser
       )
@@ -199,7 +199,7 @@ public final class SharedObjectRegistry: Sendable {
         }
         state.pairs[id] = nativeState
         nativeObject.sharedObjectId = id
-        nativeObject.nativeState = nativeState
+        nativeObject.pair(with: nativeState)
         return true
       }
       if isIndexed {
@@ -285,12 +285,15 @@ public final class SharedObjectRegistry: Sendable {
     // thread and use the registry again, and the lock isn't reentrant.
     native.sharedObjectWillRelease()
     // Reset an ID on the object and end the pair, unless the hook paired it again.
-    state.withLock { _ in
-      if native.nativeState === nativeState {
-        native.sharedObjectId = 0
-        native.endPairing(with: nativeState)
+    let endedNativeState: SharedObjectNativeState? = state.withLock { _ in
+      guard let endedNativeState = native.endPairing(with: nativeState) else {
+        return nil
       }
+      native.sharedObjectId = 0
+      return endedNativeState
     }
+    // The reference that the pair held is released after the lock is unlocked, so the lock is held for less time.
+    withExtendedLifetime(endedNativeState) {}
     native.sharedObjectDidRelease()
   }
 

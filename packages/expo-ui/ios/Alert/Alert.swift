@@ -1,11 +1,11 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal struct AlertView: ExpoSwiftUI.View {
-  @ObservedObject var props: AlertProps
+@ExpoView<AlertProps>
+public struct AlertView: View {
   @State private var isPresented: Bool = false
 
-  var body: some View {
+  public var body: some View {
     triggerContent
       .alert(
         props.title,
@@ -20,17 +20,18 @@ internal struct AlertView: ExpoSwiftUI.View {
       }
       .onChange(of: isPresented) { newValue in
         if props.isPresented != newValue {
-          props.onIsPresentedChange(["isPresented": newValue])
+          props.onIsPresentedChange(IsPresentedChangeEvent(isPresented: newValue))
         }
       }
       .onChange(of: props.isPresented) { newValue in
         isPresented = newValue
       }
+      .applyExpoUIViewProps(props.base, appContext: appContext)
   }
 
   @ViewBuilder
   private var triggerContent: some View {
-    if let trigger = props.children?.slot("trigger") {
+    if let trigger = children.slot("trigger") {
       trigger
     } else {
       EmptyView()
@@ -42,14 +43,14 @@ internal struct AlertView: ExpoSwiftUI.View {
 
   @ViewBuilder
   private var actionsContent: some View {
-    if let actions = props.children?.slot("actions") {
+    if let actions = children.slot("actions") {
       actions
     }
   }
 
   @ViewBuilder
   private var messageContent: some View {
-    if let message = props.children?.slot("message") {
+    if let message = children.slot("message") {
       message
     }
   }

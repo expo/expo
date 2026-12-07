@@ -3,17 +3,29 @@
 import SwiftUI
 import ExpoModulesCore
 
-final class SectionProps: UIBaseViewProps {
-  @Field var title: String?
-  @Field var isExpanded: Bool?
-  var onIsExpandedChange = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct SectionProps {
+  var title: String?
+  var isExpanded: Bool?
+  var onIsExpandedChange: (SectionIsExpandedChange) -> Void
 }
 
-internal struct SectionView: ExpoSwiftUI.View {
-  @ObservedObject var props: SectionProps
+@Record
+struct SectionIsExpandedChange {
+  var isExpanded: Bool = false
+}
+
+@ExpoView<SectionProps>
+public struct SectionView: View {
   @State private var isExpanded: Bool = true
 
-  var body: some View {
+  public var body: some View {
+    sectionContent
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+  }
+
+  @ViewBuilder
+  private var sectionContent: some View {
     if #available(iOS 17.0, macOS 14.0, tvOS 17.0, *), let propIsExpanded = props.isExpanded {
       collapsibleSection
         .onAppear {
@@ -26,7 +38,7 @@ internal struct SectionView: ExpoSwiftUI.View {
         }
         .onChange(of: isExpanded) { newValue in
           if propIsExpanded != newValue {
-            props.onIsExpandedChange(["isExpanded": newValue])
+            props.onIsExpandedChange(SectionIsExpandedChange(isExpanded: newValue))
           }
         }
     } else {
@@ -94,14 +106,14 @@ internal struct SectionView: ExpoSwiftUI.View {
   }
   
   private var contentChildren: SlotView? {
-    props.children?.slot("content")
+    children.slot("content")
   }
 
   private var headerView: SlotView? {
-    props.children?.slot("header")
+    children.slot("header")
   }
 
   private var footerView: SlotView? {
-    props.children?.slot("footer")
+    children.slot("footer")
   }
 }

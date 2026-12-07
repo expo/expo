@@ -1,7 +1,10 @@
 import nock from 'nock';
+import { stripVTControlCharacters } from 'node:util';
 
 import { pageIsSupported } from '../../../metro/debugging/pageIsSupported';
+import type { MetroInspectorProxyApp } from '../JsInspector';
 import {
+  formatInspectorAppMenu,
   openJsInspector,
   queryAllInspectorAppsAsync,
   queryInspectorAppAsync,
@@ -71,5 +74,30 @@ describe(queryInspectorAppAsync, () => {
 
     expect(result?.appId).toBe(appId);
     expect(scope.isDone()).toBe(true);
+  });
+});
+
+describe(formatInspectorAppMenu, () => {
+  function app(id: string, deviceName: string) {
+    return { id, deviceName } as MetroInspectorProxyApp;
+  }
+
+  it('numbers each app by its device name', () => {
+    const menu = formatInspectorAppMenu([app('a-1', 'iPhone 18 Pro'), app('b-1', 'iPhone Duo')]);
+
+    expect(stripVTControlCharacters(menu).split('\n')).toEqual([
+      'Debug target (Hermes only), press a number or Esc to cancel',
+      '   1  iPhone 18 Pro',
+      '   2  iPhone Duo',
+    ]);
+  });
+
+  it('adds the app ID when two devices share a name', () => {
+    const menu = formatInspectorAppMenu([app('a-1', 'iPhone'), app('b-1', 'iPhone')]);
+
+    expect(stripVTControlCharacters(menu).split('\n').slice(1)).toEqual([
+      '   1  iPhone - a-1',
+      '   2  iPhone - b-1',
+    ]);
   });
 });

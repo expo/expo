@@ -18,12 +18,14 @@ private class ChainRoot: SharedObject {
 
   @JavaScriptActor
   override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-    prototype.setProperty("rootMethod", value: runtime.createFunction("rootMethod") { _, _ in .number(1) }.asValue())
+    let rootMethod = runtime.createFunction("rootMethod") { _, _, result, _ in result.emplace(number: 1) }
+    prototype.setProperty("rootMethod", value: rootMethod.asValue())
   }
 
   @JavaScriptActor
   override class func _decorateClass(constructor: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-    constructor.setProperty("rootStatic", value: runtime.createFunction("rootStatic") { _, _ in .number(10) }.asValue())
+    let rootStatic = runtime.createFunction("rootStatic") { _, _, result, _ in result.emplace(number: 10) }
+    constructor.setProperty("rootStatic", value: rootStatic.asValue())
   }
 }
 
@@ -38,7 +40,8 @@ private final class ChainLeaf: ChainMiddle {
 
   @JavaScriptActor
   override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-    prototype.setProperty("leafMethod", value: runtime.createFunction("leafMethod") { _, _ in .number(2) }.asValue())
+    let leafMethod = runtime.createFunction("leafMethod") { _, _, result, _ in result.emplace(number: 2) }
+    prototype.setProperty("leafMethod", value: leafMethod.asValue())
   }
 
   @JavaScriptActor
@@ -84,7 +87,7 @@ private final class ChainUnregistered: ChainRoot {
 
   @JavaScriptActor
   override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
-    let method = runtime.createFunction("unregisteredMethod") { _, _ in .number(3) }
+    let method = runtime.createFunction("unregisteredMethod") { _, _, result, _ in result.emplace(number: 3) }
     prototype.setProperty("unregisteredMethod", value: method.asValue())
   }
 

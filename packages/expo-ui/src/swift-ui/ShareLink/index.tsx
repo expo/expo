@@ -1,8 +1,8 @@
 import { requireNativeView } from 'expo';
 import { useCallback, useRef } from 'react';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface ShareLinkProps extends CommonViewModifierProps {
   /**
@@ -56,7 +56,7 @@ const ShareLinkNativeView: React.ComponentType<
  * @platform ios 16.0+
  */
 export function ShareLink(props: ShareLinkProps) {
-  const { modifiers, getItemAsync, item, ...restProps } = props;
+  const { getItemAsync, item, ...restProps } = props;
   const shareLinkRef = useRef<ShareLinkNativeRef>(null);
 
   const handleAsyncItemRequest = useCallback(async () => {
@@ -73,9 +73,7 @@ export function ShareLink(props: ShareLinkProps) {
 
   return (
     <ShareLinkNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
+      {...withModifiers(restProps)}
       ref={shareLinkRef}
       item={item}
       onAsyncItemRequest={handleAsyncItemRequest}

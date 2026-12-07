@@ -30,6 +30,15 @@ const CONSOLE_METHODS = [
 
 type ConsoleMethod = (typeof CONSOLE_METHODS)[number];
 
+type ServerLogPrinter = (level: ConsoleMethod, data: unknown[]) => void;
+
+let serverLogPrinter: ServerLogPrinter | null = null;
+
+/** Sends console calls from server code to `printer`, in place of printing them like Metro. */
+export function setServerLogPrinter(printer: ServerLogPrinter | null): void {
+  serverLogPrinter = printer;
+}
+
 const groupStack: any = [];
 let collapsedGuardTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -203,7 +212,11 @@ function augmentLogsInternal(projectRoot: string) {
           }
         }
 
-        logLikeMetro(originalFn, name, 'λ', ...args);
+        if (serverLogPrinter) {
+          serverLogPrinter(name, args);
+        } else {
+          logLikeMetro(originalFn, name, 'λ', ...args);
+        }
       } else {
         originalFn(...args);
       }

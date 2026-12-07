@@ -13,13 +13,14 @@ internal enum JavaScriptBindings {
   @JavaScriptActor
   static func buildClass(_ type: any AnyJavaScriptClass.Type, appContext: AppContext) throws -> JavaScriptObject {
     let name = type._jsName
-    let constructor: JavaScriptRuntime.SyncFunctionClosure = { [weak appContext] this, arguments in
+    let constructor: JavaScriptRuntime.HostFunctionClosure = { [weak appContext] this, arguments, _, runtime in
+      let this = this.copied(in: runtime)
       guard let appContext else {
         throw Exceptions.AppContextLost()
       }
       // Pair the native instance with `this` (returning a different object would drop the prototype
       // chain `new` set up). Without a `@JS init`, only the native side can create a shared object.
-      guard let instance = try type._constructInstance(this: this, arguments: arguments, in: appContext.runtime) else {
+      guard let instance = try type._constructInstance(this: this, arguments: arguments, in: runtime) else {
         if type is AnySharedObject.Type {
           throw Exceptions.ConstructorUnavailable(name)
         }
@@ -32,7 +33,6 @@ internal enum JavaScriptBindings {
           throw JavaScriptClassNativeState.NotAttachableException(name)
         }
       }
-      return this
     }
     let runtime = try appContext.runtime
     let klass = try createClass(type, name: name, appContext: appContext, constructor).asObject()
@@ -56,7 +56,7 @@ internal enum JavaScriptBindings {
     _ type: any AnyJavaScriptClass.Type,
     name: String,
     appContext: AppContext,
-    _ constructor: @escaping JavaScriptRuntime.SyncFunctionClosure
+    _ constructor: @escaping JavaScriptRuntime.HostFunctionClosure
   ) throws -> JavaScriptFunction {
     let runtime = try appContext.runtime
     if let superclassType = type.resolvedJSSuperclassType {

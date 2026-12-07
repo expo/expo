@@ -1,5 +1,7 @@
 //  Copyright © 2019 650 Industries. All rights reserved.
 
+import Foundation
+
 private final class MethodInvocationHolder {
   private let updatesLogger: UpdatesLogger
   private let procedure: StateMachineProcedure

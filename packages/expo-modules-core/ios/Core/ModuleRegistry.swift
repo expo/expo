@@ -10,6 +10,13 @@ public final class ModuleRegistry: Sequence {
     self.appContext = appContext
   }
 
+  deinit {
+    // The app context releases the module objects before this, unless it never released its runtime.
+    for holder in registry.withLock({ Array($0.values) }) {
+      holder.endEventTarget()
+    }
+  }
+
   /**
    Registers an instance of module holder.
    */
@@ -19,16 +26,18 @@ public final class ModuleRegistry: Sequence {
     if preventModuleOverriding {
       overrideDisallowModules.insert(holder.name)
     }
-    let didRegister = registry.withLock { registry -> Bool in
+    let (didRegister, replacedHolder) = registry.withLock { registry -> (Bool, ModuleHolder?) in
       // if overriding is disallowed for this module and the module already registered, don't re-register
       if overrideDisallowModules.contains(holder.name) && registry[holder.name] != nil {
         log.info(
           "Not re-registering module '\(holder.name)' since a previous registration specified preventModuleOverriding: true"
         )
-        return false
+        return (false, nil)
       }
-      registry[holder.name] = holder
-      return true
+      return (true, registry.updateValue(holder, forKey: holder.name))
+    }
+    if let replacedHolder, replacedHolder !== holder {
+      replacedHolder.endEventTarget()
     }
     if didRegister {
       // Call the `didCreate` lifecycle hook only after the holder is in the registry, so lookups such as
@@ -75,20 +84,23 @@ public final class ModuleRegistry: Sequence {
    Unregisters given module from the registry.
    */
   public func unregister(module: AnyModule) {
-    registry.withLock { registry in
-      if let index = registry.firstIndex(where: { $1.module === module }) {
-        registry.remove(at: index)
+    let holder = registry.withLock { registry -> ModuleHolder? in
+      guard let index = registry.firstIndex(where: { $1.module === module }) else {
+        return nil
       }
+      return registry.remove(at: index).value
     }
+    holder?.endEventTarget()
   }
 
   public func unregister(moduleName: String) {
-    registry.withLock { registry in
+    let holder = registry.withLock { registry -> ModuleHolder? in
       if registry[moduleName] != nil {
         log.info("Unregistering module '\(moduleName)'")
-        registry[moduleName] = nil
       }
+      return registry.removeValue(forKey: moduleName)
     }
+    holder?.endEventTarget()
   }
 
   public func has(moduleWithName moduleName: String) -> Bool {

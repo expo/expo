@@ -102,14 +102,14 @@ struct JavaScriptCodableSharedObjectTests {
 
   @Test
   func `decodes from a borrowed argument buffer`() throws {
-    // `decode` resolves to the defaulted borrowing `JavaScriptUnownedValue` overload (the fast path the
+    // `decode` resolves to the defaulted borrowing `JavaScriptBorrowedValue` overload (the fast path the
     // macro emits for arguments), which materializes an owning value and forwards to the requirement.
     let runtime = try runtime
     let native = CodableSharedObject()
     let encoded = try CodableSharedObject.encode(native, in: runtime)
     let buffer = JavaScriptValuesBuffer.copying(in: runtime, values: [JavaScriptValue.Ref(encoded)])
 
-    let decoded = try CodableSharedObject.decode(buffer.unownedValue(at: 0), in: runtime)
+    let decoded = try CodableSharedObject.decode(buffer.borrowedValue(at: 0), in: runtime)
 
     #expect(decoded === native)
   }

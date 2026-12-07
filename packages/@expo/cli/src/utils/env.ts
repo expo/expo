@@ -322,6 +322,15 @@ class Env {
   }
 
   /**
+   * Read app logs over a CDP session with each connected app, instead of the logs apps send over
+   * the HMR socket. A native app the CLI has no session with, such as one without Hermes, prints
+   * no logs.
+   */
+  get EXPO_UNSTABLE_CDP_LOGS(): boolean {
+    return boolish('EXPO_UNSTABLE_CDP_LOGS', false);
+  }
+
+  /**
    * Enable Bonjour advertising of the Expo CLI on local networks
    */
   get EXPO_UNSTABLE_BONJOUR(): boolean {

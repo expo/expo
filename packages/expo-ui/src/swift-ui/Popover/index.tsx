@@ -1,10 +1,9 @@
-import { requireNativeView } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { PresentedContent } from '../../PresentedContentContext';
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import type { CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface PopoverViewProps extends CommonViewModifierProps {
   children: React.ReactNode;
@@ -31,10 +30,7 @@ type NativePopoverViewProps = Omit<PopoverViewProps, 'onIsPresentedChange'> & {
   onIsPresentedChange?: (event: NativeSyntheticEvent<{ isPresented: boolean }>) => void;
 };
 
-const PopoverNativeView: React.ComponentType<NativePopoverViewProps> = requireNativeView(
-  'ExpoUI',
-  'PopoverView'
-);
+const PopoverNativeView = requireExpoUIView<NativePopoverViewProps>('PopoverView');
 
 function PopoverTrigger(props: { children: React.ReactNode }) {
   return <Slot name="trigger">{props.children}</Slot>;
@@ -53,7 +49,7 @@ Popover.Trigger = PopoverTrigger;
 Popover.Content = PopoverContent;
 
 export function Popover(props: PopoverViewProps) {
-  const { onIsPresentedChange, modifiers, children, isPresented, ...restProps } = props;
+  const { onIsPresentedChange, children, isPresented, ...restProps } = props;
 
   const handleIsPresentedChange = (event: NativeSyntheticEvent<{ isPresented: boolean }>) => {
     onIsPresentedChange?.(event.nativeEvent.isPresented);
@@ -61,9 +57,7 @@ export function Popover(props: PopoverViewProps) {
 
   return (
     <PopoverNativeView
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      modifiers={modifiers}
-      {...restProps}
+      {...withModifiers(restProps)}
       isPresented={isPresented}
       onIsPresentedChange={handleIsPresentedChange}>
       {children}

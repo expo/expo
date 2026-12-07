@@ -15,14 +15,14 @@ NS_ASSUME_NONNULL_BEGIN
 
 /**
  Opaque handle for the `scheduler` argument of `AppContext.setRuntime` or
- `JavaScriptRuntime.init(unsafePointer:scheduler:dispatch:)`, created by
+ `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)`, created by
  `expo::createReactSchedulerHandle`.
  */
 @property (nonatomic, readonly, nullable) void *schedulerHandle;
 
 /**
- Pointer to `expo::dispatchOnReactScheduler`, matching the `dispatch` argument of
- `AppContext.setRuntime` or `JavaScriptRuntime.init(unsafePointer:scheduler:dispatch:)`.
+ Pointer to `expo::dispatchOnReactScheduler`, matching the `dispatchTask` argument of
+ `AppContext.setRuntime` or `JavaScriptRuntime.init(unsafePointer:scheduler:dispatchTask:)`.
  */
 @property (nonatomic, readonly) const void *dispatchFunction;
 

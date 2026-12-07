@@ -53,6 +53,68 @@ struct AppContextTests {
     #expect(weakAppContext != nil)
   }
 
+  // A `weak` reference to the runtime gives it a side table, and then every retain and release of the runtime takes
+  // the slow path. Host functions get the runtime as an argument, and other code that must not keep the runtime alive
+  // holds `runtime.handle`. This test fails when preparing the runtime references it weakly.
+  @Test
+  func `preparing the runtime does not give it a side table`() throws {
+    // `hasSideTable` must see the side table that a `weak` reference creates, or the checks below would pass
+    // for any object.
+    let probe = SideTableProbe()
+    #expect(!hasSideTable(probe))
+    weak var weakProbe = probe
+    #expect(hasSideTable(probe))
+    _ = weakProbe
+    #expect(try !hasSideTable(runtime))
+    #expect(try !hasSideTable(runtime.handle))
+  }
+
+  // MARK: - from(runtime:) cache
+
+  @Test
+  func `from(runtime:) finds an app context that prepares the runtime after a miss`() {
+    let runtime = JavaScriptRuntime()
+    #expect(AppContext.from(runtime: runtime) == nil)
+
+    let coreObject = runtime.createObject()
+    coreObject.setNativeState(AppContext.NativeState(appContext: appContext, ownsLifecycle: false))
+    runtime.global().defineProperty(globalCoreObjectPropertyName, value: coreObject, options: [.enumerable])
+
+    #expect(AppContext.from(runtime: runtime) === appContext)
+  }
+
+  @Test
+  func `from(runtime:) returns nil after the found app context is released`() {
+    let runtime = JavaScriptRuntime()
+    do {
+      // An app context that owns its runtime isn't pinned by its native state.
+      let appContext = AppContext.create()
+      let coreObject = runtime.createObject()
+      coreObject.setNativeState(AppContext.NativeState(appContext: appContext, ownsLifecycle: false))
+      runtime.global().defineProperty(globalCoreObjectPropertyName, value: coreObject, options: [.enumerable])
+      #expect(AppContext.from(runtime: runtime) === appContext)
+    }
+    #expect(AppContext.from(runtime: runtime) == nil)
+  }
+
+  @Test
+  func `the cache in the runtime doesn't pin the app context`() throws {
+    weak var weakAppContext: AppContext?
+    let runtime = JavaScriptRuntime()
+    do {
+      let appContext = AppContext()
+      weakAppContext = appContext
+      let coreObject = runtime.createObject()
+      coreObject.setNativeState(AppContext.NativeState(appContext: appContext, ownsLifecycle: false))
+      runtime.global().defineProperty(globalCoreObjectPropertyName, value: coreObject, options: [.enumerable])
+      #expect(AppContext.from(runtime: runtime) === appContext)
+    }
+    // Only the native state pins the app context, so the app context goes away with it.
+    try runtime.global().getPropertyAsObject(globalCoreObjectPropertyName).unsetNativeState()
+    runtime.collectGarbage { weakAppContext == nil }
+    #expect(weakAppContext == nil)
+  }
+
   // MARK: - moduleProviderClassNames
 
   @Test
@@ -525,4 +587,14 @@ private final class ObjectIdentifiers: @unchecked Sendable {
     let identifier = object.map(ObjectIdentifier.init)
     lock.withLock { _ = identifiers.insert(identifier) }
   }
+}
+
+private final class SideTableProbe {}
+
+/// Whether the object has a side table, which a `weak` reference to it creates and which stays for the rest of its
+/// life. Reads an ABI detail of 64-bit platforms: the top two bits of the reference count word, `UseSlowRC` and
+/// `SideTableMark`, are both set. `JavaScriptRuntimeTests.swift` in `expo-modules-jsi` has the same function.
+private func hasSideTable(_ object: AnyObject) -> Bool {
+  let referenceCountBits = Unmanaged.passUnretained(object).toOpaque().load(fromByteOffset: 8, as: UInt64.self)
+  return referenceCountBits >> 62 == 0b11
 }

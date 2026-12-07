@@ -1,5 +1,6 @@
 import type { PackageJSONConfig } from '@expo/config';
 import { getConfig, getPackageJson } from '@expo/config';
+import { IOSConfig } from '@expo/config-plugins';
 import JsonFile from '@expo/json-file';
 import * as PackageManager from '@expo/package-manager';
 import chalk from 'chalk';
@@ -7,11 +8,7 @@ import fs from 'fs';
 import path from 'path';
 
 import * as Log from '../log';
-import {
-  assertNoSwiftPMMarker,
-  getSwiftPMMarkerPath,
-  isSwiftPMEnabled,
-} from '../prebuild/setupSwiftPM';
+import { assertNoSwiftPMMarker, getSwiftPMMarkerPath } from '../prebuild/setupSwiftPM';
 import { hashForDependencyMap } from '../prebuild/updatePackageJson';
 import { ensureDirectoryAsync } from './dir';
 import { env } from './env';
@@ -153,7 +150,7 @@ function isPodFolderCreated(projectRoot: string): boolean {
 // This will ensure the user is prompted for extra setup.
 export async function maybePromptToSyncPodsAsync(projectRoot: string) {
   const { exp } = getConfig(projectRoot, { skipSDKVersionRequirement: true });
-  if (isSwiftPMEnabled(exp)) {
+  if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(exp)) {
     const skipping = chalk`Skipping CocoaPods because {bold experiments.swiftPackageManager} is enabled in the app config.`;
     Log.log(
       getSwiftPMMarkerPath(projectRoot)

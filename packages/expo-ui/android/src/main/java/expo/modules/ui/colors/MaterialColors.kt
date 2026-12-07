@@ -28,6 +28,8 @@ internal class MaterialColorsOptions : Record {
   @Field val scheme: ExpoColorScheme? = null
 
   @Field val seedColor: android.graphics.Color? = null
+
+  @Field val contrastLevel: Double? = null
 }
 
 internal fun Context.isSystemInDarkTheme(): Boolean {
@@ -53,8 +55,12 @@ fun getMaterialColorTokens(context: Context, isDark: Boolean): Map<String, Strin
  * level (no wallpaper required).
  */
 @SuppressLint("RestrictedApi")
-internal fun seedColorScheme(seedArgb: Int, isDark: Boolean): ColorScheme {
-  val scheme: DynamicScheme = SchemeTonalSpot(Hct.fromInt(seedArgb), isDark, 0.0)
+internal fun seedColorScheme(seedArgb: Int, isDark: Boolean, contrastLevel: Double?): ColorScheme {
+  val scheme: DynamicScheme = SchemeTonalSpot(
+    Hct.fromInt(seedArgb),
+    isDark,
+    (contrastLevel ?: 0.0).coerceIn(-1.0, 1.0)
+  )
   val m = MaterialDynamicColors()
   fun argb(dc: com.google.android.material.color.utilities.DynamicColor): Color = Color(dc.getArgb(scheme))
   return ColorScheme(

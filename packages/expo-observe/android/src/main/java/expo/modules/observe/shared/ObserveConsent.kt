@@ -1,7 +1,9 @@
 package expo.modules.observe.shared
 
+import android.app.Application
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Build
 import android.util.Log
 import androidx.core.content.edit
 import expo.modules.observe.shared.crashreporting.CrashFileFormat
@@ -37,25 +39,50 @@ internal object ObserveConsent {
   /** Reads the saved consent value, else the manifest value that the `expo-observe` config plugin writes. */
   @Synchronized
   fun load(context: Context) {
-    var savedConsent = AppMetricsPreferences.getObserveConsent(context)
-    if (savedConsent == GRANTED_AT_NEXT_LAUNCH) {
-      // Exit records from before this launch are from processes without consent, so the crash
-      // cursor skips them. Without that cursor, consent stays not granted until a later launch.
-      val isSaved = AppMetricsPreferences.saveObserveConsent(context, GRANTED, lastProcessedExitMillis = System.currentTimeMillis())
-      savedConsent = if (isSaved) {
-        GRANTED
-      } else {
-        NOT_GRANTED
+    hasRevoked = false
+    granted = try {
+      loadGranted(context)
+    } catch (e: Exception) {
+      Log.w(TAG, "[AppMetrics] Could not initialize Observe consent. Collection will retry on the next launch.", e)
+      false
+    }
+  }
+
+  private fun loadGranted(context: Context): Boolean {
+    val savedConsent = AppMetricsPreferences.getObserveConsent(context)
+    val deferredGrant = savedConsent == GRANTED_AT_NEXT_LAUNCH
+    if (!deferredGrant) {
+      if (!resolve(savedConsent, readManifestConsent(context))) {
+        return false
+      }
+      if (AppMetricsPreferences.hasLastProcessedExitTimestamp(context)) {
+        return true
       }
     }
-    granted = resolve(savedConsent, readManifestConsent(context))
-    hasRevoked = false
+
+    // The exit records are filtered by process name, so a secondary process would save a cutoff that
+    // misses the crashes of the main process. Collection waits for the main process to save it.
+    if (!isMainProcess(context)) {
+      return false
+    }
+
+    // The exit records that exist now are from processes without consent, so the cursor skips them.
+    // The cutoff is the newest record time, not the current time: a record can be later than the
+    // current time, for example after the device clock moved back.
+    val cutoff = readExitCutoff(ExitInfoProvider(ExitInfoProviderImpl(context)::readExitRecords))
+    return if (deferredGrant) {
+      // A grant after a revoke must skip exits since the revoke even if the old cursor survived.
+      AppMetricsPreferences.saveObserveConsent(context, GRANTED, lastProcessedExitMillis = cutoff)
+    } else {
+      AppMetricsPreferences.saveExitCutoff(context, cutoff)
+    }
   }
 
   internal data class Update(val changed: Boolean, val isSaved: Boolean)
 
   /**
    * Saves the value and changes the gate. A grant after a revoke changes it only at the next launch.
+   * A grant in a secondary process changes it only at the next launch of the main process.
    * When the save fails, a revoke still closes the gate, but a grant changes nothing: the next
    * launch would read the earlier value. A first grant that cannot read the exit records throws
    * and saves nothing.
@@ -66,20 +93,22 @@ internal object ObserveConsent {
     granted: Boolean,
     exitInfoProvider: ExitInfoProvider = ExitInfoProvider(ExitInfoProviderImpl(context)::readExitRecords)
   ): Update {
+    // Only the main process can save the crash cutoff, see `loadGranted`.
+    val deferGrant = granted && !isGranted && (hasRevoked || !isMainProcess(context))
     val isSaved = when {
       // A failed revoke keeps its value in memory, so a later write of the file saves it.
       !granted -> AppMetricsPreferences.saveObserveConsent(context, NOT_GRANTED, keepOnFailure = true)
       isGranted -> AppMetricsPreferences.saveObserveConsent(context, GRANTED)
-      hasRevoked -> AppMetricsPreferences.saveObserveConsent(context, GRANTED_AT_NEXT_LAUNCH)
+      deferGrant -> AppMetricsPreferences.saveObserveConsent(context, GRANTED_AT_NEXT_LAUNCH)
       // The exit records that exist now are from before the grant, so the crash cursor skips them.
       // In the same write as the consent, so no launch reads `granted` without the cursor.
       else -> AppMetricsPreferences.saveObserveConsent(
         context,
         GRANTED,
-        lastProcessedExitMillis = readExitRecords(exitInfoProvider).maxOfOrNull { it.timestampMillis } ?: 0L
+        lastProcessedExitMillis = readExitCutoff(exitInfoProvider)
       )
     }
-    if (granted == isGranted || (granted && (hasRevoked || !isSaved))) {
+    if (granted == isGranted || (granted && (deferGrant || !isSaved))) {
       return Update(changed = false, isSaved = isSaved)
     }
     if (granted) {
@@ -91,9 +120,14 @@ internal object ObserveConsent {
     return Update(changed = true, isSaved = isSaved)
   }
 
-  private fun readExitRecords(exitInfoProvider: ExitInfoProvider) =
+  // `Application.getProcessName` needs API 28. Below API 30 there are no exit records to read.
+  internal fun isMainProcess(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.R ||
+      Application.getProcessName() == (context.applicationInfo.processName ?: context.packageName)
+
+  private fun readExitCutoff(exitInfoProvider: ExitInfoProvider): Long =
     try {
-      exitInfoProvider.getExitRecords()
+      exitInfoProvider.getExitRecords().maxOfOrNull { it.timestampMillis } ?: 0L
     } catch (e: Exception) {
       throw ExitRecordsUnavailableException(e)
     }
@@ -138,7 +172,8 @@ internal object ObserveConsent {
   private const val GRANTED = "granted"
   private const val NOT_GRANTED = "not-granted"
 
-  // Saved by a grant after a revoke. The next launch saves `GRANTED` in its place.
+  // Saved by a grant after a revoke or in a secondary process. The next launch of the main process
+  // saves `GRANTED` in its place.
   private const val GRANTED_AT_NEXT_LAUNCH = "granted-at-next-launch"
 }
 
@@ -163,6 +198,16 @@ internal inline fun <T> writeCrashFileIfGranted(write: () -> T): T? {
     return write()
   } finally {
     lock.unlock()
+  }
+}
+
+/**
+ * Deletes the stored data at a launch without consent. A secondary process can wait for the main
+ * process to save the crash cutoff, so only the main process deletes.
+ */
+internal fun deleteStoredDataIfNotGranted(context: Context) {
+  if (!ObserveConsent.isGranted && ObserveConsent.isMainProcess(context)) {
+    deleteStoredData(context)
   }
 }
 

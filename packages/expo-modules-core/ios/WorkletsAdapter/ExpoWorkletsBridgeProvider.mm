@@ -4,6 +4,7 @@
 #import <ExpoModulesWorklets/EXJavaScriptSerializable.h>
 #import <ExpoModulesWorklets/EXWorkletsProvider+Private.h>
 #import <ExpoModulesCore/EXJSIConversions.h>
+#import <ExpoModulesCore/EXReactSchedulerDispatch.h>
 
 #include <memory>
 #include <vector>
@@ -42,14 +43,17 @@ struct WorkletRuntimeScheduler {
   std::weak_ptr<worklets::WorkletRuntime> runtime;
 };
 
-void scheduleOnWorkletRuntime(void *scheduler, int priority, void (^callback)())
+void scheduleOnWorkletRuntime(void *scheduler, int priority, void *task,
+                              expo::ScheduledTask::PerformTaskAction performAction)
 {
+  // Releases the task when the worklet runtime is gone.
+  expo::ScheduledTask scheduledTask(task, performAction);
   auto workletRuntime = static_cast<WorkletRuntimeScheduler *>(scheduler)->runtime.lock();
   if (!workletRuntime) {
     return;
   }
-  workletRuntime->schedule([callback](jsi::Runtime &) {
-    callback();
+  workletRuntime->schedule([scheduledTask = std::move(scheduledTask)](jsi::Runtime &) {
+    scheduledTask.run();
   });
 }
 
@@ -187,14 +191,14 @@ static jsi::Value callWorklet(jsi::Runtime &rt, std::shared_ptr<worklets::Serial
 }
 
 - (void * _Nullable)schedulerWithRuntimePointer:(void *)runtimePointer
-                                       dispatch:(const void * _Nullable * _Nonnull)dispatch
+                                   dispatchTask:(const void * _Nullable * _Nonnull)dispatchTask
 {
   jsi::Runtime *jsiRuntime = reinterpret_cast<jsi::Runtime *>(runtimePointer);
   auto weakRuntime = worklets::WorkletRuntime::getWeakRuntimeFromJSIRuntime(*jsiRuntime);
   if (!weakRuntime.lock()) {
     return nullptr;
   }
-  *dispatch = reinterpret_cast<const void *>(&scheduleOnWorkletRuntime);
+  *dispatchTask = reinterpret_cast<const void *>(&scheduleOnWorkletRuntime);
   return new WorkletRuntimeScheduler{weakRuntime};
 }
 

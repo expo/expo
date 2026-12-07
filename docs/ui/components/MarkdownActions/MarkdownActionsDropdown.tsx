@@ -1,4 +1,4 @@
-import { Button } from '@expo/styleguide';
+import { Button, copyToClipboardAsync } from '@expo/styleguide';
 import { ChevronDownIcon } from '@expo/styleguide-icons/outline/ChevronDownIcon';
 import { Copy04Icon } from '@expo/styleguide-icons/outline/Copy04Icon';
 import { useRouter } from 'next/compat/router';
@@ -42,12 +42,7 @@ export function MarkdownActionsDropdown() {
         throw new Error(`Failed to fetch markdown: ${response.status}`);
       }
       const markdown = await response.text();
-
-      if (!navigator.clipboard?.writeText) {
-        throw new Error('Clipboard API unavailable');
-      }
-
-      await navigator.clipboard.writeText(markdown);
+      await copyToClipboardAsync(markdown);
     } catch (error) {
       console.error('Unable to copy markdown content', error);
     }

@@ -63,7 +63,12 @@ extension Benchmarks {
       let package = try #require(appContext.package(named: benchmarkPackageName))
       try benchmark("expo.packages: new package object and class read", runtime: runtime) { iterations in
         for _ in 0..<iterations {
-          let packageObject = ExpoRuntimeInstaller.createPackageObject(package, appContext: appContext, runtime: runtime)
+          let packageObject = ExpoRuntimeInstaller.createPackageObject(
+            package,
+            appContext: appContext,
+            runtime: runtime,
+            isMainRuntime: true
+          )
           _ = packageObject.getProperty("PackageBenchmarkPlayer")
         }
       }

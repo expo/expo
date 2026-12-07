@@ -297,7 +297,7 @@
     "@expo/metro-runtime": "workspace:^",
     "@expo/schema-utils": "workspace:^",
     "@radix-ui/react-tabs": "^1.1.12",
-    "@react-native/normalize-colors": "0.89.0-rc.3",
+    "@react-native/normalize-colors": "0.89.0-rc.5",
     "client-only": "^0.0.1",
     "expo-glass-effect": "workspace:^",
     "expo-server": "workspace:^",
@@ -330,9 +330,9 @@
     "react-native-reanimated": "4.7.0",
     "react-native-safe-area-context": "~5.9.1",
     "react-native-tab-view": "^4.3.0",
-    "react-native-web": "0.22.0-canary-20261120-0e0a420",
+    "react-native-web": "0.22.0-rc.0",
     "react-native-worklets": "0.14.0",
-    "react-server-dom-webpack": "~19.0.8"
+    "react-server-dom-webpack": "~19.0.9"
   },
   "peerDependencies": {
     "@expo/log-box": "workspace:^",

@@ -1,5 +1,7 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
+import ExpoModulesJSI
+
 /// A view type of Expo Modules v2: a UIKit view (``AnyNativeUIKitView``) or a SwiftUI view
 /// (``AnyNativeSwiftUIView``). `@ExpoView<Props>` conforms the type to one of them, and its `Props` typealias names
 /// the `@ViewProps` type. Modules and packages list their views as this type.
@@ -17,10 +19,22 @@ public protocol AnyNativeView {
   nonisolated static var _jsName: String { get }
 
   /// The class that the Fabric component views of the view type are based on: the view type itself for a UIKit
-  /// view, or the class that renders a SwiftUI view. Core registers a subclass of it for each component.
+  /// view, or the class that renders a SwiftUI view. Core registers it as the component of the view, or a subclass of it
+  /// when the class is already another component.
   /// Framework-internal (leading underscore). `AnyNativeUIKitView` and `AnyNativeSwiftUIView` implement it, so core
   /// gets the class without a dynamic cast, which would look up the conformance of the view type at launch.
   static var _componentViewBaseClass: AnyClass { get }
+
+  /// Whether the view has `@JS` members that ``_decorateView(prototype:in:)`` binds. Framework-internal
+  /// (leading underscore). `@ExpoView` implements it for a UIKit view with `@JS` members.
+  nonisolated static var _hasJSMembers: Bool { get }
+
+  /// Binds the view's `@JS` members to the given object. Core passes the object to the React component of the
+  /// view, which adds it to the prototype chain of each host instance, so `ref.current.play()` calls `play` on the
+  /// view of that instance. Framework-internal (leading underscore). `@ExpoView` implements it for a UIKit view
+  /// with `@JS` members.
+  @JavaScriptActor
+  static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws
 }
 
 extension AnyNativeView {
@@ -32,6 +46,13 @@ extension AnyNativeView {
   public nonisolated static var _jsName: String {
     return unqualifiedTypeName(self)
   }
+
+  public nonisolated static var _hasJSMembers: Bool {
+    return false
+  }
+
+  @JavaScriptActor
+  public static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {}
 
   /// The names of the view's props, for the view config in JavaScript.
   nonisolated internal static var propNames: [String] {

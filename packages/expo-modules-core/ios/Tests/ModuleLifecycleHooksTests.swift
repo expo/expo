@@ -1,5 +1,6 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
+import ExpoModulesTestCore
 import Testing
 
 @testable import ExpoModulesCore
@@ -134,6 +135,22 @@ private struct ModuleLifecycleHooksTests {
     appContext.moduleRegistry.register(module: module, name: nil)
     #expect(module.willDestroyCalls == 0)
     appContext.moduleRegistry.unregister(moduleName: "LifecycleHooksModule")
+    #expect(module.willDestroyCalls == 1)
+  }
+
+  @Test
+  func `calls willDestroy once when the module is unregistered, before the JavaScript thread runs`() throws {
+    let appContext = TestAppContext()
+    let module = LifecycleHooksModule(appContext: appContext)
+    appContext.moduleRegistry.register(module: module, name: nil)
+    _ = try appContext.runtime.eval("expo.modules.LifecycleHooksModule")
+
+    appContext.pauseJavaScriptThread()
+    appContext.moduleRegistry.unregister(moduleName: "LifecycleHooksModule")
+    #expect(module.willDestroyCalls == 1)
+
+    appContext.resumeJavaScriptThread()
+    try appContext.runtime.execute {}
     #expect(module.willDestroyCalls == 1)
   }
 

@@ -16,9 +16,6 @@ minimumReleaseAgeExclude:
   - '@expo/*'
 
 # pnpm no longer reads the `pnpm` field in package.json, so these live here.
-overrides:
-  baseline-browser-mapping: 2.9.15
-
 patchedDependencies:
   next@16.4.6: patches/next@16.4.6.patch
 

@@ -199,18 +199,18 @@ public final class ArrayBuffer: AnyArrayBuffer, Sendable {
   @JavaScriptActor
   @usableFromInline
   internal static func from(
-    unownedValue: borrowing JavaScriptUnownedValue,
+    borrowedValue: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> ArrayBuffer {
     // The kind checks read the borrowed value, so neither an `ArrayBuffer` nor a typed array is
     // copied into an owning `JavaScriptValue` first.
-    if unownedValue.isArrayBuffer() {
-      return ArrayBuffer.from(jsArrayBuffer: unownedValue.getArrayBuffer(in: runtime))
+    if borrowedValue.isArrayBuffer() {
+      return ArrayBuffer.from(jsArrayBuffer: borrowedValue.getArrayBuffer(in: runtime))
     }
-    if unownedValue.isTypedArray() {
-      return try ArrayBuffer.from(typedArray: unownedValue.getTypedArray(in: runtime))
+    if borrowedValue.isTypedArray() {
+      return try ArrayBuffer.from(typedArray: borrowedValue.getTypedArray(in: runtime))
     }
-    throw ArrayBufferJavaScriptValueConversionException(unownedValue.isObject() ? .object : unownedValue.kind)
+    throw ArrayBufferJavaScriptValueConversionException(borrowedValue.isObject() ? .object : borrowedValue.kind)
   }
 
   @JavaScriptActor
@@ -280,10 +280,10 @@ extension ArrayBuffer: JavaScriptDecodable, JavaScriptEncodable {
   @JavaScriptActor
   @inlinable
   public static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> ArrayBuffer {
-    return try ArrayBuffer.from(unownedValue: value, in: runtime)
+    return try ArrayBuffer.from(borrowedValue: value, in: runtime)
   }
 
   // MARK: - JavaScriptEncodable

@@ -1,40 +1,36 @@
 package expo.modules.observe.shared.crashreporting
 
 import android.util.Log
+import expo.modules.observe.shared.AppMetadata
 import expo.modules.observe.shared.TAG
 import expo.modules.observe.shared.storage.SessionManager
 
 /**
  * Attributes a crash report to a session and persists it. Failures are logged and
  * swallowed so a bad report can't crash the next launch.
+ *
+ * `sessionId` is the session that a JVM crash file names, or null. `pid` is the process that died.
+ * `currentSessionId` is the session of the running process, which never gets a past crash.
  */
 internal suspend fun attributeAndStoreCrashReport(
   sessionManager: SessionManager,
-  currentSessionId: String?,
   sessionId: String?,
-  origin: CrashOrigin,
+  currentSessionId: String?,
+  pid: Int,
   report: CrashReport,
-  logDetails: CrashLogDetails = CrashLogDetails()
+  logDetails: CrashLogDetails = CrashLogDetails(),
+  metadata: AppMetadata? = null
 ) {
   runCatching {
-    // A null target stores the report as an orphan.
-    val target: String? = when {
-      // JVM file with a real session id → stored under that id.
-      sessionId != null -> sessionId.takeIf { sessionManager.getSessionRow(it) != null }
-      // Native crash (exit record) → attributed to the previous main session,
-      // unless that session already has a crash report, in which case it's stored
-      // as an orphan so the existing report isn't overwritten.
-      origin == CrashOrigin.EXIT_RECORD ->
-        sessionManager.getPreviousMainSessionId(currentSessionId)
-          ?.takeIf { sessionManager.getCrashReport(it) == null }
-      // id-less JVM file (a crash before the main session existed) → orphan.
-      else -> null
+    if (report.isBackgroundLowMemoryKill) {
+      sessionManager.getSessionIdForProcess(pid, aliveAt = report.timestampBegin)?.let {
+        sessionManager.addLogs(listOf(report.toLowMemoryKillLogRecord(it)), it)
+      }
+      return@runCatching
     }
     val payload = report.encodeToJsonString()
-    if (target != null) {
-      sessionManager.storeCrashReportIfNew(target, payload, report.toLogRecord(target, logDetails))
-    } else {
-      sessionManager.setCrashReport(null, payload)
+    sessionManager.storeCrashReportForProcess(sessionId, currentSessionId, pid, report.timestampBegin, metadata, payload) {
+      report.toLogRecord(it, logDetails)
     }
   }.onFailure {
     Log.e(TAG, "Failed to persist a crash report", it)

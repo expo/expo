@@ -38,7 +38,6 @@ function disposeOwnedSession(
  * @platform macos 26.0+
  * @platform android
  * @platform web
- * @experimental
  */
 export function generateAsync<const S extends ModelSchema, const T extends readonly ObjectSchema[]>(
   input: string,
@@ -52,7 +51,6 @@ export function generateAsync<const S extends ModelSchema, const T extends reado
  * @platform macos 26.0+
  * @platform android
  * @platform web
- * @experimental
  */
 export function generateAsync<const T extends readonly ObjectSchema[]>(
   input: string,

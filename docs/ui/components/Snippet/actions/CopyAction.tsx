@@ -1,3 +1,4 @@
+import { copyToClipboardAsync } from '@expo/styleguide';
 import { ClipboardIcon } from '@expo/styleguide-icons/outline/ClipboardIcon';
 import { useState } from 'react';
 import { useIntl } from 'react-intl';
@@ -13,7 +14,7 @@ export const CopyAction = ({ text, ...rest }: CopyActionProps) => {
   const [copyDone, setCopyDone] = useState(false);
 
   const onCopyClick = () => {
-    void navigator.clipboard?.writeText(text);
+    void copyToClipboardAsync(text);
     setCopyDone(true);
     setTimeout(() => {
       setCopyDone(false);

@@ -29,7 +29,7 @@ Pod::Spec.new do |s|
 
   s.libraries = 'sqlite3'
 
-  s.resource_bundles = {'ExpoObserve_privacy' => ['PrivacyInfo.xcprivacy']}
+  s.resource_bundles = {'ExpoObserve_privacy' => ['ExpoObserve/PrivacyInfo.xcprivacy']}
 
   install_modules_dependencies(s)
 
@@ -45,11 +45,11 @@ Pod::Spec.new do |s|
   }
 
   s.source_files = '**/*.{h,m,mm,swift}'
-  s.exclude_files = 'Tests'
+  s.exclude_files = 'ExpoObserveTests'
 
   s.test_spec 'Tests' do |test_spec|
-    test_spec.source_files = 'Tests'
-    test_spec.exclude_files = 'Tests/ColdStart'
+    test_spec.source_files = 'ExpoObserveTests'
+    test_spec.exclude_files = 'ExpoObserveTests/ColdStart'
     test_spec.pod_target_xcconfig = {
       'OTHER_LDFLAGS' => '-lc++'
     }
@@ -57,7 +57,7 @@ Pod::Spec.new do |s|
 
   # Run in a fresh test process so other tests cannot initialize the consent gate.
   s.test_spec 'ColdStartTests' do |test_spec|
-    test_spec.source_files = 'Tests/ColdStart'
+    test_spec.source_files = 'ExpoObserveTests/ColdStart'
     test_spec.pod_target_xcconfig = {
       'OTHER_LDFLAGS' => '-lc++'
     }

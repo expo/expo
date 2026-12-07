@@ -3,33 +3,32 @@
 import SwiftUI
 import ExpoModulesCore
 
-internal final class TabProps: UIBaseViewProps {
-  @Field var value: String
-  @Field var label: String?
-  @Field var systemImage: String?
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct TabProps {
+  var value: String = ""
+  var label: String?
+  var systemImage: String?
 }
 
 // Marker view whose props are read by the enclosing TabView to build
 // SwiftUI.Tab on iOS 18+. Falls back to .tabItem on iOS 17.
-internal struct Tab: ExpoSwiftUI.View {
-  @ObservedObject var props: TabProps
-
-  init(props: TabProps) {
-    self.props = props
-  }
-
-  // iOS 17 fallback — on iOS 18+ the parent reads props directly.
-  var body: some View {
-    Children()
-      .tabItem {
-        if let label = props.label, let systemImage = props.systemImage {
-          Label(label, systemImage: systemImage)
-        } else if let label = props.label {
-          Text(label)
-        } else if let systemImage = props.systemImage {
-          Image(systemName: systemImage)
+@ExpoView<TabProps>("Tab")
+public struct TabComponent: View {
+  public var body: some View {
+    if #available(iOS 18.0, macOS 15.0, tvOS 18.0, *) {
+      children
+    } else {
+      children
+        .tabItem {
+          if let label = props.label, let systemImage = props.systemImage {
+            Label(label, systemImage: systemImage)
+          } else if let label = props.label {
+            Text(label)
+          } else if let systemImage = props.systemImage {
+            Image(systemName: systemImage)
+          }
         }
-      }
+        .applyExpoUIViewProps(props.base, appContext: appContext)
+    }
   }
-
 }

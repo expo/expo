@@ -16,7 +16,7 @@ extension UIColor: @retroactive JavaScriptDecodable, @retroactive JavaScriptEnco
   }
 
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Self
   {
     // swiftlint:disable:next force_cast
@@ -36,7 +36,7 @@ extension CGColor: @retroactive JavaScriptDecodable, @retroactive JavaScriptEnco
   }
 
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Self
   {
     do {
@@ -67,7 +67,7 @@ extension Color: @retroactive JavaScriptDecodable, @retroactive JavaScriptEncoda
   }
 
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Color
   {
     // Like `swiftUIColorFromAny(_:)`, any error from the `UIColor` decode falls back to the SwiftUI color names.
@@ -98,7 +98,7 @@ extension UIColor {
 
 @JavaScriptActor
 private func colorFromJavaScriptValue(
-  _ value: borrowing JavaScriptUnownedValue,
+  _ value: borrowing JavaScriptBorrowedValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> UIColor {
   if value.isString() {

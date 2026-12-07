@@ -5,8 +5,8 @@ import { getStateId, type ObservableState, useWorkletProp, worklets } from '../.
 import { useHostedTextInput } from '../../keyboard';
 import type { ViewEvent } from '../../types';
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import type { CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 /**
  * Can be used for imperatively setting text and focus on the `SecureField` component.
@@ -75,7 +75,7 @@ function Placeholder({ children }: { children: React.ReactNode }) {
  * Renders a SwiftUI `SecureField` for password input.
  */
 export function SecureField(props: SecureFieldProps) {
-  const { text, onTextChange, onFocusChange, modifiers, ref, ...restProps } = props;
+  const { text, onTextChange, onFocusChange, ref, ...restProps } = props;
 
   const isWorklet = !!onTextChange && !!worklets?.isWorkletFunction?.(onTextChange);
   const workletCallback = useWorkletProp(isWorklet ? onTextChange : undefined, 'onTextChange');
@@ -86,10 +86,8 @@ export function SecureField(props: SecureFieldProps) {
 
   return (
     <SecureFieldNativeView
-      {...restProps}
+      {...withModifiers(restProps)}
       ref={hosted.ref}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
       text={getStateId(text)}
       onTextChangeSync={getStateId(workletCallback)}
       onTextChange={

@@ -7,6 +7,9 @@ import SystemConfiguration
 import CommonCrypto
 import Reachability
 import ExpoModulesCore
+#if canImport(ExpoUpdatesSettings)
+import ExpoUpdatesSettings
+#endif
 
 internal extension Array where Element: Equatable {
   mutating func remove(_ element: Element) {
@@ -184,7 +187,9 @@ public final class UpdatesUtils: NSObject {
   }
 
   public static func isNativeDebuggingEnabled() -> Bool {
-#if EX_UPDATES_NATIVE_DEBUG
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.nativeDebug
+#elseif EX_UPDATES_NATIVE_DEBUG
     return true
 #else
     return false
@@ -192,7 +197,9 @@ public final class UpdatesUtils: NSObject {
   }
 
   internal static func isUsingCustomInitialization() -> Bool {
-#if EX_UPDATES_CUSTOM_INIT
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.customInit
+#elseif EX_UPDATES_CUSTOM_INIT
     return true
 #else
     return false
@@ -200,7 +207,29 @@ public final class UpdatesUtils: NSObject {
   }
 
   internal static func shouldCopyEmbeddedAssets() -> Bool {
-#if EX_UPDATES_COPY_EMBEDDED_ASSETS
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.copyEmbeddedAssets
+#elseif EX_UPDATES_COPY_EMBEDDED_ASSETS
+    return true
+#else
+    return false
+#endif
+  }
+
+  internal static func shouldAssertInvalidState() -> Bool {
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.assertInvalidState
+#elseif EX_UPDATES_ASSERT_INVALID_STATE
+    return true
+#else
+    return false
+#endif
+  }
+
+  internal static func isUsingDevClient() -> Bool {
+#if canImport(ExpoUpdatesSettings)
+    return ExpoUpdatesSettings.usesDevClient
+#elseif USE_DEV_CLIENT
     return true
 #else
     return false

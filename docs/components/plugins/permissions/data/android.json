@@ -1,7 +1,7 @@
 {
   "meta": {
     "source": "https://developer.android.com/reference/android/Manifest.permission",
-    "scrapedAt": "2026-10-10T08:12:27.799Z"
+    "scrapedAt": "2026-12-05T08:07:35.214Z"
   },
   "data": {
     "ACCEPT_HANDOVER": {
@@ -229,8 +229,8 @@
       "apiDeprecated": null,
       "apiReplaced": null,
       "name": "APPLY_PICTURE_PROFILE",
-      "description": "Allows an app to apply a ERROR(/MediaQualityManager.PictureProfile) to a layer via ERROR(/MediaCodec.PARAMETER_KEY_PICTURE_PROFILE) and, additionally, system apps via ERROR(/SurfaceControl.Transaction#setPictureProfileHandle).",
-      "explanation": "Allows an app to apply a <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/MediaQualityManager.PictureProfile)</a></code> to a layer via <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/MediaCodec.PARAMETER_KEY_PICTURE_PROFILE)</a></code> and, additionally, system apps via <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/SurfaceControl.Transaction#setPictureProfileHandle)</a></code>.",
+      "description": "Allows an app to apply a ERROR(/MediaQualityManager.PictureProfile) to a layer via ERROR(/MediaCodec.PARAMETER_KEY_PICTURE_PROFILE) and, additionally, system apps via ERROR(/android.view.SurfaceControl.Transaction#setPictureProfileHandle).",
+      "explanation": "Allows an app to apply a <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/MediaQualityManager.PictureProfile)</a></code> to a layer via <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/MediaCodec.PARAMETER_KEY_PICTURE_PROFILE)</a></code> and, additionally, system apps via <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/android.view.SurfaceControl.Transaction#setPictureProfileHandle)</a></code>.",
       "constant": "android.permission.APPLY_PICTURE_PROFILE",
       "protection": null,
       "warning": null
@@ -2723,14 +2723,14 @@
     },
     "PERSISTENT_ACTIVITY": {
       "apiAdded": 1,
-      "apiDeprecated": 15,
+      "apiDeprecated": 14,
       "apiReplaced": null,
       "name": "PERSISTENT_ACTIVITY",
       "description": "",
       "explanation": null,
       "constant": "android.permission.PERSISTENT_ACTIVITY",
       "protection": null,
-      "warning": "This constant was deprecated in API level 15. This functionality will be removed in the future; please do not use. Allow an application to make its activities persistent."
+      "warning": "This constant was deprecated in API level 14. This functionality will be removed in the future; please do not use. Allow an application to make its activities persistent."
     },
     "POST_NOTIFICATIONS": {
       "apiAdded": 33,
@@ -3111,7 +3111,7 @@
       "apiDeprecated": null,
       "apiReplaced": null,
       "name": "READ_SYSTEM_PREFERENCES",
-      "description": "Allows an application to access the Settings Preference services to read settings exposed by the system Settings app and system apps that contribute settings surfaced by the Settings app.",
+      "description": "Allows an application to access the Settings Preference services to read settings exposed by apps, such as the system Settings app.",
       "explanation": null,
       "constant": "android.permission.READ_SYSTEM_PREFERENCES",
       "protection": null,
@@ -3427,14 +3427,14 @@
     },
     "RESTART_PACKAGES": {
       "apiAdded": 1,
-      "apiDeprecated": 15,
+      "apiDeprecated": 14,
       "apiReplaced": "ActivityManager.restartPackage(String)",
       "name": "RESTART_PACKAGES",
       "description": "",
       "explanation": null,
       "constant": "android.permission.RESTART_PACKAGES",
       "protection": null,
-      "warning": "This constant was deprecated in API level 15. The ActivityManager.restartPackage(String) API is no longer supported."
+      "warning": "This constant was deprecated in API level 14. The ActivityManager.restartPackage(String) API is no longer supported."
     },
     "RUN_USER_INITIATED_JOBS": {
       "apiAdded": 34,
@@ -3537,14 +3537,14 @@
     },
     "SET_PREFERRED_APPLICATIONS": {
       "apiAdded": 1,
-      "apiDeprecated": 15,
+      "apiDeprecated": 14,
       "apiReplaced": "PackageManager.addPackageToPreferred(String)",
       "name": "SET_PREFERRED_APPLICATIONS",
       "description": "",
       "explanation": null,
       "constant": "android.permission.SET_PREFERRED_APPLICATIONS",
       "protection": null,
-      "warning": "This constant was deprecated in API level 15. No longer useful, see PackageManager.addPackageToPreferred(String) for details."
+      "warning": "This constant was deprecated in API level 14. No longer useful, see PackageManager.addPackageToPreferred(String) for details."
     },
     "SET_PROCESS_LIMIT": {
       "apiAdded": 1,
@@ -3739,7 +3739,7 @@
       "apiReplaced": null,
       "name": "TV_IMPLICIT_ENTER_PIP",
       "description": "Allows an app to enter Picture-in-Picture mode when the user is not explicitly requesting it.",
-      "explanation": "This includes using <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/PictureInPictureParams.Builder#setAutoEnterEnabled)</a></code> as well as lifecycle methods such as <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/Activity#onUserLeaveHint)</a></code> and <code translate=\"no\" dir=\"ltr\"><a href=\"/\">ERROR(/Activity#onPause)</a></code> to enter PiP when the user leaves the app. This permission should only be used for certain PiP <a href=\"/training/tv/get-started/multitasking#usage-types\">usage types</a>.",
+      "explanation": "This includes using <code translate=\"no\" dir=\"ltr\"><a href=\"https://developer.android.com/reference/android/app/PictureInPictureParams.Builder#setAutoEnterEnabled(boolean)\">PictureInPictureParams.Builder.setAutoEnterEnabled(boolean)</a></code> as well as lifecycle methods such as <code translate=\"no\" dir=\"ltr\"><a href=\"https://developer.android.com/reference/android/app/Activity#onUserLeaveHint()\">Activity.onUserLeaveHint()</a></code> and <code translate=\"no\" dir=\"ltr\"><a href=\"https://developer.android.com/reference/android/app/Activity#onPause()\">Activity.onPause()</a></code> to enter PiP when the user leaves the app. This permission should only be used for certain PiP <a href=\"/training/tv/get-started/multitasking#usage-types\">usage types</a>.",
       "constant": "android.permission.TV_IMPLICIT_ENTER_PIP",
       "protection": null,
       "warning": null
@@ -3933,7 +3933,7 @@
     },
     "WRITE_CONTACTS": {
       "apiAdded": 1,
-      "apiDeprecated": null,
+      "apiDeprecated": 10000,
       "apiReplaced": null,
       "name": "WRITE_CONTACTS",
       "description": "Allows an application to write the user's contacts data.",
@@ -4002,7 +4002,7 @@
       "apiDeprecated": null,
       "apiReplaced": null,
       "name": "WRITE_SYSTEM_PREFERENCES",
-      "description": "Allows an application to access the Settings Preference services to write settings values exposed by the system Settings app and system apps that contribute settings surfaced in the Settings app.",
+      "description": "Allows an application to access the Settings Preference services to write settings values exposed by apps, such as the system Settings app.",
       "explanation": null,
       "constant": "android.permission.WRITE_SYSTEM_PREFERENCES",
       "protection": "signature|privileged|appop",

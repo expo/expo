@@ -1,10 +1,8 @@
-import { Button, mergeClasses } from '@expo/styleguide';
+import { Button, mergeClasses, useLocalStorage } from '@expo/styleguide';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
 import { XIcon } from '@expo/styleguide-icons/outline/XIcon';
 import { isBefore } from 'date-fns/isBefore';
 import { useEffect, useState } from 'react';
-
-import { useLocalStorage } from '~/common/useLocalStorage';
 
 import { AppJSIcon } from './AppJSIcon';
 
@@ -14,6 +12,7 @@ export function AppJSBanner() {
   const [isAppJSBannerVisible, setIsAppJSBannerVisible] = useLocalStorage<boolean>({
     name: '2026-appjs-banner',
     defaultValue: true,
+    prefix: '@expo-docs/useLocalStorage/',
   });
 
   const appJSConfEndDate = new Date('2026-05-29');

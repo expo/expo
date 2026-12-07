@@ -2,10 +2,12 @@ package expo.modules.observe.shared
 
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import androidx.core.os.bundleOf
 import androidx.test.core.app.ApplicationProvider
 import android.app.ActivityManager
+import android.app.Application
 import android.app.ApplicationExitInfo
 import expo.modules.observe.shared.crashreporting.CrashFileFormat
 import expo.modules.observe.shared.crashreporting.CrashFileReader
@@ -22,6 +24,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.mockkObject
 import io.mockk.unmockkAll
+import io.mockk.verify
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
@@ -42,6 +45,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowActivityManager
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [28])
@@ -58,6 +62,7 @@ class ObserveConsentTest {
   fun tearDown() {
     unmockkAll()
     setUp()
+    shadowOf(context.packageManager).getInternalMutablePackageInfo(context.packageName).applicationInfo!!.metaData = null
     ObserveConsent.load(context)
   }
 
@@ -100,7 +105,6 @@ class ObserveConsentTest {
     assertTrue(ObserveConsent.isLoaded)
     assertFalse(ObserveConsent.isGranted)
 
-    // Last, so `tearDown` grants consent for the other tests.
     setManifestConsent("granted")
     ObserveConsent.load(context)
     assertTrue(ObserveConsent.isGranted)
@@ -168,14 +172,15 @@ class ObserveConsentTest {
   }
 
   @Test
+  @Config(manifest = Config.NONE, sdk = [30])
   fun `after a deferred grant, the next launch reports only crashes from after the launch`() = runTest {
     ObserveConsent.load(context)
     ObserveConsent.update(context, granted = false)
     ObserveConsent.update(context, granted = true)
-    val inactiveProcessCrash = crashRecord(System.currentTimeMillis())
+    val inactiveProcessCrash = historicalCrash(System.currentTimeMillis() + 60_000)
 
     ObserveConsent.load(context)
-    val activeProcessCrash = crashRecord(System.currentTimeMillis() + 1_000)
+    val activeProcessCrash = crashRecord(inactiveProcessCrash.timestampMillis + 1_000)
     val reported = mutableListOf<String?>()
     CrashReportProcessor(
       crashFileReader = CrashFileReader(File(context.cacheDir, "crashes")),
@@ -221,6 +226,123 @@ class ObserveConsentTest {
   }
 
   @Test
+  @Config(manifest = Config.NONE, sdk = [30])
+  fun `the first launch granted by the manifest reports only crashes from after the launch`() {
+    setManifestConsent("not-granted")
+    ObserveConsent.load(context)
+    val withoutConsent = historicalCrash(System.currentTimeMillis() + 60_000)
+
+    // An app update changes the manifest value. The user never called `setConsent`.
+    setManifestConsent("granted")
+    ObserveConsent.load(context)
+    val afterLaunch = crashRecord(withoutConsent.timestampMillis + 1_000)
+
+    assertEquals(mapOf("lastProcessedExitMillis" to withoutConsent.timestampMillis.toString()), savedOnDisk())
+    assertEquals(listOf(timestamp(afterLaunch)), reportedCrashTimes(listOf(withoutConsent, afterLaunch)))
+    setManifestConsent("not-granted")
+    ObserveConsent.load(context)
+    assertFalse(ObserveConsent.isGranted)
+  }
+
+  // Only the main process can read the exit records of the main process.
+  private val secondaryProcess = object : ContextWrapper(context) {
+    override fun getApplicationInfo() = ApplicationInfo(context.applicationInfo).apply { processName = "other" }
+  }
+
+  @Test
+  @Config(manifest = Config.NONE, sdk = [30])
+  fun `a first grant in a secondary process waits for the next launch of the main process`() {
+    setManifestConsent("not-granted")
+    ObserveConsent.load(secondaryProcess)
+    val beforeGrant = historicalCrash(System.currentTimeMillis())
+
+    val update = ObserveConsent.update(secondaryProcess, granted = true)
+
+    assertEquals(ObserveConsent.Update(changed = false, isSaved = true), update)
+    assertFalse(ObserveConsent.isGranted)
+    assertEquals(mapOf("observeConsent" to "granted-at-next-launch"), savedOnDisk())
+    ObserveConsent.load(context)
+    assertTrue(ObserveConsent.isGranted)
+    assertEquals(beforeGrant.timestampMillis.toString(), savedOnDisk()["lastProcessedExitMillis"])
+  }
+
+  @Test
+  @Config(manifest = Config.NONE, sdk = [30])
+  fun `a secondary process waits for the main process to save the crash cursor or end a deferred grant`() {
+    historicalCrash(System.currentTimeMillis())
+
+    ObserveConsent.load(secondaryProcess)
+    assertFalse(ObserveConsent.isGranted)
+    assertTrue(savedOnDisk().isEmpty())
+
+    // The main process saves the cutoff while the secondary process waits. The waiting process keeps it.
+    AppMetricsPreferences.saveExitCutoff(context, 5_000)
+    deleteStoredDataIfNotGranted(secondaryProcess)
+    assertEquals(mapOf("lastProcessedExitMillis" to "5000"), savedOnDisk())
+    ObserveConsent.load(secondaryProcess)
+    assertTrue(ObserveConsent.isGranted)
+
+    ObserveConsent.update(context, granted = false)
+    ObserveConsent.update(context, granted = true)
+    ObserveConsent.load(secondaryProcess)
+    assertFalse(ObserveConsent.isGranted)
+    assertEquals("granted-at-next-launch", savedConsent())
+  }
+
+  private fun historicalCrash(timestamp: Long): ExitRecord {
+    val info = ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder()
+      .setProcessName(Application.getProcessName())
+      .setTimestamp(timestamp)
+      .setReason(ApplicationExitInfo.REASON_CRASH)
+      .build()
+    shadowOf(context.getSystemService(ActivityManager::class.java)).addApplicationExitInfo(info)
+    return crashRecord(timestamp)
+  }
+
+  @Test
+  @Config(manifest = Config.NONE, sdk = [30])
+  fun `default grant retries unavailable exit history and skips the query once the cursor is saved`() {
+    val activityManager = mockk<ActivityManager> {
+      every { getHistoricalProcessExitReasons(any(), any(), any()) } throws IllegalStateException("system server")
+    }
+    val failingQuery = mockk<Context> {
+      every { getSharedPreferences(any(), any()) } answers { context.getSharedPreferences(firstArg(), secondArg()) }
+      every { packageManager } returns context.packageManager
+      every { packageName } returns context.packageName
+      every { applicationInfo } returns context.applicationInfo
+      every { getSystemService(ActivityManager::class.java) } returns activityManager
+    }
+
+    ObserveConsent.load(failingQuery)
+    assertFalse(ObserveConsent.isGranted)
+    assertTrue(savedOnDisk().isEmpty())
+
+    ObserveConsent.load(context)
+    assertTrue(ObserveConsent.isGranted)
+    assertEquals(mapOf("lastProcessedExitMillis" to "0"), savedOnDisk())
+
+    for (cursor in listOf(0L, 15_000L)) {
+      AppMetricsPreferences.setLastProcessedExitTimestampMillis(context, cursor)
+      ObserveConsent.load(failingQuery)
+      assertTrue(ObserveConsent.isGranted)
+      assertEquals(cursor.toString(), savedOnDisk()["lastProcessedExitMillis"])
+    }
+    verify(exactly = 1) { activityManager.getHistoricalProcessExitReasons(any(), any(), any()) }
+  }
+
+  @Test
+  fun `a failed startup cursor write keeps collection inactive until a successful launch`() {
+    settings().edit().putString("environment", "production").commit()
+    withUnwritableSettings { ObserveConsent.load(context) }
+
+    assertFalse(ObserveConsent.isGranted)
+    assertFalse(settings().contains("lastProcessedExitMillis"))
+    ObserveConsent.load(context)
+    assertTrue(ObserveConsent.isGranted)
+    assertEquals("0", savedOnDisk()["lastProcessedExitMillis"])
+  }
+
+  @Test
   fun `the first grant with no exit records saves the cursor at 0`() {
     ObserveConsent.update(context, granted = false)
     ObserveConsent.load(context)
@@ -242,6 +364,7 @@ class ObserveConsentTest {
     val failingQuery = mockk<Context> {
       every { getSharedPreferences(any(), any()) } answers { context.getSharedPreferences(firstArg(), secondArg()) }
       every { packageName } returns context.packageName
+      every { applicationInfo } returns context.applicationInfo
       every { getSystemService(ActivityManager::class.java) } returns mockk {
         every { getHistoricalProcessExitReasons(any(), any(), any()) } throws IllegalStateException("system server")
       }
@@ -285,13 +408,14 @@ class ObserveConsentTest {
   @Test
   fun `a grant while consent is granted does not move the crash cursor`() {
     ObserveConsent.load(context)
-    val reported = crashRecord(3_000)
+    val launchTime = System.currentTimeMillis()
+    val reported = crashRecord(launchTime + 3_000)
     reportedCrashTimes(listOf(reported))
-    val unreported = crashRecord(9_000)
+    val unreported = crashRecord(launchTime + 9_000)
 
     ObserveConsent.update(context, granted = true, exitInfoProvider = { listOf(reported, unreported) })
 
-    assertEquals("3000", savedOnDisk()["lastProcessedExitMillis"])
+    assertEquals(reported.timestampMillis.toString(), savedOnDisk()["lastProcessedExitMillis"])
     assertEquals(listOf(timestamp(unreported)), reportedCrashTimes(listOf(reported, unreported)))
   }
 

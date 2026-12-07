@@ -97,6 +97,7 @@ class SessionManagerTest {
       assertEquals("0.76.0", session.reactNativeVersion)
       assertEquals("1.0.0", session.clientVersion)
       assertEquals("en-US", session.languageTag)
+      assertEquals(android.os.Process.myPid(), session.processId)
     }
 
   @Test
@@ -632,33 +633,45 @@ class SessionManagerTest {
       droppedAttributesCount = 0
     )
 
-  // region getPreviousMainSessionId
+  // region getSessionIdForProcess
 
   @Test
-  fun `getPreviousMainSessionId returns the most recent session excluding the current one`() =
+  fun `getSessionIdForProcess returns the newest session of the process that started at or before the time`() =
     runTest {
-      sessionManager.startSessionWithIdAt("older", "2025-01-01T00:00:00.000Z")
-      sessionManager.startSessionWithIdAt("previous", "2025-01-01T01:00:00.000Z")
-      sessionManager.startSessionWithIdAt("current", "2025-01-01T02:00:00.000Z")
+      // A JS reload starts a second session in the same process.
+      sessionManager.startSessionWithIdAt("first", "2025-01-01T00:00:00.000Z", processId = 100)
+      sessionManager.startSessionWithIdAt("reloaded", "2025-01-01T01:00:00.000Z", processId = 100)
+      sessionManager.startSessionWithIdAt("after-death", "2025-01-01T03:00:00.000Z", processId = 100)
+      sessionManager.startSessionWithIdAt("other-process", "2025-01-01T01:30:00.000Z", processId = 200)
 
-      assertEquals("previous", sessionManager.getPreviousMainSessionId("current"))
+      assertEquals("reloaded", sessionManager.getSessionIdForProcess(100, "2025-01-01T02:00:00.000Z"))
     }
 
   @Test
-  fun `getPreviousMainSessionId returns the latest session when none is current`() =
+  fun `getSessionIdForProcess skips a session that ended before the time`() =
     runTest {
-      sessionManager.startSessionWithIdAt("older", "2025-01-01T00:00:00.000Z")
-      sessionManager.startSessionWithIdAt("newer", "2025-01-01T01:00:00.000Z")
+      // An earlier process with the same pid. Its session ended before the second death.
+      sessionManager.startSessionWithIdAt("earlier-process", "2025-01-01T00:00:00.000Z", processId = 100)
+      database.sessionDao().stopSessionAt("earlier-process", "2025-01-01T01:00:00.000Z")
 
-      assertEquals("newer", sessionManager.getPreviousMainSessionId(null))
+      assertNull(sessionManager.getSessionIdForProcess(100, "2025-01-01T02:00:00.000Z"))
+      assertEquals("earlier-process", sessionManager.getSessionIdForProcess(100, "2025-01-01T01:00:00.000Z"))
     }
 
   @Test
-  fun `getPreviousMainSessionId returns null when only the current session exists`() =
+  fun `getSessionIdForProcess returns null when the process has no session`() =
     runTest {
-      sessionManager.startSessionWithIdAt("current", "2025-01-01T00:00:00.000Z")
+      sessionManager.startSessionWithIdAt("other-process", "2025-01-01T00:00:00.000Z", processId = 200)
 
-      assertNull(sessionManager.getPreviousMainSessionId("current"))
+      assertNull(sessionManager.getSessionIdForProcess(100, "2025-01-01T02:00:00.000Z"))
+    }
+
+  @Test
+  fun `getSessionIdForProcess skips the current session`() =
+    runTest {
+      sessionManager.startSessionWithIdAt("current", "2025-01-01T00:00:00.000Z", processId = 100)
+
+      assertNull(sessionManager.getSessionIdForProcess(100, "2025-01-01T02:00:00.000Z", currentSessionId = "current"))
     }
 
   // endregion

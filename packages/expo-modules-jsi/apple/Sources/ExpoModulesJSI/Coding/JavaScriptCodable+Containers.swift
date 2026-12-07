@@ -21,15 +21,15 @@ extension Array: JavaScriptDecodable where Element: JavaScriptDecodable {
   public static func decode(_ value: borrowing JavaScriptValue, in runtime: borrowing JavaScriptRuntime) throws
     -> [Element]
   {
-    // Forwards to the unowned overload, which holds the implementation.
-    return try value.withUnownedValue(in: runtime) { unownedValue in
-      return try decode(unownedValue, in: runtime)
+    // Forwards to the borrowed overload, which holds the implementation.
+    return try value.withBorrowedValue(in: runtime) { borrowedValue in
+      return try decode(borrowedValue, in: runtime)
     }
   }
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> [Element]
   {
     // A non-array value is "arrayized" into a single-element array, so a caller that passes a
@@ -37,7 +37,7 @@ extension Array: JavaScriptDecodable where Element: JavaScriptDecodable {
     guard value.isArray() else {
       return [try Element.decode(value, in: runtime)]
     }
-    // Each element is lent out unowned, so it's decoded without a `JavaScriptValue` per element.
+    // Each element is lent as a borrowed value, so it's decoded without a `JavaScriptValue` per element.
     return try decodeElements(of: value.getArray(in: runtime), in: runtime)
   }
 
@@ -58,7 +58,7 @@ extension Array: JavaScriptDecodable where Element: JavaScriptDecodable {
         initializedCount = initialized
       }
       try JavaScriptActor.assumeIsolated {
-        try array.forEachUnowned(count: count) { element in
+        try array.forEachBorrowed(count: count) { element in
           (base.unsafelyUnwrapped + initialized).initialize(to: try Element.decode(element, in: runtime))
           initialized += 1
         }
@@ -114,7 +114,7 @@ extension Optional: JavaScriptDecodable where Wrapped: JavaScriptDecodable & ~Co
   @_preInverseGenerics
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Wrapped?
   {
     if value.isNullOrUndefined() {
@@ -177,18 +177,18 @@ extension Dictionary: JavaScriptDecodable where Key == String, Value: JavaScript
   public static func decode(_ value: borrowing JavaScriptValue, in runtime: borrowing JavaScriptRuntime) throws
     -> [String: Value]
   {
-    // Forwards to the unowned overload, which holds the implementation.
-    return try value.withUnownedValue(in: runtime) { unownedValue in
-      return try decode(unownedValue, in: runtime)
+    // Forwards to the borrowed overload, which holds the implementation.
+    return try value.withBorrowedValue(in: runtime) { borrowedValue in
+      return try decode(borrowedValue, in: runtime)
     }
   }
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> [String: Value]
   {
-    // Borrows the object directly from the unowned value and iterates its properties using the
+    // Borrows the object directly from the borrowed value and iterates its properties using the
     // engine's own key strings.
     var result: [String: Value] = [:]
     try value.forEachProperty(
@@ -244,14 +244,14 @@ extension JavaScriptValue {
   /// an array decodes as a single-element array.
   @JavaScriptActor
   public static func decodeArray<Element>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime,
     element: ElementDecoder<Element>
   ) throws -> [Element] {
     guard value.isArray() else {
       return [try element(value, runtime)]
     }
-    return try value.getArray(in: runtime).mapUnowned { value in
+    return try value.getArray(in: runtime).mapBorrowed { value in
       return try element(value, runtime)
     }
   }
@@ -274,7 +274,7 @@ extension JavaScriptValue {
   /// `wrapped`.
   @JavaScriptActor
   public static func decodeOptional<Wrapped>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime,
     wrapped: ElementDecoder<Wrapped>
   ) throws -> Wrapped? {
@@ -303,7 +303,7 @@ extension JavaScriptValue {
   /// `Dictionary.decode`, a property whose value is `undefined` is left out.
   @JavaScriptActor
   public static func decodeDictionary<Value>(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime,
     value decodeValue: ElementDecoder<Value>
   ) throws -> [String: Value] {

@@ -40,6 +40,18 @@ export async function buildAsync(
         `Failed to build Android project. Could not run "gradlew" (${error.code}).`
       );
     }
+    const setupError = process.env.JAVA_HOME
+      ? null
+      : await spawnAsync('java', ['-version']).then(
+          () => null,
+          (versionError) => versionError
+        );
+    if (setupError) {
+      const reason = setupError.stderr.trim();
+      throw new CommandError(
+        `Failed to build Android project. Java isn't set up to run Gradle${reason ? `: ${reason}` : '.'}\nInstall JDK 17 or later (Android Studio includes one) and set JAVA_HOME to it.`
+      );
+    }
     throw new CommandError(
       `Failed to build Android project. "gradlew" exited with error code ${error.status}.`
     );

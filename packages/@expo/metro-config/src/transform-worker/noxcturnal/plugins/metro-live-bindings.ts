@@ -1,4 +1,4 @@
-import type { DefinedNativePlugin } from 'noxcturnal';
+import type { DefinedNativePlugin, NativeNodePath, TypedVisitorHandler } from 'noxcturnal';
 
 import {
   metroPluginData,
@@ -7,10 +7,34 @@ import {
 } from '../noxcturnal-transformer';
 import { nativeRequireCall, registerNativeEsmDependency } from './metro-dependency';
 
+const referenceContract = {
+  ancestry: {
+    mode: 'findParent',
+    routes: {
+      CallExpression: { children: { callee: { route: 'Expression' } } },
+      ObjectProperty: { fields: ['shorthand'] },
+      TaggedTemplateExpression: {},
+    },
+  },
+} as const;
+type ReferencePath = Parameters<
+  Extract<
+    TypedVisitorHandler<'ReferencedIdentifier', typeof referenceContract, unknown>,
+    (...args: any[]) => void
+  >
+>[0];
+interface LiveBindingsState extends MetroLiveBindingsState {
+  defaultHelper: string;
+  namespaceHelper: string;
+  referencePaths: Map<number, ReferencePath>;
+  referenceRewrites: Map<number, { local: string; expression: string }>;
+}
+
 export function createMetroLiveBindingsPlugin(
   nox: Noxcturnal,
-  liveBindings = true
-): DefinedNativePlugin<MetroLiveBindingsState> {
+  liveBindings = true,
+  sourceOnly = false
+): DefinedNativePlugin<LiveBindingsState> {
   const generateUid = (scope: { generateUid(name: string): string }, input: string) => {
     let name = input.replace(/[^$0-9A-Z_a-z]/g, '-').replace(/^[-0-9]+/, '');
     name = name.replace(/[-\s]+(.)?/g, (_match, next: string | undefined) =>
@@ -20,7 +44,8 @@ export function createMetroLiveBindingsPlugin(
     name = (name || '_').replace(/^_+/, '').replace(/\d+$/g, '');
     return scope.generateUid(name);
   };
-  const property = (object: string, name: string) => `${object}.${name}`;
+  const property = (object: string, name: string) =>
+    nox.isIdentifierName(name) ? `${object}.${name}` : `${object}[${JSON.stringify(name)}]`;
   const exportsName = (context: { pluginData: unknown }) => {
     const { normalizePseudoGlobals, pseudoGlobals } = metroPluginData(context);
     return normalizePseudoGlobals ? pseudoGlobals.exports : 'exports';
@@ -28,11 +53,15 @@ export function createMetroLiveBindingsPlugin(
   const liveExport = (name: string, expression: string, target = 'exports') =>
     `Object.defineProperty(${target}, ${JSON.stringify(name)}, { enumerable: true, get: function () { return ${expression}; } });`;
   const exportValue = (name: string, expression: string, target = 'exports') =>
-    liveBindings ? liveExport(name, expression, target) : `${target}.${name} = ${expression};`;
-  const defaultInterop = `function _interopDefault(e) {
+    liveBindings
+      ? liveExport(name, expression, target)
+      : name === '__proto__'
+        ? `Object.defineProperty(${target}, "__proto__", {enumerable:true, configurable:true, writable:true, value:${expression}});`
+        : `${property(target, name)} = ${expression};`;
+  const defaultInterop = (name: string) => `function ${name}(e) {
   return e && e.__esModule ? e : { default: e };
 }`;
-  const namespaceInterop = `function _interopNamespace(e) {
+  const namespaceInterop = (name: string) => `function ${name}(e) {
   if (e && e.__esModule) return e;
   var n = {};
   if (e) Object.keys(e).forEach(function (k) {
@@ -47,7 +76,21 @@ export function createMetroLiveBindingsPlugin(
   return n;
 }`;
 
-  return nox.defineNativePlugin<MetroLiveBindingsState>({
+  const sourceImport = (source: string, kind = '') =>
+    `(__noxcturnalImport${kind}(${JSON.stringify(source)}))`;
+  const requireCall = (
+    path: Pick<NativeNodePath, 'context' | 'getLocation' | 'unsupported'>,
+    source: string
+  ): string => {
+    if (sourceOnly) return sourceImport(source);
+    const { shared } = metroPluginData(path.context);
+    const dependencyState = shared.state;
+    if (!dependencyState) return path.unsupported('missing-shared-dependency-state');
+    const dependency = registerNativeEsmDependency(dependencyState, source);
+    return nativeRequireCall(dependencyState, dependency.index, source);
+  };
+
+  return nox.defineNativePlugin<LiveBindingsState>({
     name: 'metro-native-import-export-live-bindings',
     contract: {
       syntax: {
@@ -61,15 +104,43 @@ export function createMetroLiveBindingsPlugin(
     },
     createState: () => ({
       sawEsm: false,
+      defaultHelper: '',
+      namespaceHelper: '',
+      referencePaths: new Map(),
+      referenceRewrites: new Map(),
       modules: new Map(),
       moduleOrder: [],
       importedBindings: new Map(),
+      legacyImports: [],
+      legacyDefaultExports: [],
+      legacyExportAll: false,
       exportStatements: [],
       deferredExports: [],
     }),
     post(context, state) {
       const { collectOnly } = metroPluginData(context);
       if (collectOnly || !state.sawEsm) return;
+      for (const [id, { local, expression }] of state.referenceRewrites) {
+        const path = state.referencePaths.get(id);
+        if (!path) throw new Error(`Missing native import reference ${id}`);
+        const parent = path.parentPath;
+        let calleeParent = parent;
+        let calleeId = path.id;
+        while (calleeParent?.node.type === 'ParenthesizedExpression') {
+          calleeId = calleeParent.id;
+          calleeParent = calleeParent.parentPath;
+        }
+        const isCallee =
+          (calleeParent?.node.type === 'CallExpression' &&
+            calleeParent.getChild('callee', { filter: true })?.id === calleeId) ||
+          calleeParent?.node.type === 'TaggedTemplateExpression';
+        const replacement = isCallee
+          ? `(0, ${expression})`
+          : parent?.node.type === 'ObjectProperty' && parent.node.shorthand
+            ? `${local === '__proto__' ? '["__proto__"]' : local}: ${expression}`
+            : expression;
+        path.replaceWith({ code: replacement, mapping: 'anchor-boundaries' });
+      }
       const target = exportsName(context);
       const trailingExports: string[] = [];
 
@@ -107,10 +178,14 @@ export function createMetroLiveBindingsPlugin(
         }
         const statement = exportValue(deferred.exported, expression, target);
         if (liveBindings) state.exportStatements.push(statement);
+        else if (sourceOnly && deferred.exported === 'default')
+          state.legacyDefaultExports.push(statement);
         else trailingExports.push(statement);
       }
       const preamble: string[] = [];
       if (
+        state.legacyExportAll ||
+        state.legacyDefaultExports.length > 0 ||
         state.exportStatements.length > 0 ||
         trailingExports.length > 0 ||
         state.moduleOrder.some((module) =>
@@ -134,10 +209,15 @@ export function createMetroLiveBindingsPlugin(
             (interop === 'default' ? module.defaultReferenced : module.namespaceReferenced)
           ) {
             emittedInterops.add(interop);
-            preamble.push(interop === 'default' ? defaultInterop : namespaceInterop);
+            preamble.push(
+              interop === 'default'
+                ? defaultInterop(state.defaultHelper)
+                : namespaceInterop(state.namespaceHelper)
+            );
           }
         }
       }
+      preamble.push(...state.legacyImports);
       if (liveBindings) preamble.push(...state.exportStatements);
       for (const module of state.moduleOrder) {
         if (!module.referenced) {
@@ -155,7 +235,10 @@ export function createMetroLiveBindingsPlugin(
           }
         }
       }
-      if (!liveBindings) trailingExports.unshift(...state.exportStatements);
+      if (!liveBindings) {
+        trailingExports.unshift(...state.exportStatements);
+        trailingExports.push(...state.legacyDefaultExports);
+      }
       if (preamble.length > 0) {
         context.prependToProgram(preamble.join('\n'));
       }
@@ -164,6 +247,13 @@ export function createMetroLiveBindingsPlugin(
       }
     },
     visitors: [
+      nox.defineVisitor('Program', { scope: true }, (program, state) => {
+        state.defaultHelper = program.scope.generateUid('interopDefault');
+        state.namespaceHelper = program.scope.generateUid('interopNamespace');
+      }),
+      nox.defineVisitor('ReferencedIdentifier', referenceContract, (path, state) => {
+        state.referencePaths.set(path.id, path);
+      }),
       nox.defineVisitor(
         'ImportDeclaration',
         {
@@ -191,9 +281,8 @@ export function createMetroLiveBindingsPlugin(
             registerNativeEsmDependency(
               dependencyState!,
               source,
-              importPath.getLocation(),
               importPath
-                .getChildList('specifiers')
+                .getChildList('specifiers', { filter: true })
                 .map((specifier) =>
                   specifier.node.type === 'ImportNamespaceSpecifier'
                     ? '*'
@@ -204,7 +293,7 @@ export function createMetroLiveBindingsPlugin(
             );
             return;
           }
-          const specifiers = importPath.getChildList('specifiers');
+          const specifiers = importPath.getChildList('specifiers', { filter: true });
           const valueSpecifiers = specifiers.filter(
             (specifier) =>
               specifier.node.type !== 'ImportSpecifier' ||
@@ -215,20 +304,52 @@ export function createMetroLiveBindingsPlugin(
             importPath.remove();
             return;
           }
+          if (
+            sourceOnly &&
+            !liveBindings &&
+            metroPluginData(importPath.context).input.config.unstable_disableModuleWrapping !== true
+          ) {
+            if (specifiers.length === 0)
+              state.legacyImports.push(`${requireCall(importPath, source)};`);
+            const named = valueSpecifiers.filter(
+              (specifier) =>
+                specifier.node.type === 'ImportSpecifier' && specifier.node.imported !== 'default'
+            );
+            const shared =
+              named.length > 1
+                ? generateUid(importPath.scope.getProgramParent(), source)
+                : undefined;
+            if (shared) {
+              state.legacyImports.push(
+                `var ${shared} = ${requireCall(importPath, source)}, ${named.map((specifier) => `${specifier.node.local} = ${shared}[${JSON.stringify(specifier.node.imported)}]`).join(', ')};`
+              );
+            }
+            for (const specifier of valueSpecifiers) {
+              const local = String(specifier.node.local);
+              state.importedBindings.set(local, local);
+              if (specifier.node.type === 'ImportNamespaceSpecifier') {
+                state.legacyImports.push(`var ${local} = ${sourceImport(source, 'All')};`);
+              } else if (
+                specifier.node.type === 'ImportDefaultSpecifier' ||
+                specifier.node.imported === 'default'
+              ) {
+                state.legacyImports.push(`var ${local} = ${sourceImport(source, 'Default')};`);
+              } else if (!shared) {
+                state.legacyImports.push(
+                  `var ${local} = ${requireCall(importPath, source)}[${JSON.stringify(specifier.node.imported)}];`
+                );
+              }
+            }
+            importPath.remove();
+            return;
+          }
           let module = state.modules.get(source);
           if (!module) {
-            const dependencyState = shared.state;
-            if (!dependencyState) importPath.unsupported('missing-shared-dependency-state');
-            const dependency = registerNativeEsmDependency(
-              dependencyState!,
-              source,
-              importPath.getLocation()
-            );
             const requiredLocal = generateUid(importPath.scope.getProgramParent(), source);
             module = {
               source,
               requiredLocal,
-              requireCall: nativeRequireCall(dependencyState!, dependency.index, source),
+              requireCall: requireCall(importPath, source),
               afterImport: [],
               exportAll: false,
               referenced: false,
@@ -261,7 +382,7 @@ export function createMetroLiveBindingsPlugin(
                 module.namespaceLocal = local;
                 module.afterImport.push({
                   kind: 'namespace-interop',
-                  code: `var ${module.namespaceLocal} = _interopNamespace(${module.requiredLocal});`,
+                  code: `var ${module.namespaceLocal} = ${state.namespaceHelper}(${module.requiredLocal});`,
                 });
               }
               expression = module.namespaceLocal;
@@ -275,7 +396,7 @@ export function createMetroLiveBindingsPlugin(
                   module.defaultLocal = local;
                   module.afterImport.push({
                     kind: 'default-interop',
-                    code: `var ${module.defaultLocal} = _interopDefault(${module.requiredLocal});`,
+                    code: `var ${module.defaultLocal} = ${state.defaultHelper}(${module.requiredLocal});`,
                   });
                 }
                 expression = property(module.defaultLocal, 'default');
@@ -306,48 +427,7 @@ export function createMetroLiveBindingsPlugin(
               }
               if (reference.parentType === 'ExportSpecifier') continue;
               if (expression === local) continue;
-              if (reference.start == null || reference.end == null) {
-                importPath.unsupported(`missing-import-reference-range:${local}`);
-              }
-              const preservesLocalReference =
-                expression.startsWith(`${local}.`) || expression.startsWith(`${local}[`);
-              if (preservesLocalReference) {
-                if (
-                  reference.parentType === 'CallExpression' &&
-                  reference.parentStart === reference.start
-                ) {
-                  importPath.context.editor.appendLeft(reference.start!, '(0, ');
-                  importPath.context.editor.appendRight(
-                    reference.end!,
-                    `${expression.slice(local.length)})`
-                  );
-                } else if (
-                  reference.parentType === 'ObjectProperty' &&
-                  reference.parentStart === reference.start
-                ) {
-                  importPath.context.editor.appendRight(reference.end!, `: ${expression}`);
-                } else {
-                  importPath.context.editor.appendRight(
-                    reference.end!,
-                    expression.slice(local.length)
-                  );
-                }
-              } else {
-                const replacement =
-                  reference.parentType === 'CallExpression' &&
-                  reference.parentStart === reference.start
-                    ? `(0, ${expression})`
-                    : reference.parentType === 'ObjectProperty' &&
-                        reference.parentStart === reference.start
-                      ? `${local}: ${expression}`
-                      : expression;
-                importPath.context.editor.overwrite(
-                  reference.start!,
-                  reference.end!,
-                  replacement,
-                  'anchor-start'
-                );
-              }
+              state.referenceRewrites.set(reference.id, { local, expression });
             }
           }
           importPath.remove();
@@ -379,7 +459,7 @@ export function createMetroLiveBindingsPlugin(
           }
           if (exportPath.node.source) {
             const source = exportPath.node.source;
-            const exportSpecifiers = exportPath.getChildList('specifiers');
+            const exportSpecifiers = exportPath.getChildList('specifiers', { filter: true });
             const valueExportSpecifiers = exportSpecifiers.filter(
               (specifier) => !specifier.node.exportKind || specifier.node.exportKind === 'value'
             );
@@ -389,7 +469,6 @@ export function createMetroLiveBindingsPlugin(
               registerNativeEsmDependency(
                 dependencyState!,
                 source,
-                exportPath.getLocation(),
                 exportSpecifiers.map((specifier) => String(specifier.node.local))
               );
               return;
@@ -398,20 +477,40 @@ export function createMetroLiveBindingsPlugin(
               exportPath.remove();
               return;
             }
+            if (
+              sourceOnly &&
+              !liveBindings &&
+              metroPluginData(exportPath.context).input.config.unstable_disableModuleWrapping !==
+                true
+            ) {
+              if (exportSpecifiers.length === 0)
+                state.legacyImports.push(`${requireCall(exportPath, source)};`);
+              for (const specifier of valueExportSpecifiers) {
+                const imported = String(specifier.node.local);
+                const local = generateUid(exportPath.scope.getProgramParent(), imported);
+                const expression =
+                  imported === 'default'
+                    ? sourceImport(source, 'Default')
+                    : `${requireCall(exportPath, source)}[${JSON.stringify(imported)}]`;
+                state.legacyImports.push(`var ${local} = ${expression};`);
+                state.exportStatements.push(
+                  exportValue(
+                    String(specifier.node.exported),
+                    local,
+                    exportsName(exportPath.context)
+                  )
+                );
+              }
+              exportPath.remove();
+              return;
+            }
             let module = state.modules.get(source);
             if (!module) {
-              const dependencyState = shared.state;
-              if (!dependencyState) exportPath.unsupported('missing-shared-dependency-state');
-              const dependency = registerNativeEsmDependency(
-                dependencyState!,
-                source,
-                exportPath.getLocation()
-              );
               const requiredLocal = generateUid(exportPath.scope.getProgramParent(), source);
               module = {
                 source,
                 requiredLocal,
-                requireCall: nativeRequireCall(dependencyState!, dependency.index, source),
+                requireCall: requireCall(exportPath, source),
                 afterImport: [],
                 exportAll: false,
                 referenced: valueExportSpecifiers.length > 0,
@@ -436,7 +535,7 @@ export function createMetroLiveBindingsPlugin(
                   );
                   module.afterImport.push({
                     kind: 'default-interop',
-                    code: `var ${module.defaultLocal} = _interopDefault(${module.requiredLocal});`,
+                    code: `var ${module.defaultLocal} = ${state.defaultHelper}(${module.requiredLocal});`,
                   });
                 }
                 module.defaultReferenced = true;
@@ -464,7 +563,7 @@ export function createMetroLiveBindingsPlugin(
             return;
           }
           if (collectOnly) return;
-          const declaration = exportPath.getChild('declaration');
+          const declaration = exportPath.getChild('declaration', { filter: true });
           if (declaration) {
             const names = new Set<string>();
             if (typeof declaration.node.name === 'string') {
@@ -495,7 +594,7 @@ export function createMetroLiveBindingsPlugin(
             }
             return;
           }
-          for (const specifier of exportPath.getChildList('specifiers')) {
+          for (const specifier of exportPath.getChildList('specifiers', { filter: true })) {
             if (specifier.node.exportKind && specifier.node.exportKind !== 'value') continue;
             state.deferredExports.push({
               kind: 'specifier',
@@ -522,7 +621,7 @@ export function createMetroLiveBindingsPlugin(
           const { collectOnly } = metroPluginData(exportPath.context);
           state.sawEsm = true;
           if (collectOnly) return;
-          const declaration = exportPath.getChild('declaration');
+          const declaration = exportPath.getChild('declaration', { filter: true });
           if (!declaration) exportPath.unsupported('missing-default-export-declaration');
           const hasDeclaredName = typeof exportPath.node.declaredName === 'string';
           let local = hasDeclaredName ? exportPath.node.declaredName! : null;
@@ -560,23 +659,37 @@ export function createMetroLiveBindingsPlugin(
           if (collectOnly) {
             const dependencyState = shared.state;
             if (!dependencyState) exportPath.unsupported('missing-shared-dependency-state');
-            registerNativeEsmDependency(dependencyState!, source, exportPath.getLocation(), ['*']);
+            registerNativeEsmDependency(dependencyState!, source, ['*']);
+            return;
+          }
+          if (
+            sourceOnly &&
+            !liveBindings &&
+            metroPluginData(exportPath.context).input.config.unstable_disableModuleWrapping !== true
+          ) {
+            const local = generateUid(exportPath.scope.getProgramParent(), source);
+            if (typeof exportPath.node.exported === 'string') {
+              state.legacyImports.push(`var ${local} = ${sourceImport(source, 'All')};`);
+              state.exportStatements.push(
+                exportValue(exportPath.node.exported, local, exportsName(exportPath.context))
+              );
+            } else {
+              state.legacyExportAll = true;
+              const key = exportPath.scope.getProgramParent().generateUid('key');
+              state.legacyImports.push(
+                `var ${local} = ${requireCall(exportPath, source)}; for (var ${key} in ${local}) { if (${key} === 'default') continue; ${exportsName(exportPath.context)}[${key}] = ${local}[${key}]; }`
+              );
+            }
+            exportPath.remove();
             return;
           }
           let module = state.modules.get(source);
           if (!module) {
-            const dependencyState = shared.state;
-            if (!dependencyState) exportPath.unsupported('missing-shared-dependency-state');
-            const dependency = registerNativeEsmDependency(
-              dependencyState!,
-              source,
-              exportPath.getLocation()
-            );
             const requiredLocal = generateUid(exportPath.scope.getProgramParent(), source);
             module = {
               source,
               requiredLocal,
-              requireCall: nativeRequireCall(dependencyState!, dependency.index, source),
+              requireCall: requireCall(exportPath, source),
               afterImport: [],
               exportAll: false,
               referenced: true,
@@ -594,7 +707,7 @@ export function createMetroLiveBindingsPlugin(
               module.namespaceLocal = generateUid(exportPath.scope.getProgramParent(), source);
               module.afterImport.push({
                 kind: 'namespace-interop',
-                code: `var ${module.namespaceLocal} = _interopNamespace(${module.requiredLocal});`,
+                code: `var ${module.namespaceLocal} = ${state.namespaceHelper}(${module.requiredLocal});`,
               });
             }
             module.namespaceReferenced = true;

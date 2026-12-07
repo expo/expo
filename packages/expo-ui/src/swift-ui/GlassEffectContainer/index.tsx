@@ -1,7 +1,5 @@
-import { requireNativeView } from 'expo';
-
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface GlassEffectContainerProps extends CommonViewModifierProps {
   /**
@@ -18,10 +16,10 @@ export interface GlassEffectContainerProps extends CommonViewModifierProps {
 
 type NativeGlassEffectContainerProps = GlassEffectContainerProps;
 
-const GlassEffectContainerNativeView: React.ComponentType<NativeGlassEffectContainerProps> =
-  requireNativeView('ExpoUI', 'GlassEffectContainerView');
+const GlassEffectContainerNativeView = requireExpoUIView<NativeGlassEffectContainerProps>(
+  'GlassEffectContainerView'
+);
 
 export function GlassEffectContainer(props: GlassEffectContainerProps) {
-  const eventProp = props.modifiers ? createViewModifierEventListener(props.modifiers) : undefined;
-  return <GlassEffectContainerNativeView {...props} {...eventProp} />;
+  return <GlassEffectContainerNativeView {...withModifiers(props)} />;
 }

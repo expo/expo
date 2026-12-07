@@ -44,7 +44,9 @@ export type ObserveMetricName =
  */
 export type ObserveEventName =
   | 'js.exception'
+  | 'js.long_task'
   | 'native.exception'
+  | 'native.low_memory_kill'
   | 'expo.feedback'
   | 'reanimated.warning'
   | 'expo-image.oversized'
@@ -183,6 +185,20 @@ export type ObserveConfig = {
    * @default true
    */
   errorHandlingEnabled?: boolean;
+  /**
+   * Long tasks on the JavaScript thread that last longer than this many milliseconds are reported
+   * as `js.long_task` warnings. Long tasks are not reported when this option is not set. The value
+   * must be above 50.
+   *
+   * @example
+   * ```ts
+   * Observe.configure({ longTaskThreshold: 500 });
+   * ```
+   *
+   * @platform android
+   * @platform ios
+   */
+  longTaskThreshold?: number;
   /**
    * Opt in to per-integration behavior. See the [Expo Router](/eas/observe/integrations/expo-router/)
    * and [React Navigation](/eas/observe/integrations/react-navigation/) integrations, or

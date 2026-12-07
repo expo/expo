@@ -106,7 +106,7 @@ public class TypedArray: AnyTypedArray {
   @JavaScriptActor
   @inlinable
   public class func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Self {
     guard value.isTypedArray() else {
@@ -128,7 +128,7 @@ public class TypedArray: AnyTypedArray {
   @JavaScriptActor
   @inlinable
   internal static func decode(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     expectingKind kind: JavaScriptTypedArray.Kind,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Self {

@@ -7,7 +7,6 @@
  * A schema may nest up to 32 levels deep and hold up to 1024 nodes in total, counting the
  * root, every property and every array item schema. Both limits reject on every platform
  * rather than only on the provider that enforces them.
- * @experimental
  */
 export type ModelSchema = { readonly description?: string } & (
   | { readonly type: 'string'; readonly enum?: readonly [string, ...string[]] }
@@ -116,7 +115,6 @@ export type ToolCall = ToolContext & {
  * Unsupported values reject the generation. Both synchronous and asynchronous
  * handlers are supported. Honor the signal when possible; cancellation cannot
  * undo completed effects.
- * @experimental
  */
 export type ToolDefinition<S extends ObjectSchema = ObjectSchema> = S extends ObjectSchema
   ? {

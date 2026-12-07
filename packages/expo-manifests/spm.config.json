@@ -4,6 +4,7 @@
     {
       "name": "EXManifests",
       "podName": "EXManifests",
+      "headersXCFramework": true,
       "platforms": ["iOS(\"16.4\")"],
       "externalDependencies": [
         "ReactNativeDependencies",

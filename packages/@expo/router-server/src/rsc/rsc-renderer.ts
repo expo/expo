@@ -52,13 +52,19 @@ export type RenderRscArgs = {
   onError?: (err: unknown) => void;
 };
 
-type ResolveClientEntry = (id: string, server: boolean) => { id: string; chunks: string[] };
+type ResolveClientEntry = (
+  id: string,
+  server: boolean,
+  name: string
+) => { id: string; chunks: string[] };
 
 type RenderRscOpts = {
   isExporting: boolean;
   entries: EntriesDev;
   resolveClientEntry: ResolveClientEntry;
   loadServerModuleRsc: (url: string) => Promise<any>;
+  /** Maps the exports that `__webpack_require__` returns for a module id. */
+  resolveModuleExports?: (id: string, moduleExports: unknown) => unknown;
 };
 
 export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promise<ReadableStream> {
@@ -71,7 +77,16 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
     buildConfig,
   } = entries as (EntriesDev & { loadModule: never; buildConfig: never }) | EntriesPrd;
 
+  function assertServerFunctionsEnabled() {
+    if (!opts.isExporting && !process.env.EXPO_UNSTABLE_SERVER_FUNCTIONS) {
+      throw new Error('Experimental support for React Server Functions is not enabled');
+    }
+  }
+
   function resolveRequest(isServer: boolean, encodedId: string) {
+    if (isServer) {
+      assertServerFunctionsEnabled();
+    }
     const [
       // File is the on-disk location of the module, this is injected during the "use client" transformation (babel).
       file,
@@ -94,7 +109,7 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
     });
     // We'll augment the file path with the incoming RSC request which will forward the metro props required to make a cache hit, e.g. platform=web&...
     // This is similar to how we handle lazy bundling.
-    const resolved = resolveClientEntry(filePath, isServer);
+    const resolved = resolveClientEntry(filePath, isServer, name);
     return { id: resolved.id, chunks: resolved.chunks, name, async: true };
   }
 
@@ -118,6 +133,8 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
 
   // @ts-ignore: Not part of global types. This is added to support server actions loading more actions.
   global[`${__METRO_GLOBAL_PREFIX__}__loadBundleAsync`] = opts.loadServerModuleRsc;
+  // @ts-ignore: Not part of global types. `__webpack_require__` passes module exports through this.
+  global[`${__METRO_GLOBAL_PREFIX__}__resolveModuleExports`] = opts.resolveModuleExports;
 
   const renderWithContext = async (
     context: Record<string, unknown> | undefined,
@@ -185,38 +202,46 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
     });
   };
 
-  let decodedBody: unknown | undefined = args.decodedBody;
-  if (body) {
-    const bodyStr = await streamToString(body);
-    if (typeof contentType === 'string' && contentType.startsWith('multipart/form-data')) {
-      // XXX This doesn't support streaming unlike busboy
-      const formData = parseFormData(bodyStr, contentType);
-      decodedBody = await decodeReply(formData, serverConfig);
-    } else if (bodyStr) {
-      decodedBody = await decodeReply(bodyStr, serverConfig);
-    }
-  }
-
   const actionId = decodeActionId(input);
+  if (actionId) {
+    assertServerFunctionsEnabled();
+  }
+  // NOTE(@kitten): Reject before decodeReply, which loads modules for server references in any body.
   // CSRF preflight checks
   // - Enforces Sec-Fetch-Site isn't "cross-site"
   // - Otherwise, we enforce expo-platform to enforce preflight
-  const fetchSite = args.headers?.['sec-fetch-site'];
-  if (actionId && args.method !== 'POST') {
-    throw new Error(`Server action "${actionId}" rejected: Invalid method`);
-  } else if (actionId && fetchSite === 'cross-site') {
-    throw new Error(`Server action "${actionId}" rejected: Cross-site request`);
-  } else if (actionId && !fetchSite && !args.headers?.['expo-platform']) {
-    throw new Error(`Server action "${actionId}" rejected: Missing required header`);
-  } else if (actionId) {
-    if (
-      !opts.isExporting &&
-      // @ts-ignore
-      !process.env.EXPO_UNSTABLE_SERVER_FUNCTIONS
-    ) {
-      throw new Error('Experimental support for React Server Functions is not enabled');
+  const request = actionId ? `Server action "${actionId}"` : `Server request "${input}"`;
+  if (actionId || body) {
+    const fetchSite = args.headers?.['sec-fetch-site'];
+    if (args.method !== 'POST') {
+      throw new Error(`${request} rejected: Invalid method`);
+    } else if (fetchSite === 'cross-site') {
+      throw new Error(`${request} rejected: Cross-site request`);
+    } else if (!fetchSite && !args.headers?.['expo-platform']) {
+      throw new Error(`${request} rejected: Missing required header`);
     }
+  }
 
+  let decodedBody: unknown | undefined = args.decodedBody;
+  if (body) {
+    const contentLength = parseContentLength(args.headers?.['content-length'], request);
+    if (contentLength !== undefined && contentLength > MAX_BODY_SIZE) {
+      throw createBodyTooLargeError(request);
+    }
+    const response = new Response(limitBody(body, request), {
+      headers: contentType ? { 'content-type': contentType } : undefined,
+    });
+    if (typeof contentType === 'string' && contentType.startsWith('multipart/form-data')) {
+      decodedBody = await decodeReply(await readFormData(response), serverConfig);
+    } else {
+      const bodyStr = await response.text();
+      if (bodyStr) {
+        decodedBody = await decodeReply(bodyStr, serverConfig);
+      }
+    }
+  }
+
+  if (actionId) {
     const actionArgs = Array.isArray(decodedBody) ? decodedBody : [];
     const chunkInfo = serverConfig[actionId];
     if (!chunkInfo) {
@@ -253,54 +278,40 @@ export async function renderRsc(args: RenderRscArgs, opts: RenderRscOpts): Promi
   }
 }
 
-// TODO is this correct? better to use a library?
-const parseFormData = (body: string, contentType: string) => {
-  const boundary = contentType.split('boundary=')[1];
-  const parts = body.split(`--${boundary}`);
-  const formData = new FormData();
-  for (const part of parts) {
-    if (part.trim() === '' || part === '--') continue;
-    const [rawHeaders, content] = part.split('\r\n\r\n', 2);
-    const headers = rawHeaders!.split('\r\n').reduce(
-      (acc, currentHeader) => {
-        const [key, value] = currentHeader.split(': ');
-        acc[key!.toLowerCase()] = value!;
-        return acc;
-      },
-      {} as Record<string, string>
+// NOTE(@kitten): Matches the default Server Action body limit of Next.js.
+const MAX_BODY_SIZE = 1024 * 1024;
+
+const createBodyTooLargeError = (request: string) =>
+  new Error(
+    `${request} rejected: Request body exceeds the ${MAX_BODY_SIZE} byte limit. Send less data in each React Server Function call.`
+  );
+
+const parseContentLength = (value: string | undefined, request: string): number | undefined => {
+  if (value === undefined) {
+    return undefined;
+  } else if (!/^\d+$/.test(value)) {
+    throw new Error(
+      `${request} rejected: Invalid Content-Length header. The header must be a non-negative integer.`
     );
-    const contentDisposition = headers['content-disposition'];
-    const nameMatch = /name="([^"]+)"/.exec(contentDisposition!);
-    const filenameMatch = /filename="([^"]+)"/.exec(contentDisposition!);
-    if (nameMatch) {
-      const name = nameMatch[1];
-      if (filenameMatch) {
-        const filename = filenameMatch[1];
-        const type = headers['content-type'] || 'application/octet-stream';
-        const blob = new Blob([content!], { type });
-        formData.append(name!, blob, filename);
-      } else {
-        formData.append(name!, content!.trim());
-      }
-    }
   }
-  return formData;
+  return parseInt(value, 10);
 };
 
-const streamToString = async (stream: ReadableStream): Promise<string> => {
-  const decoder = new TextDecoder();
-  const reader = stream.getReader();
-  const outs: string[] = [];
-  let result: ReadableStreamReadResult<unknown>;
-  do {
-    result = await reader.read();
-    if (result.value) {
-      if (!(result.value instanceof Uint8Array)) {
-        throw new Error('Unexpected buffer type');
-      }
-      outs.push(decoder.decode(result.value, { stream: true }));
-    }
-  } while (!result.done);
-  outs.push(decoder.decode());
-  return outs.join('');
+const readFormData = async (response: Response): Promise<FormData> =>
+  (await response.formData()) as unknown as FormData;
+
+const limitBody = (stream: ReadableStream<Uint8Array>, request: string) => {
+  let size = 0;
+  return stream.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        size += chunk.byteLength;
+        if (size > MAX_BODY_SIZE) {
+          controller.error(createBodyTooLargeError(request));
+        } else {
+          controller.enqueue(chunk);
+        }
+      },
+    })
+  );
 };

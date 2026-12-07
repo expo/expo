@@ -86,18 +86,22 @@ const canRun = rubyAvailable() && fs.existsSync(join(repoRoot, 'apps/bare-expo/n
   });
 });
 
+// A manifestOnly product names no pod, so Ruby's pod_lookup_map, which the fixture dumps, leaves
+// it out.
 function pickIdentity(entries: Record<string, any>, normalizePaths: boolean) {
   return Object.fromEntries(
-    Object.entries(entries).map(([podName, e]) => [
-      podName,
-      {
-        type: e.type,
-        npmPackage: e.npmPackage,
-        packageRoot: normalizePaths ? repoRelative(e.packageRoot) : e.packageRoot,
-        podspecDir: normalizePaths ? repoRelative(e.podspecDir) : e.podspecDir,
-        productName: e.productName,
-      },
-    ])
+    Object.entries(entries)
+      .filter(([, e]) => !e.manifestOnly)
+      .map(([podName, e]) => [
+        podName,
+        {
+          type: e.type,
+          npmPackage: e.npmPackage,
+          packageRoot: normalizePaths ? repoRelative(e.packageRoot) : e.packageRoot,
+          podspecDir: normalizePaths ? repoRelative(e.podspecDir) : e.podspecDir,
+          productName: e.productName,
+        },
+      ])
   );
 }
 

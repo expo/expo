@@ -2,9 +2,10 @@
 
 import ExpoModulesCore
 
-internal final class MenuProps: UIBaseViewProps {
-  @Field var label: String?
-  @Field var systemImage: String?
-  @Field var hasPrimaryAction: Bool = false
-  var onPrimaryAction = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct MenuProps {
+  var label: String?
+  var systemImage: String?
+  var hasPrimaryAction: Bool = false
+  var onPrimaryAction: () -> Void
 }

@@ -36,11 +36,20 @@ function textImportsReact(content) {
   return content.split('\n').some((l) => REACT_IMPORT_RX.test(l));
 }
 
-/** Walk up from a directory to the nearest npm package root (has package.json). */
+/**
+ * Walk up from a directory to the nearest folder with package.json or expo-module.config.json.
+ * A local module (`create-expo-module --local`) has no package.json; without the config
+ * check the walk reaches the app root.
+ */
 function findModuleRoot(startDir) {
   let dir = startDir;
   while (dir && path.dirname(dir) !== dir) {
-    if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
+    if (
+      fs.existsSync(path.join(dir, 'package.json')) ||
+      fs.existsSync(path.join(dir, 'expo-module.config.json'))
+    ) {
+      return dir;
+    }
     dir = path.dirname(dir);
   }
   return startDir;

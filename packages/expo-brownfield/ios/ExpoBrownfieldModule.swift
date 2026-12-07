@@ -5,7 +5,7 @@ import ExpoModulesCore
 @ExpoModule
 public class ExpoBrownfieldModule: Module {
   @Event("onMessage")
-  var onMessage: (BrownfieldMessage) -> Void
+  var onMessage: (sending [String: Any?]) -> Void
 
   public override func didStartListening(event: String) {
     BrownfieldMessagingInternal.shared.setExpoModule(self)

@@ -75,6 +75,27 @@ describe('node crawler', () => {
     expect(removedFiles).toEqual(new Set());
   });
 
+  test('discovers dotfiles and multi-part extensions with a listed extension', async () => {
+    vol.fromJSON({
+      '/project/fruits/.env': '',
+      '/project/fruits/.env.local': '',
+      '/project/fruits/.envrc': '',
+      '/project/fruits/.js': '',
+      '/project/fruits/env': '',
+      '/project/fruits/index.js': '',
+      '/project/fruits/types.d.ts': '',
+    });
+
+    const { changedFiles } = await crawl({ extensions: ['js', 'env', 'd.ts'] });
+
+    expect(sorted(changedFiles.keys())).toEqual([
+      'fruits/.env',
+      'fruits/.js',
+      'fruits/index.js',
+      'fruits/types.d.ts',
+    ]);
+  });
+
   test('recurses into subdirectories', async () => {
     vol.fromJSON({
       '/project/fruits/apple.js': 'a',

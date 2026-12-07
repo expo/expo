@@ -21,9 +21,7 @@ let package = Package(
       dependencies: [
         .product(name: "ExpoModulesCoreHeaders", package: "ExpoModulesCoreHeaders")
       ],
-      path: "ios",
-      exclude: ["ExpoLocalization.podspec", "Tests"],
-      sources: ["LocalizationModule.swift", "LocalizationRecords.swift"],
+      path: "ios/ExpoLocalization",
       resources: [.copy("PrivacyInfo.xcprivacy")]
     )
   ],

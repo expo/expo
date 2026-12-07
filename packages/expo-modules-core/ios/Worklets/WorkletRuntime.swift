@@ -11,14 +11,15 @@ public class WorkletRuntime: JavaScriptRuntime, @unchecked Sendable {
       return nil
     }
     // The scheduler of the worklet runtime, so that `schedule` and `execute` run on the thread of the worklet runtime.
-    var dispatch: UnsafeRawPointer?
-    guard let scheduler = WorkletsProviderRegistry.shared?.scheduler(runtimePointer: runtimePointer, dispatch: &dispatch),
-      let dispatch
+    var dispatchTask: UnsafeRawPointer?
+    guard
+      let scheduler = WorkletsProviderRegistry.shared?.scheduler(runtimePointer: runtimePointer, dispatchTask: &dispatchTask),
+      let dispatchTask
     else {
       return nil
     }
     self.workletHandle = workletHandle
-    super.init(unsafePointer: runtimePointer, scheduler: scheduler, dispatch: dispatch)
+    super.init(unsafePointer: runtimePointer, scheduler: scheduler, dispatchTask: dispatchTask)
   }
 
   // MARK: - Worklet execution

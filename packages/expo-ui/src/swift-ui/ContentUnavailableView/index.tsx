@@ -1,10 +1,9 @@
-import { requireNativeView } from 'expo';
 import { type ReactNode } from 'react';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ContentUnavailableViewProps extends CommonViewModifierProps {
   /**
@@ -32,19 +31,8 @@ type NativeContentUnavailableViewProps = Omit<ContentUnavailableViewProps, 'acti
   children?: ReactNode;
 };
 
-const ContentUnavailableViewNativeView: React.ComponentType<NativeContentUnavailableViewProps> =
-  requireNativeView('ExpoUI', 'ContentUnavailableView');
-
-function transformContentUnavailableViewProps(
-  props: ContentUnavailableViewProps
-): NativeContentUnavailableViewProps {
-  const { modifiers, actions, ...restProps } = props;
-  return {
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...restProps,
-  };
-}
+const ContentUnavailableViewNativeView =
+  requireExpoUIView<NativeContentUnavailableViewProps>('ContentUnavailableView');
 
 /**
  * Displays a native Swift UI ContentUnavailableView.
@@ -52,9 +40,10 @@ function transformContentUnavailableViewProps(
  * @platform tvos 17.0+
  */
 export function ContentUnavailableView(props: ContentUnavailableViewProps) {
+  const { actions, ...restProps } = props;
   return (
-    <ContentUnavailableViewNativeView {...transformContentUnavailableViewProps(props)}>
-      {props.actions != null ? <Slot name="actions">{props.actions}</Slot> : null}
+    <ContentUnavailableViewNativeView {...withModifiers(restProps)}>
+      {actions != null ? <Slot name="actions">{actions}</Slot> : null}
     </ContentUnavailableViewNativeView>
   );
 }

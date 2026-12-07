@@ -16,6 +16,11 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (instancetype)initWithDecoder:(id<EXViewPropsDecoding>)decoder;
 
+/**
+ Owns the descriptor of the component that `ExpoNativeView.registerComponent` registered for the given class.
+ */
+- (instancetype)initWithViewClass:(Class)viewClass;
+
 - (instancetype)init NS_UNAVAILABLE;
 
 /**
@@ -51,6 +56,11 @@ NS_ASSUME_NONNULL_BEGIN
  The `opacity` of the current props, one of the base view props that React Native parses.
  */
 @property (nonatomic, readonly) float opacity;
+
+/**
+ The name of the component that the descriptor creates.
+ */
+@property (nonatomic, readonly) NSString *componentName;
 
 @end
 

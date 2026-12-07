@@ -44,7 +44,7 @@ public final class JavaScriptCallback: Sendable {
 
   /// Wraps the function in `value`. Throws when the value isn't a function.
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptCallback
   {
     let function = value.copied(in: runtime)
@@ -57,7 +57,7 @@ public final class JavaScriptCallback: Sendable {
   /// Wraps the function in `value`, or returns `nil` when the value is `undefined` or `null`.
   @JavaScriptActor
   public static func decodeIfPresent(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> JavaScriptCallback? {
     if value.isUndefined() || value.isNull() {
@@ -268,7 +268,7 @@ public final class JavaScriptCallback: Sendable {
     _ values: Values,
     argumentCount: Int,
     decoding decode:
-      @escaping @JavaScriptActor (borrowing JavaScriptUnownedValue, borrowing JavaScriptRuntime) throws -> R,
+      @escaping @JavaScriptActor (borrowing JavaScriptBorrowedValue, borrowing JavaScriptRuntime) throws -> R,
     emplacing:
       @escaping @JavaScriptActor (Values, borrowing JavaScriptValuesBuffer, borrowing JavaScriptRuntime)
       throws -> Void
@@ -501,10 +501,11 @@ public final class JavaScriptCallback: Sendable {
   ) async throws -> UncheckedSendableBox<AsyncOutcome<R>> {
     return try await scheduler.execute { runtime throws -> UncheckedSendableBox<AsyncOutcome<R>> in
       let result = try self.call(encodeArguments, in: runtime)
-      guard result.isThenable() else {
-        return UncheckedSendableBox(.value(try decodeResult(result, runtime)))
+      // Throws the error of a `then` getter that throws, as JavaScript's `await` does.
+      if let promise = try JavaScriptPromise(ifThenable: result, in: runtime) {
+        return UncheckedSendableBox(.promise(JavaScriptPromise.Ref(promise)))
       }
-      return UncheckedSendableBox(.promise(JavaScriptPromise.Ref(try JavaScriptPromise(runtime, result.getObject()))))
+      return UncheckedSendableBox(.value(try decodeResult(result, runtime)))
     }
   }
 

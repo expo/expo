@@ -5,7 +5,12 @@ import type { ConfigAPI, PluginObj } from '@babel/core';
 import { relative as getRelativePath } from 'node:path';
 import url from 'node:url';
 
-import { getPossibleProjectRoot, getIsReactServer, toPosixPath } from '../common';
+import {
+  getPossibleProjectRoot,
+  getIsReactServer,
+  isServerFunctionLocal,
+  toPosixPath,
+} from '../common';
 
 export function reactClientReferencesPlugin(
   api: ConfigAPI & typeof import('@babel/core')
@@ -59,6 +64,9 @@ export function reactClientReferencesPlugin(
           // Collect all of the exports
           path.traverse({
             ExportNamedDeclaration(exportPath) {
+              // Exports inside a TypeScript namespace are not module exports.
+              if (!exportPath.parentPath.isProgram() || exportPath.node.exportKind === 'type')
+                return;
               if (exportPath.node.declaration) {
                 if (exportPath.node.declaration.type === 'VariableDeclaration') {
                   exportPath.node.declaration.declarations.forEach((declaration) => {
@@ -66,6 +74,14 @@ export function reactClientReferencesPlugin(
                       const exportName = declaration.id.name;
                       exportNames.add(exportName);
                       callback(exportName, exportPath);
+                    } else if (isUseServer) {
+                      // The "use server" transform registers each name of a destructured export.
+                      for (const exportName of Object.keys(
+                        types.getBindingIdentifiers(declaration.id)
+                      )) {
+                        exportNames.add(exportName);
+                        callback(exportName, exportPath);
+                      }
                     }
                   });
                 } else if (exportPath.node.declaration.type === 'FunctionDeclaration') {
@@ -79,6 +95,17 @@ export function reactClientReferencesPlugin(
                   if (exportName) {
                     exportNames.add(exportName);
                     callback(exportName, exportPath);
+                  }
+                } else if (
+                  isUseServer &&
+                  (exportPath.node.declaration.type === 'TSEnumDeclaration' ||
+                    exportPath.node.declaration.type === 'TSModuleDeclaration')
+                ) {
+                  // Enums and namespaces are values, unless they are ambient.
+                  const { id, declare } = exportPath.node.declaration;
+                  if (types.isIdentifier(id) && !declare) {
+                    exportNames.add(id.name);
+                    callback(id.name, exportPath);
                   }
                 } else if (
                   ![
@@ -96,10 +123,25 @@ export function reactClientReferencesPlugin(
                 }
               } else {
                 exportPath.node.specifiers.forEach((specifier) => {
+                  if ('exportKind' in specifier && specifier.exportKind === 'type') return;
+                  if (
+                    isUseServer &&
+                    (specifier.type === 'ExportNamespaceSpecifier' ||
+                      (specifier.type === 'ExportSpecifier' &&
+                        !exportPath.node.source &&
+                        !isServerFunctionLocal(path, specifier.local.name)))
+                  ) {
+                    // Module namespace objects and types are never React Server Functions.
+                    return;
+                  }
                   if (types.isIdentifier(specifier.exported)) {
                     const exportName = specifier.exported.name;
                     exportNames.add(exportName);
                     callback(exportName, exportPath);
+                  } else if (isUseServer) {
+                    // `export { a as "a-b" }`
+                    exportNames.add(specifier.exported.value);
+                    callback(specifier.exported.value, exportPath);
                   } else {
                     // TODO: What is this type?
                     console.warn(
@@ -110,9 +152,20 @@ export function reactClientReferencesPlugin(
                 });
               }
             },
-            ExportDefaultDeclaration(path) {
+            ExportDefaultDeclaration(exportPath) {
+              const { declaration } = exportPath.node;
+              if (
+                isUseServer &&
+                (types.isTSInterfaceDeclaration(declaration) ||
+                  types.isTSDeclareFunction(declaration) ||
+                  (types.isIdentifier(declaration) &&
+                    !isServerFunctionLocal(path, declaration.name, { isDefault: true })))
+              ) {
+                // Module namespace objects and types are never React Server Functions.
+                return;
+              }
               exportNames.add('default');
-              callback('default', path);
+              callback('default', exportPath);
             },
             ExportAllDeclaration(exportPath) {
               if (exportPath.node.source) {
@@ -177,12 +230,19 @@ export function reactClientReferencesPlugin(
           const pushProxy = (exportName: string, path: any) => {
             if (exportName === 'default') {
               proxyModule.push(`export default ${getProxy(exportName)};`);
-            } else if (exportName === '*') {
+            } else if (path.isExportAllDeclaration()) {
               throw path.buildCodeFrameError(
                 'Re-exporting all modules is not supported in a "use server" file. Only async functions can be exported.'
               );
-            } else {
+            } else if (types.isValidIdentifier(exportName)) {
               proxyModule.push(`export const ${exportName} = ${getProxy(exportName)};`);
+            } else {
+              // `export const` cannot declare a string or a reserved word, so export an alias.
+              const reference = path.scope.generateUid('reference');
+              proxyModule.push(
+                `const ${reference} = ${getProxy(exportName)};`,
+                `export { ${reference} as ${JSON.stringify(exportName)} };`
+              );
             }
           };
 
@@ -198,10 +258,7 @@ export function reactClientReferencesPlugin(
 
           assertExpoMetadata(state.file.metadata);
 
-          // Store the proxy export names for testing purposes.
-          state.file.metadata.proxyExports = [...proxyExports];
-
-          // Save the server action reference in the metadata.
+          state.file.metadata.reactServerExportNames = [...proxyExports];
           state.file.metadata.reactServerReference = url.pathToFileURL(filePath).href;
         } else if (isUseClient) {
           if (!isReactServer) {
@@ -275,6 +332,7 @@ export function reactClientReferencesPlugin(
 
 function assertExpoMetadata(metadata: any): asserts metadata is {
   reactServerReference?: string;
+  reactServerExportNames?: string[];
   reactClientReference?: string;
   proxyExports?: string[];
 } {

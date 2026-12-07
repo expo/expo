@@ -6,16 +6,6 @@ import expo.modules.observe.shared.utils.TimeUtils
 import java.lang.ref.WeakReference
 
 /**
- * Where a crash report came from. Lets the attribution callback treat an id-less
- * JVM file (a crash before the session existed → orphan) differently from an
- * id-less native record (attributable to the previous session).
- */
-internal enum class CrashOrigin {
-  JVM_FILE,
-  EXIT_RECORD
-}
-
-/**
  * Stores the timestamp of the newest OS exit record already turned into a crash
  * report, so each launch only processes records newer than it.
  */
@@ -48,7 +38,7 @@ internal class CrashReportProcessor(
   private val appVersion: String?,
   private val storeReport: suspend (
     sessionId: String?,
-    origin: CrashOrigin,
+    pid: Int,
     report: CrashReport,
     logDetails: CrashLogDetails
   ) -> Unit
@@ -74,8 +64,9 @@ internal class CrashReportProcessor(
     // Durability gap: if the process dies between a `delete(file)` above and this
     // `set`, the cursor never advances, so the next launch reprocesses that
     // record — but its JVM file is gone, so the death resurfaces once as a bare
-    // EXIT_RECORD orphan. Narrow (needs a second crash on the launch path) and
-    // bounded to a single duplicate, so we accept it rather than add a journal.
+    // exit record. It becomes an orphan, or a second report when the file created
+    // a session for its process. Narrow (needs a second crash on the launch path)
+    // and bounded to a single duplicate, so we accept it rather than add a journal.
     val newCursor = allRecords.maxOfOrNull { it.timestampMillis } ?: cursor
     lastProcessedExitStore.set(maxOf(newCursor, cursor))
   }
@@ -99,8 +90,8 @@ internal class CrashReportProcessor(
 
       storeReport(
         file.sessionId,
-        CrashOrigin.JVM_FILE,
-        file.toCrashReport(ingestedAt, resolvedAppVersion),
+        file.pid,
+        file.toCrashReport(ingestedAt, resolvedAppVersion).copy(isForeground = matchingRecord?.isForeground),
         CrashLogDetails(exceptionType = file.exceptionClass, stackFrames = file.stackFrames)
       )
       crashFileReader.delete(file)
@@ -111,14 +102,14 @@ internal class CrashReportProcessor(
     // never describe the same death. `consumedRecordKeys` only suppresses a
     // record already covered by a richer JVM file above.
     for (record in newRecords) {
-      if (record.key in consumedRecordKeys || !record.isStandaloneCrash) {
+      if (record.key in consumedRecordKeys || !record.isCrashOrSystemKill) {
         continue
       }
       storeReport(
         null,
-        CrashOrigin.EXIT_RECORD,
+        record.pid,
         record.toCrashReport(ingestedAt, resolvedAppVersion),
-        CrashLogDetails()
+        CrashLogDetails(noLowMemoryKillSupport = record.mayBeUnreportedLowMemoryKill)
       )
     }
   }

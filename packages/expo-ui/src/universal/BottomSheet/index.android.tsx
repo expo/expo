@@ -15,7 +15,7 @@ import { resolveContentPadding } from './utils';
 // M3 `ModalBottomSheet` only has partial/expanded states.
 // Only allow the partial state when the consumer requested a partial-friendly snap point.
 function shouldSkipPartiallyExpanded(snapPoints: SnapPoint[] | undefined): boolean {
-  if (!snapPoints || snapPoints.length === 0) return false;
+  if (!snapPoints || snapPoints.length === 0) return true;
   return !snapPoints.some(
     (sp) =>
       sp === 'half' ||

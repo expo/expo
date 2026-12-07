@@ -29,7 +29,7 @@ public final class LegacyEventEmitterCompat {
       for holder in moduleHoldersWithEvent {
         runtime.withUnsafePointee { runtimePointer in
           withConvertedObjCObject(runtimePointer: runtimePointer, object: eventBody.value) { payloadPointer in
-            let payload = JavaScriptUnownedValue(runtime, unsafeValuePointer: payloadPointer).copied(in: runtime)
+            let payload = JavaScriptBorrowedValue(runtime, unsafeValuePointer: payloadPointer).copied(in: runtime)
             holder.dispatchEvent(event: name, payload: payload, in: runtime)
           }
         }

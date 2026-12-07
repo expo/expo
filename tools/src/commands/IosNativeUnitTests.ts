@@ -6,6 +6,7 @@ import path from 'path';
 
 import { getAffectedPackagesAsync } from '../AffectedPackages';
 import * as Directories from '../Directories';
+import { IOS_IGNORED_UNCOMMITTED_PATHS, IOS_INFRA_PATH_PATTERNS } from '../IosUnitTestsAffected';
 import * as Packages from '../Packages';
 
 // Unit tests run against the bare-expo workspace — its Podfile links every package with
@@ -192,23 +193,6 @@ async function isXcbeautifyAvailableAsync(): Promise<boolean> {
 }
 
 const isGithubActions = process.env.GITHUB_ACTIONS === 'true';
-
-// Changes to any of these paths affect how the tests themselves build and run, so
-// affected-packages detection must fall back to testing everything — the infrastructure
-// must not be able to skip its own validation. For `tools/`, only the modules this command
-// is built from are listed (not the whole directory, which changes far too often).
-const INFRA_PATH_PATTERNS = [
-  /^tools\/src\/commands\/(IosNativeUnitTests|NativeUnitTests)\.ts$/,
-  /^tools\/src\/(AffectedPackages|Packages|Directories|CocoaPods)\.ts$/,
-  /^apps\/bare-expo\/ios\//,
-  /^\.github\/workflows\/ios-unit-tests\.yml$/,
-  /^packages\/expo-modules-autolinking\//,
-  /^packages\/@expo\/internal-scripts\//,
-  /^packages\/expo-modules-test-core\//,
-  /^pnpm-lock\.yaml$/,
-  // CocoaPods and xcodeproj come from the bundle, so gem bumps change how pods install.
-  /^Gemfile(\.lock)?$/,
-];
 
 async function runTestsAsync(
   scheme: string,
@@ -464,7 +448,8 @@ export async function iosNativeUnitTests({
     try {
       const result = await getAffectedPackagesAsync({
         scmBase: since,
-        infraPathPatterns: INFRA_PATH_PATTERNS,
+        infraPathPatterns: IOS_INFRA_PATH_PATTERNS,
+        ignoredUncommittedPaths: IOS_IGNORED_UNCOMMITTED_PATHS,
       });
       if (result.type === 'infra-changed') {
         console.log(

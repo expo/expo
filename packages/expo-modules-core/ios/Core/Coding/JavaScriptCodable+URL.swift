@@ -11,7 +11,7 @@ extension URL: @retroactive JavaScriptDecodable, @retroactive JavaScriptEncodabl
   }
 
   @JavaScriptActor
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> URL
   {
     guard value.isString() else {

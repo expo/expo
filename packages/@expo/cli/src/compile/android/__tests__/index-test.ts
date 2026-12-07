@@ -212,6 +212,24 @@ it('reports a failed build', async () => {
   expect(Log.log).not.toHaveBeenCalledWith(expect.stringContaining('Build complete'));
 });
 
+it(`reports when Java isn't set up`, async () => {
+  delete process.env.JAVA_HOME;
+  const stderr =
+    'The operation couldn’t be completed. Unable to locate a Java Runtime.\nPlease visit http://www.java.com for information on installing Java.';
+  jest
+    .mocked(spawnAsync)
+    .mockRejectedValueOnce(Object.assign(new Error(), { status: 1 }))
+    .mockRejectedValueOnce(Object.assign(new Error(), { status: 1, stderr }));
+
+  await expect(expoCompileAndroid(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: `Failed to build Android project. Java isn't set up to run Gradle: ${stderr}\nInstall JDK 17 or later (Android Studio includes one) and set JAVA_HOME to it.`,
+    })
+  );
+});
+
 it('reports when gradlew cannot start', async () => {
   jest
     .mocked(spawnAsync)

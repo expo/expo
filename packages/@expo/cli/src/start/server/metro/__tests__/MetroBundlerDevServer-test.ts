@@ -235,6 +235,7 @@ describe('Metro error reporting', () => {
               ? {
                   bundle:
                     '__r(0);\nmodule.exports = __r(1);\n// Custom serializer footer\n//# sourceMappingURL=original.map\n//# debugId=original-id',
+                  metadata: expect.objectContaining({ reactServerReferences: [] }),
                 }
               : format === 'workers'
                 ? { bundle: 'code', map: 'entry map' }
@@ -607,6 +608,7 @@ describe('API Route output warning', () => {
         modifiedFiles: [],
         removedFiles: [],
       },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).toHaveBeenCalled();
@@ -623,6 +625,7 @@ describe('API Route output warning', () => {
         modifiedFiles: [],
         removedFiles: [['/app/foo+api.ts', { isSymlink: false }]],
       },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).not.toHaveBeenCalled();
@@ -636,6 +639,7 @@ describe('API Route output warning', () => {
         modifiedFiles: [],
         removedFiles: [],
       },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).toHaveBeenCalled();
@@ -652,6 +656,7 @@ describe('API Route output warning', () => {
         modifiedFiles: [],
         removedFiles: [],
       },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).not.toHaveBeenCalled();
@@ -668,6 +673,7 @@ describe('API Route output warning', () => {
         modifiedFiles: [],
         removedFiles: [],
       },
+      pluginChanges: new Map(),
       rootDir: '/',
     });
     expect(warnInvalidWebOutput).not.toHaveBeenCalled();
