@@ -238,7 +238,11 @@ class ReactActivityDelegateWrapper(
   }
 
   override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-    ActivityResultsManager.captureActivityResult(activity, requestCode, resultCode, data)
+    try {
+      ActivityResultsManager.captureActivityResult(activity, requestCode, resultCode, data)
+    } catch (e: Exception) {
+      Log.e(TAG, "Exception occurred during activity result capture", e)
+    }
 
     /**
      * Workaround for a problem when results from [onActivityResult] are not properly delivered to modules.
