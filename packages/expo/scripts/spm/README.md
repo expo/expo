@@ -185,8 +185,7 @@ these three rules, in this order:
      `packages/expo-camera/spm.config.json`.
    - **`autolinkWhen` and `variants` on an `spmPackages` entry.** Use them to
      leave out a whole Swift package, or to swap it for a build with other
-     patches. Example: when `expo-image.disable-libdav1d` is `"true"`,
-     expo-image leaves out `libdav1d` and links a `libavif` with no codecs.
+     patches. No module uses this carrier at present.
    - **A debug-only prebuilt pair.** Use it for code that must not ship in
      Release. The Debug flavor is the real framework. The Release flavor is an
      empty framework with the same headers and Swift module files. Example: the
@@ -281,8 +280,8 @@ variable is not decided yet. On `main`, the code does not agree:
 - The template Podfile lets the `EXPO_USE_PRECOMPILED_MODULES` key value
   `"false"` win over the variable, because EAS Build exports that variable. For
   `EX_DEV_CLIENT_NETWORK_INSPECTOR`, the same Podfile lets the variable win.
-- `ExpoImage.podspec` lets the `expo-image.disable-libdav1d` key win over
-  `EXPO_IMAGE_DISABLE_LIBDAV1D`.
+- `ExpoImage.podspec` lets the `expo-image.enable-libdav1d` key win over
+  `EXPO_IMAGE_ENABLE_LIBDAV1D`.
 - `EXUpdates.podspec` lets a variable only turn a switch on. When the variable
   is `1`, the key does not count.
 
@@ -334,9 +333,9 @@ The plugin does not follow the rules everywhere yet. This list is not complete:
   `motionUsagePermission: false`, a SwiftPM build keeps the CoreMotion code,
   but the config plugin removes `NSMotionUsageDescription`.
 - `readPodfileProperties` reads no environment variable.
-- The plugin reads the `expo-image.disable-libdav1d` key, but not the
-  `EXPO_IMAGE_DISABLE_LIBDAV1D` environment variable. CocoaPods reads both, so
-  that variable has no effect with SwiftPM.
+- The plugin reads neither the `expo-image.enable-libdav1d` key nor the
+  `EXPO_IMAGE_ENABLE_LIBDAV1D` environment variable. CocoaPods reads both to
+  link `libdav1d`, which a SwiftPM build of expo-image does not include.
 - The log-box switches (`EXPO_UNSTABLE_LOG_BOX`, `EXPO_DEVELOP_LOG_BOX`, and
   `EXPO_DEBUG_LOG_BOX`) have no `Podfile.properties.json` key. They are podspec
   compiler flags with no SwiftPM carrier, so a SwiftPM build leaves the log box
