@@ -1,5 +1,5 @@
 import { getPackageJson } from '@expo/config';
-import resolveFrom from 'resolve-from';
+import { resolveFrom } from '@expo/require-utils';
 
 export function hasDirectDevClientDependency(projectRoot: string): boolean {
   const { dependencies = {}, devDependencies = {} } = getPackageJson(projectRoot);
@@ -7,12 +7,7 @@ export function hasDirectDevClientDependency(projectRoot: string): boolean {
 }
 
 export function canResolveDevClient(projectRoot: string): boolean {
-  try {
-    // we check if `expo-dev-launcher` is installed instead of `expo-dev-client`
-    // because someone could install only launcher.
-    resolveFrom(projectRoot, 'expo-dev-launcher/package.json');
-    return true;
-  } catch {
-    return false;
-  }
+  // we check if `expo-dev-launcher` is installed instead of `expo-dev-client`
+  // because someone could install only launcher.
+  return resolveFrom(projectRoot, 'expo-dev-launcher/package.json') != null;
 }
