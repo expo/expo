@@ -63,9 +63,10 @@ Pod::Spec.new do |s|
   end
 
   s.xcconfig = {
-    'GCC_PREPROCESSOR_DEFINITIONS' => "EX_DEV_LAUNCHER_VERSION=#{s.version}",
     'OTHER_CFLAGS' => other_c_flags,
   }
+  # C-family only: keeping it out of GCC_PREPROCESSOR_DEFINITIONS keeps it away from the Swift Clang importer.
+  s.compiler_flags = "-DEX_DEV_LAUNCHER_VERSION=#{s.version}"
 
   header_search_paths = [
     '"$(PODS_ROOT)/Headers/Private/React-Core"',
