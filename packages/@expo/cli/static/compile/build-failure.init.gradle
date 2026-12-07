@@ -1,0 +1,54 @@
+import javax.inject.Inject
+import org.gradle.api.flow.FlowAction
+import org.gradle.api.flow.FlowParameters
+import org.gradle.api.flow.FlowProviders
+import org.gradle.api.flow.FlowScope
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.Optional
+
+abstract class ExpoCompileBuildFailurePlugin implements Plugin<Settings> {
+  @Inject abstract FlowScope getFlowScope()
+  @Inject abstract FlowProviders getFlowProviders()
+
+  void apply(Settings settings) {
+    flowScope.always(ExpoCompileBuildFailureAction) { spec ->
+      spec.parameters.failure.set(flowProviders.buildWorkResult.map { result ->
+        result.failure.map { ExpoCompileBuildFailurePlugin.describe(it) }.orElse(null)
+      })
+    }
+  }
+
+  static String describe(Throwable failure) {
+    def messages = []
+    def visit
+    visit = { Throwable error ->
+      def message = error.message?.trim()
+      if (message && !(messages && messages.last().contains(message))) {
+        messages << message
+      }
+      if (error.metaClass.respondsTo(error, 'getCauses')) {
+        error.causes.each { visit(it) }
+      } else if (error.cause != null && error.cause != error) {
+        visit(error.cause)
+      }
+    }
+    visit(failure)
+    return messages.join('\n')
+  }
+}
+
+abstract class ExpoCompileBuildFailureAction implements FlowAction<Parameters> {
+  interface Parameters extends FlowParameters {
+    @Input @Optional Property<String> getFailure()
+  }
+
+  void execute(Parameters parameters) {
+    def path = System.getenv('EXPO_COMPILE_BUILD_FAILURE_PATH')
+    if (path && parameters.failure.present) {
+      new File(path).text = parameters.failure.get()
+    }
+  }
+}
+
+gradle.beforeSettings { settings -> settings.pluginManager.apply(ExpoCompileBuildFailurePlugin) }
