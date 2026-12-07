@@ -559,7 +559,7 @@ describe('API Route output warning', () => {
     jest.mocked(warnInvalidWebOutput).mockClear();
   });
 
-  async function mockMetroStatic() {
+  async function mockMetroStatic({ routerRoot }: { routerRoot?: string } = {}) {
     vol.fromJSON(
       {
         'node_modules/expo-router/package.json': JSON.stringify({}),
@@ -573,6 +573,7 @@ describe('API Route output warning', () => {
           bundler: 'metro',
           output: 'static',
         },
+        extra: routerRoot != null ? { router: { root: routerRoot } } : undefined,
       },
       pkg: { dependencies: { 'expo-router': '*' } },
     });
@@ -604,6 +605,23 @@ describe('API Route output warning', () => {
         addedDirectories: [],
         removedDirectories: [],
         addedFiles: [['app/foo+api.ts', { isSymlink: false }]],
+        modifiedFiles: [],
+        removedFiles: [],
+      },
+      pluginChanges: new Map(),
+      rootDir: '/',
+    });
+    expect(warnInvalidWebOutput).toHaveBeenCalled();
+  });
+
+  it(`warns when an API route is created under a router root with a trailing slash`, async () => {
+    mockMetroStatic({ routerRoot: 'src/app/' });
+    const callback = await setupDevServer();
+    callback({
+      changes: {
+        addedDirectories: [],
+        removedDirectories: [],
+        addedFiles: [['src/app/foo+api.ts', { isSymlink: false }]],
         modifiedFiles: [],
         removedFiles: [],
       },

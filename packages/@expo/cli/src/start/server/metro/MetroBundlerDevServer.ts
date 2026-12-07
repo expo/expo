@@ -47,6 +47,7 @@ import type {
   ExportAssetMap,
 } from '../../../export/saveAssets';
 import { Log } from '../../../log';
+import { isPathInside } from '../../../utils/dir';
 import { env } from '../../../utils/env';
 import { CommandError } from '../../../utils/errors';
 import { toPosixPath } from '../../../utils/filePath';
@@ -1543,7 +1544,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
                   // If the user did not delete a file that matches the Expo Router API Route convention, then we should warn that
                   // API Routes are not enabled in the project.
                   // Ensure the file is in the project's routes directory to prevent false positives in monorepos.
-                  path.resolve(rootDir, change[0]).startsWith(appDir + path.sep) &&
+                  isPathInside(path.resolve(rootDir, change[0]), appDir) &&
                   isApiRouteConvention(change[0])
                 ) {
                   warnInvalidWebOutput();
