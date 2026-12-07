@@ -1,6 +1,10 @@
 import { vol } from 'memfs';
 
-import { getDefaultConfig, createStableModuleIdFactory } from '../ExpoMetroConfig';
+import {
+  getDefaultConfig,
+  createStableModuleIdFactory,
+  type MetroConfig,
+} from '../ExpoMetroConfig';
 
 const projectRoot = '/';
 const consoleError = console.error;
@@ -50,6 +54,16 @@ describe(getDefaultConfig, () => {
     expect(getDefaultConfig(projectRoot).resolver?.sourceExts).toEqual(
       expect.not.arrayContaining(['expo.js'])
     );
+  });
+
+  it('defaults minifierConfig compress.arrows to false while preserving Metro defaults', () => {
+    const config: MetroConfig = getDefaultConfig(projectRoot);
+    expect(config.transformer.minifierConfig).toMatchObject({
+      compress: {
+        reduce_funcs: false,
+        arrows: false,
+      },
+    });
   });
 
   it("neutralizes Metro's `useWatchman` default so the Node watcher is used by default", () => {

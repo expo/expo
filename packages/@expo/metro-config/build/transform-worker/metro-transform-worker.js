@@ -377,9 +377,15 @@ async function transformJS(file, { config, options }) {
     const rawMappings = result?.rawMappings ?? [];
     let code = result.code;
     let sourceMap;
+    const minifierConfig = minify
+        ? (0, resolveOptions_1.resolveMinifierConfig)(config.minifierConfig, options)
+        : config.minifierConfig;
     // NOTE: We might want to enable this on native + hermes when tree shaking is enabled.
     if (minify) {
-        ({ sourceMap, code } = await (0, exports.minifyCode)(config, file.filename, result.code, file.code, rawMappings, reserved));
+        ({ sourceMap, code } = await (0, exports.minifyCode)({
+            minifierPath: config.minifierPath,
+            minifierConfig,
+        }, file.filename, result.code, file.code, rawMappings, reserved));
     }
     else {
         sourceMap = (0, packedMap_1.packRawMappings)(rawMappings);
@@ -396,7 +402,7 @@ async function transformJS(file, { config, options }) {
             minify: minify
                 ? {
                     minifierPath: config.minifierPath,
-                    minifierConfig: config.minifierConfig,
+                    minifierConfig,
                 }
                 : undefined,
             unstable_dependencyMapReservedName: config.unstable_dependencyMapReservedName,
