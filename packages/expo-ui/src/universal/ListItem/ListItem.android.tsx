@@ -30,7 +30,7 @@ export function ListItem(props: ListItemProps) {
     modifiers,
     colors,
   } = props;
-  const autoHost = useAutoHost('content');
+  const autoHost = useAutoHost('fullWidth');
   const slots = extractListItemSlots(children);
   const leading = slots.leading ?? leadingProp;
   const trailing = slots.trailing ?? trailingProp;

@@ -36,18 +36,23 @@ const EXIT = ExitTransition.shrinkVertically().plus(ExitTransition.fadeOut());
  * Android implementation of `Collapsible`.
  * A rounded M3 card whose container tint fades between `transparent` (collapsed) and `surfaceContainer` (expanded).
  */
-export function Collapsible({
+export function Collapsible(props: CollapsibleProps) {
+  const autoHost = useAutoHost('fullWidth');
+  return autoHost.render(<CollapsibleContent {...props} />);
+}
+
+// Reads the palette inside the `Host`, where `useMaterialColors` returns the cached host palette.
+function CollapsibleContent({
   isOpen,
   onOpenChange,
   label = '',
   labelStyle,
   children,
 }: CollapsibleProps) {
-  const autoHost = useAutoHost('content');
   const colors = useMaterialColors();
   const containerColor = isOpen ? colors.surfaceContainer : 'transparent';
 
-  return autoHost.render(
+  return (
     <Column
       modifiers={[
         // `clip` first so background paint and the inner ListItem's ripple both respect the rounded shape.

@@ -22,42 +22,41 @@ import { getFieldItemPosition, type FieldItemPosition, type FieldSectionProps } 
  * the section's ends, slightly rounded between rows, with a 2dp gap. All
  * colors adapt to the enclosing `<Host>`'s theme.
  */
-export function FieldSection({
+export function FieldSection(props: FieldSectionProps) {
+  useUniversalLifecycle(props.onAppear, props.onDisappear);
+  const autoHost = useAutoHost('fullWidth', props.style);
+
+  if (props.hidden) return null;
+
+  return autoHost.render(<FieldSectionContent {...props} style={autoHost.style} />);
+}
+
+// Reads the palette inside the `Host`, where `useMaterialColors` returns the cached host palette.
+function FieldSectionContent({
   children,
   title,
   style,
-  onAppear,
-  onDisappear,
   disabled,
-  hidden,
   testID,
   titleUppercase = false,
   modifiers: extraModifiers,
 }: FieldSectionProps) {
-  useUniversalLifecycle(onAppear, onDisappear);
-  const autoHost = useAutoHost('style', style);
   const colors = useMaterialColors();
-
-  if (hidden) return null;
-
   const { header, footer, rows } = extractFieldSectionSlots(children);
 
   // A numeric width owns the axis, so fillMaxWidth stays off.
   // A percentage is only parent data. This LazyColumn does not read it.
   // Stretch in that case, unless a user modifier already owns the width.
-  const widthIsPercentage = typeof autoHost.style?.width === 'string';
+  const widthIsPercentage = typeof style?.width === 'string';
   const userOwnsWidth = getUserSizingOverrides(extraModifiers, 'android').width;
   const sectionModifiers =
-    !userOwnsWidth && (autoHost.style?.width == null || widthIsPercentage)
+    !userOwnsWidth && (style?.width == null || widthIsPercentage)
       ? [fillMaxWidth(), ...(extraModifiers ?? [])]
       : extraModifiers;
 
-  const outerModifiers = transformToModifiers(
-    autoHost.style,
-    { disabled, hidden, testID },
-    sectionModifiers,
-    { componentName: 'FieldSection' }
-  );
+  const outerModifiers = transformToModifiers(style, { disabled, testID }, sectionModifiers, {
+    componentName: 'FieldSection',
+  });
 
   const headerNode =
     header ??
@@ -72,7 +71,7 @@ export function FieldSection({
       </ComposeText>
     ) : null);
 
-  return autoHost.render(
+  return (
     <ComposeColumn verticalArrangement={{ spacedBy: 4 }} modifiers={outerModifiers}>
       {headerNode ? (
         <ComposeColumn modifiers={[padding(16, 0, 16, 8)]}>{headerNode}</ComposeColumn>

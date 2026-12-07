@@ -73,7 +73,15 @@ export default function HostExample() {
 
 ### Using components without `Host`
 
-On Android and iOS, a universal component without a parent `Host` creates its own `Host`. For most components, this `Host` has the same size as the component. For `List`, `ScrollView`, and `FieldGroup`, it fills the available space. For example, a standalone `Button` needs no explicit `Host`:
+On Android and iOS, a universal component without a parent `Host` creates its own `Host`. The size of this `Host` depends on the component:
+
+- `Switch`, `Checkbox`, and `Picker`: the size of the component.
+- `Button`, `Icon`, and `Spacer`: the size of the component. A `width` or `height` in `style` sets that side.
+- `Text`, `TextInput`, `Slider`, `ListItem`, `Collapsible`, `FieldGroup.Section`, `Column`, and `Row`: the full width of the parent, and the height of the component. A `width` or `height` in `style` sets that side.
+- A horizontal `ScrollView`: the full width of the parent, and the height of its content.
+- `List`, a vertical `ScrollView`, and `FieldGroup`: the available space. A `height` in `style` sets the height instead.
+
+For example, a standalone `Button` needs no explicit `Host`:
 
 ```tsx StandaloneButtonExample.tsx
 import { Button } from '@expo/ui';
@@ -101,7 +109,7 @@ export default function GroupedButtonsExample() {
 }
 ```
 
-A universal component inside a React Native view, such as `View` or `ScrollView`, that a `Host` wraps does not create its own `Host`. The component still detects the outer `Host`. See [Placing components inside React Native views](#placing-components-inside-react-native-views) for how to handle this case. Universal components inside an [`RNHostView`](rnhostview) do create their own `Host`.
+A universal component inside a React Native view, such as `View` or `ScrollView`, that a `Host` wraps does not create its own `Host`. The component still detects the outer `Host`. See [Placing components inside React Native views](#placing-components-inside-react-native-views) for how to handle this case. Universal components inside an [`RNHostView`](rnhostview) do create their own `Host`. On iOS, a universal component that you pass directly as `leading` or `trailing` of a `ListItem` uses the `Host` of the row. If you put the universal component inside a React Native view in `leading` or `trailing`, wrap the component in a `Host`.
 
 ### Placing components inside React Native views
 

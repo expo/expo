@@ -23,6 +23,7 @@ import {
   TextInput,
 } from '..';
 import { findNativeViewProps, renderedNativeViews } from '../../__mocks__/expo';
+import type { UniversalDimension } from '../modifierUtils';
 
 const standaloneCases: { name: string; element: ReactElement }[] = [
   { name: 'Button', element: <Button label="Press me" /> },
@@ -70,8 +71,12 @@ const standaloneCases: { name: string; element: ReactElement }[] = [
   { name: 'Spacer', element: <Spacer size={8} /> },
 ];
 
-function hostCount() {
+export function hostCount() {
   return renderedNativeViews.mock.calls.filter(([name]) => name === 'HostView').length;
+}
+
+export function renderedNativeViewNames() {
+  return renderedNativeViews.mock.calls.map(([name]) => name);
 }
 
 function hostProps() {
@@ -126,7 +131,7 @@ export function describeAutoHost() {
 
   describe('host sizing', () => {
     it('sizes the host to the content when the component has no size', async () => {
-      await render(<Text>Text</Text>);
+      await render(<Button label="Press me" />);
       expect(hostProps()).toMatchObject({
         matchContentsHorizontal: true,
         matchContentsVertical: true,
@@ -194,7 +199,117 @@ export function describeAutoHost() {
       await render(<ScrollView />);
       expect(hostProps()).toMatchObject({ style: { flex: 1 }, useViewportSizeMeasurement: true });
     });
+
+    it.each([
+      { name: 'ScrollView', element: <ScrollView style={{ height: 200 }} /> },
+      {
+        name: 'FieldGroup',
+        element: (
+          <FieldGroup style={{ height: 200 }}>
+            <FieldGroup.Section title="Section">
+              <ListItem>Item</ListItem>
+            </FieldGroup.Section>
+          </FieldGroup>
+        ),
+      },
+    ])(
+      'gives a filling $name with a height the full width and that height',
+      async ({ element }) => {
+        await render(element);
+        expectFixedHost({ width: '100%', height: 200 });
+      }
+    );
+
+    it('gives a filling ScrollView with a width and a height that size', async () => {
+      await render(<ScrollView style={{ width: 200, height: 200 }} />);
+      expectFixedHost({ width: 200, height: 200 });
+    });
+
+    it('gives a horizontal ScrollView the full width and the height of its content', async () => {
+      await render(<ScrollView direction="horizontal" />);
+      expect(hostProps()).toMatchObject({
+        style: { width: '100%' },
+        matchContentsHorizontal: false,
+        matchContentsVertical: true,
+      });
+      expect(hostProps()?.style?.flex).toBeUndefined();
+      expect(hostProps()?.useViewportSizeMeasurement).toBeFalsy();
+    });
+
+    it('gives a horizontal ScrollView with a height the full width and that height', async () => {
+      await render(<ScrollView direction="horizontal" style={{ height: 80 }} />);
+      expectFixedHost({ width: '100%', height: 80 });
+    });
+
+    it.each([
+      { name: 'Text', element: <Text>Text</Text> },
+      { name: 'Slider', element: <Slider value={0.5} onValueChange={() => {}} /> },
+      { name: 'TextInput', element: <TextInput placeholder="Type here" /> },
+      { name: 'ListItem', element: <ListItem>Item</ListItem> },
+      {
+        name: 'Collapsible',
+        element: <Collapsible isOpen={false} onOpenChange={() => {}} label="Section" />,
+      },
+      {
+        name: 'FieldGroup.Section',
+        element: (
+          <FieldGroup.Section title="Section">
+            <ListItem>Item</ListItem>
+          </FieldGroup.Section>
+        ),
+      },
+    ])('gives a standalone $name the full width of the parent', async ({ element }) => {
+      await render(element);
+      expect(hostProps()).toMatchObject({
+        style: { width: '100%' },
+        matchContentsHorizontal: false,
+        matchContentsVertical: true,
+      });
+    });
+
+    it.each([
+      { name: 'Column', element: <Column />, viewNames: ['VStackView', 'ColumnView'] },
+      { name: 'Row', element: <Row />, viewNames: ['HStackView', 'RowView'] },
+    ])(
+      'stretches a standalone $name with no width to the host width',
+      async ({ element, viewNames }) => {
+        await render(element);
+        expect(universalLayoutOf(findRenderedViewProps(viewNames))).toMatchObject({
+          widthFraction: 1,
+        });
+      }
+    );
+
+    it('keeps an invalid width on the component and off the host', async () => {
+      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+      await render(<Column style={{ width: 'auto' as UniversalDimension }} />);
+      expect(hostProps()).toMatchObject({
+        style: { width: '100%' },
+        matchContentsHorizontal: false,
+      });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('invalid width on Column: auto'));
+      warn.mockRestore();
+    });
+
+    it('sizes the host to the content for a Button with an invalid width', async () => {
+      await render(<Button label="Press me" style={{ width: '50px' as UniversalDimension }} />);
+      expect(hostProps()?.style?.width).toBeUndefined();
+      expect(hostProps()).toMatchObject({ matchContentsHorizontal: true });
+    });
   });
+}
+
+function expectFixedHost(style: { width: number | string; height: number | string }) {
+  expect(hostProps()).toMatchObject({ style });
+  expect(hostProps()?.style?.flex).toBeUndefined();
+  expect(hostProps()?.useViewportSizeMeasurement).toBeFalsy();
+  expect(hostProps()?.matchContentsHorizontal).toBeFalsy();
+  expect(hostProps()?.matchContentsVertical).toBeFalsy();
+}
+
+function findRenderedViewProps(viewNames: string[]) {
+  const call = renderedNativeViews.mock.calls.find(([name]) => viewNames.includes(name));
+  return call?.[1];
 }
 
 function columnViewName() {

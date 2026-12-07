@@ -283,12 +283,6 @@ export default function HostPerformanceScreen({ route }: HostPerformanceScreenPr
       settledMs: pending.metrics.settledMs ?? 0,
     };
 
-    console.log(
-      `[UIUniversal HostPerformance] ${sample.mode}: commit=${formatMs(
-        sample.commitMs
-      )}, settled=${formatMs(sample.settledMs)}`
-    );
-
     pendingSample.current = null;
     setSamples((currentSamples) => [sample, ...currentSamples].slice(0, MAX_RETAINED_SAMPLES));
     pending.resolve(sample);

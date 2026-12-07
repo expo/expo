@@ -97,7 +97,7 @@ export function TextInput({
   selectTextOnFocus,
   modifiers: userModifiers,
 }: TextInputProps) {
-  const autoHost = useAutoHost('style', style);
+  const autoHost = useAutoHost('fullWidth', style);
   const editable = resolveEditable(editableProp, readOnly);
   const keyboardType = keyboardTypeProp ?? inputModeToKeyboardType(inputMode);
   const returnKeyType = returnKeyTypeProp ?? enterKeyHintToReturnKeyType(enterKeyHint);

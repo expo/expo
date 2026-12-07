@@ -23,7 +23,7 @@ export function FieldSection({
   testID,
   modifiers: extraModifiers,
 }: FieldSectionProps) {
-  const autoHost = useAutoHost('style', style);
+  const autoHost = useAutoHost('fullWidth', style);
   const { header, footer, rows } = extractFieldSectionSlots(children);
 
   const modifiers = transformToModifiers(

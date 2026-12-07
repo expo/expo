@@ -19,7 +19,7 @@ export function ScrollView({
   modifiers: extraModifiers,
 }: ScrollViewProps) {
   useUniversalLifecycle(onAppear, onDisappear);
-  const autoHost = useAutoHost('fill', style);
+  const autoHost = useAutoHost(direction === 'horizontal' ? 'fullWidth' : 'fill', style);
 
   if (hidden) return null;
 

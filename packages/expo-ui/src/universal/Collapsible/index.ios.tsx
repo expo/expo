@@ -14,7 +14,7 @@ export function Collapsible({
   labelStyle,
   children,
 }: CollapsibleProps) {
-  const autoHost = useAutoHost('content');
+  const autoHost = useAutoHost('fullWidth');
   const labelTextModifiers = labelStyle
     ? transformToModifiers(undefined, {}, undefined, {
         componentName: 'Collapsible',

@@ -15,7 +15,7 @@ export function Slider({
   testID,
   modifiers: extraModifiers,
 }: SliderProps) {
-  const autoHost = useAutoHost('content');
+  const autoHost = useAutoHost('fullWidth');
   const modifiers: ModifierConfig[] = [];
   if (disabled) modifiers.push(disabledMod(true));
   if (extraModifiers) modifiers.push(...extraModifiers);

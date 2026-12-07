@@ -14,7 +14,7 @@ export function Slider({
   testID,
   modifiers,
 }: SliderProps) {
-  const autoHost = useAutoHost('content');
+  const autoHost = useAutoHost('fullWidth');
   // Android `steps` = number of discrete intervals between min and max.
   // Universal `step` = increment size. Convert: steps = (max - min) / step - 1.
   let steps: number | undefined;

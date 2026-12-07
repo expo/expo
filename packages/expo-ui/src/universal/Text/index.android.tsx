@@ -25,7 +25,7 @@ export function Text({
   modifiers: extraModifiers,
 }: TextProps) {
   useUniversalLifecycle(onAppear, onDisappear);
-  const autoHost = useAutoHost('style', style);
+  const autoHost = useAutoHost('fullWidth', style);
 
   if (hidden) return null;
 

@@ -19,7 +19,7 @@ export function ScrollView({
   testID,
   modifiers: extraModifiers,
 }: ScrollViewProps) {
-  const autoHost = useAutoHost('fill', style);
+  const autoHost = useAutoHost(direction === 'horizontal' ? 'fullWidth' : 'fill', style);
   // Extract padding from style — it goes on the inner stack so content is
   // inset after stretching to full width.
   const {

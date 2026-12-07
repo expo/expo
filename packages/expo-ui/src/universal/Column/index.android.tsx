@@ -26,7 +26,7 @@ export function Column({
   modifiers: extraModifiers,
 }: ColumnProps) {
   useUniversalLifecycle(onAppear, onDisappear);
-  const autoHost = useAutoHost('fullWidth', style);
+  const autoHost = useAutoHost('stretch', style);
 
   if (hidden) return null;
 

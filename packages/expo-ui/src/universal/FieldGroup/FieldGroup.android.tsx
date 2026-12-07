@@ -12,33 +12,30 @@ import type { FieldGroupProps } from './types';
  * layout and adapts to the enclosing `<Host>`'s theme. Pass
  * `style={{ backgroundColor }}` to override the default background.
  */
-export function FieldGroup({
+export function FieldGroup(props: FieldGroupProps) {
+  useUniversalLifecycle(props.onAppear, props.onDisappear);
+  const autoHost = useAutoHost('fill', props.style);
+
+  if (props.hidden) return null;
+
+  return autoHost.render(<FieldGroupContent {...props} style={autoHost.style} />);
+}
+
+// Reads the palette inside the `Host`, where `useMaterialColors` returns the cached host palette.
+function FieldGroupContent({
   children,
   style,
-  onAppear,
-  onDisappear,
   disabled,
-  hidden,
   testID,
   modifiers: extraModifiers,
 }: FieldGroupProps) {
-  useUniversalLifecycle(onAppear, onDisappear);
-  const autoHost = useAutoHost('fill', style);
   const colors = useMaterialColors();
+  const mergedStyle = { backgroundColor: colors.surface, ...style };
+  const modifiers = transformToModifiers(mergedStyle, { disabled, testID }, extraModifiers, {
+    componentName: 'FieldGroup',
+  });
 
-  if (hidden) return null;
-
-  const mergedStyle = { backgroundColor: colors.surface, ...autoHost.style };
-  const modifiers = transformToModifiers(
-    mergedStyle,
-    { disabled, hidden, testID },
-    extraModifiers,
-    {
-      componentName: 'FieldGroup',
-    }
-  );
-
-  return autoHost.render(
+  return (
     <LazyColumn
       verticalArrangement={{ spacedBy: 24 }}
       contentPadding={{ start: 16, end: 16, top: 16, bottom: 16 }}

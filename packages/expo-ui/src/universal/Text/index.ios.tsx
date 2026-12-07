@@ -50,7 +50,7 @@ export function Text({
   testID,
   modifiers: extraModifiers,
 }: TextProps) {
-  const autoHost = useAutoHost('style', style);
+  const autoHost = useAutoHost('fullWidth', style);
   // Build text-specific modifiers before the universal ones
   const textModifiers: ModifierConfig[] = [];
 

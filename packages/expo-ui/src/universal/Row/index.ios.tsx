@@ -30,7 +30,7 @@ export function Row({
   testID,
   modifiers: extraModifiers,
 }: RowProps) {
-  const autoHost = useAutoHost('fullWidth', style);
+  const autoHost = useAutoHost('stretch', style);
   const modifiers = transformToModifiers(
     autoHost.style,
     { onPress, onAppear, onDisappear, disabled, hidden, testID },

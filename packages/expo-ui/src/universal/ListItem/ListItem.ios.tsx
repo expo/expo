@@ -2,6 +2,7 @@ import { Button, HStack, RNHostView, Spacer, Text, VStack } from '@expo/ui/swift
 import { buttonStyle, contentShape, foregroundStyle, shapes } from '@expo/ui/swift-ui/modifiers';
 import { Children, isValidElement, type ReactNode } from 'react';
 
+import { NativeTreeContext } from '../../NativeTreeContext';
 import { useAutoHost } from '../autoHost';
 import { omitUserOverridden } from '../modifierUtils';
 import { extractListItemSlots } from './ListItemSlots';
@@ -28,10 +29,16 @@ function renderSupporting(node: ReactNode): ReactNode {
 // embedded directly in the SwiftUI row it stretches to fill the available space instead of honoring
 // its layout size. Wrap each accessory in `RNHostView matchContents` so SwiftUI pins it to the RN
 // content's measured size. SwiftUI-native content (e.g. `Text`/`Image`) renders at its natural size.
+// `RNHostView` marks its children as React Native content; the provider undoes that so a universal
+// accessory renders into the row instead of mounting a nested `Host`.
 function renderAccessory(node: ReactNode): ReactNode {
   const wrapped = wrapStrings(node);
   if (!isValidElement(wrapped)) return wrapped;
-  return <RNHostView matchContents>{wrapped}</RNHostView>;
+  return (
+    <RNHostView matchContents>
+      <NativeTreeContext.Provider value>{wrapped}</NativeTreeContext.Provider>
+    </RNHostView>
+  );
 }
 
 /**
@@ -48,7 +55,7 @@ export function ListItem(props: ListItemProps) {
     testID,
     modifiers,
   } = props;
-  const autoHost = useAutoHost('content');
+  const autoHost = useAutoHost('fullWidth');
   const slots = extractListItemSlots(children);
   const leading = slots.leading ?? leadingProp;
   const trailing = slots.trailing ?? trailingProp;
