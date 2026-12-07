@@ -8,15 +8,21 @@ import { iterableToStream, streamMultipart, multipartContentType, MultipartPart 
 import type { Dictionary } from 'structured-headers';
 import { serializeDictionary } from 'structured-headers';
 
-import { getAnonymousIdAsync } from '../../../api/user/UserSettings';
-import { ANONYMOUS_USERNAME } from '../../../api/user/user';
-import type { CodeSigningInfo } from '../../../utils/codesigning';
+import * as Log from '../../../log';
+import type { AnonymousIdentity } from '../../../utils/anonymousScopeKey';
+import {
+  ANONYMOUS_SCOPE_KEY_CHALLENGE_HEADER,
+  getAnonymousScopeKeyAsync,
+  getLegacyAnonymousScopeKeyAsync,
+  isValidAnonymousScopeKeyChallenge,
+} from '../../../utils/anonymousScopeKey';
 import { getCodeSigningInfoAsync, signManifestString } from '../../../utils/codesigning';
 import { CommandError } from '../../../utils/errors';
 import { stripPort } from '../../../utils/url';
 import type { ManifestRequestInfo } from './ManifestMiddleware';
 import { ManifestMiddleware } from './ManifestMiddleware';
 import { manifestDebugEvent } from './events';
+import type { ForwardedRequestInfo } from './resolveForwarded';
 import { parseForwardedRequestInfo } from './resolveForwarded';
 import { assertRuntimePlatform, parsePlatformHeader } from './resolvePlatform';
 import { resolveRuntimeVersionWithExpoUpdatesAsync } from './resolveRuntimeVersionWithExpoUpdatesAsync';
@@ -52,6 +58,7 @@ export enum ResponseContentType {
 interface ExpoGoManifestRequestInfo extends ManifestRequestInfo {
   responseContentType: ResponseContentType;
   expectSignature: string | null;
+  anonymousScopeKeyChallenge?: string | null;
 }
 
 export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoManifestRequestInfo> {
@@ -95,12 +102,16 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
     }
 
     const expectSignature = req.headers['expo-expect-signature'];
+    const anonymousScopeKeyChallenge = req.headers[ANONYMOUS_SCOPE_KEY_CHALLENGE_HEADER];
     const forwarded = parseForwardedRequestInfo(req);
 
     return {
       responseContentType,
       platform,
       expectSignature: expectSignature ? String(expectSignature) : null,
+      anonymousScopeKeyChallenge: anonymousScopeKeyChallenge
+        ? String(anonymousScopeKeyChallenge)
+        : null,
       hostname: stripPort(req.headers['host']),
       protocol: forwarded?.protocol,
       forwarded,
@@ -151,10 +162,14 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
     );
 
     const easProjectId = exp.extra?.eas?.projectId as string | undefined | null;
-    const scopeKey = await ExpoGoManifestHandlerMiddleware.getScopeKeyAsync({
-      slug: exp.slug,
-      codeSigningInfo,
-    });
+    const { scopeKey, launchAssetUrl, signManifest } = codeSigningInfo?.scopeKey
+      ? { scopeKey: codeSigningInfo.scopeKey, launchAssetUrl: bundleUrl, signManifest: null }
+      : await this.resolveAnonymousScopeKeyAsync({
+          slug: exp.slug,
+          bundleUrl,
+          hostUri,
+          requestOptions,
+        });
 
     const expoUpdatesManifest: ExpoUpdatesManifest = {
       id: crypto.randomUUID(),
@@ -163,7 +178,7 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
       launchAsset: {
         key: 'bundle',
         contentType: 'application/javascript',
-        url: bundleUrl,
+        url: launchAssetUrl,
       },
       assets: [], // assets are not used in development
       metadata: {}, // required for the client to detect that this is an expo-updates manifest
@@ -179,6 +194,12 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
         scopeKey,
       },
     };
+    if (signManifest) {
+      expoUpdatesManifest.extra.expoGo = {
+        ...expoGoConfig,
+        anonymousIdentity: signManifest(JSON.stringify(expoUpdatesManifest)),
+      };
+    }
 
     const stringifiedManifest = JSON.stringify(expoUpdatesManifest);
 
@@ -230,6 +251,58 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
     }
   }
 
+  /**
+   * Returns the scope key of a project without an owner. Expo CLI signs the manifest only for a client that sends
+   * a challenge, and only when the launch asset URL and the host URI reach this dev server. The request headers
+   * choose those hosts, and a relative URL resolves against the address of the server that sent the manifest,
+   * so a signed manifest always has an absolute launch asset URL.
+   */
+  private async resolveAnonymousScopeKeyAsync({
+    slug,
+    bundleUrl,
+    hostUri,
+    requestOptions,
+  }: {
+    slug: string;
+    bundleUrl: string;
+    hostUri: string;
+    requestOptions: ExpoGoManifestRequestInfo;
+  }): Promise<{
+    scopeKey: string;
+    launchAssetUrl: string;
+    signManifest: ((manifest: string) => AnonymousIdentity) | null;
+  }> {
+    const challenge = requestOptions.anonymousScopeKeyChallenge ?? null;
+    if (!isValidAnonymousScopeKeyChallenge(challenge)) {
+      return {
+        scopeKey: await getLegacyAnonymousScopeKeyAsync(slug),
+        launchAssetUrl: bundleUrl,
+        signManifest: null,
+      };
+    }
+
+    const launchAssetUrl = getClientLaunchAssetUrl(bundleUrl, requestOptions.forwarded);
+    const protocol = URL.canParse(launchAssetUrl) ? new URL(launchAssetUrl).protocol : 'http:';
+    const unknownClientUrl = [launchAssetUrl, `${protocol}//${hostUri}/`].find(
+      (url) => !this.options.isDevServerUrl?.(url)
+    );
+    if (unknownClientUrl) {
+      warnAboutUnknownClientAddress(unknownClientUrl);
+      return {
+        scopeKey: await getLegacyAnonymousScopeKeyAsync(slug),
+        launchAssetUrl: bundleUrl,
+        signManifest: null,
+      };
+    }
+
+    const anonymousScopeKey = await getAnonymousScopeKeyAsync(slug);
+    return {
+      scopeKey: anonymousScopeKey.scopeKey,
+      launchAssetUrl,
+      signManifest: (manifest) => anonymousScopeKey.sign(challenge, manifest),
+    };
+  }
+
   private static getContentTypeForResponseContentType(
     responseContentType: ResponseContentType
   ): string {
@@ -275,31 +348,36 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
     headers.set('Content-Type', multipartMixedContentType);
     return new Response(iterableToStream(streamMultipart(parts)), { status: 200, headers });
   }
-
-  private static async getScopeKeyAsync({
-    slug,
-    codeSigningInfo,
-  }: {
-    slug: string;
-    codeSigningInfo: CodeSigningInfo | null;
-  }): Promise<string> {
-    const scopeKeyFromCodeSigningInfo = codeSigningInfo?.scopeKey;
-    if (scopeKeyFromCodeSigningInfo) {
-      return scopeKeyFromCodeSigningInfo;
-    }
-
-    // Log.warn(
-    //   env.EXPO_OFFLINE
-    //     ? 'Using anonymous scope key in manifest for offline mode.'
-    //     : 'Using anonymous scope key in manifest.'
-    // );
-    return await getAnonymousScopeKeyAsync(slug);
-  }
 }
 
-async function getAnonymousScopeKeyAsync(slug: string): Promise<string> {
-  const userAnonymousIdentifier = await getAnonymousIdAsync();
-  return `@${ANONYMOUS_USERNAME}/${slug}-${userAnonymousIdentifier}`;
+const warnedClientOrigins = new Set<string>();
+
+function warnAboutUnknownClientAddress(url: string) {
+  const origin = URL.canParse(url) ? new URL(url).origin : url;
+  if (warnedClientOrigins.has(origin)) {
+    return;
+  }
+  warnedClientOrigins.add(origin);
+  Log.warn(
+    `Expo Go requested this project at ${origin}, which is not a known address of this dev server. ` +
+      `Expo CLI did not sign the project's scope key, so the project uses the older anonymous scope key, and another ` +
+      `dev server can claim the same storage in Expo Go. Open the project from the URL that Expo CLI shows, or set ` +
+      `EXPO_PACKAGER_PROXY_URL to the address that Expo Go uses.`
+  );
+}
+
+/**
+ * Returns the launch asset URL as the client sees it. For a client that reports its address in the `Forwarded`
+ * header, the manifest has a path-relative URL, which the client resolves against the manifest URL.
+ */
+function getClientLaunchAssetUrl(
+  bundleUrl: string,
+  forwarded: ForwardedRequestInfo | null | undefined
+): string {
+  if (URL.canParse(bundleUrl) || !forwarded?.authority) {
+    return bundleUrl;
+  }
+  return new URL(bundleUrl, `${forwarded.protocol ?? 'http'}://${forwarded.authority}/`).toString();
 }
 
 function convertToDictionaryItemsRepresentation(obj: { [key: string]: string }): Dictionary {

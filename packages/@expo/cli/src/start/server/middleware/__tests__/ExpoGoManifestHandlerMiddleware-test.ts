@@ -1,14 +1,17 @@
 import type { ExpoConfig } from '@expo/config';
+import crypto from 'crypto';
 import { vol } from 'memfs';
 import { parseMultipart } from 'multitars';
 
 import { AppQuery } from '../../../../api/graphql/queries/AppQuery';
 import { UnexpectedServerError } from '../../../../api/rest/client';
 import { getUserAsync } from '../../../../api/user/user';
+import * as Log from '../../../../log';
 import {
   mockExpoRootChain,
   mockSelfSigned,
 } from '../../../../utils/__tests__/fixtures/certificates';
+import { getSignedMessage } from '../../../../utils/anonymousScopeKey';
 import { isInteractive } from '../../../../utils/interactive';
 import { selectAsync } from '../../../../utils/prompts';
 import {
@@ -100,6 +103,7 @@ describe('getParsedHeaders', () => {
       )
     ).toEqual({
       expectSignature: null,
+      anonymousScopeKeyChallenge: null,
       responseContentType: ResponseContentType.TEXT_PLAIN,
       hostname: null,
       platform: 'ios',
@@ -116,6 +120,7 @@ describe('getParsedHeaders', () => {
     ).toEqual({
       responseContentType: ResponseContentType.TEXT_PLAIN,
       expectSignature: null,
+      anonymousScopeKeyChallenge: null,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -134,6 +139,7 @@ describe('getParsedHeaders', () => {
     ).toEqual({
       responseContentType: ResponseContentType.APPLICATION_JSON,
       expectSignature: null,
+      anonymousScopeKeyChallenge: null,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -150,6 +156,7 @@ describe('getParsedHeaders', () => {
     ).toEqual({
       responseContentType: ResponseContentType.APPLICATION_EXPO_JSON,
       expectSignature: null,
+      anonymousScopeKeyChallenge: null,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -167,12 +174,14 @@ describe('getParsedHeaders', () => {
             host: 'localhost:8081',
             'expo-platform': 'ios',
             'expo-expect-signature': 'wat',
+            'expo-anonymous-scope-key-challenge': 'Y2hhbGxlbmdlLWZvci10ZXN0cw==',
           },
         })
       )
     ).toEqual({
       responseContentType: ResponseContentType.MULTIPART_MIXED,
       expectSignature: 'wat',
+      anonymousScopeKeyChallenge: 'Y2hhbGxlbmdlLWZvci10ZXN0cw==',
       hostname: 'localhost',
       // We don't care much about the platform here since it's already tested.
       platform: 'ios',
@@ -857,3 +866,107 @@ describe('_getManifestResponseAsync', () => {
     expect(partsSeen.has('manifest')).toBeTruthy();
   });
 });
+
+describe('anonymous scope key', () => {
+  const challenge = 'Y2hhbGxlbmdlLWZvci10ZXN0cw==';
+
+  beforeEach(() => {
+    process.env.EXPO_OFFLINE = '1';
+  });
+
+  function createMiddleware(bundleUrl: string, hostUri: string = '192.168.1.5:8081') {
+    const middleware = new ExpoGoManifestHandlerMiddleware('/', {
+      isDevServerUrl: (url: string) => new URL(url).origin === 'http://192.168.1.5:8081',
+    } as any);
+    middleware._resolveProjectSettingsAsync = jest.fn(
+      async () =>
+        ({
+          expoGoConfig: { username: 'wat' },
+          hostUri,
+          bundleUrl,
+          exp: { slug: 'slug' },
+        }) as any
+    );
+    return middleware;
+  }
+
+  async function getManifestAsync(
+    middleware: ExpoGoManifestHandlerMiddleware,
+    options: { challenge?: string | null; authority?: string } = {}
+  ) {
+    const { challenge: requestChallenge = challenge, authority } = options;
+    const response = await middleware._getManifestResponseAsync({
+      responseContentType: ResponseContentType.APPLICATION_EXPO_JSON,
+      platform: 'ios',
+      expectSignature: null,
+      anonymousScopeKeyChallenge: requestChallenge,
+      hostname: '192.168.1.5',
+      forwarded: authority ? { authority, protocol: 'http', viaForwardedHeader: true } : null,
+    });
+    return await response.json();
+  }
+
+  it('signs the full manifest together with the challenge', async () => {
+    const manifest = await getManifestAsync(createMiddleware('http://192.168.1.5:8081/bundle.js'));
+
+    const { anonymousIdentity, ...expoGo } = manifest.extra.expoGo;
+    expect(JSON.parse(anonymousIdentity.signedManifest)).toEqual({
+      ...manifest,
+      extra: { ...manifest.extra, expoGo },
+    });
+    expectValidAnonymousIdentity(manifest, challenge);
+  });
+
+  it('signs only with a valid challenge', async () => {
+    const middleware = createMiddleware('http://192.168.1.5:8081/bundle.js');
+
+    expect((await getManifestAsync(middleware)).extra.expoGo.anonymousIdentity).toBeDefined();
+    for (const invalidChallenge of [null, 'short', `${challenge}\nmore`]) {
+      const manifest = await getManifestAsync(middleware, { challenge: invalidChallenge });
+      expect(manifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
+      expect(manifest.extra.expoGo.anonymousIdentity).toBeUndefined();
+    }
+  });
+
+  it('signs a relative launch asset URL only as an absolute URL that reaches the dev server', async () => {
+    const middleware = createMiddleware('bundle.js');
+
+    const manifest = await getManifestAsync(middleware, { authority: '192.168.1.5:8081' });
+    expect(manifest.launchAsset.url).toBe('http://192.168.1.5:8081/bundle.js');
+    expectValidAnonymousIdentity(manifest, challenge);
+
+    const foreignManifest = await getManifestAsync(middleware, { authority: 'attacker.test:8081' });
+    expect(foreignManifest.launchAsset.url).toBe('bundle.js');
+    expect(foreignManifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
+    expect(foreignManifest.extra.expoGo.anonymousIdentity).toBeUndefined();
+    expect(Log.warn).toHaveBeenCalledWith(expect.stringContaining('http://attacker.test:8081'));
+  });
+
+  it('signs only when the host URI also reaches the dev server', async () => {
+    const middleware = createMiddleware('http://192.168.1.5:8081/bundle.js', 'attacker.test:8081');
+
+    const manifest = await getManifestAsync(middleware);
+    expect(manifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
+    expect(manifest.extra.expoGo.anonymousIdentity).toBeUndefined();
+  });
+});
+
+function expectValidAnonymousIdentity(manifest: any, challenge: string) {
+  const { scopeKey, expoGo } = manifest.extra;
+  const { publicKey, signedManifest, signature } = expoGo.anonymousIdentity;
+  const publicKeyData = Buffer.from(publicKey, 'base64');
+  const publicKeyHash = crypto
+    .createHash('sha256')
+    .update(publicKeyData)
+    .digest('hex')
+    .slice(0, 32);
+  expect(scopeKey).toBe(`@anonymous-key/slug-${publicKeyHash}`);
+  expect(
+    crypto.verify(
+      'sha256',
+      Buffer.from(getSignedMessage(challenge, signedManifest)),
+      crypto.createPublicKey({ key: publicKeyData, format: 'der', type: 'spki' }),
+      Buffer.from(signature, 'base64')
+    )
+  ).toBe(true);
+}

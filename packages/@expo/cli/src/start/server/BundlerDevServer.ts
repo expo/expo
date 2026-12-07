@@ -174,6 +174,7 @@ export abstract class BundlerDevServer {
     const urlCreator = this.getUrlCreator();
     const middleware = new Middleware(this.projectRoot, {
       constructUrl: urlCreator.constructUrl.bind(urlCreator),
+      isDevServerUrl: urlCreator.isDevServerUrl.bind(urlCreator),
       mode: options.mode,
       minify: options.minify,
       isNativeWebpack: this.name === 'webpack' && this.isTargetingNative(),

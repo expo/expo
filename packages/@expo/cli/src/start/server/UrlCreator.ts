@@ -1,4 +1,5 @@
 import assert from 'assert';
+import os from 'os';
 import { URL } from 'url';
 
 import * as Log from '../../log';
@@ -128,6 +129,34 @@ export class UrlCreator {
     return url;
   }
 
+  /**
+   * Returns whether the URL reaches this dev server: through the host of the proxy or the tunnel URL, or over HTTP
+   * on the dev server port at a loopback address, an address of this computer, its host name, or the hostname override.
+   * The request headers choose the host of the manifest URLs, so a URL that fails this check can point anywhere.
+   */
+  public isDevServerUrl(url: string): boolean {
+    if (!URL.canParse(url)) {
+      return false;
+    }
+    const parsed = new URL(url);
+    // `URL.port` is empty for the default port of the protocol. Compare the tunnel and proxy hosts without the
+    // protocol, because a client can reach an HTTPS tunnel or proxy over HTTP.
+    const isProxyOrTunnelUrl = [this.bundlerInfo.getProxyUrl?.(), this.bundlerInfo.getTunnelUrl?.()]
+      .filter((ownUrl): ownUrl is string => !!ownUrl && URL.canParse(ownUrl))
+      .map((ownUrl) => new URL(ownUrl))
+      .some((own) => own.hostname === parsed.hostname && own.port === parsed.port);
+    if (isProxyOrTunnelUrl) {
+      return true;
+    }
+    if (
+      parsed.protocol !== 'http:' ||
+      (parsed.port || '80') !== String(this.bundlerInfo.getPort())
+    ) {
+      return false;
+    }
+    return getLocalHostnames(this.bundlerInfo.getHostnameOverride?.()).has(parsed.hostname);
+  }
+
   public getDefaultRouteAddress(): string {
     return (this.gatewayInfo ??= getGateway()).address;
   }
@@ -228,6 +257,23 @@ function getUrlComponentsFromProxyUrl(
     hostname: parsedProxyUrl.hostname,
     protocol,
   };
+}
+
+/** Host names in the form of `URL.hostname` that reach this computer. */
+function getLocalHostnames(hostnameOverride?: string | null): Set<string> {
+  const hostnames = new Set(['localhost', '127.0.0.1', '[::1]']);
+  if (hostnameOverride) {
+    hostnames.add(hostnameOverride.toLowerCase());
+  }
+  const hostname = os.hostname().toLowerCase();
+  hostnames.add(hostname);
+  hostnames.add(hostname.endsWith('.local') ? hostname : `${hostname}.local`);
+  for (const addresses of Object.values(os.networkInterfaces())) {
+    for (const { address, family } of addresses ?? []) {
+      hostnames.add(family === 'IPv6' ? `[${address}]` : address);
+    }
+  }
+  return hostnames;
 }
 
 const getDefaultHostname = (
