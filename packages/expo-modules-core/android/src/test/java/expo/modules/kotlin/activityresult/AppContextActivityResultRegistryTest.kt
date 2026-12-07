@@ -27,6 +27,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.android.controller.ActivityController
 import org.robolectric.annotation.Config
 import org.robolectric.shadows.ShadowSystemClock
 import java.io.Serializable
@@ -35,7 +36,8 @@ import java.time.Duration
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [30])
 class AppContextActivityResultRegistryTest {
-  private val activity = Robolectric.buildActivity(TestActivity::class.java).get()
+  private val activityControllers = mutableListOf<ActivityController<TestActivity>>()
+  private val activity = buildActivity().get()
   private val provider = object : CurrentActivityProvider {
     override var currentActivity: Activity? = activity
   }
@@ -51,6 +53,14 @@ class AppContextActivityResultRegistryTest {
   fun tearDown() {
     managers.forEach { it.onDestroy() }
     registries.forEach { it.destroy() }
+    for (controller in activityControllers) {
+      when (controller.get().lifecycle.currentState) {
+        Lifecycle.State.INITIALIZED -> controller.create().destroy()
+        Lifecycle.State.STARTED -> controller.stop().destroy()
+        Lifecycle.State.CREATED -> controller.destroy()
+        else -> Unit
+      }
+    }
     shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(EXPIRATION_TIME))
   }
 
@@ -118,9 +128,51 @@ class AppContextActivityResultRegistryTest {
   }
 
   @Test
+  fun `an unrelated legacy notification leaves a buffered return with its receiving Activity`() {
+    val receiver = startedActivity().get()
+    val unrelated = startedActivity().get().apply { hostTaskId = 2 }
+    val code = saveColdLaunch(host = receiver)
+    val results = mutableListOf<String>()
+    ActivityResultsManager.captureActivityResult(receiver, code, Activity.RESULT_OK, null)
+
+    provider.currentActivity = unrelated
+    val unrelatedRegistry = newRegistry(unrelated)
+    unrelatedRegistry.register("picker", unrelated, contract) { _, result -> results.add("unrelated:$result") }
+    unrelatedRegistry.dispatchResult(code, Activity.RESULT_CANCELED, null)
+
+    provider.currentActivity = receiver
+    val receivingRegistry = newRegistry(receiver)
+    receivingRegistry.register("picker", receiver, contract) { _, result -> results.add("receiver:$result") }
+    receivingRegistry.dispatchResult(receiver, code, Activity.RESULT_CANCELED, null)
+    assertEquals(listOf("receiver:photo:-1"), results)
+    assertFalse(receivingRegistry.dispatchResult(receiver, code, Activity.RESULT_OK, null))
+  }
+
+  @Test
+  fun `a cold legacy return leaves the descriptor for an explicit receiver when two instances are live`() {
+    val receiver = startedActivity().get()
+    val foreground = startedActivity().get()
+    val code = saveColdLaunch(host = receiver)
+    val results = mutableListOf<String>()
+    val receivingRegistry = newRegistry(receiver)
+    receivingRegistry.register("picker", receiver, contract) { _, result -> results.add("receiver:$result") }
+    provider.currentActivity = foreground
+    val foregroundRegistry = newRegistry(foreground)
+    foregroundRegistry.register("picker", foreground, contract) { _, result -> results.add("foreground:$result") }
+
+    foregroundRegistry.dispatchResult(code, Activity.RESULT_OK, null)
+    assertEquals(emptyList<String>(), results)
+    assertTrue(ActivityResultStore(receiver).contains(code))
+
+    assertTrue(receivingRegistry.dispatchResult(receiver, code, Activity.RESULT_OK, null))
+    assertEquals(listOf("receiver:photo:-1"), results)
+    assertFalse(ActivityResultStore(receiver).contains(code))
+  }
+
+  @Test
   fun `a saved launch is recovered only by its originating task`() {
     val code = saveColdLaunch()
-    val otherActivity = Robolectric.buildActivity(TestActivity::class.java).get().apply { hostTaskId = 2 }
+    val otherActivity = buildActivity().get().apply { hostTaskId = 2 }
     val other = newRegistry(otherActivity)
     assertFalse(other.dispatchResult(otherActivity, code, Activity.RESULT_OK, null))
 
@@ -175,7 +227,7 @@ class AppContextActivityResultRegistryTest {
   @Test
   fun `one manager preserves registrations and live launches when switching from A to B and back`() {
     val hostA = activity
-    val hostB = Robolectric.buildActivity(TestActivity::class.java).get().apply { hostTaskId = 2 }
+    val hostB = buildActivity().get().apply { hostTaskId = 2 }
     val manager = newManager()
     val results = mutableListOf<String>()
     manager.onHostResume(hostA)
@@ -263,6 +315,28 @@ class AppContextActivityResultRegistryTest {
   }
 
   @Test
+  fun `a callback follows its supplied lifecycle when the launch starts from another Activity`() {
+    val original = startedActivity().get()
+    val foreground = startedActivity().get()
+    provider.currentActivity = original
+    val registry = newRegistry(original)
+    val viewOwner = startedOwner()
+    val results = mutableListOf<String>()
+    val launcher = registry.register("picker", viewOwner, contract) { _, result -> results.add("fallback:$result") }
+
+    provider.currentActivity = foreground
+    launcher.launch("photo") { results.add("callback:$it") }
+    val code = foreground.requestCode
+    assertNotEquals(0, code)
+    viewOwner.lifecycle.currentState = Lifecycle.State.DESTROYED
+
+    assertTrue(foreground.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
+    assertTrue(registry.dispatchResult(foreground, code, Activity.RESULT_OK, null))
+    assertEquals(listOf("fallback:photo:-1"), results)
+    assertFalse(registry.dispatchResult(foreground, code, Activity.RESULT_OK, null))
+  }
+
+  @Test
   fun `a replacement registry receives the orphan when raw capture arrives first`() {
     assertReplacementReceivesOrphan(captureFirst = true)
   }
@@ -322,7 +396,7 @@ class AppContextActivityResultRegistryTest {
 
   @Test
   fun `same component Activity instances in the same task receive only their own request`() {
-    val other = Robolectric.buildActivity(TestActivity::class.java).get()
+    val other = buildActivity().get()
     val registry = newRegistry()
     val results = mutableListOf<String>()
     registry.register("picker", activity, contract) { _, _ -> error("Unexpected fallback") }.launch("a") { results.add(it) }
@@ -582,11 +656,12 @@ class AppContextActivityResultRegistryTest {
 
   private fun saveColdLaunch(
     contractClassName: String = contract.javaClass.name,
-    expiresAt: Long = System.currentTimeMillis() + EXPIRATION_TIME
+    expiresAt: Long = System.currentTimeMillis() + EXPIRATION_TIME,
+    host: Activity = activity
   ): Int = coldCode++.also {
-    ActivityResultStore(activity).save(
+    ActivityResultStore(host).save(
       it,
-      ActivityResultLaunch(ActivityResultOrigin(activity), "picker", contractClassName, "photo", expiresAt)
+      ActivityResultLaunch(ActivityResultOrigin(host), "picker", contractClassName, "photo", expiresAt)
     )
   }
 
@@ -597,10 +672,12 @@ class AppContextActivityResultRegistryTest {
 
   private fun newManager() = ActivityResultsManager(provider).also { managers.add(it) }
 
-  private fun startedActivity() = Robolectric.buildActivity(TestActivity::class.java).apply {
+  private fun buildActivity() = Robolectric.buildActivity(TestActivity::class.java).apply {
     get().setTheme(androidx.appcompat.R.style.Theme_AppCompat)
-    create().start()
+    activityControllers.add(this)
   }
+
+  private fun startedActivity() = buildActivity().create().start()
 
   private fun startedOwner() = object : LifecycleOwner {
     override val lifecycle = LifecycleRegistry(this).apply { currentState = Lifecycle.State.STARTED }

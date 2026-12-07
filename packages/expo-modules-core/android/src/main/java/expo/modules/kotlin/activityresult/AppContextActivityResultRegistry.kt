@@ -188,11 +188,14 @@ class AppContextActivityResultRegistry(
     val host = activity
     restoreInstanceState(host)
     val contract = registration.contract
-    val lifecycle = registrations[key]?.firstOrNull { it.activity.get() === host && it.lifecycle === registration.lifecycle }?.lifecycle
-      ?: host.lifecycle
-    if (registrations[key]?.none { it.lifecycle === lifecycle } != false) {
+    val hostLifecycle = host.lifecycle
+    val hasHostRegistration = registrations[key]?.any {
+      it.activity.get() === host && (it.lifecycle === registration.lifecycle || it.lifecycle === hostLifecycle)
+    } == true
+    if (!hasHostRegistration) {
       register(key, host, contract, registration.fallback)
     }
+    val callbackLifecycle = registrations[key]?.firstOrNull { it.lifecycle === registration.lifecycle }?.lifecycle ?: hostLifecycle
     val descriptor = ActivityResultLaunch(
       ActivityResultOrigin(host),
       key,
@@ -205,7 +208,7 @@ class AppContextActivityResultRegistry(
     launches[request.code] = Launch(
       request,
       descriptor,
-      lifecycle.takeIf { continuation == null },
+      callbackLifecycle.takeIf { continuation == null },
       continuation,
       { result -> complete(runCatching { contract.parseResult(input, result.resultCode, result.data) }) }
     )
@@ -295,9 +298,9 @@ class AppContextActivityResultRegistry(
     if (destroyed) {
       return false
     }
-    ActivityResultRequests.receiveWithoutActivity(requestCode, resultCode, data, this)?.let { return it }
-    val host = currentActivityProvider.currentActivity ?: return false
-    return ActivityResultRequests.receive(host, requestCode, resultCode, data, this)
+    return ActivityResultRequests.receiveWithoutActivity(requestCode, resultCode, data, this) {
+      currentActivityProvider.currentActivity
+    }
   }
 
   @MainThread

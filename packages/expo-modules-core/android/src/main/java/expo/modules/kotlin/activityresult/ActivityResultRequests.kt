@@ -96,18 +96,34 @@ internal object ActivityResultRequests {
     return true
   }
 
-  // Null means the legacy caller can still look for a cold descriptor using its current Activity.
-  fun receiveWithoutActivity(code: Int, resultCode: Int, data: Intent?, registry: AppContextActivityResultRegistry): Boolean? {
-    val request = requests[code] ?: return null
-    val boundActivity = request.activity.get()
-    val activity = if (request.result != null || boundActivity?.isDestroyed == false) {
-      boundActivity
+  fun receiveWithoutActivity(
+    code: Int,
+    resultCode: Int,
+    data: Intent?,
+    registry: AppContextActivityResultRegistry,
+    currentActivity: () -> Activity?
+  ): Boolean {
+    val request = requests[code]
+    val activity = if (request == null) {
+      val foreground = currentActivity()?.takeUnless { it.isDestroyed } ?: return false
+      val origin = ActivityResultOrigin(foreground)
+      // The descriptor can distinguish tasks and components, but only Android identifies the instance.
+      if (activities.keys.any { it !== foreground && !it.isDestroyed && ActivityResultOrigin(it) == origin }) {
+        return false
+      }
+      foreground
     } else {
-      activities.entries.filter { (candidate, owners) ->
-        !candidate.isDestroyed && ActivityResultOrigin(candidate) == request.origin && owners.containsKey(registry)
-      }.singleOrNull()?.key
+      val boundActivity = request.activity.get()
+      if (request.result != null || boundActivity?.isDestroyed == false) {
+        boundActivity
+      } else {
+        activities.entries.filter { (candidate, owners) ->
+          !candidate.isDestroyed && ActivityResultOrigin(candidate) == request.origin && owners.containsKey(registry)
+        }.singleOrNull()?.key
+      }
     } ?: return false
-    return receive(activity, code, resultCode, data, registry)
+    val forwardingRegistry = registry.takeIf { activities[activity]?.containsKey(it) == true }
+    return receive(activity, code, resultCode, data, forwardingRegistry)
   }
 
   fun registrationReady(activity: Activity) {
