@@ -3,9 +3,9 @@ import { type PropsWithChildren, useState } from 'react';
 import { Button, Text } from 'react-native';
 
 import { router } from '../imperative-api';
-import Drawer from '../layouts/Drawer';
-import RouterStack from '../layouts/Stack';
-import Stack from '../layouts/StackClient';
+import Drawer, { useDrawerStatus } from '../layouts/Drawer';
+import Stack from '../layouts/Stack';
+import Tabs from '../layouts/Tabs';
 import { renderRouter } from '../testing-library';
 
 jest.mock('react-native-drawer-layout', () => {
@@ -520,16 +520,19 @@ it('pushes a dynamic route with different params in a nested stack when a screen
   expect(groupStack.index).toBe(2);
 });
 
-it('dismisses to a previous screen in another drawer stack', async () => {
+it.each<[string, typeof Tabs | typeof Drawer]>([
+  ['tab', Tabs],
+  ['drawer', Drawer],
+])('dismisses to a previous screen in another %s route', async (_name, Navigator) => {
   await renderRouter(
     {
       _layout: () => (
-        <Drawer>
-          <Drawer.Screen name="a" />
-          <Drawer.Screen name="b" />
-        </Drawer>
+        <Navigator>
+          <Navigator.Screen name="a" />
+          <Navigator.Screen name="b" />
+        </Navigator>
       ),
-      'a/_layout': () => <RouterStack />,
+      'a/_layout': () => <Stack />,
       'a/index': function A() {
         const [marker, setMarker] = useState('a');
         return <Button testID={marker} title="Mark A" onPress={() => setMarker('marked-a')} />;
@@ -542,6 +545,8 @@ it('dismisses to a previous screen in another drawer stack', async () => {
 
   await act(() => fireEvent.press(screen.getByTestId('a')));
   await act(() => router.push('/a/detail'));
+  expect(screen.getByTestId('a-detail')).toBeVisible();
+
   await act(() => router.navigate('/b'));
   expect(screen.getByTestId('b')).toBeVisible();
 
@@ -549,4 +554,36 @@ it('dismisses to a previous screen in another drawer stack', async () => {
 
   expect(screen.getByTestId('marked-a')).toBeVisible();
   expect(screen.queryByTestId('a-detail', { includeHiddenElements: true })).toBeNull();
+});
+
+it('closes the parent drawer when dismissTo switches tabs inside it', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Drawer defaultStatus="open">
+          <Drawer.Screen name="tabs" />
+        </Drawer>
+      ),
+      'tabs/_layout': () => (
+        <Tabs>
+          <Tabs.Screen name="a" />
+          <Tabs.Screen name="b" />
+        </Tabs>
+      ),
+      'tabs/a': function A() {
+        return <Text testID="drawer-status">{useDrawerStatus()}</Text>;
+      },
+      'tabs/b': function B() {
+        return <Text testID="drawer-status">{useDrawerStatus()}</Text>;
+      },
+    },
+    { initialUrl: '/tabs/a' }
+  );
+
+  expect(screen.getByTestId('drawer-status')).toHaveTextContent('open');
+
+  await act(() => router.dismissTo('/tabs/b'));
+
+  expect(screen).toHavePathname('/tabs/b');
+  expect(screen.getByTestId('drawer-status')).toHaveTextContent('closed');
 });

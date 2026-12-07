@@ -106,6 +106,23 @@ test('drawer open and back share a browser history entry even at the same URL', 
   ).toMatchObject({ type: 'pop', count: 1 });
 });
 
+test('popTo switches routes and reuses the open drawer browser entry', () => {
+  const router = DrawerRouter({ backBehavior: 'fullHistory' });
+  const opened = expectHandled(
+    router.getStateForAction({ ...stack, type: 'drawer' }, DrawerActions.openDrawer(), options)
+  );
+
+  const result = expectHandled(
+    router.getStateForAction(opened.state, StackActions.popTo('details'), options)
+  );
+
+  expect(result.state.history).toEqual([
+    { type: 'route', key: 'index' },
+    { type: 'route', key: 'details:0' },
+  ]);
+  expect(result.browserHistory).toBeUndefined();
+});
+
 test.each([
   [StackActions.push('index'), undefined],
   [CommonActions.navigate('index'), { type: 'push' }],

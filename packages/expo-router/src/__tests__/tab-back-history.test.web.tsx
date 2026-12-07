@@ -48,3 +48,34 @@ it('replaces the browser entry when Back leaves a pushed tab for the first tab',
     go.mockRestore();
   }
 });
+
+it('pushes a browser entry when dismissTo revisits a tab', async () => {
+  const pushState = jest.spyOn(window.history, 'pushState');
+  const result = await renderRouter(
+    {
+      _layout: () => (
+        <Tabs
+          backBehavior="history"
+          screenOptions={{ headerShown: false, tabBarButton: () => null }}>
+          <Tabs.Screen name="a" />
+          <Tabs.Screen name="b" />
+        </Tabs>
+      ),
+      a: () => null,
+      b: () => null,
+    },
+    { initialUrl: '/a' }
+  );
+
+  try {
+    await act(() => router.navigate('/b'));
+    await act(() => router.dismissTo('/a'));
+
+    expect(screen).toHavePathname('/a');
+    expect(pushState.mock.calls.map(([, , path]) => path)).toEqual(['/b', '/a']);
+  } finally {
+    await result.unmount();
+    jest.useRealTimers();
+    pushState.mockRestore();
+  }
+});
