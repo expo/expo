@@ -21,6 +21,7 @@ import com.facebook.react.runtime.ReactHostDelegate
 import com.facebook.react.runtime.ReactHostImpl
 import com.facebook.react.runtime.hermes.HermesInstance
 import expo.modules.core.interfaces.ReactNativeHostHandler
+import expo.modules.v2.ExpoModulesV2ViewsPackage
 import java.lang.ref.WeakReference
 
 object ExpoReactHostFactory {
@@ -114,7 +115,7 @@ object ExpoReactHostFactory {
 
       val reactHostDelegate = ExpoReactHostDelegate(
         WeakReference(context),
-        packageList,
+        packageList + ExpoModulesV2ViewsPackage(),
         jsMainModulePath,
         jsBundleAssetPath,
         jsBundleFilePath,
