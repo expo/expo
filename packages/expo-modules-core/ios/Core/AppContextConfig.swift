@@ -4,6 +4,7 @@ public struct AppContextConfig {
   public let documentDirectory: URL?
   public let cacheDirectory: URL?
   public let applicationSupportDirectory: URL?
+  public let temporaryDirectory: URL
   public let appGroupSharedDirectories: [URL]
   public let scoped: Bool
   public let userDefaults: UserDefaults
@@ -13,6 +14,7 @@ public struct AppContextConfig {
     self.documentDirectory = documentDirectory ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
     self.cacheDirectory = cacheDirectory ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first
     self.applicationSupportDirectory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+    self.temporaryDirectory = FileManager.default.temporaryDirectory
     self.scoped = false
     self.userDefaults = .standard
     self.keychainServicePrefix = ""
@@ -30,12 +32,14 @@ public struct AppContextConfig {
     scopedDocumentDirectory: URL,
     cacheDirectory: URL,
     applicationSupportDirectory: URL,
+    temporaryDirectory: URL,
     userDefaults: UserDefaults,
     keychainServicePrefix: String
   ) {
     self.documentDirectory = scopedDocumentDirectory
     self.cacheDirectory = cacheDirectory
     self.applicationSupportDirectory = applicationSupportDirectory
+    self.temporaryDirectory = temporaryDirectory
     self.appGroupSharedDirectories = []
     self.scoped = true
     self.userDefaults = userDefaults

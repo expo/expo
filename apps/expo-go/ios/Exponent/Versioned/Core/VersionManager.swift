@@ -142,7 +142,8 @@ final class VersionManager: EXVersionManagerObjC {
     guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any],
       let documentDirectory = fileSystemDirectories["documentDirectory"] as? String,
       let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String,
-      let applicationSupportDirectory = fileSystemDirectories["applicationSupportDirectory"] as? String else {
+      let applicationSupportDirectory = fileSystemDirectories["applicationSupportDirectory"] as? String,
+      let temporaryDirectory = fileSystemDirectories["temporaryDirectory"] as? String else {
       fatalError("Missing file system directories in the params")
     }
     guard let userDefaults = params["userDefaults"] as? UserDefaults else {
@@ -155,6 +156,7 @@ final class VersionManager: EXVersionManagerObjC {
       scopedDocumentDirectory: URL(fileURLWithPath: documentDirectory, isDirectory: true),
       cacheDirectory: URL(fileURLWithPath: cacheDirectory, isDirectory: true),
       applicationSupportDirectory: URL(fileURLWithPath: applicationSupportDirectory, isDirectory: true),
+      temporaryDirectory: URL(fileURLWithPath: temporaryDirectory, isDirectory: true),
       userDefaults: userDefaults,
       keychainServicePrefix: keychainServicePrefix
     )
