@@ -1,0 +1,67 @@
+import { test as base } from '@e2e-dev/mobile';
+import { expect } from 'e2e';
+import { randomUUID } from 'node:crypto';
+
+type Run = {
+  id: string;
+  /**
+   * Opens a screen by deep link. The app applies `config`, records a marker event with the run ID
+   * and the phase, and then dispatches its stored events. This waits for the end of the dispatch,
+   * or only for the marker when `until` is `recorded`. `config` names a config change in
+   * `components/E2ERun.tsx`. A link that repeats the phase and the config of an earlier link only
+   * opens the screen. The route `/` is the Metrics tab.
+   */
+  open(
+    route: string,
+    options?: { phase?: string; config?: string; until?: 'recorded' | 'settled' }
+  ): Promise<void>;
+};
+
+export const test = base.extend<{ run: Run; tap: (testId: string) => Promise<void> }>({
+  run: async ({ app, device, screen }, use) => {
+    const id = `${process.env.OBSERVE_E2E_RUN_ID ?? 'observe'}-${randomUUID()}`;
+    // Each test starts a new process, so that it has a session of its own.
+    await app.open();
+    await device.closeApp();
+    await use({
+      id,
+      async open(route, { phase = 'main', config, until = 'settled' } = {}) {
+        const params = new URLSearchParams({ runId: id, phase, ...(config && { config }) });
+        await device.openLink(`observe://${route}?${params}`);
+        const { client, selection } = device.unstable_raw;
+        if (selection.platform === 'ios') {
+          const alert = await client.command.alert({ ...selection, action: 'get' });
+          if (
+            alert.launchConfirmationPrompt === true &&
+            typeof alert.message === 'string' &&
+            alert.message.includes('Observe')
+          ) {
+            await device.alert('accept');
+          }
+        }
+        await expect(screen.getByTestId('e2e-run-status')).toHaveText(
+          until === 'settled' ? `${phase}: settled` : new RegExp(`^${phase}: (recorded|settled)$`),
+          { timeout: 30_000 }
+        );
+      },
+    });
+  },
+  tap: async ({ screen }, use) => {
+    await use(async (testId) => {
+      const target = screen.getByTestId(testId);
+      // The mobile engine does not scroll to a control before it taps it. A control that does not
+      // show after a short wait is lower on the screen, or higher after an earlier scroll.
+      await target.waitFor({ timeout: 1000 }).catch(() =>
+        screen.scrollUntilVisible(target, { timeout: 10_000 }).catch(async () => {
+          await screen.scrollTo('top');
+          await screen.scrollUntilVisible(target);
+        })
+      );
+      // A scroll can stop with the control under the tab bar, where a tap fails.
+      await target.tap().catch(async () => {
+        await screen.swipe({ direction: 'down' });
+        await target.tap();
+      });
+    });
+  },
+});

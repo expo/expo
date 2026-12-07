@@ -3,7 +3,6 @@ import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { FeedbackButton } from '@/components/FeedbackButton';
 import { StarFeedback } from '@/components/StarFeedback';
-import { TestCaseLinks } from '@/components/TestCaseLinks';
 import { ThumbsFeedback } from '@/components/ThumbsFeedback';
 import { useTheme } from '@/utils/theme';
 
@@ -18,7 +17,6 @@ export default function FeedbackIndex() {
         <ThumbsFeedback />
         <Text style={[styles.heading, { color: theme.text.default }]}>Five-star rating</Text>
         <StarFeedback />
-        <TestCaseLinks href="/examples/feedback" />
       </ScrollView>
       <FeedbackButton />
     </View>

@@ -3,7 +3,8 @@ import { Observe, ObserveRoot } from 'expo-observe';
 import { Stack } from 'expo-router';
 import { StyleSheet, Text, useColorScheme, View } from 'react-native';
 
-import { observeConfig } from '@/utils/observeConfig';
+import { E2ERun } from '@/components/E2ERun';
+import { e2eNavigation, observeConfig } from '@/utils/observeConfig';
 
 Observe.configure(observeConfig);
 
@@ -29,6 +30,7 @@ export default function RootLayout() {
           }}
         />
       </ThemeProvider>
+      {e2eNavigation && <E2ERun />}
     </ObserveRoot>
   );
 }

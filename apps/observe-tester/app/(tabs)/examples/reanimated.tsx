@@ -4,7 +4,6 @@ import { withSequence, withSpring } from 'react-native-reanimated';
 import { scheduleOnUI } from 'react-native-worklets';
 
 import { Button } from '@/components/Button';
-import { TestCaseLinks } from '@/components/TestCaseLinks';
 import { useTheme } from '@/utils/theme';
 
 // `logger` is internal to Reanimated. It is the only way to emit a Reanimated error on demand,
@@ -102,7 +101,11 @@ export default function ReanimatedExample() {
         errors become `reanimated.error` errors in EAS Observe. Each distinct message is reported at
         most once every 15 minutes, so a second tap within 15 minutes only prints to the console.
       </Text>
-      <Button title="Run all" onPress={() => SAMPLES.forEach(runSample)} />
+      <Button
+        title="Run all"
+        testID="reanimated-run-all"
+        onPress={() => SAMPLES.forEach(runSample)}
+      />
       {SAMPLES.map((sample) => {
         const key = sampleKey(sample);
         return (
@@ -115,7 +118,6 @@ export default function ReanimatedExample() {
           />
         );
       })}
-      <TestCaseLinks href="/examples/reanimated" />
     </ScrollView>
   );
 }

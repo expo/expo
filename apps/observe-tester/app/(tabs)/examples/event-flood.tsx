@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { TestCaseLinks } from '@/components/TestCaseLinks';
 import { useTheme } from '@/utils/theme';
 
 export default function EventFlood() {
@@ -59,11 +58,11 @@ export default function EventFlood() {
         Log a burst of driver telemetry events synchronously to reproduce high-volume integrations.
       </Text>
       <Button title="Log 100 events" onPress={() => logFlood(100)} />
+      <Button title="Log 120 events" testID="event-flood-120" onPress={() => logFlood(120)} />
       <Button title="Log 1,000 events" onPress={() => logFlood(1_000)} />
       <Button title="Log 5,000 events" onPress={() => logFlood(5_000)} />
       <Button title="Clear stored entries" onPress={clearStoredEntries} theme="secondary" />
       {status ? <Text style={[styles.status, { color: theme.text.default }]}>{status}</Text> : null}
-      <TestCaseLinks href="/examples/event-flood" />
     </ScrollView>
   );
 }

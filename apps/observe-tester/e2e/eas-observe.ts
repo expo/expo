@@ -44,6 +44,8 @@ type Page = { pageInfo?: { hasNextPage: boolean; endCursor: string | null } };
 type Session = {
   entries: Entry[];
   metadata: { appVersion: string; appBuildNumber: string; deviceOs: string } | null;
+  // A test that expects no entry of a kind must first see that the list of that kind is complete.
+  hasMoreMetricEvents: boolean;
   hasMoreLogEvents: boolean;
 };
 
@@ -106,18 +108,6 @@ export function session(sessionId: string) {
   return eas<Session>('session', sessionId);
 }
 
-export function metrics(name: string, startedAt: string) {
-  return pages<Entry>(
-    'events',
-    'metrics',
-    name,
-    '--environment',
-    environment,
-    '--start',
-    startedAt
-  );
-}
-
 export async function poll<T>(
   description: string,
   read: () => Promise<T>,
@@ -164,4 +154,22 @@ export async function marker(runId: string, phase = 'main') {
   const event = found.find(matches);
   if (!event?.sessionId) throw new Error(`Marker ${runId} has no session ID`);
   return { ...event, sessionId: event.sessionId };
+}
+
+export function names(entries: Entry[]) {
+  return entries.map((entry) => entry.name);
+}
+
+export function hasMessage(entry: Entry, text: string) {
+  return !!property(entry.properties, 'message')?.value.includes(text);
+}
+
+// Finds one error for each message. The name of an error entry is the error type.
+export async function errorEntries(sessionId: string, messages: string[]) {
+  const { entries } = await poll(
+    `errors ${messages.join(', ')} in ${sessionId}`,
+    () => session(sessionId),
+    ({ entries }) => messages.every((text) => entries.some((entry) => hasMessage(entry, text)))
+  );
+  return messages.map((text) => entries.find((entry) => hasMessage(entry, text))!);
 }

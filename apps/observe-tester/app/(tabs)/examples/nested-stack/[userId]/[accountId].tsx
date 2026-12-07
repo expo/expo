@@ -1,9 +1,7 @@
 import { ObserveInteractiveMarker } from 'expo-observe';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
-import { Button } from '@/components/Button';
-import { e2eNavigation } from '@/utils/observeConfig';
 import { useTheme } from '@/utils/theme';
 
 export default function FilteredParamsScreen() {
@@ -14,14 +12,13 @@ export default function FilteredParamsScreen() {
     tab?: string;
   }>();
   const theme = useTheme();
-  const router = useRouter();
 
   return (
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background.screen }]}
       contentContainerStyle={styles.content}>
       <ObserveInteractiveMarker />
-      <Text testID="observe-filtered-route" style={[styles.label, { color: theme.text.secondary }]}>
+      <Text testID="filtered-params-screen" style={[styles.label, { color: theme.text.secondary }]}>
         Route params
       </Text>
       <Text style={[styles.value, { color: theme.text.default }]}>userId: {userId}</Text>
@@ -29,13 +26,6 @@ export default function FilteredParamsScreen() {
       <Text style={[styles.label, { color: theme.text.secondary }]}>Query params</Text>
       <Text style={[styles.value, { color: theme.text.default }]}>firstName: {firstName}</Text>
       <Text style={[styles.value, { color: theme.text.default }]}>tab: {tab}</Text>
-      {e2eNavigation && (
-        <Button
-          title="Back to test scenario"
-          testID="observe-e2e-router-back"
-          onPress={() => router.back()}
-        />
-      )}
     </ScrollView>
   );
 }

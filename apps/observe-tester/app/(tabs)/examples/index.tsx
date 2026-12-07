@@ -1,12 +1,11 @@
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { router } from 'expo-router';
-import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet } from 'react-native';
 
 import { Button } from '@/components/Button';
-import { getTestCaseHref, testCases, testCatalog } from '@/utils/test-cases';
 import { useTheme } from '@/utils/theme';
 
-export default function TestsIndex() {
+export default function ExamplesIndex() {
   const theme = useTheme();
 
   return (
@@ -14,32 +13,51 @@ export default function TestsIndex() {
       style={[styles.container, { backgroundColor: theme.background.screen }]}
       contentContainerStyle={styles.content}>
       <ObserveInteractiveMarker />
-      {testCatalog.map((section) => (
-        <View key={section.title}>
-          <Text accessibilityRole="header" style={[styles.heading, { color: theme.text.default }]}>
-            {section.title}
-          </Text>
-          {section.entries.map((entry) => {
-            const route = 'href' in entry;
-            const href = route ? entry.href : getTestCaseHref(entry.caseId);
-            const title = route ? entry.title : testCases[entry.caseId].title;
-            return (
-              <Button
-                key={title}
-                title={title}
-                description={route ? entry.description : undefined}
-                onPress={() => router.push(href)}
-              />
-            );
-          })}
-        </View>
-      ))}
+      <Button
+        title="Expo Image"
+        description="Oversized-image reporting: correctly sized vs too big"
+        onPress={() => router.push('/examples/expo-image')}
+      />
+      <Button
+        title="Nested stack"
+        description="Network, heavy renders, params, nested modal"
+        onPress={() => router.push('/examples/nested-stack')}
+      />
+      <Button
+        title="Preloaded"
+        description="Prefetch screens before navigating"
+        onPress={() => router.push('/examples/preloaded')}
+      />
+      <Button
+        title="Modals"
+        description="modal / formSheet / pageSheet presentations"
+        onPress={() => router.push('/examples/modals')}
+      />
+      <Button
+        title="Event flood"
+        description="Generate high-volume log events"
+        onPress={() => router.push('/examples/event-flood')}
+      />
+      <Button
+        title="Reanimated"
+        description="Report Reanimated warnings and errors from both runtimes"
+        onPress={() => router.push('/examples/reanimated')}
+      />
+      <Button
+        title="Trace spans"
+        description="Custom spans (startSpan / withSpan / recordSpan) and network span capture"
+        onPress={() => router.push('/examples/traces')}
+      />
+      <Button
+        title="Feedback"
+        description="reportFeedback from a form sheet, thumbs, and a star rating"
+        onPress={() => router.push('/examples/feedback')}
+      />
     </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  heading: { fontSize: 20, fontWeight: '600', marginBottom: 12 },
   container: {
     flex: 1,
   },
