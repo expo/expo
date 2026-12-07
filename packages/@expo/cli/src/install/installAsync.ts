@@ -4,6 +4,7 @@ import chalk from 'chalk';
 
 import * as Log from '../log';
 import { getVersionedPackagesAsync } from '../start/doctor/dependencies/getVersionedPackages';
+import { withDevServerTransactionAsync } from '../utils/devServerTransaction';
 import { env } from '../utils/env';
 import { CommandError } from '../utils/errors';
 import { findUpProjectRootOrAssert } from '../utils/findUp';
@@ -79,13 +80,15 @@ export async function installAsync(
   });
 
   // Resolve the versioned packages, then install them.
-  return installPackagesAsync(projectRoot, {
-    ...options,
-    packageManager,
-    packages,
-    packageManagerArguments,
-    sdkVersion: exp.sdkVersion!,
-  });
+  return withDevServerTransactionAsync(projectRoot, 'expo install', () =>
+    installPackagesAsync(projectRoot, {
+      ...options,
+      packageManager,
+      packages,
+      packageManagerArguments,
+      sdkVersion: exp.sdkVersion!,
+    })
+  );
 }
 
 /** Version packages and install in a project. */

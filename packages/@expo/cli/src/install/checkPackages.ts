@@ -7,6 +7,7 @@ import {
   getVersionedDependenciesAsync,
   logIncorrectDependencies,
 } from '../start/doctor/dependencies/validateDependenciesVersions';
+import { withDevServerTransactionAsync } from '../utils/devServerTransaction';
 import { isInteractive } from '../utils/interactive';
 import { learnMore } from '../utils/link';
 import { confirmAsync } from '../utils/prompts';
@@ -91,12 +92,14 @@ export async function checkPackagesAsync(
   if (value) {
     debugEvent('fixing_dependencies', { packages: dependencies.map((d) => d.packageName) });
     // Install the corrected dependencies.
-    return fixPackagesAsync(projectRoot, {
-      packageManager,
-      packages: dependencies,
-      packageManagerArguments,
-      sdkVersion: exp.sdkVersion!,
-    });
+    return withDevServerTransactionAsync(projectRoot, 'expo install', () =>
+      fixPackagesAsync(projectRoot, {
+        packageManager,
+        packages: dependencies,
+        packageManagerArguments,
+        sdkVersion: exp.sdkVersion!,
+      })
+    );
   }
 
   // Exit with non-zero exit code if any of the dependencies are out of date.
