@@ -193,6 +193,9 @@ jobs:
       # Change the Expo E2E project directory to the same drive as the repository,
       # allowing to run Expo from source (avoiding Metro's multi-drive limitation)
       EXPO_E2E_TEMP_DIR: D:\_temp\expo-e2e
+      # No test reads the expo-sqlite inspector web UI, and its export crashes on some Windows runs
+      # (exit code 0xC0000005).
+      EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI: '1'
     steps:
       - name: 🪟 Setup Windows
         shell: bash
@@ -332,6 +335,9 @@ jobs:
       # Change the Expo E2E project directory to the same drive as the repository,
       # allowing to run Expo from source (avoiding Metro's multi-drive limitation)
       EXPO_E2E_TEMP_DIR: D:\_temp\expo-e2e
+      # No test reads the expo-sqlite inspector web UI, and its export crashes on some Windows runs
+      # (exit code 0xC0000005).
+      EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI: '1'
     steps:
       - name: 🪟 Setup Windows
         shell: bash
