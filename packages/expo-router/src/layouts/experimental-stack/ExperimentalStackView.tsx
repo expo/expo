@@ -5,6 +5,7 @@ import type { NavigatorDescriptor } from 'standard-navigation';
 
 import { StackV5 as ScreensStackV5 } from '../../optional-libraries/react-native-screens';
 import { useTheme } from '../../react-navigation/native';
+import { ScreenPresentationContext } from '../../react-navigation/native-stack/utils/ScreenPresentationContext';
 import { useDismissedRouteError } from '../../react-navigation/native-stack/utils/useDismissedRouteError';
 import type {
   ExperimentalStackNavigationOptions,
@@ -43,8 +44,18 @@ export function ExperimentalStackView({
   const { colors } = useTheme();
   const { setNextDismissedKey } = useDismissedRouteError(state, isPreloaded);
 
+  const parentPresentation = React.use(ScreenPresentationContext);
+  const isInTransparentPresentation =
+    parentPresentation === 'formSheet' ||
+    parentPresentation === 'transparentModal' ||
+    parentPresentation === 'containedTransparentModal';
+
   return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+    <View
+      style={[
+        styles.container,
+        isInTransparentPresentation ? undefined : { backgroundColor: colors.background },
+      ]}>
       <ScreensStackV5.Host>
         {state.routes.map((route) => {
           const descriptor = descriptors[route.key]!;
@@ -163,7 +174,9 @@ function ScreenView({
       screenKey={routeKey}
       preventNativeDismiss={preventNativeDismiss}
       {...lifecycle}>
-      <View style={[styles.scene, { backgroundColor }]}>{descriptor.render()}</View>
+      <ScreenPresentationContext.Provider value="card">
+        <View style={[styles.scene, { backgroundColor }]}>{descriptor.render()}</View>
+      </ScreenPresentationContext.Provider>
       <ScreensStackV5.HeaderConfig {...headerConfigProps} />
     </ScreensStackV5.Screen>
   );

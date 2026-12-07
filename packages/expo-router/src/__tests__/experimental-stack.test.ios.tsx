@@ -7,6 +7,7 @@ import { router } from '../imperative-api';
 import { ExperimentalStack } from '../layouts/experimental-stack';
 import { NativeTabs } from '../native-tabs';
 import { DarkTheme, ThemeProvider, usePreventRemove } from '../react-navigation/native';
+import { ScreenPresentationContext } from '../react-navigation/native-stack/utils/ScreenPresentationContext';
 import { IsWithinNativeNavigator } from '../standard-navigation';
 import { renderRouter } from '../testing-library';
 
@@ -629,6 +630,78 @@ describe('ExperimentalStack — theme background', () => {
       backgroundColor: DarkTheme.colors.background,
     });
     expect(screen.getByTestId('StackV5.Screen').children[0]).toHaveStyle({
+      backgroundColor: DarkTheme.colors.background,
+    });
+  });
+
+  it.each(['formSheet', 'transparentModal', 'containedTransparentModal'] as const)(
+    'skips container background when nested inside %s',
+    async (presentation) => {
+      await renderRouter(
+        {
+          a: () => <Text testID="a">A</Text>,
+          _layout: () => (
+            <ThemeProvider value={DarkTheme}>
+              <ScreenPresentationContext.Provider value={presentation}>
+                <ExperimentalStack />
+              </ScreenPresentationContext.Provider>
+            </ThemeProvider>
+          ),
+        },
+        { initialUrl: '/a' }
+      );
+
+      expect(screen.getByTestId('StackV5.Host').parent).not.toHaveStyle({
+        backgroundColor: DarkTheme.colors.background,
+      });
+    }
+  );
+
+  it.each(['modal', 'pageSheet', 'card'] as const)(
+    'keeps container background when nested inside %s',
+    async (presentation) => {
+      await renderRouter(
+        {
+          a: () => <Text testID="a">A</Text>,
+          _layout: () => (
+            <ThemeProvider value={DarkTheme}>
+              <ScreenPresentationContext.Provider value={presentation}>
+                <ExperimentalStack />
+              </ScreenPresentationContext.Provider>
+            </ThemeProvider>
+          ),
+        },
+        { initialUrl: '/a' }
+      );
+
+      expect(screen.getByTestId('StackV5.Host').parent).toHaveStyle({
+        backgroundColor: DarkTheme.colors.background,
+      });
+    }
+  );
+
+  it('resets presentation context to card for deeper nested stacks', async () => {
+    await renderRouter(
+      {
+        _layout: () => (
+          <ThemeProvider value={DarkTheme}>
+            <ScreenPresentationContext.Provider value="formSheet">
+              <ExperimentalStack />
+            </ScreenPresentationContext.Provider>
+          </ThemeProvider>
+        ),
+        'nested/_layout': () => <ExperimentalStack />,
+        'nested/index': () => <Text testID="nested-leaf">Leaf</Text>,
+      },
+      { initialUrl: '/nested' }
+    );
+
+    const hosts = screen.getAllByTestId('StackV5.Host');
+    expect(hosts).toHaveLength(2);
+    expect(hosts[0].parent).not.toHaveStyle({
+      backgroundColor: DarkTheme.colors.background,
+    });
+    expect(hosts[1].parent).toHaveStyle({
       backgroundColor: DarkTheme.colors.background,
     });
   });
