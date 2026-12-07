@@ -237,10 +237,11 @@ function settingsPackagesOf(manifest) {
  * the public headers. An entry in the checked-in manifest shape has no `path`, `pattern` or
  * `headerPattern`: its folder is `ios/<target name>`, with the public headers in `include`. Any
  * other entry must name its folder and select every Objective-C source and header in it, which
- * are all public. Null for an entry with only some of the three fields.
+ * are all public.
  */
 function companionTargetFolder(target) {
-  if ([target.path, target.pattern, target.headerPattern].every((field) => field === undefined)) {
+  const fields = [target.path, target.pattern, target.headerPattern];
+  if (fields.every((field) => field === undefined)) {
     return { targetPath: `ios/${target.name}`, publicHeadersPath: 'include' };
   }
   if (
@@ -250,61 +251,103 @@ function companionTargetFolder(target) {
   ) {
     return { targetPath: target.path, publicHeadersPath: '.' };
   }
-  return null;
+  throw pluginError({
+    what: fields.includes(undefined)
+      ? 'Its target sets only some of "path", "pattern" and "headerPattern".'
+      : `Its target selects ${JSON.stringify(target.path)} with "pattern": ${JSON.stringify(target.pattern)} and "headerPattern": ${JSON.stringify(target.headerPattern)}.`,
+    why: `A target with none of them is in ios/${target.name}, with its public headers in include. Otherwise it needs a "path", "pattern": "${COMPANION_SOURCE_PATTERN}" and "headerPattern": "${COMPANION_HEADER_PATTERN}".`,
+  });
 }
 
 /**
  * The `{ name, value }` definitions a companion target's `compilerFlags` make, `value` null for
- * `-DNAME`. Null when a flag is anything but `-DNAME` or `-DNAME=VALUE`.
+ * `-DNAME`. Throws when a flag is anything but `-DNAME` or `-DNAME=VALUE`.
  */
 function companionDefines(compilerFlags = []) {
-  if (!Array.isArray(compilerFlags)) return null;
-  const matches = compilerFlags.map((flag) =>
-    typeof flag === 'string' ? flag.match(COMPANION_DEFINE) : null
-  );
-  if (matches.includes(null)) return null;
-  return matches.map(([, name, value]) => ({ name, value: value ?? null }));
+  const why =
+    'SwiftPM refuses unsafeFlags in a package that another package depends on, so the generated package declares only definitions.';
+  if (!Array.isArray(compilerFlags)) {
+    throw pluginError({
+      what: `Its target's "compilerFlags" is not a list of -DNAME and -DNAME=VALUE flags.`,
+      why,
+    });
+  }
+  return compilerFlags.map((flag) => {
+    const match = typeof flag === 'string' ? flag.match(COMPANION_DEFINE) : null;
+    if (match == null) {
+      throw pluginError({
+        what: `Its target's compiler flag ${JSON.stringify(flag)} is not -DNAME or -DNAME=VALUE.`,
+        why,
+      });
+    }
+    const [, name, value] = match;
+    return { name, value: value ?? null };
+  });
 }
+
+const quotedNames = (names) => names.map((name) => `"${name}"`).join(', ');
 
 /**
  * The package to generate for a companion product, from its spm.config.json entry:
  * `{ name, platforms, target, targetPath, publicHeadersPath, defines, standIns, placeholders }`,
  * with the folder as `companionTargetFolder` resolves it, the definitions as `companionDefines`
- * reads them, and `standIns` as `headersStandInsOf` orders them. Null when there is no entry, or
- * when the generator cannot build what it declares: anything but one Objective-C or C++ target,
- * a field it does not render, a folder `companionTargetFolder` rejects, a compiler flag other
- * than a definition, a platform other than an iOS version, or a dependency
- * COMPANION_DEPENDENCIES does not map.
+ * reads them, and `standIns` as `headersStandInsOf` orders them. Throws a plugin error that says
+ * why when there is no entry, or when the generator cannot build what it declares: anything but
+ * one Objective-C or C++ target, a field it does not render, a folder `companionTargetFolder`
+ * rejects, a compiler flag other than a definition, a platform other than an iOS version, or a
+ * dependency COMPANION_DEPENDENCIES does not map.
  */
 function companionPackage(product) {
-  if (product == null || Object.keys(product).some((key) => !COMPANION_PRODUCT_FIELDS.has(key))) {
-    return null;
+  if (product == null) {
+    throw pluginError({
+      what: 'Its spm.config.json has no entry for it, or the file cannot be read.',
+    });
+  }
+  const unrendered = (fields, allowed) => Object.keys(fields).filter((key) => !allowed.has(key));
+  const unrenderedProductFields = unrendered(product, COMPANION_PRODUCT_FIELDS);
+  if (unrenderedProductFields.length > 0) {
+    throw pluginError({
+      what: `Its entry sets ${quotedNames(unrenderedProductFields)}, which the generated package cannot declare.`,
+    });
   }
   const platforms = product.platforms ?? [];
-  if (
-    !Array.isArray(product.targets) ||
-    !Array.isArray(platforms) ||
-    !platforms.every(
-      (platform) => typeof platform === 'string' && COMPANION_PLATFORM.test(platform)
-    )
-  ) {
-    return null;
+  if (!Array.isArray(platforms)) throw pluginError({ what: 'Its "platforms" is not a list.' });
+  const platform = platforms.find(
+    (candidate) => typeof candidate !== 'string' || !COMPANION_PLATFORM.test(candidate)
+  );
+  if (platform !== undefined) {
+    throw pluginError({
+      what: `Its platform ${JSON.stringify(platform)} is not an iOS floor such as iOS("16.4").`,
+    });
   }
-  const [target, ...others] = product.targets;
-  if (
-    target == null ||
-    others.length > 0 ||
-    !COMPANION_TARGET_TYPES.has(target.type) ||
-    typeof target.name !== 'string' ||
-    Object.keys(target).some((key) => !COMPANION_TARGET_FIELDS.has(key))
-  ) {
-    return null;
+  if (!Array.isArray(product.targets)) throw pluginError({ what: 'Its "targets" is not a list.' });
+  if (product.targets.length !== 1) {
+    throw pluginError({
+      what: `It declares ${product.targets.length} targets, and the generated package builds exactly one.`,
+    });
+  }
+  const [target] = product.targets;
+  if (!COMPANION_TARGET_TYPES.has(target?.type)) {
+    throw pluginError({
+      what: `Its target type ${JSON.stringify(target.type)} is not supported. The generated package builds only an "objc" or a "cpp" target.`,
+    });
+  }
+  if (typeof target.name !== 'string') throw pluginError({ what: 'Its target has no name.' });
+  const unrenderedTargetFields = unrendered(target, COMPANION_TARGET_FIELDS);
+  if (unrenderedTargetFields.length > 0) {
+    throw pluginError({
+      what: `Its target sets ${quotedNames(unrenderedTargetFields)}, which the generated package cannot declare.`,
+    });
   }
   const folder = companionTargetFolder(target);
   const defines = companionDefines(target.compilerFlags);
-  if (folder == null || defines == null) return null;
   const dependencies = [...(product.externalDependencies ?? []), ...(target.dependencies ?? [])];
-  if (!dependencies.every((name) => Object.hasOwn(COMPANION_DEPENDENCIES, name))) return null;
+  const unmapped = dependencies.filter((name) => !Object.hasOwn(COMPANION_DEPENDENCIES, name));
+  if (unmapped.length > 0) {
+    throw pluginError({
+      what: `It depends on ${quotedNames(unmapped)}, which no package the plugin generates provides.`,
+    });
+  }
   const packages = new Set(dependencies.map((name) => COMPANION_DEPENDENCIES[name]));
   return {
     name: product.name,
@@ -662,6 +705,16 @@ function emitCompanionPackage({
   reactNativeLibsDir,
   minimumIosDeploymentTarget,
 }) {
+  if (!fs.existsSync(path.join(moduleRoot, companion.targetPath))) {
+    throw pluginError({
+      what: `${packageName} has no folder ${companion.targetPath} for the ${companion.target.name} target at ${moduleRoot}.`,
+      why:
+        companion.publicHeadersPath === 'include'
+          ? 'An entry without "path" takes its target from ios/<target name>, with the public headers in include.'
+          : 'Its spm.config.json entry names that folder as "path".',
+      how: `Reinstall ${packageName}. If the folder is still missing, the published package does not ship it. ${rerunSpmUpdate()}`,
+    });
+  }
   const { directDir, localPackages } = emitDirectNeighbours({
     dependent: companion.name,
     builtFrom: `a Package.swift generated from ${packageName}'s spm.config.json`,

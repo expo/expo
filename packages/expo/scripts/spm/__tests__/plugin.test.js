@@ -8641,11 +8641,17 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
       afterEach(restoreModuleMocks);
 
       // expo-modules-core lists ExpoModulesWorklets beside ExpoModulesCore, both precompiled.
-      const runWithAdapter = ({ packages = [], metadata, precompiled = [], ...options } = {}) => {
+      const runWithAdapter = ({
+        packages = [],
+        metadata,
+        precompiled = [],
+        entry = adapterEntry(),
+        ...options
+      } = {}) => {
         const coreRoot = path.join(tmp, 'expo-modules-core');
         fs.writeFileSync(
           path.join(coreRoot, 'spm.config.json'),
-          JSON.stringify({ products: [adapterEntry()] })
+          JSON.stringify({ products: [entry] })
         );
         fs.writeFileSync(path.join(coreRoot, 'ios', 'ExpoModulesWorklets.podspec'), spec());
         modules['expo-modules-core'].pods.push({
@@ -8741,6 +8747,7 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
 
       it('is left out with the reason where React Native linked no RNWorklets package', () => {
         fs.rmSync(workletsLibrary(), { recursive: true });
+        fs.mkdirSync(path.join(tmp, 'expo-modules-core', 'ios', 'WorkletsAdapter'));
         emitCompanionPackage.mockImplementation(
           jest.requireActual('../direct').emitCompanionPackage
         );
@@ -8768,6 +8775,34 @@ describe('a gated pod linked where its autolinkWhen condition is not checked', (
           'The plugin could not generate a package for "ExpoModulesWorkletsAdapter": Expo modules built from their own Package.swift compile against ExpoModulesWorkletsHeaders.xcframework, which was not found'
         );
         expect(leftOutWarning()).not.toContain(rerunSpmUpdate);
+      });
+
+      it('is left out with the reason where the plugin cannot generate its entry', () => {
+        const entry = adapterEntry();
+        entry.targets[0].compilerFlags = ['-fno-objc-arc'];
+        const { thrown } = runWithAdapter({ entry });
+
+        expect(thrown).toBeNull();
+        expect(emitCompanionPackage).not.toHaveBeenCalled();
+        expect(leftOutWarning()).toContain(
+          'The plugin could not generate a package for "ExpoModulesWorkletsAdapter": Its target\'s compiler flag "-fno-objc-arc" is not -DNAME or -DNAME=VALUE.'
+        );
+        expect(leftOutWarning()).toContain(
+          'If the app needs "ExpoModulesWorkletsAdapter", build the app with CocoaPods.'
+        );
+      });
+
+      it('is left out with the reason where its target folder is missing', () => {
+        emitCompanionPackage.mockImplementation(
+          jest.requireActual('../direct').emitCompanionPackage
+        );
+        const { thrown } = runWithAdapter();
+
+        expect(thrown).toBeNull();
+        expect(leftOutWarning()).toContain(
+          `The plugin could not generate a package for "ExpoModulesWorkletsAdapter": expo-modules-core has no folder ios/WorkletsAdapter for the ExpoModulesWorkletsAdapter target at ${path.join(tmp, 'expo-modules-core')}.`
+        );
+        expect(fs.existsSync(path.join(tmp, 'out', 'expo', 'direct'))).toBe(false);
       });
 
       it('is left out with the reason where generating its package fails', () => {

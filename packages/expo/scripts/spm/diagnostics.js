@@ -983,10 +983,14 @@ function renderLeftOutCompanionWarning(entries) {
           `warning: Expo module "${packageName}" links its pod ${linkedThrough} ${linkedAsPhrase(precompiled)}, so its product "${productName}" is left out of the app.`,
           [
             `CocoaPods links "${productName}" because ${companionCondition(autolinkWhen).because}. The sync continues without it, so the feature "${productName}" provides is unavailable at runtime.`,
-            `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
             ...(skipReason != null
-              ? [`The plugin could not generate a package for "${productName}": ${skipReason}`]
-              : []),
+              ? [
+                  `The plugin could not generate a package for "${productName}": ${skipReason}`,
+                  `If the app needs "${productName}", build the app with CocoaPods.`,
+                ]
+              : [
+                  `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
+                ]),
           ],
           moduleRoot
         )

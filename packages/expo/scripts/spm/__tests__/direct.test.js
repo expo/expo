@@ -11,6 +11,7 @@ jest.mock('../cli', () => ({
 }));
 
 const { runDumpPackage } = require('../cli');
+const { isPluginError } = require('../diagnostics');
 const {
   companionPackage,
   dumpModuleManifest,
@@ -1241,11 +1242,17 @@ describe('companionPackage', () => {
     expect(companionPackage(workletsAdapterWith({ compilerFlags }))).toMatchObject({ defines });
   });
 
+  const shapeReason =
+    'A target with none of them is in ios/ExpoModulesWorkletsAdapter, with its public headers in include. Otherwise it needs a "path", "pattern": "**/*.{m,mm}" and "headerPattern": "**/*.h".';
+  const definitionsOnly =
+    'SwiftPM refuses unsafeFlags in a package that another package depends on, so the generated package declares only definitions.';
+
   it.each([
-    ['no entry', null],
+    ['no entry', null, 'Its spm.config.json has no entry for it, or the file cannot be read.'],
     [
       'an external dependency no direct package provides',
       { ...workletsAdapter, externalDependencies: ['React', 'SDWebImage'] },
+      'It depends on "SDWebImage", which no package the plugin generates provides.',
     ],
     [
       'a target dependency no direct package provides',
@@ -1253,11 +1260,22 @@ describe('companionPackage', () => {
         ...workletsAdapter,
         targets: [{ ...workletsAdapter.targets[0], dependencies: ['ExpoModulesCore', 'Lottie'] }],
       },
+      'It depends on "Lottie", which no package the plugin generates provides.',
     ],
-    ['no targets', { ...workletsAdapter, targets: [] }],
+    [
+      'no targets',
+      { ...workletsAdapter, targets: [] },
+      'It declares 0 targets, and the generated package builds exactly one.',
+    ],
+    [
+      'two targets',
+      { ...workletsAdapter, targets: [workletsAdapter.targets[0], workletsAdapter.targets[0]] },
+      'It declares 2 targets, and the generated package builds exactly one.',
+    ],
     [
       'a Swift target',
       { ...workletsAdapter, targets: [{ ...workletsAdapter.targets[0], type: 'swift' }] },
+      'Its target type "swift" is not supported. The generated package builds only an "objc" or a "cpp" target.',
     ],
     [
       'a source pattern that selects more than Objective-C files',
@@ -1265,10 +1283,12 @@ describe('companionPackage', () => {
         ...workletsAdapter,
         targets: [{ ...workletsAdapter.targets[0], pattern: '**/*.{m,mm,swift}' }],
       },
+      `Its target selects "ios/WorkletsAdapter" with "pattern": "**/*.{m,mm,swift}" and "headerPattern": "**/*.h". ${shapeReason}`,
     ],
     [
       'a source pattern that selects less than every Objective-C file',
       { ...workletsAdapter, targets: [{ ...workletsAdapter.targets[0], pattern: '**/*.m' }] },
+      `Its target selects "ios/WorkletsAdapter" with "pattern": "**/*.m" and "headerPattern": "**/*.h". ${shapeReason}`,
     ],
     [
       'no header pattern',
@@ -1276,35 +1296,83 @@ describe('companionPackage', () => {
         ...workletsAdapter,
         targets: [{ ...workletsAdapter.targets[0], headerPattern: undefined }],
       },
+      `Its target sets only some of "path", "pattern" and "headerPattern". ${shapeReason}`,
     ],
-    ['targets that are not a list', { ...workletsAdapter, targets: {} }],
+    [
+      'targets that are not a list',
+      { ...workletsAdapter, targets: {} },
+      'Its "targets" is not a list.',
+    ],
     [
       'a target with no name',
       { ...workletsAdapter, targets: [{ ...workletsAdapter.targets[0], name: undefined }] },
+      'Its target has no name.',
     ],
     [
       'a target path that is not a string',
       { ...workletsAdapter, targets: [{ ...workletsAdapter.targets[0], path: 5 }] },
+      'Its target selects 5 with "pattern": "**/*.{m,mm}" and "headerPattern": "**/*.h".',
     ],
-    ['platforms that are not a list', { ...workletsAdapter, platforms: 'iOS("16.4")' }],
-    ['a platform that is not a string', { ...workletsAdapter, platforms: [1] }],
-    ['an iOS platform in Swift syntax', { ...workletsAdapter, platforms: ['iOS(.v17)'] }],
-    ['a platform other than iOS', { ...workletsAdapter, platforms: ['tvOS("16")'] }],
+    [
+      'an unknown target field',
+      workletsAdapterWith({ swiftSettings: [], linkerFlags: [] }),
+      'Its target sets "swiftSettings", "linkerFlags", which the generated package cannot declare.',
+    ],
+    [
+      'platforms that are not a list',
+      { ...workletsAdapter, platforms: 'iOS("16.4")' },
+      'Its "platforms" is not a list.',
+    ],
+    [
+      'a platform that is not a string',
+      { ...workletsAdapter, platforms: [1] },
+      'Its platform 1 is not an iOS floor such as iOS("16.4").',
+    ],
+    [
+      'an iOS platform in Swift syntax',
+      { ...workletsAdapter, platforms: ['iOS(.v17)'] },
+      'Its platform "iOS(.v17)" is not an iOS floor such as iOS("16.4").',
+    ],
+    [
+      'a platform other than iOS',
+      { ...workletsAdapter, platforms: ['tvOS("16")'] },
+      'Its platform "tvOS(\\"16\\")" is not an iOS floor such as iOS("16.4").',
+    ],
     [
       'a compiler flag other than a definition',
       workletsAdapterWith({ compilerFlags: ['-DWORKLETS=1', '-fno-objc-arc'] }),
+      `Its target's compiler flag "-fno-objc-arc" is not -DNAME or -DNAME=VALUE. ${definitionsOnly}`,
     ],
     [
       'a definition whose name is not a C identifier',
       workletsAdapterWith({ compilerFlags: ['-D1WORKLETS'] }),
+      `Its target's compiler flag "-D1WORKLETS" is not -DNAME or -DNAME=VALUE.`,
     ],
-    ['compiler flags that are not a list', workletsAdapterWith({ compilerFlags: '-DWORKLETS' })],
+    [
+      'compiler flags that are not a list',
+      workletsAdapterWith({ compilerFlags: '-DWORKLETS' }),
+      `Its target's "compilerFlags" is not a list of -DNAME and -DNAME=VALUE flags. ${definitionsOnly}`,
+    ],
+    [
+      'compiler flags by build configuration',
+      workletsAdapterWith({ compilerFlags: { common: ['-DWORKLETS'], debug: ['-DDEV'] } }),
+      `Its target's "compilerFlags" is not a list of -DNAME and -DNAME=VALUE flags.`,
+    ],
     [
       'a path but no source or header pattern',
       workletsAdapterWith({ pattern: undefined, headerPattern: undefined }),
+      'Its target sets only some of "path", "pattern" and "headerPattern".',
     ],
-    ['patterns but no path', workletsAdapterWith({ path: undefined })],
-    ['an unknown product field', { ...coreWorkletsAdapter, swiftSettings: [] }],
+    [
+      'patterns but no path',
+      workletsAdapterWith({ path: undefined }),
+      'Its target sets only some of "path", "pattern" and "headerPattern".',
+    ],
+    [
+      'an unknown product field',
+      { ...coreWorkletsAdapter, swiftSettings: [] },
+      'Its entry sets "swiftSettings", which the generated package cannot declare.',
+    ],
     [
       'Swift packages of its own',
       {
@@ -1313,9 +1381,10 @@ describe('companionPackage', () => {
           { url: 'https://example/lottie.git', productName: 'Lottie', version: { exact: '4.5.0' } },
         ],
       },
+      'Its entry sets "spmPackages", which the generated package cannot declare.',
     ],
-  ])('is null for an entry with %s', (_, product) => {
-    expect(companionPackage(product)).toBeNull();
+  ])('fails, saying why, for an entry with %s', (_, product, reason) => {
+    expect(() => companionPackage(product)).toThrow(reason);
   });
 });
 
@@ -1465,6 +1534,27 @@ let package = Package(
     expect(path.isAbsolute(fs.readlinkSync(link))).toBe(false);
     expect(fs.realpathSync(link)).toBe(
       fs.realpathSync(path.join(moduleRoot, 'ios', 'WorkletsAdapter'))
+    );
+  });
+
+  it('fails, writing no package, when the folder its entry names is missing', () => {
+    fs.rmSync(path.join(moduleRoot, 'ios', 'WorkletsAdapter'), { recursive: true });
+    const thrown = thrownBy(() => emit());
+    expect(isPluginError(thrown)).toBe(true);
+    expect(thrown.what).toBe(
+      `expo-modules-core has no folder ios/WorkletsAdapter for the ExpoModulesWorkletsAdapter target at ${moduleRoot}.`
+    );
+    expect(thrown.why).toBe('Its spm.config.json entry names that folder as "path".');
+    expect(fs.existsSync(path.join(outDir, 'direct'))).toBe(false);
+  });
+
+  it("fails, naming the folder layout, when the folder of expo-modules-core's entry is missing", () => {
+    const thrown = thrownBy(() => emit(coreWorkletsAdapter));
+    expect(thrown.what).toBe(
+      `expo-modules-core has no folder ios/ExpoModulesWorkletsAdapter for the ExpoModulesWorkletsAdapter target at ${moduleRoot}.`
+    );
+    expect(thrown.why).toBe(
+      'An entry without "path" takes its target from ios/<target name>, with the public headers in include.'
     );
   });
 

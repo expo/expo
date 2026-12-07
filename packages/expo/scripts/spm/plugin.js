@@ -1222,10 +1222,9 @@ function linkGeneratedCompanions(
         );
         continue;
       }
-      const companion = companionPackage(spmConfigProduct(moduleRoot, productName));
-      if (companion == null) continue;
       let emission;
       try {
+        const companion = companionPackage(spmConfigProduct(moduleRoot, productName));
         // Before the headers lookup, which can extract headers into the cache for a package
         // that is then never generated.
         rnLibraryLinks(companion.name, companion.placeholders, emitContext.reactNativeLibsDir);
