@@ -13,6 +13,7 @@
 - Fix `/open-stack-frame` to respond with status `500` when opening the editor throws. ([#54664](https://github.com/expo/expo/pull/54664) by [@vonovak](https://github.com/vonovak))
 - Read iOS app and Xcode Simulator `Info.plist` files directly instead of spawning `defaults read` for reliability. ([#55053](https://github.com/expo/expo/pull/55053) by [@kitten](https://github.com/kitten))
 - Make Android emulator window focusing on macOS error-resilient and skip focusing in non-interactive sessions. ([#55059](https://github.com/expo/expo/pull/55059) by [@kitten](https://github.com/kitten))
+- Handle browser launch failures gracefully on macOS and Linux instead of throwing unhandled errors when opening URLs in headless or restricted environments. ([#55052](https://github.com/expo/expo/pull/55052) by [@kitten](https://github.com/kitten))
 
 ### 💡 Others
 
