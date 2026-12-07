@@ -1,5 +1,6 @@
 @preconcurrency internal import React
 import ExpoModulesJSI
+internal import MachO
 
 /**
  The app context is an interface to a single Expo app.
@@ -1089,12 +1090,35 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 
   // MARK: - Statics
 
+  private struct CachedModulesProvider {
+    let imageCount: UInt32
+    let providerType: ModulesProvider.Type
+  }
+
+  // Caching avoids repeating the expensive Bundle.allFrameworks scan on every AppContext init;
+  // negative hits re-check when _dyld_image_count() changes in case a framework loads lazily.
+  private static let modulesProviderCache = Mutex<[String: CachedModulesProvider]>([:])
+
   /**
    Returns an instance of the generated Expo modules provider.
    The provider is usually generated in application's `ExpoModulesProviders` files group.
    */
   @objc
   public static func modulesProvider(withName providerName: String = "ExpoModulesProvider") -> ModulesProvider {
+    let providerType = modulesProviderCache.withLock { cache -> ModulesProvider.Type in
+      let imageCount = _dyld_image_count()
+      if let cached = cache[providerName],
+         cached.providerType != ModulesProvider.self || cached.imageCount == imageCount {
+        return cached.providerType
+      }
+      let resolved = resolveModulesProviderType(withName: providerName)
+      cache[providerName] = CachedModulesProvider(imageCount: _dyld_image_count(), providerType: resolved)
+      return resolved
+    }
+    return providerType.init()
+  }
+
+  private static func resolveModulesProviderType(withName providerName: String) -> ModulesProvider.Type {
     // [0] When ExpoModulesCore is built as a separate framework/module,
     // explicitly load the main bundle's `ExpoModulesProvider` class.
     // `ExpoModulesProviderModuleName` is an internal key that allows repack-app to
@@ -1109,13 +1133,13 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 
     for providerClassName in moduleProviderClassNames(withName: providerName, bundleNames: mainBundleNames) {
       if let providerClass = NSClassFromString(providerClassName) as? ModulesProvider.Type {
-        return providerClass.init()
+        return providerClass
       }
     }
 
     // [1] Fallback to `ExpoModulesProvider` class from the current module.
     if let providerClass = NSClassFromString(providerName) as? ModulesProvider.Type {
-      return providerClass.init()
+      return providerClass
     }
 
     // [2] Fallback to the framework that contains ExpoModulesCore itself (brownfield use case).
@@ -1133,7 +1157,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 
       for providerClassName in moduleProviderClassNames(withName: providerName, bundleNames: coreBundleNames) {
         if let providerClass = NSClassFromString(providerClassName) as? ModulesProvider.Type {
-          return providerClass.init()
+          return providerClass
         }
       }
     }
@@ -1147,13 +1171,13 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
 
       for providerClassName in moduleProviderClassNames(withName: providerName, bundleNames: frameworkBundleNames) {
         if let providerClass = NSClassFromString(providerClassName) as? ModulesProvider.Type {
-          return providerClass.init()
+          return providerClass
         }
       }
     }
 
     // [4] Fallback to an empty `ModulesProvider` if `ExpoModulesProvider` was not generated
-    return ModulesProvider()
+    return ModulesProvider.self
   }
 
   internal static func moduleProviderClassNames(withName providerName: String, bundleNames: [String]) -> [String] {
