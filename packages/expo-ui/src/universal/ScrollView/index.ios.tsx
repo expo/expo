@@ -69,11 +69,11 @@ export function ScrollView({
 
   const stack =
     direction === 'horizontal' ? (
-      <HStack alignment="top" modifiers={innerModifiers}>
+      <HStack alignment="top" modifiers={innerModifiers} resolvesChildPercentages>
         {children}
       </HStack>
     ) : (
-      <VStack alignment="leading" modifiers={innerModifiers}>
+      <VStack alignment="leading" modifiers={innerModifiers} resolvesChildPercentages>
         {children}
       </VStack>
     );
