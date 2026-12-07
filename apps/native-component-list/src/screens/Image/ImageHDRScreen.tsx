@@ -6,9 +6,7 @@ import Button from '../../components/Button';
 import { Colors } from '../../constants';
 
 const imageSources: string[] = [
-  // HDR is currently not supported for AVIF as we're still using libavif (SDImageAVIFCoder) instead of ImageIO to decode them.
-  // 'https://raw.githubusercontent.com/SDWebImage/SDWebImage/master/Tests/Tests/Images/TestHDR.avif',
-
+  'https://raw.githubusercontent.com/SDWebImage/SDWebImage/master/Tests/Tests/Images/TestHDR.avif',
   'https://raw.githubusercontent.com/SDWebImage/SDWebImage/master/Tests/Tests/Images/TestHDR.heic',
   'https://raw.githubusercontent.com/SDWebImage/SDWebImage/master/Tests/Tests/Images/TestHDR.jpeg',
   'https://raw.githubusercontent.com/SDWebImage/SDWebImage/master/Tests/Tests/Images/TestHDR.jxl',

@@ -2,4 +2,4 @@
 'expo-modules-autolinking': patch
 ---
 
-[iOS] Respect `expo-image.disable-libdav1d` with precompiled modules under CocoaPods.
+[iOS] Apply the `autolinkWhen` condition and the `variants` of the `spmPackages` in a module's `spm.config.json` with precompiled modules under CocoaPods.
