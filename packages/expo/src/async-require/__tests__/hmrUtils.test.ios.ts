@@ -1,7 +1,21 @@
 import { processColor, TurboModuleRegistry } from 'react-native';
 import type { TurboModule } from 'react-native';
 
-import { hideLoading, showLoading } from '../hmrUtils';
+import {
+  hideAgentBanner,
+  hideLoading,
+  showAgentBanner,
+  showDisconnectedBanner,
+  showLoading,
+} from '../hmrUtils';
+
+jest.mock('react-native/unstable-internals-do-not-use', () => ({
+  DevLoadingView: { showMessage: jest.fn() },
+}));
+
+jest.mock('../../environment/ExpoGo', () => ({
+  isRunningInExpoGo: () => false,
+}));
 
 const devLoadingView = { showMessage: jest.fn(), hide: jest.fn() };
 
@@ -30,4 +44,42 @@ test('hides the message', () => {
   hideLoading();
 
   expect(devLoadingView.hide).toHaveBeenCalled();
+});
+
+test('shows the agent banner in purple', () => {
+  showAgentBanner();
+
+  expect(devLoadingView.showMessage).toHaveBeenCalledWith(
+    'Agent is making changes',
+    processColor('#ffffff'),
+    processColor('#6d28d9'),
+    false
+  );
+});
+
+test('keeps the agent banner until Fast Refresh resumes', () => {
+  showAgentBanner();
+  hideLoading();
+  expect(devLoadingView.hide).not.toHaveBeenCalled();
+
+  hideAgentBanner();
+  expect(devLoadingView.hide).toHaveBeenCalledTimes(1);
+});
+
+test('keeps a Fast Refresh message that took the place of the agent banner', () => {
+  showAgentBanner();
+  showLoading('Refreshing...', 'refresh');
+  hideAgentBanner();
+  expect(devLoadingView.hide).not.toHaveBeenCalled();
+
+  hideLoading();
+  expect(devLoadingView.hide).toHaveBeenCalledTimes(1);
+});
+
+test('keeps the disconnected banner when the agent banner is hidden after it', () => {
+  showAgentBanner();
+  showDisconnectedBanner();
+  hideAgentBanner();
+
+  expect(devLoadingView.hide).not.toHaveBeenCalled();
 });
