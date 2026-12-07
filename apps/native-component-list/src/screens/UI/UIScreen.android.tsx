@@ -355,6 +355,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'SupportingPaneScaffold component',
+    route: 'ui/supporting-pane-scaffold',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./SupportingPaneScaffoldScreen'));
+    },
+  },
+  {
     name: 'Carousel component',
     route: 'ui/carousel',
     options: {},

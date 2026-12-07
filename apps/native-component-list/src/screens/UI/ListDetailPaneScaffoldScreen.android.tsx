@@ -5,6 +5,7 @@ import {
   LazyColumn,
   ListDetailPaneScaffold,
   type ListDetailPaneScaffoldRef,
+  type ListDetailPaneScaffoldRole,
   ListItem,
   Text,
   type ThreePaneScaffoldValue,
@@ -18,7 +19,9 @@ const ITEMS = Array.from({ length: 20 }, (_, index) => `Item ${index + 1}`);
 export default function ListDetailPaneScaffoldScreen() {
   const [scaffold, setScaffold] = useState<ListDetailPaneScaffoldRef | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const [value, setValue] = useState<ThreePaneScaffoldValue | null>(null);
+  const [value, setValue] = useState<ThreePaneScaffoldValue<ListDetailPaneScaffoldRole> | null>(
+    null
+  );
 
   return (
     <Host style={{ flex: 1 }}>
