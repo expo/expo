@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 
 import { createExpoServe, executeExpoAsync } from '../../utils/expo';
+import { linkNodeModulesAsync } from '../../utils/path';
 import { processFindPrefixedValue } from '../../utils/process';
 import { setupServer } from '../../utils/runtime';
 import { createBackgroundServer } from '../../utils/server';
@@ -33,11 +34,7 @@ it.each([
         { recursive: true }
       );
       projectRoot = await fs.promises.realpath(projectRoot);
-      await fs.promises.symlink(
-        path.join(getRouterE2ERoot(), 'node_modules'),
-        path.join(projectRoot, 'node_modules'),
-        'junction'
-      );
+      await linkNodeModulesAsync(path.join(getRouterE2ERoot(), 'node_modules'), projectRoot);
       const packagePath = path.join(projectRoot, 'package.json');
       const pkg = JSON.parse(await fs.promises.readFile(packagePath, 'utf8'));
       await fs.promises.writeFile(packagePath, JSON.stringify({ ...pkg, type: packageType }));
@@ -110,11 +107,7 @@ it.each(['commonjs', 'module'])(
         { recursive: true }
       );
       projectRoot = await fs.promises.realpath(projectRoot);
-      await fs.promises.symlink(
-        path.join(getRouterE2ERoot(), 'node_modules'),
-        path.join(projectRoot, 'node_modules'),
-        'junction'
-      );
+      await linkNodeModulesAsync(path.join(getRouterE2ERoot(), 'node_modules'), projectRoot);
       const packagePath = path.join(projectRoot, 'package.json');
       const pkg = JSON.parse(await fs.promises.readFile(packagePath, 'utf8'));
       await fs.promises.writeFile(packagePath, JSON.stringify({ ...pkg, type: packageType }));
@@ -192,11 +185,7 @@ describe.each([
       { recursive: true }
     );
     projectRoot = await fs.promises.realpath(projectRoot);
-    await fs.promises.symlink(
-      path.join(getRouterE2ERoot(), 'node_modules'),
-      path.join(projectRoot, 'node_modules'),
-      'junction'
-    );
+    await linkNodeModulesAsync(path.join(getRouterE2ERoot(), 'node_modules'), projectRoot);
     const packagePath = path.join(projectRoot, 'package.json');
     const pkg = JSON.parse(await fs.promises.readFile(packagePath, 'utf8'));
     await fs.promises.writeFile(packagePath, JSON.stringify({ ...pkg, type: packageType }));

@@ -2,10 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 
+import { linkNodeModulesAsync } from '../../../cli/e2e/utils/path';
 import { resolveFrom } from '../resolve';
 
 // Real links; the shared jest.setup.ts mocks fs and os.
 jest.unmock('fs');
+jest.unmock('fs/promises');
+jest.unmock('node:fs/promises');
 jest.unmock('node:fs');
 jest.unmock('os');
 jest.unmock('node:os');
@@ -46,14 +49,14 @@ it('resolves a package file through a linked node_modules folder and a linked pa
 });
 
 // TEMPORARY DIAGNOSTIC: the layout of the CLI e2e tests that fail on Windows. Remove with the fix.
-it('resolves the expo-router config plugin like the CLI e2e fixture', () => {
+it('resolves the expo-router config plugin like the CLI e2e fixture', async () => {
   const repoRoot = path.join(__dirname, '../../../../..');
   const donorModules = path.join(repoRoot, 'apps/router-e2e/node_modules');
   const project = path.join(root, 'project');
   fs.cpSync(path.join(repoRoot, 'packages/@expo/cli/e2e/fixtures/with-server-artifacts'), project, {
     recursive: true,
   });
-  fs.symlinkSync(donorModules, path.join(project, 'node_modules'), 'junction');
+  await linkNodeModulesAsync(donorModules, project);
 
   const describePath = (target: string) => {
     const steps: string[] = [];
