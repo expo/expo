@@ -696,15 +696,13 @@ describe('ios.networkInspector', () => {
 
   it('keeps an EXDevClientNetworkInspector set through ios.infoPlist when unset', () => {
     const infoPlist: InfoPlist = { EXDevClientNetworkInspector: false };
-    jest
-      .mocked(withInfoPlist)
-      .mockImplementation(
-        (config, action) =>
-          action({
-            ...config,
-            modResults: infoPlist,
-          } as ExportedConfigWithProps<InfoPlist>) as ExportedConfig
-      );
+    jest.mocked(withInfoPlist).mockImplementation(
+      (config, action) =>
+        action({
+          ...config,
+          modResults: infoPlist,
+        } as ExportedConfigWithProps<InfoPlist>) as ExportedConfig
+    );
     try {
       withBuildProperties({ name: 'app', slug: 'app' }, {});
     } finally {
