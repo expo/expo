@@ -8,19 +8,9 @@
   "arrowParens": "avoid",
   "sortImports": {
     "groups": [
-      [
-        "builtin",
-        "external"
-      ],
-      [
-        "internal",
-        "subpath"
-      ],
-      [
-        "parent",
-        "sibling",
-        "index"
-      ],
+      ["builtin", "external"],
+      ["internal", "subpath"],
+      ["parent", "sibling", "index"],
       "unknown"
     ],
     "ignoreCase": false
