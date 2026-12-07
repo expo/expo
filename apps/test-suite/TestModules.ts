@@ -95,6 +95,7 @@ export function getTestModules() {
     modules.push(require('./tests/ExpoUIUniversalSize'));
     modules.push(require('./tests/AppMetrics'));
     modules.push(require('./tests/Blob'));
+    modules.push(require('./tests/FetchWPT'));
     modules.push(require('./tests/FileSystem'));
     modules.push(require('./tests/Calendar'));
   }
