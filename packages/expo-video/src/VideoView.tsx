@@ -77,7 +77,6 @@ export class VideoView extends PureComponent<VideoViewProps> {
 
   /**
    * Exits Picture in Picture (PiP) mode.
-   * @platform android
    * @platform ios
    * @platform web
    */
