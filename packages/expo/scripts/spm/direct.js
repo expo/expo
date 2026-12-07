@@ -332,7 +332,8 @@ function companionPackage(product) {
     });
   }
   const [target] = product.targets;
-  if (!COMPANION_TARGET_TYPES.has(target?.type)) {
+  if (target === null || typeof target !== 'object') throw pluginError({ what: 'Its target is not an object.' });
+  if (!COMPANION_TARGET_TYPES.has(target.type)) {
     throw pluginError({
       what: `Its target type ${JSON.stringify(target.type)} is not supported. The generated package builds only an "objc" or a "cpp" target.`,
     });
@@ -712,7 +713,6 @@ function emitCompanionPackage({
         companion.publicHeadersPath === 'include'
           ? 'An entry without "path" takes its target from ios/<target name>, with the public headers in include.'
           : 'Its spm.config.json entry names that folder as "path".',
-      how: `Reinstall ${packageName}. If the folder is still missing, the published package does not ship it. ${rerunSpmUpdate()}`,
     });
   }
   const { directDir, localPackages } = emitDirectNeighbours({

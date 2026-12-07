@@ -1358,6 +1358,8 @@ describe('companionPackage', () => {
       workletsAdapterWith({ compilerFlags: { common: ['-DWORKLETS'], debug: ['-DDEV'] } }),
       `Its target's "compilerFlags" is not a list of -DNAME and -DNAME=VALUE flags.`,
     ],
+    ['a null target', { ...workletsAdapter, targets: [null] }, 'Its target is not an object.'],
+    ['a string target', { ...workletsAdapter, targets: ['x'] }, 'Its target is not an object.'],
     [
       'a path but no source or header pattern',
       workletsAdapterWith({ pattern: undefined, headerPattern: undefined }),
