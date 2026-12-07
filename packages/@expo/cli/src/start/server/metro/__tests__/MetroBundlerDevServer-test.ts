@@ -138,7 +138,7 @@ describe('API Route output warning', () => {
     jest.mocked(warnInvalidWebOutput).mockClear();
   });
 
-  async function mockMetroStatic() {
+  async function mockMetroStatic({ routerRoot }: { routerRoot?: string } = {}) {
     vol.fromJSON(
       {
         'node_modules/expo-router/package.json': JSON.stringify({}),
@@ -152,6 +152,7 @@ describe('API Route output warning', () => {
           bundler: 'metro',
           output: 'static',
         },
+        extra: routerRoot != null ? { router: { root: routerRoot } } : undefined,
       },
     });
   }
@@ -181,7 +182,23 @@ describe('API Route output warning', () => {
       changes: {
         addedDirectories: [],
         removedDirectories: [],
-        addedFiles: [['/app/foo+api.ts', { isSymlink: false }]],
+        addedFiles: [['app/foo+api.ts', { isSymlink: false }]],
+        modifiedFiles: [],
+        removedFiles: [],
+      },
+      rootDir: '/',
+    });
+    expect(warnInvalidWebOutput).toHaveBeenCalled();
+  });
+
+  it(`warns when an API route is created under a router root with a trailing slash`, async () => {
+    mockMetroStatic({ routerRoot: 'src/app/' });
+    const callback = await setupDevServer();
+    callback({
+      changes: {
+        addedDirectories: [],
+        removedDirectories: [],
+        addedFiles: [['src/app/foo+api.ts', { isSymlink: false }]],
         modifiedFiles: [],
         removedFiles: [],
       },
@@ -199,7 +216,7 @@ describe('API Route output warning', () => {
         removedDirectories: [],
         addedFiles: [],
         modifiedFiles: [],
-        removedFiles: [['/app/foo+api.ts', { isSymlink: false }]],
+        removedFiles: [['app/foo+api.ts', { isSymlink: false }]],
       },
       rootDir: '/',
     });
@@ -210,7 +227,7 @@ describe('API Route output warning', () => {
       changes: {
         addedDirectories: [],
         removedDirectories: [],
-        addedFiles: [['/app/foo+api.ts', { isSymlink: false }]],
+        addedFiles: [['app/foo+api.ts', { isSymlink: false }]],
         modifiedFiles: [],
         removedFiles: [],
       },
@@ -226,7 +243,7 @@ describe('API Route output warning', () => {
       changes: {
         addedDirectories: [],
         removedDirectories: [],
-        addedFiles: [['/app/foo.ts', { isSymlink: false }]],
+        addedFiles: [['app/foo.ts', { isSymlink: false }]],
         modifiedFiles: [],
         removedFiles: [],
       },
@@ -235,21 +252,24 @@ describe('API Route output warning', () => {
     expect(warnInvalidWebOutput).not.toHaveBeenCalled();
   });
 
-  it(`does not warn about invalid output when file is outside of routes directory`, async () => {
-    mockMetroStatic();
-    const callback = await setupDevServer();
-    callback({
-      changes: {
-        addedDirectories: [],
-        removedDirectories: [],
-        addedFiles: [['/other/foo+api.js', { isSymlink: false }]],
-        modifiedFiles: [],
-        removedFiles: [],
-      },
-      rootDir: '/',
-    });
-    expect(warnInvalidWebOutput).not.toHaveBeenCalled();
-  });
+  it.each([['../other/foo+api.js'], ['apple/foo+api.js']])(
+    `does not warn about invalid output when file is outside of routes directory (%s)`,
+    async (filePath) => {
+      mockMetroStatic();
+      const callback = await setupDevServer();
+      callback({
+        changes: {
+          addedDirectories: [],
+          removedDirectories: [],
+          addedFiles: [[filePath, { isSymlink: false }]],
+          modifiedFiles: [],
+          removedFiles: [],
+        },
+        rootDir: '/',
+      });
+      expect(warnInvalidWebOutput).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('getStaticPageAsync', () => {
