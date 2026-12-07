@@ -300,7 +300,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 
   _remoteUpdateStatus = kEXAppLoaderRemoteUpdateStatusDownloading;
   [self _setShouldShowRemoteUpdateStatus:update.manifest];
-  EXManifestsManifest *processedManifest = [self _processManifest:update.manifest];
+  EXManifestsManifest *processedManifest = [self _processManifestOfUpdate:update];
   if (processedManifest == nil) {
     return;
   }
@@ -316,7 +316,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
   _startupEndTime = [NSDate now];
 
   if (!_optimisticManifest) {
-    EXManifestsManifest *processedManifest = [self _processManifest:launcher.launchedUpdate.manifest];
+    EXManifestsManifest *processedManifest = [self _processManifestOfUpdate:launcher.launchedUpdate];
     if (processedManifest == nil) {
       return;
     }
@@ -328,7 +328,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
     // in dev mode, we need to set an optimistic manifest but nothing else
     return;
   }
-  _confirmedManifest = [self _processManifest:launcher.launchedUpdate.manifest];
+  _confirmedManifest = [self _processManifestOfUpdate:launcher.launchedUpdate];
   if (_confirmedManifest == nil) {
     return;
   }
@@ -596,7 +596,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
     EXUpdatesConfig.EXUpdatesConfigEnabledKey: @YES,
     EXUpdatesConfig.EXUpdatesConfigLaunchWaitMsKey: launchWaitMs,
     EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchKey: shouldCheckOnLaunch ? EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchValueAlways : EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchValueNever,
-    EXUpdatesConfig.EXUpdatesConfigRequestHeadersKey: [self _requestHeaders],
+    EXUpdatesConfig.EXUpdatesConfigRequestHeadersKey: [self _requestHeadersWithAnonymousScopeKeyChallenge:[EXAnonymousScopeKey createChallenge]],
     EXUpdatesConfig.EXUpdatesConfigRuntimeVersionKey: [NSString stringWithFormat:@"exposdk:%@", [EXVersions sharedInstance].sdkVersion],
   }];
 
@@ -740,14 +740,25 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 
 # pragma mark - manifest processing
 
-- (nullable EXManifestsManifest *)_processManifest:(EXManifestsManifest *)manifest
+- (nullable EXManifestsManifest *)_processManifestOfUpdate:(EXUpdatesUpdate *)update
 {
+  EXManifestsManifest *manifest = update.manifest;
   @try {
     if (![EXAppLoaderExpoUpdates _isScopeKeySafeAsPath:manifest.scopeKey]) {
       NSString *message = [NSString stringWithFormat:@"Expo Go could not open this project because its scope key \"%@\" is longer than %lu characters, has a control character, or is not a plain folder path, for example because it has an empty, \".\" or \"..\" path component. "
                            "Expo Go uses the scope key as a folder name, so this key could point outside the project's own folder. "
                            "Use a scope key of the form \"@owner/slug\".", manifest.scopeKey, (unsigned long)kScopeKeyMaxLength];
       return [self _failToProcessManifestWithMessage:message code:1028];
+    }
+
+    // expo-updates keeps the headers of the request that downloaded the update, so this is the challenge of that request.
+    NSString *anonymousScopeKeyChallenge = update.requestHeaders[EXAnonymousScopeKey.challengeHeader];
+    if ([EXAnonymousScopeKey isClaimedBy:manifest] &&
+        ![EXAnonymousScopeKey isProvenBy:manifest challenge:anonymousScopeKeyChallenge manifestUrl:_httpManifestUrl]) {
+      NSString *message = [NSString stringWithFormat:@"Expo Go could not open this project because the signature of its scope key \"%@\" is missing or not valid. "
+                           "Expo Go gives a project without an owner its own storage only when the development server signs the manifest for this request. "
+                           "Restart the development server with the latest version of Expo CLI, and open the project from the URL that it shows.", manifest.scopeKey];
+      return [self _failToProcessManifestWithMessage:message code:1029];
     }
 
     NSMutableDictionary *mutableManifest = [manifest.rawManifestJSON mutableCopy];
@@ -757,9 +768,10 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
       mutableManifest[@"isVerified"] = @(NO);
     }
 
-    // if the app bypassed verification or the manifest is scoped to a random anonymous
-    // scope key, automatically verify it
-    if (![mutableManifest[@"isVerified"] boolValue] && [EXAppLoaderExpoUpdates _isAnonymousExperience:manifest]) {
+    // if the app bypassed verification, the manifest is scoped to a random anonymous scope key,
+    // or the dev server proved its anonymous scope key above, automatically verify it
+    if (![mutableManifest[@"isVerified"] boolValue] &&
+        ([EXAppLoaderExpoUpdates _isAnonymousExperience:manifest] || [EXAnonymousScopeKey isClaimedBy:manifest])) {
       mutableManifest[@"isVerified"] = @(YES);
     }
 
@@ -825,7 +837,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 
 #pragma mark - headers
 
-- (NSDictionary *)_requestHeaders
+- (NSDictionary *)_requestHeadersWithAnonymousScopeKeyChallenge:(NSString *)anonymousScopeKeyChallenge
 {
   NSDictionary *requestHeaders = @{
       @"Exponent-SDK-Version": [self _sdkVersions],
@@ -840,6 +852,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 
   NSMutableDictionary *requestHeadersMutable = [requestHeaders mutableCopy];
   [requestHeadersMutable addEntriesFromDictionary:[self forwardedHeadersForURL:[[self class] _httpUrlFromManifestUrl:_manifestUrl]]];
+  requestHeadersMutable[EXAnonymousScopeKey.challengeHeader] = anonymousScopeKeyChallenge;
 
   NSString *sessionSecret = [[EXSession sharedInstance] sessionSecret];
   if (sessionSecret) {
