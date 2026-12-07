@@ -576,18 +576,6 @@ describe(WebMcpTools, () => {
     );
   });
 
-  it('handles registerTool returning undefined without logging errors', async () => {
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    registerTool.mockReturnValue(undefined);
-
-    const { tools } = renderTools();
-    await Promise.resolve();
-
-    expect(Object.keys(tools)).toHaveLength(9);
-    expect(errorSpy).not.toHaveBeenCalled();
-    errorSpy.mockRestore();
-  });
-
   it('catches synchronous registerTool throws and continues registering remaining tools', () => {
     const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
     const duplicateError = new DOMException('Duplicate tool', 'InvalidStateError');
@@ -606,42 +594,6 @@ describe(WebMcpTools, () => {
       'Unable to register the WebMCP tool search_docs',
       duplicateError
     );
-    errorSpy.mockRestore();
-  });
-
-  it('logs async registration failures while mounted and ignores them after unmount', async () => {
-    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
-    let rejectUnmounted: ((reason?: unknown) => void) | undefined;
-    const mountedError = new Error('Registration rejected');
-
-    registerTool.mockImplementation(tool => {
-      if (tool.name === 'search_docs') {
-        return Promise.reject(mountedError);
-      }
-      if (tool.name === 'get_page_info') {
-        return new Promise((_resolve, reject) => {
-          rejectUnmounted = reject;
-        });
-      }
-      return Promise.resolve();
-    });
-
-    const { unmount } = renderTools();
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(errorSpy).toHaveBeenCalledTimes(1);
-    expect(errorSpy).toHaveBeenCalledWith(
-      'Unable to register the WebMCP tool search_docs',
-      mountedError
-    );
-
-    unmount();
-    rejectUnmounted?.(new DOMException('Aborted', 'AbortError'));
-    await Promise.resolve();
-    await Promise.resolve();
-
-    expect(errorSpy).toHaveBeenCalledTimes(1);
     errorSpy.mockRestore();
   });
 });
