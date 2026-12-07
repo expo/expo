@@ -140,6 +140,18 @@ export function collectPackageRoots(searchResults: SearchResults): Record<string
   return packageRoots;
 }
 
+/** How long one scan may run, in milliseconds, unless `EXPO_MODULE_SCAN_TIMEOUT_MS` is set. */
+const DEFAULT_SCAN_TIMEOUT_MS = 5000;
+
+/**
+ * Returns the scan time limit. Slow or busy build machines can need more than the default, so a
+ * positive number in `EXPO_MODULE_SCAN_TIMEOUT_MS` replaces it.
+ */
+function getScanTimeoutMs(): number {
+  const value = Number(process.env.EXPO_MODULE_SCAN_TIMEOUT_MS);
+  return Number.isFinite(value) && value > 0 ? value : DEFAULT_SCAN_TIMEOUT_MS;
+}
+
 /**
  * Scans all package roots in one run and prints the scanner's warnings. Returns null, with a
  * warning, when the scan fails.
@@ -155,7 +167,7 @@ export async function scanExpoModulesAsync(
 
   let output: ScanPackagesOutput;
   try {
-    output = await scanner.scanPackages(roots, { timeout: 5000 });
+    output = await scanner.scanPackages(roots, { timeout: getScanTimeoutMs() });
   } catch (error: any) {
     console.warn(
       `warning: Scanning for Expo modules failed, only modules declared in expo-module.config.json will be linked: ${error.message ?? error}`

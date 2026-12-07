@@ -51,6 +51,36 @@ describe(scanExpoModulesAsync, () => {
     );
   });
 
+  describe('with EXPO_MODULE_SCAN_TIMEOUT_MS', () => {
+    const original = process.env.EXPO_MODULE_SCAN_TIMEOUT_MS;
+
+    afterEach(() => {
+      if (original === undefined) {
+        delete process.env.EXPO_MODULE_SCAN_TIMEOUT_MS;
+      } else {
+        process.env.EXPO_MODULE_SCAN_TIMEOUT_MS = original;
+      }
+    });
+
+    it('uses the value as the scan timeout', async () => {
+      process.env.EXPO_MODULE_SCAN_TIMEOUT_MS = '120000';
+      const scanner = mockScanner(scannerOutput({}));
+
+      await scanExpoModulesAsync(scanner, packageRoots);
+
+      expect(scanner.scanPackages).toHaveBeenCalledWith(expect.any(Array), { timeout: 120000 });
+    });
+
+    it.each(['', 'abc', '0', '-5'])('ignores the invalid value %p', async (value) => {
+      process.env.EXPO_MODULE_SCAN_TIMEOUT_MS = value;
+      const scanner = mockScanner(scannerOutput({}));
+
+      await scanExpoModulesAsync(scanner, packageRoots);
+
+      expect(scanner.scanPackages).toHaveBeenCalledWith(expect.any(Array), { timeout: 5000 });
+    });
+  });
+
   it('never writes to stdout, which must stay parseable for resolve --json', async () => {
     const log = jest.spyOn(console, 'log').mockImplementation();
     jest.spyOn(console, 'warn').mockImplementation();
