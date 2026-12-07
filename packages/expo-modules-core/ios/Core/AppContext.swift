@@ -1112,7 +1112,7 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
         return cached.providerType
       }
       let resolved = resolveModulesProviderType(withName: providerName)
-      cache[providerName] = CachedModulesProvider(imageCount: _dyld_image_count(), providerType: resolved)
+      cache[providerName] = CachedModulesProvider(imageCount: imageCount, providerType: resolved)
       return resolved
     }
     return providerType.init()
