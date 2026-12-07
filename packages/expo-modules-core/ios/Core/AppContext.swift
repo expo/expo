@@ -731,10 +731,10 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     }
 
     // Install `global.expo.SharedRef`.
-    try installer.installSharedRefClass(on: coreObject, inheriting: sharedObjectClass)
+    try installer.installSharedRefClass(on: coreObject, inheriting: sharedObjectClass.asValue().getFunction())
 
     // Install `global.expo.NativeModule`.
-    try installer.installNativeModuleClass(on: coreObject, inheriting: eventEmitterClass)
+    try installer.installNativeModuleClass(on: coreObject, inheriting: sharedObjectClass)
 
     // Install the modules host object as the `global.expo.modules`.
     try installer.installExpoModulesHostObject(isMainRuntime: isMainRuntime)
