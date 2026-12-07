@@ -398,7 +398,8 @@ function uncoveredPod(identity, ...refusals) {
 /**
  * What the passes decided for each pod, keyed by pod name: CocoaPods pod names are
  * unique, so a name two packages list is one pod. `linkedAs` is `'build-phase'`,
- * `'precompiled'`, `'manifest'`, `'pure-swift'` or null. ExpoModulesJSI starts as
+ * `'precompiled'`, `'manifest'`, `'pure-swift'`, `'umbrella'` (nothing to compile, so nothing
+ * linked) or null. ExpoModulesJSI starts as
  * `'build-phase'` (see `linkExpoModulesJSI`). A precompiled record carries its
  * `framework`; `linkPrecompiledPods` documents `buildFromSource`.
  */
@@ -833,8 +834,10 @@ function assertNoGatedPackageDependencies(
  * manifest as it stands when that depends on a headers stand-in or placeholder (`direct` is then
  * set), else that manifest mirrored, or else one Swift target over its sources. A
  * pure-Swift module is refused when its podspec declares linkage, because the
- * emitted package would link less than the podspec does. Returns null for a module
- * with no sources: the pod's own `no-apple-sources` report covers it. Returns null too
+ * emitted package would link less than the podspec does. Returns `{ umbrella: true }` for a
+ * module whose source directory holds only its podspec, such as expo-dev-client, whose
+ * podspec only depends on modules autolinked on their own. Returns null for a module with no
+ * source directory: the pod's own `no-apple-sources` report covers it. Returns null too
  * for a direct module whose headers a later round provides. A pure-Swift module that depends on
  * other Expo products returns `{ awaitsExpoProducts: true }` until `expoPackages` is given.
  *
@@ -886,7 +889,7 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
   if (podspec.linkage != null) {
     return { refusal: { reason: 'needs-manifest-for-linkage', ...podspec.linkage } };
   }
-  if (!sources.hasSources) return null;
+  if (!sources.hasSources) return sources.hasSourceDir ? { umbrella: true } : null;
   if (expoPackages == null && identity.expoDependencies.length > 0) {
     return { awaitsExpoProducts: true };
   }
@@ -971,6 +974,10 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
 
       const emission = emitSourceModule(first, hasManifest, emitContext, dumpManifest);
       if (emission == null) continue;
+      if (emission.umbrella) {
+        Object.assign(records.get(first.podName), { identity: first, linkedAs: 'umbrella' });
+        continue;
+      }
       if (emission.awaitsExpoProducts) {
         dependents.push(first);
         continue;
@@ -1567,6 +1574,7 @@ function summarizeRecords(
   }
 ) {
   const pureSwift = emitted.filter((r) => r.linkedAs === 'pure-swift');
+  const umbrellas = [...records.values()].filter((r) => r.linkedAs === 'umbrella');
   const refusalsFor = (identity) =>
     [...(refusals.get(identity.moduleRoot)?.values() ?? [])].map((refusalFor) =>
       refusalFor(identity)
@@ -1592,7 +1600,11 @@ function summarizeRecords(
     linkedAs === 'pure-swift'
       ? identity.expoDependencies.flatMap((dep) => [dep.productName, ...providerPodNames(dep)])
       : [];
-  const unmappedDeps = [...precompiled, ...emitted.filter((r) => r.linkedAs !== 'companion')]
+  const unmappedDeps = [
+    ...precompiled,
+    ...emitted.filter((r) => r.linkedAs !== 'companion'),
+    ...umbrellas,
+  ]
     .map((record) => ({
       packageName: record.identity.packageName,
       podName: record.identity.podName,
@@ -1658,6 +1670,7 @@ function summarizeRecords(
     directPackages: packageNames(fromManifests.filter((r) => r.direct)),
     generatedCompanions: generatedCompanions.map((r) => r.identity.productName),
     pureSwiftPods: podNames(pureSwift),
+    umbrellaPods: podNames(umbrellas),
     reactWiredPods: podNames(reactWired),
   };
 }
@@ -2248,6 +2261,7 @@ module.exports = function expoSpmPlugin(context) {
   logListed('source via direct checked-in manifest', summary.directPackages);
   logListed('source via generated companion package', summary.generatedCompanions);
   logListed('source pure-Swift', summary.pureSwiftPods);
+  logListed('nothing to compile', summary.umbrellaPods);
   logListed('React wired into', summary.reactWiredPods);
   logListed('gated off', summary.gatedOffProducts);
   logListed(
