@@ -83,7 +83,8 @@ export function watchConsoleTargets({
     const session = openConsoleSession({
       target,
       serverBaseUrl,
-      seenUntil: seenUntilByDevice.get(target.logicalDeviceId) ?? startedAt,
+      seenUntil: seenUntilByDevice.get(target.logicalDeviceId),
+      startedAt,
       onEntry,
       onReload: () => onReload?.(target),
       onClose({ displaced }) {
