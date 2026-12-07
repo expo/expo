@@ -159,6 +159,39 @@ test.describe(inputDir, () => {
     expect(pageErrors.all).toEqual([]);
   });
 
+  test('waits for a slow history traversal before updating the selected entry', async ({
+    page,
+  }) => {
+    // Chromium finishes `history.go()` within a few milliseconds. Firefox can take several
+    // hundred while a new screen renders (react-navigation/react-navigation#13217), so delay the
+    // app's own traversals to reproduce that. Browser back/forward are not affected.
+    await page.addInitScript(() => {
+      const go = History.prototype.go;
+      History.prototype.go = function (delta) {
+        setTimeout(() => go.call(this, delta), 500);
+      };
+    });
+    const pageErrors = pageCollectErrors(page);
+
+    await page.goto(`${expoStart.url}`);
+    await page.locator('[data-testid="go-explore"]').click();
+    await expect(page.locator('[data-testid="explore-content"]')).toHaveText('/explore');
+    await page.locator('[data-testid="go-details"]').click();
+    await expect(page.locator('[data-testid="details-content"]')).toHaveText('/explore/details');
+
+    // `router.back()` queues `go(-1)` and then a `replace` for the entry it lands on.
+    await page.locator('[data-testid="details-back"]').click();
+    await expect(page.locator('[data-testid="explore-content"]')).toHaveText('/explore');
+    await expect(page).toHaveURL(/\/explore$/);
+
+    // If the `replace` ran before the traversal finished, it overwrote the details entry.
+    await page.goForward();
+    await expect(page).toHaveURL(/\/explore\/details$/);
+    await expect(page.locator('[data-testid="details-content"]')).toHaveText('/explore/details');
+
+    expect(pageErrors.all).toEqual([]);
+  });
+
   test('creates two visits when batched pushes open a previously unmounted tab stack', async ({
     page,
   }) => {
