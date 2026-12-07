@@ -356,6 +356,45 @@ it('names the build script that failed first', async () => {
   );
 });
 
+it('retries when another build is using the build database', async () => {
+  const buildResults = {
+    errors: [
+      {
+        message:
+          'unable to attach DB: error: accessing build database "/DerivedData/build.db": database is locked Possibly there are two concurrent builds running in the same filesystem location.',
+      },
+    ],
+  };
+  let builds = 0;
+  jest.mocked(spawnAsync).mockImplementation(
+    (command, args) =>
+      (command === 'xcodebuild' && args?.includes('-resultBundlePath') && builds++ === 0
+        ? Promise.reject(Object.assign(new Error(), { status: 65 }))
+        : Promise.resolve({
+            stdout:
+              command === 'xcrun'
+                ? JSON.stringify(buildResults)
+                : args?.includes('-showBuildSettings')
+                  ? JSON.stringify([
+                      {
+                        target: 'ReactNativeProject',
+                        buildSettings: {
+                          TARGET_BUILD_DIR: '/DerivedData/Build/Products/Debug-iphonesimulator',
+                          WRAPPER_NAME: 'ReactNativeProject.app',
+                        },
+                      },
+                    ])
+                  : '',
+          })) as any
+  );
+
+  await expoCompileIos(['--dev']);
+
+  expect(Log.warn).toHaveBeenCalledWith(
+    'Another build is using the same build folder. Retrying in 2s...'
+  );
+});
+
 it(`reports when Xcode isn't set up`, async () => {
   const stderr =
     "xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance";
