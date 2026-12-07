@@ -272,6 +272,88 @@ it('reports the errors from the build', async () => {
   );
 });
 
+it('names the build script that failed first', async () => {
+  const message = 'Command PhaseScriptExecution failed with a nonzero exit code';
+  const failedScript = (title: string, startTime: number, duration: number, output: string[]) => ({
+    title,
+    startTime,
+    duration,
+    result: 'failed',
+    messages: [
+      ...output.map((line) => ({ type: 'notice', title: line })),
+      { type: 'error', title: message },
+    ],
+  });
+  const buildLog = {
+    title: 'Building workspace ReactNativeProject with scheme ReactNativeProject',
+    result: 'failed',
+    subsections: [
+      { title: 'Compile AppDelegate.swift', result: 'succeeded' },
+      failedScript("Run custom shell script '[CP] Copy XCFrameworks'", 0.125, 0.038, [
+        'Selected xcframework slice ios-arm64_x86_64-simulator',
+      ]),
+      failedScript(
+        "Run custom shell script '[CP-User] Generate app.config for prebuilt Constants.manifest'",
+        0.091,
+        0.071,
+        [
+          'Node found at: /usr/local/bin/node',
+          '/app/node_modules/@expo/json-file/build/JsonFile.js:229',
+          "            throw new _JsonFileError.default(`Error parsing JSON: ${json}`, e, 'EJSONPARSE', fileName);",
+          '                  ^',
+          '',
+          'JsonFileError: Error parsing JSON: {',
+          '  "expo": {',
+          '    "name": "ReactNativeProject"',
+          '  }',
+          '',
+          '├─ File: /app/app.json',
+          '└─ Cause: SyntaxError: JSON5: invalid end of input at 5:1',
+          '\u001b[90m  3 |\u001b[39m   }',
+          '  4 | }',
+          '> 5 |',
+          '    | ^',
+          '    at parseJsonString (/app/node_modules/@expo/json-file/build/JsonFile.js:229:19)',
+          '    at JsonFile.read (/app/node_modules/@expo/json-file/build/JsonFile.js:192:12)',
+          '',
+          'Node.js v24.22.2',
+        ]
+      ),
+    ],
+  };
+  jest.mocked(spawnAsync).mockImplementation(
+    (command, args) =>
+      (command === 'xcodebuild' && !args?.includes('-version')
+        ? Promise.reject(Object.assign(new Error(), { status: 65 }))
+        : Promise.resolve({
+            stdout:
+              command !== 'xcrun'
+                ? ''
+                : JSON.stringify(args?.includes('log') ? buildLog : { errors: [{ message }] }),
+          })) as any
+  );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: [
+        'Failed to build iOS project. "xcodebuild" exited with error code 65.',
+        `Run custom shell script '[CP-User] Generate app.config for prebuilt Constants.manifest': ${message}`,
+        'JsonFileError: Error parsing JSON: {',
+        '…',
+        '  }',
+        '├─ File: /app/app.json',
+        '└─ Cause: SyntaxError: JSON5: invalid end of input at 5:1',
+        '  3 |   }',
+        '  4 | }',
+        '> 5 |',
+        '    | ^',
+      ].join('\n'),
+    })
+  );
+});
+
 it(`reports when Xcode isn't set up`, async () => {
   const stderr =
     "xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance";
