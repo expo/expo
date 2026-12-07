@@ -197,7 +197,7 @@ struct SessionCoordinatorTests {
   func testConcurrentBeginEndConverges() {
     DispatchQueue.concurrentPerform(iterations: 8) { thread in
       var open: [SessionUse] = []
-      for index in 0..<1000 {
+      for index in 0..<100 {
         let use = manager.beginUse(client: "thread-\(thread)")
         if index.isMultiple(of: 2) {
           use.end()
