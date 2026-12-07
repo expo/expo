@@ -77,7 +77,7 @@ class AppContextActivityResultRegistryTest {
       ActivityResultsManager.captureActivityResult(activity, code, Activity.RESULT_OK, null)
       if (!registerFirst) {
         assertTrue(results.isEmpty())
-        assertTrue(registry.dispatchResult(code, Activity.RESULT_CANCELED, null))
+        assertTrue(registry.dispatchResult(activity, code, Activity.RESULT_CANCELED, null))
         register()
       }
       assertEquals(listOf("photo:-1"), results)
@@ -96,7 +96,7 @@ class AppContextActivityResultRegistryTest {
       if (registerFirst) {
         register()
       }
-      assertTrue(registry.dispatchResult(code, Activity.RESULT_OK, null))
+      assertTrue(registry.dispatchResult(activity, code, Activity.RESULT_OK, null))
       if (!registerFirst) {
         assertTrue(results.isEmpty())
         ActivityResultsManager.captureActivityResult(activity, code, Activity.RESULT_CANCELED, null)
@@ -170,6 +170,59 @@ class AppContextActivityResultRegistryTest {
   }
 
   @Test
+  fun `a cold legacy return waits for the actual receiver even before it registers`() {
+    val receiver = startedActivity().get()
+    val foreground = startedActivity().get()
+    val code = saveColdLaunch(host = receiver)
+    val results = mutableListOf<String>()
+    provider.currentActivity = foreground
+    val foregroundRegistry = newRegistry(foreground)
+    foregroundRegistry.register("picker", foreground, contract) { _, result -> results.add("foreground:$result") }
+
+    foregroundRegistry.dispatchResult(code, Activity.RESULT_OK, null)
+    assertEquals(emptyList<String>(), results)
+    assertTrue(ActivityResultStore(receiver).contains(code))
+
+    val receivingRegistry = newRegistry(receiver)
+    assertTrue(receivingRegistry.dispatchResult(receiver, code, Activity.RESULT_OK, null))
+    assertTrue(results.isEmpty())
+    receivingRegistry.register("picker", receiver, contract) { _, result -> results.add("receiver:$result") }
+    assertEquals(listOf("receiver:photo:-1"), results)
+    assertFalse(receivingRegistry.dispatchResult(receiver, code, Activity.RESULT_OK, null))
+    assertFalse(ActivityResultStore(receiver).contains(code))
+  }
+
+  @Test
+  fun `an orphan waits for explicit delivery when replacements have different registries`() {
+    val original = startedActivity()
+    provider.currentActivity = original.get()
+    val originalRegistry = newRegistry(original.get())
+    originalRegistry.register("picker", original.get(), contract) { _, _ -> error("Unexpected original fallback") }
+      .launch("photo") { error("Destroyed Activity callback") }
+    val code = original.get().requestCode
+    original.stop().destroy()
+    originalRegistry.destroy()
+
+    val receiver = startedActivity().get()
+    val foreground = startedActivity().get()
+    val results = mutableListOf<String>()
+    val receivingRegistry = newRegistry(receiver)
+    receivingRegistry.register("picker", receiver, contract) { _, result -> results.add("receiver:$result") }
+    provider.currentActivity = foreground
+    val foregroundRegistry = newRegistry(foreground)
+    foregroundRegistry.register("picker", foreground, contract) { _, result -> results.add("foreground:$result") }
+
+    foregroundRegistry.dispatchResult(code, Activity.RESULT_OK, null)
+    assertEquals(emptyList<String>(), results)
+    assertTrue(ActivityResultStore(receiver).contains(code))
+
+    assertTrue(receivingRegistry.dispatchResult(receiver, code, Activity.RESULT_OK, null))
+    assertEquals(listOf("receiver:photo:-1"), results)
+    assertFalse(receivingRegistry.dispatchResult(receiver, code, Activity.RESULT_OK, null))
+    assertFalse(ActivityResultStore(receiver).contains(code))
+  }
+
+  @Test
   fun `a saved launch is recovered only by its originating task`() {
     val code = saveColdLaunch()
     val otherActivity = buildActivity().get().apply { hostTaskId = 2 }
@@ -179,7 +232,7 @@ class AppContextActivityResultRegistryTest {
     val results = mutableListOf<String>()
     val own = newRegistry()
     own.register("picker", startedOwner(), contract) { _, result -> results.add(result) }
-    assertTrue(own.dispatchResult(code, Activity.RESULT_OK, null))
+    assertTrue(own.dispatchResult(activity, code, Activity.RESULT_OK, null))
     assertEquals(listOf("photo:-1"), results)
   }
 
@@ -293,7 +346,7 @@ class AppContextActivityResultRegistryTest {
     provider.currentActivity = replacement
     val results = mutableListOf<String>()
     registry.register("picker", replacement, contract) { _, result -> results.add(result) }
-    assertTrue(registry.dispatchResult(code, Activity.RESULT_OK, null))
+    assertTrue(registry.dispatchResult(replacement, code, Activity.RESULT_OK, null))
     assertEquals(listOf("photo:-1"), results)
   }
 
@@ -315,16 +368,20 @@ class AppContextActivityResultRegistryTest {
   }
 
   @Test
-  fun `a callback follows its supplied lifecycle when the launch starts from another Activity`() {
+  fun `a cross-host launch keeps its view callback and waits for an independent fallback after view destruction`() {
     val original = startedActivity().get()
     val foreground = startedActivity().get()
     provider.currentActivity = original
     val registry = newRegistry(original)
     val viewOwner = startedOwner()
     val results = mutableListOf<String>()
-    val launcher = registry.register("picker", viewOwner, contract) { _, result -> results.add("fallback:$result") }
+    val launcher = registry.register("picker", viewOwner, contract) { _, result -> results.add("old-view:$result") }
 
     provider.currentActivity = foreground
+    launcher.launch("live") { results.add("callback:$it") }
+    assertTrue(registry.dispatchResult(foreground, foreground.requestCode, Activity.RESULT_OK, null))
+    assertEquals(listOf("callback:live:-1"), results)
+
     launcher.launch("photo") { results.add("callback:$it") }
     val code = foreground.requestCode
     assertNotEquals(0, code)
@@ -332,7 +389,10 @@ class AppContextActivityResultRegistryTest {
 
     assertTrue(foreground.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED))
     assertTrue(registry.dispatchResult(foreground, code, Activity.RESULT_OK, null))
-    assertEquals(listOf("fallback:photo:-1"), results)
+    val preservedForReplacement = ActivityResultStore(foreground).contains(code)
+    registry.register("picker", foreground, contract) { _, result -> results.add("replacement:$result") }
+    assertEquals(listOf("callback:live:-1", "replacement:photo:-1"), results)
+    assertTrue(preservedForReplacement)
     assertFalse(registry.dispatchResult(foreground, code, Activity.RESULT_OK, null))
   }
 
@@ -612,8 +672,8 @@ class AppContextActivityResultRegistryTest {
     }
     val registry = newRegistry()
     registry.register("picker", startedOwner(), replacement) { _, _ -> error("Unexpected callback") }
-    assertTrue(registry.dispatchResult(code, Activity.RESULT_OK, null))
-    assertFalse(registry.dispatchResult(code, Activity.RESULT_OK, null))
+    assertTrue(registry.dispatchResult(activity, code, Activity.RESULT_OK, null))
+    assertFalse(registry.dispatchResult(activity, code, Activity.RESULT_OK, null))
   }
 
   @Test
@@ -623,10 +683,10 @@ class AppContextActivityResultRegistryTest {
     val registry = newRegistry()
     val results = mutableListOf<String>()
     registry.register("picker", startedOwner(), contract) { _, result -> results.add(result) }
-    assertTrue(registry.dispatchResult(cancelled, Activity.RESULT_CANCELED, null))
-    assertFalse(registry.dispatchResult(cancelled, Activity.RESULT_CANCELED, null))
+    assertTrue(registry.dispatchResult(activity, cancelled, Activity.RESULT_CANCELED, null))
+    assertFalse(registry.dispatchResult(activity, cancelled, Activity.RESULT_CANCELED, null))
     assertTrue(ActivityResultStore(activity).contains(other))
-    assertTrue(registry.dispatchResult(other, Activity.RESULT_OK, null))
+    assertTrue(registry.dispatchResult(activity, other, Activity.RESULT_OK, null))
     assertEquals(listOf("photo:0", "photo:-1"), results)
   }
 
@@ -650,7 +710,7 @@ class AppContextActivityResultRegistryTest {
   fun `does not restore an expired launch`() {
     val registry = newRegistry()
     val code = saveColdLaunch(expiresAt = 1)
-    assertFalse(registry.dispatchResult(code, Activity.RESULT_OK, null))
+    assertFalse(registry.dispatchResult(activity, code, Activity.RESULT_OK, null))
     assertFalse(ActivityResultStore(activity).contains(code))
   }
 

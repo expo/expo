@@ -114,8 +114,8 @@ class AppContextActivityResultRegistry(
   }
 
   /**
-   * Registers a fallback for results without a live completion. An Activity owns its registration,
-   * while a suspending launch stays with this registry across Activity recreation.
+   * Registers a fallback for results without a live completion. The fallback follows the supplied
+   * lifecycle, while a suspending launch stays with this registry across Activity recreation.
    */
   @MainThread
   fun <I : Serializable, O> register(
@@ -140,12 +140,6 @@ class AppContextActivityResultRegistry(
 
         Lifecycle.Event.ON_DESTROY -> {
           removeRegistration(key, registration)
-          for (launch in launches.values.toList()) {
-            if (launch.descriptor.key == key && launch.callbackLifecycle === lifecycle) {
-              launch.complete = null
-              ActivityResultRequests.expireIfUnclaimed(launch.request)
-            }
-          }
         }
 
         else -> Unit
@@ -161,14 +155,14 @@ class AppContextActivityResultRegistry(
     return object : AppContextActivityResultLauncher<I, O>() {
       override fun launch(input: I, callback: ActivityResultCallback<O>) {
         runOnMainThread {
-          launchRequest(key, registration, input, null) { callback.onActivityResult(it.getOrThrow()) }
+          launchRequest(key, lifecycle, contract, input, null) { callback.onActivityResult(it.getOrThrow()) }
         }
       }
 
       override fun launchSuspending(input: I, continuation: CancellableContinuation<O>) {
         runOnMainThread {
           if (continuation.isActive) {
-            launchRequest(key, registration, input, continuation, continuation::resumeWith)
+            launchRequest(key, lifecycle, contract, input, continuation, continuation::resumeWith)
           }
         }
       }
@@ -179,7 +173,8 @@ class AppContextActivityResultRegistry(
 
   private fun <I : Serializable, O> launchRequest(
     key: String,
-    registration: Registration<I, O>,
+    lifecycle: Lifecycle,
+    contract: AppContextActivityResultContract<I, O>,
     input: I,
     continuation: CancellableContinuation<O>?,
     complete: (Result<O>) -> Unit
@@ -187,15 +182,12 @@ class AppContextActivityResultRegistry(
     check(!destroyed) { "Activity result registry was destroyed" }
     val host = activity
     restoreInstanceState(host)
-    val contract = registration.contract
-    val hostLifecycle = host.lifecycle
-    val hasHostRegistration = registrations[key]?.any {
-      it.activity.get() === host && (it.lifecycle === registration.lifecycle || it.lifecycle === hostLifecycle)
-    } == true
-    if (!hasHostRegistration) {
-      register(key, host, contract, registration.fallback)
+    val callbackLifecycle = if (continuation == null) {
+      val registeredLifecycle = registrations[key]?.firstOrNull { it.lifecycle === lifecycle }?.lifecycle
+      LifecycleContainer(registeredLifecycle ?: host.lifecycle)
+    } else {
+      null
     }
-    val callbackLifecycle = registrations[key]?.firstOrNull { it.lifecycle === registration.lifecycle }?.lifecycle ?: hostLifecycle
     val descriptor = ActivityResultLaunch(
       ActivityResultOrigin(host),
       key,
@@ -205,13 +197,27 @@ class AppContextActivityResultRegistry(
     )
     val store = ActivityResultStore(host)
     val request = ActivityResultRequests.add(host, this, descriptor, store)
-    launches[request.code] = Launch(
+    val launch = Launch(
       request,
       descriptor,
-      callbackLifecycle.takeIf { continuation == null },
+      callbackLifecycle,
       continuation,
       { result -> complete(runCatching { contract.parseResult(input, result.resultCode, result.data) }) }
     )
+    launches[request.code] = launch
+    callbackLifecycle?.let { container ->
+      if (container.lifecycle.currentState == Lifecycle.State.DESTROYED) {
+        releaseCallback(launch)
+      } else {
+        container.addObserver(
+          LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY) {
+              releaseCallback(launch)
+            }
+          }
+        )
+      }
+    }
     continuation?.invokeOnCancellation {
       // Delivery checks continuation liveness as well because this cleanup can be posted from another thread.
       val cancelRequest: () -> Unit = {
@@ -279,10 +285,15 @@ class AppContextActivityResultRegistry(
     registrations[key]?.toList()?.forEach { removeRegistration(key, it) }
     for (launch in launches.values.toList()) {
       if (launch.descriptor.key == key && launch.callbackLifecycle != null) {
-        launch.complete = null
-        ActivityResultRequests.expireIfUnclaimed(launch.request)
+        releaseCallback(launch)
       }
     }
+  }
+
+  private fun releaseCallback(launch: Launch) {
+    launch.stopObservingCallback()
+    launch.complete = null
+    ActivityResultRequests.expireIfUnclaimed(launch.request)
   }
 
   private fun removeRegistration(key: String, registration: Registration<*, *>) {
@@ -298,9 +309,7 @@ class AppContextActivityResultRegistry(
     if (destroyed) {
       return false
     }
-    return ActivityResultRequests.receiveWithoutActivity(requestCode, resultCode, data, this) {
-      currentActivityProvider.currentActivity
-    }
+    return ActivityResultRequests.receiveWithoutActivity(requestCode, resultCode, data)
   }
 
   @MainThread
@@ -311,7 +320,7 @@ class AppContextActivityResultRegistry(
     launches[request.code]?.complete != null
 
   internal fun forget(request: ActivityResultRequests.Request) {
-    launches.remove(request.code)
+    launches.remove(request.code)?.stopObservingCallback()
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -351,6 +360,7 @@ class AppContextActivityResultRegistry(
       values.toList().forEach { removeRegistration(key, it) }
     }
     for (launch in launches.values.toList()) {
+      launch.stopObservingCallback()
       ActivityResultRequests.releaseOwner(launch.request)
       // If the caller cancelled first, its posted cleanup may not have run yet.
       if (launch.continuation?.cancel() == false) {
@@ -364,10 +374,15 @@ class AppContextActivityResultRegistry(
   private class Launch(
     val request: ActivityResultRequests.Request,
     val descriptor: ActivityResultLaunch,
-    val callbackLifecycle: Lifecycle?,
+    var callbackLifecycle: LifecycleContainer?,
     val continuation: CancellableContinuation<*>?,
     var complete: ((ActivityResult) -> Unit)?
-  )
+  ) {
+    fun stopObservingCallback() {
+      callbackLifecycle?.clearObservers()
+      callbackLifecycle = null
+    }
+  }
 
   private class Registration<I : Serializable, O>(
     activity: Activity?,

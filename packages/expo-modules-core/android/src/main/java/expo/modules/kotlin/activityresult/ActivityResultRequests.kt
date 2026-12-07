@@ -27,6 +27,7 @@ internal object ActivityResultRequests {
     val recoveredLaunch: ActivityResultLaunch? = null
   ) {
     var activity = WeakReference(activity)
+    val launchActivity = this.activity.takeIf { owner != null }
     val owner = WeakReference(owner)
     var result: ActivityResult? = null
     var recipient: WeakReference<AppContextActivityResultRegistry>? = null
@@ -96,34 +97,13 @@ internal object ActivityResultRequests {
     return true
   }
 
-  fun receiveWithoutActivity(
-    code: Int,
-    resultCode: Int,
-    data: Intent?,
-    registry: AppContextActivityResultRegistry,
-    currentActivity: () -> Activity?
-  ): Boolean {
-    val request = requests[code]
-    val activity = if (request == null) {
-      val foreground = currentActivity()?.takeUnless { it.isDestroyed } ?: return false
-      val origin = ActivityResultOrigin(foreground)
-      // The descriptor can distinguish tasks and components, but only Android identifies the instance.
-      if (activities.keys.any { it !== foreground && !it.isDestroyed && ActivityResultOrigin(it) == origin }) {
-        return false
-      }
-      foreground
-    } else {
-      val boundActivity = request.activity.get()
-      if (request.result != null || boundActivity?.isDestroyed == false) {
-        boundActivity
-      } else {
-        activities.entries.filter { (candidate, owners) ->
-          !candidate.isDestroyed && ActivityResultOrigin(candidate) == request.origin && owners.containsKey(registry)
-        }.singleOrNull()?.key
-      }
-    } ?: return false
-    val forwardingRegistry = registry.takeIf { activities[activity]?.containsKey(it) == true }
-    return receive(activity, code, resultCode, data, forwardingRegistry)
+  fun receiveWithoutActivity(code: Int, resultCode: Int, data: Intent?): Boolean {
+    val request = requests[code] ?: return false
+    val launchActivity = request.launchActivity?.get() ?: return false
+    if (launchActivity.isDestroyed || request.activity.get() !== launchActivity || request.owner.get()?.hasLiveRecipient(request) != true) {
+      return false
+    }
+    return receive(launchActivity, code, resultCode, data)
   }
 
   fun registrationReady(activity: Activity) {
