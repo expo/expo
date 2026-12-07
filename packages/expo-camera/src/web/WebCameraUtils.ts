@@ -47,7 +47,28 @@ export function hasValidConstraints(
   width?: number | ConstrainLongRange,
   height?: number | ConstrainLongRange
 ): boolean {
-  return preferredCameraType !== undefined && width !== undefined && height !== undefined;
+  return preferredCameraType !== undefined || width !== undefined || height !== undefined;
+}
+
+export function parsePictureSize(
+  pictureSize?: string
+): { width: ConstrainLongRange; height: ConstrainLongRange } | null {
+  if (!pictureSize) {
+    return null;
+  }
+  const match = /^(\d+)x(\d+)$/i.exec(pictureSize.trim());
+  if (!match) {
+    return null;
+  }
+  const width = Number(match[1]);
+  const height = Number(match[2]);
+  if (width <= 0 || height <= 0) {
+    return null;
+  }
+  return {
+    width: { ideal: width },
+    height: { ideal: height },
+  };
 }
 
 function ensureCameraPictureOptions(config: CameraPictureOptions): CameraPictureOptions {
@@ -127,40 +148,39 @@ export function getIdealConstraints(
     video: {},
   };
 
-  if (hasValidConstraints(preferredCameraType, width, height)) {
+  if (!hasValidConstraints(preferredCameraType, width, height)) {
     return MinimumConstraints;
   }
 
   const supports = getSupportedConstraints();
-  // TODO(Bacon): Test this
-  if (!supports || !supports.facingMode || !supports.width || !supports.height) {
+  if (!supports) {
     return MinimumConstraints;
   }
+
+  const videoConstraints = preferredConstraints.video as MediaTrackConstraints;
   const types = ['front', 'back'];
-  if (preferredCameraType && types.includes(preferredCameraType)) {
+  if (supports.facingMode && preferredCameraType && types.includes(preferredCameraType)) {
     const facingMode = CameraTypeToFacingMode[preferredCameraType];
     if (isWebKit()) {
       const key = facingMode === 'user' ? 'exact' : 'ideal';
-      (preferredConstraints.video as MediaTrackConstraints).facingMode = {
+      videoConstraints.facingMode = {
         [key]: facingMode,
       };
     } else {
-      (preferredConstraints.video as MediaTrackConstraints).facingMode = {
+      videoConstraints.facingMode = {
         ideal: CameraTypeToFacingMode[preferredCameraType],
       };
     }
   }
 
-  if (isMediaTrackConstraints(preferredConstraints.video)) {
-    preferredConstraints.video.width = width;
-    preferredConstraints.video.height = height;
+  if (supports.width && width !== undefined) {
+    videoConstraints.width = width;
+  }
+  if (supports.height && height !== undefined) {
+    videoConstraints.height = height;
   }
 
-  return preferredConstraints;
-}
-
-function isMediaTrackConstraints(input: any): input is MediaTrackConstraints {
-  return input && typeof input.video !== 'boolean';
+  return Object.keys(videoConstraints).length > 0 ? preferredConstraints : MinimumConstraints;
 }
 
 /**
@@ -217,8 +237,11 @@ export function capture(
   settings: MediaTrackSettings,
   config: CameraPictureOptions
 ): CameraCapturedPicture {
-  const base64 = captureImage(video, config);
-  const { width = 0, height = 0 } = settings;
+  const options = ensureCameraPictureOptions(config);
+  const canvas = captureImageContext(video, options);
+  const base64 = toDataURL(canvas, options.imageType!, options.quality ?? DEFAULT_QUALITY);
+  // The size of the encoded image: a canvas has whole pixels, `videoWidth * scale` may have none.
+  const { width, height } = canvas;
 
   const capturedPicture: CameraCapturedPicture = {
     uri: base64,
@@ -236,11 +259,12 @@ export function capture(
 export async function syncTrackCapabilities(
   cameraType: CameraType,
   stream: MediaStream | null,
-  settings: WebCameraSettings = {}
+  settings: WebCameraSettings = {},
+  size?: Pick<MediaTrackConstraints, 'width' | 'height'>
 ): Promise<void> {
   if (stream?.getVideoTracks) {
     await Promise.all(
-      stream.getVideoTracks().map((track) => onCapabilitiesReady(cameraType, track, settings))
+      stream.getVideoTracks().map((track) => onCapabilitiesReady(cameraType, track, settings, size))
     );
   }
 }
@@ -249,7 +273,8 @@ export async function syncTrackCapabilities(
 async function onCapabilitiesReady(
   cameraType: CameraType,
   track: MediaStreamTrack,
-  settings: WebCameraSettings = {}
+  settings: WebCameraSettings = {},
+  size?: Pick<MediaTrackConstraints, 'width' | 'height'>
 ): Promise<void> {
   if (typeof track.getCapabilities !== 'function') {
     return;
@@ -318,7 +343,9 @@ async function onCapabilitiesReady(
   }
 
   try {
-    await track.applyConstraints({ advanced: [constraints] });
+    // `applyConstraints` replaces every constraint of the track. Without the size, Firefox falls back
+    // to its default resolution (640x480).
+    await track.applyConstraints({ ...size, advanced: [constraints] });
   } catch (error) {
     if (__DEV__) console.warn('Failed to apply constraints', error);
   }
