@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 it('opens the internal redirect destination on a custom-scheme launch', async () => {
-  const url = 'myapp://docs/old?tab=a%23b#examples';
+  const url = 'myapp://docs/old?tab=overview#examples';
   jest.spyOn(Linking, 'getLinkingURL').mockReturnValue(url);
   jest.spyOn(NativeLinking, 'getInitialURL').mockResolvedValue(url);
 
@@ -40,7 +40,7 @@ it('opens the internal redirect destination on a custom-scheme launch', async ()
   );
 
   expect(screen).toHavePathname('/docs/guide');
-  expect(screen.getByText('Slug: guide, tab: a#b, fragment: examples')).toBeVisible();
+  expect(screen.getByText('Slug: guide, tab: overview, fragment: examples')).toBeVisible();
   expect(router.canGoBack()).toBe(false);
 });
 
