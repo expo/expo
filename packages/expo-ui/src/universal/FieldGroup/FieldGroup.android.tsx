@@ -1,5 +1,6 @@
 import { LazyColumn, useMaterialColors } from '@expo/ui/jetpack-compose';
 
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { transformToModifiers } from '../transformStyle';
 import { groupFieldGroupChildren } from './groupChildren';
@@ -22,11 +23,12 @@ export function FieldGroup({
   modifiers: extraModifiers,
 }: FieldGroupProps) {
   useUniversalLifecycle(onAppear, onDisappear);
+  const autoHost = useAutoHost('fill', style);
   const colors = useMaterialColors();
 
   if (hidden) return null;
 
-  const mergedStyle = { backgroundColor: colors.surface, ...style };
+  const mergedStyle = { backgroundColor: colors.surface, ...autoHost.style };
   const modifiers = transformToModifiers(
     mergedStyle,
     { disabled, hidden, testID },
@@ -36,7 +38,7 @@ export function FieldGroup({
     }
   );
 
-  return (
+  return autoHost.render(
     <LazyColumn
       verticalArrangement={{ spacedBy: 24 }}
       contentPadding={{ start: 16, end: 16, top: 16, bottom: 16 }}

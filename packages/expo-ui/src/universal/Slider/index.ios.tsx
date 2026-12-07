@@ -2,6 +2,7 @@ import { Slider as SwiftUISlider } from '@expo/ui/swift-ui';
 import { disabled as disabledMod } from '@expo/ui/swift-ui/modifiers';
 import type { ModifierConfig } from '@expo/ui/swift-ui/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import type { SliderProps } from './types';
 
 export function Slider({
@@ -14,11 +15,12 @@ export function Slider({
   testID,
   modifiers: extraModifiers,
 }: SliderProps) {
+  const autoHost = useAutoHost('content');
   const modifiers: ModifierConfig[] = [];
   if (disabled) modifiers.push(disabledMod(true));
   if (extraModifiers) modifiers.push(...extraModifiers);
 
-  return (
+  return autoHost.render(
     <SwiftUISlider
       value={value}
       onValueChange={onValueChange}

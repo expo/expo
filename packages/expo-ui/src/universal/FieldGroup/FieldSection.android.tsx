@@ -8,6 +8,7 @@ import { clickable, clip, fillMaxWidth, padding, Shapes } from '@expo/ui/jetpack
 import { cloneElement, isValidElement, type ReactElement, type ReactNode } from 'react';
 
 import { ListItem as UniversalListItem, type ListItemProps } from '../ListItem';
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { getUserSizingOverrides } from '../modifierUtils';
 import { transformToModifiers } from '../transformStyle';
@@ -34,6 +35,7 @@ export function FieldSection({
   modifiers: extraModifiers,
 }: FieldSectionProps) {
   useUniversalLifecycle(onAppear, onDisappear);
+  const autoHost = useAutoHost('style', style);
   const colors = useMaterialColors();
 
   if (hidden) return null;
@@ -43,15 +45,15 @@ export function FieldSection({
   // A numeric width owns the axis, so fillMaxWidth stays off.
   // A percentage is only parent data. This LazyColumn does not read it.
   // Stretch in that case, unless a user modifier already owns the width.
-  const widthIsPercentage = typeof style?.width === 'string';
+  const widthIsPercentage = typeof autoHost.style?.width === 'string';
   const userOwnsWidth = getUserSizingOverrides(extraModifiers, 'android').width;
   const sectionModifiers =
-    !userOwnsWidth && (style?.width == null || widthIsPercentage)
+    !userOwnsWidth && (autoHost.style?.width == null || widthIsPercentage)
       ? [fillMaxWidth(), ...(extraModifiers ?? [])]
       : extraModifiers;
 
   const outerModifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { disabled, hidden, testID },
     sectionModifiers,
     { componentName: 'FieldSection' }
@@ -70,7 +72,7 @@ export function FieldSection({
       </ComposeText>
     ) : null);
 
-  return (
+  return autoHost.render(
     <ComposeColumn verticalArrangement={{ spacedBy: 4 }} modifiers={outerModifiers}>
       {headerNode ? (
         <ComposeColumn modifiers={[padding(16, 0, 16, 8)]}>{headerNode}</ComposeColumn>

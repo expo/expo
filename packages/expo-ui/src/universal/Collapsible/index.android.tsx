@@ -19,6 +19,7 @@ import {
   spring,
 } from '@expo/ui/jetpack-compose/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import type { CollapsibleProps } from './types';
 
 const KEYBOARD_ARROW_DOWN = require('../../../assets/keyboard_arrow_down.xml');
@@ -42,10 +43,11 @@ export function Collapsible({
   labelStyle,
   children,
 }: CollapsibleProps) {
+  const autoHost = useAutoHost('content');
   const colors = useMaterialColors();
   const containerColor = isOpen ? colors.surfaceContainer : 'transparent';
 
-  return (
+  return autoHost.render(
     <Column
       modifiers={[
         // `clip` first so background paint and the inner ListItem's ripple both respect the rounded shape.

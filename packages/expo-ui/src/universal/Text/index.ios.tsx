@@ -9,6 +9,7 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import type { ModifierConfig } from '@expo/ui/swift-ui/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import { omitUserOverridden } from '../modifierUtils';
 import { transformToModifiers } from '../transformStyle';
 import type { TextProps, UniversalFontWeight } from './types';
@@ -49,6 +50,7 @@ export function Text({
   testID,
   modifiers: extraModifiers,
 }: TextProps) {
+  const autoHost = useAutoHost('style', style);
   // Build text-specific modifiers before the universal ones
   const textModifiers: ModifierConfig[] = [];
 
@@ -94,7 +96,7 @@ export function Text({
   }
 
   const universalModifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onPress, onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Text' }
@@ -103,7 +105,7 @@ export function Text({
   // A user-supplied modifier replaces any text-derived modifier of the same type.
   const modifiers = [...omitUserOverridden(textModifiers, extraModifiers), ...universalModifiers];
 
-  return (
+  return autoHost.render(
     <SwiftUIText modifiers={modifiers} testID={testID}>
       {children}
     </SwiftUIText>

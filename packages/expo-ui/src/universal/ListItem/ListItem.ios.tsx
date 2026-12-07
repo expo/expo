@@ -2,6 +2,7 @@ import { Button, HStack, RNHostView, Spacer, Text, VStack } from '@expo/ui/swift
 import { buttonStyle, contentShape, foregroundStyle, shapes } from '@expo/ui/swift-ui/modifiers';
 import { Children, isValidElement, type ReactNode } from 'react';
 
+import { useAutoHost } from '../autoHost';
 import { omitUserOverridden } from '../modifierUtils';
 import { extractListItemSlots } from './ListItemSlots';
 import type { ListItemProps } from './types';
@@ -47,6 +48,7 @@ export function ListItem(props: ListItemProps) {
     testID,
     modifiers,
   } = props;
+  const autoHost = useAutoHost('content');
   const slots = extractListItemSlots(children);
   const leading = slots.leading ?? leadingProp;
   const trailing = slots.trailing ?? trailingProp;
@@ -57,7 +59,7 @@ export function ListItem(props: ListItemProps) {
     ...(modifiers ?? []),
   ];
 
-  return (
+  return autoHost.render(
     <Button onPress={onPress} modifiers={buttonModifiers} testID={testID}>
       <HStack spacing={12} modifiers={[contentShape(shapes.rectangle())]}>
         {renderAccessory(leading)}

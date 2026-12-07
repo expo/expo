@@ -1,5 +1,6 @@
 import { Text as ComposeText } from '@expo/ui/jetpack-compose';
 
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { transformToModifiers } from '../transformStyle';
 import type { TextProps } from './types';
@@ -24,11 +25,12 @@ export function Text({
   modifiers: extraModifiers,
 }: TextProps) {
   useUniversalLifecycle(onAppear, onDisappear);
+  const autoHost = useAutoHost('style', style);
 
   if (hidden) return null;
 
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onPress: disabled ? undefined : onPress, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Text' }
@@ -43,7 +45,7 @@ export function Text({
   if (textStyle?.letterSpacing != null) composeTextStyle.letterSpacing = textStyle.letterSpacing;
   if (textStyle?.lineHeight != null) composeTextStyle.lineHeight = textStyle.lineHeight;
 
-  return (
+  return autoHost.render(
     <ComposeText
       color={textStyle?.color}
       maxLines={numberOfLines}

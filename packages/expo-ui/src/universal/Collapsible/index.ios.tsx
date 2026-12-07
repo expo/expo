@@ -1,5 +1,6 @@
 import { DisclosureGroup, Text } from '@expo/ui/swift-ui';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { CollapsibleProps } from './types';
 
@@ -13,6 +14,7 @@ export function Collapsible({
   labelStyle,
   children,
 }: CollapsibleProps) {
+  const autoHost = useAutoHost('content');
   const labelTextModifiers = labelStyle
     ? transformToModifiers(undefined, {}, undefined, {
         componentName: 'Collapsible',
@@ -20,7 +22,7 @@ export function Collapsible({
       })
     : undefined;
 
-  return (
+  return autoHost.render(
     <DisclosureGroup isExpanded={isOpen} onIsExpandedChange={onOpenChange}>
       <DisclosureGroup.Label>
         <Text modifiers={labelTextModifiers}>{label}</Text>
