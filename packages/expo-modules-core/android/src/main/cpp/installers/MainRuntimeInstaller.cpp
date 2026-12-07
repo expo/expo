@@ -138,13 +138,18 @@ std::shared_ptr<jsi::Object> MainRuntimeInstaller::installMainObject(
   jsi::Runtime &runtime,
   std::vector<std::unique_ptr<JSDecorator>> &decorators
 ) noexcept {
-  auto mainObject = std::make_shared<jsi::Object>(runtime);
+  auto global = runtime.global();
+
+  // Expo Modules v2 can install `globalThis.expo` before the bundle runs. Keep that object, so that
+  // its `modules` stay reachable.
+  jsi::Value existing = global.getProperty(runtime, "expo");
+  auto mainObject = existing.isObject()
+    ? std::make_shared<jsi::Object>(existing.getObject(runtime))
+    : std::make_shared<jsi::Object>(runtime);
 
   for (const auto &decorator: decorators) {
     decorator->decorate(runtime, *mainObject);
   }
-
-  auto global = runtime.global();
 
   jsi::Object descriptor = JavaScriptObject::preparePropertyDescriptor(runtime, 1 << 1);
 
@@ -185,7 +190,11 @@ void MainRuntimeInstaller::installModules(
   JSIContext *jsiContext,
   const std::shared_ptr<jsi::Object> &hostObject
 ) noexcept {
-  auto expoModules = std::make_shared<ExpoModulesHostObject>(jsiContext);
+  jsi::Value v2Modules = hostObject->getProperty(runtime, "modules");
+  auto expoModules = std::make_shared<ExpoModulesHostObject>(
+    jsiContext,
+    v2Modules.isObject() ? std::optional(v2Modules.getObject(runtime)) : std::nullopt
+  );
   auto expoModulesObject = jsi::Object::createFromHostObject(
     runtime,
     expoModules

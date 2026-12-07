@@ -5,7 +5,8 @@ import { TurboModuleRegistry } from 'react-native';
  * Otherwise, it synchronously calls a native function that installs them.
  */
 export function ensureNativeModulesAreInstalled(): void {
-  if (globalThis.expo || typeof window === 'undefined') {
+  // Expo Modules v2 can create `globalThis.expo` first. `EventEmitter` shows that this package installed.
+  if (typeof globalThis.expo?.EventEmitter === 'function' || typeof window === 'undefined') {
     return;
   }
 

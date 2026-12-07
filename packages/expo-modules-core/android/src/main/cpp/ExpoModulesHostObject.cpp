@@ -10,8 +10,8 @@ namespace jsi = facebook::jsi;
 
 namespace expo {
 
-ExpoModulesHostObject::ExpoModulesHostObject(JSIContext *installer)
-  : installer(installer) {}
+ExpoModulesHostObject::ExpoModulesHostObject(JSIContext *installer, std::optional<jsi::Object> fallback)
+  : installer(installer), fallback(std::move(fallback)) {}
 
 /**
  * Clears jsi references held by JSRegistry and JavaScriptRuntime.
@@ -34,7 +34,7 @@ jsi::Value ExpoModulesHostObject::get(jsi::Runtime &runtime, const jsi::PropName
   }
 
   if (!installer->hasModule(cName)) {
-    return jsi::Value::undefined();
+    return fallback ? fallback->getProperty(runtime, name) : jsi::Value::undefined();
   }
 
   // Create a lazy object for the specific module. It defers initialization of the final module object.
@@ -76,6 +76,12 @@ std::vector<jsi::PropNameID> ExpoModulesHostObject::getPropertyNames(jsi::Runtim
     result.push_back(
       jsi::PropNameID::forUtf8(rt, names->getElement(i)->toStdString())
     );
+  }
+  if (fallback) {
+    jsi::Array fallbackNames = fallback->getPropertyNames(rt);
+    for (size_t i = 0; i < fallbackNames.size(rt); i++) {
+      result.push_back(jsi::PropNameID::forString(rt, fallbackNames.getValueAtIndex(rt, i).getString(rt)));
+    }
   }
   return result;
 }

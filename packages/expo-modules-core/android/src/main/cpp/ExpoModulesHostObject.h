@@ -6,6 +6,7 @@
 #include "JSIContext.h"
 
 #import <unordered_map>
+#include <optional>
 
 namespace jsi = facebook::jsi;
 
@@ -20,7 +21,11 @@ using UniqueJSIObject = std::unique_ptr<jsi::Object>;
  */
 class ExpoModulesHostObject : public jsi::HostObject {
 public:
-  ExpoModulesHostObject(JSIContext *installer);
+  /**
+   * [fallback] is the `expo.modules` of Expo Modules v2 when v2 installed first. The names this
+   * object does not know are read from it.
+   */
+  ExpoModulesHostObject(JSIContext *installer, std::optional<jsi::Object> fallback = std::nullopt);
 
   ~ExpoModulesHostObject() override;
 
@@ -33,5 +38,6 @@ public:
 private:
   JSIContext *installer;
   std::unordered_map<std::string, UniqueJSIObject> modulesCache;
+  std::optional<jsi::Object> fallback;
 };
 } // namespace expo
