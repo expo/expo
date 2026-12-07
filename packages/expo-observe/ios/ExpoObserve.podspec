@@ -29,27 +29,30 @@ Pod::Spec.new do |s|
 
   s.libraries = 'sqlite3'
 
-  s.resource_bundles = {'ExpoObserve_privacy' => ['PrivacyInfo.xcprivacy']}
+  s.resource_bundles = {'ExpoObserve_privacy' => ['ExpoObserve/PrivacyInfo.xcprivacy']}
+
+  # C-family only: keeping them out of GCC_PREPROCESSOR_DEFINITIONS keeps them away from the Swift Clang importer.
+  # Set before `install_modules_dependencies`, which appends its flags to these.
+  s.compiler_flags = [
+    "-DEXPO_OBSERVE_VERSION=#{package['version']}",
+    "-DREACT_NATIVE_VERSION=#{reactNativeVersion}",
+    "-DEXPO_SDK_VERSION=#{expoSdkVersion}",
+    easBuildId ? "-DEXPO_EAS_BUILD_ID=\"#{easBuildId}\"" : nil
+  ].compact.join(' ')
 
   install_modules_dependencies(s)
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'SWIFT_COMPILATION_MODE' => 'wholemodule',
-    'GCC_PREPROCESSOR_DEFINITIONS' => [
-      "EXPO_OBSERVE_VERSION=\"#{package['version']}\"",
-      "REACT_NATIVE_VERSION=\"#{reactNativeVersion}\"",
-      "EXPO_SDK_VERSION=\"#{expoSdkVersion}\"",
-      easBuildId ? "EXPO_EAS_BUILD_ID=\"#{easBuildId}\"" : nil
-    ].compact
   }
 
   s.source_files = '**/*.{h,m,mm,swift}'
-  s.exclude_files = 'Tests'
+  s.exclude_files = 'ExpoObserveTests'
 
   s.test_spec 'Tests' do |test_spec|
-    test_spec.source_files = 'Tests'
-    test_spec.exclude_files = 'Tests/ColdStart'
+    test_spec.source_files = 'ExpoObserveTests'
+    test_spec.exclude_files = 'ExpoObserveTests/ColdStart'
     test_spec.pod_target_xcconfig = {
       'OTHER_LDFLAGS' => '-lc++'
     }
@@ -57,7 +60,7 @@ Pod::Spec.new do |s|
 
   # Run in a fresh test process so other tests cannot initialize the consent gate.
   s.test_spec 'ColdStartTests' do |test_spec|
-    test_spec.source_files = 'Tests/ColdStart'
+    test_spec.source_files = 'ExpoObserveTests/ColdStart'
     test_spec.pod_target_xcconfig = {
       'OTHER_LDFLAGS' => '-lc++'
     }

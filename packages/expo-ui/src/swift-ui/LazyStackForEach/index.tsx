@@ -1,4 +1,3 @@
-import { requireNativeView } from 'expo';
 import { Fragment, type ReactElement } from 'react';
 
 import {
@@ -8,6 +7,7 @@ import {
 } from '../../recycling/useRecycledRows';
 import { type ViewEvent } from '../../types';
 import { NativeSlot } from '../List/DataListForEach';
+import { requireExpoUIView } from '../utils';
 
 export interface LazyStackForEachProps<T> {
   /** Items to display. Replace the array when updating data. */
@@ -50,11 +50,8 @@ type NativeProps = ViewEvent<'onWindowChange', WindowChangeEvent> & {
   children: ReactElement;
 };
 
-const NativeForEach = requireNativeView<NativeProps>('ExpoUI', 'DataListForEachView');
-const NativePool = requireNativeView<{ children: ReactElement[] }>(
-  'ExpoUI',
-  'DataListForEachPoolView'
-);
+const NativeForEach = requireExpoUIView<NativeProps>('DataListForEachView');
+const NativePool = requireExpoUIView<{ children: ReactElement[] }>('DataListForEachPoolView');
 
 /**
  * @hidden

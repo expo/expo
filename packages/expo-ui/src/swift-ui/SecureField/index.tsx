@@ -1,12 +1,12 @@
-import { requireNativeView } from 'expo';
+import { type SharedObject } from 'expo';
 import type { Ref } from 'react';
 
-import { getStateId, type ObservableState, useWorkletProp, worklets } from '../../State';
+import { type ObservableState, useWorkletProp, worklets } from '../../State';
 import { useHostedTextInput } from '../../keyboard';
 import type { ViewEvent } from '../../types';
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import type { CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 /**
  * Can be used for imperatively setting text and focus on the `SecureField` component.
@@ -52,20 +52,13 @@ export interface SecureFieldProps extends CommonViewModifierProps {
   children?: React.ReactNode;
 }
 
-export type NativeSecureFieldProps = Omit<
-  SecureFieldProps,
-  'text' | 'onTextChange' | 'onFocusChange'
-> &
+type NativeSecureFieldProps = Omit<SecureFieldProps, 'onTextChange' | 'onFocusChange'> &
   ViewEvent<'onTextChange', { value: string }> &
   ViewEvent<'onFocusChange', { value: boolean }> & {
-    text?: number | null;
-    onTextChangeSync?: number | null;
+    onTextChangeSync?: SharedObject | null;
   };
 
-const SecureFieldNativeView: React.ComponentType<NativeSecureFieldProps> = requireNativeView(
-  'ExpoUI',
-  'SecureFieldView'
-);
+const SecureFieldNativeView = requireExpoUIView<NativeSecureFieldProps>('SecureFieldView');
 
 function Placeholder({ children }: { children: React.ReactNode }) {
   return <Slot name="placeholder">{children}</Slot>;
@@ -75,7 +68,7 @@ function Placeholder({ children }: { children: React.ReactNode }) {
  * Renders a SwiftUI `SecureField` for password input.
  */
 export function SecureField(props: SecureFieldProps) {
-  const { text, onTextChange, onFocusChange, modifiers, ref, ...restProps } = props;
+  const { text, onTextChange, onFocusChange, ref, ...restProps } = props;
 
   const isWorklet = !!onTextChange && !!worklets?.isWorkletFunction?.(onTextChange);
   const workletCallback = useWorkletProp(isWorklet ? onTextChange : undefined, 'onTextChange');
@@ -86,12 +79,10 @@ export function SecureField(props: SecureFieldProps) {
 
   return (
     <SecureFieldNativeView
-      {...restProps}
+      {...withModifiers(restProps)}
       ref={hosted.ref}
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      text={getStateId(text)}
-      onTextChangeSync={getStateId(workletCallback)}
+      text={text}
+      onTextChangeSync={workletCallback}
       onTextChange={
         !isWorklet && onTextChange ? (event) => onTextChange(event.nativeEvent.value) : undefined
       }

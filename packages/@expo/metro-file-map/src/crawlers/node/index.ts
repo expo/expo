@@ -12,6 +12,7 @@ import * as path from 'path';
 
 import H from '../../constants';
 import { RootPathUtils } from '../../lib/RootPathUtils';
+import hasIncludedExtension from '../../lib/hasIncludedExtension';
 import type { CrawlerOptions, CrawlResult, FileData } from '../../types';
 
 function find(options: CrawlerOptions): Promise<FileData> {
@@ -79,8 +80,7 @@ function find(options: CrawlerOptions): Promise<FileData> {
               continue;
             }
 
-            const ext = path.extname(file).substr(1);
-            if (!isSymbolicLink && !exts.has(ext)) {
+            if (!isSymbolicLink && !hasIncludedExtension(exts, name)) {
               continue;
             }
 

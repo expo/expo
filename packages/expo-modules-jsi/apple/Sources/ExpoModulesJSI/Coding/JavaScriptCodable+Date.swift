@@ -19,15 +19,15 @@ extension Date: JavaScriptCodable {
   @inlinable
   public static func decode(_ value: borrowing JavaScriptValue, in runtime: borrowing JavaScriptRuntime) throws -> Date
   {
-    // Forwards to the unowned overload, which holds the implementation.
-    return try value.withUnownedValue(in: runtime) { unownedValue in
-      return try decode(unownedValue, in: runtime)
+    // Forwards to the borrowed overload, which holds the implementation.
+    return try value.withBorrowedValue(in: runtime) { borrowedValue in
+      return try decode(borrowedValue, in: runtime)
     }
   }
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> Date
   {
     // The cheap tag checks come before the calls into the runtime; a number or a string can't be a
@@ -70,16 +70,19 @@ internal final class DateFunctions {
 
 @JavaScriptActor
 private func dateFunctions(in runtime: borrowing JavaScriptRuntime) throws -> DateFunctions {
-  return try runtime.cached(JavaScriptRuntime.CacheKeys.date) {
-    return try DateFunctions(in: runtime)
+  if let functions = runtime.cache.dateFunctions {
+    return functions
   }
+  let functions = try DateFunctions(in: runtime)
+  runtime.cache.dateFunctions = functions
+  return functions
 }
 
 /// Parses a JS string with `Date.parse`. Returns `NaN` for a string that the runtime can't parse.
 @usableFromInline
 @JavaScriptActor
 internal func parseJavaScriptDate(
-  _ string: borrowing JavaScriptUnownedValue,
+  _ string: borrowing JavaScriptBorrowedValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> Double {
   // `Date.parse` returns the time value without creating the `Date` object that `new Date(str)` does.
@@ -92,11 +95,31 @@ internal func parseJavaScriptDate(
 @usableFromInline
 @JavaScriptActor
 internal func javaScriptDateMilliseconds(
-  of value: borrowing JavaScriptUnownedValue,
+  of value: borrowing JavaScriptBorrowedValue,
   in runtime: borrowing JavaScriptRuntime
 ) throws -> Double? {
   let functions = try dateFunctions(in: runtime)
-  let object = value.getObject(in: runtime)
+  return try javaScriptDateMilliseconds(of: value.getObject(in: runtime), functions: functions)
+}
+
+/// Returns the time value of `object` when it is a JS `Date`, or `nil` when it is not. A runtime without the `Date`
+/// global has no dates.
+@JavaScriptActor
+internal func javaScriptDateMilliseconds(
+  ofObject object: borrowing JavaScriptObject,
+  in runtime: borrowing JavaScriptRuntime
+) throws -> Double? {
+  guard let functions = try? dateFunctions(in: runtime) else {
+    return nil
+  }
+  return try javaScriptDateMilliseconds(of: object, functions: functions)
+}
+
+@JavaScriptActor
+private func javaScriptDateMilliseconds(
+  of object: borrowing JavaScriptObject,
+  functions: DateFunctions
+) throws -> Double? {
   guard object.instanceOf(functions.constructor) else {
     return nil
   }

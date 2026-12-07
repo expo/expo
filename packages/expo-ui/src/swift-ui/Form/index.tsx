@@ -1,7 +1,5 @@
-import { requireNativeView } from 'expo';
-
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface FormProps extends CommonViewModifierProps {
   /**
@@ -10,17 +8,8 @@ export interface FormProps extends CommonViewModifierProps {
   children: React.ReactNode;
 }
 
-const FormNativeView: React.ComponentType<FormProps> = requireNativeView('ExpoUI', 'FormView');
-
-function transformFormProps(props: FormProps): FormProps {
-  const { modifiers, ...restProps } = props;
-  return {
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    ...restProps,
-  };
-}
+const FormNativeView = requireExpoUIView<FormProps>('FormView');
 
 export function Form(props: FormProps) {
-  return <FormNativeView {...transformFormProps(props)} />;
+  return <FormNativeView {...withModifiers(props)} />;
 }

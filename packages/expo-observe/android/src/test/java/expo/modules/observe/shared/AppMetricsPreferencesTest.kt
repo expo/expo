@@ -109,4 +109,15 @@ class AppMetricsPreferencesTest {
     AppMetricsPreferences.setLastProcessedExitTimestampMillis(context, 1_700_000_000_500)
     assertEquals(1_700_000_000_500, AppMetricsPreferences.getLastProcessedExitTimestampMillis(context))
   }
+
+  @Test
+  fun `saving the exit cutoff preserves the consent source`() {
+    assertTrue(AppMetricsPreferences.saveExitCutoff(context, 100))
+    assertEquals(100L, AppMetricsPreferences.getLastProcessedExitTimestampMillis(context))
+    assertNull(AppMetricsPreferences.getObserveConsent(context))
+
+    AppMetricsPreferences.saveObserveConsent(context, "not-granted")
+    assertTrue(AppMetricsPreferences.saveExitCutoff(context, 200))
+    assertEquals("not-granted", AppMetricsPreferences.getObserveConsent(context))
+  }
 }

@@ -465,12 +465,12 @@ Record the build ID from the command output, or find a completed simulator build
 
 ### Create an e2e configuration for Expo Simulators
 
-Create **e2e.eas.config.ts**. It reuses **e2e.config.ts**, including the agent. It replaces the targets with one iOS target that gets its device from Expo Simulators through `easSimulators()`:
+Create **e2e.eas.config.ts**. It reuses **e2e.config.ts**, including the agent. It replaces the targets with one iOS target that gets its device from Expo Simulators through `expoSimulators()`:
 
 ```ts e2e.eas.config.ts
 import type { E2EConfig } from 'e2e';
 import { mobile } from '@e2e-dev/mobile';
-import { easSimulators } from '@e2e-dev/eas';
+import { expoSimulators } from '@e2e-dev/eas';
 
 import config from './e2e.config';
 
@@ -481,10 +481,7 @@ export default {
       name: 'ios',
       engine: mobile({
         platform: 'ios',
-        device: easSimulators({
-          projectId: '<your-eas-project-id>',
-          buildId: process.env.IOS_SIMULATOR_BUILD_ID,
-        }),
+        device: expoSimulators({ buildId: process.env.IOS_SIMULATOR_BUILD_ID }),
         videoTouches: false,
       }),
       app: { bundleId: 'com.example.e2e' },
@@ -493,7 +490,7 @@ export default {
 } satisfies E2EConfig;
 ```
 
-Replace `<your-eas-project-id>` with the `extra.eas.projectId` value from your app config. Expo Simulators installs and launches the build from `buildId` before each session is ready.
+Expo Simulators installs and launches the build from `buildId` before each session is ready.
 
 `videoTouches: false` turns off the touch indicator in video recordings. On a remote iOS Simulator, the indicator takes minutes to draw, so e2e saves no video.
 

@@ -8,9 +8,11 @@ import {
   type SyntheticEvent,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
+import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
+import View from 'react-native-web/dist/exports/View';
 
-import { createWebComponent, css } from '../universal/webUtils';
+import { createWebComponent, css, type WebStyle } from '../universal/webUtils';
 
 export const BOTTOM_SHEET_TEST_IDS = {
   panel: 'expo-ui-bottom-sheet',
@@ -766,7 +768,7 @@ export function BottomSheetDialog({
         }}
         style={[
           styles.sheet,
-          style,
+          style as WebStyle,
           renderedHeight != null && { height: renderedHeight },
           dragVisual != null &&
             dragVisual.translateY > 0 && { transform: [{ translateY: dragVisual.translateY }] },
@@ -785,7 +787,7 @@ export function BottomSheetDialog({
         <View
           testID={innerTestID}
           dataSet={{ expoUiBottomSheetBody: '' }}
-          style={[styles.body, renderedHeight != null && styles.bodyFlex, bodyStyle]}>
+          style={[styles.body, renderedHeight != null && styles.bodyFlex, bodyStyle as WebStyle]}>
           {children}
         </View>
       </View>

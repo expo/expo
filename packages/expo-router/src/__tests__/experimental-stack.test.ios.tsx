@@ -6,7 +6,7 @@ import type { TabSelectedEvent, TabsHostProps, TabsScreenProps } from 'react-nat
 import { router } from '../imperative-api';
 import { ExperimentalStack } from '../layouts/experimental-stack';
 import { NativeTabs } from '../native-tabs';
-import { usePreventRemove } from '../react-navigation/native';
+import { DarkTheme, ThemeProvider, usePreventRemove } from '../react-navigation/native';
 import { IsWithinNativeNavigator } from '../standard-navigation';
 import { renderRouter } from '../testing-library';
 
@@ -48,6 +48,7 @@ jest.mock('../optional-libraries/react-native-screens', () => {
 
   return {
     ...actual,
+    isScreens5: true,
     StackV5: {
       Host,
       Screen,
@@ -159,9 +160,7 @@ describe('ExperimentalStack — basic navigation', () => {
     await act(() => setGuard(false));
     await act(() => router.back());
 
-    expect(warnSpy).toHaveBeenCalledWith(
-      expect.stringContaining("ignoring unsupported screenOption 'hidden'")
-    );
+    expect(warnSpy).not.toHaveBeenCalled();
     expect(screen).toHavePathname('/');
     expect(router.canGoBack()).toBe(false);
   });
@@ -580,5 +579,57 @@ describe('ExperimentalStack — unsupported option warning', () => {
     } finally {
       warnSpy.mockRestore();
     }
+  });
+
+  it('does not warn for internal hidden option injected by ExperimentalStack.Protected', async () => {
+    const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    try {
+      await renderRouter(
+        {
+          a: () => null,
+          b: () => null,
+          _layout: () => (
+            <ExperimentalStack>
+              <ExperimentalStack.Protected guard>
+                <ExperimentalStack.Screen name="a" />
+              </ExperimentalStack.Protected>
+              <ExperimentalStack.Protected guard={false}>
+                <ExperimentalStack.Screen name="b" />
+              </ExperimentalStack.Protected>
+            </ExperimentalStack>
+          ),
+        },
+        { initialUrl: '/b' }
+      );
+
+      expect(screen).toHavePathname('/a');
+      expect(warnSpy).not.toHaveBeenCalled();
+    } finally {
+      warnSpy.mockRestore();
+    }
+  });
+});
+
+describe('ExperimentalStack — theme background', () => {
+  it('uses the active navigation theme background color for container and scene', async () => {
+    await renderRouter(
+      {
+        a: () => <Text testID="a">A</Text>,
+        _layout: () => (
+          <ThemeProvider value={DarkTheme}>
+            <ExperimentalStack />
+          </ThemeProvider>
+        ),
+      },
+      { initialUrl: '/a' }
+    );
+
+    expect(screen.getByTestId('StackV5.Host').parent).toHaveStyle({
+      backgroundColor: DarkTheme.colors.background,
+    });
+    expect(screen.getByTestId('StackV5.Screen').children[0]).toHaveStyle({
+      backgroundColor: DarkTheme.colors.background,
+    });
   });
 });

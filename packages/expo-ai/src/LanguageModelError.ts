@@ -33,7 +33,7 @@ export type LanguageModelErrorCode =
   | 'ERR_UPDATE_FAILED'
   | 'ERR_VALIDATION_RETRIES_EXHAUSTED';
 
-/** A language model failure with a stable machine-readable code. @experimental */
+/** A language model failure with a stable machine-readable code. */
 export class LanguageModelError extends Error {
   /** Identifies the failure independently of its human-readable message. */
   readonly code: LanguageModelErrorCode;

@@ -1,9 +1,8 @@
-import { requireNativeView } from 'expo';
-import { type ComponentType, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { type NativeSyntheticEvent } from 'react-native';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface NavigationStackProps extends CommonViewModifierProps {
   /**
@@ -30,10 +29,8 @@ type NativeNavigationStackProps = Omit<NavigationStackProps, 'onPathChange'> & {
   onPathChange?: (event: NativeSyntheticEvent<{ path: string[] }>) => void;
 };
 
-const NavigationStackNativeView: ComponentType<NativeNavigationStackProps> = requireNativeView(
-  'ExpoUI',
-  'NavigationStackView'
-);
+const NavigationStackNativeView =
+  requireExpoUIView<NativeNavigationStackProps>('NavigationStackView');
 
 /**
  * A view that displays a root view and enables you to present additional views over the root view.
@@ -57,12 +54,10 @@ const NavigationStackNativeView: ComponentType<NativeNavigationStackProps> = req
  * @platform ios
  */
 export function NavigationStack(props: NavigationStackProps) {
-  const { modifiers, onPathChange, ...restProps } = props;
+  const { onPathChange, ...restProps } = props;
   return (
     <NavigationStackNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
+      {...withModifiers(restProps)}
       onPathChange={
         onPathChange
           ? ({ nativeEvent: { path } }) => {

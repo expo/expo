@@ -405,7 +405,6 @@ module.exports = {
           { name: 'isActivated', argumentsCount: 0, key: 'isActivated' },
         ],
         ExpoLinearGradient: [],
-        ExpoLivePhoto: [],
         ExpoLocalAuthentication: [
           { name: 'authenticateAsync', argumentsCount: 1, key: 'authenticateAsync' },
           { name: 'getEnrolledLevelAsync', argumentsCount: 0, key: 'getEnrolledLevelAsync' },
@@ -1298,7 +1297,6 @@ module.exports = {
           addListener: { type: 'function' },
           removeListeners: { type: 'function' },
         },
-        ExpoLivePhoto: { addListener: { type: 'function' }, removeListeners: { type: 'function' } },
         ExpoLocalAuthentication: {
           addListener: { type: 'function' },
           authenticateAsync: { type: 'function' },
@@ -1854,9 +1852,6 @@ module.exports = {
           ],
         },
         ExpoLinearGradient: { propNames: ['colors', 'endPoint', 'locations', 'startPoint'] },
-        ExpoLivePhoto: {
-          propNames: ['contentFit', 'isMuted', 'source', 'useDefaultGestureRecognizer'],
-        },
         ExpoRouterNativeLinkPreview: {
           propNames: [
             'accessibilityHint',

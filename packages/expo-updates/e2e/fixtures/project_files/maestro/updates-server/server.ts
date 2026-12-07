@@ -13,7 +13,9 @@ const Update = require('./update').Update;
 const projectRoot = path.resolve(__dirname, '../..');
 
 import type { Request, Response } from 'express';
+import type { Server as HttpServer } from 'http';
 
+const APP_ID = 'dev.expo.updatese2e';
 const supportedPlatforms = new Set(['android', 'ios']);
 const supportedConfigurations = new Set(['debug', 'release']);
 const supportedManifestRequests = new Set([
@@ -23,6 +25,7 @@ const supportedManifestRequests = new Set([
   'test-update-with-invalid-asset-hash',
   'test-update-with-multiple-assets',
   'test-update-with-failing-assets',
+  'test-update-with-hanging-asset',
   'test-update-with-older-commit-time',
   'test-update-before-rollback',
   'test-rollback',
@@ -33,7 +36,8 @@ const supportedManifestRequests = new Set([
 
 const app = express();
 
-let server: { close: () => void } | null;
+let server: HttpServer | null = null;
+const pendingTimers = new Set<ReturnType<typeof setTimeoutNormal>>();
 
 let messages: any[] = [];
 let responsesToServe: any[] = [];
@@ -46,6 +50,7 @@ let manifestHeadersToServe: { [x: string]: any } | null = null;
 let serveChannel: string | null = null;
 
 let logEntries: UpdatesLogEntry[] = [];
+let logEntriesUploaded: boolean = false;
 
 let multipartResponseToServe: any = null;
 let requestedStaticFiles: string[] = [];
@@ -54,6 +59,28 @@ let protocolVersion: number = 1;
 let artificialDelay: number = 0;
 let serveOverriddenUrl: boolean = false;
 let isRunning: boolean = false;
+let stateGeneration: number = 0;
+
+function resetState(newArtificialDelay: number = 0, newServeOverriddenUrl: boolean = false) {
+  stateGeneration++;
+  for (const timer of pendingTimers) {
+    clearTimeout(timer);
+  }
+  pendingTimers.clear();
+  messages = [];
+  responsesToServe = [];
+  updateRequest = null;
+  assetRequest = null;
+  manifestToServe = null;
+  manifestHeadersToServe = null;
+  serveChannel = null;
+  multipartResponseToServe = null;
+  requestedStaticFiles = [];
+  logEntries = [];
+  logEntriesUploaded = false;
+  artificialDelay = newArtificialDelay;
+  serveOverriddenUrl = newServeOverriddenUrl;
+}
 
 function start(
   protocol: number = 1,
@@ -64,7 +91,12 @@ function start(
   console.log(`Starting server on port ${port}...`);
   isRunning = true;
   if (!server) {
-    server = app.listen(port);
+    const httpServer: HttpServer = app.listen(port);
+    httpServer.on('error', (error: Error) => {
+      console.error(`Updates server error on port ${port}:`, error);
+      process.exit(1);
+    });
+    server = httpServer;
     protocolVersion = protocol;
     artificialDelay = artificialDelayMs;
     serveOverriddenUrl = shouldServeOverriddenUrl;
@@ -76,21 +108,13 @@ function isStarted() {
 }
 
 function stop() {
+  resetState();
   if (server) {
+    server.closeAllConnections?.();
     server.close();
     server = null;
     isRunning = false;
   }
-  messages = [];
-  responsesToServe = [];
-  updateRequest = null;
-  assetRequest = null;
-  manifestToServe = null;
-  manifestHeadersToServe = null;
-  serveChannel = null;
-  multipartResponseToServe = null;
-  requestedStaticFiles = [];
-  logEntries = [];
 }
 
 function getRequestedStaticFilesLength() {
@@ -122,6 +146,11 @@ app.use('/static', express.static(path.resolve(__dirname, '..', '.static')));
 app.get('/failing-asset/:status/:filename', (req: Request<{ status: string }>, res: Response) => {
   res.status(parseInt(req.params.status, 10)).send(`Asset failed with status ${req.params.status}`);
 });
+
+// Never responds, so the asset request times out and the app reports the server as unreachable.
+// Expo Simulators needs this: its local egress proxy answers a refused connection with an HTTP
+// error.
+app.get('/hanging-asset/:filename', () => {});
 
 app.get(
   '/notify/:string',
@@ -219,9 +248,18 @@ const updateRequestHandler = (req: any, res: any) => {
     };
 
     if (artificialDelay > 0) {
-      setTimeoutNormal(() => {
-        sendResponse();
+      const timer = setTimeoutNormal(() => {
+        pendingTimers.delete(timer);
+        if (!res.writableEnded && !res.destroyed) {
+          sendResponse();
+        }
       }, artificialDelay);
+      pendingTimers.add(timer);
+      res.on('close', () => {
+        if (pendingTimers.delete(timer)) {
+          clearTimeout(timer);
+        }
+      });
     } else {
       sendResponse();
     }
@@ -248,22 +286,95 @@ function isChannelMatched(req: any): boolean {
   return channel === serveChannel;
 }
 
-async function waitForUpdateRequest(timeout: number): Promise<{ headers: any }> {
-  const finishTime = new Date().getTime() + timeout;
-  while (!updateRequest && server) {
-    const currentTime = new Date().getTime();
-    if (currentTime >= finishTime) {
-      throw new Error('Timed out waiting for update request');
-    }
-    if (!server) {
-      throw new Error('Server killed while waiting for update');
+async function waitForUpdateRequest(
+  timeout: number,
+  consume: boolean = true,
+  signal?: AbortSignal
+): Promise<{ headers: any }> {
+  const generation = stateGeneration;
+  const finishTime = Date.now() + timeout;
+  while (!updateRequest && server && stateGeneration === generation && !signal?.aborted) {
+    if (Date.now() >= finishTime) {
+      throw new Error(`Timed out after ${timeout}ms waiting for update request`);
     }
     await setTimeout(50);
   }
+  if (!server) {
+    throw new Error('Server killed while waiting for update');
+  }
+  if (stateGeneration !== generation) {
+    throw new Error('Server state reset while waiting for update request');
+  }
+  if (signal?.aborted) {
+    throw new Error('Client disconnected while waiting for update request');
+  }
 
   const request: { headers: any } = updateRequest || { headers: {} };
-  updateRequest = null;
+  if (consume) {
+    updateRequest = null;
+  }
   return request;
+}
+
+async function waitForStaticFiles(
+  expectedCount: number,
+  timeout: number,
+  signal?: AbortSignal
+): Promise<number> {
+  const generation = stateGeneration;
+  const finishTime = Date.now() + timeout;
+  while (
+    requestedStaticFiles.length < expectedCount &&
+    server &&
+    stateGeneration === generation &&
+    !signal?.aborted
+  ) {
+    if (Date.now() >= finishTime) {
+      throw new Error(
+        `Timed out after ${timeout}ms waiting for ${expectedCount} static files (got ${requestedStaticFiles.length})`
+      );
+    }
+    await setTimeout(50);
+  }
+  if (!server) {
+    throw new Error('Server killed while waiting for static files');
+  }
+  if (stateGeneration !== generation) {
+    throw new Error('Server state reset while waiting for static files');
+  }
+  if (signal?.aborted) {
+    throw new Error('Client disconnected while waiting for static files');
+  }
+  return requestedStaticFiles.length;
+}
+
+async function waitForLogEntries(
+  timeout: number,
+  consume: boolean = true,
+  signal?: AbortSignal
+): Promise<UpdatesLogEntry[]> {
+  const generation = stateGeneration;
+  const finishTime = Date.now() + timeout;
+  while (!logEntriesUploaded && server && stateGeneration === generation && !signal?.aborted) {
+    if (Date.now() >= finishTime) {
+      throw new Error(`Timed out after ${timeout}ms waiting for log entries upload`);
+    }
+    await setTimeout(50);
+  }
+  if (!server) {
+    throw new Error('Server killed while waiting for log entries');
+  }
+  if (stateGeneration !== generation) {
+    throw new Error('Server state reset while waiting for log entries');
+  }
+  if (signal?.aborted) {
+    throw new Error('Client disconnected while waiting for log entries');
+  }
+  const entries = logEntries;
+  if (consume) {
+    logEntriesUploaded = false;
+  }
+  return entries;
 }
 
 async function getPrivateKeyAsync(projectRoot: string) {
@@ -299,9 +410,9 @@ function serveManifest(manifest: any, headers: any = null) {
 
 async function serveSignedManifest(manifest: any, projectRoot: any) {
   if (protocolVersion === 0) {
-    serveSignedManifest0(manifest, projectRoot);
+    await serveSignedManifest0(manifest, projectRoot);
   } else {
-    serveSignedManifest1(manifest, projectRoot);
+    await serveSignedManifest1(manifest, projectRoot);
   }
 }
 
@@ -353,15 +464,23 @@ async function serveSignedDirective(directive: any, projectRoot: string) {
 // Endpoints for use by Maestro to control the server and get info
 // on recent requests
 
+app.get('/health', (_: Request, res: Response) => {
+  res.status(200).send('OK');
+});
+
 app.get('/uninstall-client', async (req: Request, res: Response) => {
   console.log(`Received request to remove client on platform ${req.query.platform}`);
   if (!supportedPlatforms.has(req.query.platform as string)) {
     res.status(400).send(`Missing or unknown platform: ${req.query.platform}`);
     return;
   }
-  await uninstallClient(req.query.platform as string);
-  await setTimeout(2000);
-  res.status(200).send('OK');
+  try {
+    await uninstallClient(req.query.platform as string);
+    res.status(200).send('OK');
+  } catch (e) {
+    console.error('Error uninstalling client:', e);
+    res.status(500).send(`Error uninstalling client: ${e}`);
+  }
 });
 
 app.get('/install-client', async (req: Request, res: Response) => {
@@ -376,10 +495,57 @@ app.get('/install-client', async (req: Request, res: Response) => {
     res.status(400).send(`Missing or unknown platform: ${req.query.platform}`);
     return;
   }
-  await installClient(req.query.platform as string, req.query.configuration as string);
-  await setTimeout(5000);
-  res.status(200).send('OK');
+  try {
+    await installClient(req.query.platform as string, req.query.configuration as string);
+    res.status(200).send('OK');
+  } catch (e) {
+    console.error('Error installing client:', e);
+    res.status(500).send(`Error installing client: ${e}`);
+  }
 });
+
+app.get('/reset-client', async (req: Request, res: Response) => {
+  const platform = req.query.platform as string;
+  const configuration = req.query.configuration as string;
+  if (!supportedPlatforms.has(platform)) {
+    res.status(400).send(`Missing or unknown platform: ${platform}`);
+    return;
+  }
+  if (!supportedConfigurations.has(configuration)) {
+    res.status(400).send(`Missing or unknown configuration: ${configuration}`);
+    return;
+  }
+  try {
+    await resetClient(platform, configuration);
+    res.status(200).send('OK');
+  } catch (e) {
+    console.error('Error resetting client:', e);
+    res.status(500).send(`Error resetting client: ${e}`);
+  }
+});
+
+async function resetClient(platform: string, configuration: string) {
+  if (platform === 'android') {
+    try {
+      const result = await spawnAsync('adb', ['shell', 'pm', 'clear', APP_ID], {
+        cwd: projectRoot,
+      });
+      if (!result.stdout.includes('Success')) {
+        throw new Error(`pm clear did not succeed: ${result.stdout.trim()}`);
+      }
+      return;
+    } catch (e) {
+      console.warn('pm clear failed, falling back to uninstall + install:', e);
+      await uninstallClient(platform);
+      await installClient(platform, configuration);
+      return;
+    }
+  }
+
+  // Reinstall on iOS so cfprefsd drops cached UserDefaults alongside sandboxed containers.
+  await uninstallClient(platform);
+  await installClient(platform, configuration);
+}
 
 async function uninstallClient(platform: string) {
   console.log(`pnpm maestro:${platform}:uninstall`);
@@ -400,28 +566,26 @@ async function installClient(platform: string, configuration: string) {
   });
 }
 
-app.get('/restart-server', (req: Request, res: Response) => {
-  console.log('Received request to restart server');
+function handleResetRequest(req: Request, res: Response) {
   let newArtificialDelay = 0;
   let newServeOverriddenUrl = false;
   if (req.query.ms) {
     newArtificialDelay = parseInt(req.query.ms as string, 10);
-    console.log(`Setting artificial delay to ${artificialDelay} ms`);
+    if (Number.isNaN(newArtificialDelay) || newArtificialDelay < 0) {
+      res.status(400).send(`Invalid delay: ${req.query.ms}`);
+      return;
+    }
+    console.log(`Setting artificial delay to ${newArtificialDelay} ms`);
   }
   if (req.query.serveOverriddenUrl) {
     newServeOverriddenUrl = true;
   }
+  resetState(newArtificialDelay, newServeOverriddenUrl);
   res.status(200).send('OK');
-  restartServer(newArtificialDelay, newServeOverriddenUrl);
-});
-
-async function restartServer(newArtificialDelay: number, newServeOverriddenUrl: boolean) {
-  console.log('Restarting server');
-  await setTimeout(100);
-  Server.stop();
-  Server.start(protocolVersion, newArtificialDelay, newServeOverriddenUrl);
-  console.log('Server restarted');
 }
+
+app.get('/reset', handleResetRequest);
+app.get('/restart-server', handleResetRequest);
 
 app.get('/stop-server', (_: Request, res: Response) => {
   console.log('Received request to stop server');
@@ -444,9 +608,33 @@ app.get('/static-file-count', (_: Request, res: Response) => {
   });
 });
 
+app.get('/wait-for-static-files', async (req: Request, res: Response) => {
+  const count = req.query.count ? parseInt(req.query.count as string, 10) : 1;
+  const timeout = req.query.timeout ? parseInt(req.query.timeout as string, 10) : 15000;
+  if (Number.isNaN(count) || count < 0 || Number.isNaN(timeout) || timeout <= 0) {
+    res.status(400).send(`Invalid count (${req.query.count}) or timeout (${req.query.timeout})`);
+    return;
+  }
+  const abortController = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  });
+  try {
+    const actualCount = await waitForStaticFiles(count, timeout, abortController.signal);
+    res.status(200).json({ count: actualCount });
+  } catch (e: any) {
+    if (!res.writableEnded && !res.destroyed) {
+      res.status(408).send(e?.message ?? String(e));
+    }
+  }
+});
+
 app.post('/upload-log-entries', (req: Request, res: Response) => {
   console.log('Received request to upload logs');
   logEntries = req.body as unknown as UpdatesLogEntry[];
+  logEntriesUploaded = true;
   console.log(`Received ${logEntries.length} log entries`);
   res.status(200).send('OK');
 });
@@ -454,6 +642,29 @@ app.post('/upload-log-entries', (req: Request, res: Response) => {
 app.get('/log-entries', (_: Request, res: Response) => {
   console.log('Received request for log entries');
   res.status(200).json(logEntries).end();
+});
+
+app.get('/wait-for-log-entries', async (req: Request, res: Response) => {
+  const timeout = req.query.timeout ? parseInt(req.query.timeout as string, 10) : 15000;
+  const consume = req.query.consume !== 'false';
+  if (Number.isNaN(timeout) || timeout <= 0) {
+    res.status(400).send(`Invalid timeout: ${req.query.timeout}`);
+    return;
+  }
+  const abortController = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  });
+  try {
+    const entries = await waitForLogEntries(timeout, consume, abortController.signal);
+    res.status(200).json(entries);
+  } catch (e: any) {
+    if (!res.writableEnded && !res.destroyed) {
+      res.status(408).send(e?.message ?? String(e));
+    }
+  }
 });
 
 app.get('/delay', async (req: Request, res: Response) => {
@@ -475,6 +686,29 @@ app.get('/last-request-headers', (_: Request, res: Response) => {
   }
   res.status(200).json(updateRequest.headers).end();
   return;
+});
+
+app.get('/wait-for-update-request', async (req: Request, res: Response) => {
+  const timeout = req.query.timeout ? parseInt(req.query.timeout as string, 10) : 15000;
+  const consume = req.query.consume !== 'false';
+  if (Number.isNaN(timeout) || timeout <= 0) {
+    res.status(400).send(`Invalid timeout: ${req.query.timeout}`);
+    return;
+  }
+  const abortController = new AbortController();
+  res.on('close', () => {
+    if (!res.writableEnded) {
+      abortController.abort();
+    }
+  });
+  try {
+    const request = await waitForUpdateRequest(timeout, consume, abortController.signal);
+    res.status(200).json(request.headers);
+  } catch (e: any) {
+    if (!res.writableEnded && !res.destroyed) {
+      res.status(408).send(e?.message ?? String(e));
+    }
+  }
 });
 
 app.get('/last-asset-request-headers', (_: Request, res: Response) => {
@@ -542,7 +776,9 @@ async function respondToServeManifestRequest(
     case 'test-update-with-multiple-assets':
       return await serveTestUpdateWithMultipleAssets(platform);
     case 'test-update-with-failing-assets':
-      return await serveTestUpdateWithFailingAssets(platform);
+      return await serveTestUpdateWithFailingAssets(platform, { hangingUnreachableAsset: false });
+    case 'test-update-with-hanging-asset':
+      return await serveTestUpdateWithFailingAssets(platform, { hangingUnreachableAsset: true });
     case 'test-update-with-older-commit-time':
       return await serveTestUpdateWithOlderCommitTime(platform);
     case 'test-update-before-rollback':
@@ -634,8 +870,7 @@ async function serveTestUpdate1(platform: string): Promise<string> {
 
 async function serveTestUpdateInvalidHash(platform: string): Promise<string> {
   const bundleFilename = 'bundle-invalid-hash.js';
-  const newNotifyString = 'test-update-invalid-hash';
-  await Update.copyBundleToStaticFolder(projectRoot, bundleFilename, newNotifyString, platform);
+  await Update.copyBundleToStaticFolder(projectRoot, bundleFilename, 'test-update-1', platform);
   const hash = 'invalid-hash';
   const manifest = Update.getUpdateManifestForBundleFilename(
     new Date(),
@@ -734,7 +969,10 @@ async function serveTestUpdateWithMultipleAssets(platform: string): Promise<stri
   return manifest.id;
 }
 
-async function serveTestUpdateWithFailingAssets(platform: string): Promise<string> {
+async function serveTestUpdateWithFailingAssets(
+  platform: string,
+  { hangingUnreachableAsset }: { hangingUnreachableAsset: boolean }
+): Promise<string> {
   const bundleFilename = 'bundle2.js';
   const newNotifyString = 'test-update-2';
   const hash = await Update.copyBundleToStaticFolder(
@@ -744,12 +982,15 @@ async function serveTestUpdateWithFailingAssets(platform: string): Promise<strin
     platform
   );
   const serverUrl = `http://${Update.serverHost}:${Update.serverPort}`;
-  // Nothing listens on port 1, so the connection is refused.
+  const unreachableAssetUrl = hangingUnreachableAsset
+    ? `${serverUrl}/hanging-asset/asset3.jpg`
+    : // Nothing listens on port 1, so the connection is refused.
+      `http://${Update.serverHost}:1/asset3.jpg`;
   const assetUrls = [
     `${serverUrl}/static/missing-asset0.jpg`,
     `${serverUrl}/static/missing-asset1.jpg`,
     `${serverUrl}/failing-asset/500/asset2.jpg`,
-    `http://${Update.serverHost}:1/asset3.jpg`,
+    unreachableAssetUrl,
   ];
   // The downloads fail before any hash check, so each asset only needs a distinct hash.
   const assets = assetUrls.map((url, index) => ({
@@ -777,7 +1018,7 @@ async function serveTestUpdateWithOlderCommitTime(platform: string): Promise<str
   const hash = await Update.copyBundleToStaticFolder(
     projectRoot,
     bundleFilename,
-    'test-update-older',
+    'test-update-1',
     platform
   );
   const manifest = Update.getUpdateManifestForBundleFilename(
@@ -882,8 +1123,11 @@ async function serveTestUpdateForAssetDeletion(platform: string): Promise<string
 const Server = {
   start,
   stop,
+  reset: resetState,
   isStarted,
   waitForUpdateRequest,
+  waitForStaticFiles,
+  waitForLogEntries,
   serveManifest,
   serveSignedManifest,
   serveSignedDirective,

@@ -2,8 +2,8 @@ import { requireNativeView } from 'expo';
 import { type SFSymbol } from 'sf-symbols-typescript';
 
 import { type ViewEvent } from '../../types';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 /**
  * The role of the button.
@@ -73,17 +73,10 @@ const ButtonNativeView: React.ComponentType<NativeButtonProps> = requireNativeVi
  * ```
  */
 export function Button(props: ButtonProps) {
-  const { label, children, onPress, modifiers, ...restProps } = props;
-
-  const baseProps = {
-    ...restProps,
-    modifiers,
-    ...(modifiers ? createViewModifierEventListener(modifiers) : undefined),
-    onButtonPress: onPress,
-  };
+  const { label, children, onPress, ...restProps } = props;
 
   return (
-    <ButtonNativeView {...baseProps} label={label}>
+    <ButtonNativeView {...withModifiers(restProps)} onButtonPress={onPress} label={label}>
       {children}
     </ButtonNativeView>
   );

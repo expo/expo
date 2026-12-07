@@ -70,6 +70,93 @@ export EXPO_CONSTANTS_ALLOW_NON_PODS=1
 exec "$EXPO_CONSTANTS_DIR/scripts/get-app-config-ios.sh"
 `;
 
+// Mirrors EXUpdates.podspec's `script_phase`, resolving node, the project root and the package
+// at build time as APP_CONFIG_SCRIPT does. The shared script reads BUNDLE_FORMAT, which Xcode
+// sets for the platform. EXUpdates.podspec bakes FORCE_BUNDLING into its phase in the same way.
+const updatesResourcesScript = (forceBundling) => `set -eo pipefail
+
+if [ -z "\${NODE_BINARY:-}" ]; then
+  set +e
+  if [ -f "$SRCROOT/.xcode.env" ]; then . "$SRCROOT/.xcode.env"; fi
+  if [ -f "$SRCROOT/.xcode.env.local" ]; then . "$SRCROOT/.xcode.env.local"; fi
+  set -e
+fi
+if [ -z "\${NODE_BINARY:-}" ]; then
+  NODE_BINARY="$(command -v node || true)"
+fi
+if [ -z "$NODE_BINARY" ]; then
+  echo "error: expo-updates could not find node, so the embedded update resources were not generated. Set NODE_BINARY in $SRCROOT/.xcode.env, for example: echo \\"export NODE_BINARY=\\$(command -v node)\\" >> \\"$SRCROOT/.xcode.env\\"" >&2
+  exit 1
+fi
+export NODE_BINARY
+
+export PROJECT_ROOT="\${PROJECT_ROOT:-$SRCROOT/..}"
+
+EXPO_UPDATES_DIR="$("$NODE_BINARY" --print "require('path').dirname(require.resolve('expo-updates/package.json', { paths: [process.argv[1]] }))" "$PROJECT_ROOT" 2>/dev/null || true)"
+if [ -z "$EXPO_UPDATES_DIR" ] || [ ! -f "$EXPO_UPDATES_DIR/scripts/create-updates-resources-ios.sh" ]; then
+  echo "error: expo-updates could not be resolved from $PROJECT_ROOT, so the embedded update resources were not generated. Reinstall your dependencies, or remove expo-updates if it is no longer used." >&2
+  exit 1
+fi
+
+# SwiftPM has no Pods project. The shared script skips non-Pods builds; this asks it not to.
+export EX_UPDATES_ALLOW_NON_PODS=1
+# On the app target the script would write EXUpdates.bundle beside the .app. SwiftPM has no
+# copy-resources step, so the bundle must go straight into the app's resources.
+export EX_UPDATES_RESOURCES_DEST="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+${forceBundling ? 'export FORCE_BUNDLING=1\n' : ''}
+exec "$EXPO_UPDATES_DIR/scripts/create-updates-resources-ios.sh"
+`;
+
+// Runs `body`, a script phase of ExpoLogBox.podspec, with EXPO_LOG_BOX_DIR in place of the
+// package directory the podspec bakes in. @expo/log-box is a dependency of expo, not of the app,
+// so it is resolved through expo: under pnpm it is not reachable from the app root.
+const logBoxScript = (body) => `set -eo pipefail
+
+if [ -z "\${NODE_BINARY:-}" ]; then
+  set +e
+  if [ -f "$SRCROOT/.xcode.env" ]; then . "$SRCROOT/.xcode.env"; fi
+  if [ -f "$SRCROOT/.xcode.env.local" ]; then . "$SRCROOT/.xcode.env.local"; fi
+  set -e
+fi
+if [ -z "\${NODE_BINARY:-}" ]; then
+  NODE_BINARY="$(command -v node || true)"
+fi
+if [ -z "$NODE_BINARY" ]; then
+  echo "error: @expo/log-box could not find node, so ExpoLogBox.bundle was not prepared. Set NODE_BINARY in $SRCROOT/.xcode.env, for example: echo \\"export NODE_BINARY=\\$(command -v node)\\" >> \\"$SRCROOT/.xcode.env\\"" >&2
+  exit 1
+fi
+export NODE_BINARY
+
+PROJECT_ROOT="\${PROJECT_ROOT:-$SRCROOT/..}"
+
+EXPO_LOG_BOX_DIR="$("$NODE_BINARY" -e '
+  const path = require("path");
+  const dir = (name, from) => path.dirname(require.resolve(\`\${name}/package.json\`, { paths: [from] }));
+  console.log(dir("@expo/log-box", dir("expo", process.argv[1])));
+' "$PROJECT_ROOT" 2>/dev/null || true)"
+if [ -z "$EXPO_LOG_BOX_DIR" ]; then
+  echo "error: @expo/log-box could not be resolved through expo from $PROJECT_ROOT, so ExpoLogBox.bundle was not prepared. Reinstall the app's dependencies, then build again." >&2
+  exit 1
+fi
+${body}`;
+
+const LOG_BOX_BUNDLE_SCRIPT = logBoxScript(`
+echo "Building ExpoLogBox.bundle..."
+"$EXPO_LOG_BOX_DIR/scripts/with-node.sh" "$EXPO_LOG_BOX_DIR/scripts/build-bundle.mjs"
+`);
+
+const LOG_BOX_RESOURCES_SCRIPT = `if [ "\${CONFIGURATION}" != "Debug" ]; then
+  exit 0
+fi
+${logBoxScript(`
+echo "Preparing ExpoLogBox.bundle..."
+source="$EXPO_LOG_BOX_DIR/dist/ExpoLogBox.bundle/"
+dest="\${TARGET_BUILD_DIR}/\${UNLOCALIZED_RESOURCES_FOLDER_PATH}/ExpoLogBox.bundle/"
+echo "Copying \${source} to \${dest}"
+mkdir -p "\${dest}"
+rsync -a "\${source}" "\${dest}"
+`)}`;
+
 const EXPO_MODULES_JSI_LAUNCHER_SCRIPT = `set -euo pipefail
 
 if [ -z "\${NODE_BINARY:-}" ]; then
@@ -141,18 +228,72 @@ const SCRIPT_PHASES = [
       alwaysOutOfDate: true,
     },
   },
+  {
+    packageName: 'expo-updates',
+    // EXUpdates.podspec reads the same key, so one setting turns the phase off in both builds.
+    enabled: ({ podfileProperties }) =>
+      podfileProperties['expo.updates.createUpdatesResources'] !== 'false',
+    phase: ({ updatesNativeDebug }) => ({
+      id: 'expo-updates.resources',
+      name: 'Generate updates resources for expo-updates',
+      script: updatesResourcesScript(updatesNativeDebug),
+      position: 'beforeCompile',
+      alwaysOutOfDate: true,
+    }),
+  },
+  {
+    packageName: '@expo/log-box',
+    enabled: ({ logBoxEnabled, logBoxBundleOnDemand }) => logBoxEnabled && logBoxBundleOnDemand,
+    phase: {
+      id: 'expo-log-box.bundle',
+      name: 'Build ExpoLogBox Bundle',
+      script: LOG_BOX_BUNDLE_SCRIPT,
+      position: 'beforeCompile',
+      // The package directory is known only at build time, so the phase cannot declare
+      // the podspec's input and output; build-bundle.mjs skips a bundle that exists.
+      alwaysOutOfDate: true,
+    },
+  },
+  {
+    packageName: '@expo/log-box',
+    enabled: ({ logBoxEnabled }) => logBoxEnabled,
+    phase: {
+      id: 'expo-log-box.resources',
+      name: 'Prepare ExpoLogBox Resources',
+      script: LOG_BOX_RESOURCES_SCRIPT,
+      position: 'beforeCompile',
+      alwaysOutOfDate: true,
+    },
+  },
 ];
 
 /**
  * Script phases for the autolinked module set. `modulePackageNames` is the npm
  * names of the modules RN autolinked this run; a phase is emitted only when its
  * owning module is among them.
+ *
+ * @param options.updatesNativeDebug whether expo-updates is built for native debugging, which
+ *   makes its phase bundle in Debug builds too.
+ * @param options.podfileProperties the app's Podfile.properties.json.
+ * @param options.logBoxEnabled whether the @expo/log-box overlay is built into the app. Its
+ *   phases are emitted only then.
+ * @param options.logBoxBundleOnDemand whether the installed @expo/log-box holds
+ *   `.bundle-on-demand`, which makes the build bundle its UI, as in the Expo repository.
  */
-function scriptPhasesForModules(modulePackageNames) {
+function scriptPhasesForModules(
+  modulePackageNames,
+  {
+    updatesNativeDebug = false,
+    podfileProperties = {},
+    logBoxEnabled = false,
+    logBoxBundleOnDemand = false,
+  } = {}
+) {
   const modules = new Set(modulePackageNames);
-  return SCRIPT_PHASES.filter(({ packageName }) => modules.has(packageName)).map(
-    ({ phase }) => phase
-  );
+  const options = { updatesNativeDebug, podfileProperties, logBoxEnabled, logBoxBundleOnDemand };
+  return SCRIPT_PHASES.filter(
+    ({ packageName, enabled }) => modules.has(packageName) && (enabled?.(options) ?? true)
+  ).map(({ phase }) => (typeof phase === 'function' ? phase(options) : phase));
 }
 
 module.exports = { scriptPhasesForModules, APP_CONFIG_PHASE_ID, APP_CONFIG_OUTPUT };

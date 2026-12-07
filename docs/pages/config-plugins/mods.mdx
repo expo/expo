@@ -83,6 +83,7 @@ Here are some key characteristics of default mods:
 - `mods` can be used to read and write files safely during the `npx expo prebuild` command. This is how Expo CLI modifies the **Info.plist**, entitlements, xcproj, and so on.
 - `mods` are platform-specific and should always be added to a platform-specific object:
 
+  {/* prettier-ignore */}
   ```ts app.config.ts
   module.exports = {
     name: 'my-app',
@@ -194,6 +195,7 @@ module.exports = ({ config }: { config: ExpoConfig }) => {};
 
 Expo config objects also support passing functions as-is to the `plugins` array. This is useful for testing, or if you want to use a plugin without creating a file.
 
+{/* prettier-ignore */}
 ```js app.config.ts
 const withCustom = (config, props) => config;
 

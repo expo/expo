@@ -469,6 +469,14 @@ export async function test({ describe, expect, it, ...t }) {
       }
     }, 30000);
 
+    // On iOS a background session used to terminate the app here.
+    it('upload task(nonexistent local file)', async () => {
+      const localUri = FS.documentDirectory + 'missing_upload.bin';
+      await FS.deleteAsync(localUri, { idempotent: true });
+
+      await throws(() => FS.createUploadTask('https://httpbin.io/post', localUri).uploadAsync());
+    });
+
     it('mkdir(multi-level) + download(multi-level local path)', async () => {
       const remoteUrl = 'https://s3-us-west-1.amazonaws.com/test-suite-data/avatar2.png';
       const localDirUri = FS.documentDirectory + 'foo/bar/baz';

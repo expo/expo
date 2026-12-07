@@ -30,10 +30,43 @@ The [Expo Tools VS Code extension](https://marketplace.visualstudio.com/items?it
 If a workflow with an [`on` trigger](/eas/workflows/syntax/#on) never starts, check the following:
 
 - **GitHub connection**: triggers such as `push`, `pull_request`, and `ref_delete` require your Expo Services project to be [linked to a GitHub repository](/eas/workflows/get-started/#automate-workflows-with-github-events).
-- **Workflow file location and ref**: the file must be inside the **.eas/workflows** directory. For `push` and `pull_request` events, Expo Workflows reads the workflow file from the triggering commit, so the file must exist on that branch. For `schedule` and `ref_delete` events, Expo Workflows reads the workflow file from the default branch.
+- **Workflow file location and ref**: the file must be inside the **.eas/workflows** directory. For `push` and `pull_request` events, Expo Workflows reads the workflow file from the triggering commit, so the file must exist on that branch. For `schedule`, `ref_delete`, and `issue_comment` events, Expo Workflows reads the workflow file from the default branch.
 - **Trigger filters**: `branches`, `tags`, `paths`, `types`, and `labels` filters must match the event. For example, `on.push.branches: ['main']` ignores pushes to every other branch.
 - **Commit message skip markers**: runs triggered by `push` and `pull_request` events are skipped when the commit message contains `[eas skip]`, `[skip eas]`, or `[no eas]`.
 - **Scheduled workflows**: `on.schedule` workflows only run from the repository's default branch, run in the GMT time zone, and may be delayed during periods of high load.
+
+## Step can't find your project files
+
+In a custom job, the working directory is empty until an [`eas/checkout`](/eas/workflows/syntax/#eascheckout) step runs. A step that runs before `eas/checkout` fails because the job has no project files yet. For example, `npm test` fails with "Could not read package.json". Add `eas/checkout` before any step that uses your project files:
+
+```yaml .eas/workflows/test.yml
+jobs:
+  test:
+    steps:
+      # @info #
+      - uses: eas/checkout
+      # @end #
+      - uses: eas/install_node_modules
+      - run: npm test
+```
+
+## Step fails with "command not found" on a macOS worker
+
+macOS workers do not include GNU coreutils commands, such as `timeout`. Linux workers include GNU coreutils. When a step calls a missing command, the step log shows a line such as `timeout: command not found`. The step then fails with "exited with non-zero code: 127".
+
+To use `timeout` on a macOS worker, install coreutils with Homebrew in an earlier step. Then call the command as `gtimeout`:
+
+```yaml .eas/workflows/test.yml
+jobs:
+  test:
+    runs_on: macos-medium
+    steps:
+      - uses: eas/checkout
+      # @info #
+      - run: brew install coreutils
+      - run: gtimeout 900 ./scripts/run-tests.sh
+      # @end #
+```
 
 ## Build job fails with "Missing build profile in eas.json"
 

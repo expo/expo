@@ -97,5 +97,5 @@ Pod::Spec.new do |s|
 
   s.compiler_flags = '-DWORKLETS_STABLE_API_TARGET=\"0.14.0\"'
 
-  s.source_files = 'ios/WorkletsAdapter/**/*.{h,m,mm}'
+  s.source_files = 'ios/ExpoModulesWorkletsAdapter/**/*.{h,m,mm}'
 end

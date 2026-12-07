@@ -1,4 +1,5 @@
 import { validate, type JSONSchema } from '@expo/schema-utils';
+import { WarningAggregator } from 'expo/config-plugins';
 import semver from 'semver';
 
 /**
@@ -421,6 +422,9 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
   /**
    * Enable the Network Inspector.
    *
+   * When `false`, this sets the `EXDevClientNetworkInspector` key in **Info.plist** to `false`,
+   * and `expo-dev-launcher` reads that key at runtime to turn the Network Inspector off.
+   *
    * @default true
    */
   networkInspector?: boolean;
@@ -448,6 +452,29 @@ export interface PluginConfigTypeIos extends SharedBuildConfigFields {
    * ```
    */
   extraPods?: ExtraIosPodDependency[];
+
+  /**
+   * Add Swift packages to the app target.
+   *
+   * This applies only when the app builds with Swift Package Manager instead of CocoaPods. To build
+   * with Swift Package Manager, set `experiments.swiftPackageManager` to `true` in the app config.
+   * The app depends on each package at its exact `version` and links each product in `products`.
+   *
+   * If you remove this option, `npx expo prebuild` without `--clean` keeps the packages that it
+   * wrote before. To drop every package, set `[]`.
+   *
+   * @example
+   * ```json
+   * [
+   *   {
+   *     "url": "https://github.com/apple/swift-collections.git",
+   *     "version": "1.1.4",
+   *     "products": ["Collections"]
+   *   }
+   * ]
+   * ```
+   */
+  swiftPackages?: IosSwiftPackageDependency[];
 
   /**
    * Enable C++ compiler cache for iOS builds.
@@ -606,6 +633,37 @@ export interface ExtraIosPodDependency {
    * The git commit to fetch. See the `git` property for more information.
    */
   commit?: string;
+}
+
+/**
+ * Interface representing a Swift package that the app links when it builds with Swift Package Manager.
+ * @platform ios
+ */
+export interface IosSwiftPackageDependency {
+  /**
+   * URL of the package's Git repository.
+   * @example
+   * ```
+   * https://github.com/apple/swift-collections.git
+   * ```
+   */
+  url: string;
+  /**
+   * Exact version of the package. `npx expo prebuild` stops with an error on a version range.
+   * @example
+   * ```
+   * 1.1.4
+   * ```
+   */
+  version: string;
+  /**
+   * Names of the package's products that the app links.
+   * @example
+   * ```json
+   * ["Collections", "DequeModule"]
+   * ```
+   */
+  products: string[];
 }
 
 /**
@@ -879,6 +937,20 @@ const schema: JSONSchema<PluginConfigType> = {
           },
           nullable: true,
         },
+        swiftPackages: {
+          type: 'array',
+          items: {
+            type: 'object',
+            required: ['url', 'products'],
+            properties: {
+              url: { type: 'string' },
+              version: {},
+              products: { type: 'array', items: { type: 'string' } },
+            },
+            additionalProperties: false,
+          },
+          nullable: true,
+        },
         buildReactNativeFromSource: { type: 'boolean', nullable: true },
         reactNativeReleaseLevel: {
           type: 'string',
@@ -955,6 +1027,63 @@ function maybeThrowInvalidVersions(config: PluginConfigType) {
   }
 }
 
+const SWIFT_PACKAGE_CHECKS = 'expo/scripts/spm/swift-packages';
+
+const FIX_SWIFT_PACKAGE_ENTRY =
+  'Fix this entry in the expo-build-properties config: each entry needs a `url` (an https, ssh, or git@host:path address), an exact `version` such as "1.2.3", and a non-empty `products` list.';
+
+interface SwiftPackageChecks {
+  /** Why the entry is unusable, as a clause such as "lists no `products`", or null. */
+  swiftPackageProblem(entry: unknown): string | null;
+}
+
+/** Null when the installed expo predates the checks. */
+function loadSwiftPackageChecks(): SwiftPackageChecks | null {
+  try {
+    return require(SWIFT_PACKAGE_CHECKS);
+  } catch (error) {
+    if (isSwiftPackageChecksNotFound(error)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Node names the module it could not find on the first line of the message: the request, or the
+ * file that expo's `./scripts/*` export maps the request to. A module that the checks themselves
+ * require is not this one, and its error is rethrown.
+ */
+function isSwiftPackageChecksNotFound(error: unknown): boolean {
+  const { code, message } = (error ?? {}) as { code?: unknown; message?: unknown };
+  if (code !== 'MODULE_NOT_FOUND' || typeof message !== 'string') {
+    return false;
+  }
+  const missing = /^Cannot find module '([^']+)'/.exec(message)?.[1]?.replaceAll('\\', '/');
+  return missing === SWIFT_PACKAGE_CHECKS || !!missing?.endsWith(`/${SWIFT_PACKAGE_CHECKS}.js`);
+}
+
+function maybeThrowInvalidSwiftPackages(config: PluginConfigType) {
+  const swiftPackages = config.ios?.swiftPackages;
+  if (!swiftPackages?.length) {
+    return;
+  }
+  const checks = loadSwiftPackageChecks();
+  if (checks == null) {
+    WarningAggregator.addWarningIOS(
+      'swiftPackages',
+      'The entries in `ios.swiftPackages` were not checked, because the installed expo package has no expo/scripts/spm/swift-packages module. Upgrade expo to the version that matches expo-build-properties.'
+    );
+    return;
+  }
+  swiftPackages.forEach((swiftPackage, index) => {
+    const problem = checks.swiftPackageProblem(swiftPackage);
+    if (problem != null) {
+      throw new Error(`\`ios.swiftPackages[${index}]\` ${problem}. ${FIX_SWIFT_PACKAGE_ENTRY}`);
+    }
+  });
+}
+
 /** Handle deprecated enableProguardInReleaseBuilds */
 const fixupDeprecatedEnableProguardInReleaseBuilds = (config: unknown) => {
   if (
@@ -980,6 +1109,7 @@ export function validateConfig(config: unknown): PluginConfigType {
   fixupDeprecatedEnableProguardInReleaseBuilds(config);
   validate(schema, config);
   maybeThrowInvalidVersions(config);
+  maybeThrowInvalidSwiftPackages(config);
 
   if (
     config.android?.enableShrinkResourcesInReleaseBuilds === true &&

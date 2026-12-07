@@ -1,6 +1,7 @@
 package expo.modules.observe.shared.storage
 
 import android.content.Context
+import android.os.Process
 import androidx.room.withTransaction
 import expo.modules.observe.shared.AppMetadata
 import expo.modules.observe.shared.AppMetricsPreferences
@@ -33,8 +34,10 @@ internal class SessionManager(
     sessionId: String,
     timestamp: String,
     metadata: AppMetadata? = null,
-    environment: String? = null
+    environment: String? = null,
+    processId: Int = Process.myPid()
   ) {
+    val database = database ?: return
     val resolvedEnvironment = environment ?: AppMetricsPreferences.getEnvironment(context)
     val session = Session(
       id = sessionId,
@@ -58,9 +61,10 @@ internal class SessionManager(
       expoSdkVersion = metadata?.expoSdkVersion,
       reactNativeVersion = metadata?.reactNativeVersion,
       clientVersion = metadata?.clientVersion,
-      languageTag = metadata?.languageTag
+      languageTag = metadata?.languageTag,
+      processId = processId
     )
-    database?.sessionDao()?.insert(session)
+    database.sessionDao().insert(session)
   }
 
   suspend fun stopSession(sessionId: String) {
@@ -108,23 +112,75 @@ internal class SessionManager(
   }
 
   /**
-   * Stores a crash report and its log for `sessionId`, but only when the session
-   * has no report yet. Reprocessing the same crash must not add a second log.
+   * Stores a crash report and its log under the session of the crashed process: the session that
+   * `sessionId` names, else the session of process `processId` that was alive at `crashTimestamp`
+   * and is not `currentSessionId`.
+   * When that session is not stored, first creates it as an ended session. Neither the JVM crash
+   * file nor the OS exit record identifies the crashed build or update, so those fields stay empty.
+   * A repeated file with an embedded session ID is ignored. A second report matched by PID is stored as an orphan.
    */
-  suspend fun storeCrashReportIfNew(sessionId: String, payload: String, log: LogRecord) {
+  suspend fun storeCrashReportForProcess(
+    sessionId: String?,
+    currentSessionId: String?,
+    processId: Int,
+    crashTimestamp: String,
+    metadata: AppMetadata?,
+    payload: String,
+    log: (sessionId: String) -> LogRecord
+  ) {
     val database = database ?: return
+    // One transaction, so a failed write leaves no session without its crash report.
     database.withTransaction {
-      if (database.crashReportDao().getBySessionId(sessionId) == null) {
-        database.crashReportDao().upsert(
-          CrashReportEntity(
-            sessionId = sessionId,
-            payload = payload,
-            createdAt = TimeUtils.getCurrentTimestampInISOFormat()
-          )
-        )
-        database.logDao().insertAll(logsWithSession(listOf(log), sessionId))
+      val sessionDao = database.sessionDao()
+      // A session that `sessionId` names is from the crashed process. A session found by the pid can be
+      // from an earlier process with the same pid.
+      val targetId = sessionId ?: sessionDao.getSessionIdForProcess(processId, crashTimestamp, currentSessionId) ?: createSessionId()
+      if (sessionDao.getById(targetId) == null) {
+        createNewSessionForCrashReport(sessionDao, targetId, processId, crashTimestamp, metadata)
+      }
+      val reportsDao = database.crashReportDao()
+      val reportSessionId = when {
+        // The session has no report yet, so the report goes to it.
+        reportsDao.getBySessionId(targetId) == null -> targetId
+        // Matched by pid only. The existing report can be from the same death, so store an orphan instead of overwriting it.
+        sessionId == null -> null
+        // The file names a session that already has a report, so this file was processed before.
+        else -> return@withTransaction
+      }
+      reportsDao.upsert(
+        CrashReportEntity(sessionId = reportSessionId, payload = payload, createdAt = TimeUtils.getCurrentTimestampInISOFormat())
+      )
+      if (reportSessionId != null) {
+        database.logDao().insertAll(logsWithSession(listOf(log(reportSessionId)), reportSessionId))
       }
     }
+  }
+
+  private suspend fun createNewSessionForCrashReport(
+    sessionDao: SessionDao,
+    sessionId: String,
+    processId: Int,
+    crashTimestamp: String,
+    metadata: AppMetadata?
+  ) {
+    sessionDao.insert(
+      Session(
+        id = sessionId,
+        startTimestamp = crashTimestamp,
+        endTimestamp = crashTimestamp,
+        isActive = false,
+        environment = AppMetricsPreferences.getEnvironment(context),
+        appName = metadata?.appName,
+        appIdentifier = metadata?.appIdentifier,
+        deviceOs = metadata?.deviceOs,
+        deviceOsVersion = metadata?.deviceOsVersion,
+        deviceModel = metadata?.deviceModel,
+        deviceName = metadata?.deviceName,
+        clientVersion = metadata?.clientVersion,
+        languageTag = metadata?.languageTag,
+        processId = processId
+      )
+    )
   }
 
   suspend fun getCrashReport(sessionId: String): String? =
@@ -144,14 +200,11 @@ internal class SessionManager(
   suspend fun getSessionRow(id: String): Session? = database?.sessionDao()?.getById(id)
 
   /**
-   * The most recent main session other than `currentSessionId`, or `null` when
-   * none exists. Used to attribute crashes that carry no session id of their own
-   * (native crashes, lost crash files) to the session that most likely produced
-   * them — the previous process's. Android has no session `type` column yet, so
-   * every stored session is treated as main.
+   * The newest session of process `processId` that was alive at `aliveAt`, or `null` when that
+   * process never stored a session. Never returns `currentSessionId`.
    */
-  suspend fun getPreviousMainSessionId(currentSessionId: String?): String? =
-    database?.sessionDao()?.getPreviousMainSessionId(currentSessionId)
+  suspend fun getSessionIdForProcess(processId: Int, aliveAt: String, currentSessionId: String? = null): String? =
+    database?.sessionDao()?.getSessionIdForProcess(processId, aliveAt, currentSessionId)
 
   suspend fun getMetricsForSession(sessionId: String): List<Metric> =
     database?.metricDao()?.getMetricsForSession(sessionId) ?: emptyList()

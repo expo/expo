@@ -45,7 +45,7 @@ extension JavaScriptValue {
 
   /// Decodes a borrowed JavaScript value into a free-form native value. See ``decodeAny(_:in:)``.
   @JavaScriptActor
-  public static func decodeAny(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime)
+  public static func decodeAny(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime)
     throws -> Any
   {
     return try freeFormValue(of: value, depth: 0, in: runtime)
@@ -67,7 +67,7 @@ extension JavaScriptValue {
   /// Decodes a borrowed JavaScript array into an array of free-form native values. See
   /// ``decodeAnyArray(_:in:)``.
   @JavaScriptActor
-  public static func decodeAnyArray(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime)
+  public static func decodeAnyArray(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime)
     throws -> [Any]
   {
     guard value.isObject() else {
@@ -95,7 +95,7 @@ extension JavaScriptValue {
   /// See ``decodeAnyDictionary(_:in:)``.
   @JavaScriptActor
   public static func decodeAnyDictionary(
-    _ value: borrowing JavaScriptUnownedValue,
+    _ value: borrowing JavaScriptBorrowedValue,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> [String: Any] {
     return try freeFormDictionary(of: value.asObject(in: runtime), in: runtime)
@@ -233,7 +233,7 @@ extension JavaScriptValue {
 
   @JavaScriptActor
   private static func freeFormValue(
-    of value: borrowing JavaScriptUnownedValue,
+    of value: borrowing JavaScriptBorrowedValue,
     depth: Int,
     in runtime: borrowing JavaScriptRuntime
   ) throws -> Any {
@@ -274,35 +274,36 @@ extension JavaScriptValue {
     let keys = object.getPropertyNames()
     if keys.isEmpty {
       // A `Date`, `Set`, `Map`, `WeakMap`, `WeakSet` or `DataView` has no enumerable properties, so only
-      // an object without any can be one. This keeps the global lookup and `instanceof` walk of `is(_:)`
-      // off objects that have properties.
-      let value = object.asValue()
-      if value.is("Date") {
-        return try Date.decode(value, in: runtime)
-      }
-      if value.is("Set") {
-        // A `Set` has no native free-form counterpart (a Swift `Set` needs hashable elements), so it
-        // decodes as an array of its elements, in insertion order.
-        let elements = try runtime.global()
-          .getPropertyAsObject("Array")
-          .getPropertyAsFunction("from")
-          .call(argument: value)
-        return try freeFormElements(of: elements.asArray(), depth: depth, in: runtime)
-      }
-      if value.is("Map") {
-        // A `Map` keeps its entries outside its properties, so it's read through its `[key, value]`
-        // pairs. Only string keys have a dictionary counterpart; any other key throws.
-        let entries = try runtime.global()
-          .getPropertyAsObject("Array")
-          .getPropertyAsFunction("from")
-          .call(argument: value)
-        return try freeFormMapEntries(of: entries.asArray(), depth: depth, in: runtime)
-      }
-      if value.is("WeakMap") || value.is("WeakSet") {
-        throw TypeError(type: Any.self, reason: weakCollectionReason)
-      }
-      if value.is("DataView") {
-        throw TypeError(type: Any.self, reason: binaryDataReason)
+      // an object without any can be one. This keeps the `instanceof` walks off objects that have properties.
+      let commonValues = runtime.commonValues
+      // The prototype of `{}` and `Object.create(null)` shows that they are none of these types, so the common empty
+      // object skips the `instanceof` walks too.
+      let prototype = object.getPrototype()
+      let isPlainObject = prototype.isNull() || prototype == commonValues.objectPrototype
+      if !isPlainObject {
+        if let milliseconds = try javaScriptDateMilliseconds(ofObject: object, in: runtime) {
+          return try dateFromMilliseconds(milliseconds)
+        }
+        if isInstance(object, of: .set, in: runtime, commonValues) {
+          // A `Set` has no native free-form counterpart (a Swift `Set` needs hashable elements), so it
+          // decodes as an array of its elements, in insertion order.
+          let elements = try arrayFrom(object, in: runtime, commonValues)
+          return try freeFormElements(of: elements.asArray(), depth: depth, in: runtime)
+        }
+        if isInstance(object, of: .map, in: runtime, commonValues) {
+          // A `Map` keeps its entries outside its properties, so it's read through its `[key, value]`
+          // pairs. Only string keys have a dictionary counterpart; any other key throws.
+          let entries = try arrayFrom(object, in: runtime, commonValues)
+          return try freeFormMapEntries(of: entries.asArray(), depth: depth, in: runtime)
+        }
+        if isInstance(object, of: .weakMap, in: runtime, commonValues)
+          || isInstance(object, of: .weakSet, in: runtime, commonValues)
+        {
+          throw TypeError(type: Any.self, reason: weakCollectionReason)
+        }
+        if isInstance(object, of: .dataView, in: runtime, commonValues) {
+          throw TypeError(type: Any.self, reason: binaryDataReason)
+        }
       }
     }
     return try freeFormProperties(of: object, keys: keys, depth: depth, in: runtime)
@@ -403,6 +404,33 @@ extension JavaScriptValue {
       }
     }
     return result
+  }
+
+  /// Whether `object` is an instance of the global constructor `function`. As with `is(_:)`, a missing global gives
+  /// `false`.
+  @JavaScriptActor
+  private static func isInstance(
+    _ object: borrowing JavaScriptObject,
+    of function: JavaScriptRuntime.CommonValues.GlobalFunction,
+    in runtime: borrowing JavaScriptRuntime,
+    _ commonValues: JavaScriptRuntime.CommonValues
+  ) -> Bool {
+    let result = try? commonValues.withFunction(function, in: runtime) { (constructor: borrowing JavaScriptFunction) in
+      return object.instanceOf(constructor)
+    }
+    return result ?? false
+  }
+
+  /// Copies the elements of an iterable object, such as a `Set` or a `Map`, into a JS array with `Array.from`.
+  @JavaScriptActor
+  private static func arrayFrom(
+    _ object: borrowing JavaScriptObject,
+    in runtime: borrowing JavaScriptRuntime,
+    _ commonValues: JavaScriptRuntime.CommonValues
+  ) throws -> JavaScriptValue {
+    return try commonValues.withFunction(.arrayFrom, in: runtime) { (arrayFrom: borrowing JavaScriptFunction) in
+      return try arrayFrom.call(argument: object.asValue())
+    }
   }
 
   /// Throws for a typed array or `ArrayBuffer`, whose bytes would otherwise decode as a dictionary

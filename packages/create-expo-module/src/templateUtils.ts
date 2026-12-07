@@ -71,6 +71,15 @@ export const TEMPLATE_DIR_TO_PLATFORM: Record<string, Platform> = {
   android: 'android',
 };
 
+/** Template files outside those directories that are copied only with their platform too. */
+const TEMPLATE_FILE_TO_PLATFORM: Record<string, Platform> = {
+  '$spm.config.json': 'apple',
+};
+
+/** Template files never written over one the module already has, which may list products the
+ * template does not. */
+const KEPT_TEMPLATE_FILES = new Set(['$spm.config.json']);
+
 export function getGeneratedWebStubSentinel(moduleName: string): string {
   return `${moduleName} is not available on the web platform`;
 }
@@ -400,9 +409,9 @@ export async function copyTemplateFiles(
   const files = await getFilesAsync(templatePath);
 
   for (const file of files) {
-    // Skip platform-specific directories when the platform was not selected.
     const topLevelDir = file.split(path.sep)[0] ?? '';
-    const requiredPlatform = TEMPLATE_DIR_TO_PLATFORM[topLevelDir];
+    const requiredPlatform =
+      TEMPLATE_DIR_TO_PLATFORM[topLevelDir] ?? TEMPLATE_FILE_TO_PLATFORM[file];
 
     if (platformsOnly) {
       if (!requiredPlatform || !platforms.includes(requiredPlatform)) continue;
@@ -420,6 +429,7 @@ export async function copyTemplateFiles(
     });
     const fromPath = path.join(templatePath, file);
     const toPath = path.join(targetPath, renderedRelativePath);
+    if (KEPT_TEMPLATE_FILES.has(file) && fs.existsSync(toPath)) continue;
     const template = await fs.promises.readFile(fromPath, 'utf8');
     const renderedContent = ejs.render(template, augmentedData);
 

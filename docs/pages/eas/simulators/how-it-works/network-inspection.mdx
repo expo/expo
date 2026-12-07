@@ -8,7 +8,7 @@ import { Collapsible } from '~/ui/components/Collapsible';
 import { FAQ } from '~/ui/components/FAQ';
 import { Terminal } from '~/ui/components/Snippet';
 
-By default, network traffic from an Expo Simulators device exits from Expo infrastructure. Third-party servers see an Expo IP address, and the device cannot reach servers on your computer or private network. With **local egress**, an iOS Simulator session sends its proxied traffic through your computer instead. Your servers then see your IP address, and the simulator can reach destinations that you allow on your network.
+By default, network traffic from an Expo Simulators device exits from Expo infrastructure. Third-party servers see an Expo IP address, and the device cannot reach servers on your computer or private network. With **local egress**, an Android or iOS session sends its proxied traffic through your computer instead. Your servers then see your IP address, and the simulator can reach destinations that you allow on your network.
 
 ## Default network path
 
@@ -136,6 +136,8 @@ Send the token in an `Authorization` header, because the capture routes do not a
 />
 
 Each entry in the file has the request and response, the status, and timings, plus the headers and bodies that you chose to keep.
+
+To keep the capture after the session stops, add `--network-capture-recording` when you start the session. Expo Simulators then saves the capture as HAR artifacts. Download them from the session page on expo.dev, or find them in the `artifacts` of `eas simulator:get --json`.
 
 ### Troubleshoot apps that fail during capture
 

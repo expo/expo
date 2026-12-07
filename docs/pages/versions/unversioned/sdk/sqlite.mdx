@@ -65,7 +65,8 @@ You can configure `expo-sqlite` for advanced configurations using its built-in [
   properties={[
     {
       name: 'customBuildFlags',
-      description: 'Custom build flags to be passed to the SQLite build process.',
+      description:
+        'Custom build flags to be passed to the SQLite build process. On iOS with Swift Package Manager, only `-D` and `-U` flags are supported, in the form `-DNAME`, `-DNAME=VALUE`, or `-UNAME`, where `VALUE` is a decimal integer or a C identifier. Other flags are ignored with a warning.',
     },
     {
       name: 'enableFTS',

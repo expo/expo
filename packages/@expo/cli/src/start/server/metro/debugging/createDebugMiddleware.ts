@@ -1,21 +1,29 @@
 import type { NextHandleFunction } from 'connect';
+import type { IncomingMessage } from 'http';
 import { WebSocketServer } from 'ws';
 
 import { env, envIsHeadless } from '../../../../utils/env';
-import { isLocalSocket, isMatchingOrigin } from '../../../../utils/net';
+import {
+  isLocalSocket,
+  isMatchingOrigin,
+  shouldThrottleRemoteDevCall,
+} from '../../../../utils/net';
+import type { MetroTerminalReporter } from '../MetroTerminalReporter';
 import type { TerminalReporter } from '../TerminalReporter';
 import { event } from '../inspectorEvents';
+import { streamConsoleLogs } from './console/streamConsoleLogs';
 import { createHandlersFactory } from './createHandlersFactory';
 import { recordNetworkResponse } from './messageHandlers/NetworkResponse';
 
 interface DebugMiddleware {
   debugMiddleware: NextHandleFunction;
   debugWebsocketEndpoints: Record<string, WebSocketServer>;
+  close(): void;
 }
 
 interface DebugMiddlewareParams {
   serverBaseUrl: string;
-  reporter: TerminalReporter;
+  reporter: MetroTerminalReporter;
 }
 
 export function createDebugMiddleware({
@@ -63,6 +71,14 @@ export function createDebugMiddleware({
     websocketEndpoints['/inspector/network'] = createNetworkWebsocket(debuggerWebsocketEndpoint);
   }
 
+  const consoleTargetWatcher = env.EXPO_UNSTABLE_CDP_LOGS
+    ? streamConsoleLogs({
+        serverBaseUrl,
+        deviceSocketServer: websocketEndpoints['/inspector/device'] as WebSocketServer,
+        reporter,
+      })
+    : null;
+
   // Explicitly limit debugger websocket to loopback requests
   debuggerWebsocketEndpoint.on('connection', (socket, request) => {
     if (!isLocalSocket(request.socket) || !isMatchingOrigin(request, serverBaseUrl)) {
@@ -74,15 +90,30 @@ export function createDebugMiddleware({
 
   return {
     debugMiddleware(req, res, next) {
-      // The debugger middleware is skipped entirely if the connection isn't a loopback request
       if (isLocalSocket(req.socket)) {
         return middleware(req, res, next);
-      } else {
+      } else if (!isOpenDebuggerLaunch(req)) {
         return next();
+      } else if (!isMatchingOrigin(req, serverBaseUrl)) {
+        res.writeHead(403).end();
+      } else if (shouldThrottleRemoteDevCall()) {
+        res.writeHead(429).end();
+      } else {
+        return middleware(req, res, next);
       }
     },
     debugWebsocketEndpoints: websocketEndpoints,
+    close() {
+      consoleTargetWatcher?.close();
+    },
   };
+}
+
+function isOpenDebuggerLaunch(req: IncomingMessage): boolean {
+  return (
+    req.method === 'POST' &&
+    URL.parse(req.url ?? '/', 'http://localhost')?.pathname === '/open-debugger'
+  );
 }
 
 function createLogger(

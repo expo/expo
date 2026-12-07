@@ -1,9 +1,11 @@
 {
   "$schema": "../../tools/src/prebuilds/schemas/spm.config.schema.json",
+  "publishPrebuilds": true,
   "products": [
     {
       "name": "EXStructuredHeaders",
       "podName": "EXStructuredHeaders",
+      "headersXCFramework": true,
       "platforms": [
         "iOS(\"16.4\")"
       ],
@@ -12,14 +14,10 @@
         {
           "type": "objc",
           "name": "EXStructuredHeaders",
-          "path": "ios",
           "dependencies": [],
           "linkedFrameworks": [
             "Foundation",
             "UIKit"
-          ],
-          "exclude": [
-            "Tests/**"
           ]
         }
       ]

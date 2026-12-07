@@ -33,7 +33,8 @@ export type TextFieldKeyboardType =
   | 'password'
   | 'ascii'
   | 'uri'
-  | 'numberPassword';
+  | 'numberPassword'
+  | 'passwordVisible';
 
 export type TextFieldImeAction =
   | 'default'

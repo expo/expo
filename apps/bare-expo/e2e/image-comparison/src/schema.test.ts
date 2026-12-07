@@ -77,7 +77,7 @@ describe('Zod schema validation', () => {
       platform: 'android' as const,
     });
 
-    expect(result.similarityThreshold).toBe(0.15);
+    expect(result.similarityThreshold).toBe(0.05);
   });
 
   it('should default captureMode to screen', () => {

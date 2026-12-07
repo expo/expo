@@ -1,10 +1,28 @@
 import type { ConfigPlugin, XcodeProject } from 'expo/config-plugins';
-import { IOSConfig, withInfoPlist, withXcodeProject } from 'expo/config-plugins';
+import {
+  IOSConfig,
+  withInfoPlist,
+  withPodfileProperties,
+  withXcodeProject,
+} from 'expo/config-plugins';
 
 import type { PluginConfigType } from './pluginConfig';
 import { resolveConfigValue } from './pluginConfig';
 
 const { createBuildPodfilePropsConfigPlugin } = IOSConfig.BuildProperties;
+
+/**
+ * Removes `apple.swiftPackages` when `ios.swiftPackages` is `[]`. The property rules of
+ * `withIosBuildProperties` only set properties, and leaving one alone when its option is unset
+ * keeps the packages when another plugin applies expo-build-properties without them.
+ */
+export const withIosSwiftPackagesRemoval: ConfigPlugin<PluginConfigType> = (config, props) =>
+  props.ios?.swiftPackages?.length === 0
+    ? withPodfileProperties(config, (config) => {
+        delete config.modResults['apple.swiftPackages'];
+        return config;
+      })
+    : config;
 
 export const withIosBuildProperties = createBuildPodfilePropsConfigPlugin<PluginConfigType>(
   [
@@ -25,6 +43,13 @@ export const withIosBuildProperties = createBuildPodfilePropsConfigPlugin<Plugin
       propValueGetter: (config) => {
         const extraPods = config.ios?.extraPods ?? [];
         return extraPods.length > 0 ? JSON.stringify(extraPods) : undefined;
+      },
+    },
+    {
+      propName: 'apple.swiftPackages',
+      propValueGetter: (config) => {
+        const swiftPackages = config.ios?.swiftPackages ?? [];
+        return swiftPackages.length > 0 ? JSON.stringify(swiftPackages) : undefined;
       },
     },
     {
@@ -70,6 +95,10 @@ export const withIosInfoPlist: ConfigPlugin<PluginConfigType> = (config, props) 
   if (reactNativeReleaseLevel) {
     config = withIosReactNativeReleaseLevel(config, { reactNativeReleaseLevel });
   }
+  const networkInspector = props.ios?.networkInspector;
+  if (networkInspector != null) {
+    config = withIosNetworkInspector(config, { networkInspector });
+  }
 
   return config;
 };
@@ -85,6 +114,22 @@ export const withIosRegions: ConfigPlugin<PluginConfigType> = (config, props) =>
       developmentRegion,
       knownRegions,
     });
+    return config;
+  });
+};
+
+// expo-dev-launcher reads this key at runtime in every iOS Debug build. The
+// `EX_DEV_CLIENT_NETWORK_INSPECTOR` Podfile property is kept for older versions of expo-dev-launcher.
+const withIosNetworkInspector: ConfigPlugin<{ networkInspector: boolean }> = (
+  config,
+  { networkInspector }
+) => {
+  return withInfoPlist(config, (config) => {
+    if (networkInspector) {
+      delete config.modResults.EXDevClientNetworkInspector;
+    } else {
+      config.modResults.EXDevClientNetworkInspector = false;
+    }
     return config;
   });
 };

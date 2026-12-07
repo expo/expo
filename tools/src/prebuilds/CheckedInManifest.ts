@@ -176,12 +176,20 @@ function manifestError(product: string, target: string, what: string, how: strin
  * on that config name, which the reachability check then requires the config to declare.
  * Keyed by package identity, then product name.
  */
-const DIRECT_BUILD_STAND_INS: Record<string, Record<string, string>> = {
+export const DIRECT_BUILD_STAND_INS: Record<string, Record<string, string>> = {
+  easclientheaders: { EASClientHeaders: 'expo-eas-client/EASClient' },
+  exmanifestsheaders: { EXManifestsHeaders: 'expo-manifests/EXManifests' },
   expomodulescoreheaders: { ExpoModulesCoreHeaders: 'expo-modules-core/ExpoModulesCore' },
   expomodulesworkletsheaders: {
     ExpoModulesWorkletsHeaders: 'expo-modules-core/ExpoModulesWorklets',
   },
   expouiheaders: { ExpoUIHeaders: '@expo/ui/ExpoUI' },
+  exstructuredheadersheaders: {
+    EXStructuredHeadersHeaders: 'expo-structured-headers/EXStructuredHeaders',
+  },
+  exupdatesinterfaceheaders: {
+    EXUpdatesInterfaceHeaders: 'expo-updates-interface/EXUpdatesInterface',
+  },
   rnscreensheaders: { RNScreensHeaders: 'RNScreens' },
   rnworkletsheaders: { RNWorkletsHeaders: 'RNWorklets' },
   xcframeworks: { ReactHeaders: 'React' },
@@ -238,6 +246,24 @@ function substituteDirectBuildStandIns(dumped: DumpedManifest): {
 
 function dependencyName(dependency: DumpedDependency): string | null {
   return dependency.byName?.[0] ?? dependency.target?.[0] ?? dependency.product?.[0] ?? null;
+}
+
+function reachableRegularTargets(
+  entryNames: string[],
+  regularByName: ReadonlyMap<string, DumpedTarget>
+): DumpedTarget[] {
+  const reached = new Map<string, DumpedTarget>();
+  const queue = [...entryNames];
+  while (queue.length > 0) {
+    const target = regularByName.get(queue.shift()!);
+    if (!target || reached.has(target.name)) continue;
+    reached.set(target.name, target);
+    for (const dependency of target.dependencies ?? []) {
+      const name = dependencyName(dependency);
+      if (name && !dependency.product) queue.push(name);
+    }
+  }
+  return [...reached.values()];
 }
 
 type ManifestError = (what: string, how: string) => Error;
@@ -299,6 +325,8 @@ type DumpedKeyRule =
       /** What SwiftPM dumps when the manifest leaves the key out. A rule without a default
        * rejects the key whenever it is present. */
       default?: unknown;
+      /** Other values that build the same as et prebuild does. */
+      accepts?: unknown[];
       what: (value: unknown, owner: DumpedOwner, key: string) => string;
       how: string;
     };
@@ -335,8 +363,11 @@ const PACKAGE_KEYS: DumpedKeyRules = {
   },
   cxxLanguageStandard: {
     default: null,
-    what: declares('but et prebuild does not apply it and always compiles C++ as C++20.'),
-    how: 'Remove cxxLanguageStandard from the Package(...) call in Package.swift.',
+    accepts: ['c++20'],
+    what: declares(
+      'but et prebuild always compiles C++ as C++20 without GNU extensions (.cxx20) and would ignore it.'
+    ),
+    how: 'Set cxxLanguageStandard to .cxx20 in the Package(...) call in Package.swift, or remove it.',
   },
   pkgConfig: {
     default: null,
@@ -459,7 +490,11 @@ function checkDumpedKeys(
       );
     }
     const rule = rules[key];
-    if (rule === 'supported' || ('default' in rule && isDeepStrictEqual(value, rule.default))) {
+    if (
+      rule === 'supported' ||
+      ('default' in rule && isDeepStrictEqual(value, rule.default)) ||
+      rule.accepts?.some((accepted) => isDeepStrictEqual(value, accepted))
+    ) {
       continue;
     }
     throw fail(rule.what(value, owner, key), rule.how);
@@ -645,6 +680,12 @@ function readDeclaredPackages(
     if (kind !== 'sourceControl' || !isNonEmptyString(url) || !isRecord(entry.requirement)) {
       throw unreadable(dependency);
     }
+    if (!isNonEmptyString(entry.identity)) {
+      throw fail(
+        `the dumped manifest declares a package dependency that et prebuild cannot read: the source-control dependency on ${url} has no identity, which et prebuild needs to tell which library products use the package. Swift Package Manager writes an identity for every source-control dependency it dumps, so the \`swift\` on PATH likely comes from a toolchain whose dump format this version of et prebuild does not read.`,
+        'Check that `swift --version` and `xcrun swift --version` print the same version, and remove the other Swift toolchain from PATH if they differ; if they match, update readDeclaredPackages in tools/src/prebuilds/CheckedInManifest.ts to read that dump format.'
+      );
+    }
     const requirementKind = soleKey(entry.requirement);
     if (!isPinnedKind(requirementKind)) throw unreadable(dependency);
     const value = sole(entry.requirement[requirementKind]);
@@ -676,6 +717,10 @@ function readDeclaredPackages(
     packages.set(key, { url, requirement: { kind: requirementKind, value } });
   }
   return packages;
+}
+
+function configuredPackageName(entry: SPMPackageDependencyConfig): string {
+  return entry.packageName || derivePackageNameFromUrl(entry.url);
 }
 
 function readConfiguredRequirement(
@@ -1037,7 +1082,83 @@ export async function resolveCheckedInManifestAsync(
     ...(product.externalDependencies ?? []),
     ...(product.spmPackages ?? []).map((dependency) => dependency.productName),
   ]);
+  const libraryProducts = (manifest.products ?? []).filter(
+    (candidate) => 'library' in (candidate.type ?? {})
+  );
+  const checkedLibraries = [
+    libraryProduct,
+    ...libraryProducts.filter((candidate) => siblingProductNames.has(candidate.name)),
+  ];
+  for (const owner of checkedLibraries) {
+    for (const name of owner.targets ?? []) {
+      const other = libraryProducts.find(
+        (candidate) => candidate !== owner && candidate.targets?.includes(name)
+      );
+      if (other) {
+        const removeFrom = name === owner.name ? other.name : owner.name;
+        throw manifestError(
+          product.name,
+          name,
+          `library products "${owner.name}" and "${other.name}" both list this target, but et prebuild builds each product as its own binary, so it needs each target to belong to exactly one library product.`,
+          `Remove "${name}" from the targets of .library(name: "${removeFrom}"), and add it to the dependencies of a target that "${removeFrom}" lists if that product uses it.`
+        );
+      }
+    }
+  }
+  // A sibling product builds into its binary the targets its library lists and the targets those
+  // reach, up to a target that another library lists and so builds into that library's binary.
+  const listedByLibraries = new Set(
+    libraryProducts.flatMap((candidate) => candidate.targets ?? [])
+  );
+  const siblingByTarget = new Map<string, string>();
+  for (const sibling of libraryProducts) {
+    if (!siblingProductNames.has(sibling.name)) continue;
+    const ownTargets = new Map(
+      [...regularByName].filter(
+        ([name]) => !listedByLibraries.has(name) || sibling.targets?.includes(name)
+      )
+    );
+    for (const target of reachableRegularTargets(sibling.targets ?? [], ownTargets)) {
+      if (!siblingByTarget.has(target.name)) siblingByTarget.set(target.name, sibling.name);
+    }
+  }
+  /** The sibling product whose binary et prebuild links in place of a dependency on target `name`,
+   * or undefined when no sibling product builds that target. Throws when the dependency cannot
+   * stand for the sibling's binary. */
+  const siblingLinkedBy = (dependent: string, name: string): string | undefined => {
+    if (!declaredByName.has(name)) return undefined;
+    const siblingName = siblingByTarget.get(name) ?? (siblingProductNames.has(name) ? name : null);
+    if (siblingName == null) return undefined;
+    const sibling = libraryProducts.find((candidate) => candidate.name === siblingName);
+    const listsProductTarget = sibling?.targets?.includes(siblingName) ?? false;
+    if (listsProductTarget && name === siblingName) return siblingName;
+    const declared = sibling
+      ? `.library(name: "${siblingName}", targets: [${(sibling.targets ?? []).map((target) => JSON.stringify(target)).join(', ')}])`
+      : `no library product named "${siblingName}"`;
+    const dependOnSibling =
+      name === siblingName ? '' : `, and depend on "${siblingName}" instead of "${name}"`;
+    if (!listsProductTarget) {
+      throw manifestError(
+        product.name,
+        dependent,
+        `it depends on target "${name}" of "${siblingName}", another product in spm.config.json, but Package.swift declares ${declared}. et prebuild builds "${siblingName}" as its own binary and links that binary in place of a dependency on target "${siblingName}", so the library "${siblingName}" must list a target with its own name.`,
+        sibling
+          ? `Add ${name === siblingName ? `"${siblingName}"` : `a target named "${siblingName}"`} to the targets of .library(name: "${siblingName}") in Package.swift${dependOnSibling}.`
+          : `Declare .library(name: "${siblingName}", targets: ["${siblingName}"]) in Package.swift${dependOnSibling}.`
+      );
+    }
+    const reachedOnly = sibling?.targets?.includes(name)
+      ? ''
+      : `, whose targets depend on "${name}"`;
+    throw manifestError(
+      product.name,
+      dependent,
+      `it depends on target "${name}" of "${siblingName}", another product in spm.config.json, but Package.swift declares ${declared}${reachedOnly}. et prebuild builds "${name}" into the binary of "${siblingName}" and links that binary only in place of a dependency on target "${siblingName}", so this dependency would build "${name}" into a second binary.`,
+      `Update the dependencies of target "${dependent}" in Package.swift${dependOnSibling}.`
+    );
+  };
   const reachable = new Set<string>();
+  const siblingProductDependencies = new Set<string>();
   const queue = [...(libraryProduct.targets ?? [])];
   while (queue.length > 0) {
     const name = queue.shift()!;
@@ -1056,6 +1177,21 @@ export async function resolveCheckedInManifestAsync(
     for (const dependency of target.dependencies ?? []) {
       if (dependency.product) continue;
       const dependencyTargetName = dependencyName(dependency);
+      // A sibling product links as its own prebuilt binary, so its sources must not be built again.
+      if (dependencyTargetName && siblingLinkedBy(target.name, dependencyTargetName)) {
+        if (
+          !environmentForTarget(product, target.name)?.dependencies?.includes(dependencyTargetName)
+        ) {
+          throw manifestError(
+            product.name,
+            target.name,
+            `it depends on "${dependencyTargetName}", the target of sibling product "${dependencyTargetName}", but spm.config.json does not list "${dependencyTargetName}" in this target's dependencies. et prebuild links a sibling product only when spm.config.json lists it as a dependency, so without that entry the generated package can depend on a target it does not declare.`,
+            `Add "${dependencyTargetName}" to the dependencies of target "${target.name}" in spm.config.json.`
+          );
+        }
+        siblingProductDependencies.add(dependencyTargetName);
+        continue;
+      }
       if (dependencyTargetName && declaredByName.has(dependencyTargetName)) {
         const declared = declaredByName.get(dependencyTargetName)!;
         if (declared.type !== 'regular') {
@@ -1077,8 +1213,64 @@ export async function resolveCheckedInManifestAsync(
       }
     }
   }
+  // spm.config.json can link a sibling product that no manifest edge reaches, even one that shares
+  // its name with a regular target, because this product does not build that target.
+  for (const name of reachable) {
+    for (const dependency of environmentForTarget(product, name)?.dependencies ?? []) {
+      if (siblingProductNames.has(dependency) && !reachable.has(dependency)) {
+        siblingProductDependencies.add(dependency);
+      }
+    }
+  }
 
-  assertCheckedInManifestKeys(manifest, product.name, reachable, product.swiftLanguageVersions);
+  const packagesUsedBy = (targets: DumpedTarget[]) =>
+    new Set(
+      targets.flatMap((target) =>
+        (target.dependencies ?? []).flatMap((dependency) =>
+          dependency.product ? [dependency.product[1].toLowerCase()] : []
+        )
+      )
+    );
+  const reachableRegular = regular.filter((target) => reachable.has(target.name));
+  const namedDependencies = new Set(
+    reachableRegular.flatMap((target) =>
+      (target.dependencies ?? []).flatMap((dependency) =>
+        dependency.byName ? [dependency.byName[0]] : []
+      )
+    )
+  );
+  const usedByProduct = new Set([
+    ...packagesUsedBy(reachableRegular),
+    ...(product.spmPackages ?? [])
+      .filter((entry) => namedDependencies.has(entry.productName))
+      .map((entry) => configuredPackageName(entry).toLowerCase()),
+  ]);
+  const usedByOtherProducts = packagesUsedBy(
+    reachableRegularTargets(
+      libraryProducts
+        .filter((candidate) => candidate !== libraryProduct)
+        .flatMap((candidate) => candidate.targets ?? []),
+      regularByName
+    )
+  );
+  // A package that only other library products use is theirs to check, its requirement included.
+  const productPackages = Array.isArray(manifest.dependencies)
+    ? manifest.dependencies.filter((dependency) => {
+        const entry = isRecord(dependency) ? sole(dependency.sourceControl) : undefined;
+        const identity =
+          isRecord(entry) && isNonEmptyString(entry.identity) ? entry.identity.toLowerCase() : null;
+        return (
+          identity == null || usedByProduct.has(identity) || !usedByOtherProducts.has(identity)
+        );
+      })
+    : manifest.dependencies;
+
+  assertCheckedInManifestKeys(
+    { ...manifest, dependencies: productPackages },
+    product.name,
+    reachable,
+    product.swiftLanguageVersions
+  );
 
   const packagesTargetName =
     libraryProduct.targets?.[0] ??
@@ -1087,7 +1279,7 @@ export async function resolveCheckedInManifestAsync(
   const packageError: ManifestError = (what, how) =>
     manifestError(product.name, packagesTargetName, what, how);
   reconcilePackages(
-    readDeclaredPackages(manifest.dependencies, packageError),
+    readDeclaredPackages(productPackages, packageError),
     product.spmPackages ?? [],
     packageError
   );
@@ -1134,7 +1326,7 @@ export async function resolveCheckedInManifestAsync(
       // it against the package identity regardless of letter case.
       const configuredPackageNames = (product.spmPackages ?? [])
         .filter((entry) => entry.productName === productName)
-        .map((entry) => entry.packageName || derivePackageNameFromUrl(entry.url));
+        .map(configuredPackageName);
       if (configuredPackageNames.length === 0) {
         throw manifestError(
           product.name,
@@ -1182,7 +1374,7 @@ export async function resolveCheckedInManifestAsync(
     for (const [productName, packageName] of (target.dependencies ?? []).flatMap((dependency) =>
       dependency.product ? [dependency.product] : []
     )) {
-      if (reachable.has(productName)) {
+      if (reachable.has(productName) || siblingProductDependencies.has(productName)) {
         throw manifestError(
           product.name,
           target.name,
@@ -1231,15 +1423,17 @@ export async function resolveCheckedInManifestAsync(
       hasExplicitSources ? declaredSources : [''],
       nonSources
     );
-    const uncoveredTests = files.find((file) => file.split('/').includes('Tests'));
+    const uncoveredTests = files.find((file) =>
+      file.split('/').some((segment) => segment.endsWith('Tests'))
+    );
     if (uncoveredTests) {
       throw manifestError(
         product.name,
         target.name,
-        `its Tests directory contains source "${uncoveredTests}" that is not excluded and would ship in the artifact.`,
+        `its tests directory contains source "${uncoveredTests}" that is not excluded and would ship in the artifact.`,
         hasExplicitSources
-          ? "Remove the Tests directory from this target's sources in Package.swift, or add it to the target's exclude list."
-          : "Add the Tests directory to this target's exclude list in Package.swift."
+          ? "Remove the tests directory from this target's sources in Package.swift, or add it to the target's exclude list."
+          : "Add the tests directory to this target's exclude list in Package.swift."
       );
     }
     const config = environmentForTarget(product, target.name);
@@ -1247,7 +1441,9 @@ export async function resolveCheckedInManifestAsync(
       .map(dependencyName)
       .filter((name): name is string => name != null && reachable.has(name));
     const configDependencies = (config?.dependencies ?? []).filter(
-      (dependency) => !regularByName.has(dependency) && !configSourceTargetNames.has(dependency)
+      (dependency) =>
+        siblingProductDependencies.has(dependency) ||
+        (!regularByName.has(dependency) && !configSourceTargetNames.has(dependency))
     );
     const unresolvable = configDependencies.find(
       (dependency) => !resolvableConfigDependencies.has(dependency)
@@ -1302,7 +1498,8 @@ export async function resolveCheckedInManifestAsync(
         `Set "type" to "${language}" for this target in spm.config.json.`
       );
     }
-    const sources = prefixedSources ?? ['src'];
+    // SwiftPM gives a file in a listed source directory a second rule when it is also a resource.
+    const sources = prefixedSources ?? (resources.length ? files.map(prefix).sort() : ['src']);
     const linkedFrameworks = parseLinkedFrameworks(config?.linkedFrameworks, target.name);
     if (language === 'swift' && (linkedFrameworks.length || siblingDependencies.length)) {
       sources.push(`${product.name}+Exports.swift`);

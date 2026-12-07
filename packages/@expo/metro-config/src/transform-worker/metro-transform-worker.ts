@@ -67,7 +67,7 @@ import {
   transformAssetWithNoxcturnalSync,
   type NoxcturnalMetroTransformAttempt,
 } from './noxcturnal/noxcturnal-transformer';
-import { shouldMinify } from './resolveOptions';
+import { resolveMinifierConfig, shouldMinify } from './resolveOptions';
 import type { ExpoBabelFileMetadata, ExpoJsTransformerConfig } from './types';
 import { getMinifier, resolveMinifier } from './utils/getMinifier';
 
@@ -91,6 +91,7 @@ interface JSFile extends BaseFile {
   readonly functionMap: FBSourceFunctionMap | null;
   readonly unstable_importDeclarationLocs?: ReadonlySet<string> | null;
   readonly reactServerReference?: string;
+  readonly reactServerExportNames?: string[];
   readonly reactClientReference?: string;
   readonly expoDomComponentReference?: string;
   readonly loaderReference?: string;
@@ -588,11 +589,18 @@ async function transformJS(
   let lineCount: number;
   let map: VlqMap;
 
+  const minifierConfig = minify
+    ? resolveMinifierConfig(config.minifierConfig, options)
+    : config.minifierConfig;
+
   // NOTE: We might want to enable this on native + hermes when tree shaking is enabled.
   if (minify) {
     let minifiedMap: EncodedMappings;
     ({ map: minifiedMap, code } = await minifyCode(
-      config,
+      {
+        minifierPath: config.minifierPath,
+        minifierConfig,
+      },
       file.filename,
       result.code,
       file.code,
@@ -629,7 +637,7 @@ async function transformJS(
           minify: minify
             ? {
                 minifierPath: config.minifierPath,
-                minifierConfig: config.minifierConfig,
+                minifierConfig,
               }
             : undefined,
           unstable_dependencyMapReservedName: config.unstable_dependencyMapReservedName,
@@ -651,6 +659,7 @@ async function transformJS(
         functionMap: file.functionMap,
         hasCjsExports: file.hasCjsExports,
         reactServerReference: file.reactServerReference,
+        reactServerExportNames: file.reactServerExportNames,
         reactClientReference: file.reactClientReference,
         expoDomComponentReference: file.expoDomComponentReference,
         loaderReference: file.loaderReference,
@@ -842,6 +851,9 @@ async function completeNoxcturnalSourceTransform(
           typeof fullNoxcturnal.result.metadata.reactServerReference === 'string'
             ? fullNoxcturnal.result.metadata.reactServerReference
             : file.reactServerReference,
+        reactServerExportNames: Array.isArray(fullNoxcturnal.result.metadata.reactServerExportNames)
+          ? fullNoxcturnal.result.metadata.reactServerExportNames
+          : file.reactServerExportNames,
         reactClientReference:
           typeof fullNoxcturnal.result.metadata.reactClientReference === 'string'
             ? fullNoxcturnal.result.metadata.reactClientReference
@@ -880,7 +892,10 @@ async function completeFullNoxcturnalTransform(
         : [context.config.unstable_dependencyMapReservedName];
     let minifiedMap: EncodedMappings;
     ({ code, map: minifiedMap } = await minifyCode(
-      context.config,
+      {
+        minifierPath: context.config.minifierPath,
+        minifierConfig: resolveMinifierConfig(context.config.minifierConfig, context.options),
+      },
       file.filename,
       code,
       file.code,
@@ -917,6 +932,11 @@ async function completeFullNoxcturnalTransform(
             typeof fullNoxcturnal.result.metadata.reactServerReference === 'string'
               ? fullNoxcturnal.result.metadata.reactServerReference
               : file.reactServerReference,
+          reactServerExportNames: Array.isArray(
+            fullNoxcturnal.result.metadata.reactServerExportNames
+          )
+            ? fullNoxcturnal.result.metadata.reactServerExportNames
+            : file.reactServerExportNames,
           reactClientReference:
             typeof fullNoxcturnal.result.metadata.reactClientReference === 'string'
               ? fullNoxcturnal.result.metadata.reactClientReference
@@ -955,15 +975,12 @@ async function transformJSWithBabelFallback(
   const jsFile: JSFile = {
     ...file,
     ast: transformResult.ast,
-    functionMap:
-      transformResult.metadata?.metro?.functionMap ??
-      // Fallback to deprecated explicitly-generated `functionMap`
-      transformResult.functionMap ??
-      null,
+    functionMap: transformResult.metadata?.metro?.functionMap ?? null,
     unstable_importDeclarationLocs:
       transformResult?.metadata?.metro?.unstable_importDeclarationLocs,
     hasCjsExports: metadata?.hasCjsExports,
     reactServerReference: metadata?.reactServerReference,
+    reactServerExportNames: metadata?.reactServerExportNames,
     reactClientReference: metadata?.reactClientReference,
     expoDomComponentReference: metadata?.expoDomComponentReference,
     loaderReference: metadata?.loaderReference,
@@ -1107,7 +1124,8 @@ export async function transform(
 // 1. Added new packed source map format
 // 3. Replaced the packed source map format with Metro's compact `VlqMap`
 // 4. `expoCacheVary` is embedded in cached transform results
-const CACHE_VERSION = '4';
+// 5. `reactServerExportNames` is embedded in cached transform results
+const CACHE_VERSION = '5';
 
 export function getCacheKey(
   config: ExpoJsTransformerConfig,

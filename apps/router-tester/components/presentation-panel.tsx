@@ -29,7 +29,10 @@ export function PresentationPanel({ title }: { title: string }) {
         <Text>Path: {pathname}</Text>
       </View>
       {LINKS.map((presentation) => {
-        const href = { pathname: '/modals/[presentation]', params: { presentation } } as const;
+        const href = {
+          pathname: '/legacy/modals/[presentation]',
+          params: { presentation },
+        } as const;
         return (
           <View key={presentation} style={styles.row}>
             <Text style={styles.label}>{presentation}</Text>

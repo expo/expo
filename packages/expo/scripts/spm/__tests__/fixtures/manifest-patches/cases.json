@@ -1,0 +1,28 @@
+[
+  {
+    "name": "applies the patches in order",
+    "manifestPatches": [
+      { "find": "\"dav1d/src/arm\", ", "replace": "\"dav1d/src/arm/32\", " },
+      {
+        "find": "\"dav1d/src/arm/32\", \"dav1d/src/x86\"",
+        "replace": "\"dav1d/src/arm/32\", \"dav1d/src/x86/32\""
+      }
+    ],
+    "expected": "in-order.Package.swift"
+  },
+  {
+    "name": "replaces only the first occurrence of find",
+    "manifestPatches": [{ "find": ".headerSearchPath(\"", "replace": ".headerSearchPath(\"include/" }],
+    "expected": "first-occurrence.Package.swift"
+  },
+  {
+    "name": "throws when the manifest does not contain find",
+    "manifestPatches": [{ "find": "\"dav1d/src/riscv\"", "replace": "\"dav1d/src/riscv/64\"" }],
+    "error": true
+  },
+  {
+    "name": "leaves the manifest unchanged without patches",
+    "manifestPatches": [],
+    "expected": "input.Package.swift"
+  }
+]

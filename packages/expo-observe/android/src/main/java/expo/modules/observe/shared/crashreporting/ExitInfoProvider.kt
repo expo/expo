@@ -7,6 +7,7 @@ import android.content.Context
 import android.os.Build
 import androidx.annotation.RequiresApi
 import expo.modules.observe.shared.utils.TimeUtils
+import java.io.InputStream
 import kotlin.math.abs
 
 internal data class ExitRecord(
@@ -15,7 +16,12 @@ internal data class ExitRecord(
   val status: Int,
   val description: String?,
   val timestampMillis: Long,
-  val pid: Int
+  val pid: Int,
+  /** One of the `ActivityManager.RunningAppProcessInfo.IMPORTANCE_*` constants. */
+  val importance: Int = ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE,
+  val openTrace: () -> InputStream? = { null },
+  /** `ActivityManager.isLowMemoryKillReportSupported()` of the device. On the record, so tests can set it. */
+  val isLowMemoryKillReportSupported: Boolean = true
 ) {
   /**
    * Identity for in-pass dedup: marks a record consumed once it's matched to a
@@ -25,17 +31,39 @@ internal data class ExitRecord(
     get() = "$timestampMillis:$pid:$reason"
 
   /**
-   * Only true crashes count: managed (`REASON_CRASH`), native
-   * (`REASON_CRASH_NATIVE`), and signal kills (`REASON_SIGNALED`, e.g. a SIGSEGV
-   * the OS records as a bare signal rather than a native crash). Every other
-   * reason — ANRs, low-memory kills, user-requested stops, and the rest — is
-   * explicitly disregarded, matching how Play Console separates crash rate from
-   * ANR rate.
+   * Crashes: managed (`REASON_CRASH`), native (`REASON_CRASH_NATIVE`), and signal
+   * kills (`REASON_SIGNALED`, e.g. a SIGSEGV the OS records as a bare signal
+   * rather than a native crash). Also ANRs and low-memory kills. Every other
+   * reason, such as a user-requested stop, is ignored.
    */
-  val isStandaloneCrash: Boolean
+  val isCrashOrSystemKill: Boolean
     get() = reason == ApplicationExitInfo.REASON_CRASH ||
       reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
-      reason == ApplicationExitInfo.REASON_SIGNALED
+      reason == ApplicationExitInfo.REASON_SIGNALED ||
+      exitKind != null
+
+  // Without low-memory kill reports, the system records a low-memory kill as a plain SIGKILL.
+  val mayBeUnreportedLowMemoryKill: Boolean
+    get() = !isLowMemoryKillReportSupported && reason == ApplicationExitInfo.REASON_SIGNALED && status == SIGKILL
+
+  val isForeground: Boolean
+    get() = importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+      importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+
+  private val exitKind: ExitKind?
+    get() = when (reason) {
+      ApplicationExitInfo.REASON_ANR -> ExitKind.ANR
+      ApplicationExitInfo.REASON_LOW_MEMORY -> ExitKind.LOW_MEMORY
+      else -> null
+    }
+
+  /** The main thread's frames from the ANR thread dump. Null for other reasons or when the dump is unreadable. */
+  private fun anrMainThreadFrames(): List<String>? {
+    if (reason != ApplicationExitInfo.REASON_ANR) {
+      return null
+    }
+    return runCatching { openTrace()?.use(AnrTrace::mainThreadFrames) }.getOrNull()
+  }
 
   /**
    * Whether this record describes the same death as a pending JVM crash file:
@@ -56,15 +84,20 @@ internal data class ExitRecord(
       } else {
         null
       },
-      terminationReason = description,
+      // A low-memory kill can come with a blank description.
+      terminationReason = description?.ifBlank { null },
+      callStackTree = anrMainThreadFrames()?.let(CallStackTreeBuilder::fromSymbols),
       appVersion = appVersion,
       timestampBegin = crashTimestamp,
-      ingestedAt = ingestedAt
+      ingestedAt = ingestedAt,
+      exitKind = exitKind,
+      isForeground = isForeground
     )
   }
 
   companion object {
     private const val PID_TIME_WINDOW_MS = 1 * 60 * 1000L // 1 minute
+    private const val SIGKILL = 9
   }
 }
 
@@ -96,6 +129,7 @@ internal class ExitInfoProviderImpl(private val context: Context) : ExitInfoProv
   private fun queryExitRecords(): List<ExitRecord> {
     val activityManager = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
     val processName = Application.getProcessName()
+    val isLowMemoryKillReportSupported = ActivityManager.isLowMemoryKillReportSupported()
     return activityManager
       .getHistoricalProcessExitReasons(context.packageName, NO_PID_FILTER, NO_MAX)
       .filter { it.processName == processName }
@@ -105,7 +139,10 @@ internal class ExitInfoProviderImpl(private val context: Context) : ExitInfoProv
           status = info.status,
           description = info.description,
           timestampMillis = info.timestamp,
-          pid = info.pid
+          pid = info.pid,
+          importance = info.importance,
+          openTrace = { info.traceInputStream },
+          isLowMemoryKillReportSupported = isLowMemoryKillReportSupported
         )
       }
   }

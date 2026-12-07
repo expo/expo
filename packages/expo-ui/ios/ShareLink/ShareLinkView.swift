@@ -1,50 +1,102 @@
+// Copyright 2025-present 650 Industries. All rights reserved.
+
 import ExpoModulesCore
 import SwiftUI
+import UniformTypeIdentifiers
 
-struct Preview: Record {
-  @Field var title: String
-  @Field var image: String
+@Record
+internal struct ShareLinkPreview {
+  var title: String
+  var image: String
 }
 
-final class ShareLinkViewProps: UIBaseViewProps {
-  @Field var item: String?
-  @Field var subject: String?
-  @Field var message: String?
-  @Field var preview: Preview?
-  var onAsyncItemRequest = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct ShareLinkViewProps {
+  var item: String?
+  var subject: String?
+  var message: String?
+  var preview: ShareLinkPreview?
+  var onAsyncItemRequest: () -> Void
 }
 
-struct ShareLinkView: ExpoSwiftUI.View {
-  @ObservedObject var props: ShareLinkViewProps
-  private var asyncData: AsyncShareData?
+private enum ShareError: Error {
+  case failed
+}
 
-  init(props: ShareLinkViewProps) {
-    self.props = props
-    if #available(iOS 16.0, tvOS 16.0, *) {
-      self.asyncData = AsyncShareData(props: props)
+@ViewState
+public final class ShareLinkState: ViewState<ShareLinkViewProps> {
+  private var continuation: CheckedContinuation<URL, Error>?
+
+  isolated deinit {
+    rejectContinuation()
+  }
+
+  @JS
+  func setItem(_ url: String?) {
+    guard let url, let validURL = URL(string: url) else {
+      rejectContinuation()
+      return
+    }
+    resolveContinuation(validURL)
+  }
+
+  func requestAsyncItem() async throws -> URL {
+    return try await withCheckedThrowingContinuation { continuation in
+      // Reject any previous continuation before storing the new one.
+      rejectContinuation()
+      self.continuation = continuation
+      props.onAsyncItemRequest()
     }
   }
 
   func resolveContinuation(_ url: URL) {
-    if #available(iOS 16.0, tvOS 16.0, *) {
-      asyncData?.resolveContinuation(url)
-    }
+    continuation?.resume(returning: url)
+    continuation = nil
   }
 
   func rejectContinuation() {
-    if #available(iOS 16.0, tvOS 16.0, *) {
-      asyncData?.rejectContinuation()
+    continuation?.resume(throwing: ShareError.failed)
+    continuation = nil
+  }
+}
+
+@available(iOS 16.0, tvOS 16.0, macOS 13.0, *)
+private struct AsyncShareData: Transferable, @unchecked Sendable {
+  private weak var state: ShareLinkState?
+
+  init(state: ShareLinkState) {
+    self.state = state
+  }
+
+  static var transferRepresentation: some TransferRepresentation {
+    DataRepresentation(exportedContentType: .url) { shareData in
+      do {
+        let url = try await shareData.getURL()
+        return url.absoluteString.data(using: .utf8) ?? Data()
+      } catch {
+        throw Exception(name: "Failed to get URL", description: error.localizedDescription)
+      }
     }
   }
 
+  func getURL() async throws -> URL {
+    guard let state else {
+      throw ShareError.failed
+    }
+    return try await state.requestAsyncItem()
+  }
+}
+
+@ExpoView<ShareLinkViewProps, ShareLinkState>
+public struct ShareLinkView: View {
   @ViewBuilder
   private var shareLink: some View {
 #if !os(tvOS)
     if #available(iOS 16.0, *) {
-      let hasChildren = props.children?.isEmpty == false
+      let hasChildren = !children.isEmpty
       let subject = props.subject.map { Text($0) }
       let message = props.message.map { Text($0) }
-      let preview = props.preview.flatMap { preview in
+      let preview = props.preview.map { preview in
         SharePreview(preview.title, image: Image(preview.image))
       }
 
@@ -55,14 +107,14 @@ struct ShareLinkView: ExpoSwiftUI.View {
             subject: subject,
             message: message,
             preview: preview,
-            label: { Children() }
+            label: { children }
           )
         } else if hasChildren {
           SwiftUI.ShareLink(
             item: item,
             subject: subject,
             message: message,
-            label: { Children() }
+            label: { children }
           )
         } else {
           SwiftUI.ShareLink(
@@ -71,14 +123,15 @@ struct ShareLinkView: ExpoSwiftUI.View {
             message: message
           )
         }
-      } else if let asyncData, let preview {
+      } else if let preview {
+        let asyncData = AsyncShareData(state: state)
         if hasChildren {
           SwiftUI.ShareLink(
             item: asyncData,
             subject: subject,
             message: message,
             preview: preview,
-            label: { Children() }
+            label: { children }
           )
         } else {
           SwiftUI.ShareLink(
@@ -95,17 +148,16 @@ struct ShareLinkView: ExpoSwiftUI.View {
 #endif
   }
 
-  var body: some View {
- #if !os(tvOS)
+  public var body: some View {
+#if !os(tvOS)
     shareLink
       .onDisappear {
-        // cleanup if unmounted mid async request
-        if #available(iOS 16.0, *) {
-          asyncData?.rejectContinuation()
-        }
+        // Reject any pending async item request if the view unmounts mid-request.
+        state.rejectContinuation()
       }
- #else
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+#else
     EmptyView()
- #endif
+#endif
   }
 }

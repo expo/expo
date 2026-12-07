@@ -1928,6 +1928,23 @@ export async function test({ describe, expect, it, ...t }: JasmineInterface) {
         t.jasmine.DEFAULT_TIMEOUT_INTERVAL = originalTimeout;
       });
 
+      // On iOS a background session used to terminate the app here, and a foreground session
+      // uploaded an empty body.
+      for (const sessionType of ['background', 'foreground'] as const) {
+        it(`rejects an upload of a missing file (${sessionType} session)`, async () => {
+          const file = new File(testDirectory, 'missing_upload.bin');
+          expect(file.exists).toBe(false);
+
+          let error: Error | null = null;
+          try {
+            await file.createUploadTask('https://httpbin.io/post', { sessionType }).uploadAsync();
+          } catch (e) {
+            error = e as Error;
+          }
+          expect(error?.message).toContain('File does not exist');
+        });
+      }
+
       httpbin.it('reports upload task progress as numbers', async () => {
         const file = new File(testDirectory, 'upload_progress.bin');
         file.create();

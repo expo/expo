@@ -7,10 +7,10 @@
  * LICENSE file in the root directory of this source tree.
  */
 import * as React from 'react';
+import { unstable_createElement as createElement } from 'react-native-web';
 import StyleSheet from 'react-native-web/dist/exports/StyleSheet';
 import TextAncestorContext from 'react-native-web/dist/exports/Text/TextAncestorContext.js';
-import type { ViewProps } from 'react-native-web/dist/exports/View/types';
-import createElement from 'react-native-web/dist/exports/createElement';
+import type { ViewProps } from 'react-native-web/dist/exports/View/types.js';
 import * as forwardedProps from 'react-native-web/dist/modules/forwardedProps';
 import pick from 'react-native-web/dist/modules/pick';
 import setPlatformMethods from 'react-native-web/dist/modules/setPlatformMethods';
@@ -81,8 +81,10 @@ function View(props: ViewProps) {
   const hasTextAncestor = React.use(TextAncestorContext);
   const hostRef = React.useRef(null);
   const { direction: contextDirection } = useLocaleContext();
+  const component = props.href != null ? 'a' : (__element ?? 'div');
 
-  useElementLayout(hostRef, onLayout);
+  useElementLayout(hostRef, component, onLayout);
+
   useResponderEvents(hostRef, {
     onMoveShouldSetResponder,
     onMoveShouldSetResponderCapture,
@@ -102,8 +104,6 @@ function View(props: ViewProps) {
     onStartShouldSetResponderCapture,
   });
 
-  let component = __element ?? 'div';
-
   const langDirection = props.lang != null ? getLocaleDirection(props.lang) : null;
   const componentDirection = props.dir || langDirection;
   const writingDirection = componentDirection || contextDirection;
@@ -111,8 +111,8 @@ function View(props: ViewProps) {
   const supportedProps = pickProps(rest);
   supportedProps.dir = componentDirection;
   supportedProps.style = [styles.view$raw, hasTextAncestor && styles.inline, props.style];
+
   if (props.href != null) {
-    component = 'a';
     if (hrefAttrs != null) {
       const { download, rel, target } = hrefAttrs;
       if (download != null) {
@@ -135,7 +135,6 @@ function View(props: ViewProps) {
       ...supportedProps,
       ref: setRef,
     },
-    // @ts-expect-error TODO(cedric): 'writingDirection' does not exist in type 'ReactElement<unknown, string | JSXElementConstructor<any>> | Iterable<ReactNode> | ReactPortal | Promise<...>'
     { writingDirection }
   );
 }

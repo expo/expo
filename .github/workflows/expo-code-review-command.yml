@@ -4,6 +4,7 @@ name: AI code review (command)
 # On-demand, ONE-SHOT reviewer triggered by a PR comment (maintainers only):
 #   /review (or /expo-review, or @expo-bot review)  run once; router picks agents
 #   /review all (or /expo-review all, or @expo-bot review all)
+#   /review autonomous (either command, or @expo-bot review autonomous)  deep + correctness + security
 #   /review correctness security (either command, or @expo-bot review …)
 #                            Each named agent must exist in every routing scope
 #                            the PR touches, or that scope fails. `correctness`
@@ -152,12 +153,15 @@ jobs:
                 ;;
             esac
           fi
-          # A bare command -> router picks; "all" -> every agent; names -> subset.
+          # A bare command -> router picks; "all" -> every agent; "autonomous" -> deep +
+          # correctness + security; names -> subset.
           # Sanitize agent ids to [a-zA-Z0-9,_-] to keep the value shell-safe.
           agents=""
           route=false
           if [ -z "$rest" ]; then
             route=true
+          elif [ "$rest" = "autonomous" ]; then
+            agents="deep,correctness,security"
           elif [ "$rest" != "all" ]; then
             agents=$(printf '%s' "$rest" | tr ' ' ',' | tr -cd 'a-zA-Z0-9,_-')
           fi

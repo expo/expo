@@ -184,7 +184,7 @@ class ExpoUIModule : Module() {
       val isDark = resolvedScheme == ExpoColorScheme.DARK
       val seedArgb = options?.seedColor?.composeOrNull?.toArgb()
       val colorScheme = if (seedArgb != null) {
-        seedColorScheme(seedArgb, isDark)
+        seedColorScheme(seedArgb, isDark, options?.contrastLevel)
       } else {
         resolvedScheme.toColorScheme(context)
       }
