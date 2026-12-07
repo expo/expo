@@ -1721,10 +1721,13 @@ jobs:
       alias: string # optional
       prod: boolean # optional
       source_maps: boolean # optional
+      client_source_maps: boolean # optional
     hooks:
       after_checkout: step[] # optional
       before_install_node_modules: step[] # optional
       after_install_node_modules: step[] # optional
+      before_deploy: step[] # optional
+      after_deploy: step[] # optional
 ```
 
 This job outputs the following properties:
