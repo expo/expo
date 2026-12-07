@@ -52,19 +52,24 @@ function createMiddleware() {
   return { middleware, transactions };
 }
 
-test('begins a transaction with the given id, lease and label', async () => {
+test('begins a transaction with the given id, lease, label and agent', async () => {
   const { middleware, transactions } = createMiddleware();
   const res = createResponse();
 
   await middleware.handleRequestAsync(
     createRequest({
       path: '/_expo/transaction/begin',
-      body: { id: 'session', ttlMs: 5000, label: 'agent' },
+      body: { id: 'session', ttlMs: 5000, label: 'refactor', agent: 'Claude' },
     }),
     res
   );
 
-  expect(transactions.begin).toHaveBeenCalledWith({ id: 'session', ttlMs: 5000, label: 'agent' });
+  expect(transactions.begin).toHaveBeenCalledWith({
+    id: 'session',
+    ttlMs: 5000,
+    label: 'refactor',
+    agent: 'Claude',
+  });
   expect(res.statusCode).toBe(200);
   expect(res.end).toHaveBeenCalledWith(JSON.stringify({ id: 'session', expiresAt: 1 }));
 });
@@ -113,6 +118,36 @@ test('rejects an end request without an id', async () => {
 
   expect(res.statusCode).toBe(400);
   expect(transactions.end).not.toHaveBeenCalled();
+});
+
+test.each([
+  ['of more than 20 characters', 'x'.repeat(21)],
+  ['of spaces only', '  '],
+  ['with a control character', 'Claude\u001b[2J'],
+])('rejects an agent name %s', async (_name, agent) => {
+  const { middleware, transactions } = createMiddleware();
+  const res = createResponse();
+
+  await middleware.handleRequestAsync(
+    createRequest({ path: '/_expo/transaction/begin', body: { agent } }),
+    res
+  );
+
+  expect(res.statusCode).toBe(400);
+  expect(transactions.begin).not.toHaveBeenCalled();
+});
+
+test('keeps an agent name on one line', async () => {
+  const { middleware, transactions } = createMiddleware();
+
+  await middleware.handleRequestAsync(
+    createRequest({ path: '/_expo/transaction/begin', body: { agent: ' Claude\n Code ' } }),
+    createResponse()
+  );
+
+  expect(transactions.begin).toHaveBeenCalledWith(
+    expect.objectContaining({ agent: 'Claude Code' })
+  );
 });
 
 test('rejects a label of more than 50 characters', async () => {

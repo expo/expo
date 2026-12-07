@@ -1,5 +1,6 @@
 import * as devLoadingViewEmitter from '../devLoadingViewEmitter';
 import { getFullBundlerUrl as getFullBundlerUrlHelper } from '../utils/getFullBundlerUrl';
+import { getAgentBannerMessage } from './agentBanner';
 import { HMRMetroBuildError } from './buildErrors';
 
 export function getFullBundlerUrl(_: {
@@ -32,8 +33,8 @@ export function hideLoading() {
 // The Fast Refresh indicator on web shows no text and has no way to dismiss it.
 export function showDisconnectedBanner() {}
 
-export function showAgentBanner() {
-  showLoading('Agent is making changes', 'refresh');
+export function showAgentBanner(agent?: string) {
+  showLoading(getAgentBannerMessage(agent), 'refresh');
   isAgentBannerVisible = true;
 }
 
