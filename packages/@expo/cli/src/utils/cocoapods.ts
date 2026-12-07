@@ -8,7 +8,8 @@ import fs from 'fs';
 import path from 'path';
 
 import * as Log from '../log';
-import { assertNoSwiftPMMarker, getSwiftPMMarkerPath } from '../prebuild/setupSwiftPM';
+import { assertNoSwiftPMMarker } from '../prebuild/setupSwiftPM';
+import { getSwiftPMMarkerPath } from '../prebuild/swiftPMProject';
 import { hashForDependencyMap } from '../prebuild/updatePackageJson';
 import { ensureDirectoryAsync } from './dir';
 import { env } from './env';

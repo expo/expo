@@ -1,7 +1,8 @@
-import { IOSConfig } from '@expo/config-plugins';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
+
+import { getSwiftPMMarkerPath, getSwiftPMPbxprojPath, parseSwiftPMPbxproj } from './swiftPMProject';
 
 const INHERIT_SETTING = 'EXPO_SPM_INHERIT_APP_WIRING';
 const JSI_PHASE_NAME = 'Build ExpoModulesJSI';
@@ -52,17 +53,11 @@ type Objects = Record<string, Record<string, unknown>>;
  * they already match.
  */
 export function wireSwiftPMFrameworkTargets(projectRoot: string): void {
-  const pbxprojPath = findInjectedPbxprojPath(projectRoot);
-  if (!fs.readFileSync(pbxprojPath, 'utf8').includes(INHERIT_SETTING)) {
+  const pbxprojPath = getSwiftPMPbxprojPath(projectRoot);
+  if (!mentionsInheritAppWiring(pbxprojPath)) {
     return;
   }
-  const project = IOSConfig.XcodeUtils.getPbxproj(projectRoot);
-  if (project.filepath !== pbxprojPath) {
-    // @expo/config-plugins parses only the first project in ios/, and @expo/cli does not depend
-    // on `xcode` to parse another one directly.
-    project.filepath = pbxprojPath;
-    project.parseSync();
-  }
+  const project = parseSwiftPMPbxproj(projectRoot, pbxprojPath);
   const objects: Objects = project.hash.project.objects;
   const before = project.writeSync();
 
@@ -77,7 +72,7 @@ export function wireSwiftPMFrameworkTargets(projectRoot: string): void {
   if (!inheritingTargets.length) {
     return;
   }
-  const app = findAppTarget(targets, readInjectedTargetName(pbxprojPath));
+  const app = findAppTarget(targets, readInjectedTargetName(getSwiftPMMarkerPath(projectRoot)));
 
   for (const [targetId, target] of inheritingTargets) {
     const wiring: Wiring = {
@@ -213,11 +208,25 @@ function mirrorPackageProducts({ objects, app, target, sources, deriveId }: Wiri
 
 function mirrorBaseConfiguration({ objects, app, target }: Wiring): void {
   const appConfigurations = configurationsOf(objects, app);
+  const appXcconfigs = new Set(
+    appConfigurations.map((configuration) => configuration.baseConfigurationReference)
+  );
   for (const configuration of configurationsOf(objects, target)) {
-    const source =
-      appConfigurations.find((candidate) => candidate.name === configuration.name) ??
-      appConfigurations[0];
-    if (!source?.baseConfigurationReference) {
+    const source = appConfigurations.find((candidate) => candidate.name === configuration.name);
+    if (!source) {
+      throw new Error(
+        `The framework target "${unquote(target.name)}" sets ${INHERIT_SETTING}, but the app target "${unquote(app.name)}" has no "${unquote(configuration.name)}" configuration to copy the base configuration (xcconfig) from. The app target has ${appConfigurations.map((candidate) => unquote(candidate.name)).join(', ')}. Add a "${unquote(configuration.name)}" configuration to the app target, or rename the framework target's configuration to match one of the app target's.`
+      );
+    }
+    const current = configuration.baseConfigurationReference;
+    if (current && !appXcconfigs.has(current)) {
+      throw new Error(
+        `The framework target "${unquote(target.name)}" sets ${INHERIT_SETTING}, but its "${unquote(configuration.name)}" configuration already has its own base configuration (${unquote(configuration.baseConfigurationReference_comment ?? current)}), which prebuild does not replace with the app target's xcconfig. Remove the base configuration from that configuration so prebuild can set the app target's, or remove ${INHERIT_SETTING} from the target and include the app target's xcconfig from your own.`
+      );
+    }
+    if (!source.baseConfigurationReference) {
+      delete configuration.baseConfigurationReference;
+      delete configuration.baseConfigurationReference_comment;
       continue;
     }
     configuration.baseConfigurationReference = source.baseConfigurationReference;
@@ -307,22 +316,21 @@ function findAppTarget(
   return app;
 }
 
-/** React Native's `setup-apple-spm.js` writes this marker into the project folder it set up. */
-const injectedMarkerPath = (pbxprojPath: string) =>
-  path.join(path.dirname(pbxprojPath), '.spm-injected.json');
-
-function findInjectedPbxprojPath(projectRoot: string): string {
-  return (
-    IOSConfig.Paths.getAllPBXProjectPaths(projectRoot).find((pbxprojPath) =>
-      fs.existsSync(injectedMarkerPath(pbxprojPath))
-    ) ?? IOSConfig.Paths.getPBXProjectPath(projectRoot)
-  );
+/**
+ * Returns whether the project text contains `EXPO_SPM_INHERIT_APP_WIRING`, a quick check that
+ * skips parsing the project when no target can opt in.
+ */
+export function mentionsInheritAppWiring(pbxprojPath: string): boolean {
+  return fs.readFileSync(pbxprojPath, 'utf8').includes(INHERIT_SETTING);
 }
 
 /** The marker names the app target that `setup-apple-spm.js` wired. */
-function readInjectedTargetName(pbxprojPath: string): string | null {
+function readInjectedTargetName(markerPath: string | null): string | null {
+  if (!markerPath) {
+    return null;
+  }
   try {
-    const { target } = JSON.parse(fs.readFileSync(injectedMarkerPath(pbxprojPath), 'utf8'));
+    const { target } = JSON.parse(fs.readFileSync(markerPath, 'utf8'));
     return typeof target === 'string' ? target : null;
   } catch {
     return null;

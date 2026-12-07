@@ -6,7 +6,8 @@ import path from 'path';
 
 import { Log } from '../../log';
 import { logNewSection } from '../../utils/ora';
-import { assertNoSwiftPMMarker, getSwiftPMMarkerPath, setupSwiftPMAsync } from '../setupSwiftPM';
+import { assertNoSwiftPMMarker, setupSwiftPMAsync } from '../setupSwiftPM';
+import { getSwiftPMMarkerPath } from '../swiftPMProject';
 
 jest.mock('../../log');
 jest.mock('../../utils/ora');
@@ -336,6 +337,47 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toThrow(/"Brownfield" has no Sources build phase/);
     expect(spinner.fail).toHaveBeenCalledTimes(1);
     expect(spinner.succeed).not.toHaveBeenCalled();
+  });
+
+  it(`cleans and wires the project that React Native set up when ios/ has two projects`, async () => {
+    const firstPbxprojPath = `${projectRoot}/ios/Aaa.xcodeproj/project.pbxproj`;
+    const firstPbxproj = withCocoaPodsLeftovers(templatePbxproj);
+    vol.writeFileSync(pbxprojPath, withCocoaPodsLeftovers(frameworkTargetsPbxproj));
+    vol.writeFileSync(marker, JSON.stringify({ target: 'HelloWorld' }));
+    vol.mkdirSync(path.dirname(firstPbxprojPath), { recursive: true });
+    vol.writeFileSync(firstPbxprojPath, firstPbxproj);
+
+    await setupSwiftPMAsync(projectRoot, { install: true });
+
+    const pbxproj = vol.readFileSync(pbxprojPath, 'utf8') as string;
+    expect(pbxproj).not.toContain('[Expo] Configure project');
+    expect(pbxproj.split('/* Build ExpoModulesJSI */ = {')).toHaveLength(3);
+    expect(vol.readFileSync(firstPbxprojPath, 'utf8')).toBe(firstPbxproj);
+  });
+
+  it(`mentions EXPO_SPM_INHERIT_APP_WIRING with --no-install only when a target sets it`, async () => {
+    await setupSwiftPMAsync(projectRoot, { install: false });
+    expect(loggedOutput()).not.toContain('EXPO_SPM_INHERIT_APP_WIRING');
+
+    vol.writeFileSync(pbxprojPath, frameworkTargetsPbxproj);
+    await setupSwiftPMAsync(projectRoot, { install: false });
+    expect(loggedOutput()).toContain('EXPO_SPM_INHERIT_APP_WIRING');
+  });
+
+  it(`mentions EXPO_SPM_INHERIT_APP_WIRING in the setup error only when a target sets it`, async () => {
+    const scriptError = Object.assign(new Error('node exited with non-zero code: 1'), {
+      stderr: 'xcodeproj is broken',
+    });
+    jest.mocked(spawnAsync).mockRejectedValue(scriptError);
+
+    await expect(setupSwiftPMAsync(projectRoot, { install: true })).rejects.not.toThrow(
+      /EXPO_SPM_INHERIT_APP_WIRING/
+    );
+
+    vol.writeFileSync(pbxprojPath, frameworkTargetsPbxproj);
+    await expect(setupSwiftPMAsync(projectRoot, { install: true })).rejects.toThrow(
+      /EXPO_SPM_INHERIT_APP_WIRING/
+    );
   });
 
   it(`updates Swift Package Manager when the marker exists`, async () => {
