@@ -8,6 +8,8 @@ const {
   UnsupportedModulesError,
   UNMAPPED_POD_ALLOWLIST,
   classifyUnsupported,
+  createDiagnostics,
+  stopBuild,
   unmappedPodDependencies,
   renderUnsupportedReport,
   reportUnsupported,
@@ -1732,5 +1734,94 @@ describe('CocoaPods-only settings', () => {
 
   it('renders nothing for no settings', () => {
     expect(renderPodfileOnlySettingsWarning([])).toBe('');
+  });
+});
+
+describe('createDiagnostics', () => {
+  let warn;
+  beforeEach(() => {
+    warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  it('prints nothing until flushed, then every warning in one call, in the order queued', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.warning({ what: 'A failed.', why: 'It had a cause.', next: 'Do this.' });
+    diagnostics.add('warning: B was left out.\n  Details.');
+
+    expect(warn).not.toHaveBeenCalled();
+    diagnostics.flush();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'warning: A failed. It had a cause. Do this.\nwarning: B was left out.\n  Details.'
+    );
+  });
+
+  it('renders a warning from the parts it has', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.warning({ what: 'A failed.', next: 'Do this.' });
+    diagnostics.flush();
+
+    expect(warn).toHaveBeenCalledWith('warning: A failed. Do this.');
+  });
+
+  it('prints a warning queued twice once', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.warning({ what: 'A failed.' });
+    diagnostics.add('warning: B.');
+    diagnostics.warning({ what: 'A failed.' });
+    diagnostics.flush();
+
+    expect(warn).toHaveBeenCalledWith('warning: A failed.\nwarning: B.');
+  });
+
+  it('prints nothing when nothing but empty renderings was queued', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.add('');
+    diagnostics.flush();
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('empties the queue on flush', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.warning({ what: 'A failed.' });
+    diagnostics.flush();
+    diagnostics.flush();
+    diagnostics.warning({ what: 'B failed.' });
+    diagnostics.flush();
+
+    expect(warn.mock.calls).toEqual([['warning: A failed.'], ['warning: B failed.']]);
+  });
+});
+
+describe('stopBuild', () => {
+  let outDir;
+  const packageAt = (...segments) => {
+    const dir = path.join(outDir, ...segments);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    return dir;
+  };
+
+  beforeEach(() => {
+    outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-spm-stop-build-'));
+  });
+  afterEach(() => fs.rmSync(outDir, { recursive: true, force: true }));
+
+  it("deletes the module's source packages, and no other module's, then throws the error", () => {
+    const removed = [packageAt('direct', 'expo-sqlite'), packageAt('expo-source', 'expo-sqlite')];
+    const kept = [packageAt('direct', 'expo-image'), packageAt('expo-source', 'expo-image')];
+    const error = new Error('expo-sqlite cannot be built with SQLCipher.');
+
+    expect(() => stopBuild({ moduleName: 'expo-sqlite', outDir, error })).toThrow(error);
+    expect(removed.filter((dir) => fs.existsSync(dir))).toEqual([]);
+    expect(kept.filter((dir) => fs.existsSync(dir))).toEqual(kept);
+  });
+
+  it('throws the error when the module has no source package', () => {
+    const error = new Error('stop');
+
+    expect(() => stopBuild({ moduleName: 'expo-sqlite', outDir, error })).toThrow(error);
   });
 });

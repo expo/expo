@@ -169,7 +169,9 @@ module Expo
 
         unless @warned_no_prebuilt_react
           @warned_no_prebuilt_react = true
-          Pod::UI.puts "[Expo] EXPO_USE_PRECOMPILED_MODULES=1 was set, but React Native is configured to build from source (RCT_USE_PREBUILT_RNCORE is not 1). Precompiled Expo modules require the prebuilt React.xcframework, so every Expo module will be built from source for this install. To use precompiled modules, ensure `ios.buildReactNativeFromSource` is not `true` in the `expo-build-properties` plugin (the default uses the prebuilt framework), or export RCT_USE_PREBUILT_RNCORE=1 before running `pod install`.".yellow
+          warn_precompiled('EXPO_USE_PRECOMPILED_MODULES=1 was set, but React Native is configured to build from source (RCT_USE_PREBUILT_RNCORE is not 1)',
+            why: 'Precompiled Expo modules require the prebuilt React.xcframework, so every Expo module will be built from source for this install',
+            next_step: 'To use precompiled modules, ensure `ios.buildReactNativeFromSource` is not `true` in the `expo-build-properties` plugin (the default uses the prebuilt framework), or export RCT_USE_PREBUILT_RNCORE=1 before running `pod install`')
         end
         false
       end
@@ -417,7 +419,9 @@ module Expo
         end
 
         if unresolved.any?
-          Pod::UI.warn "[Expo-precompiled] Shared SPM xcframeworks not found for: #{unresolved.join(', ')} (flavor: #{build_flavor}). The Expo modules that depend on them will fail at runtime with dyld 'Library not loaded: @rpath/<Name>.framework/<Name>'. Run the precompile prebuild pipeline, or ensure each consuming npm package ships prebuilds/spm-deps/<Name>/<flavor>/<Name>.xcframework."
+          warn_precompiled("Shared SPM xcframeworks not found for: #{unresolved.join(', ')} (flavor: #{build_flavor})",
+            why: "The Expo modules that depend on them will fail at runtime with dyld 'Library not loaded: @rpath/<Name>.framework/<Name>'",
+            next_step: 'Run the precompile prebuild pipeline, or ensure each consuming npm package ships prebuilds/spm-deps/<Name>/<flavor>/<Name>.xcframework')
         end
 
         Pod::UI.puts "[Expo] ".blue + "Staged #{staged}/#{consumers_by_dep.size} shared SPM xcframework(s) (#{build_flavor})" if staged > 0
@@ -658,7 +662,10 @@ module Expo
 
           podspec_file = File.join(info[:podspec_dir], "#{pod_name}.podspec")
           unless File.exist?(podspec_file)
-            Pod::UI.warn "[Expo] Companion pod #{pod_name}: podspec not found at #{podspec_file}"
+            warn_precompiled("Companion pod #{pod_name}: podspec not found at #{podspec_file}",
+              why: 'Its autolinkWhen condition is met, but the pod cannot be added without its podspec',
+              next_step: "Reinstall the package that declares #{pod_name} in its spm.config.json, or fix the podspec location it declares",
+              tag: 'Expo')
             next
           end
 
@@ -668,7 +675,10 @@ module Expo
           begin
             spec = Pod::Specification.from_file(podspec_file)
           rescue => e
-            Pod::UI.warn "[Expo] Companion pod #{pod_name}: failed to parse podspec: #{e.message}"
+            warn_precompiled("Companion pod #{pod_name}: failed to parse podspec: #{e.message}",
+              why: 'Its autolinkWhen condition is met, but the pod is not added to the build',
+              next_step: "Fix the error in #{podspec_file}, then run `pod install` again",
+              tag: 'Expo')
             next
           end
 
@@ -885,7 +895,9 @@ module Expo
         end
 
         if @linked_pods.none? { |_, info| info[:found] }
-          Pod::UI.warn "#{prefix}⚠️  Precompiled modules enabled but no xcframeworks found. All modules will build from source."
+          warn_precompiled('Precompiled modules enabled but no xcframeworks found',
+            why: 'All modules will build from source; the summary above gives each module\'s reason',
+            next_step: 'Fix the reasons in the summary, or unset EXPO_USE_PRECOMPILED_MODULES to build from source without this warning')
         end
       end
 
@@ -997,11 +1009,10 @@ module Expo
 
         module_map_file = File.join(react_prebuilt_dir, 'Headers', 'module.modulemap')
         unless File.exist?(module_map_file)
-          Pod::UI.warn "[Expo] Prebuilt React-Core-prebuilt is missing Headers/module.modulemap — " \
-            "skipping Expo module-map coverage. If the build fails with a missing module map or " \
-            "-Wnon-modular-include, the installed prebuilt React does not match React Native's " \
-            "CocoaPods scripts; install a tarball that ships ReactNativeHeaders via " \
-            "RCT_TESTONLY_RNCORE_TARBALL_PATH."
+          warn_precompiled('Prebuilt React-Core-prebuilt is missing Headers/module.modulemap, so Expo skips module-map coverage',
+            why: 'The installed prebuilt React may not match React Native\'s CocoaPods scripts, and the build can fail with a missing module map or -Wnon-modular-include',
+            next_step: 'If it does, install a tarball that ships ReactNativeHeaders via RCT_TESTONLY_RNCORE_TARBALL_PATH',
+            tag: 'Expo')
           return
         end
 
@@ -1175,7 +1186,9 @@ module Expo
         react_codegen_target = installer.pods_project.targets.find { |target| target.name == 'ReactCodegen' }
 
         unless react_codegen_target
-          Pod::UI.puts "[Expo] ".yellow + "ReactCodegen target not found in pods project"
+          warn_precompiled('ReactCodegen target not found in pods project',
+            why: "Expo skips the '#{script_phase_name}' build phase, so codegen cleanup for prebuilt modules does not run",
+            next_step: 'Check that React Native codegen ran during `pod install`, or report the issue to Expo')
           return
         end
 
@@ -1733,7 +1746,10 @@ module Expo
           }
         end
       rescue JSON::ParserError, StandardError => e
-        Pod::UI.warn "[Expo-precompiled] Failed to read external config at #{config_path}: #{e.message}"
+        warn_precompiled("Failed to read external config at #{config_path}: #{e.message}",
+          why: 'Some or all of the companion pods (autolinkWhen) it declares are not registered, and with precompiled modules on, some or all of its products build from source',
+          next_step: 'Fix the error in the config, then run `pod install` again',
+          tag: 'Expo')
       end
 
       # Returns { productName => versionString } from a spm.config.json spmPackages array.
@@ -1780,7 +1796,10 @@ module Expo
           @pod_lookup_map[pod_name] = build_pod_info(product, pod_name, npm_package, package_dir, type, repo_root)
         end
       rescue JSON::ParserError, StandardError => e
-        Pod::UI.warn "[Expo-precompiled] Failed to read spm.config.json at #{config_path}: #{e.message}"
+        warn_precompiled("Failed to read spm.config.json at #{config_path}: #{e.message}",
+          why: 'Some or all of the companion pods (autolinkWhen) it declares are not registered, and with precompiled modules on, some or all of its products build from source',
+          next_step: 'Fix the error in the config, then run `pod install` again',
+          tag: 'Expo')
       end
 
       # Resolves the npm package name from a package directory.
@@ -2044,10 +2063,10 @@ module Expo
           unless resolution[:available]
             reason = format_prebuilt_unavailable_reason(resolution)
             Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{"#{pod_name}: building from source (#{reason})".yellow}"
-            unless CASCADED_UNAVAILABLE_REASONS.include?(resolution[:reason])
+            unless resolution[:reason] == :build_from_source || CASCADED_UNAVAILABLE_REASONS.include?(resolution[:reason])
               product_name = info[:product_name] || pod_name
               expected = File.join(info[:build_output_dir], build_flavor, 'xcframeworks', "#{product_name}.tar.gz")
-              Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{gray("  Expected tarball: #{expected}")}"
+              Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{gray("  To use the prebuilt, put #{product_name}.tar.gz with a slice for this platform at #{expected}. Or set #{MODULES_PATH_ENV_VAR} to the folder that holds your prebuilt output.")}"
             end
             next
           end
@@ -2070,7 +2089,9 @@ module Expo
         begin
           spec = Pod::Specification.from_file(podspec_file)
         rescue => e
-          Pod::UI.warn "[Expo-precompiled] Failed to evaluate podspec for #{pod_name}: #{e.message}"
+          warn_precompiled("Failed to evaluate podspec for #{pod_name}: #{e.message}",
+            why: "Expo cannot point the podspec at the precompiled xcframework, so #{pod_name} builds from source",
+            next_step: "Fix the error in #{podspec_file}, then run `pod install` again")
           return nil
         end
 
@@ -2346,7 +2367,7 @@ module Expo
           # all-xcframeworks check pass on a subset, and link a damaged tarball that used
           # to fall back to source.
           if !status.success? && !plists.empty?
-            Pod::UI.warn "[Expo-precompiled] Failed to inspect #{File.basename(tarball)}: #{output.strip}"
+            warn_unusable_artifact("Failed to inspect #{File.basename(tarball)}: #{output.strip}")
             next []
           end
 
@@ -2354,9 +2375,9 @@ module Expo
             # A pattern that matches nothing also exits non-zero, so the two cases are
             # told apart by bsdtar's message; only the wording differs, both give up.
             if status.success? || output.include?(TAR_NO_MATCH_MESSAGE)
-              Pod::UI.warn "[Expo-precompiled] No XCFramework Info.plist found in #{File.basename(tarball)}"
+              warn_unusable_artifact("No XCFramework Info.plist found in #{File.basename(tarball)}")
             else
-              Pod::UI.warn "[Expo-precompiled] Failed to inspect #{File.basename(tarball)}: #{output.strip}"
+              warn_unusable_artifact("Failed to inspect #{File.basename(tarball)}: #{output.strip}")
             end
             next []
           end
@@ -2365,21 +2386,21 @@ module Expo
           if parsed.any?(&:nil?)
             # Dropping the unreadable one would check a subset, which is the same hole a
             # partial extraction opens.
-            Pod::UI.warn "[Expo-precompiled] Unreadable XCFramework Info.plist in #{File.basename(tarball)}"
+            warn_unusable_artifact("Unreadable XCFramework Info.plist in #{File.basename(tarball)}")
             next []
           end
 
           parsed
         end
       rescue StandardError => e
-        Pod::UI.warn "[Expo-precompiled] Failed to inspect #{File.basename(tarball)}: #{e.message}"
+        warn_unusable_artifact("Failed to inspect #{File.basename(tarball)}: #{e.message}")
         []
       end
 
       def read_plist(path)
         Xcodeproj::Plist.read_from_path(path)
       rescue StandardError => e
-        Pod::UI.warn "[Expo-precompiled] Failed to read #{File.basename(path)}: #{e.message}"
+        warn_unusable_artifact("Failed to read #{File.basename(path)}: #{e.message}")
         nil
       end
 
@@ -2396,6 +2417,19 @@ module Expo
         text.respond_to?(:gray) ? text.gray : text
       end
 
+      # Warnings that also fire without precompiled modules pass `tag: 'Expo'`, so the
+      # tag does not point the user at the precompiled-modules setting.
+      def warn_precompiled(what, why:, next_step:, tag: 'Expo-precompiled')
+        sentences = [what, why, next_step].map { |part| part.rstrip.delete_suffix('.') }
+        Pod::UI.warn "[#{tag}] #{sentences.join('. ')}."
+      end
+
+      def warn_unusable_artifact(what)
+        warn_precompiled(what,
+          why: 'Its platform slices cannot be checked, so the module that uses it builds from source',
+          next_step: 'Delete the artifact and run `pod install` again to fetch it, or rebuild it with the precompile pipeline')
+      end
+
       def download_remote_tarball(remote_url, destination_path, pod_name, flavor)
         FileUtils.mkdir_p(File.dirname(destination_path))
         tmp_path = "#{destination_path}.download-#{Process.pid}"
@@ -2409,6 +2443,7 @@ module Expo
         failed_remote_downloads.add(remote_url)
         Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{"#{pod_name}: remote #{flavor} artifact unavailable (#{e.message}); building from source".yellow}"
         Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{gray("  URL: #{remote_url}")}"
+        Pod::UI.puts "#{'[Expo-precompiled] '.blue}#{gray("  Check that this URL is reachable, then run `pod install` again. Or unset #{EXTERNAL_MODULES_BASE_URL_ENV_VAR} to skip the download.")}"
         nil
       end
 
@@ -2515,7 +2550,9 @@ module Expo
           target.build_phases.delete(phase)
           target.build_phases.insert(compile_sources_index, phase)
         else
-          Pod::UI.puts "[Expo] ".yellow + "Could not find 'Compile Sources' phase, build phase added at default position"
+          warn_precompiled("Could not find 'Compile Sources' phase in #{target.name}",
+            why: "The cleanup phase '#{phase_name}' was added at the end of the target, where it may run too late to take effect",
+            next_step: "Report the issue to Expo and name the target #{target.name}")
         end
       end
 
