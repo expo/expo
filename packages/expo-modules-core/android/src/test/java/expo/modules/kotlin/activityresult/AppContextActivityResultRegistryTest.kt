@@ -252,8 +252,8 @@ class AppContextActivityResultRegistryTest {
       } else {
         original to other
       }
-      assertTrue(first.dispatchResult(code, Activity.RESULT_OK, null))
-      assertFalse(second.dispatchResult(code, Activity.RESULT_OK, null))
+      assertTrue(first.dispatchResult(activity, code, Activity.RESULT_OK, null))
+      assertFalse(second.dispatchResult(activity, code, Activity.RESULT_OK, null))
       assertEquals(listOf("live:photo:-1"), results)
       original.destroy()
       other.destroy()
