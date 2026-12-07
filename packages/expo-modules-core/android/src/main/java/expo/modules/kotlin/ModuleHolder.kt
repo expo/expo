@@ -126,7 +126,7 @@ class ModuleHolder<T : Module>(
   fun registerContracts() {
     definition.registerContracts?.let {
       module.appContext.mainQueue.launch {
-        it.invoke(module.appContext.appContextActivityResultCaller)
+        it.invoke(module.appContext.createActivityResultCaller(name))
       }
     }
   }
