@@ -228,10 +228,9 @@ jobs:
 Set `builder: xcode` to build an iOS app, such as an app written in Swift, from its Xcode project. The job builds the scheme of your app with Xcode and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The repository does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
 
 <Prerequisites>
-  <Requirement title="A project on expo.dev linked to your GitHub repository">
-    The job builds a commit of the GitHub repository linked to your project. Create a project on
-    [expo.dev](https://expo.dev/). Then [link your GitHub repository to the
-    project](/eas/workflows/get-started/#automate-workflows-with-github-events).
+  <Requirement title="A project on expo.dev">
+    Create a project on [expo.dev](https://expo.dev/). To build commits from GitHub, [link your
+    repository to the project](/eas/workflows/get-started/#automate-workflows-with-github-events).
   </Requirement>
   <Requirement title="A shared scheme for your app">
     The job builds a shared scheme of your Xcode project. In the **Manage Schemes** dialog of Xcode,
