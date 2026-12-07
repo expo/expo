@@ -4,7 +4,6 @@
     "modules": ["LinearGradientModule"]
   },
   "android": {
-    "modules": ["expo.modules.lineargradient.LinearGradientModule"],
     "publication": {
       "groupId": "host.exp.exponent",
       "artifactId": "expo.modules.lineargradient",
