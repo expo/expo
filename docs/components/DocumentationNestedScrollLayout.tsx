@@ -117,7 +117,7 @@ export default function DocumentationNestedScrollLayout({
             'relative flex h-[calc(var(--nested-scroll-layout-height)-60px)] w-full self-start overflow-hidden',
             'lg:col-start-2 lg:row-start-1 lg:mt-1 lg:mr-4 lg:h-[calc(100dvh-1.25rem)] lg:rounded-lg lg:border-[0.5px] lg:border-default lg:bg-default',
             'max-lg:overflow-auto',
-            isSidebarCollapsed && 'lg:ml-4',
+            isSidebarCollapsed && !onSidebarToggle && 'lg:ml-4',
             isMobileMenuVisible && 'hidden'
           )}>
           <div className="relative flex h-full min-w-0 flex-1">
@@ -146,16 +146,17 @@ export default function DocumentationNestedScrollLayout({
             </div>
           )}
         </div>
-        <div className="relative h-full lg:col-start-1 lg:row-start-1 max-lg:hidden">
+        <div className="relative flex h-full lg:col-start-1 lg:row-start-1 max-lg:hidden">
+          {/* A narrow rail keeps the button at the height it has in the open sidebar. */}
           {onSidebarToggle && isSidebarCollapsed ? (
-            <div className="absolute bottom-6 left-7 z-20 flex items-center justify-center">
+            <div className="flex w-14 shrink-0 justify-center pt-3">
               <SidebarToggleButton isSidebarCollapsed onSidebarToggle={onSidebarToggle} />
             </div>
           ) : null}
           <div
             className={mergeClasses(
               'flex h-full max-w-66.5 flex-col overflow-hidden pl-4 transition-[max-width,opacity,width] duration-200 ease-out will-change-[max-width,width,opacity]',
-              isSidebarCollapsed ? 'w-0 max-w-0 opacity-0' : 'w-66.5 opacity-100'
+              isSidebarCollapsed ? 'w-0 max-w-0 pl-0 opacity-0' : 'w-66.5 opacity-100'
             )}>
             {isSidebarCollapsed ? null : (
               <>
@@ -203,7 +204,6 @@ function SidebarToggleButton({
           size="xs"
           className={mergeClasses(
             'inline-flex size-8 items-center justify-center rounded-lg p-0! text-icon-secondary',
-            isSidebarCollapsed && 'border border-default bg-default shadow-xs',
             'hover:bg-element focus-visible:ring-2 focus-visible:ring-palette-blue9 focus-visible:outline-none'
           )}
           aria-label={label}
