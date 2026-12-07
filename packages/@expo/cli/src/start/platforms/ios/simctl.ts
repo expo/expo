@@ -1,5 +1,4 @@
 import type { SpawnOptions, SpawnResult } from '@expo/spawn-async';
-import spawnAsync from '@expo/spawn-async';
 import bplistCreator from 'bplist-creator';
 import fs from 'fs';
 import os from 'os';
@@ -108,14 +107,17 @@ export async function getInfoPlistValueAsync(
   const ensuredContainerPath = containerPath ?? (await getContainerPathAsync(device, { appId }));
   if (ensuredContainerPath) {
     try {
-      const { output } = await spawnAsync(
-        'defaults',
-        ['read', `${ensuredContainerPath}/Info`, key],
-        {
-          stdio: 'pipe',
+      const plist = await parsePlistAsync(path.join(ensuredContainerPath, 'Info.plist'));
+      if (plist && typeof plist === 'object' && Object.hasOwn(plist, key)) {
+        const value = plist[key];
+        if (typeof value === 'string') {
+          return value.trim();
         }
-      );
-      return output.join('\n').trim();
+        if (typeof value === 'number' || typeof value === 'boolean') {
+          return String(value);
+        }
+      }
+      return null;
     } catch {
       return null;
     }
