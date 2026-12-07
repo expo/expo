@@ -5,7 +5,10 @@ declare module '2g' {
   interface EventRegistry {
     // android/activateWindow.ts
     'platform:activate_window_lsof': { args: string };
+    'platform:activate_window_lsof_error': { error: SerializedError };
+    'platform:activate_window_lsappinfo_error': { error: SerializedError };
     'platform:activate_window_pid': { pid: string };
+    'platform:activate_window_error': { error: SerializedError };
     // android/adb.ts
     'platform:adb_property_data': {
       devicePid: string | undefined;
@@ -49,6 +52,13 @@ declare module '2g' {
     // ios/AppleDeviceManager.ts
     'platform:apple_bundle_id_resolved': { filePath: string; bundleId: string };
     'platform:apple_bundle_id_fallback': Record<string, never>;
+    'platform:simulator_open_failed': { error: SerializedError };
+    // ios/ensureSimulatorAppRunning.ts
+    'platform:simulator_running_check_error': { error: SerializedError };
+    'platform:simulator_open_error': {
+      target: 'Simulator' | 'DeviceHub-deeplink' | 'DeviceHub';
+      error: SerializedError;
+    };
     // ios/devicectl.ts
     'platform:devicectl_not_found': Record<string, never>;
     'platform:devicectl_install_spawn': { command: string };

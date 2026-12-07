@@ -31,17 +31,20 @@ Pod::Spec.new do |s|
 
   s.resource_bundles = {'ExpoObserve_privacy' => ['ExpoObserve/PrivacyInfo.xcprivacy']}
 
+  # C-family only: keeping them out of GCC_PREPROCESSOR_DEFINITIONS keeps them away from the Swift Clang importer.
+  # Set before `install_modules_dependencies`, which appends its flags to these.
+  s.compiler_flags = [
+    "-DEXPO_OBSERVE_VERSION=#{package['version']}",
+    "-DREACT_NATIVE_VERSION=#{reactNativeVersion}",
+    "-DEXPO_SDK_VERSION=#{expoSdkVersion}",
+    easBuildId ? "-DEXPO_EAS_BUILD_ID=\"#{easBuildId}\"" : nil
+  ].compact.join(' ')
+
   install_modules_dependencies(s)
 
   s.pod_target_xcconfig = {
     'DEFINES_MODULE' => 'YES',
     'SWIFT_COMPILATION_MODE' => 'wholemodule',
-    'GCC_PREPROCESSOR_DEFINITIONS' => [
-      "EXPO_OBSERVE_VERSION=\"#{package['version']}\"",
-      "REACT_NATIVE_VERSION=\"#{reactNativeVersion}\"",
-      "EXPO_SDK_VERSION=\"#{expoSdkVersion}\"",
-      easBuildId ? "EXPO_EAS_BUILD_ID=\"#{easBuildId}\"" : nil
-    ].compact
   }
 
   s.source_files = '**/*.{h,m,mm,swift}'

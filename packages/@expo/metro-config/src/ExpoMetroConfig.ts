@@ -468,6 +468,20 @@ export function getDefaultConfig(
       enableBabelRuntime: babelRuntimeVersion ?? undefined,
       // Allows additional babelrc lookups (mostly unused). The default of `undefined` enables the project's custom Babel config without enabling babelrc/configFile discovery
       enableBabelRCLookup: undefined,
+      // NOTE(@kitten): Disable Terser's `compress.arrows` by default so async object methods
+      // are not rewritten into async arrow functions after the Hermes v1 workaround transforms
+      // (meta/hermes#2260, meta/hermes#1761). `resolveMinifierConfig` also enforces this default
+      // for Hermes transforms if a user overrides `minifierConfig`.
+      minifierConfig: {
+        ...metroDefaultValues.transformer.minifierConfig,
+        compress: {
+          ...(metroDefaultValues.transformer.minifierConfig?.compress != null &&
+          typeof metroDefaultValues.transformer.minifierConfig.compress === 'object'
+            ? metroDefaultValues.transformer.minifierConfig.compress
+            : undefined),
+          arrows: false,
+        },
+      },
       // hermesParser: true,
       getTransformOptions: async () => ({
         transform: {

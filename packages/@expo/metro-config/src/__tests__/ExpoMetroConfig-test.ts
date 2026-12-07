@@ -4,7 +4,11 @@ import { vol } from 'memfs';
 import os from 'os';
 import path from 'path';
 
-import { getDefaultConfig, createStableModuleIdFactory } from '../ExpoMetroConfig';
+import {
+  getDefaultConfig,
+  createStableModuleIdFactory,
+  type MetroConfig,
+} from '../ExpoMetroConfig';
 import { FileStore } from '../binary-file-store';
 
 const projectRoot = '/';
@@ -153,6 +157,16 @@ describe(getDefaultConfig, () => {
   it('lets a user config turn Watchman on', () => {
     const config = mergeConfig(getDefaultConfig(projectRoot), { resolver: { useWatchman: true } });
     expect(config.resolver.useWatchman).toBe(true);
+  });
+
+  it('defaults minifierConfig compress.arrows to false while preserving Metro defaults', () => {
+    const config: MetroConfig = getDefaultConfig(projectRoot);
+    expect(config.transformer.minifierConfig).toMatchObject({
+      compress: {
+        reduce_funcs: false,
+        arrows: false,
+      },
+    });
   });
 
   it(`defaults the empty module to a file path`, () => {

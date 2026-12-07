@@ -766,7 +766,8 @@ function getColumnValue(sqlite3: SQLiteAPI, stmt: StatementPointer, index: numbe
       break;
     }
     case SQLite.SQLITE_BLOB: {
-      value = sqlite3.column_blob(stmt, index);
+      // column_blob returns a view into Wasm memory, valid only until the next step.
+      value = sqlite3.column_blob(stmt, index).slice();
       break;
     }
     case SQLite.SQLITE_NULL: {

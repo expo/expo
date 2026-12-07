@@ -334,6 +334,14 @@ describe('readPrebuiltMetadata', () => {
     expect(() => read([])).toThrow('is not an object keyed by pod name');
   });
 
+  it.each([
+    ['a document that is not an object', []],
+    ['an entry that is not an object', { ExpoImage: 'ExpoImage' }],
+    ['an entry with an unusable field', { ExpoImage: { sourceOnly: 'yes' } }],
+  ])('refuses %s with a plugin error', (_, document) => {
+    expect(isPluginError(thrownBy(() => read(document)))).toBe(true);
+  });
+
   it('says why the entry matters and what to do about it', () => {
     const { message } = thrownBy(() => read({ ExpoImage: spmPackage({ version: undefined }) }));
 

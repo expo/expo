@@ -26,13 +26,14 @@ public protocol AnyNativeView {
   static var _componentViewBaseClass: AnyClass { get }
 
   /// Whether the view has `@JS` members that ``_decorateView(prototype:in:)`` binds. Framework-internal
-  /// (leading underscore). `@ExpoView` implements it for a UIKit view with `@JS` members.
+  /// (leading underscore). `@ExpoView` implements it for a UIKit view with `@JS` members, and
+  /// `AnyNativeSwiftUIView` forwards it to `StateType._hasJSMembers` for a stateful SwiftUI view.
   nonisolated static var _hasJSMembers: Bool { get }
 
   /// Binds the view's `@JS` members to the given object. Core passes the object to the React component of the
   /// view, which adds it to the prototype chain of each host instance, so `ref.current.play()` calls `play` on the
   /// view of that instance. Framework-internal (leading underscore). `@ExpoView` implements it for a UIKit view
-  /// with `@JS` members.
+  /// with `@JS` members, and `AnyNativeSwiftUIView` forwards it to `StateType._decorateView(prototype:in:)`.
   @JavaScriptActor
   static func _decorateView(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws
 }
@@ -67,6 +68,14 @@ extension AnyNativeView {
   }
 }
 
+/// A mounted view target that ``NativeViewReference`` resolves from `NativeViewRegistry`:
+/// either a UIKit view (``AnyNativeUIKitView``) or the ``ViewState`` of a SwiftUI view.
+@MainActor
+public protocol AnyNativeViewTarget: AnyObject {
+  /// The name of the view or state type for error messages.
+  nonisolated static var _jsName: String { get }
+}
+
 /// A UIKit view of Expo Modules v2. `@ExpoView<Props>` conforms an `ExpoNativeView` subclass to it.
 ///
 /// It's constrained to `AnyObject`, not to `ExpoNativeView`: with the superclass in the protocol, the
@@ -74,7 +83,7 @@ extension AnyNativeView {
 /// `RCTComponentViewProtocol` on macOS. The `@ExpoView` macro applies only to `ExpoNativeView`
 /// subclasses, so the extension below treats `self` as one.
 @MainActor
-public protocol AnyNativeUIKitView: AnyNativeView, AnyObject {
+public protocol AnyNativeUIKitView: AnyNativeView, AnyNativeViewTarget {
   /// Called when the view gets new props, with what changed since the props it had. The first call
   /// has all props, also when React sets none of them. When it had none, the next call has all props too.
   func didUpdateProps(_ diff: PropsDiff<Props>)

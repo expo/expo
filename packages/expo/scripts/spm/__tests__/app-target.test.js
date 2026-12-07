@@ -422,7 +422,7 @@ describe('the Podfile properties', () => {
   it('fail the sync with a namespaced error rather than a warning', () => {
     const { message } = thrownBy(propertiesFile('namespaced', 'null'));
     expect(message.startsWith('[expo-spm-plugin] ')).toBe(true);
-    expect(message).not.toContain('WARNING');
+    expect(message).not.toContain('warning:');
     expect(message).toContain('leave each gated product to its own default');
     expect(message).toContain(spmUpdateCommand());
   });

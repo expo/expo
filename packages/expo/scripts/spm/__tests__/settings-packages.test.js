@@ -5,6 +5,7 @@ const { isPluginError } = require('../diagnostics');
 const {
   SETTINGS_PACKAGES,
   expoSQLiteConfig,
+  logBoxEnabled,
   settingsPackageFiles,
   updatesNativeDebug,
 } = require('../settings-packages');
@@ -623,6 +624,74 @@ describe('ExpoUpdatesSettings', () => {
         autolinked: ['expo-updates', 'expo-dev-client'],
       }).usesDevClient
     ).toBe(false);
+  });
+});
+
+describe('ExpoLogBoxSettings', () => {
+  const constants = (env = {}) =>
+    SETTINGS_PACKAGES.ExpoLogBoxSettings.constants({
+      env,
+      podfileProperties: {},
+      autolinkedPackages: new Set(['@expo/log-box']),
+    });
+  const values = (env) =>
+    Object.fromEntries(constants(env).map(({ name, value }) => [name, value]));
+
+  it('belongs to @expo/log-box', () => {
+    expect(SETTINGS_PACKAGES.ExpoLogBoxSettings.packageName).toBe('@expo/log-box');
+  });
+
+  it('turns every setting off by default', () => {
+    expect(values()).toEqual({ enabled: false, develop: false, debug: false });
+  });
+
+  // ExpoLogBox.podspec passes its defines to every configuration.
+  it('holds every setting in Release builds too', () => {
+    expect(constants().filter(({ debugOnly }) => debugOnly)).toEqual([]);
+    expect(constants().map(({ type }) => type)).toEqual(['Bool', 'Bool', 'Bool']);
+  });
+
+  it.each([
+    ['enabled', 'EXPO_UNSTABLE_LOG_BOX'],
+    ['develop', 'EXPO_DEVELOP_LOG_BOX'],
+    ['debug', 'EXPO_DEBUG_LOG_BOX'],
+  ])('turns %s on from %s alone', (name, variable) => {
+    expect(values({ [variable]: '1' })).toEqual({
+      enabled: false,
+      develop: false,
+      debug: false,
+      [name]: true,
+    });
+  });
+
+  it.each([['1'], ['true'], ['TRUE'], ['True']])('reads %s as on, as the podspec does', (value) => {
+    expect(values({ EXPO_UNSTABLE_LOG_BOX: value }).enabled).toBe(true);
+  });
+
+  it.each([['0'], ['false'], ['yes'], ['']])('reads %j as off', (value) => {
+    expect(values({ EXPO_UNSTABLE_LOG_BOX: value }).enabled).toBe(false);
+  });
+
+  // ExpoRedBoxSwap.mm reads the same define under CocoaPods and SwiftPM.
+  it.each([
+    [{ EXPO_UNSTABLE_LOG_BOX: 'true' }, '1'],
+    [{}, '0'],
+  ])('defines only EXPO_UNSTABLE_LOG_BOX as a C macro, for %j as %s', (env, value) => {
+    const header = settingsPackageFiles({ name: 'ExpoLogBoxSettings', constants: constants(env) })[
+      'Sources/ExpoLogBoxSettingsC/include/ExpoLogBoxSettings/ExpoLogBoxSettings.h'
+    ];
+    expect(header.split('\n').filter((line) => line.startsWith('#define'))).toEqual([
+      `#define EXPO_UNSTABLE_LOG_BOX ${value}`,
+    ]);
+  });
+});
+
+describe('logBoxEnabled', () => {
+  it('is on when EXPO_UNSTABLE_LOG_BOX is 1 or true', () => {
+    expect(logBoxEnabled({ env: {} })).toBe(false);
+    expect(logBoxEnabled({ env: { EXPO_UNSTABLE_LOG_BOX: '1' } })).toBe(true);
+    expect(logBoxEnabled({ env: { EXPO_UNSTABLE_LOG_BOX: 'TRUE' } })).toBe(true);
+    expect(logBoxEnabled({ env: { EXPO_UNSTABLE_LOG_BOX: '0' } })).toBe(false);
   });
 });
 

@@ -51,49 +51,6 @@ public final class ExpoUIModule: Module {
       }
     }
 
-    // MARK: - Expo UI Views with AsyncFunctions
-
-    ExpoUIView(SecureFieldView.self) {
-      AsyncFunction("setText") { (view: SecureFieldView, text: String) in
-        view.setText(text)
-      }
-      AsyncFunction("clear") { (view: SecureFieldView) in
-        view.clear()
-      }
-      AsyncFunction("blur") { (view: SecureFieldView) in
-        view.blur()
-      }
-      AsyncFunction("focus") { (view: SecureFieldView) in
-        view.focus()
-      }
-    }
-    ExpoUIView(TextFieldView.self) {
-      AsyncFunction("setText") { (view: TextFieldView, text: String) in
-        view.setText(text)
-      }
-      AsyncFunction("clear") { (view: TextFieldView) in
-        view.clear()
-      }
-      AsyncFunction("blur") { (view: TextFieldView) in
-        view.blur()
-      }
-      AsyncFunction("focus") { (view: TextFieldView) in
-        view.focus()
-      }
-      AsyncFunction("setSelection") { (view: TextFieldView, start: Int, end: Int) in
-        view.setSelection(start: start, end: end)
-      }
-    }
-    ExpoUIView(ShareLinkView.self) {
-      AsyncFunction("setItem") { (view: ShareLinkView, url: String?) in
-        guard let url, let validURL = URL(string: url) else {
-          view.rejectContinuation()
-          return
-        }
-        view.resolveContinuation(validURL)
-      }
-    }
-
     // MARK: - Views that apply common view modifiers internally
 
     View(HostView.self)

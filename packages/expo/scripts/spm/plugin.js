@@ -70,6 +70,7 @@ const {
   collectDuplicatePods,
   collectPodfileOnlySettings,
   collectRootConflicts,
+  createDiagnostics,
   gatedPackageInManifestError,
   invalidAppSwiftPackagesError,
   isPluginError,
@@ -87,6 +88,7 @@ const {
   reportUnsupported,
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
+  stopBuild,
   unmappedPodDependencies,
   APP_SWIFT_PACKAGES_PROPERTY,
   USE_PRECOMPILED_MODULES_PROPERTY,
@@ -135,7 +137,7 @@ const { readPodspecFacts } = require('./podspec');
 const { reactNativeSyncPackages } = require('./react-descriptor');
 const { scriptPhasesForModules } = require('./script-phases');
 const { swiftPMIdentity, swiftPackageProblem } = require('./swift-packages');
-const { updatesNativeDebug } = require('./settings-packages');
+const { logBoxEnabled, updatesNativeDebug } = require('./settings-packages');
 const {
   guardSQLCipherBuild,
   warnSQLiteProperties,
@@ -145,6 +147,7 @@ const {
 const CORE_POD = 'ExpoModulesCore';
 const CORE_PACKAGE = 'expo-modules-core';
 const JSI_POD = 'ExpoModulesJSI';
+const LOG_BOX_PACKAGE = '@expo/log-box';
 
 /** npm name → autolinked root, only for roots still on disk. */
 function collectAutolinkedRoots(autolinking) {
@@ -397,7 +400,8 @@ function uncoveredPod(identity, ...refusals) {
 /**
  * What the passes decided for each pod, keyed by pod name: CocoaPods pod names are
  * unique, so a name two packages list is one pod. `linkedAs` is `'build-phase'`,
- * `'precompiled'`, `'manifest'`, `'pure-swift'` or null. ExpoModulesJSI starts as
+ * `'precompiled'`, `'manifest'`, `'pure-swift'`, `'umbrella'` (nothing to compile, so nothing
+ * linked) or null. ExpoModulesJSI starts as
  * `'build-phase'` (see `linkExpoModulesJSI`). A precompiled record carries its
  * `framework`; `linkPrecompiledPods` documents `buildFromSource`.
  */
@@ -832,8 +836,10 @@ function assertNoGatedPackageDependencies(
  * manifest as it stands when that depends on a headers stand-in or placeholder (`direct` is then
  * set), else that manifest mirrored, or else one Swift target over its sources. A
  * pure-Swift module is refused when its podspec declares linkage, because the
- * emitted package would link less than the podspec does. Returns null for a module
- * with no sources: the pod's own `no-apple-sources` report covers it. Returns null too
+ * emitted package would link less than the podspec does. Returns `{ umbrella: true }` for a
+ * module whose source directory holds only its podspec, such as expo-dev-client, whose
+ * podspec only depends on modules autolinked on their own. Returns null for a module with no
+ * source directory: the pod's own `no-apple-sources` report covers it. Returns null too
  * for a direct module whose headers a later round provides. A pure-Swift module that depends on
  * other Expo products returns `{ awaitsExpoProducts: true }` until `expoPackages` is given.
  *
@@ -885,7 +891,7 @@ function emitSourceModule(identity, hasManifest, emitContext, dumpManifest, expo
   if (podspec.linkage != null) {
     return { refusal: { reason: 'needs-manifest-for-linkage', ...podspec.linkage } };
   }
-  if (!sources.hasSources) return null;
+  if (!sources.hasSources) return sources.hasSourceDir ? { umbrella: true } : null;
   if (expoPackages == null && identity.expoDependencies.length > 0) {
     return { awaitsExpoProducts: true };
   }
@@ -970,6 +976,10 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
 
       const emission = emitSourceModule(first, hasManifest, emitContext, dumpManifest);
       if (emission == null) continue;
+      if (emission.umbrella) {
+        Object.assign(records.get(first.podName), { identity: first, linkedAs: 'umbrella' });
+        continue;
+      }
       if (emission.awaitsExpoProducts) {
         dependents.push(first);
         continue;
@@ -1566,6 +1576,7 @@ function summarizeRecords(
   }
 ) {
   const pureSwift = emitted.filter((r) => r.linkedAs === 'pure-swift');
+  const umbrellas = [...records.values()].filter((r) => r.linkedAs === 'umbrella');
   const refusalsFor = (identity) =>
     [...(refusals.get(identity.moduleRoot)?.values() ?? [])].map((refusalFor) =>
       refusalFor(identity)
@@ -1591,7 +1602,11 @@ function summarizeRecords(
     linkedAs === 'pure-swift'
       ? identity.expoDependencies.flatMap((dep) => [dep.productName, ...providerPodNames(dep)])
       : [];
-  const unmappedDeps = [...precompiled, ...emitted.filter((r) => r.linkedAs !== 'companion')]
+  const unmappedDeps = [
+    ...precompiled,
+    ...emitted.filter((r) => r.linkedAs !== 'companion'),
+    ...umbrellas,
+  ]
     .map((record) => ({
       packageName: record.identity.packageName,
       podName: record.identity.podName,
@@ -1657,6 +1672,7 @@ function summarizeRecords(
     directPackages: packageNames(fromManifests.filter((r) => r.direct)),
     generatedCompanions: generatedCompanions.map((r) => r.identity.productName),
     pureSwiftPods: podNames(pureSwift),
+    umbrellaPods: podNames(umbrellas),
     reactWiredPods: podNames(reactWired),
   };
 }
@@ -2032,6 +2048,15 @@ function readAppPackageVersion(appRoot, packageName) {
 }
 
 module.exports = function expoSpmPlugin(context) {
+  const diagnostics = createDiagnostics();
+  try {
+    return syncExpoModules(context, diagnostics);
+  } finally {
+    diagnostics.flush();
+  }
+};
+
+function syncExpoModules(context, diagnostics) {
   const { autolinking, react, outputDir } = context;
   // `context.appRoot` is the Xcode project dir (`<app>/ios`); the autolinking
   // CLI's --app-root must be the app PACKAGE root, because
@@ -2043,7 +2068,7 @@ module.exports = function expoSpmPlugin(context) {
   configureSpmUpdateCommand({ appRoot, reactNativeRoot: appReactNativeRoot(context, appRoot) });
   // Read once so gating and registry agree. Read before `resolve`, which also reads the file
   // strictly, so a broken file reports this plugin's error rather than the autolinking one.
-  const appTarget = resolveAppTarget(context.appRoot);
+  const appTarget = resolveAppTarget(context.appRoot, diagnostics);
   const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
   const {
     modules,
@@ -2107,7 +2132,7 @@ module.exports = function expoSpmPlugin(context) {
     },
   };
   const outDir = path.join(outputDir, 'expo');
-  warnSQLiteProperties(settingsInputs);
+  warnSQLiteProperties(settingsInputs, diagnostics);
   // The old contract generated mutable binaryTarget packages here. They are
   // invalid under automatic configuration selection and must never survive a
   // regeneration as apparent SwiftPM runtime products.
@@ -2223,7 +2248,7 @@ module.exports = function expoSpmPlugin(context) {
     );
   if (mixedModules != null) {
     const { what, why, how } = mixedModules;
-    console.warn(`[expo-spm-plugin] WARNING: ${what} ${why} ${how}`);
+    diagnostics.warning({ what, why, next: how });
   }
 
   // Anything still uncovered has no xcframework and no way to be built from
@@ -2247,6 +2272,7 @@ module.exports = function expoSpmPlugin(context) {
   logListed('source via direct checked-in manifest', summary.directPackages);
   logListed('source via generated companion package', summary.generatedCompanions);
   logListed('source pure-Swift', summary.pureSwiftPods);
+  logListed('nothing to compile', summary.umbrellaPods);
   logListed('React wired into', summary.reactWiredPods);
   logListed('gated off', summary.gatedOffProducts);
   logListed(
@@ -2264,26 +2290,26 @@ module.exports = function expoSpmPlugin(context) {
     }))
     .filter(({ packageName, fromSetting }) => packageName !== CORE_PACKAGE || fromSetting == null);
   if (fellBack.length > 0) {
-    console.warn(renderBuildFromSourceFallbackWarning(fellBack));
+    diagnostics.add(renderBuildFromSourceFallbackWarning(fellBack));
   }
   if (summary.unmappedDeps.length > 0) {
-    console.warn(renderUnmappedDependencyWarning(summary.unmappedDeps));
+    diagnostics.add(renderUnmappedDependencyWarning(summary.unmappedDeps));
   }
   if (summary.partlyProvidedPackages.length > 0) {
-    console.warn(renderPartlyProvidedPackageWarning(summary.partlyProvidedPackages));
+    diagnostics.add(renderPartlyProvidedPackageWarning(summary.partlyProvidedPackages));
   }
   if (summary.xcconfigLinkage.length > 0) {
-    console.warn(renderXcconfigLinkerWarning(summary.xcconfigLinkage));
+    diagnostics.add(renderXcconfigLinkerWarning(summary.xcconfigLinkage));
   }
   if (summary.leftOutCompanions.length > 0) {
-    console.warn(renderLeftOutCompanionWarning(summary.leftOutCompanions));
+    diagnostics.add(renderLeftOutCompanionWarning(summary.leftOutCompanions));
   }
   const rootConflicts = collectRootConflicts(identities);
   if (rootConflicts.length > 0) {
-    console.warn(renderRootConflictWarning(rootConflicts));
+    diagnostics.add(renderRootConflictWarning(rootConflicts));
   }
   if (extraDependencies.length > 0) {
-    console.warn(renderExtraPodsWarning(extraDependencies));
+    diagnostics.add(renderExtraPodsWarning(extraDependencies));
   }
   const podfileOnlySettings = collectPodfileOnlySettings({
     podfileProperties,
@@ -2292,12 +2318,14 @@ module.exports = function expoSpmPlugin(context) {
     autolinkingFlags: modules.find((m) => m.flags && Object.keys(m.flags).length > 0)?.flags,
   });
   if (podfileOnlySettings.length > 0) {
-    console.warn(renderPodfileOnlySettingsWarning(podfileOnlySettings));
+    diagnostics.add(renderPodfileOnlySettingsWarning(podfileOnlySettings));
   }
   if (react == null) {
-    console.warn(
-      '[expo-spm-plugin] WARNING: context.react is null — no React dependency available.'
-    );
+    diagnostics.warning({
+      what: 'The generated Expo packages do not link React.',
+      why: 'React Native passed the plugin no context.react, so no React dependency is available.',
+      next: 'Update React Native to a version whose SwiftPM setup passes context.react to plugins, such as 0.89, then run the sync again.',
+    });
   }
 
   const unsupported = reportUnsupported([
@@ -2306,18 +2334,13 @@ module.exports = function expoSpmPlugin(context) {
     ...summary.unexportedCompanions,
   ]);
   const linked = [...precompiled, ...sourceModules.emitted];
-  warnUnlinkedSQLiteVec(settingsInputs, linked, summary.productDependencies);
+  warnUnlinkedSQLiteVec(settingsInputs, linked, summary.productDependencies, diagnostics);
   try {
     guardSQLCipherBuild(settingsInputs, linked);
   } catch (error) {
-    // React Native's Xcode sync phase only warns about a failed sync and builds with the
-    // packages already generated, which could build plain SQLite again. Without the source
-    // package, the build fails at package resolution. A precompiled artifact is not removed:
-    // the pipeline builds none for expo-sqlite.
-    for (const route of ['direct', 'expo-source']) {
-      fs.rmSync(path.join(outDir, route, 'expo-sqlite'), { recursive: true, force: true });
-    }
-    throw error;
+    // The packages already generated could build plain SQLite again. A precompiled artifact is
+    // not removed: the pipeline builds none for expo-sqlite.
+    stopBuild({ moduleName: 'expo-sqlite', outDir, error });
   }
   if (unsupported != null) {
     throw unsupported;
@@ -2328,7 +2351,7 @@ module.exports = function expoSpmPlugin(context) {
       spmPackages: spmConfigProduct(identity.moduleRoot, identity.productName)?.spmPackages ?? [],
     })),
     outDir,
-    { podfileProperties: autolinkGate.podfileProperties }
+    { podfileProperties: autolinkGate.podfileProperties, warn: diagnostics.add }
   );
   const appDependencies =
     appSwiftPackages.length === 0 && patched.copies.length === 0
@@ -2367,43 +2390,48 @@ module.exports = function expoSpmPlugin(context) {
       swiftModuleNamesByPod: swiftModuleNamesByPod(records),
     });
   } catch (error) {
-    throw new Error(
-      [
-        `Generating ExpoModulesProvider.swift for ${appRoot} failed: ${error.message}`,
-        '  That file is the registry every Expo native module is looked up through, so without it the app builds and then fails at launch with "Cannot find native module".',
-        `  The message above comes from \`expo-modules-autolinking generate-modules-provider\`. Fix what it names — a module with an unreadable expo-module.config.json is the common cause — then re-run \`${spmUpdateCommand()}\`.`,
-      ].join('\n'),
+    throw pluginError(
+      {
+        what: `Generating ExpoModulesProvider.swift for ${appRoot} failed: ${error.message}`,
+        why: 'That file is the registry every Expo native module is looked up through, so without it the app builds and then fails at launch with "Cannot find native module".',
+        how: `The failure message comes from \`expo-modules-autolinking generate-modules-provider\`. Fix what it names — a module with an unreadable expo-module.config.json is the common cause — then re-run \`${spmUpdateCommand()}\`.`,
+      },
       { cause: error }
     );
   }
   if (providerPath == null && modules.length > 0) {
-    throw new Error(
-      [
-        `The Expo module registry generator wrote no ExpoModulesProvider.swift to ${outDir}, although ${modules.length} Expo ${modules.length === 1 ? 'module' : 'modules'} resolved.`,
-        '  Without that file no Expo native module is registered, and the app fails at launch with "Cannot find native module".',
-        `  Re-run \`${spmUpdateCommand()}\`. If the file is still missing, report it at https://github.com/expo/expo/issues with the output of \`npx expo-modules-autolinking resolve --platform apple --json\` run in your app.`,
-      ].join('\n')
-    );
+    throw pluginError({
+      what: `The Expo module registry generator wrote no ExpoModulesProvider.swift to ${outDir}, although ${modules.length} Expo ${modules.length === 1 ? 'module' : 'modules'} resolved.`,
+      why: 'Without that file no Expo native module is registered, and the app fails at launch with "Cannot find native module".',
+      how: `Re-run \`${spmUpdateCommand()}\`. If the file is still missing, report it at https://github.com/expo/expo/issues with the output of \`npx expo-modules-autolinking resolve --platform apple --json\` run in your app.`,
+    });
   }
   if (providerPath != null) {
     // An empty registry while modules resolved means the allowlist/app-root
     // filtering broke — the app would launch with NO Expo modules. Loud, not silent.
     const registered = (fs.readFileSync(providerPath, 'utf8').match(/\.self/g) ?? []).length;
     if (registered === 0 && modules.length > 0) {
-      console.warn(
-        `[expo-spm-plugin] WARNING: ExpoModulesProvider.swift is EMPTY although ` +
-          `${modules.length} modules resolved (appRoot: ${appRoot}) — no Expo modules will register at runtime.`
-      );
+      diagnostics.warning({
+        what: `ExpoModulesProvider.swift is EMPTY although ${modules.length} modules resolved (appRoot: ${appRoot}), so no Expo modules will register at runtime.`,
+        why: `The registry generator keeps only the modules that the package.json in ${appRoot} depends on, so that file most likely lists none of them.`,
+        next: `Check that ${path.join(appRoot, 'package.json')} lists the Expo modules as dependencies. ${rerunSpmUpdate()}`,
+      });
     }
     generatedSources.push({ path: providerPath });
     console.log(`[expo-spm-plugin] generated ExpoModulesProvider.swift → ${providerPath}`);
   }
 
+  const logBoxRoot = [...identities.values()].find(
+    (identity) => identity.packageName === LOG_BOX_PACKAGE
+  )?.moduleRoot;
   const scriptPhases = scriptPhasesForModules(
     modules.map((m) => m.packageName),
     {
       updatesNativeDebug: updatesNativeDebug(settingsInputs),
       podfileProperties: settingsInputs.podfileProperties,
+      logBoxEnabled: logBoxEnabled(settingsInputs),
+      logBoxBundleOnDemand:
+        logBoxRoot != null && fs.existsSync(path.join(logBoxRoot, '.bundle-on-demand')),
     }
   );
   if (scriptPhases.length > 0) {
@@ -2431,7 +2459,7 @@ module.exports = function expoSpmPlugin(context) {
     }),
     scriptPhases,
   };
-};
+}
 
 module.exports.macroPluginFlags = macroPluginFlags;
 module.exports.readAppPackageVersion = readAppPackageVersion;

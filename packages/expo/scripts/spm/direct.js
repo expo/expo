@@ -111,8 +111,9 @@ const RN_LIBRARY_PLACEHOLDERS = {
   },
 };
 
-// react-native-screens declares iOS 15.1. SwiftPM refuses a product whose floor is above that of
-// the package that depends on it.
+// react-native-screens declares iOS 15.1, and the React Native products a stand-in depends on
+// need iOS 15. SwiftPM refuses a product whose floor is above that of the package that depends
+// on it.
 const PLACEHOLDER_IOS_FLOOR = '15.1';
 
 /**
@@ -282,7 +283,7 @@ function companionPackage(product) {
  * @param reactDependencies `{ packages, products }`: React Native's package declarations and
  *   product dependencies, as `react-descriptor.js` writes them, empty for no React headers.
  */
-function standInManifest(name, productName, dependencies, reactDependencies) {
+function standInManifest(name, productName, dependencies, reactDependencies, iosDeploymentTarget) {
   const dependenciesTarget = `${name}Dependencies`;
   const lines = (indent, entries) => entries.map((entry) => `${indent}${entry},\n`).join('');
   const packages = [
@@ -301,6 +302,7 @@ import PackageDescription
 
 let package = Package(
     name: "${name}",
+    platforms: [.iOS("${raiseFloor(iosDeploymentTarget, PLACEHOLDER_IOS_FLOOR)}")],
     products: [
         .library(name: "${name}", targets: ["${name}", "${dependenciesTarget}"]),
     ],
@@ -455,7 +457,14 @@ function writeIfChanged(file, contents) {
  * @param packageRoots the directory of each package in `HEADERS_STAND_INS[name].packages`. The
  *   stand-in leaves out a package whose directory is null.
  */
-function emitStandInPackage(directDir, name, headersXCFramework, packageRoots, reactDependencies) {
+function emitStandInPackage(
+  directDir,
+  name,
+  headersXCFramework,
+  packageRoots,
+  reactDependencies,
+  minimumIosDeploymentTarget
+) {
   const { productName, standIns, packages, reactHeaders } = HEADERS_STAND_INS[name];
   const pkgDir = path.join(directDir, name);
   fs.mkdirSync(pkgDir, { recursive: true });
@@ -478,7 +487,8 @@ function emitStandInPackage(directDir, name, headersXCFramework, packageRoots, r
       name,
       productName,
       dependencies,
-      reactHeaders ? reactDependencies : { packages: [], products: [] }
+      reactHeaders ? reactDependencies : { packages: [], products: [] },
+      minimumIosDeploymentTarget
     )
   );
 }
@@ -701,7 +711,14 @@ function emitDirectNeighbours({
     products: react != null ? reactProductDependencies(react) : [],
   };
   for (const name of standIns) {
-    emitStandInPackage(directDir, name, headersXCFrameworks[name], packageRoots, reactDependencies);
+    emitStandInPackage(
+      directDir,
+      name,
+      headersXCFrameworks[name],
+      packageRoots,
+      reactDependencies,
+      minimumIosDeploymentTarget
+    );
   }
   for (const [name, libraryLink] of Object.entries(libraryLinks)) {
     emitRNLibraryPlaceholder(directDir, name, libraryLink, minimumIosDeploymentTarget);

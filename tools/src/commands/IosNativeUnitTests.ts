@@ -92,6 +92,19 @@ function resolveSchemeFiles(schemes: string[]): Map<string, string> {
   return schemeFiles;
 }
 
+// Longest-running targets first so xcodebuild overlaps them with fast targets instead of leaving a tail.
+const HEAVY_TEST_TARGETS = [
+  'ExpoModulesCore-Unit-Tests',
+  'ExpoModulesJSI-Unit-Tests',
+  'ExpoMediaSession-Unit-Tests',
+  'ExpoCamera-Unit-Tests',
+  'ExpoNetwork-Unit-Tests',
+  'ExpoObserve-Unit-Tests',
+  'EXUpdates-Unit-Tests',
+];
+
+const HEAVY_TEST_TARGET_RANK = new Map(HEAVY_TEST_TARGETS.map((target, index) => [target, index]));
+
 // Merges the per-test-spec schemes into a single scheme so that all targets build and test
 // in one `xcodebuild` invocation — one build graph and one test session instead of paying
 // workspace loading and build-graph computation per target (~1 minute each on CI). The
@@ -99,8 +112,14 @@ function resolveSchemeFiles(schemes: string[]): Map<string, string> {
 // UUIDs), so this just concatenates them — no Xcode project parsing needed.
 // Testables are marked parallelizable so that Xcode distributes them across simulator
 // clones instead of spawning a test runner per bundle sequentially (~15-20s each).
-function generateMergedScheme(schemeFiles: Map<string, string>): string {
-  const testables = [...schemeFiles.entries()]
+export function buildMergedScheme(schemeFiles: Map<string, string>): string {
+  const orderedEntries = [...schemeFiles.entries()].sort(([a], [b]) => {
+    const rankA = HEAVY_TEST_TARGET_RANK.get(a) ?? HEAVY_TEST_TARGETS.length;
+    const rankB = HEAVY_TEST_TARGET_RANK.get(b) ?? HEAVY_TEST_TARGETS.length;
+    return rankA - rankB;
+  });
+
+  const testables = orderedEntries
     .map(([scheme, schemeFile]) => {
       const contents = fs.readFileSync(schemeFile, 'utf8');
       const match = contents.match(/<TestableReference[\s\S]*?<\/TestableReference>/);
@@ -114,7 +133,7 @@ function generateMergedScheme(schemeFiles: Map<string, string>): string {
     })
     .join('\n         ');
 
-  const mergedScheme = `<?xml version="1.0" encoding="UTF-8"?>
+  return `<?xml version="1.0" encoding="UTF-8"?>
 <Scheme LastUpgradeVersion="1500" version="1.3">
    <BuildAction parallelizeBuildables="YES" buildImplicitDependencies="YES">
    </BuildAction>
@@ -125,6 +144,10 @@ function generateMergedScheme(schemeFiles: Map<string, string>): string {
    </TestAction>
 </Scheme>
 `;
+}
+
+function generateMergedScheme(schemeFiles: Map<string, string>): string {
+  const mergedScheme = buildMergedScheme(schemeFiles);
   const mergedSchemePath = path.join(
     PODS_PROJECT_DIR,
     'xcshareddata',

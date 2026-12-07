@@ -3,6 +3,8 @@ import spawnAsync from '@expo/spawn-async';
 import os from 'os';
 import path from 'path';
 
+import { event } from './events';
+
 /** Splits an inline script into trimmed, non-empty lines for `osascript -e <line>`. */
 function applescript(strings: TemplateStringsArray, ...values: unknown[]): string[] {
   let raw = strings[0]!;
@@ -147,8 +149,7 @@ export async function openBrowserAsync(target: string): Promise<boolean> {
     // so the target URL must come after the args block to reach the app alongside them.
     if (browserArgs.length > 0) openArgs.push('--args', ...browserArgs);
     openArgs.push(target);
-    await spawnAsync('open', openArgs, { stdio: 'ignore' });
-    return true;
+    return spawnBrowserAsync('open', openArgs);
   }
 
   if (process.platform === 'win32' || (!browserApp && isWsl())) {
@@ -156,8 +157,20 @@ export async function openBrowserAsync(target: string): Promise<boolean> {
   }
 
   const command = browserApp ?? 'xdg-open';
-  await spawnAsync(command, [...browserArgs, target], { stdio: 'ignore' });
-  return true;
+  return spawnBrowserAsync(command, [...browserArgs, target]);
+}
+
+async function spawnBrowserAsync(command: string, args: string[]): Promise<boolean> {
+  try {
+    await spawnAsync(command, args, { stdio: 'ignore' });
+    return true;
+  } catch (error) {
+    event('browser_open_failed', {
+      command,
+      error: event.error(error as Error),
+    });
+    return false;
+  }
 }
 
 function quotePowerShellString(value: string): string {
@@ -196,18 +209,12 @@ async function spawnWindowsBrowserAsync(
     script += ` -ArgumentList ${quotePowerShellString(argumentList)}`;
   }
   const encodedCommand = Buffer.from(script, 'utf16le').toString('base64');
-  try {
-    await spawnAsync(
-      command,
-      ['-NoProfile', '-NonInteractive', '-EncodedCommand', encodedCommand],
-      {
-        stdio: 'ignore',
-      }
-    );
-    return true;
-  } catch {
-    return false;
-  }
+  return spawnBrowserAsync(command, [
+    '-NoProfile',
+    '-NonInteractive',
+    '-EncodedCommand',
+    encodedCommand,
+  ]);
 }
 
 function isWsl(): boolean {
