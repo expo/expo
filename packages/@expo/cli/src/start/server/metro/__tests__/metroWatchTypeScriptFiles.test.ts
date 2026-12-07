@@ -3,6 +3,7 @@ import type { ChangeEvent, ChangedFileMetadata } from '@expo/metro/metro-file-ma
 
 import { ServerLike } from '../../BundlerDevServer';
 import { metroWatchTypeScriptFiles } from '../metroWatchTypeScriptFiles';
+import { observeFileChanges } from '../waitForMetroToObserveTypeScriptFile';
 
 type FileEntry = readonly [string, Readonly<ChangedFileMetadata>];
 
@@ -10,10 +11,12 @@ function createChangeEvent({
   addedFiles = [],
   modifiedFiles = [],
   removedFiles = [],
+  rootDir = '/',
 }: {
   addedFiles?: FileEntry[];
   modifiedFiles?: FileEntry[];
   removedFiles?: FileEntry[];
+  rootDir?: string;
 }): ChangeEvent {
   return {
     changes: {
@@ -23,7 +26,7 @@ function createChangeEvent({
       modifiedFiles,
       removedFiles,
     },
-    rootDir: '/',
+    rootDir,
   };
 }
 
@@ -143,6 +146,61 @@ describe(metroWatchTypeScriptFiles, () => {
     );
 
     // Only called once — only 'delete' events are watched
+    expect(callback).toHaveBeenCalledTimes(1);
+  });
+
+  it(`resolves root-relative change paths against the file map's root`, () => {
+    const { runner, invoke } = createRunner();
+    const callback = jest.fn();
+    metroWatchTypeScriptFiles({ projectRoot: '/repo/app', callback, ...runner });
+
+    invoke(
+      createChangeEvent({
+        rootDir: '/repo/app',
+        addedFiles: [['src/foo.ts', { isSymlink: false }]],
+        modifiedFiles: [['../packages/lib/bar.tsx', { isSymlink: false }]],
+      })
+    );
+
+    expect(callback.mock.calls).toEqual([
+      ['/repo/app/src/foo.ts', 'add'],
+      ['/repo/packages/lib/bar.tsx', 'change'],
+    ]);
+  });
+
+  it(`matches a root-relative tsconfig.json in the project root`, () => {
+    const { runner, invoke } = createRunner();
+    const callback = jest.fn();
+    metroWatchTypeScriptFiles({ projectRoot: '/repo/app', callback, tsconfig: true, ...runner });
+
+    invoke(
+      createChangeEvent({
+        rootDir: '/repo/app',
+        addedFiles: [
+          ['src/tsconfig.json', { isSymlink: false }],
+          ['tsconfig.json', { isSymlink: false }],
+        ],
+      })
+    );
+
+    expect(callback.mock.calls).toEqual([['/repo/app/tsconfig.json', 'add']]);
+  });
+});
+
+describe(observeFileChanges, () => {
+  const envFiles = ['/repo/app/.env', '/repo/app/.env.local', '/repo/.env'];
+
+  it.each([
+    [{ addedFiles: [['.env', { isSymlink: false }] as FileEntry] }],
+    [{ modifiedFiles: [['.env.local', { isSymlink: false }] as FileEntry] }],
+    [{ modifiedFiles: [['../.env', { isSymlink: false }] as FileEntry] }],
+  ])(`matches root-relative change paths against absolute paths (%j)`, (changes) => {
+    const { runner, invoke } = createRunner();
+    const callback = jest.fn();
+    observeFileChanges(runner, envFiles, callback);
+
+    invoke(createChangeEvent({ rootDir: '/repo/app', ...changes }));
+
     expect(callback).toHaveBeenCalledTimes(1);
   });
 });

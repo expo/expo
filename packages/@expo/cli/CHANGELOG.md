@@ -14,6 +14,7 @@
 - Fix `expo start` skipping all manifest assets (icons, splash images) when a config section on an asset path, such as `splash`, is `null` or `undefined` ([#52975](https://github.com/expo/expo/pull/52975) by [@Shaurya55555](https://github.com/Shaurya55555))
 - Fix parsing Android device serials containing spaces. ([#53129](https://github.com/expo/expo/pull/53129) by [@kitten](https://github.com/kitten))
 - Fix dev-server calling `/_expo/debugger` against the external `REACT_NATIVE_PACKAGER_HOSTNAME` or `EXPO_PACKAGER_PROXY_URL` host instead of its local socket ([#54163](https://github.com/expo/expo/pull/54163) by [@harpreetkbadhan](https://github.com/harpreetkbadhan))
+- Fix dev server `.env` reloads for API routes and SSR, TypeScript setup on a new `tsconfig.json`, and typed routes when the CLI runs outside the project root. ([#54626](https://github.com/expo/expo/pull/54626) by [@robhogan](https://github.com/robhogan))
 
 ### 💡 Others
 

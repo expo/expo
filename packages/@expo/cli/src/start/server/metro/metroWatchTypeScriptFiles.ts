@@ -1,6 +1,6 @@
 import type MetroServer from '@expo/metro/metro/Server';
 import type FileMap from '@expo/metro/metro-file-map';
-import type { ChangeEvent, ChangedFileMetadata } from '@expo/metro/metro-file-map/flow-types';
+import type { ChangeEvent } from '@expo/metro/metro-file-map/flow-types';
 import path from 'path';
 
 import type { ServerLike } from '../BundlerDevServer';
@@ -53,17 +53,17 @@ export function metroWatchTypeScriptFiles({
   const watchChange = eventTypes.includes('change');
   const watchDelete = eventTypes.includes('delete');
 
-  const listener = ({ changes }: ChangeEvent) => {
-    const isQualifiedChange = (change: readonly [string, ChangedFileMetadata]) => {
-      if (/node_modules/.test(change[0])) {
+  const listener = ({ changes, rootDir }: ChangeEvent) => {
+    const isQualifiedChange = (relativePath: string, filePath: string) => {
+      if (/node_modules/.test(relativePath)) {
         return false;
-      } else if (/\.d\.ts$/.test(change[0])) {
+      } else if (/\.d\.ts$/.test(relativePath)) {
         return false;
       } else if (
         // If the user adds a TypeScript file to the observable files in their project.
-        /\.tsx?$/.test(change[0]) ||
+        /\.tsx?$/.test(relativePath) ||
         // Or if the user adds a tsconfig.json file to the project root.
-        (tsconfig && change[0] === tsconfigPath)
+        (tsconfig && filePath === tsconfigPath)
       ) {
         return true;
       } else {
@@ -72,30 +72,33 @@ export function metroWatchTypeScriptFiles({
     };
 
     if (watchAdd) {
-      for (const change of changes.addedFiles) {
-        if (isQualifiedChange(change)) {
-          debug('Detected TypeScript file changed in the project: ', change[0]);
-          callback(change[0], 'add');
+      for (const [relativePath] of changes.addedFiles) {
+        const filePath = path.resolve(rootDir, relativePath);
+        if (isQualifiedChange(relativePath, filePath)) {
+          debug('Detected TypeScript file changed in the project: ', relativePath);
+          callback(filePath, 'add');
           if (throttle) return;
         }
       }
     }
 
     if (watchChange) {
-      for (const change of changes.modifiedFiles) {
-        if (isQualifiedChange(change)) {
-          debug('Detected TypeScript file changed in the project: ', change[0]);
-          callback(change[0], 'change');
+      for (const [relativePath] of changes.modifiedFiles) {
+        const filePath = path.resolve(rootDir, relativePath);
+        if (isQualifiedChange(relativePath, filePath)) {
+          debug('Detected TypeScript file changed in the project: ', relativePath);
+          callback(filePath, 'change');
           if (throttle) return;
         }
       }
     }
 
     if (watchDelete) {
-      for (const change of changes.removedFiles) {
-        if (isQualifiedChange(change)) {
-          debug('Detected TypeScript file changed in the project: ', change[0]);
-          callback(change[0], 'delete');
+      for (const [relativePath] of changes.removedFiles) {
+        const filePath = path.resolve(rootDir, relativePath);
+        if (isQualifiedChange(relativePath, filePath)) {
+          debug('Detected TypeScript file changed in the project: ', relativePath);
+          callback(filePath, 'delete');
           if (throttle) return;
         }
       }
