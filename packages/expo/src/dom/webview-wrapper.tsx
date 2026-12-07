@@ -74,7 +74,6 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
   const webView = resolveWebView(useExpoDOMWebView);
   const webviewRef = React.useRef<WebViewRef>(null);
   const domImperativeHandlePropsRef = React.useRef<string[]>([]);
-  const isDOMReadyRef = React.useRef(false);
   const source = { uri: overrideUri ?? `${getBaseURL()}/${filePath}` };
   const [containerStyle, setContainerStyle] = React.useState<WebViewProps['containerStyle']>(null);
 
@@ -109,11 +108,16 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
   // `injectedJavaScriptObject` changes.
   const initialPropsRef = React.useRef(smartActions);
 
+  const havePropsChangedRef = React.useRef(false);
+
   // When the `marshalProps` change, emit them to the webview.
   React.useEffect(() => {
-    // Skip until `$$dom_ready`; earlier injects are dropped and reject on Android first commit.
-    if (!isDOMReadyRef.current) {
-      return;
+    // `initialProps` already carries the props until they first change, and injecting on the first commit rejects on Android.
+    if (!havePropsChangedRef.current) {
+      if (JSON.stringify(smartActions) === JSON.stringify(initialPropsRef.current)) {
+        return;
+      }
+      havePropsChangedRef.current = true;
     }
     emit({ type: '$$props', data: smartActions });
   }, [emit, smartActions]);
@@ -184,7 +188,6 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
       }
 
       if (type === DOM_READY) {
-        isDOMReadyRef.current = true;
         // Re-send the props the DOM side missed while the WebView was loading.
         emit({ type: '$$props', data: smartActions });
         return;

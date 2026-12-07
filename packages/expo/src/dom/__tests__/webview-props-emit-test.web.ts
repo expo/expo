@@ -14,7 +14,7 @@ describeWithDOM('$$props emit', () => {
     }));
   });
 
-  function mountRawWebView() {
+  function mountRawWebView({ strict = false }: { strict?: boolean } = {}) {
     // Mimics `@expo/dom-webview`, where `injectJavaScript` is a view `AsyncFunction`
     // that rejects while the native view cannot be resolved by tag yet.
     const injectJavaScript = jest.fn().mockImplementation(() => Promise.resolve());
@@ -39,7 +39,8 @@ describeWithDOM('$$props emit', () => {
 
     const render = async (props: Record<string, unknown>) => {
       await act(async () => {
-        root.render(React.createElement(RawWebView, { filePath: 'index.tsx', ...props }));
+        const element = React.createElement(RawWebView, { filePath: 'index.tsx', ...props });
+        root.render(strict ? React.createElement(React.StrictMode, null, element) : element);
       });
     };
 
@@ -62,7 +63,7 @@ describeWithDOM('$$props emit', () => {
     return JSON.parse(payload).detail;
   }
 
-  it('should not inject anything before the DOM side is ready', async () => {
+  it('should not inject the initial props on the first commit', async () => {
     const { injectJavaScript, render } = mountRawWebView();
 
     await render({ title: 'initial' });
@@ -70,13 +71,41 @@ describeWithDOM('$$props emit', () => {
     expect(injectJavaScript).not.toHaveBeenCalled();
   });
 
-  it('should not inject props that change before the DOM side is ready', async () => {
+  it('should not inject on the first commit under StrictMode', async () => {
+    const { injectJavaScript, render } = mountRawWebView({ strict: true });
+
+    await render({ title: 'initial' });
+
+    expect(injectJavaScript).not.toHaveBeenCalled();
+  });
+
+  it('should emit prop updates for a page that never posts `$$dom_ready`', async () => {
+    // Pre-bundled pages loaded through `dom.overrideUri` (e.g. the prebuilt LogBox page)
+    // listen for `$$props` but may predate the `$$dom_ready` handshake.
     const { injectJavaScript, render } = mountRawWebView();
 
     await render({ title: 'initial' });
-    await render({ title: 'updated-before-ready' });
+    await render({ title: 'updated' });
 
-    expect(injectJavaScript).not.toHaveBeenCalled();
+    expect(injectJavaScript).toHaveBeenCalledTimes(1);
+    expect(readInjectedEvent(injectJavaScript.mock.calls[0][0])).toEqual({
+      type: '$$props',
+      data: { names: [], props: { title: 'updated' } },
+    });
+  });
+
+  it('should emit props that change back to their initial values', async () => {
+    const { injectJavaScript, render } = mountRawWebView();
+
+    await render({ title: 'initial' });
+    await render({ title: 'updated' });
+    await render({ title: 'initial' });
+
+    expect(injectJavaScript).toHaveBeenCalledTimes(2);
+    expect(readInjectedEvent(injectJavaScript.mock.calls[1][0])).toEqual({
+      type: '$$props',
+      data: { names: [], props: { title: 'initial' } },
+    });
   });
 
   it('should answer `$$dom_ready` with the props as they are at that point', async () => {
@@ -86,14 +115,14 @@ describeWithDOM('$$props emit', () => {
     await render({ title: 'updated-before-ready' });
     await dispatchDOMReady();
 
-    expect(injectJavaScript).toHaveBeenCalledTimes(1);
-    expect(readInjectedEvent(injectJavaScript.mock.calls[0][0])).toEqual({
+    const lastCall = injectJavaScript.mock.calls[injectJavaScript.mock.calls.length - 1];
+    expect(readInjectedEvent(lastCall[0])).toEqual({
       type: '$$props',
       data: { names: [], props: { title: 'updated-before-ready' } },
     });
   });
 
-  it('should emit prop updates once the DOM side is ready', async () => {
+  it('should emit prop updates after `$$dom_ready`', async () => {
     const { injectJavaScript, render, dispatchDOMReady } = mountRawWebView();
 
     await render({ title: 'initial' });
