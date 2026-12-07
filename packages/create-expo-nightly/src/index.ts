@@ -5,7 +5,7 @@ import path from 'node:path';
 import { chalk } from 'zx';
 
 import packageJSON from '../package.json';
-import { packExpoBareTemplateTarballAsync } from './ExpoRepo.js';
+import { packExpoBareTemplateTarballAsync, precompileExpoModulesAsync } from './ExpoRepo.js';
 import { getNpmVersionAsync } from './Npm.js';
 import { reinstallPackagesAsync } from './Packages.js';
 import { applyPatchesGlobAsync } from './Patch.js';
@@ -16,6 +16,7 @@ import {
   installCocoaPodsAsync,
   prebuildAppAsync,
   setupGradleForNightlyAsync,
+  setupSwiftPMAsync,
 } from './Project.js';
 import { checkRequiredToolsAsync } from './SanityChecks.js';
 
@@ -36,7 +37,8 @@ const program = new Command(packageJSON.name)
     'The Android applicationId and iOS bundleIdentifier.',
     'dev.expo.testnightlies'
   )
-  .option('--no-install', 'Skip installing CocoaPods.')
+  .option('--swiftpm', 'Use Swift Package Manager instead of CocoaPods for iOS.')
+  .option('--no-install', 'Skip installing CocoaPods or setting up Swift Package Manager.')
   .parse(process.argv);
 
 async function runAsync(programName: string) {
@@ -51,6 +53,7 @@ async function runAsync(programName: string) {
     appId: programOpts.appId,
     nightlyVersion,
     useExpoRepoPath: programOpts.expoRepo,
+    useSwiftPM: !!programOpts.swiftpm,
   };
   console.log(
     chalk.cyan(
@@ -93,8 +96,18 @@ async function runAsync(programName: string) {
   console.log(chalk.cyan(`Setting up Gradle for nightly`));
   await setupGradleForNightlyAsync(projectRoot, expoRepoPath);
 
-  if (programOpts.install) {
-    if (process.platform === 'darwin') {
+  if (programOpts.install && process.platform === 'darwin') {
+    if (projectProps.useSwiftPM) {
+      console.log(`Precompiling Expo modules for Swift Package Manager`);
+      console.time('Precompiled Expo modules');
+      await precompileExpoModulesAsync(expoRepoPath, nightlyVersion);
+      console.timeEnd('Precompiled Expo modules');
+
+      console.log(`Setting up Swift Package Manager`);
+      console.time('Set up Swift Package Manager');
+      await setupSwiftPMAsync(projectRoot);
+      console.timeEnd('Set up Swift Package Manager');
+    } else {
       await checkRequiredToolsAsync(['pod']);
       console.log(`Installing CocoaPods dependencies`);
       console.time('Installed CocoaPods dependencies');

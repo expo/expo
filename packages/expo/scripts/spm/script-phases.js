@@ -23,6 +23,16 @@ const APP_CONFIG_PHASE_ID = 'expo-constants.app-config';
 const APP_CONFIG_OUTPUT =
   '$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/EXConstants.bundle/app.config';
 
+// Prints the package's folder, looked up from the app root first and then from expo's folder: the
+// package is a dependency of expo, so under pnpm the app root cannot reach it.
+const resolvePackageDirThroughExpo = (packageName) => `"$NODE_BINARY" -e "
+  const path = require('path');
+  const root = process.argv[1];
+  const paths = [root];
+  try { paths.push(path.dirname(require.resolve('expo/package.json', { paths: [root] }))); } catch {}
+  console.log(path.dirname(require.resolve('${packageName}/package.json', { paths })));
+" "$PROJECT_ROOT" 2>/dev/null || true`;
+
 // Mirrors what CocoaPods does through EXConstants.podspec's `script_phase`, with
 // the three things CocoaPods supplied implicitly rebuilt for SwiftPM: node (no
 // PODS_ROOT to find `.xcode.env` from), the project root (PROJECT_DIR is the
@@ -51,9 +61,9 @@ export PROJECT_ROOT="\${PROJECT_ROOT:-$SRCROOT/..}"
 
 # Resolve the package from the app at BUILD time; a path baked in at generation
 # time dangles as soon as the store layout changes.
-EXPO_CONSTANTS_DIR="$("$NODE_BINARY" --print "require('path').dirname(require.resolve('expo-constants/package.json', { paths: [process.argv[1]] }))" "$PROJECT_ROOT" 2>/dev/null || true)"
+EXPO_CONSTANTS_DIR="$(${resolvePackageDirThroughExpo('expo-constants')})"
 if [ -z "$EXPO_CONSTANTS_DIR" ] || [ ! -f "$EXPO_CONSTANTS_DIR/scripts/get-app-config-ios.sh" ]; then
-  echo "error: expo-constants could not be resolved from $PROJECT_ROOT, so the embedded app config was not generated. Reinstall your dependencies, or remove expo-constants if it is no longer used." >&2
+  echo "error: expo-constants could not be resolved from $PROJECT_ROOT or through expo, so the embedded app config was not generated. Reinstall your dependencies, or remove expo-constants if it is no longer used." >&2
   exit 1
 fi
 
@@ -92,9 +102,9 @@ export NODE_BINARY
 
 export PROJECT_ROOT="\${PROJECT_ROOT:-$SRCROOT/..}"
 
-EXPO_UPDATES_DIR="$("$NODE_BINARY" --print "require('path').dirname(require.resolve('expo-updates/package.json', { paths: [process.argv[1]] }))" "$PROJECT_ROOT" 2>/dev/null || true)"
+EXPO_UPDATES_DIR="$(${resolvePackageDirThroughExpo('expo-updates')})"
 if [ -z "$EXPO_UPDATES_DIR" ] || [ ! -f "$EXPO_UPDATES_DIR/scripts/create-updates-resources-ios.sh" ]; then
-  echo "error: expo-updates could not be resolved from $PROJECT_ROOT, so the embedded update resources were not generated. Reinstall your dependencies, or remove expo-updates if it is no longer used." >&2
+  echo "error: expo-updates could not be resolved from $PROJECT_ROOT or through expo, so the embedded update resources were not generated. Reinstall your dependencies, or remove expo-updates if it is no longer used." >&2
   exit 1
 fi
 
