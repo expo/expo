@@ -407,21 +407,28 @@ private func colorFromRgba(_ rgba: UInt64) throws -> UIColor {
 // Do not import `RegexBuilder` in this module. It declares `String: RegexComponent`, which makes
 // `String.starts(with:)` resolve to the `Regex` overload in this module and in each module that imports it.
 
+private let rgbFunctionPrefixes = ["rgb(", "rgba("]
+private let hslFunctionPrefixes = ["hsl(", "hsla("]
+private let hwbFunctionPrefixes = ["hwb("]
+
 /// The arguments of a CSS color function such as `rgb(255, 0, 0)` or `hsl(120 50% 50% / 0.5)`. Each argument is the
 /// text of a number, with its `%` sign when it has one.
-private struct CssColorFunctionArguments {
+private struct CSSColorFunctionArguments {
+  private static let spaceSeparatedForms: Set = ["n n n", "n n n/n"]
+  private static let commaSeparatedForms: Set = ["n,n,n", "n,n,n,n"]
+
   let first: Substring
   let second: Substring
   let third: Substring
   let alpha: Substring?
 
-  /// Parses `name(a b c)`, `name(a b c / alpha)`, `name(a, b, c)` or `name(a, b, c, alpha)`, where `name` is one of
-  /// `names`. The comma forms are valid only when `allowsCommas` is `true`. Returns `nil` for any other string.
-  init?(_ string: String, names: [String], allowsCommas: Bool) {
-    guard let name = names.first(where: { string.hasPrefix($0 + "(") }), string.hasSuffix(")") else {
+  /// Parses `name(a b c)`, `name(a b c / alpha)`, `name(a, b, c)` or `name(a, b, c, alpha)`, where `name(` is one of
+  /// `prefixes`. The comma forms are valid only when `allowsCommas` is `true`. Returns `nil` for any other string.
+  init?(_ string: String, prefixes: [String], allowsCommas: Bool) {
+    guard let prefix = prefixes.first(where: { string.hasPrefix($0) }), string.hasSuffix(")") else {
       return nil
     }
-    let body = string.dropFirst(name.count + 1).dropLast()
+    let body = string.dropFirst(prefix.count).dropLast()
     // One character for each token: "n" for a number, "," or "/" for a separator, and " " for whitespace between
     // two numbers. Other whitespace is optional, so it is not recorded.
     var form = ""
@@ -435,6 +442,10 @@ private struct CssColorFunctionArguments {
         afterWhitespace = true
         index = body.index(after: index)
         continue
+      }
+      // A valid form has at most 7 characters, so another token makes the string invalid.
+      guard form.utf8.count < 7 else {
+        return nil
       }
       if character == "," || character == "/" {
         form.append(character)
@@ -452,8 +463,7 @@ private struct CssColorFunctionArguments {
       afterWhitespace = false
     }
 
-    let validForms = allowsCommas ? ["n n n", "n n n/n", "n,n,n", "n,n,n,n"] : ["n n n", "n n n/n"]
-    guard validForms.contains(form) else {
+    guard Self.spaceSeparatedForms.contains(form) || (allowsCommas && Self.commaSeparatedForms.contains(form)) else {
       return nil
     }
     first = numbers[0]
@@ -575,7 +585,7 @@ private func hwbToUIColor(h: CGFloat, w: CGFloat, b: CGFloat, a: CGFloat) -> UIC
 }
 
 private func colorFromRGBString(_ rgbString: String) throws -> UIColor {
-  guard let arguments = CssColorFunctionArguments(rgbString, names: ["rgb", "rgba"], allowsCommas: true) else {
+  guard let arguments = CSSColorFunctionArguments(rgbString, prefixes: rgbFunctionPrefixes, allowsCommas: true) else {
     throw InvalidRGBColorException(rgbString)
   }
   let r = parseRgbComponent(arguments.first)
@@ -587,7 +597,7 @@ private func colorFromRGBString(_ rgbString: String) throws -> UIColor {
 
 private func colorFromHSLString(_ hslString: String) throws -> UIColor {
   guard
-    let arguments = CssColorFunctionArguments(hslString, names: ["hsl", "hsla"], allowsCommas: true),
+    let arguments = CSSColorFunctionArguments(hslString, prefixes: hslFunctionPrefixes, allowsCommas: true),
     let values = arguments.hueAndPercentages()
   else {
     throw InvalidHSLColorException(hslString)
@@ -601,7 +611,7 @@ private func colorFromHSLString(_ hslString: String) throws -> UIColor {
 
 private func colorFromHWBString(_ hwbString: String) throws -> UIColor {
   guard
-    let arguments = CssColorFunctionArguments(hwbString, names: ["hwb"], allowsCommas: false),
+    let arguments = CSSColorFunctionArguments(hwbString, prefixes: hwbFunctionPrefixes, allowsCommas: false),
     let values = arguments.hueAndPercentages()
   else {
     throw InvalidHWBColorException(hwbString)
