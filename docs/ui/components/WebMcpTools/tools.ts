@@ -9,13 +9,21 @@ import { getMarkdownFilePath } from '~/ui/components/MarkdownActions/paths';
 
 type ToolInput = Record<string, unknown>;
 
-type PropertySchema = {
+type PropertyCheck = {
   type: 'string' | 'integer';
-  description: string;
-  enum?: string[];
+  enum?: readonly string[];
   maxLength?: number;
   minimum?: number;
   maximum?: number;
+};
+
+type InputCheckSchema = {
+  properties: Record<string, PropertyCheck>;
+  required?: readonly string[];
+};
+
+type PropertySchema = PropertyCheck & {
+  description: string;
 };
 
 type InputSchema = {
@@ -78,10 +86,6 @@ function toSiteUrl(path: unknown) {
   return new URL(`${url.pathname}${url.search}${url.hash}`, window.location.origin);
 }
 
-const SEARCH_QUERY_MAX_LENGTH = 200;
-const FEEDBACK_MAX_LENGTH = 1000;
-const SECTION_MAX_LENGTH = 200;
-
 function requireText(value: unknown, field: string) {
   if (typeof value !== 'string' || !value.trim()) {
     throw new InvalidInputError(`${field} must be a non-empty string.`);
@@ -89,7 +93,7 @@ function requireText(value: unknown, field: string) {
   return value.trim();
 }
 
-function checkValue(name: string, value: unknown, property: PropertySchema) {
+function checkValue(name: string, value: unknown, property: PropertyCheck) {
   if (property.type === 'string') {
     if (typeof value !== 'string') {
       throw new InvalidInputError(`${name} must be a string.`);
@@ -113,7 +117,7 @@ function checkValue(name: string, value: unknown, property: PropertySchema) {
   }
 }
 
-function checkInput(input: ToolInput, schema: InputSchema) {
+function checkInput(input: ToolInput, schema: InputCheckSchema) {
   const names = Object.keys(schema.properties);
   for (const name of Object.keys(input)) {
     if (!names.includes(name)) {
@@ -145,34 +149,34 @@ function errorOutcome(error: unknown) {
   return error instanceof NotFoundError ? 'not_found' : 'error';
 }
 
-function withChecksAndReporting(tool: WebMcpTool): WebMcpTool {
-  return {
-    ...tool,
-    async execute(input, options) {
-      const startPage = window.location.pathname;
-      const report = (outcome: WebMcpToolCallParams['webmcp_outcome']) => {
-        reportWebMcpToolCall({
-          webmcp_tool_name: tool.name,
-          webmcp_outcome: outcome,
-          webmcp_tool_page: startPage,
-        });
-      };
-
-      try {
-        checkInput(input, tool.inputSchema);
-        const result = await tool.execute(input, options);
-        report('success');
-        return result;
-      } catch (error) {
-        if (options.signal.aborted) {
-          report('cancelled');
-          throw error;
-        }
-        report(errorOutcome(error));
-        return errorResult(error);
-      }
-    },
+async function runToolAsync(
+  name: ToolName,
+  handler: WebMcpTool['execute'],
+  input: ToolInput,
+  options: { signal: AbortSignal }
+) {
+  const startPage = window.location.pathname;
+  const report = (outcome: WebMcpToolCallParams['webmcp_outcome']) => {
+    reportWebMcpToolCall({
+      webmcp_tool_name: name,
+      webmcp_outcome: outcome,
+      webmcp_tool_page: startPage,
+    });
   };
+
+  try {
+    checkInput(input, TOOL_CHECK_SCHEMAS[name]);
+    const result = await handler(input, options);
+    report('success');
+    return result;
+  } catch (error) {
+    if (options.signal.aborted) {
+      report('cancelled');
+      throw error;
+    }
+    report(errorOutcome(error));
+    return errorResult(error);
+  }
 }
 
 async function fetchTextAsync(url: string, signal: AbortSignal) {
@@ -410,186 +414,338 @@ async function sendFeedbackAsync(
   return 'Feedback sent to the Expo documentation team.';
 }
 
-const pathProperty: PropertySchema = {
-  type: 'string',
-  maxLength: 500,
-  description: 'A docs.expo.dev URL or a path that starts with "/". Defaults to the current page.',
+type ModelContext = {
+  registerTool: (tool: WebMcpTool, options: { signal: AbortSignal }) => Promise<void> | undefined;
 };
 
-const toolDefinitions: WebMcpTool[] = [
-  {
-    name: 'search_docs',
-    title: 'Search Expo docs',
-    description:
-      'Searches the Expo documentation and returns matching sections as JSON with a title and ' +
-      'a path. Pass a path to get_page_markdown to read a result.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        query: {
-          type: 'string',
-          maxLength: SEARCH_QUERY_MAX_LENGTH,
-          description: 'What to search for.',
-        },
-        limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Defaults to 5.' },
-      },
-      required: ['query'],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: true },
-    execute: searchDocsAsync,
-  },
-  {
-    name: 'get_page_markdown',
-    title: 'Get Expo docs page as Markdown',
-    description:
-      'Returns an Expo documentation page as Markdown. Pass a path such as ' +
-      '/get-started/create-a-project/, or omit it to read the current page. With section, ' +
-      'it returns only the parts under the headings that match, each with its parent headings.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: pathProperty,
-        section: {
-          type: 'string',
-          maxLength: SECTION_MAX_LENGTH,
-          description:
-            'A heading that get_page_info returns, such as "Installation". The match ignores ' +
-            'case and backticks.',
-        },
-      },
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: true },
-    execute: getPageMarkdownAsync,
-  },
-  {
-    name: 'get_page_info',
-    title: 'Get Expo docs page details',
-    description:
-      'Returns the title, description, other frontmatter fields, and headings of an Expo ' +
-      'documentation page as JSON, without the page text. Use it to find a section before ' +
-      'reading the page with get_page_markdown.',
-    inputSchema: {
-      type: 'object',
-      properties: { path: pathProperty },
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: true },
-    execute: getPageInfoAsync,
-  },
-  {
-    name: 'get_site_overview',
-    title: 'Get Expo docs overview',
-    description:
-      'Returns llms.txt: an index of every Expo documentation page with a short summary.',
-    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
-    annotations: { readOnlyHint: true },
-    execute: getSiteOverviewAsync,
-  },
-  {
-    name: 'list_sections',
-    title: 'List Expo docs sections',
-    description:
-      'Without input, returns each area of the Expo docs sidebar with its section names as JSON. ' +
-      'With an area, returns the pages of that area, or of one section when you also pass ' +
-      'section, with a title and a path for each page.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        area: {
-          type: 'string',
-          enum: [...NAVIGATION_AREAS],
-          description: 'A sidebar area. reference lists the SDK version of the current page.',
-        },
-        section: {
-          type: 'string',
-          maxLength: 100,
-          description: 'A section name returned without input.',
-        },
-      },
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: true },
-    execute: listSectionsAsync,
-  },
-  {
-    name: 'read_skill',
-    title: 'Read an Expo agent skill',
-    description:
-      'Returns the SKILL.md of an Expo agent skill listed in /.well-known/agent-skills/index.json, ' +
-      'such as "expo".',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        skill_name: {
-          type: 'string',
-          maxLength: 100,
-          description: 'The skill name, such as "expo".',
-        },
-      },
-      required: ['skill_name'],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: true },
-    execute: readSkillAsync,
-  },
-  {
-    name: 'ask_docs',
-    title: 'Ask the Expo docs AI assistant',
-    description:
-      'Asks the Expo documentation AI assistant (Kapa) a question and returns its answer with ' +
-      'source links as JSON. The answer is generated and can take several seconds.',
-    inputSchema: {
-      type: 'object',
-      properties: { query: { type: 'string', description: 'The question to ask.' } },
-      required: ['query'],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: true, untrustedContentHint: true },
-    execute: askDocsAsync,
-  },
-  {
-    name: 'navigate_page',
-    title: 'Open an Expo docs page',
-    description: 'Opens an Expo documentation page in this tab.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        path: {
-          type: 'string',
-          maxLength: 500,
-          description: 'A docs.expo.dev URL or a path that starts with "/".',
-        },
-      },
-      required: ['path'],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: false },
-    execute: navigatePageAsync,
-  },
-  {
-    name: 'send_feedback',
-    title: 'Send feedback on an Expo docs page',
-    description:
-      'Sends specific, actionable feedback about a documentation page to the Expo documentation ' +
-      'team, such as an error or misleading or outdated information, and returns a confirmation.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        feedback: {
-          type: 'string',
-          maxLength: FEEDBACK_MAX_LENGTH,
-          description: 'A specific, actionable description of the problem, with its context.',
-        },
-        path: pathProperty,
-      },
-      required: ['feedback'],
-      additionalProperties: false,
-    },
-    annotations: { readOnlyHint: false, consequentialHint: true },
-    execute: sendFeedbackAsync,
-  },
-];
+const PATH_CHECK: PropertyCheck = { type: 'string', maxLength: 500 };
 
-export const webMcpTools = toolDefinitions.map(withChecksAndReporting);
+export const TOOL_CHECK_SCHEMAS = {
+  search_docs: {
+    properties: {
+      query: { type: 'string', maxLength: 200 },
+      limit: { type: 'integer', minimum: 1, maximum: 20 },
+    },
+    required: ['query'],
+  },
+  get_page_markdown: {
+    properties: {
+      path: PATH_CHECK,
+      section: { type: 'string', maxLength: 200 },
+    },
+  },
+  get_page_info: {
+    properties: { path: PATH_CHECK },
+  },
+  get_site_overview: {
+    properties: {},
+  },
+  list_sections: {
+    properties: {
+      area: { type: 'string', enum: NAVIGATION_AREAS },
+      section: { type: 'string', maxLength: 100 },
+    },
+  },
+  read_skill: {
+    properties: { skill_name: { type: 'string', maxLength: 100 } },
+    required: ['skill_name'],
+  },
+  ask_docs: {
+    properties: { query: { type: 'string' } },
+    required: ['query'],
+  },
+  navigate_page: {
+    properties: { path: PATH_CHECK },
+    required: ['path'],
+  },
+  send_feedback: {
+    properties: {
+      feedback: { type: 'string', maxLength: 1000 },
+      path: PATH_CHECK,
+    },
+    required: ['feedback'],
+  },
+} satisfies Record<string, InputCheckSchema>;
+
+type ToolName = keyof typeof TOOL_CHECK_SCHEMAS;
+
+function registerSafely(
+  name: ToolName,
+  signal: AbortSignal,
+  register: () => ReturnType<ModelContext['registerTool']>
+) {
+  const logError = (error: unknown) => {
+    if (!signal.aborted) {
+      console.error(`Unable to register the WebMCP tool ${name}`, error);
+    }
+  };
+  try {
+    Promise.resolve(register()).catch(logError);
+  } catch (error) {
+    logError(error);
+  }
+}
+
+export function registerWebMcpTools() {
+  const modelContext = (document as Document & { modelContext?: ModelContext }).modelContext;
+  if (!modelContext) {
+    return;
+  }
+
+  const controller = new AbortController();
+  const { signal } = controller;
+
+  registerSafely('search_docs', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'search_docs',
+        title: 'Search Expo docs',
+        description:
+          'Searches the Expo documentation and returns matching sections as JSON with a title and ' +
+          'a path. Pass a path to get_page_markdown to read a result.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            query: {
+              type: 'string',
+              maxLength: 200,
+              description: 'What to search for.',
+            },
+            limit: { type: 'integer', minimum: 1, maximum: 20, description: 'Defaults to 5.' },
+          },
+          required: ['query'],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true },
+        execute: (input, options) => runToolAsync('search_docs', searchDocsAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  registerSafely('get_page_markdown', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'get_page_markdown',
+        title: 'Get Expo docs page as Markdown',
+        description:
+          'Returns an Expo documentation page as Markdown. Pass a path such as ' +
+          '/get-started/create-a-project/, or omit it to read the current page. With section, ' +
+          'it returns only the parts under the headings that match, each with its parent headings.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            path: {
+              type: 'string',
+              maxLength: 500,
+              description:
+                'A docs.expo.dev URL or a path that starts with "/". Defaults to the current page.',
+            },
+            section: {
+              type: 'string',
+              maxLength: 200,
+              description:
+                'A heading that get_page_info returns, such as "Installation". The match ignores ' +
+                'case and backticks.',
+            },
+          },
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true },
+        execute: (input, options) =>
+          runToolAsync('get_page_markdown', getPageMarkdownAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  registerSafely('get_page_info', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'get_page_info',
+        title: 'Get Expo docs page details',
+        description:
+          'Returns the title, description, other frontmatter fields, and headings of an Expo ' +
+          'documentation page as JSON, without the page text. Use it to find a section before ' +
+          'reading the page with get_page_markdown.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            path: {
+              type: 'string',
+              maxLength: 500,
+              description:
+                'A docs.expo.dev URL or a path that starts with "/". Defaults to the current page.',
+            },
+          },
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true },
+        execute: (input, options) =>
+          runToolAsync('get_page_info', getPageInfoAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  registerSafely('get_site_overview', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'get_site_overview',
+        title: 'Get Expo docs overview',
+        description:
+          'Returns llms.txt: an index of every Expo documentation page with a short summary.',
+        inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+        annotations: { readOnlyHint: true },
+        execute: (input, options) =>
+          runToolAsync('get_site_overview', getSiteOverviewAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  registerSafely('list_sections', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'list_sections',
+        title: 'List Expo docs sections',
+        description:
+          'Without input, returns each area of the Expo docs sidebar with its section names as JSON. ' +
+          'With an area, returns the pages of that area, or of one section when you also pass ' +
+          'section, with a title and a path for each page.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            area: {
+              type: 'string',
+              enum: ['home', 'general', 'eas', 'learn', 'reference', 'preview', 'archive'],
+              description: 'A sidebar area. reference lists the SDK version of the current page.',
+            },
+            section: {
+              type: 'string',
+              maxLength: 100,
+              description: 'A section name returned without input.',
+            },
+          },
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true },
+        execute: (input, options) =>
+          runToolAsync('list_sections', listSectionsAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  registerSafely('read_skill', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'read_skill',
+        title: 'Read an Expo agent skill',
+        description:
+          'Returns the SKILL.md of an Expo agent skill listed in /.well-known/agent-skills/index.json, ' +
+          'such as "expo".',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            skill_name: {
+              type: 'string',
+              maxLength: 100,
+              description: 'The skill name, such as "expo".',
+            },
+          },
+          required: ['skill_name'],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true },
+        execute: (input, options) => runToolAsync('read_skill', readSkillAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  registerSafely('ask_docs', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'ask_docs',
+        title: 'Ask the Expo docs AI assistant',
+        description:
+          'Asks the Expo documentation AI assistant (Kapa) a question and returns its answer with ' +
+          'source links as JSON. The answer is generated and can take several seconds.',
+        inputSchema: {
+          type: 'object',
+          properties: { query: { type: 'string', description: 'The question to ask.' } },
+          required: ['query'],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: true, untrustedContentHint: true },
+        execute: (input, options) => runToolAsync('ask_docs', askDocsAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  registerSafely('navigate_page', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'navigate_page',
+        title: 'Open an Expo docs page',
+        description: 'Opens an Expo documentation page in this tab.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            path: {
+              type: 'string',
+              maxLength: 500,
+              description: 'A docs.expo.dev URL or a path that starts with "/".',
+            },
+          },
+          required: ['path'],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: false },
+        execute: (input, options) =>
+          runToolAsync('navigate_page', navigatePageAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  registerSafely('send_feedback', signal, () =>
+    modelContext.registerTool(
+      {
+        name: 'send_feedback',
+        title: 'Send feedback on an Expo docs page',
+        description:
+          'Sends specific, actionable feedback about a documentation page to the Expo documentation ' +
+          'team, such as an error or misleading or outdated information, and returns a confirmation.',
+        inputSchema: {
+          type: 'object',
+          properties: {
+            feedback: {
+              type: 'string',
+              maxLength: 1000,
+              description: 'A specific, actionable description of the problem, with its context.',
+            },
+            path: {
+              type: 'string',
+              maxLength: 500,
+              description:
+                'A docs.expo.dev URL or a path that starts with "/". Defaults to the current page.',
+            },
+          },
+          required: ['feedback'],
+          additionalProperties: false,
+        },
+        annotations: { readOnlyHint: false, consequentialHint: true },
+        execute: (input, options) =>
+          runToolAsync('send_feedback', sendFeedbackAsync, input, options),
+      },
+      { signal }
+    )
+  );
+
+  return () => {
+    controller.abort();
+  };
+}
