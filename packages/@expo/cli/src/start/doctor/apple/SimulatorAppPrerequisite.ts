@@ -3,6 +3,7 @@ import spawnAsync from '@expo/spawn-async';
 import path from 'node:path';
 
 import { Log } from '../../../log';
+import { parsePlistAsync } from '../../../utils/plist';
 import { Prerequisite, PrerequisiteCommandError } from '../Prerequisite';
 
 const debug = require('debug')('expo:doctor:apple:simulatorApp') as typeof console.log;
@@ -78,12 +79,13 @@ async function getXcodeSelectPath() {
 
 /**
  * Read the Info.plist of an app within Xcode and return the bundle ID.
- * This uses `defaults read <path>/Info.plist CFBundleIdentifier`.
  */
-async function getXcodeInfoPlistBundleId(infoPlistPath: string) {
+async function getXcodeInfoPlistBundleId(infoPlistPath: string): Promise<string | null> {
   try {
-    const result = await spawnAsync('defaults', ['read', infoPlistPath, 'CFBundleIdentifier']);
-    return result.stdout.trim() || null;
+    const plist = await parsePlistAsync(infoPlistPath);
+    return typeof plist?.CFBundleIdentifier === 'string'
+      ? plist.CFBundleIdentifier.trim() || null
+      : null;
   } catch {
     return null;
   }
