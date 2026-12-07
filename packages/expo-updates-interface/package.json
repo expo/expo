@@ -3,6 +3,10 @@
   "version": "58.0.1",
   "description": "Native interface for modules that optionally depend on expo-updates, e.g. expo-dev-launcher.",
   "main": "index.js",
+  "scripts": {
+    "precompile-ios": "et prebuild-package-for-publish",
+    "prepack": "expo-module prepack"
+  },
   "keywords": [
     "react-native",
     "expo",
@@ -20,6 +24,10 @@
   "license": "MIT",
   "homepage": "https://docs.expo.dev",
   "dependencies": {},
+  "devDependencies": {
+    "@expo/internal-scripts": "workspace:*",
+    "react-native": "0.89.0-rc.5"
+  },
   "peerDependencies": {
     "expo": "*"
   }
