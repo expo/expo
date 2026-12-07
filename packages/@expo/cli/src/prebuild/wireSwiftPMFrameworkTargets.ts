@@ -5,8 +5,24 @@ import path from 'path';
 import { getSwiftPMMarkerPath, getSwiftPMPbxprojPath, parseSwiftPMPbxproj } from './swiftPMProject';
 
 const INHERIT_SETTING = 'EXPO_SPM_INHERIT_APP_WIRING';
-const JSI_PHASE_NAME = 'Build ExpoModulesJSI';
 const MODULES_PROVIDER_FILE_NAME = 'ExpoModulesProvider.swift';
+
+interface MirroredScriptPhase {
+  name: string;
+  position: 'beforeSources' | 'end';
+}
+
+/**
+ * The phases from `expo/scripts/spm/script-phases.js`, placed as that file places them on the app
+ * target. The resource phases write into the target's own resources, where expo-constants and
+ * expo-updates look up their bundles next to their classes, so the framework needs its own copy.
+ */
+const MIRRORED_SCRIPT_PHASES: MirroredScriptPhase[] = [
+  { name: 'Build ExpoModulesJSI', position: 'beforeSources' },
+  { name: 'Generate updates resources for expo-updates', position: 'beforeSources' },
+  // Must run after "Bundle React Native code and images".
+  { name: 'Generate Expo app.config', position: 'end' },
+];
 
 interface Ref {
   value: string;
@@ -48,7 +64,8 @@ type Objects = Record<string, Record<string, unknown>>;
 /**
  * Gives every framework target that sets `EXPO_SPM_INHERIT_APP_WIRING = YES` the Swift Package
  * Manager wiring that React Native's `setup-apple-spm.js` adds to the app target only: the package
- * products, the base xcconfig, the Expo modules provider, and the `Build ExpoModulesJSI` phase.
+ * products, the base xcconfig, the Expo modules provider, and the Expo script phases: `Build
+ * ExpoModulesJSI` and the phases that generate the expo-constants and expo-updates resources.
  * Each run makes the copies match the app target again and leaves the project unchanged when
  * they already match.
  */
@@ -91,7 +108,9 @@ export function wireSwiftPMFrameworkTargets(projectRoot: string): void {
     mirrorPackageProducts(wiring);
     mirrorBaseConfiguration(wiring);
     mirrorModulesProvider(wiring);
-    mirrorJSIPhase(wiring);
+    for (const phase of MIRRORED_SCRIPT_PHASES) {
+      mirrorScriptPhase(wiring, phase);
+    }
   }
 
   const after = project.writeSync();
@@ -275,27 +294,28 @@ function mirrorModulesProvider({ objects, app, sources, deriveId }: Wiring): voi
   }
 }
 
-function mirrorJSIPhase({ objects, app, target, sources, deriveId }: Wiring): void {
-  const id = deriveId('PBXShellScriptBuildPhase', JSI_PHASE_NAME);
+function mirrorScriptPhase(
+  { objects, app, target, sources, deriveId }: Wiring,
+  { name, position }: MirroredScriptPhase
+): void {
+  const id = deriveId('PBXShellScriptBuildPhase', name);
   target.buildPhases = target.buildPhases.filter((ref) => ref.value !== id);
   const appPhase = app.buildPhases
     .map((ref) => ({
       ref,
       phase: getObject<BuildPhase>(objects, 'PBXShellScriptBuildPhase', ref.value),
     }))
-    .find(
-      ({ ref, phase }) => phase && unquote(phase.name ?? ref.comment) === JSI_PHASE_NAME
-    )?.phase;
+    .find(({ ref, phase }) => phase && unquote(phase.name ?? ref.comment) === name)?.phase;
   if (!appPhase) {
     removeObject(objects, 'PBXShellScriptBuildPhase', id);
     return;
   }
-  setObject(objects, 'PBXShellScriptBuildPhase', id, structuredClone(appPhase), JSI_PHASE_NAME);
-  target.buildPhases.splice(
-    target.buildPhases.findIndex((ref) => ref.value === sources.value),
-    0,
-    { value: id, comment: JSI_PHASE_NAME }
-  );
+  setObject(objects, 'PBXShellScriptBuildPhase', id, structuredClone(appPhase), name);
+  const index =
+    position === 'beforeSources'
+      ? target.buildPhases.findIndex((ref) => ref.value === sources.value)
+      : target.buildPhases.length;
+  target.buildPhases.splice(index, 0, { value: id, comment: name });
 }
 
 function findAppTarget(

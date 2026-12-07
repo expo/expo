@@ -91,6 +91,32 @@ function removeObject(objects: Objects, section: string, id: string) {
   delete objects[section]![`${id}_comment`];
 }
 
+const updatesPhaseName = 'Generate updates resources for expo-updates';
+
+/** Adds the phase that `setup-apple-spm.js` adds when expo-updates is autolinked. */
+function addUpdatesPhaseToApp() {
+  editProject(({ objects, target }) => {
+    const id = 'E1E2E3E4E5E6E7E8E9EAEBEC';
+    objects.PBXShellScriptBuildPhase![id] = {
+      isa: 'PBXShellScriptBuildPhase',
+      alwaysOutOfDate: 1,
+      buildActionMask: 2147483647,
+      files: [],
+      name: `"${updatesPhaseName}"`,
+      runOnlyForDeploymentPostprocessing: 0,
+      shellPath: '/bin/sh',
+      shellScript: '"echo updates\\n"',
+    };
+    objects.PBXShellScriptBuildPhase![`${id}_comment`] = updatesPhaseName;
+    const app = target(appTarget);
+    app.buildPhases.splice(
+      app.buildPhases.findIndex((ref) => ref.comment === 'Sources'),
+      0,
+      { value: id, comment: updatesPhaseName }
+    );
+  });
+}
+
 const readPbxproj = () => vol.readFileSync(pbxprojPath, 'utf8') as string;
 const wire = () => wireSwiftPMFrameworkTargets(projectRoot);
 
@@ -190,23 +216,82 @@ describe(wireSwiftPMFrameworkTargets, () => {
       'Sources',
       'Frameworks',
       'Resources',
+      'Generate Expo app.config',
     ]);
     expect(project.phases(brownfieldTarget)[1]!.shellScript).toBe(
       project.phases(appTarget)[1]!.shellScript
     );
   });
 
+  it(`copies the updates resources phase before Sources and the app.config phase last`, () => {
+    addUpdatesPhaseToApp();
+
+    wire();
+
+    const project = readProject();
+    const copies = project.phases(brownfieldTarget);
+    expect(copies.map((phase) => phase.comment)).toEqual([
+      'Bundle React Native code and images',
+      'Build ExpoModulesJSI',
+      updatesPhaseName,
+      'Sources',
+      'Frameworks',
+      'Resources',
+      'Generate Expo app.config',
+    ]);
+    const appPhases = project.phases(appTarget);
+    for (const name of [updatesPhaseName, 'Generate Expo app.config']) {
+      const copy = copies.find((phase) => phase.comment === name)!;
+      const original = appPhases.find((phase) => phase.comment === name)!;
+      expect(copy.shellScript).toBe(original.shellScript);
+      expect(copy.value).not.toBe(original.value);
+    }
+  });
+
+  it(`writes the same file when it runs again with the updates resources phase`, () => {
+    addUpdatesPhaseToApp();
+    wire();
+    const firstRun = readPbxproj();
+    expect(firstRun.split(`/* ${updatesPhaseName} */ = {`)).toHaveLength(3);
+
+    wire();
+
+    expect(readPbxproj()).toBe(firstRun);
+  });
+
   it(`does not copy the other React Native phases`, () => {
     wire();
 
     const pbxproj = readPbxproj();
-    for (const name of [
-      'Sync SPM Autolinking',
-      'Embed React Native Flavored Frameworks',
-      'Generate Expo app.config',
-    ]) {
+    for (const name of ['Sync SPM Autolinking', 'Embed React Native Flavored Frameworks']) {
       expect(pbxproj.split(`/* ${name} */ = {`)).toHaveLength(2);
     }
+    expect(pbxproj).not.toContain(updatesPhaseName);
+  });
+
+  it(`removes the copied app.config phase when the app no longer has it`, () => {
+    wire();
+    expect(readPbxproj().split('/* Generate Expo app.config */ = {')).toHaveLength(3);
+    editProject(({ objects, target }) => {
+      const app = target(appTarget);
+      app.buildPhases = app.buildPhases.filter((ref) => ref.comment !== 'Generate Expo app.config');
+      removeObject(objects, 'PBXShellScriptBuildPhase', '708C4700668F67C0665B08ED');
+    });
+
+    wire();
+
+    expect(
+      readProject()
+        .phases(brownfieldTarget)
+        .map((phase) => phase.comment)
+    ).toEqual([
+      'Bundle React Native code and images',
+      'Build ExpoModulesJSI',
+      'Sources',
+      'Frameworks',
+      'Resources',
+    ]);
+    expect(readPbxproj()).not.toContain('Generate Expo app.config');
   });
 
   it(`gives every object it adds to the framework target a new ID`, () => {
@@ -222,7 +307,7 @@ describe(wireSwiftPMFrameworkTargets, () => {
     ]
       .map((ref) => ref.value)
       .filter((id) => !brownfieldMembersInFixture.includes(id));
-    expect(members).toHaveLength(7);
+    expect(members).toHaveLength(8);
     for (const id of members) {
       expect(id).toMatch(/^[0-9A-F]{24}$/);
       expect(fixtureIds.has(id)).toBe(false);
@@ -298,6 +383,7 @@ describe(wireSwiftPMFrameworkTargets, () => {
       'Sources',
       'Frameworks',
       'Resources',
+      'Generate Expo app.config',
     ]);
     expect(
       project.buildFiles(brownfieldTarget, 'PBXSourcesBuildPhase').map((file) => file.fileRef)
