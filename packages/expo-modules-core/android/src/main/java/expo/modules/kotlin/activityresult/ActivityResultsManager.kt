@@ -106,6 +106,7 @@ class ActivityResultsManager(
     fallbackCallback: AppContextActivityResultFallbackCallback<I, O>
   ): AppContextActivityResultLauncher<I, O> =
     withActivityAvailable { activity ->
+      registry.restoreInstanceState(activity)
       registry.register(
         key,
         activity,

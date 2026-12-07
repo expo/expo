@@ -69,15 +69,8 @@ class AppContextActivityResultRegistry(
   private val currentActivityProvider: CurrentActivityProvider
 ) {
   private val random = Random()
-  private val launches = mutableMapOf<Int, Launch>()
-  private val keyToLifecycleContainers: MutableMap<String, LifecycleContainer> = HashMap()
-
-  /**
-   * Registry storing fallback callbacks and contracts associated with each key.
-   */
-  private val keyToCallbacksAndContract: MutableMap<String, CallbacksAndContract<*, *>> = HashMap()
-
-  private var resultStore: ActivityResultStore? = null
+  private val hosts = mutableMapOf<String, HostState>()
+  private var currentHost = HostState()
 
   private val activity: AppCompatActivity
     get() = requireNotNull(currentActivityProvider.currentActivity as? AppCompatActivity) { "Current Activity is not available at the moment" }
@@ -159,28 +152,30 @@ class AppContextActivityResultRegistry(
     contract: AppContextActivityResultContract<I, O>,
     fallbackCallback: AppContextActivityResultFallbackCallback<I, O>
   ): AppContextActivityResultLauncher<I, O> {
+    val host = currentHost
     val lifecycle = lifecycleOwner.lifecycle
-    val previousContainer = keyToLifecycleContainers[key]
+    val previousContainer = host.lifecycleContainers[key]
     if (previousContainer != null && previousContainer.lifecycle !== lifecycle) {
-      unregister(key)
+      unregister(host, key)
     } else {
       previousContainer?.clearObservers()
     }
 
-    keyToCallbacksAndContract[key] = CallbacksAndContract(fallbackCallback, contract)
+    host.registrations[key] = CallbacksAndContract(fallbackCallback, contract)
 
     val observer = LifecycleEventObserver { _, event ->
       when (event) {
         Lifecycle.Event.ON_START -> {
-          for ((requestCode, launch) in launches.filterValues { it.key == key && it.pendingResult != null }) {
-            if (launches[requestCode] === launch) {
-              deliverResult(requestCode, launch, checkNotNull(launch.pendingResult))
+          for ((requestCode, launch) in host.launches.filterValues { it.key == key && it.pendingResult != null }) {
+            if (host.launches[requestCode] === launch) {
+              deliverResult(host, requestCode, launch, checkNotNull(launch.pendingResult))
             }
           }
         }
 
         Lifecycle.Event.ON_DESTROY -> {
-          unregister(key)
+          unregister(host, key)
+          pruneHost(host)
         }
 
         else -> Unit
@@ -188,7 +183,7 @@ class AppContextActivityResultRegistry(
     }
 
     val lifecycleContainer = LifecycleContainer(lifecycle)
-    keyToLifecycleContainers[key] = lifecycleContainer
+    host.lifecycleContainers[key] = lifecycleContainer
     lifecycleContainer.addObserver(observer)
 
     return object : AppContextActivityResultLauncher<I, O>() {
@@ -196,18 +191,22 @@ class AppContextActivityResultRegistry(
         runOnMainThread {
           val liveActivity = activity
           restoreInstanceState(liveActivity)
-          if (keyToLifecycleContainers[key]?.lifecycle !== liveActivity.lifecycle) {
+          val launchHost = currentHost
+          if (launchHost.lifecycleContainers[key]?.lifecycle !== liveActivity.lifecycle) {
             register(key, liveActivity, contract, fallbackCallback)
           }
-          val requestCode = generateRandomNumber()
+          val requestCode = generateRandomNumber(launchHost)
           val launch = Launch(key, contract.javaClass.name, input, System.currentTimeMillis() + EXPIRATION_TIME, callback)
-          launches[requestCode] = launch
+          launchHost.launches[requestCode] = launch
 
           try {
-            persistLaunch(requestCode, launch)
+            persistLaunch(launchHost, requestCode, launch)
+            if (launch.persisted) {
+              launch.liveRequest = checkNotNull(launchHost.store).trackLiveRequest(requestCode)
+            }
             onLaunch(requestCode, contract, input)
           } catch (e: Exception) {
-            clearLaunch(requestCode)
+            clearLaunch(launchHost, requestCode)
             throw e
           }
         }
@@ -235,7 +234,7 @@ class AppContextActivityResultRegistry(
     }
   }
 
-  private fun persistLaunch(requestCode: Int, launch: Launch) {
+  private fun persistLaunch(host: HostState, requestCode: Int, launch: Launch) {
     val state = Bundle().apply {
       putString("key", launch.key)
       putString("contractClassName", launch.contractClassName)
@@ -243,7 +242,7 @@ class AppContextActivityResultRegistry(
       putParcelable("result", launch.pendingResult)
     }
     launch.persisted = try {
-      check(checkNotNull(resultStore).persist(requestCode, launch.expiresAt, state)) { "Could not save activity result launch" }
+      check(checkNotNull(host.store).persist(requestCode, launch.expiresAt, state)) { "Could not save activity result launch" }
       true
     } catch (e: RuntimeException) {
       if (launch.pendingResult != null || generateSequence<Throwable>(e) { it.cause }.any { it is NotSerializableException }) {
@@ -257,9 +256,14 @@ class AppContextActivityResultRegistry(
     }
   }
 
-  private fun clearLaunch(requestCode: Int): Boolean {
-    launches.remove(requestCode)
-    return resultStore?.consume(requestCode) == true
+  private fun clearLaunch(host: HostState, requestCode: Int): Boolean {
+    host.launches.remove(requestCode)?.liveRequest?.let { host.store?.stopTracking(it) }
+    return host.store?.consume(requestCode) == true
+  }
+
+  private fun discardRecovery(host: HostState, requestCode: Int) {
+    host.launches.remove(requestCode)
+    host.store?.discardRecovery(requestCode)
   }
 
   @Deprecated("Activity result state is saved when launching an Activity")
@@ -272,15 +276,33 @@ class AppContextActivityResultRegistry(
   @MainThread
   fun restoreInstanceState(context: Context) {
     val hostActivity = context as? Activity ?: currentActivityProvider.currentActivity ?: return
-    if (resultStore?.host == hostActivity.activityResultHost()) {
+    val hostKey = hostActivity.activityResultHost()
+    if (currentHost.store?.host == hostKey) {
       return
     }
-    launches.clear()
-    if (resultStore != null) {
-      keyToLifecycleContainers.keys.toList().forEach(::unregister)
+    val previousHost = currentHost
+    val host = hosts.getOrPut(hostKey) {
+      val newHost = previousHost.takeIf { it.store == null } ?: HostState()
+      val store = ActivityResultStore(hostActivity)
+      newHost.store = store
+      restoreLaunches(newHost, store)
+      newHost
     }
-    val store = ActivityResultStore(hostActivity)
-    resultStore = store
+    currentHost = host
+    pruneHost(previousHost)
+  }
+
+  private fun pruneHost(host: HostState) {
+    if (host === currentHost || host.registrations.isNotEmpty()) {
+      return
+    }
+    val now = System.currentTimeMillis()
+    if (host.launches.values.all { it.mainCallback == null && (it.expiresAt <= now || (it.persisted && it.pendingResult == null)) }) {
+      host.store?.let { hosts.remove(it.host, host) }
+    }
+  }
+
+  private fun restoreLaunches(host: HostState, store: ActivityResultStore) {
     for ((requestCode, state) in store.restore()) {
       val launch = try {
         val key = requireNotNull(state.getString("key"))
@@ -295,10 +317,10 @@ class AppContextActivityResultRegistry(
           persisted = true
         )
       } catch (_: RuntimeException) {
-        store.consume(requestCode)
+        store.discardRecovery(requestCode)
         continue
       }
-      launches[requestCode] = launch
+      host.launches[requestCode] = launch
     }
   }
 
@@ -306,12 +328,16 @@ class AppContextActivityResultRegistry(
    * @see [androidx.activity.result.ActivityResultRegistry.unregister]
    */
   @MainThread
-  fun unregister(key: String) {
-    keyToCallbacksAndContract.remove(key)
-    keyToLifecycleContainers.remove(key)?.clearObservers()
-    for (launch in launches.values) {
+  fun unregister(key: String) = unregister(currentHost, key)
+
+  private fun unregister(host: HostState, key: String) {
+    host.registrations.remove(key)
+    host.lifecycleContainers.remove(key)?.clearObservers()
+    for (launch in host.launches.values) {
       if (launch.key == key) {
         launch.mainCallback = null
+        launch.liveRequest?.let { host.store?.stopTracking(it) }
+        launch.liveRequest = null
       }
     }
   }
@@ -323,52 +349,57 @@ class AppContextActivityResultRegistry(
    */
   @MainThread
   fun dispatchResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
-    val launch = launches[requestCode]
+    val host = currentHost
+    val launch = host.launches[requestCode]
     if (launch == null) {
       return false
     }
     if (launch.mainCallback == null && launch.expiresAt <= System.currentTimeMillis()) {
-      clearLaunch(requestCode)
+      discardRecovery(host, requestCode)
       return false
     }
-    if (launch.mainCallback == null && launch.persisted && resultStore?.contains(requestCode) != true) {
-      launches.remove(requestCode)
+    if (launch.persisted && host.store?.contains(requestCode) != true) {
+      clearLaunch(host, requestCode)
       return false
     }
     if (launch.pendingResult != null) {
       return true
     }
     val result = ActivityResult(resultCode, data)
-    val lifecycle = keyToLifecycleContainers[launch.key]?.lifecycle
-    if (keyToCallbacksAndContract.containsKey(launch.key) &&
+    val lifecycle = host.lifecycleContainers[launch.key]?.lifecycle
+    if (host.registrations.containsKey(launch.key) &&
       (launch.mainCallback != null || lifecycle?.currentState?.isAtLeast(Lifecycle.State.STARTED) == true)
     ) {
-      deliverResult(requestCode, launch, result)
+      deliverResult(host, requestCode, launch, result)
     } else {
       launch.pendingResult = result
       if (launch.persisted) {
-        persistLaunch(requestCode, launch)
+        persistLaunch(host, requestCode, launch)
       }
     }
     return true
   }
 
   @Suppress("UNCHECKED_CAST")
-  private fun deliverResult(requestCode: Int, launch: Launch, activityResult: ActivityResult) {
+  private fun deliverResult(host: HostState, requestCode: Int, launch: Launch, activityResult: ActivityResult) {
     if (launch.mainCallback == null && launch.expiresAt <= System.currentTimeMillis()) {
-      clearLaunch(requestCode)
+      discardRecovery(host, requestCode)
       return
     }
-    val registration = keyToCallbacksAndContract[launch.key] ?: return
+    val registration = host.registrations[launch.key] ?: return
     if (registration.contract.javaClass.name != launch.contractClassName) {
-      clearLaunch(requestCode)
+      if (launch.mainCallback == null) {
+        discardRecovery(host, requestCode)
+      } else {
+        clearLaunch(host, requestCode)
+      }
       return
     }
     val callbacksAndContract = registration as CallbacksAndContract<Serializable, Any?>
     val mainCallback = launch.mainCallback as ActivityResultCallback<Any?>?
     // A second registry may already have consumed the restored request.
-    val consumed = clearLaunch(requestCode)
-    if (mainCallback == null && launch.persisted && !consumed) {
+    val consumed = clearLaunch(host, requestCode)
+    if (launch.persisted && !consumed) {
       return
     }
     val result = callbacksAndContract.contract.parseResult(launch.input, activityResult.resultCode, activityResult.data)
@@ -379,9 +410,10 @@ class AppContextActivityResultRegistry(
     }
   }
 
-  private fun generateRandomNumber(): Int {
+  private fun generateRandomNumber(host: HostState): Int {
     var number = (random.nextInt(Int.MAX_VALUE - INITIAL_REQUEST_CODE_VALUE + 1) + INITIAL_REQUEST_CODE_VALUE)
-    while (number in launches || resultStore?.contains(number) == true) {
+    val store = checkNotNull(host.store)
+    while (number in host.launches || store.contains(number) || store.isTracked(number)) {
       number = (random.nextInt(Int.MAX_VALUE - INITIAL_REQUEST_CODE_VALUE + 1) + INITIAL_REQUEST_CODE_VALUE)
     }
     return number
@@ -402,8 +434,16 @@ class AppContextActivityResultRegistry(
     val expiresAt: Long,
     var mainCallback: ActivityResultCallback<*>? = null,
     var pendingResult: ActivityResult? = null,
-    var persisted: Boolean = false
+    var persisted: Boolean = false,
+    var liveRequest: ActivityResultStore.LiveRequest? = null
   )
+
+  private class HostState {
+    var store: ActivityResultStore? = null
+    val launches = mutableMapOf<Int, Launch>()
+    val lifecycleContainers = mutableMapOf<String, LifecycleContainer>()
+    val registrations = mutableMapOf<String, CallbacksAndContract<*, *>>()
+  }
 
   class LifecycleContainer internal constructor(val lifecycle: Lifecycle) {
     private val observers: ArrayList<LifecycleEventObserver> = ArrayList()

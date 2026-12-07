@@ -126,6 +126,72 @@ class AppContextActivityResultRegistryTest {
   }
 
   @Test
+  fun `mixed live and restored registries deliver only once in either order`() {
+    for (restoreFirst in listOf(true, false)) {
+      val results = mutableListOf<String>()
+      val original = newRegistry()
+      original.register("picker", activity, contract) { _, _ -> error("Unexpected fallback") }
+        .launch("photo") { results.add("live:$it") }
+      val requestCode = activity.requestCode
+      val restored = newRegistry()
+      restored.register("picker", startedOwner(), contract) { _, result -> results.add("restored:$result") }
+
+      val (first, second) = if (restoreFirst) {
+        restored to original
+      } else {
+        original to restored
+      }
+      assertTrue(first.dispatchResult(requestCode, Activity.RESULT_OK, null))
+      second.dispatchResult(requestCode, Activity.RESULT_OK, null)
+      val expected = if (restoreFirst) {
+        "restored:photo:-1"
+      } else {
+        "live:photo:-1"
+      }
+      assertEquals(listOf(expected), results)
+    }
+  }
+
+  @Test
+  @Config(instrumentedPackages = ["expo.modules.kotlin.activityresult"])
+  fun `expiry cleanup preserves a long running live launch but does not recover it`() {
+    val original = newRegistry()
+    val results = mutableListOf<String>()
+    original.register("picker", activity, contract) { _, _ -> error("Unexpected fallback") }
+      .launch("photo") { results.add(it) }
+    val requestCode = activity.requestCode
+    ShadowSystemClock.advanceBy(Duration.ofMillis(EXPIRATION_TIME))
+
+    val restored = newRegistry()
+    assertFalse(restored.dispatchResult(requestCode, Activity.RESULT_OK, null))
+    assertTrue(original.dispatchResult(requestCode, Activity.RESULT_OK, null))
+    assertEquals(listOf("photo:-1"), results)
+  }
+
+  @Test
+  fun `one manager preserves registrations and live launches when switching from A to B and back`() {
+    val hostA = activity
+    val hostB = Robolectric.buildActivity(TestActivity::class.java).get().apply { hostTaskId = 2 }
+    val manager = ActivityResultsManager(provider)
+    val results = mutableListOf<String>()
+    manager.onHostResume(hostA)
+    val launcherA = runBlocking { manager.registerForActivityResult("picker", contract) { _, _ -> error("Unexpected fallback A") } }
+    launcherA.launch("first") { results.add(it) }
+
+    provider.currentActivity = hostB
+    manager.onHostResume(hostB)
+    val launcherB = runBlocking { manager.registerForActivityResult("picker", contract) { _, _ -> error("Unexpected fallback B") } }
+    launcherB.launch("second") { results.add(it) }
+
+    provider.currentActivity = hostA
+    manager.onHostResume(hostA)
+    manager.onActivityResult(hostA, hostA.requestCode, Activity.RESULT_OK, null)
+    assertEquals(listOf("first:-1"), results)
+    manager.onActivityResult(hostB, hostB.requestCode, Activity.RESULT_OK, null)
+    assertEquals(listOf("first:-1", "second:-1"), results)
+  }
+
+  @Test
   fun `a pending launch uses the fallback after its Activity is destroyed`() {
     val original = Robolectric.buildActivity(TestActivity::class.java).apply {
       get().setTheme(androidx.appcompat.R.style.Theme_AppCompat)
@@ -185,9 +251,11 @@ class AppContextActivityResultRegistryTest {
 
   @Test
   fun `discards a restored launch when its key now identifies a different contract`() {
-    val launcher = newRegistry().register("picker#0", activity, contract) { _, _ -> error("Unexpected fallback") }
+    val original = newRegistry()
+    val launcher = original.register("picker#0", activity, contract) { _, _ -> error("Unexpected fallback") }
     launcher.launch("photo") { error("Original callback should be gone") }
     val requestCode = activity.requestCode
+    original.unregister("picker#0")
 
     val replacement = object : AppContextActivityResultContract<ReplacementInput, String> {
       override fun createIntent(context: Context, input: ReplacementInput) = Intent("test.replacement.result")

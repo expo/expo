@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.os.Parcel
 import android.util.Base64
 import android.util.Log
+import java.util.WeakHashMap
 
 private const val TAG = "ActivityResultStore"
 
@@ -15,6 +16,13 @@ internal fun Activity.activityResultHost() = "$taskId:${componentName.flattenToS
 
 /** Stores one launch per request code in its originating Activity's task and component. */
 internal class ActivityResultStore(activity: Activity) {
+  data class LiveRequest(val preferenceKey: String)
+
+  companion object {
+    // The original launch keeps its key alive while it can still deliver the primary callback.
+    private val liveRequests = WeakHashMap<LiveRequest, Unit>()
+  }
+
   val host = activity.activityResultHost()
   private val prefix = "$host:"
   private val preferences = activity.getSharedPreferences("expo.modules.kotlin.ActivityResults", Context.MODE_PRIVATE)
@@ -25,6 +33,20 @@ internal class ActivityResultStore(activity: Activity) {
   }
 
   fun contains(requestCode: Int): Boolean = preferences.contains("$prefix$requestCode")
+
+  fun isTracked(requestCode: Int): Boolean = LiveRequest("$prefix$requestCode") in liveRequests
+
+  fun trackLiveRequest(requestCode: Int) = LiveRequest("$prefix$requestCode").also { liveRequests[it] = Unit }
+
+  fun stopTracking(request: LiveRequest) {
+    liveRequests.remove(request)
+  }
+
+  fun discardRecovery(requestCode: Int) {
+    if (!isTracked(requestCode)) {
+      consume(requestCode)
+    }
+  }
 
   /** The registry calls this on the main thread, before it invokes a result callback. */
   fun consume(requestCode: Int): Boolean {
@@ -50,8 +72,11 @@ internal class ActivityResultStore(activity: Activity) {
       val record = value as? String
       val expiresAt = record?.expiry()
       if (record == null || expiresAt == null || expiresAt <= now) {
-        editor.remove(key)
-        hasObsoleteEntries = true
+        // Expiration closes recovery. Keep the record available for an original live callback.
+        if (LiveRequest(key) !in liveRequests) {
+          editor.remove(key)
+          hasObsoleteEntries = true
+        }
         continue
       }
       if (!key.startsWith(prefix)) {
