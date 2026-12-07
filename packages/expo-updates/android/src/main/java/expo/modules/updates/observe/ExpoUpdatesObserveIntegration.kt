@@ -1,4 +1,4 @@
-package expo.modules.observe.integrations
+package expo.modules.updates.observe
 
 import expo.modules.observeinterface.ObserveAttributeValue
 import expo.modules.observeinterface.ObserveClient
@@ -10,11 +10,12 @@ import expo.modules.updatesinterface.UpdatesLogEntryListenerRegistry
 import expo.modules.updatesinterface.UpdatesLogMessage
 
 /**
- * Reports the errors that expo-updates logs, and its warnings when `reportWarnings` is set. It
- * listens to [UpdatesLogEntryListenerRegistry], which gets each entry at the warning level or higher
- * as expo-updates logs it, so expo-updates needs no code for Observe.
+ * The EAS Observe integration of expo-updates. It reports the errors that expo-updates logs, and
+ * its warnings when `reportWarnings` is set. It listens to [UpdatesLogEntryListenerRegistry], which
+ * gets each entry at the warning level or higher as expo-updates logs it. `UpdatesPackage` registers
+ * it, and expo-observe runs it when `Observe.configure` enables `integrations['expo-updates']`.
  */
-internal class ExpoUpdatesIntegration : ObserveIntegration {
+internal class ExpoUpdatesObserveIntegration : ObserveIntegration {
   override val name = "expo-updates"
 
   override fun setup(config: Map<String, Any?>, observe: ObserveClient): (() -> Unit)? {

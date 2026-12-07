@@ -1,8 +1,8 @@
-import { requireOptionalNative, requireOptionalNativeModule } from 'expo';
+import { requireOptionalNative, requireOptionalNativeModule } from 'expo-modules-core';
 
 import { registerObserveIntegration } from '..';
 
-jest.mock('expo', () => ({ requireOptionalNative: jest.fn(), requireOptionalNativeModule: jest.fn() }));
+jest.mock('expo-modules-core', () => ({ requireOptionalNative: jest.fn(), requireOptionalNativeModule: jest.fn() }));
 
 type Apply = (
   configJson: string | null,
