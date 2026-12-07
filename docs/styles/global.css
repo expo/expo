@@ -524,7 +524,12 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
     animation: home-meridian 6s ease-in-out infinite;
   }
 
-  /* The gauge ring fills, holds, fades out, and starts again. Both animations use one cycle. */
+  /*
+   * The gauge ring fills, holds, fades out, and starts again. Both animations use one cycle.
+   * The ring and its tick mask empty while the group is hidden (93-95%). This way no value snaps
+   * at the loop restart. Before, the group opacity (0 to 1) and the fill (full to empty) snapped in
+   * the same frame, and a full ring could flash in Chromium if one of them painted late.
+   */
   .home-anim-gauge-fill {
     animation: home-gauge-fill 10s cubic-bezier(0.45, 0, 0.55, 1) infinite;
   }
@@ -577,8 +582,12 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
     stroke-dashoffset: 100;
   }
   58%,
-  100% {
+  93% {
     stroke-dashoffset: 0;
+  }
+  95%,
+  100% {
+    stroke-dashoffset: 100;
   }
 }
 
