@@ -112,3 +112,36 @@ test(
     await expect(action).toHaveText('Message action: Copied');
   }
 );
+
+test(
+  'Toolbar bottom submenus follow their disabled state',
+  { platforms: ['ios'] },
+  async ({ app, device, platform, screen }) => {
+    const { client, selection } = device.unstable_raw;
+    const { device: info } = await client.devices.capabilities(selection);
+    // An unknown version runs the test, so a missing toolbar cannot pass as a skip.
+    test.skip(Number(info.osVersion?.split('.')[0]) < 18, 'The bottom toolbar needs iOS 18.');
+    await coldOpenLink({ app, device, platform }, 'router-tester://toolbar/bottom-menu');
+
+    const action = screen.getByTestId('e2e-bottom-menu-action');
+    const locked = screen.getByRole('button', 'Locked actions');
+    const deleteMessage = screen.getByRole('button', 'Delete message');
+    await expect(action).toHaveText('Message action: None');
+    await screen.getByRole('button', 'Message options').tap();
+
+    await expect(locked).toBeDisabled();
+    await expect(deleteMessage).toBeDisabled();
+    await screen.getByRole('button', 'Mark as unread').tap();
+
+    await expect(action).toHaveText('Message action: Marked unread');
+    await screen.getByTestId('e2e-toggle-bottom-menu-lock').tap();
+    await screen.getByRole('button', 'Message options').tap();
+
+    await expect(locked).toBeEnabled();
+    await expect(deleteMessage).toBeEnabled();
+    await locked.tap();
+    await screen.getByRole('button', 'Move message').tap();
+
+    await expect(action).toHaveText('Message action: Moved');
+  }
+);
