@@ -3,8 +3,6 @@
 import { useEffect, useState, type PropsWithChildren } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 
-const transitionStyle = { transitionProperty: 'opacity', transitionDuration: '200ms' } as ViewStyle;
-
 export function ToastFadeIn({
   children,
   style,
@@ -15,5 +13,10 @@ export function ToastFadeIn({
     return () => cancelAnimationFrame(frame);
   }, []);
 
-  return <View style={[style, transitionStyle, { opacity: visible ? 1 : 0 }]}>{children}</View>;
+  const fadeStyle = {
+    opacity: visible ? 1 : 0,
+    transitionProperty: 'opacity',
+    transitionDuration: '200ms',
+  };
+  return <View style={[style, fadeStyle]}>{children}</View>;
 }

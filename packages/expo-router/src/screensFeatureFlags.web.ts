@@ -1,3 +1,3 @@
 export function initScreensFeatureFlags() {
-  // The browser does not use native screen or header synchronization.
+  // Native screen and header synchronization flags apply on native platforms.
 }
