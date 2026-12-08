@@ -79,11 +79,11 @@ To find the session of a manual check, open a screen of an E2E build with a run 
 
 ## Run the native E2E suite on EAS
 
-Expo team members with Developer access can start **Observe Tester E2E** from the Workflows tab for the `expo/observability` project. You can also run it from `apps/observe-tester` against a pushed Git ref.
+Expo team members with Developer access can start **Observe Tester E2E** from the Workflows tab for the `expo/observability` project. You can also run it from `apps/observe-tester`. The command uploads the local checkout. The project has no linked GitHub repository, so `--ref` does not work.
 
 ```sh
-eas workflow:run .eas/workflows/e2e.yml --ref my-pushed-branch
-eas workflow:run .eas/workflows/e2e.yml --ref my-pushed-branch -F platform=ios -F 'test_filter=typed events'
+eas workflow:run .eas/workflows/e2e.yml
+eas workflow:run .eas/workflows/e2e.yml -F platform=ios -F 'test_filter=typed events'
 ```
 
 The workflow builds the selected platforms and runs the existing suite on Expo Simulators. It uses the linked Observe project for telemetry and the workflow job token for EAS CLI queries. Both platforms run by default. If a title filter matches a case on only one platform, select that platform.
