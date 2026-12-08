@@ -160,16 +160,21 @@ function normalizePathSegment(value: unknown) {
   return typeof value === 'number' ? String(value) : value;
 }
 
-/** Uses the active index change, except NAVIGATE can create a visit without growing the stack. */
 export function getStackBrowserHistoryAction(
   previous: NavigationState,
   next: NavigationState,
   action: NavigationAction
 ): RouterBrowserHistoryAction | undefined {
   switch (action.type) {
+    case 'PUSH':
+      // A push can move a matching route to the top without growing the stack. Keep the
+      // previous browser entry so Back can restore its saved stack, including any pruned routes.
+      if (next.routes[next.index]?.key !== previous.routes[previous.index]?.key) {
+        return { type: 'push' };
+      }
+      break;
     case 'NAVIGATE': {
-      // Moving a singular route to the top is a new visit even when filtering keeps
-      // the stack the same size. NAVIGATE(pop) is an explicit traversal instead.
+      // NAVIGATE(pop) is an explicit traversal.
       const isPop = action.payload && 'pop' in action.payload && action.payload.pop;
       if (!isPop) {
         return next.routes[next.index]?.key !== previous.routes[previous.index]?.key

@@ -33,6 +33,65 @@ test('stackRouterOverride does not handle an action targeting another navigator'
   expect(result).toBe(RouterActionHandling.Unhandled);
 });
 
+test('stackRouterOverride adds a browser visit when a singular push prunes duplicate routes', () => {
+  const { getStateForAction } = stackRouterOverride(RNStackRouter({}));
+  const state: StackNavigationState<{ index: undefined; detail: undefined }> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 2,
+    routeNames: ['index', 'detail'],
+    routes: [
+      { key: 'detail:0', name: 'detail' },
+      { key: 'detail:1', name: 'detail' },
+      { key: 'index:2', name: 'index' },
+    ],
+  };
+  const push = StackActions.push('detail');
+  const action = { ...push, payload: { ...push.payload, singular: true } };
+
+  const result = expectHandled(
+    getStateForAction!(state, action, { routeNames: state.routeNames, routeGetIdList: {} })
+  );
+
+  expect(result.state.index).toBe(1);
+  expect(result.affectedRouteKey).toBe('detail:1');
+  expect(result.browserHistory).toEqual({ type: 'push' });
+});
+
+test('pushing a screen with getId adds a browser visit when it moves to the top', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<{ index: undefined; 'users/[id]': { id: string } }> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 2,
+    routeNames: ['index', 'users/[id]'],
+    routes: [
+      { key: 'index:0', name: 'index' },
+      { key: 'users/[id]:1', name: 'users/[id]', params: { id: '42' } },
+      { key: 'users/[id]:2', name: 'users/[id]', params: { id: '7' } },
+    ],
+  };
+
+  const result = expectHandled(
+    router.getStateForAction(state, StackActions.push('users/[id]', { id: '42' }), {
+      routeNames: state.routeNames,
+      routeGetIdList: { 'users/[id]': ({ params }) => params?.id },
+    })
+  );
+
+  expect(result.state.index).toBe(2);
+  expect(result.state.routes.map((route) => route.key)).toEqual([
+    'index:0',
+    'users/[id]:2',
+    'users/[id]:1',
+  ]);
+  expect(result.browserHistory).toEqual({ type: 'push' });
+});
+
 test('same-route navigation preserves merge semantics without consuming another preload', () => {
   const router = StackRouter({});
   const childState = {

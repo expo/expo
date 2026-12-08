@@ -343,6 +343,12 @@ export default function Layout() {
 }
 ```
 
+### Singular pushes on web
+
+A push can reuse an existing screen when you call `router.push(href, { dangerouslySingular: true })` or set `dangerouslySingular` or `getId` on `Stack.Screen`.
+
+On web, the browser's Back button restores the stack saved with the previous browser entry. This can restore a moved screen to its earlier position or bring back a removed screen. `router.back()` uses the current stack.
+
 ## Removing stack screens
 
 There are different actions you can use to dismiss and remove one or many routes from a stack.

@@ -214,10 +214,13 @@ export interface LinkProps extends Omit<TextProps, 'href'>, WebAnchorProps {
   withAnchor?: boolean;
 
   /**
-   * When navigating in a Stack, if the target is valid then screens in the history that matches
-   * the uniqueness constraint will be removed.
+   * Removes screens from the stack that match the uniqueness constraint when the target is valid.
    *
    * If used with `push`, the history will be filtered even if no navigation occurs.
+   *
+   * On web, after a singular push, the browser's Back button restores the stack saved with the
+   * previous browser entry. This can bring back screens the push removed. `router.back()` uses the
+   * current stack.
    */
   dangerouslySingular?: SingularOptions;
 

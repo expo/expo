@@ -29,9 +29,13 @@ export type LinkToOptions = {
   withAnchor?: boolean;
 
   /**
-   * When navigating in a Stack, remove all screen from the history that match the singular condition
+   * Removes screens from the stack that match the singular condition.
    *
    * If used with `push`, the history will be filtered even if no navigation occurs.
+   *
+   * On web, after a singular push, the browser's Back button restores the stack saved with the
+   * previous browser entry. This can bring back screens the push removed. `router.back()` uses the
+   * current stack.
    */
   dangerouslySingular?: SingularOptions;
 

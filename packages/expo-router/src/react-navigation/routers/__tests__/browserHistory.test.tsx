@@ -137,25 +137,25 @@ test('popTo pushes a browser entry when switching routes keeps a default-open dr
   expect(result.browserHistory).toEqual({ type: 'push' });
 });
 
-test.each([
-  [StackActions.push('index'), undefined],
-  [CommonActions.navigate('index'), { type: 'push' }],
-] as const)('promoting a singular stack route with %j returns %j', (action, browserHistory) => {
-  const router = StackRouter({});
-  const state = {
-    ...stack,
-    index: 2,
-    routes: options.routeNames.map((name) => ({ key: name, name })),
-  };
-  const result = expectHandled(
-    router.getStateForAction(state, action, {
-      ...options,
-      routeGetIdList: { index: () => 'singular' },
-    })
-  );
-  expect(result.state.routes.map((route) => route.name)).toEqual(['details', 'final', 'index']);
-  expect(result.browserHistory).toEqual(browserHistory);
-});
+test.each([StackActions.push('index'), CommonActions.navigate('index')])(
+  'promoting a singular stack route with %j creates a browser visit',
+  (action) => {
+    const router = StackRouter({});
+    const state = {
+      ...stack,
+      index: 2,
+      routes: options.routeNames.map((name) => ({ key: name, name })),
+    };
+    const result = expectHandled(
+      router.getStateForAction(state, action, {
+        ...options,
+        routeGetIdList: { index: () => 'singular' },
+      })
+    );
+    expect(result.state.routes.map((route) => route.name)).toEqual(['details', 'final', 'index']);
+    expect(result.browserHistory).toEqual({ type: 'push' });
+  }
+);
 
 test.each([
   [0, { type: 'pop', count: 1, target: { navigatorKey: stack.key, routeKey: 'index' } }],
