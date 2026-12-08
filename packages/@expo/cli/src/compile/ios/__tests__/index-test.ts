@@ -356,6 +356,34 @@ it('names the build script that failed first', async () => {
   );
 });
 
+it('reports when another build is using the build database', async () => {
+  const buildResults = {
+    errors: [
+      {
+        message:
+          'unable to attach DB: error: accessing build database "/DerivedData/build.db": database is locked Possibly there are two concurrent builds running in the same filesystem location.',
+      },
+    ],
+  };
+  jest.mocked(spawnAsync).mockImplementation(
+    (command, args) =>
+      (command === 'xcodebuild' && !args?.includes('-version')
+        ? Promise.reject(Object.assign(new Error(), { status: 65 }))
+        : Promise.resolve({
+            stdout: command === 'xcrun' ? JSON.stringify(buildResults) : '',
+          })) as any
+  );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'Failed to build iOS project. Another build of this app is using the same build folder. Wait for it to finish, then try again.',
+    })
+  );
+});
+
 it(`reports when Xcode isn't set up`, async () => {
   const stderr =
     "xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance";

@@ -71,6 +71,14 @@ export async function buildAsync(
       );
     }
     const buildErrors = await getBuildErrorsAsync(resultBundlePath);
+    if (
+      buildErrors.includes('database is locked') &&
+      buildErrors.includes('there are two concurrent builds running')
+    ) {
+      throw new CommandError(
+        'Failed to build iOS project. Another build of this app is using the same build folder. Wait for it to finish, then try again.'
+      );
+    }
     throw new CommandError(
       `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.${buildErrors}`
     );
