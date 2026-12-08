@@ -1,5 +1,6 @@
 import { Column as ComposeColumn } from '@expo/ui/jetpack-compose';
 
+import { useAutoHost } from '../autoHost';
 import { useUniversalLifecycle } from '../hooks';
 import { transformToModifiers } from '../transformStyle';
 import type { UniversalAlignment } from '../types';
@@ -25,17 +26,18 @@ export function Column({
   modifiers: extraModifiers,
 }: ColumnProps) {
   useUniversalLifecycle(onAppear, onDisappear);
+  const autoHost = useAutoHost('stretch', style);
 
   if (hidden) return null;
 
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onPress: disabled ? undefined : onPress, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Column' }
   );
 
-  return (
+  return autoHost.render(
     <ComposeColumn
       horizontalAlignment={alignmentMap[alignment]}
       verticalArrangement={spacing != null ? { spacedBy: spacing } : undefined}

@@ -19,6 +19,7 @@ import {
   spring,
 } from '@expo/ui/jetpack-compose/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import type { CollapsibleProps } from './types';
 
 const KEYBOARD_ARROW_DOWN = require('../../../assets/keyboard_arrow_down.xml');
@@ -35,7 +36,13 @@ const EXIT = ExitTransition.shrinkVertically().plus(ExitTransition.fadeOut());
  * Android implementation of `Collapsible`.
  * A rounded M3 card whose container tint fades between `transparent` (collapsed) and `surfaceContainer` (expanded).
  */
-export function Collapsible({
+export function Collapsible(props: CollapsibleProps) {
+  const autoHost = useAutoHost('fullWidth');
+  return autoHost.render(<CollapsibleContent {...props} />);
+}
+
+// Reads the palette inside the `Host`, where `useMaterialColors` returns the cached host palette.
+function CollapsibleContent({
   isOpen,
   onOpenChange,
   label = '',

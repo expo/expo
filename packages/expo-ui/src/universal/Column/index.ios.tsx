@@ -1,5 +1,6 @@
 import { VStack } from '@expo/ui/swift-ui';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { UniversalAlignment } from '../types';
 import type { ColumnProps } from './types';
@@ -29,14 +30,15 @@ export function Column({
   testID,
   modifiers: extraModifiers,
 }: ColumnProps) {
+  const autoHost = useAutoHost('stretch', style);
   const modifiers = transformToModifiers(
-    style,
+    autoHost.style,
     { onPress, onAppear, onDisappear, disabled, hidden, testID },
     extraModifiers,
     { componentName: 'Column', frameAlignment: frameAlignmentMap[alignment] }
   );
 
-  return (
+  return autoHost.render(
     <VStack
       alignment={alignmentMap[alignment]}
       spacing={spacing}
