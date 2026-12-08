@@ -269,6 +269,8 @@ export default class FileMap extends EventEmitter {
   readonly #pathUtils: RootPathUtils;
   // Roots added by `addRoot`, mapped to the completion of each addition.
   readonly #dynamicRoots: Map<string, Promise<void>> = new Map();
+  // Roots added by `addRoot` whose files have been applied to the file system.
+  readonly #mappedDynamicRoots: Set<string> = new Set();
   #fileSystem: TreeFS | undefined | null;
   // Applies and emits watcher events waiting on the change interval. Set in
   // watch mode.
@@ -428,6 +430,7 @@ export default class FileMap extends EventEmitter {
                 roots,
                 serverRoot,
               });
+        fileSystem.setRoots(roots);
         this.#startupPerfLogger?.point('constructFileSystem_end');
         doneHydrate('hydrate', { fromCache: initialData != null });
 
@@ -535,7 +538,7 @@ export default class FileMap extends EventEmitter {
     ];
     // NOTE(@robhogan): The on-demand filesystem must not fill an added root,
     // which is crawled and watched instead.
-    this.#fileSystem?.setRoots(
+    this.#fileSystem?.setCrawledRoots(
       removeOverlappingRoots(this.#roots.map((root) => root.absolutePath))
     );
   }
@@ -616,6 +619,8 @@ export default class FileMap extends EventEmitter {
       abortSignal.throwIfAborted();
       const changeAggregator = await this.#applyFileDelta(fileSystem, this.#plugins, crawlResult);
       abortSignal.throwIfAborted();
+      this.#mappedDynamicRoots.add(absoluteRoot);
+      fileSystem.setRoots([...this.#options.roots, ...this.#mappedDynamicRoots]);
       if (changeAggregator.getSize() === 0) {
         return;
       }
