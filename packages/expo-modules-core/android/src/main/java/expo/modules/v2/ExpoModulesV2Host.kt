@@ -6,12 +6,15 @@ import expo.modules.kotlin.logger
 import io.github.expo.modules.v2.Module
 import io.github.expo.modules.v2.react.ExpoModulesV2React
 import io.github.expo.modules.v2.react.ReactRuntime
+import io.github.expo.modules.v2.react.views.ExpoViewDefinition
+import io.github.expo.modules.v2.react.views.ExpoViewRegistry
 import java.lang.reflect.Modifier
+import java.util.concurrent.ConcurrentHashMap
 
 class ExpoModulesV2Host {
   private var runtime: ReactRuntime? = null
 
-  fun install(appContext: AppContext, reactContext: ReactApplicationContext) =
+  fun install(appContext: AppContext, reactContext: ReactApplicationContext): Unit =
     synchronized(this) {
       if (runtime != null) {
         logger.warn("⚠️ Expo Modules v2 was already installed")
@@ -42,6 +45,7 @@ class ExpoModulesV2Host {
           return
         }
         runtime = attached
+        registerViews(attached)
         logger.info("✅ Expo Modules v2 installed $registered module(s) on globalThis.expo.modules")
       } catch (e: Throwable) {
         logger.error("❌ Cannot install Expo Modules v2: $e", e)
@@ -51,6 +55,16 @@ class ExpoModulesV2Host {
   fun uninstall() = synchronized(this) {
     runtime?.let(::close)
     runtime = null
+  }
+
+  // Fabric needs the component descriptor of a view before JavaScript renders it, so the views are
+  // registered when the modules are, not when React Native asks for their view managers.
+  private fun registerViews(runtime: ReactRuntime) {
+    for (view in runtime.moduleRegistry.views()) {
+      val definition = ExpoViewDefinition.of(view)
+      ExpoViewRegistry.register(definition.name, definition.decoder)
+      viewDefinitions[definition.name] = definition
+    }
   }
 
   private fun register(runtime: ReactRuntime, module: Module): Boolean =
@@ -92,7 +106,15 @@ class ExpoModulesV2Host {
     return moduleClass.getDeclaredConstructor().apply { isAccessible = true }.newInstance()
   }
 
-  private companion object {
-    const val GENERATED_PROVIDER_CLASS = "expo.modules.ExpoModulesV2ModuleList"
+  companion object {
+    private const val GENERATED_PROVIDER_CLASS = "expo.modules.ExpoModulesV2ModuleList"
+
+    // The views of the installed modules, by component name. A definition does not depend on the
+    // runtime, so it stays valid when the app reloads.
+    private val viewDefinitions = ConcurrentHashMap<String, ExpoViewDefinition<*, *>>()
+
+    internal fun viewNames(): Collection<String> = viewDefinitions.keys
+
+    internal fun viewDefinition(name: String): ExpoViewDefinition<*, *>? = viewDefinitions[name]
   }
 }
