@@ -47,6 +47,7 @@ function createWatcher(clocks?: Map<string, string>): WatchmanWatcher {
       extensions: new Set(['js']),
       basenames: new Set(),
       basenamePrefixes: [],
+      paths: new Set(),
     },
     watchmanDeferStates: ['busy'],
     clocks,

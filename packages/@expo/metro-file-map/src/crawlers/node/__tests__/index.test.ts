@@ -96,6 +96,26 @@ describe('node crawler', () => {
     ]);
   });
 
+  test('includes listed files whatever their extension', async () => {
+    vol.fromJSON({
+      '/project/fruits/apple.js': '',
+      '/project/fruits/app/.envrc': '',
+      '/project/fruits/other/.envrc': '',
+      '/project/vegetables/.envrc': '',
+    });
+
+    const { changedFiles } = await crawl({
+      additionalFiles: [
+        '/project/fruits/app/.envrc',
+        '/project/fruits/missing',
+        // Outside every root
+        '/project/vegetables/.envrc',
+      ],
+    });
+
+    expect(sorted(changedFiles.keys())).toEqual(['fruits/app/.envrc', 'fruits/apple.js']);
+  });
+
   test('recurses into subdirectories', async () => {
     vol.fromJSON({
       '/project/fruits/apple.js': 'a',

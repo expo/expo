@@ -75,6 +75,14 @@ export type {
 };
 
 export interface InputOptions {
+  /**
+   * Absolute paths of regular files to include whatever their extension, for
+   * inputs that an extension can't name without matching other files. Each
+   * must be spelled as a root is (with the same case, and through the same
+   * symlinks), and must not pass through a symlink below that root. Files
+   * outside every root are not crawled or watched.
+   */
+  readonly additionalFiles?: readonly string[];
   readonly computeSha1?: boolean | undefined | null;
   readonly enableFallback?: boolean | undefined | null;
   readonly enableSymlinks?: boolean | undefined | null;
@@ -320,6 +328,9 @@ export default class FileMap extends EventEmitter {
     const scopeFallback = options.scopeFallback ?? true;
 
     const buildParameters: BuildParameters = {
+      additionalFiles: Array.from(
+        new Set((options.additionalFiles ?? []).map((filePath) => path.resolve(filePath)))
+      ),
       cacheBreaker: CACHE_BREAKER,
       computeSha1: options.computeSha1 || false,
       enableSymlinks: options.enableSymlinks || false,
@@ -661,6 +672,7 @@ export default class FileMap extends EventEmitter {
     this.#startupPerfLogger?.point('buildFileDelta_start');
 
     const {
+      additionalFiles,
       computeSha1,
       enableSymlinks,
       extensions,
@@ -692,6 +704,7 @@ export default class FileMap extends EventEmitter {
 
     this.#watcher = new Watcher({
       abortSignal: this.#crawlerAbortController.signal,
+      additionalFiles,
       computeSha1,
       console: this.#console,
       enableSymlinks,
@@ -908,6 +921,7 @@ export default class FileMap extends EventEmitter {
 
     const hasWatchedExtension = (filePath: string) =>
       this.#options.extensions.some((ext) => filePath.endsWith(ext));
+    const additionalFileSet = new Set(this.#options.additionalFiles);
 
     let nextEmit:
       | {
@@ -983,24 +997,26 @@ export default class FileMap extends EventEmitter {
     };
 
     const onChange = (change: WatcherBackendChangeEvent) => {
+      const absoluteFilePath = path.join(
+        change.root,
+        normalizePathSeparatorsToSystem(change.relativePath)
+      );
+
       // Recrawl events bypass normal filtering - they trigger a full subdirectory scan
       if (
         change.event !== 'recrawl' &&
         change.metadata &&
         // Ignore all directory events
         (change.metadata.type === 'd' ||
-          // Ignore regular files with unwatched extensions
-          (change.metadata.type === 'f' && !hasWatchedExtension(change.relativePath)) ||
+          // Ignore regular files with unwatched extensions, unless listed
+          (change.metadata.type === 'f' &&
+            !hasWatchedExtension(change.relativePath) &&
+            !additionalFileSet.has(absoluteFilePath)) ||
           // Don't emit events relating to symlinks if enableSymlinks: false
           (!this.#options.enableSymlinks && change.metadata?.type === 'l'))
       ) {
         return;
       }
-
-      const absoluteFilePath = path.join(
-        change.root,
-        normalizePathSeparatorsToSystem(change.relativePath)
-      );
 
       // Ignore files (including symlinks) whose path matches ignorePattern
       // (we don't ignore node_modules in watch mode)

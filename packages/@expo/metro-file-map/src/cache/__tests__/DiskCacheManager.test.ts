@@ -21,6 +21,7 @@ import { DiskCacheManager } from '../DiskCacheManager';
 const flushPromises = () => new Promise((resolve) => process.nextTick(resolve));
 
 const buildParameters: BuildParameters = {
+  additionalFiles: [],
   cacheBreaker: '',
   computeSha1: true,
   enableSymlinks: false,

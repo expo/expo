@@ -49,7 +49,8 @@ export function isIncluded(
   return (
     hasIncludedExtension(included.extensions, basename) ||
     included.basenames.has(basename) ||
-    included.basenamePrefixes.some((prefix) => basename.startsWith(prefix))
+    included.basenamePrefixes.some((prefix) => basename.startsWith(prefix)) ||
+    included.paths.has(relativePath)
   );
 }
 

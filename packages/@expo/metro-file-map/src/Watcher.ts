@@ -15,6 +15,7 @@ import watchmanCrawl from './crawlers/watchman';
 import { RootPathUtils } from './lib/RootPathUtils';
 import normalizePathSeparatorsToPosix from './lib/normalizePathSeparatorsToPosix';
 import normalizePathSeparatorsToSystem from './lib/normalizePathSeparatorsToSystem';
+import relativePathWithin from './lib/relativePathWithin';
 import type {
   Console,
   CrawlerOptions,
@@ -50,6 +51,7 @@ interface InternalCrawlOptions {
 
 interface WatcherOptions {
   abortSignal: AbortSignal;
+  additionalFiles: readonly string[];
   computeSha1: boolean;
   console: Console;
   enableSymlinks: boolean;
@@ -179,6 +181,7 @@ export class Watcher extends EventEmitter {
 
     const crawlerOptions: CrawlerOptions = {
       abortSignal: options.abortSignal,
+      additionalFiles: options.additionalFiles,
       computeSha1: options.computeSha1,
       console: options.console,
       includeSymlinks: options.enableSymlinks,
@@ -267,7 +270,7 @@ export class Watcher extends EventEmitter {
   }
 
   async #startBackends(clocks: WatchmanClocks | undefined | null): Promise<void> {
-    const { extensions, ignorePatternForWatch } = this.#options;
+    const { additionalFiles, extensions, ignorePatternForWatch } = this.#options;
     const useWatchman = this.#useWatchmanWatcher;
     const WatcherImpl = this.#getBackendClass();
 
@@ -309,6 +312,9 @@ export class Watcher extends EventEmitter {
           basenames: new Set(['package.json']),
           // Ensure we always watch any health check files
           basenamePrefixes: [this.#options.healthCheckFilePrefix],
+          paths: new Set(
+            additionalFiles.flatMap((filePath) => relativePathWithin(root, filePath) ?? [])
+          ),
         },
         ignored: ignorePatternForWatch,
         watchmanDeferStates: this.#options.watchmanDeferStates,

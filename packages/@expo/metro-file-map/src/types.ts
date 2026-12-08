@@ -43,6 +43,7 @@ export type PerfLoggerFactory = (
 // These inputs affect the internal data collected for a given filesystem
 // state, and changes may invalidate a cache.
 export interface BuildParameters {
+  readonly additionalFiles: readonly string[];
   readonly computeSha1: boolean;
   readonly enableSymlinks: boolean;
   readonly extensions: readonly string[];
@@ -152,6 +153,9 @@ interface CrawlerPreviousState {
 
 export interface CrawlerOptions {
   abortSignal: AbortSignal | undefined | null;
+  // Absolute paths of regular files to include whatever their extension, when
+  // they are under one of `roots`.
+  additionalFiles?: readonly string[];
   computeSha1: boolean;
   console: Console;
   extensions: readonly string[];
@@ -657,12 +661,14 @@ export interface WatcherBackendOptions {
 
 /**
  * Regular files a watcher reports changes to: those matching any of the
- * extensions (without a leading dot), basenames, or basename prefixes.
+ * extensions (without a leading dot), basenames, basename prefixes, or paths
+ * relative to the watcher's root.
  */
 export interface WatcherIncludedFiles {
   readonly extensions: ReadonlySet<string>;
   readonly basenames: ReadonlySet<string>;
   readonly basenamePrefixes: readonly string[];
+  readonly paths: ReadonlySet<string>;
 }
 
 export type WatchmanClockSpec = string | { readonly scm: { readonly 'mergebase-with': string } };
