@@ -184,10 +184,12 @@ export type Router<
    * Take the current state and the route names the navigator declares, and return the state to
    * render until `ROUTE_NAMES_CHANGED` has been reconciled.
    *
-   * This is a render-phase fallback, not a state change. Return `state` when nothing was removed,
-   * and set `index` to `-1` when no declared route is left to focus.
+   * This is a render-phase fallback, not a state change. Remove the routes that are not declared,
+   * and set `index` to `-1` when the result has no route to focus. Return `state` itself when
+   * nothing changes.
    *
-   * This function will only be called in development, when route file is removed.
+   * The stack, tab, and drawer routers also update `routeNames` and add a fallback route when no
+   * route is left. They store the same state when `ROUTE_NAMES_CHANGED` changes the route names.
    *
    * @param state State object to filter.
    * @param routeNames Route names currently declared by the navigator.
