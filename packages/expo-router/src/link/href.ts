@@ -51,7 +51,7 @@ export function resolveHrefStringWithSegments(
     }
 
     const url = new URL(href, `http://hostname/${base}`);
-    href = `${url.pathname}${url.search}`;
+    href = `${url.pathname}${url.search}${url.hash}`;
   }
 
   // Collapse leading slashes so a scheme-relative `//host/...` href — whether

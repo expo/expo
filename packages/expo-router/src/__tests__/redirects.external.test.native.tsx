@@ -289,6 +289,42 @@ it('opens the same external redirect on consecutive pushes in Strict Mode', asyn
   expect(screen).toHavePathname('/docs/intro');
 });
 
+it('opens an external redirect once for a source with a fragment and keeps the stack', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'docs/_layout': () => <Stack />,
+      'docs/first': () => <Text>First screen</Text>,
+      'docs/intro': () => <Text>Intro screen</Text>,
+    },
+    { initialUrl: '/docs/first' }
+  );
+
+  await act(() => router.push('/docs/intro'));
+  await act(() => router.push('/docs/away#x'));
+
+  expect(openURL.mock.calls).toEqual([['https://example.com/help?app=docs#intro']]);
+  expect(screen).toHavePathname('/docs/intro');
+  expect(screen.getByText('Intro screen')).toBeVisible();
+
+  await act(() => router.back());
+  expect(screen.getByText('First screen')).toBeVisible();
+});
+
+it('does not open an external redirect when prefetching its source with a fragment', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => <Text>Home</Text>,
+  });
+
+  await act(() => router.prefetch('/docs/away#x'));
+
+  expect(openURL).not.toHaveBeenCalled();
+  expect(screen.getByText('Home')).toBeVisible();
+});
+
 it('opens an external redirect once when React replays the push after a pending transition', async () => {
   const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
   let resolveSlow!: (value: string) => void;
