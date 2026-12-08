@@ -7,9 +7,7 @@ import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldPaneScope
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldRole
-import androidx.compose.material3.adaptive.navigation.NavigableSupportingPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import expo.modules.kotlin.records.Field
@@ -45,8 +43,6 @@ data class SupportingPaneScaffoldValueChangeEvent(
 
 @OptimizedComposeProps
 data class SupportingPaneScaffoldProps(
-  val navigable: Boolean = false,
-  val defaultBackBehavior: BackNavigationBehaviorValue = BackNavigationBehaviorValue.POP_UNTIL_SCAFFOLD_VALUE_CHANGE,
   val initialDestinationHistory: List<SupportingPaneScaffoldDestinationItem> = emptyList(),
   val modifiers: ModifierList = emptyList()
 ) : ComposeProps
@@ -84,29 +80,11 @@ fun FunctionalComposableScope.SupportingPaneScaffoldContent(
 
   val mainPaneSlot = findChildSlotView(view, "mainPane")
   val supportingPaneSlot = findChildSlotView(view, "supportingPane")
-  val mainPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit = {
-    AnimatedPane { mainPaneSlot?.renderSlot() }
-  }
-  val supportingPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit = {
-    AnimatedPane { supportingPaneSlot?.renderSlot() }
-  }
-  val modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
-
-  if (props.navigable) {
-    NavigableSupportingPaneScaffold(
-      navigator = navigator,
-      mainPane = mainPane,
-      supportingPane = supportingPane,
-      modifier = modifier,
-      defaultBackBehavior = props.defaultBackBehavior.toComposeBehavior()
-    )
-  } else {
-    SupportingPaneScaffold(
-      directive = navigator.scaffoldDirective,
-      scaffoldState = navigator.scaffoldState,
-      mainPane = mainPane,
-      supportingPane = supportingPane,
-      modifier = modifier
-    )
-  }
+  SupportingPaneScaffold(
+    directive = navigator.scaffoldDirective,
+    scaffoldState = navigator.scaffoldState,
+    mainPane = { AnimatedPane { mainPaneSlot?.renderSlot() } },
+    supportingPane = { AnimatedPane { supportingPaneSlot?.renderSlot() } },
+    modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
+  )
 }
