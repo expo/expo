@@ -20,6 +20,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 static NSString * const kSnackRuntimeProjectId = @"933fd9c0-1666-11e7-afca-d980795c5824";
+// `stringByStandardizingPath` cuts a path at 1024 UTF-16 code units, and the cut can leave ".." at the end of the
+// scoped folder path. This limit keeps the scoped folder paths far below that length.
+static const NSUInteger kScopeKeyMaxLength = 255;
 
 static BOOL isEASUpdateHost(NSString * _Nullable host)
 {
@@ -741,9 +744,9 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 {
   @try {
     if (![EXAppLoaderExpoUpdates _isScopeKeySafeAsPath:manifest.scopeKey]) {
-      NSString *message = [NSString stringWithFormat:@"Expo Go could not open this project because its scope key \"%@\" has an empty, \".\" or \"..\" path component. "
+      NSString *message = [NSString stringWithFormat:@"Expo Go could not open this project because its scope key \"%@\" is longer than %lu characters, or has an empty, \".\" or \"..\" path component. "
                            "Expo Go uses the scope key as a folder name, so this key could point outside the project's own folder. "
-                           "Use a scope key of the form \"@owner/slug\".", manifest.scopeKey];
+                           "Use a scope key of the form \"@owner/slug\".", manifest.scopeKey, (unsigned long)kScopeKeyMaxLength];
       return [self _failToProcessManifestWithMessage:message code:1028];
     }
 
@@ -808,6 +811,9 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 
 + (BOOL)_isScopeKeySafeAsPath:(NSString *)scopeKey
 {
+  if (scopeKey.length > kScopeKeyMaxLength) {
+    return NO;
+  }
   for (NSString *component in [scopeKey componentsSeparatedByString:@"/"]) {
     if (component.length == 0 || [component isEqualToString:@"."] || [component isEqualToString:@".."]) {
       return NO;
