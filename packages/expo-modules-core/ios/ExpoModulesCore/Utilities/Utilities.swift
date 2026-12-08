@@ -59,16 +59,18 @@ internal func isFileUrlPath(_ path: String) -> Bool {
   return URL(string: encodedPath)?.scheme == nil
 }
 
-private let specialUrlSchemes: Set<String> = ["http", "https", "ws", "wss", "ftp", "file"]
+private let specialUrlSchemes: Set<String> = ["http", "https", "ws", "wss", "ftp"]
 
 /**
- Reads a URL with a special scheme the way the WHATWG URL standard (browsers and the JS `URL`) does:
+ Reads an http, https, ws, wss or ftp URL the way the WHATWG URL standard (browsers and the JS `URL`) does:
  C0 controls and spaces around it and tabs or newlines in it are removed, and each `\` before the query
  or fragment becomes `/`. RFC 3986 parsers keep `\` and can read a different host.
- Any other string is returned unchanged.
+ Any other string, including a `file:` URL, is returned unchanged.
  Works on Unicode scalars, because a combining mark merges `\`, `?` or `#` into one `Character`.
+ Throws `UrlBackslashAfterSchemeException` when the slashes after the scheme contain a `\` and are not
+ exactly two. The WHATWG URL standard skips any number of them before the host, RFC 3986 parsers do not.
  */
-internal func normalizeUrlBackslashes(_ value: String) -> String {
+internal func normalizeSpecialSchemeUrl(_ value: String) throws -> String {
   let isC0ControlOrSpace = { (scalar: Unicode.Scalar) in scalar.value <= 0x20 }
   let candidate = Array(
     value.unicodeScalars
@@ -82,6 +84,10 @@ internal func normalizeUrlBackslashes(_ value: String) -> String {
     specialUrlSchemes.contains(String(String.UnicodeScalarView(candidate[..<schemeEnd])).lowercased())
   else {
     return value
+  }
+  let slashes = candidate[(schemeEnd + 1)...].prefix { $0 == "/" || $0 == "\\" }
+  if slashes.contains("\\") && slashes.count != 2 {
+    throw UrlBackslashAfterSchemeException()
   }
   let end = candidate.firstIndex { $0 == "?" || $0 == "#" } ?? candidate.endIndex
   var result = String.UnicodeScalarView()

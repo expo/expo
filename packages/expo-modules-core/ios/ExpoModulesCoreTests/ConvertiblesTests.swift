@@ -214,6 +214,20 @@ struct ConvertiblesTests {
     }
 
     @Test
+    func `throws when a backslash follows the two scheme slashes`() {
+      #expect(throws: UrlBackslashAfterSchemeException.self) {
+        try URL.convert(from: "https://\\user@b.example/", appContext: appContext)
+      }
+    }
+
+    @Test
+    func `throws when a single backslash follows the scheme`() {
+      #expect(throws: UrlBackslashAfterSchemeException.self) {
+        try URL.convert(from: "https:\\b.example", appContext: appContext)
+      }
+    }
+
+    @Test
     func `throws when no string`() {
       #expect(throws: Conversions.ConvertingException<URL>.self) {
         try URL.convert(from: 29.5, appContext: appContext)

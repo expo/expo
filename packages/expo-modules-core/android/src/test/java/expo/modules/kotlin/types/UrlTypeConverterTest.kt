@@ -2,9 +2,11 @@ package expo.modules.kotlin.types
 
 import com.facebook.react.bridge.DynamicFromObject
 import com.google.common.truth.Truth
+import expo.modules.assertThrows
 import expo.modules.kotlin.types.net.JavaURITypeConverter
 import expo.modules.kotlin.types.net.URLTypConverter
 import expo.modules.kotlin.types.net.UriTypeConverter
+import expo.modules.kotlin.types.net.UrlBackslashAfterSchemeException
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -22,6 +24,11 @@ internal class UrlTypeConverterTest {
     val fromAny = convert(value)
     Truth.assertThat(fromAny.toString()).isEqualTo(fromDynamic.toString())
     return requireNotNull(fromAny)
+  }
+
+  private fun <T : Any> TypeConverter<T>.assertRejectsBothWays(value: String) {
+    assertThrows<UrlBackslashAfterSchemeException> { convert(DynamicFromObject(value)) }
+    assertThrows<UrlBackslashAfterSchemeException> { convert(value) }
   }
 
   // java.net.URL
@@ -70,6 +77,16 @@ internal class UrlTypeConverterTest {
   @Test
   fun `URL ignores tab inside the scheme`() {
     Truth.assertThat(urlConverter.convertBothWays("ht\ttps://trusted.example\\@evil.example/").host).isEqualTo("trusted.example")
+  }
+
+  @Test
+  fun `URL rejects a backslash after the two scheme slashes`() {
+    urlConverter.assertRejectsBothWays("https://\\user@b.example/")
+  }
+
+  @Test
+  fun `URL rejects a single backslash after the scheme`() {
+    urlConverter.assertRejectsBothWays("https:\\b.example")
   }
 
   // android.net.Uri
@@ -131,7 +148,12 @@ internal class UrlTypeConverterTest {
     Truth.assertThat(uri.path).isEqualTo("/@evil.example/")
   }
 
-  // java.net.URI rejects a backslash anywhere, so only inputs that become valid are tested.
+  @Test
+  fun `Uri rejects a backslash after the two scheme slashes`() {
+    uriConverter.assertRejectsBothWays("https://\\user@b.example/")
+  }
+
+  // java.net.URI rejects a backslash anywhere, so only inputs that become valid or are rejected by the converter are tested.
 
   @Test
   fun `URI treats backslash before userinfo as a slash`() {
@@ -172,5 +194,10 @@ internal class UrlTypeConverterTest {
   @Test
   fun `URI ignores trailing space`() {
     Truth.assertThat(javaUriConverter.convertBothWays("https://trusted.example\\@evil.example/ ").host).isEqualTo("trusted.example")
+  }
+
+  @Test
+  fun `URI rejects a backslash after the two scheme slashes`() {
+    javaUriConverter.assertRejectsBothWays("https://\\user@b.example/")
   }
 }
