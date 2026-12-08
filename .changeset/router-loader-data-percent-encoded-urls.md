@@ -3,4 +3,4 @@
 'expo-router': patch
 ---
 
-Fix `useLoaderData()` returning `undefined` during server rendering at URLs with percent-encoded characters, and fix the loader request path on client navigation for params that contain `/`, `?` or `%`.
+`useLoaderData()` now returns loader data for URLs with percent-encoded or reserved characters.
