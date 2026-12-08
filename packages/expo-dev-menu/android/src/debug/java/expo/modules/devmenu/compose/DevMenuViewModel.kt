@@ -5,12 +5,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.facebook.react.ReactHost
+import com.facebook.react.bridge.ReactContext
+import com.facebook.react.modules.core.DeviceEventManagerModule
 import expo.modules.devmenu.DevMenuDevSettings
 import expo.modules.devmenu.DevMenuPreferences
 import expo.modules.devmenu.DevToolsSettings
 import expo.modules.devmenu.SwitchToComponentAction
 import expo.modules.devmenu.devtools.DevMenuDevToolsDelegate
-import expo.modules.kotlin.weak
 import kotlinx.coroutines.launch
 import java.lang.ref.WeakReference
 
@@ -24,11 +25,8 @@ class DevMenuViewModel(
   private val reactHost
     get() = reactHostHolder.get()
 
-  private val devToolsDelegate = run {
-    val reactHost = reactHost ?: return@run null
-    val devSupportManager = reactHost.devSupportManager ?: return@run null
-    DevMenuDevToolsDelegate(devSupportManager.weak())
-  }
+  private val devToolsDelegate = DevMenuDevToolsDelegate { reactHost?.devSupportManager }
+  private var activeReactContextHolder: WeakReference<ReactContext> = WeakReference(null)
 
   private val _state = mutableStateOf(
     DevMenuState(
@@ -66,9 +64,6 @@ class DevMenuViewModel(
   }
 
   fun updateAppInfo(appInfo: DevMenuState.AppInfo) {
-    // Seed the active app key from the host the first time we receive app info.
-    // After that we trust state.currentAppKey, which is kept in sync by successful
-    // SwitchComponent actions.
     val currentAppKey = _state.value.currentAppKey ?: appInfo.currentComponentName
     _state.value = _state.value.copy(
       appInfo = appInfo,
@@ -85,6 +80,29 @@ class DevMenuViewModel(
     _state.value = _state.value.copy(availableAppKeys = keys)
   }
 
+  fun onReactContextCreated(context: ReactContext?) {
+    val previousContext = activeReactContextHolder.get()
+    activeReactContextHolder = WeakReference(context)
+    if (previousContext != null && context != null && previousContext !== context) {
+      _state.value = _state.value.copy(
+        customItems = emptyList(),
+        availableAppKeys = emptyList()
+      )
+    }
+  }
+
+  fun clearForReactContext(context: ReactContext?) {
+    val activeContext = activeReactContextHolder.get() ?: reactHost?.currentReactContext
+    if (activeContext != null && activeContext !== context) {
+      return
+    }
+    activeReactContextHolder = WeakReference(null)
+    _state.value = _state.value.copy(
+      customItems = emptyList(),
+      availableAppKeys = emptyList()
+    )
+  }
+
   fun setInPictureInPictureMode(isInPictureInPictureMode: Boolean) {
     if (state.isInPictureInPictureMode == isInPictureInPictureMode) {
       return
@@ -99,17 +117,21 @@ class DevMenuViewModel(
   private fun openMenu() {
     _state.value = _state.value.copy(
       isOpen = true,
-      // Refresh dev tools settings when opening the menu
-      devToolsSettings = devSettings
+      devToolsSettings = devSettings,
+      currentAppKey = _state.value.currentAppKey ?: _state.value.appInfo?.currentComponentName
     )
   }
 
   private fun toggleMenu() {
-    _state.value = _state.value.copy(isOpen = !state.isOpen)
+    if (state.isOpen) {
+      closeMenu()
+    } else {
+      openMenu()
+    }
   }
 
   private fun toggleFastRefresh() {
-    devToolsDelegate?.toggleFastRefresh()
+    devToolsDelegate.toggleFastRefresh()
     _state.value = _state.value.copy(devToolsSettings = devSettings)
   }
 
@@ -127,12 +149,12 @@ class DevMenuViewModel(
       DevMenuAction.Open -> openMenu()
       DevMenuAction.Close -> closeMenu()
       DevMenuAction.Toggle -> toggleMenu()
-      DevMenuAction.Reload -> devToolsDelegate?.reload()
+      DevMenuAction.Reload -> devToolsDelegate.reload()
       DevMenuAction.GoHome -> goHomeAction?.invoke()
-      DevMenuAction.TogglePerformanceMonitor -> devToolsDelegate?.togglePerformanceMonitor()
-      DevMenuAction.OpenJSDebugger -> devToolsDelegate?.openJSInspector()
+      DevMenuAction.TogglePerformanceMonitor -> devToolsDelegate.togglePerformanceMonitor()
+      DevMenuAction.OpenJSDebugger -> devToolsDelegate.openJSInspector()
       DevMenuAction.OpenReactNativeDevMenu -> reactHost?.devSupportManager?.showDevOptionsDialog()
-      DevMenuAction.ToggleElementInspector -> devToolsDelegate?.toggleElementInspector()
+      DevMenuAction.ToggleElementInspector -> devToolsDelegate.toggleElementInspector()
       is DevMenuAction.ToggleFastRefresh -> toggleFastRefresh()
       is DevMenuAction.ToggleFab -> toggleFab()
       DevMenuAction.FinishOnboarding -> finishOnboarding()
@@ -143,6 +165,9 @@ class DevMenuViewModel(
           viewModelScope.launch {
             if (switch(action.name)) {
               _state.value = _state.value.copy(currentAppKey = action.name)
+              reactHost?.currentReactContext
+                ?.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                ?.emit("componentSwitched", action.name)
             }
           }
         }

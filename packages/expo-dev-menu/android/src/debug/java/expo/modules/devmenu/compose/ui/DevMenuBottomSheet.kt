@@ -12,7 +12,8 @@ import expo.modules.devmenu.compose.DevMenuState
 @Composable
 fun DevMenuBottomSheet(
   state: DevMenuState,
-  onAction: DevMenuActionHandler = {}
+  onAction: DevMenuActionHandler = {},
+  isKeyCommandsEnabled: () -> Boolean = { true }
 ) {
   val appInfo = state.appInfo ?: return
   val isOpen = state.isOpen
@@ -51,7 +52,18 @@ fun DevMenuBottomSheet(
 
   BottomSheetScaffold(
     state = bottomSheetState,
-    onMenuKeyPress = { onAction(DevMenuAction.Toggle) },
+    onMenuKeyPress = {
+      if (isKeyCommandsEnabled()) {
+        onAction(DevMenuAction.Toggle)
+        true
+      } else {
+        false
+      }
+    },
+    handleBackPress = state.openSubScreen != null,
+    onBackPress = {
+      onAction(DevMenuAction.CloseSubScreen)
+    },
     onDismiss = {
       if (isOpen) {
         shouldShowOnboarding.value = false
