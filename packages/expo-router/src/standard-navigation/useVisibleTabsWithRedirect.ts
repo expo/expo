@@ -87,9 +87,8 @@ export function useVisibleTabsWithRedirect<
     // TODO(@ubax): Consider throwing in __DEV__ instead of warning.
     // TODO: Skip this during HMR while placeholder descriptors lack `routeSource`.
     if (__DEV__ && visibleRoutes.length === 0 && guard === undefined) {
-      const fallbackName = Array.from(blockedReplacements?.values() ?? []).find(
-        (replacement) => replacement
-      )?.name;
+      // The navigator already focused the fallback of the blocked routes.
+      const fallbackName = blockedReplacements?.size ? focusedRoute?.name : undefined;
       if (fallbackName !== undefined) {
         console.warn(
           `No screen is visible in ${routeNode?.contextKey ?? 'the layout'}, so the navigator renders nothing. ` +
