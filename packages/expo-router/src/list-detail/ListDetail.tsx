@@ -1,36 +1,28 @@
 'use client';
 
-import { useMemo, type ComponentProps } from 'react';
+import { type ComponentProps } from 'react';
 import { createStandardNavigator } from 'standard-navigation';
 
-import { useRouteNode } from '../Route';
 import { useRequiredScreensBelow } from '../layouts/stack-utils/requiredScreensBelow';
-import {
-  INTERNAL_EXPO_ROUTER_REQUIRED_SCREENS_BELOW_OPTION_NAME,
-  type InternalNavigationOptions,
-} from '../navigationParams';
+import { PaneLayoutRouter } from '../pane-layout/router';
+import { usePaneLayoutScreenOptions } from '../pane-layout/usePaneLayoutScreenOptions';
 import type {
   ParamListBase,
   StackNavigationState,
   StackRouterOptions,
 } from '../react-navigation/native';
-import { getValidInitialRouteName } from '../routeNode';
 import { integrateWithRouterInternal } from '../standard-navigation';
 import { ListDetailContent } from './ListDetailContent';
-import type { ListDetailNavigationOptions } from './ListDetailContent.types';
-import { getListRouteName, ListDetailRouter } from './router';
 
 const ListDetailNavigator = integrateWithRouterInternal<
-  ListDetailNavigationOptions,
+  object,
   StackNavigationState<ParamListBase>,
   Record<string, never>,
   object,
   StackRouterOptions
 >(
-  createStandardNavigator<ListDetailNavigationOptions, Record<string, never>, object>(
-    ListDetailContent
-  ),
-  ListDetailRouter,
+  createStandardNavigator<object, Record<string, never>, object>(ListDetailContent),
+  PaneLayoutRouter,
   // The list stays visible next to the focused detail.
   { activityDefaultThreshold: 2 },
   // Adds the list route below a detail that opens without it, for example from a deep link.
@@ -54,31 +46,11 @@ export type ListDetailProps = ComponentProps<typeof ListDetailNavigator>;
  */
 export const ListDetail = Object.assign(
   function ListDetail(props: ListDetailProps) {
-    const routeNode = useRouteNode();
-    const anchor = getValidInitialRouteName(routeNode);
-    const listRouteName = getListRouteName(anchor);
-    if (!anchor && !routeNode?.children.some((child) => child.route === listRouteName)) {
-      throw new Error(
-        'ListDetail could not find its list route, because the layout has no `index` route and no `unstable_settings.anchor`. Add an `index` route for the list pane, or set `unstable_settings.anchor` to the list route.'
-      );
-    }
-
-    const { screenOptions } = props;
-    const screenOptionsWithList = useMemo<ListDetailProps['screenOptions']>(
-      () => (args) => {
-        const options = typeof screenOptions === 'function' ? screenOptions(args) : screenOptions;
-        if (args.route.name === listRouteName) {
-          return options;
-        }
-        const required: InternalNavigationOptions = {
-          [INTERNAL_EXPO_ROUTER_REQUIRED_SCREENS_BELOW_OPTION_NAME]: [listRouteName],
-        };
-        return { ...options, ...required };
-      },
-      [screenOptions, listRouteName]
+    const screenOptions = usePaneLayoutScreenOptions(
+      props.screenOptions,
+      'ListDetail could not find its list route, because the layout has no `index` route and no `unstable_settings.anchor`. Add an `index` route for the list pane, or set `unstable_settings.anchor` to the list route.'
     );
-
-    return <ListDetailNavigator {...props} screenOptions={screenOptionsWithList} />;
+    return <ListDetailNavigator {...props} screenOptions={screenOptions} />;
   },
   {
     Screen: ListDetailNavigator.Screen,
