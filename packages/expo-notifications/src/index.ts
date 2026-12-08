@@ -46,7 +46,30 @@ export * from './NotificationsEmitter';
 export * from './NotificationsHandler';
 export * from './NotificationPermissions';
 export * from './NotificationChannelGroupManager.types';
-export * from './NotificationChannelManager.types';
-export * from './NotificationPermissions.types';
+export {
+  AndroidAudioContentType,
+  AndroidAudioUsage,
+  AndroidImportance,
+  AndroidNotificationVisibility,
+} from './NotificationChannelManager.types';
+export type {
+  AudioAttributes,
+  AudioAttributesInput,
+  NotificationChannel,
+  NotificationChannelInput,
+  NotificationChannelManager,
+  RequiredBy,
+} from './NotificationChannelManager.types';
+export {
+  IosAlertStyle,
+  IosAllowsPreviews,
+  IosAuthorizationStatus,
+} from './NotificationPermissions.types';
+export type {
+  IosNotificationPermissionsRequest,
+  NativeNotificationPermissionsRequest,
+  NotificationPermissionsRequest,
+  NotificationPermissionsStatus,
+} from './NotificationPermissions.types';
 export * from './Notifications.types';
 export * from './Tokens.types';
