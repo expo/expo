@@ -11,23 +11,18 @@ import { matchDynamicName } from '../matchers';
 
 export type MatchedRouteParams = Record<string, string | string[]>;
 
-/** The `pathname`, `params`, and `searchParams` for a route the server matched. */
+/** The route info for a route the server matched. */
 export function getRouteInfoForMatchedRoute(
   route: Pick<MatchedRoute, 'page' | 'generated'>,
   params: MatchedRouteParams,
   location: URL
 ) {
   const path = `${location.pathname}${location.search}`;
-  const routeInfo = getRouteInfoFromState(
+  return getRouteInfoFromState(
     route.generated
       ? createGeneratedRouteState(route.page, path)
       : createMatchedRouteState(route.page, params, path)
   );
-  return {
-    pathname: routeInfo.pathname,
-    params: routeInfo.params,
-    searchParams: routeInfo.searchParams,
-  };
 }
 
 /** The state `getStateFromPath` produces for a route file. */
