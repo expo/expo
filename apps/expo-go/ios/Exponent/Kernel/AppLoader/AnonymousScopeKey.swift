@@ -18,7 +18,8 @@ final class AnonymousScopeKey: NSObject {
   private static let publicKeyHashLength = 32
 
   /**
-   Returns a new random challenge for one manifest request.
+   Returns a new random challenge for one app load. Expo Go sends it with each request of that load, and
+   expo-updates stores it with the update.
    */
   @objc static func createChallenge() -> String {
     return SymmetricKey(size: .bits256).withUnsafeBytes { Data($0) }.base64EncodedString()
