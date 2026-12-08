@@ -5,25 +5,27 @@ import {
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
   type InternalExpoRouterParams,
 } from '../navigationParams';
-import {
-  type CommonNavigationAction,
-  extendRouter,
-  type NavigationAction,
-  type ParamListBase,
-  type PartialRoute,
-  type PartialState,
-  type Route,
-  RouterActionHandling,
-  type RouterConfigOptions,
-  type StackActionType,
-  type StackNavigationState,
-  StackRouter as RNStackRouter,
+import type {
+  CommonNavigationAction,
+  NavigationAction,
+  ParamListBase,
+  PartialRoute,
+  PartialState,
+  Route,
+  RouterConfigOptions,
+  StackActionType,
+  StackNavigationState,
 } from '../react-navigation/native';
 import type { NativeStackNavigatorProps } from '../react-navigation/native-stack';
-import { getStackBrowserHistoryAction } from '../react-navigation/routers/StackRouter';
+import {
+  StackRouter as RNStackRouter,
+  getStackBrowserHistoryAction,
+} from '../react-navigation/routers/StackRouter';
 import { attachRouteState } from '../react-navigation/routers/attachRouteState';
 import { ensureStateType } from '../react-navigation/routers/ensureStateType';
+import { extendRouter } from '../react-navigation/routers/extendRouter';
 import { createRouteKeyMinter } from '../react-navigation/routers/stateKeys';
+import { RouterActionHandling } from '../react-navigation/routers/types';
 import { isActionHandled } from '../react-navigation/routers/utils';
 import type { SingularOptions } from '../useScreens';
 import { getSingularId } from '../utils/getSingularId';

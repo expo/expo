@@ -2,7 +2,7 @@
 
 import { use } from 'react';
 
-import { NavigationContainerRefContext } from '../react-navigation/native';
+import { NavigationContainerRefContext } from '../react-navigation/core/NavigationContainerRefContext';
 
 /**
  * @deprecated Use [`useNavigationContainerRef`](#usenavigationcontainerref) instead,

@@ -16,8 +16,9 @@ import { shouldAppendNotFound, shouldAppendSitemap } from './global-state/utils'
 import type { CompiledRouteGraph } from './internal/compiled-routing';
 import { LinkPreviewContextProvider } from './link/preview/LinkPreviewContext';
 import { Screen } from './primitives';
+import { useNavigationBuilder } from './react-navigation/core/useNavigationBuilder';
 import type { LinkingOptions } from './react-navigation/native';
-import { StackRouter, useNavigationBuilder } from './react-navigation/native';
+import { StackRouter } from './react-navigation/routers/StackRouter';
 import { initScreensFeatureFlags } from './screensFeatureFlags';
 import type { RequireContext } from './types';
 import { maybeHideSplashScreen } from './utils/splash';

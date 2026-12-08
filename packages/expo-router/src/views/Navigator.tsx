@@ -8,13 +8,13 @@ import { ScreenErrorBoundaryContext, useContextKey, useRouteNode } from '../Rout
 import { GuardContextProvider } from '../layouts/GuardContext';
 import { StackRouter } from '../layouts/stack-router';
 import { useFilterScreenChildren, withLayoutContext } from '../layouts/withLayoutContext';
+import { useNavigationBuilder } from '../react-navigation/core/useNavigationBuilder';
 import type {
   ParamListBase,
   RouterFactory,
   StackNavigationState,
   StackRouterOptions,
 } from '../react-navigation/native';
-import { useNavigationBuilder } from '../react-navigation/native';
 import { getValidInitialRouteName } from '../routeNode';
 import type { StandardRouterNavigatorProps } from '../standard-navigation/types';
 import { useSortedScreens } from '../useScreens';

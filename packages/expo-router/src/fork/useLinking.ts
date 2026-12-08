@@ -6,14 +6,14 @@ import {
 } from '../global-state/createSeededNavigationState';
 import { RouterConfigContext } from '../global-state/routerConfigContext';
 import { withLoadedLayouts } from '../layoutAnchor';
-import {
-  type LinkingOptions,
-  getStateFromPath as getStateFromPathDefault,
-  type NavigationContainerRef,
-  type ParamListBase,
+import type {
+  LinkingOptions,
+  NavigationContainerRef,
+  ParamListBase,
 } from '../react-navigation/native';
 import { ROOT_CHAIN } from '../react-navigation/routers/stateKeys';
 import { extractExpoPathFromURL } from './extractPathFromURL';
+import { getStateFromPath as getStateFromPathDefault } from './getStateFromPath';
 
 const linkingHandlers: symbol[] = [];
 

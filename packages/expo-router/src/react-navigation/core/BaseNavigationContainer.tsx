@@ -27,13 +27,8 @@ import {
 import { useNavigationTreeReducer } from '../../global-state/useNavigationTreeReducer';
 import { useNavigationTreeReportEvents } from '../../global-state/useNavigationTreeReportEvents';
 import useLatestCallback from '../../utils/useLatestCallback';
-import {
-  CommonActions,
-  type InitialState,
-  type NavigationAction,
-  type ParamListBase,
-  type Route,
-} from '../routers';
+import type { InitialState, NavigationAction, ParamListBase, Route } from '../routers';
+import * as CommonActions from '../routers/CommonActions';
 import { CanDismissContext, getCanDismiss } from './CanDismissContext';
 import { CanGoBackContext, getFocusedCanGoBack } from './CanGoBackContext';
 import { EnsureSingleNavigator } from './EnsureSingleNavigator';

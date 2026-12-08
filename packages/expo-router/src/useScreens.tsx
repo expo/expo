@@ -33,19 +33,19 @@ import {
 import { isEnabled as isPerformanceEnabled, mark } from './performance';
 import { Screen } from './primitives';
 import type { BottomTabNavigationEventMap } from './react-navigation/bottom-tabs';
-import {
-  CommonActions,
-  type DescriptorRouteProp,
-  type EventConsumer,
-  type EventMapBase,
-  type NavigationProp,
-  type NavigationState,
-  type ParamListBase,
-  type RouteProp,
-  type RouteSource,
-  type ScreenListeners,
+import type {
+  DescriptorRouteProp,
+  EventConsumer,
+  EventMapBase,
+  NavigationProp,
+  NavigationState,
+  ParamListBase,
+  RouteProp,
+  RouteSource,
+  ScreenListeners,
 } from './react-navigation/native';
 import type { NativeStackNavigationEventMap } from './react-navigation/native-stack';
+import * as CommonActions from './react-navigation/routers/CommonActions';
 import { getValidInitialRouteName } from './routeNode';
 import type { UnknownOutputParams } from './types';
 import { useIsFocused } from './useIsFocused';

@@ -3,7 +3,9 @@ import { use, type ReactNode } from 'react';
 
 import { useRouteNode, type RouteNode } from '../Route';
 import { CompositionActivityScope } from '../fork/native-stack/composition-options';
-import { useIsFocused, useNavigationState, useRoute } from '../react-navigation/native';
+import { useIsFocused } from '../react-navigation/core/useIsFocused';
+import { useNavigationState } from '../react-navigation/core/useNavigationState';
+import { useRoute } from '../react-navigation/core/useRoute';
 import { ActivityContents } from './ActivityContents';
 import { AncestorHiddenContext, useActivityThreshold } from './NavigationActivityContext';
 

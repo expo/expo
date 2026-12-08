@@ -4,6 +4,7 @@ import { I18nManager } from 'react-native';
 import type { RouteNode } from '../Route';
 import { RouterConfigContext } from '../global-state/routerConfigContext';
 import { BaseNavigationContainer } from '../react-navigation/core/BaseNavigationContainer';
+import { ThemeProvider } from '../react-navigation/core/theming/ThemeProvider';
 import type {
   LinkingOptions,
   LocaleDirection,
@@ -12,12 +13,9 @@ import type {
   NavigationContainerRef,
   ParamListBase,
 } from '../react-navigation/native';
-import {
-  DefaultTheme,
-  LinkingContext,
-  LocaleDirContext,
-  ThemeProvider,
-} from '../react-navigation/native';
+import { LinkingContext } from '../react-navigation/native/LinkingContext';
+import { LocaleDirContext } from '../react-navigation/native/LocaleDirContext';
+import { DefaultTheme } from '../react-navigation/native/theming/DefaultTheme';
 import { getPathFromState } from './getPathFromState';
 import { getStateFromPath } from './getStateFromPath';
 import { useBackButton } from './useBackButton';

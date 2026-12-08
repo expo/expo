@@ -1,13 +1,8 @@
 'use client';
 import * as React from 'react';
 
-import {
-  CommonActions,
-  type NavigationAction,
-  type NavigationState,
-  type ParamListBase,
-  type Router,
-} from '../routers';
+import type { NavigationAction, NavigationState, ParamListBase, Router } from '../routers';
+import * as CommonActions from '../routers/CommonActions';
 import { withWarnOnceIfCalledDuringRender } from './isRenderingComponent';
 import type { NavigationHelpers, NavigationProp } from './types';
 import type { NavigationEventEmitter } from './useEventEmitter';

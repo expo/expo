@@ -4,13 +4,8 @@ import { use } from 'react';
 
 import { useEnqueueRoutingIntent } from '../../global-state/routingQueueContext';
 import useLatestCallback from '../../utils/useLatestCallback';
-import {
-  CommonActions,
-  type NavigationAction,
-  type NavigationState,
-  type ParamListBase,
-  type Router,
-} from '../routers';
+import type { NavigationAction, NavigationState, ParamListBase, Router } from '../routers';
+import * as CommonActions from '../routers/CommonActions';
 import { isActionHandled } from '../routers/utils';
 import { NavigationContext } from './NavigationContext';
 import { withWarnOnceIfCalledDuringRender } from './isRenderingComponent';

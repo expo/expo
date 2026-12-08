@@ -1,11 +1,8 @@
 import { use, useCallback, useState, useEffect, useRef } from 'react';
 
-import {
-  NavigationContainerRefContext,
-  type NavigationProp,
-  type NavigationState,
-  useNavigation,
-} from '../react-navigation/native';
+import { NavigationContainerRefContext } from '../react-navigation/core/NavigationContainerRefContext';
+import { useNavigation } from '../react-navigation/core/useNavigation';
+import type { NavigationProp, NavigationState } from '../react-navigation/native';
 
 type GenericNavigation = NavigationProp<ReactNavigation.RootParamList> & {
   getState(): NavigationState | undefined;
