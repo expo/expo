@@ -79,8 +79,23 @@ export function createBrowserHistoryAdapter(): BrowserHistoryAdapter {
 
   // Commands run one after another because `go` is asynchronous.
   let queue = Promise.resolve();
+  let replacementInBatch: { leavesDocument: boolean } | undefined;
   const apply = (command: BrowserHistoryCommand) => {
+    if (command.op === 'replace-location' && !replacementInBatch) {
+      replacementInBatch = { leavesDocument: false };
+      Promise.resolve().then(() => {
+        replacementInBatch = undefined;
+      });
+    }
+
+    const replacement = replacementInBatch;
     queue = queue.then(() => {
+      // Keep the source entry current until the document navigation replaces it. An in-place
+      // update can still attach the router's entry ID during startup.
+      if (replacement?.leavesDocument && (command.op === 'push' || command.op === 'go')) {
+        return;
+      }
+
       switch (command.op) {
         case 'push':
           push(command.entryId, command.path);
@@ -92,7 +107,16 @@ export function createBrowserHistoryAdapter(): BrowserHistoryAdapter {
           return go(command.delta);
         case 'replace-location':
           try {
+            const source = window.location.href.split('#', 1)[0];
             window.location.replace(command.href);
+            const destination = new URL(command.href, document.baseURI);
+            if (
+              replacement &&
+              (destination.protocol === 'http:' || destination.protocol === 'https:') &&
+              (!destination.href.includes('#') || destination.href.split('#', 1)[0] !== source)
+            ) {
+              replacement.leavesDocument = true;
+            }
           } catch (error) {
             console.error(error);
           }

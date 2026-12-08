@@ -209,8 +209,9 @@ it('starts the external replacement once in Strict Mode after a push in the same
   expect(sourceEntries).toEqual([{ href: 'http://localhost/details', added: 1 }]);
 });
 
-it('applies a later push after a replacement with an invalid external URL', async () => {
+it('keeps the redirect entry current when a push follows an external replacement in the same batch', async () => {
   window.history.replaceState(null, '', '/');
+  const historyLength = window.history.length;
   const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
 
   await renderRouter({
@@ -220,8 +221,35 @@ it('applies a later push after a replacement with an invalid external URL', asyn
   });
   jest.useRealTimers();
 
-  await act(() => router.replace('https://exa mple.com:xx/help'));
-  await act(() => router.push('/details'));
+  await act(() => {
+    router.replace('https://example.com/help');
+    router.push('/details');
+  });
+
+  expect(consoleError).toHaveBeenCalledTimes(1);
+  expect(consoleError).toHaveBeenCalledWith(
+    expect.objectContaining({ message: 'Not implemented: navigation (except hash changes)' })
+  );
+  expect(window.location.pathname).toBe('/');
+  expect(window.history.length - historyLength).toBe(0);
+});
+
+it('applies a push in the same batch after a replacement with an invalid external URL', async () => {
+  window.history.replaceState(null, '', '/');
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  await renderRouter({
+    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+    index: () => null,
+    details: () => null,
+    done: () => null,
+  });
+  jest.useRealTimers();
+
+  await act(() => {
+    router.replace('https://exa mple.com:xx/help');
+    router.push('/details');
+  });
 
   expect(consoleError).toHaveBeenCalledTimes(1);
   expect(consoleError).toHaveBeenCalledWith(
@@ -231,6 +259,9 @@ it('applies a later push after a replacement with an invalid external URL', asyn
     })
   );
   expect(window.location.pathname).toBe('/details');
+
+  await act(() => router.push('/done'));
+  expect(window.location.pathname).toBe('/done');
 });
 
 it('opens an external Link replace outside the Expo Router root', () => {
