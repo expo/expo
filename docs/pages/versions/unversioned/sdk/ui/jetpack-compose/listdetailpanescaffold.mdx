@@ -34,20 +34,26 @@ import {
   type ListDetailPaneScaffoldRef,
   Text,
 } from '@expo/ui/jetpack-compose';
-import { clickable, fillMaxSize } from '@expo/ui/jetpack-compose/modifiers';
+import {
+  clickable,
+  fillMaxSize,
+} from '@expo/ui/jetpack-compose/modifiers';
 import { useState } from 'react';
 
 const ITEMS = ['Inbox', 'Drafts', 'Sent'];
 
 export default function ListDetailExample() {
-  const [scaffold, setScaffold] = useState<ListDetailPaneScaffoldRef | null>(null);
+  const [scaffold, setScaffold] =
+    useState<ListDetailPaneScaffoldRef | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
 
   return (
     <Host style={{ flex: 1 }}>
       <NavigableListDetailPaneScaffold
         ref={setScaffold}
-        onCurrentDestinationChange={destination => setSelected(destination.contentKey ?? null)}>
+        onCurrentDestinationChange={destination =>
+          setSelected(destination.contentKey ?? null)
+        }>
         <NavigableListDetailPaneScaffold.ListPane>
           <LazyColumn modifiers={[fillMaxSize()]}>
             {ITEMS.map(item => (
@@ -85,7 +91,10 @@ Use `initialDestinationHistory` to open a detail without an animation, for examp
 
 ```tsx
 <ListDetailPaneScaffold
-  initialDestinationHistory={[{ pane: 'list' }, { pane: 'detail', contentKey: 'Inbox' }]}>
+  initialDestinationHistory={[
+    { pane: 'list' },
+    { pane: 'detail', contentKey: 'Inbox' },
+  ]}>
   {/* ... */}
 </ListDetailPaneScaffold>
 ```
@@ -93,7 +102,10 @@ Use `initialDestinationHistory` to open a detail without an animation, for examp
 ## API
 
 ```tsx
-import { ListDetailPaneScaffold, NavigableListDetailPaneScaffold } from '@expo/ui/jetpack-compose';
+import {
+  ListDetailPaneScaffold,
+  NavigableListDetailPaneScaffold,
+} from '@expo/ui/jetpack-compose';
 ```
 
 <APISection
