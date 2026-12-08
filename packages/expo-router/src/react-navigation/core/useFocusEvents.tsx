@@ -80,7 +80,9 @@ export function useFocusEvents<State extends NavigationState>({ state, emitter }
       return;
     }
 
-    emitter.emit({ type: 'blur', target: lastFocusedKey });
+    if (isFocusedRef.current) {
+      emitter.emit({ type: 'blur', target: lastFocusedKey });
+    }
     isFocusedRef.current = true;
     emitter.emit({ type: 'focus', target: currentFocusedKey });
   }, [currentFocusedKey, emitter, navigation]);

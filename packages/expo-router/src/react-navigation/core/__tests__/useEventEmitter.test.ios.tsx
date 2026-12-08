@@ -8,6 +8,16 @@ import { useNavigationBuilder } from '../useNavigationBuilder';
 import { BaseNavigationContainer } from './__fixtures__/BaseNavigationContainer';
 import { MockRouter, MockRouterKey } from './__fixtures__/MockRouter';
 
+jest.mock('../../../utils/useLatestCallback', () => {
+  // The Jest navigator lacks React Native's product marker. The helper reads it at import time.
+  Object.defineProperty(navigator, 'product', { configurable: true, value: 'ReactNative' });
+  try {
+    return jest.requireActual('../../../utils/useLatestCallback');
+  } finally {
+    Reflect.deleteProperty(navigator, 'product');
+  }
+});
+
 beforeEach(() => {
   MockRouterKey.current = 0;
 });
@@ -266,6 +276,7 @@ test('fires focus and blur events in nested navigator', async () => {
 
   expect(fourthFocusCallback).toHaveBeenCalledTimes(1);
   expect(thirdFocusCallback).toHaveBeenCalledTimes(0);
+  expect(thirdBlurCallback).toHaveBeenCalledTimes(0);
 
   await act(() => parent.current.navigate('second'));
 
