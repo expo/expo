@@ -31,10 +31,26 @@ export function getRedirectSourceRegex(source: string) {
 
 export function applyRedirects(
   url: string | null | undefined,
+  redirects: StoreRedirects[] | undefined
+): string | undefined | null {
+  if (typeof url !== 'string') {
+    return url;
+  }
+  const resolved = resolveRedirects(url, redirects);
+  if (typeof resolved === 'string') {
+    return resolved;
+  }
+  // TODO: Revisit whether native initial URLs and incoming links should return external destinations.
+  Linking.openURL(resolved.externalHref);
+  return resolved.externalHref;
+}
+
+export function resolveRedirects(
+  url: string,
   redirects: StoreRedirects[] | undefined,
   visitedPaths = new Set<string>()
-): string | undefined | null {
-  if (typeof url !== 'string' || !redirects) {
+): string | { externalHref: string } {
+  if (!redirects) {
     return url;
   }
 
@@ -52,7 +68,6 @@ export function applyRedirects(
   }
   visitedPaths.add(nextUrl);
 
-  // If the redirect is external, open the URL
   if (redirect[2]) {
     let href = redirect[1].destination;
 
@@ -60,12 +75,10 @@ export function applyRedirects(
       href = `https:${href}`;
     }
 
-    // TODO: Revisit whether redirect resolution should open external URLs or only return them.
-    Linking.openURL(href);
-    return href;
+    return { externalHref: href };
   }
 
-  return applyRedirects(convertRedirect(url, redirect[1]), redirects, visitedPaths);
+  return resolveRedirects(convertRedirect(url, redirect[1]), redirects, visitedPaths);
 }
 
 export function getRedirectModule(redirectConfig: RedirectConfig) {

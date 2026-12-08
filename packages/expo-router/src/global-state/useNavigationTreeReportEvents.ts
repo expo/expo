@@ -1,5 +1,6 @@
 'use client';
 
+import * as Linking from 'expo-linking';
 import * as React from 'react';
 
 import { mark } from '../performance';
@@ -11,6 +12,8 @@ import { GlobalRemovalEventEmitterRegistryContext } from './removalPrevention';
 import type { NavigationTreeReport } from './useNavigationTreeReducer';
 
 const warnedActions = new WeakSet<NavigationAction>();
+// React can replay the same operation with a new report event ID.
+const openedExternalUrlOperations = new WeakSet<object>();
 
 function warnUnhandledAction(action: NavigationAction) {
   if (process.env.NODE_ENV === 'production' || warnedActions.has(action)) {
@@ -114,6 +117,12 @@ export function useNavigationTreeReportEvents(
               routeKey: event.routeKey,
               state: event.state,
             });
+            break;
+          case 'open-external-url':
+            if (!openedExternalUrlOperations.has(event.identity)) {
+              openedExternalUrlOperations.add(event.identity);
+              Linking.openURL(event.href);
+            }
             break;
         }
       } catch (error) {

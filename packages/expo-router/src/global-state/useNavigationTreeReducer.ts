@@ -124,6 +124,11 @@ type NavigationTreeReportEventData =
       routeKey: string;
       state: NavigationState;
     }
+  | {
+      type: 'open-external-url';
+      href: string;
+      identity: object;
+    }
   | BrowserHistoryEvent;
 
 export type NavigationTreeReportEvent = NavigationTreeReportEventData & {
@@ -264,7 +269,8 @@ function reduceOperation(
       result,
       operation.payload,
       config,
-      (current, intent) => reduceTree(current, { ...intent, actionId: operation.actionId }, config)
+      (current, intent) =>
+        reduceTree(current, { ...intent, actionId: operation.actionId }, config, true)
     );
     return applyHistoryProjection(restored.result, restored);
   }
@@ -309,7 +315,8 @@ function reduceOperation(
 function reduceTree(
   result: NavigationTreeResult,
   operation: Exclude<TreeOperation, { type: 'BROWSER_HISTORY_CHANGED' | 'RESUME' }>,
-  config: ReducerConfig
+  config: ReducerConfig,
+  fromBrowserHistory = false
 ): NavigationTreeResult {
   const state = result.state;
 
@@ -344,6 +351,14 @@ function reduceTree(
           `Could not generate a valid navigation state for the given path: ${invalidHref}`
         );
         return result;
+      }
+      if (resolution.status === 'external') {
+        if (options.event === 'PRELOAD' || fromBrowserHistory) {
+          return result;
+        }
+        return appendReportEvents(result, [
+          { type: 'open-external-url', href: resolution.href, identity: operation },
+        ]);
       }
       return reduceTree(
         result,
