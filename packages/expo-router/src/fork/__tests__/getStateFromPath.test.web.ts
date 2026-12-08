@@ -1,4 +1,6 @@
+import { getNavigationHrefFromState } from '../../global-state/getRouteInfoFromState';
 import { getMockConfig } from '../../testing-library';
+import { findFocusedRoute } from '../findFocusedRoute';
 import { getPathFromState } from '../getPathFromState';
 import { getStateFromPath } from '../getStateFromPath';
 import { getUrlWithReactNavigationConcessions, stripBaseUrl } from '../getStateFromPath-forks';
@@ -57,6 +59,17 @@ test('round-trips escaped catch-all segments', () => {
         params: { slug: ['a/b', '/', '😀', '%2F'] },
       },
     ],
+  });
+});
+
+test('round-trips escaped catch-all segments through a navigation href', () => {
+  const config = getMockConfig(['docs/[...slug]']);
+  const state = getStateFromPath('/docs/a%2Fb/c%252Fd', config)!;
+  const href = getNavigationHrefFromState(state);
+
+  expect(href).toBe('/docs/a%2Fb/c%252Fd');
+  expect(findFocusedRoute(getStateFromPath(href, config)!)?.params).toEqual({
+    slug: ['a/b', 'c%2Fd'],
   });
 });
 

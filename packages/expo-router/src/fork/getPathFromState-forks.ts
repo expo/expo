@@ -112,12 +112,7 @@ export function getPathWithConventionsCollapsed({
             if (!shouldEncodeURISegment) {
               return value.join('/');
             }
-            return value
-              .map((segment) => {
-                // Replace unpaired surrogates as URL APIs do.
-                return encodeURISegment(String(segment).replace(/[\uD800-\uDFFF]/gu, '\uFFFD'));
-              })
-              .join('/');
+            return value.map(encodeCatchAllSegment).join('/');
           }
           return value;
         } else if (route.name.startsWith('[') && route.name.endsWith(']')) {
@@ -177,6 +172,11 @@ function segmentMatchesConvention(segment: string): boolean {
   return (
     segment === 'index' || matchGroupName(segment) != null || matchDynamicName(segment) != null
   );
+}
+
+export function encodeCatchAllSegment(value: unknown): string {
+  // Replace unpaired surrogates as URL APIs do.
+  return encodeURISegment(String(value).replace(/[\uD800-\uDFFF]/gu, '\uFFFD'));
 }
 
 function encodeURISegment(str: string, { preserveBrackets = false } = {}) {
