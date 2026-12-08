@@ -275,10 +275,10 @@ test('promotes a surviving preloaded route when every active route is removed', 
 
 test('promotes a preloaded route that replaces the only active route', () => {
   const router = StackRouter({});
-  const state = {
-    stale: false as const,
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
     routeKeySeq: 1,
-    type: 'stack' as const,
+    type: 'stack',
     key: 'navigator:stack',
     index: 0,
     routeNames: ['home', 'login'],
@@ -309,10 +309,10 @@ test('promotes a preloaded route that replaces the only active route', () => {
 
 test('promotes the preloaded route with the same ID as the redirect', () => {
   const router = StackRouter({});
-  const state = {
-    stale: false as const,
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
     routeKeySeq: 1,
-    type: 'stack' as const,
+    type: 'stack',
     key: 'navigator:stack',
     index: 1,
     routeNames: ['index', 'home', 'login'],
