@@ -48,6 +48,7 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
   case SignatureEncodingError
   case AlgorithmParseError
   case InvalidExpoProjectInformationExtensionValue
+  case AcceptSignatureHeaderSerializationError(cause: Error)
 
   public var errorDescription: String? {
     switch self {
@@ -91,6 +92,8 @@ public enum CodeSigningError: Error, Sendable, LocalizedError {
       return "Invalid algorithm"
     case .InvalidExpoProjectInformationExtensionValue:
       return "Invalid Expo project information extension value"
+    case let .AcceptSignatureHeaderSerializationError(cause):
+      return "Failed to serialize expo-accept-signature header: \(cause.localizedDescription)"
     }
   }
 }

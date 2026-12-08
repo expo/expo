@@ -12,6 +12,7 @@
 // swiftlint:disable no_grouping_extension
 
 import EXUpdatesInterface
+import ExpoStructuredHeaders
 import Foundation
 import EASClient
 
@@ -378,10 +379,8 @@ public final class FileDownloader {
 
     if let extraClientParams {
       do {
-        let structuredHeaderDictionary = try StringDictionary(value: extraClientParams.mapValues({ value in
-          try StringItem(value: value)
-        }))
-        extraHeaders["Expo-Extra-Params"] = structuredHeaderDictionary.serialize()
+        let dictionary = StructuredDictionary(extraClientParams.map { ($0.key, .string($0.value)) })
+        extraHeaders["Expo-Extra-Params"] = try StructuredHeaders.serialize(dictionary)
       } catch {
         logger.warn(.remoteExtraParamsHeaderInvalid, cause: error)
       }
@@ -398,10 +397,8 @@ public final class FileDownloader {
     do {
       let failedUpdateIDs = try database.recentUpdateIdsWithFailedLaunch()
       if !failedUpdateIDs.isEmpty {
-        let structuredHeaderList = try StringList(value: failedUpdateIDs.map({ item in
-          try StringItem(value: item.uuidString.lowercased())
-        }))
-        extraHeaders["Expo-Recent-Failed-Update-IDs"] = structuredHeaderList.serialize()
+        let list = StructuredList(failedUpdateIDs.map { .string($0.uuidString.lowercased()) })
+        extraHeaders["Expo-Recent-Failed-Update-IDs"] = try StructuredHeaders.serialize(list)
       }
     } catch {
       logger.warn(.localMetadataReadFailed, cause: error, values: ["field": "recentFailedUpdateIds"])

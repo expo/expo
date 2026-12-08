@@ -228,25 +228,6 @@ class StructuredHeadersTest {
   }
 
   @Test
-  fun compatShimSupportsExpoUpdatesCallSites() {
-    val parsed = Parser("sig=\"abc\", keyid=\"root\", num=47.5, flag=?1").parseDictionary().get()
-    assertEquals("abc", (parsed["sig"] as StringItem).get())
-    assertEquals(BigDecimal("47.500"), (parsed["num"] as NumberItem<*>).get())
-    assertEquals(true, (parsed["flag"] as BooleanItem).get())
-
-    val serializedDict = Dictionary.valueOf(
-      mapOf(
-        "sig" to BooleanItem.valueOf(true),
-        "keyid" to StringItem.valueOf("root")
-      )
-    ).serialize()
-    assertEquals("sig, keyid=\"root\"", serializedDict)
-
-    val serializedList = OuterList.valueOf(listOf(StringItem.valueOf("a"), StringItem.valueOf("b"))).serialize()
-    assertEquals("\"a\", \"b\"", serializedList)
-  }
-
-  @Test
   fun supportsKotlinDslBuilders() {
     val dict = structuredDictionary {
       "sig" to true

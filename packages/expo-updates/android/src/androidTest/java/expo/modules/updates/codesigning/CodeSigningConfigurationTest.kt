@@ -2,6 +2,7 @@ package expo.modules.updates.codesigning
 
 import androidx.test.internal.runner.junit4.AndroidJUnit4ClassRunner
 import androidx.test.platform.app.InstrumentationRegistry
+import expo.modules.structuredheaders.StructuredHeadersException
 import expo.modules.updates.logging.UpdatesLogger
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -77,6 +78,21 @@ class CodeSigningConfigurationTest {
     )
     val signatureHeader = configuration.getAcceptSignatureHeader()
     assertEquals("""sig, keyid="test\"hello\\", alg="rsa-v1_5-sha256"""", signatureHeader)
+  }
+
+  @Test
+  fun test_getAcceptSignatureHeader_ThrowsForNonAsciiKeyId() {
+    val testCert = getTestCertificate(TestCertificateType.VALID)
+    assertFailsWith<StructuredHeadersException> {
+      CodeSigningConfiguration(
+        testCert,
+        mapOf(
+          CODE_SIGNING_METADATA_KEY_ID_KEY to "key-é"
+        ),
+        includeManifestResponseCertificateChain = false,
+        allowUnsignedManifests = false
+      )
+    }
   }
 
   @Test
