@@ -22,7 +22,7 @@ import type { RequireContext } from './types';
 import { maybeHideSplashScreen } from './utils/splash';
 import { parseUrlUsingCustomBase } from './utils/url';
 import { RootUnmatched } from './views/RootUnmatched';
-import { Sitemap } from './views/Sitemap';
+import { Sitemap } from './views/SitemapRoute';
 import * as SplashScreen from './views/Splash';
 
 export type ExpoRootProps = {

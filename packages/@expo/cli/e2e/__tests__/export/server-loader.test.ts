@@ -33,6 +33,29 @@ describe.each(
 )('server loader - $name', (config) => {
   const server = setupServer(config);
 
+  (server.isExpoStart ? it.skip : it)(
+    'keeps the sitemap UI out of the initial route scripts',
+    async () => {
+      const html = getHtml(await server.fetchAsync('/').then((response) => response.text()));
+      const clientDirectory = path.join(server.outputDir, 'client');
+      const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
+      expect(scripts.length).toBeGreaterThan(0);
+      const initialJavaScript = scripts
+        .map((script) => fs.readFileSync(path.join(clientDirectory, script.attributes.src), 'utf8'))
+        .join('\n');
+      expect(initialJavaScript).not.toContain('sitemap-system-info');
+
+      const sitemap = getHtml(
+        await server.fetchAsync('/_sitemap').then((response) => response.text())
+      );
+      const sitemapJavaScript = sitemap
+        .querySelectorAll('script[src^="/_expo/static/js/web/"]')
+        .map((script) => fs.readFileSync(path.join(clientDirectory, script.attributes.src), 'utf8'))
+        .join('\n');
+      expect(sitemapJavaScript).toContain('sitemap-system-info');
+    }
+  );
+
   (server.isExpoStart ? it.skip : it)('has expected files', async () => {
     const files = findProjectFiles(path.join(server.outputDir, 'server'));
 
