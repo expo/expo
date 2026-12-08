@@ -1,5 +1,11 @@
 import { Link } from '../Link';
 
+it('encodes query parameter names', () => {
+  expect(Link.resolveHref({ pathname: '/search', params: { 'tag&sort': 'books' } })).toBe(
+    '/search?tag%26sort=books'
+  );
+});
+
 it('substitutes empty segments for null and undefined catch-all array items', () => {
   expect(
     // @ts-expect-error Catch-all arrays can contain nullish items at runtime.
