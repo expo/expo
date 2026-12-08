@@ -17,7 +17,7 @@ import { test } from './fixtures';
 
 // Hermes writes the messages of the errors that the "TypeError" and "RangeError" buttons cause.
 const typeErrorMessage = "Cannot read property 'metrics' of undefined";
-const rangeErrorMessage = 'Invalid array length';
+const rangeErrorMessage = 'invalid array length';
 
 test(
   'Sends reported errors, global handler errors and render boundary errors',
