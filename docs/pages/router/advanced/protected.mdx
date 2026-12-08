@@ -171,7 +171,7 @@ export function AppLayout() {
 }
 ```
 
-> **warning** A link in `redirectTo`, such as `/login`, is deprecated. In development, the router shows a warning the first time a failed guard uses the link. A guard that passes shows no warning. A link in `redirectTo` will be removed in the future. Use a route name of the same navigator instead.
+> **warning** A link in `redirectTo`, such as `/login`, is deprecated. In development, the router shows a warning once per layout for each link, and only when the guard fails. A guard that passes shows no warning. A future release will remove support for links in `redirectTo`. Use a route name of the same navigator instead.
 
 When protected screens are nested, the outermost guard that fails decides the redirect. If that guard has no `redirectTo`, the router uses the [default redirect](#use-the-default-redirect), even if an inner guard has a `redirectTo`.
 

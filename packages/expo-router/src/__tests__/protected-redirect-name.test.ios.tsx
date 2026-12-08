@@ -494,6 +494,9 @@ describe('link redirectTo', () => {
       premium: () => <Text testID="premium">premium</Text>,
     });
 
+    // The guard of `premium` passes, so only the `/signin` link warns.
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+
     await act(() => setSubscribed(false));
 
     expect(consoleWarnSpy).toHaveBeenCalledTimes(2);
