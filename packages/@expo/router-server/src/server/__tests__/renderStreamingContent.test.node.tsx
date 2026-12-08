@@ -103,9 +103,9 @@ describe.each(['server', 'static'] as const)('%s output with loader data', (outp
   });
 
   it.each([
-    ['non-ASCII', 'caf%C3%A9', '/café/index'],
-    ['space', 'a%20b', '/a b/index'],
-    ['slash', 'a%2Fb', '/a/b/index'],
+    ['non-ASCII', 'caf%C3%A9', '/caf%C3%A9/index'],
+    ['space', 'a%20b', '/a%20b/index'],
+    ['slash', 'a%2Fb', '/a%2Fb/index'],
   ])(
     'renders and stores loader data for a percent-encoded %s in the path',
     async (_name, locale, expectedKey) => {
