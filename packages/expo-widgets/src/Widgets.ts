@@ -11,6 +11,7 @@ import type {
   LiveActivityUpdateOptions,
   NativeLiveActivity,
   NativeLiveActivityFactory,
+  NativeLiveActivityStartOptions,
   NativeWidgetObject,
   PushTokenEvent,
   WidgetConfigurationEnum,
@@ -205,6 +206,17 @@ export class LiveActivity<T extends object = object> {
  * retrieves their instances.
  * @platform ios
  */
+function toNativeStartOptions(options: LiveActivityStartOptions): NativeLiveActivityStartOptions {
+  return {
+    ...options,
+    staleDate: options.staleDate?.getTime(),
+    schedule: options.schedule && {
+      ...options.schedule,
+      startDate: options.schedule.startDate.getTime(),
+    },
+  };
+}
+
 export class LiveActivityFactory<T extends object = object> {
   /** @hidden */
   private nativeLiveActivityFactory: NativeLiveActivityFactory;
@@ -234,14 +246,24 @@ export class LiveActivityFactory<T extends object = object> {
         ? optionsOrUrl
         : { url: optionsOrUrl, staleDate };
     return new LiveActivity<T>(
-      this.nativeLiveActivityFactory.start(JSON.stringify(props), {
-        ...options,
-        staleDate: options.staleDate?.getTime(),
-        schedule: options.schedule && {
-          ...options.schedule,
-          startDate: options.schedule.startDate.getTime(),
-        },
-      })
+      this.nativeLiveActivityFactory.start(JSON.stringify(props), toNativeStartOptions(options))
+    );
+  }
+
+  /**
+   * Starts a new Live Activity without blocking the JavaScript thread while the system creates it.
+   * Prefer this over `start()` when the activity starts during an interaction, such as a button press.
+   * @param props The initial content properties for the Live Activity.
+   * @param options Options for starting the Live Activity.
+   * @returns A promise that resolves to the new Live Activity instance.
+   * @platform ios
+   */
+  async startAsync(props: T, options: LiveActivityStartOptions = {}): Promise<LiveActivity<T>> {
+    return new LiveActivity<T>(
+      await this.nativeLiveActivityFactory.startAsync(
+        JSON.stringify(props),
+        toNativeStartOptions(options)
+      )
     );
   }
 
