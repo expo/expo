@@ -229,10 +229,6 @@ export async function invokeInline() { return action(); }
     );
   });
 
-  afterAll(async () => {
-    await fs.promises.rm(projectRoot, { recursive: true, force: true });
-  });
-
   const server = setupServer({
     name: 'native Node',
     prepareDist: async () => [outputDir],
@@ -276,6 +272,12 @@ export async function invokeInline() { return action(); }
       await expect(loader.json()).resolves.toEqual({ message: 'Hello from server artifacts' });
     });
   }
+
+  // Keep this below `setupServer`. Jest runs `afterAll` hooks in declaration order, and on Windows
+  // the folder cannot be removed while a server process uses it as its working directory (EBUSY).
+  afterAll(async () => {
+    await fs.promises.rm(projectRoot, { recursive: true, force: true, maxRetries: 5 });
+  });
 
   it('persists server artifacts with required and optional source maps', () => {
     const root = path.join(outputDir, 'server');
@@ -360,7 +362,7 @@ export async function invokeInline() { return action(); }
       const response = await server.fetchAsync('/hello?error=1');
       expect(response.status).toBe(200);
       const { stack } = await response.json();
-      expect(stack).toMatch(/\(\/app\/hello\+api\.ts:4:\d+\)/);
+      expect(stack).toMatch(/\((?:[A-Z]:)?[\\/]app[\\/]hello\+api\.ts:4:\d+\)/);
       const loader = await server.fetchAsync('/_expo/loaders/index');
       expect(loader.status).toBe(200);
       await expect(loader.json()).resolves.toEqual({ message: 'Hello from server artifacts' });
@@ -378,7 +380,7 @@ export async function invokeInline() { return action(); }
       expect(response.status).toBe(200);
       const payload = await response.text();
       expect(payload).toContain('mapped action error');
-      if (sourceMaps) expect(payload).toMatch(/\(\/actions\.ts:4:\d+\)/);
+      if (sourceMaps) expect(payload).toMatch(/\((?:[A-Z]:)?[\\/]actions\.ts:4:\d+\)/);
       const { encodeReply, createServerReference } = createRequire(
         require.resolve('@expo/router-server/package.json')
       )('react-server-dom-webpack/client.edge');
