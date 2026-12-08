@@ -178,6 +178,62 @@ describe(createCorsMiddleware, () => {
     expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
   });
 
+  it('should allow a same-origin request with an opaque "null" origin', () => {
+    middleware(
+      asRequest({
+        url: '/no-referrer-form',
+        headers: { host: 'localhost:8081', origin: 'null', 'sec-fetch-site': 'same-origin' },
+      }),
+      res,
+      next
+    );
+    expect(resHeaders['Access-Control-Allow-Origin']).toBeUndefined();
+    expect(next).toHaveBeenCalled();
+    expect(next.mock.calls[0][0]).not.toBeInstanceOf(Error);
+  });
+
+  it.each(['cross-site', 'same-site', 'none'])(
+    'should reject an opaque "null" origin with Sec-Fetch-Site: %s',
+    (secFetchSite) => {
+      middleware(
+        asRequest({
+          url: '/no-referrer-form',
+          headers: { host: 'localhost:8081', origin: 'null', 'sec-fetch-site': secFetchSite },
+        }),
+        res,
+        next
+      );
+      expect(resHeaders['Access-Control-Allow-Origin']).toBeUndefined();
+      expect(next).toHaveBeenCalled();
+      expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
+      expect(next.mock.calls[0][0].message).toMatch(/Unauthorized request from null/);
+    }
+  );
+
+  it('should reject an opaque "null" origin without Sec-Fetch-Site', () => {
+    middleware(
+      asRequest({ url: '/', headers: { host: 'localhost:8081', origin: 'null' } }),
+      res,
+      next
+    );
+    expect(next).toHaveBeenCalled();
+    expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
+  });
+
+  it('should reject an unparsable origin instead of throwing', () => {
+    expect(() =>
+      middleware(
+        asRequest({ url: '/', headers: { host: 'localhost:8081', origin: 'not a url' } }),
+        res,
+        next
+      )
+    ).not.toThrow();
+    expect(resHeaders['Access-Control-Allow-Origin']).toBeUndefined();
+    expect(next).toHaveBeenCalled();
+    expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
+    expect(next.mock.calls[0][0].message).toMatch(/Unauthorized request from not a url/);
+  });
+
   it('Advanced CORS like preflight requests are not supported', () => {
     const origin = 'http://devtools';
     middleware(
