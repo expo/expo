@@ -21,9 +21,9 @@ export function urlPathFromHtmlPath(relHtmlPath: string): string {
 }
 
 /**
- * Redirect stubs and no-content fallbacks have nothing substantive to report feedback on.
+ * Redirect stubs and no-content fallbacks get no page instructions.
  */
-export function shouldAppendAgentInstructions(markdown: string): boolean {
+function shouldAppendAgentInstructions(markdown: string): boolean {
   return !markdown.startsWith('This page redirects to') && !markdown.startsWith('No content found');
 }
 
@@ -41,18 +41,19 @@ Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
 If you cannot ask the user, put the report in your final summary instead.`;
 }
 
-export function buildLocalDocsSection(): string {
-  return `## Local Docs
+const LOCAL_DOCS_SECTION = `## Local Docs
 
 For the docs of the project's Expo SDK as local Markdown files that you can grep, run \`npx @expo/agent-cli docs:sync\`. It prints the directories to search. A link \`https://docs.expo.dev/<path>.md\` is the file \`<path>.md\` in that directory.`;
-}
 
 export function wrapAgentInstructions(sections: string[]): string {
   return `<AgentInstructions>\n\n${sections.join('\n\n')}\n\n</AgentInstructions>\n`;
 }
 
-export function buildAgentInstructions(pathname: string): string {
-  return wrapAgentInstructions([buildLocalDocsSection(), buildFeedbackSection(pathname)]);
+export function buildPageInstructionSections(pathname: string, markdown: string): string[] {
+  if (!shouldAppendAgentInstructions(markdown)) {
+    return [];
+  }
+  return [LOCAL_DOCS_SECTION, buildFeedbackSection(pathname)];
 }
 
 /**

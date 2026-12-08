@@ -9,9 +9,8 @@ import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 
 import {
-  buildFeedbackSection,
+  buildPageInstructionSections,
   buildPageSpecificNote,
-  shouldAppendAgentInstructions,
   urlPathFromHtmlPath,
   wrapAgentInstructions,
 } from './agent-instructions.ts';
@@ -141,10 +140,7 @@ parentPort!.on('message', (msg: { type: string; htmlPath?: string }) => {
 
     const mdxPath = findMdxSource(htmlPath, outDir, pagesDir);
     const frontmatter = mdxPath ? extractFrontmatter(mdxPath) : null;
-    const instructionSections: string[] = [];
-    if (shouldAppendAgentInstructions(markdown)) {
-      instructionSections.push(buildFeedbackSection(pathname));
-    }
+    const instructionSections = buildPageInstructionSections(pathname, markdown);
     const navigationSection = buildNavigationSection(pathname);
     if (navigationSection) {
       instructionSections.push(navigationSection);
