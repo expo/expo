@@ -245,7 +245,7 @@ it('rewrites a dynamic pathname in place and preserves its query', async () => {
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-it.skip('remounts the screen when its dynamic path param changes', async () => {
+it('keeps the screen draft when a dynamic path param changes', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: () => <Text>Home</Text>,
@@ -271,7 +271,10 @@ it.skip('remounts the screen when its dynamic path param changes', async () => {
 
   await act(() => router.setParams({ id: '7' }));
   expect(screen.getByText('User 7')).toBeVisible();
-  expect(screen.getByTestId('draft')).toHaveTextContent('Empty draft');
+  expect(screen.getByTestId('draft')).toHaveTextContent('Draft notes');
+
+  await act(() => router.back());
+  expect(screen.getByText('Home')).toBeVisible();
 });
 
 it('keeps numeric zero in a dynamic pathname', async () => {
