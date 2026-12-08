@@ -11,7 +11,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import H from '../../constants';
-import { RootPathUtils } from '../../lib/RootPathUtils';
+import { RootPathUtils, joinNormalPath } from '../../lib/RootPathUtils';
 import hasIncludedExtension from '../../lib/hasIncludedExtension';
 import type { CrawlerOptions, CrawlResult, FileData } from '../../types';
 
@@ -67,9 +67,7 @@ function find(options: CrawlerOptions): Promise<FileData> {
             // easier to fall back to `pathUtils.absoluteToNormal`
             const childNormal = !isWithinRoot
               ? pathUtils.absoluteToNormal(file)
-              : dirNormal === ''
-                ? name
-                : dirNormal + path.sep + name;
+              : joinNormalPath(dirNormal, name);
 
             if (isDirectory) {
               // NOTE(@kitten): We'd like to be able to apply excludes to directories selectively based
