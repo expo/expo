@@ -64,7 +64,7 @@ You can configure build-time settings for `expo-image` using its [config plugin]
       [
         "expo-image",
         {
-          "disableLibdav1d": true
+          "enableLibdav1d": true
         }
       ]
     ]
@@ -77,11 +77,18 @@ You can configure build-time settings for `expo-image` using its [config plugin]
 <ConfigPluginProperties
   properties={[
     {
-      name: 'disableLibdav1d',
+      name: 'enableLibdav1d',
       platform: 'ios',
       description:
-        'When `true`, skips adding the bundled `libavif/libdav1d` Pod. Use this when another dependency (such as `FFmpegKit`) already links `libdav1d`. Disabling the Pod removes AVIF image support on iOS unless another decoder is available.',
+        'When `true`, the app links the `libdav1d` decoder and decodes AVIF images with it in place of the system decoder. This adds about 0.6 MB to the app. This option only takes effect with CocoaPods. Do not set it to `true` when another dependency (such as `FFmpegKit`) already links `libdav1d`.',
       default: 'false',
+    },
+    {
+      name: 'disableLibdav1d',
+      platform: 'ios',
+      deprecated: true,
+      description:
+        'This option has no effect. The app does not link `libdav1d` unless `enableLibdav1d` is `true`.',
     },
   ]}
 />
@@ -89,10 +96,18 @@ You can configure build-time settings for `expo-image` using its [config plugin]
 <ConfigReactNative>
   If you are not using Continuous Native Generation ([CNG](/workflow/continuous-native-generation/))
   or you're using native **ios** project manually, then set the shell environment variable
-  `EXPO_IMAGE_DISABLE_LIBDAV1D=1` before running `pod install` to achieve the same effect.
-  Alternatively, you can add `ENV['EXPO_IMAGE_DISABLE_LIBDAV1D'] ||= '0'` to the top of your
-  `Podfile`.
+  `EXPO_IMAGE_ENABLE_LIBDAV1D=1` before running `pod install` to link `libdav1d`. Alternatively, you
+  can add `ENV['EXPO_IMAGE_ENABLE_LIBDAV1D'] ||= '1'` to the top of your `Podfile`.
 </ConfigReactNative>
+
+### AVIF decoding on iOS
+
+By default, the system decodes AVIF images on iOS. The system decoder has these limits on earlier iOS versions:
+
+- On iOS 16 and iOS 17, some AVIF images that have a crop do not render.
+- On iOS 26.0 and earlier, an animated AVIF image does not keep its transparency.
+
+If your app shows such images on these iOS versions, set `enableLibdav1d` to `true` to decode AVIF images with `libdav1d`. With `libdav1d`, AVIF images do not render in HDR.
 
 ## Usage
 
