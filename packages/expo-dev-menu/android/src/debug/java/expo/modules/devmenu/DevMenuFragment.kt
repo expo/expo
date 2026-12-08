@@ -1,6 +1,5 @@
 package expo.modules.devmenu
 
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Application
 import android.content.Context
@@ -11,7 +10,6 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.Window
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import androidx.compose.ui.platform.ComposeView
@@ -23,6 +21,7 @@ import androidx.lifecycle.lifecycleScope
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactInstanceEventListener
 import com.facebook.react.bridge.ReactContext
+import com.facebook.react.bridge.UiThreadUtil
 import expo.modules.devmenu.compose.DevMenuAction
 import expo.modules.devmenu.compose.DevMenuState
 import expo.modules.devmenu.compose.DevMenuViewModel
@@ -31,7 +30,6 @@ import expo.modules.devmenu.compose.ui.DevMenuBottomSheet
 import expo.modules.devmenu.detectors.InterceptingWindowCallback
 import expo.modules.devmenu.detectors.ShakeDetector
 import expo.modules.devmenu.detectors.ThreeFingerLongPressDetector
-import expo.modules.devmenu.devtools.DevMenuDevToolsDelegate
 import expo.modules.devmenu.fab.MovableFloatingActionButton
 import expo.modules.devmenu.helpers.isAcceptingText
 import expo.modules.devmenu.launch.DevMenuLaunchOverrides
@@ -42,26 +40,70 @@ typealias GoHomeAction = () -> Unit
 typealias AppInfoProvider = (application: Application, reactHost: ReactHost) -> DevMenuState.AppInfo?
 typealias SwitchToComponentAction = suspend (moduleName: String) -> Boolean
 
-@SuppressLint("ViewConstructor")
-class DevMenuFragment(
-  private val reactHostHolder: WeakReference<ReactHost>,
-  private val preferences: DevMenuPreferences,
-  private val goToHomeAction: GoHomeAction?,
-  private val reloadAction: (() -> Unit)?,
-  private val appInfoProvider: AppInfoProvider,
-  private val switchToComponentAction: SwitchToComponentAction? = null
-) : Fragment() {
+internal enum class DevMenuKeyAction {
+  ToggleMenu,
+  Reload,
+  TogglePerformanceMonitor,
+  ToggleElementInspector
+}
+
+class DevMenuFragment() : Fragment() {
+  private var reactHostHolder: WeakReference<ReactHost> = WeakReference(null)
+  private var preferences: DevMenuPreferences? = null
+  private var goToHomeAction: GoHomeAction? = null
+  private var reloadAction: (() -> Unit)? = null
+  private var appInfoProvider: AppInfoProvider? = null
+  private var switchToComponentAction: SwitchToComponentAction? = null
+  private var isConfigured = false
+
+  constructor(
+    reactHostHolder: WeakReference<ReactHost>,
+    preferences: DevMenuPreferences,
+    goToHomeAction: GoHomeAction?,
+    reloadAction: (() -> Unit)?,
+    appInfoProvider: AppInfoProvider,
+    switchToComponentAction: SwitchToComponentAction? = null
+  ) : this() {
+    configure(
+      reactHostHolder,
+      preferences,
+      goToHomeAction,
+      reloadAction,
+      appInfoProvider,
+      switchToComponentAction
+    )
+  }
+
+  private fun configure(
+    reactHostHolder: WeakReference<ReactHost>,
+    preferences: DevMenuPreferences,
+    goToHomeAction: GoHomeAction?,
+    reloadAction: (() -> Unit)?,
+    appInfoProvider: AppInfoProvider,
+    switchToComponentAction: SwitchToComponentAction?
+  ) {
+    this.reactHostHolder = reactHostHolder
+    this.preferences = preferences
+    this.goToHomeAction = goToHomeAction
+    this.reloadAction = reloadAction
+    this.appInfoProvider = appInfoProvider
+    this.switchToComponentAction = switchToComponentAction
+    this.isConfigured = true
+  }
+
   val viewModel by viewModels<DevMenuViewModel> {
     DevMenuViewModel.Factory(
       reactHostHolder,
-      preferences,
+      requireNotNull(preferences),
       goToHomeAction,
       reloadAction,
       switchToComponentAction
     )
   }
   private val shakeDetector = ShakeDetector(this::onShakeDetected)
-  private var originalWindowCallback: Window.Callback? = null
+  private var activeWindowCallback: InterceptingWindowCallback? = null
+  private var pendingReactContextListener: ReactInstanceEventListener? = null
+  private val motionPreferenceListener = { updateShakeDetectorState() }
 
   private val reactHost: ReactHost?
     get() = reactHostHolder.get()
@@ -69,43 +111,82 @@ class DevMenuFragment(
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
+    if (!isConfigured) {
+      // Recreated by FragmentManager after process death without a live ReactHost; host will attach a fresh one.
+      parentFragmentManager.commit(true) {
+        remove(this@DevMenuFragment)
+      }
+      return
+    }
+
+    val prefs = preferences ?: return
     val shouldShowAtLaunch = DevMenuLaunchOverrides.canLaunchDevMenuOnStart &&
-      (preferences.showsAtLaunch || !preferences.isOnboardingFinished)
+      (prefs.showsAtLaunch || !prefs.isOnboardingFinished)
     if (shouldShowAtLaunch) {
       showMenuAtLaunch()
     }
   }
 
+  override fun onDestroy() {
+    pendingReactContextListener?.let { listener ->
+      reactHost?.removeReactInstanceEventListener(listener)
+      pendingReactContextListener = null
+    }
+    super.onDestroy()
+  }
+
   private fun showMenuAtLaunch() {
     val reactHost = reactHostHolder.get() ?: return
-    preferences.showsAtLaunch = false
+    val prefs = preferences ?: return
+    prefs.showsAtLaunch = false
 
-    // If the React Context is already initialized, we can open the menu right away.
     if (reactHost.currentReactContext != null) {
       viewModel.onAction(DevMenuAction.Open)
       return
     }
 
-    // Otherwise, we add a listener to be notified when the context is ready.
     val onReactContext = object : ReactInstanceEventListener {
       override fun onReactContextInitialized(context: ReactContext) {
-        val boundedContext = reactHost.currentReactContext
-        // We check if that listener is called for the same context that is currently set in the host.
-        if (boundedContext != null && boundedContext == context) {
-          viewModel.onAction(DevMenuAction.Open)
-        }
         reactHost.removeReactInstanceEventListener(this)
+        if (pendingReactContextListener === this) {
+          pendingReactContextListener = null
+        }
+        val boundedContext = reactHost.currentReactContext
+        if (DevMenuLaunchOverrides.canLaunchDevMenuOnStart && boundedContext != null && boundedContext == context) {
+          UiThreadUtil.runOnUiThread {
+            if (isAdded) {
+              viewModel.onAction(DevMenuAction.Open)
+            }
+          }
+        }
       }
     }
 
+    pendingReactContextListener = onReactContext
     reactHost.addReactInstanceEventListener(onReactContext)
+  }
+
+  private fun updateShakeDetectorState() {
+    if (!isConfigured || !isAdded) {
+      return
+    }
+    val prefs = preferences ?: return
+    if (prefs.motionGestureEnabled) {
+      val sensorManager = context?.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+      shakeDetector.start(sensorManager)
+    } else {
+      shakeDetector.stop()
+    }
   }
 
   override fun onStart() {
     super.onStart()
+    if (!isConfigured) {
+      return
+    }
 
     reactHost?.let { reactHost ->
-      val appInfo = appInfoProvider.invoke(
+      val appInfo = appInfoProvider?.invoke(
         requireContext().applicationContext as Application,
         reactHost
       ) ?: AppInfo.getAppInfo(
@@ -113,20 +194,17 @@ class DevMenuFragment(
         reactHost
       )
 
-      viewModel.updateAppInfo(
-        appInfo
-      )
+      viewModel.updateAppInfo(appInfo)
     }
 
-    shakeDetector.start(
-      requireContext().getSystemService(Context.SENSOR_SERVICE) as SensorManager
-    )
+    preferences?.addOnChangeListener(motionPreferenceListener)
+    updateShakeDetectorState()
 
-    // Wrap window callback to intercept touch events at the window level
     activity?.window?.let { window ->
       val fingerLongPressDetector = ThreeFingerLongPressDetector(
-        lifecycleScope,
-        ::onThreeFingerLongPressDetected
+        scope = lifecycleScope,
+        density = resources.displayMetrics.density,
+        longPressListener = ::onThreeFingerLongPressDetected
       )
       val weakSelf = this.weak()
       val keyEventDispatcher = { event: KeyEvent ->
@@ -134,17 +212,16 @@ class DevMenuFragment(
       }
 
       val currentCallback = window.callback
-      // Avoid wrapping multiple times
       if (currentCallback !is InterceptingWindowCallback) {
-        originalWindowCallback = currentCallback
-        window.callback =
-          InterceptingWindowCallback(
-            currentCallback,
-            fingerLongPressDetector,
-            keyEventDispatcher
-          )
+        val intercepting = InterceptingWindowCallback(
+          currentCallback,
+          fingerLongPressDetector,
+          keyEventDispatcher
+        )
+        activeWindowCallback = intercepting
+        window.callback = intercepting
       } else {
-        // When user reloads the app, the fragment is restarted but the window callback remains the same
+        activeWindowCallback = currentCallback
         currentCallback.updateDetector(fingerLongPressDetector)
         currentCallback.updateKeyEventDispatcher(keyEventDispatcher)
       }
@@ -153,21 +230,37 @@ class DevMenuFragment(
 
   override fun onStop() {
     super.onStop()
+    if (!isConfigured) {
+      return
+    }
+
+    preferences?.removeOnChangeListener(motionPreferenceListener)
     shakeDetector.stop()
 
-    originalWindowCallback?.let { original ->
-      activity?.window?.callback = original
-      originalWindowCallback = null
+    activeWindowCallback?.let { callback ->
+      callback.updateDetector(null)
+      callback.updateKeyEventDispatcher(null)
+      val window = activity?.window
+      if (window != null && window.callback === callback) {
+        window.callback = callback.wrapped
+      }
+      activeWindowCallback = null
     }
   }
 
   override fun onResume() {
     super.onResume()
+    if (!isConfigured) {
+      return
+    }
     updatePictureInPictureState()
   }
 
   override fun onPause() {
     super.onPause()
+    if (!isConfigured) {
+      return
+    }
     updatePictureInPictureState()
   }
 
@@ -175,7 +268,10 @@ class DevMenuFragment(
     inflater: LayoutInflater,
     container: ViewGroup?,
     savedInstanceState: Bundle?
-  ): View {
+  ): View? {
+    if (!isConfigured) {
+      return null
+    }
     val context = requireContext()
     return LinearLayout(context).apply {
       z = Float.MAX_VALUE
@@ -183,7 +279,11 @@ class DevMenuFragment(
         ComposeView(context).apply {
           setContent {
             AppTheme {
-              DevMenuBottomSheet(viewModel.state, viewModel::onAction)
+              DevMenuBottomSheet(
+                state = viewModel.state,
+                onAction = viewModel::onAction,
+                isKeyCommandsEnabled = { preferences?.keyCommandsEnabled == true }
+              )
               MovableFloatingActionButton(
                 state = viewModel.state,
                 onPress = {
@@ -198,39 +298,28 @@ class DevMenuFragment(
   }
 
   fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+    if (!isConfigured) {
+      return false
+    }
     val activity = activity ?: return false
+    val prefs = preferences ?: return false
 
-    // The keyboard is active. We don't want to handle events that should go to text inputs.
-    // RN uses onKeyUp to handle all events connected with dev options. We need to do the same to override them.
-    // However, this event is also triggered when input is edited. A better way to handle that case
-    // is use onKeyDown event. However, it doesn't work well with key commands and we can't override RN implementation in that approach.
-    if (activity.isAcceptingText()) {
-      return false
-    }
+    val action = resolveKeyCommand(
+      keyCode = keyCode,
+      isCtrlOrMetaPressed = event.isCtrlPressed || event.isMetaPressed,
+      isShiftPressed = event.isShiftPressed,
+      isAcceptingText = activity.isAcceptingText(),
+      keyCommandsEnabled = prefs.keyCommandsEnabled
+    ) ?: return false
 
-    val keyCommand = KeyCommand(
-      code = keyCode,
-      withShift = event.modifiers and KeyEvent.META_SHIFT_MASK > 0
-    )
-
-    if (keyCommand == KeyCommand(KeyEvent.KEYCODE_MENU)) {
-      viewModel.onAction(DevMenuAction.Toggle)
-      return true
-    }
-
-    if (!preferences.keyCommandsEnabled) {
-      return false
-    }
-
-    val devToolsDelegate = DevMenuDevToolsDelegate(
-      reactHostHolder.get()?.devSupportManager.weak()
-    )
-
-    when (keyCommand) {
-      KeyCommand(KeyEvent.KEYCODE_R) -> devToolsDelegate.reload()
-      KeyCommand(KeyEvent.KEYCODE_P) -> devToolsDelegate.togglePerformanceMonitor()
-      KeyCommand(KeyEvent.KEYCODE_I) -> devToolsDelegate.toggleElementInspector()
-      else -> return false
+    when (action) {
+      DevMenuKeyAction.ToggleMenu -> {
+        viewModel.onAction(DevMenuAction.Toggle)
+        return true
+      }
+      DevMenuKeyAction.Reload -> viewModel.onAction(DevMenuAction.Reload)
+      DevMenuKeyAction.TogglePerformanceMonitor -> viewModel.onAction(DevMenuAction.TogglePerformanceMonitor)
+      DevMenuKeyAction.ToggleElementInspector -> viewModel.onAction(DevMenuAction.ToggleElementInspector)
     }
 
     viewModel.onAction(DevMenuAction.Close)
@@ -238,13 +327,13 @@ class DevMenuFragment(
   }
 
   private fun onShakeDetected() {
-    if (preferences.motionGestureEnabled) {
+    if (preferences?.motionGestureEnabled == true) {
       toggleDevMenu()
     }
   }
 
   private fun onThreeFingerLongPressDetected() {
-    if (preferences.touchGestureEnabled) {
+    if (preferences?.touchGestureEnabled == true) {
       toggleDevMenu()
     }
   }
@@ -266,6 +355,33 @@ class DevMenuFragment(
   companion object {
     internal const val TAG = "ExpoDevMenuFragment"
 
+    internal fun resolveKeyCommand(
+      keyCode: Int,
+      isCtrlOrMetaPressed: Boolean,
+      isShiftPressed: Boolean,
+      isAcceptingText: Boolean,
+      keyCommandsEnabled: Boolean
+    ): DevMenuKeyAction? {
+      if (!keyCommandsEnabled || isShiftPressed) {
+        return null
+      }
+
+      if (keyCode == KeyEvent.KEYCODE_MENU) {
+        return DevMenuKeyAction.ToggleMenu
+      }
+
+      if (isAcceptingText) {
+        return null
+      }
+
+      return when (keyCode) {
+        KeyEvent.KEYCODE_R -> DevMenuKeyAction.Reload
+        KeyEvent.KEYCODE_P -> if (isCtrlOrMetaPressed) DevMenuKeyAction.TogglePerformanceMonitor else null
+        KeyEvent.KEYCODE_I -> if (isCtrlOrMetaPressed) DevMenuKeyAction.ToggleElementInspector else null
+        else -> null
+      }
+    }
+
     internal fun createFragmentHost(
       activity: Activity,
       reactHostHolder: WeakReference<ReactHost>,
@@ -277,7 +393,6 @@ class DevMenuFragment(
     ): ViewGroup {
       val layout = object : FrameLayout(activity) {
         init {
-          // To add the fragment, the container needs to have an id
           id = generateViewId()
         }
       }
@@ -319,15 +434,17 @@ class DevMenuFragment(
 
       fragmentManager.commit(true) {
         setReorderingAllowed(true)
+        fragmentManager.findFragmentByTag(TAG)?.let { existing ->
+          remove(existing)
+        }
         add(container, fragment, TAG)
       }
     }
 
     internal fun findIn(activity: Activity?): DevMenuFragment? {
       val activity = activity ?: return null
-      return (activity as FragmentActivity).supportFragmentManager.findFragmentByTag(TAG) as? DevMenuFragment
+      return ((activity as FragmentActivity).supportFragmentManager.findFragmentByTag(TAG) as? DevMenuFragment)
+        ?.takeIf { it.isConfigured }
     }
-
-    private data class KeyCommand(val code: Int, val withShift: Boolean = false)
   }
 }

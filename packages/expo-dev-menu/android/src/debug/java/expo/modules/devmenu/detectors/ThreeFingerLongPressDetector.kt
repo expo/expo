@@ -8,80 +8,85 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.abs
 
-/**
- * The maximum distance between pointer coords to still count as "stationary".
- */
-private const val PRECISION = 20.0
-
-/**
- * Time needed to detect long press.
- */
+private const val PRECISION_DP = 30f
 private const val NEEDED_PRESS_TIME = 500L
 
-/**
- * Detects three finger long press known from iOS.
- */
 class ThreeFingerLongPressDetector(
   private val scope: CoroutineScope,
+  private val density: Float = 1f,
+  private val pressTimeMs: Long = NEEDED_PRESS_TIME,
   private val longPressListener: () -> Unit
 ) {
+  constructor(
+    scope: CoroutineScope,
+    longPressListener: () -> Unit
+  ) : this(scope, density = 1f, pressTimeMs = NEEDED_PRESS_TIME, longPressListener = longPressListener)
+
+  private val precisionPx = PRECISION_DP * density
   private var startPosition = Array(3) { MotionEvent.PointerCoords() }
   private var detectionJob: Job? = null
+  private var isGestureBlocked = false
 
-  /**
-   * Handles touch event. If it detects long press then [longPressListener] is called.
-   */
   fun onTouchEvent(event: MotionEvent?) {
     if (event == null) {
       return
     }
 
+    val action = event.actionMasked
+
+    if (action == MotionEvent.ACTION_CANCEL || action == MotionEvent.ACTION_UP) {
+      cancelDetection()
+      isGestureBlocked = false
+      return
+    }
+
+    if (action == MotionEvent.ACTION_POINTER_UP) {
+      cancelDetection()
+      if (event.pointerCount <= 3) {
+        isGestureBlocked = false
+      }
+      return
+    }
+
+    if (event.pointerCount != 3) {
+      cancelDetection()
+      if (event.pointerCount > 3) {
+        isGestureBlocked = true
+      }
+      return
+    }
+
     when {
-      event.threePointersDown() -> {
+      !isGestureBlocked && detectionJob == null &&
+        (action == MotionEvent.ACTION_POINTER_DOWN || action == MotionEvent.ACTION_MOVE) -> {
         for (i in 0..2) {
           event.getPointerCoords(i, startPosition[i])
         }
         detectionJob = scope.launch {
-          delay(NEEDED_PRESS_TIME)
+          delay(pressTimeMs)
           detectionJob = null
           if (isActive) {
+            isGestureBlocked = true
             longPressListener()
           }
         }
       }
 
-      event.moved() -> {
+      action == MotionEvent.ACTION_MOVE && detectionJob != null -> {
+        val out = MotionEvent.PointerCoords()
         for (i in 0..2) {
-          val out = MotionEvent.PointerCoords()
           event.getPointerCoords(i, out)
           if (
-            abs(out.x - startPosition[i].x) > PRECISION ||
-            abs(out.y - startPosition[i].y) > PRECISION
+            abs(out.x - startPosition[i].x) > precisionPx ||
+            abs(out.y - startPosition[i].y) > precisionPx
           ) {
             cancelDetection()
+            isGestureBlocked = true
             return
           }
         }
       }
-
-      event.cancelled() -> {
-        cancelDetection()
-      }
     }
-  }
-
-  private fun MotionEvent.threePointersDown(): Boolean {
-    return pointerCount == 3 && detectionJob == null &&
-      (actionMasked == MotionEvent.ACTION_POINTER_DOWN || actionMasked == MotionEvent.ACTION_MOVE)
-  }
-
-  private fun MotionEvent.moved(): Boolean {
-    return actionMasked == MotionEvent.ACTION_MOVE && pointerCount == 3 && detectionJob != null
-  }
-
-  private fun MotionEvent.cancelled(): Boolean {
-    // Cancel only when fingers actually lift (not on ACTION_CANCEL from gesture system)
-    return actionMasked == MotionEvent.ACTION_UP || actionMasked == MotionEvent.ACTION_POINTER_UP
   }
 
   fun cancelDetection() {
