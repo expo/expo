@@ -12,9 +12,41 @@ import { APIInstallSection } from '~/components/plugins/InstallSection';
 import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { SnackInline } from '~/ui/components/Snippet';
 
-> **warning** **[Deprecated](/more/release-statuses/#deprecated):** The `expo-checkbox` library is deprecated. Use the [`Checkbox`](ui/universal/checkbox.mdx) component from [`@expo/ui`](ui/index.mdx) instead.
+> **warning** **[Deprecated](/more/release-statuses/#deprecated):** The `expo-checkbox` library is deprecated. Use the [`Checkbox`](ui/universal/checkbox.mdx) component from [`@expo/ui`](ui/index.mdx) instead. See [Migrating to @expo/ui](#migrating-to-expoui).
 
 `expo-checkbox` provides a basic `boolean` input element for all platforms.
+
+## Migrating to `@expo/ui`
+
+Replace `expo-checkbox` with [`Checkbox`](ui/universal/checkbox.mdx) from [`@expo/ui`](ui/index.mdx). Wrap `Checkbox` in [`Host`](ui/universal/host.mdx). `value` and `onValueChange` are required.
+
+```tsx
+import { useState } from 'react';
+import { Host, Checkbox } from '@expo/ui';
+
+export default function App() {
+  const [isChecked, setChecked] = useState(false);
+
+  return (
+    <Host matchContents style={{ margin: 8 }}>
+      <Checkbox value={isChecked} onValueChange={setChecked} />
+    </Host>
+  );
+}
+```
+
+How the `expo-checkbox` props map:
+
+- `value` maps to `value`. Pass a boolean. The prop is required. A missing `value` in `expo-checkbox` meant `false`.
+- `onValueChange` maps to `onValueChange`. Pass a function that receives the next boolean. The prop is required.
+- `disabled` maps to `disabled`.
+- `color` has no matching prop. Set [`seedColor`](ui/universal/host.mdx#seeding-the-color-theme) on `Host` to theme the controls in that host. The color applies to the whole host, so one checkbox cannot keep its own tint.
+- `style` and other view props have no matching prop. Move them to `Host`. `Host` accepts [`View` props](https://reactnative.dev/docs/view#props), including `style`.
+- `onChange` has no matching prop. Use `onValueChange`. Read the next boolean from that callback. The native change event, including `target`, is not passed through.
+
+`label`, `testID`, and `modifiers` are optional on `Checkbox`.
+
+**tvOS.** `@expo/ui` supports tvOS. The package builds for tvOS 16.4 and later. The SwiftUI [`Toggle`](ui/swift-ui/toggle.mdx) and SwiftUI [`Host`](ui/swift-ui/host.mdx) pages list tvOS. The universal `Checkbox` and `Host` pages list Android, iOS, web, and Expo Go. Those pages leave out tvOS. On tvOS, `Checkbox` renders that SwiftUI `Toggle`, and `Host` renders the SwiftUI host. Use `Host` and `Checkbox` from `@expo/ui` on tvOS too. Check the control on a tvOS target before you remove `expo-checkbox`. For the API those tvOS pages document, import `Toggle` and `Host` from `@expo/ui/swift-ui` and pass `isOn` and `onIsOnChange`.
 
 ## Installation
 
