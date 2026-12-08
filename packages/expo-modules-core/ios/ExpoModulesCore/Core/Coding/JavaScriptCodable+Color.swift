@@ -414,9 +414,6 @@ private let hwbFunctionPrefixes = ["hwb("]
 /// The arguments of a CSS color function such as `rgb(255, 0, 0)` or `hsl(120 50% 50% / 0.5)`. Each argument is the
 /// text of a number, with its `%` sign when it has one.
 private struct CSSColorFunctionArguments {
-  private static let spaceSeparatedForms: Set = ["n n n", "n n n/n"]
-  private static let commaSeparatedForms: Set = ["n,n,n", "n,n,n,n"]
-
   let first: Substring
   let second: Substring
   let third: Substring
@@ -463,7 +460,14 @@ private struct CSSColorFunctionArguments {
       afterWhitespace = false
     }
 
-    guard Self.spaceSeparatedForms.contains(form) || (allowsCommas && Self.commaSeparatedForms.contains(form)) else {
+    switch form {
+    case "n n n", "n n n/n":
+      break
+    case "n,n,n", "n,n,n,n":
+      guard allowsCommas else {
+        return nil
+      }
+    default:
       return nil
     }
     first = numbers[0]
