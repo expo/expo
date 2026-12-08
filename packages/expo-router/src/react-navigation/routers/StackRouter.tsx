@@ -261,12 +261,12 @@ function stackRouterExtension({
     routeNames: string[]
   ): StackNavigationState<ParamListBase> => {
     const declaredRouteNames = new Set(routeNames);
-    // A navigator without routes still needs its fallback route.
-    const hasFallback = state.routes.length > 0 || routeNames.length === 0;
+    const { activeRoutes, preloadedRoutes } = getStackRoutes(state);
+    // A navigator without an active route still needs its fallback route.
+    const hasFallback = activeRoutes.length > 0 || routeNames.length === 0;
     if (hasFallback && state.routes.every((route) => declaredRouteNames.has(route.name))) {
       return isArrayEqual(state.routeNames, routeNames) ? state : { ...state, routeNames };
     }
-    const { activeRoutes, preloadedRoutes } = getStackRoutes(state);
     const routes = activeRoutes.filter((route) => routeNames.includes(route.name));
     const filteredPreloadedRoutes = preloadedRoutes.filter((route) =>
       routeNames.includes(route.name)
