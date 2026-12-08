@@ -88,9 +88,9 @@ it('pushes an inner stack screen and updates the outer header without rendering 
     );
   }
   const outerOptions = {
-    header: ({ route }: NativeStackHeaderProps) => (
+    header: jest.fn(({ route }: NativeStackHeaderProps) => (
       <OuterHeader focusedRouteName={getFocusedRouteNameFromRoute(route)} />
-    ),
+    )),
   };
 
   await renderRouter({
@@ -122,6 +122,7 @@ it('pushes an inner stack screen and updates the outer header without rendering 
   ]);
   expect(screen.getByText('Outer header: detail')).toBeOnTheScreen();
   expect(screen.getByText('Outer route: detail')).toBeOnTheScreen();
+  expect(outerOptions.header.mock.lastCall?.[0].route).toHaveProperty('state.index', 1);
 });
 
 it('updates the native header when an option replaces an undefined option', async () => {

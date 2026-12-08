@@ -7,7 +7,6 @@ import { compatibilityFlags, ScreenStack, ScreenStackItem } from 'react-native-s
 
 import { useRouteNode } from '../../../Route';
 import { useWarnOnce } from '../../../useDeprecated';
-import useLatestCallback from '../../../utils/useLatestCallback';
 import { isRecordEqual } from '../../core/isRecordEqual';
 import {
   getDefaultHeaderHeight,
@@ -48,6 +47,7 @@ function SceneContent() {
 
 function SceneHeader({ back }: { back: NativeStackHeaderProps['back'] }) {
   const descriptor = use(SceneDescriptorContext);
+  // The cached descriptor route omits the nested state exposed to the header.
   const route = useRoute();
   if (!descriptor) {
     return null;
@@ -73,18 +73,6 @@ type SceneViewProps = {
   setNextDismissedKey: (key: string) => void;
 };
 
-function areSceneOptionsEqual(previous: Record<string, unknown>, next: Record<string, unknown>) {
-  if (previous === next) {
-    return true;
-  }
-
-  const previousEntries = Object.entries(previous);
-  return (
-    previousEntries.length === Object.keys(next).length &&
-    previousEntries.every(([key, value]) => Object.hasOwn(next, key) && Object.is(value, next[key]))
-  );
-}
-
 function areSceneViewPropsEqual(previous: SceneViewProps, next: SceneViewProps) {
   const { route: previousRoute, options: previousOptions, ...previousProps } = previous;
   const { route: nextRoute, options: nextOptions, ...nextProps } = next;
@@ -92,7 +80,7 @@ function areSceneViewPropsEqual(previous: SceneViewProps, next: SceneViewProps) 
   return (
     isRecordEqual(previousProps, nextProps) &&
     isRecordEqual(previousRoute, nextRoute) &&
-    areSceneOptionsEqual(previousOptions, nextOptions)
+    isRecordEqual(previousOptions, nextOptions)
   );
 }
 
@@ -540,8 +528,6 @@ export function NativeStackView({
 }: Props) {
   const { colors } = useTheme();
   const { setNextDismissedKey } = useDismissedRouteError(state, isPreloaded);
-  const latestEmit = useLatestCallback(emit);
-  const latestPop = useLatestCallback(pop);
 
   const parentPresentation = use(ScreenPresentationContext);
   const isInTransparentPresentation =
@@ -581,7 +567,7 @@ export function NativeStackView({
 
           const isModal = modalRouteKeys.includes(route.key);
 
-          // Keep the latest nested state and descriptor content available inside a skipped item.
+          // Outside the memo so the screen and header get the latest route and descriptor.
           return (
             <NavigationProvider key={route.key} route={route} navigation={descriptor.navigation}>
               <SceneDescriptorContext value={descriptor}>
@@ -599,8 +585,8 @@ export function NativeStackView({
                   hasModalBelow={firstModalIndex !== -1 && activeIndex > firstModalIndex}
                   isPreloaded={routeIsPreloaded}
                   isRemovalPrevented={isRemovalPrevented(route.key)}
-                  emit={latestEmit}
-                  pop={latestPop}
+                  emit={emit}
+                  pop={pop}
                   setNextDismissedKey={setNextDismissedKey}
                 />
               </SceneDescriptorContext>
