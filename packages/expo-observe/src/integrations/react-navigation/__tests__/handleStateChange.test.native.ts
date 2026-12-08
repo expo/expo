@@ -336,10 +336,20 @@ describe('createStateChangeHandler', () => {
   });
 
   describe('navigation total blocking time', () => {
-    let blockingTime: { start: jest.Mock; setMetric: jest.Mock; dispose: jest.Mock };
+    let blockingTime: {
+      start: jest.Mock;
+      startUnlessFocused: jest.Mock;
+      setMetric: jest.Mock;
+      dispose: jest.Mock;
+    };
 
     beforeEach(async () => {
-      blockingTime = { start: jest.fn(), setMetric: jest.fn(), dispose: jest.fn() };
+      blockingTime = {
+        start: jest.fn(),
+        startUnlessFocused: jest.fn(),
+        setMetric: jest.fn(),
+        dispose: jest.fn(),
+      };
       handle(tabState([{ key: 'home' }, { key: 'settings' }], 0), blockingTime);
       await flushAsync();
     });

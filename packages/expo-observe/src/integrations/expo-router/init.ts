@@ -65,7 +65,14 @@ export function initListeners(
           const startTime = enqueueTime ?? entry.startTime;
           storage.pendingActions.push({ actionType: entry.detail.actionType, startTime });
           // Navigations before the first screen is focused are part of app launch.
-          if (storage.hasRecordedInitialTtr) blockingTime?.start(startTime);
+          if (!storage.hasRecordedInitialTtr) break;
+          // `ROUTE_NAMES_CHANGED` can arrive after the page focus of the same navigation, so it
+          // must not drop a window that already has a focused page.
+          if (entry.detail.actionType === 'ROUTE_NAMES_CHANGED') {
+            blockingTime?.startUnlessFocused(startTime);
+          } else {
+            blockingTime?.start(startTime);
+          }
           break;
         }
         case 'expo-router:page-preloaded':
