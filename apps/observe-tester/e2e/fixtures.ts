@@ -17,7 +17,12 @@ type Run = {
   ): Promise<void>;
 };
 
-export const test = base.extend<{ run: Run; tap: (testId: string) => Promise<void> }>({
+export const test = base.extend<{
+  run: Run;
+  tap: (testId: string) => Promise<void>;
+  /** Taps a control that ends the app process, waits for the crash, and starts the app again. */
+  crash: (testId: string) => Promise<void>;
+}>({
   run: async ({ app, device, screen }, use) => {
     const id = `${process.env.OBSERVE_E2E_RUN_ID ?? 'observe'}-${randomUUID()}`;
     // Each test starts a new process, so that it has a session of its own.
@@ -62,6 +67,30 @@ export const test = base.extend<{ run: Run; tap: (testId: string) => Promise<voi
         await screen.swipe({ direction: 'down' });
         await target.tap();
       });
+    });
+  },
+  crash: async ({ app, device, screen }, use) => {
+    await use(async (testId) => {
+      const target = screen.getByTestId(testId);
+      await screen.scrollUntilVisible(target);
+      // The engine fails a tap when the app process ends during it. The check below proves the
+      // crash.
+      await target.tap().catch(() => {});
+      const { client, selection } = device.unstable_raw;
+      if (selection.platform === 'ios') {
+        // The UI of an app that is not running cannot be read, but its application state can.
+        await expect
+          .poll(async () => {
+            const state = await client.command.appState(selection);
+            return state.platform === 'ios' ? state.state : undefined;
+          })
+          .toBe('notRunning');
+      } else {
+        // A read of the screen can hang while the process ends.
+        await expect(target).not.toBeVisible({ timeout: 15_000 });
+      }
+      // A fresh launch also clears the Android crash dialog.
+      await app.open();
     });
   },
 });

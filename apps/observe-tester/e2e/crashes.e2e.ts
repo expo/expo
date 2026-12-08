@@ -6,11 +6,10 @@ import { test } from './fixtures';
 test(
   'Sends an Android native crash after relaunch',
   { platforms: ['android'], timeout: 270_000 },
-  async ({ run, screen, tap }) => {
+  async ({ crash, run }) => {
     await run.open('debug');
     const { sessionId } = await marker(run.id);
-    await tap('crash-fatalError');
-    await expect(screen.getByTestId('crash-fatalError')).not.toBeVisible();
+    await crash('crash-fatalError');
     await run.open('debug', { phase: 'restarted' });
     await poll(
       `native crash in ${sessionId}`,
@@ -21,11 +20,10 @@ test(
   }
 );
 
-test('Sends an uncaught fatal JS error', { timeout: 270_000 }, async ({ run, screen, tap }) => {
+test('Sends an uncaught fatal JS error', { timeout: 270_000 }, async ({ crash, run }) => {
   await run.open('debug');
   const { sessionId } = await marker(run.id);
-  await tap('js-error-error');
-  await expect(screen.getByTestId('js-error-error')).not.toBeVisible();
+  await crash('js-error-error');
   await run.open('debug', { phase: 'restarted' });
   const [error] = await errorEntries(sessionId, ['Plain Error thrown a few frames down']);
   const detail = await eas<{ event: { isFatal?: boolean } }>('event', error.id);
