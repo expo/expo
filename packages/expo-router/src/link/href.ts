@@ -14,8 +14,13 @@ export const resolveHref = (href: Href | string): string => {
   const { pathname, params } = createQualifiedPathname(path, {
     ...href.params,
   });
-  const paramsString = createQueryParams(params);
-  return pathname + (paramsString ? `?${paramsString}` : '');
+  const { '#': fragment, ...query } = params;
+  const paramsString = createQueryParams(query);
+  return (
+    pathname +
+    (paramsString ? `?${paramsString}` : '') +
+    (fragment == null ? '' : `#${encodeURIComponent(fragment.toString())}`)
+  );
 };
 
 export function resolveHrefStringWithSegments(
@@ -61,7 +66,7 @@ function createQualifiedPathname(
   pathname: string,
   params: Record<string, any>
 ): { pathname: string; params: any } {
-  for (const [key, value = ''] of Object.entries(params)) {
+  for (const [key, value] of Object.entries(params)) {
     const dynamicKey = `[${key}]`;
     const deepDynamicKey = `[...${key}]`;
     if (pathname.includes(dynamicKey)) {
@@ -82,7 +87,7 @@ function encodeParam(param: any): string {
     return param.map((p) => encodeParam(p)).join('/');
   }
 
-  return encodeURIComponent(param.toString());
+  return encodeURIComponent((param ?? '').toString());
 }
 
 function createQueryParams(params: Record<string, any>): string {
@@ -90,7 +95,7 @@ function createQueryParams(params: Record<string, any>): string {
     Object.entries(params)
       // Allow nullish params
       .filter(([, value]) => value != null)
-      .map(([key, value]) => `${key}=${encodeURIComponent(value.toString())}`)
+      .map(([key, value]) => `${encodeURIComponent(key)}=${encodeURIComponent(value.toString())}`)
       .join('&')
   );
 }
