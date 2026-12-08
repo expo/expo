@@ -86,7 +86,6 @@ export async function logCmdError(error: any): Promise<never> {
         exception(error);
         process.removeAllListeners(error.signal);
         process.kill(process.pid, error.signal);
-        await new Promise((resolve) => setTimeout(resolve, 500));
         exit('', error.exitCode);
       }
       exit(error, error.exitCode);
