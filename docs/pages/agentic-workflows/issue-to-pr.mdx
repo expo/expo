@@ -188,7 +188,7 @@ mkdir -p "$APP_DIR/agent-output"
 } > "$APP_DIR/agent-output/prompt.md"
 
 cd "$APP_DIR"
-env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+env -u EXPO_TOKEN -u GITHUB_TOKEN \
   timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md change || true
 
 if [ -n "$(git -C "$WORK_DIR" status --porcelain -- "${APP_PATH}.eas" .github)" ]; then
@@ -271,6 +271,10 @@ on:
         type: string
         required: true
 
+permissions:
+  account:
+    role: developer
+
 jobs:
   change:
     environment: preview
@@ -334,7 +338,9 @@ With `--ref`, Expo Workflows runs the workflow from the last commit of your defa
 
 ### Add the secret and the label
 
-The GitHub Action needs an Expo token. Create a second token for the robot user from the setup, and add it as a repository secret. The command asks for the value:
+The GitHub Action runs on GitHub, not on Expo Workflows, so it does not get an `EXPO_TOKEN` from the job. Give it the access token of a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens).
+
+In the account that owns the project, open [**Access tokens**](https://expo.dev/accounts/[account]/settings/access-tokens). Under **Robot users**, create a robot user with the [Developer role](/accounts/account-types/#manage-access). The workflow sets [`permissions`](/eas/workflows/syntax/#permissions) to the Developer role, so the robot user that starts it needs that role or higher. Then create a token for the robot user. Add the token as a repository secret. The command asks for the value:
 
 <Terminal cmd={['$ gh secret set EXPO_TOKEN']} />
 
