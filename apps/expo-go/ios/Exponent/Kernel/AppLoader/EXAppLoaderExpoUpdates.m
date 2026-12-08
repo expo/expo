@@ -744,7 +744,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 {
   @try {
     if (![EXAppLoaderExpoUpdates _isScopeKeySafeAsPath:manifest.scopeKey]) {
-      NSString *message = [NSString stringWithFormat:@"Expo Go could not open this project because its scope key \"%@\" is longer than %lu characters, or has an empty, \".\" or \"..\" path component. "
+      NSString *message = [NSString stringWithFormat:@"Expo Go could not open this project because its scope key \"%@\" is longer than %lu characters, has a control character, or is not a plain folder path, for example because it has an empty, \".\" or \"..\" path component. "
                            "Expo Go uses the scope key as a folder name, so this key could point outside the project's own folder. "
                            "Use a scope key of the form \"@owner/slug\".", manifest.scopeKey, (unsigned long)kScopeKeyMaxLength];
       return [self _failToProcessManifestWithMessage:message code:1028];
@@ -811,15 +811,16 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 
 + (BOOL)_isScopeKeySafeAsPath:(NSString *)scopeKey
 {
-  if (scopeKey.length > kScopeKeyMaxLength) {
+  NSCharacterSet *asciiControlCharacters = [NSCharacterSet characterSetWithRange:NSMakeRange(0, 0x20)];
+  if (scopeKey.length > kScopeKeyMaxLength || [scopeKey rangeOfCharacterFromSet:asciiControlCharacters].location != NSNotFound) {
     return NO;
   }
-  for (NSString *component in [scopeKey componentsSeparatedByString:@"/"]) {
-    if (component.length == 0 || [component isEqualToString:@"."] || [component isEqualToString:@".."]) {
-      return NO;
-    }
-  }
-  return YES;
+  // `EXReactAppManager` builds the scoped folders with `stringByAppendingPathComponent:` and `stringByStandardizingPath`.
+  // Accept the key only when they give exactly "<folder>/<scope key>". A component check is not enough: for example,
+  // `componentsSeparatedByString:` does not split at a "/" that a combining character follows, but the path functions do.
+  NSString *folder = @"/ExponentExperienceData";
+  NSString *scopedFolder = [[folder stringByAppendingPathComponent:scopeKey] stringByStandardizingPath];
+  return [scopedFolder isEqualToString:[NSString stringWithFormat:@"%@/%@", folder, scopeKey]];
 }
 
 #pragma mark - headers
