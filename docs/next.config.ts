@@ -69,6 +69,7 @@ const nextConfig: NextConfig = {
     parallelServerBuildTraces: true,
     esmExternals: true,
     webpackBuildWorker: true,
+    agentUpgrade: false,
     // note(simek): would be nice enhancement, but it breaks the `@next/font` styles currently,
     // and results in font face swap on every page reload
     optimizeCss: false,
@@ -91,6 +92,19 @@ const nextConfig: NextConfig = {
           join(__dirname, 'empty-polyfill.js')
         )
       );
+
+      if (config.optimization?.splitChunks && typeof config.optimization.splitChunks === 'object') {
+        config.optimization.splitChunks.cacheGroups = {
+          ...config.optimization.splitChunks.cacheGroups,
+          webmcp: {
+            name: 'webmcp',
+            test: /[/\\]ui[/\\]components[/\\]WebMcpTools[/\\](WebMcpTools|tools)\.tsx?$/,
+            chunks: 'initial',
+            enforce: true,
+            priority: 50,
+          },
+        };
+      }
     }
 
     // Add support for MDX with our custom loader
@@ -238,10 +252,10 @@ const nextConfigWithSentry = withSentryConfig(nextConfig, {
   debug: false, // Set to `true` to enable debug logging if having issues with missing source maps
   widenClientFileUpload: true, // Upload a larger set of source maps for prettier stack traces (increases build time)
   sourcemaps: {
-    disable: false, // Set `true` to kill sourcemaps upload
+    upload: true,
     assets: ['out/**/*.js', 'out/**/*.js.map', '.next/**/*.js', '.next/**/*.js.map'], // Specify which files to upload
     ignore: ['**/node_modules/**'], // Files to exclude
-    deleteSourcemapsAfterUpload: true, // Delete source maps after upload to avoid publicly exposing them
+    delete: true, // Delete source maps after upload to avoid publicly exposing them
   },
 });
 

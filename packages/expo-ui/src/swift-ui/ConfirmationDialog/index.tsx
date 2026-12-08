@@ -1,9 +1,8 @@
-import { requireNativeView } from 'expo';
 import type { NativeSyntheticEvent } from 'react-native';
 
 import { Slot } from '../SlotView';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 /**
  * Props of the `ConfirmationDialog` component.
@@ -37,8 +36,8 @@ type NativeConfirmationDialogProps = Omit<ConfirmationDialogProps, 'onIsPresente
   onIsPresentedChange?: (event: NativeSyntheticEvent<{ isPresented: boolean }>) => void;
 };
 
-const ConfirmationDialogNativeView: React.ComponentType<NativeConfirmationDialogProps> =
-  requireNativeView('ExpoUI', 'ConfirmationDialogView');
+const ConfirmationDialogNativeView =
+  requireExpoUIView<NativeConfirmationDialogProps>('ConfirmationDialogView');
 
 /**
  * The component visible all the time that triggers the confirmation dialog presentation.
@@ -67,7 +66,7 @@ function Message(props: { children: React.ReactNode }) {
  * @see https://developer.apple.com/documentation/swiftui/view/confirmationdialog(_:ispresented:titlevisibility:actions:message:)
  */
 function ConfirmationDialog(props: ConfirmationDialogProps) {
-  const { onIsPresentedChange, modifiers, children, ...restProps } = props;
+  const { onIsPresentedChange, children, ...restProps } = props;
 
   const handleIsPresentedChange = (event: NativeSyntheticEvent<{ isPresented: boolean }>) => {
     onIsPresentedChange?.(event.nativeEvent.isPresented);
@@ -75,9 +74,7 @@ function ConfirmationDialog(props: ConfirmationDialogProps) {
 
   return (
     <ConfirmationDialogNativeView
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      modifiers={modifiers}
-      {...restProps}
+      {...withModifiers(restProps)}
       onIsPresentedChange={handleIsPresentedChange}>
       {children}
     </ConfirmationDialogNativeView>

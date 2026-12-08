@@ -4,6 +4,7 @@
   "tasks": {
     "precompile-ios": {
       "inputs": [
+        "Package.swift",
         "spm.config.json",
         "*.podspec",
         "ios/**",

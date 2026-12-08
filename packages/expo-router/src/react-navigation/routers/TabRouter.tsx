@@ -1,5 +1,4 @@
-import isEqual from 'react-fast-compare';
-
+import isEqual from '../../../vendor/react-fast-compare';
 import { isArrayEqual } from '../core/isArrayEqual';
 import { BaseRouter } from './BaseRouter';
 import { attachRouteState, type RouteState } from './attachRouteState';
@@ -37,6 +36,18 @@ export type TabActionType =
   | {
       type: 'PUSH';
       payload: { name: string; params?: object; state?: RouteState };
+      source?: string;
+      target?: string;
+    }
+  | {
+      type: 'POP_TO';
+      payload: {
+        name: string;
+        params?: object;
+        path?: string;
+        merge?: boolean;
+        state?: RouteState;
+      };
       source?: string;
       target?: string;
     };
@@ -356,6 +367,7 @@ function tabRouterExtension({
   ): RouterBrowserHistoryAction | undefined => {
     switch (action.type) {
       case 'PUSH':
+      case 'POP_TO':
       case 'NAVIGATE':
       case 'JUMP_TO':
         // Selecting another tab is a new browser visit even if tab history removes a duplicate.
@@ -381,14 +393,14 @@ function tabRouterExtension({
   };
 
   // TODO: Simplify the action handling in this router.
-  const router: Omit<
-    RouterExtensionMembers<
-      TabNavigationState<ParamListBase>,
-      TabActionType | CommonNavigationAction
-    >,
-    'shouldActionChangeFocus'
+  const router: RouterExtensionMembers<
+    TabNavigationState<ParamListBase>,
+    TabActionType | CommonNavigationAction
   > = {
     normalizeState: clearFocusedPreloadedRoute,
+
+    shouldActionChangeFocus: (action) =>
+      action.type === 'POP_TO' || baseRouter.shouldActionChangeFocus(action),
 
     getStateForDeclaredRoutes(state, routeNames) {
       const declared = baseRouter.getStateForDeclaredRoutes(state, routeNames);
@@ -521,6 +533,7 @@ function tabRouterExtension({
         }
 
         case 'PUSH':
+        case 'POP_TO':
         case 'REPLACE':
         case 'JUMP_TO':
         case 'NAVIGATE': {
@@ -528,14 +541,15 @@ function tabRouterExtension({
             return RouterActionHandling.Unhandled;
           }
 
+          const navigationPayload =
+            action.type === 'NAVIGATE' || action.type === 'POP_TO' ? action.payload : undefined;
+          const path = navigationPayload?.path;
           const { routes, index } = addRouteIfMissing(state.routes, action.payload.name, () => {
             const route = createRouteFromAction({
               action,
               key: nextKey(action.payload.name),
             });
-            return action.type === 'NAVIGATE' && action.payload.path != null
-              ? { ...route, path: action.payload.path }
-              : route;
+            return path != null ? { ...route, path } : route;
           });
 
           const updatedState = changeIndex(
@@ -556,7 +570,7 @@ function tabRouterExtension({
 
                 let params;
 
-                if (action.type === 'NAVIGATE' && action.payload.merge && currentId === nextId) {
+                if (navigationPayload?.merge && currentId === nextId) {
                   params =
                     action.payload.params !== undefined
                       ? {
@@ -568,14 +582,11 @@ function tabRouterExtension({
                   params = action.payload.params;
                 }
 
-                const path =
-                  action.type === 'NAVIGATE' && action.payload.path != null
-                    ? action.payload.path
-                    : route.path;
+                const nextPath = path ?? route.path;
 
                 const updatedRoute =
-                  params !== route.params || path !== route.path
-                    ? { ...withoutStaleState(route, key), key, path, params }
+                  params !== route.params || nextPath !== route.path
+                    ? { ...withoutStaleState(route, key), key, path: nextPath, params }
                     : route;
                 return attachRouteState(updatedRoute, action);
               }),

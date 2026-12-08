@@ -16,6 +16,8 @@ import { renderRsc } from './rsc-renderer';
 declare const $$require_external: typeof require;
 
 const debug = createDebug('expo:router:server:rsc-renderer');
+// TODO(@kitten): Bundle RSC like the SSR renderer so the serializer handles chunking internally.
+const serverOutputExtension = path.extname(__filename);
 
 function serverRequire<T = any>(...targetOutputModulePath: string[]): T {
   // NOTE(@kitten): This `__dirname` will be located in the output file system, e.g. `dist/server/*`
@@ -29,14 +31,9 @@ function getServerActionManifest(
 ): Record<
   // Input ID
   string,
-  [
-    // Metro ID
-    string,
-    // Chunk location.
-    string,
-  ]
+  [metroId: string, chunk: string, exportNames: string[]]
 > {
-  const filePath = `../../rsc/${platform}/action-manifest.js`;
+  const filePath = `../../rsc/${platform}/action-manifest${serverOutputExtension}`;
   return serverRequire(filePath);
 }
 
@@ -53,7 +50,7 @@ function getSSRManifest(
     string,
   ]
 > {
-  const filePath = `../../rsc/${platform}/ssr-manifest.js`;
+  const filePath = `../../rsc/${platform}/ssr-manifest${serverOutputExtension}`;
   return serverRequire(filePath);
 }
 
@@ -95,7 +92,7 @@ export async function renderRscWithImportsAsync(
     {
       isExporting: true,
 
-      resolveClientEntry(file: string, isServer: boolean) {
+      resolveClientEntry(file: string, isServer: boolean, name: string) {
         debug('resolveClientEntry', file, { isServer });
 
         if (isServer) {
@@ -103,7 +100,14 @@ export async function renderRscWithImportsAsync(
 
           if (actionManifestFile == null) {
             throw new Error(
-              `Could not find file in server action manifest: ${file}. ${JSON.stringify(actionManifest)}`
+              `Could not call a server function in "${file}": the file has no server functions registered by the compiler.`
+            );
+          }
+
+          // NOTE(@kitten): A manifest from an older CLI has no export names and must fail closed.
+          if (!actionManifestFile[2]?.includes(name)) {
+            throw new Error(
+              `Could not call server function "${file}#${name}": the export is not registered by the compiler as a server function.`
             );
           }
 
@@ -147,7 +151,7 @@ export async function renderRscAsync(
     {
       router: () => {
         // NOTE(@kitten): [WORKAROUND] Assumes __dirname is at `dist/server/_expo/functions/_flight`
-        return serverRequire(`../../rsc/${platform}/router.js`);
+        return serverRequire(`../../rsc/${platform}/router${serverOutputExtension}`);
       },
     },
     args

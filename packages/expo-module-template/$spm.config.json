@@ -1,0 +1,14 @@
+{
+  "products": [
+    {
+      "name": "<%- project.name %>",
+      "podName": "<%- project.name %>",
+      "sourceOnly": true,
+      "platforms": ["iOS(\"16.4\")"],
+<% if (usesSwiftUI) { -%>
+      "externalDependencies": ["@expo/ui/ExpoUI"],
+<% } -%>
+      "targets": [{ "type": "swift", "name": "<%- project.name %>", "path": "ios" }]
+    }
+  ]
+}

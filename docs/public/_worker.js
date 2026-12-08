@@ -56,6 +56,84 @@ function listsHtml(accept) {
   return accept.split(",").some(entry => entry.split(";")[0].trim().toLowerCase() === "text/html");
 }
 
+const PAGE_RANGES = ["text/html", "text/markdown", "text/*", "*/*"];
+
+function acceptsPage(accept) {
+  return accept.split(",").some(entry => {
+    const [type, ...params] = entry.split(";");
+    if (!PAGE_RANGES.includes(type.trim().toLowerCase())) return false;
+    const quality = params.map(param => param.split("=")).find(([key]) => key.trim().toLowerCase() === "q");
+    return !quality || Number(quality[1]) > 0;
+  });
+}
+
+async function findMarkdownPathAsync(env, url, pairPath) {
+  const pagePath = `${url.pathname.replace(/\/+$/, "")}/index.md`;
+  for (const candidate of pairPath ? [pairPath, pagePath] : [pagePath]) {
+    const response = await env.ASSETS.fetch(new Request(new URL(candidate, url), { method: "HEAD" }));
+    if (response.ok && (response.headers.get("Content-Type") || "").includes("text/markdown")) {
+      return candidate;
+    }
+  }
+  return null;
+}
+
+function notAcceptable(request, url, page, accept, markdownPath) {
+  const links = { html: `${url.origin}${url.pathname}${url.search}` };
+  if (markdownPath) links.markdown = `${url.origin}${markdownPath}`;
+  const types = markdownPath ? ["text/html", "text/markdown"] : ["text/html"];
+  const message = `This page is available as ${types.join(" and ")} only. Send an Accept header that includes ${types.join(" or ")}.`;
+  const json = prefersType(accept, "application/json");
+  const headers = new Headers(page.headers);
+  for (const name of [
+    "Content-Length",
+    "Content-Encoding",
+    "Content-Range",
+    "Accept-Ranges",
+    "ETag",
+    "Last-Modified",
+  ]) {
+    headers.delete(name);
+  }
+  headers.set("Content-Type", json ? "application/json; charset=utf-8" : "text/plain; charset=utf-8");
+  headers.append("Vary", "Accept");
+  page.body?.cancel().catch(() => {});
+  const body = json
+    ? JSON.stringify({ error: { status: 406, code: "not_acceptable", message }, links })
+    : `${message}\n\ntext/html: ${links.html}\n${markdownPath ? `text/markdown: ${links.markdown}\n` : ""}`;
+  return new Response(request.method === "HEAD" ? null : body, { status: 406, headers });
+}
+
+async function pageCanonicalAsync(env, url) {
+  const pagePath = url.pathname.replace(/(?:\/index)?\.md$/, "/");
+  const page = await env.ASSETS.fetch(new Request(new URL(pagePath, url)));
+  if (!page.ok || !(page.headers.get("Content-Type") || "").includes("text/html")) {
+    await page.body?.cancel();
+    return null;
+  }
+  let canonical = null;
+  let bodyStarted = false;
+  const reader = new HTMLRewriter()
+    .on('link[rel="canonical"]', {
+      element(link) {
+        canonical ??= link.getAttribute("href");
+      },
+    })
+    .on("body", {
+      element() {
+        bodyStarted = true;
+      },
+    })
+    .transform(page)
+    .body.getReader();
+  while (!canonical && !bodyStarted) {
+    const { done } = await reader.read();
+    if (done) break;
+  }
+  await reader.cancel();
+  return canonical;
+}
+
 function upgradeHelperPairPath(url) {
   if (!/^\/bare\/upgrade\/?$/.test(url.pathname)) return null;
 
@@ -117,6 +195,19 @@ export default {
 
     if (wantsMarkdown) {
       const passthrough = await env.ASSETS.fetch(request);
+      if (directMarkdown && passthrough.ok) {
+        const canonical = await pageCanonicalAsync(env, url).catch(error => {
+          console.error(
+            "Canonical lookup failed:",
+            error instanceof Error ? error.message : "Unknown error"
+          );
+          return null;
+        });
+        if (!canonical) return passthrough;
+        const response = new Response(passthrough.body, passthrough);
+        response.headers.append("Link", `<${canonical}>; rel="canonical"`);
+        return response;
+      }
       if (
         (directMarkdown && passthrough.status !== 404) ||
         (passthrough.status >= 300 && passthrough.status < 400)
@@ -156,6 +247,16 @@ export default {
           },
         });
       }
+    }
+    if (
+      htmlResponse.ok &&
+      (htmlResponse.headers.get("Content-Type") || "").includes("text/html") &&
+      !offersMarkdown &&
+      accept.trim() &&
+      !acceptsPage(accept)
+    ) {
+      const markdownPath = await findMarkdownPathAsync(env, url, pairPath).catch(() => null);
+      return notAcceptable(request, url, htmlResponse, accept, markdownPath);
     }
     const response = new Response(htmlResponse.body, htmlResponse);
     response.headers.append("Vary", "Accept");

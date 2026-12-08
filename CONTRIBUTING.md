@@ -289,7 +289,7 @@ Note: Running docs pnpm commands requires a specific version of Node. You can fi
 
 > If this is your first time committing to a large public repo, you could look through this neat tutorial: ["How to Write a Git Commit Message"](https://chris.beams.io/posts/git-commit/)
 
-Commit messages are most useful when formatted like so: `[platform][api] Title`. For example, if you fix a bug in the package `expo-video` for iOS, you could write: `[ios][video] Fixed black screen bug that appears on older devices`.
+Commit messages are most useful when formatted like so: `[api][platform] Title`. For example, if you fix a bug in the package `expo-video` for iOS, you could write: `[video][iOS] Fixed black screen bug that appears on older devices`.
 
 ## 📬 Opening a pull request
 

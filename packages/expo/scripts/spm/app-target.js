@@ -9,6 +9,7 @@
 'use strict';
 
 const { IOSConfig } = require('@expo/config-plugins');
+const autolinking = require('expo-modules-autolinking/exports');
 const fs = require('fs');
 const path = require('path');
 
@@ -19,7 +20,7 @@ const xcode = require(
 );
 
 const { spmUpdateCommand } = require('./commands');
-const { pluginError } = require('./diagnostics');
+const { immediateDiagnostics, pluginError, rerunSpmUpdate } = require('./diagnostics');
 
 /** Written by RN's SwiftPM injector into the .xcodeproj it modified. */
 const INJECTION_MARKER = '.spm-injected.json';
@@ -49,7 +50,7 @@ function listXcodeProjects(appRoot) {
  * recompile the registry. The marker names the target that actually compiles
  * the provider, whoever is asking.
  */
-function readInjectionMarker(appRoot, projects) {
+function readInjectionMarker(appRoot, projects, diagnostics) {
   const markers = projects
     .map((project) => path.join(project, INJECTION_MARKER))
     .filter((marker) => fs.existsSync(marker));
@@ -57,11 +58,13 @@ function readInjectionMarker(appRoot, projects) {
     // RN injects into the first project it finds; matching that guess could
     // register inline modules against a target nobody builds. Say so instead —
     // a dropped --target-name is otherwise invisible until runtime.
-    console.warn(
-      `[expo-spm-plugin] WARNING: ${markers.length} Xcode projects under ${appRoot} carry a SwiftPM ` +
-        `injection marker (${markers.map((m) => path.basename(path.dirname(m))).join(', ')}), so the app ` +
-        `target is ambiguous and inline modules will not be registered. Delete the marker of the project you no longer build.`
-    );
+    diagnostics.warning({
+      what: 'The Expo module registry will not register inline modules.',
+      why:
+        `${markers.length} Xcode projects under ${appRoot} carry a SwiftPM injection marker ` +
+        `(${markers.map((m) => path.basename(path.dirname(m))).join(', ')}), so the app target is ambiguous.`,
+      next: `Delete the ${INJECTION_MARKER} marker of the project you no longer build.`,
+    });
   }
   if (markers.length !== 1) return null;
   const project = path.dirname(markers[0]);
@@ -81,28 +84,28 @@ function isFile(candidate) {
   }
 }
 
-const WARNING = '[expo-spm-plugin] WARNING:';
-
 /** Xcode expands both `$(SRCROOT)` and `${SRCROOT}`; neither can be expanded here. */
 const BUILD_VARIABLE = /\$[({]/;
 
-function warnUnreadableProject(appRoot, projectPath, error) {
-  console.warn(
-    `${WARNING} the Xcode project ${projectPath ?? `under ${appRoot}`} could not be read ` +
-      `(${error.message}), so the Expo module registry will report no app groups. Modules that ` +
-      'rely on an app group will not find one at runtime.'
-  );
+const NO_APP_GROUPS = 'The Expo module registry will report no app groups.';
+
+function warnUnreadableProject(appRoot, projectPath, error, diagnostics) {
+  diagnostics.warning({
+    what: `${NO_APP_GROUPS} Modules that rely on an app group will not find one at runtime.`,
+    why: `The Xcode project ${projectPath ?? `under ${appRoot}`} could not be read (${error.message}).`,
+    next: `Make sure the Xcode project in ${appRoot} has a readable project.pbxproj. ${rerunSpmUpdate()}`,
+  });
 }
 
 /** The native target the registry is generated for, with its project, or null. */
-function findTarget(appRoot, projectPath, targetName) {
+function findTarget(appRoot, projectPath, targetName, diagnostics) {
   let project;
   try {
     if (projectPath == null) throw new Error('no .xcodeproj with a project.pbxproj was found');
     project = xcode.project(path.join(projectPath, 'project.pbxproj'));
     project.parseSync();
   } catch (error) {
-    warnUnreadableProject(appRoot, projectPath, error);
+    warnUnreadableProject(appRoot, projectPath, error, diagnostics);
     return null;
   }
   try {
@@ -112,14 +115,20 @@ function findTarget(appRoot, projectPath, targetName) {
         : IOSConfig.Target.findFirstNativeTarget(project);
     return { project, target };
   } catch {
-    console.warn(
+    diagnostics.warning(
       targetName != null
-        ? `${WARNING} the Xcode project under ${appRoot} has no target "${targetName}", which is the ` +
-            `target its SwiftPM injection marker names, so the Expo module registry will report no app ` +
-            `groups. The target was most likely renamed after the last sync — re-run ` +
-            `\`${spmUpdateCommand()}\` to re-inject it.`
-        : `${WARNING} the Xcode project under ${appRoot} has no application target, so the Expo module ` +
-            'registry will report no app groups. Regenerate the project with `npx expo prebuild`.'
+        ? {
+            what: NO_APP_GROUPS,
+            why:
+              `The Xcode project under ${appRoot} has no target "${targetName}", which is the target ` +
+              'its SwiftPM injection marker names. The target was most likely renamed after the last sync.',
+            next: `Run \`${spmUpdateCommand()}\` again to re-inject it.`,
+          }
+        : {
+            what: NO_APP_GROUPS,
+            why: `The Xcode project under ${appRoot} has no application target.`,
+            next: 'Regenerate the project with `npx expo prebuild`.',
+          }
     );
     return null;
   }
@@ -135,8 +144,8 @@ function findTarget(appRoot, projectPath, targetName) {
  * one, but a declared path with nothing behind it yields an empty registry, and
  * the configurations are not iterated in the order the target lists them anyway.
  */
-function findEntitlementsFile(appRoot, projectPath, targetName) {
-  const found = findTarget(appRoot, projectPath, targetName);
+function findEntitlementsFile(appRoot, projectPath, targetName, diagnostics) {
+  const found = findTarget(appRoot, projectPath, targetName, diagnostics);
   if (found == null) return null;
   const { project, target } = found;
   const name = IOSConfig.XcodeUtils.unquote(String(target.name));
@@ -148,7 +157,7 @@ function findEntitlementsFile(appRoot, projectPath, targetName) {
       target.buildConfigurationList
     );
   } catch (error) {
-    warnUnreadableProject(appRoot, projectPath, error);
+    warnUnreadableProject(appRoot, projectPath, error, diagnostics);
     return null;
   }
 
@@ -160,11 +169,11 @@ function findEntitlementsFile(appRoot, projectPath, targetName) {
     // An empty setting would resolve to the project directory, which exists.
     if (value.length === 0) continue;
     if (BUILD_VARIABLE.test(value)) {
-      console.warn(
-        `${WARNING} target "${name}" builds its entitlements path from Xcode build settings ` +
-          `(${value}), which cannot be expanded here, so that configuration is ignored while ` +
-          `generating the Expo module registry.`
-      );
+      diagnostics.warning({
+        what: `The Expo module registry ignores the entitlements of one build configuration of target "${name}".`,
+        why: `Its entitlements path (${value}) is built from Xcode build settings, which the plugin cannot expand.`,
+        next: `To include them, set CODE_SIGN_ENTITLEMENTS to a path without build settings. ${rerunSpmUpdate()}`,
+      });
       continue;
     }
     const file = path.resolve(appRoot, value);
@@ -175,35 +184,44 @@ function findEntitlementsFile(appRoot, projectPath, targetName) {
   // Declaring nothing is the common case and needs no comment; declaring
   // something that is not there always does.
   if (entitlementPath == null && declared.length > 0) {
-    console.warn(
-      `${WARNING} target "${name}" declares an entitlements file that is not on disk ` +
-        `(${declared.join(', ')}), so the Expo module registry will report no app groups. Point ` +
-        'CODE_SIGN_ENTITLEMENTS at the file the target really uses, then re-run ' +
-        `\`${spmUpdateCommand()}\`.`
-    );
+    diagnostics.warning({
+      what: NO_APP_GROUPS,
+      why: `Target "${name}" declares an entitlements file that is not on disk (${declared.join(', ')}).`,
+      next:
+        'Point CODE_SIGN_ENTITLEMENTS at the file the target really uses, then re-run ' +
+        `\`${spmUpdateCommand()}\`.`,
+    });
   } else if (declared.length > 1) {
-    console.warn(
-      `${WARNING} the build configurations of target "${name}" declare different entitlements ` +
-        `files. Generating the Expo module registry against ${entitlementPath}, ignoring ` +
-        `${declared.filter((file) => file !== entitlementPath).join(', ')}.`
-    );
+    diagnostics.warning({
+      what:
+        `The Expo module registry is generated against ${entitlementPath}, ignoring ` +
+        `${declared.filter((file) => file !== entitlementPath).join(', ')}.`,
+      why: `The build configurations of target "${name}" declare different entitlements files, and the registry takes the first one on disk.`,
+      next: `If the app groups differ between those files, make every build configuration use the same one. ${rerunSpmUpdate()}`,
+    });
   }
   return entitlementPath;
 }
 
 /**
  * @param appRoot the Xcode project directory (`<app>/ios`), i.e. `context.appRoot`.
+ * @param diagnostics where the warnings go; they print at once when omitted.
  * @returns each value, or null when it cannot be derived unambiguously — the
  * generator then falls back to what it does for an app that has none.
  */
-function resolveAppTarget(appRoot) {
+function resolveAppTarget(appRoot, diagnostics = immediateDiagnostics) {
   const projects = listXcodeProjects(appRoot);
-  const marker = readInjectionMarker(appRoot, projects);
+  const marker = readInjectionMarker(appRoot, projects, diagnostics);
   const targetName = marker?.targetName ?? null;
   const podfilePropertiesPath = path.join(appRoot, 'Podfile.properties.json');
   return {
     targetName,
-    entitlementPath: findEntitlementsFile(appRoot, marker?.project ?? projects[0], targetName),
+    entitlementPath: findEntitlementsFile(
+      appRoot,
+      marker?.project ?? projects[0],
+      targetName,
+      diagnostics
+    ),
     podfilePropertiesPath: fs.existsSync(podfilePropertiesPath) ? podfilePropertiesPath : null,
   };
 }
@@ -216,26 +234,24 @@ function resolveAppTarget(appRoot) {
  */
 function readPodfileProperties(propertiesPath) {
   if (typeof propertiesPath !== 'string' || propertiesPath.length === 0) return {};
-  let properties;
   try {
-    properties = JSON.parse(fs.readFileSync(propertiesPath, 'utf8'));
+    return autolinking.readPodfileProperties(propertiesPath, { strict: true });
   } catch (error) {
-    if (error.code === 'ENOENT') return {};
-    throw unusablePropertiesError(propertiesPath, error.message, { cause: error });
+    if (!(error instanceof autolinking.PodfilePropertiesError)) throw error;
+    throw unusablePropertiesError(error.propertiesPath, error.reason, { cause: error.cause });
   }
-  if (properties == null || typeof properties !== 'object' || Array.isArray(properties)) {
-    throw unusablePropertiesError(
-      propertiesPath,
-      `it holds ${describeType(properties)}, not an object`
-    );
-  }
-  return properties;
 }
 
-/** Type only: JSON.stringify can overflow on a deep payload. */
-function describeType(payload) {
-  if (payload === null) return 'null';
-  return Array.isArray(payload) ? 'an array' : `a ${typeof payload}`;
+const DISABLE_LIBDAV1D_PROPERTY = 'expo-image.disable-libdav1d';
+
+/**
+ * Fills in `expo-image.disable-libdav1d` from `EXPO_IMAGE_DISABLE_LIBDAV1D` when the file has no
+ * key, as ExpoImage.podspec does. Returns a new object.
+ */
+function applyEnvironmentDefaults(properties, env) {
+  const value = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
+  if (properties[DISABLE_LIBDAV1D_PROPERTY] != null || !value) return { ...properties };
+  return { ...properties, [DISABLE_LIBDAV1D_PROPERTY]: String(value === '1' || value === 'true') };
 }
 
 function unusablePropertiesError(propertiesPath, reason, options) {
@@ -249,4 +265,15 @@ function unusablePropertiesError(propertiesPath, reason, options) {
   );
 }
 
-module.exports = { readPodfileProperties, resolveAppTarget };
+function xcodeProjectsContaining(appRoot, text) {
+  return listXcodeProjects(appRoot).filter((project) =>
+    fs.readFileSync(path.join(project, 'project.pbxproj'), 'utf8').includes(text)
+  );
+}
+
+module.exports = {
+  applyEnvironmentDefaults,
+  readPodfileProperties,
+  resolveAppTarget,
+  xcodeProjectsContaining,
+};

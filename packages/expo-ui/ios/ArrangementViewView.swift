@@ -3,16 +3,15 @@
 import ExpoModulesCore
 import SwiftUI
 
-internal final class ArrangementViewProps: UIBaseViewProps {}
-
-internal struct ArrangementViewView: ExpoSwiftUI.View {
-  @ObservedObject var props: ArrangementViewProps
-
-  init(props: ArrangementViewProps) {
-    self.props = props
+@ExpoView<ExpoUIViewProps>
+public struct ArrangementViewView: View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props, appContext: appContext)
   }
 
-  var body: some View {
+  @ViewBuilder
+  private var content: some View {
 // `ArrangementView` ships in the iOS 27.1 SDK (SwiftUICore 8.0.85). `compiler(>=6.4)` is not enough:
 // Xcode 27.1 also ships the tvOS and macOS 27.0 SDKs (SwiftUICore 8.0.84) on the same Swift version.
 #if canImport(SwiftUICore, _version: 8.0.85)
@@ -23,18 +22,18 @@ internal struct ArrangementViewView: ExpoSwiftUI.View {
         secondary
       }
     } else {
-      Children()
+      children
     }
 #else
-    Children()
+    children
 #endif
   }
 
   private var primary: SlotView? {
-    props.children?.slot("primary")
+    children.slot("primary")
   }
 
   private var secondary: SlotView? {
-    props.children?.slot("secondary")
+    children.slot("secondary")
   }
 }

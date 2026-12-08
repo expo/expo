@@ -36,11 +36,20 @@ function textImportsReact(content) {
   return content.split('\n').some((l) => REACT_IMPORT_RX.test(l));
 }
 
-/** Walk up from a directory to the nearest npm package root (has package.json). */
+/**
+ * Walk up from a directory to the nearest folder with package.json or expo-module.config.json.
+ * A local module (`create-expo-module --local`) has no package.json; without the config
+ * check the walk reaches the app root.
+ */
 function findModuleRoot(startDir) {
   let dir = startDir;
   while (dir && path.dirname(dir) !== dir) {
-    if (fs.existsSync(path.join(dir, 'package.json'))) return dir;
+    if (
+      fs.existsSync(path.join(dir, 'package.json')) ||
+      fs.existsSync(path.join(dir, 'expo-module.config.json'))
+    ) {
+      return dir;
+    }
     dir = path.dirname(dir);
   }
   return startDir;
@@ -104,6 +113,7 @@ function walkSourceTree(dir) {
 
 const REACT_SCANNED_RX = /\.(swift|m|mm|c|h|hpp|cpp|cc)$/;
 const NON_SWIFT_SOURCE_RX = /\.(m|mm|c|cpp|cc)$/;
+const PODSPEC_RX = /\.podspec(\.json)?$/;
 
 function fileImportsReact(file) {
   try {
@@ -119,10 +129,12 @@ function fileImportsReact(file) {
  * generated target compiles: it must exclude exactly what classification skipped,
  * or its production library compiles test sources (and their `@testable` imports
  * and mocks). React is looked for in `common/` too, which a module shares across
- * platforms.
+ * platforms. `hasSources` needs a file other than a podspec, not just a source
+ * directory: an umbrella module such as expo-dev-client keeps only its podspec there.
  */
 function scanAppleSources(moduleRoot) {
   const sourceDir = appleSourceDir(moduleRoot);
+  let hasSources = false;
   let pureSwift = true;
   let importsReact = false;
   let ignoredDirs = [];
@@ -131,11 +143,12 @@ function scanAppleSources(moduleRoot) {
     const tree = walkSourceTree(dir);
     if (dir === sourceDir) ignoredDirs = tree.ignoredDirs;
     for (const file of tree.files) {
+      if (sub !== 'common' && !PODSPEC_RX.test(file)) hasSources = true;
       if (sub !== 'common' && NON_SWIFT_SOURCE_RX.test(file)) pureSwift = false;
       if (!importsReact && REACT_SCANNED_RX.test(file)) importsReact = fileImportsReact(file);
     }
   }
-  return { hasSources: sourceDir != null, pureSwift, importsReact, ignoredDirs };
+  return { hasSourceDir: sourceDir != null, hasSources, pureSwift, importsReact, ignoredDirs };
 }
 
 /**

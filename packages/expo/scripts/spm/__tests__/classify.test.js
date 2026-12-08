@@ -7,6 +7,7 @@ const path = require('path');
 const {
   CORE_REACT_PRODUCTS,
   collectWatchPaths,
+  findModuleRoot,
   textImportsReact,
   moduleNeedsReact,
   scanAppleSources,
@@ -128,6 +129,31 @@ describe('scanAppleSources().pureSwift', () => {
   });
 });
 
+describe('scanAppleSources().hasSources', () => {
+  it.each([
+    ['a Swift source', { 'ios/A.swift': '// swift\n' }, true],
+    ['an Objective-C source', { 'ios/A.m': '// objc\n' }, true],
+    ['a vendored framework', { 'ios/A.podspec': '', 'ios/A.xcframework/Info.plist': '' }, true],
+    ['only headers', { 'ios/A.h': '// header\n' }, true],
+    ['only a podspec', { 'ios/expo-dev-client.podspec': '' }, false],
+    ['sources only in an ignored directory', { 'ios/Tests/T.swift': '// tests\n' }, false],
+  ])('with %s in ios/', (_, files, hasSources) => {
+    const root = tmpTree('expo-spm-has-sources-', files);
+    try {
+      expect(scanAppleSources(root)).toMatchObject({ hasSourceDir: true, hasSources });
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('is false with no ios or apple directory', () => {
+    expect(scanAppleSources('/nonexistent')).toMatchObject({
+      hasSourceDir: false,
+      hasSources: false,
+    });
+  });
+});
+
 describe('collectWatchPaths', () => {
   it('returns only the manifest/config files that exist, per module root', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'watch-'));
@@ -144,6 +170,23 @@ describe('collectWatchPaths', () => {
       path.join(withBoth, 'expo-module.config.json'),
       path.join(withConfig, 'expo-module.config.json'),
     ]);
+  });
+});
+
+describe('findModuleRoot', () => {
+  it('stops at a local module that has expo-module.config.json but no package.json', () => {
+    const root = tmpTree('module-root-', {
+      'app/package.json': '{}',
+      'app/modules/foo/expo-module.config.json': '{}',
+      'app/modules/foo/ios/Foo.podspec': '',
+    });
+    try {
+      expect(findModuleRoot(path.join(root, 'app/modules/foo/ios'))).toBe(
+        path.join(root, 'app/modules/foo')
+      );
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });
 

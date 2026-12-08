@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 
+import { useIsHydrated } from '~/common/useIsHydrated';
 import { AgentPrompt } from '~/ui/components/AgentPrompt';
 
 import { buildNativeUpgradePrompt } from './buildUpgradePrompt';
@@ -15,13 +16,9 @@ export function NativeUpgradePromptCallout({
   toVersion,
   diff,
 }: NativeUpgradePromptCalloutProps) {
-  const [isMounted, setIsMounted] = useState(false);
-
   // The prompt carries the page URL and the whole diff, so it is built after mount: the server has
   // no origin to pin the URL to, and the diff already ships once in the diff blocks below.
-  useEffect(() => {
-    setIsMounted(true);
-  }, []);
+  const isMounted = useIsHydrated();
 
   const prompt = useMemo(() => {
     if (!isMounted || !diff) {

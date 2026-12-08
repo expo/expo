@@ -1,7 +1,7 @@
 import { GithubIcon } from '@expo/styleguide-icons/custom/GithubIcon';
 
 import { BoxLink } from '~/ui/components/BoxLink';
-import expoSkillsData from '~/ui/components/ExpoSkillsTable/data/expo-skills.json';
+import expoSkillsData from '~/ui/components/ExpoSkillsTable/data/expo-skills.json' with { type: 'json' };
 import { renderDescription } from '~/ui/components/utils/renderDescription';
 
 type Skill = {

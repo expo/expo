@@ -50,6 +50,7 @@ jest.mock('@expo/ui/jetpack-compose', () => {
   ));
 
   return {
+    Badge: jest.fn((props) => <View testID="Badge" {...props} />),
     Box: jest.fn((props) => <View testID="Box" {...props} />),
     DropdownMenuGroup: jest.fn((props) => <View testID="DropdownMenuGroup" {...props} />),
     DropdownMenuItem,
@@ -65,6 +66,10 @@ jest.mock('@expo/ui/jetpack-compose', () => {
 jest.mock('@expo/ui/jetpack-compose/modifiers', () => ({
   background: jest.fn((color: string) => ({ type: 'background', color })),
   height: jest.fn((value: number) => ({ type: 'height', value })),
+  semantics: ({ contentDescription }: { contentDescription: string }) => ({
+    $type: 'semantics',
+    contentDescription,
+  }),
   verticalScroll: jest.fn(() => ({ type: 'verticalScroll' })),
 }));
 
@@ -307,17 +312,21 @@ describe('NativeToolbarMenu', () => {
       });
 
       it('passes accessibilityLabel to root Icon as contentDescription', async () => {
-        await render(<NativeToolbarMenu {...defaultProps} accessibilityLabel="More options" />);
+        await render(
+          <NativeToolbarMenu {...defaultProps} label="Menu" accessibilityLabel="More options" />
+        );
 
         const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
         expect(icon.props.contentDescription).toBe('More options');
       });
 
-      it('omits contentDescription when accessibilityLabel is not provided', async () => {
-        await render(<NativeToolbarMenu {...defaultProps} />);
+      it('uses label and badge as contentDescription when accessibilityLabel is not provided', async () => {
+        await render(
+          <NativeToolbarMenu {...defaultProps} label="More options" badge={{ value: '3' }} />
+        );
 
         const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
-        expect(icon.props.contentDescription).toBeUndefined();
+        expect(icon.props.contentDescription).toBe('More options, 3');
       });
 
       it('renders the IconButton and the DropdownMenuPopup in one Box', async () => {
@@ -574,6 +583,26 @@ describe('NativeToolbarMenu', () => {
         </NativeToolbarMenu>
       );
     }
+
+    it('sets the content description on the visible submenu text when a label is provided', async () => {
+      await render(
+        <NativeToolbarMenu source={{ uri: 'root-icon' }}>
+          <NativeToolbarMenu label="More actions" accessibilityLabel="More message actions">
+            <NativeToolbarMenuAction>Copy message</NativeToolbarMenuAction>
+          </NativeToolbarMenu>
+          <NativeToolbarMenu label="Share actions">
+            <NativeToolbarMenuAction>Forward message</NativeToolbarMenuAction>
+          </NativeToolbarMenu>
+        </NativeToolbarMenu>
+      );
+
+      const text = screen.getByText('More actions');
+      expect(text.props.testID).toBe('ComposeText');
+      expect(text.props.modifiers).toEqual([
+        { $type: 'semantics', contentDescription: 'More message actions' },
+      ]);
+      expect(screen.getByText('Share actions').props.modifiers).toBeUndefined();
+    });
 
     it('renders a DropdownMenuItem trigger and a DropdownMenuPopup in one Box', async () => {
       await renderNested();

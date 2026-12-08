@@ -106,4 +106,17 @@ extension JSIBenchmarks {
       }
     }
   }
+
+  @Test
+  func `call JS function with four mixed arguments`() async throws {
+    try await benchmarkCase { runtime in
+      let fn = try runtime.eval("(function(a, b, c, d) { return d; })").getFunction()
+      #expect(try fn.call(arguments: 42, "expo", true, 2.5).asDouble() == 2.5)
+      try benchmark("JavaScriptFunction.call(): Int, String, Bool, Double", runtime: runtime) { iterations in
+        for _ in 0..<iterations {
+          _ = try fn.call(arguments: 42, "expo", true, 2.5)
+        }
+      }
+    }
+  }
 }

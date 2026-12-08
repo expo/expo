@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import type { DefinedNativePlugin, NativeNodePath } from 'noxcturnal';
+import type { DefinedNativePlugin, DefinedVisitor, NativeNodePath } from 'noxcturnal';
 import { isStatementType } from 'noxcturnal';
 
 import type { AsyncDependencyType, Dependency } from '../../collect-dependencies';
 import {
   metroPluginData,
+  expoPluginData,
   type Noxcturnal,
   type NoxcturnalMetroTransformInput,
 } from '../noxcturnal-transformer';
@@ -96,8 +97,8 @@ interface OptionalDependencyAncestor extends OptionalDependencyChild {
     readonly argumentCount?: number;
   };
   readonly parentPath: OptionalDependencyAncestor | null;
-  getChild(role: string): OptionalDependencyChild | null;
-  getChildList(role: string): readonly OptionalDependencyChild[];
+  getChild(role: string, options?: { filter: true }): OptionalDependencyChild | null;
+  getChildList(role: string, options?: { filter: true }): readonly OptionalDependencyChild[];
 }
 
 function isOptionalMetroDependency(
@@ -128,7 +129,7 @@ function isOptionalMetroDependency(
           (ancestor.node.type === 'StaticMemberExpression' ||
             ancestor.node.type === 'ComputedMemberExpression') &&
           ancestor.node.computed === false &&
-          ancestor.getChild('object')?.id === expectedObjectId
+          ancestor.getChild('object', { filter: true })?.id === expectedObjectId
         ) {
           memberId = ancestor.id;
           method = ancestor.node.property;
@@ -139,13 +140,13 @@ function isOptionalMetroDependency(
         if (
           ancestor.node.type === 'CallExpression' &&
           ancestor.node.optional !== true &&
-          ancestor.getChild('callee')?.id === memberId
+          ancestor.getChild('callee', { filter: true })?.id === memberId
         ) {
           const callback =
             method === 'catch' && (ancestor.node.argumentCount ?? 0) >= 1
-              ? ancestor.getChildList('arguments')[0]
+              ? ancestor.getChildList('arguments', { filter: true })[0]
               : method === 'then' && (ancestor.node.argumentCount ?? 0) >= 2
-                ? ancestor.getChildList('arguments')[1]
+                ? ancestor.getChildList('arguments', { filter: true })[1]
                 : null;
           if (
             callback != null &&
@@ -167,7 +168,10 @@ function isOptionalMetroDependency(
       if (ancestor.node.type === 'BlockStatement') {
         tryBlockResolved = true;
         const parent = ancestor.parentPath;
-        if (parent?.node.type === 'TryStatement' && parent.getChild('block')?.id === ancestor.id) {
+        if (
+          parent?.node.type === 'TryStatement' &&
+          parent.getChild('block', { filter: true })?.id === ancestor.id
+        ) {
           return true;
         }
       } else if (++statementCount >= 3) {
@@ -208,12 +212,215 @@ function isIgnoredDynamicImport(path: {
     .some((comment) => /@metro-ignore|webpackIgnore\s*:\s*true/.test(comment.value));
 }
 
-function registerCommonJsDependency(
-  state: MetroDependencyState,
+function warnUnresolvedServerDependency(input: NoxcturnalMetroTransformInput): boolean {
+  const environment = input.options.customTransformOptions?.environment;
+  if (environment !== 'node' && environment !== 'react-server') return false;
+  console.warn(
+    `Dynamic import in ${input.filename}: the module name is not statically known. This module may not work as intended when deployed to a runtime.`
+  );
+  return true;
+}
+
+const workerSelector = {
+  route: 'NewExpression',
+  where: { calleeName: { oneOf: ['Worker', 'SharedWorker'] } },
+  children: {
+    arguments: {
+      route: 'NewExpression',
+      index: 0,
+      children: {
+        callee: { route: 'Identifier', where: { name: { equals: 'URL' } } },
+        arguments: { route: 'StringLiteral', index: 0 },
+      },
+    },
+  },
+} as const;
+const workerContract = {
+  fields: ['calleeName'],
+  scope: true,
+  children: {
+    callee: { route: 'Identifier' },
+    arguments: {
+      route: 'NewExpression',
+      children: { arguments: { route: 'StringLiteral', fields: ['value'] } },
+    },
+  },
+} as const;
+
+function dependencyDiagnosticKey(
   name: string,
-  location: ReturnType<NativeNodePath['getLocation']>,
-  optional = false
-) {
+  isESMImport: boolean,
+  asyncType: AsyncDependencyType | null = null
+): string {
+  return JSON.stringify([name, isESMImport, asyncType]);
+}
+
+/** Source diagnostics belong to a dependency request, never to a later node identity. */
+export function createMetroDependencyDiagnosticsPlugin(
+  nox: Noxcturnal,
+  kinds: { imports: boolean; requires: boolean; workers: boolean }
+): DefinedNativePlugin<Set<number>> {
+  type DiagnosticPath = Pick<NativeNodePath, 'id' | 'context' | 'getLocation'>;
+  const record = (
+    path: DiagnosticPath,
+    seen: Set<number>,
+    name: string,
+    isESMImport: boolean,
+    asyncType: AsyncDependencyType | null = null
+  ) => {
+    const { input, dependencyDiagnostics } = expoPluginData(path.context);
+    // A parser adapter may have printed a different input. Such coordinates cannot frame the source.
+    if (path.context.source !== input.source || seen.has(path.id)) return;
+    seen.add(path.id);
+    const key = dependencyDiagnosticKey(name, isESMImport, asyncType);
+    const locations = dependencyDiagnostics.get(key) ?? [];
+    locations.push(path.getLocation());
+    dependencyDiagnostics.set(key, locations);
+  };
+  const recordEsm = (path: DiagnosticPath & { node: { source?: unknown } }, seen: Set<number>) => {
+    if (typeof path.node.source === 'string') record(path, seen, path.node.source, true);
+  };
+  const visitors: DefinedVisitor<Set<number>>[] = [];
+  if (kinds.imports) {
+    visitors.push(
+      nox.defineVisitor(
+        {
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' }, specifierCount: { equals: 0 } },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' } },
+          children: {
+            specifiers: { route: 'ImportDefaultSpecifier|ImportNamespaceSpecifier' },
+          },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ImportDeclaration',
+          where: { importKind: { equals: 'value' } },
+          children: {
+            specifiers: {
+              route: 'ImportSpecifier',
+              where: { importKind: { equals: 'value' } },
+            },
+          },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        { route: 'ExportAllDeclaration', where: { exportKind: { equals: 'value' } } },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ExportNamedDeclaration',
+          where: { exportKind: { equals: 'value' }, specifierCount: { equals: 0 } },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        {
+          route: 'ExportNamedDeclaration',
+          where: { exportKind: { equals: 'value' } },
+          children: {
+            specifiers: {
+              route: 'ExportSpecifier',
+              where: { exportKind: { equals: 'value' } },
+            },
+          },
+        },
+        { fields: ['source'] },
+        recordEsm
+      ),
+      nox.defineVisitor(
+        { route: 'ImportExpression', children: { source: { route: 'StringLiteral' } } },
+        { fields: ['staticArgument'] },
+        (path, seen: Set<number>) => {
+          if (typeof path.node.staticArgument === 'string')
+            record(path, seen, path.node.staticArgument, true, 'async');
+        }
+      )
+    );
+  }
+  if (kinds.requires) {
+    visitors.push(
+      nox.defineVisitor(
+        'CallExpression',
+        {
+          fields: ['calleePath', 'staticArgument', 'argumentCount'],
+          where: {
+            calleePath: {
+              oneOf: [
+                'require',
+                'require.context',
+                'require.resolveWeak',
+                'require.unstable_resolveWorker',
+                '__prefetchImport',
+                'require.unstable_importMaybeSync',
+              ],
+            },
+            calleeGlobal: { equals: true },
+          },
+        },
+        (path, seen: Set<number>) => {
+          const name = path.node.staticArgument;
+          if (typeof name !== 'string') return;
+          switch (path.node.calleePath) {
+            case 'require':
+              if (path.node.argumentCount === 1) record(path, seen, name, false);
+              break;
+            case 'require.context':
+              record(path, seen, name, false);
+              break;
+            case 'require.resolveWeak':
+              record(path, seen, name, false, 'weak');
+              break;
+            case 'require.unstable_resolveWorker':
+              record(path, seen, name, false, 'worker');
+              break;
+            case '__prefetchImport':
+              record(path, seen, name, true, 'prefetch');
+              break;
+            case 'require.unstable_importMaybeSync':
+              record(path, seen, name, true, 'maybeSync');
+              break;
+          }
+        }
+      )
+    );
+  }
+  if (kinds.workers) {
+    visitors.push(
+      nox.defineVisitor(workerSelector, workerContract, (path, seen: Set<number>) => {
+        if (path.scope.hasBinding(String(path.node.calleeName)) || path.scope.hasBinding('URL'))
+          return;
+        const source = path
+          .getChildList('arguments', { filter: true })[0]
+          ?.getChildList('arguments', { filter: true })[0];
+        if (source) record(path, seen, source.node.value, false, 'worker');
+      })
+    );
+  }
+  return nox.defineNativePlugin<Set<number>>({
+    name: 'metro-source-dependency-diagnostics',
+    editEffect: 'none',
+    createState: () => new Set(),
+    visitors,
+  });
+}
+
+function registerCommonJsDependency(state: MetroDependencyState, name: string, optional = false) {
   const key = `${name}\0require`;
   let dependency = state.dependencies.get(key);
   if (!dependency) {
@@ -235,14 +442,12 @@ function registerCommonJsDependency(
     dependency = reconcileDependencyOptionality(state, key, dependency, optional);
   }
   dependency.imports++;
-  (dependency.data.locs as any[]).push(location);
   return dependency;
 }
 
 export function registerNativeEsmDependency(
   state: MetroDependencyState,
   name: string,
-  location: ReturnType<NativeNodePath['getLocation']>,
   exportNames: readonly string[] = ['*']
 ) {
   const key = `${name}\0import`;
@@ -268,7 +473,6 @@ export function registerNativeEsmDependency(
     }
   }
   dependency.imports++;
-  (dependency.data.locs as any[]).push(location);
   return dependency;
 }
 
@@ -279,6 +483,7 @@ function dependencyKeyHash(key: string): string {
 export function createMetroDependencyPlugin(
   nox: Noxcturnal
 ): DefinedNativePlugin<MetroDependencyState> {
+  const unwrappedRequireRenames = new WeakMap<MetroDependencyState, Set<number>>();
   return nox.defineNativePlugin<MetroDependencyState>({
     name: 'metro-collect-static-commonjs-dependencies',
     contract: {
@@ -326,7 +531,19 @@ export function createMetroDependencyPlugin(
         {
           enter(program, state: MetroDependencyState) {
             const { input, normalizePseudoGlobals } = metroPluginData(program.context);
-            if (normalizePseudoGlobals) {
+            if (input.config.unstable_disableModuleWrapping === true) {
+              state.requireName = 'require';
+            } else if (input.options.inlineRequires) {
+              state.requireName = program.scope.generateUid(
+                normalizePseudoGlobals ? 'r' : 'require'
+              );
+              state.importDefaultName = program.scope.generateUid(
+                normalizePseudoGlobals ? 'i' : '$$_IMPORT_DEFAULT'
+              );
+              state.importAllName = program.scope.generateUid(
+                normalizePseudoGlobals ? 'a' : '$$_IMPORT_ALL'
+              );
+            } else if (normalizePseudoGlobals) {
               state.requireName = program.scope.hasBinding('r')
                 ? program.scope.generateUid('r')
                 : 'r';
@@ -336,7 +553,7 @@ export function createMetroDependencyPlugin(
               state.importAllName = program.scope.hasBinding('a')
                 ? program.scope.generateUid('a')
                 : 'a';
-            } else if (!state.disableModuleWrapping) {
+            } else {
               state.requireName = 'require';
               state.importDefaultName = program.scope.hasGlobal('_$$_IMPORT_DEFAULT')
                 ? '_$$_IMPORT_DEFAULT'
@@ -351,10 +568,53 @@ export function createMetroDependencyPlugin(
             }
             state.dependencyMapName =
               reservedDependencyMap ??
-              (normalizePseudoGlobals && !program.scope.hasBinding('d')
+              (normalizePseudoGlobals &&
+              !input.options.inlineRequires &&
+              !program.scope.hasBinding('d')
                 ? 'd'
                 : program.scope.generateUid('dependencyMap'));
           },
+        }
+      ),
+      nox.defineVisitor(
+        'Identifier',
+        {
+          where: { name: { equals: 'require' }, global: { equals: true } },
+          ancestry: {
+            mode: 'findParent',
+            routes: {
+              CallExpression: { fields: ['calleePath', 'calleeGlobal'] },
+              ObjectProperty: { fields: ['shorthand'] },
+            },
+          },
+        },
+        (identifier, state: MetroDependencyState) => {
+          const { input, collectOnly } = metroPluginData(identifier.context);
+          if (
+            collectOnly ||
+            input.config.unstable_disableModuleWrapping === true ||
+            state.requireName === 'require'
+          )
+            return;
+          const replacedCall = identifier.findParent(
+            (parent) =>
+              parent.node.type === 'CallExpression' &&
+              parent.node.calleeGlobal === true &&
+              [
+                'require',
+                'require.context',
+                'require.resolveWeak',
+                'require.unstable_resolveWorker',
+                'require.unstable_importMaybeSync',
+              ].includes(String(parent.node.calleePath))
+          );
+          if (replacedCall) return;
+          const parent = identifier.parentPath;
+          identifier.replaceWith(
+            parent?.node.type === 'ObjectProperty' && parent.node.shorthand
+              ? `require: ${state.requireName}`
+              : state.requireName
+          );
         }
       ),
       nox.defineVisitor(
@@ -367,10 +627,11 @@ export function createMetroDependencyPlugin(
         (call, state: MetroDependencyState) => {
           const { input, collectOnly } = metroPluginData(call.context);
           if (isIgnoredDynamicImport(call)) return;
-          const source = call.getChild('source');
+          const source = call.getChild('source', { filter: true });
           const sourceValue = source?.node.value;
           if (source?.node.type !== 'StringLiteral' || typeof sourceValue !== 'string') {
-            call.unsupported('dynamic-async-dependency');
+            if (!warnUnresolvedServerDependency(input))
+              call.unsupported('dynamic-async-dependency');
             return;
           }
           const name = sourceValue;
@@ -396,7 +657,6 @@ export function createMetroDependencyPlugin(
             target = reconcileDependencyOptionality(state, targetKey, target, optional);
           }
           target.imports++;
-          (target.data.locs as any[]).push(call.getLocation());
 
           const runtimeName = input.config.asyncRequireModulePath;
           const runtimeKey = `${runtimeName}\0require`;
@@ -417,7 +677,6 @@ export function createMetroDependencyPlugin(
             state.dependencies.set(runtimeKey, runtime);
           }
           runtime.imports++;
-          (runtime.data.locs as any[]).push(call.getLocation());
           if (!collectOnly && state.disableModuleWrapping) {
             addUnwrappedAsyncRequireShim(call, state, runtimeName);
           }
@@ -429,87 +688,79 @@ export function createMetroDependencyPlugin(
           }
         }
       ),
-      nox.defineVisitor(
-        'NewExpression',
-        {
-          fields: ['calleeName', 'argumentCount'],
-        },
-        (worker, state: MetroDependencyState) => {
-          const callee = worker.node.calleeName;
-          if (callee !== 'Worker' && callee !== 'SharedWorker') return;
-          const source = worker.getSource().text();
-          const match = source.match(
-            /^(new\s+(?:Worker|SharedWorker)\s*\(\s*new\s+URL\s*\(\s*)(['"])([^'"]+)\2/
-          );
-          if (!match) return;
-          const name = match[3]!;
+      nox.defineVisitor(workerSelector, workerContract, (worker, state: MetroDependencyState) => {
+        const callee = worker.getChild('callee', { filter: true });
+        const url = worker.getChildList('arguments', { filter: true })[0];
+        const source = url?.getChildList('arguments', { filter: true })[0];
+        if (!callee || !source || typeof source.node.value !== 'string') return;
+        if (
+          worker.scope.hasBinding(String(worker.node.calleeName)) ||
+          worker.scope.hasBinding('URL')
+        )
+          return;
+        const name = source.node.value;
 
-          const { input, collectOnly } = metroPluginData(worker.context);
-          const targetKey = `${name}\0require\0worker`;
-          let target = state.dependencies.get(targetKey);
-          if (!target) {
-            target = {
-              name,
-              index: state.dependencies.size,
-              imports: 0,
-              data: {
-                key: dependencyKeyHash(targetKey),
-                asyncType: 'worker',
-                isESMImport: false,
-                locs: [],
-                exportNames: ['*'],
-              },
-            };
-            state.dependencies.set(targetKey, target);
-          }
-          target.imports++;
-          (target.data.locs as any[]).push(worker.getLocation());
-
-          const runtimeName = input.config.asyncRequireModulePath;
-          const runtimeKey = `${runtimeName}\0require`;
-          let runtime = state.dependencies.get(runtimeKey);
-          if (!runtime) {
-            runtime = {
-              name: runtimeName,
-              index: state.dependencies.size,
-              imports: 0,
-              data: {
-                key: dependencyKeyHash(runtimeKey),
-                asyncType: null,
-                isESMImport: false,
-                locs: [],
-                exportNames: ['*'],
-              },
-            };
-            state.dependencies.set(runtimeKey, runtime);
-          }
-          runtime.imports++;
-          (runtime.data.locs as any[]).push(worker.getLocation());
-          if (collectOnly) return;
-
-          const requireRuntime = nativeRequireCall(state, runtime.index, runtimeName);
-          const resolved = `${requireRuntime}.unstable_resolve(${state.dependencyMapName}[${target.index}], ${state.dependencyMapName}.paths)`;
-          const rewritten = source
-            .replace(
-              /^new\s+(?:Worker|SharedWorker)/,
-              `new (${requireRuntime}.unstable_createWorker)`
-            )
-            .replace(`${match[2]}${name}${match[2]}`, resolved);
-          worker.replaceWith({
-            code: rewritten,
-            mapping: 'anchor-boundaries',
-          });
+        const { input, collectOnly } = metroPluginData(worker.context);
+        const targetKey = `${name}\0require\0worker`;
+        let target = state.dependencies.get(targetKey);
+        if (!target) {
+          target = {
+            name,
+            index: state.dependencies.size,
+            imports: 0,
+            data: {
+              key: dependencyKeyHash(targetKey),
+              asyncType: 'worker',
+              isESMImport: false,
+              locs: [],
+              exportNames: ['*'],
+            },
+          };
+          state.dependencies.set(targetKey, target);
         }
-      ),
+        target.imports++;
+
+        const runtimeName = input.config.asyncRequireModulePath;
+        const runtimeKey = `${runtimeName}\0require`;
+        let runtime = state.dependencies.get(runtimeKey);
+        if (!runtime) {
+          runtime = {
+            name: runtimeName,
+            index: state.dependencies.size,
+            imports: 0,
+            data: {
+              key: dependencyKeyHash(runtimeKey),
+              asyncType: null,
+              isESMImport: false,
+              locs: [],
+              exportNames: ['*'],
+            },
+          };
+          state.dependencies.set(runtimeKey, runtime);
+        }
+        runtime.imports++;
+
+        if (collectOnly || input.config.unstable_disableModuleWrapping === true) return;
+
+        const requireRuntime = nativeRequireCall(state, runtime.index, runtimeName);
+        const resolved = `${requireRuntime}.unstable_resolve(${state.dependencyMapName}[${target.index}], ${state.dependencyMapName}.paths)`;
+        if (worker.node.calleeName === 'Worker') {
+          callee.replaceWith(`(${requireRuntime}.unstable_createWorker)`);
+        }
+        source.replaceWith({ code: resolved, mapping: 'anchor-boundaries' });
+      }),
       nox.defineVisitor(
         'CallExpression',
         {
+          scope: true,
           fields: ['calleeName', 'calleePath', 'calleeGlobal', 'staticArgument', 'argumentCount'],
           comments: 'inner',
           where: {
             calleePath: {
               oneOf: [
                 '__noxcturnalImport',
+                '__noxcturnalImportDefault',
+                '__noxcturnalImportAll',
                 'require.context',
                 'require.resolveWeak',
                 'require.unstable_resolveWorker',
@@ -523,8 +774,12 @@ export function createMetroDependencyPlugin(
           ancestry: OPTIONAL_DEPENDENCY_ANCESTRY,
           children: {
             arguments: {
-              route: 'Expression',
+              route: 'Expression|SpreadElement',
               fields: ['name', 'value', 'pattern', 'flags'],
+            },
+            callee: {
+              route: 'Identifier|MemberExpression',
+              children: { object: { route: 'Identifier' } },
             },
           },
         },
@@ -532,15 +787,38 @@ export function createMetroDependencyPlugin(
           const { input, collectOnly } = metroPluginData(call.context);
           const callee = String(call.node.calleePath ?? call.node.calleeName ?? '');
           const isGlobalRequire = call.node.calleeGlobal === true;
-          if (callee === '__noxcturnalImport' && call.node.calleeGlobal === true) {
+          if (
+            ['__noxcturnalImport', '__noxcturnalImportDefault', '__noxcturnalImportAll'].includes(
+              callee
+            ) &&
+            call.node.calleeGlobal === true
+          ) {
             if (call.node.argumentCount !== 1 || typeof call.node.staticArgument !== 'string') {
               call.unsupported('invalid-native-esm-import');
             }
+            if (input.config.unstable_disableModuleWrapping === true) {
+              const renamed = unwrappedRequireRenames.get(state) ?? new Set<number>();
+              unwrappedRequireRenames.set(state, renamed);
+              let shadow = call.scope.getBinding('require');
+              while (shadow?.scope && shadow.scopeId != null) {
+                if (!renamed.has(shadow.scopeId)) {
+                  shadow.scope.rename('require');
+                  renamed.add(shadow.scopeId);
+                }
+                shadow = shadow.scope.parent?.getBinding('require') ?? null;
+              }
+            }
             const name = call.node.staticArgument as string;
-            const dependency = registerNativeEsmDependency(state, name, call.getLocation());
+            const dependency = registerNativeEsmDependency(state, name);
             if (!collectOnly) {
+              const helper =
+                callee === '__noxcturnalImportDefault'
+                  ? state.importDefaultName
+                  : callee === '__noxcturnalImportAll'
+                    ? state.importAllName
+                    : state.requireName;
               call.replaceWith({
-                code: nativeRequireCall(state, dependency.index, name),
+                code: nativeRequireCall(state, dependency.index, name, false, helper),
                 mapping: 'anchor-boundaries',
               });
             }
@@ -551,8 +829,12 @@ export function createMetroDependencyPlugin(
             isGlobalRequire &&
             input.config.unstable_allowRequireContext === true
           ) {
-            const args = call.getChildList('arguments');
-            const directory = args[0]?.node.value;
+            const args = call.getChildList('arguments', { filter: true });
+            const directoryArg = args[0];
+            const directory =
+              directoryArg && directoryArg.node.type !== 'SpreadElement'
+                ? directoryArg.node.value
+                : undefined;
             if (args.length < 1 || args.length > 4 || typeof directory !== 'string') {
               call.unsupported('unsupported-require-context-arguments');
             }
@@ -574,21 +856,19 @@ export function createMetroDependencyPlugin(
               filterArg &&
               !(filterArg.node.type === 'Identifier' && filterArg.node.name === 'undefined')
             ) {
-              if (filterArg.node.type !== 'RegExpLiteral') {
-                call.unsupported('unsupported-require-context-filter');
-              }
               if (
-                typeof filterArg.node.pattern !== 'string' ||
-                typeof filterArg.node.flags !== 'string'
+                filterArg.node.type === 'RegExpLiteral' &&
+                typeof filterArg.node.pattern === 'string' &&
+                typeof filterArg.node.flags === 'string'
               ) {
-                call.unsupported('unsupported-require-context-filter');
-              }
-              pattern = filterArg.node.pattern as string;
-              flags = filterArg.node.flags as string;
+                pattern = filterArg.node.pattern;
+                flags = filterArg.node.flags;
+              } else call.unsupported('unsupported-require-context-filter');
             }
 
             const modeArg = args[3];
-            const modeValue = modeArg?.node.value;
+            const modeValue =
+              modeArg && modeArg.node.type !== 'SpreadElement' ? modeArg.node.value : undefined;
             const mode =
               modeArg == null ||
               (modeArg.node.type === 'Identifier' && modeArg.node.name === 'undefined')
@@ -626,7 +906,6 @@ export function createMetroDependencyPlugin(
               dependency = reconcileDependencyOptionality(state, key, dependency, optional);
             }
             dependency.imports++;
-            (dependency.data.locs as any[]).push(call.getLocation());
             if (!collectOnly && state.disableModuleWrapping) {
               call.replaceWith({
                 kind: 'composite',
@@ -678,8 +957,8 @@ export function createMetroDependencyPlugin(
               dependency = reconcileDependencyOptionality(state, key, dependency, optional);
             }
             dependency.imports++;
-            (dependency.data.locs as any[]).push(call.getLocation());
-            if (!collectOnly) {
+
+            if (!collectOnly && input.config.unstable_disableModuleWrapping !== true) {
               call.replaceWith({
                 code: `${state.dependencyMapName}[${dependency.index}]`,
                 mapping: 'anchor-boundaries',
@@ -714,7 +993,6 @@ export function createMetroDependencyPlugin(
               target = reconcileDependencyOptionality(state, targetKey, target, optional);
             }
             target.imports++;
-            (target.data.locs as any[]).push(call.getLocation());
 
             const runtimeName = input.config.asyncRequireModulePath;
             const runtimeKey = `${runtimeName}\0require`;
@@ -735,8 +1013,8 @@ export function createMetroDependencyPlugin(
               state.dependencies.set(runtimeKey, runtime);
             }
             runtime.imports++;
-            (runtime.data.locs as any[]).push(call.getLocation());
-            if (!collectOnly) {
+
+            if (!collectOnly && input.config.unstable_disableModuleWrapping !== true) {
               call.replaceWith({
                 code: `${nativeRequireCall(state, runtime.index, runtimeName)}.unstable_resolve(${state.dependencyMapName}[${target.index}], ${state.dependencyMapName}.paths)`,
                 mapping: 'anchor-boundaries',
@@ -755,6 +1033,18 @@ export function createMetroDependencyPlugin(
           if (asyncType) {
             if (callee === 'import' && isIgnoredDynamicImport(call)) return;
             if (call.node.argumentCount !== 1 || typeof call.node.staticArgument !== 'string') {
+              if (warnUnresolvedServerDependency(input)) {
+                if (
+                  callee === 'require.unstable_importMaybeSync' &&
+                  !collectOnly &&
+                  !state.disableModuleWrapping
+                )
+                  call
+                    .getChild('callee', { filter: true })
+                    ?.getChild('object', { filter: true })
+                    ?.replaceWith(state.requireName);
+                return;
+              }
               call.unsupported(`dynamic-${asyncType}-dependency`);
             }
             const name = call.node.staticArgument as string;
@@ -780,7 +1070,6 @@ export function createMetroDependencyPlugin(
               target = reconcileDependencyOptionality(state, targetKey, target, optional);
             }
             target.imports++;
-            (target.data.locs as any[]).push(call.getLocation());
 
             const runtimeName = input.config.asyncRequireModulePath;
             const runtimeKey = `${runtimeName}\0require`;
@@ -801,7 +1090,6 @@ export function createMetroDependencyPlugin(
               state.dependencies.set(runtimeKey, runtime);
             }
             runtime.imports++;
-            (runtime.data.locs as any[]).push(call.getLocation());
 
             const runtimeRequire = nativeRequireCall(state, runtime.index, runtimeName);
             const method =
@@ -830,12 +1118,28 @@ export function createMetroDependencyPlugin(
           }
           if (callee !== 'require' || call.node.calleeGlobal !== true) return;
           if (call.node.argumentCount !== 1 || typeof call.node.staticArgument !== 'string') {
+            if (warnUnresolvedServerDependency(input)) {
+              if (!collectOnly && !state.disableModuleWrapping)
+                call.getChild('callee', { filter: true })?.replaceWith(state.requireName);
+              return;
+            }
+            if (
+              input.config.dynamicDepsInPackages === 'throwAtRuntime' &&
+              /(?:^|[/\\])node_modules[/\\]/.test(input.filename)
+            ) {
+              if (!collectOnly && input.config.unstable_disableModuleWrapping !== true) {
+                call.replaceWith(`  (function (line) {
+    throw new Error('Dynamic require defined at line ' + line + '; not supported by Metro');
+  })(${call.getLocation().start.line})`);
+              }
+              return;
+            }
             call.unsupported('dynamic-require');
           }
 
           const name = call.node.staticArgument as string;
           const optional = isOptionalMetroDependency(input, name, call);
-          const registered = registerCommonJsDependency(state, name, call.getLocation(), optional);
+          const registered = registerCommonJsDependency(state, name, optional);
           if (!collectOnly && !state.disableModuleWrapping) {
             const replacement = /^@babel\/runtime\/helpers\/[^/]+$/.test(name)
               ? nativeRequireCall(
@@ -862,6 +1166,14 @@ export function createMetroDependencyPlugin(
             ...dependency,
             data: Object.freeze({
               ...dependency.data,
+              locs:
+                metroPluginData(context).dependencyDiagnostics.get(
+                  dependencyDiagnosticKey(
+                    dependency.name,
+                    dependency.data.isESMImport,
+                    dependency.data.asyncType
+                  )
+                ) ?? [],
               ...(exportNameSet ? { exportNames: [...exportNameSet] } : {}),
               imports,
             }),

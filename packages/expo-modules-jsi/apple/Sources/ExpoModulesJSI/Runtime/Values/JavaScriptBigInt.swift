@@ -144,15 +144,11 @@ public struct JavaScriptBigInt: JavaScriptType, Sendable, ~Copyable {
   public init(_ runtime: borrowing JavaScriptRuntime, string: String) throws {
     self.runtimeHandle = runtime.handle
     // The global `BigInt` function is looked up once per runtime and cached.
-    self.pointee = try runtime.withCached(
-      JavaScriptRuntime.CacheKeys.bigInt,
-      { try runtime.global().getPropertyAsFunction("BigInt") },
-      { (bigIntFunction: borrowing JavaScriptFunction) in
-        // A single borrowed argument is passed without allocating an arguments buffer.
-        let argument = JavaScriptValue(runtime, string)
-        return try bigIntFunction.call(argument: argument).pointee.getBigInt(runtime.pointee)
-      }
-    )
+    self.pointee = try runtime.withCachedFunction(.bigInt) { (bigIntFunction: borrowing JavaScriptFunction) in
+      // A single borrowed argument is passed without allocating an arguments buffer.
+      let argument = JavaScriptValue(runtime, string)
+      return try bigIntFunction.call(argument: argument).pointee.getBigInt(runtime.pointee)
+    }
   }
 
   // MARK: - Conversions to Integer Types
@@ -346,7 +342,7 @@ extension JavaScriptBigInt: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptBigInt
   {
     return try value.asBigInt(in: runtime)

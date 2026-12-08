@@ -1,19 +1,61 @@
 // Based on https://github.com/facebook/react-native/blob/9ab95dd2b5746e8323ad1d65591d5a4ec7718790/packages/react-native/Libraries/Utilities/HMRClient.js
 
-import { DevSettings, LogBox } from 'react-native';
+import { Appearance, DevSettings, LogBox, processColor, TurboModuleRegistry } from 'react-native';
+import type { TurboModule } from 'react-native';
 import { NativeRedBox } from 'react-native/unstable-internals-do-not-use';
 
 import getDevServer from '../utils/getDevServer';
 import { HMRMetroBuildError } from './buildErrors';
 
+interface NativeDevLoadingView extends TurboModule {
+  showMessage(
+    message: string,
+    color: ReturnType<typeof processColor>,
+    backgroundColor: ReturnType<typeof processColor>,
+    dismissButton: boolean
+  ): void;
+  hide(): void;
+}
+
+function getDevLoadingView() {
+  return TurboModuleRegistry.get<NativeDevLoadingView>('DevLoadingView');
+}
+
+// React Native 0.89 picks the colors of its previous banner design, so these are the colors of 0.90.
+function getBannerColors(type: 'load' | 'refresh') {
+  if (type === 'refresh') {
+    return { color: '#ffffff', backgroundColor: '#1065af' };
+  }
+  return Appearance.getColorScheme() === 'dark'
+    ? { color: '#242526', backgroundColor: '#fafafa' }
+    : { color: '#ffffff', backgroundColor: '#404040' };
+}
+
 export function showLoading(message: string, type: 'load' | 'refresh') {
-  const { DevLoadingView } = require('react-native/unstable-internals-do-not-use');
-  DevLoadingView.showMessage(message, type);
+  const { color, backgroundColor } = getBannerColors(type);
+  getDevLoadingView()?.showMessage(
+    message,
+    processColor(color),
+    processColor(backgroundColor),
+    false
+  );
 }
 
 export function hideLoading() {
+  getDevLoadingView()?.hide();
+}
+
+export function showDisconnectedBanner() {
+  const { isRunningInExpoGo } =
+    require('../environment/ExpoGo') as typeof import('../environment/ExpoGo');
+  // Expo Go on iOS shows these messages in a banner of its own, which has no way to dismiss one.
+  if (process.env.EXPO_OS === 'ios' && isRunningInExpoGo()) {
+    return;
+  }
   const { DevLoadingView } = require('react-native/unstable-internals-do-not-use');
-  DevLoadingView.hide();
+  DevLoadingView.showMessage('Fast Refresh disconnected. Reload app to\u00A0reconnect.', 'error', {
+    dismissButton: true,
+  });
 }
 
 export function resetErrorOverlay() {

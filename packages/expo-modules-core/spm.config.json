@@ -19,10 +19,6 @@
         {
           "type": "cpp",
           "name": "ExpoModulesCore_common_cpp",
-          "path": "common/cpp",
-          "pattern": "**/*.cpp",
-          "headerPattern": "**/*.h",
-          "exclude": [],
           "dependencies": [
             "Hermes",
             "React",
@@ -32,25 +28,8 @@
           "includeDirectories": ["."]
         },
         {
-          "type": "objc",
-          "name": "ExpoModulesCore_ios_objc",
-          "path": "ios",
-          "pattern": "**/*.{m,mm,cpp}",
-          "headerPattern": "**/*.h",
-          "exclude": [
-            "Tests/**",
-            "Benchmarks/**",
-            "WorkletsTests/**",
-            "Worklets/**",
-            "WorkletsAdapter/**"
-          ],
-          "fileMapping": [
-            {
-              "from": "Core/Views/SwiftUI/SwiftUIVirtualViewSharedImpl+Private.h",
-              "to": "Core/Views/SwiftUI/{filename}",
-              "type": "source"
-            }
-          ],
+          "type": "cpp",
+          "name": "ExpoModulesCoreObjC",
           "dependencies": [
             "Hermes",
             "React",
@@ -70,25 +49,13 @@
         {
           "type": "swift",
           "name": "ExpoModulesCore",
-          "path": "ios",
-          "pattern": "**/*.swift",
-          "exclude": [
-            "JSI/**",
-            "Tests/**",
-            "Benchmarks/**",
-            "WorkletsTests/**",
-            "BridgeModule/**",
-            "Views/**",
-            "Worklets/**",
-            "WorkletsAdapter/**"
-          ],
           "dependencies": [
             "Hermes",
             "React",
             "ReactNativeDependencies",
             "expo-modules-jsi/ExpoModulesJSI",
             "ExpoModulesCore_common_cpp",
-            "ExpoModulesCore_ios_objc"
+            "ExpoModulesCoreObjC"
           ],
           "linkedFrameworks": [
             "Foundation",
@@ -115,12 +82,9 @@
       "swiftLanguageVersions": ["6.0"],
       "targets": [
         {
-          "type": "objc",
-          "name": "ExpoModulesWorklets_ios_objc",
+          "type": "cpp",
+          "name": "ExpoModulesWorkletsObjC",
           "moduleName": "ExpoModulesWorklets",
-          "path": "ios/Worklets",
-          "pattern": "**/*.{m,mm}",
-          "headerPattern": "**/*.h",
           "dependencies": [
             "Hermes",
             "React",
@@ -134,15 +98,13 @@
         {
           "type": "swift",
           "name": "ExpoModulesWorklets",
-          "path": "ios/Worklets",
-          "pattern": "**/*.swift",
           "dependencies": [
             "Hermes",
             "React",
             "ReactNativeDependencies",
             "expo-modules-jsi/ExpoModulesJSI",
             "ExpoModulesCore",
-            "ExpoModulesWorklets_ios_objc"
+            "ExpoModulesWorkletsObjC"
           ],
           "linkedFrameworks": ["Foundation", "UIKit"]
         }
@@ -164,13 +126,11 @@
         "ExpoModulesWorklets",
         "RNWorklets"
       ],
+      "swiftLanguageVersions": ["6.0"],
       "targets": [
         {
-          "type": "objc",
+          "type": "cpp",
           "name": "ExpoModulesWorkletsAdapter",
-          "path": "ios/WorkletsAdapter",
-          "pattern": "**/*.{m,mm}",
-          "headerPattern": "**/*.h",
           "dependencies": [
             "Hermes",
             "React",
@@ -181,7 +141,8 @@
             "RNWorklets"
           ],
           "linkedFrameworks": ["Foundation"],
-          "includeDirectories": ["."]
+          "includeDirectories": ["."],
+          "compilerFlags": ["-DWORKLETS_STABLE_API_TARGET=\"0.14.0\""]
         }
       ]
     }

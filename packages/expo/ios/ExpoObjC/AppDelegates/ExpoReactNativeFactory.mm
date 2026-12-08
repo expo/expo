@@ -18,13 +18,35 @@
 #else
 #import "ExpoModulesCore-Swift.h"
 #endif
+#import <React/RCTDevLoadingView.h>
 #import <ReactCommon/RCTHost.h>
+#import <ReactCommon/RCTTurboModuleManager.h>
 #import <react/renderer/runtimescheduler/RuntimeSchedulerBinding.h>
 #import <ExpoModulesCore/EXReactSchedulerDispatch.h>
+
+#if RCT_DEV_MENU && TARGET_OS_IOS
+@interface RCTReactNativeFactory () <RCTTurboModuleManagerDelegate>
+@end
+#endif
 
 @implementation EXReactNativeFactory {
   EXAppContext *_appContext;
 }
+
+#if RCT_DEV_MENU && TARGET_OS_IOS
+
+#pragma mark - RCTTurboModuleManagerDelegate
+
+- (Class)getModuleClassFromName:(const char *)name
+{
+  Class moduleClass = [super getModuleClassFromName:name];
+  if (moduleClass == RCTDevLoadingView.class) {
+    return NSClassFromString(@"EXDevLoadingView") ?: moduleClass;
+  }
+  return moduleClass;
+}
+
+#endif
 
 #pragma mark - RCTHostDelegate
 
@@ -69,7 +91,7 @@
 
   [appContext setRuntime:&runtime
                scheduler:schedulerHandle
-                dispatch:schedulerHandle ? reinterpret_cast<const void *>(&expo::dispatchOnReactScheduler) : nullptr];
+            dispatchTask:schedulerHandle ? reinterpret_cast<const void *>(&expo::dispatchOnReactScheduler) : nullptr];
   [appContext setHostWrapper:[[EXHostWrapper alloc] initWithHost:host]];
 
   [appContext registerNativeModules];

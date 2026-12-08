@@ -86,6 +86,17 @@ public struct JavaScriptSymbol: JavaScriptType, Sendable, ~Copyable {
     return try cache(in: runtime).wellKnown(symbol)
   }
 
+  /// Returns the given shared symbol, with ``wellKnown(_:_:)`` or ``for(_:_:)``.
+  @JavaScriptActor
+  public init(_ runtime: borrowing JavaScriptRuntime, _ symbol: Shared) throws {
+    switch symbol {
+    case .wellKnown(let symbol):
+      self = try Self.wellKnown(runtime, symbol)
+    case .for(let key):
+      self = try Self.for(runtime, key)
+    }
+  }
+
   /// Converts the symbol to a string, like `toString()` in JavaScript. The result has the form
   /// `Symbol(description)`.
   public func toString() -> String {
@@ -157,6 +168,24 @@ public struct JavaScriptSymbol: JavaScriptType, Sendable, ~Copyable {
     case toStringTag
     case unscopables
   }
+
+  // MARK: - Shared symbols
+
+  /// A symbol that all code shares: a well-known symbol or a symbol from the global symbol registry. The runtime
+  /// can return the symbol again at any time, so native code can keep this value instead of an engine value.
+  /// ``init(_:_:)`` returns the symbol.
+  ///
+  /// A string literal is the key of a symbol from the registry: `"app.id"` is the same as `.for("app.id")`.
+  public enum Shared: Hashable, Sendable, ExpressibleByStringLiteral {
+    /// A well-known symbol, such as `Symbol.iterator`.
+    case wellKnown(WellKnown)
+    /// The symbol that the global symbol registry holds for the key, like `Symbol.for(key)` in JavaScript.
+    case `for`(String)
+
+    public init(stringLiteral key: String) {
+      self = .for(key)
+    }
+  }
 }
 
 extension JavaScriptSymbol: JavaScriptRepresentable {
@@ -200,7 +229,7 @@ extension JavaScriptSymbol: JavaScriptCodable {
 
   @JavaScriptActor
   @inlinable
-  public static func decode(_ value: borrowing JavaScriptUnownedValue, in runtime: borrowing JavaScriptRuntime) throws
+  public static func decode(_ value: borrowing JavaScriptBorrowedValue, in runtime: borrowing JavaScriptRuntime) throws
     -> JavaScriptSymbol
   {
     return try value.asSymbol(in: runtime)
@@ -218,8 +247,8 @@ extension JavaScriptSymbol: JavaScriptCodable {
 // MARK: - Cache
 
 extension JavaScriptSymbol {
-  /// The global `Symbol` function, `Symbol.for`, and the well-known symbols, cached together in one slot of
-  /// the runtime cache. Each well-known symbol is read on its first use only.
+  /// The global `Symbol` function, `Symbol.for`, and the well-known symbols, cached together in the runtime
+  /// cache. Each well-known symbol is read on its first use only.
   internal final class Cache {
     let constructor: JavaScriptFunction
     let registryFor: JavaScriptFunction
@@ -255,9 +284,12 @@ extension JavaScriptSymbol {
 
   @JavaScriptActor
   private static func cache(in runtime: borrowing JavaScriptRuntime) throws -> Cache {
-    return try runtime.cached(JavaScriptRuntime.CacheKeys.symbol) {
-      return try Cache(in: runtime)
+    if let cache = runtime.cache.symbols {
+      return cache
     }
+    let cache = try Cache(in: runtime)
+    runtime.cache.symbols = cache
+    return cache
   }
 }
 

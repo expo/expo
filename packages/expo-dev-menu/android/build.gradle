@@ -140,5 +140,5 @@ dependencies {
   testImplementation 'androidx.test:core:1.7.0'
   testImplementation "com.google.truth:truth:1.4.5"
   testImplementation 'io.mockk:mockk:1.12.3'
-  testImplementation "org.robolectric:robolectric:4.16"
+  testImplementation "org.robolectric:robolectric:4.18.1"
 }

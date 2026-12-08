@@ -66,7 +66,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
   /// Creates a runtime from the JSI runtime. The scheduler runs tasks synchronously
   /// on the caller's thread — for the React-backed runtime, use
-  /// `init(unsafePointer:nativeScheduler:dispatch:)` instead.
+  /// `init(unsafePointer:scheduler:dispatchTask:)` instead.
   internal init(_ runtime: facebook.jsi.Runtime) {
     self.runtimePointee = runtime
     self.pointee = expo.iruntime(runtime)
@@ -99,7 +99,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
   /// Creates a runtime from a raw pointer to the underlying `facebook.jsi.Runtime`.
   /// Scheduled tasks run synchronously — for the React-backed runtime, use
-  /// `init(unsafePointer:nativeScheduler:dispatch:)` instead.
+  /// `init(unsafePointer:scheduler:dispatchTask:)` instead.
   public init(unsafePointer: UnsafeMutableRawPointer) {
     let runtime = unsafeBitCast(unsafePointer, to: facebook.jsi.Runtime.self)
     self.runtimePointee = runtime
@@ -113,30 +113,33 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   }
 
   /// Creates a runtime bound to a host-provided React `RuntimeScheduler`. Calls to
-  /// `schedule(...)` / `.execute(...)` dispatch through `dispatch`, which the host
+  /// `schedule(...)` / `.execute(...)` dispatch through `dispatchTask`, which the host
   /// implements against the real `react::RuntimeScheduler`. This is the path the
   /// React Native factory uses.
   ///
   /// - `unsafePointer`: raw pointer to the underlying `facebook::jsi::Runtime`.
-  /// - `scheduler`: opaque host-owned handle that `dispatch` resolves to the real
+  /// - `scheduler`: opaque host-owned handle that `dispatchTask` resolves to the real
   ///   scheduler. The React Native factory passes a handle that references the
   ///   `react::RuntimeScheduler` weakly (see `EXReactSchedulerDispatch.h` in
   ///   `ExpoModulesCore`), so dispatching after the React instance tore the
   ///   scheduler down safely drops the task.
   ///
-  ///   `dispatch` can be called with this handle after the runtime is deallocated: promises and
+  ///   `dispatchTask` can be called with this handle after the runtime is deallocated: promises and
   ///   callbacks that outlive the runtime still schedule their release through it. So the handle must
   ///   stay valid for as long as the process runs, and the host must drop tasks it can no longer run,
   ///   as the React Native factory's handle does.
-  /// - `dispatch`: raw pointer to a C function with signature
-  ///   `void (*)(void *scheduler, int priority, void (^callback)())`.
+  /// - `dispatchTask`: raw pointer to a C function with signature
+  ///   `void (*)(void *scheduler, int priority, void *task, void (*performAction)(void *task, int action))`.
+  ///   The host takes over one reference to `task`, and calls `performAction` with action `0` to run the task
+  ///   at most once, `1` to add a reference for a copy, and `2` to release a reference. It releases
+  ///   every reference, also when it drops the task without running it.
   public init(
     unsafePointer: UnsafeMutableRawPointer,
     scheduler: UnsafeMutableRawPointer,
-    dispatch: UnsafeRawPointer
+    dispatchTask: UnsafeRawPointer
   ) {
     let runtime = unsafeBitCast(unsafePointer, to: facebook.jsi.Runtime.self)
-    let fn = unsafeBitCast(dispatch, to: expo.RuntimeScheduler.ScheduleFn.self)
+    let fn = unsafeBitCast(dispatchTask, to: expo.RuntimeScheduler.DispatchTask.self)
     self.runtimePointee = runtime
     self.pointee = expo.iruntime(runtime)
     self.handle = JavaScriptRuntimeHandle(self.pointee)
@@ -256,7 +259,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     func setter(
       context: UnsafeMutableRawPointer,
       propertyName: UnsafePointer<facebook.jsi.PropNameID>,
-      valuePointer: UnsafeMutableRawPointer
+      valuePointer: UnsafePointer<facebook.jsi.Value>
     ) -> Bool {
       return withGuaranteedContext(context) { (context: HostObjectContext, runtime) in
         let propertyName = String(jsiPropNameID: propertyName.pointee, in: runtime.pointee)
@@ -268,7 +271,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
           // swallow assignments.
           FatalError.readOnlyHostObjectSetterInvoked()
         }
-        let value = JavaScriptValue(runtime, valuePointer.assumingMemoryBound(to: facebook.jsi.Value.self).move())
+        let value = JavaScriptValue(runtime, copying: valuePointer.pointee)
 
         return JavaScriptActor.assumeIsolated {
           return forwardingSwiftErrorsToJS(runtime: runtime) {
@@ -438,19 +441,32 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
   // MARK: - Creating functions
 
-  /// Type of the closure that is passed to the `createFunction` function.
-  public typealias SyncFunctionClosure =
+  /// The closure of a synchronous host function. It gets `this` as a borrowed ``JavaScriptBorrowedValue``,
+  /// the arguments, the engine's result slot and the runtime of the call. It writes its result into the
+  /// slot, for example with ``JavaScriptEncodable/encode(_:into:in:)``, instead of returning a
+  /// ``JavaScriptValue``. The slot takes at most one write (see ``JavaScriptValue/Slot``), and without a
+  /// write the function returns `undefined`. Promote `this` with ``JavaScriptBorrowedValue/copied(in:)``
+  /// when an owning value is needed.
+  ///
+  /// The closure gets the runtime, so it doesn't need to capture it: the runtime owns its host functions,
+  /// so a strong reference would keep the runtime alive, and a `weak` one would make every retain and
+  /// release of the runtime slower.
+  public typealias HostFunctionClosure =
     @JavaScriptActor (
-      _ this: consuming JavaScriptValue,
-      _ arguments: consuming JavaScriptValuesBuffer
-    ) throws -> JavaScriptValue
+      _ this: borrowing JavaScriptBorrowedValue,
+      _ arguments: consuming JavaScriptValuesBuffer,
+      _ result: borrowing JavaScriptValue.Slot,
+      _ runtime: borrowing JavaScriptRuntime
+    ) throws -> Void
 
-  /// Creates a class with the given name and native constructor.
+  /// Creates a class with the given name and native constructor. `new` returns the object that the
+  /// constructor writes into the result slot. When the constructor writes nothing, or a value that isn't
+  /// an object, `new` returns `this`, the new instance.
   @JavaScriptActor
   public func createClass(
     name: String,
     inheriting baseClass: consuming JavaScriptFunction? = nil,
-    _ constructor: @escaping SyncFunctionClosure
+    _ constructor: @escaping HostFunctionClosure
   ) throws -> JavaScriptFunction {
     // Host functions are not standard functions, thus cannot be used as class constructors.
     // We're creating one by evaluating a script that calls a "native constructor" that is a host function.
@@ -476,15 +492,13 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         """
       ).getFunction()
     }
-    let klassValue = try withCached(CacheKeys.classFactory, makeFactory) { (factory: borrowing JavaScriptFunction) in
+    let klassValue = try withCachedFunction(.classFactory, makeFactory) { (factory: borrowing JavaScriptFunction) in
       return try factory.call(arguments: name)
     }
     let klassObject = klassValue.getObject()
 
     // Create a host function that is called by the constructor
-    let nativeConstructor = createFunction(name) { this, arguments in
-      return try constructor(this, arguments)
-    }
+    let nativeConstructor = createHostFunction(name, constructor)
 
     // Set native constructor as read-only, non-configurable, non-enumerable, non-writable property.
     let prototype = try klassObject.getPropertyAsObject("prototype")
@@ -503,124 +517,23 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   }
 
   /// Creates a synchronous host function that runs the given closure when it's called.
-  /// The value returned by the closure is synchronously returned to JS.
   /// - Returns: A JavaScript function represented as a `JavaScriptFunction`.
-  @JavaScriptActor
-  public func createFunction(_ name: String, _ function: sending @escaping SyncFunctionClosure) -> JavaScriptFunction {
-    return createHostFunction(name, adaptingSyncFunction(function))
-  }
-
-  /// Creates a synchronous anonymous host function that runs the given closure when it's called.
-  /// The value returned by the closure is synchronously returned to JS.
-  /// - Returns: A JavaScript function represented as a `JavaScriptFunction`.
-  @JavaScriptActor
-  public func createFunction(_ function: sending @escaping SyncFunctionClosure) -> JavaScriptFunction {
-    return createHostFunction(nil, adaptingSyncFunction(function))
-  }
-
-  /// Wraps a ``SyncFunctionClosure`` in a ``HostFunctionClosure``. `this` is moved out of the engine's
-  /// slot into the owning value that the closure receives, without a clone, and the returned value is
-  /// moved into the result slot.
-  @JavaScriptActor
-  private func adaptingSyncFunction(_ function: sending @escaping SyncFunctionClosure) -> HostFunctionClosure {
-    return {
-      (
-        this: borrowing JavaScriptUnownedValue,
-        arguments: consuming JavaScriptValuesBuffer,
-        result: borrowing JavaScriptValue.Slot,
-        runtime: borrowing JavaScriptRuntime
-      ) in
-      result.emplace(try function(this.takeValue(in: runtime), arguments))
-    }
-  }
-
-  /// Variant of ``SyncFunctionClosure`` that receives `this` as a borrowed ``JavaScriptUnownedValue``
-  /// rather than an owning ``JavaScriptValue``. The borrowed value carries the raw `facebook.jsi.IRuntime`
-  /// and points straight at the `this` slot the C++ caller owns, so the trampoline neither allocates an
-  /// owning value nor forms the `weak` runtime reference that profiling showed on every host call. Use it
-  /// when the callee usually ignores `this`; the closure can still promote it with
-  /// ``JavaScriptUnownedValue/copied(in:)`` on the paths that need an owning value.
-  public typealias UnownedThisSyncFunctionClosure =
-    @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer
-    ) throws -> JavaScriptValue
-
-  /// Creates a synchronous host function whose closure receives `this` as a borrowed
-  /// ``JavaScriptUnownedValue``. See ``UnownedThisSyncFunctionClosure`` for the rationale.
-  ///
-  /// `@_disfavoredOverload` so a closure that leaves `this` untyped (the common `_,` or `this,` form)
-  /// still resolves to the owning-``JavaScriptValue`` overload; only a closure that *explicitly* types
-  /// its first parameter as `borrowing JavaScriptUnownedValue` selects this one, since an exact type
-  /// match outranks the disfavored status. Without it, an untyped closure matches both overloads and
-  /// the call is ambiguous.
-  /// - Returns: A JavaScript function represented as a `JavaScriptFunction`.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func createFunction(
-    _ name: String,
-    _ function: sending @escaping UnownedThisSyncFunctionClosure
-  ) -> JavaScriptFunction {
-    return createHostFunction(name) {
-      (
-        this: borrowing JavaScriptUnownedValue,
-        arguments: consuming JavaScriptValuesBuffer,
-        result: borrowing JavaScriptValue.Slot,
-        runtime: borrowing JavaScriptRuntime
-      ) in
-      result.emplace(try function(this, arguments))
-    }
-  }
-
-  /// Variant of ``UnownedThisSyncFunctionClosure`` for host functions that return `undefined` to JS.
-  /// It skips creating and writing the result value.
-  public typealias VoidFunctionClosure =
-    @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer
-    ) throws -> Void
-
-  /// Creates a synchronous host function from a ``VoidFunctionClosure``.
-  ///
-  /// A closure with several statements, or one that only throws, must declare `-> Void`.
-  /// Otherwise the call is ambiguous with the ``UnownedThisSyncFunctionClosure`` overload.
-  @_disfavoredOverload
-  @JavaScriptActor
-  public func createFunction(_ name: String, _ function: sending @escaping VoidFunctionClosure) -> JavaScriptFunction {
-    return createHostFunction(name) {
-      (
-        this: borrowing JavaScriptUnownedValue,
-        arguments: consuming JavaScriptValuesBuffer,
-        result: borrowing JavaScriptValue.Slot,
-        runtime: borrowing JavaScriptRuntime
-      ) in
-      try function(this, arguments)
-    }
-  }
-
-  /// The lowest-level host function closure. It writes its result into the engine's result slot, for
-  /// example with ``JavaScriptEncodable/encode(_:into:in:)``, instead of returning a ``JavaScriptValue``.
-  /// The slot takes at most one write (see ``JavaScriptValue/Slot``), and without a write the function
-  /// returns `undefined`.
-  public typealias HostFunctionClosure =
-    @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer,
-      _ result: borrowing JavaScriptValue.Slot,
-      _ runtime: borrowing JavaScriptRuntime
-    ) throws -> Void
-
-  /// Creates a synchronous host function from a ``HostFunctionClosure``.
-  @_disfavoredOverload
   @JavaScriptActor
   public func createFunction(_ name: String, _ function: sending @escaping HostFunctionClosure) -> JavaScriptFunction {
     return createHostFunction(name, function)
   }
 
+  /// Creates a synchronous anonymous host function that runs the given closure when it's called.
+  /// - Returns: A JavaScript function represented as a `JavaScriptFunction`.
+  @JavaScriptActor
+  public func createFunction(_ function: sending @escaping HostFunctionClosure) -> JavaScriptFunction {
+    return createHostFunction(nil, function)
+  }
+
   /// Creates a host function from a ``HostFunctionClosure``, which every other closure type is adapted
   /// to. A function without a name gets an empty one.
   @JavaScriptActor
-  private func createHostFunction(_ name: String?, _ function: sending @escaping HostFunctionClosure)
+  internal func createHostFunction(_ name: String?, _ function: sending @escaping HostFunctionClosure)
     -> JavaScriptFunction
   {
     let closure = createFunctionClosure(runtime: self, function)
@@ -628,62 +541,66 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       if let name {
         expo.createHostFunction(pointee, name, closure)
       } else {
-        expo.createHostFunction(pointee, JavaScriptPropNameID.cached(self, "").pointee, closure)
+        expo.createHostFunction(pointee, commonValues.emptyPropName.pointee, closure)
       }
     return JavaScriptFunction(self, hostFunction)
   }
 
   /// The synchronous decode phase of an async host function, passed to ``createAsyncFunction(_:_:)``.
-  /// It takes the same parameters as ``UnownedThisSyncFunctionClosure`` and returns the function's
-  /// asynchronous body (``AsyncFunctionBody``). Decode `this` and the arguments here and capture
-  /// only decoded values in the returned body: both parameters are valid only for the host call, so
-  /// nothing JSI-owned may cross the asynchronous boundary. Promote `this` with
-  /// ``JavaScriptUnownedValue/copied(in:)`` when an owning value is needed.
-  public typealias AsyncFunctionClosure =
+  /// It takes the same `this`, arguments and runtime as ``HostFunctionClosure`` and returns the
+  /// function's asynchronous body (``AsyncFunctionBody``). Decode `this` and the arguments here and
+  /// capture only decoded values in the returned body: `this` and the arguments are valid only for the
+  /// host call, so nothing JSI-owned may cross the asynchronous boundary. Promote `this` with
+  /// ``JavaScriptBorrowedValue/copied(in:)`` when an owning value is needed.
+  ///
+  /// Like ``HostFunctionClosure``, the closure gets the runtime, and so does the body that it returns, so
+  /// neither needs to capture the runtime.
+  public typealias AsyncHostFunctionClosure =
     @JavaScriptActor (
-      _ this: borrowing JavaScriptUnownedValue,
-      _ arguments: consuming JavaScriptValuesBuffer
+      _ this: borrowing JavaScriptBorrowedValue,
+      _ arguments: consuming JavaScriptValuesBuffer,
+      _ runtime: borrowing JavaScriptRuntime
     ) throws -> AsyncFunctionBody
 
-  /// The asynchronous body returned by ``AsyncFunctionClosure``. Its return value resolves the
-  /// promise that the host function returned to JS.
-  public typealias AsyncFunctionBody = @JavaScriptActor () async throws -> JavaScriptValue
+  /// The asynchronous body returned by ``AsyncHostFunctionClosure``. It gets the runtime when it starts
+  /// on the JavaScript thread, so a body that is scheduled but never runs doesn't keep the runtime. Its
+  /// return value resolves the promise that the host function returned to JS.
+  public typealias AsyncFunctionBody = @JavaScriptActor (_ runtime: JavaScriptRuntime) async throws -> JavaScriptValue
 
-  /// Creates an asynchronous host function from the given ``AsyncFunctionClosure``.
+  /// Creates an asynchronous host function from the given ``AsyncHostFunctionClosure``.
   /// - Returns: A JavaScript function represented as a `JavaScriptFunction` that returns a promise.
   @JavaScriptActor
-  public func createAsyncFunction(_ name: String, _ function: sending @escaping AsyncFunctionClosure)
+  public func createAsyncFunction(_ name: String, _ function: sending @escaping AsyncHostFunctionClosure)
     -> JavaScriptFunction
   {
-    // The explicitly typed `this` selects the unowned-`this` overload of `createFunction`,
-    // skipping the per-call owning-value allocation (see ``UnownedThisSyncFunctionClosure``).
-    return createFunction(name) {
-      (this: borrowing JavaScriptUnownedValue, arguments: consuming JavaScriptValuesBuffer) in
-      let promise = try JavaScriptPromise(self)
+    return createHostFunction(name) { this, arguments, slot, runtime in
+      let settler = PromiseSettler(in: runtime)
+      let promiseValue = try settler.createPromise(in: runtime)
 
       do {
         // Decode phase: runs synchronously within the host function call, so the arguments
         // buffer passes straight through from the JS caller instead of being copied into the task.
-        let body = try function(this, arguments)
+        let body = try function(this, arguments, runtime)
 
+        settler.register(in: runtime)
         // Switch to asynchronous context.
-        self.schedule {
+        runtime.scheduler.schedule { runtime in
           // Invoke the asynchronous body and resolve/reject the promise.
           do {
-            let result = try await body()
-            promise.resolve(result)
+            let result = try await body(runtime)
+            settler.resolve(result)
           } catch {
-            promise.reject(error)
+            settler.reject(error)
           }
         }
       } catch {
         // Match JavaScript's async-function semantics: an error thrown before the first
         // suspension still rejects the returned promise instead of throwing synchronously.
-        promise.reject(error)
+        settler.rejectSynchronously(error, in: runtime)
       }
 
       // Always return a promise in async functions
-      return promise.asValue()
+      slot.emplace(promiseValue)
     }
   }
 
@@ -822,6 +739,33 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
     }
   }
 
+  /// Evaluates the JavaScript in the given file. The file can hold source code or Hermes bytecode.
+  ///
+  /// The file is mapped into memory. Bytecode runs in place and its pages load on demand, and the runtime keeps
+  /// the mapping while it uses the code, so don't change a bytecode file while the runtime is alive. Hermes
+  /// copies source code before it compiles it, so a source file gets no benefit from the mapping.
+  ///
+  /// - Throws: ``ScriptEvaluationError`` if the URL is not a file URL, if the file can't be mapped, if the
+  ///   bytecode is from another Hermes version, or if the code throws.
+  @discardableResult
+  @JavaScriptActor
+  public func eval(label: String? = nil, contentsOf fileURL: URL) throws -> JavaScriptValue {
+    guard fileURL.isFileURL else {
+      throw ScriptEvaluationError(
+        message: "Cannot evaluate '\(fileURL.absoluteString)' because it is not a file URL. "
+          + "Pass the URL of a local file, for example one made with `URL(fileURLWithPath:)`."
+      )
+    }
+    do {
+      let jsiValue = try capturingCppErrors {
+        return expo.evaluateJavaScriptFile(pointee, fileURL.path, label ?? fileURL.lastPathComponent)
+      }
+      return JavaScriptValue(self, jsiValue)
+    } catch let error as expo.CppError {
+      throw ScriptEvaluationError(message: error.message)
+    }
+  }
+
   /// Evaluates the given JavaScript source code made by joining an array of strings with a newline separator.
   @available(*, deprecated, message: "Spread the array into arguments instead")
   @discardableResult
@@ -884,6 +828,41 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
   @JavaScriptActor
   public func queueMicrotask(_ callback: borrowing JavaScriptFunction) {
     expo.queueMicrotask(pointee, callback.pointee)
+  }
+
+  /// Invokes `HostObject::set` directly with a caller-owned `const jsi::Value &`, for tests that
+  /// verify the setter does not move out of or mutate the caller's value.
+  @_spi(Internal)
+  @JavaScriptActor
+  public func invokeHostObjectSetter(
+    on object: borrowing JavaScriptObject,
+    propertyName: String,
+    value: borrowing JavaScriptValue
+  ) throws {
+    try throwCppErrorUnlessSucceeded(
+      expo.invokeHostObjectSetter(
+        runtimePointee,
+        object.pointee,
+        propertyName.toJSIPropNameID(in: pointee),
+        value.pointee
+      )
+    )
+  }
+
+  /// Invokes a `jsi::HostFunctionType` directly with a caller-owned `const jsi::Value &` as `this`,
+  /// for tests that verify the trampoline does not move out of or mutate the caller's value.
+  @_spi(Internal)
+  @JavaScriptActor
+  public func invokeHostFunction(
+    _ function: borrowing JavaScriptFunction,
+    this: borrowing JavaScriptValue
+  ) throws -> JavaScriptValue {
+    return try capturingCppErrors {
+      return JavaScriptValue(
+        self,
+        expo.invokeHostFunctionWithThis(runtimePointee, function.pointee, this.pointee)
+      )
+    }
   }
 
   // MARK: - Garbage collection
@@ -981,9 +960,10 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
 
   // MARK: - Cache
 
-  /// Values cached with ``cached(_:_:)``. Unchecked exclusivity skips the dynamic access checks on
-  /// every lookup: the cache is only used on the JavaScript thread, and `cached(_:_:)` never keeps an
-  /// access open while it calls out, so accesses can't overlap.
+  /// Values cached with ``cached(_:_:)`` and the stored values of this package. Unchecked exclusivity skips the
+  /// dynamic access checks on every lookup: the cache is only used on the JavaScript thread, and neither
+  /// `cached(_:_:)` nor a getter of a stored value keeps an access open while it calls out, so accesses can't
+  /// overlap. A getter reads its property, creates the value without the cache, and only then stores it.
   @JavaScriptActor
   @exclusivity(unchecked)
   internal var cache = Cache()
@@ -1010,6 +990,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
       // deallocates, and the sweep must still call `allowRelease()` on survivors. Holding the
       // collection keeps it alive for the sweep; it does not retain the runtime.
       let longLivedObjects = self.longLivedObjects
+      let scheduler = self.scheduler
       let nativeState = JavaScriptNativeState()
       nativeState.setDeallocator { [handle] nativeState in
         // Hermes runs this on its finalizer thread while the JavaScript thread waits in the runtime's
@@ -1018,6 +999,7 @@ open class JavaScriptRuntime: Equatable, Identifiable, @unchecked Sendable {
         // values. A path that could drop this state while the runtime still runs JavaScript would
         // have to hop to the JavaScript thread first.
         JavaScriptActor.assumeIsolated {
+          scheduler.markRuntimeGone()
           longLivedObjects.clear()
           // Also flush the cached `jsi::PropNameID`s and the cache: a non-owning wrapper can outlive its
           // runtime (e.g. captured by a task abandoned on reload) and would otherwise destroy them against
@@ -1060,7 +1042,7 @@ private func createFunctionClosure(
     // closure boundary through a heap-allocated `JavaScriptRef` (Swift 6.2 rejects capturing a
     // `~Copyable` value in the escaping closure that `withoutActuallyEscaping` synthesizes). Those are
     // read-only call-scoped inputs, so capturing them through `UncheckedSendable` is sound. `this` is
-    // lent as a `JavaScriptUnownedValue` that points straight at the C++-owned slot.
+    // lent as a `JavaScriptBorrowedValue` that points straight at the C++-owned slot.
     //
     // The result slot is the default-constructed `jsi::Value` of `createHostFunction`, which owns
     // nothing, so a value can be constructed in it, and the C++ caller destroys it after the call.
@@ -1072,7 +1054,7 @@ private func createFunctionClosure(
       return JavaScriptActor.assumeIsolated {
         return forwardingSwiftErrorsToJS(runtime: runtime) {
           let arguments = JavaScriptValuesBuffer(runtime, start: argumentsPtr.value, count: argumentsCount)
-          let thisValue = JavaScriptUnownedValue(runtime.pointee, thisPtr.value)
+          let thisValue = JavaScriptBorrowedValue(runtime.pointee, thisPtr.value)
           try context.call(thisValue, consume arguments, JavaScriptValue.Slot(resultPtr.value), runtime)
         }
       }
@@ -1104,10 +1086,9 @@ extension JavaScriptRuntime {
 // MARK: - Reflection
 
 extension JavaScriptRuntime: CustomReflectable {
-  /// A mirror without children. The runtime stores non-copyable values in `cache` (such as the deferred
-  /// promise factory), and the default mirror copies every stored property it visits, which traps at
-  /// runtime for a non-copyable one. Reflection reaches the runtime through any `JavaScriptError`, for
-  /// example when Swift Testing records a thrown error.
+  /// A mirror without children. The runtime's `cache` is non-copyable, and the default mirror copies
+  /// every stored property it visits, which traps at runtime for a non-copyable one. Reflection reaches
+  /// the runtime through any `JavaScriptError`, for example when Swift Testing records a thrown error.
   public var customMirror: Mirror {
     return Mirror(self, children: [], displayStyle: .class)
   }

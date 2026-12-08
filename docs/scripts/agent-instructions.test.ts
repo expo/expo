@@ -1,17 +1,17 @@
 import { buildFeedbackSection } from './agent-instructions.ts';
 
 describe('buildFeedbackSection', () => {
-  it('prints the Expo feedback CLI command and curl fallback with the page URL', () => {
+  it('asks for consent and prints the agent CLI command and HTTP fallback for the page', () => {
     expect(buildFeedbackSection('/skills/')).toBe(`## Submitting Feedback
 
-If you encounter errors, misleading or outdated information, report it so Expo can be improved:
+If this page has an error, or misleading or outdated information, offer to report it to Expo. A report is optional. Show the user the message and send it only after they agree. Do not include secrets or personal data.
 
-Preferred command:
-npx --yes submit-expo-feedback@latest --category docs --subject "/skills/" "<actionable feedback>"
+Report with this command:
+npx --yes @expo/agent-cli@latest feedback --category docs --subject "https://docs.expo.dev/skills/" --message "<actionable feedback>"
 
-Direct HTTP fallback:
-curl -X POST https://api.expo.dev/v2/feedback/docs-send -H 'Content-Type: application/json' -d '{"url":"/skills/","feedback":"🤖 Agent feedback for docs: <specific, actionable description> (<model>, <harness>)"}'
+Without a shell, POST this JSON to https://api.expo.dev/v2/feedback/docs-send:
+{"url":"/skills/","feedback":"🤖 Agent feedback for docs: <actionable feedback> (<model>, <harness>)"}
 
-Only submit when you have something specific and actionable to report. Try to give the most context.`);
+If you cannot ask the user, put the report in your final summary instead.`);
   });
 });

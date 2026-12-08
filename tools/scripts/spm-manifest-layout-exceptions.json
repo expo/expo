@@ -1,0 +1,187 @@
+{
+  "packages/@expo/dom-webview/Package.swift": {
+    "ExpoDomWebView": "Target files are in ios, not ios/ExpoDomWebView"
+  },
+  "packages/expo-age-range/Package.swift": {
+    "ExpoAgeRange": "Target files are in ios, not ios/ExpoAgeRange"
+  },
+  "packages/expo-app-integrity/Package.swift": {
+    "ExpoAppIntegrity": "Target files are in ios, not ios/ExpoAppIntegrity"
+  },
+  "packages/expo-app-intents/Package.swift": {
+    "ExpoAppIntents": "Target files are in ios, not ios/ExpoAppIntents"
+  },
+  "packages/expo-apple-authentication/Package.swift": {
+    "ExpoAppleAuthentication": "Target files are in ios, not ios/ExpoAppleAuthentication"
+  },
+  "packages/expo-asset/Package.swift": {
+    "ExpoAsset": "Target files are in ios, not ios/ExpoAsset"
+  },
+  "packages/expo-background-fetch/Package.swift": {
+    "ExpoBackgroundFetch": "Target files are in ios, not ios/ExpoBackgroundFetch"
+  },
+  "packages/expo-background-task/Package.swift": {
+    "ExpoBackgroundTask": "Target files are in ios, not ios/ExpoBackgroundTask"
+  },
+  "packages/expo-battery/Package.swift": {
+    "ExpoBattery": "Target files are in ios, not ios/ExpoBattery"
+  },
+  "packages/expo-blob/Package.swift": {
+    "ExpoBlob": "Target files are in ios, not ios/ExpoBlob"
+  },
+  "packages/expo-blur/Package.swift": {
+    "ExpoBlur": "Target files are in ios, not ios/ExpoBlur"
+  },
+  "packages/expo-brightness/Package.swift": {
+    "ExpoBrightness": "Target files are in ios, not ios/ExpoBrightness"
+  },
+  "packages/expo-brownfield/Package.swift": {
+    "ExpoBrownfield": "Target files are in ios, not ios/ExpoBrownfield"
+  },
+  "packages/expo-calendar/Package.swift": {
+    "ExpoCalendar": "Target files are in ios, not ios/ExpoCalendar"
+  },
+  "packages/expo-cellular/Package.swift": {
+    "ExpoCellular": "Target files are in ios, not ios/ExpoCellular"
+  },
+  "packages/expo-clipboard/Package.swift": {
+    "ExpoClipboard": "Target files are in ios, not ios/ExpoClipboard"
+  },
+  "packages/expo-contacts/Package.swift": {
+    "ExpoContacts": "Target files are in ios, not ios/ExpoContacts"
+  },
+  "packages/expo-crypto/Package.swift": {
+    "ExpoCrypto": "Target files are in ios, not ios/ExpoCrypto"
+  },
+  "packages/expo-dev-launcher/Package.swift": {
+    "EXDevLauncher": "Assets.xcassets is in ios, not ios/EXDevLauncher, so the target uses path ios with sources: [\"EXDevLauncher\"]"
+  },
+  "packages/expo-dev-menu-interface/Package.swift": {
+    "EXDevMenuInterface": "Target files are in ios, not ios/EXDevMenuInterface"
+  },
+  "packages/expo-dev-menu/Package.swift": {
+    "EXDevMenu": "Assets.xcassets is in ios, not ios/EXDevMenu, so the target uses path ios with sources: [\"EXDevMenu\"]"
+  },
+  "packages/expo-document-picker/Package.swift": {
+    "ExpoDocumentPicker": "Target files are in ios, not ios/ExpoDocumentPicker"
+  },
+  "packages/expo-file-system/Package.swift": {
+    "ExpoFileSystem": "Target files are in ios, not ios/ExpoFileSystem"
+  },
+  "packages/expo-font/Package.swift": {
+    "ExpoFont": "Target files are in ios, not ios/ExpoFont"
+  },
+  "packages/expo-gl/Package.swift": {
+    "ExpoGLCommon": "Target files are in common, not ios/ExpoGLCommon"
+  },
+  "packages/expo-glass-effect/Package.swift": {
+    "ExpoGlassEffect": "Target files are in ios, not ios/ExpoGlassEffect"
+  },
+  "packages/expo-haptics/Package.swift": {
+    "ExpoHaptics": "Target files are in ios, not ios/ExpoHaptics"
+  },
+  "packages/expo-hinge/Package.swift": {
+    "ExpoHinge": "Target files are in ios, not ios/ExpoHinge"
+  },
+  "packages/expo-image-picker/Package.swift": {
+    "ExpoImagePicker": "Target files are in ios, not ios/ExpoImagePicker"
+  },
+  "packages/expo-keep-awake/Package.swift": {
+    "ExpoKeepAwake": "Target files are in ios, not ios/ExpoKeepAwake"
+  },
+  "packages/expo-linear-gradient/Package.swift": {
+    "ExpoLinearGradient": "Target files are in ios, not ios/ExpoLinearGradient"
+  },
+  "packages/expo-linking/Package.swift": {
+    "ExpoLinking": "Target files are in ios, not ios/ExpoLinking"
+  },
+  "packages/expo-live-photo/Package.swift": {
+    "ExpoLivePhoto": "Target files are in ios, not ios/ExpoLivePhoto"
+  },
+  "packages/expo-local-authentication/Package.swift": {
+    "ExpoLocalAuthentication": "Target files are in ios, not ios/ExpoLocalAuthentication"
+  },
+  "packages/expo-location/Package.swift": {
+    "ExpoLocation": "Target files are in ios, not ios/ExpoLocation",
+    "ExpoLocationMotionActivity": "Target files are in ios/motion-activity/ExpoLocationMotionActivity, not ios/ExpoLocationMotionActivity",
+    "ExpoLocationMotionActivityObjC": "Target files are in ios/motion-activity/ExpoLocationMotionActivityObjC, not ios/ExpoLocationMotionActivityObjC"
+  },
+  "packages/expo-mail-composer/Package.swift": {
+    "ExpoMailComposer": "Target files are in ios, not ios/ExpoMailComposer"
+  },
+  "packages/expo-maps/Package.swift": {
+    "ExpoMaps": "Target files are in ios, not ios/ExpoMaps"
+  },
+  "packages/expo-media-session/Package.swift": {
+    "ExpoMediaSession": "Target files are in ios, not ios/ExpoMediaSession"
+  },
+  "packages/expo-mesh-gradient/Package.swift": {
+    "ExpoMeshGradient": "Target files are in ios, not ios/ExpoMeshGradient"
+  },
+  "packages/expo-modules-core/Package.swift": {
+    "ExpoModulesCore_common_cpp": "Target files are in common/cpp, because Android compiles the same C++ sources"
+  },
+  "packages/expo-network/Package.swift": {
+    "ExpoNetwork": "Target files are in ios, not ios/ExpoNetwork"
+  },
+  "packages/expo-print/Package.swift": {
+    "ExpoPrint": "Target files are in ios, not ios/ExpoPrint"
+  },
+  "packages/expo-screen-capture/Package.swift": {
+    "ExpoScreenCapture": "Target files are in ios, not ios/ExpoScreenCapture"
+  },
+  "packages/expo-screen-orientation/Package.swift": {
+    "ExpoScreenOrientation": "Target files are in ios, not ios/ExpoScreenOrientation"
+  },
+  "packages/expo-secure-store/Package.swift": {
+    "ExpoSecureStore": "Target files are in ios, not ios/ExpoSecureStore"
+  },
+  "packages/expo-sensors/Package.swift": {
+    "ExpoSensors": "Target files are in ios, not ios/ExpoSensors"
+  },
+  "packages/expo-sharing/Package.swift": {
+    "ExpoSharing": "Target files are in ios, not ios/ExpoSharing"
+  },
+  "packages/expo-sms/Package.swift": {
+    "ExpoSMS": "Target files are in ios, not ios/ExpoSMS"
+  },
+  "packages/expo-speech/Package.swift": {
+    "ExpoSpeech": "Target files are in ios, not ios/ExpoSpeech"
+  },
+  "packages/expo-splash-screen/Package.swift": {
+    "ExpoSplashScreen": "Target files are in ios, not ios/ExpoSplashScreen"
+  },
+  "packages/expo-status-bar/Package.swift": {
+    "ExpoStatusBar": "Target files are in ios, not ios/ExpoStatusBar"
+  },
+  "packages/expo-store-review/Package.swift": {
+    "ExpoStoreReview": "Target files are in ios, not ios/ExpoStoreReview"
+  },
+  "packages/expo-symbols/Package.swift": {
+    "ExpoSymbols": "Target files are in ios, not ios/ExpoSymbols"
+  },
+  "packages/expo-tracking-transparency/Package.swift": {
+    "ExpoTrackingTransparency": "Target files are in ios, not ios/ExpoTrackingTransparency"
+  },
+  "packages/expo-ui/Package.swift": {
+    "ExpoUI": "Target files are in ios, not ios/ExpoUI"
+  },
+  "packages/expo-updates-interface/Package.swift": {
+    "EXUpdatesInterface": "Target files are in ios, not ios/EXUpdatesInterface"
+  },
+  "packages/expo-updates/Package.swift": {
+    "EXUpdatesBSPatchVendor": "Target files are in vendor/bspatch, not ios/EXUpdatesBSPatchVendor"
+  },
+  "packages/expo-video/Package.swift": {
+    "ExpoVideo": "Target files are in ios, not ios/ExpoVideo"
+  },
+  "packages/expo-web-browser/Package.swift": {
+    "ExpoWebBrowser": "Target files are in ios, not ios/ExpoWebBrowser"
+  },
+  "packages/expo-widgets/Package.swift": {
+    "ExpoWidgets": "Target files are in ios, not ios/ExpoWidgets"
+  },
+  "packages/expo/Package.swift": {
+    "ExpoTests": "Target files are in ios/Tests, not ios/ExpoTests"
+  }
+}

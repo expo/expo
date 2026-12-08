@@ -5,8 +5,8 @@ import { I18nManager, type ColorValue, type StyleProp, type ViewStyle } from 're
 import { NativeTreeContext, useWarnIfNestedHost } from '../../NativeTreeContext';
 import { TextInputHostProvider, useTextInputHostRef } from '../../keyboard';
 import { useMergeRefs } from '../../utils/useMergeRefs';
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type Alignment, type CommonViewModifierProps } from '../types';
+import { withModifiers } from '../utils';
 
 export interface HostProps extends CommonViewModifierProps {
   /**
@@ -89,7 +89,6 @@ export function Host(props: HostProps) {
     matchContents,
     onLayoutContent,
     ignoreSafeArea,
-    modifiers,
     layoutDirection,
     seedColor,
     ref,
@@ -103,8 +102,7 @@ export function Host(props: HostProps) {
   return (
     <TextInputHostProvider hostRef={hostRef}>
       <HostNativeView
-        modifiers={modifiers}
-        {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+        {...withModifiers(restProps)}
         matchContentsVertical={
           typeof matchContents === 'object' ? matchContents.vertical : matchContents
         }
@@ -117,7 +115,6 @@ export function Host(props: HostProps) {
         }
         ignoreSafeArea={ignoreSafeArea}
         seedColor={seedColor}
-        {...restProps}
         ref={mergedRef}>
         <NativeTreeContext.Provider value>{children}</NativeTreeContext.Provider>
       </HostNativeView>

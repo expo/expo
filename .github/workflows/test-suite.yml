@@ -17,6 +17,7 @@ on:
       - '!packages/create-expo/**'
       - '!packages/create-expo-nightly/**'
       - '!packages/create-expo-module/**'
+      - '!packages/**/Package.swift'
       - '!**.md'
       - '!**/__tests__/**'
       - '!**/__mocks__/**'
@@ -66,6 +67,7 @@ jobs:
             "!packages/@expo/cli/**",
             "!packages/{create-expo,create-expo-nightly,create-expo-module}/**",
             "!packages/expo-modules-core/expo-module-gradle-plugin/**",
+            "!packages/**/Package.swift",
             pnpm-lock.yaml,
             "!packages/**/{ios,android}/**",
             "!apps/bare-expo/**/{ios,android}/**"
@@ -80,7 +82,7 @@ jobs:
             "packages/expo-modules-core/**/android/**",
             "packages/expo-modules-autolinking/**/android/**",
             "packages/expo/**/android/**",
-            "packages/expo-app-metrics/**/android/**",
+            "packages/expo-observe/android/**",
             "packages/expo-constants/**/android/**",
             "packages/expo-crypto/**/android/**",
             "packages/expo-file-system/**/android/**",
@@ -97,7 +99,8 @@ jobs:
             "packages/expo-modules-core/**/ios/**",
             "packages/expo-modules-autolinking/**/ios/**",
             "packages/expo/**/ios/**",
-            "packages/expo-app-metrics/**",
+            "packages/expo-observe/src/app-metrics/**",
+            "packages/expo-observe/ios/**",
             "packages/expo-constants/**/ios/**",
             "packages/expo-crypto/**/ios/**",
             "packages/expo-file-system/**/ios/**",
@@ -182,6 +185,7 @@ jobs:
               ccache: 'true'
               bare-expo-pods: 'true'
               ccache-variant: 'e2e-release'
+              expo-modules-jsi-xcframework: 'true'
       - name: Reset ccache stats
         run: ccache -z
       - name: 📦 Install node modules
@@ -197,23 +201,35 @@ jobs:
         run: pnpm expo-modules-autolinking react-native-config --platform ios
         working-directory: apps/bare-expo
       - name: ⬇️ Fetch commits from base branch
-        run: git fetch origin main:main --depth 100 --no-recurse-submodules
-        if: github.event_name == 'pull_request'
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch origin main:main --depth 100 --no-recurse-submodules
+          else
+            git fetch origin "$REF_NAME" --depth 100 --no-recurse-submodules
+          fi
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
       - name: 🔎 Get the base commit
         id: base-commit
         run: |
           # Since we limit this workflow only triggered from limited paths, we should use custom base commit
-          echo base-commit=$(git log -n 1 main --pretty=format:'%H' -- .github/workflows/test-suite.yml apps/bare-expo apps/test-suite packages pnpm-lock.yaml) >> "$GITHUB_OUTPUT"
+          BASE_REF=$([ "$EVENT_NAME" = "pull_request" ] && echo "main" || echo "HEAD~1")
+          echo base-commit=$(git log -n 1 "$BASE_REF" --pretty=format:'%H' -- .github/workflows/test-suite.yml apps/bare-expo apps/test-suite packages pnpm-lock.yaml) >> "$GITHUB_OUTPUT"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
       - name: 📹 Check fingerprint
         id: fingerprint
-        uses: expo/actions/fingerprint@150c682164cec02a2d43347b70906d234d33f575 # main
+        uses: expo/actions/fingerprint@1f941ce968927c5032308476c63f42024ef81aab # main
         with:
+          platform: ios
           working-directory: apps/bare-expo
           previous-git-commit: ${{ steps.base-commit.outputs.base-commit }}
           fingerprint-state-output-file: ${{ runner.temp }}/fingerprint-state.json
+          fingerprint-db-cache-key: fingerprint-db-ios
           fingerprint-db-cache-path: .fingerprint.db
       - name: 🏗️ Build/Repack iOS project (bare-expo)
-        uses: expo/actions/repack-app-artifact@79ae40f3ccaa24e0d8ef3fa742bae68968f0ab16 # main
+        uses: expo/actions/repack-app-artifact@1f941ce968927c5032308476c63f42024ef81aab # main
         timeout-minutes: 55
         env:
           EXPO_DEBUG: 1
@@ -225,6 +241,7 @@ jobs:
         with:
           platform: ios
           fingerprint-state-file: ${{ runner.temp }}/fingerprint-state.json
+          fingerprint-db-cache-key: fingerprint-db-ios
           fingerprint-db-cache-path: .fingerprint.db
           working-directory: apps/bare-expo
           build-command: |
@@ -275,7 +292,8 @@ jobs:
           # audio pipeline (CoreAudio error -66680), so player items never become ready to play and
           # the expo-video flows fail. BlackHole is a virtual output device; coreaudiod restarts to load it.
           # The installer runs as root, so it's pinned by checksum rather than installed through Homebrew.
-          - name: 🔊 Add a virtual audio output device
+          # Pre-boot the target simulator right after coreaudiod restarts so boot overlaps with setup.
+          - name: 🔊 Setup virtual audio and pre-boot simulator
             env:
               BLACKHOLE_VERSION: 0.6.1
               BLACKHOLE_SHA256: c829afa041a9f6e1b369c01953c8f079740dd1f02421109855829edc0d3c1988
@@ -285,13 +303,16 @@ jobs:
               echo "$BLACKHOLE_SHA256  $pkg" | shasum -a 256 -c -
               sudo installer -pkg "$pkg" -target /
               sudo killall coreaudiod || true
-          - name: 🧹 Cleanup unused simulator runtimes
-            run: |
-              xcrun simctl list devices -j | jq -r '.devices | to_entries[] | select(.key | contains("iOS") | not) | .value[].udid' | xargs -r -n1 xcrun simctl delete
-              xcrun simctl list devices --json
-              xcrun simctl erase all
-              xcrun simctl shutdown all
               sudo xcodebuild -runFirstLaunch
+              udid=$(xcrun simctl list devices available --json | jq -r '
+                [
+                  (.devices | to_entries[] | select(.key | startswith("com.apple.CoreSimulator.SimRuntime.iOS-26-")) | .value[] | select(.name == "iPhone 17 Pro") | .udid),
+                  (.devices | to_entries[] | select(.key | contains("SimRuntime.iOS-")) | .value[] | select(.name | contains("iPhone")) | .udid)
+                ] | first // empty
+              ')
+              if [ -n "$udid" ]; then
+                xcrun simctl boot "$udid" || true
+              fi
           - name: 🍺 Install Maestro
             uses: ./.github/actions/setup-maestro
             with:
@@ -426,23 +447,35 @@ jobs:
         run: pnpm expo-modules-autolinking react-native-config --platform android
         working-directory: apps/bare-expo
       - name: ⬇️ Fetch commits from base branch
-        run: git fetch origin main:main --depth 100 --no-recurse-submodules
-        if: github.event_name == 'pull_request'
+        run: |
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch origin main:main --depth 100 --no-recurse-submodules
+          else
+            git fetch origin "$REF_NAME" --depth 100 --no-recurse-submodules
+          fi
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
       - name: 🔎 Get the base commit
         id: base-commit
         run: |
           # Since we limit this workflow only triggered from limited paths, we should use custom base commit
-          echo base-commit=$(git log -n 1 main --pretty=format:'%H' -- .github/workflows/test-suite.yml apps/bare-expo apps/test-suite packages pnpm-lock.yaml) >> "$GITHUB_OUTPUT"
+          BASE_REF=$([ "$EVENT_NAME" = "pull_request" ] && echo "main" || echo "HEAD~1")
+          echo base-commit=$(git log -n 1 "$BASE_REF" --pretty=format:'%H' -- .github/workflows/test-suite.yml apps/bare-expo apps/test-suite packages pnpm-lock.yaml) >> "$GITHUB_OUTPUT"
+        env:
+          EVENT_NAME: ${{ github.event_name }}
       - name: 📹 Check fingerprint
         id: fingerprint
-        uses: expo/actions/fingerprint@150c682164cec02a2d43347b70906d234d33f575 # main
+        uses: expo/actions/fingerprint@1f941ce968927c5032308476c63f42024ef81aab # main
         with:
+          platform: android
           working-directory: apps/bare-expo
           previous-git-commit: ${{ steps.base-commit.outputs.base-commit }}
           fingerprint-state-output-file: ${{ runner.temp }}/fingerprint-state.json
+          fingerprint-db-cache-key: fingerprint-db-android
           fingerprint-db-cache-path: .fingerprint.db
       - name: 🏗️ Build/Repack Android project (bare-expo)
-        uses: expo/actions/repack-app-artifact@79ae40f3ccaa24e0d8ef3fa742bae68968f0ab16 # main
+        uses: expo/actions/repack-app-artifact@1f941ce968927c5032308476c63f42024ef81aab # main
         timeout-minutes: 35
         env:
           EXPO_DEBUG: 1
@@ -451,6 +484,7 @@ jobs:
         with:
           platform: android
           fingerprint-state-file: ${{ runner.temp }}/fingerprint-state.json
+          fingerprint-db-cache-key: fingerprint-db-android
           fingerprint-db-cache-path: .fingerprint.db
           working-directory: apps/bare-expo
           build-command: |
@@ -508,6 +542,11 @@ jobs:
           - name: ♻️ Restore caches
             uses: ./.github/actions/expo-caches
             id: expo-caches
+          - name: 📥 Pre-install emulator system image
+            run: |
+              SDKMANAGER="${ANDROID_HOME:-$ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager"
+              { yes || true; } | "$SDKMANAGER" --licenses > /dev/null
+              "$SDKMANAGER" --install "emulator" "platforms;android-${{ matrix.api-level }}" "system-images;android-${{ matrix.api-level }};google_apis;x86_64" --channel=0 > /dev/null
       - name: 📦 Install node modules
         run: pnpm install --frozen-lockfile
         env:

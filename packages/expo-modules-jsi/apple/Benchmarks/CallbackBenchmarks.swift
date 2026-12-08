@@ -13,9 +13,9 @@ extension JSIBenchmarks {
     try await benchmarkCase { runtime in
       let value = try runtime.eval("(function () {})")
       try benchmark("JavaScriptCallback.decode(): create and drop", runtime: runtime) { iterations in
-        try value.withUnownedValue(in: runtime) { unownedValue in
+        try value.withBorrowedValue(in: runtime) { borrowedValue in
           for _ in 0..<iterations {
-            _ = try JavaScriptCallback.decode(unownedValue, in: runtime)
+            _ = try JavaScriptCallback.decode(borrowedValue, in: runtime)
           }
         }
       }
@@ -124,7 +124,7 @@ private func makeBenchmarkCallback(
   source: String = "(function () {})"
 ) throws -> JavaScriptCallback {
   let value = try runtime.eval(source)
-  return try value.withUnownedValue(in: runtime) { unownedValue in
-    try JavaScriptCallback.decode(unownedValue, in: runtime)
+  return try value.withBorrowedValue(in: runtime) { borrowedValue in
+    try JavaScriptCallback.decode(borrowedValue, in: runtime)
   }
 }

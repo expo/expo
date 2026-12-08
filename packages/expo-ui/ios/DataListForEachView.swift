@@ -21,87 +21,99 @@ extension EnvironmentValues {
   }
 }
 
-final class DataListForEachProps: UIBaseViewProps {
-  @Field var axis: DataListForEachAxis = .vertical
-  @Field var itemKeys: [String] = []
-  @Field var revision: Int = 0
-  @Field var estimatedItemSize: Double = 64
-  @Field var deleteEnabled: Bool = false
-  @Field var moveEnabled: Bool = false
-  var onDelete = EventDispatcher()
-  var onMove = EventDispatcher()
-  var onWindowChange = EventDispatcher()
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct DataListForEachProps {
+  var axis: DataListForEachAxis = .vertical
+  var itemKeys: [String] = []
+  var revision: Int = 0
+  var estimatedItemSize: Double = 64
+  var deleteEnabled: Bool = false
+  var moveEnabled: Bool = false
+  var onDelete: (DataListForEachDeleteEvent) -> Void
+  var onMove: (DataListForEachMoveEvent) -> Void
+  var onWindowChange: (DataListForEachWindowChangeEvent) -> Void
 }
 
-final class DataListForEachItemProps: ExpoSwiftUI.ViewProps {
-  @Field var itemKey: String = ""
-  @Field var index: Int = 0
-  @Field var revision: Int = 0
+@Record
+internal struct DataListForEachDeleteEvent {
+  var indices: [Int] = []
+  var revision: Int = 0
 }
 
-struct DataListForEachItemView: ExpoSwiftUI.View {
-  @ObservedObject var props: DataListForEachItemProps
+@Record
+internal struct DataListForEachMoveEvent {
+  var sourceIndices: [Int] = []
+  var destination: Int = 0
+  var revision: Int = 0
+}
 
-  init(props: DataListForEachItemProps) {
-    self.props = props
-  }
+@Record
+internal struct DataListForEachWindowChangeEvent {
+  var first: Int = 0
+  var last: Int = 0
+  var revision: Int = 0
+}
 
-  var body: some View {
-    content
-      .publishZeroContentOrigin(props.shadowNodeProxy)
-  }
+@ViewProps
+public struct DataListForEachItemProps {
+  var itemKey: String = ""
+  var index: Int = 0
+  var revision: Int = 0
+}
 
+@ExpoView<DataListForEachItemProps>
+public struct DataListForEachItemView: View {
   // `List` reads row traits such as `moveDisabled` from the row's root view, and a nested
   // `ForEach` breaks `onMove`. So a single child is the root itself.
-  @ViewBuilder
-  private var content: some View {
-    if let children = props.children, children.count == 1 {
-      let view: any View = children[0].childView
-      AnyView(view)
+  public var body: some View {
+    if children.count == 1 {
+      children[0]
     } else {
       VStack(alignment: .leading, spacing: 0) {
-        Children()
+        children
       }
     }
   }
 }
 
-final class DataListForEachPoolProps: ExpoSwiftUI.ViewProps {}
+@ViewProps
+public struct DataListForEachPoolProps {}
 
 // Holds the recycled slots, so mounting a slot never republishes the list's own props.
-struct DataListForEachPoolView: ExpoSwiftUI.View {
-  @ObservedObject var props: DataListForEachPoolProps
-
-  init(props: DataListForEachPoolProps) {
-    self.props = props
-  }
-
-  var body: some View {
+@ExpoView<DataListForEachPoolProps>
+public struct DataListForEachPoolView: View {
+  public var body: some View {
     EmptyView()
   }
 }
 
-struct DataListForEachView: ExpoSwiftUI.View {
-  @ObservedObject var props: DataListForEachProps
+@ExpoView<DataListForEachProps>
+public struct DataListForEachView: View {
   @StateObject private var window = DataListForEachWindow()
 
-  init(props: DataListForEachProps) {
-    self.props = props
+  public var body: some View {
+    content.applyExpoUIViewProps(props.base, appContext: appContext)
   }
 
-  var body: some View {
+  @ViewBuilder
+  private var content: some View {
     let revision = props.revision
-    let pool = (props.children ?? []).lazy.compactMap { ($0.childView as? DataListForEachPoolView)?.props }.first
-    if let pool {
+    if let pool = children.lazy.compactMap({ $0.as(DataListForEachPoolView.self) }).first {
       ForEach(Array(props.itemKeys.enumerated()), id: \.element) { index, key in
-        DataListForEachRow(itemKey: key, index: index, listProps: props, poolProps: pool, window: window)
+        DataListForEachRow(itemKey: key, index: index, listProps: props, pool: pool, window: window)
           .tag(AnyHashable(key))
       }
       .onDelete(perform: props.deleteEnabled ? { offsets in
-        props.onDelete(["indices": Array(offsets), "revision": revision])
+        props.onDelete(DataListForEachDeleteEvent(indices: Array(offsets), revision: revision))
       } : nil)
       .onMove(perform: props.moveEnabled ? { sources, destination in
-        props.onMove(["sourceIndices": Array(sources), "destination": destination, "revision": revision])
+        props.onMove(
+          DataListForEachMoveEvent(
+            sourceIndices: Array(sources),
+            destination: destination,
+            revision: revision
+          )
+        )
       } : nil)
     }
   }
@@ -110,8 +122,8 @@ struct DataListForEachView: ExpoSwiftUI.View {
 private struct DataListForEachRow: View {
   let itemKey: String
   let index: Int
-  @ObservedObject var listProps: DataListForEachProps
-  @ObservedObject var poolProps: DataListForEachPoolProps
+  let listProps: DataListForEachProps
+  @ObservedChild var pool: NativeChild<DataListForEachPoolView>
   let window: DataListForEachWindow
   @Environment(\.containerCrossAxisSize) private var crossAxisSize
   @State private var appeared = false
@@ -119,11 +131,12 @@ private struct DataListForEachRow: View {
 
   // Slots are the pool's children; JS assigns item `index` to slot `index % count`.
   // Reading them here, not in the parent, keeps the row current when the slot count changes.
-  private var slot: DataListForEachItemView? {
-    guard let slots = poolProps.children, !slots.isEmpty else {
+  private var slot: NativeChild<DataListForEachItemView>? {
+    let slots = pool.children
+    guard !slots.isEmpty else {
       return nil
     }
-    return slots[index % slots.count].childView as? DataListForEachItemView
+    return slots[index % slots.count].as(DataListForEachItemView.self)
   }
 
   // A `Group`, not a stack, so the row's traits reach `List`.
@@ -131,7 +144,7 @@ private struct DataListForEachRow: View {
     Group {
       if let slot {
         DataListForEachSlotContent(
-          props: slot.props,
+          slot: slot,
           itemKey: itemKey,
           index: index,
           revision: listProps.revision,
@@ -176,7 +189,7 @@ private struct DataListForEachPlaceholder: View {
 }
 
 private struct DataListForEachSlotContent: View {
-  @ObservedObject var props: DataListForEachItemProps
+  @ObservedChild var slot: NativeChild<DataListForEachItemView>
   let itemKey: String
   let index: Int
   let revision: Int
@@ -187,14 +200,14 @@ private struct DataListForEachSlotContent: View {
   @State private var showsContent = false
 
   private var matches: Bool {
-    props.itemKey == itemKey && props.index == index && props.revision == revision
+    slot.props.itemKey == itemKey && slot.props.index == index && slot.props.revision == revision
   }
 
   var body: some View {
     Group {
       if showsContent {
         // Measured in the background: `onGeometryChange` on the item hides its row traits from `List`.
-        DataListForEachItemView(props: props)
+        slot
           .id(itemKey)
           .background(
             Color.clear.onGeometryChange(
@@ -218,7 +231,7 @@ private struct DataListForEachSlotContent: View {
 
 // Tracks rows without triggering view updates and batches window requests to JS.
 private final class DataListForEachWindow: ObservableObject {
-  private weak var props: DataListForEachProps?
+  private var onWindowChange: ((DataListForEachWindowChangeEvent) -> Void)?
   private var appeared: [String: Int] = [:]
   private var visibilityTokens: [String: UUID] = [:]
   // Row sizes along the scroll axis.
@@ -233,7 +246,7 @@ private final class DataListForEachWindow: ObservableObject {
   }
 
   func reset(_ props: DataListForEachProps) {
-    self.props = props
+    self.onWindowChange = props.onWindowChange
     guard revision != props.revision else {
       return
     }
@@ -294,7 +307,7 @@ private final class DataListForEachWindow: ObservableObject {
     let work = DispatchWorkItem { [weak self] in
       guard let self else { return }
       self.pending = nil
-      guard let props = self.props,
+      guard let onWindowChange = self.onWindowChange,
         let first = self.appeared.values.min(), let last = self.appeared.values.max() else {
         return
       }
@@ -303,7 +316,7 @@ private final class DataListForEachWindow: ObservableObject {
         return
       }
       self.lastSent = event
-      props.onWindowChange(["first": first, "last": last, "revision": self.revision])
+      onWindowChange(DataListForEachWindowChangeEvent(first: first, last: last, revision: self.revision))
     }
     pending = work
     DispatchQueue.main.async(execute: work)

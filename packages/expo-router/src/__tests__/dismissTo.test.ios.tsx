@@ -1,11 +1,24 @@
-import { act, fireEvent, screen } from '@testing-library/react-native';
-import { useState } from 'react';
-import { Pressable, Text } from 'react-native';
+import { screen, act, fireEvent } from '@testing-library/react-native';
+import { type PropsWithChildren, useState } from 'react';
+import { Button, Pressable, Text } from 'react-native';
 
 import { router } from '../imperative-api';
+import Drawer, { useDrawerStatus } from '../layouts/Drawer';
 import JSStack from '../layouts/JSStack';
-import Stack from '../layouts/StackClient';
+import Stack from '../layouts/Stack';
+import Tabs from '../layouts/Tabs';
 import { renderRouter } from '../testing-library';
+
+jest.mock('react-native-drawer-layout', () => {
+  const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  const actual = jest.requireActual<typeof import('react-native-drawer-layout')>(
+    'react-native-drawer-layout'
+  );
+  return {
+    ...actual,
+    Drawer: ({ children }: PropsWithChildren) => <View>{children}</View>,
+  };
+});
 
 it('should go back to a previous route in the same stack', async () => {
   await renderRouter({
@@ -506,6 +519,74 @@ it('pushes a dynamic route with different params in a nested stack when a screen
   expect(groupStack.routes[1]!.params).toEqual({ id: '1' });
   expect(groupStack.routes[2]!.params).toEqual({ id: '2' });
   expect(groupStack.index).toBe(2);
+});
+
+it.each<[string, typeof Tabs | typeof Drawer]>([
+  ['tab', Tabs],
+  ['drawer', Drawer],
+])('dismisses to a previous screen in another %s route', async (_name, Navigator) => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Navigator>
+          <Navigator.Screen name="a" />
+          <Navigator.Screen name="b" />
+        </Navigator>
+      ),
+      'a/_layout': () => <Stack />,
+      'a/index': function A() {
+        const [marker, setMarker] = useState('a');
+        return <Button testID={marker} title="Mark A" onPress={() => setMarker('marked-a')} />;
+      },
+      'a/detail': () => <Text testID="a-detail" />,
+      b: () => <Text testID="b" />,
+    },
+    { initialUrl: '/a' }
+  );
+
+  await act(() => fireEvent.press(screen.getByTestId('a')));
+  await act(() => router.push('/a/detail'));
+  expect(screen.getByTestId('a-detail')).toBeVisible();
+
+  await act(() => router.navigate('/b'));
+  expect(screen.getByTestId('b')).toBeVisible();
+
+  await act(() => router.dismissTo('/a'));
+
+  expect(screen.getByTestId('marked-a')).toBeVisible();
+  expect(screen.queryByTestId('a-detail', { includeHiddenElements: true })).toBeNull();
+});
+
+it('closes the parent drawer when dismissTo switches tabs inside it', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Drawer defaultStatus="open">
+          <Drawer.Screen name="tabs" />
+        </Drawer>
+      ),
+      'tabs/_layout': () => (
+        <Tabs>
+          <Tabs.Screen name="a" />
+          <Tabs.Screen name="b" />
+        </Tabs>
+      ),
+      'tabs/a': function A() {
+        return <Text testID="drawer-status">{useDrawerStatus()}</Text>;
+      },
+      'tabs/b': function B() {
+        return <Text testID="drawer-status">{useDrawerStatus()}</Text>;
+      },
+    },
+    { initialUrl: '/tabs/a' }
+  );
+
+  expect(screen.getByTestId('drawer-status')).toHaveTextContent('open');
+
+  await act(() => router.dismissTo('/tabs/b'));
+
+  expect(screen).toHavePathname('/tabs/b');
+  expect(screen.getByTestId('drawer-status')).toHaveTextContent('closed');
 });
 
 describe('JS stack', () => {

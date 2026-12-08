@@ -1,15 +1,15 @@
-import { requireNativeView } from 'expo';
 import { type ReactElement } from 'react';
 
 import { useItemKeys } from '../../recycling/useRecycledRows';
 import { type ViewEvent } from '../../types';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 import { DataListForEach, NativeSlot, type ListForEachProps } from './DataListForEach';
 
 export { type ListForEachProps };
 
 const ListForEachNativeView: React.ComponentType<NativeListForEachProps> =
-  requireNativeView<NativeListForEachProps>('ExpoUI', 'ListForEachView');
+  requireExpoUIView<NativeListForEachProps>('ListForEachView');
 
 type DeleteEvent = ViewEvent<'onDelete', { indices: number[] }>;
 
@@ -80,7 +80,7 @@ export function ListForEach<T>(props: ListForEachProps<T> | ListForEachElementsP
 function ChildrenListForEach({ children, onDelete, onMove, ...props }: ListForEachElementsProps) {
   return (
     <ListForEachNativeView
-      {...props}
+      {...withModifiers(props)}
       deleteEnabled={!!onDelete}
       moveEnabled={!!onMove}
       onDelete={onDelete ? ({ nativeEvent }) => onDelete(nativeEvent.indices) : undefined}

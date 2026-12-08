@@ -27,9 +27,15 @@ target_include_directories(
   "${REACT_NATIVE_DIR}/ReactCommon/jsiexecutor"
   "${ANDROID_SRC_DIR}/fabric"
   "${COMMON_DIR}"
-  "${COMMON_DIR}/fabric"
+  "${COMMON_DIR}/include"
   "${REACT_NATIVE_WORKLETS_DIR}/Common/cpp"
   "${REACT_NATIVE_WORKLETS_DIR}/android/src/main/cpp"
+)
+
+target_compile_definitions(
+  expo-modules-worklets
+  PRIVATE
+  "WORKLETS_STABLE_API_TARGET=\"0.14.0\""
 )
 
 target_link_libraries(

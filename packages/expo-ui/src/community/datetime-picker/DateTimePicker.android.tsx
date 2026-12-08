@@ -108,6 +108,9 @@ export function DateTimePicker(props: DateTimePickerProps) {
           <AndroidTimePickerDialog
             {...dialogProps}
             variant={displayToAndroidVariant(display)}
+            // Match `@react-native-community/datetimepicker`, where the clock dialog has a
+            // keyboard button and the spinner dialog has none.
+            showVariantToggle={display !== 'spinner'}
             is24Hour={is24Hour}
           />
         </Host>

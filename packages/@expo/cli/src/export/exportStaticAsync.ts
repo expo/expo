@@ -237,7 +237,7 @@ export async function exportFromServerAsync(
     exp,
   });
 
-  const [resources, { manifest, serverManifest, renderAsync, executeLoaderAsync }] =
+  const [resources, { manifest, serverManifest, renderAsync, createLoaderExecutor }] =
     await Promise.all([
       devServer.getStaticResourcesAsync({
         includeSourceMaps,
@@ -258,6 +258,9 @@ export async function exportFromServerAsync(
     total: getHtmlFiles({ manifest, includeGroupVariations: false }).length,
     withLoaders: loaderReferences.size,
   });
+  const loaderExecutors = new Map(
+    Array.from(loaderReferences, (file) => [file, createLoaderExecutor(file)])
+  );
 
   // Group variations prerender several pathnames from one loader file, so these maps can differ
   // in size.
@@ -277,7 +280,8 @@ export async function exportFromServerAsync(
 
       const contextKey = getLoaderRouteContextKey(route);
 
-      const loaderResponse = loaderReferences.has(path.resolve(appDir, contextKey))
+      const executeLoaderAsync = loaderExecutors.get(path.resolve(appDir, contextKey));
+      const loaderResponse = executeLoaderAsync
         ? await executeLoaderAsync(normalizedPathname, route)
         : undefined;
 
@@ -399,7 +403,7 @@ export async function exportFromServerAsync(
 
     // Export SSR render module and add SSR configuration to routes manifest
     if (isExportingWithSSR) {
-      await devServer.exportExpoRouterRenderModuleAsync({
+      const rendererFilename = await devServer.exportExpoRouterRenderModuleAsync({
         files,
         includeSourceMaps: true,
         platform: 'web',
@@ -495,7 +499,7 @@ export async function exportFromServerAsync(
           };
           manifest.rendering = {
             mode: 'ssr',
-            file: '_expo/server/render.js',
+            file: rendererFilename,
           };
 
           const routes = isGranular
@@ -817,7 +821,7 @@ async function exportLoadersAsync({
   const entryPointModules = entryPoints.map((e) => e.page);
   debugEvent('static:bundling_loaders', { modules: entryPointModules });
 
-  await devServer.exportExpoRouterLoadersAsync({
+  const loaderFilenames = await devServer.exportExpoRouterLoadersAsync({
     platform,
     entryPoints,
     files,
@@ -829,10 +833,10 @@ async function exportLoadersAsync({
   updateExportManifestInFiles({
     files,
     callback: (manifest) => {
-      const routesWithLoaders = new Set(entryPointModules);
       for (const route of manifest.htmlRoutes) {
-        if (routesWithLoaders.has(route.page)) {
-          route.loader = `_expo/loaders${route.page}.js`;
+        const filename = loaderFilenames.get(route.page);
+        if (filename) {
+          route.loader = filename;
         }
       }
     },

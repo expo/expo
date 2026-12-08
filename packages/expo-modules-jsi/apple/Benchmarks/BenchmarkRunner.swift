@@ -114,3 +114,11 @@ extension Duration {
     return components.seconds * 1_000_000_000 + components.attoseconds / 1_000_000_000
   }
 }
+
+/// The `dispatchTask` function that a runtime gets: it hands the host a task and the function that runs,
+/// retains and releases it (see `RuntimeScheduler.h`). `Tests/Support/TestRuntimeScheduler.swift` has the
+/// same type for the tests.
+typealias HostDispatchTask =
+  @convention(c) (
+    UnsafeMutableRawPointer?, Int32, UnsafeMutableRawPointer, @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+  ) -> Void

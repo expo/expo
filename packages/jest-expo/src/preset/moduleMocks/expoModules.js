@@ -405,7 +405,6 @@ module.exports = {
           { name: 'isActivated', argumentsCount: 0, key: 'isActivated' },
         ],
         ExpoLinearGradient: [],
-        ExpoLivePhoto: [],
         ExpoLocalAuthentication: [
           { name: 'authenticateAsync', argumentsCount: 1, key: 'authenticateAsync' },
           { name: 'getEnrolledLevelAsync', argumentsCount: 0, key: 'getEnrolledLevelAsync' },
@@ -613,17 +612,10 @@ module.exports = {
           { name: 'getStepCountAsync', argumentsCount: 2, key: 'getStepCountAsync' },
           { name: 'isAvailableAsync', argumentsCount: 0, key: 'isAvailableAsync' },
           {
-            name: 'isEventTrackingAvailableAsync',
-            argumentsCount: 0,
-            key: 'isEventTrackingAvailableAsync',
-          },
-          {
             name: 'isRecordingAvailableAsync',
             argumentsCount: 0,
             key: 'isRecordingAvailableAsync',
           },
-          { name: 'startEventUpdatesAsync', argumentsCount: 0, key: 'startEventUpdatesAsync' },
-          { name: 'stopEventUpdatesAsync', argumentsCount: 0, key: 'stopEventUpdatesAsync' },
           { name: 'subscribeRecordingAsync', argumentsCount: 0, key: 'subscribeRecordingAsync' },
           {
             name: 'unsubscribeRecordingAsync',
@@ -651,6 +643,11 @@ module.exports = {
             name: 'setNotificationCategoryAsync',
             argumentsCount: 3,
             key: 'setNotificationCategoryAsync',
+          },
+          {
+            name: 'setNotificationCategoriesAsync',
+            argumentsCount: 1,
+            key: 'setNotificationCategoriesAsync',
           },
         ],
         ExpoNotificationPermissionsModule: [
@@ -713,6 +710,7 @@ module.exports = {
           { name: 'dispatchEvents', argumentsCount: 0, key: 'dispatchEvents' },
           { name: 'getIntegrations', argumentsCount: 0, key: 'getIntegrations' },
           { name: 'setBundleDefaults', argumentsCount: 1, key: 'setBundleDefaults' },
+          { name: 'setConsent', argumentsCount: 1, key: 'setConsent' },
         ],
         ExpoPrint: [
           { name: 'print', argumentsCount: 1, key: 'print' },
@@ -1299,7 +1297,6 @@ module.exports = {
           addListener: { type: 'function' },
           removeListeners: { type: 'function' },
         },
-        ExpoLivePhoto: { addListener: { type: 'function' }, removeListeners: { type: 'function' } },
         ExpoLocalAuthentication: {
           addListener: { type: 'function' },
           authenticateAsync: { type: 'function' },
@@ -1473,12 +1470,9 @@ module.exports = {
           getPermissionsAsync: { type: 'function' },
           getStepCountAsync: { type: 'function' },
           isAvailableAsync: { type: 'function' },
-          isEventTrackingAvailableAsync: { type: 'function' },
           isRecordingAvailableAsync: { type: 'function' },
           removeListeners: { type: 'function' },
           requestPermissionsAsync: { type: 'function' },
-          startEventUpdatesAsync: { type: 'function' },
-          stopEventUpdatesAsync: { type: 'function' },
           subscribeRecordingAsync: { type: 'function' },
           unsubscribeRecordingAsync: { type: 'function' },
         },
@@ -1493,6 +1487,7 @@ module.exports = {
           deleteNotificationCategoryAsync: { type: 'function' },
           getNotificationCategoriesAsync: { type: 'function' },
           removeListeners: { type: 'function' },
+          setNotificationCategoriesAsync: { type: 'function' },
           setNotificationCategoryAsync: { type: 'function' },
         },
         ExpoNotificationPermissionsModule: {
@@ -1536,6 +1531,7 @@ module.exports = {
           getIntegrations: { type: 'function' },
           removeListeners: { type: 'function' },
           setBundleDefaults: { type: 'function' },
+          setConsent: { type: 'function' },
         },
         ExpoPrint: {
           addListener: { type: 'function' },
@@ -1856,9 +1852,6 @@ module.exports = {
           ],
         },
         ExpoLinearGradient: { propNames: ['colors', 'endPoint', 'locations', 'startPoint'] },
-        ExpoLivePhoto: {
-          propNames: ['contentFit', 'isMuted', 'source', 'useDefaultGestureRecognizer'],
-        },
         ExpoRouterNativeLinkPreview: {
           propNames: [
             'accessibilityHint',

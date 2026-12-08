@@ -1,8 +1,4 @@
-import { DocsLogo, LinkBase, mergeClasses } from '@expo/styleguide';
-import { PlanEnterpriseIcon } from '@expo/styleguide-icons/custom/PlanEnterpriseIcon';
-import { BookOpen02DuotoneIcon } from '@expo/styleguide-icons/duotone/BookOpen02DuotoneIcon';
-import { GraduationHat02DuotoneIcon } from '@expo/styleguide-icons/duotone/GraduationHat02DuotoneIcon';
-import { Home02DuotoneIcon } from '@expo/styleguide-icons/duotone/Home02DuotoneIcon';
+import { LinkBase, mergeClasses } from '@expo/styleguide';
 import { Stars02DuotoneIcon } from '@expo/styleguide-icons/duotone/Stars02DuotoneIcon';
 import { ArrowLeftIcon } from '@expo/styleguide-icons/outline/ArrowLeftIcon';
 import { useIntl } from 'react-intl';
@@ -12,6 +8,7 @@ import { Search } from '~/ui/components/Search';
 import { SidebarSingleEntry } from '~/ui/components/Sidebar/SidebarSingleEntry';
 
 import { ApiVersionSelect } from './ApiVersionSelect';
+import { MAIN_SECTIONS, localizeSectionHref } from './mainSections';
 
 type SidebarHeadProps = {
   sidebarActiveGroup: string;
@@ -20,19 +17,12 @@ type SidebarHeadProps = {
 export const SidebarHead = ({ sidebarActiveGroup }: SidebarHeadProps) => {
   const intl = useIntl();
   const isPreviewVisible = shouldShowFeaturePreviewLink();
-  const homeLabel = intl.formatMessage({ id: 'navHome' });
-  const guidesLabel = intl.formatMessage({ id: 'navGuides' });
-  const easLabel = intl.formatMessage({ id: 'navEas' });
-  const referenceLabel = intl.formatMessage({ id: 'navReference' });
-  const learnLabel = intl.formatMessage({ id: 'navLearn' });
-  const mainSectionMap: Record<string, string> = {
-    home: homeLabel,
-    general: guidesLabel,
-    eas: easLabel,
-    reference: referenceLabel,
-    learn: learnLabel,
-  };
-  const mainSection = mainSectionMap[sidebarActiveGroup];
+  const sections = MAIN_SECTIONS.map(section => ({
+    ...section,
+    href: localizeSectionHref(section.href, intl.locale),
+    label: intl.formatMessage({ id: section.messageId }),
+  }));
+  const mainSection = sections.find(section => section.group === sidebarActiveGroup)?.label;
 
   if (sidebarActiveGroup === 'archive') {
     return (
@@ -57,46 +47,17 @@ export const SidebarHead = ({ sidebarActiveGroup }: SidebarHeadProps) => {
             'compact-height:grid compact-height:grid-cols-5 compact-height:gap-1',
             isPreviewVisible && 'compact-height:grid-cols-6'
           )}>
-          <SidebarSingleEntry
-            href="/"
-            title={homeLabel}
-            Icon={Home02DuotoneIcon}
-            isActive={sidebarActiveGroup === 'home'}
-            allowCompactDisplay
-            mainSection={homeLabel}
-          />
-          <SidebarSingleEntry
-            href="/guides/overview/"
-            title={guidesLabel}
-            Icon={BookOpen02DuotoneIcon}
-            isActive={sidebarActiveGroup === 'general'}
-            allowCompactDisplay
-            mainSection={guidesLabel}
-          />
-          <SidebarSingleEntry
-            href="/eas/"
-            title={easLabel}
-            Icon={PlanEnterpriseIcon}
-            isActive={sidebarActiveGroup === 'eas'}
-            allowCompactDisplay
-            mainSection={easLabel}
-          />
-          <SidebarSingleEntry
-            href="/versions/latest/"
-            title={referenceLabel}
-            Icon={DocsLogo}
-            isActive={sidebarActiveGroup === 'reference'}
-            allowCompactDisplay
-            mainSection={referenceLabel}
-          />
-          <SidebarSingleEntry
-            href="/tutorial/overview/"
-            title={learnLabel}
-            Icon={GraduationHat02DuotoneIcon}
-            isActive={sidebarActiveGroup === 'learn'}
-            allowCompactDisplay
-            mainSection={learnLabel}
-          />
+          {sections.map(({ group, href, label, Icon }) => (
+            <SidebarSingleEntry
+              key={group}
+              href={href}
+              title={label}
+              Icon={Icon}
+              isActive={sidebarActiveGroup === group}
+              allowCompactDisplay
+              mainSection={label}
+            />
+          ))}
           {isPreviewVisible && (
             <SidebarSingleEntry
               href="/feature-preview/"

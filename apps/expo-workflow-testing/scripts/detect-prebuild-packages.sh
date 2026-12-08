@@ -6,13 +6,15 @@
 #   detect-prebuild-packages.sh <event_name> <repo> <pr_number> <dispatch_input>
 #
 # Outputs (via set-output):
-#   packages - space-separated package names, or empty to skip the smoke test
+#   packages   - space-separated package names, or `none` to skip the smoke test
+#   debug_only - the packages whose expo-module.config.json sets Apple debugOnly, or `none`.
+#                `et prebuild -f Release` needs their Debug flavor on disk first.
 #
 # Logic:
 #   - workflow_dispatch: use dispatch_input if provided, else default pair.
 #   - PR where expo-modules-core changed: run expo-modules-core + expo-media-library (+ any other changed eligible packages).
 #   - PR where other eligible packages changed: run expo-modules-core + those packages.
-#   - PR that only touched tools/src/prebuilds/** or this workflow file: run expo-modules-core alone.
+#   - PR that only touched tools/src/prebuilds/**, this workflow file or its scripts: run expo-modules-core alone.
 #   - PR that only touched packages without spm.config.json: skip (empty).
 
 set -euo pipefail
@@ -30,16 +32,36 @@ echo "EVENT_NAME=$EVENT_NAME"
 echo "REPO=$REPO"
 echo "PR_NUMBER=$PR_NUMBER"
 
+# Mirrors isAppleDebugOnly() in tools/src/prebuilds: an `apple` section wins over `ios`, even
+# when it does not set debugOnly.
+is_debug_only() {
+  local config="$REPO_ROOT/packages/$1/expo-module.config.json"
+  [ -f "$config" ] && jq -e '(.apple // .ios).debugOnly // false' "$config" > /dev/null
+}
+
+emit() {
+  local pkgs="$1" debug_only=()
+  for pkg in $pkgs; do
+    if is_debug_only "$pkg"; then
+      debug_only+=("$pkg")
+    fi
+  done
+  echo "Resolved packages: ${pkgs:-<none — skipping smoke test>}"
+  echo "Debug-only packages: ${debug_only[*]:-<none>}"
+  # set-output rejects an empty VALUE (exit 2), so emit a sentinel the
+  # workflow can compare against in its `if:` conditions.
+  set-output packages "${pkgs:-none}"
+  set-output debug_only "${debug_only[*]:-none}"
+}
+
 if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
-  PKGS=$(echo "${DISPATCH_INPUT:-$DEFAULT_PACKAGES}" | xargs)
-  echo "Dispatch packages: $PKGS"
-  set-output packages "$PKGS"
+  emit "$(echo "${DISPATCH_INPUT:-$DEFAULT_PACKAGES}" | xargs)"
   exit 0
 fi
 
 if [ -z "$PR_NUMBER" ] || [ "$PR_NUMBER" = "undefined" ]; then
   echo "No PR number — using default: $DEFAULT_PACKAGES"
-  set-output packages "$DEFAULT_PACKAGES"
+  emit "$DEFAULT_PACKAGES"
   exit 0
 fi
 
@@ -74,7 +96,7 @@ for pkg in $CHANGED_PKGS; do
 done
 
 TOOLS_OR_WORKFLOW_CHANGED=false
-if echo "$CHANGED_FILES" | grep -qE "^(tools/src/prebuilds/|${WORKFLOW_PATH}\$)"; then
+if echo "$CHANGED_FILES" | grep -qE "^(tools/src/prebuilds/|${WORKFLOW_PATH}\$|apps/expo-workflow-testing/scripts/(detect-prebuild-packages|check-headers-xcframeworks)\.sh\$)"; then
   TOOLS_OR_WORKFLOW_CHANGED=true
 fi
 
@@ -97,7 +119,4 @@ else
   PKGS=$(echo "$SET" | tr ' ' '\n' | awk 'NF && !x[$0]++' | paste -sd ' ' -)
 fi
 
-echo "Resolved packages: ${PKGS:-<none — skipping smoke test>}"
-# set-output rejects an empty VALUE (exit 2), so emit a sentinel the
-# workflow can compare against in its `if:` conditions.
-set-output packages "${PKGS:-none}"
+emit "$PKGS"

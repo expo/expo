@@ -1,5 +1,5 @@
 import type { RouteNode } from '../Route';
-import type { NavigationState } from '../react-navigation/routers';
+import type { NavigationAction, NavigationState } from '../react-navigation/routers';
 import type { PathLinking } from './getPathForState';
 import type { RoutingIntent } from './routingQueue';
 
@@ -11,6 +11,17 @@ export type BrowserHistoryEntry = {
   state: NavigationState;
 };
 
+// Dispatch copies actions with object spread, which preserves enumerable symbols.
+export const browserHistoryTraversal = Symbol('browserHistoryTraversal');
+
+export type BrowserHistoryResetAction = NavigationAction & {
+  [browserHistoryTraversal]?: {
+    sourceVisit: number;
+    destination: BrowserHistoryEntry;
+    path: string;
+  };
+};
+
 /** Browser entries tracked by this page, in browser order. */
 export type BrowserHistory = {
   entries: readonly BrowserHistoryEntry[];
@@ -18,12 +29,15 @@ export type BrowserHistory = {
   // Random per page load, so an id stored before a reload never matches a new entry.
   idPrefix: string;
   entrySeq: number;
+  visit: number;
 };
 
 /** A browser command produced by the reducer and run after commit. */
 export type BrowserHistoryEvent =
   | { type: 'browser-history'; op: 'push' | 'replace'; entryId: string; path: string }
   | { type: 'browser-history'; op: 'go'; delta: number };
+
+export type BrowserHistoryCommand = BrowserHistoryEvent | { op: 'replace-location'; href: string };
 
 /** Intents the restore step can reduce; a browser change never nests another browser change. */
 export type ReducibleIntent = Exclude<RoutingIntent, { type: 'BROWSER_HISTORY_CHANGED' }>;
@@ -32,8 +46,8 @@ export type ReducibleIntent = Exclude<RoutingIntent, { type: 'BROWSER_HISTORY_CH
 export type BrowserHistoryChange = { id: string | null; path: string };
 
 export type BrowserHistoryAdapter = {
-  /** Runs a browser command produced by the navigation reducer. Commands run in order. */
-  apply: (event: BrowserHistoryEvent) => void;
+  /** Applies a browser command after earlier commands. */
+  apply: (command: BrowserHistoryCommand) => void;
   /** Reports browser-originated changes (back, forward, hash links), never the adapter's own `go`. */
   listen: (listener: (change: BrowserHistoryChange) => void) => () => void;
 };

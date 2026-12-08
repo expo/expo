@@ -177,26 +177,23 @@ struct JavaScriptCodablePrimitivesTests {
 
   @Test
   func `decodes primitives from a borrowed argument buffer`() throws {
-    // Each `decode` resolves to the borrowing `JavaScriptUnownedValue` overload (the fast path the
+    // Each `decode` resolves to the borrowing `JavaScriptBorrowedValue` overload (the fast path the
     // macro emits for arguments), exercising the per-type overrides rather than the owning form.
-    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, with: 42, 3.5, "expo", true)
-    #expect(try Int.decode(buffer.unownedValue(at: 0), in: runtime) == 42)
-    #expect(try Double.decode(buffer.unownedValue(at: 1), in: runtime) == 3.5)
-    #expect(try String.decode(buffer.unownedValue(at: 2), in: runtime) == "expo")
-    #expect(try Bool.decode(buffer.unownedValue(at: 3), in: runtime) == true)
+    let buffer = try JavaScriptValuesBuffer.allocate(in: runtime, with: 42, 3.5, "expo", true)
+    #expect(try Int.decode(buffer.borrowedValue(at: 0), in: runtime) == 42)
+    #expect(try Double.decode(buffer.borrowedValue(at: 1), in: runtime) == 3.5)
+    #expect(try String.decode(buffer.borrowedValue(at: 2), in: runtime) == "expo")
+    #expect(try Bool.decode(buffer.borrowedValue(at: 3), in: runtime) == true)
   }
 
   @Test
   func `decodes a 64-bit bigint from a borrowed argument buffer`() throws {
-    // The borrowing overload reads a `number` zero-copy but has to materialize an owning value on the
-    // `bigint` branch; this exercises that materialization path for a value beyond the safe-integer range.
-    let buffer = JavaScriptValuesBuffer.allocate(
-      in: runtime,
-      with: JavaScriptValue(runtime, bigInt: Self.firstUnsafeInteger).ref(),
-      JavaScriptValue(runtime, bigInt: UInt64.max).ref()
-    )
-    #expect(try Int64.decode(buffer.unownedValue(at: 0), in: runtime) == Self.firstUnsafeInteger)
-    #expect(try UInt64.decode(buffer.unownedValue(at: 1), in: runtime) == UInt64.max)
+    // Exercises the borrowing `bigint` decode path for values beyond the safe-integer range.
+    let buffer = JavaScriptValuesBuffer.allocate(in: runtime, capacity: 2)
+    buffer.emplace(JavaScriptValue(runtime, bigInt: Self.firstUnsafeInteger), at: 0)
+    buffer.emplace(JavaScriptValue(runtime, bigInt: UInt64.max), at: 1)
+    #expect(try Int64.decode(buffer.borrowedValue(at: 0), in: runtime) == Self.firstUnsafeInteger)
+    #expect(try UInt64.decode(buffer.borrowedValue(at: 1), in: runtime) == UInt64.max)
   }
 
   // MARK: - Error paths

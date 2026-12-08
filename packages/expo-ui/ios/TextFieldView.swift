@@ -1,61 +1,87 @@
+// Copyright 2025-present 650 Industries. All rights reserved.
+
 import SwiftUI
 import ExpoModulesCore
 
-enum TextFieldAxis: String, Enumerable {
+internal enum TextFieldAxis: String, Enumerable {
   case horizontal
   case vertical
 }
 
-final class TextFieldProps: UIBaseViewProps {
-  @Field var text: ObservableState = ObservableState(value: "")
-  @Field var selection: ObservableState = ObservableState(value: ["start": 0, "end": 0])
-  @Field var maxLength: Int?
-  @Field var autoFocus: Bool = false
-  @Field var placeholder: String = ""
-  @Field var axis: TextFieldAxis = .horizontal
-  @Field var onTextChangeSync: WorkletCallback?
-  var onTextChange = EventDispatcher()
-  var onFocusChange = EventDispatcher()
-  var onSelectionChange = EventDispatcher()
+@Record
+internal struct TextChangeEvent {
+  var value: String = ""
 }
 
-class TextFieldManager: ObservableObject {
-  @Published var text: String
-  @Published var isFocused: Bool
-
-  init(initialText: String = "") {
-    self.text = initialText
-    self.isFocused = false
-  }
+@Record
+internal struct FocusChangeEvent {
+  var value: Bool = false
 }
 
-struct TextFieldView: ExpoSwiftUI.View, ExpoSwiftUI.FocusableView {
-  @ObservedObject var props: TextFieldProps
-  @ObservedObject var textManager: TextFieldManager = TextFieldManager()
-  @FocusState private var isFocused: Bool
+@Record
+internal struct TextSelectionChangeEvent {
+  var start: Int = 0
+  var end: Int = 0
+}
 
-  init(props: TextFieldProps) {
-    self.props = props
+@ViewProps(extending: ExpoUIViewProps.self)
+public struct TextFieldProps {
+  var text: ObservableState?
+  var selection: ObservableState?
+  var maxLength: Int?
+  var autoFocus: Bool = false
+  var placeholder: String = ""
+  var axis: TextFieldAxis = .horizontal
+  var onTextChangeSync: WorkletCallback?
+  var onTextChange: (TextChangeEvent) -> Void
+  var onFocusChange: (FocusChangeEvent) -> Void
+  var onSelectionChange: (TextSelectionChangeEvent) -> Void
+}
+
+@ViewState
+public final class TextFieldState: ViewState<TextFieldProps>, ExpoSwiftUI.FocusableView {
+  let fallbackText = ObservableState(value: "")
+  let fallbackSelection = ObservableState(value: ["start": 0, "end": 0])
+  @Published var isFocused = false
+
+  var effectiveText: ObservableState {
+    props.text ?? fallbackText
   }
 
+  var effectiveSelection: ObservableState {
+    props.selection ?? fallbackSelection
+  }
+
+  @JS
   func setText(_ text: String) {
-    props.text.value = text
+    effectiveText.value = text
   }
 
+  @JS
   func clear() {
-    props.text.value = ""
+    effectiveText.value = ""
   }
 
+  @JS
   func focus() {
-    textManager.isFocused = true
+    isFocused = true
   }
 
+  @JS
   func blur() {
-    textManager.isFocused = false
+    isFocused = false
   }
 
-  func forceResignFirstResponder() {
-    if textManager.isFocused {
+  @JS
+  func setSelection(start: Int, end: Int) {
+    let text = (effectiveText.value as? String) ?? ""
+    let lower = max(0, min(min(start, end), text.count))
+    let upper = max(0, min(max(start, end), text.count))
+    effectiveSelection.value = ["start": lower, "end": upper]
+  }
+
+  public func forceResignFirstResponder() {
+    if isFocused {
 #if os(macOS)
       NSApplication.shared.keyWindow?.makeFirstResponder(nil)
 #else
@@ -63,49 +89,52 @@ struct TextFieldView: ExpoSwiftUI.View, ExpoSwiftUI.FocusableView {
 #endif
     }
 
-    textManager.isFocused = false
     isFocused = false
   }
+}
 
-  func setSelection(start: Int, end: Int) {
-    let text = (props.text.value as? String) ?? ""
-    let lower = max(0, min(min(start, end), text.count))
-    let upper = max(0, min(max(start, end), text.count))
-    props.selection.value = ["start": lower, "end": upper]
-  }
+@ExpoView<TextFieldProps, TextFieldState>
+public struct TextFieldView: View {
+  @FocusState private var isFocused: Bool
 
   private var promptText: Text? {
-    guard let slot = props.children?.slot("placeholder") else { return nil }
+    guard let slot = children.slot("placeholder") else { return nil }
     return slot.props.children?
       .compactMap { ($0.childView as? TextView)?.buildText() }
       .first
   }
 
-  var body: some View {
+  public var body: some View {
+    content
+      .applyExpoUIViewProps(props.base, appContext: appContext)
+  }
+
+  @ViewBuilder
+  private var content: some View {
 #if !os(tvOS)
     if #available(iOS 18.0, macOS 15.0, *) {
       StatefulSelectableTextField(
-        state: props.text,
-        selection: props.selection,
+        textState: state.effectiveText,
+        selection: state.effectiveSelection,
         props: props,
-        textManager: textManager,
+        viewState: state,
         isFocused: $isFocused,
         promptText: promptText
       )
     } else {
       StatefulTextField(
-        state: props.text,
+        textState: state.effectiveText,
         props: props,
-        textManager: textManager,
+        viewState: state,
         isFocused: $isFocused,
         promptText: promptText
       )
     }
 #else
     StatefulTextField(
-      state: props.text,
+      textState: state.effectiveText,
       props: props,
-      textManager: textManager,
+      viewState: state,
       isFocused: $isFocused,
       promptText: promptText
     )
@@ -120,14 +149,32 @@ private func extractInt(_ raw: Any?, _ key: String) -> Int? {
   return value.intValue
 }
 
+extension String {
+  /// The longest prefix whose UTF-16 length is at most `maxCount`, cut between characters.
+  /// `maxLength` counts UTF-16 code units, as React Native's `TextInput` and the Android and
+  /// web text fields of this package do.
+  func prefix(utf16Count maxCount: Int) -> String {
+    var result = ""
+    var count = 0
+    for character in self {
+      count += character.utf16.count
+      if count > maxCount {
+        break
+      }
+      result.append(character)
+    }
+    return result
+  }
+}
+
 private struct StatefulTextField: View {
-  @ObservedObject var state: ObservableState
-  @ObservedObject var props: TextFieldProps
-  @ObservedObject var textManager: TextFieldManager
+  @ObservedObject var textState: ObservableState
+  let props: TextFieldProps
+  @ObservedObject var viewState: TextFieldState
   @FocusState.Binding var isFocused: Bool
   let promptText: Text?
 
-  // True only while the current `state.value` change came from the user typing.
+  // True only while the current `textState.value` change came from the user typing.
   @State private var userMutatingState = false
 
   private var swiftUIAxis: Axis {
@@ -136,12 +183,12 @@ private struct StatefulTextField: View {
 
   private var textBinding: Binding<String> {
     Binding(
-      get: { (state.value as? String) ?? "" },
+      get: { (textState.value as? String) ?? "" },
       set: { newValue in
-        let current = (state.value as? String) ?? ""
+        let current = (textState.value as? String) ?? ""
         guard newValue != current else { return }
         userMutatingState = true
-        state.value = newValue
+        textState.value = newValue
       }
     )
   }
@@ -173,22 +220,23 @@ private struct StatefulTextField: View {
           isFocused = true
         }
       }
-      .onChange(of: state.value as? String) { newValue in
+      .onChange(of: textState.value as? String) { newValue in
         guard userMutatingState else { return }
-        if let max = props.maxLength, let str = newValue, str.count > max {
-          state.value = String(str.prefix(max))
+        let str = newValue ?? ""
+        if let max = props.maxLength, str.utf16.count > max {
+          textState.value = str.prefix(utf16Count: max)
           return
         }
         userMutatingState = false
-        props.onTextChange(["value": newValue])
-        props.onTextChangeSync?.invoke(arguments: [newValue])
+        props.onTextChange(TextChangeEvent(value: str))
+        props.onTextChangeSync?.invoke(arguments: [str])
       }
-      .onChange(of: textManager.isFocused) { newValue in
+      .onChange(of: viewState.isFocused) { newValue in
         isFocused = newValue
       }
       .onChange(of: isFocused) { newValue in
-        textManager.isFocused = newValue
-        props.onFocusChange(["value": newValue])
+        viewState.isFocused = newValue
+        props.onFocusChange(FocusChangeEvent(value: newValue))
       }
   }
 }
@@ -196,10 +244,10 @@ private struct StatefulTextField: View {
 #if !os(tvOS)
 @available(iOS 18.0, macOS 15.0, *)
 private struct StatefulSelectableTextField: View {
-  @ObservedObject var state: ObservableState
+  @ObservedObject var textState: ObservableState
   @ObservedObject var selection: ObservableState
-  @ObservedObject var props: TextFieldProps
-  @ObservedObject var textManager: TextFieldManager
+  let props: TextFieldProps
+  @ObservedObject var viewState: TextFieldState
   @FocusState.Binding var isFocused: Bool
   let promptText: Text?
 
@@ -213,12 +261,12 @@ private struct StatefulSelectableTextField: View {
 
   private var textBinding: Binding<String> {
     Binding(
-      get: { (state.value as? String) ?? "" },
+      get: { (textState.value as? String) ?? "" },
       set: { newValue in
-        let current = (state.value as? String) ?? ""
+        let current = (textState.value as? String) ?? ""
         guard newValue != current else { return }
         userMutatingState = true
-        state.value = newValue
+        textState.value = newValue
       }
     )
   }
@@ -235,7 +283,7 @@ private struct StatefulSelectableTextField: View {
               case let .selection(range) = selection.indices else {
           return localSelection
         }
-        let text = (state.value as? String) ?? ""
+        let text = (textState.value as? String) ?? ""
         if range.lowerBound > text.endIndex || range.upperBound > text.endIndex {
           return nil
         }
@@ -260,7 +308,7 @@ private struct StatefulSelectableTextField: View {
       }
     }
     .onChange(of: localSelection) { newSel in
-      let text = (state.value as? String) ?? ""
+      let text = (textState.value as? String) ?? ""
       var start = text.count
       var end = text.count
       if let sel = newSel, case let .selection(range) = sel.indices {
@@ -273,33 +321,34 @@ private struct StatefulSelectableTextField: View {
       let prevEnd = extractInt(selection.value, "end")
       if prevStart == start && prevEnd == end { return }
       selection.value = ["start": start, "end": end]
-      props.onSelectionChange(["start": start, "end": end])
+      props.onSelectionChange(TextSelectionChangeEvent(start: start, end: end))
     }
-    .onChange(of: state.value as? String) { newValue in
+    .onChange(of: textState.value as? String) { newValue in
       guard userMutatingState else {
         // The text was replaced from JS; drop the selection so indices built for the old string are never validated against the new one.
         localSelection = nil
         return
       }
-      if let max = props.maxLength, let str = newValue, str.count > max {
-        state.value = String(str.prefix(max))
+      let str = newValue ?? ""
+      if let max = props.maxLength, str.utf16.count > max {
+        textState.value = str.prefix(utf16Count: max)
         return
       }
       userMutatingState = false
-      props.onTextChange(["value": newValue])
-      props.onTextChangeSync?.invoke(arguments: [newValue])
+      props.onTextChange(TextChangeEvent(value: str))
+      props.onTextChangeSync?.invoke(arguments: [str])
     }
-    .onChange(of: textManager.isFocused) { newValue in
+    .onChange(of: viewState.isFocused) { newValue in
       isFocused = newValue
     }
     .onChange(of: isFocused) { newValue in
-      textManager.isFocused = newValue
-      props.onFocusChange(["value": newValue])
+      viewState.isFocused = newValue
+      props.onFocusChange(FocusChangeEvent(value: newValue))
     }
     .onChange(of: selection.value as? NSDictionary) { _ in
       guard let start = extractInt(selection.value, "start"),
             let end = extractInt(selection.value, "end") else { return }
-      let text = (state.value as? String) ?? ""
+      let text = (textState.value as? String) ?? ""
       let lower = max(0, min(min(start, end), text.count))
       let upper = max(0, min(max(start, end), text.count))
       let startIdx = text.index(text.startIndex, offsetBy: lower)

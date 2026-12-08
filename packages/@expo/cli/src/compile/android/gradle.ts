@@ -30,6 +30,28 @@ export async function buildAsync(
       { cwd: androidProjectRoot, stdio: 'inherit' }
     );
   } catch (error: any) {
+    if (error.signal) {
+      throw new CommandError(
+        `Failed to build Android project. "gradlew" was stopped by ${error.signal}.`
+      );
+    }
+    if (error.code) {
+      throw new CommandError(
+        `Failed to build Android project. Could not run "gradlew" (${error.code}).`
+      );
+    }
+    const setupError = process.env.JAVA_HOME
+      ? null
+      : await spawnAsync('java', ['-version']).then(
+          () => null,
+          (versionError) => versionError
+        );
+    if (setupError) {
+      const reason = setupError.stderr.trim();
+      throw new CommandError(
+        `Failed to build Android project. Java isn't set up to run Gradle${reason ? `: ${reason}` : '.'}\nInstall JDK 17 or later (Android Studio includes one) and set JAVA_HOME to it.`
+      );
+    }
     throw new CommandError(
       `Failed to build Android project. "gradlew" exited with error code ${error.status}.`
     );

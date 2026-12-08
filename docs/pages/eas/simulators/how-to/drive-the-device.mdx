@@ -124,11 +124,11 @@ For more information, see [Run Appium tests on a remote Android Emulator or iOS 
 
 ## Control the device from a browser
 
-Every session type includes a live browser preview. Open the browser preview URL from the start output, or select **Open preview** on the session page on expo.dev, to see the device. On iOS, you can also interact with it. In `--json` output, the URL is `remoteConfig.webPreviewUrl`, or `remoteConfig.previewUrl` for a `web-preview-only` session. By default, the URL requires an Expo login with access to the project. See [Share a live Expo Simulators session or start one from a link](/eas/simulators/how-to/hand-off-a-session/).
+Every session type includes a live browser preview. Open the browser preview URL from the start output, or select **Open preview** on the session page on expo.dev, to see and control the device. In `--json` output, the URL is `remoteConfig.webPreviewUrl`, or `remoteConfig.previewUrl` for a `web-preview-only` session. By default, the URL requires an Expo login with access to the project. See [Share a live Expo Simulators session or start one from a link](/eas/simulators/how-to/hand-off-a-session/).
 
 The session page on expo.dev shows an **Open preview** button that opens the browser preview in a new tab.
 
-On iOS, browser input in the preview resets the idle timer. Watching the preview does not reset it. Browser input on Android does not reset it. See [How long an Expo Simulators session runs](/eas/simulators/how-it-works/session-lifetime/).
+Browser input in the preview resets the idle timer. Watching the preview does not reset it. See [How long an Expo Simulators session runs](/eas/simulators/how-it-works/session-lifetime/).
 
 ## Common questions
 
@@ -137,12 +137,6 @@ On iOS, browser input in the preview resets the idle timer. Watching the preview
 <Collapsible summary="Why does a controller command say that the remote daemon is unavailable?">
 
 The controller connection dropped, or the session stopped. A dropped connection also removes the installed app state and the snapshot references. Stop the session if it is still active, start a new session, and repeat the install, open, and drive steps. See [Troubleshoot Expo Simulators](/eas/simulators/troubleshooting/).
-
-</Collapsible>
-
-<Collapsible summary="Can I control two devices in one session?">
-
-Yes, in an iOS session. agent-device can boot and control more than one iOS Simulator in a session. Use a separate named agent-device session for the second device. Pass `--session <name>` and `--device "<name>"` when you boot it. Then pass `--session <name>` on each later command for that device. The agent-device `--device` flag accepts only a device name. To select a device by its unique device identifier (UDID), use `--udid <UDID>`. See [Use a second device in the same session](/eas/simulators/reference/devices/#use-a-second-device-in-the-same-session).
 
 </Collapsible>
 

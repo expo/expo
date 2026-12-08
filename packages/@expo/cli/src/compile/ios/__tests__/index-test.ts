@@ -3,6 +3,7 @@ import { vol } from 'memfs';
 
 import { Log } from '../../../log';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
+import { stripAnsi } from '../../../utils/ansi';
 import { copyAsync, removeAsync } from '../../../utils/dir';
 import { isInteractive } from '../../../utils/interactive';
 import { loadEnvFiles } from '../../../utils/nodeEnv.js';
@@ -69,10 +70,12 @@ afterEach(() => {
 });
 
 const output = () =>
-  jest
-    .mocked(Log.log)
-    .mock.calls.map(([message]) => message)
-    .join('');
+  stripAnsi(
+    jest
+      .mocked(Log.log)
+      .mock.calls.map(([message]) => message)
+      .join('')
+  );
 
 it('documents itself without touching the project', async () => {
   await expoCompileIos(['--help']);
@@ -102,6 +105,9 @@ it('builds the app for the simulator', async () => {
       '-hideShellScriptEnvironment',
       'COCOAPODS_PARALLEL_CODE_SIGN=true',
       'COMPILER_INDEX_STORE_ENABLE=NO',
+      'ARCHS=$(NATIVE_ARCH)',
+      '-resultBundlePath',
+      expect.stringMatching(/build\.xcresult$/),
     ],
     { stdio: 'inherit', env: expect.objectContaining({ RCT_NO_LAUNCH_PACKAGER: 'true' }) }
   );
@@ -112,7 +118,7 @@ it('builds the app for the simulator', async () => {
     '/app/ios',
   ]);
   expect(Log.log).toHaveBeenCalledWith(expect.stringContaining('Build complete'));
-  expect(Log.log).toHaveBeenCalledWith(expect.stringContaining(`Binary: ${appPath}`));
+  expect(output()).toContain(`Binary: ${appPath}`);
   const done = jest.mocked(event.span).mock.results[0]?.value;
   expect(done).toHaveBeenCalledWith('build:done', { platform: 'ios', mode: 'development' });
   expect(done).toHaveBeenCalledWith('done', {
@@ -157,9 +163,7 @@ it('copies the app to the output directory', async () => {
 
   expect(removeAsync).toHaveBeenCalledWith('/app/build/ReactNativeProject.app');
   expect(copyAsync).toHaveBeenCalledWith(appPath, '/app/build/ReactNativeProject.app');
-  expect(Log.log).toHaveBeenCalledWith(
-    expect.stringContaining('Binary: /app/build/ReactNativeProject.app')
-  );
+  expect(output()).toContain('Binary: /app/build/ReactNativeProject.app');
 });
 
 it('builds a production app', async () => {
@@ -201,7 +205,9 @@ it('only runs on macOS', async () => {
 
   await expect(expoCompileIos([])).rejects.toThrow(/EXIT_CALLED/);
 
-  expect(Log.exit).toHaveBeenCalledWith(expect.stringMatching(/eas build -p ios/));
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({ message: expect.stringMatching(/eas build -p ios/) })
+  );
   expect(spawnAsync).not.toHaveBeenCalled();
 });
 
@@ -209,8 +215,8 @@ it('reports a failed build', async () => {
   jest
     .mocked(spawnAsync)
     .mockImplementation(
-      (command) =>
-        (command === 'xcodebuild'
+      (command, args) =>
+        (command === 'xcodebuild' && !args?.includes('-version')
           ? Promise.reject(Object.assign(new Error(), { status: 65 }))
           : Promise.resolve({ stdout: '' })) as any
     );
@@ -227,4 +233,100 @@ it('reports a failed build', async () => {
     error: expect.objectContaining({ message: expect.stringContaining('error code 65') }),
   });
   expect(Log.log).not.toHaveBeenCalledWith(expect.stringContaining('Build complete'));
+});
+
+it('reports the errors from the build', async () => {
+  const buildResults = {
+    errors: [
+      {
+        message: "Cannot convert value of type 'String' to specified type 'Int'",
+        sourceURL:
+          'file:///app/ios/ReactNativeProject/AppDelegate.swift#EndingColumnNumber=28&EndingLineNumber=16&StartingColumnNumber=28&StartingLineNumber=16',
+      },
+      {
+        message: 'Undefined symbol: _missingFunction',
+        sourceURL:
+          'file:///app/ios/ReactNativeProject.xcodeproj#Timestamp=817937618.3082629&XcodeLocation=%7B%22Selection%22:%7B%22Targets%22:%5B%22ReactNativeProject%22%5D%7D%7D',
+      },
+      {
+        message:
+          "The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.",
+      },
+    ],
+  };
+  jest.mocked(spawnAsync).mockImplementation(
+    (command, args) =>
+      (command === 'xcodebuild' && !args?.includes('-version')
+        ? Promise.reject(Object.assign(new Error(), { status: 65 }))
+        : Promise.resolve({
+            stdout: command === 'xcrun' ? JSON.stringify(buildResults) : '',
+          })) as any
+  );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: `Failed to build iOS project. "xcodebuild" exited with error code 65.\n/app/ios/ReactNativeProject/AppDelegate.swift:17:29: Cannot convert value of type 'String' to specified type 'Int'\n/app/ios/ReactNativeProject.xcodeproj: Undefined symbol: _missingFunction\nThe sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.`,
+    })
+  );
+});
+
+it(`reports when Xcode isn't set up`, async () => {
+  const stderr =
+    "xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance";
+  jest
+    .mocked(spawnAsync)
+    .mockImplementation(
+      (command) =>
+        (command === 'xcodebuild'
+          ? Promise.reject(Object.assign(new Error(), { status: 1, stderr }))
+          : Promise.resolve({ stdout: '' })) as any
+    );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: `Failed to build iOS project. Xcode isn't set up: ${stderr}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`,
+    })
+  );
+});
+
+it('reports when xcodebuild cannot start', async () => {
+  jest
+    .mocked(spawnAsync)
+    .mockImplementation(
+      (command) =>
+        (command === 'xcodebuild'
+          ? Promise.reject(Object.assign(new Error(), { code: 'ENOENT', status: null }))
+          : Promise.resolve({ stdout: '' })) as any
+    );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: 'Failed to build iOS project. Could not run "xcodebuild" (ENOENT).',
+    })
+  );
+});
+
+it('reports when xcodebuild is stopped by a signal', async () => {
+  jest
+    .mocked(spawnAsync)
+    .mockImplementation(
+      (command) =>
+        (command === 'xcodebuild'
+          ? Promise.reject(Object.assign(new Error(), { signal: 'SIGKILL', status: null }))
+          : Promise.resolve({ stdout: '' })) as any
+    );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: 'Failed to build iOS project. "xcodebuild" was stopped by SIGKILL.',
+    })
+  );
 });

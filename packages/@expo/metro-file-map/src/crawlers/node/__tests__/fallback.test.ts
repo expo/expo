@@ -51,6 +51,15 @@ describe('createFallbackFilesystem', () => {
       expect(node).toBeNull();
     });
 
+    test('returns file metadata for a dotfile or multi-part extension', () => {
+      vol.fromJSON({ '/project/.env': '', '/project/.envrc': '', '/project/types.d.ts': '' });
+      const fallback = createFallback({ extensions: ['env', 'd.ts'] });
+
+      expect(fallback.lookup('.env', '/project/.env', undefined)).not.toBeNull();
+      expect(fallback.lookup('types.d.ts', '/project/types.d.ts', undefined)).not.toBeNull();
+      expect(fallback.lookup('.envrc', '/project/.envrc', undefined)).toBeNull();
+    });
+
     test('returns null for ignored paths', () => {
       vol.fromJSON({ '/project/foo.js': 'content' });
       const fallback = createFallback({
@@ -140,6 +149,18 @@ describe('createFallbackFilesystem', () => {
       expect(result!.has('a.js')).toBe(true);
       expect(result!.has('b.ts')).toBe(true);
       expect(result!.has('c.txt')).toBe(false);
+    });
+
+    test('includes dotfiles and multi-part extensions with a listed extension', () => {
+      vol.fromJSON({
+        '/project/src/.env': '',
+        '/project/src/.envrc': '',
+        '/project/src/types.d.ts': '',
+      });
+      const fallback = createFallback({ extensions: ['env', 'd.ts'] });
+      const result = fallback.readdir('src', '/project/src', undefined);
+
+      expect([...result!.keys()].sort()).toEqual(['.env', 'types.d.ts']);
     });
 
     test('includes subdirectories as empty Maps', () => {

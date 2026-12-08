@@ -24,7 +24,7 @@ Pod::Spec.new do |s|
     'SWIFT_COMPILATION_MODE' => 'wholemodule'
   }
 
-  s.exclude_files = "barcode-scanning/**", "Tests/**"
+  s.exclude_files = "ExpoCameraBarcodeScanning/**", "ExpoCameraTests/**"
 
   if !$ExpoUseSources&.include?(package['name']) && ENV['EXPO_USE_SOURCE'].to_i == 0 && File.exist?("#{s.name}.xcframework") && Gem::Version.new(Pod::VERSION) >= Gem::Version.new('1.10.0')
     s.source_files = "**/*.h"
@@ -34,7 +34,7 @@ Pod::Spec.new do |s|
   end
 
   s.test_spec 'Tests' do |test_spec|
-    test_spec.source_files = 'Tests/**/*.swift'
+    test_spec.source_files = 'ExpoCameraTests/**/*.swift'
     test_spec.requires_app_host = false
 
     test_spec.pod_target_xcconfig = {

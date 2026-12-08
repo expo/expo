@@ -1,8 +1,7 @@
-import { requireNativeView } from 'expo';
 import { useCallback, useRef } from 'react';
 
-import { createViewModifierEventListener } from '../modifiers/utils';
 import { type CommonViewModifierProps } from '../types';
+import { requireExpoUIView, withModifiers } from '../utils';
 
 export interface ShareLinkProps extends CommonViewModifierProps {
   /**
@@ -41,12 +40,12 @@ type ShareLinkNativeRef = {
   setItem: (url: string | null) => Promise<void>;
 };
 
-const ShareLinkNativeView: React.ComponentType<
+const ShareLinkNativeView = requireExpoUIView<
   ShareLinkProps & {
     ref?: React.Ref<ShareLinkNativeRef>;
     onAsyncItemRequest?: () => Promise<void>;
   }
-> = requireNativeView('ExpoUI', 'ShareLinkView');
+>('ShareLinkView');
 
 /**
  * Renders the native ShareLink component with the provided properties.
@@ -56,16 +55,16 @@ const ShareLinkNativeView: React.ComponentType<
  * @platform ios 16.0+
  */
 export function ShareLink(props: ShareLinkProps) {
-  const { modifiers, getItemAsync, item, ...restProps } = props;
+  const { getItemAsync, item, ...restProps } = props;
   const shareLinkRef = useRef<ShareLinkNativeRef>(null);
 
   const handleAsyncItemRequest = useCallback(async () => {
     if (getItemAsync && shareLinkRef.current && !item) {
       try {
         const url = await getItemAsync();
-        shareLinkRef.current.setItem(url);
+        shareLinkRef.current?.setItem(url).catch(() => {});
       } catch (error) {
-        shareLinkRef.current.setItem(null);
+        shareLinkRef.current?.setItem(null).catch(() => {});
         throw error;
       }
     }
@@ -73,9 +72,7 @@ export function ShareLink(props: ShareLinkProps) {
 
   return (
     <ShareLinkNativeView
-      modifiers={modifiers}
-      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
-      {...restProps}
+      {...withModifiers(restProps)}
       ref={shareLinkRef}
       item={item}
       onAsyncItemRequest={handleAsyncItemRequest}

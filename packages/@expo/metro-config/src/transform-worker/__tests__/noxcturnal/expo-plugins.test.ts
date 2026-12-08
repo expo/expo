@@ -3,6 +3,7 @@ import type { JsTransformOptions } from '@expo/metro/metro-transform-worker';
 import { originalPositionFor, TraceMap } from '@jridgewell/trace-mapping';
 import { createRequire } from 'node:module';
 import path from 'node:path';
+import { runInNewContext } from 'node:vm';
 import {
   defineNativePlugin,
   defineNativePipeline,
@@ -1082,68 +1083,77 @@ it('stringifies widget arrows, object methods, and default exports', async () =>
   expect(result.result.code.match(/`function/g)).toHaveLength(3);
 });
 
+const RESTRICTED_IMPORTS = [
+  ['import', `import value from "{}";`],
+  ['re-export', `export { value } from "{}";`],
+  ['export all', `export * from "{}";`],
+  ['require', `require("{}");`],
+  ['resolve weak', `require.resolveWeak("{}");`],
+  ['dynamic import', `import("{}");`],
+] as const;
+
+it.each(RESTRICTED_IMPORTS)(
+  'rejects a restricted client %s with the Babel diagnostic',
+  async (_name, source) => {
+    await expect(
+      transformFileFullyWithNoxcturnal({
+        filename: '/app/src/client.js',
+        projectRoot: '/app',
+        source: `const before = 1;\n${source.replace('{}', 'server-only')}`,
+        options: options({ dev: false, platform: 'ios' }),
+        isDefaultExpoTransformer: true,
+        config: fullConfig(),
+      })
+    ).rejects.toThrow(
+      /Importing 'server-only' module is not allowed in a client component\. \(2:0\)/
+    );
+  }
+);
+
+it.each(RESTRICTED_IMPORTS)(
+  'rejects a restricted React server %s with the Babel diagnostic',
+  async (_name, source) => {
+    await expect(
+      transformFileFullyWithNoxcturnal({
+        filename: '/app/src/server.js',
+        projectRoot: '/app',
+        source: `const before = 1;\n${source.replace('{}', 'client-only')}`,
+        options: options({
+          customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+        }),
+        isDefaultExpoTransformer: true,
+        config: fullConfig(),
+      })
+    ).rejects.toThrow(
+      /Importing 'client-only' module is not allowed in a React server bundle\. Add the "use client" directive to this file or one of the parent modules to allow importing this module\. \(2:0\)/
+    );
+  }
+);
+
 it.each([
-  ['import', `import value from "server-only";`],
-  ['re-export', `export { value } from "server-only";`],
-  ['export all', `export * from "server-only";`],
-  ['require', `require("server-only");`],
-  ['resolve weak', `require.resolveWeak("server-only");`],
-  ['dynamic import', `import("server-only");`],
-])('precisely rejects a restricted client %s', async (_name, source) => {
+  ['a server-only string in a client bundle', 'client', `module.exports = "server-only";`],
+  ['client-only in a client bundle', 'client', `import value from "client-only";`],
+  ['server-only in a React server bundle', 'react-server', `import value from "server-only";`],
+  [
+    'client-only in a "use client" React server file',
+    'react-server',
+    `"use client"; import value from "client-only"; export const Component = value;`,
+  ],
+] as const)('allows %s', async (_name, environment, source) => {
   const result = await transformFileFullyWithNoxcturnal({
-    filename: '/app/src/client.js',
-    projectRoot: '/app',
-    source,
-    options: options({ dev: false, platform: 'ios' }),
-    isDefaultExpoTransformer: true,
-    config: fullConfig(),
-  });
-
-  expect(result).toEqual({
-    status: 'fallback',
-    reason:
-      'expo-environment-restricted-imports-server-only:environment-restricted-import:server-only',
-  });
-});
-
-it('does not bail out for an ordinary server-only string', async () => {
-  const result = await transformFileFullyWithNoxcturnal({
-    filename: '/app/src/client.js',
-    projectRoot: '/app',
-    source: `module.exports = "server-only";`,
-    options: options({ dev: false, platform: 'ios' }),
-    isDefaultExpoTransformer: true,
-    config: fullConfig(),
-  });
-
-  expect(result.status).toBe('complete');
-  if (result.status !== 'complete') return;
-  expect(result.result.code).toContain('"server-only"');
-});
-
-it.each([
-  ['import', `import value from "client-only";`],
-  ['re-export', `export { value } from "client-only";`],
-  ['export all', `export * from "client-only";`],
-  ['require', `require("client-only");`],
-  ['dynamic import', `import("client-only");`],
-])('precisely rejects a restricted React server %s', async (_name, source) => {
-  const result = await transformFileFullyWithNoxcturnal({
-    filename: '/app/src/server.js',
+    filename: '/app/src/file.js',
     projectRoot: '/app',
     source,
     options: options({
-      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+      dev: false,
+      platform: 'ios',
+      customTransformOptions: { engine: 'hermes', environment },
     }),
     isDefaultExpoTransformer: true,
     config: fullConfig(),
   });
 
-  expect(result.status).toBe('fallback');
-  if (result.status !== 'fallback') return;
-  expect(result.reason).toContain(
-    'expo-environment-restricted-imports-client-only:environment-restricted-import:client-only'
-  );
+  expect(result.status).toBe('complete');
 });
 
 it.each([
@@ -1238,9 +1248,7 @@ it('extracts no-capture inline arrow server actions natively', async () => {
       supportsStaticESM: true,
     } as babel.TransformCaller,
   });
-  const babelMetadata = babelResult?.metadata as
-    | { reactServerActions?: { id: string; names: string[] } }
-    | undefined;
+  const babelMetadata = babelResult?.metadata as { reactServerExportNames?: string[] } | undefined;
 
   if (result.status === 'fallback') throw new Error(result.reason);
   expect(result.status).toBe('complete');
@@ -1248,7 +1256,12 @@ it('extracts no-capture inline arrow server actions natively', async () => {
   expect(result.result.code).toContain('registerServerReference');
   expect(result.result.code).toMatch(/_\$\$INLINE_ACTION/);
   expect(result.result.code).not.toContain('"use server"');
-  expect(result.result.metadata.reactServerActions).toEqual(babelMetadata?.reactServerActions);
+  expect(result.result.metadata.reactServerExportNames).toEqual([
+    expect.stringContaining('$$INLINE_ACTION'),
+  ]);
+  expect(result.result.metadata.reactServerExportNames).toEqual(
+    babelMetadata?.reactServerExportNames
+  );
 });
 
 it('extracts no-capture inline function-expression server actions natively', async () => {
@@ -1307,7 +1320,7 @@ it('extracts captured inline server actions with lazy bound arguments', async ()
   if (result.status !== 'complete') return;
   expect(result.result.code).toContain('.bind(null,');
   expect(result.result.code).toContain('get value()');
-  expect(result.result.code).toMatch(/var \[value\] = .+\.value/);
+  expect(result.result.code).toMatch(/const \[value\] = .+\.value/);
   expect(result.result.code).not.toContain('"use server"');
 });
 
@@ -1340,7 +1353,7 @@ it.each([
 
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toMatch(/var \[block, local\] = .+\.value/);
+  expect(result.result.code).toMatch(/const \[block, local\] = .+\.value/);
   expect(result.result.code).toMatch(/\(\) => \[block, local\]/);
   expect(result.result.code).not.toMatch(/var \[[^\]]*program[^\]]*\] =/);
 });
@@ -1363,7 +1376,7 @@ it('captures a lexical binding that shadows a same-named Program binding', async
 
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
-  expect(result.result.code).toMatch(/var \[value\] = .+\.value/);
+  expect(result.result.code).toMatch(/const \[value\] = .+\.value/);
   expect(result.result.code).toMatch(/\(\) => \[_?value\]/);
 });
 
@@ -1390,7 +1403,7 @@ it('composes a nested server action hoist without overlapping its declaration re
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
   expect(result.result.code).not.toContain('"use server"');
-  expect(result.result.code).toMatch(/var \[prefix\] = .+\.value/);
+  expect(result.result.code).toMatch(/const \[prefix\] = .+\.value/);
   expect(result.result.code).toMatch(
     /var renderNativeViews = _?\$\$INLINE_ACTION\.bind\(null, _?wrapBoundArgs/
   );
@@ -1467,43 +1480,74 @@ it("matches Babel's module-level React Server action registrations", async () =>
   });
   const babelMetadata = babelResult?.metadata as
     | {
-        reactServerActions?: { id: string; names: string[] };
+        reactServerExportNames?: string[];
         reactServerReference?: string;
       }
     | undefined;
 
   expect(native.status).toBe('complete');
   if (native.status !== 'complete') return;
-  expect(native.result.metadata.reactServerActions).toEqual(babelMetadata?.reactServerActions);
+  expect(native.result.metadata.reactServerExportNames).toEqual(['save', 'remove', 'default']);
+  expect(native.result.metadata.reactServerExportNames).toEqual(
+    babelMetadata?.reactServerExportNames
+  );
   expect(native.result.metadata.reactServerReference).toBe(babelMetadata?.reactServerReference);
   expect(native.result.code).toContain('registerServerReference');
   expect(native.result.code).toContain('./actions/server.ts');
   expect(native.result.code).not.toContain('"use server"');
 });
 
-it('retains unsupported module-level React Server action forms for Babel', async () => {
-  for (const source of [
-    `"use server"; export function syncAction() { return 1; }`,
+it.each([
+  ['named function', `"use server"; export function syncAction() { return 1; }`, ['syncAction']],
+  [
+    'default function',
     `"use server"; export default function syncAction() { return 1; }`,
-  ]) {
-    const result = await transformFileFullyWithNoxcturnal({
-      filename: '/app/actions/server.ts',
+    ['default'],
+  ],
+  ['default arrow', `"use server"; export default () => 1;`, ['default']],
+  ['default expression', `"use server"; export default make();`, ['default']],
+  ['default class', `"use server"; export default class Action {} Action.x = 1;`, ['default']],
+  ['named class', `"use server"; export class Action {}`, ['Action']],
+  ['export all', `"use server"; export * from './b';`, []],
+  ['namespace re-export', `"use server"; export * as ns from './b';`, []],
+  ['namespace export', `"use server"; import * as ns from './b'; export { ns };`, []],
+  ['type-only import export', `"use server"; import type { A } from './b'; export { A };`, []],
+])('compiles a module-level React Server %s like Babel', async (_name, source, names) => {
+  const filename = '/app/actions/server.ts';
+  const result = await transformFileFullyWithNoxcturnal({
+    filename,
+    projectRoot: '/app',
+    source,
+    options: options({
+      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+    }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  const babelResult = babel.transformSync(source, {
+    filename,
+    babelrc: false,
+    configFile: false,
+    presets: [[babelPresetExpo, { reanimated: false }]],
+    caller: {
+      name: 'metro',
+      engine: 'hermes',
+      platform: 'ios',
       projectRoot: '/app',
-      source,
-      options: options({
-        customTransformOptions: {
-          engine: 'hermes',
-          environment: 'react-server',
-        },
-      }),
-      isDefaultExpoTransformer: true,
-      config: fullConfig(),
-    });
+      isDev: false,
+      isServer: true,
+      isReactServer: true,
+      supportsStaticESM: true,
+    } as babel.TransformCaller,
+  });
 
-    expect(result.status).toBe('fallback');
-    if (result.status !== 'fallback') continue;
-    expect(result.reason).toContain('server-action-non-async-function');
-  }
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+  expect(result.result.metadata.reactServerExportNames ?? []).toEqual(names);
+  if (!names.length) expect(result.result.code).not.toContain('registerServerReference');
+  expect(result.result.metadata.reactServerExportNames).toEqual(
+    (babelResult?.metadata as { reactServerExportNames?: string[] }).reactServerExportNames
+  );
 });
 
 it.each([
@@ -1522,6 +1566,7 @@ it.each([
   ],
   ['anonymous arrow', `"use server"; export default async (value) => value;`],
   ['bound identifier', `"use server"; const action = async () => 1; export default action;`],
+  ['global identifier', `"use server"; export default fetch;`],
 ])('supports module-level React Server %s defaults', async (_name, source) => {
   const result = await transformFileFullyWithNoxcturnal({
     filename: '/app/actions/default.ts',
@@ -1537,10 +1582,8 @@ it.each([
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
   expect(result.result.code).toContain('registerServerReference');
-  expect(result.result.metadata.reactServerActions).toEqual({
-    id: './actions/default.ts',
-    names: ['default'],
-  });
+  expect(result.result.code).toContain('"./actions/default.ts"');
+  expect(result.result.metadata.reactServerExportNames).toEqual(['default']);
 });
 
 it('registers the same anonymous server action that it exports by default', async () => {
@@ -1580,6 +1623,526 @@ it('registers the same anonymous server action that it exports by default', asyn
   await expect(moduleExports.default?.('value')).resolves.toBe('value');
 });
 
+it.each([
+  ['exports before their declaration', `export { action }; const action = async () => 1;`],
+  ['reassigned exports', `export let action = 1; action = async () => 2;`],
+])(
+  'registers React Server module %s after the module body runs, like React',
+  async (_name, source) => {
+    const result = await transformFileFullyWithNoxcturnal({
+      filename: '/app/actions/server.ts',
+      projectRoot: '/app',
+      source: `"use server"; ${source}`,
+      options: options({
+        customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+      }),
+      isDefaultExpoTransformer: true,
+      config: fullConfig(),
+    });
+    expect(result.status).toBe('complete');
+    if (result.status !== 'complete') return;
+
+    let factory: Function | undefined;
+    new Function('__d', result.result.code)((value: Function) => {
+      factory = value;
+    });
+    const registered: Record<string, unknown> = {};
+    const registerServerReference = (value: unknown, _id: string, name: string) => {
+      registered[name] = value;
+    };
+    const moduleExports: Record<string, unknown> = {};
+    factory?.(
+      globalThis,
+      () => ({ registerServerReference }),
+      (value: unknown) => value,
+      (value: unknown) => value,
+      { exports: moduleExports },
+      moduleExports,
+      []
+    );
+    expect(Object.keys(registered)).toEqual(Object.keys(moduleExports));
+    for (const name of Object.keys(registered)) {
+      expect(typeof registered[name]).toBe('function');
+      expect(registered[name]).toBe(moduleExports[name]);
+    }
+  }
+);
+
+async function compileReactServerFunctions(source: string, environment: 'react-server' | 'client') {
+  const filename = '/app/actions/server.ts';
+  const native = await transformFileFullyWithNoxcturnal({
+    filename,
+    projectRoot: '/app',
+    source,
+    options: options({ customTransformOptions: { engine: 'hermes', environment } }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  const isReactServer = environment === 'react-server';
+  const babelResult = babel.transformSync(source, {
+    filename,
+    babelrc: false,
+    configFile: false,
+    presets: [[babelPresetExpo, { reanimated: false }]],
+    caller: {
+      name: 'metro',
+      engine: 'hermes',
+      platform: 'ios',
+      projectRoot: '/app',
+      isDev: false,
+      isServer: isReactServer,
+      isReactServer,
+      supportsStaticESM: true,
+    } as babel.TransformCaller,
+  });
+  return {
+    native,
+    babelNames: (babelResult?.metadata as { reactServerExportNames?: string[] })
+      .reactServerExportNames,
+  };
+}
+
+describe.each(['react-server', 'client'] as const)(
+  'React Server Functions in %s bundles',
+  (environment) => {
+    it.each([
+      [
+        'local types, enums, and ambient declarations',
+        `type A = 1; interface B {} enum C { D } declare const E: number; declare function F(): void; export { A, B, C, E, F };`,
+        ['C'],
+      ],
+      ['a parenthesized namespace default', `import * as ns from './b'; export default (ns);`, []],
+      ['destructured exports', `export const { a, b: [c, ...d] } = obj;`, ['a', 'c', 'd']],
+      ['re-exports', `export { a, default as b, type T } from './b';`, ['a', 'b']],
+      ['namespace re-exports', `export * as ns from './b';`, []],
+      [
+        'enums and namespaces',
+        `export enum A { B } export namespace C { export const x = 1; }`,
+        ['A', 'C'],
+      ],
+      [
+        'ambient declarations',
+        `export declare const a: number; export declare function b(): void;`,
+        [],
+      ],
+      ['an anonymous default function', `export default async function () {}`, ['default']],
+      ['a default interface', `export default interface A {}`, []],
+      ['a default assignment', `let f; export default f = async () => 1;`, ['default']],
+    ])('compiles %s natively, like Babel', async (_name, declarations, names) => {
+      const { native, babelNames } = await compileReactServerFunctions(
+        `"use server"; ${declarations} export async function save() {}`,
+        environment
+      );
+      expect(native.status).toBe('complete');
+      if (native.status !== 'complete') return;
+      expect(native.result.metadata.reactServerExportNames).toEqual([...names, 'save']);
+      // Babel visits rewritten exports later, so it may list the same names in another order.
+      expect([...(native.result.metadata.reactServerExportNames as string[])].sort()).toEqual(
+        [...(babelNames ?? [])].sort()
+      );
+    });
+  }
+);
+
+it.each([
+  [
+    'react-server',
+    `export const action = () => { "use server"; };`,
+    'functions marked with "use server" must be async',
+  ],
+  [
+    'react-server',
+    `export default async function () { "use server"; }`,
+    'not supported in an "export default function" declaration',
+  ],
+  ['client', `"use server"; export * from './b';`, '"export * from" is not supported'],
+  ['client', `"use server"; module.exports = {};`, 'assigns to "module.exports" or "exports"'],
+] as const)(
+  'reports an invalid React Server Function in %s bundles',
+  async (environment, source, message) => {
+    await expect(
+      transformFileFullyWithNoxcturnal({
+        filename: '/app/actions/server.ts',
+        projectRoot: '/app',
+        source,
+        options: options({ customTransformOptions: { engine: 'hermes', environment } }),
+        isDefaultExpoTransformer: true,
+        config: fullConfig(),
+      })
+    ).rejects.toThrow(message);
+  }
+);
+
+// Like React's registerServerReference: a registered `$$id` can be redefined, a bound one cannot.
+const SERVER_REFERENCE = Symbol.for('react.server.reference');
+function createServerReferenceRegistry() {
+  const registered: [unknown, string][] = [];
+  function bind(this: any, ...args: unknown[]) {
+    const bound = Function.prototype.bind.apply(this, args as [unknown, ...unknown[]]);
+    return Object.defineProperties(bound, {
+      $$typeof: { value: SERVER_REFERENCE },
+      $$id: { value: this.$$id },
+      $$bound: { value: [...(this.$$bound ?? []), ...args.slice(1)] },
+      bind: { value: bind, configurable: true },
+    });
+  }
+  const registerServerReference = (reference: Function, id: string, name: string) => {
+    registered.push([reference, name]);
+    return Object.defineProperties(reference, {
+      $$typeof: { value: SERVER_REFERENCE },
+      $$id: { value: `${id}#${name}`, configurable: true },
+      $$bound: { value: null, configurable: true },
+      bind: { value: bind, configurable: true },
+    });
+  };
+  return { registered, registerServerReference };
+}
+
+async function runReactServerModule(source: string) {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename: '/app/actions/server.ts',
+    projectRoot: '/app',
+    source,
+    options: options({
+      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+    }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') throw new Error(result.reason);
+  let factory: Function | undefined;
+  new Function('__d', result.result.code)((value: Function) => {
+    factory = value;
+  });
+  const { registered, registerServerReference } = createServerReferenceRegistry();
+  const moduleExports: Record<string, any> = {};
+  factory?.(
+    globalThis,
+    () => ({ registerServerReference }),
+    (value: unknown) => value,
+    (value: unknown) => value,
+    { exports: moduleExports },
+    moduleExports,
+    [0]
+  );
+  return { result, registered, moduleExports };
+}
+
+it.each([
+  [
+    'writes to a capture',
+    `export function action(count) { return async () => { "use server"; count++; return count; }; }`,
+    [1],
+    [2, 2],
+  ],
+  [
+    'a default that reads a capture',
+    `export function action(base) { return async (value = base) => { "use server"; return value; }; }`,
+    [3],
+    [3, 3],
+  ],
+])(
+  'extracts an inline server action with %s from its bound arguments',
+  async (_name, source, args, results) => {
+    const { registered, moduleExports } = await runReactServerModule(source);
+    expect(registered.map(([, name]) => name)).toEqual([
+      expect.stringContaining('$$INLINE_ACTION'),
+    ]);
+    const reference = moduleExports.action(...args);
+    // Each call starts from the bound arguments, as a request to the server does.
+    expect([await reference(), await reference()]).toEqual(results);
+  }
+);
+
+it('extracts a capture-free self-recursive inline server action as a snapshot', async () => {
+  const { result, registered, moduleExports } = await runReactServerModule(
+    `export function make() { return async function countdown(n) { "use server"; return n ? countdown(n - 1) : 'done'; }; }`
+  );
+  expect(result.result.code).not.toContain('$$INLINE_ACTION_FACTORY');
+  expect(registered).toHaveLength(1);
+  await expect(moduleExports.make()(2)).resolves.toBe('done');
+});
+
+it.each([
+  [
+    'an unrelated nested inline action with the same name',
+    `export async function save() { return 1; } function outer() { async function save() { "use server"; return 2; } return save; }`,
+    [expect.stringContaining('$$INLINE_ACTION'), 'save'],
+    1,
+  ],
+  [
+    'a parenthesized inline action',
+    `export const save = (async () => { "use server"; return 2; });`,
+    [expect.stringContaining('$$INLINE_ACTION')],
+    2,
+  ],
+  [
+    'an inline action as a destructuring default',
+    `export const { save = async () => { "use server"; return 2; } } = {};`,
+    [expect.stringContaining('$$INLINE_ACTION')],
+    2,
+  ],
+  [
+    'a bound inline action',
+    `export const save = (() => { const value = 2; return async () => { "use server"; return value; }; })();`,
+    [expect.stringContaining('$$INLINE_ACTION')],
+    2,
+  ],
+])('registers %s once', async (_name, source, names, result) => {
+  const { registered, moduleExports } = await runReactServerModule(`"use server"; ${source}`);
+  expect(registered.map(([, name]) => name)).toEqual(names);
+  await expect(moduleExports.save()).resolves.toBe(result);
+});
+
+it.each([
+  [
+    'an exported',
+    `globalThis.before = typeof action; export async function action() { "use server"; return 42; }`,
+    (moduleExports: any) => moduleExports.action,
+  ],
+  [
+    'a top-level',
+    `globalThis.before = typeof action; async function action() { "use server"; return 42; } export const get = () => action;`,
+    (moduleExports: any) => moduleExports.get(),
+  ],
+  [
+    'a nested, capturing',
+    `export function outer(value) { globalThis.before = typeof action; return action; async function action() { "use server"; return value; } }`,
+    (moduleExports: any) => moduleExports.outer(42),
+  ],
+])(
+  'initializes %s inline server action declaration before it runs',
+  async (_name, source, getAction) => {
+    const global = globalThis as { before?: string };
+    delete global.before;
+    const { registered, moduleExports } = await runReactServerModule(source);
+    const action = getAction(moduleExports);
+    expect(global.before).toBe('function');
+    expect(registered).toEqual([
+      [expect.any(Function), expect.stringContaining('$$INLINE_ACTION')],
+    ]);
+    await expect(action()).resolves.toBe(42);
+    delete global.before;
+  }
+);
+
+it('extracts inline server actions in a module-level "use server" file', async () => {
+  const { result, registered, moduleExports } = await runReactServerModule(
+    `"use server"; export const action = async () => { "use server"; return 1; };`
+  );
+  expect(result.result.metadata.reactServerExportNames).toEqual([
+    'action',
+    expect.stringContaining('$$INLINE_ACTION'),
+  ]);
+  expect(registered).toEqual([[moduleExports.action, expect.stringContaining('$$INLINE_ACTION')]]);
+  await expect(moduleExports.action()).resolves.toBe(1);
+});
+
+it('keeps an inline server action method named __proto__ an own property', async () => {
+  const { moduleExports } = await runReactServerModule(
+    `export const actions = { async __proto__() { "use server"; return 1; } };`
+  );
+  expect(Object.hasOwn(moduleExports.actions, '__proto__')).toBe(true);
+  await expect(moduleExports.actions.__proto__()).resolves.toBe(1);
+});
+
+it('reports an inline server action in a class method', async () => {
+  await expect(
+    runReactServerModule(`export class A { async action() { "use server"; return 1; } }`)
+  ).rejects.toThrow('not supported in a class method');
+});
+
+it('registers re-exported React Server Functions natively', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename: '/app/actions/server.ts',
+    projectRoot: '/app',
+    source: `"use server"; export { action, default as other } from './b';`,
+    options: options({
+      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+    }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+
+  let factory: Function | undefined;
+  new Function('__d', result.result.code)((value: Function) => {
+    factory = value;
+  });
+  const registered: Record<string, unknown> = {};
+  const b = {
+    __esModule: true,
+    action: async () => 1,
+    default: async () => 2,
+    registerServerReference: (value: unknown, _id: string, name: string) => {
+      registered[name] = value;
+    },
+  };
+  const moduleExports: Record<string, unknown> = {};
+  factory?.(
+    globalThis,
+    () => b,
+    (value: any) => value.default,
+    (value: unknown) => value,
+    { exports: moduleExports },
+    moduleExports,
+    [0]
+  );
+  expect(registered).toEqual({ action: b.action, other: b.default });
+  expect(moduleExports.action).toBe(b.action);
+  expect(moduleExports.other).toBe(b.default);
+});
+
+it.each([
+  [
+    'a local exported by name',
+    `const action = async () => 1; export { action }; export default action;`,
+  ],
+  [
+    'a function exported before its declaration',
+    `export { action as alias }; export async function action() {}`,
+  ],
+])('registers %s once, like React', async (_name, source) => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename: '/app/actions/server.ts',
+    projectRoot: '/app',
+    source: `"use server"; ${source}`,
+    options: options({
+      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+    }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+
+  let factory: Function | undefined;
+  new Function('__d', result.result.code)((value: Function) => {
+    factory = value;
+  });
+  const registerServerReference = jest.fn();
+  const moduleExports = {};
+  factory?.(
+    globalThis,
+    () => ({ registerServerReference }),
+    (value: unknown) => value,
+    (value: unknown) => value,
+    { exports: moduleExports },
+    moduleExports,
+    []
+  );
+  expect(registerServerReference).toHaveBeenCalledTimes(1);
+});
+
+it('exports and registers the value of an imported React Server default export at its declaration', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename: '/app/actions/server.ts',
+    projectRoot: '/app',
+    source: `"use server"; import { action, change } from './b'; export default action; change();`,
+    options: options({
+      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+    }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+
+  let factory: Function | undefined;
+  new Function('__d', result.result.code)((value: Function) => {
+    factory = value;
+  });
+  const registerServerReference = jest.fn();
+  const original = async () => 1;
+  const b = {
+    registerServerReference,
+    action: original,
+    change() {
+      b.action = async () => 2;
+    },
+  };
+  const moduleExports: { default?: unknown } = {};
+  factory?.(
+    globalThis,
+    () => b,
+    (value: unknown) => value,
+    (value: unknown) => value,
+    { exports: moduleExports },
+    moduleExports,
+    []
+  );
+  expect(moduleExports.default).toBe(original);
+  expect(registerServerReference).toHaveBeenCalledWith(original, './actions/server.ts', 'default');
+});
+
+it('exports and registers the value of a React Server default export at its declaration', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename: '/app/actions/server.ts',
+    projectRoot: '/app',
+    source: `"use server"; let action = 1; export default action; action = async () => 2;`,
+    options: options({
+      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+    }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+
+  let factory: Function | undefined;
+  new Function('__d', result.result.code)((value: Function) => {
+    factory = value;
+  });
+  const registerServerReference = jest.fn();
+  const moduleExports: { default?: unknown } = {};
+  factory?.(
+    globalThis,
+    () => ({ registerServerReference }),
+    (value: unknown) => value,
+    (value: unknown) => value,
+    { exports: moduleExports },
+    moduleExports,
+    []
+  );
+  expect(moduleExports.default).toBe(1);
+  expect(registerServerReference).not.toHaveBeenCalled();
+});
+
+it('registers only the React Server module exports that are functions, like React', async () => {
+  const result = await transformFileFullyWithNoxcturnal({
+    filename: '/app/actions/default.ts',
+    projectRoot: '/app',
+    source: `"use server"; const value = 1; export default value;`,
+    options: options({
+      customTransformOptions: { engine: 'hermes', environment: 'react-server' },
+    }),
+    isDefaultExpoTransformer: true,
+    config: fullConfig(),
+  });
+  expect(result.status).toBe('complete');
+  if (result.status !== 'complete') return;
+
+  let factory: Function | undefined;
+  new Function('__d', result.result.code)((value: Function) => {
+    factory = value;
+  });
+  const registerServerReference = jest.fn();
+  const moduleExports: { default?: unknown } = {};
+  factory?.(
+    globalThis,
+    () => ({ registerServerReference }),
+    (value: unknown) => value,
+    (value: unknown) => value,
+    { exports: moduleExports },
+    moduleExports,
+    []
+  );
+  expect(moduleExports.default).toBe(1);
+  expect(registerServerReference).not.toHaveBeenCalled();
+});
+
 it('completes eligible production Node application source through the native Metro path', async () => {
   const candidate = '/app/routes/render.tsx';
   const source = `import value from './value';
@@ -1602,7 +2165,7 @@ it('completes eligible production Node application source through the native Met
   if (result.status !== 'complete') return;
   expect(result.dependencies.map(({ name, data }) => [name, data.isESMImport])).toEqual(
     expect.arrayContaining([
-      ['react/jsx-runtime', true],
+      ['react/jsx-runtime', false],
       ['./value', true],
     ])
   );
@@ -1732,7 +2295,7 @@ it('rewrites React Native named imports on the native web path', async () => {
   expect(result.status).toBe('complete');
   if (result.status !== 'complete') return;
   expect(result.dependencies.map(({ name }) => name)).toEqual([
-    'react-native-web/dist/index',
+    'react-native-web/dist/index.js',
     'react-native-web/dist/exports/View',
     'react-native-web/dist/exports/createElement',
     'react-native-web/dist/exports/Text',
@@ -1765,7 +2328,7 @@ it('rewrites React Native CommonJS bindings on the native web path', async () =>
   expect(result.dependencies.map(({ name }) => name)).toEqual([
     'react-native-web/dist/exports/View',
     'react-native-web/dist/exports/Text',
-    'react-native-web/dist/index',
+    'react-native-web/dist/index.js',
   ]);
 });
 
@@ -1851,7 +2414,16 @@ it('preserves development deep React Native import warnings', async () => {
   expect(
     result.result.code.match(/Deep imports from the 'react-native' package are deprecated/g)
   ).toHaveLength(4);
-  expect(result.result.code).toContain(`Source: ${candidate} 2:0`);
+  for (const [request, location] of [
+    ['react-native/Libraries/Components/View/View', '1:0'],
+    ['react-native/Libraries/Text/Text', '2:4'],
+    ['react-native/Libraries/Image/Image', '3:18'],
+    ['react-native/unstable-internals-do-not-use', '6:4'],
+  ]) {
+    expect(result.result.code).toContain(
+      `deprecated ('${request}'). Source: ${candidate} ${location}`
+    );
+  }
   expect(result.result.code).not.toContain(
     "deprecated ('react-native/Libraries/Core/InitializeCore')"
   );
@@ -1888,6 +2460,43 @@ it.each([
     expect(result.result.code).toContain('exports.App = App');
     expect(result.result.code).not.toContain('type Props');
     expect(result.result.code).not.toContain('<View');
+
+    const requireFromApp = createRequire(
+      path.join(__dirname, '../../../../../../../apps/minimal-tester/package.json')
+    );
+    const React = requireFromApp('react');
+    const { renderToStaticMarkup } = requireFromApp('react-dom/server');
+    const dependencyMap = result.dependencies.map(({ name }) => name);
+    const loaded: string[] = [];
+    const load = (name: string) => {
+      expect(dependencyMap).toContain(name);
+      loaded.push(name);
+      return name.startsWith('@babel/runtime/')
+        ? requireFromBabelPresetExpo(name)
+        : requireFromApp(name);
+    };
+    const module = { exports: {} as Record<string, any> };
+    runInNewContext(result.result.code, {
+      View: 'span',
+      __d(factory: Function) {
+        factory(
+          globalThis,
+          load,
+          (name: string) => {
+            const value = load(name);
+            return value?.__esModule ? value.default : value;
+          },
+          load,
+          module,
+          module.exports,
+          dependencyMap
+        );
+      },
+    });
+    expect(loaded).toContain('react/compiler-runtime');
+    expect(renderToStaticMarkup(React.createElement(module.exports.App, { value: 'Ada' }))).toBe(
+      '<span>Ada</span>'
+    );
   }
 );
 

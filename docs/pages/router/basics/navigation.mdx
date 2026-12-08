@@ -267,7 +267,9 @@ When `prefetch` is set, Expo Router will attempt to render the target screen off
 - **Expo Router Navigators**: Render the target screen off-screen to enable preloading.
 - **Custom Navigators**: May implement prefetching differently or not support it at all.
 
-When a screen is preloaded in a stack navigator, it will have a few limitations:
+Calls to `useRouter().prefetch()` from a preloaded screen are ignored until the screen opens. Add `router` to the effect dependencies to run the call again after the screen opens.
+
+When a screen is preloaded in a stack navigator, it will have a few more limitations:
 
 - It cannot use the imperative `router` API.
 - It cannot update options with `useNavigation().setOptions()`

@@ -1,6 +1,5 @@
 'use client';
 
-import { nanoid } from 'nanoid/non-secure';
 import * as React from 'react';
 
 import type { RouteNode } from '../Route';
@@ -15,6 +14,8 @@ import type {
   RouterBrowserHistoryAction,
 } from '../react-navigation/routers';
 import { getChainFromStateKey } from '../react-navigation/routers/stateKeys';
+import { nanoid } from '../utils/nanoid';
+import { shouldLinkExternally } from '../utils/url';
 import useLatestCallback from '../utils/useLatestCallback';
 import {
   applyRouterHistoryAction,
@@ -22,7 +23,13 @@ import {
   restoreNavigationFromBrowser,
   updateCurrentHistoryEntry,
 } from './browserHistory';
-import type { BrowserHistory, BrowserHistoryEvent } from './browserHistory.types';
+import {
+  browserHistoryTraversal,
+  type BrowserHistory,
+  type BrowserHistoryEvent,
+  type BrowserHistoryProjection,
+  type BrowserHistoryResetAction,
+} from './browserHistory.types';
 import {
   completeNavigationState,
   createSeededNavigationState,
@@ -117,6 +124,12 @@ type NavigationTreeReportEventData =
       type: 'route-preloaded';
       routeKey: string;
       state: NavigationState;
+    }
+  | {
+      type: 'open-external-url';
+      href: string;
+      identity: object;
+      replace?: boolean;
     }
   | BrowserHistoryEvent;
 
@@ -226,6 +239,22 @@ function reduceQueuedOperation(
   return { ...result, deferred: { operations: [operation], missing, inTransition } };
 }
 
+function applyHistoryProjection(
+  result: NavigationTreeResult,
+  projection: BrowserHistoryProjection
+): NavigationTreeResult {
+  const previous = result.history;
+  let { history } = projection;
+  if (
+    previous &&
+    history &&
+    previous.entries[previous.index]!.id !== history.entries[history.index]!.id
+  ) {
+    history = { ...history, visit: previous.visit + 1 };
+  }
+  return appendReportEvents({ ...result, history }, projection.events);
+}
+
 // Browser changes restore a saved navigation state. Other operations update navigation first,
 // then queue the matching browser command to run after React commits.
 function reduceOperation(
@@ -242,9 +271,27 @@ function reduceOperation(
       result,
       operation.payload,
       config,
-      (current, intent) => reduceTree(current, { ...intent, actionId: operation.actionId }, config)
+      (current, intent) =>
+        reduceTree(current, { ...intent, actionId: operation.actionId }, config, true)
     );
-    return appendReportEvents({ ...restored.result, history: restored.history }, restored.events);
+    return applyHistoryProjection(restored.result, restored);
+  }
+
+  let replay: { index: number; path: string } | undefined;
+  if (operation.type === 'ACTION') {
+    const action: BrowserHistoryResetAction = operation.payload.action;
+    const traversal = action[browserHistoryTraversal];
+    if (action.type === 'RESET' && traversal) {
+      const history = result.history;
+      if (!history || history.visit !== traversal.sourceVisit) {
+        return result;
+      }
+      const index = history.entries.indexOf(traversal.destination);
+      if (index === -1) {
+        return result;
+      }
+      replay = { index, path: traversal.path };
+    }
   }
 
   const next = reduceTree({ ...result, browserHistoryAction: undefined }, operation, config);
@@ -255,8 +302,14 @@ function reduceOperation(
   const projected =
     operation.type === 'NAVIGATOR_UNMOUNTED' || operation.type === 'NAVIGATOR_CHANGED'
       ? updateCurrentHistoryEntry(next.history, next.state, config)
-      : applyRouterHistoryAction(next.history, next.state, config, next.browserHistoryAction);
-  return appendReportEvents({ ...next, history: projected.history }, projected.events);
+      : applyRouterHistoryAction(
+          next.history,
+          next.state,
+          config,
+          next.browserHistoryAction,
+          replay
+        );
+  return applyHistoryProjection(next, projected);
 }
 
 // Browser changes are handled above because they restore tracked history and may call this
@@ -264,25 +317,31 @@ function reduceOperation(
 function reduceTree(
   result: NavigationTreeResult,
   operation: Exclude<TreeOperation, { type: 'BROWSER_HISTORY_CHANGED' | 'RESUME' }>,
-  config: ReducerConfig
+  config: ReducerConfig,
+  fromBrowserHistory = false
 ): NavigationTreeResult {
   const state = result.state;
 
   switch (operation.type) {
     case 'NAVIGATE_TO_HREF': {
       const { href, options } = operation.payload;
+      // Only web tracks browser history.
+      const replaceExternal = options.event === 'REPLACE' && result.history !== undefined;
       let resolution: ReturnType<typeof getNavigateAction>;
       try {
-        resolution = getNavigateAction(
-          href,
-          options,
-          config,
-          options.event,
-          options.withAnchor,
-          options.dangerouslySingular,
-          options.__internal__PreviewKey,
-          state
-        );
+        resolution =
+          replaceExternal && shouldLinkExternally(href)
+            ? { status: 'external', href }
+            : getNavigateAction(
+                href,
+                options,
+                config,
+                options.event,
+                options.withAnchor,
+                options.dangerouslySingular,
+                options.__internal__PreviewKey,
+                state
+              );
       } catch (error) {
         const message =
           typeof error === 'object' && error != null && 'message' in error ? error.message : error;
@@ -299,6 +358,19 @@ function reduceTree(
           `Could not generate a valid navigation state for the given path: ${invalidHref}`
         );
         return result;
+      }
+      if (resolution.status === 'external') {
+        if (options.event === 'PRELOAD' || fromBrowserHistory) {
+          return result;
+        }
+        return appendReportEvents(result, [
+          {
+            type: 'open-external-url',
+            href: resolution.href,
+            identity: operation,
+            ...(replaceExternal && { replace: true }),
+          },
+        ]);
       }
       return reduceTree(
         result,

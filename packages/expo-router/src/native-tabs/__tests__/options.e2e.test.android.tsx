@@ -18,7 +18,7 @@ jest.mock('../../color', (): typeof import('../../color') => ({
       dynamic: {
         onSurfaceVariant: 'mock-onSurfaceVariant',
         onSecondaryContainer: 'mock-onSecondaryContainer',
-        onSurface: 'mock-onSurface',
+        onSurface: '#1d1b20',
         surfaceContainer: 'mock-surfaceContainer',
         primary: 'mock-primary',
         secondaryContainer: 'mock-secondaryContainer',
@@ -882,6 +882,27 @@ describe('Label', () => {
     expect(TabsScreen.mock.calls[0]![0].title).toBe(''); // Route name is used as title when Label is empty
   });
 
+  it('when Label with hidden has text, passes the text as tabBarItemAccessibilityLabel', async () => {
+    await renderRouter({
+      _layout: () => (
+        <NativeTabs>
+          <NativeTabs.Trigger name="index">
+            <NativeTabs.Trigger.Label hidden>Home</NativeTabs.Trigger.Label>
+          </NativeTabs.Trigger>
+        </NativeTabs>
+      ),
+      index: () => <View testID="index" />,
+    });
+
+    expect(screen.getByTestId('index')).toBeVisible();
+    expect(TabsScreen).toHaveBeenCalledTimes(1);
+    expect(TabsScreen.mock.calls[0]![0]).toMatchObject({
+      title: '',
+      tabBarItemAccessibilityLabel: 'Home',
+    } as TabsScreenProps);
+    expect(TabsScreen.mock.calls[0]![0]).not.toHaveProperty('hiddenTitle');
+  });
+
   it('when selectedLabelStyle is provided, it is passed to screen', async () => {
     await renderRouter({
       _layout: () => (
@@ -1428,10 +1449,10 @@ describe('Material Design 3 dynamic color defaults', () => {
           },
           selected: {
             tabBarItemIconColor: 'mock-onSecondaryContainer',
-            tabBarItemTitleFontColor: 'mock-onSurface',
+            tabBarItemTitleFontColor: '#1d1b20',
           },
           tabBarBackgroundColor: 'mock-surfaceContainer',
-          tabBarItemRippleColor: 'mock-primary',
+          tabBarItemRippleColor: '#1d1b201a',
           tabBarItemActiveIndicatorColor: 'mock-secondaryContainer',
         },
       },
@@ -1462,7 +1483,7 @@ describe('Material Design 3 dynamic color defaults', () => {
             tabBarItemTitleFontColor: 'red',
           },
           tabBarBackgroundColor: 'mock-surfaceContainer',
-          tabBarItemRippleColor: 'mock-primary',
+          tabBarItemRippleColor: '#1d1b201a',
         },
       },
     } as Partial<TabsScreenProps>);

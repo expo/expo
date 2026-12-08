@@ -70,6 +70,24 @@ export async function packExpoBareTemplateTarballAsync(
   return path.join(outputRoot, tarballName);
 }
 
+/**
+ * Precompile the Debug and Release xcframeworks of the modules the Expo Swift Package Manager plugin links.
+ */
+export async function precompileExpoModulesAsync(expoRepoPath: string, nightlyVersion: string) {
+  await runAsync(
+    'node',
+    [
+      'tools/bin/expotools.js',
+      'prebuild',
+      '--react-native-version',
+      nightlyVersion,
+      'expo-modules-core',
+      'expo-modules-jsi',
+    ],
+    { cwd: expoRepoPath }
+  );
+}
+
 async function setupDependenciesAsync(expoRepoPath: string, nightlyVersion: string) {
   const { stdout } = await runAsync('pnpm', ['config', 'get', 'overrides', '--json'], {
     cwd: expoRepoPath,

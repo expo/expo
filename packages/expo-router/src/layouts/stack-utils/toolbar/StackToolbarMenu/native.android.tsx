@@ -142,7 +142,7 @@ function MenuGroups({
 export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
   const {
     expoUI: { Box, DropdownMenuItem, DropdownMenuPopup, Icon, IconButton, Text: ComposeText },
-    modifiers: { background, verticalScroll },
+    modifiers: { background, semantics, verticalScroll },
   } = requireExpoUI(EXPO_UI_REQUIRED_MESSAGE);
   const [expanded, setExpanded] = useState(false);
   const parentClose = use(ToolbarMenuCloseContext);
@@ -202,7 +202,14 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
             </DropdownMenuItem.LeadingIcon>
           )}
           <DropdownMenuItem.Text>
-            <ComposeText>{props.label}</ComposeText>
+            <ComposeText
+              modifiers={
+                props.accessibilityLabel !== undefined
+                  ? [semantics({ contentDescription: props.accessibilityLabel })]
+                  : undefined
+              }>
+              {props.label}
+            </ComposeText>
           </DropdownMenuItem.Text>
           <DropdownMenuItem.TrailingIcon>
             <Icon source={arrowRightIcon} tint={tintColor} size={MENU_ITEM_ICON_SIZE} />
@@ -240,7 +247,10 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
         source={props.source}
         tint={sourceTint}
         size={24}
-        contentDescription={getBadgeContentDescription(props.accessibilityLabel, props.badge)}
+        contentDescription={getBadgeContentDescription(
+          props.accessibilityLabel ?? props.label,
+          props.badge
+        )}
       />
     </IconButton>
   );

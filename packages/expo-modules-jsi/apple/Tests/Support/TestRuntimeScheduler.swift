@@ -36,8 +36,23 @@ final class TestRuntimeScheduler: @unchecked Sendable {
     state.stop()
   }
 
-  func schedule(_ operation: @escaping @convention(block) () -> Void) {
+  func schedule(_ operation: @escaping () -> Void) {
     state.schedule(operation)
+  }
+
+  /// Runs `operation` on the scheduler's thread and blocks until it ran. Runs it right away when called on
+  /// that thread.
+  func runAndWait(_ operation: @escaping () -> Void) {
+    if Thread.current === thread {
+      operation()
+      return
+    }
+    let done = DispatchSemaphore(value: 0)
+    schedule {
+      operation()
+      done.signal()
+    }
+    done.wait()
   }
 
   /// Blocks the calling thread until at least `count` operations wait in the queue.
@@ -91,7 +106,7 @@ final class TestRuntimeScheduler: @unchecked Sendable {
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
           scheduler: self.opaquePointer,
-          dispatch: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
+          dispatchTask: unsafeBitCast(scheduleOnTestRuntime, to: UnsafeRawPointer.self)
         )
       }
     }
@@ -101,14 +116,14 @@ final class TestRuntimeScheduler: @unchecked Sendable {
   fileprivate final class State: @unchecked Sendable {
     private let condition = NSCondition()
     private let ready = DispatchSemaphore(value: 0)
-    private var operations: [@convention(block) () -> Void] = []
+    private var operations: [() -> Void] = []
     private var isStopped = false
 
     /// Runs on the scheduler's thread after each operation, like the microtask checkpoint that React
     /// Native's runtime scheduler performs after each task. Set and read only on that thread.
     var afterEachOperation: (() -> Void)?
 
-    func schedule(_ operation: @escaping @convention(block) () -> Void) {
+    func schedule(_ operation: @escaping () -> Void) {
       condition.lock()
       guard !isStopped else {
         condition.unlock()
@@ -164,8 +179,62 @@ final class TestRuntimeScheduler: @unchecked Sendable {
 /// outlive the non-owning wrapper that tests use.
 struct TestRuntime: Sendable {
   let scheduler: TestRuntimeScheduler
-  let owningRuntime: JavaScriptRuntime
-  let runtime: JavaScriptRuntime
+  private let runtimes: TestRuntimeLifetime
+
+  init(scheduler: TestRuntimeScheduler, owningRuntime: JavaScriptRuntime, runtime: JavaScriptRuntime) {
+    self.scheduler = scheduler
+    self.runtimes = TestRuntimeLifetime(scheduler: scheduler, owningRuntime: owningRuntime, runtime: runtime)
+  }
+
+  var runtime: JavaScriptRuntime {
+    return runtimes.runtime
+  }
+}
+
+/// Owns the runtimes of a ``TestRuntime`` and releases them on the scheduler's thread when the last copy
+/// of the ``TestRuntime`` goes away, as React Native destroys its runtime on the JavaScript thread. A
+/// release on another thread would run the teardown sweep while the scheduler's thread can still run a
+/// task of the runtime.
+private final class TestRuntimeLifetime: @unchecked Sendable {
+  private let scheduler: TestRuntimeScheduler
+  private var owningRuntime: JavaScriptRuntime?
+  private var wrapper: JavaScriptRuntime?
+
+  init(scheduler: TestRuntimeScheduler, owningRuntime: JavaScriptRuntime, runtime: JavaScriptRuntime) {
+    self.scheduler = scheduler
+    self.owningRuntime = owningRuntime
+    self.wrapper = runtime
+  }
+
+  var runtime: JavaScriptRuntime {
+    return wrapper!
+  }
+
+  deinit {
+    let runtimes = ReleasedRuntimes(wrapper: wrapper, owningRuntime: owningRuntime)
+    wrapper = nil
+    owningRuntime = nil
+    scheduler.runAndWait {
+      runtimes.release()
+    }
+  }
+
+  /// Carries the runtimes to the scheduler's thread, which releases the wrapper first and then the
+  /// owning runtime.
+  private final class ReleasedRuntimes: @unchecked Sendable {
+    private var wrapper: JavaScriptRuntime?
+    private var owningRuntime: JavaScriptRuntime?
+
+    init(wrapper: JavaScriptRuntime?, owningRuntime: JavaScriptRuntime?) {
+      self.wrapper = wrapper
+      self.owningRuntime = owningRuntime
+    }
+
+    func release() {
+      wrapper = nil
+      owningRuntime = nil
+    }
+  }
 }
 
 extension TestRuntime {
@@ -193,23 +262,65 @@ final class UncheckedSendable<Value: ~Copyable>: @unchecked Sendable {
   }
 }
 
-let scheduleOnTestRuntime:
+/// The `dispatchTask` function that a runtime gets: it hands the host a task and the function that runs,
+/// retains and releases it (see `RuntimeScheduler.h`).
+typealias HostDispatchTask =
   @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { schedulerPointer, _, callback in
-    guard let schedulerPointer else {
-      return
-    }
-    let state = Unmanaged<TestRuntimeScheduler.State>.fromOpaque(schedulerPointer).takeUnretainedValue()
-    state.schedule(callback)
+    UnsafeMutableRawPointer?, Int32, UnsafeMutableRawPointer, @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+  ) -> Void
+
+/// A task that a runtime handed to a test host. It releases the task when it is dropped, also when it
+/// never ran, as React Native's host does.
+final class HostTask: @unchecked Sendable {
+  private let task: UnsafeMutableRawPointer
+  private let performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void
+
+  init(_ task: UnsafeMutableRawPointer, _ performAction: @convention(c) (UnsafeMutableRawPointer, Int32) -> Void) {
+    self.task = task
+    self.performAction = performAction
   }
+
+  func run() {
+    performAction(task, 0)
+  }
+
+  /// Retains the task once more and returns a second owner, like a C++ host that copies its
+  /// `std::function`. Run only one of the two.
+  func copy() -> HostTask {
+    performAction(task, 1)
+    return HostTask(task, performAction)
+  }
+
+  deinit {
+    performAction(task, 2)
+  }
+}
+
+let scheduleOnTestRuntime: HostDispatchTask = { schedulerPointer, _, task, performAction in
+  let hostTask = HostTask(task, performAction)
+  guard let schedulerPointer else {
+    return
+  }
+  let state = Unmanaged<TestRuntimeScheduler.State>.fromOpaque(schedulerPointer).takeUnretainedValue()
+  state.schedule {
+    hostTask.run()
+  }
+}
 
 /// A host dispatch function that drops every task without running it, like React Native's host after
 /// the React instance destroyed its scheduler.
-let dropOnTestRuntime:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { _, _, _ in }
+let dropOnTestRuntime: HostDispatchTask = { _, _, task, performAction in
+  performAction(task, 2)
+}
+
+/// A host dispatch function that copies each task, like a C++ host that copies its `std::function`: it
+/// retains the task and releases the reference it got, then runs and releases the copy like
+/// ``scheduleOnTestRuntime``.
+let copyOnTestRuntime: HostDispatchTask = { schedulerPointer, priority, task, performAction in
+  performAction(task, 1)
+  performAction(task, 2)
+  scheduleOnTestRuntime(schedulerPointer, priority, task, performAction)
+}
 
 /// A runtime on a ``TestRuntimeScheduler``'s thread that a test releases at a chosen point, to check
 /// what happens to work that was queued while the runtime was alive and runs after it is gone.
@@ -218,20 +329,22 @@ final class ReleasableTestRuntime: @unchecked Sendable {
   private var owningRuntime: JavaScriptRuntime?
   private(set) var runtime: JavaScriptRuntime?
 
+  /// - `schedulerPointer`: opaque pointer passed to `dispatch`. Defaults to `scheduler.opaquePointer`.
   /// - `dispatch`: the host dispatch function the runtime gets. Pass ``dropOnTestRuntime`` to check what
   ///   happens when the host drops tasks.
   init(
-    dispatch: @convention(c) (UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void) -> Void =
-      scheduleOnTestRuntime
+    schedulerPointer: UnsafeMutableRawPointer? = nil,
+    dispatch: HostDispatchTask = scheduleOnTestRuntime
   ) async {
+    let pointerBox = UncheckedSendable(value: schedulerPointer)
     let runtimes = await scheduler.run { [scheduler] in
       let owningRuntime = JavaScriptRuntime()
       scheduler.drainMicrotasksAfterEachOperation(of: owningRuntime)
       let runtime = owningRuntime.withUnsafePointee { runtimePointer in
         JavaScriptRuntime(
           unsafePointer: runtimePointer,
-          scheduler: scheduler.opaquePointer,
-          dispatch: unsafeBitCast(dispatch, to: UnsafeRawPointer.self)
+          scheduler: pointerBox.value ?? scheduler.opaquePointer,
+          dispatchTask: unsafeBitCast(dispatch, to: UnsafeRawPointer.self)
         )
       }
       return UncheckedSendable(value: (owningRuntime, runtime))
@@ -315,27 +428,54 @@ let testHostSchedulerLock = TestHostSchedulerLock()
 
 /// A host dispatch function like ``scheduleOnTestRuntime`` that drops, and counts, the tasks that the
 /// thread holding ``testHostSchedulerLock`` dispatches, where React Native's scheduler would deadlock.
-let scheduleOnTestRuntimeUnlessHostLocked:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { schedulerPointer, priority, callback in
-    if testHostSchedulerLock.blocksDispatch() {
-      return
-    }
-    scheduleOnTestRuntime(schedulerPointer, priority, callback)
+let scheduleOnTestRuntimeUnlessHostLocked: HostDispatchTask = { schedulerPointer, priority, task, performAction in
+  if testHostSchedulerLock.blocksDispatch() {
+    performAction(task, 2)
+    return
   }
+  scheduleOnTestRuntime(schedulerPointer, priority, task, performAction)
+}
 
 /// Counts the tasks that a runtime dispatches through ``scheduleOnTestRuntimeCounting``.
 final class TestDispatchCounter: @unchecked Sendable {
   private let lock = NSLock()
   private var dispatches = 0
+  private var holdsNextDispatch = false
+  private var heldDispatchGate: DispatchSemaphore?
 
   var count: Int {
     lock.withLock { dispatches }
   }
 
-  fileprivate func increment() {
-    lock.withLock { dispatches += 1 }
+  /// Makes the next dispatch wait until ``releaseHeldDispatch()``. Work that the runtime batches while
+  /// that dispatch waits goes into one more dispatch, so a test can count the batches without depending
+  /// on thread timing.
+  func holdNextDispatch() {
+    lock.withLock {
+      holdsNextDispatch = true
+      heldDispatchGate = DispatchSemaphore(value: 0)
+    }
+  }
+
+  func releaseHeldDispatch() {
+    let gate = lock.withLock {
+      holdsNextDispatch = false
+      defer { heldDispatchGate = nil }
+      return heldDispatchGate
+    }
+    gate?.signal()
+  }
+
+  fileprivate func dispatch() {
+    let gate: DispatchSemaphore? = lock.withLock {
+      dispatches += 1
+      guard holdsNextDispatch else {
+        return nil
+      }
+      holdsNextDispatch = false
+      return heldDispatchGate
+    }
+    gate?.wait()
   }
 }
 
@@ -343,10 +483,78 @@ let testDispatchCounter = TestDispatchCounter()
 
 /// A host dispatch function like ``scheduleOnTestRuntime`` that counts each task in
 /// ``testDispatchCounter``.
-let scheduleOnTestRuntimeCounting:
-  @convention(c) (
-    UnsafeMutableRawPointer?, Int32, @escaping @convention(block) () -> Void
-  ) -> Void = { schedulerPointer, priority, callback in
-    testDispatchCounter.increment()
-    scheduleOnTestRuntime(schedulerPointer, priority, callback)
+let scheduleOnTestRuntimeCounting: HostDispatchTask = { schedulerPointer, priority, task, performAction in
+  testDispatchCounter.dispatch()
+  scheduleOnTestRuntime(schedulerPointer, priority, task, performAction)
+}
+
+/// Captures scheduled host tasks without running them, so a test can destroy the owning runtime
+/// before dropping the queued closures (the reload / dying-scheduler UAF scenario), or flush them
+/// manually on the JavaScript thread at a chosen point.
+final class HeldTaskScheduler: @unchecked Sendable {
+  private let condition = NSCondition()
+  private var tasks: [HostTask] = []
+
+  /// What the runtime gets as its opaque scheduler pointer. A retained reference that is never released,
+  /// like ``TestRuntimeScheduler/opaquePointer``: the runtime may dispatch to it after the test dropped
+  /// the holder.
+  private(set) lazy var opaquePointer: UnsafeMutableRawPointer = Unmanaged.passRetained(self).toOpaque()
+
+  var count: Int {
+    condition.lock()
+    defer { condition.unlock() }
+    return tasks.count
   }
+
+  fileprivate func append(_ task: HostTask) {
+    condition.lock()
+    tasks.append(task)
+    condition.broadcast()
+    condition.unlock()
+  }
+
+  /// Blocks the calling thread until at least `target` tasks are held. Returns `false` when that doesn't
+  /// happen within `timeout` seconds, so a test that lost a task fails instead of blocking its thread.
+  func waitUntilCount(_ target: Int, timeout: TimeInterval = 10) -> Bool {
+    condition.lock()
+    defer { condition.unlock() }
+    let deadline = Date(timeIntervalSinceNow: timeout)
+    while tasks.count < target {
+      if !condition.wait(until: deadline) {
+        return tasks.count >= target
+      }
+    }
+    return true
+  }
+
+  /// Runs and removes all currently held tasks on the calling thread.
+  func runAll() {
+    condition.lock()
+    let drained = tasks
+    tasks.removeAll()
+    condition.unlock()
+    for task in drained {
+      task.run()
+    }
+  }
+
+  /// Drops all held tasks without running them. Each task is released, as React Native's host does.
+  func dropAll() {
+    condition.lock()
+    let drained = tasks
+    tasks.removeAll()
+    condition.unlock()
+    _ = consume drained
+  }
+}
+
+/// A host dispatch function that keeps every task in the ``HeldTaskScheduler`` passed as
+/// `schedulerPointer` without running it.
+let holdOnTestRuntime: HostDispatchTask = { schedulerPointer, _, task, performAction in
+  let hostTask = HostTask(task, performAction)
+  guard let schedulerPointer else {
+    return
+  }
+  let holder = Unmanaged<HeldTaskScheduler>.fromOpaque(schedulerPointer).takeUnretainedValue()
+  holder.append(hostTask)
+}
