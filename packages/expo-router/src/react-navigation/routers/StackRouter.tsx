@@ -1,3 +1,4 @@
+import { hasParam, INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME } from '../../navigationParams';
 import { isArrayEqual } from '../core/isArrayEqual';
 import { BaseRouter } from './BaseRouter';
 import { attachRouteState, type RouteState } from './attachRouteState';
@@ -690,34 +691,20 @@ function stackRouterExtension({
           const getId = options.routeGetIdList[action.payload.name];
           const id = getId?.({ params: action.payload.params });
 
-          let route: Route<string> | undefined;
-
-          if (id !== undefined) {
-            route = activeRoutes.find(
-              (route) =>
-                route.name === action.payload.name && id === getId?.({ params: route.params })
-            );
-          }
+          const isPreview = hasParam(
+            action.payload.params,
+            INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME
+          );
+          const route =
+            id === undefined || isPreview
+              ? undefined
+              : activeRoutes.findLast(
+                  (route) =>
+                    route.name === action.payload.name && id === getId?.({ params: route.params })
+                );
 
           if (route) {
-            return {
-              state: {
-                ...state,
-                routes: state.routes.map((r) => {
-                  if (r.key !== route?.key) {
-                    return r;
-                  }
-                  return attachRouteState(
-                    {
-                      ...r,
-                      params: action.payload.params,
-                    },
-                    action
-                  );
-                }),
-              },
-              affectedRouteKey: route.key,
-            };
+            return { state, affectedRouteKey: route.key };
           } else {
             const preloadedRoute = attachRouteState(
               createRouteFromAction({ action, key: nextKey(action.payload.name) }),
