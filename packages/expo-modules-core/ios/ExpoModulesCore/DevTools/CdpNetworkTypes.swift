@@ -20,7 +20,7 @@ struct CdpNetwork {
 
   static func isTextContentType(_ contentType: String?) -> Bool {
     let mimeType = normalizeMimeType(contentType)
-    return mimeType.starts(with: "text/") || mimeType == "application/json"
+    return mimeType.hasPrefix("text/") || mimeType == "application/json"
   }
 
   enum ResourceType: String, Encodable {
@@ -33,13 +33,13 @@ struct CdpNetwork {
 
     static func fromMimeType(_ mimeType: String) -> ResourceType {
       let mimeType = CdpNetwork.normalizeMimeType(mimeType)
-      if mimeType.starts(with: "image/") {
+      if mimeType.hasPrefix("image/") {
         return image
       }
-      if mimeType.starts(with: "audio/") || mimeType.starts(with: "video/") {
+      if mimeType.hasPrefix("audio/") || mimeType.hasPrefix("video/") {
         return media
       }
-      if mimeType.starts(with: "font/") {
+      if mimeType.hasPrefix("font/") {
         return font
       }
       return other
