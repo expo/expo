@@ -1,5 +1,18 @@
 # Changelog
 
+## 58.0.9
+
+### Patch Changes
+
+- Fix resolving a package's `exports` subpaths when the package is linked through a symlink to another symlink, as with Bun's isolated linker and `globalStore = true`, which failed with "Unable to resolve" after warnings of an invalid `package.json` configuration. ([#55165](https://github.com/expo/expo/pull/55165) by [@robhogan](https://github.com/robhogan))
+- Fix `Failed to collapse` on a path through a symlink out of the project root, into a directory whose name ends in `.`. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- Find the closest `package.json` correctly through symlinks to ancestors of the project root. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- `require.context` on a directory above the project root follows symlinks inside the project root, and lists each level correctly from two or more levels up. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- With the on-demand filesystem, find the closest `package.json` above the project root even when nothing else above the project root has been looked up. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- With the on-demand filesystem, `require.context` through a symlink to a directory outside the watched roots lists its files, including through relative symlinks inside it. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- Find the closest `package.json` to a missing path inside `node_modules` as Node.js does. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+- Resolve a package subpath ending in `/.`, such as `pkg/.`, instead of throwing `Unexpectedly escaped traversal`. ([#55161](https://github.com/expo/expo/pull/55161) by [@robhogan](https://github.com/robhogan))
+
 ## 58.0.8
 
 ### Patch Changes

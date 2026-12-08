@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.16
+
+### Patch Changes
+
+- Correctly resolve `@expo/log-box/lib` to its native implementation. ([#54434](https://github.com/expo/expo/pull/54434) by [@hassankhan](https://github.com/hassankhan))
+
 ## 58.0.15
 
 ### Patch Changes

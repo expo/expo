@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.29
+
+### Patch Changes
+
+- Use project-relative paths for `use dom` component references in development, production, and transform metadata to avoid Metro cache pollution and corruption. ([#55141](https://github.com/expo/expo/pull/55141) by [@kitten](https://github.com/kitten))
+
 ## 58.0.28
 
 ### Patch Changes

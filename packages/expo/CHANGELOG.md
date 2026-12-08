@@ -1,5 +1,17 @@
 # Changelog
 
+## 58.1.2
+
+### Patch Changes
+
+- Upgrade `react-native-screens` to 4.31.0. ([#54938](https://github.com/expo/expo/pull/54938) by [@Ubax](https://github.com/Ubax))
+- Updated dependencies. ([#55059](https://github.com/expo/expo/pull/55059), [#54414](https://github.com/expo/expo/pull/54414), [#54626](https://github.com/expo/expo/pull/54626), [#55045](https://github.com/expo/expo/pull/55045), [#55052](https://github.com/expo/expo/pull/55052), [#55053](https://github.com/expo/expo/pull/55053), [#54775](https://github.com/expo/expo/pull/54775), [#54409](https://github.com/expo/expo/pull/54409), [#55046](https://github.com/expo/expo/pull/55046), [#54434](https://github.com/expo/expo/pull/54434), [#54258](https://github.com/expo/expo/pull/54258), [#55141](https://github.com/expo/expo/pull/55141))
+  - @expo/cli@58.1.24
+  - expo-file-system@58.0.17
+  - @expo/metro-config@58.0.26
+  - @expo/log-box@58.0.16
+  - babel-preset-expo@58.0.29
+
 ## 58.1.1
 
 ### Patch Changes

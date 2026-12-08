@@ -1,5 +1,15 @@
 # expo-template-tabs
 
+## 58.0.38
+
+### Patch Changes
+
+- Upgrade `react-native-screens` to 4.31.0. ([#54938](https://github.com/expo/expo/pull/54938) by [@Ubax](https://github.com/Ubax))
+- Updated dependencies. ([#54938](https://github.com/expo/expo/pull/54938), [#54456](https://github.com/expo/expo/pull/54456), [#54867](https://github.com/expo/expo/pull/54867), [#54937](https://github.com/expo/expo/pull/54937), [#54884](https://github.com/expo/expo/pull/54884), [#54358](https://github.com/expo/expo/pull/54358), [#54554](https://github.com/expo/expo/pull/54554), [#54920](https://github.com/expo/expo/pull/54920), [#53801](https://github.com/expo/expo/pull/53801), [#54896](https://github.com/expo/expo/pull/54896), [#54882](https://github.com/expo/expo/pull/54882), [#54889](https://github.com/expo/expo/pull/54889), [#54893](https://github.com/expo/expo/pull/54893), [#54958](https://github.com/expo/expo/pull/54958), [#54955](https://github.com/expo/expo/pull/54955), [#54866](https://github.com/expo/expo/pull/54866), [#54242](https://github.com/expo/expo/pull/54242), [#54880](https://github.com/expo/expo/pull/54880), [#53367](https://github.com/expo/expo/pull/53367), [#54892](https://github.com/expo/expo/pull/54892), [#54878](https://github.com/expo/expo/pull/54878), [#54357](https://github.com/expo/expo/pull/54357))
+  - expo@58.1.2
+  - expo-router@58.0.35
+  - expo-status-bar@58.0.6
+
 ## 58.0.37
 
 ### Patch Changes

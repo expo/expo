@@ -1,5 +1,22 @@
 # Changelog
 
+## 58.1.24
+
+### Patch Changes
+
+- Make Android emulator window focusing on macOS error-resilient and skip focusing in non-interactive sessions. ([#55059](https://github.com/expo/expo/pull/55059) by [@kitten](https://github.com/kitten))
+- Fix out-of-memory error when exporting a static web app with many pages that use the same data loader. ([#54414](https://github.com/expo/expo/pull/54414) by [@hassankhan](https://github.com/hassankhan))
+- Fix dev server `.env` reloads for API routes and SSR, TypeScript setup on a new `tsconfig.json`, and typed routes when the CLI runs outside the project root. ([#54626](https://github.com/expo/expo/pull/54626) by [@robhogan](https://github.com/robhogan))
+- Replace AppleScript calls when launching and focusing the iOS Simulator and DeviceHub apps with error-resilient `lsappinfo` checks and idempotent `open` calls. ([#55045](https://github.com/expo/expo/pull/55045) by [@kitten](https://github.com/kitten))
+- Handle browser launch failures gracefully on macOS and Linux instead of throwing unhandled errors when opening URLs in headless or restricted environments. ([#55052](https://github.com/expo/expo/pull/55052) by [@kitten](https://github.com/kitten))
+- Read iOS app and Xcode Simulator `Info.plist` files directly instead of spawning `defaults read` for reliability. ([#55053](https://github.com/expo/expo/pull/55053) by [@kitten](https://github.com/kitten))
+- Use project-relative paths for `use dom` component references in development, production, and transform metadata to avoid Metro cache pollution and corruption. ([#55141](https://github.com/expo/expo/pull/55141) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#54409](https://github.com/expo/expo/pull/54409), [#55046](https://github.com/expo/expo/pull/55046), [#54434](https://github.com/expo/expo/pull/54434), [#55165](https://github.com/expo/expo/pull/55165), [#55161](https://github.com/expo/expo/pull/55161), [#54258](https://github.com/expo/expo/pull/54258), [#55141](https://github.com/expo/expo/pull/55141))
+  - @expo/metro-config@58.0.26
+  - @expo/log-box@58.0.16
+  - @expo/metro-file-map@58.0.9
+  - @expo/router-server@58.0.26
+
 ## 58.1.23
 
 ### Patch Changes

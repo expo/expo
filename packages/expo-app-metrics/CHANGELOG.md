@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.1.1
+
+### Patch Changes
+
+- [Android] Fix the time-to-interactive network summary counting requests made before launch. ([#53256](https://github.com/expo/expo/pull/53256) by [@douglowder](https://github.com/douglowder))
+
 ## 58.1.0
 
 ### Minor Changes

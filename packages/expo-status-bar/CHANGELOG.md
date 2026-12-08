@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.6
+
+### Patch Changes
+
+- [Web] Correctly resolve `expo-status-bar` to its web implementation. ([#54357](https://github.com/expo/expo/pull/54357) by [@hassankhan](https://github.com/hassankhan))
+
 ## 58.0.5
 
 ### Patch Changes
