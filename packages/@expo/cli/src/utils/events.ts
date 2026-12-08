@@ -3,6 +3,7 @@ import type { SerializedError } from '2g';
 
 declare module '2g' {
   interface EventRegistry {
+    'utils:browser_open_failed': { command: string; error: SerializedError };
     'utils:editor_found': { source: string; name: string };
     'utils:editor_opened': { file: string; editor: string };
     'utils:editor_open_failed': { file: string; binary: string; error: SerializedError };

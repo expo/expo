@@ -9,12 +9,12 @@ import java.net.URL
 
 class URLTypConverter : DynamicAwareTypeConverters<URL>() {
   override fun convertFromDynamic(value: Dynamic, context: ConverterContext, forceConversion: Boolean): URL {
-    val stringURL = value.asString()
+    val stringURL = value.asString()?.normalizeSpecialSchemeUrl()
     return URL(stringURL)
   }
 
   override fun convertFromAny(value: Any, context: ConverterContext, forceConversion: Boolean): URL {
-    val stringURL = value as String
+    val stringURL = (value as String).normalizeSpecialSchemeUrl()
     return URL(stringURL)
   }
 

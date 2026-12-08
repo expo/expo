@@ -47,7 +47,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^22.14.0",
     "expo": "workspace:*",
-    "react-native-web": "0.22.0-canary-20261202-18668de"
+    "react-native-web": "0.22.0-rc.0"
   },
   "peerDependencies": {
     "expo": "*",

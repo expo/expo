@@ -719,6 +719,10 @@ function readDeclaredPackages(
   return packages;
 }
 
+function configuredPackageName(entry: SPMPackageDependencyConfig): string {
+  return entry.packageName || derivePackageNameFromUrl(entry.url);
+}
+
 function readConfiguredRequirement(
   entry: SPMPackageDependencyConfig,
   fail: ManifestError
@@ -1081,18 +1085,24 @@ export async function resolveCheckedInManifestAsync(
   const libraryProducts = (manifest.products ?? []).filter(
     (candidate) => 'library' in (candidate.type ?? {})
   );
-  for (const name of libraryProduct.targets ?? []) {
-    const other = libraryProducts.find(
-      (candidate) => candidate !== libraryProduct && candidate.targets?.includes(name)
-    );
-    if (other) {
-      const removeFrom = name === product.name ? other.name : product.name;
-      throw manifestError(
-        product.name,
-        name,
-        `library products "${product.name}" and "${other.name}" both list this target, but et prebuild builds each product as its own binary, so it needs each target to belong to exactly one library product.`,
-        `Remove "${name}" from the targets of .library(name: "${removeFrom}"), and add it to the dependencies of a target that "${removeFrom}" lists if that product uses it.`
+  const checkedLibraries = [
+    libraryProduct,
+    ...libraryProducts.filter((candidate) => siblingProductNames.has(candidate.name)),
+  ];
+  for (const owner of checkedLibraries) {
+    for (const name of owner.targets ?? []) {
+      const other = libraryProducts.find(
+        (candidate) => candidate !== owner && candidate.targets?.includes(name)
       );
+      if (other) {
+        const removeFrom = name === owner.name ? other.name : owner.name;
+        throw manifestError(
+          product.name,
+          name,
+          `library products "${owner.name}" and "${other.name}" both list this target, but et prebuild builds each product as its own binary, so it needs each target to belong to exactly one library product.`,
+          `Remove "${name}" from the targets of .library(name: "${removeFrom}"), and add it to the dependencies of a target that "${removeFrom}" lists if that product uses it.`
+        );
+      }
     }
   }
   // A sibling product builds into its binary the targets its library lists and the targets those
@@ -1221,7 +1231,20 @@ export async function resolveCheckedInManifestAsync(
         )
       )
     );
-  const usedByProduct = packagesUsedBy(regular.filter((target) => reachable.has(target.name)));
+  const reachableRegular = regular.filter((target) => reachable.has(target.name));
+  const namedDependencies = new Set(
+    reachableRegular.flatMap((target) =>
+      (target.dependencies ?? []).flatMap((dependency) =>
+        dependency.byName ? [dependency.byName[0]] : []
+      )
+    )
+  );
+  const usedByProduct = new Set([
+    ...packagesUsedBy(reachableRegular),
+    ...(product.spmPackages ?? [])
+      .filter((entry) => namedDependencies.has(entry.productName))
+      .map((entry) => configuredPackageName(entry).toLowerCase()),
+  ]);
   const usedByOtherProducts = packagesUsedBy(
     reachableRegularTargets(
       libraryProducts
@@ -1303,7 +1326,7 @@ export async function resolveCheckedInManifestAsync(
       // it against the package identity regardless of letter case.
       const configuredPackageNames = (product.spmPackages ?? [])
         .filter((entry) => entry.productName === productName)
-        .map((entry) => entry.packageName || derivePackageNameFromUrl(entry.url));
+        .map(configuredPackageName);
       if (configuredPackageNames.length === 0) {
         throw manifestError(
           product.name,

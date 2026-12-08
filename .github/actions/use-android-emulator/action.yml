@@ -17,6 +17,14 @@ inputs:
     description: 'A custom working directory - e.g. `./android` if your root Gradle project is under the `./android` sub-directory within your repository'
     required: false
     default: './'
+  dismiss-system-dialogs:
+    description: 'Dismiss SystemUI dialogs and set immersive mode before running the script'
+    required: false
+    default: 'true'
+  cores:
+    description: 'Number of CPU cores for the Android emulator'
+    required: false
+    default: '4'
 
 outputs:
   avd-hit:
@@ -44,6 +52,7 @@ runs:
         api-level: ${{ inputs.avd-api }}
         avd-name: ${{ inputs.avd-name }}
         arch: x86_64
+        cores: ${{ inputs.cores }}
         disable-animations: true
         target: google_apis
         profile: pixel_7_pro # We use pixel 7 pro for alignment with iPhone. Similar screen sizes mean easier test reuse.
@@ -51,10 +60,7 @@ runs:
         # gpu hw acceleration is not available on GitHub-hosted runners
         emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
         script: |
-          # Try to close SystemUI ANR prompt
-          adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-          adb shell settings put secure immersive_mode_confirmations confirmed
-          adb shell input keyevent 3
+          if [ "${{ inputs.dismiss-system-dialogs }}" = "true" ]; then adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS && adb shell settings put secure immersive_mode_confirmations confirmed && adb shell input keyevent 3; fi
           ${{ inputs.script }}
         working-directory: ${{ inputs.working-directory }}
 
@@ -67,16 +73,14 @@ runs:
         api-level: ${{ inputs.avd-api }}
         avd-name: ${{ inputs.avd-name }}
         arch: x86_64
+        cores: ${{ inputs.cores }}
         disable-animations: true
         target: google_apis
         profile: pixel_7_pro # We use pixel 7 pro for alignment with iPhone. Similar screen sizes mean easier test reuse.
         disk-size: 6G # The emulator raises the data partition of a new AVD to at least 6G.
         emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
         script: |
-          # Try to close SystemUI ANR prompt
-          adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-          adb shell settings put secure immersive_mode_confirmations confirmed
-          adb shell input keyevent 3
+          if [ "${{ inputs.dismiss-system-dialogs }}" = "true" ]; then adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS && adb shell settings put secure immersive_mode_confirmations confirmed && adb shell input keyevent 3; fi
           ${{ inputs.script }}
         working-directory: ${{ inputs.working-directory }}
 
@@ -89,15 +93,13 @@ runs:
         api-level: ${{ inputs.avd-api }}
         avd-name: ${{ inputs.avd-name }}
         arch: x86_64
+        cores: ${{ inputs.cores }}
         disable-animations: true
         target: google_apis
         profile: pixel_7_pro # We use pixel 7 pro for alignment with iPhone. Similar screen sizes mean easier test reuse.
         disk-size: 6G # The emulator raises the data partition of a new AVD to at least 6G.
         emulator-options: -no-snapshot -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -camera-front none
         script: |
-          # Try to close SystemUI ANR prompt
-          adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS
-          adb shell settings put secure immersive_mode_confirmations confirmed
-          adb shell input keyevent 3
+          if [ "${{ inputs.dismiss-system-dialogs }}" = "true" ]; then adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS && adb shell settings put secure immersive_mode_confirmations confirmed && adb shell input keyevent 3; fi
           ${{ inputs.script }}
         working-directory: ${{ inputs.working-directory }}

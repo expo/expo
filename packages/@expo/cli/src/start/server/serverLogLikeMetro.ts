@@ -30,12 +30,32 @@ const CONSOLE_METHODS = [
 
 type ConsoleMethod = (typeof CONSOLE_METHODS)[number];
 
+type ServerLogPrinter = (level: ConsoleMethod, data: unknown[]) => void;
+
+let serverLogPrinter: ServerLogPrinter | null = null;
+
+/** Sends console calls from server code to `printer`, in place of printing them like Metro. */
+export function setServerLogPrinter(printer: ServerLogPrinter | null): void {
+  serverLogPrinter = printer;
+}
+
 const groupStack: any = [];
 let collapsedGuardTimer: ReturnType<typeof setTimeout> | undefined;
 
-export function logLikeMetro(
+export function printConsoleCall(
   originalLogFunction: (...args: any[]) => void,
   level: ConsoleMethod,
+  platform: string | null,
+  ...data: any[]
+) {
+  printConsoleCallWithChip(originalLogFunction, level, null, platform, ...data);
+}
+
+/** Prints like `printConsoleCall`, with the level chip's text set by the caller. */
+export function printConsoleCallWithChip(
+  originalLogFunction: (...args: any[]) => void,
+  level: ConsoleMethod,
+  chip: string | null,
   platform: string | null,
   ...data: any[]
 ) {
@@ -82,7 +102,7 @@ export function logLikeMetro(
       platform && platform !== 'BRIDGE' && platform !== 'NOBRIDGE' ? chalk.bold`${platform} ` : '';
     originalLogFunction(
       modePrefix +
-        color.bold(` ${logFunction.toUpperCase()} `) +
+        color.bold(` ${chip ?? logFunction.toUpperCase()} `) +
         ''.padEnd(groupStack.length * 2, ' '),
       ...data
     );
@@ -203,7 +223,11 @@ function augmentLogsInternal(projectRoot: string) {
           }
         }
 
-        logLikeMetro(originalFn, name, 'λ', ...args);
+        if (serverLogPrinter) {
+          serverLogPrinter(name, args);
+        } else {
+          printConsoleCall(originalFn, name, 'λ', ...args);
+        }
       } else {
         originalFn(...args);
       }

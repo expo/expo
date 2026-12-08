@@ -58,29 +58,31 @@ Once you have each of these: **organization slug**, **project name**, **DSN**, a
 
 <Step label="2">
 
-### Use the Sentry wizard to set up your project
+### Use the Sentry CLI to set up your project
 
-The easiest way to set up Sentry in your Expo project is to use the Sentry wizard. This tool will automatically configure your project with the right settings.
+The easiest way to set up Sentry in your Expo project is to use the `wizard` command of the [Sentry CLI](https://cli.sentry.dev/commands/wizard/) (version 4.6 or later). This command automatically configures your project with the right settings.
 
 Run the following command in your project directory:
 
 <Terminal
   cmd={{
-    npm: ['$ npx @sentry/wizard@latest -i reactNative'],
-    yarn: ['$ yarn dlx @sentry/wizard@latest -i reactNative'],
-    pnpm: ['$ pnpm dlx @sentry/wizard@latest -i reactNative'],
-    bun: ['$ bunx @sentry/wizard@latest -i reactNative'],
+    npm: ['$ npx sentry@latest wizard reactNative'],
+    yarn: ['$ yarn dlx sentry@latest wizard reactNative'],
+    pnpm: ['$ pnpm dlx sentry@latest wizard reactNative'],
+    bun: ['$ bunx sentry@latest wizard reactNative'],
   }}
 />
 
-The wizard will:
+The command will:
 
 - Install the required dependencies
 - Configure your project to use Sentry
 - Set up the Metro configuration automatically
 - Add the necessary initialization code to your app
 
-Follow the prompts in the wizard to complete the setup process. The wizard will guide you to log in to your Sentry account and fetch all the correct information regarding your project.
+Follow the prompts to complete the setup process. The command will guide you to log in to your Sentry account and fetch all the correct information regarding your project.
+
+The command writes your auth token to the **.env.local** file and adds that file to **.gitignore**.
 
 </Step>
 

@@ -109,6 +109,7 @@ exceptions:
   - '.*Environment Variables.*'
   - '.*ESLint.*'
   - '.*EXIF.*'
+  - '.*Exact.*'
   - '.*Expo.*'
   - '.*ExpoKit.*'
   - '.*Expo Application Services.*'

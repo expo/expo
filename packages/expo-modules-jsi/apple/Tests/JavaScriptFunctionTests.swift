@@ -154,6 +154,17 @@ struct JavaScriptFunctionTests {
   }
 
   @Test
+  func `error of a call describes the thrown JavaScript error`() throws {
+    let runtime = JavaScriptRuntime()
+    let fn = try runtime.eval("(function() { throw new Error('Test error'); })").getFunction()
+
+    let error = #expect(throws: (any Error).self) {
+      try fn.call()
+    }
+    #expect(error.map { String(describing: $0) } == "Test error")
+  }
+
+  @Test
   func `callAsConstructor creates new instance`() throws {
     let runtime = JavaScriptRuntime()
     try runtime.eval("globalThis.Person = function(name) { this.name = name; };")

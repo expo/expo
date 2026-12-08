@@ -65,6 +65,7 @@ Accept only these Expo reviewer agents:
 - `correctness-android`
 - `correctness-ios`
 - `correctness-js`
+- `deep`
 - `docs`
 - `general`
 - `native-abi`

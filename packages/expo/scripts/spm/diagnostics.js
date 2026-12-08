@@ -16,6 +16,7 @@
 'use strict';
 
 const fs = require('fs');
+const path = require('path');
 
 const { spmUpdateCommand } = require('./commands');
 
@@ -93,6 +94,95 @@ function pluginError({ what, why, how }, options) {
 
 function isPluginError(error) {
   return error instanceof PluginError;
+}
+
+function renderWarning({ what, why, next }) {
+  return `warning: ${[what, why, next].filter(Boolean).join(' ')}`;
+}
+
+/** Collects the warnings of one sync, so Xcode shows them as one block. */
+function createDiagnostics() {
+  const queued = [];
+  return {
+    warning: (parts) => {
+      queued.push(renderWarning(parts));
+    },
+    add: (text) => {
+      if (text) queued.push(text);
+    },
+    flush: () => {
+      if (queued.length === 0) return;
+      console.warn([...new Set(queued.splice(0))].join('\n'));
+    },
+  };
+}
+
+/** Prints each warning as it is reported, for a caller that has no sync to collect them in. */
+const immediateDiagnostics = {
+  warning: (parts) => console.warn(renderWarning(parts)),
+  add: (text) => {
+    if (text) console.warn(text);
+  },
+  flush: () => {},
+};
+
+/**
+ * Fails the build, not only the sync, with `error`. React Native's Xcode sync phase only warns
+ * about a failed sync and builds with the packages already generated. Deleting the source
+ * packages of `moduleName` makes that build fail at package resolution instead.
+ */
+function stopBuild({ moduleName, outDir, error }) {
+  for (const route of ['direct', 'expo-source']) {
+    fs.rmSync(path.join(outDir, route, moduleName), { recursive: true, force: true });
+  }
+  throw error;
+}
+
+/** The SwiftPM package `productName` declares variants, and every module in `moduleNames` links it. */
+function sharedVariantPackageError(productName, moduleNames) {
+  return pluginError({
+    what: `Could not link ${productName}: more than one module declares it (${moduleNames.join(', ')}), and it declares variants.`,
+    why: `Sharing a package with variants between modules is not supported yet. The app links one build of ${productName}, so the variant one module selects would replace the build another module declares.`,
+    how: `Declare ${productName} and its variants in one module only.`,
+  });
+}
+
+/**
+ * `target` in the checked-in Package.swift at `moduleRoot` depends on `productName`, whose package
+ * the `autolinkWhen` gate on `podfileProperty` leaves out while the property has `value`.
+ */
+function gatedPackageInManifestError({
+  packageName,
+  moduleRoot,
+  target,
+  productName,
+  podfileProperty,
+  value,
+}) {
+  const manifestPath = path.join(moduleRoot, 'Package.swift');
+  return pluginError({
+    what: `Could not link ${packageName}: target "${target}" in ${manifestPath} depends on ${productName}, which the spm.config.json of ${packageName} leaves out while the Podfile property "${podfileProperty}" is ${value == null ? 'unset' : JSON.stringify(value)}.`,
+    why: `An autolinkWhen gate leaves a package out only of a manifest the plugin generates. The plugin keeps every dependency a checked-in Package.swift declares, so the app would still link ${productName}.`,
+    how: `Remove ${productName} from the dependencies of target "${target}" in ${manifestPath}. If you do not maintain ${packageName}, report it to its maintainers, with the version of ${packageName} your app uses.`,
+  });
+}
+
+/** The gates and variants on one Podfile property in the spm.config.json of `owner` disagree. */
+function spmPackageSwitchError(owner, problem) {
+  return pluginError({
+    what: `Could not link the SwiftPM packages of ${owner}: the package gates and variants in its spm.config.json disagree.`,
+    why: problem,
+    how: `Report it to the maintainers of ${owner}, with the version of ${owner} your app uses.`,
+  });
+}
+
+/** A product in the spm.config.json of `owner` declares one SwiftPM package in two entries. */
+function duplicateSpmPackageError(owner, problem) {
+  return pluginError({
+    what: `Could not link the SwiftPM packages of ${owner}: a product in its spm.config.json declares one package twice.`,
+    why: problem,
+    how: `Report it to the maintainers of ${owner}, with the version of ${owner} your app uses.`,
+  });
 }
 
 class UnsupportedModulesError extends Error {
@@ -736,10 +826,16 @@ function renderPartiallyPrecompiled({
  * Why CocoaPods links a companion for this app, and the app-side switch that stops it,
  * where one exists. The keys are read in `autolinkConditionMet`'s order.
  */
-function companionCondition({ podName, npmPackage, podfileProperty, disabledValue } = {}) {
+function companionCondition({ podName, npmPackage, podfileProperty, disabledValue, equals } = {}) {
   if (podName != null) return { because: `the app has the ${podName} pod` };
   if (npmPackage != null) return { because: `the app depends on ${npmPackage}` };
   if (podfileProperty != null) {
+    if (equals != null) {
+      return {
+        because: `the Podfile property "${podfileProperty}" is "${equals}"`,
+        turnOff: `remove "${podfileProperty}" from ios/Podfile.properties.json, or set it to a value other than "${equals}"`,
+      };
+    }
     return disabledValue != null
       ? {
           because: `the Podfile property "${podfileProperty}" is not "${disabledValue}"`,
@@ -887,10 +983,14 @@ function renderLeftOutCompanionWarning(entries) {
           `warning: Expo module "${packageName}" links its pod ${linkedThrough} ${linkedAsPhrase(precompiled)}, so its product "${productName}" is left out of the app.`,
           [
             `CocoaPods links "${productName}" because ${companionCondition(autolinkWhen).because}. The sync continues without it, so the feature "${productName}" provides is unavailable at runtime.`,
-            `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
             ...(skipReason != null
-              ? [`The plugin could not generate a package for "${productName}": ${skipReason}`]
-              : []),
+              ? [
+                  `The plugin could not generate a package for "${productName}": ${skipReason}`,
+                  `If the app needs "${productName}", build the app with CocoaPods.`,
+                ]
+              : [
+                  `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
+                ]),
           ],
           moduleRoot
         )
@@ -1085,16 +1185,6 @@ function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, a
   if (autolinkingFlags != null && Object.keys(autolinkingFlags).length > 0) {
     settings.push(`expo.autolinking flags = ${JSON.stringify(autolinkingFlags)} (package.json)`);
   }
-  // ExpoImage.podspec lets expo-image.disable-libdav1d override the variable.
-  const disableLibdav1d = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
-  if (
-    (disableLibdav1d === '1' || disableLibdav1d === 'true') &&
-    podfileProperties['expo-image.disable-libdav1d'] == null
-  ) {
-    settings.push(
-      `EXPO_IMAGE_DISABLE_LIBDAV1D = ${JSON.stringify(disableLibdav1d)} (environment variable)`
-    );
-  }
   return settings;
 }
 
@@ -1248,8 +1338,15 @@ function reportUnsupported(entries) {
 }
 
 module.exports = {
+  createDiagnostics,
+  duplicateSpmPackageError,
+  gatedPackageInManifestError,
+  immediateDiagnostics,
   isPluginError,
   pluginError,
+  stopBuild,
+  sharedVariantPackageError,
+  spmPackageSwitchError,
   BUILD_FROM_SOURCE_OPTION,
   rerunSpmUpdate,
   UnsupportedModulesError,

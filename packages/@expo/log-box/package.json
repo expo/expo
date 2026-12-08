@@ -88,7 +88,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.89.0-rc.5",
-    "react-native-web": "0.22.0-canary-20261202-18668de",
+    "react-native-web": "0.22.0-rc.0",
     "rimraf": "^6.1.2"
   },
   "peerDependencies": {

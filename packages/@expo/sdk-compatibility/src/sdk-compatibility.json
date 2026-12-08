@@ -16,7 +16,7 @@
       "runtime": {
         "reactNative": "0.88",
         "reactNativeWeb": "0.21.0",
-        "reactNativeTvos": "0.87-stable",
+        "reactNativeTvos": "0.88-stable",
         "react": "19.3.0"
       },
       "node": {

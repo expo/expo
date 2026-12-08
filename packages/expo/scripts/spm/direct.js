@@ -24,7 +24,12 @@ const path = require('path');
 
 const { runDumpPackage } = require('./cli');
 const { pluginError, rerunSpmUpdate } = require('./diagnostics');
-const { dumpedIosFloor, raiseFloor } = require('./manifests');
+const {
+  REACT_CXX_CONFIG_DEFINES,
+  dumpedIosFloor,
+  escapeSwiftString,
+  raiseFloor,
+} = require('./manifests');
 const { reactPackageDeclarations, reactProductDependencies } = require('./react-descriptor');
 const { SETTINGS_PACKAGES, settingsPackageFiles } = require('./settings-packages');
 
@@ -107,12 +112,13 @@ const RN_LIBRARY_PLACEHOLDERS = {
   RNScreensHeaders: {
     packageName: 'react-native-screens',
     productName: 'RNScreens',
-    packageSwiftVersions: '5.x',
+    packageSwiftVersions: '4.31.x or 5.x',
   },
 };
 
-// react-native-screens declares iOS 15.1. SwiftPM refuses a product whose floor is above that of
-// the package that depends on it.
+// react-native-screens declares iOS 15.1, and the React Native products a stand-in depends on
+// need iOS 15. SwiftPM refuses a product whose floor is above that of the package that depends
+// on it.
 const PLACEHOLDER_IOS_FLOOR = '15.1';
 
 /**
@@ -133,6 +139,7 @@ const COMPANION_DEPENDENCIES = {
 };
 
 // Any other field asks for a build the generated package would silently leave out.
+// `swiftLanguageVersions` changes nothing: the generated target has no Swift sources.
 const COMPANION_PRODUCT_FIELDS = new Set([
   'name',
   'podName',
@@ -140,6 +147,7 @@ const COMPANION_PRODUCT_FIELDS = new Set([
   'autolinkWhen',
   'platforms',
   'externalDependencies',
+  'swiftLanguageVersions',
   'targets',
 ]);
 const COMPANION_TARGET_FIELDS = new Set([
@@ -151,29 +159,44 @@ const COMPANION_TARGET_FIELDS = new Set([
   'dependencies',
   'linkedFrameworks',
   'includeDirectories',
+  'compilerFlags',
 ]);
+// The generated target compiles C, Objective-C and Objective-C++ alike.
+const COMPANION_TARGET_TYPES = new Set(['objc', 'cpp']);
 // The generated target compiles every Objective-C source and exposes every header in its folder,
-// so the entry must select exactly those.
+// so an entry that names its folder must select exactly those.
 const COMPANION_SOURCE_PATTERN = '**/*.{m,mm}';
 const COMPANION_HEADER_PATTERN = '**/*.h';
+// Only a definition renders without `unsafeFlags`, which SwiftPM refuses in a dependency.
+const COMPANION_DEFINE = /^-D([A-Za-z_]\w*)(?:=(.*))?$/;
 // The generated manifest renders only an iOS floor, from a version string.
 const COMPANION_PLATFORM = /^iOS\("[\d.]+"\)$/;
 
 /**
- * The names of the products a dumped manifest's targets depend on. A `byName` dependency
- * counts: SwiftPM resolves it to that product when no target of the package has the name.
+ * The products a dumped manifest's targets depend on, as `{ target, product, package }` names,
+ * `package` null for a `byName` dependency. A `byName` dependency counts: SwiftPM resolves it to
+ * that product when no target of the package has the name.
  */
-function productDependencyNamesOf(manifest) {
+function productDependenciesOf(manifest) {
   const targets = manifest.targets ?? [];
   const targetNames = new Set(targets.map((target) => target.name));
-  return targets
-    .flatMap((target) => target.dependencies ?? [])
-    .filter(
-      (dependency) =>
-        dependency.product != null ||
-        (dependency.byName != null && !targetNames.has(dependency.byName[0]))
-    )
-    .map((dependency) => dependency.product?.[0] ?? dependency.byName[0]);
+  return targets.flatMap((target) =>
+    (target.dependencies ?? [])
+      .filter(
+        (dependency) =>
+          dependency.product != null ||
+          (dependency.byName != null && !targetNames.has(dependency.byName[0]))
+      )
+      .map((dependency) => ({
+        target: target.name,
+        product: dependency.product?.[0] ?? dependency.byName[0],
+        package: dependency.product?.[1] ?? null,
+      }))
+  );
+}
+
+function productDependencyNamesOf(manifest) {
+  return productDependenciesOf(manifest).map(({ product }) => product);
 }
 
 /**
@@ -215,47 +238,130 @@ function settingsPackagesOf(manifest) {
 }
 
 /**
+ * Where a companion target's sources are, relative to its module, and which of its folders holds
+ * the public headers. An entry in the checked-in manifest shape has no `path`, `pattern` or
+ * `headerPattern`: its folder is `ios/<target name>`, with the public headers in `include`. Any
+ * other entry must name its folder and select every Objective-C source and header in it, which
+ * are all public.
+ */
+function companionTargetFolder(target) {
+  const fields = [target.path, target.pattern, target.headerPattern];
+  if (fields.every((field) => field === undefined)) {
+    return { targetPath: `ios/${target.name}`, publicHeadersPath: 'include' };
+  }
+  if (
+    typeof target.path === 'string' &&
+    target.pattern === COMPANION_SOURCE_PATTERN &&
+    target.headerPattern === COMPANION_HEADER_PATTERN
+  ) {
+    return { targetPath: target.path, publicHeadersPath: '.' };
+  }
+  throw pluginError({
+    what: fields.includes(undefined)
+      ? 'Its target sets only some of "path", "pattern" and "headerPattern".'
+      : `Its target selects ${JSON.stringify(target.path)} with "pattern": ${JSON.stringify(target.pattern)} and "headerPattern": ${JSON.stringify(target.headerPattern)}.`,
+    why: `A target with none of them is in ios/${target.name}, with its public headers in include. Otherwise it needs a "path", "pattern": "${COMPANION_SOURCE_PATTERN}" and "headerPattern": "${COMPANION_HEADER_PATTERN}".`,
+  });
+}
+
+/**
+ * The `{ name, value }` definitions a companion target's `compilerFlags` make, `value` null for
+ * `-DNAME`. Throws when a flag is anything but `-DNAME` or `-DNAME=VALUE`.
+ */
+function companionDefines(compilerFlags = []) {
+  const why =
+    'SwiftPM refuses unsafeFlags in a package that another package depends on, so the generated package declares only definitions.';
+  if (!Array.isArray(compilerFlags)) {
+    throw pluginError({
+      what: `Its target's "compilerFlags" is not a list of -DNAME and -DNAME=VALUE flags.`,
+      why,
+    });
+  }
+  return compilerFlags.map((flag) => {
+    const match = typeof flag === 'string' ? flag.match(COMPANION_DEFINE) : null;
+    if (match == null) {
+      throw pluginError({
+        what: `Its target's compiler flag ${JSON.stringify(flag)} is not -DNAME or -DNAME=VALUE.`,
+        why,
+      });
+    }
+    const [, name, value] = match;
+    return { name, value: value ?? null };
+  });
+}
+
+const quotedNames = (names) => names.map((name) => `"${name}"`).join(', ');
+
+/**
  * The package to generate for a companion product, from its spm.config.json entry:
- * `{ name, platforms, target, standIns, placeholders }`, `standIns` as `headersStandInsOf`
- * orders them. Null when there is no entry, or when the generator cannot build what it
- * declares: anything but one Objective-C target, a field it does not render, source or header
- * patterns other than those that select every Objective-C source and header, a platform other
- * than an iOS version, or a dependency COMPANION_DEPENDENCIES does not map.
+ * `{ name, platforms, target, targetPath, publicHeadersPath, defines, standIns, placeholders }`,
+ * with the folder as `companionTargetFolder` resolves it, the definitions as `companionDefines`
+ * reads them, and `standIns` as `headersStandInsOf` orders them. Throws a plugin error that says
+ * why when there is no entry, or when the generator cannot build what it declares: anything but
+ * one Objective-C or C++ target, a field it does not render, a folder `companionTargetFolder`
+ * rejects, a compiler flag other than a definition, a platform other than an iOS version, or a
+ * dependency COMPANION_DEPENDENCIES does not map.
  */
 function companionPackage(product) {
-  if (product == null || Object.keys(product).some((key) => !COMPANION_PRODUCT_FIELDS.has(key))) {
-    return null;
+  if (product == null) {
+    throw pluginError({
+      what: 'Its spm.config.json has no entry for it, or the file cannot be read.',
+    });
+  }
+  const unrendered = (fields, allowed) => Object.keys(fields).filter((key) => !allowed.has(key));
+  const unrenderedProductFields = unrendered(product, COMPANION_PRODUCT_FIELDS);
+  if (unrenderedProductFields.length > 0) {
+    throw pluginError({
+      what: `Its entry sets ${quotedNames(unrenderedProductFields)}, which the generated package cannot declare.`,
+    });
   }
   const platforms = product.platforms ?? [];
-  if (
-    !Array.isArray(product.targets) ||
-    !Array.isArray(platforms) ||
-    !platforms.every(
-      (platform) => typeof platform === 'string' && COMPANION_PLATFORM.test(platform)
-    )
-  ) {
-    return null;
+  if (!Array.isArray(platforms)) throw pluginError({ what: 'Its "platforms" is not a list.' });
+  const platform = platforms.find(
+    (candidate) => typeof candidate !== 'string' || !COMPANION_PLATFORM.test(candidate)
+  );
+  if (platform !== undefined) {
+    throw pluginError({
+      what: `Its platform ${JSON.stringify(platform)} is not an iOS floor such as iOS("16.4").`,
+    });
   }
-  const [target, ...others] = product.targets;
-  if (
-    target == null ||
-    others.length > 0 ||
-    target.type !== 'objc' ||
-    typeof target.name !== 'string' ||
-    typeof target.path !== 'string' ||
-    target.pattern !== COMPANION_SOURCE_PATTERN ||
-    target.headerPattern !== COMPANION_HEADER_PATTERN ||
-    Object.keys(target).some((key) => !COMPANION_TARGET_FIELDS.has(key))
-  ) {
-    return null;
+  if (!Array.isArray(product.targets)) throw pluginError({ what: 'Its "targets" is not a list.' });
+  if (product.targets.length !== 1) {
+    throw pluginError({
+      what: `It declares ${product.targets.length} targets, and the generated package builds exactly one.`,
+    });
   }
+  const [target] = product.targets;
+  if (target === null || typeof target !== 'object')
+    throw pluginError({ what: 'Its target is not an object.' });
+  if (!COMPANION_TARGET_TYPES.has(target.type)) {
+    throw pluginError({
+      what: `Its target type ${JSON.stringify(target.type)} is not supported. The generated package builds only an "objc" or a "cpp" target.`,
+    });
+  }
+  if (typeof target.name !== 'string') throw pluginError({ what: 'Its target has no name.' });
+  const unrenderedTargetFields = unrendered(target, COMPANION_TARGET_FIELDS);
+  if (unrenderedTargetFields.length > 0) {
+    throw pluginError({
+      what: `Its target sets ${quotedNames(unrenderedTargetFields)}, which the generated package cannot declare.`,
+    });
+  }
+  const folder = companionTargetFolder(target);
+  const defines = companionDefines(target.compilerFlags);
   const dependencies = [...(product.externalDependencies ?? []), ...(target.dependencies ?? [])];
-  if (!dependencies.every((name) => Object.hasOwn(COMPANION_DEPENDENCIES, name))) return null;
+  const unmapped = dependencies.filter((name) => !Object.hasOwn(COMPANION_DEPENDENCIES, name));
+  if (unmapped.length > 0) {
+    throw pluginError({
+      what: `It depends on ${quotedNames(unmapped)}, which no package the plugin generates provides.`,
+    });
+  }
   const packages = new Set(dependencies.map((name) => COMPANION_DEPENDENCIES[name]));
   return {
     name: product.name,
     platforms,
     target,
+    ...folder,
+    defines,
     standIns: withDependedStandIns(
       Object.keys(HEADERS_STAND_INS).filter((name) => packages.has(name))
     ),
@@ -272,7 +378,7 @@ function companionPackage(product) {
  * @param reactDependencies `{ packages, products }`: React Native's package declarations and
  *   product dependencies, as `react-descriptor.js` writes them, empty for no React headers.
  */
-function standInManifest(name, productName, dependencies, reactDependencies) {
+function standInManifest(name, productName, dependencies, reactDependencies, iosDeploymentTarget) {
   const dependenciesTarget = `${name}Dependencies`;
   const lines = (indent, entries) => entries.map((entry) => `${indent}${entry},\n`).join('');
   const packages = [
@@ -291,6 +397,7 @@ import PackageDescription
 
 let package = Package(
     name: "${name}",
+    platforms: [.iOS("${raiseFloor(iosDeploymentTarget, PLACEHOLDER_IOS_FLOOR)}")],
     products: [
         .library(name: "${name}", targets: ["${name}", "${dependenciesTarget}"]),
     ],
@@ -357,13 +464,13 @@ function companionIosFloor({ platforms, placeholders }, minimumIosDeploymentTarg
 
 /**
  * Mirrors the settings style of manifests.js. `includeDirectories` are relative to the target's
- * path, as SwiftPM reads a header search path.
+ * folder, as SwiftPM reads a header search path, and the definitions apply to C and C++ alike.
  *
  * @param packageName the npm package whose spm.config.json declares the companion.
  */
 function companionManifest(
   packageName,
-  { name, platforms, target, standIns, placeholders },
+  { name, platforms, target, publicHeadersPath, defines, standIns, placeholders },
   minimumIosDeploymentTarget
 ) {
   const dependencies = [...standIns, ...placeholders];
@@ -374,9 +481,16 @@ function companionManifest(
   const products = dependencies.map(
     (dependency) => `.product(name: "${dependency}", package: "${dependency}")`
   );
-  const headerSearchPaths = (target.includeDirectories ?? [])
-    .map((directory) => `.headerSearchPath("${directory}")`)
-    .join(', ');
+  const settings = [
+    ...(target.includeDirectories ?? []).map((directory) => `.headerSearchPath("${directory}")`),
+    ...defines.map((define) =>
+      define.value == null
+        ? `.define("${define.name}")`
+        : `.define("${define.name}", to: "${escapeSwiftString(define.value)}")`
+    ),
+  ];
+  const cSettings = settings.join(', ');
+  const cxxSettings = [...REACT_CXX_CONFIG_DEFINES, ...settings].join(', ');
   const linkedFrameworks = (target.linkedFrameworks ?? [])
     .map((framework) => `.linkedFramework("${framework}")`)
     .join(', ');
@@ -384,10 +498,9 @@ function companionManifest(
     `name: "${target.name}"`,
     `dependencies: [\n${lines('                ', products)}            ]`,
     `path: "${target.name}"`,
-    'publicHeadersPath: "."',
-    ...(headerSearchPaths
-      ? [`cSettings: [${headerSearchPaths}]`, `cxxSettings: [${headerSearchPaths}]`]
-      : []),
+    `publicHeadersPath: "${publicHeadersPath}"`,
+    ...(cSettings ? [`cSettings: [${cSettings}]`] : []),
+    `cxxSettings: [${cxxSettings}]`,
     ...(linkedFrameworks ? [`linkerSettings: [${linkedFrameworks}]`] : []),
   ];
   return `// swift-tools-version: 6.0
@@ -445,7 +558,14 @@ function writeIfChanged(file, contents) {
  * @param packageRoots the directory of each package in `HEADERS_STAND_INS[name].packages`. The
  *   stand-in leaves out a package whose directory is null.
  */
-function emitStandInPackage(directDir, name, headersXCFramework, packageRoots, reactDependencies) {
+function emitStandInPackage(
+  directDir,
+  name,
+  headersXCFramework,
+  packageRoots,
+  reactDependencies,
+  minimumIosDeploymentTarget
+) {
   const { productName, standIns, packages, reactHeaders } = HEADERS_STAND_INS[name];
   const pkgDir = path.join(directDir, name);
   fs.mkdirSync(pkgDir, { recursive: true });
@@ -468,7 +588,8 @@ function emitStandInPackage(directDir, name, headersXCFramework, packageRoots, r
       name,
       productName,
       dependencies,
-      reactHeaders ? reactDependencies : { packages: [], products: [] }
+      reactHeaders ? reactDependencies : { packages: [], products: [] },
+      minimumIosDeploymentTarget
     )
   );
 }
@@ -586,6 +707,15 @@ function emitCompanionPackage({
   reactNativeLibsDir,
   minimumIosDeploymentTarget,
 }) {
+  if (!fs.existsSync(path.join(moduleRoot, companion.targetPath))) {
+    throw pluginError({
+      what: `${packageName} has no folder ${companion.targetPath} for the ${companion.target.name} target at ${moduleRoot}.`,
+      why:
+        companion.publicHeadersPath === 'include'
+          ? 'An entry without "path" takes its target from ios/<target name>, with the public headers in include.'
+          : 'Its spm.config.json entry names that folder as "path".',
+    });
+  }
   const { directDir, localPackages } = emitDirectNeighbours({
     dependent: companion.name,
     builtFrom: `a Package.swift generated from ${packageName}'s spm.config.json`,
@@ -602,7 +732,7 @@ function emitCompanionPackage({
   const pkgDir = path.join(directDir, companion.name);
   fs.mkdirSync(pkgDir, { recursive: true });
   relativeSymlink(
-    path.join(moduleRoot, companion.target.path),
+    path.join(moduleRoot, companion.targetPath),
     path.join(pkgDir, companion.target.name)
   );
   writeIfChanged(
@@ -691,7 +821,14 @@ function emitDirectNeighbours({
     products: react != null ? reactProductDependencies(react) : [],
   };
   for (const name of standIns) {
-    emitStandInPackage(directDir, name, headersXCFrameworks[name], packageRoots, reactDependencies);
+    emitStandInPackage(
+      directDir,
+      name,
+      headersXCFrameworks[name],
+      packageRoots,
+      reactDependencies,
+      minimumIosDeploymentTarget
+    );
   }
   for (const [name, libraryLink] of Object.entries(libraryLinks)) {
     emitRNLibraryPlaceholder(directDir, name, libraryLink, minimumIosDeploymentTarget);
@@ -789,6 +926,7 @@ module.exports = {
   emitCompanionPackage,
   emitDirectPackage,
   headersStandInsOf,
+  productDependenciesOf,
   rnLibraryLinks,
   rnLibraryPlaceholdersOf,
   writeIfChanged,

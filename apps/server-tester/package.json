@@ -31,8 +31,8 @@
     "react-native": "0.89.0-rc.5",
     "react-native-gesture-handler": "~3.3.0",
     "react-native-safe-area-context": "~5.11.1",
-    "react-native-screens": "4.30.1",
-    "react-native-web": "0.22.0-canary-20261202-18668de"
+    "react-native-screens": "4.31.0",
+    "react-native-web": "0.22.0-rc.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

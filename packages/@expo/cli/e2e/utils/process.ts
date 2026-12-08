@@ -37,9 +37,12 @@ export async function executeAsync(
   });
 
   const log = createVerboseLogger({ verbose, prefix: 'execute' });
+  const startTime = Date.now();
 
   log(bin, ...flags, { ...spawnOptions, cwd });
-  processCollectOutput(child, log.tag);
+  processCollectOutput(child, (type, output) =>
+    log.tag(`${type} +${Math.round((Date.now() - startTime) / 1000)}s`, output)
+  );
 
   try {
     return await child;

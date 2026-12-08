@@ -1,6 +1,6 @@
 #pragma once
 
-#include "ExpoViewComponentDescriptor.h"
+#include <ExpoModulesCore/ExpoViewComponentDescriptor.h>
 #include "AndroidExpoViewProps.h"
 #include "AndroidExpoViewState.h"
 #include "../types/FrontendConverter.h"

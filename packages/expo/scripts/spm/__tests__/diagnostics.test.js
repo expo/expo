@@ -8,6 +8,8 @@ const {
   UnsupportedModulesError,
   UNMAPPED_POD_ALLOWLIST,
   classifyUnsupported,
+  createDiagnostics,
+  stopBuild,
   unmappedPodDependencies,
   renderUnsupportedReport,
   reportUnsupported,
@@ -660,6 +662,12 @@ describe('renderUnsupportedReport', () => {
         because: `the Podfile property "${scannerProperty}" is set`,
         turnOff: `remove "${scannerProperty}" from ios/Podfile.properties.json`,
       },
+      podfilePropertyWithEquals: {
+        gate: 'a Podfile property with an enabled value',
+        autolinkWhen: { podfileProperty: scannerProperty, equals: 'true' },
+        because: `the Podfile property "${scannerProperty}" is "true"`,
+        turnOff: `remove "${scannerProperty}" from ios/Podfile.properties.json, or set it to a value other than "true"`,
+      },
     };
 
     it.each(Object.values(gates))(
@@ -780,6 +788,11 @@ describe('renderLeftOutCompanionWarning', () => {
       autolinkWhen: { npmPackage: 'react-native-worklets' },
       because: 'the app depends on react-native-worklets',
     },
+    {
+      gate: 'a Podfile property with an enabled value',
+      autolinkWhen: { podfileProperty: 'expo.worklets.enabled', equals: 'true' },
+      because: 'the Podfile property "expo.worklets.enabled" is "true"',
+    },
   ])(
     'says which product is left out although CocoaPods links it, for $gate',
     ({ autolinkWhen, because }) => {
@@ -804,6 +817,19 @@ describe('renderLeftOutCompanionWarning', () => {
     expect(text).not.toContain('until then');
     expect(text).not.toContain('https://github.com/expo/expo/issues');
     expect(text).not.toContain('error: ');
+  });
+
+  // The checked-in Package.swift advice cannot help a companion the plugin tried to generate.
+  it('says why the plugin could not generate the package, then that CocoaPods links it', () => {
+    const text = renderLeftOutCompanionWarning([
+      { ...adapter({ podName: 'RNWorklets' }), skipReason: 'Its target has no name.' },
+    ]);
+
+    expect(text).toContain(
+      'The plugin could not generate a package for "ExpoModulesWorkletsAdapter": Its target has no name.\n' +
+        '  If the app needs "ExpoModulesWorkletsAdapter", build the app with CocoaPods.'
+    );
+    expect(text).not.toContain('checked-in Package.swift');
   });
 
   it('names every left-out companion', () => {
@@ -1633,16 +1659,6 @@ describe('CocoaPods-only settings', () => {
       { autolinkingFlags: { inhibit_warnings: true } },
       'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
     ],
-    [
-      'EXPO_IMAGE_DISABLE_LIBDAV1D',
-      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
-      'EXPO_IMAGE_DISABLE_LIBDAV1D = "1" (environment variable)',
-    ],
-    [
-      'an EXPO_IMAGE_DISABLE_LIBDAV1D of "true"',
-      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: 'true' } },
-      'EXPO_IMAGE_DISABLE_LIBDAV1D = "true" (environment variable)',
-    ],
   ])('lists %s', (_, input, line) => {
     expect(collect(input)).toEqual([line]);
   });
@@ -1673,6 +1689,10 @@ describe('CocoaPods-only settings', () => {
     [
       'EXPO_USE_PRECOMPILED_MODULES is set, which the plugin also reads',
       { env: { EXPO_USE_PRECOMPILED_MODULES: '0' } },
+    ],
+    [
+      'EXPO_IMAGE_DISABLE_LIBDAV1D is set, which the plugin also reads',
+      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
     ],
     [
       'the Podfile sets none of them',
@@ -1721,5 +1741,94 @@ describe('CocoaPods-only settings', () => {
 
   it('renders nothing for no settings', () => {
     expect(renderPodfileOnlySettingsWarning([])).toBe('');
+  });
+});
+
+describe('createDiagnostics', () => {
+  let warn;
+  beforeEach(() => {
+    warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+  afterEach(() => warn.mockRestore());
+
+  it('prints nothing until flushed, then every warning in one call, in the order queued', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.warning({ what: 'A failed.', why: 'It had a cause.', next: 'Do this.' });
+    diagnostics.add('warning: B was left out.\n  Details.');
+
+    expect(warn).not.toHaveBeenCalled();
+    diagnostics.flush();
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(
+      'warning: A failed. It had a cause. Do this.\nwarning: B was left out.\n  Details.'
+    );
+  });
+
+  it('renders a warning from the parts it has', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.warning({ what: 'A failed.', next: 'Do this.' });
+    diagnostics.flush();
+
+    expect(warn).toHaveBeenCalledWith('warning: A failed. Do this.');
+  });
+
+  it('prints a warning queued twice once', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.warning({ what: 'A failed.' });
+    diagnostics.add('warning: B.');
+    diagnostics.warning({ what: 'A failed.' });
+    diagnostics.flush();
+
+    expect(warn).toHaveBeenCalledWith('warning: A failed.\nwarning: B.');
+  });
+
+  it('prints nothing when nothing but empty renderings was queued', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.add('');
+    diagnostics.flush();
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it('empties the queue on flush', () => {
+    const diagnostics = createDiagnostics();
+    diagnostics.warning({ what: 'A failed.' });
+    diagnostics.flush();
+    diagnostics.flush();
+    diagnostics.warning({ what: 'B failed.' });
+    diagnostics.flush();
+
+    expect(warn.mock.calls).toEqual([['warning: A failed.'], ['warning: B failed.']]);
+  });
+});
+
+describe('stopBuild', () => {
+  let outDir;
+  const packageAt = (...segments) => {
+    const dir = path.join(outDir, ...segments);
+    fs.mkdirSync(dir, { recursive: true });
+    fs.writeFileSync(path.join(dir, 'Package.swift'), '// swift-tools-version: 6.0\n');
+    return dir;
+  };
+
+  beforeEach(() => {
+    outDir = fs.mkdtempSync(path.join(os.tmpdir(), 'expo-spm-stop-build-'));
+  });
+  afterEach(() => fs.rmSync(outDir, { recursive: true, force: true }));
+
+  it("deletes the module's source packages, and no other module's, then throws the error", () => {
+    const removed = [packageAt('direct', 'expo-sqlite'), packageAt('expo-source', 'expo-sqlite')];
+    const kept = [packageAt('direct', 'expo-image'), packageAt('expo-source', 'expo-image')];
+    const error = new Error('expo-sqlite cannot be built with SQLCipher.');
+
+    expect(() => stopBuild({ moduleName: 'expo-sqlite', outDir, error })).toThrow(error);
+    expect(removed.filter((dir) => fs.existsSync(dir))).toEqual([]);
+    expect(kept.filter((dir) => fs.existsSync(dir))).toEqual(kept);
+  });
+
+  it('throws the error when the module has no source package', () => {
+    const error = new Error('stop');
+
+    expect(() => stopBuild({ moduleName: 'expo-sqlite', outDir, error })).toThrow(error);
   });
 });

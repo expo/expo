@@ -1,10 +1,11 @@
 import { Platform } from 'expo';
+import * as Linking from 'expo-linking';
 
 import type { RouteNode } from './Route';
 import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from './constants';
 import type { State } from './fork/getPathFromState';
 import { getReactNavigationConfig } from './getReactNavigationConfig';
-import { applyRedirects } from './getRoutesRedirects';
+import { resolveIncomingRedirect } from './getRoutesRedirects';
 import type { StoreRedirects } from './global-state/types';
 import { getInitialURL, getPathFromState, getStateFromPath, subscribe } from './link/linking';
 import type { LinkingOptions } from './react-navigation/native';
@@ -47,6 +48,7 @@ export function getNavigationConfig(
 export type ExpoLinkingOptions<T extends object = Record<string, unknown>> = LinkingOptions<T> & {
   getPathFromState: typeof getPathFromState;
   getStateFromPath: typeof getStateFromPath;
+  openInitialExternalRedirect: () => void;
 };
 
 export type LinkingConfigOptions = {
@@ -77,6 +79,7 @@ export function getLinkingConfig(
   // Returning `undefined` / `null` from `getInitialURL` are valid values, so we need to track if it's been called.
   let hasCachedInitialUrl = false;
   let initialUrl: ReturnType<typeof getInitialURL> | undefined;
+  let initialExternalHref: string | undefined;
 
   const nativeLinkingKey = context
     .keys()
@@ -84,6 +87,35 @@ export function getLinkingConfig(
   const nativeLinking: NativeIntent | undefined = nativeLinkingKey
     ? context(nativeLinkingKey)
     : undefined;
+
+  function stageInitialExternalRedirect(
+    href: ReturnType<typeof resolveIncomingRedirect>
+  ): href is { externalHref: string } {
+    if (href && typeof href !== 'string') {
+      initialExternalHref = href.externalHref;
+      return true;
+    }
+    return false;
+  }
+
+  function redirectInitialUrl(url: string | null | undefined) {
+    const href = resolveIncomingRedirect(url, redirects);
+    if (stageInitialExternalRedirect(href)) {
+      return '/';
+    }
+    if (href && typeof nativeLinking?.redirectSystemPath === 'function') {
+      const rewritten = nativeLinking.redirectSystemPath({ path: href, initial: true });
+      return rewritten instanceof Promise
+        ? rewritten.then(checkRewrittenPath)
+        : checkRewrittenPath(rewritten);
+    }
+    return checkRewrittenPath(href);
+  }
+
+  function checkRewrittenPath(path: string | null | undefined) {
+    const href = resolveIncomingRedirect(path, redirects, true);
+    return stageInitialExternalRedirect(href) ? '/' : href;
+  }
 
   const config = getNavigationConfig(routes, metaOnly, {
     sitemap: skipGenerated ? false : sitemap,
@@ -108,29 +140,21 @@ export function getLinkingConfig(
           initialUrl = serverUrl ?? getInitialURL();
 
           if (typeof initialUrl === 'string') {
-            initialUrl = applyRedirects(initialUrl, redirects);
-            if (initialUrl && typeof nativeLinking?.redirectSystemPath === 'function') {
-              initialUrl = nativeLinking.redirectSystemPath({
-                path: initialUrl,
-                initial: true,
-              });
-            }
+            initialUrl = redirectInitialUrl(initialUrl);
           } else if (initialUrl) {
-            initialUrl = initialUrl.then((url) => {
-              url = applyRedirects(url, redirects);
-              if (url && typeof nativeLinking?.redirectSystemPath === 'function') {
-                return nativeLinking.redirectSystemPath({
-                  path: url,
-                  initial: true,
-                });
-              }
-              return url;
-            });
+            initialUrl = initialUrl.then(redirectInitialUrl);
           }
         }
         hasCachedInitialUrl = true;
       }
       return initialUrl;
+    },
+    openInitialExternalRedirect() {
+      if (initialExternalHref) {
+        const href = initialExternalHref;
+        initialExternalHref = undefined;
+        Linking.openURL(href);
+      }
     },
     subscribe: subscribe(nativeLinking, redirects),
     getStateFromPath,

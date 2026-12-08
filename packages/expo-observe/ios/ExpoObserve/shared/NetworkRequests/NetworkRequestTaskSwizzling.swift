@@ -59,9 +59,9 @@ import ObjectiveC
 ///
 /// ## Dev-launcher interop
 ///
-/// When expo-dev-launcher's network inspector is active (`EX_DEV_CLIENT_NETWORK_INSPECTOR` debug
-/// flag), `ExpoRequestInterceptorProtocol` runs every user-facing fetch through a replay on its
-/// own private `URLSession`. The user-facing fetch produces two `__NSCFLocalSessionTask` instances:
+/// When expo-dev-launcher's network inspector is active (Debug builds, unless the
+/// `EXDevClientNetworkInspector` Info.plist key is false), `ExpoRequestInterceptorProtocol` runs
+/// every user-facing fetch through a replay on its own private `URLSession`. The user-facing fetch produces two `__NSCFLocalSessionTask` instances:
 ///
 /// - an **outer** task on the caller's `URLSession`, which fires `resume` first but whose metrics
 ///   are degraded (the URLProtocol short-circuits the real network).
@@ -89,8 +89,8 @@ enum NetworkRequestTaskSwizzling {
   static let internalHeaderName = "Expo-AppMetrics-Skip"
 
   /// Property key that expo-dev-launcher's `ExpoRequestInterceptorProtocol` stamps on the inner
-  /// request it creates when replaying a request through its own `URLSession` (dev mode only, gated
-  /// on `EX_DEV_CLIENT_NETWORK_INSPECTOR`).
+  /// request it creates when replaying a request through its own `URLSession` (Debug builds only,
+  /// turned off by the `EXDevClientNetworkInspector` Info.plist key).
   ///
   /// When the dev-launcher inspector is active, every user-facing fetch produces two tasks:
   /// - an **outer** task created against the user's `URLSession`, with no property — fires `resume`
@@ -105,7 +105,7 @@ enum NetworkRequestTaskSwizzling {
   /// setState/metrics callbacks then short-circuit on `context.replayedByDevLauncher`.
   ///
   /// The literal must match `REQUEST_ID` in
-  /// `packages/expo-modules-core/ios/DevTools/ExpoRequestInterceptorProtocol.swift`. The value
+  /// `packages/expo-modules-core/ios/ExpoModulesCore/DevTools/ExpoRequestInterceptorProtocol.swift`. The value
   /// is internal to that file (no public symbol); duplicating the string is the same trick the
   /// expo-observe header constant uses. Keep them in sync.
   fileprivate static let devLauncherRequestIdKey = "ExpoRequestInterceptorProtocol.requestId"

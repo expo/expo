@@ -37,6 +37,7 @@ import type { GetStreamingContentOptions } from '@expo/router-server/build/serve
 import assert from 'assert';
 import chalk from 'chalk';
 import type { RouteNode } from 'expo-router/build/Route';
+import type { LoaderFunction } from 'expo-server';
 import {
   type RouteInfo,
   type RoutesManifest,
@@ -51,6 +52,7 @@ import type {
   ExportAssetMap,
 } from '../../../export/saveAssets';
 import { Log } from '../../../log';
+import { isPathInside } from '../../../utils/dir';
 import { env } from '../../../utils/env';
 import { CommandError } from '../../../utils/errors';
 import { toPosixPath } from '../../../utils/filePath';
@@ -85,6 +87,7 @@ import { prependMiddleware } from '../middleware/mutations';
 import { createInfoHandler, createOpen } from '../middleware/openHandlers';
 import type { ServerNext, ServerRequest, ServerResponse } from '../middleware/server.types';
 import { startTypescriptTypeGenerationAsync } from '../type-generation/startTypescriptTypeGeneration';
+import type { MetroTerminalReporter } from './MetroTerminalReporter';
 import {
   createServerComponentsMiddleware,
   fileURLToFilePath,
@@ -128,6 +131,8 @@ type SSRLoadModuleFunc = <T extends Record<string, any>>(
   specificOptions?: Partial<ExpoMetroOptions>,
   extras?: { hot?: boolean }
 ) => Promise<T>;
+
+type LoaderRouteModule = { loader?: LoaderFunction<unknown> };
 
 type ResolveMetadataFunction =
   typeof import('@expo/router-server/build/server/render').resolveMetadata;
@@ -198,6 +203,7 @@ export const event = events('devserver');
 
 export class MetroBundlerDevServer extends BundlerDevServer {
   private metro: MetroServer | null = null;
+  private terminalReporter: MetroTerminalReporter | null = null;
   private hmrServer: MetroHmrServer<MetroHmrClient> | null = null;
   private ssrHmrClients: Map<string, MetroHmrClient> = new Map();
   private loaderGraphListeners: Map<string, () => void> = new Map();
@@ -508,7 +514,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     serverManifest: RoutesManifest<string>;
     manifest: ExpoRouterRuntimeManifest;
     renderAsync: (path: string, route: RouteNode, opts?: StaticRenderOptions) => Promise<string>;
-    executeLoaderAsync: (path: string, route: RouteNode) => Promise<Response | undefined>;
+    createLoaderExecutor: (
+      file: string
+    ) => (path: string, route: RouteNode) => Promise<Response | undefined>;
   }> {
     const { routerRoot } = this.instanceMetroOptions;
     assert(
@@ -569,19 +577,24 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           output: 'static',
         });
       },
-      executeLoaderAsync: async (path, route) => {
-        const location = new URL(path, url);
+      createLoaderExecutor: (file) => {
+        let pendingRouteModule: Promise<LoaderRouteModule> | undefined;
 
-        const resolvedLoaderRoute = fromRuntimeManifestRoute(location.pathname, route, {
-          serverManifest: inflatedServerManifest,
-          appDir,
-        });
+        return async (path, route) => {
+          const location = new URL(path, url);
 
-        if (!resolvedLoaderRoute) {
-          return undefined;
-        }
+          const resolvedLoaderRoute = fromRuntimeManifestRoute(location.pathname, route, {
+            serverManifest: inflatedServerManifest,
+            appDir,
+          });
 
-        return this.executeServerDataLoaderAsync(location, resolvedLoaderRoute);
+          if (!resolvedLoaderRoute) {
+            return undefined;
+          }
+
+          pendingRouteModule ??= this.loadLoaderModuleAsync(file);
+          return this.executeLoaderModuleAsync(location, resolvedLoaderRoute, pendingRouteModule);
+        };
       },
     };
   }
@@ -1396,7 +1409,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       exporting: !!options.isExporting,
     });
 
-    const { metro, hmrServer, address, server, middleware, messageSocket } =
+    const { metro, hmrServer, address, server, middleware, messageSocket, reporter } =
       await instantiateMetroAsync(this, parsedOptions, {
         isExporting: !!options.isExporting,
         exp,
@@ -1541,7 +1554,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
             metro,
             server,
           },
-          ({ changes }) => {
+          ({ changes, rootDir }) => {
             if (hasApiRoutes) {
               // NOTE(EvanBacon): We aren't sure what files the API routes are using so we'll just invalidate
               // aggressively to ensure we always have the latest. The only caching we really get here is for
@@ -1555,7 +1568,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
                   // If the user did not delete a file that matches the Expo Router API Route convention, then we should warn that
                   // API Routes are not enabled in the project.
                   // Ensure the file is in the project's routes directory to prevent false positives in monorepos.
-                  change[0].startsWith(appDir) &&
+                  isPathInside(path.resolve(rootDir, change[0]), appDir) &&
                   isApiRouteConvention(change[0])
                 ) {
                   warnInvalidWebOutput();
@@ -1665,6 +1678,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       return originalClose((err?: Error) => {
         this.instance = null;
         this.metro = null;
+        this.terminalReporter = null;
         this.hmrServer = null;
         this.ssrHmrClients = new Map();
         for (const unlisten of this.loaderGraphListeners.values()) {
@@ -1677,6 +1691,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     };
 
     this.metro = metro;
+    this.terminalReporter = reporter;
     this.hmrServer = hmrServer;
     return {
       server,
@@ -1831,6 +1846,13 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     });
   }
 
+  public setTerminalMenu(message: string | null): void {
+    this.terminalReporter?.update(
+      message == null
+        ? { type: 'unstable_server_menu_cleared' }
+        : { type: 'unstable_server_menu_updated', message }
+    );
+  }
   public async startTypeScriptServices() {
     return startTypescriptTypeGenerationAsync({
       server: this.instance?.server,
@@ -1958,26 +1980,43 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     // The `request` object is only available when using SSR
     request?: ImmutableRequest
   ): Promise<Response | undefined> {
-    const { exp } = getConfig(this.projectRoot);
+    return this.executeLoaderModuleAsync(
+      location,
+      route,
+      this.loadLoaderModuleAsync(route.file),
+      request
+    );
+  }
 
+  private loadLoaderModuleAsync(file: string): Promise<LoaderRouteModule> {
     const { routerRoot } = this.instanceMetroOptions;
     assert(
       routerRoot != null,
       'The server must be started before calling executeRouteLoaderAsync.'
     );
 
+    const appDir = path.join(this.projectRoot, routerRoot);
+    let modulePath = path.isAbsolute(file) ? file : path.join(appDir, file);
+    modulePath = modulePath.replace(/\.(js|ts)x?$/, '');
+
+    return this.ssrLoadModule<LoaderRouteModule>(modulePath, {
+      environment: 'node',
+      isLoaderBundle: true,
+    });
+  }
+
+  private async executeLoaderModuleAsync(
+    location: URL,
+    route: ResolvedLoaderRoute,
+    pendingRouteModule: Promise<LoaderRouteModule>,
+    request?: ImmutableRequest
+  ): Promise<Response | undefined> {
+    const { exp } = getConfig(this.projectRoot);
+
     try {
       debugEvent('loader_route_matched', { pathname: location.pathname, file: route.file });
 
-      const appDir = path.join(this.projectRoot, routerRoot);
-      let modulePath = route.file;
-      modulePath = path.isAbsolute(modulePath) ? modulePath : path.join(appDir, modulePath);
-      modulePath = modulePath.replace(/\.(js|ts)x?$/, '');
-
-      const routeModule = await this.ssrLoadModule<any>(modulePath, {
-        environment: 'node',
-        isLoaderBundle: true,
-      });
+      const routeModule = await pendingRouteModule;
 
       if (routeModule.loader) {
         const maybeResponse = await routeModule.loader(request, route.params);
