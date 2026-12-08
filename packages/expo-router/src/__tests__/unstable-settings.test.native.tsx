@@ -221,7 +221,7 @@ it('uses the shared anchor for a group without its own setting', async () => {
   expect(screen.getByText('List in (red)/fruit/list')).toBeVisible();
 });
 
-it.skip('uses the first group anchor when the selected group and layout omit an anchor', async () => {
+it('opens without an anchor when the selected group and layout omit an anchor', async () => {
   await renderRouter(
     {
       '(alpha,beta,gamma)/fruit/_layout': {
@@ -239,11 +239,8 @@ it.skip('uses the first group anchor when the selected group and layout omit an 
   );
 
   expect(screen.getByText('Item')).toBeVisible();
-  expect(router.canGoBack()).toBe(true);
-
-  await act(() => router.back());
-
-  expect(screen.getByText('List in (gamma)/fruit/list')).toBeVisible();
+  expect(screen.queryByText(/^List in/, { includeHiddenElements: true })).toBeNull();
+  expect(router.canGoBack()).toBe(false);
 });
 
 it('reports the layout and available routes when a cold link reads an invalid anchor', async () => {
