@@ -23,6 +23,12 @@ import type {
   TransitionOptions,
 } from './types';
 
+export const throwMissingRoutingQueue = () => {
+  throw new Error(
+    'Attempted to navigate from a component rendered outside the Expo Router root. Render the component inside `ExpoRoot`. If this happened inside `ExpoRoot`, please report a bug at https://github.com/expo/expo/issues.'
+  );
+};
+
 function assertIsMounted() {
   if (navigationRef.current == null) {
     throw new Error(
@@ -165,7 +171,9 @@ function linkToImpl(
     return;
   }
 
-  if (shouldLinkExternally(href)) {
+  const replaceExternal =
+    options.event === 'REPLACE' && Platform.OS === 'web' && enqueue !== throwMissingRoutingQueue;
+  if (!replaceExternal && shouldLinkExternally(href)) {
     if (href.startsWith('//') && Platform.OS !== 'web') {
       href = `https:${href}`;
     }

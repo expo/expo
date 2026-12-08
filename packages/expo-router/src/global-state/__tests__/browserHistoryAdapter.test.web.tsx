@@ -94,3 +94,29 @@ test('turns a repeated push for the current entry into a replace', async () => {
   await settle();
   expect(stubWindow.history.state).toEqual({ id: 'a' });
 });
+
+test('keeps the redirect entry current until the external replacement commits', async () => {
+  const adapter = createBrowserHistoryAdapter();
+  adapter.apply({ type: 'browser-history', op: 'replace', entryId: 'before', path: '/before' });
+  adapter.apply({ type: 'browser-history', op: 'push', entryId: 'gate', path: '/gate' });
+  await settle();
+
+  const location = Object.assign(new URL(stubWindow.location.href), {
+    replace(href: string) {
+      setTimeout(() => stubWindow.history.replaceState(null, '', href), 0);
+    },
+  });
+  const locationGetter = jest.spyOn(stubWindow, 'location', 'get').mockReturnValue(location);
+  try {
+    adapter.apply({ op: 'replace-location', href: 'https://other.example/help' });
+    adapter.apply({ type: 'browser-history', op: 'push', entryId: 'details', path: '/details' });
+    await settle();
+  } finally {
+    locationGetter.mockRestore();
+  }
+
+  expect(stubWindow.location.href).toBe('https://other.example/help');
+  stubWindow.history.back();
+  await settle();
+  expect(stubWindow.location.pathname).toBe('/before');
+});
