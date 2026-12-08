@@ -12,6 +12,11 @@ import {
   StackRouter,
   type StackNavigationState,
 } from '..';
+import {
+  INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
+} from '../../../navigationParams';
 import { createInitialState } from '../../core/createInitialState';
 import { expectHandled } from './__fixtures__/expectHandled';
 
@@ -2709,6 +2714,54 @@ test('uses preloaded route when replacing current route', () => {
   });
 });
 
+test('clears prepared params on replace with an empty params object', () => {
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      {
+        stale: false,
+        routeKeySeq: 0,
+        type: 'stack',
+        key: 'navigator:root',
+        index: 0,
+        routeNames: ['baz', 'bar'],
+        routes: [
+          { key: 'baz', name: 'baz' },
+          {
+            key: 'bar-preloaded',
+            name: 'bar',
+            path: '/bar',
+            params: {
+              answer: 42,
+              [INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME]: 'preview',
+              [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
+              [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'bar-preloaded',
+            },
+          },
+        ],
+      },
+      {
+        type: 'REPLACE',
+        payload: {
+          name: 'bar',
+          params: {},
+          state: { routes: [{ name: 'child' }], __internal__routerActionState: true },
+        },
+      },
+      { routeNames: ['baz', 'bar'], routeGetIdList: {} }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    {
+      key: 'bar-preloaded',
+      name: 'bar',
+      path: '/bar',
+      params: {},
+      state: { routes: [{ name: 'child' }] },
+    },
+  ]);
+});
+
 test('uses preloaded route with the same ID when replacing current route', () => {
   const router = StackRouter({});
   const options: RouterConfigOptions = {
@@ -2864,6 +2917,37 @@ test('uses preloaded route with the same name when popTo replaces current route'
       },
     ],
   });
+});
+
+test('shallow merges params when popTo replaces current route and merge is true', () => {
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      {
+        stale: false,
+        routeKeySeq: 0,
+        type: 'stack',
+        key: 'navigator:root',
+        index: 1,
+        routeNames: ['baz', 'bar', 'qux'],
+        routes: [
+          { key: 'baz', name: 'baz' },
+          { key: 'qux', name: 'qux' },
+          {
+            key: 'bar-preloaded',
+            name: 'bar',
+            params: { id: '42', filter: { order: 'latest', archived: true } },
+          },
+        ],
+      },
+      StackActions.popTo('bar', { filter: { order: 'oldest' } }, { merge: true }),
+      { routeNames: ['baz', 'bar', 'qux'], routeGetIdList: {} }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'baz', name: 'baz' },
+    { key: 'bar-preloaded', name: 'bar', params: { id: '42', filter: { order: 'oldest' } } },
+  ]);
 });
 
 test('uses preloaded route with the same ID when popTo replaces current route', () => {

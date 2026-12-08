@@ -367,6 +367,8 @@ function stackRouterExtension({
 
           if (!route) {
             route = createRouteFromAction({ action, key: nextKey(action.payload.name) });
+          } else if (action.payload.params !== undefined) {
+            route = { ...route, params: action.payload.params };
           }
           route = attachRouteState(route, action);
 
@@ -599,6 +601,11 @@ function stackRouterExtension({
 
             if (!route) {
               route = createRouteFromAction({ action, key: nextKey(action.payload.name) });
+            } else if (action.payload.params !== undefined) {
+              const params = action.payload.merge
+                ? { ...route.params, ...action.payload.params }
+                : action.payload.params;
+              route = { ...route, params };
             }
             route = attachRouteState(route, action);
 
