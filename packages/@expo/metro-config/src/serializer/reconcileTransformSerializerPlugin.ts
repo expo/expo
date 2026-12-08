@@ -36,6 +36,7 @@ import {
   vlqMapFromEncodedMap,
   type BabelDecodedMap,
   type BabelSourceMapSegment,
+  type ComposableSourceMap,
   type EncodedMappings,
   type VlqMap,
 } from './sourceMap';
@@ -291,7 +292,7 @@ export async function reconcileTransformSerializerPlugin(
         : outputItem.data.code
     );
 
-    let hoistedMap = sourceModules && result.map;
+    let hoistedMap: ComposableSourceMap | null | undefined = sourceModules && result.map;
     let code = result.code;
     let lineCount: number;
     let map: VlqMap;

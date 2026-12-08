@@ -70,7 +70,7 @@ export interface ComposableSourceMap {
   debugId?: string;
   file?: string;
   mappings: string;
-  names: string[];
+  names: readonly string[];
   sources: (string | null)[];
   sourcesContent?: (string | null)[];
   sourceRoot?: string;

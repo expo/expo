@@ -301,7 +301,7 @@ export function scopeHoistWebModules(
           if (
             exported == null ||
             leafBody.exports.get(exported) !== name ||
-            ownerProgram.scope.getOwnBinding(name)?.constantViolations.length !== 0
+            ownerProgram!.scope.getOwnBinding(name)?.constantViolations.length !== 0
           ) {
             return false;
           }
@@ -314,12 +314,12 @@ export function scopeHoistWebModules(
         !safeImports ||
         localNames.some(
           (name) =>
-            (!imported.has(name) && ownerProgram.scope.hasOwnBinding(name)) ||
-            ownerProgram.scope.hasGlobal(name) ||
+            (!imported.has(name) && ownerProgram!.scope.hasOwnBinding(name)) ||
+            ownerProgram!.scope.hasGlobal(name) ||
             FACTORY_BINDINGS.has(name)
         ) ||
         Object.keys(leafProgram.scope.globals).some(
-          (name) => ownerProgram.scope.hasOwnBinding(name) || FACTORY_BINDINGS.has(name)
+          (name) => ownerProgram!.scope.hasOwnBinding(name) || FACTORY_BINDINGS.has(name)
         )
       ) {
         continue;
