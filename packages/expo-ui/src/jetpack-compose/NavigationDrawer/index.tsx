@@ -17,13 +17,15 @@ export type NavigationDrawerRef = {
   /**
    * Opens the drawer with an animation. Mirrors Compose's `DrawerState.open`.
    * The promise resolves after the animation ends, or when a swipe, another call, or an unmount interrupts it.
+   * It resolves with the drawer value at that time, because an interrupted animation does not call `onCurrentValueChange`.
    */
-  open: () => Promise<void>;
+  open: () => Promise<DrawerValue>;
   /**
    * Closes the drawer with an animation. Mirrors Compose's `DrawerState.close`.
    * The promise resolves after the animation ends, or when a swipe, another call, or an unmount interrupts it.
+   * It resolves with the drawer value at that time, because an interrupted animation does not call `onCurrentValueChange`.
    */
-  close: () => Promise<void>;
+  close: () => Promise<DrawerValue>;
 };
 
 export type PermanentNavigationDrawerProps = {

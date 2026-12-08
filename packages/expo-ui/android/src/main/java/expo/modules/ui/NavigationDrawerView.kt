@@ -59,6 +59,8 @@ enum class DrawerValueValue(val value: String) : Enumerable {
   fun toComposeValue(): DrawerValue = if (this == OPEN) DrawerValue.Open else DrawerValue.Closed
 }
 
+private fun DrawerValue.toDrawerValueValue() = if (this == DrawerValue.Open) DrawerValueValue.OPEN else DrawerValueValue.CLOSED
+
 @OptimizedRecord
 data class DrawerValueChangeEvent(
   @Field val value: DrawerValueValue = DrawerValueValue.CLOSED
@@ -120,6 +122,8 @@ fun FunctionalComposableScope.NavigationDrawerContent(
     } catch (_: CancellationException) {
       // A swipe, a newer call, or an unmount can cancel the animation.
     }
+    // A canceled animation sends no change event, so JS gets the value here.
+    drawerState.currentValue.toDrawerValueValue().value
   }
 
   close.handle {
@@ -128,6 +132,7 @@ fun FunctionalComposableScope.NavigationDrawerContent(
     } catch (_: CancellationException) {
       // A swipe, a newer call, or an unmount can cancel the animation.
     }
+    drawerState.currentValue.toDrawerValueValue().value
   }
 
   // The drawer sheets that take a `DrawerState` handle Back themselves, but in Material 3
@@ -172,7 +177,7 @@ fun FunctionalComposableScope.NavigationDrawerContent(
   // Also fires on mount, so JS knows the first value.
   LaunchedEffect(drawerState) {
     snapshotFlow { drawerState.currentValue }.collect {
-      onCurrentValueChange(DrawerValueChangeEvent(if (it == DrawerValue.Open) DrawerValueValue.OPEN else DrawerValueValue.CLOSED))
+      onCurrentValueChange(DrawerValueChangeEvent(it.toDrawerValueValue()))
     }
   }
 
