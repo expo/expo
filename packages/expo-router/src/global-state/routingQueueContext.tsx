@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
   useTransition,
+  type ContextType,
   type PropsWithChildren,
   type RefObject,
   type TransitionStartFunction,
@@ -36,6 +37,7 @@ let boundRootOrder = 0;
 
 export type RoutingQueueApi = {
   mountOrder: RefObject<number>;
+  historyRef: RefObject<ContextType<typeof NavigationContainerRefContext>>;
   enqueue: (intent: RoutingIntent) => void;
   dequeue: (processed: QueuedRoutingIntent[]) => void;
   startTransition: TransitionStartFunction;
@@ -49,6 +51,7 @@ export const NavigationPendingContext = createContext(false);
 
 export function RoutingQueueProvider({ children }: PropsWithChildren) {
   const mountOrder = useRef(0);
+  const historyRef = useRef<ContextType<typeof NavigationContainerRefContext>>(undefined);
   // Record mount order before a child layout effect can bind the router, even if linking suspends.
   useInsertionEffect(() => {
     mountOrder.current = ++nextMountOrder;
@@ -60,6 +63,7 @@ export function RoutingQueueProvider({ children }: PropsWithChildren) {
   const api = useMemo<RoutingQueueApi>(
     () => ({
       mountOrder,
+      historyRef,
       // Each enqueue has its own identity, including repeated uses of the same intent object.
       enqueue: (intent) => {
         const queued = { ...intent, actionId: markActionEnqueuedAndReturnId() };
@@ -96,17 +100,16 @@ export function useEnqueueRoutingIntent() {
   return api.enqueue;
 }
 
-export function useSetRoutingTransitionMode() {
-  const api = use(RoutingQueueApiContext);
-  if (api === undefined) {
-    return throwMissingRoutingQueue;
-  }
-  return api.setTransitionMode;
-}
-
 export function ImperativeRoutingQueueBridge({ queue }: { queue: RoutingQueueApi }) {
-  const { enqueue, setTransitionMode, mountOrder } = queue;
+  const { enqueue, setTransitionMode, mountOrder, historyRef } = queue;
   const navigation = use(NavigationContainerRefContext);
+  useClientLayoutEffect(() => {
+    historyRef.current = navigation;
+    return () => {
+      historyRef.current = undefined;
+    };
+  }, [historyRef, navigation]);
+
   useClientLayoutEffect(() => {
     if (__DEV__ && boundRootOrder) {
       console.warn(

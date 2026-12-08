@@ -1,15 +1,19 @@
 'use client';
 
-import { useMemo } from 'react';
+import { use, useMemo } from 'react';
 
-import { createImperativeRouter } from './router';
-import { useEnqueueRoutingIntent, useSetRoutingTransitionMode } from './routingQueueContext';
+import { createImperativeRouter, throwMissingRoutingQueue } from './router';
+import { RoutingQueueApiContext } from './routingQueueContext';
 
 export function useRouterActions(): ReturnType<typeof createImperativeRouter> {
-  const enqueue = useEnqueueRoutingIntent();
-  const setTransitionMode = useSetRoutingTransitionMode();
+  const { enqueue, setTransitionMode, historyRef } = use(RoutingQueueApiContext) ?? {};
   return useMemo(
-    () => createImperativeRouter(enqueue, setTransitionMode),
-    [enqueue, setTransitionMode]
+    () =>
+      createImperativeRouter(
+        enqueue ?? throwMissingRoutingQueue,
+        setTransitionMode ?? throwMissingRoutingQueue,
+        historyRef
+      ),
+    [enqueue, setTransitionMode, historyRef]
   );
 }

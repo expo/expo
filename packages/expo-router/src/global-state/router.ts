@@ -118,7 +118,11 @@ function goBackImpl(enqueue: (intent: RoutingIntent) => void, options?: Transiti
   enqueueAction(enqueue, { type: 'GO_BACK' }, options?.inTransition);
 }
 
-export function canGoBack(): boolean {
+type RoutingHistoryRef = {
+  readonly current: Pick<typeof navigationRef, 'canGoBack' | 'getRootState'> | undefined;
+};
+
+function canGoBackImpl(historyRef?: RoutingHistoryRef): boolean {
   if (IS_DOM) {
     throw new Error(
       'canGoBack imperative method is not supported. Pass the property to the DOM component instead.'
@@ -129,23 +133,33 @@ export function canGoBack(): boolean {
   // before mounting a navigator. This behavior exists due to React Navigation being dynamically
   // constructed at runtime. We can get rid of this in the future if we use
   // the static configuration internally.
-  if (navigationRef.current == null) {
+  const navigation = (historyRef ?? navigationRef).current;
+  if (navigation == null) {
     return false;
   }
-  return navigationRef.current.canGoBack();
+  return navigation.canGoBack();
 }
 
-export function canDismiss(): boolean {
+function canDismissImpl(historyRef?: RoutingHistoryRef): boolean {
   if (IS_DOM) {
     throw new Error(
       'canDismiss imperative method is not supported. Pass the property to the DOM component instead.'
     );
   }
-  if (navigationRef.current == null) {
+  const navigation = historyRef ? historyRef.current : navigationRef.current && navigationRef;
+  if (navigation == null) {
     return false;
   }
   // TODO(@ubax): check whether this is still needed
-  return getCanDismiss(navigationRef.getRootState());
+  return getCanDismiss(navigation.getRootState());
+}
+
+export function canGoBack(): boolean {
+  return canGoBackImpl();
+}
+
+export function canDismiss(): boolean {
+  return canDismissImpl();
 }
 
 export function setParams(
@@ -301,7 +315,8 @@ type InternalRouter = ImperativeRouter & {
 
 export function createImperativeRouter(
   enqueue: (intent: RoutingIntent) => void,
-  setTransitionMode: (mode: NavigationTransitionMode) => void
+  setTransitionMode: (mode: NavigationTransitionMode) => void,
+  historyRef?: RoutingHistoryRef
 ): InternalRouter {
   return {
     navigate: (href, options) => navigateImpl(enqueue, href, options),
@@ -310,14 +325,14 @@ export function createImperativeRouter(
     dismissAll: (options) => dismissAllImpl(enqueue, options),
     dismissTo: (href, options) => dismissToImpl(enqueue, href, options),
     canDismiss: withWarnOnceIfCalledDuringRender(
-      canDismiss,
+      () => canDismissImpl(historyRef),
       'router.canDismiss() was called during render, which can return a stale value. Use the useCanDismiss() hook to read it during render, or call router.canDismiss() in an effect or event handler.'
     ),
     replace: (href, options) => replaceImpl(enqueue, href, options),
     back: (options) => goBackImpl(enqueue, options),
     goBack: (options) => goBackImpl(enqueue, options),
     canGoBack: withWarnOnceIfCalledDuringRender(
-      canGoBack,
+      () => canGoBackImpl(historyRef),
       'router.canGoBack() was called during render, which can return a stale value. Use the useCanGoBack() hook to read it during render, or call router.canGoBack() in an effect or event handler.'
     ),
     reload,
