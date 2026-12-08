@@ -174,14 +174,16 @@ describe.each(
     }
   );
 
-  it('renders loader data for a percent-encoded dynamic param', async () => {
-    const response = await server.fetchAsync('/loaders/posts/caf%C3%A9');
-    expect(response.status).toBe(200);
-    const html = getHtml(await response.text());
-    const data = JSON.parse(html.querySelector('[data-testid="loader-result"]')!.textContent);
+  it.each(getPageAndLoaderData('/loaders/posts/caf%C3%A9'))(
+    'can access data with a percent-encoded dynamic param for $url ($name)',
+    async ({ getData, url }) => {
+      const response = await server.fetchAsync(url);
+      expect(response.status).toBe(200);
+      const data = await getData(response);
 
-    expect(data).toEqual({ params: { postId: 'caf%C3%A9' } });
-  });
+      expect(data).toEqual({ params: { postId: 'caf%C3%A9' } });
+    }
+  );
 
   (server.isExpoStart ? it.skip : it).each(getPageAndLoaderData('/loaders/env'))(
     'can access server environment variables for $url ($name)',
