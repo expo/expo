@@ -1125,7 +1125,8 @@ export async function transform(
 // 3. Replaced the packed source map format with Metro's compact `VlqMap`
 // 4. `expoCacheVary` is embedded in cached transform results
 // 5. `reactServerExportNames` is embedded in cached transform results
-const CACHE_VERSION = '5';
+// 6. DOM component references and dev `?file=` URLs are project-relative instead of `file://` URLs
+const CACHE_VERSION = '6';
 
 export function getCacheKey(
   config: ExpoJsTransformerConfig,
