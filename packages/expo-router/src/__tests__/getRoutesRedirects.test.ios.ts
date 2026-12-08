@@ -44,6 +44,24 @@ describe(applyRedirects, () => {
     expect(applyRedirects('/', [[getRedirectSourceRegex(root.source), root, false]])).toBe('/home');
   });
 
+  it('consumes a full device URL that redirects externally', () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    try {
+      expect(
+        applyRedirects('myapp://away', [
+          [
+            getRedirectSourceRegex('/away'),
+            { source: '/away', destination: '//example.com/help', destinationContextKey: '' },
+            true,
+          ],
+        ])
+      ).toBeNull();
+      expect(openURL.mock.calls).toEqual([['https://example.com/help']]);
+    } finally {
+      openURL.mockRestore();
+    }
+  });
+
   it('throws an error for a redirect loop', () => {
     const a = redirect('/a', '/b');
     const b = redirect('/b', '/a');
