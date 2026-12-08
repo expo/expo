@@ -243,6 +243,14 @@
       "expo-source": "./src/supporting-pane/index.ts",
       "default": "./build/supporting-pane/index.js"
     },
+    "./unstable-native-drawer": {
+      "types": {
+        "expo-source": "./src/native-drawer/index.ts",
+        "default": "./build/native-drawer/index.d.ts"
+      },
+      "expo-source": "./src/native-drawer/index.ts",
+      "default": "./build/native-drawer/index.js"
+    },
     "./rsc": {
       "types": {
         "expo-source": "./src/rsc/exports.tsx",

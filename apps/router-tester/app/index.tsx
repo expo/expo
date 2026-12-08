@@ -16,6 +16,7 @@ export default function Index() {
         <CategoryLink href="/split-view" text="Split View" />
         <CategoryLink href="/list-detail" text="List Detail" />
         <CategoryLink href="/supporting-pane" text="Supporting Pane" />
+        <CategoryLink href="/native-drawer" text="Native Drawer" />
         <CategoryLink href="/native-tabs" text="Native Tabs" />
         <CategoryLink href="/toolbar" text="Toolbar" />
         <CategoryLink href="/link-preview" text="Link Preview" />

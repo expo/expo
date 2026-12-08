@@ -305,6 +305,7 @@ export const PACKAGES_MAPPING: Record<string, CommandAdditionalParams> = {
   'expo-router/split-view': ['split-view/index.ts', 'expo-router'],
   'expo-router/list-detail': ['list-detail/index.ts', 'expo-router'],
   'expo-router/supporting-pane': ['supporting-pane/index.ts', 'expo-router'],
+  'expo-router/native-drawer': ['native-drawer/index.ts', 'expo-router'],
   'expo-router/experimental-stack': ['layouts/experimental-stack/index.tsx', 'expo-router'],
   'expo-router/ui': ['ui/index.ts', 'expo-router'],
   'expo-screen-capture': ['ScreenCapture.ts'],

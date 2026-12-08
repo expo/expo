@@ -44,7 +44,7 @@ type ContentArgs = StandardNavigatorContentProps<
   DrawerNavigatorContentProps & Pick<DrawerRouterOptions, 'backBehavior'>
 >;
 
-function DrawerNavigatorContent({
+export function DrawerNavigatorContent({
   descriptors,
   drawerState,
   navigation,

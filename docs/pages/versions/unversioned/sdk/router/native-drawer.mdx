@@ -1,0 +1,115 @@
+---
+title: Router Native Drawer
+sidebar_title: Native Drawer
+description: An Expo Router submodule that shows a Material 3 navigation drawer on Android.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-router'
+packageName: 'expo-router'
+platforms: ['android']
+isAlpha: true
+---
+
+import { RouterLogo } from '@expo/styleguide';
+
+import APISection from '~/components/plugins/APISection';
+import { BoxLink } from '~/ui/components/BoxLink';
+import { FileTree } from '~/ui/components/FileTree';
+import { Terminal } from '~/ui/components/Snippet';
+
+> **important** `NativeDrawer` is an [alpha](/more/release-statuses/#alpha) API for Android. It requires [`@expo/ui`](/versions/unversioned/sdk/ui/jetpack-compose/navigationdrawer/).
+
+`expo-router/unstable-native-drawer` exports `NativeDrawer`, a layout with a navigation drawer. On Android, it uses the Material 3 [navigation drawer](https://developer.android.com/develop/ui/compose/components/drawer) from `@expo/ui`. On iOS and web, it renders the JavaScript drawer from [`expo-router/drawer`](/router/advanced/drawer/).
+
+- Each route that the layout declares with `NativeDrawer.Screen` is a drawer item. The item of the focused route is selected.
+- Selecting an item navigates to its route and closes the drawer. The URL changes.
+- The user opens the drawer with a swipe from the start edge. Your code opens and closes it with the drawer actions of the JavaScript drawer.
+- The layout has no header. Add a button that opens the drawer to your screens, for example in the header of a nested `Stack`.
+
+## Installation
+
+Install `expo-router`. Then install `@expo/ui` and rebuild your app:
+
+<Terminal cmd={['$ npx expo install @expo/ui']} />
+
+On iOS and web, `NativeDrawer` needs the same libraries as the [JavaScript drawer](/router/advanced/drawer/):
+
+<Terminal
+  cmd={['$ npx expo install react-native-reanimated react-native-worklets react-native-gesture-handler']}
+/>
+
+<BoxLink
+  title="Install Expo Router"
+  description="Learn how to install Expo Router in your project."
+  href="/router/installation/"
+  Icon={RouterLogo}
+/>
+
+## Usage
+
+Use `NativeDrawer` as the layout of a directory, and declare a `NativeDrawer.Screen` for each drawer item. The `title` option is the item label. The `hidden` option removes the item of a route. Routes that the layout does not declare, hidden routes, and routes in a `NativeDrawer.Protected` group with a `false` guard have no item, and the layout redirects from them to the first route.
+
+<FileTree files={['app/_layout.tsx', 'app/index.tsx', 'app/settings.tsx']} />
+
+```tsx app/_layout.tsx
+import { NativeDrawer } from 'expo-router/unstable-native-drawer';
+
+export default function Layout() {
+  return (
+    <NativeDrawer>
+      <NativeDrawer.Screen name="index" options={{ title: 'Home' }} />
+      <NativeDrawer.Screen name="settings" options={{ title: 'Settings' }} />
+    </NativeDrawer>
+  );
+}
+```
+
+```tsx app/index.tsx
+import { useNavigation } from 'expo-router';
+import type { DrawerNavigationProp } from 'expo-router/drawer';
+import { Button, View } from 'react-native';
+
+export default function Home() {
+  const navigation = useNavigation<DrawerNavigationProp<{}>>();
+  return (
+    <View style={{ flex: 1, justifyContent: 'center' }}>
+      <Button title="Open drawer" onPress={() => navigation.openDrawer()} />
+    </View>
+  );
+}
+```
+
+`navigation.openDrawer()`, `navigation.closeDrawer()`, `navigation.toggleDrawer()`, and `navigation.dispatch(DrawerActions.openDrawer())` work as in the JavaScript drawer.
+
+### Drawer types
+
+The `drawerType` prop selects the Material 3 drawer:
+
+- `modal` (default): the drawer opens over the content and covers it with a scrim.
+- `dismissible`: the drawer pushes the content aside. It has no scrim.
+- `permanent`: the drawer is always visible next to the content. Material 3 recommends it for wide windows. `navigation.openDrawer()` has no effect.
+
+A change of `drawerType` remounts the screens of the layout, and they lose their state. Use one type for each layout.
+
+On iOS and web, `modal` maps to the JavaScript drawer type `front`, `dismissible` to `slide`, and `permanent` to `permanent`.
+
+## Navigation, Back, and deep links
+
+- System Back closes an open drawer. The route does not change.
+- With the drawer closed, Back from another route goes to the first route. If the layout sets [`unstable_settings.anchor`](/router/advanced/router-settings/), Back goes to the anchor route. Back from that route leaves the layout.
+- A deep link to a route, such as `/settings`, opens it with the drawer closed. Back then goes to the first route.
+- Routes that you visited stay mounted and keep their state. Routes that you did not visit are not rendered.
+
+## Known limitations
+
+- The native drawer is only on Android. On iOS and web, the layout is the JavaScript drawer, without its header.
+- Drawer items have a text label only. Icons and badges are not supported.
+- Back has no predictive back animation.
+- If a transparent modal opens over an open drawer, the drawer stays open under it, and the first Back closes the drawer.
+- On web, the JavaScript drawer turns off the swipe by default.
+
+## API
+
+```js
+import { NativeDrawer } from 'expo-router/unstable-native-drawer';
+```
+
+<APISection packageName="expo-router/native-drawer" apiName="Native drawer" />

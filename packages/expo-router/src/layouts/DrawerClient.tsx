@@ -11,7 +11,6 @@ import type {
   DrawerNavigatorConfig,
   StandardDrawerNavigationEventMap,
 } from '../react-navigation/drawer/navigators/createDrawerNavigator';
-import type { DrawerNavigationHelpers } from '../react-navigation/drawer/types';
 import {
   DrawerRouter,
   type DrawerNavigationState,
@@ -23,6 +22,7 @@ import {
   appendMissingPlaceholderTabDescriptors,
   appendMissingPlaceholderTabRoutes,
 } from '../standard-navigation/appendMissingPlaceholderTabRoutes';
+import { createDrawerProps } from './createDrawerProps';
 
 export const Drawer = integrateWithRouter<
   DrawerNavigationOptions,
@@ -35,14 +35,7 @@ export const Drawer = integrateWithRouter<
   activityDefaultThreshold: 1,
   processDescriptors: appendMissingPlaceholderTabDescriptors,
   processState: appendMissingPlaceholderTabRoutes,
-  createProps: ({ state, navigation, dispatch, isPreloaded, isRemovalPrevented }) => ({
-    drawerState: state,
-    isPreloaded,
-    isRemovalPrevented,
-    // `createProps` exposes base helpers, but `DrawerRouter` adds drawer action helpers at runtime.
-    navigation: navigation as DrawerNavigationHelpers,
-    preload: (name) => dispatch({ type: 'PRELOAD', payload: { name } }),
-  }),
+  createProps: createDrawerProps,
 });
 
 export type DrawerNavigatorProps = ComponentProps<typeof Drawer>;
