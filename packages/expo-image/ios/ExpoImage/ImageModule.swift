@@ -4,10 +4,6 @@ import ExpoModulesCore
 internal import SDWebImage
 internal import SDWebImageSVGCoder
 
-#if canImport(SDWebImageAVIFCoder)
-internal import SDWebImageAVIFCoder
-#endif
-
 public final class ImageModule: Module {
   // Loads through `SDImageLoadersManager`, like `<Image>`, so prefetches use the same loaders.
   private let prefetcher = SDWebImagePrefetcher(
@@ -382,14 +378,15 @@ public final class ImageModule: Module {
   static func registerCoders() {
     SDImageCodersManager.shared.addCoder(WebPCoder.shared)
     SDImageCodersManager.shared.addCoder(PSDCoder.shared)
-    #if canImport(SDWebImageAVIFCoder)
-    // Present only when the app links libdav1d.
-    SDImageCodersManager.shared.addCoder(SDImageAVIFCoder.shared)
-    #else
-    SDImageCodersManager.shared.addCoder(AVIFCoder.shared)
-    #endif
+    SDImageCodersManager.shared.addCoder(libdav1dAVIFCoder() ?? AVIFCoder.shared)
     SDImageCodersManager.shared.addCoder(SVGCoder.shared)
     SDImageCodersManager.shared.addCoder(SDImageHEICCoder.shared)
+  }
+
+  // Looked up by name because the prebuilt `ExpoImage` is compiled without `SDWebImageAVIFCoder`, which the app links only when it opts in to libdav1d.
+  private static func libdav1dAVIFCoder() -> SDImageCoder? {
+    let coderClass = NSClassFromString("SDImageAVIFCoder") as? (NSObject & SDImageCoder).Type
+    return coderClass?.init()
   }
 
   static func registerLoaders() {

@@ -5,7 +5,7 @@ const pkg = require('../../package.json');
 export type Props = {
   /**
    * Whether to decode AVIF images with the libdav1d decoder in place of the system decoder.
-   * This needs `expo-image` built from source with CocoaPods.
+   * This needs CocoaPods.
    * @default false
    * @platform ios
    */
