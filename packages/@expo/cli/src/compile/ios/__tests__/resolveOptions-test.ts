@@ -45,6 +45,26 @@ describe(resolveOptionsAsync, () => {
     );
   });
 
+  it(`rejects an ios project without an app target`, async () => {
+    const pbxprojPath = 'ios/ReactNativeProject.xcodeproj/project.pbxproj';
+    vol.fromJSON(
+      {
+        ...rnFixture,
+        [pbxprojPath]: rnFixture[pbxprojPath].replace(
+          'com.apple.product-type.application',
+          'com.apple.product-type.framework'
+        ),
+      },
+      '/app'
+    );
+
+    await expect(
+      resolveOptionsAsync('/app', { mode: 'development', outputType: 'app' })
+    ).rejects.toThrow(
+      'The ios project has no app target. You can regenerate it with `npx expo prebuild`'
+    );
+  });
+
   it(`rejects a malformed ios project`, async () => {
     vol.fromJSON({ 'ios/App.xcodeproj': null }, '/app');
 
