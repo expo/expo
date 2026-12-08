@@ -5,6 +5,7 @@ import path from 'path';
 
 import { getAnonymousIdAsync, getExpoHomeDirectory } from '../api/user/UserSettings';
 import { ANONYMOUS_USERNAME } from '../api/user/user';
+import { CommandError } from './errors';
 
 /**
  * Projects without an owner get a scope key that contains a hash of this machine's public key.
@@ -77,32 +78,54 @@ export function getSignedMessage(challenge: string, signedManifest: string): str
 
 async function getOrCreatePrivateKeyAsync(): Promise<crypto.KeyObject> {
   const keyPath = path.join(getExpoHomeDirectory(), 'anonymous-scope-key.pem');
-  const storedPrivateKey = await readFileIfExistsAsync(keyPath);
-  if (storedPrivateKey) {
-    return crypto.createPrivateKey(storedPrivateKey);
+  try {
+    const privateKey = crypto.createPrivateKey(
+      (await readFileIfExistsAsync(keyPath)) || (await createPrivateKeyFileAsync(keyPath))
+    );
+    if (privateKey.asymmetricKeyDetails?.namedCurve !== 'prime256v1') {
+      throw new Error('the key is not a P-256 key');
+    }
+    return privateKey;
+  } catch (error: any) {
+    throw new CommandError(
+      'ANONYMOUS_SCOPE_KEY',
+      `Expo CLI could not use the anonymous scope key in ${keyPath}: ${error.message}. ` +
+        `Delete the file, and Expo CLI creates a new key.`
+    );
   }
+}
 
+/** Creates the key file, and returns the content of the key file that exists after that. */
+async function createPrivateKeyFileAsync(keyPath: string): Promise<string> {
   // Several CLI processes can start at the same time. Each one writes its new key to its own file, and
   // links that file to the key path. Linking fails when the key path exists, so every process uses the
   // first key, and the key file is complete when it appears.
   const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  const pem = privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
   const temporaryKeyPath = `${keyPath}.${process.pid}-${crypto.randomUUID()}.tmp`;
   await fs.promises.mkdir(path.dirname(keyPath), { recursive: true });
-  await fs.promises.writeFile(
-    temporaryKeyPath,
-    privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
-    { mode: 0o600 }
-  );
   try {
+    await fs.promises.writeFile(temporaryKeyPath, pem, { mode: 0o600 });
     await fs.promises.link(temporaryKeyPath, keyPath);
   } catch (error: any) {
     if (error.code !== 'EEXIST') {
-      throw error;
+      // Some file systems, for example exFAT, do not support hard links.
+      await writeFileIfMissingAsync(keyPath, pem);
     }
   } finally {
     await fs.promises.rm(temporaryKeyPath, { force: true });
   }
-  return crypto.createPrivateKey(await fs.promises.readFile(keyPath, 'utf8'));
+  return await fs.promises.readFile(keyPath, 'utf8');
+}
+
+async function writeFileIfMissingAsync(filePath: string, content: string): Promise<void> {
+  try {
+    await fs.promises.writeFile(filePath, content, { mode: 0o600, flag: 'wx' });
+  } catch (error: any) {
+    if (error.code !== 'EEXIST') {
+      throw error;
+    }
+  }
 }
 
 async function readFileIfExistsAsync(filePath: string): Promise<string | null> {

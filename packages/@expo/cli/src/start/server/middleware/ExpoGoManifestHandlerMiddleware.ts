@@ -9,7 +9,7 @@ import type { Dictionary } from 'structured-headers';
 import { serializeDictionary } from 'structured-headers';
 
 import * as Log from '../../../log';
-import type { AnonymousIdentity } from '../../../utils/anonymousScopeKey';
+import type { AnonymousIdentity, AnonymousScopeKey } from '../../../utils/anonymousScopeKey';
 import {
   ANONYMOUS_SCOPE_KEY_CHALLENGE_HEADER,
   getAnonymousScopeKeyAsync,
@@ -17,6 +17,7 @@ import {
   isValidAnonymousScopeKeyChallenge,
 } from '../../../utils/anonymousScopeKey';
 import { getCodeSigningInfoAsync, signManifestString } from '../../../utils/codesigning';
+import { env } from '../../../utils/env';
 import { CommandError } from '../../../utils/errors';
 import { stripPort } from '../../../utils/url';
 import type { ManifestRequestInfo } from './ManifestMiddleware';
@@ -272,13 +273,14 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
     launchAssetUrl: string;
     signManifest: ((manifest: string) => AnonymousIdentity) | null;
   }> {
+    const getLegacyAsync = async () => ({
+      scopeKey: await getLegacyAnonymousScopeKeyAsync(slug),
+      launchAssetUrl: bundleUrl,
+      signManifest: null,
+    });
     const challenge = requestOptions.anonymousScopeKeyChallenge ?? null;
     if (!isValidAnonymousScopeKeyChallenge(challenge)) {
-      return {
-        scopeKey: await getLegacyAnonymousScopeKeyAsync(slug),
-        launchAssetUrl: bundleUrl,
-        signManifest: null,
-      };
+      return getLegacyAsync();
     }
 
     const launchAssetUrl = getClientLaunchAssetUrl(bundleUrl, requestOptions.forwarded);
@@ -288,14 +290,16 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
     );
     if (unknownClientUrl) {
       warnAboutUnknownClientAddress(unknownClientUrl);
-      return {
-        scopeKey: await getLegacyAnonymousScopeKeyAsync(slug),
-        launchAssetUrl: bundleUrl,
-        signManifest: null,
-      };
+      return getLegacyAsync();
     }
 
-    const anonymousScopeKey = await getAnonymousScopeKeyAsync(slug);
+    let anonymousScopeKey: AnonymousScopeKey;
+    try {
+      anonymousScopeKey = await getAnonymousScopeKeyAsync(slug);
+    } catch (error: any) {
+      warnAboutUnusableAnonymousScopeKey(error);
+      return getLegacyAsync();
+    }
     return {
       scopeKey: anonymousScopeKey.scopeKey,
       launchAssetUrl,
@@ -366,9 +370,22 @@ function warnAboutUnknownClientAddress(url: string) {
   );
 }
 
+let didWarnAboutUnusableAnonymousScopeKey = false;
+
+function warnAboutUnusableAnonymousScopeKey(error: Error) {
+  if (didWarnAboutUnusableAnonymousScopeKey) {
+    return;
+  }
+  didWarnAboutUnusableAnonymousScopeKey = true;
+  Log.warn(
+    `${error.message} Until then, Expo Go uses the older anonymous scope key for projects without an owner.`
+  );
+}
+
 /**
  * Returns the launch asset URL as the client sees it. For a client that reports its address in the `Forwarded`
- * header, the manifest has a path-relative URL, which the client resolves against the manifest URL.
+ * header, the manifest has a path-relative URL, which the client resolves against the manifest URL. The manifest
+ * URL has the path of the proxy URL when the client uses the proxy.
  */
 function getClientLaunchAssetUrl(
   bundleUrl: string,
@@ -377,7 +394,16 @@ function getClientLaunchAssetUrl(
   if (URL.canParse(bundleUrl) || !forwarded?.authority) {
     return bundleUrl;
   }
-  return new URL(bundleUrl, `${forwarded.protocol ?? 'http'}://${forwarded.authority}/`).toString();
+  const manifestUrl = new URL(`${forwarded.protocol ?? 'http'}://${forwarded.authority}/`);
+  const proxyUrl = URL.canParse(env.EXPO_PACKAGER_PROXY_URL)
+    ? new URL(env.EXPO_PACKAGER_PROXY_URL)
+    : null;
+  if (proxyUrl?.host === manifestUrl.host) {
+    manifestUrl.pathname = proxyUrl.pathname.endsWith('/')
+      ? proxyUrl.pathname
+      : `${proxyUrl.pathname}/`;
+  }
+  return new URL(bundleUrl, manifestUrl).toString();
 }
 
 function convertToDictionaryItemsRepresentation(obj: { [key: string]: string }): Dictionary {

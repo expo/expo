@@ -949,6 +949,55 @@ describe('anonymous scope key', () => {
     expect(manifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
     expect(manifest.extra.expoGo.anonymousIdentity).toBeUndefined();
   });
+
+  it('resolves a relative launch asset URL against the path of the proxy URL', async () => {
+    process.env.EXPO_PACKAGER_PROXY_URL = 'http://192.168.1.5:8081/proxy/8081';
+    try {
+      const manifest = await getManifestAsync(createMiddleware('bundle.js'), {
+        authority: '192.168.1.5:8081',
+      });
+      expect(manifest.launchAsset.url).toBe('http://192.168.1.5:8081/proxy/8081/bundle.js');
+      expectValidAnonymousIdentity(manifest, challenge);
+    } finally {
+      delete process.env.EXPO_PACKAGER_PROXY_URL;
+    }
+  });
+
+  it('uses the legacy scope key and warns once when the key file cannot be used', async () => {
+    process.env.__UNSAFE_EXPO_HOME_DIRECTORY = '/expo-home';
+    vol.fromJSON({ '/expo-home/anonymous-scope-key.pem': 'not a key' });
+    // The middleware module keeps the key of the process, so load a new instance of it.
+    let isolated!: {
+      Middleware: typeof ExpoGoManifestHandlerMiddleware;
+      log: typeof Log;
+    };
+    jest.isolateModules(() => {
+      isolated = {
+        Middleware: require('../ExpoGoManifestHandlerMiddleware').ExpoGoManifestHandlerMiddleware,
+        log: require('../../../../log'),
+      };
+    });
+    try {
+      const middleware = new isolated.Middleware('/', {
+        isDevServerUrl: () => true,
+      } as any);
+      middleware._resolveProjectSettingsAsync = createMiddleware(
+        'http://192.168.1.5:8081/bundle.js'
+      )._resolveProjectSettingsAsync;
+
+      for (let i = 0; i < 2; i++) {
+        const manifest = await getManifestAsync(middleware);
+        expect(manifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
+        expect(manifest.extra.expoGo.anonymousIdentity).toBeUndefined();
+      }
+      expect(isolated.log.warn).toHaveBeenCalledTimes(1);
+      expect(isolated.log.warn).toHaveBeenCalledWith(
+        expect.stringContaining('/expo-home/anonymous-scope-key.pem')
+      );
+    } finally {
+      delete process.env.__UNSAFE_EXPO_HOME_DIRECTORY;
+    }
+  });
 });
 
 function expectValidAnonymousIdentity(manifest: any, challenge: string) {
