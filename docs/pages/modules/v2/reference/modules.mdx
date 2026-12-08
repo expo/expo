@@ -85,7 +85,7 @@ In Swift, the macro checks at build time that each argument and result type can 
 local function 'move(_:by:returning:)' requires that 'Point' conform to 'JavaScriptEncodable'
 ```
 
-Two `@JS` members with the same JavaScript name on one object are also a build error in Swift.
+In both languages, two `@JS` members with the same JavaScript name on one object are a build error.
 
 ## Asynchronous functions
 
@@ -169,7 +169,7 @@ Each time JavaScript reads a property, the getter runs. For a value that doesn't
 
 <LanguageSupport feature="constants" />
 
-A constant is a property whose value doesn't change. In Kotlin, add `@Constant` to a read-only `@JS` property. In Swift, use a `lazy var`: JavaScript can't change it. On the first read, the value is stored on the JavaScript object, so later reads don't call native code.
+A constant is a property whose value doesn't change. In Kotlin, add `@Constant` to a read-only `@JS` property. In Swift, add the `.cached` option to a `@JS` computed property that has only a getter. On the first read, the value is stored on the JavaScript object, so later reads don't call native code, and JavaScript can't change the value.
 
 <CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
 
@@ -181,8 +181,33 @@ val isSupported: Boolean
 ```
 
 ```swift
-@JS
-lazy var isSupported: Bool = true
+@JS(.cached)
+var isSupported: Bool {
+  true
+}
 ```
 
 </CodeBlocksTable>
+
+In Swift, each JavaScript runtime runs the getter once, and each instance of a shared object stores its own value. To also give a name, put the name first, for example `@JS("supported", .cached)`. `.cached` on a function, an initializer, a stored property, a property with a setter, or a `lazy var` is a build error.
+
+A `@JS lazy var` is also a constant. But two runtimes on different threads, such as the main runtime and a worklet runtime, can read a `lazy var` for the first time at the same time, which is a data race. So, use `.cached` for a property that more than one runtime can read.
+
+## Symbol keys
+
+<LanguageSupport feature="symbol-keys" />
+
+In Swift, `@JS(symbol:)` binds a function or a property under a symbol, not under a name. Pass a well-known symbol, such as `.iterator` for `Symbol.iterator`, or a string literal for a symbol from the global registry, such as `"app.id"` for `Symbol.for("app.id")`:
+
+```swift
+@JS(symbol: .toStringTag)
+var tag: String {
+  "MyModule"
+}
+```
+
+```ts
+Object.prototype.toString.call(MyModule); // "[object MyModule]"
+```
+
+A symbol never collides with a name. Two members under the same symbol on one object are a build error, and an initializer can't have a symbol. You can add options after the symbol, for example `@JS(symbol: "app.id", .cached)`.

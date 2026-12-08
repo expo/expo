@@ -26,6 +26,7 @@ export const modulesV2Features: ModulesV2Feature[] = [
   },
   { id: 'properties', name: 'Properties', swift: 'supported', kotlin: 'supported' },
   { id: 'constants', name: 'Constants', swift: 'supported', kotlin: 'supported' },
+  { id: 'symbol-keys', name: 'Symbol keys', swift: 'supported', kotlin: 'not-supported' },
   {
     id: 'concurrent-functions',
     name: 'Functions that run off the JavaScript thread',
@@ -45,10 +46,22 @@ export const modulesV2Features: ModulesV2Feature[] = [
     swift: 'supported',
     kotlin: 'not-supported',
   },
+  {
+    id: 'app-lifecycle-hooks',
+    name: 'App lifecycle hooks',
+    swift: 'supported',
+    kotlin: 'not-supported',
+  },
   { id: 'shared-objects', name: 'Shared objects', swift: 'supported', kotlin: 'supported' },
   {
     id: 'shared-object-static-members',
     name: 'Static members of shared objects',
+    swift: 'supported',
+    kotlin: 'not-supported',
+  },
+  {
+    id: 'js-classes',
+    name: 'JavaScript classes without a shared object',
     swift: 'supported',
     kotlin: 'not-supported',
   },

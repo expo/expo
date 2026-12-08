@@ -4,6 +4,7 @@ sidebar_title: Unions
 description: Learn how to accept one of a few JavaScript types with unions in Expo Modules API 2.0.
 ---
 
+import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
 import { LanguageSupport } from '~/components/plugins/modules-v2-support';
 
 A union is a native type that converts from one of a few JavaScript types, the same as a union type in TypeScript. For an object with known fields, use a [record](/modules/v2/reference/records/).
@@ -12,7 +13,26 @@ A union is a native type that converts from one of a few JavaScript types, the s
 
 <LanguageSupport feature="unions" />
 
-Add `@Union` to an enum whose cases each have one associated value. The enum converts from any of the payload types:
+In Kotlin, add `@Union` to a sealed interface or a sealed class. Each class or object that implements it directly is a variant. In Swift, add `@Union` to an enum whose cases each have one associated value. The union converts from the JavaScript type of any variant or case:
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@Union
+sealed interface BinaryInput {
+  class Bytes(val bytes: ByteArray) : BinaryInput
+
+  class Text(val text: String) : BinaryInput
+}
+
+@JS
+fun digest(input: BinaryInput): String {
+  when (input) {
+    is BinaryInput.Bytes -> // ...
+    is BinaryInput.Text -> // ...
+  }
+}
+```
 
 ```swift
 @Union
@@ -32,15 +52,57 @@ func digest(_ input: BinaryInput) -> String {
 }
 ```
 
-In TypeScript, `BinaryInput` is `Uint8Array | string`. A union can also be a result, an event payload, a record field, or an element of an optional, an array, or a dictionary.
+</CodeBlocksTable>
+
+In Swift, `BinaryInput` is `Uint8Array | string` in TypeScript. In Kotlin, a `ByteArray` also converts from an `ArrayBuffer` and a `DataView`. For more information, see [Binary data](/modules/v2/reference/binary-data/).
+
+In Kotlin, a union can also be a result, a record field, or an element of a list. A nullable union, such as `BinaryInput?`, also accepts `null` and `undefined`. In Swift, a union can also be a result, an event payload, a record field, or an element of an optional, an array, or a dictionary.
+
+## Variants in Kotlin
+
+The declaration of a Kotlin variant sets its JavaScript value:
+
+- A class with one constructor property, for example a `value class`. The JavaScript value is the value of the property.
+- An `@Record` class. The JavaScript value is an object.
+- An `object`. The JavaScript value is a string: the value of `@Tag`, or the name of the object.
+
+```kotlin
+@Union
+sealed interface Dimension {
+  @JvmInline
+  value class Points(val value: Double) : Dimension
+
+  @Tag("auto")
+  data object Auto : Dimension
+
+  @Record
+  data class Percent(val percent: Double) : Dimension
+}
+```
+
+In TypeScript, `Dimension` is `number | 'auto' | { percent: number }`.
 
 ## Case order
 
-The conversion tries the cases in the order of the declaration and uses the first case whose payload converts. So, put the most specific case first. For example, a `Double` case before an `Int32` case also matches every integer number, so the `Int32` case is never used. The macro shows a warning for such cases: a case after a `JavaScriptValue` case, and a case whose payload decodes only numbers, such as `Float` or `Int32`, after a `Double`, `Float`, or `CGFloat` case. When no case matches, the conversion throws `Exceptions.UnionCaseMismatch`.
+The conversion tries the variants or the cases in the order of the declaration, and uses the first one that accepts the value. So, put the most specific one first.
+
+In Kotlin, for example:
+
+- Put an `Int` variant before a `Double` variant. A whole number then goes to the `Int` variant, and any other number goes to the `Double` variant.
+- Put a `URL` variant before a `String` variant. A string that isn't a URL then goes to the `String` variant.
+- Put a record variant before a record variant that needs fewer fields. An object goes to the first record whose required fields it has.
+- Put a shared object subclass before its superclass.
+- Put a `JavaScriptObject` variant after the other object variants, and an `Any` or a `JavaScriptValue` variant last.
+
+In Kotlin, a variant that the conversion never uses is a build error, for example a `String` variant before a `URL` variant. When no variant accepts the value, the conversion throws an error that lists the variants, for example `Expected Dimension (number | 'auto' | Percent), got a boolean`.
+
+In Swift, a `Double` case before an `Int32` case also matches every integer number, so the `Int32` case is never used. The macro shows a warning for such cases: a case after a `JavaScriptValue` case, and a case whose payload decodes only numbers, such as `Float` or `Int32`, after a `Double`, `Float`, or `CGFloat` case. When no case matches, the conversion throws `Exceptions.UnionCaseMismatch`.
 
 ## Get the payload
 
-To get the payload without a `switch`, use `as(_:)`. It throws `Exceptions.UnionCaseMismatch` when the union holds another case:
+In Kotlin, use `when` with `is` checks, as in [Declare a union](#declare-a-union). Kotlin then casts the union to the variant.
+
+In Swift, to get the payload without a `switch`, use `as(_:)`. It throws `Exceptions.UnionCaseMismatch` when the union holds another case:
 
 ```swift
 let text = try input.as(String.self)
@@ -48,4 +110,11 @@ let text = try input.as(String.self)
 
 ## Rules for unions
 
-Each case has one associated value, and each payload type is used once. A generic enum, a case without a payload, a case with more than one associated value, and a default value for an associated value are build errors.
+In Kotlin, the following declarations are build errors:
+
+- `@Union` on a declaration that isn't a sealed interface or a sealed class, or on a generic one.
+- A union without variants.
+- A variant that isn't a class with one constructor property, an `@Record` class, or an `object`. For example, an interface, an enum class, or an `open` or `abstract` class.
+- A variant property that is `private`, nullable, a function type, or another union. To accept `null`, make the union nullable where you use it.
+
+In Swift, each case has one associated value, and each payload type is used once. A generic enum, a case without a payload, a case with more than one associated value, and a default value for an associated value are build errors.

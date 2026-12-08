@@ -5,6 +5,7 @@ description: Learn when a module is created and destroyed, and how a module gets
 ---
 
 import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
+import { LanguageSupport } from '~/components/plugins/modules-v2-support';
 
 A module lives as long as the app context, which the app destroys and creates again, for example when it reloads. A module can run code when it's created and destroyed, and it can use the app context to get platform objects and other modules.
 
@@ -38,12 +39,15 @@ public final class MyModule: Module {
 
 </CodeBlocksTable>
 
-| Hook                              | Kotlin                          | Swift                       |
-| --------------------------------- | ------------------------------- | --------------------------- |
-| After the module is created       | Not available                   | `didCreate()`               |
-| Before the module is destroyed    | `onDestroy()`                   | `willDestroy()`             |
-| First listener of an event added  | `onStartObserving` of the event | `didStartListening(event:)` |
-| Last listener of an event removed | `onStopObserving` of the event  | `didStopListening(event:)`  |
+| Hook                                 | Kotlin                          | Swift                       |
+| ------------------------------------ | ------------------------------- | --------------------------- |
+| After the module is created          | Not available                   | `didCreate()`               |
+| Before the module is destroyed       | `onDestroy()`                   | `willDestroy()`             |
+| First listener of an event added     | `onStartObserving` of the event | `didStartListening(event:)` |
+| Last listener of an event removed    | `onStopObserving` of the event  | `didStopListening(event:)`  |
+| App is about to enter the foreground | Not available                   | `appWillEnterForeground()`  |
+| App became active                    | Not available                   | `appDidBecomeActive()`      |
+| App entered the background           | Not available                   | `appDidEnterBackground()`   |
 
 In Swift, put setup code in `didCreate()`, not in an initializer. `didCreate()` runs after the app context registers the module.
 
@@ -105,7 +109,27 @@ A module and a shared object have the `appContext` property. It's a weak referen
 
 ## App and activity events
 
-The lifecycle hooks of Expo Modules API 2.0 don't include app or activity events, such as the app entering the background.
+<LanguageSupport feature="app-lifecycle-hooks" />
 
-- In Kotlin, there are no hooks for activity results, new intents, or app foreground and background. Use the React Native listeners, for example a `LifecycleEventListener` that you add with `reactContext.addLifecycleEventListener`.
-- In Swift, a module class with `@ExpoModule` can also have a `definition()` function with the app lifecycle components of the [module definition DSL](/modules/module-api/) (domain-specific language), such as `OnAppEntersForeground` and `OnAppEntersBackground`.
+In Swift, a module overrides the app lifecycle hooks of `Module`. The hooks run on the main thread:
+
+```swift
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  public override func appWillEnterForeground() {
+    // The app is about to enter the foreground.
+  }
+
+  public override func appDidBecomeActive() {
+    // The app became active.
+  }
+
+  public override func appDidEnterBackground() {
+    // The app entered the background.
+  }
+}
+```
+
+The hooks replace the `OnAppEntersForeground`, `OnAppBecomesActive`, and `OnAppEntersBackground` components of the [module definition DSL](/modules/module-api/) (domain-specific language). For the other components, a Swift module class with `@ExpoModule` can also have a `definition()` function.
+
+In Kotlin, there are no hooks for activity results, new intents, or app foreground and background. Use the React Native listeners, for example a `LifecycleEventListener` that you add with `reactContext.addLifecycleEventListener`.

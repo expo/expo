@@ -61,6 +61,8 @@ func impactAsync(style: ImpactStyle) async {
 
 </CodeBlocksTable>
 
+On a shared object, `@MainActor` also works on a synchronous function and on the class. For more information, see [Main actor](/modules/v2/reference/shared-objects/#main-actor).
+
 ## Asynchronous variants of synchronous functions
 
 <LanguageSupport feature="async-variants" />
@@ -78,18 +80,18 @@ JavaScript can call `readTextSync(path)` to get the text, or `readText(path)` to
 
 ## JavaScript values on other threads
 
-A JavaScript value, such as `JavaScriptValue` or `JavaScriptObject`, is valid only on the JavaScript thread. So, in Swift, a `.concurrent` function and a function with `.withAsync` can't take a JavaScript value as an argument. The macro reports such an argument.
+A JavaScript value, such as `JavaScriptValue` or `JavaScriptObject`, is valid only on the JavaScript thread. So, in Swift, a `.concurrent` function and a function with `.withAsync` can't take or return a JavaScript value. An `async` function can't return a JavaScript value, because it can continue on another thread after an `await`. These rules also apply to a JavaScript value in an optional, a collection, or a tuple. The macro reports such an argument or result.
 
 ## Thread safety of modules and shared objects in Swift
 
 Native code calls a module or a shared object from more than one thread. For example, a `.withAsync` variant runs on the concurrent thread pool, and you can send events and call closure arguments from any thread. So, the generated code needs the class to be `Sendable`.
 
-A subclass of `Module` or `SharedObject` can't be checked as `Sendable`, because these base classes aren't `Sendable`. So, `@ExpoModule` and `@SharedObject` add an `@unchecked Sendable` conformance:
+A subclass of `Module` or `SharedObject` can't be checked as `Sendable`, because these base classes aren't `Sendable`. So, `@ExpoModule` and `@SharedObject` add an `@unchecked Sendable` conformance. `@JSClass` adds it to a class that doesn't inherit from another `@JSClass` class:
 
 ```swift
 extension MyModule: @unchecked Sendable {}
 ```
 
-The compiler then doesn't check the mutable state of the class. Keep state that more than one thread uses behind a lock or an actor. The macros don't add the conformance when the class already declares or inherits `Sendable` or `@unchecked Sendable`. A subclass of a module or a shared object gets a warning until it declares `@unchecked Sendable` again.
+The compiler then doesn't check the mutable state of the class. Keep state that more than one thread uses behind a lock or an actor. The macros don't add the conformance when the class already declares or inherits `Sendable` or `@unchecked Sendable`. A subclass of a module, a shared object, or a `@JSClass` class gets a warning until it declares `@unchecked Sendable` again.
 
 When the isolation of a `@JS` function comes from another place than the function or its type, for example from a protocol, the error points into the generated code. Mark such a function `nonisolated`.

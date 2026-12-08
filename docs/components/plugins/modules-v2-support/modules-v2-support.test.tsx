@@ -24,7 +24,7 @@ describe('modulesV2Features', () => {
 
 describe(LanguageSupport, () => {
   it('shows the status in each language', () => {
-    render(<LanguageSupport feature="unions" />);
+    render(<LanguageSupport feature="async-variants" />);
     expect(screen.getByText('Kotlin: not supported yet')).toBeInTheDocument();
     expect(screen.getByText('Swift: supported')).toBeInTheDocument();
   });

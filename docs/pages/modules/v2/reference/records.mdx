@@ -75,7 +75,7 @@ A Swift record has the following rules:
 - It is a struct, or a `final` class without an inheritance clause. Declare the protocol conformances of a class in an extension.
 - Static, `private`, `fileprivate`, `lazy`, and computed properties aren't fields.
 - The macro generates a memberwise initializer that sets every field. So, a `let` field with a default value is a build error.
-- A `private` or `fileprivate` stored property needs a default value, unless it is an optional `var`.
+- A `private` or `fileprivate` stored property needs a default value, unless it is an optional `var` or the type declares its own memberwise initializer.
 - A record converts only from and to JavaScript values. You can't create it from a native dictionary.
 
 If your module builds with a default isolation, for example `-default-isolation MainActor`, a class record or a struct record with a property whose type isn't `Sendable` needs `nonisolated`:

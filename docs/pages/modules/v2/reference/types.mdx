@@ -30,13 +30,13 @@ Both languages accept `null` and `undefined` for a nullable or optional argument
 
 ## Collections
 
-| JavaScript | Kotlin                                                                                | Swift                           |
-| ---------- | ------------------------------------------------------------------------------------- | ------------------------------- |
-| `Array`    | `List`, `Array`, `IntArray`, `LongArray`, `FloatArray`, `DoubleArray`, `BooleanArray` | `Array`                         |
-| `Object`   | `Map` with `String` keys                                                              | `Dictionary` with `String` keys |
-| `Set`      | Not supported                                                                         | `Set`                           |
+| JavaScript | Kotlin                                                                                              | Swift                           |
+| ---------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `Array`    | `List`, `Collection`, `Array`, `IntArray`, `LongArray`, `FloatArray`, `DoubleArray`, `BooleanArray` | `Array`                         |
+| `Object`   | `Map` with `String` keys                                                                            | `Dictionary` with `String` keys |
+| `Set`      | Not supported                                                                                       | `Set`                           |
 
-In Kotlin, a `Set` converts to and from a JavaScript `Array`. In Swift, a `Set` argument also accepts an array, and an array argument also accepts a single value, which becomes an array with one element.
+In Kotlin, a `Set` converts to and from a JavaScript `Array`. A `Collection` argument gets a `List`, and a `Collection` result converts to an array in the order of iteration. In Swift, a `Set` argument also accepts an array, and an array argument also accepts a single value, which becomes an array with one element.
 
 ## Other types
 
@@ -44,19 +44,22 @@ In Kotlin, a `Set` converts to and from a JavaScript `Array`. In Swift, a `Set` 
 | --------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
 | `string` or `number` of an enum   | An enum that implements `Enumerable`                    | An enum that implements `Enumerable`                                                        |
 | `Date`                            | Not supported                                           | `Date`                                                                                      |
-| `string` with a URL or a path     | `Uri`, `URL`, `File`, `Path`                            | `URL`                                                                                       |
+| `string` with a URL or a path     | `URL`, `URI`, `android.net.Uri`, `File`, `Path`         | `URL`                                                                                       |
+| `string` with a UUID              | `UUID`, `Uuid`                                          | Not supported, use `String`                                                                 |
 | A color                           | Not supported                                           | `UIColor`, `CGColor`, SwiftUI `Color`                                                       |
 | `number` of seconds               | `Duration`                                              | Not supported, use `Double`                                                                 |
 | `Promise` (result)                | `Promise`                                               | `Task`                                                                                      |
 | `Object` with known properties    | [Record](/modules/v2/reference/records/)                | [Record](/modules/v2/reference/records/)                                                    |
-| One of a few types                | Not supported yet                                       | [Union](/modules/v2/reference/unions/)                                                      |
-| `Array` or `Object` of fixed size | Not supported yet                                       | [Tuple](#tuples)                                                                            |
-| `function`                        | Not supported yet                                       | [Closure](#closure-arguments)                                                               |
+| One of a few types                | [Union](/modules/v2/reference/unions/)                  | [Union](/modules/v2/reference/unions/)                                                      |
+| `Array` or `Object` of fixed size | `Pair`, `Triple` (see [Tuples](#tuples))                | [Tuple](#tuples)                                                                            |
+| `function`                        | [Lambda](#closure-arguments)                            | [Closure](#closure-arguments)                                                               |
 | Instance of a shared object class | [`SharedObject`](/modules/v2/reference/shared-objects/) | [`SharedObject`](/modules/v2/reference/shared-objects/)                                     |
 | `ArrayBuffer`, typed arrays       | `ByteArray`, `TypedArray`                               | `Data`, `ArrayBuffer`, `TypedArray` (see [Binary data](/modules/v2/reference/binary-data/)) |
 | Any value, without a conversion   | [`JavaScriptValue`](#javascript-values)                 | [`JavaScriptValue`](#javascript-values)                                                     |
 
 In Swift, a `Date` argument also accepts a number of milliseconds since the epoch, or a string that the JavaScript `Date` constructor can parse.
+
+In Kotlin, `UUID` is `java.util.UUID` and `Uuid` is `kotlin.uuid.Uuid`. A UUID argument throws for a string that isn't a UUID, and a UUID result converts to a lowercase string. A `java.util.UUID` argument accepts only the form with hyphens, and a `Uuid` argument also accepts 32 hexadecimal digits without hyphens.
 
 In Swift, a `URL` argument accepts a URL or a file path, and a `URL` result converts to its absolute string. A color argument accepts a hex string, an `rgb()`, `hsl()`, or `hwb()` string, a named color, a number, or a `PlatformColor` or `DynamicColorIOS` value. A color result converts to a `#rrggbbaa` string.
 
@@ -90,27 +93,50 @@ In Kotlin, the JavaScript value is the value of the one property of the enum. Th
 
 <LanguageSupport feature="tuples" />
 
-In Swift, a tuple converts to a JavaScript array or object:
+In Kotlin, a `Pair` or a `Triple` converts to and from a JavaScript array with two or three items. In Swift, an unlabeled tuple, such as `(Double, Double)`, converts to an array with one item for each element:
 
-- An unlabeled tuple, such as `(Int, String)`, converts to an array with one item for each element.
-- A labeled tuple, such as `(x: Double, y: Double)`, converts to an object with one property for each label.
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+fun bounds(): Pair<Double, Double> = Pair(100.0, 50.0)
+```
 
 ```swift
 @JS
-func bounds() -> (width: Double, height: Double) {
-  (width: 100, height: 50)
+func bounds() -> (Double, Double) {
+  (100, 50)
 }
 ```
 
-A tuple can be an argument, a result, a property, a record field, a union payload, an event payload, and an argument or a result of a closure that isn't `async`. A tuple has two or more elements. All elements have labels or none have labels, and each element type converts. Tuples can be in other tuples, optionals, arrays, and dictionaries with `String` keys.
+</CodeBlocksTable>
 
-You can use a type alias for a tuple, such as `typealias Span = (start: Int, end: Int)`, only when the body of the `@ExpoModule` or `@SharedObject` class declares the alias. The macro can't see an alias that you declare in another place.
+JavaScript gets `[100, 50]` from both functions.
+
+In Kotlin, each item has its own type, and an item can be nullable, for example `Triple<String, Double?, Boolean>`. A `Pair` or a `Triple` can be an argument, a result, a record field, or an element of a list. An argument throws when JavaScript passes a value that isn't an array, or an array with another number of items. Kotlin has no tuple that converts to an object. For an object with known properties, use a [record](/modules/v2/reference/records/).
+
+In Swift, a labeled tuple, such as `(x: Double, y: Double)`, converts to an object with one property for each label. A tuple can be an argument, a result, a property, a record field, a union payload, an event payload, and an argument or a result of a closure that isn't `async`. A tuple has two or more elements. All elements have labels or none have labels, and each element type converts. Tuples can be in other tuples, optionals, arrays, and dictionaries with `String` keys.
+
+You can use a type alias for a tuple, such as `typealias Span = (start: Int, end: Int)`, only when the body of the `@ExpoModule`, `@SharedObject`, or `@JSClass` class declares the alias. The macro can't see an alias that you declare in another place.
 
 ## Closure arguments
 
 <LanguageSupport feature="closure-arguments" />
 
-In Swift, a function or an initializer can take a closure argument. JavaScript passes a function for it. Native code can keep the closure and call it from any thread.
+A function or a constructor can take a native function as an argument: a lambda in Kotlin, or a closure in Swift. JavaScript passes a function for it. Native code can keep the lambda or the closure and call it from any thread.
+
+<CodeBlocksTable tabs={['MyModule.kt', 'MyModule.swift']}>
+
+```kotlin
+@JS
+fun download(url: String, onProgress: (Double) -> Unit) {
+  // ...
+}
+
+@JS
+fun transform(value: String, transformer: (String) -> String): String =
+  transformer(value)
+```
 
 ```swift
 @JS
@@ -124,7 +150,21 @@ func transform(_ value: String, using transformer: @escaping (String) throws -> 
 }
 ```
 
-How the call works depends on the type of the closure:
+</CodeBlocksTable>
+
+In Kotlin, how the call works depends on the type of the lambda and on the thread:
+
+- A call on the JavaScript thread runs the JavaScript function before it returns. When the function returns a promise, the call waits only for the microtasks. If the promise waits for other work, such as a timer, the call throws.
+- A call from another thread blocks that thread until the JavaScript function returns and its promise settles.
+- A `suspend` lambda, such as `suspend (Int) -> String`, suspends the caller until the JavaScript function returns and its promise settles.
+- A lambda that returns `Promise<T>` returns the JavaScript promise and doesn't wait for it.
+- A lambda that returns `Unit` ignores the result of the JavaScript function.
+
+When the JavaScript function throws, or its promise rejects, the lambda throws `JavaScriptException` from the `io.github.expo.modules.v2` package, with the message and the code of the JavaScript error. If you don't catch it, the JavaScript caller of the `@JS` function gets the error. After the JavaScript runtime closes, a call to the lambda throws `IllegalStateException`.
+
+In Kotlin, a lambda can be only a parameter of a `@JS` function or a `@JS` constructor, and it has eight parameters or fewer. A nullable lambda type, such as `((Int) -> Unit)?`, also accepts `null` and `undefined`. A lambda as a result, a property, a record field, a union variant, an event payload, or an element of a collection is a build error. A lambda with a receiver, and a lambda that takes or returns another lambda, are also build errors.
+
+In Swift, how the call works depends on the type of the closure:
 
 - A non-throwing closure that returns `Void` returns before JavaScript reads its arguments. Don't change a class instance after you pass it to such a closure.
 - A closure that throws or returns a value blocks the caller until the JavaScript function returns. A closure that returns a value must be `throws`, so that an error from JavaScript can reach the caller.
@@ -143,4 +183,13 @@ func describe(_ value: borrowing JavaScriptValue) -> String {
 }
 ```
 
-A JavaScript value is valid only on the JavaScript thread. For what this means for functions that run on other threads, see [JavaScript values on other threads](/modules/v2/reference/concurrency/#javascript-values-on-other-threads).
+In Swift, a synchronous function or an initializer can also take the JavaScript runtime, for example to create a JavaScript value. Add `in runtime: borrowing JavaScriptRuntime` as the last parameter. The function gets the runtime of the call, and JavaScript doesn't pass an argument for it:
+
+```swift
+@JS
+func makeList(_ items: [Int], in runtime: borrowing JavaScriptRuntime) throws -> JavaScriptValue {
+  try [Int].encode(items, in: runtime)
+}
+```
+
+A JavaScript value and the runtime are valid only on the JavaScript thread. For what this means for functions that run on other threads, see [JavaScript values on other threads](/modules/v2/reference/concurrency/#javascript-values-on-other-threads).

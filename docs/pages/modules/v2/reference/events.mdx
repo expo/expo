@@ -51,9 +51,13 @@ public final class MyModule: Module {
 
 The payload is the argument of the call. It can be any type that converts to JavaScript.
 
-In Kotlin, `event<T>()` creates the event and `T` is the payload type. Pass the JavaScript name of the event to `@Event`.
+The JavaScript name of the event is the property name without the `on` prefix, so `onProgress` sends the `progress` event. To use another name, pass it to `@Event`, for example `@Event(name = "didProgress")` in Kotlin or `@Event("didProgress")` in Swift. You can send the event from any thread.
 
-In Swift, the property is a function type: its parameter is the payload type, and `() -> Void` is an event without a payload. The JavaScript name is the property name without the `on` prefix, so `onProgress` sends the `progress` event. You can call the property from any thread. To use another name, pass it to `@Event`, for example `@Event("didProgress")`. The macro shows a warning when two events of one class have the same JavaScript name.
+In Kotlin, `event<T>()` creates the event and `T` is the payload type. An event and a `@JS` member with the same JavaScript name are a build error.
+
+In Swift, the property is a function type: its parameter is the payload type, and `() -> Void` is an event without a payload. The macro shows a warning when two events of one class have the same JavaScript name. A payload type that holds `Any`, such as `[String: Any]`, also works. Such a type isn't `Sendable`, so write it with `sending`, for example `@Event var onInfo: (sending [String: Any]) -> Void`. The macro shows a warning and a fix when `sending` is missing.
+
+In Swift, the property doesn't keep the module or the shared object alive. An event that a shared object sends before it has a JavaScript object, for example from its initializer, is dropped.
 
 JavaScript listens to the event with `addListener`:
 
@@ -67,6 +71,8 @@ subscription.remove();
 ```
 
 ## Start and stop observing
+
+In Swift, a module overrides `didStartListening(event:)` and `didStopListening(event:)`. They run when JavaScript adds the first listener of an event and removes the last one. For more information, see [Lifecycle hooks](/modules/v2/reference/lifecycle/#lifecycle-hooks).
 
 In Kotlin, `event()` takes two optional functions: `onStartObserving` and `onStopObserving`. Use them to start native work only while JavaScript listens to the event, for example to register a broadcast receiver:
 
@@ -84,7 +90,9 @@ The `isObserved` property of the event tells whether JavaScript listens to it.
 
 <LanguageSupport feature="inline-and-blocking-events" />
 
-By default, an event is scheduled on the JavaScript thread, and the listeners run later. This is true even when you send the event on the JavaScript thread, for example from a synchronous function. Two options change this:
+In Kotlin, an event that you send on the JavaScript thread runs the listeners before the call returns. An event that you send from another thread is scheduled on the JavaScript thread. Kotlin has no options for events.
+
+In Swift, by default, an event is scheduled on the JavaScript thread, and the listeners run later. This is true even when you send the event on the JavaScript thread, for example from a synchronous function. Two options change this:
 
 - `.inline` runs the listeners before the call returns, when you send the event on the JavaScript thread. On any other thread, the event is scheduled, the same as without an option. It never blocks.
 - `.blocking` runs the listeners before the call returns, on any thread. A call from another thread waits until the JavaScript thread runs the listeners.
@@ -97,7 +105,7 @@ var onChange: (String) -> Void
 var onTick: () -> Void
 ```
 
-With both options, the event can reach the listeners before events that you sent earlier without an option. The listeners can also call back into the module before the call returns, so send the event after the state of the module is up to date. An event that a shared object sends before it has a JavaScript object, for example from its initializer, is dropped.
+With both options, the event can reach the listeners before events that you sent earlier without an option. The listeners can also call back into the module before the call returns, so send the event after the state of the module is up to date.
 
 Prefer `.inline` unless the caller must wait for the listeners. A `.blocking` event has these risks:
 
