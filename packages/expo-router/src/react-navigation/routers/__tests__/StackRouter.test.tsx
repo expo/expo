@@ -2660,6 +2660,62 @@ test('does not use preloaded route when pushing a route with different ID', () =
   });
 });
 
+test('replaces with a fresh route when the preloaded catch-all has different segments', () => {
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['home', 'docs/[...parts]'],
+    routes: [
+      { key: 'home', name: 'home' },
+      { key: 'prepared', name: 'docs/[...parts]', params: { parts: ['a/b'] }, isPreloaded: true },
+    ],
+  };
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      state,
+      StackActions.replace('docs/[...parts]', { parts: ['a', 'b'] }),
+      {
+        routeNames: state.routeNames,
+        routeGetIdList: {},
+      }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'docs/[...parts]:0', name: 'docs/[...parts]', params: { parts: ['a', 'b'] } },
+    { key: 'prepared', name: 'docs/[...parts]', params: { parts: ['a/b'] }, isPreloaded: true },
+  ]);
+});
+
+test('popTo creates a fresh route for a different path when getId returns undefined', () => {
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['home', 'users/[id]'],
+    routes: [
+      { key: 'home', name: 'home' },
+      { key: 'prepared', name: 'users/[id]', params: { id: '42' }, isPreloaded: true },
+    ],
+  };
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(state, StackActions.popTo('users/[id]', { id: '7' }), {
+      routeNames: state.routeNames,
+      routeGetIdList: { 'users/[id]': () => undefined },
+    })
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'users/[id]:0', name: 'users/[id]', params: { id: '7' } },
+    { key: 'prepared', name: 'users/[id]', params: { id: '42' }, isPreloaded: true },
+  ]);
+});
+
 test('uses preloaded route when replacing current route', () => {
   const router = StackRouter({});
   const options: RouterConfigOptions = {
