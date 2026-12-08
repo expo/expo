@@ -1,10 +1,10 @@
 'use client';
 
-import { getRootStackRouteNames } from './global-state/utils';
+import { INTERNAL_SLOT_NAME } from './constants';
 import { resolveHref } from './link/href';
 import { previewNavigation } from './link/preview/preview-navigation';
 import type { NavigationProp, NavigationState } from './react-navigation/native';
-import { useNavigation as useUpstreamNavigation, useStateForPath } from './react-navigation/native';
+import { useNavigation as useUpstreamNavigation } from './react-navigation/native';
 import type { Href } from './types';
 
 /**
@@ -53,7 +53,7 @@ import type { Href } from './types';
  * `Could not find parent navigation with route "/non-existent"` is thrown.
  *
  *
- * @param parent Provide an absolute path such as `/(root)` to the parent route or a relative path like `../../` to the parent route.
+ * @param parent An absolute layout path such as `/(root)`, or a relative path such as `../../` that moves up one navigator per `..` segment.
  * @returns The navigation object for the current route.
  *
  * @see [Navigating between pages](/router/basics/navigation/) for Router navigation,
@@ -65,7 +65,6 @@ export function useNavigation<
   },
 >(parent?: string | Href): T {
   const rnNavigation = useUpstreamNavigation<any>();
-  let state = useStateForPath();
 
   if (parent === undefined) {
     // If no parent is provided, return the current navigation object
@@ -82,47 +81,27 @@ export function useNavigation<
     parent = resolveHref(parent);
   }
 
-  if (parent?.startsWith('../')) {
-    const names: string[] = [];
-
-    while (state) {
-      const route = state.routes[0];
-      state = route.state;
-      // Don't include the last router, as thats the current route
-      if (state) {
-        names.push(route.name);
-      }
-    }
-
-    // Removing the trailing slash to make splitting easier
-    const originalParent = parent;
-    if (parent.endsWith('/')) {
-      parent = parent.slice(0, -1);
-    }
-
-    const segments = parent.split('/');
+  if (parent.startsWith('../')) {
+    const segments = (parent.endsWith('/') ? parent.slice(0, -1) : parent).split('/');
     if (!segments.every((segment) => segment === '..')) {
       throw new Error(
-        `Invalid parent path "${originalParent}". Only "../" segments are allowed when using relative paths.`
+        `Invalid parent path "${parent}". Only "../" segments are allowed when using relative paths.`
       );
     }
 
     const levels = segments.length;
-    const index = names.length - 1 - levels;
-
-    if (index < 0) {
+    let navigation = rnNavigation;
+    for (let level = 0; level < levels; level++) {
+      if (!navigation || navigation.getId() === INTERNAL_SLOT_NAME) break;
+      navigation = navigation.getParent();
+    }
+    if (!navigation || navigation.getId() === INTERNAL_SLOT_NAME) {
       throw new Error(
-        `Invalid parent path "${originalParent}". Cannot go up ${levels} levels from the current route.`
+        `Invalid parent path "${parent}". Cannot go up ${levels} levels from the current route.`
       );
     }
 
-    parent = names[index];
-
-    // Expo Router navigators use the context key as the name which has a leading `/`
-    // The exception to this are the root stack routes, and the root navigator which uses ''
-    if (parent && !getRootStackRouteNames().includes(parent)) {
-      parent = `/${parent}`;
-    }
+    return navigation;
   }
 
   const navigation =
@@ -132,6 +111,18 @@ export function useNavigation<
 
   if (navigation) {
     return navigation;
+  }
+
+  if (
+    parent.length > 1 &&
+    parent.startsWith('/') &&
+    parent.endsWith('/') &&
+    !/\/\/|[?#]/.test(parent)
+  ) {
+    const alias = rnNavigation.getParent(parent.slice(0, -1));
+    if (alias) {
+      return alias;
+    }
   }
 
   const ids: string[] = [];
