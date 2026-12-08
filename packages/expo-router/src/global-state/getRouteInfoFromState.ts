@@ -203,7 +203,10 @@ function resolvePathname(segments: readonly string[], params: Record<string, unk
 
         // Optional params are optional
         return {
-          parts: isSerializableParam(value) && value ? [String(value)] : [],
+          parts:
+            isSerializableParam(value) && (value || typeof value === 'number')
+              ? [String(value)]
+              : [],
           paramName,
         };
       } else {
@@ -233,7 +236,8 @@ function serializeQueryAndHash(
         return [];
       } else if (Array.isArray(value)) {
         return value.filter(isSerializableParam).map((v) => [key, String(v)]);
-      } else if (!isSerializableParam(value)) {
+      } else if (value === undefined || !isSerializableParam(value)) {
+        // The web address keeps array entries and null as text.
         return [];
       }
       return [[key, String(value)]];
