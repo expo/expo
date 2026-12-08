@@ -1,29 +1,17 @@
 'use client';
 
 import React, { type PropsWithChildren } from 'react';
-import { ActivityIndicator, Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomTabBarHeightContext } from '../react-navigation/bottom-tabs/utils/BottomTabBarHeightContext';
+import { ToastFadeIn } from './ToastFadeIn';
 
 export const CODE_FONT = Platform.select({
   default: 'Courier',
   ios: 'Courier New',
   android: 'monospace',
 });
-
-function useFadeIn() {
-  // Returns a React Native Animated value for fading in
-  const [value] = React.useState(() => new Animated.Value(0));
-  React.useEffect(() => {
-    Animated.timing(value, {
-      toValue: 1,
-      duration: 200,
-      useNativeDriver: Platform.OS !== 'web',
-    }).start();
-  }, []);
-  return value;
-}
 
 export function ToastWrapper({ children }: React.PropsWithChildren) {
   const inTabBar = React.use(BottomTabBarHeightContext);
@@ -48,10 +36,9 @@ export function Toast({
     if (!filename) return undefined;
     return 'app' + filename.replace(/^\./, '');
   }, [filename]);
-  const value = useFadeIn();
   return (
     <View style={styles.container}>
-      <Animated.View
+      <ToastFadeIn
         style={[
           styles.toast,
           {
@@ -60,7 +47,6 @@ export function Toast({
               web: 'fixed' as any,
               default: 'absolute',
             }),
-            opacity: value,
           },
         ]}>
         {!warning && <ActivityIndicator color="white" />}
@@ -69,7 +55,7 @@ export function Toast({
           <Text style={styles.text}>{children}</Text>
           {filenamePretty && <Text style={styles.filename}>{filenamePretty}</Text>}
         </View>
-      </Animated.View>
+      </ToastFadeIn>
     </View>
   );
 }
