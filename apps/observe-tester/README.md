@@ -47,7 +47,7 @@ Each test starts a new app process, so each test has its own session. The test o
 - `phase` names a second marker in the same run. The default is `main`. The app applies each combination of run ID, phase, and config one time.
 - `config` applies a named config change: `ignored`, `sampled`, `dispatch-disabled`, `errors-disabled`, or `network-filter`. Another value, such as `default`, restores the base config. A phase under `sampled` or `dispatch-disabled` has no server marker of its own.
 
-The app shows the state of the last link in the `e2e-run-status` text at the top edge of the screen. The text is `<phase>: recorded` after the app records the marker, and `<phase>: settled` after the dispatch ends. The test waits for this text before it continues.
+The app shows the state of the last link in the `e2e-run-status` text at the top of the screen, below the status bar. The text is `<phase>: recorded` after the app records the marker, and `<phase>: settled` after the dispatch ends. The test waits for this text before it continues.
 
 The test files in `e2e/` have one file for each feature. `e2e/fixtures.ts` has the shared run fixture, and `e2e/eas-observe.ts` has the EAS CLI queries. A change to a name, a message, or a test ID on a manual screen can break a test.
 

@@ -3,6 +3,7 @@ import { AppMetrics } from 'expo-observe/debug';
 import { useGlobalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fixtureHost } from '@/utils/fixtureHost';
 import { observeConfig } from '@/utils/observeConfig';
@@ -50,6 +51,7 @@ export function E2ERun() {
     config,
   } = useGlobalSearchParams<{ runId?: string; phase?: string; config?: string }>();
   const [status, setStatus] = useState<string>();
+  const insets = useSafeAreaInsets();
 
   useEffect(() => {
     const key = `${runId}:${phase}:${config}`;
@@ -68,18 +70,18 @@ export function E2ERun() {
     });
   }, [runId, phase, config]);
 
+  // The Android engine omits content under the status bar, so the text starts below it.
   return status ? (
-    <Text testID="e2e-run-status" style={styles.status}>
+    <Text testID="e2e-run-status" style={[styles.status, { top: insets.top }]}>
       {status}
     </Text>
   ) : null;
 }
 
 const styles = StyleSheet.create({
-  // The top edge has no control, so the text does not cover a control that a test taps.
+  // Touches pass through the text, so it does not block a control that a test taps.
   status: {
     position: 'absolute',
-    top: 0,
     left: 0,
     fontSize: 8,
     pointerEvents: 'none',
