@@ -1,5 +1,5 @@
 import type { RouteState } from './attachRouteState';
-import type { NavigationState, PartialState, Route } from './types';
+import type { NavigationState, PartialState, Route, RouteReplacement } from './types';
 
 type ResetState =
   | PartialState<NavigationState>
@@ -65,7 +65,7 @@ type PreloadAction = {
  */
 export type InternalRouteNamesChangedAction = {
   type: 'ROUTE_NAMES_CHANGED';
-  payload: { routeNames: string[] };
+  payload: { routeNames: string[]; replacement?: RouteReplacement };
   target?: string;
 };
 

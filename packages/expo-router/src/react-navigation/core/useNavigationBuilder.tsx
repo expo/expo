@@ -9,6 +9,12 @@ import { useComponent } from '../../fork/useComponent';
 import { type RouterRegistryEntry, useRegisterRouter } from '../../global-state/routerRegistry';
 import { useEnqueueRoutingIntent } from '../../global-state/routingQueueContext';
 import { findStateByKey, resetNavigatorState } from '../../global-state/stateUtils';
+import {
+  getFocusedReplacement,
+  redirectBlockedNavigation,
+  seedNewRouteStates,
+  useBlockedReplacements,
+} from '../../layouts/blockedRoutes';
 import useLatestCallback from '../../utils/useLatestCallback';
 import {
   type DefaultRouterOptions,
@@ -19,6 +25,7 @@ import {
   type Router,
   type RouterConfigOptions,
   type RouterFactory,
+  isActionHandled,
 } from '../routers';
 import { Group } from './Group';
 import { NavigationBuilderContext } from './NavigationBuilderContext';
@@ -255,6 +262,7 @@ export function useNavigationBuilder<
 ) {
   useRegisterNavigator();
   const routeNode = useRouteNode();
+  const replacements = useBlockedReplacements(routeNode?.contextKey);
   const enqueue = useEnqueueRoutingIntent();
 
   const {
@@ -270,30 +278,49 @@ export function useNavigationBuilder<
 
   const routeConfigs = getRouteConfigsFromChildren<State, ScreenOptions, EventMap>(children);
 
-  const router = useLazyValue<Router<State, any>>(() => {
+  const { router, anchorWarning } = useLazyValue<{
+    router: Router<State, any>;
+    anchorWarning: string | undefined;
+  }>(() => {
+    let initialRouteName = rest.initialRouteName;
+    let anchorWarning: string | undefined;
     if (
-      rest.initialRouteName != null &&
-      routeConfigs.every((config) => config.props.name !== rest.initialRouteName)
+      initialRouteName != null &&
+      routeConfigs.every((config) => config.props.name !== initialRouteName)
     ) {
-      throw new Error(
-        `Couldn't find a screen named '${rest.initialRouteName}' to use as 'initialRouteName'.`
-      );
+      if (!replacements?.has(initialRouteName)) {
+        throw new Error(
+          `Couldn't find a screen named '${initialRouteName}' to use as 'initialRouteName'.`
+        );
+      }
+
+      anchorWarning =
+        `Expo Router skipped the anchor "${initialRouteName}" in "${routeNode?.contextKey}" because its guard was false on first render. ` +
+        'Use an anchor that is accessible on first render.';
+      initialRouteName = undefined;
     }
 
-    const original = createRouter(rest as unknown as RouterOptions);
+    // The navigator options omit builder props but retain the router-specific options.
+    const original = createRouter({ ...(rest as unknown as RouterOptions), initialRouteName });
 
     if (UNSTABLE_router != null) {
       const overrides = UNSTABLE_router(original);
 
       // TODO(@ubax): Remove the UNSTABLE_router prop
       return {
-        ...original,
-        ...overrides,
+        router: { ...original, ...overrides },
+        anchorWarning,
       };
     }
 
-    return original;
+    return { router: original, anchorWarning };
   });
+
+  React.useEffect(() => {
+    if (__DEV__ && anchorWarning !== undefined) {
+      console.warn(anchorWarning);
+    }
+  }, [anchorWarning]);
 
   const screens = routeConfigs.reduce<
     Record<string, ScreenConfigWithParent<State, ScreenOptions, EventMap>>
@@ -349,20 +376,60 @@ export function useNavigationBuilder<
   const committedState = (
     isForeignType ? resetNavigatorState(treeState, router.type) : treeState
   ) as State;
+  const replacement = getFocusedReplacement(committedState, routeNames, replacements);
+  const replacementKey = JSON.stringify(replacement);
+  const getReplacementRouteId = replacement ? routeGetIdList[replacement.name] : undefined;
   const state = React.useMemo(() => {
-    const declaredState = router.getStateForDeclaredRoutes(committedState, routeNames);
-    // The seeded state cannot know the order declared by mounted screens yet.
-    return isArrayEqual(declaredState.routeNames, routeNames)
-      ? declaredState
-      : { ...declaredState, routeNames };
-  }, [committedState, routeNamesKey, router]);
-  const reduce = useLatestCallback<RouterRegistryEntry['reduce']>((registryState, action) =>
-    // The registry stores states from different router types; this entry only receives its own state key.
-    router.getStateForAction(registryState as State, action, {
+    const declaredState = router.getStateForDeclaredRoutes(
+      committedState,
       routeNames,
-      routeGetIdList,
-    })
-  );
+      replacement,
+      getReplacementRouteId
+    );
+    const completeState = seedNewRouteStates(declaredState, committedState, routeNode);
+    // The seeded state cannot know the order declared by mounted screens yet.
+    return isArrayEqual(completeState.routeNames, routeNames)
+      ? completeState
+      : { ...completeState, routeNames };
+  }, [committedState, routeNamesKey, router, replacementKey, routeNode, getReplacementRouteId]);
+  const reduce = useLatestCallback<RouterRegistryEntry['reduce']>((registryState, action) => {
+    const config = { routeNames, routeGetIdList };
+    // The registry stores states from different router types; this entry only receives its own state key.
+    let current = registryState as State;
+    // The stored state can lag behind the declared routes, for example when a guard change and a
+    // navigation happen in one handler. Reconcile it first, so the action sees the current routes.
+    if (action.type === 'ROUTE_NAMES_CHANGED' || !isArrayEqual(current.routeNames, routeNames)) {
+      const reconciled = router.getStateForAction(
+        current,
+        {
+          type: 'ROUTE_NAMES_CHANGED',
+          payload: {
+            routeNames,
+            replacement: getFocusedReplacement(current, routeNames, replacements),
+          },
+        },
+        config
+      );
+      if (action.type === 'ROUTE_NAMES_CHANGED') {
+        return reconciled;
+      }
+      // A custom router may not handle the reconcile. The action still runs on the stored state.
+      if (isActionHandled(reconciled)) {
+        current = reconciled.state;
+      }
+    }
+
+    const redirected = redirectBlockedNavigation(action, routeNames, replacements);
+    if (redirected !== null) {
+      return router.getStateForAction(current, redirected, config);
+    }
+    // Handled with no change, so a parent navigator does not show the blocked route. An ignored
+    // preload affects no route.
+    return {
+      state: current,
+      affectedRouteKey: action.type === 'PRELOAD' ? undefined : current.routes[current.index]?.key,
+    };
+  });
   const emitter = useEventEmitter<EventMapCore<State>>((e) => {
     const routeNames = [];
 

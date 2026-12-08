@@ -4,13 +4,12 @@ import { useRouteNode } from '../Route';
 import { NOT_FOUND_ROUTE_NAME } from '../constants';
 import { useEnqueueRoutingIntent } from '../global-state/routingQueueContext';
 import { useRouterActions } from '../global-state/useRouterActions';
-import { dispatchReplaceWithGuardFallback, useResolvedGuard } from '../layouts/GuardContext';
+import { useResolvedGuard } from '../layouts/GuardContext';
+import { useBlockedReplacements } from '../layouts/blockedRoutes';
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
-import { getContextKey } from '../matchers';
 import { NavigatorStateContext } from '../react-navigation/core/useNavigationState';
 import {
   type Descriptor,
-  NavigationContext,
   type ParamListBase,
   type RouteProp,
   useIsFocused,
@@ -56,8 +55,7 @@ export function useVisibleTabsWithRedirect<
   const routeNode = useRouteNode();
   const focusedRoute = routes.find((route) => route.key === focusedRouteKey);
   const guard = useResolvedGuard({ routeName: focusedRoute?.name });
-  // The screen that holds this navigator. It reaches the navigator that owns an ancestor fallback.
-  const parentNavigation = use(NavigationContext);
+  const blockedReplacements = useBlockedReplacements(routeNode?.contextKey);
 
   const visibleRoutes = useMemo(
     () =>
@@ -89,6 +87,16 @@ export function useVisibleTabsWithRedirect<
     // TODO(@ubax): Consider throwing in __DEV__ instead of warning.
     // TODO: Skip this during HMR while placeholder descriptors lack `routeSource`.
     if (__DEV__ && visibleRoutes.length === 0 && guard === undefined) {
+      // The navigator already focused the fallback of the blocked routes.
+      const fallbackName = blockedReplacements?.size ? focusedRoute?.name : undefined;
+      if (fallbackName !== undefined) {
+        console.warn(
+          `No screen is visible in ${routeNode?.contextKey ?? 'the layout'}, so the navigator renders nothing. ` +
+            `\`Protected\` guards block screens of this layout, and the fallback route "${fallbackName}" has no visible screen. ` +
+            `Add a visible screen for "${fallbackName}", for example <Tabs.Screen name="${fallbackName}" />, or make a guard true.`
+        );
+        return;
+      }
       const undeclaredRoutes = routes
         .filter((route) => !isDeclaredInLayout(descriptors[route.key]))
         .map((route) => route.name)
@@ -123,16 +131,6 @@ export function useVisibleTabsWithRedirect<
             originKey: key,
           },
         });
-      } else if (guard?.type === 'ownFallback') {
-        if (__DEV__) {
-          const navigatorId = getContextKey(routeNode?.contextKey ?? '') || '/';
-          console.warn(
-            `Expo Router could not open the fallback route "${guard.name}" of a protected route in "${navigatorId}", because every visible tab is protected and "${guard.name}" has no visible tab. ` +
-              `Add a visible screen for "${guard.name}", or set \`redirectTo\` on the \`Protected\` component.`
-          );
-        }
-      } else if (guard?.type === 'parentFallback' && parentNavigation) {
-        dispatchReplaceWithGuardFallback(parentNavigation, guard.fallback);
       }
     }
   }, [
@@ -142,9 +140,7 @@ export function useVisibleTabsWithRedirect<
     isFocused,
     isPreview,
     key,
-    parentNavigation,
     redirectRoute,
-    routeNode?.contextKey,
     router,
     visibleFocusedIndex,
   ]);

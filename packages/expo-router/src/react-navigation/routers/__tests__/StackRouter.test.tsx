@@ -273,6 +273,83 @@ test('promotes a surviving preloaded route when every active route is removed', 
   });
 });
 
+test('promotes a preloaded route that replaces the only active route', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['home', 'login'],
+    routes: [
+      { key: 'login-test', name: 'login' },
+      { key: 'home-preloaded', name: 'home' },
+    ],
+  };
+
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        {
+          type: 'ROUTE_NAMES_CHANGED',
+          payload: { routeNames: ['home'], replacement: { name: 'home' } },
+        },
+        { routeNames: ['home'], routeGetIdList: {} }
+      )
+    ).state
+  ).toEqual({
+    ...state,
+    index: 0,
+    routeNames: ['home'],
+    routes: [{ key: 'home-preloaded', name: 'home' }],
+  });
+});
+
+test('promotes the preloaded route with the same ID as the redirect', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 1,
+    routeNames: ['index', 'home', 'login'],
+    routes: [
+      { key: 'index-test', name: 'index' },
+      { key: 'login-test', name: 'login' },
+      { key: 'home-one', name: 'home', params: { id: 'one' } },
+      { key: 'home-two', name: 'home', params: { id: 'two' } },
+    ],
+  };
+
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        {
+          type: 'ROUTE_NAMES_CHANGED',
+          payload: {
+            routeNames: ['index', 'home'],
+            replacement: { name: 'home', params: { id: 'two', tab: 'new' }, redirect: true },
+          },
+        },
+        { routeNames: ['index', 'home'], routeGetIdList: { home: ({ params }) => params?.id } }
+      )
+    ).state
+  ).toEqual({
+    ...state,
+    index: 1,
+    routeNames: ['index', 'home'],
+    routes: [
+      { key: 'index-test', name: 'index' },
+      { key: 'home-two', name: 'home', params: { id: 'two', tab: 'new' } },
+      { key: 'home-one', name: 'home', params: { id: 'one' }, isPreloaded: true },
+    ],
+  });
+});
+
 test('handles navigate action', () => {
   const router = StackRouter({});
   const options: RouterConfigOptions = {
