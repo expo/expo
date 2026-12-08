@@ -69,7 +69,7 @@ type ConfigResources = {
 export function getStateFromPath<ParamList extends object>(
   path: string,
   options?: Options<ParamList>,
-  segments: string[] = []
+  segments?: string[]
 ): ResultState | undefined {
   const { initialRoutes, configs, configWithRegexes } = getConfigResources(options, segments);
 
@@ -109,6 +109,11 @@ export function getStateFromPath<ParamList extends object>(
     }
 
     return undefined;
+  }
+
+  // In-app navigation from the root index supplies an empty segment list.
+  if (segments === undefined) {
+    expo.sortGroupedRouteCopies(remaining, configWithRegexes);
   }
 
   if (remaining === '/') {
