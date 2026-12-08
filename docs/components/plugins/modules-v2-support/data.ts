@@ -13,8 +13,8 @@ export type ModulesV2Feature = {
   note?: string;
 };
 
-// The statuses describe SDK 58: `expo-modules-macros` 0.33.0 for Swift and
-// `io.github.expo:expo-modules-v2-react` 0.3.0 for Kotlin.
+// The statuses describe `expo-modules-macros` 0.48.0 for Swift and
+// `io.github.expo:expo-modules-v2-react` 0.3.2 for Kotlin.
 export const modulesV2Features: ModulesV2Feature[] = [
   { id: 'modules', name: 'Modules', swift: 'supported', kotlin: 'supported' },
   { id: 'functions', name: 'Synchronous functions', swift: 'supported', kotlin: 'supported' },
@@ -54,13 +54,19 @@ export const modulesV2Features: ModulesV2Feature[] = [
   },
   { id: 'records', name: 'Records', swift: 'supported', kotlin: 'supported' },
   { id: 'enums', name: 'Enums', swift: 'supported', kotlin: 'supported' },
-  { id: 'unions', name: 'Unions', swift: 'supported', kotlin: 'not-supported' },
-  { id: 'tuples', name: 'Tuples', swift: 'supported', kotlin: 'not-supported' },
+  { id: 'unions', name: 'Unions', swift: 'supported', kotlin: 'supported' },
+  {
+    id: 'tuples',
+    name: 'Tuples',
+    swift: 'supported',
+    kotlin: 'supported',
+    note: 'in Kotlin, Pair and Triple, as arrays',
+  },
   {
     id: 'closure-arguments',
     name: 'Closure arguments',
     swift: 'supported',
-    kotlin: 'not-supported',
+    kotlin: 'supported',
   },
   {
     id: 'javascript-values',
