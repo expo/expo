@@ -1107,7 +1107,7 @@ describe('Label', () => {
     expect(TabsScreen.mock.calls[0]![0]).not.toHaveProperty('hiddenTitle');
   });
 
-  it('when a screen shows a Label hidden by the layout, removes the hidden text from tabBarItemAccessibilityLabel', async () => {
+  it('uses the visible Label as the accessibility label when a screen replaces a hidden Label', async () => {
     await renderRouter({
       _layout: () => (
         <NativeTabs>
@@ -1134,7 +1134,7 @@ describe('Label', () => {
     } as TabsScreenProps);
     const lastProps = TabsScreen.mock.calls[1]![0];
     expect(lastProps.title).toBe('Profile');
-    expect(lastProps.tabBarItemAccessibilityLabel).toBeUndefined();
+    expect(lastProps.tabBarItemAccessibilityLabel).toBe('Profile');
   });
 
   it('when selectedLabelStyle is provided, it is passed to screen', async () => {

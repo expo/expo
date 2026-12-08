@@ -107,11 +107,9 @@ test(
   }
 );
 
-// TODO(ENG-29715): Run on iOS too. On iOS 26.5 with react-native-screens 4.30.1, the tab shows
-// the new label, but its accessibility label keeps the old one.
 test(
   'Native Tabs bar shows a tab label changed at runtime',
-  { platforms: ['android'] },
+  { platforms: ['ios', 'android'] },
   async ({ app, device, platform, screen }) => {
     await coldOpenLink({ app, device, platform }, 'router-tester://e2e/native-tabs/bar-options');
 
