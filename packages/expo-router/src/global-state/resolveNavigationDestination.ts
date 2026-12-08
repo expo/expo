@@ -143,6 +143,12 @@ export function resolveNavigationDestination({
     withAnchor,
     internalParams,
     push: action.type === 'PUSH' ? { singular: action.payload.singular } : undefined,
+    navigateSingular:
+      action.type === 'NAVIGATE' &&
+      action.payload.pop !== true &&
+      action.payload.__internal__PreviewKey === undefined
+        ? action.payload.singular
+        : undefined,
   });
 }
 
@@ -169,10 +175,12 @@ function createResolvedAction({
   withAnchor = false,
   internalParams = {},
   push,
+  navigateSingular,
 }: Omit<Options, 'action'> & {
   action: DestinationAction;
   rootRouteNode: RouteNode;
   push?: PushIntent;
+  navigateSingular?: SingularOptions;
 }): DestinationAction {
   const targetRoute = getFocusedRoute(targetState);
   if (!targetRoute) {
@@ -183,6 +191,9 @@ function createResolvedAction({
   const childTarget = targetRoute.state;
   const childNode = findDestinationNode(routeNode, targetRoute.name);
   const { pop, ...actionPayload } = action.payload;
+  if (navigateSingular && childTarget) {
+    delete actionPayload.singular;
+  }
   const shouldPop =
     pop === true &&
     shouldPopTo({ targetRoute, navigationState, routeNode, rootRouteNode, childNode });
@@ -221,6 +232,7 @@ function createResolvedAction({
     parentChain,
     previewKey: action.payload.__internal__PreviewKey,
     push: isPromotingPreload ? undefined : push,
+    navigateSingular,
     // Navigators below the `POP_TO` target get `NAVIGATE`, which pushes unless `pop` is set.
     pop: pop === true || action.type === 'POP_TO',
   });
@@ -245,6 +257,7 @@ function resolveState({
   parentChain,
   previewKey,
   push,
+  navigateSingular,
   pop,
 }: {
   targetState: PartialState<NavigationState>;
@@ -257,6 +270,7 @@ function resolveState({
   parentChain: string;
   previewKey?: string;
   push?: PushIntent;
+  navigateSingular?: SingularOptions;
   /** Requested for every level; createResolvedAction decides per level (see shouldPopTo). */
   pop?: boolean;
 }): NavigationState {
@@ -271,7 +285,8 @@ function resolveState({
   }
 
   // Select intermediate layouts with NAVIGATE so their mounted state can resolve the leaf push.
-  const leafPush = entry.type === 'stack' && !targetRoute.state ? push : undefined;
+  const isTerminalStack = entry.type === 'stack' && !targetRoute.state;
+  const leafPush = isTerminalStack ? push : undefined;
   const action = createResolvedAction({
     targetState: targetState as ResultState,
     navigationState,
@@ -280,11 +295,17 @@ function resolveState({
     registry,
     action: {
       type: leafPush ? 'PUSH' : 'NAVIGATE',
-      payload: { ...leafPush, __internal__PreviewKey: previewKey, ...(pop ? { pop } : undefined) },
+      payload: {
+        ...leafPush,
+        ...(isTerminalStack && navigateSingular ? { singular: navigateSingular } : undefined),
+        __internal__PreviewKey: previewKey,
+        ...(pop ? { pop } : undefined),
+      },
     },
     withAnchor,
     internalParams,
     push,
+    navigateSingular,
   });
   const result = entry.reduce(navigationState, action);
   const selection = getSelection(result);
