@@ -148,6 +148,7 @@ it('builds from a child directory of the project', async () => {
 });
 
 it('copies the app to the output directory', async () => {
+  vol.mkdirSync('/app/build');
   await expoCompileAndroid(['--dev', '--output-dir', 'build']);
 
   expect(removeAsync).toHaveBeenCalledWith('/app/build/app-debug.apk');

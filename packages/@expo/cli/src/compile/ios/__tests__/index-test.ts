@@ -160,6 +160,7 @@ it('reports working while building and done after', async () => {
 });
 
 it('copies the app to the output directory', async () => {
+  vol.mkdirSync('/app/build');
   await expoCompileIos(['--dev', '--output-dir', 'build']);
 
   expect(removeAsync).toHaveBeenCalledWith('/app/build/ReactNativeProject.app');
