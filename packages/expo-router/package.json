@@ -57,6 +57,7 @@
         "default": "./build/index.d.ts"
       },
       "expo-source": "./src/index.tsx",
+      "browser": "./build/esm/index.js",
       "default": "./build/index.js"
     },
     "./internal/*": {
@@ -65,6 +66,7 @@
         "default": "./build/internal/*.d.ts"
       },
       "expo-source": "./src/internal/*.ts",
+      "browser": "./build/esm/internal/*.js",
       "default": "./build/internal/*.js"
     },
     "./build/Route": {
@@ -73,6 +75,7 @@
         "default": "./build/Route.d.ts"
       },
       "expo-source": "./src/Route.tsx",
+      "browser": "./build/esm/Route.js",
       "default": "./build/Route.js"
     },
     "./build/matchers": {
@@ -81,6 +84,7 @@
         "default": "./build/matchers.d.ts"
       },
       "expo-source": "./src/matchers.tsx",
+      "browser": "./build/esm/matchers.js",
       "default": "./build/matchers.js"
     },
     "./build/*.js": {
@@ -89,6 +93,7 @@
         "default": "./build/*.d.ts"
       },
       "expo-source": "./src/*.ts",
+      "browser": "./build/esm/*.js",
       "default": "./build/*.js"
     },
     "./build/*": {
@@ -97,6 +102,7 @@
         "default": "./build/*.d.ts"
       },
       "expo-source": "./src/*.ts",
+      "browser": "./build/esm/*.js",
       "default": "./build/*.js"
     },
     "./drawer": {
@@ -105,6 +111,7 @@
         "default": "./build/layouts/Drawer.d.ts"
       },
       "expo-source": "./src/layouts/Drawer.tsx",
+      "browser": "./build/esm/layouts/Drawer.js",
       "default": "./build/layouts/Drawer.js"
     },
     "./head": {
@@ -113,6 +120,7 @@
         "default": "./build/head/index.d.ts"
       },
       "expo-source": "./src/head/index.ts",
+      "browser": "./build/esm/head/index.js",
       "default": "./build/head/index.js"
     },
     "./html": {
@@ -121,6 +129,7 @@
         "default": "./build/html.d.ts"
       },
       "expo-source": "./src/html.ts",
+      "browser": "./build/esm/html.js",
       "default": "./build/html.js"
     },
     "./js-stack": {
@@ -129,6 +138,7 @@
         "default": "./build/layouts/JSStack.d.ts"
       },
       "expo-source": "./src/layouts/JSStack.tsx",
+      "browser": "./build/esm/layouts/JSStack.js",
       "default": "./build/layouts/JSStack.js"
     },
     "./js-tabs": {
@@ -137,6 +147,7 @@
         "default": "./build/layouts/Tabs.d.ts"
       },
       "expo-source": "./src/layouts/Tabs.tsx",
+      "browser": "./build/esm/layouts/Tabs.js",
       "default": "./build/layouts/Tabs.js"
     },
     "./js-top-tabs": {
@@ -145,6 +156,7 @@
         "default": "./build/layouts/TopTabs.d.ts"
       },
       "expo-source": "./src/layouts/TopTabs.tsx",
+      "browser": "./build/esm/layouts/TopTabs.js",
       "default": "./build/layouts/TopTabs.js"
     },
     "./native-stack": {
@@ -153,6 +165,7 @@
         "default": "./build/react-navigation/native-stack/index.d.ts"
       },
       "expo-source": "./src/react-navigation/native-stack/index.tsx",
+      "browser": "./build/esm/react-navigation/native-stack/index.js",
       "default": "./build/react-navigation/native-stack/index.js"
     },
     "./react-navigation": {
@@ -161,6 +174,7 @@
         "default": "./build/react-navigation/index.d.ts"
       },
       "expo-source": "./src/react-navigation/index.ts",
+      "browser": "./build/esm/react-navigation/index.js",
       "default": "./build/react-navigation/index.js"
     },
     "./server": {
@@ -169,6 +183,7 @@
         "default": "./build/server/index.d.ts"
       },
       "expo-source": "./src/server/index.ts",
+      "browser": "./build/esm/server/index.js",
       "default": "./build/server/index.js"
     },
     "./stack": {
@@ -177,6 +192,7 @@
         "default": "./build/stack.d.ts"
       },
       "expo-source": "./src/stack.ts",
+      "browser": "./build/esm/stack.js",
       "default": "./build/stack.js"
     },
     "./tabs": {
@@ -185,6 +201,7 @@
         "default": "./build/layouts/Tabs.d.ts"
       },
       "expo-source": "./src/layouts/Tabs.tsx",
+      "browser": "./build/esm/layouts/Tabs.js",
       "default": "./build/layouts/Tabs.js"
     },
     "./testing-library": {
@@ -193,6 +210,7 @@
         "default": "./build/testing-library/index.d.ts"
       },
       "expo-source": "./src/testing-library/index.tsx",
+      "browser": "./build/esm/testing-library/index.js",
       "default": "./build/testing-library/index.js"
     },
     "./ui": {
@@ -201,6 +219,7 @@
         "default": "./build/ui/index.d.ts"
       },
       "expo-source": "./src/ui/index.ts",
+      "browser": "./build/esm/ui/index.js",
       "default": "./build/ui/index.js"
     },
     "./native-tabs": {
@@ -209,6 +228,7 @@
         "default": "./build/native-tabs/index.d.ts"
       },
       "expo-source": "./src/native-tabs/index.ts",
+      "browser": "./build/esm/native-tabs/index.js",
       "default": "./build/native-tabs/index.js"
     },
     "./unstable-native-tabs": {
@@ -217,6 +237,7 @@
         "default": "./build/unstable-native-tabs.d.ts"
       },
       "expo-source": "./src/unstable-native-tabs.ts",
+      "browser": "./build/esm/unstable-native-tabs.js",
       "default": "./build/unstable-native-tabs.js"
     },
     "./unstable-split-view": {
@@ -225,6 +246,7 @@
         "default": "./build/split-view/index.d.ts"
       },
       "expo-source": "./src/split-view/index.ts",
+      "browser": "./build/esm/split-view/index.js",
       "default": "./build/split-view/index.js"
     },
     "./rsc": {
@@ -233,6 +255,7 @@
         "default": "./build/rsc/exports.d.ts"
       },
       "expo-source": "./src/rsc/exports.tsx",
+      "browser": "./build/esm/rsc/exports.js",
       "default": "./build/rsc/exports.js"
     },
     "./rsc/internal": {
@@ -241,6 +264,7 @@
         "default": "./build/rsc/router/host.d.ts"
       },
       "expo-source": "./src/rsc/router/host.tsx",
+      "browser": "./build/esm/rsc/router/host.js",
       "default": "./build/rsc/router/host.js"
     },
     "./link": {
@@ -278,7 +302,7 @@
   "scripts": {
     "precompile-android": "et prebuild-android-package-for-publish",
     "build": "pnpm run build:lib && pnpm run build:plugin",
-    "build:lib": "expo-build cjs:src",
+    "build:lib": "expo-build cjs:src esm:src=build/esm",
     "build:plugin": "expo-build --base plugin cjs:src",
     "clean": "expo-module clean",
     "lint": "oxlint --config oxlint.config.mjs .",
