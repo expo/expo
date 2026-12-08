@@ -80,7 +80,12 @@ export default function ModalDrawerExample() {
 
 ### System Back
 
-While a modal or dismissible drawer is open, the system Back gesture closes it. The drawer handles Back before React Native's [`BackHandler`](https://reactnative.dev/docs/backhandler), so your `BackHandler` listeners do not get that event. While the drawer is closed, Back goes to React Native as usual. Back does not show a predictive back animation.
+While a modal or dismissible drawer is open, the system Back gesture closes it. Which handler gets Back first depends on the `android.predictiveBackGestureEnabled` app config property:
+
+- `true`: The drawer handles Back before React Native's [`BackHandler`](https://reactnative.dev/docs/backhandler), so your `BackHandler` listeners do not get that event.
+- `false` (the default): Your `BackHandler` listeners get Back first. The drawer closes only when no listener handles Back. In an Expo Router app, the router handles Back whenever it can go back.
+
+While the drawer is closed, Back goes to React Native as usual. Back does not show a predictive back animation.
 
 ### Turn off the swipe
 
