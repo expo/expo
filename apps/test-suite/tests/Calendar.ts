@@ -988,11 +988,14 @@ export async function test(t: JasmineInterface) {
         });
 
         t.it('throws an error when getting a non-existent event', async () => {
+          let error;
+
           try {
             await CalendarEvent.get('non-existent-event-id');
           } catch (e) {
-            t.expect(e).toBeDefined();
+            error = e;
           }
+          t.expect(error).toBeDefined();
         });
 
         t.it('returns a modified event', async () => {
@@ -1500,15 +1503,14 @@ export async function test(t: JasmineInterface) {
         t.it('deletes an event', async () => {
           const event = await createTestEvent(calendar);
           await event.delete();
-          let error;
+          let error: any;
 
           try {
-            await Calendar.get(event.id);
+            await CalendarEvent.get(event.id);
           } catch (e) {
             error = e;
           }
-          t.expect(error).toBeDefined();
-          t.expect(error instanceof Error).toBe(true);
+          t.expect(error?.code).toBe('ERR_EVENT_NOT_FOUND');
         });
 
         t.it('deletes an event and verifies it is deleted', async () => {
