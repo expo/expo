@@ -220,7 +220,8 @@ class ExpoCalendarEvent(
       reminderRepository: ReminderRepository,
       expoCalendarEventFactory: ExpoCalendarEventFactory
     ): ExpoCalendarEvent {
-      val eventId = EventId(eventId.toLong())
+      val eventId = eventId.toLongOrNull()?.let(::EventId)
+        ?: throw EventNotFoundException("Event $eventId was not found")
       val eventEntity = eventRepository.findById(eventId)
         ?: throw EventNotFoundException("Event ${eventId.value} was not found")
       val reminders = reminderRepository.findAllByEventId(eventId)

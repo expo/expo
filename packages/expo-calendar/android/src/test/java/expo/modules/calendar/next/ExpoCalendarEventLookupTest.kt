@@ -19,4 +19,13 @@ class ExpoCalendarEventLookupTest {
 
     assertTrue(result.exceptionOrNull() is EventNotFoundException)
   }
+
+  @Test
+  fun `given non-numeric id, when findById, then throws EventNotFoundException`() = runTest {
+    val repository = mockk<EventRepository>()
+
+    val result = runCatching { ExpoCalendarEvent.findById("non-existent-event-id", repository, mockk(), mockk()) }
+
+    assertTrue(result.exceptionOrNull() is EventNotFoundException)
+  }
 }
