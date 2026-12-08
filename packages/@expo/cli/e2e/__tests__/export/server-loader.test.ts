@@ -21,6 +21,7 @@ describe.each(
         E2E_ROUTER_WEB_OUTPUT: 'server',
         TEST_SECRET_KEY: 'test-secret-key',
       },
+      cliFlags: ['--source-maps'],
     },
     serve: {
       env: {
@@ -53,6 +54,35 @@ describe.each(
         .map((script) => fs.readFileSync(path.join(clientDirectory, script.attributes.src), 'utf8'))
         .join('\n');
       expect(sitemapJavaScript).toContain('sitemap-system-info');
+    }
+  );
+
+  (server.isExpoStart ? it.skip : it)(
+    'keeps optional navigators out of the initial route scripts',
+    async () => {
+      const html = getHtml(await server.fetchAsync('/').then((response) => response.text()));
+      const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
+      expect(scripts.length).toBeGreaterThan(0);
+      const sources = scripts.flatMap((script) => {
+        const mapPath = path.join(server.outputDir, 'client', script.attributes.src + '.map');
+        const { sections } = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+        return sections.flatMap(({ map }: { map: { sources: string[] } }) => map.sources);
+      });
+      expect(sources).not.toContainEqual(
+        expect.pathMatching(
+          /expo-router\/(build|src)\/react-navigation\/bottom-tabs\/views\/BottomTabView\./
+        )
+      );
+      expect(sources).not.toContainEqual(
+        expect.pathMatching(
+          /expo-router\/(build|src)\/react-navigation\/native-stack\/navigators\/createNativeStackNavigator\./
+        )
+      );
+      expect(findProjectFiles(path.join(server.outputDir, 'client'))).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/_expo\/static\/js\/web\/BottomTabView-.*\.js$/),
+        ])
+      );
     }
   );
 

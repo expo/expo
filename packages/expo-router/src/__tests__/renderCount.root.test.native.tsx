@@ -4,7 +4,7 @@ import { ExpoRoot } from '../ExpoRoot';
 import { router } from '../exports';
 import { RoutingQueueProvider } from '../global-state/routingQueueContext';
 import { Stack } from '../layouts/Stack';
-import { NativeStackView } from '../react-navigation/native-stack';
+import { NativeStackView } from '../react-navigation/native-stack/views/NativeStackView';
 import { act, renderRouter, screen } from '../testing-library';
 
 jest.mock('../ExpoRoot', () => {
@@ -19,10 +19,10 @@ jest.mock('../global-state/routingQueueContext', () => {
   return { ...actual, RoutingQueueProvider: jest.fn(actual.RoutingQueueProvider) };
 });
 
-jest.mock('../react-navigation/native-stack', () => {
-  const actual = jest.requireActual<typeof import('../react-navigation/native-stack')>(
-    '../react-navigation/native-stack'
-  );
+jest.mock('../react-navigation/native-stack/views/NativeStackView', () => {
+  const actual = jest.requireActual<
+    typeof import('../react-navigation/native-stack/views/NativeStackView')
+  >('../react-navigation/native-stack/views/NativeStackView');
   return { ...actual, NativeStackView: jest.fn(actual.NativeStackView) };
 });
 

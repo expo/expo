@@ -22,6 +22,8 @@ import { useAnimatedHashMap } from '../utils/useAnimatedHashMap';
 import { BottomTabBar, getTabBarHeight } from './BottomTabBar';
 import { MaybeScreen, MaybeScreenContainer } from './ScreenFallback';
 
+export { BottomTabBar };
+
 type Props = BottomTabNavigationConfig & {
   state: BottomTabViewState;
   descriptors: BottomTabDescriptorMap;

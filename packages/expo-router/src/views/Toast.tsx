@@ -4,7 +4,7 @@ import React, { type PropsWithChildren } from 'react';
 import { ActivityIndicator, Animated, Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottomTabBarHeightContext } from '../react-navigation/bottom-tabs';
+import { BottomTabBarHeightContext } from '../react-navigation/bottom-tabs/utils/BottomTabBarHeightContext';
 
 export const CODE_FONT = Platform.select({
   default: 'Courier',

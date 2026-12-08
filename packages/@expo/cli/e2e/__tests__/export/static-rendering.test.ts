@@ -115,6 +115,7 @@ describe('exports static', () => {
 
     const mapFiles = files.filter((file) => file?.endsWith('.map'));
     expect(mapFiles).toEqual([
+      expect.stringMatching(/_expo\/static\/js\/web\/BottomTabView-.*\.map/),
       expect.stringMatching(/_expo\/static\/js\/web\/Sitemap-.*\.map/),
       // The `workers` route has async imports, so the Metro runtime is a separate chunk.
       expect.stringMatching(/_expo\/static\/js\/web\/__expo-metro-runtime-.*\.map/),

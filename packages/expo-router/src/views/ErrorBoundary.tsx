@@ -5,7 +5,7 @@ import { StyleSheet, Text, View, Platform, ScrollView, TextInput } from 'react-n
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Link } from '../link/Link';
-import { BottomTabBarHeightContext } from '../react-navigation/bottom-tabs';
+import { BottomTabBarHeightContext } from '../react-navigation/bottom-tabs/utils/BottomTabBarHeightContext';
 import { ReactServerError } from '../rsc/router/errors';
 import { Pressable } from './Pressable';
 import type { ErrorBoundaryProps } from './Try';

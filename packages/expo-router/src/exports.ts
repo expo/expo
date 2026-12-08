@@ -109,7 +109,7 @@ export {
   StackRouter,
   TabRouter,
 } from './react-navigation/routers';
-export { NativeStackView } from './react-navigation/native-stack';
+export { NativeStackView } from './react-navigation/native-stack/views/NativeStackView';
 export { enableLegacyHeaderAppearance } from './react-navigation/native-stack/views/headerAppearance';
 export type {
   NativeStackDescriptorMap,

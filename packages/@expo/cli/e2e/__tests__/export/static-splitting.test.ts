@@ -94,6 +94,7 @@ describe('exports static with granular bundle splitting', () => {
     // "_expo/static/js/web/[file]-[hash].js.map",
     expect(mapFiles.filter((file) => !file!.includes('__shared-'))).toEqual(
       [
+        'BottomTabView',
         'Sitemap',
         '__expo-metro-runtime',
         'entry',
