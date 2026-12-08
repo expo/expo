@@ -9,6 +9,7 @@ import {
   type ParamListBase,
   RouterActionHandling,
   type RouterConfigOptions,
+  StackActions,
   TabActions,
   type TabActionHelpers,
   type TabActionType,
@@ -198,6 +199,35 @@ test('returns the selected route key when selecting an existing route', () => {
   );
 
   expect(result?.affectedRouteKey).toBe('baz-key');
+});
+
+test('popTo selects an existing tab and keeps its child state', () => {
+  const router = TabRouter({});
+  const options: RouterConfigOptions = {
+    routeNames: ['bar', 'baz'],
+    routeGetIdList: {},
+  };
+  const childState = createInitialState({ routeNames: ['child'], parentChain: 'baz' });
+  const state: TabNavigationState<ParamListBase> = {
+    ...createTabState(options),
+    history: [{ type: 'route', key: 'bar-key' }],
+    routes: [
+      { key: 'bar-key', name: 'bar' },
+      { key: 'baz-key', name: 'baz', params: { saved: true }, state: childState },
+    ],
+  };
+  const popTo = StackActions.popTo('baz', { value: 42 }, { merge: true });
+  const action = { ...popTo, payload: { ...popTo.payload, path: '/baz' } };
+
+  const result = expectHandled(router.getStateForAction(state, action, options));
+
+  expect(result.affectedRouteKey).toBe('baz-key');
+  expect(result.state.index).toBe(1);
+  expect(result.state.routes[1]).toMatchObject({
+    params: { saved: true, value: 42 },
+    path: '/baz',
+  });
+  expect(result.state.routes[1]?.state).toBe(childState);
 });
 
 test('attaches trusted state when selecting an existing route', () => {
