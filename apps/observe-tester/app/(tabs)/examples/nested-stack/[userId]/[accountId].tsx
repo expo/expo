@@ -18,7 +18,9 @@ export default function FilteredParamsScreen() {
       style={[styles.container, { backgroundColor: theme.background.screen }]}
       contentContainerStyle={styles.content}>
       <ObserveInteractiveMarker />
-      <Text style={[styles.label, { color: theme.text.secondary }]}>Route params</Text>
+      <Text testID="filtered-params-screen" style={[styles.label, { color: theme.text.secondary }]}>
+        Route params
+      </Text>
       <Text style={[styles.value, { color: theme.text.default }]}>userId: {userId}</Text>
       <Text style={[styles.value, { color: theme.text.default }]}>accountId: {accountId}</Text>
       <Text style={[styles.label, { color: theme.text.secondary }]}>Query params</Text>

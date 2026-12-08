@@ -1,1 +1,1 @@
-export type HangTrigger = { title: string; description: string; run: () => void };
+export type HangTrigger = { id: string; title: string; description: string; run: () => void };

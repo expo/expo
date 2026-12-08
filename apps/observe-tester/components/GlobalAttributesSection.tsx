@@ -50,9 +50,10 @@ export function GlobalAttributesSection() {
         event from the section below (or wait for the next metric flush) and inspect the dispatched
         record.
       </Text>
-      {PRESETS.map(({ title, description, attributes }) => (
+      {PRESETS.map(({ title, description, attributes }, index) => (
         <Button
           key={title}
+          testID={`global-attributes-preset-${index}`}
           title={title}
           description={description}
           onPress={() => ExpoObserve.setGlobalAttributes(attributes)}
@@ -61,6 +62,7 @@ export function GlobalAttributesSection() {
       ))}
       <Button
         title="Clear global attributes"
+        testID="global-attributes-clear"
         description="Resets the store to empty"
         onPress={() => ExpoObserve.setGlobalAttributes(null)}
         theme="secondary"
