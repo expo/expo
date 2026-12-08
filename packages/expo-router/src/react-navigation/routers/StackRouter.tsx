@@ -275,10 +275,13 @@ function stackRouterExtension({
     );
 
     const focusedRouteRemoved = !routeNames.includes(activeRoutes[state.index]?.name ?? '');
+    // The redirect goes back to its route when that route is the entry below the removed routes.
+    const isRedirectBelow =
+      replacement?.params === undefined && routes.at(-1)?.name === replacement?.name;
     if (
       replacement &&
       routeNames.includes(replacement.name) &&
-      (routes.length === 0 || (replacement.redirect && focusedRouteRemoved))
+      (routes.length === 0 || (replacement.redirect && focusedRouteRemoved && !isRedirectBelow))
     ) {
       routes.push({
         key: nextKey(replacement.name),

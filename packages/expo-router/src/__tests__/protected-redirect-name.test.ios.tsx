@@ -348,3 +348,87 @@ it('opens a fresh tab stack when a guard redirect changes the tab ID', async () 
     state: { index: 0, routes: [{ name: 'index' }] },
   });
 });
+
+it('goes back to the redirectTo route when it is the screen below the blocked screen', async () => {
+  let setSignedIn: Dispatch<SetStateAction<boolean>>;
+
+  await renderRouter({
+    _layout: function Layout() {
+      const [signedIn, setState] = useState(true);
+      setSignedIn = setState;
+      return (
+        <Stack
+          layout={({ state, children }) => {
+            shown.push(state.routes.map((route) => route.key).join(' > '));
+            return <>{children}</>;
+          }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="login" />
+          <Stack.Protected guard={signedIn} redirectTo="login">
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      );
+    },
+    index: () => <Text testID="index">index</Text>,
+    login: () => <Text testID="login">login</Text>,
+    private: () => <Text testID="private">private</Text>,
+  });
+
+  await act(() => router.push('/login'));
+  await act(() => router.push('/private'));
+  shown = [];
+
+  await act(() => setSignedIn(false));
+
+  // `login` keeps the key of the entry that `router.push('/login')` added.
+  expect(shown[0]).toBe('index:0-0 > login:0-1');
+  expect(screen.getByTestId('login')).toBeVisible();
+  expect(screen).toHavePathname('/login');
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.key)
+  ).toStrictEqual(['index:0-0', 'login:0-1']);
+});
+
+it('pushes the redirectTo route when the screen below the blocked screen is a different route', async () => {
+  let setSignedIn: Dispatch<SetStateAction<boolean>>;
+
+  await renderRouter({
+    _layout: function Layout() {
+      const [signedIn, setState] = useState(true);
+      setSignedIn = setState;
+      return (
+        <Stack
+          layout={({ state, children }) => {
+            shown.push(state.routes.map((route) => route.name).join(' > '));
+            return <>{children}</>;
+          }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="login" />
+          <Stack.Screen name="settings" />
+          <Stack.Protected guard={signedIn} redirectTo="login">
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      );
+    },
+    index: () => <Text testID="index">index</Text>,
+    login: () => <Text testID="login">login</Text>,
+    settings: () => <Text testID="settings">settings</Text>,
+    private: () => <Text testID="private">private</Text>,
+  });
+
+  await act(() => router.push('/login'));
+  await act(() => router.push('/settings'));
+  await act(() => router.push('/private'));
+  shown = [];
+
+  await act(() => setSignedIn(false));
+
+  expect(shown[0]).toBe('index > login > settings > login');
+  expect(screen.getByTestId('login')).toBeVisible();
+  expect(screen).toHavePathname('/login');
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+  ).toStrictEqual(['index', 'login', 'settings', 'login']);
+});
