@@ -3266,11 +3266,163 @@ test('getStateForDeclaredRoutes focuses the surviving top of the stack', () => {
   expect(router.getStateForDeclaredRoutes(state, ['bar', 'baz'])).toEqual({
     ...state,
     index: 1,
+    routeNames: ['bar', 'baz'],
     routes: [state.routes[0], state.routes[1]],
   });
 });
 
-test('getStateForDeclaredRoutes returns the same state when every route is declared', () => {
+test('getStateForDeclaredRoutes shows the fallback route when every route is removed', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 1,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['qux'])).toEqual({
+    stale: false,
+    routeKeySeq: 4,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['qux'],
+    routes: [{ key: 'qux:stack-3', name: 'qux' }],
+  });
+});
+
+test('render and ROUTE_NAMES_CHANGED add the fallback route to a navigator that has no routes', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: -1,
+    routeNames: [],
+    routes: [],
+  };
+
+  const expected = {
+    stale: false,
+    routeKeySeq: 2,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['home'],
+    routes: [{ key: 'home:stack-1', name: 'home' }],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual(expected);
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['home'] } },
+        { routeNames: ['home'], routeGetIdList: {} }
+      )
+    ).state
+  ).toEqual(expected);
+});
+
+test('getStateForDeclaredRoutes focuses a preloaded route when no route is active', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: -1,
+    routeNames: [],
+    routes: [{ key: 'home-preloaded', name: 'home', isPreloaded: true }],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual({
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['home'],
+    routes: [{ key: 'home-preloaded', name: 'home' }],
+  });
+});
+
+test('ROUTE_NAMES_CHANGED leaves no focused route when no route is declared', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['home'],
+    routes: [{ key: 'home:stack-0', name: 'home' }],
+  };
+
+  expect(
+    router.getStateForAction(
+      state,
+      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: [] } },
+      { routeNames: [], routeGetIdList: {} }
+    )
+  ).toEqual({
+    state: {
+      stale: false,
+      routeKeySeq: 1,
+      type: 'stack',
+      key: 'navigator:stack',
+      index: -1,
+      routeNames: [],
+      routes: [],
+    },
+    affectedRouteKey: undefined,
+    browserHistory: undefined,
+  });
+});
+
+test('render and ROUTE_NAMES_CHANGED agree when a stack screen is added', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['home'],
+    routes: [{ key: 'home:stack-0', name: 'home' }],
+  };
+  const expected = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['home', 'settings'],
+    routes: [{ key: 'home:stack-0', name: 'home' }],
+  };
+
+  const rendered = router.getStateForDeclaredRoutes(state, ['home', 'settings']);
+  const stored = expectHandled(
+    router.getStateForAction(
+      state,
+      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['home', 'settings'] } },
+      { routeNames: ['home', 'settings'], routeGetIdList: {} }
+    )
+  ).state;
+
+  expect(rendered).toEqual(expected);
+  expect(stored).toEqual(expected);
+  expect(rendered.routes).toBe(state.routes);
+});
+
+test('getStateForDeclaredRoutes returns the same state when route declarations are unchanged', () => {
   const router = StackRouter({});
   const state = createInitialState<StackNavigationState<ParamListBase>>({
     routeNames: ['bar', 'baz'],

@@ -138,11 +138,13 @@ export function getStackBrowserHistoryAction(
   if (delta > 0) {
     return { type: 'push' };
   }
-  if (delta < 0) {
+  const focusedRoute = next.routes[next.index];
+  // A stack with no route left has no entry to go back to.
+  if (delta < 0 && focusedRoute) {
     return {
       type: 'pop',
       count: -delta,
-      target: { navigatorKey: next.key, routeKey: next.routes[next.index]!.key },
+      target: { navigatorKey: next.key, routeKey: focusedRoute.key },
     };
   }
   return undefined;
@@ -253,6 +255,35 @@ function stackRouterExtension({
   CommonNavigationAction | StackActionType,
   StackRouterOptions
 >) {
+  // Render and `ROUTE_NAMES_CHANGED` both use this, so the shown state and the stored state agree.
+  const getStateForDeclaredRoutes = (
+    state: StackNavigationState<ParamListBase>,
+    routeNames: string[]
+  ): StackNavigationState<ParamListBase> => {
+    const declaredRouteNames = new Set(routeNames);
+    const { activeRoutes, preloadedRoutes } = getStackRoutes(state);
+    // A navigator without an active route still needs its fallback route.
+    const hasFallback = activeRoutes.length > 0 || routeNames.length === 0;
+    if (hasFallback && state.routes.every((route) => declaredRouteNames.has(route.name))) {
+      return isArrayEqual(state.routeNames, routeNames) ? state : { ...state, routeNames };
+    }
+    const routes = activeRoutes.filter((route) => routeNames.includes(route.name));
+    const filteredPreloadedRoutes = preloadedRoutes.filter((route) =>
+      routeNames.includes(route.name)
+    );
+
+    if (routes.length === 0 && routeNames.length > 0) {
+      const fallbackName =
+        initialRouteName !== undefined && routeNames.includes(initialRouteName)
+          ? initialRouteName
+          : routeNames[0]!;
+      const preloadedRoute = filteredPreloadedRoutes.find((route) => route.name === fallbackName);
+      routes.push(preloadedRoute ?? { key: nextKey(fallbackName), name: fallbackName });
+    }
+
+    return { ...reconcileStackRoutes(state, routes, filteredPreloadedRoutes), routeNames };
+  };
+
   const router: Omit<
     RouterExtensionMembers<
       StackNavigationState<ParamListBase>,
@@ -267,22 +298,7 @@ function stackRouterExtension({
       return getStackBrowserHistoryAction(previous, next, { type: 'POP' });
     },
 
-    getStateForDeclaredRoutes(state, routeNames) {
-      const filteredState = baseRouter.getStateForDeclaredRoutes(state, routeNames);
-
-      if (filteredState === state || filteredState.routes.length === 0) {
-        return filteredState;
-      }
-
-      // Routes after `index` are preloaded, so the surviving prefix is the new active stack and its
-      // last entry is the top. The default rule would focus the bottom of the stack instead.
-      const declaredRouteNames = new Set(routeNames);
-      const survivingActiveCount = getStackRoutes(state).activeRoutes.filter((route) =>
-        declaredRouteNames.has(route.name)
-      ).length;
-
-      return { ...filteredState, index: Math.max(0, survivingActiveCount - 1) };
-    },
+    getStateForDeclaredRoutes,
 
     getStateForRouteFocus(state, key) {
       const { activeRoutes } = getStackRoutes(state);
@@ -310,35 +326,7 @@ function stackRouterExtension({
             return { state, affectedRouteKey: activeRoutes[state.index]?.key };
           }
 
-          const routes = activeRoutes.filter((route) => routeNames.includes(route.name));
-          const filteredPreloadedRoutes = preloadedRoutes.filter((route) =>
-            routeNames.includes(route.name)
-          );
-
-          if (routes.length === 0) {
-            const fallbackName =
-              initialRouteName !== undefined && routeNames.includes(initialRouteName)
-                ? initialRouteName
-                : routeNames[0]!;
-
-            const preloadedIndex = filteredPreloadedRoutes.findIndex(
-              (route) => route.name === fallbackName
-            );
-            const fallbackRoute =
-              preloadedIndex === -1
-                ? {
-                    key: nextKey(fallbackName),
-                    name: fallbackName,
-                  }
-                : filteredPreloadedRoutes[preloadedIndex]!;
-
-            routes.push(fallbackRoute);
-          }
-
-          const result = {
-            ...reconcileStackRoutes(state, routes, filteredPreloadedRoutes),
-            routeNames,
-          };
+          const result = getStateForDeclaredRoutes(state, routeNames);
           return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 
