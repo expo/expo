@@ -1,0 +1,94 @@
+---
+title: Router List Detail
+sidebar_title: List Detail
+description: An Expo Router submodule that shows a list and the selected detail side by side on wide Android windows.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-router'
+packageName: 'expo-router'
+platforms: ['android']
+isAlpha: true
+---
+
+import { RouterLogo } from '@expo/styleguide';
+
+import APISection from '~/components/plugins/APISection';
+import { BoxLink } from '~/ui/components/BoxLink';
+import { FileTree } from '~/ui/components/FileTree';
+import { Terminal } from '~/ui/components/Snippet';
+
+> **important** `ListDetail` is an [alpha](/more/release-statuses/#alpha) API for Android. It requires [`@expo/ui`](/versions/unversioned/sdk/ui/jetpack-compose/listdetailpanescaffold/).
+
+`expo-router/unstable-list-detail` exports `ListDetail`, a layout that shows a list pane and a detail pane. On Android, it uses the Material 3 [list-detail layout](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail) through `ListDetailPaneScaffold` from `@expo/ui`.
+
+- At the expanded window width (840dp and wider), the list and the detail show side by side.
+- On a narrower window, the detail replaces the list.
+- When the window size changes, for example when a foldable device folds or unfolds, the panes change and the selected detail stays the same.
+
+## Installation
+
+Install `expo-router`. Then install `@expo/ui` and rebuild your app:
+
+<Terminal cmd={['$ npx expo install @expo/ui']} />
+
+<BoxLink
+  title="Install Expo Router"
+  description="Learn how to install Expo Router in your project."
+  href="/router/installation/"
+  Icon={RouterLogo}
+/>
+
+## Usage
+
+Use `ListDetail` as the layout of a directory. The `index` route is the list pane. Every other route in the directory is the detail pane. To use another route as the list, set [`unstable_settings.anchor`](/router/advanced/router-settings/) to its name.
+
+<FileTree files={['app/mail/_layout.tsx', 'app/mail/index.tsx', 'app/mail/[id].tsx']} />
+
+```tsx app/mail/_layout.tsx
+import { ListDetail } from 'expo-router/unstable-list-detail';
+
+export default function Layout() {
+  return <ListDetail />;
+}
+```
+
+```tsx app/mail/index.tsx
+import { Link } from 'expo-router';
+import { Text, View } from 'react-native';
+
+export default function Inbox() {
+  return (
+    <View style={{ flex: 1 }}>
+      <Link href="/mail/1">
+        <Text>Message 1</Text>
+      </Link>
+      <Link href="/mail/2">
+        <Text>Message 2</Text>
+      </Link>
+    </View>
+  );
+}
+```
+
+## Navigation, Back, and deep links
+
+The URL always names the selected detail. For example, `/mail/2` selects message 2, and `/mail` shows only the list.
+
+- Selecting another detail replaces the current detail. It does not add an entry to the back stack or to the browser history.
+- Back from a detail returns to the list. On a narrow window, the list replaces the detail. On a wide window, the selection is cleared and the detail pane is empty. Back from the list leaves the layout.
+- A navigator inside the detail route, such as a `Stack`, handles Back first.
+- A deep link to a detail, such as `/mail/2`, adds the list below the detail. Back then returns to the list. On web, only `router.back()` returns to the list after a deep link, because the browser history has no entry for the list.
+
+## Known limitations
+
+- Two panes show only on Android. On iOS and web, `ListDetail` shows one route at a time, and logs a warning. Add a way back to the list in the detail route, for example a link or a nested `Stack`.
+- On a wide window, the detail pane is empty when no detail is selected.
+- The system Back gesture between the panes has no predictive back animation. On a narrow window, the detail pane can be empty while it animates out after Back.
+- On web, browser history entries that a navigator inside a detail adds stay after you select another detail. The browser Back button can then return to the previous detail.
+- While a detail is selected, the list route is visible but not focused. For example, `useIsFocused` returns `false` in the list.
+
+## API
+
+```js
+import { ListDetail } from 'expo-router/unstable-list-detail';
+```
+
+<APISection packageName="expo-router/list-detail" apiName="List detail" />

@@ -227,6 +227,14 @@
       "expo-source": "./src/split-view/index.ts",
       "default": "./build/split-view/index.js"
     },
+    "./unstable-list-detail": {
+      "types": {
+        "expo-source": "./src/list-detail/index.ts",
+        "default": "./build/list-detail/index.d.ts"
+      },
+      "expo-source": "./src/list-detail/index.ts",
+      "default": "./build/list-detail/index.js"
+    },
     "./rsc": {
       "types": {
         "expo-source": "./src/rsc/exports.tsx",
