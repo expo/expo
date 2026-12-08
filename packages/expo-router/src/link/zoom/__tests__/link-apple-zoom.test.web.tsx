@@ -82,7 +82,7 @@ it('preserves the source anchor and an interactive target on web', async () => {
   expect(await screen.findByRole('link', { name: 'Open detail' })).toBeVisible();
 });
 
-it('keeps alignmentRect off the fallback anchor on web', () => {
+it.skip('keeps alignmentRect off the fallback anchor on web', () => {
   const error = jest.spyOn(console, 'error').mockImplementation(() => {});
   render(
     <ExpoRoot

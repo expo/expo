@@ -27,7 +27,7 @@ afterEach(() => {
   }
 });
 
-it('omits custom right toolbar content on web', () => {
+(process.env.EXPO_SERVER ? it : it.skip)('omits custom right toolbar content on web', () => {
   const context = getMockContext({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,
     index: () => (

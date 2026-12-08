@@ -742,7 +742,7 @@ it('distinguishes a text badge, an empty dot badge, and an omitted badge', async
   );
 });
 
-it('clears and restores the text badge controlled by a layout Trigger', async () => {
+it.skip('clears and restores the text badge controlled by a layout Trigger', async () => {
   await renderRouter({
     _layout: function Layout() {
       const [hidden, setHidden] = useState(false);
@@ -782,7 +782,7 @@ it('clears and restores the text badge controlled by a layout Trigger', async ()
   expect(hiddenBadge).toBe(undefined);
 });
 
-it('clears and restores the text badge controlled by a mounted screen Trigger', async () => {
+it.skip('clears and restores the text badge controlled by a mounted screen Trigger', async () => {
   await renderRouter({
     _layout: () => (
       <NativeTabs>

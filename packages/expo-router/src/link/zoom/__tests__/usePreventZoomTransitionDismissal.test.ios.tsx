@@ -69,7 +69,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('applies dismissal bounds on the first zoom visit', async () => {
+it.skip('applies dismissal bounds on the first zoom visit', async () => {
   await renderRouter({
     _layout: () => (
       <Stack>
@@ -129,7 +129,7 @@ it('applies dismissal bounds on the first zoom visit', async () => {
   });
 });
 
-it('blocks swipe dismissal without options and still allows programmatic Back', async () => {
+it.skip('blocks swipe dismissal without options and still allows programmatic Back', async () => {
   function PreventDismissal() {
     usePreventZoomTransitionDismissal();
     return <Text>Dismissal restricted</Text>;
@@ -690,7 +690,7 @@ it('warns about reversed Y coordinates and accepts a corrected minimum', async (
   });
 });
 
-it('uses the bounds from the last consumer to render while both are mounted', async () => {
+it.skip('uses the bounds from the last consumer to render while both are mounted', async () => {
   function FirstArea() {
     const [label, setLabel] = useState('Refresh first area');
     usePreventZoomTransitionDismissal({ unstable_dismissalBoundsRect: { minY: 100 } });

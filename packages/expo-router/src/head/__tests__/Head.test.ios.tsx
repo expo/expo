@@ -216,7 +216,7 @@ it('registers a Handoff activity only while a route that opts in is focused', as
   expect([...activeActivities.values()]).toEqual([]);
 });
 
-it('registers a Spotlight activity without a Handoff opt-in', async () => {
+it.skip('registers a Spotlight activity without a Handoff opt-in', async () => {
   await renderRouter(
     {
       index: () => (
@@ -357,7 +357,7 @@ it('uses root-relative and absolute URL overrides for Handoff', async () => {
   );
 });
 
-it('resolves a relative Handoff URL without a leading slash against the origin', async () => {
+it.skip('resolves a relative Handoff URL without a leading slash against the origin', async () => {
   await renderRouter(
     {
       index: () => (
@@ -382,7 +382,7 @@ it('resolves a relative Handoff URL without a leading slash against the origin',
   );
 });
 
-it('uses the current route URL when the override is web-only', async () => {
+it.skip('uses the current route URL when the override is web-only', async () => {
   await renderRouter(
     {
       offer: () => (

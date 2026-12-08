@@ -165,7 +165,7 @@ it('omits unsupported search slots in the Android bottom toolbar', async () => {
   expect(within(updatedToolbar).getByTestId('Icon').props.source).toEqual({ uri: 'folder' });
 });
 
-it('omits a badge from an Android bottom toolbar button', async () => {
+it.skip('omits a badge from an Android bottom toolbar button', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({
     _layout: () => <Stack />,

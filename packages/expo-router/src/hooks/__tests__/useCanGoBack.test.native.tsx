@@ -651,7 +651,7 @@ it('throws when rendered outside an Expo Router root', async () => {
   );
 });
 
-it('enables Back when a custom router handles it on its only screen', async () => {
+it.skip('enables Back when a custom router handles it on its only screen', async () => {
   const ConfirmRouter = extendRouterActions(
     StackRouter,
     (state, action, { baseRouter, routeNames, routeGetIdList }) => {

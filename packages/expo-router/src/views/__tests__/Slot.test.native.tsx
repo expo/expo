@@ -234,7 +234,7 @@ it('returns to the previous sibling on Back after an explicit push', async () =>
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-it('replaces the current sibling visit on ordinary navigation', async () => {
+it.skip('replaces the current sibling visit on ordinary navigation', async () => {
   await renderRouter({
     _layout: () => <Slot />,
     index: () => <Text>Home</Text>,

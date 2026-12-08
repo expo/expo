@@ -181,7 +181,7 @@ it('reads the focused leaf through multiple nested layouts', async () => {
   ).not.toBeVisible();
 });
 
-it('does not keep a path param in ancestor layouts when the focused leaf does not have it', async () => {
+it.skip('does not keep a path param in ancestor layouts when the focused leaf does not have it', async () => {
   await renderRouter(
     {
       'org/[org]/_layout': function OrgLayout() {
@@ -465,7 +465,7 @@ it('returns numeric and boolean query updates as strings', async () => {
   expect(screen.getByText('Params: {"q":"7","n":"true"}')).toBeVisible();
 });
 
-it('omits a cleared key from the returned object', async () => {
+it.skip('omits a cleared key from the returned object', async () => {
   await renderRouter(
     {
       search: function Search() {

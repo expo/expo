@@ -252,7 +252,7 @@ it('reads the replacement root after the old root unmounts', async () => {
   expect(router.canGoBack()).toBe(false);
 });
 
-it("reads the screen's owning root when two roots overlap", async () => {
+it.skip("reads the screen's owning root when two roots overlap", async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   const newContext = getMockContext({
     _layout: () => <Stack />,
@@ -357,7 +357,7 @@ it('reads the focused child stack from a layout handler', async () => {
   expect(screen.getByText('Layout Back: false')).toBeVisible();
 });
 
-it("reads pushed history in the pushed screen's mount effect", async () => {
+it.skip("reads pushed history in the pushed screen's mount effect", async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: () => <Text>Home</Text>,

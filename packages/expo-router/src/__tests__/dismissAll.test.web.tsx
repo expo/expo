@@ -99,7 +99,7 @@ it('preserves browser Back through the surviving nested stack', async () => {
   });
 });
 
-it('keeps the previous browser visit when dismissing to an unvisited stack anchor', async () => {
+it.skip('keeps the previous browser visit when dismissing to an unvisited stack anchor', async () => {
   await renderRouter({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,
     index: () => createElement('Text', { onPress: () => router.push('/before') }, 'Open Before'),

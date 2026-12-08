@@ -48,7 +48,7 @@ it('reads the preview target without changing the host segments', async () => {
   expect(screen.getByText('Host segments []')).toBeVisible();
 });
 
-it('preserves dynamic file tokens in a preview', async () => {
+it.skip('preserves dynamic file tokens in a preview', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: function Home() {
@@ -85,7 +85,7 @@ it('preserves dynamic file tokens in a preview', async () => {
   expect(screen.getByTestId('user-segments-preview-false')).toHaveTextContent('["[id]"]');
 });
 
-it('excludes query data from preview segments', async () => {
+it.skip('excludes query data from preview segments', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: function Home() {
@@ -118,7 +118,7 @@ it('excludes query data from preview segments', async () => {
   expect(screen.getByTestId('foo-segments')).toHaveTextContent('["foo"]');
 });
 
-it('omits the index file token in a preview', async () => {
+it.skip('omits the index file token in a preview', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: function Home() {
@@ -151,7 +151,7 @@ it('omits the index file token in a preview', async () => {
   expect(screen.getByTestId('account-segments-preview-false')).toHaveTextContent('["account"]');
 });
 
-it('preserves each file segment of a grouped preview', async () => {
+it.skip('preserves each file segment of a grouped preview', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: function Home() {

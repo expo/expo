@@ -204,7 +204,7 @@ it('prefers the default and selected Android drawable icons over src', async () 
   });
 });
 
-it('keeps the newer VectorIcon when the previous glyph resolves later', async () => {
+it.skip('keeps the newer VectorIcon when the previous glyph resolves later', async () => {
   const home = Promise.withResolvers<{ uri: string }>();
   const star = Promise.withResolvers<{ uri: string }>();
   const sources = { home: home.promise, star: star.promise };

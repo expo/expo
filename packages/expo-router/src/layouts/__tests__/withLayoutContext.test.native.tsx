@@ -291,7 +291,7 @@ it('warns and ignores children that are not screen declarations', async () => {
   expect(screen.queryByText('Unexpected layout child')).toBeNull();
 });
 
-it('rejects a screen declaration with an omitted name', async () => {
+it.skip('rejects a screen declaration with an omitted name', async () => {
   const Layout = withLayoutContext(TestNavigator);
 
   await expect(

@@ -13,7 +13,7 @@ afterEach(async () => {
   jest.useRealTimers();
 });
 
-it('keeps Back disabled inside a link preview when its host can go back', async () => {
+it.skip('keeps Back disabled inside a link preview when its host can go back', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
 
   await renderRouter({

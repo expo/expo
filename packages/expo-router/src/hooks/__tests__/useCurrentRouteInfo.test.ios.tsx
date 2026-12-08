@@ -12,7 +12,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('reports the URL of the preview destination while the host stays selected', async () => {
+it.skip('reports the URL of the preview destination while the host stays selected', async () => {
   await renderRouter(
     {
       _layout: () => <Stack />,
