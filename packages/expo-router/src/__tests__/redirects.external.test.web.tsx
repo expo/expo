@@ -18,6 +18,8 @@ jest.mock('expo-constants', () => ({
       router: {
         redirects: [
           { source: '/docs/away', destination: 'https://example.com/help?app=docs#intro' },
+          { source: '/docs/old', destination: '/docs/away' },
+          { source: '/docs/same', destination: 'http://localhost/docs/same#help' },
         ],
       },
     },
@@ -28,6 +30,65 @@ afterEach(async () => {
   await cleanup();
   jest.restoreAllMocks();
   jest.useRealTimers();
+});
+
+it('replaces the source browser entry with the external destination', async () => {
+  window.history.replaceState(null, '', '/docs/same');
+  const hrefs: string[] = [];
+  // The router tags the entry after the generated screen opens the destination.
+  jest.spyOn(window.history, 'replaceState').mockImplementation(() => {
+    hrefs.push(window.location.href);
+  });
+
+  await renderRouter(
+    {
+      _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+      index: () => createElement('Text', null, 'Home'),
+    },
+    { initialUrl: '/docs/same', wrapper: StrictMode }
+  );
+  jest.useRealTimers();
+
+  expect(hrefs).toEqual(['http://localhost/docs/same#help']);
+  expect(window.history.length).toBe(1);
+});
+
+it('opens the external destination once on browser startup in Strict Mode', async () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  await renderRouter(
+    {
+      _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+      index: () => createElement('Text', null, 'Home'),
+    },
+    { initialUrl: '/docs/away', wrapper: StrictMode }
+  );
+  jest.useRealTimers();
+
+  expect(consoleError).toHaveBeenCalledTimes(1);
+  expect(consoleError).toHaveBeenCalledWith(
+    expect.objectContaining({ message: 'Not implemented: navigation (except hash changes)' })
+  );
+});
+
+it('opens the external destination of a config redirect chain once on browser startup in Strict Mode', async () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+
+  await renderRouter(
+    {
+      _layout: () => <Stack screenOptions={{ headerShown: false }} />,
+      index: () => createElement('Text', null, 'Home'),
+    },
+    { initialUrl: '/docs/old', wrapper: StrictMode }
+  );
+  jest.useRealTimers();
+
+  expect(consoleError).toHaveBeenCalledTimes(1);
+  expect(consoleError).toHaveBeenCalledWith(
+    expect.objectContaining({ message: 'Not implemented: navigation (except hash changes)' })
+  );
+  expect(openURL).not.toHaveBeenCalled();
 });
 
 it('opens an external redirect once from a Link in Strict Mode and keeps browser history', async () => {
@@ -90,7 +151,6 @@ it('keeps the current screen when a browser history restore matches an external 
   // Change only the hash on the tracked entry so Back tries to resolve the href again.
   window.history.replaceState(window.history.state, '', '/docs/away?from=history#notes');
   await act(() => router.push('/docs/intro'));
-  openURL.mockClear();
   const go = jest.spyOn(window.history, 'go');
 
   await act(() => window.history.back());
