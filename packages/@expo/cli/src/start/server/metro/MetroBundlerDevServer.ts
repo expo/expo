@@ -552,7 +552,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     const inflatedServerManifest = inflateManifest(serverManifest);
 
     if (isExportingWithSSR && this.instanceMetroOptions.isExporting) {
-      const graph = getCompiledRouteGraph?.({ ...exp.extra?.router });
+      const graph = await getCompiledRouteGraph?.({ ...exp.extra?.router });
       if (graph) {
         assert(this.metro, 'Metro must be started before registering the route graph.');
         registerCompiledRouteGraph(this.metro.getBundler().getBundler(), graph);

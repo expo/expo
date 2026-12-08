@@ -43,7 +43,10 @@ export function hydrateRouteGraph(node: CompiledRoute, context: RequireContext):
         return { default: DefaultNavigator };
       }
       const module = context(node.contextKey);
-      if (process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy') {
+      if (
+        process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy' ||
+        process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy-once'
+      ) {
         return module._result ?? module;
       }
       return module;

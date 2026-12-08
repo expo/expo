@@ -91,12 +91,19 @@ describe.each(
     async () => {
       const html = getHtml(await server.fetchAsync('/').then((response) => response.text()));
       const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
-      const sources = scripts.flatMap((script) => {
+      const sections = scripts.flatMap((script) => {
         const mapPath = path.join(server.outputDir, 'client', script.attributes.src + '.map');
-        const { sections } = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
-        return sections.flatMap(({ map }: { map: { sources: string[] } }) => map.sources);
+        return JSON.parse(fs.readFileSync(mapPath, 'utf8')).sections as {
+          map: { sources: string[]; sourcesContent: string[] };
+        }[];
       });
-      expect(sources).toContainEqual(expect.stringMatching(/expo-router:compiled-route-graph:/));
+      const graph = sections.find(({ map }) =>
+        map.sources.some((source) => source.includes('expo-router:compiled-route-graph:'))
+      );
+      expect(graph?.map.sourcesContent[0]).toContain('contextKey');
+      expect(sections.flatMap(({ map }) => map.sources)).not.toContainEqual(
+        expect.pathMatching(/expo-router\/(build|src)\/getRoutesCore\./)
+      );
     }
   );
 
