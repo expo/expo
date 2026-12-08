@@ -12,7 +12,7 @@ export type ExpoDevMenuItem = {
   callback: () => void;
   /**
    * A boolean specifying if the menu should close after the user interaction.
-   * @default false
+   * @default true
    */
   shouldCollapse?: boolean;
 };
@@ -25,5 +25,6 @@ export type ExpoDevMenu = {
   closeMenu(): void;
   hideMenu(): void;
   setToolsButtonVisible(visible: boolean): void;
-  addDevMenuCallbacks(callbacks: { name: string; shouldCollapse?: boolean }[]): void;
+  addDevMenuCallbacks(callbacks: { name: string; shouldCollapse?: boolean }[]): Promise<void>;
+  setAvailableAppKeys?(keys: string[]): void;
 };
