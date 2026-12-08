@@ -43,19 +43,24 @@ import {
 import { useState } from 'react';
 
 export default function SupportingPaneExample() {
-  const [scaffold, setScaffold] = useState<SupportingPaneScaffoldRef | null>(null);
-  const [value, setValue] = useState<ThreePaneScaffoldValue<SupportingPaneScaffoldRole> | null>(
-    null
-  );
+  const [scaffold, setScaffold] =
+    useState<SupportingPaneScaffoldRef | null>(null);
+  const [value, setValue] =
+    useState<ThreePaneScaffoldValue<SupportingPaneScaffoldRole> | null>(
+      null
+    );
 
   return (
     <Host style={{ flex: 1 }}>
-      <NavigableSupportingPaneScaffold ref={setScaffold} onScaffoldValueChange={setValue}>
+      <NavigableSupportingPaneScaffold
+        ref={setScaffold}
+        onScaffoldValueChange={setValue}>
         <NavigableSupportingPaneScaffold.MainPane>
           <Column>
             <Text>Main content</Text>
             {value?.supporting === 'hidden' && (
-              <Button onClick={() => scaffold?.navigateTo('supporting')}>
+              <Button
+                onClick={() => scaffold?.navigateTo('supporting')}>
                 <Text>Show details</Text>
               </Button>
             )}
@@ -80,7 +85,10 @@ Use `initialDestinationHistory` to open the supporting pane without an animation
 
 ```tsx
 <SupportingPaneScaffold
-  initialDestinationHistory={[{ pane: 'main' }, { pane: 'supporting', contentKey: 'weather' }]}>
+  initialDestinationHistory={[
+    { pane: 'main' },
+    { pane: 'supporting', contentKey: 'weather' },
+  ]}>
   {/* ... */}
 </SupportingPaneScaffold>
 ```
@@ -88,7 +96,10 @@ Use `initialDestinationHistory` to open the supporting pane without an animation
 ## API
 
 ```tsx
-import { SupportingPaneScaffold, NavigableSupportingPaneScaffold } from '@expo/ui/jetpack-compose';
+import {
+  SupportingPaneScaffold,
+  NavigableSupportingPaneScaffold,
+} from '@expo/ui/jetpack-compose';
 ```
 
 <APISection
