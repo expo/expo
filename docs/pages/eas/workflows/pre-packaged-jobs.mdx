@@ -225,12 +225,15 @@ jobs:
 
 ### Build an Xcode project
 
-Set `builder: xcode` to build an iOS app, such as an app written in Swift, from its Xcode project. The job builds the scheme of your app with Xcode and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The repository does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
+Set `builder: xcode` to build an iOS app, such as an app written in Swift, from its Xcode project. The job builds the scheme of your app with Xcode and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The job does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
 
 <Prerequisites>
   <Requirement title="A project on expo.dev">
     Create a project on [expo.dev](https://expo.dev/). To build commits from GitHub, [link your
     repository to the project](/eas/workflows/get-started/#automate-workflows-with-github-events).
+    The `eas workflow:run` command can start the workflow without a linked repository. This command
+    needs a **package.json** and an [app config](/workflow/configuration/) that contains the project
+    ID.
   </Requirement>
   <Requirement title="A shared scheme for your app">
     The job builds a shared scheme of your Xcode project. In the **Manage Schemes** dialog of Xcode,
@@ -278,7 +281,7 @@ You can pass the following parameters into the `params` list:
 | distribution            | string  | Optional. How you distribute the app. Use `store` for the Apple App Store, `internal` for ad hoc or enterprise distribution, or `simulator` for a simulator build. Defaults to `store`.                                                                                                                    |
 | app_identifier          | string  | **Required** for `store` and `internal` builds, optional for simulator builds. The bundle identifier of the app. For `store` and `internal` builds, the job signs the app with the [credentials stored for this identifier](#signing-credentials).                                                         |
 | project_directory       | string  | Optional. The directory that holds the Xcode project. A relative path such as `ios` starts from the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project. To start from the repository root instead, begin the path with `/`. Defaults to the base directory. |
-| xcode_project_file      | string  | Optional. The **.xcworkspace** or **.xcodeproj** to build, relative to `project_directory`. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                             |
+| xcode_project_file      | string  | Optional. The **.xcworkspace** or **.xcodeproj** to build, relative to `project_directory`. To start from the repository root instead, begin the path with `/`. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                         |
 | xcode_scheme            | string  | Optional. The shared scheme to build. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                                                                                   |
 | xcode_configuration     | string  | Optional. The build configuration to use. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                                                                               |
 | enterprise_provisioning | string  | Optional, for `internal` builds. The credentials that sign the build: `adhoc` for ad hoc credentials, or `universal` for enterprise credentials. Set this parameter when you store both kinds of credentials for the same bundle identifier.                                                               |
