@@ -1,12 +1,13 @@
 import * as Linking from 'expo-linking';
-import { createElement, useEffect } from 'react';
+import { createElement, useEffect, useRef } from 'react';
 
+import { extractExpoPathFromURL } from './fork/extractPathFromURL';
 import { cleanPath } from './fork/getStateFromPath-forks';
 import type { RedirectConfig } from './getRoutesCore';
 import type { StoreRedirects } from './global-state/types';
 import { matchDynamicName, matchGroupName } from './matchers';
 import { escapeStringRegexp } from './utils/escapeStringRegexp';
-import { shouldLinkExternally } from './utils/url';
+import { hasUrlProtocolPrefix, shouldLinkExternally } from './utils/url';
 
 // Matches the whole path, like the server. `cleanPath` output has no leading slash and one trailing slash.
 export function getRedirectSourceRegex(source: string) {
@@ -31,10 +32,45 @@ export function getRedirectSourceRegex(source: string) {
 
 export function applyRedirects(
   url: string | null | undefined,
+  redirects: StoreRedirects[] | undefined
+): string | undefined | null {
+  const resolved = resolveIncomingRedirect(url, redirects);
+  if (resolved && typeof resolved !== 'string') {
+    Linking.openURL(resolved.externalHref);
+    return null;
+  }
+  return resolved;
+}
+
+export function resolveIncomingRedirect(
+  url: string | null | undefined,
+  redirects: StoreRedirects[] | undefined,
+  resolveInternal = false
+): string | { externalHref: string } | undefined | null {
+  if (typeof url !== 'string' || !redirects?.length) {
+    return url;
+  }
+
+  if (hasUrlProtocolPrefix(url)) {
+    try {
+      const path = extractExpoPathFromURL([], url);
+      const resolved = resolveRedirects(path, redirects);
+      if (typeof resolved !== 'string' || (resolveInternal && resolved !== path)) {
+        return resolved;
+      }
+    } catch {
+      // The native intent hook can still handle an invalid URL or a path with a redirect loop.
+    }
+  }
+  return resolveRedirects(url, redirects);
+}
+
+export function resolveRedirects(
+  url: string,
   redirects: StoreRedirects[] | undefined,
   visitedPaths = new Set<string>()
-): string | undefined | null {
-  if (typeof url !== 'string' || !redirects) {
+): string | { externalHref: string } {
+  if (!redirects) {
     return url;
   }
 
@@ -52,7 +88,6 @@ export function applyRedirects(
   }
   visitedPaths.add(nextUrl);
 
-  // If the redirect is external, open the URL
   if (redirect[2]) {
     let href = redirect[1].destination;
 
@@ -60,37 +95,35 @@ export function applyRedirects(
       href = `https:${href}`;
     }
 
-    // TODO: Revisit whether redirect resolution should open external URLs or only return them.
-    Linking.openURL(href);
-    return href;
+    return { externalHref: href };
   }
 
-  return applyRedirects(convertRedirect(url, redirect[1]), redirects, visitedPaths);
+  return resolveRedirects(convertRedirect(url, redirect[1]), redirects, visitedPaths);
 }
 
 export function getRedirectModule(redirectConfig: RedirectConfig) {
   return {
     default: function RedirectComponent() {
       const path = require('./hooks').useRouteInfo().pathnameWithParams;
-
+      const isPreview = require('./link/preview/PreviewRouteContext').useIsPreview();
+      const opened = useRef(false);
       const isExternal = shouldLinkExternally(redirectConfig.destination);
+      const href = isExternal ? redirectConfig.destination : convertRedirect(path, redirectConfig);
+      const externalHref = process.env.EXPO_OS !== 'web' && isExternal ? href : undefined;
 
       useEffect(() => {
-        if (isExternal) {
-          let href = redirectConfig.destination;
-          if (href.startsWith('//') && process.env.EXPO_OS !== 'web') {
-            href = `https:${href}`;
-          }
-
-          Linking.openURL(href);
+        if (!externalHref || isPreview || opened.current) {
+          return;
         }
-      }, []);
 
-      if (isExternal) {
+        // Strict Mode can replay the effect for the same visit.
+        opened.current = true;
+        Linking.openURL(externalHref.startsWith('//') ? `https:${externalHref}` : externalHref);
+      }, [externalHref, isPreview]);
+
+      if (externalHref) {
         return null;
       }
-
-      const href = convertRedirect(path, redirectConfig);
 
       return createElement(require('./link/Link').Redirect, {
         href,

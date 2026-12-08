@@ -1,7 +1,7 @@
 import { renderHook } from '@testing-library/react-native';
 import { type ReactNode } from 'react';
 
-import { getRouteInfoFromState } from '../../global-state/getRouteInfoFromState';
+import { getNavigationHrefFromState } from '../../global-state/getRouteInfoFromState';
 import type { NavigationRoute, ParamListBase } from '../../react-navigation/core';
 import {
   NavigationFocusedRouteStateContext,
@@ -15,11 +15,11 @@ function route(name: string, params?: object): Route {
   return { key: `${name}-1`, name, params } as Route;
 }
 
-// --- Unit: useBuildHref in isolation. getRouteInfoFromState is mocked so only the addState nesting
+// --- Unit: useBuildHref in isolation. getNavigationHrefFromState is mocked so only the addState nesting
 // and the return plumbing are exercised; the real route-info pipeline is covered by integration. ---
 jest.mock('../../global-state/getRouteInfoFromState');
-const mockedGetRouteInfoFromState = getRouteInfoFromState as jest.MockedFunction<
-  typeof getRouteInfoFromState
+const mockedGetNavigationHrefFromState = getNavigationHrefFromState as jest.MockedFunction<
+  typeof getNavigationHrefFromState
 >;
 
 function withFocusedState(currentState: FocusedRouteState | undefined) {
@@ -32,12 +32,10 @@ function withFocusedState(currentState: FocusedRouteState | undefined) {
 
 describe('useBuildHref (unit)', () => {
   beforeEach(() => {
-    mockedGetRouteInfoFromState.mockReturnValue({ pathnameWithParams: '/resolved' } as ReturnType<
-      typeof getRouteInfoFromState
-    >);
+    mockedGetNavigationHrefFromState.mockReturnValue('/resolved');
   });
 
-  it('returns the pathnameWithParams from getRouteInfoFromState', async () => {
+  it('returns the href from getNavigationHrefFromState', async () => {
     const { result } = await renderHook(() => useBuildHref(), {
       wrapper: withFocusedState({
         routes: [{ name: '__root', state: { routes: [{ name: 'group' }] } }],
@@ -64,7 +62,7 @@ describe('useBuildHref (unit)', () => {
 
     result.current(route('feed', { q: '1' }));
 
-    expect(mockedGetRouteInfoFromState).toHaveBeenCalledWith({
+    expect(mockedGetNavigationHrefFromState).toHaveBeenCalledWith({
       routes: [
         {
           name: '__root',
@@ -90,7 +88,7 @@ describe('useBuildHref (unit)', () => {
 
     result.current(route('leaf'));
 
-    expect(mockedGetRouteInfoFromState).toHaveBeenCalledWith({
+    expect(mockedGetNavigationHrefFromState).toHaveBeenCalledWith({
       routes: [
         {
           name: '__root',
@@ -113,7 +111,7 @@ describe('useBuildHref (unit)', () => {
     });
 
     expect(result.current(route('feed', { q: '1' }))).toBe('/resolved');
-    expect(mockedGetRouteInfoFromState).toHaveBeenCalledWith({
+    expect(mockedGetNavigationHrefFromState).toHaveBeenCalledWith({
       routes: [{ name: 'feed', params: { q: '1' } }],
     });
   });
@@ -127,7 +125,7 @@ describe('useBuildHref (unit)', () => {
     expect(result.current(feed)).toBe('/resolved');
     expect(result.current(feed)).toBe('/resolved');
 
-    expect(mockedGetRouteInfoFromState).toHaveBeenCalledTimes(1);
+    expect(mockedGetNavigationHrefFromState).toHaveBeenCalledTimes(1);
   });
 
   it('computes each route object separately', async () => {
@@ -138,7 +136,7 @@ describe('useBuildHref (unit)', () => {
     result.current(route('feed'));
     result.current(route('profile'));
 
-    expect(mockedGetRouteInfoFromState).toHaveBeenCalledTimes(2);
+    expect(mockedGetNavigationHrefFromState).toHaveBeenCalledTimes(2);
   });
 
   it('recomputes when a route object is replaced with new params', async () => {
@@ -151,7 +149,7 @@ describe('useBuildHref (unit)', () => {
     result.current(route('feed', { q: '1' }));
     result.current(route('feed', { q: '2' }));
 
-    expect(mockedGetRouteInfoFromState).toHaveBeenCalledTimes(2);
+    expect(mockedGetNavigationHrefFromState).toHaveBeenCalledTimes(2);
   });
 
   it('resets the cache when the focused state changes', async () => {
@@ -165,13 +163,13 @@ describe('useBuildHref (unit)', () => {
     const feed = route('feed');
 
     result.current(feed);
-    expect(mockedGetRouteInfoFromState).toHaveBeenCalledTimes(1);
+    expect(mockedGetNavigationHrefFromState).toHaveBeenCalledTimes(1);
 
     providedState = { routes: [{ name: '__root', state: { routes: [{ name: 'group' }] } }] };
     await rerender(undefined);
 
     result.current(feed);
-    expect(mockedGetRouteInfoFromState).toHaveBeenCalledTimes(2);
+    expect(mockedGetNavigationHrefFromState).toHaveBeenCalledTimes(2);
   });
 
   // useStandardState depends on the buildHref identity in its useMemo deps, so the identity

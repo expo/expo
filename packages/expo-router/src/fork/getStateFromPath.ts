@@ -69,7 +69,7 @@ type ConfigResources = {
 export function getStateFromPath<ParamList extends object>(
   path: string,
   options?: Options<ParamList>,
-  segments: string[] = []
+  segments?: string[]
 ): ResultState | undefined {
   const { initialRoutes, configs, configWithRegexes } = getConfigResources(options, segments);
 
@@ -109,6 +109,11 @@ export function getStateFromPath<ParamList extends object>(
     }
 
     return undefined;
+  }
+
+  // In-app navigation from the root index supplies an empty segment list.
+  if (segments === undefined) {
+    expo.sortGroupedRouteCopies(remaining, configWithRegexes);
   }
 
   if (remaining === '/') {
@@ -285,15 +290,12 @@ const matchAgainstConfigs = (remaining: string, configs: RouteConfig[]) => {
           }
 
           acc.pos += 1;
-          const decodedParamSegment = expo.safelyDecodeURIComponent(
-            // The param segments appear every second item starting from 2 in the regex match result
-            match[(acc.pos + 1) * 2]! // Remove trailing slash
-              .replace(/\/$/, '')
-          );
+          // The param segments appear every second item starting from 2 in the regex match result
+          const paramSegment = match[(acc.pos + 1) * 2]!.replace(/\/$/, '');
 
           Object.assign(acc.matchedParams, {
             [p]: Object.assign(acc.matchedParams[p] || {}, {
-              [index]: decodedParamSegment,
+              [index]: paramSegment,
             }),
           });
 
@@ -329,8 +331,7 @@ const matchAgainstConfigs = (remaining: string, configs: RouteConfig[]) => {
             // Get the real index of the path parameter in the matched path
             // by offsetting by the number of segments in the initial pattern
             const offset = numInitialSegments ? numInitialSegments - 1 : 0;
-            // TODO(@kitten): Assess which is intended, non-optional or getParamValue accepting undefined
-            const value = expo.getParamValue(p, matchedParams[p]?.[index + offset]!);
+            const value = expo.getParamValue(p, matchedParams[p]?.[index + offset]);
 
             if (value) {
               const key = expo.replacePart(p);

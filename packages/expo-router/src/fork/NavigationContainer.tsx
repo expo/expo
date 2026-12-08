@@ -78,7 +78,10 @@ function NavigationContainerInner({
 
   const linkingContext = React.useMemo(() => ({ options: linking }), [linking]);
   // Kept outside the Suspense boundary so a retry after loading reads the same promise.
-  const [initialState] = React.useState(getInitialState);
+  const [{ initialState, openInitialExternalRedirect }] = React.useState(() => ({
+    initialState: getInitialState(),
+    openInitialExternalRedirect: routerConfig?.linking?.openInitialExternalRedirect,
+  }));
 
   return (
     <React.Suspense fallback={<ThemeProvider value={theme}>{fallback}</ThemeProvider>}>
@@ -87,6 +90,7 @@ function NavigationContainerInner({
           <InitialStateNavigationContainer
             {...rest}
             initialState={initialState}
+            openInitialExternalRedirect={openInitialExternalRedirect}
             linking={linking}
             theme={theme}
             routeNode={routerConfig?.routeNode ?? undefined}
@@ -101,6 +105,7 @@ function NavigationContainerInner({
 
 function InitialStateNavigationContainer({
   initialState: initialStateOrPromise,
+  openInitialExternalRedirect,
   linking,
   routeNode,
   containerRef,
@@ -108,6 +113,7 @@ function InitialStateNavigationContainer({
   ...rest
 }: Omit<NavigationContainerProps, 'initialState'> & {
   initialState: NavigationState | undefined | PromiseLike<NavigationState | undefined>;
+  openInitialExternalRedirect: (() => void) | undefined;
   linking: LinkingOptions<ParamListBase> | undefined;
   routeNode: RouteNode | undefined;
   containerRef: React.RefObject<NavigationContainerRef<ParamListBase> | null>;
@@ -116,6 +122,9 @@ function InitialStateNavigationContainer({
   const initialState = isThenable(initialStateOrPromise)
     ? React.use(initialStateOrPromise)
     : initialStateOrPromise;
+  React.useEffect(() => {
+    openInitialExternalRedirect?.();
+  }, [openInitialExternalRedirect]);
   // Set here, not in the parent, so the ref is set once the container mounts after waiting.
   React.useImperativeHandle(ref, () => containerRef.current!);
   // Add additional linking related info to the ref

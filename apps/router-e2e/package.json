@@ -57,6 +57,7 @@
     "@types/react": "~19.3.0",
     "compression": "^1.8.2",
     "esbuild": "^0.28.1",
+    "expo-atlas": "^0.5.0",
     "express": "^5.1.0",
     "morgan": "^1.12.1",
     "tailwindcss": "^3.3.5",

@@ -225,7 +225,12 @@ internal func fieldsOf(_ record: Record) -> [AnyFieldInternal] {
  Converts mirror's label to field's key by dropping the "_" prefix from wrapped property label.
  */
 internal func convertLabelToKey(_ label: String?) -> String? {
-  return (label != nil && label!.starts(with: "_")) ? String(label!.dropFirst()) : label
+  // Not `starts(with:)`: `import RegexBuilder` in this module makes it resolve to the `Regex` overload,
+  // which compiles a regex on each call.
+  guard let label, label.hasPrefix("_") else {
+    return label
+  }
+  return String(label.dropFirst())
 }
 
 @JavaScriptActor

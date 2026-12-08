@@ -28,20 +28,20 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
   const { setOpenPreviewKey } = useLinkPreviewContext();
   const [isCurrentPreviewOpen, setIsCurrenPreviewOpen] = useState(false);
 
-  const hrefWithoutQuery = resolveHref(rest.hrefForPreviewNavigation).split('?')[0];
-  const prevHrefWithoutQuery = useRef(hrefWithoutQuery);
+  const hrefPath = resolveHref(rest.hrefForPreviewNavigation).split(/[?#]/, 1)[0];
+  const prevHrefPath = useRef(hrefPath);
 
   useEffect(() => {
     if (isCurrentPreviewOpen) {
-      if (prevHrefWithoutQuery.current !== hrefWithoutQuery) {
+      if (prevHrefPath.current !== hrefPath) {
         throw new Error(
           'Link does not support changing the href prop after the preview has been opened. Please ensure that the href prop is stable and does not change between renders.'
         );
       }
     } else {
-      prevHrefWithoutQuery.current = hrefWithoutQuery;
+      prevHrefPath.current = hrefPath;
     }
-  }, [hrefWithoutQuery]);
+  }, [hrefPath]);
 
   const [activationPath, prefetch, cancelPrefetch] = usePreviewActivationPath();
 

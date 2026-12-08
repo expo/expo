@@ -145,6 +145,89 @@ struct ConvertiblesTests {
     }
 
     @Test
+    func `treats backslash before userinfo as a slash`() throws {
+      let url = try URL.convert(from: "https://trusted.example\\@evil.example/", appContext: appContext)
+
+      #expect(url.host == "trusted.example")
+      #expect(url.user == nil)
+    }
+
+    @Test
+    func `treats backslash after port as a slash`() throws {
+      let url = try URL.convert(from: "http://localhost:8098\\@127.0.0.1:8099/x", appContext: appContext)
+
+      #expect(url.host == "localhost")
+      #expect(url.port == 8098)
+    }
+
+    @Test
+    func `treats backslash in path as a slash`() throws {
+      let url = try URL.convert(from: "http://a.example/b\\c", appContext: appContext)
+
+      #expect(url.path == "/b/c")
+    }
+
+    @Test
+    func `treats backslash as a slash for uppercase scheme`() throws {
+      let url = try URL.convert(from: "HTTPS://a.example\\b", appContext: appContext)
+
+      #expect(url.host == "a.example")
+    }
+
+    @Test
+    func `keeps backslash in query and fragment`() throws {
+      let url = try URL.convert(from: "https://a.example\\p?q=a\\b#f\\g", appContext: appContext)
+
+      #expect(url.host == "a.example")
+      #expect(url.path == "/p")
+      #expect(url.query?.removingPercentEncoding == "q=a\\b")
+      #expect(url.fragment?.removingPercentEncoding == "f\\g")
+    }
+
+    @Test
+    func `ignores leading space before the scheme`() throws {
+      let url = try URL.convert(from: " https://trusted.example\\@evil.example/", appContext: appContext)
+
+      #expect(url.host == "trusted.example")
+    }
+
+    @Test
+    func `ignores tab inside the scheme`() throws {
+      let url = try URL.convert(from: "ht\ttps://trusted.example\\@evil.example/", appContext: appContext)
+
+      #expect(url.host == "trusted.example")
+    }
+
+    @Test
+    func `keeps backslash in query that starts with a combining mark`() throws {
+      let url = try URL.convert(from: "https://example.test/p\\x?\u{301}a\\b", appContext: appContext)
+
+      #expect(url.path == "/p/x")
+      #expect(url.query?.removingPercentEncoding == "\u{301}a\\b")
+    }
+
+    @Test
+    func `treats backslash followed by a combining mark as a slash`() throws {
+      let url = try URL.convert(from: "https://example.test/p\\\u{301}b", appContext: appContext)
+
+      #expect(!url.path.unicodeScalars.contains("\\"))
+    }
+
+    @Test
+    func `throws when a backslash follows the two scheme slashes`() {
+      #expect(throws: UrlBackslashAfterSchemeException.self) {
+        try URL.convert(from: "https://\\user@b.example/", appContext: appContext)
+      }
+    }
+
+    @Test
+    func `throws when a single backslash follows the scheme`() {
+      #expect(throws: UrlBackslashAfterSchemeException.self) {
+        try URL.convert(from: "https:\\b.example", appContext: appContext)
+      }
+    }
+
+    @Test
     func `throws when no string`() {
       #expect(throws: Conversions.ConvertingException<URL>.self) {
         try URL.convert(from: 29.5, appContext: appContext)

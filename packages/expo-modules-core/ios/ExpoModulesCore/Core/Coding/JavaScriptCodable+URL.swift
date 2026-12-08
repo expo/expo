@@ -27,7 +27,9 @@ extension URL: @retroactive JavaScriptDecodable, @retroactive JavaScriptEncodabl
 }
 
 // Internal for the `Convertible` conformance, can become private when the Convertibles are removed.
-internal func urlFromString(_ value: String) throws -> URL {
+internal func urlFromString(_ string: String) throws -> URL {
+  let value = try normalizeSpecialSchemeUrl(string)
+
   // First we try to create a URL without extra encoding, as it came.
   if let url = convertToUrl(string: value) {
     return url
@@ -51,5 +53,12 @@ internal class UrlContainsInvalidCharactersException: Exception, @unchecked Send
   override var reason: String {
     return
       "Unable to create a URL object from the given string, make sure to percent-encode these characters: \(urlAllowedCharacters)"
+  }
+}
+
+internal class UrlBackslashAfterSchemeException: Exception, @unchecked Sendable {
+  override var reason: String {
+    return
+      "Unable to convert the URL argument: the slashes after the scheme contain a backslash, so native code and the JavaScript URL class can read a different host. Pass `new URL(input).href` instead of the original string."
   }
 }

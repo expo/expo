@@ -2,6 +2,7 @@ import { HStack, ScrollView as SwiftUIScrollView, VStack } from '@expo/ui/swift-
 import { frame, padding } from '@expo/ui/swift-ui/modifiers';
 import type { ModifierConfig } from '@expo/ui/swift-ui/modifiers';
 
+import { useAutoHost } from '../autoHost';
 import { transformToModifiers } from '../transformStyle';
 import type { ScrollViewProps } from './types';
 
@@ -18,6 +19,7 @@ export function ScrollView({
   testID,
   modifiers: extraModifiers,
 }: ScrollViewProps) {
+  const autoHost = useAutoHost(direction === 'horizontal' ? 'fullWidth' : 'fill', style);
   // Extract padding from style — it goes on the inner stack so content is
   // inset after stretching to full width.
   const {
@@ -29,7 +31,7 @@ export function ScrollView({
     paddingLeft,
     paddingRight,
     ...styleWithoutPadding
-  } = style ?? {};
+  } = autoHost.style ?? {};
 
   const scrollModifiers = transformToModifiers(
     Object.keys(styleWithoutPadding).length > 0 ? (styleWithoutPadding as typeof style) : undefined,
@@ -67,16 +69,16 @@ export function ScrollView({
 
   const stack =
     direction === 'horizontal' ? (
-      <HStack alignment="top" modifiers={innerModifiers}>
+      <HStack alignment="top" modifiers={innerModifiers} resolvesChildPercentages>
         {children}
       </HStack>
     ) : (
-      <VStack alignment="leading" modifiers={innerModifiers}>
+      <VStack alignment="leading" modifiers={innerModifiers} resolvesChildPercentages>
         {children}
       </VStack>
     );
 
-  return (
+  return autoHost.render(
     <SwiftUIScrollView
       axes={direction}
       showsIndicators={showsIndicators}
