@@ -773,6 +773,37 @@ it.each(['legacy', 'granular'] as const)(
   }
 );
 
+it('includes the async imports of a worker in the legacy chunk of the worker', async () => {
+  const artifacts: SerialAsset[] = await serializeSplitAsync(
+    {
+      'index.js': `import('./a'); import('./b'); require.unstable_resolveWorker('./worker');`,
+      'a.js': `import './shared';`,
+      'b.js': `import './shared';`,
+      'shared.js': `console.log('shared');`,
+      'worker.js': `import('./worker-target'); import('./a');`,
+      'worker-target.js': `console.log('worker target');`,
+    },
+    { chunkingStrategy: 'legacy' }
+  );
+
+  const worker = artifacts.find((asset) => asset.originFilename === 'worker.js')!;
+  expect(worker.metadata.modulePaths).toEqual([
+    '/app/worker.js',
+    '/app/worker-target.js',
+    '/app/expo-mock/async-require',
+    '/app/a.js',
+    '/app/shared.js',
+  ]);
+  // Without a chunk URL, the worker imports these modules from its own module registry.
+  expect(worker.metadata.paths).toEqual({ '/app/worker.js': {} });
+  // The application keeps its own chunk for `a.js`.
+  const application = artifacts.find((asset) => asset.originFilename === 'index.js')!;
+  const applicationChunkForA = artifacts.find((asset) => asset.originFilename === 'a.js')!;
+  expect(application.metadata.paths!['/app/index.js']!['/app/a.js']).toBe(
+    '/' + applicationChunkForA.filename
+  );
+});
+
 it.each([false, true])(
   'uses the normal content-derived debug ID for named entries (Hermes: %s)',
   async (hermes) => {

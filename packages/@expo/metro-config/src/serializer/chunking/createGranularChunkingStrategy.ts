@@ -256,13 +256,11 @@ function collectWorkerChunks(
     context,
     strategy,
     workerChunks,
-    (dependency) => dependency.data.data.asyncType !== 'weak',
-    true
+    (dependency) => dependency.data.data.asyncType !== 'weak'
   );
   for (const module of workerEntries) {
-    const chunk = collectChunk(module.path, preModules, true, true);
+    const chunk = collectChunk(module.path, preModules, true, true, true);
     assert(chunk, `Worker chunk not found for: ${module.path}`);
-    chunk.seal();
   }
   for (const workerChunk of workerChunks) {
     assert(workerChunk.sealed, `Worker chunk is not sealed: ${workerChunk.name}`);
