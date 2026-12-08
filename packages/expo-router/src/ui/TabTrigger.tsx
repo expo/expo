@@ -241,6 +241,9 @@ export function useTabTrigger(options: TabTriggerProps): UseTabTriggerResult {
                   registry,
                   options?.resetOnFocus
                 );
+                if (!action) {
+                  return;
+                }
                 return config.contextKey !== contextKey
                   ? { ...action, target: action.target ?? currentOwningState.key }
                   : action;

@@ -224,6 +224,40 @@ it('pressing an inherited deep trigger resolves its href in the focused parent t
   expect(screen.getByTestId('a-b')).toBeVisible();
 });
 
+it('keeps the focused tab when a trigger to a blocked route of a mounted tab is pressed', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Tabs>
+          <TabList>
+            <TabTrigger name="index" href="/" />
+            <TabTrigger name="account" href="/account/private" testID="goto-private" />
+          </TabList>
+          <TabSlot />
+        </Tabs>
+      ),
+      index: () => <Text testID="home">Home</Text>,
+      'account/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/index': () => <Text testID="account">Account</Text>,
+      'account/private': () => <Text testID="private">Private</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  await act(() => router.navigate('/'));
+  await fireEvent.press(screen.getByTestId('goto-private'));
+
+  expect(screen.getByTestId('home')).toBeVisible();
+  expect(screen).toHavePathname('/');
+});
+
 it('should respect `unstable_settings on native', async () => {
   await renderFruitApp({ initialUrl: '/orange' });
   expect(screen).toHaveSegments(['(group)', 'orange']);

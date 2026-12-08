@@ -61,7 +61,7 @@ export function buildTabAction(
   state: NavigationState,
   registry: RouterRegistry,
   resetOnFocus?: boolean
-): NavigationAction {
+): NavigationAction | undefined {
   const { route, isSwitching } = getTabRoute(state, config.routeNode.route);
   const shouldResolve =
     config.deep || route?.state === undefined || Boolean(resetOnFocus && isSwitching);
@@ -83,16 +83,15 @@ export function buildTabAction(
     },
   };
 
-  // When a guard rejects the nested destination, the tab still opens with the state it has.
   return shouldResolve && config.targetState
-    ? ((resolveNavigationDestination({
+    ? (resolveNavigationDestination({
         targetState: config.targetState,
         navigationState,
         routeNode: config.layoutRouteNode,
         registry,
         action,
         // The resolver preserves the supplied action type.
-      }) as NavigationAction | undefined) ?? action)
+      }) as NavigationAction | undefined)
     : action;
 }
 
