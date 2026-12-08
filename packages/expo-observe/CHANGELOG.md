@@ -1,5 +1,13 @@
 # Changelog
 
+## 58.1.1
+
+### Patch Changes
+
+- Preserve Expo Router navigation blocking time when a navigator reconciles its route names. ([#55142](https://github.com/expo/expo/pull/55142) by [@Ubax](https://github.com/Ubax))
+- Updated dependencies. ([#53256](https://github.com/expo/expo/pull/53256))
+  - expo-app-metrics@58.1.1
+
 ## 58.1.0
 
 ### Minor Changes

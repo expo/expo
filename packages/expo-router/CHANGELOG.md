@@ -1,5 +1,35 @@
 # Changelog
 
+## 58.0.35
+
+### Patch Changes
+
+- Stop logging an unsupported `screenOption` warning for the internal `hidden` option in `ExperimentalStackView`. ([#54456](https://github.com/expo/expo/pull/54456) by [@samuelbadru](https://github.com/samuelbadru))
+- Open configured external redirects once at launch, show the index route after a native intent rewrite, and let browser Back return to the preceding page. ([#54867](https://github.com/expo/expo/pull/54867) by [@Ubax](https://github.com/Ubax))
+- Fix native deep links to external redirects so the app opens the destination once and shows the index route on launch. A running app keeps its current screen and Back history. On native, the router skips `redirectSystemPath` when a config redirect resolves to an external destination. ([#54867](https://github.com/expo/expo/pull/54867) by [@Ubax](https://github.com/Ubax))
+- Choose the first alphabetical group when a cold deep link matches tied copies of a shared route. ([#54937](https://github.com/expo/expo/pull/54937) by [@Ubax](https://github.com/Ubax))
+- Preserve encoded path parameters when resolving relative navigation. ([#54884](https://github.com/expo/expo/pull/54884) by [@Ubax](https://github.com/Ubax))
+- Correctly resolve `expo-router/_ctx` to its native implementation. ([#54358](https://github.com/expo/expo/pull/54358) by [@hassankhan](https://github.com/hassankhan))
+- Stack and tab navigators now show their fallback route in the same render that removes all their current routes. ([#54554](https://github.com/expo/expo/pull/54554) by [@Ubax](https://github.com/Ubax))
+- Fix `dismissTo` when the destination is in another tab or drawer route. ([#54920](https://github.com/expo/expo/pull/54920) by [@Ubax](https://github.com/Ubax))
+- Keep ancestor and child route params separate when a nested route reuses a dynamic param name. ([#53801](https://github.com/expo/expo/pull/53801) by [@Ubax](https://github.com/Ubax))
+- Wait for a tap before opening external URLs from configured redirects in iOS link previews. ([#54896](https://github.com/expo/expo/pull/54896) by [@Ubax](https://github.com/Ubax))
+- Apply internal config redirects when the app opens from a deep link on iOS and Android. ([#54882](https://github.com/expo/expo/pull/54882) by [@Ubax](https://github.com/Ubax))
+- Encode query names in object hrefs, write the `#` parameter as the URL fragment, and treat `null` path parameters as empty segments. ([#54889](https://github.com/expo/expo/pull/54889) by [@Ubax](https://github.com/Ubax))
+- Keep the current screen visible when prefetching `..`, `../`, or an external URL. ([#54893](https://github.com/expo/expo/pull/54893) by [@Ubax](https://github.com/Ubax))
+- Drop `useRouter().prefetch()` calls made while a screen is preloaded. ([#54958](https://github.com/expo/expo/pull/54958) by [@Ubax](https://github.com/Ubax))
+- Keep escaped slashes inside their original catch-all segments when parsing and generating URLs. ([#54955](https://github.com/expo/expo/pull/54955) by [@Ubax](https://github.com/Ubax))
+- Keep the current screen and back stack when an in-app redirect opens an external URL. ([#54866](https://github.com/expo/expo/pull/54866) by [@Ubax](https://github.com/Ubax))
+- Require `react-native-screens` 5.0.0-beta.2 or later for apps that opt in to Screens 5. ([#54242](https://github.com/expo/expo/pull/54242) by [@Ubax](https://github.com/Ubax))
+- Preserve URL fragments in relative links and in custom-scheme deep links on iOS and Android. ([#54880](https://github.com/expo/expo/pull/54880) by [@Ubax](https://github.com/Ubax))
+- Preserve browser Back and Forward history when continuing a prevented traversal from the current visit on web. ([#53367](https://github.com/expo/expo/pull/53367) by [@dustinsoftware](https://github.com/dustinsoftware))
+- Fix `usePathname` and `useUnstableGlobalHref` when `router.setParams` sets a single dynamic path parameter to `0` or `NaN` or clears a query parameter or fragment with `undefined`. ([#54892](https://github.com/expo/expo/pull/54892) by [@Ubax](https://github.com/Ubax))
+- Replace the current browser history entry when redirecting or using a replace operation with an external URL on web. ([#54878](https://github.com/expo/expo/pull/54878) by [@Ubax](https://github.com/Ubax))
+- Updated dependencies. ([#54434](https://github.com/expo/expo/pull/54434), [#54357](https://github.com/expo/expo/pull/54357))
+  - @expo/log-box@58.0.16
+  - expo-status-bar@58.0.6
+  - @expo/metro-runtime@58.0.19
+
 ## 58.0.34
 
 ### Patch Changes

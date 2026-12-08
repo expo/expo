@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.0.19
+
+### Patch Changes
+
+- Updated dependencies. ([#54434](https://github.com/expo/expo/pull/54434))
+  - @expo/log-box@58.0.16
+
 ## 58.0.18
 
 ### Patch Changes
