@@ -704,3 +704,25 @@ it('does not warn when the layout uses an anchor with the initialRoute back beha
     warn.mockRestore();
   }
 });
+
+it('opens a cold link to a shared route in the first alphabetical group', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Tabs>
+          <Tabs.Screen name="(alpha)" />
+          <Tabs.Screen name="(mid)" />
+          <Tabs.Screen name="(z)" />
+        </Tabs>
+      ),
+      '(z,alpha,mid)/_layout': () => <Stack />,
+      '(z,alpha,mid)/index': () => <Text testID="index" />,
+      '(z,alpha,mid)/users/[id]': () => <Text testID="user" />,
+    },
+    { initialUrl: '/users/42' }
+  );
+
+  expect(screen.getByTestId('user')).toBeVisible();
+  expect(screen).toHavePathname('/users/42');
+  expect(screen).toHaveSegments(['(alpha)', 'users', '[id]']);
+});
