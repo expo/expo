@@ -18,17 +18,27 @@ value class RelativePath(val value: String) {
   }
 
   companion object {
-    // MediaStore accepts any folder name, but replaces characters that aren't valid
-    // on FAT filesystems with "_". Reject those, empty and "."/".." segments.
-    private val segmentPattern = Regex("""[^\\/:*?"<>|\x00-\x1F]+""")
+    // Copies the checks from FileUtils.sanitizeDisplayName in MediaProvider.
+    // MediaStore renames a segment that fails them.
+    private const val MAX_SEGMENT_BYTES = 255
+
+    private fun isValidFatFilenameChar(char: Char): Boolean = when (char) {
+      in '\u0000'..'\u001F', '"', '*', '/', ':', '<', '>', '?', '\\', '|', '\u007F' -> false
+      else -> true
+    }
+
+    private fun isValidSegment(segment: String): Boolean = when {
+      segment.isEmpty() -> false
+      segment.startsWith(".") -> false
+      segment.toByteArray(Charsets.UTF_8).size > MAX_SEGMENT_BYTES -> false
+      else -> segment.all(::isValidFatFilenameChar)
+    }
 
     internal fun isValid(value: String): Boolean {
       if (!value.endsWith("/")) {
         return false
       }
-      return value.dropLast(1).split("/").all { segment ->
-        segment.matches(segmentPattern) && segment != "." && segment != ".."
-      }
+      return value.dropLast(1).split("/").all(::isValidSegment)
     }
 
     fun create(mimeType: MimeType, albumName: String? = null): RelativePath {
