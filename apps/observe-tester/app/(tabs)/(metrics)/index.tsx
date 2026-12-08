@@ -1,6 +1,7 @@
 import AppMetrics from 'expo-app-metrics';
 import { Observe, useObserve } from 'expo-observe';
 import { checkForUpdateAsync, fetchUpdateAsync, reloadAsync, useUpdates } from 'expo-updates';
+import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
 import { Button } from '@/components/Button';
@@ -12,6 +13,7 @@ export default function Index() {
   const { isUpdateAvailable, isUpdatePending, availableUpdate, currentlyRunning } = useUpdates();
 
   const { markInteractive } = useObserve();
+  const [markedInteractive, setMarkedInteractive] = useState(false);
 
   async function handleMarkInteractive() {
     // Fire a network request first so it lands inside the launch→TTI window and shows up in the
@@ -22,6 +24,7 @@ export default function Index() {
       // ignore
     }
     await markInteractive();
+    setMarkedInteractive(true);
   }
 
   async function handleDispatchEvents() {
@@ -48,13 +51,34 @@ export default function Index() {
     <ScrollView
       style={[styles.container, { backgroundColor: theme.background.screen }]}
       contentContainerStyle={styles.contentContainer}>
-      <Button title="Mark as interactive" onPress={handleMarkInteractive} theme="secondary" />
-      <Button title="Dispatch events" onPress={handleDispatchEvents} theme="secondary" />
+      <Button
+        title="Mark as interactive"
+        testID="metrics-mark-interactive"
+        onPress={handleMarkInteractive}
+        theme="secondary"
+      />
+      {markedInteractive ? (
+        <Text testID="metrics-marked-interactive" style={{ color: theme.text.default }}>
+          Marked as interactive
+        </Text>
+      ) : null}
+      <Button
+        title="Dispatch events"
+        testID="metrics-dispatch"
+        onPress={handleDispatchEvents}
+        theme="secondary"
+      />
       <Button title="Clear stored entries" onPress={handleClearStoredEntries} theme="secondary" />
-      <Button title="Check for update" onPress={() => handleCheckForUpdate()} theme="secondary" />
+      <Button
+        title="Check for update"
+        testID="updates-check"
+        onPress={() => handleCheckForUpdate()}
+        theme="secondary"
+      />
       {isUpdateAvailable && !isUpdatePending ? (
         <Button
           title={`Download update ${availableUpdate?.updateId}`}
+          testID="updates-download"
           onPress={() => downloadUpdate()}
           theme="secondary"
         />
@@ -62,11 +86,12 @@ export default function Index() {
       {isUpdatePending ? (
         <Button
           title={`Launch update ${availableUpdate?.updateId}`}
+          testID="updates-launch"
           onPress={() => reload()}
           theme="secondary"
         />
       ) : null}
-      <Text style={{ color: theme.text.default }}>
+      <Text testID="updates-current" style={{ color: theme.text.default }}>
         {`Currently running ${currentlyRunning.updateId}`}
       </Text>
       <Text style={{ color: theme.text.default }}>

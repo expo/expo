@@ -11,7 +11,8 @@
     "test:ios": "bash scripts/test-ios.sh",
     "test:android": "cd android && ./gradlew :expo-app-metrics:testDebugUnitTest :expo-observe:testDebugUnitTest",
     "web": "expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "test:e2e:device": "node ./scripts/test-device.mjs"
   },
   "dependencies": {
     "@expo/html-elements": "workspace:*",
@@ -46,11 +47,15 @@
     "react-native-reanimated": "4.7.0",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "4.31.0",
+    "react-native-web": "~0.21.4",
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@e2e-dev/mobile": "0.13.0",
     "@expo/config": "workspace:*",
+    "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
+    "e2e": "0.26.0",
     "tsx": "^4.20.6"
   }
 }

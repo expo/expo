@@ -1568,16 +1568,28 @@ importers:
       react-native-screens:
         specifier: 4.31.0
         version: 4.31.0(react-native@0.88.2(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+      react-native-web:
+        specifier: ~0.21.4
+        version: 0.21.4(encoding@0.1.13)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
       react-native-worklets:
         specifier: 0.13.0
         version: 0.13.0(patch_hash=0e7ca08ddb565252ea4479e4bb493c5c09756297ba0ec8845126edcfcc981b28)(@babel/core@7.29.7)(react-native@0.88.2(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
     devDependencies:
+      '@e2e-dev/mobile':
+        specifier: 0.13.0
+        version: 0.13.0(@e2e-dev/core@0.26.0)(e2e@0.26.0)
       '@expo/config':
         specifier: workspace:*
         version: link:../../packages/@expo/config
+      '@types/node':
+        specifier: ^22.14.0
+        version: 22.20.1
       '@types/react':
         specifier: ~19.3.0
         version: 19.3.0
+      e2e:
+        specifier: 0.26.0
+        version: 0.26.0
       tsx:
         specifier: ^4.20.6
         version: 4.23.1

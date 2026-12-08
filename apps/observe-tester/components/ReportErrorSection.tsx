@@ -40,12 +40,14 @@ export function ReportErrorSection() {
       </Text>
       <Button
         title="Report a caught Error"
+        testID="report-error-caught"
         description="try/catch around a real Error, reported with its stacktrace"
         onPress={reportCaughtError}
         theme="secondary"
       />
       <Button
         title="Report a non-Error throw"
+        testID="report-error-non-error"
         description="A thrown string, stringified into the message with no stacktrace"
         onPress={reportNonError}
         theme="secondary"
