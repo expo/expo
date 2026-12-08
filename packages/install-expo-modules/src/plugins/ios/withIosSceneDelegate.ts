@@ -1,6 +1,5 @@
 import type { ConfigPlugin, InfoPlist } from '@expo/config-plugins';
 import { IOSConfig, withDangerousMod, withInfoPlist, withPlugins } from '@expo/config-plugins';
-import { findSwiftFunctionCodeBlock } from '@expo/config-plugins/build/ios/codeMod';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -84,12 +83,18 @@ class SceneDelegate: RCTDefaultReactNativeFactoryDelegate, UIWindowSceneDelegate
 }
 `;
 
-const APP_DELEGATE_IMPORTS = [
-  'internal import Expo',
-  'import React',
-  'import React_RCTAppDelegate',
-  'import ReactAppDependencyProvider',
-];
+const REACT_NATIVE_APP_DELEGATE_TEMPLATE = `import UIKit
+
+@main
+class AppDelegate: UIResponder, UIApplicationDelegate {
+  func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    true
+  }
+}
+`;
 
 export const withIosSceneDelegate: ConfigPlugin = (config) => {
   return withPlugins(config, [
@@ -155,8 +160,8 @@ type DelegateSources = { appDelegate: string; sceneDelegate: string };
 /**
  * Converts the React Native 0.88 template layout, where `SceneDelegate.swift` creates the factory and
  * starts React Native, into the SDK 58 layout, where `AppDelegate.swift` creates the factory and
- * `ExpoAppSceneDelegate` starts React Native. Returns null for any other layout.
- * Throws when either file has custom code that the rewrite would discard.
+ * `ExpoAppSceneDelegate` starts React Native. Returns null if the scene delegate does not use the React Native factory delegate.
+ * Throws when either file differs from the supported template.
  */
 export function migrateSceneDelegateLayout({
   appDelegate,
@@ -166,64 +171,61 @@ export function migrateSceneDelegateLayout({
     return null;
   }
 
-  const moduleName = sceneDelegate.match(
-    /startReactNative\(\s*withModuleName:\s*"([^"\\\r\n]+)"/
-  )?.[1];
+  const moduleNamePattern = /withModuleName:\s*"([^"\\\r\n]+)"/;
+  const moduleName = sceneDelegate.match(moduleNamePattern)?.[1];
   if (
     !moduleName ||
-    normalizeSwift(sceneDelegate) !== normalizeSwift(REACT_NATIVE_SCENE_DELEGATE_TEMPLATE)
+    normalizeSwift(sceneDelegate.replace(moduleNamePattern, 'withModuleName: "HelloWorld"')) !==
+      normalizeSwift(REACT_NATIVE_SCENE_DELEGATE_TEMPLATE)
   ) {
-    throw new Error(
-      `Cannot install Expo modules because ${SCENE_DELEGATE_FILE_NAME} differs from the React Native 0.88 template. install-expo-modules replaces this file with an ExpoAppSceneDelegate subclass, which would discard your custom scene code. Restore the template ${SCENE_DELEGATE_FILE_NAME}, run install-expo-modules again, then add your custom code to the generated class. See https://docs.expo.dev/bare/installing-expo-modules/`
-    );
+    throw unsupportedDelegateError(SCENE_DELEGATE_FILE_NAME);
+  }
+  if (normalizeSwift(appDelegate) !== normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE)) {
+    throw unsupportedDelegateError('AppDelegate.swift');
   }
 
-  const appLineEnding = appDelegate.includes('\r\n') ? '\r\n' : '\n';
-  const sceneLineEnding = sceneDelegate.includes('\r\n') ? '\r\n' : '\n';
-  appDelegate = appDelegate.replaceAll('\r\n', '\n');
-  sceneDelegate = sceneDelegate.replaceAll('\r\n', '\n');
+  return {
+    appDelegate: createExpoAppDelegate(moduleName).replaceAll(
+      '\n',
+      appDelegate.includes('\r\n') ? '\r\n' : '\n'
+    ),
+    sceneDelegate: SCENE_DELEGATE_CONTENTS.replaceAll(
+      '\n',
+      sceneDelegate.includes('\r\n') ? '\r\n' : '\n'
+    ),
+  };
+}
 
-  const bundleUrlBlock = findSwiftFunctionCodeBlock(sceneDelegate, 'bundleURL()');
-  if (!bundleUrlBlock) {
-    throw new Error(
-      `Cannot install Expo modules because ${SCENE_DELEGATE_FILE_NAME} has no bundleURL() method to move into AppDelegate.swift. Restore the template ${SCENE_DELEGATE_FILE_NAME} and run install-expo-modules again.`
-    );
-  }
-  const bundleUrlBody = bundleUrlBlock.code
-    .slice(1, -1)
-    .replace(/^\n/, '')
-    .replace(/\n[ \t]*$/, '');
-
-  const missingImports = APP_DELEGATE_IMPORTS.filter(
-    (line) => !new RegExp(`^${line}$`, 'm').test(appDelegate)
+function unsupportedDelegateError(fileName: string): Error {
+  return new Error(
+    `Cannot install Expo modules automatically because ${fileName} differs from the supported React Native 0.88 template. The file may contain custom code or come from a newer React Native template. Follow the manual installation instructions at https://docs.expo.dev/bare/installing-expo-modules/`
   );
-  appDelegate = appDelegate.match(/^import UIKit$/m)
-    ? appDelegate.replace(/^import UIKit$/m, (line) => [line, ...missingImports].join('\n'))
-    : [...missingImports, appDelegate].join('\n');
+}
 
-  const classRegExp = /^class\s+AppDelegate\s*:\s*UIResponder,\s*UIApplicationDelegate\s*\{\n/m;
-  const launchRegExp =
-    /^([ \t]*)func (application\(\s*_\s+application\s*:\s*UIApplication\s*,\s*didFinishLaunchingWithOptions\s+launchOptions\s*:[^{}]*\{\n)[ \t]*(?:return )?true\n(?=[ \t]*\})/m;
-  if (!classRegExp.test(appDelegate) || !launchRegExp.test(appDelegate)) {
-    throw new Error(
-      `Cannot install Expo modules because AppDelegate.swift differs from the React Native 0.88 template, so the React Native factory cannot be moved into it from ${SCENE_DELEGATE_FILE_NAME}. Restore the template AppDelegate.swift, run install-expo-modules again, then add your custom code back. See https://docs.expo.dev/bare/installing-expo-modules/`
-    );
-  }
+function normalizeSwift(contents: string): string {
+  return contents.replace(/\s+/g, ' ').trim();
+}
 
-  appDelegate = appDelegate.replace(
-    classRegExp,
-    () => `class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
+function createExpoAppDelegate(moduleName: string): string {
+  return `import UIKit
+internal import Expo
+import React
+import React_RCTAppDelegate
+import ReactAppDependencyProvider
+
+@main
+class AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {
   var window: UIWindow?
 
   var reactNativeDelegate: ReactNativeDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
   let reactNativeFactoryModuleName = "${moduleName}"
 
-`
-  );
-  appDelegate = appDelegate.replace(
-    launchRegExp,
-    `$1override func $2    let delegate = ReactNativeDelegate()
+  override func application(
+    _ application: UIApplication,
+    didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+  ) -> Bool {
+    let delegate = ReactNativeDelegate()
     let factory = ExpoReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
 
@@ -231,29 +233,19 @@ export function migrateSceneDelegateLayout({
     reactNativeFactory = factory
 
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
-`
-  );
-
-  appDelegate = `${appDelegate.replace(/\s*$/, '')}
+  }
+}
 
 class ReactNativeDelegate: ExpoReactNativeFactoryDelegate {
   override func bundleURL() -> URL? {
-${bundleUrlBody}
+    #if DEBUG
+    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
+    #else
+    Bundle.main.url(forResource: "main", withExtension: "jsbundle")
+    #endif
   }
 }
 `;
-
-  return {
-    appDelegate: appDelegate.replaceAll('\n', appLineEnding),
-    sceneDelegate: SCENE_DELEGATE_CONTENTS.replaceAll('\n', sceneLineEnding),
-  };
-}
-
-function normalizeSwift(contents: string): string {
-  return contents
-    .replace(/withModuleName:\s*"[^"]*"/, 'withModuleName: ""')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 export function addSceneDelegateToXcodeProject(project: XCParseXcodeProject): XCParseXcodeProject {

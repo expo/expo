@@ -199,7 +199,7 @@ describe(migrateSceneDelegateLayout, () => {
       'window = UIWindow(windowScene: windowScene)\n    window?.tintColor = .red'
     );
     expect(() => migrateSceneDelegateLayout({ ...fixtures, sceneDelegate })).toThrow(
-      /SceneDelegate\.swift differs from the React Native 0\.88 template.*discard.*run install-expo-modules again/
+      /SceneDelegate\.swift.*newer React Native template.*manual installation/
     );
   });
 
@@ -256,6 +256,38 @@ describe(migrateSceneDelegateLayoutAsync, () => {
         'utf8'
       )
     );
+  });
+
+  it('leaves both files intact when AppDelegate handles user activity', async () => {
+    const appPath = path.join(dir, 'AppDelegate.swift');
+    const scenePath = path.join(dir, 'SceneDelegate.swift');
+    const template = await fs.promises.readFile(
+      path.join(fixturesPath, 'AppDelegate-rn088-scene.swift'),
+      'utf8'
+    );
+    const appDelegate = template.replace(
+      /}\s*$/,
+      `
+  func application(
+    _ application: UIApplication,
+    continue userActivity: NSUserActivity,
+    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
+  ) -> Bool {
+    return true
+  }
+}
+`
+    );
+    const sceneDelegate = await fs.promises.readFile(
+      path.join(fixturesPath, 'SceneDelegate-rn088.swift'),
+      'utf8'
+    );
+    await fs.promises.writeFile(appPath, appDelegate);
+    await fs.promises.writeFile(scenePath, sceneDelegate);
+
+    await expect(migrateSceneDelegateLayoutAsync(appPath)).rejects.toThrow(/AppDelegate\.swift/);
+    expect(await fs.promises.readFile(appPath, 'utf8')).toBe(appDelegate);
+    expect(await fs.promises.readFile(scenePath, 'utf8')).toBe(sceneDelegate);
   });
 
   it('does nothing without SceneDelegate.swift', async () => {
