@@ -1,10 +1,19 @@
 import { memo } from 'react';
 import { Text } from 'react-native';
 
-import { router, useGlobalSearchParams, useIsFocused, usePathname, useSegments } from '../exports';
+import {
+  router,
+  useGlobalSearchParams,
+  useIsFocused,
+  useNavigation,
+  usePathname,
+  useSegments,
+} from '../exports';
+import { useSearchParams } from '../hooks/useSearchParams';
 import { Stack } from '../layouts/Stack';
 import { Link } from '../link';
 import { BaseExpoRouterLink } from '../link/BaseExpoRouterLink';
+import type { NavigationProp } from '../react-navigation/native';
 import { act, fireEvent, renderRouter, screen } from '../testing-library';
 
 jest.mock('../link/BaseExpoRouterLink', () => {
@@ -90,6 +99,38 @@ it('renders a global search params reader only when its params change', async ()
   expect(screen).toHavePathname('/');
   expect(paramsRender).toHaveBeenCalledTimes(1);
   expect(paramsRender).toHaveBeenLastCalledWith([]);
+});
+
+it('renders a global search params reader when param order changes without changing the URL', async () => {
+  const paramsRender = jest.fn();
+
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: function Index() {
+      paramsRender(useSearchParams({ global: true }).toString());
+      return null;
+    },
+    'item/[id]': function Item() {
+      const navigation =
+        useNavigation<NavigationProp<{ 'item/[id]': { id: string; q: string } }>>();
+      return (
+        <Text onPress={() => navigation.replaceParams({ q: '1', id: 'one' })}>Reorder params</Text>
+      );
+    },
+  });
+
+  await act(() => router.push('/item/one'));
+  await act(() => router.setParams({ q: '1' }));
+
+  expect(screen).toHavePathnameWithParams('/item/one?q=1');
+  expect(paramsRender).toHaveBeenLastCalledWith('id=one&q=1');
+
+  paramsRender.mockClear();
+  await fireEvent.press(screen.getByText('Reorder params'));
+
+  expect(screen).toHavePathnameWithParams('/item/one?q=1');
+  expect(paramsRender).toHaveBeenCalledTimes(1);
+  expect(paramsRender).toHaveBeenLastCalledWith('q=1&id=one');
 });
 
 it('renders a segments reader only when its file segments change', async () => {
