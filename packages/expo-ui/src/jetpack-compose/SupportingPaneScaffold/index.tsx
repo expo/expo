@@ -7,7 +7,6 @@ import {
   requireNativeThreePaneScaffoldView,
 } from '../ThreePaneScaffold/NativeThreePaneScaffold';
 import type {
-  BackNavigationBehavior,
   ThreePaneScaffoldDestinationItem,
   ThreePaneScaffoldNavigator,
   ThreePaneScaffoldValue,
@@ -58,14 +57,6 @@ export type SupportingPaneScaffoldProps = {
   children: ReactNode;
 };
 
-export type NavigableSupportingPaneScaffoldProps = SupportingPaneScaffoldProps & {
-  /**
-   * Which entries the system Back gesture removes.
-   * @default 'popUntilScaffoldValueChange'
-   */
-  defaultBackBehavior?: BackNavigationBehavior;
-};
-
 const NativeView = requireNativeThreePaneScaffoldView<SupportingPaneScaffoldRole>(
   'SupportingPaneScaffoldView'
 );
@@ -93,35 +84,15 @@ function SupportingPane(props: { children: ReactNode }) {
  * On a narrower window that is less than 900dp tall, only the main pane shows until you call
  * `navigateTo('supporting')`.
  *
- * It does not handle the system Back gesture. Call `navigateBack` on the ref to go back,
- * or use `NavigableSupportingPaneScaffold`.
+ * It does not handle the system Back gesture. Call `navigateBack` on the ref to go back.
  *
  * The window size, not the size of the component, decides how panes are shown.
  *
  * @platform android
  */
 export function SupportingPaneScaffold(props: SupportingPaneScaffoldProps) {
-  return <NativeThreePaneScaffold {...props} NativeView={NativeView} navigable={false} />;
+  return <NativeThreePaneScaffold {...props} NativeView={NativeView} />;
 }
 
 SupportingPaneScaffold.MainPane = MainPane;
 SupportingPaneScaffold.SupportingPane = SupportingPane;
-
-/**
- * A `SupportingPaneScaffold` that also handles the system Back gesture.
- * Matches Compose's `NavigableSupportingPaneScaffold`.
- *
- * When predictive back is on (`android.predictiveBackGestureEnabled: true` in the app config),
- * the scaffold handles Back before React Native's `BackHandler` while the navigator can go back,
- * and shows a predictive back animation. With the default (`false`), React Native gets Back first.
- * The scaffold then handles Back only when no `BackHandler` listener does. In an Expo Router app,
- * that is usually only on the first route.
- *
- * @platform android
- */
-export function NavigableSupportingPaneScaffold(props: NavigableSupportingPaneScaffoldProps) {
-  return <NativeThreePaneScaffold {...props} NativeView={NativeView} navigable />;
-}
-
-NavigableSupportingPaneScaffold.MainPane = MainPane;
-NavigableSupportingPaneScaffold.SupportingPane = SupportingPane;
