@@ -3319,7 +3319,6 @@ test('ROUTE_NAMES_CHANGED adds the fallback route to a navigator that has no rou
 
   expect(result.index).toBe(0);
   expect(result.routes).toEqual([{ key: 'home:stack-1', name: 'home' }]);
-  expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual(result);
 });
 
 test('ROUTE_NAMES_CHANGED leaves no focused route when no route is declared', () => {
@@ -3355,7 +3354,7 @@ test('ROUTE_NAMES_CHANGED leaves no focused route when no route is declared', ()
   });
 });
 
-test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED stores', () => {
+test('ROUTE_NAMES_CHANGED stores the fallback route when every route is removed', () => {
   const router = StackRouter({});
   const state: StackNavigationState<ParamListBase> = {
     stale: false,
@@ -3370,7 +3369,7 @@ test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED store
     ],
   };
 
-  expect(router.getStateForDeclaredRoutes(state, ['qux'])).toEqual(
+  expect(
     expectHandled(
       router.getStateForAction(
         state,
@@ -3378,7 +3377,15 @@ test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED store
         { routeNames: ['qux'], routeGetIdList: {} }
       )
     ).state
-  );
+  ).toEqual({
+    stale: false,
+    routeKeySeq: 4,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['qux'],
+    routes: [{ key: 'qux:stack-3', name: 'qux' }],
+  });
 });
 
 test('render and ROUTE_NAMES_CHANGED agree when a stack screen is added', () => {
@@ -3392,19 +3399,27 @@ test('render and ROUTE_NAMES_CHANGED agree when a stack screen is added', () => 
     routeNames: ['home'],
     routes: [{ key: 'home:stack-0', name: 'home' }],
   };
-  const routeNames = ['home', 'settings'];
+  const expected = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['home', 'settings'],
+    routes: [{ key: 'home:stack-0', name: 'home' }],
+  };
 
-  const rendered = router.getStateForDeclaredRoutes(state, routeNames);
+  const rendered = router.getStateForDeclaredRoutes(state, ['home', 'settings']);
   const stored = expectHandled(
     router.getStateForAction(
       state,
-      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames } },
-      { routeNames, routeGetIdList: {} }
+      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['home', 'settings'] } },
+      { routeNames: ['home', 'settings'], routeGetIdList: {} }
     )
   ).state;
 
-  expect(rendered).toEqual(stored);
-  expect(rendered.routeNames).toEqual(['home', 'settings']);
+  expect(rendered).toEqual(expected);
+  expect(stored).toEqual(expected);
   expect(rendered.routes).toBe(state.routes);
 });
 

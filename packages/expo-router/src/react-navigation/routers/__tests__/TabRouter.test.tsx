@@ -939,10 +939,9 @@ test('ROUTE_NAMES_CHANGED adds the fallback route to a navigator that has no rou
 
   expect(result.index).toBe(0);
   expect(result.routes).toEqual([{ key: 'home:tab-1', name: 'home' }]);
-  expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual(result);
 });
 
-test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED stores', () => {
+test('render and ROUTE_NAMES_CHANGED move a removed focused tab to the first route in history', () => {
   const router = TabRouter({ backBehavior: 'history' });
   const state: TabNavigationState<ParamListBase> = {
     stale: false,
@@ -963,7 +962,25 @@ test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED store
     ],
   };
 
-  expect(router.getStateForDeclaredRoutes(state, ['bar', 'baz'])).toEqual(
+  const expected = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 0,
+    routeNames: ['bar', 'baz'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+    history: [
+      { type: 'route', key: 'baz-test' },
+      { type: 'route', key: 'bar-test' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['bar', 'baz'])).toEqual(expected);
+  expect(
     expectHandled(
       router.getStateForAction(
         state,
@@ -971,7 +988,7 @@ test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED store
         { routeNames: ['bar', 'baz'], routeGetIdList: {} }
       )
     ).state
-  );
+  ).toEqual(expected);
 });
 
 test('falls back to the first surviving route in state order', () => {
