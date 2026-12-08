@@ -285,12 +285,15 @@ export function getQualifiedRouteComponent(value: RouteNode) {
   let ScreenComponent: React.ComponentType<any>;
   let LayoutSuspenseFallback: React.ComponentType<SuspenseFallbackProps> | undefined;
 
-  // TODO: This ensures sync doesn't use React.lazy, but it's not ideal.
-  if (process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy') {
-    ScreenComponent = createAsyncScreenComponent(value);
+  // A pre-split Metro context can return a pending module independently of this transform.
+  const initialModule =
+    process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy'
+      ? undefined
+      : (value.loadRoute() as LoadedRoute | PromiseLike<LoadedRoute>);
+  if (!initialModule || 'then' in initialModule) {
+    ScreenComponent = createAsyncScreenComponent(value, initialModule);
   } else {
-    const res = value.loadRoute() as LoadedRoute;
-    const result = fromImport(value, res);
+    const result = fromImport(value, initialModule);
     ScreenComponent = result.default!;
     LayoutSuspenseFallback = value.type === 'layout' ? result.SuspenseFallback : undefined;
   }
@@ -427,10 +430,15 @@ export function getQualifiedRouteComponent(value: RouteNode) {
 }
 
 /** Loads the route with `React.lazy` when the screen renders, and again after a failed load. */
-export function createAsyncScreenComponent(value: RouteNode): React.ComponentType<any> {
+export function createAsyncScreenComponent(
+  value: RouteNode,
+  initialModule?: PromiseLike<LoadedRoute>
+): React.ComponentType<any> {
+  let pendingModule = initialModule;
   const createLazyScreen = () => {
     const Lazy: React.ComponentType<any> = React.lazy<React.ComponentType<any>>(() => {
-      const res = value.loadRoute() as LoadedRoute | PromiseLike<LoadedRoute>;
+      const res = pendingModule ?? (value.loadRoute() as LoadedRoute | PromiseLike<LoadedRoute>);
+      pendingModule = undefined;
       // NOTE(@kitten): React.lazy supports promise likes, which we can use to ensure that
       // the route is synchronously available, if the `loadRoute` method returns a loaded route
       // synchronously
