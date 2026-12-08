@@ -13,7 +13,7 @@ struct FileSystemManagerTests {
     let dirUrl = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     let fileUrl = dirUrl.appendingPathComponent("dir/test.txt")
     let filePath = fileUrl.absoluteString
-    #expect(filePath.starts(with: "file:") == true)
+    #expect(filePath.hasPrefix("file:") == true)
     #expect(fsManager.getPathPermissions(filePath) == [.read, .write])
   }
 
@@ -22,7 +22,7 @@ struct FileSystemManagerTests {
     let dirUrl = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     let fileUrl = dirUrl.appendingPathComponent("dir/test.txt")
     let filePath = fileUrl.path
-    #expect(filePath.starts(with: "file:") == false)
+    #expect(filePath.hasPrefix("file:") == false)
     #expect(fsManager.getPathPermissions(filePath) == [.read, .write])
   }
 }
