@@ -8,6 +8,8 @@
 
 ### 🐛 Bug fixes
 
+- [Android] Allow album names with punctuation and emoji (for example "17.–24. May" or "Tom & Jerry") in `Album.create()`, which threw "Invalid relative path". ([#54843](https://github.com/expo/expo/pull/54843) by [@devonik](https://github.com/devonik))
+
 ### 💡 Others
 
 ## 57.0.6 — 2026-11-05
