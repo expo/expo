@@ -2,17 +2,18 @@
 title: User feedback
 sidebar_title: Feedback
 description: Collect feedback from your users with Observe.reportFeedback and view it in Expo Observe.
+isPreview: true
 ---
 
 import { Collapsible } from '~/ui/components/Collapsible';
 import { ConfigReactNative } from '~/ui/components/ConfigSection';
 import { FileTree } from '~/ui/components/FileTree';
 
+> **important** User feedback in Expo Observe is in [preview](/more/release-statuses/#preview) and requires `expo-observe` 58.1.0 or later.
+
 `Observe.reportFeedback` sends feedback from your users to Expo Observe. The API has no UI. You build the feedback form, and the API sends what the user enters. `expo-observe` sends each report as an event named `expo.feedback`. The dashboard shows the reports on the [**Observe > Feedback**](#view-feedback) page.
 
 `reportFeedback` works on Android and iOS. On web, it sends nothing.
-
-> **info** `reportFeedback` requires `expo-observe` 58.1.0 and later.
 
 ## Report feedback
 
