@@ -163,10 +163,12 @@ export const containsActiveRoute = (
   asPath?: string,
   pathname?: string
 ): boolean =>
-  (route.children ?? []).some(child =>
-    child.type === 'page'
-      ? isRouteActive(child, asPath, pathname)
-      : containsActiveRoute(child, asPath, pathname)
+  (route.children ?? []).some(
+    child =>
+      Boolean(child) &&
+      (child.type === 'page'
+        ? isRouteActive(child, asPath, pathname)
+        : containsActiveRoute(child, asPath, pathname))
   );
 
 const DOCS_ROOT = 'https://docs.expo.dev';

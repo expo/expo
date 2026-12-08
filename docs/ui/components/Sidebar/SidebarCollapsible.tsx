@@ -4,8 +4,7 @@ import { useRouter } from 'next/compat/router';
 import type { PropsWithChildren } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import { isRouteActive } from '~/common/routes';
-import { stripVersionFromPath } from '~/common/utilities';
+import { containsActiveRoute, isRouteActive } from '~/common/routes';
 import { NavigationRoute } from '~/types/common';
 
 import { CALLOUT } from '../Text';
@@ -22,34 +21,10 @@ export function SidebarCollapsible({ info, children }: Props) {
   const router = useRouter();
   const ref = useRef<HTMLButtonElement>(null);
 
-  const isChildRouteActive = () => {
-    let result = false;
-
-    const sections = info.children;
-
-    const isSectionActive = (section: NavigationRoute) => {
-      const linkUrl = stripVersionFromPath(section.as ?? section.href);
-      const pathname = stripVersionFromPath(router?.pathname);
-      const asPath = stripVersionFromPath(router?.asPath);
-
-      if (linkUrl === pathname || linkUrl === asPath) {
-        result = true;
-      }
-    };
-
-    const posts: NavigationRoute[] =
-      sections
-        ?.map(section => (section.type === 'page' ? [section] : (section?.children ?? [])))
-        .flat() ?? [];
-
-    posts.forEach(isSectionActive);
-    return result;
-  };
-
   const hasCachedState =
     typeof window !== 'undefined' && window.sidebarState[info.name] !== undefined;
 
-  const containsActiveChild = isChildRouteActive();
+  const containsActiveChild = containsActiveRoute(info, router?.asPath, router?.pathname);
   const initState = hasCachedState
     ? window.sidebarState[info.name]
     : containsActiveChild || info.expanded;
@@ -68,7 +43,10 @@ export function SidebarCollapsible({ info, children }: Props) {
   };
 
   const listsActivePage = (info.children ?? []).some(
-    child => child.type === 'page' && isRouteActive(child, router?.asPath, router?.pathname)
+    child =>
+      Boolean(child) &&
+      child.type === 'page' &&
+      isRouteActive(child, router?.asPath, router?.pathname)
   );
 
   const customDataAttributes = {
