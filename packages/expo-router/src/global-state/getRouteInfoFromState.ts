@@ -1,6 +1,6 @@
 import isEqual from '../../vendor/react-fast-compare';
 import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from '../constants';
-import { appendBaseUrl } from '../fork/getPathFromState-forks';
+import { appendBaseUrl, encodeCatchAllSegment } from '../fork/getPathFromState-forks';
 import { warnIfNestedParams } from '../navigationParams';
 import { isArrayEqual } from '../react-navigation/core/isArrayEqual';
 import type { NavigationState, PartialState } from '../react-navigation/native';
@@ -53,6 +53,14 @@ export type StrictState = (FocusedRouteState | NavigationState | PartialState<Na
 };
 
 export function getRouteInfoFromState(state?: StrictState): UrlObject {
+  return resolveRouteInfo(state, false);
+}
+
+export function getNavigationHrefFromState(state: StrictState): string {
+  return resolveRouteInfo(state, true).pathnameWithParams;
+}
+
+function resolveRouteInfo(state: StrictState | undefined, encodeCatchAll: boolean): UrlObject {
   if (!state) return defaultRouteInfo;
 
   const index = 'index' in state ? (state.index ?? 0) : 0;
@@ -76,7 +84,11 @@ export function getRouteInfoFromState(state?: StrictState): UrlObject {
 
   const { segments, params: mergedParams } = collectRouteState(route.state);
   const params = decodeParams(mergedParams);
-  const { pathname, pathParams } = resolvePathname(segments, params);
+  const { pathname, pathParams } = resolvePathname(
+    segments,
+    params,
+    encodeCatchAll ? mergedParams : undefined
+  );
   const { searchParams, pathnameWithParams } = serializeQueryAndHash(pathname, params, pathParams);
 
   return {
@@ -165,7 +177,11 @@ function decodeParams(params: Record<string, unknown>): Record<string, unknown> 
   );
 }
 
-function resolvePathname(segments: readonly string[], params: Record<string, unknown>) {
+function resolvePathname(
+  segments: readonly string[],
+  params: Record<string, unknown>,
+  rawCatchAllParams?: Record<string, unknown>
+) {
   const resolvedSegments = segments
     .filter((segment) => !(segment.startsWith('(') && segment.endsWith(')')))
     .map((segment): { parts: string[]; paramName?: string } => {
@@ -186,6 +202,15 @@ function resolvePathname(segments: readonly string[], params: Record<string, unk
         // Legacy for React Navigation optional params
         if (paramName.endsWith('?')) {
           paramName = paramName.slice(0, -1);
+        }
+
+        // Catch-all state already contains decoded path segments.
+        const rawValues = rawCatchAllParams?.[paramName];
+        if (Array.isArray(rawValues)) {
+          return {
+            parts: rawValues.filter(isSerializableParam).map(encodeCatchAllSegment),
+            paramName,
+          };
         }
 
         const values = params[paramName];
