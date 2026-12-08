@@ -312,6 +312,36 @@ it('reports when gradlew cannot start', async () => {
   );
 });
 
+it('stops gradlew and fails when compile is terminated', async () => {
+  let fail: ((error: Error) => void) | undefined;
+  const kill = jest.fn(() => fail?.(Object.assign(new Error(), { status: 1, signal: null })));
+  jest
+    .mocked(spawnAsync)
+    .mockImplementationOnce(
+      () => Object.assign(new Promise((_, reject) => (fail = reject)), { child: { kill } }) as any
+    );
+  const listeners = process.listeners('SIGTERM');
+  const reraise = jest.spyOn(process, 'kill').mockImplementation(() => true);
+
+  const compile = expoCompileAndroid(['--dev']);
+  while (!fail) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  process.emit('SIGTERM', 'SIGTERM');
+
+  await expect(compile).rejects.toThrow(/EXIT_CALLED/);
+  listeners.forEach((listener) => process.on('SIGTERM', listener));
+  expect(kill).toHaveBeenCalledWith('SIGTERM');
+  expect(Log.exception).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: 'Failed to build Android project. "gradlew" was stopped by SIGTERM.',
+    })
+  );
+  expect(reraise).toHaveBeenCalledWith(process.pid, 'SIGTERM');
+  expect(Log.exit).toHaveBeenCalledWith('', 143);
+  reraise.mockRestore();
+});
+
 it('reports when gradlew is stopped by a signal', async () => {
   jest
     .mocked(spawnAsync)
@@ -322,6 +352,7 @@ it('reports when gradlew is stopped by a signal', async () => {
   expect(Log.exit).toHaveBeenCalledWith(
     expect.objectContaining({
       message: 'Failed to build Android project. "gradlew" was stopped by SIGKILL.',
-    })
+    }),
+    137
   );
 });
