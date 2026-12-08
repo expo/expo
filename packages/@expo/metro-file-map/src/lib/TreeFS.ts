@@ -105,8 +105,7 @@ const LOOKUP_OPTIONS_NO_FOLLOW_LEAF: LookupOptions = {
   followLeaf: false,
 };
 
-// Whether a normal path is within an ancestor ('' contains every path), as
-// relativeToAncestor(...) != null but without building the remainder.
+// Whether a normal path is within an ancestor ('' contains every path).
 function isWithinNormal(normalPath: string, ancestorNormalPath: string): boolean {
   return (
     ancestorNormalPath === '' ||
@@ -114,19 +113,6 @@ function isWithinNormal(normalPath: string, ancestorNormalPath: string): boolean
       (normalPath.length === ancestorNormalPath.length ||
         normalPath[ancestorNormalPath.length] === path.sep))
   );
-}
-
-// Null if not within the ancestor ('' is the root).
-function relativeToAncestor(
-  normalPath: string,
-  ancestorNormalPath: string
-): string | null | undefined {
-  if (ancestorNormalPath === '' || normalPath === ancestorNormalPath) {
-    return ancestorNormalPath === '' ? normalPath : '';
-  }
-  return normalPath.startsWith(ancestorNormalPath + path.sep)
-    ? normalPath.slice(ancestorNormalPath.length + 1)
-    : null;
 }
 
 type DeserializedSnapshotInput = {
@@ -1082,27 +1068,28 @@ export default class TreeFS implements MutableFileSystem {
         // If the symlink target is an ancestor of the root *and* joining it
         // with the remaining path results in collapsing segments, e.g:
         // '../..' + 'parentofroot/root/foo.js' = 'foo.js', then we must add
-        // parentofroot and root as ancestors.
+        // the target and each ancestor collapsed into, i.e. grandparentofroot,
+        // parentofroot and root, as ancestors.
         if (
           collectAncestors &&
           !isLastSegment &&
           // No-op optimisation to bail out the common case of nothing to do.
           (normalSymlinkTarget === '' || joinedResult.collapsedSegments > 0)
         ) {
+          // The target is '..' repeated this many times.
+          const targetDepth = normalSymlinkTarget === '' ? 0 : (normalSymlinkTarget.length + 1) / 3;
           let node: MixedNode = this.#rootNode;
           let collapsedPath = '';
           const reverseAncestors = [];
-          for (
-            let i = 0;
-            i <= joinedResult.collapsedSegments && /* for Flow, always true: */ isDirectory(node);
-            i++
-          ) {
-            reverseAncestors.push({
-              ancestorOfRootIdx: i,
-              node,
-              normalPath: collapsedPath,
-              segmentName: this.#pathUtils.getBasenameOfNthAncestor(i),
-            });
+          for (let i = 0; i <= targetDepth && /* for Flow, always true: */ isDirectory(node); i++) {
+            if (i >= targetDepth - joinedResult.collapsedSegments) {
+              reverseAncestors.push({
+                ancestorOfRootIdx: i,
+                node,
+                normalPath: collapsedPath,
+                segmentName: this.#pathUtils.getBasenameOfNthAncestor(i),
+              });
+            }
             node = node.get('..') ?? new Map();
             collapsedPath = collapsedPath === '' ? '..' : collapsedPath + path.sep + '..';
           }
@@ -1112,10 +1099,14 @@ export default class TreeFS implements MutableFileSystem {
         }
 
         // For the purpose of collecting ancestors: Ignore the traversal to
-        // the symlink target, and start collecting ancestors only
-        // from the target itself (ie, the basename of the normal target path)
-        // onwards.
-        unseenPathFromIdx = normalSymlinkTarget.lastIndexOf(path.sep) + 1;
+        // the symlink target, and start collecting ancestors only from the
+        // target itself (i.e. the basename of the normal target path) onwards,
+        // or, if segments collapsed, from the first that didn't. Each
+        // collapsed segment beyond the first removed a '../' before that.
+        unseenPathFromIdx =
+          normalSymlinkTarget.lastIndexOf(path.sep) +
+          1 -
+          3 * Math.max(0, joinedResult.collapsedSegments - 1);
 
         if (++followedSymlinks > MAX_SYMLINK_FOLLOWS) {
           return {
@@ -1251,13 +1242,19 @@ export default class TreeFS implements MutableFileSystem {
     // 2. The common root, and its ancestors.
     let commonRoot = this.#rootNode;
     let commonRootDepth = 0;
+    // Collected ancestors start with any ancestors of the root, one for each
+    // leading segment of the input path that resolves to one.
+    let firstDescendantIdx = 0;
 
     // Collected ancestors do not include the lookup result itself, so go one
     // further if the input path is itself a root ancestor.
+    let startIsCommonRoot = false;
     if (closestLookup.exists && closestLookup.ancestorOfRootIdx != null) {
+      startIsCommonRoot = true;
       commonRootDepth = closestLookup.ancestorOfRootIdx;
       invariant(isDirectory(closestLookup.node), 'ancestors of the root must be directories');
       commonRoot = closestLookup.node;
+      firstDescendantIdx = commonRootDepth;
     } else {
       // Establish the common root by counting the '..' segments at the start
       // of the collected ancestors.
@@ -1267,6 +1264,7 @@ export default class TreeFS implements MutableFileSystem {
         }
         commonRootDepth = ancestor.ancestorOfRootIdx;
         commonRoot = ancestor.node;
+        firstDescendantIdx++;
       }
     }
 
@@ -1279,7 +1277,7 @@ export default class TreeFS implements MutableFileSystem {
     // shallowest.
     for (
       let candidateIdx = ancestorsOfInput.length - 1;
-      candidateIdx >= commonRootDepth;
+      candidateIdx >= firstDescendantIdx;
       --candidateIdx
     ) {
       const candidate = ancestorsOfInput[candidateIdx]!;
@@ -1307,8 +1305,8 @@ export default class TreeFS implements MutableFileSystem {
         //
         // The next 5 lines are equivalent to (but faster than)
         // normalPath.split('/').slice(candidateIdx + 1).join('/').
-        let prefixLength = commonRootDepth * 3; // Leading '../'
-        for (let i = commonRootDepth; i <= candidateIdx; i++) {
+        let prefixLength = -1;
+        for (let i = 0; i <= candidateIdx; i++) {
           prefixLength = normalPath.indexOf(path.sep, prefixLength + 1);
         }
         const containerRelativePath = normalPath.slice(prefixLength + 1);
@@ -1324,18 +1322,15 @@ export default class TreeFS implements MutableFileSystem {
     // This will be '', '..', '../..', etc.
     let candidateNormalPath =
       commonRootDepth > 0 ? '..' + (path.sep + '..').repeat(commonRootDepth - 1) : '';
-    // By its real path, if the start path reaches the common root through a
-    // symlink.
-    const remainingNormalPath =
-      relativeToAncestor(normalPath, candidateNormalPath) ??
-      relativeToAncestor(
-        closestLookup.exists
-          ? closestLookup.canonicalPath
-          : joinNormalPath(closestLookup.canonicalMissingPath, closestLookup.remainingPath),
-        candidateNormalPath
-      );
-    if (remainingNormalPath == null) {
-      return null;
+    // The input path below the common root, i.e. after the leading segments
+    // that resolve to it and its ancestors, or '' if it is the common root.
+    let remainingNormalPath = startIsCommonRoot ? '' : normalPath;
+    if (!startIsCommonRoot && firstDescendantIdx > 0) {
+      let prefixLength = -1;
+      for (let i = 0; i < firstDescendantIdx; i++) {
+        prefixLength = normalPath.indexOf(path.sep, prefixLength + 1);
+      }
+      remainingNormalPath = normalPath.slice(prefixLength + 1);
     }
 
     // An ancestor of the root with no node (no file beneath it is in the tree)
