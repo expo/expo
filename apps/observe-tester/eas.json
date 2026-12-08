@@ -21,7 +21,7 @@
       "environment": "preview",
       "withoutCredentials": true,
       "env": {
-        "OBSERVE_E2E_HOSTED": "1"
+        "OBSERVE_E2E_PROJECT_ID": "5310c5f2-8ab4-4d5e-8f53-a5c90aa9594a"
       },
       "ios": {
         "simulator": true,

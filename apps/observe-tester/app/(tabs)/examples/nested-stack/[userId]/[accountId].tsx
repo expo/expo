@@ -17,7 +17,8 @@ export default function FilteredParamsScreen() {
   const theme = useTheme();
   useEffect(() => {
     if (e2eNavigation !== 'router') return;
-    // Queue a long task inside the navigation measurement window.
+    // Expo Router emits the page focus mark from an effect of the commit that mounts this screen.
+    // A later task runs after that mark, so the block adds to blocking time and not to render time.
     const timer = setTimeout(() => blockJSThread(300), 0);
     return () => clearTimeout(timer);
   }, []);
