@@ -16,6 +16,28 @@ function isValidName(name: string): boolean {
   return name.length > 0 && !INVALID_TOKEN_CHARACTER.test(name);
 }
 
+const MAX_CACHED_VALUES = 256;
+/** Values that passed the character check. Apps send the same values again on most requests. */
+let validValues: Record<string, true> = Object.create(null);
+let cachedValueCount = 0;
+
+function hasOnlyValidValueCharacters(value: string): boolean {
+  if (validValues[value] === true) {
+    return true;
+  }
+  if (INVALID_OR_NON_BYTE_VALUE_CHARACTER.test(value)) {
+    return false;
+  }
+  // Start again when full, so values that stop repeating do not keep the cache.
+  if (cachedValueCount === MAX_CACHED_VALUES) {
+    validValues = Object.create(null);
+    cachedValueCount = 0;
+  }
+  validValues[value] = true;
+  cachedValueCount++;
+  return true;
+}
+
 /**
  * True for a ByteString header value that is valid and needs no normalization. HTTP whitespace
  * characters are all at most U+0020, so a value whose ends are above U+0020 needs no trimming.
@@ -25,7 +47,7 @@ function isNormalizedValue(value: string): boolean {
     value.length === 0 ||
     (value.charCodeAt(0) > 0x20 &&
       value.charCodeAt(value.length - 1) > 0x20 &&
-      !INVALID_OR_NON_BYTE_VALUE_CHARACTER.test(value))
+      hasOnlyValidValueCharacters(value))
   );
 }
 
