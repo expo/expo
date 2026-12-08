@@ -174,6 +174,10 @@ function linkToImpl(
   const replaceExternal =
     options.event === 'REPLACE' && Platform.OS === 'web' && enqueue !== throwMissingRoutingQueue;
   if (!replaceExternal && shouldLinkExternally(href)) {
+    if (options.event === 'PRELOAD') {
+      return;
+    }
+
     if (href.startsWith('//') && Platform.OS !== 'web') {
       href = `https:${href}`;
     }
@@ -183,6 +187,10 @@ function linkToImpl(
   }
 
   if (href === '..' || href === '../') {
+    if (options.event === 'PRELOAD') {
+      return;
+    }
+
     return goBackImpl(enqueue, { inTransition });
   }
 
