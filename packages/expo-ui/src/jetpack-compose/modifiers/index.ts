@@ -272,7 +272,8 @@ export type BlurRadiusSpec =
  * Factories for a `BlurRadiusSpec`, which sets a blur radius that can change across the view.
  * They mirror Compose's `BlurRadiusSpec` companion functions. All lengths are in dp.
  *
- * A gradient takes 2 to 16 stops. Compose limits a gradient radius to 150 pixels.
+ * A gradient takes 2 to 16 stops. Compose throws an error outside that range, and limits a
+ * gradient radius to 150 pixels.
  *
  * @example
  * ```tsx
@@ -322,8 +323,9 @@ export const BlurRadiusSpec = {
           endRadius: args[1] as number,
         },
   /**
-   * A blur gradient from `center` to `fallOffRadius`. `center` defaults to the center of the view.
-   * `fallOffRadius` defaults to half of the smaller side of the view.
+   * A blur gradient from `center` outward. `fallOffRadius` is the distance from `center` where the
+   * blur reaches the end radius. `center` defaults to the center of the view. `fallOffRadius`
+   * defaults to half of the smaller side of the view.
    */
   radialGradient: (
     ...args:
