@@ -91,7 +91,7 @@ const DIRECT_MANIFESTS = [
       'EXUpdatesInterfaceHeaders',
       'EASClientHeaders',
       'EXManifestsHeaders',
-      'EXStructuredHeadersHeaders',
+      'ExpoStructuredHeadersHeaders',
     ],
   ],
   ['expo-web-browser', 'ExpoWebBrowser', CORE_ONLY],

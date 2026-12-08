@@ -94,9 +94,9 @@ const HEADERS_STAND_INS = {
     standIns: ['ExpoModulesCoreHeaders'],
     packages: [],
   },
-  EXStructuredHeadersHeaders: {
+  ExpoStructuredHeadersHeaders: {
     packageName: 'expo-structured-headers',
-    productName: 'EXStructuredHeaders',
+    productName: 'ExpoStructuredHeaders',
     standIns: [],
     packages: [],
   },

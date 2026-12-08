@@ -7,13 +7,13 @@ let package = Package(
     .iOS("16.4")
   ],
   products: [
-    .library(name: "EXStructuredHeaders", targets: ["EXStructuredHeaders"])
+    .library(name: "ExpoStructuredHeaders", targets: ["ExpoStructuredHeaders"])
   ],
   targets: [
     .target(
-      name: "EXStructuredHeaders",
-      path: "ios/EXStructuredHeaders",
-      publicHeadersPath: "include"
+      name: "ExpoStructuredHeaders",
+      path: "ios/ExpoStructuredHeaders"
     )
-  ]
+  ],
+  swiftLanguageModes: [.v6]
 )
