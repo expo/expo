@@ -588,8 +588,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
   }
 
   NSURL *httpManifestUrl = [[self class] _httpUrlFromManifestUrl:_manifestUrl];
-  // expo-updates loads a stored update again when its request headers differ from the current ones, so a new challenge
-  // in each request would make every EAS update look new. Projects on EAS Update have an owner and need no challenge.
+  // Projects on EAS Update have an owner, so they need no challenge.
   NSString *anonymousScopeKeyChallenge = isEASUpdateHost(httpManifestUrl.host) ? nil : [EXAnonymousScopeKey createChallenge];
 
   NSMutableDictionary *updatesConfig = [[NSMutableDictionary alloc] initWithDictionary:@{
@@ -654,7 +653,8 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
   ];
   _selectionPolicy = [[EXUpdatesSelectionPolicy alloc]
                       initWithLauncherSelectionPolicy:[[EXExpoGoLauncherSelectionPolicyFilterAware alloc] initWithSdkVersions:sdkVersions]
-                      loaderSelectionPolicy:[[EXUpdatesLoaderSelectionPolicyFilterAware alloc] initWithConfig:_config]
+                      loaderSelectionPolicy:[[EXUpdatesLoaderSelectionPolicyFilterAware alloc] initWithConfig:_config
+                                                                             ignoredRequestHeaderKeys:[NSSet setWithObject:EXAnonymousScopeKey.challengeHeader]]
                       reaperSelectionPolicy:[EXUpdatesReaperSelectionPolicyDevelopmentClient new]];
 
   EXUpdatesAppLoaderTask *loaderTask = [[EXUpdatesAppLoaderTask alloc] initWithConfig:_config
