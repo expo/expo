@@ -88,8 +88,9 @@ function getExportsThatAreNotUsedInModule(ast: types.File) {
       if (declaration) {
         if ('declarations' in declaration && declaration.declarations) {
           declaration.declarations.forEach((decl) => {
-            if (types.isIdentifier(decl.id)) {
-              exportedIdentifiers.add(decl.id.name);
+            // `export const { a, b } = obj` binds several names.
+            for (const name of Object.keys(types.getBindingIdentifiers(decl.id))) {
+              exportedIdentifiers.add(name);
             }
           });
         } else if ('id' in declaration && types.isIdentifier(declaration.id)) {
@@ -260,8 +261,9 @@ export async function treeShakeSerializer(
           if (declaration) {
             if ('declarations' in declaration && declaration.declarations) {
               declaration.declarations.forEach((decl) => {
-                if (types.isIdentifier(decl.id)) {
-                  exportNames.add(decl.id.name);
+                // `export const { a, b } = obj` binds several names.
+                for (const name of Object.keys(types.getBindingIdentifiers(decl.id))) {
+                  exportNames.add(name);
                 }
               });
             } else if ('id' in declaration && types.isIdentifier(declaration.id)) {

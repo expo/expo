@@ -1415,6 +1415,28 @@ it(`preserves remapped imports when an import with the same name is removed`, as
   expect(artifact.source).toMatch('require(_dependencyMap[0]).Platform');
 });
 
+it(`expands export all statements with destructured exports`, async () => {
+  const [, [artifact]] = await serializeShakingAsync({
+    'index.js': `
+        import { text, integer, first } from './x0';
+        console.log(text, integer, first);
+        `,
+    'x0.js': `
+        export * from './x1';
+        `,
+    'x1.js': `
+        const dsl = { text: 1, integer: 2, blob: 3 };
+        export const { text, integer, blob } = dsl;
+        export const [first] = [4];
+        `,
+  });
+  // The barrel must re-export every name a destructuring pattern binds.
+  const barrel = artifact.source.split('__d(').find((module) => module.includes('"/app/x0.js",'));
+  expect(barrel).toMatch(/Object\.defineProperty\(exports, "text"/);
+  expect(barrel).toMatch(/Object\.defineProperty\(exports, "integer"/);
+  expect(barrel).toMatch(/Object\.defineProperty\(exports, "first"/);
+});
+
 it(`recursively expands export all statements (shallow)`, async () => {
   const [, [artifact]] = await serializeShakingAsync(
     {
