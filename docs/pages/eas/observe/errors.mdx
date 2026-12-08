@@ -187,7 +187,7 @@ To store the debug symbols of each iOS build, set `uploadDebugSymbols` to `true`
 
 With this setting, Expo Build uploads the dSYM files of the build when the build finishes. The upload appears in [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols) with **EAS Build** as the uploader. Native crashes from that build are then symbolicated with no manual upload.
 
-> **info** Debug symbol upload requires EAS CLI version TBD or later and only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload debug symbols.
+> **info** Debug symbol upload requires EAS CLI version 28.1.0 or later and only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload debug symbols.
 
 If the upload fails, the build still completes and shows a warning in the build logs. For a local build or an Xcode archive, find and upload the dSYM files yourself, as the following sections describe.
 
