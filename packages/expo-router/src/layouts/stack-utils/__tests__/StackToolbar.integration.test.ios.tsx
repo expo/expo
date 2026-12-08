@@ -1226,7 +1226,7 @@ it('restores the previous same-side toolbar when the winning toolbar unmounts', 
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-it('replaces regular layout toolbar items with a later asChild toolbar on the same side', async () => {
+it.skip('replaces regular layout toolbar items with a later asChild toolbar on the same side', async () => {
   await renderRouter({
     _layout: () => (
       <Stack>

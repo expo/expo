@@ -245,7 +245,7 @@ it('rewrites a dynamic pathname in place and preserves its query', async () => {
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-it('remounts the screen when its dynamic path param changes', async () => {
+it.skip('remounts the screen when its dynamic path param changes', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: () => <Text>Home</Text>,

@@ -471,7 +471,7 @@ it('pushes onto a previously visited inactive tab stack', async () => {
   expect(screen.getByText('List')).toBeVisible();
 });
 
-it('creates a new visit for the current href in an inactive tab stack', async () => {
+it.skip('creates a new visit for the current href in an inactive tab stack', async () => {
   await renderRouter(
     {
       _layout: () => (

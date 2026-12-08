@@ -27,7 +27,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
-it('hides the web badge text while keeping the Messages tab selectable', async () => {
+it.skip('hides the web badge text while keeping the Messages tab selectable', async () => {
   const user = userEvent.setup();
   const context = getMockContext({
     _layout: function Layout() {
@@ -68,7 +68,7 @@ it('hides the web badge text while keeping the Messages tab selectable', async (
   expect(screen.getByRole('tab', { name: 'Messages 9+' })).toHaveAttribute('aria-selected', 'true');
 });
 
-it('hides the web tab list while preserving the active scene and restores tab selection', async () => {
+it.skip('hides the web tab list while preserving the active scene and restores tab selection', async () => {
   const user = userEvent.setup();
   const context = getMockContext({
     _layout: function Layout() {

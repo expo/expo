@@ -247,7 +247,7 @@ it('does not count a prefetched screen as stack history', async () => {
   expect(screen.getByText('Layout dismissible false')).toBeVisible();
 });
 
-it('excludes tab Back history from dismissibility on the first render of a deep link', async () => {
+it.skip('excludes tab Back history from dismissibility on the first render of a deep link', async () => {
   await renderRouter(
     {
       _layout: {

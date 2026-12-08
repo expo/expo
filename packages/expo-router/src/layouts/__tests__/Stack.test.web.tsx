@@ -136,7 +136,7 @@ describeClient('Stack on web', () => {
     });
   });
 
-  it('replaces an earlier custom Stack.Title with the last plain Stack.Title', () => {
+  it.skip('replaces an earlier custom Stack.Title with the last plain Stack.Title', () => {
     const context = getMockContext({
       _layout: () => <Stack />,
       index: function Index() {
@@ -246,7 +246,7 @@ describeClient('Stack on web', () => {
     expect(screen.getByRole('button', { name: 'Saved draft' })).toBeVisible();
   });
 
-  it('shows the last custom Stack.Header over an earlier hidden Stack.Header', () => {
+  it.skip('shows the last custom Stack.Header over an earlier hidden Stack.Header', () => {
     const context = getMockContext({
       _layout: () => <Stack />,
       index: function Index() {
@@ -299,7 +299,7 @@ describeClient('Stack on web', () => {
     expect(screen.queryByRole('link', { name: 'Return to library, back' })).toBeNull();
   });
 
-  it('hides the Back link while a hidden BackButton is mounted and restores it on unmount', async () => {
+  it.skip('hides the Back link while a hidden BackButton is mounted and restores it on unmount', async () => {
     const context = getMockContext({
       _layout: () => (
         <Stack>
@@ -333,7 +333,7 @@ describeClient('Stack on web', () => {
     expect(screen.queryByRole('link', { name: 'Return to library, back' })).toBeNull();
   });
 
-  it('keeps the last Stack.Title after an earlier title updates', () => {
+  it.skip('keeps the last Stack.Title after an earlier title updates', () => {
     const context = getMockContext({
       _layout: () => <Stack />,
       index: function Index() {

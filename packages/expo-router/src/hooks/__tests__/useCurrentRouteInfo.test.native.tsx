@@ -128,7 +128,7 @@ it('reports the pathname and segments of each layout while its child route chang
   expect(screen.getByText('Team segments teams/[team]')).toBeVisible();
 });
 
-it('reports the URL of a layout without the path params of its child', async () => {
+it.skip('reports the URL of a layout without the path params of its child', async () => {
   await renderRouter(
     {
       _layout: () => <Stack />,

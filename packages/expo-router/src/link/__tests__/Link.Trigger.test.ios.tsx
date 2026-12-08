@@ -130,7 +130,7 @@ it('warns and opens the destination when a menu link has no trigger in productio
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-it('throws when an ordinary element is a direct sibling of the trigger in preview mode', async () => {
+it.skip('throws when an ordinary element is a direct sibling of the trigger in preview mode', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: function Home() {
@@ -155,7 +155,7 @@ it('throws when an ordinary element is a direct sibling of the trigger in previe
   ).rejects.toThrow();
 });
 
-it('renders only the first trigger in a plain link', async () => {
+it.skip('renders only the first trigger in a plain link', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     index: () => (

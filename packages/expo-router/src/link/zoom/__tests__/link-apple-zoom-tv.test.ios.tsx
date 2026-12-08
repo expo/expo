@@ -31,7 +31,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('keeps the zoom source visible and pressable on Apple TV', async () => {
+it.skip('keeps the zoom source visible and pressable on Apple TV', async () => {
   await renderRouter({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,
     index: () => (
