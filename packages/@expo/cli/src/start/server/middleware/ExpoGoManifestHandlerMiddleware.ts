@@ -114,7 +114,10 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
       anonymousScopeKeyChallenge: anonymousScopeKeyChallenge
         ? String(anonymousScopeKeyChallenge)
         : null,
-      isLoopbackRequest: isLoopbackAddress(req.socket?.remoteAddress),
+      // A tunnel agent or a proxy on this computer connects from a loopback address for any client. They add
+      // `X-Forwarded-For`, and Expo Go does not send it.
+      isLoopbackRequest:
+        isLoopbackAddress(req.socket?.remoteAddress) && !req.headers['x-forwarded-for'],
       hostname: stripPort(req.headers['host']),
       protocol: forwarded?.protocol,
       forwarded,

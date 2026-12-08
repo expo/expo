@@ -379,6 +379,11 @@ describe('isDevServerUrl', () => {
     expect(creator.isDevServerUrl('http://localhost:8081/index.bundle')).toBe(false);
     expect(creator.isDevServerUrl('http://127.0.0.1:8081/index.bundle')).toBe(false);
     expect(creator.isDevServerUrl('http://[::1]:8081/index.bundle')).toBe(false);
+    expect(
+      createDefaultCreator({ getProxyUrl: () => 'http://localhost:9000' }).isDevServerUrl(
+        'http://localhost:9000/index.bundle'
+      )
+    ).toBe(false);
   });
 
   it('rejects other hosts, ports, protocols, and relative URLs', () => {

@@ -216,11 +216,11 @@ describe('getParsedHeaders', () => {
   });
 
   it('marks only a request from this computer as a loopback request', () => {
-    const isLoopbackRequest = (remoteAddress: string) =>
+    const isLoopbackRequest = (remoteAddress: string, headers: Record<string, string> = {}) =>
       middleware.getParsedHeaders(
         asReq({
           url: 'http://localhost:3000',
-          headers: { host: 'localhost:8081', 'expo-platform': 'ios' },
+          headers: { host: 'localhost:8081', 'expo-platform': 'ios', ...headers },
           socket: { remoteAddress } as ServerRequest['socket'],
         })
       ).isLoopbackRequest;
@@ -229,6 +229,8 @@ describe('getParsedHeaders', () => {
     expect(isLoopbackRequest('::ffff:127.0.0.1')).toBe(true);
     expect(isLoopbackRequest('192.168.1.5')).toBe(false);
     expect(isLoopbackRequest('::ffff:192.168.1.5')).toBe(false);
+    // A tunnel agent or a local proxy forwards requests from other devices.
+    expect(isLoopbackRequest('127.0.0.1', { 'x-forwarded-for': '203.0.113.5' })).toBe(false);
   });
 
   it('returns a null forwarded address for direct requests', () => {

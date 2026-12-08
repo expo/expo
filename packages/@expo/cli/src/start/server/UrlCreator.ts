@@ -144,6 +144,9 @@ export class UrlCreator {
       return false;
     }
     const parsed = new URL(url);
+    if (!isLoopbackRequest && isLoopbackHostname(parsed.hostname)) {
+      return false;
+    }
     // `URL.port` is empty for the default port of the protocol. Compare the tunnel and proxy hosts without the
     // protocol, because a client can reach an HTTPS tunnel or proxy over HTTP.
     const isProxyOrTunnelUrl = [this.bundlerInfo.getProxyUrl?.(), this.bundlerInfo.getTunnelUrl?.()]
@@ -159,10 +162,7 @@ export class UrlCreator {
     ) {
       return false;
     }
-    return (
-      getLocalHostnames(this.bundlerInfo.getHostnameOverride?.()).has(parsed.hostname) &&
-      (isLoopbackRequest || !isLoopbackHostname(parsed.hostname))
-    );
+    return getLocalHostnames(this.bundlerInfo.getHostnameOverride?.()).has(parsed.hostname);
   }
 
   public getDefaultRouteAddress(): string {
