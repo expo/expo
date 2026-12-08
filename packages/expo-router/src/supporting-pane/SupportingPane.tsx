@@ -36,9 +36,8 @@ export type SupportingPaneProps = ComponentProps<typeof SupportingPaneNavigator>
  * `index` when the layout has no anchor, is the main pane. Every other route is the supporting pane.
  *
  * On Android, it uses `SupportingPaneScaffold` from `@expo/ui`. At the expanded width (840dp and
- * wider), the panes show side by side. On a narrower window that is 900dp or taller, or in tabletop
- * posture, the supporting pane shows under the main pane. On other narrower windows, the supporting
- * route replaces the main route. The supporting pane is empty while no supporting route is open. Opening another
+ * wider), the panes show side by side, and the supporting pane is empty while no supporting route is
+ * open. On a narrower window, the supporting route replaces the main route. Opening another
  * supporting route replaces the current one, so Back always returns to the main route.
  *
  * On iOS and web, it shows one route at a time.

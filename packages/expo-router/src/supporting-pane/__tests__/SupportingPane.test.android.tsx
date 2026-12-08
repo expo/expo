@@ -102,6 +102,18 @@ it('starts with only the main route in the first history and an empty supporting
   expect(mockNavigateBack).not.toHaveBeenCalled();
 });
 
+it('asks the scaffold to show one pane on a narrow window, so the main route shows alone', async () => {
+  await renderRouter({
+    _layout: () => <SupportingPane />,
+    index: () => <Text testID="main">Main</Text>,
+    '[id]': Supporting,
+  });
+
+  expect(jest.mocked(SupportingPaneScaffold).mock.calls[0]![0].supportingPaneAdaptStrategy).toBe(
+    'hide'
+  );
+});
+
 it('moves the native destination to the supporting pane when a supporting route opens, and back to the main pane on Back', async () => {
   await renderRouter({
     _layout: () => <SupportingPane />,

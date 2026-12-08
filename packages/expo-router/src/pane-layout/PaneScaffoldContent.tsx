@@ -23,6 +23,8 @@ type PaneScaffoldContentProps<Role extends string> = PaneLayoutContentProps & {
   SecondaryPane: ComponentType<{ children: ReactNode }>;
   primaryRole: Role;
   secondaryRole: Role;
+  // Props that only one scaffold has.
+  scaffoldProps?: object;
 };
 
 /**
@@ -38,6 +40,7 @@ export function PaneScaffoldContent<Role extends string>({
   SecondaryPane,
   primaryRole,
   secondaryRole,
+  scaffoldProps,
 }: PaneScaffoldContentProps<Role>) {
   const {
     expoUI: { Host, RNHostView },
@@ -70,6 +73,7 @@ export function PaneScaffoldContent<Role extends string>({
   return (
     <Host style={styles.fill}>
       <Scaffold
+        {...scaffoldProps}
         ref={setScaffold}
         initialDestinationHistory={initialDestinationHistory}
         onCurrentDestinationChange={({ pane }) => setScaffoldPane(pane)}>
