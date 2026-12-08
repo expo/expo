@@ -44,7 +44,7 @@ If you cannot ask the user, put the report in your final summary instead.`;
 
 const LOCAL_DOCS_SECTION = `## Local Docs
 
-For the docs of the project's Expo SDK as local Markdown files that you can grep, run \`npx @expo/agent-cli docs:sync\`. It prints the directories to search. A link \`https://docs.expo.dev/<path>.md\` is the file \`<path>.md\` in the \`Docs\` directory.`;
+Run \`npx @expo/agent-cli docs:sync\` to download Markdown docs for the project's Expo SDK. Search the directories it prints.`;
 
 function wrapAgentInstructions(sections: string[]): string {
   return `<AgentInstructions>\n\n${sections.join('\n\n')}\n\n</AgentInstructions>\n`;
