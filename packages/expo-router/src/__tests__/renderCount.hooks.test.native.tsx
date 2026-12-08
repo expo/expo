@@ -1,10 +1,19 @@
 import { memo } from 'react';
 import { Text } from 'react-native';
 
-import { router, useGlobalSearchParams, useIsFocused, usePathname, useSegments } from '../exports';
+import {
+  router,
+  useGlobalSearchParams,
+  useIsFocused,
+  useNavigation,
+  usePathname,
+  useSegments,
+} from '../exports';
+import { useSearchParams } from '../hooks/useSearchParams';
 import { Stack } from '../layouts/Stack';
 import { Link } from '../link';
 import { BaseExpoRouterLink } from '../link/BaseExpoRouterLink';
+import type { NavigationProp } from '../react-navigation/native';
 import { act, fireEvent, renderRouter, screen } from '../testing-library';
 
 jest.mock('../link/BaseExpoRouterLink', () => {
@@ -14,7 +23,7 @@ jest.mock('../link/BaseExpoRouterLink', () => {
   return { ...actual, BaseExpoRouterLink: jest.fn(actual.BaseExpoRouterLink) };
 });
 
-it('counts renders of a pathname reader when the path or search params change', async () => {
+it('renders a pathname reader only when its pathname changes', async () => {
   const pathnameRender = jest.fn();
   const Pathname = memo(function Pathname() {
     pathnameRender(usePathname());
@@ -41,50 +50,90 @@ it('counts renders of a pathname reader when the path or search params change', 
   await act(() => router.setParams({ q: '1' }));
 
   expect(screen).toHavePathnameWithParams('/top?q=1');
-  // Should be 0 when the pathname is unchanged. ENG-29889.
-  expect(pathnameRender).toHaveBeenCalledTimes(1);
-  expect(pathnameRender).toHaveBeenLastCalledWith('/top');
+  expect(pathnameRender).not.toHaveBeenCalled();
 });
 
-it('counts renders of a global search params reader while another screen is focused', async () => {
+it('renders a global search params reader only when its params change', async () => {
   const paramsRender = jest.fn();
 
   await renderRouter({
     _layout: () => <Stack />,
     index: function Index() {
-      paramsRender(useGlobalSearchParams());
+      paramsRender(Object.entries(useGlobalSearchParams()));
       return <Text>Index</Text>;
     },
     top: () => <Text>Top</Text>,
   });
 
   expect(paramsRender).toHaveBeenCalledTimes(1);
-  expect(paramsRender).toHaveBeenLastCalledWith({});
+  expect(paramsRender).toHaveBeenLastCalledWith([]);
 
   paramsRender.mockClear();
   await act(() => router.push('/top'));
 
   expect(screen).toHavePathname('/top');
-  // Should be 0 when the global search params are unchanged. ENG-29889.
+  expect(paramsRender).not.toHaveBeenCalled();
+
+  await act(() => router.setParams({ a: '1', b: '2' }));
+
+  expect(screen).toHavePathnameWithParams('/top?a=1&b=2');
   expect(paramsRender).toHaveBeenCalledTimes(1);
-  expect(paramsRender).toHaveBeenLastCalledWith({});
+  expect(paramsRender).toHaveBeenLastCalledWith([
+    ['a', '1'],
+    ['b', '2'],
+  ]);
 
   paramsRender.mockClear();
-  await act(() => router.setParams({ q: '1' }));
+  await act(() => router.replace('/top?b=2&a=1'));
 
-  expect(screen).toHavePathnameWithParams('/top?q=1');
+  expect(screen).toHavePathnameWithParams('/top?b=2&a=1');
   expect(paramsRender).toHaveBeenCalledTimes(1);
-  expect(paramsRender).toHaveBeenLastCalledWith({ q: '1' });
+  expect(paramsRender).toHaveBeenLastCalledWith([
+    ['b', '2'],
+    ['a', '1'],
+  ]);
 
   paramsRender.mockClear();
   await act(() => router.back());
 
   expect(screen).toHavePathname('/');
   expect(paramsRender).toHaveBeenCalledTimes(1);
-  expect(paramsRender).toHaveBeenLastCalledWith({});
+  expect(paramsRender).toHaveBeenLastCalledWith([]);
 });
 
-it('counts renders of a segments reader when the value of a dynamic segment changes', async () => {
+it('renders a global search params reader when param order changes without changing the URL', async () => {
+  const paramsRender = jest.fn();
+
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: function Index() {
+      paramsRender(useSearchParams({ global: true }).toString());
+      return null;
+    },
+    'item/[id]': function Item() {
+      const navigation =
+        useNavigation<NavigationProp<{ 'item/[id]': { id: string; q: string } }>>();
+      return (
+        <Text onPress={() => navigation.replaceParams({ q: '1', id: 'one' })}>Reorder params</Text>
+      );
+    },
+  });
+
+  await act(() => router.push('/item/one'));
+  await act(() => router.setParams({ q: '1' }));
+
+  expect(screen).toHavePathnameWithParams('/item/one?q=1');
+  expect(paramsRender).toHaveBeenLastCalledWith('id=one&q=1');
+
+  paramsRender.mockClear();
+  await fireEvent.press(screen.getByText('Reorder params'));
+
+  expect(screen).toHavePathnameWithParams('/item/one?q=1');
+  expect(paramsRender).toHaveBeenCalledTimes(1);
+  expect(paramsRender).toHaveBeenLastCalledWith('q=1&id=one');
+});
+
+it('renders a segments reader only when its file segments change', async () => {
   const segmentsRender = jest.fn();
 
   await renderRouter({
@@ -110,9 +159,7 @@ it('counts renders of a segments reader when the value of a dynamic segment chan
   await act(() => router.push('/item/second'));
 
   expect(screen).toHavePathname('/item/second');
-  // Should be 0 when the route segments are unchanged. ENG-29889.
-  expect(segmentsRender).toHaveBeenCalledTimes(1);
-  expect(segmentsRender).toHaveBeenLastCalledWith(['item', '[id]']);
+  expect(segmentsRender).not.toHaveBeenCalled();
 });
 
 it('renders a focus reader when it loses or regains focus', async () => {

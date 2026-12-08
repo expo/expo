@@ -29,14 +29,34 @@ export const defaultRouteInfo: UrlObject = {
   isIndex: false,
 };
 
+function areRouteParamsEqual(a: UrlObject['params'], b: UrlObject['params']): boolean {
+  // useSearchParams iterates these keys in order.
+  return a === b || (isEqual(a, b) && isArrayEqual(Object.keys(a), Object.keys(b)));
+}
+
 export function areUrlObjectsEqual(a: UrlObject, b: UrlObject): boolean {
   return (
     a.pathname === b.pathname &&
     a.pathnameWithParams === b.pathnameWithParams &&
     a.unstable_globalHref === b.unstable_globalHref &&
     isArrayEqual(a.segments, b.segments) &&
-    isEqual(a.params, b.params)
+    areRouteParamsEqual(a.params, b.params)
   );
+}
+
+export function getRouteInfoWithSharedFields(previous: UrlObject, next: UrlObject): UrlObject {
+  if (previous === next || areUrlObjectsEqual(previous, next)) {
+    return previous;
+  }
+
+  const segments = isArrayEqual(previous.segments, next.segments)
+    ? previous.segments
+    : next.segments;
+  const params = areRouteParamsEqual(previous.params, next.params) ? previous.params : next.params;
+
+  return segments === next.segments && params === next.params
+    ? next
+    : { ...next, segments, params };
 }
 
 /**
