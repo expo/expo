@@ -76,4 +76,13 @@ export default [
       'Example: `"config": "production-android.yml"` will use workflow from `.eas/build/production-android.yml`.',
     ],
   },
+  {
+    name: 'uploadDebugSymbols',
+    type: 'boolean',
+    description: [
+      'If set to `true`, the R8 mapping file (**mapping.txt**) generated during the build is uploaded to Expo servers. Stored mapping files are used by [Expo Observe](/eas/observe/errors/#upload-debug-symbols-with-expo-build) to deobfuscate native crash stack traces. Defaults to `false`. Requires EAS CLI TBD or later. Older versions report **eas.json** as invalid.',
+      '',
+      '**Note**: only available for builds that run on Expo Build servers. Local builds do not upload mapping files.',
+    ],
+  },
 ];
