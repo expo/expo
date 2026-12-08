@@ -41,12 +41,16 @@ import {
 import { useState } from 'react';
 
 export default function ModalDrawerExample() {
-  const [drawer, setDrawer] = useState<NavigationDrawerRef | null>(null);
+  const [drawer, setDrawer] = useState<NavigationDrawerRef | null>(
+    null
+  );
   const [selected, setSelected] = useState('Inbox');
 
   return (
     <Host style={{ flex: 1 }}>
-      <ModalNavigationDrawer ref={setDrawer} onCurrentValueChange={value => console.log(value)}>
+      <ModalNavigationDrawer
+        ref={setDrawer}
+        onCurrentValueChange={value => console.log(value)}>
         <ModalNavigationDrawer.DrawerContent>
           <ModalDrawerSheet>
             {['Inbox', 'Sent'].map(item => (
@@ -106,10 +110,14 @@ import { width } from '@expo/ui/jetpack-compose/modifiers';
 
 <PermanentNavigationDrawer>
   <PermanentNavigationDrawer.DrawerContent>
-    <PermanentDrawerSheet modifiers={[width(240)]}>{/* items */}</PermanentDrawerSheet>
+    <PermanentDrawerSheet modifiers={[width(240)]}>
+      {/* items */}
+    </PermanentDrawerSheet>
   </PermanentNavigationDrawer.DrawerContent>
-  <PermanentNavigationDrawer.Content>{/* content */}</PermanentNavigationDrawer.Content>
-</PermanentNavigationDrawer>
+  <PermanentNavigationDrawer.Content>
+    {/* content */}
+  </PermanentNavigationDrawer.Content>
+</PermanentNavigationDrawer>;
 ```
 
 ## API
@@ -126,4 +134,7 @@ import {
 } from '@expo/ui/jetpack-compose';
 ```
 
-<APISection packageName="expo-ui/jetpack-compose/navigationdrawer" apiName="NavigationDrawer" />
+<APISection
+  packageName="expo-ui/jetpack-compose/navigationdrawer"
+  apiName="NavigationDrawer"
+/>
