@@ -51,6 +51,7 @@ function isStackAction(
     action.type === 'NAVIGATE' ||
     action.type === 'POP' ||
     action.type === 'POP_TO_TOP' ||
+    action.type === 'POP_TO' ||
     action.type === 'REPLACE' ||
     action.type === 'PRELOAD'
   );
@@ -272,6 +273,47 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
               },
               affectedRouteKey,
             };
+          }
+
+          return actionResult;
+        }
+        case 'POP_TO':
+        case 'REPLACE': {
+          let actionResult = original.getStateForAction(state, action, options);
+          if (!isActionHandled(actionResult)) {
+            return actionResult;
+          }
+
+          const zoomSourceId = getZoomTransitionIdFromAction(action);
+          if (zoomSourceId) {
+            const { affectedRouteKey } = actionResult;
+            const prepared = state.routes
+              .slice(state.index + 1)
+              .find((route) => route.key === affectedRouteKey);
+            const internalParams = getInternalExpoRouterParams(prepared?.params);
+            if (
+              prepared &&
+              internalParams[INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME] ===
+                zoomSourceId
+            ) {
+              actionResult = {
+                ...actionResult,
+                state: {
+                  ...actionResult.state,
+                  routes: actionResult.state.routes.map((route) =>
+                    route.key === prepared.key
+                      ? {
+                          ...route,
+                          params: {
+                            ...route.params,
+                            [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: route.key,
+                          },
+                        }
+                      : route
+                  ),
+                },
+              };
+            }
           }
 
           return actionResult;
