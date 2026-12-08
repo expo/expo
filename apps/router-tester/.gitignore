@@ -40,3 +40,6 @@ yarn-error.*
 *.tsbuildinfo
 
 app-example
+
+# Local native E2E reports
+.e2e/

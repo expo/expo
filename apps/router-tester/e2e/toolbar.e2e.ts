@@ -1,0 +1,96 @@
+import { test } from '@e2e-dev/mobile';
+import { expect } from 'e2e';
+
+import { coldOpenLink } from './utils';
+
+test(
+  'Toolbar header button delivers presses and follows its disabled state',
+  { platforms: ['ios', 'android'] },
+  async ({ app, device, platform, screen }) => {
+    await coldOpenLink({ app, device, platform }, 'router-tester://e2e/toolbar/header-button');
+
+    // Android puts the label on the icon inside the Compose button, and the disabled state on the button.
+    const send =
+      platform === 'android'
+        ? screen.getByRole('button').filter({ has: screen.getByLabel('Send') })
+        : screen.getByLabel('Send');
+    await expect(screen.getByTestId('e2e-header-button-sent')).toHaveText('Sent: 0');
+    await send.tap();
+
+    await expect(screen.getByTestId('e2e-header-button-sent')).toHaveText('Sent: 1');
+    await screen.getByTestId('e2e-toggle-header-button').tap();
+
+    await expect(send).toBeDisabled();
+    await screen.getByTestId('e2e-toggle-header-button').tap();
+
+    await expect(send).toBeEnabled();
+    await send.tap();
+
+    await expect(screen.getByTestId('e2e-header-button-sent')).toHaveText('Sent: 2');
+    // `headerBackVisible` keeps the back button next to the left toolbar item.
+    await screen
+      .getByRole('button', platform === 'android' ? 'Navigate up' : /^(Toolbar|Back)$/)
+      .tap();
+
+    await expect(screen.getByTestId('e2e-toolbar-pathname')).toHaveText('Pathname: /e2e/toolbar');
+  }
+);
+
+test(
+  'Toolbar header menu delivers a submenu action',
+  { platforms: ['ios', 'android'] },
+  async ({ app, device, platform, screen }) => {
+    await coldOpenLink({ app, device, platform }, 'router-tester://e2e/toolbar/header-menu');
+
+    await expect(screen.getByTestId('e2e-header-menu-sort-order')).toHaveText('Sort order: None');
+    await screen.getByLabel('More actions').tap();
+
+    // iOS also exposes the submenu title as a non-button node.
+    await (
+      platform === 'android' ? screen.getByText('Sort by') : screen.getByRole('button', 'Sort by')
+    ).tap();
+
+    await screen.getByText('Sort by date').tap();
+
+    await expect(screen.getByTestId('e2e-header-menu-sort-order')).toHaveText('Sort order: Date');
+  }
+);
+
+test(
+  'Toolbar bottom items follow their hidden and disabled states and leave with their screen',
+  { platforms: ['ios', 'android'] },
+  async ({ app, device, platform, screen }) => {
+    if (platform === 'ios') {
+      const { client, selection } = device.unstable_raw;
+      const { device: info } = await client.devices.capabilities(selection);
+      // An unknown version runs the test, so a missing toolbar cannot pass as a skip.
+      test.skip(Number(info.osVersion?.split('.')[0]) < 18, 'The bottom toolbar needs iOS 18.');
+    }
+    await coldOpenLink({ app, device, platform }, 'router-tester://e2e/toolbar/bottom');
+
+    // Android puts the label on the icon inside the Compose button, and the disabled state on the button.
+    const options =
+      platform === 'android'
+        ? screen.getByRole('button').filter({ has: screen.getByLabel('Recording options') })
+        : screen.getByLabel('Recording options');
+    await expect(options).toBeDisabled();
+    await expect(screen.getByLabel('Share recording')).toBeVisible();
+    const record = screen.getByLabel('Record');
+    await expect(screen.getByTestId('e2e-bottom-toolbar-recorded')).toHaveText('Recorded: 0');
+    await record.tap();
+
+    await expect(screen.getByTestId('e2e-bottom-toolbar-recorded')).toHaveText('Recorded: 1');
+    await screen.getByTestId('e2e-toggle-bottom-button').tap();
+
+    await expect(record).toHaveCount(0);
+    await screen.getByTestId('e2e-toggle-bottom-button').tap();
+
+    await record.tap();
+
+    await expect(screen.getByTestId('e2e-bottom-toolbar-recorded')).toHaveText('Recorded: 2');
+    await screen.getByTestId('e2e-back-to-toolbar').tap();
+
+    await expect(screen.getByTestId('e2e-go-home')).toBeVisible();
+    await expect(record).toHaveCount(0);
+  }
+);
