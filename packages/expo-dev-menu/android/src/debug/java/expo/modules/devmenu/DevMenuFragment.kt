@@ -137,8 +137,6 @@ class DevMenuFragment() : Fragment() {
 
   private fun showMenuAtLaunch() {
     val reactHost = reactHostHolder.get() ?: return
-    val prefs = preferences ?: return
-    prefs.showsAtLaunch = false
 
     if (reactHost.currentReactContext != null) {
       viewModel.onAction(DevMenuAction.Open)

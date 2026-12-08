@@ -2,7 +2,6 @@ package expo.modules.devmenu.compose.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import com.composables.core.SheetDetent.Companion.Hidden
 import expo.modules.devmenu.compose.DevMenuAction
@@ -17,9 +16,7 @@ fun DevMenuBottomSheet(
 ) {
   val appInfo = state.appInfo ?: return
   val isOpen = state.isOpen
-  val shouldShowOnboarding = remember(state.isOnboardingFinished) {
-    mutableStateOf(!state.isOnboardingFinished)
-  }
+  val shouldShowOnboarding = !state.isOnboardingFinished
   val bottomSheetState = rememberBottomSheetState()
 
   LaunchedEffect(isOpen) {
@@ -28,7 +25,6 @@ fun DevMenuBottomSheet(
     } else {
       if (bottomSheetState.currentDetent != Hidden) {
         bottomSheetState.animateTo(Hidden)
-        shouldShowOnboarding.value = false
       }
     }
   }
@@ -38,7 +34,6 @@ fun DevMenuBottomSheet(
       val shouldClose = action.shouldCloseMenu
 
       if (action == DevMenuAction.Close) {
-        // If the action is to close the menu, we want to start the animation and then close the menu
         bottomSheetState.targetDetent = Hidden
         return@ActionHandler
       }
@@ -66,9 +61,6 @@ fun DevMenuBottomSheet(
     },
     onDismiss = {
       if (isOpen) {
-        shouldShowOnboarding.value = false
-        // If the menu is open, we want to close it
-        // and not just hide the bottom sheet.
         onAction(DevMenuAction.Close)
       }
     },
@@ -88,7 +80,7 @@ fun DevMenuBottomSheet(
       availableAppKeys = state.availableAppKeys,
       currentAppKey = state.currentAppKey,
       openSubScreen = state.openSubScreen,
-      shouldShowOnboarding = shouldShowOnboarding.value,
+      shouldShowOnboarding = shouldShowOnboarding,
       showFab = state.showFab,
       hasGoHomeAction = state.hasGoHomeAction,
       onAction = wrappedOnAction

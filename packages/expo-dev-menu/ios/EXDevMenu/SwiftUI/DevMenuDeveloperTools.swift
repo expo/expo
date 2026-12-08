@@ -13,7 +13,7 @@ struct DevMenuDeveloperTools: View {
 
       VStack(spacing: 0) {
         #if !os(tvOS)
-        NavigationLink(destination: SourceMapExplorerView()) {
+        NavigationLink(value: DevMenuDestination.sourceMapExplorer) {
           HStack {
             Image(systemName: "map")
               .frame(width: 24, height: 24)
@@ -37,7 +37,7 @@ struct DevMenuDeveloperTools: View {
         Divider()
 
         if viewModel.availableAppKeys.count > 1 {
-          NavigationLink(destination: DevMenuComponentsView().environmentObject(viewModel)) {
+          NavigationLink(value: DevMenuDestination.components) {
             HStack {
               Image(systemName: "square.stack.3d.up")
                 .frame(width: 24, height: 24)
