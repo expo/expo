@@ -3,15 +3,11 @@ import * as React from 'react';
 import { use } from 'react';
 import { Animated, Platform, StatusBar, StyleSheet, useAnimatedValue, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import {
-  compatibilityFlags,
-  type ScreenProps,
-  ScreenStack,
-  ScreenStackItem,
-} from 'react-native-screens';
+import { compatibilityFlags, ScreenStack, ScreenStackItem } from 'react-native-screens';
 
 import { useRouteNode } from '../../../Route';
 import { useWarnOnce } from '../../../useDeprecated';
+import { isRecordEqual } from '../../core/isRecordEqual';
 import {
   getDefaultHeaderHeight,
   getHeaderTitle,
@@ -21,11 +17,13 @@ import {
   SafeAreaProviderCompat,
   useFrameSize,
 } from '../../elements';
-import { NavigationProvider, type Route, useTheme } from '../../native';
+import { NavigationProvider, type Route, useRoute, useTheme } from '../../native';
 import type {
   NativeStackDescriptor,
   NativeStackDescriptorMap,
+  NativeStackHeaderProps,
   NativeStackNavigationConfig,
+  NativeStackNavigationOptions,
   NativeStackViewEmit,
   NativeStackViewState,
 } from '../types';
@@ -40,53 +38,69 @@ import { useHeaderConfigProps } from './useHeaderConfigProps';
 
 const ANDROID_DEFAULT_HEADER_HEIGHT = 56;
 
+const SceneDescriptorContext = React.createContext<NativeStackDescriptor | undefined>(undefined);
+
+function SceneContent() {
+  const render = use(SceneDescriptorContext)?.render;
+  return render?.();
+}
+
+function SceneHeader({ back }: { back: NativeStackHeaderProps['back'] }) {
+  const descriptor = use(SceneDescriptorContext);
+  // The cached descriptor route omits the nested state exposed to the header.
+  const route = useRoute();
+  if (!descriptor) {
+    return null;
+  }
+  const { options, navigation } = descriptor;
+  const { header } = options;
+  return header?.({ back, options, route, navigation });
+}
+
 type SceneViewProps = {
   index: number;
   focused: boolean;
-  route: Route<string>;
-  descriptor: NativeStackDescriptor;
-  previousDescriptor?: NativeStackDescriptor;
-  nextDescriptor?: NativeStackDescriptor;
-  isPresentationModal?: boolean;
+  route: Pick<Route<string>, 'key' | 'name' | 'params'>;
+  options: NativeStackNavigationOptions;
+  previousTitle: string | undefined;
+  nextGestureDirection: NativeStackNavigationOptions['gestureDirection'];
+  isPresentationModal: boolean;
   hasModalBelow: boolean;
-  isPreloaded?: boolean;
+  isPreloaded: boolean;
   isRemovalPrevented: boolean;
-  onWillDisappear: () => void;
-  onWillAppear: () => void;
-  onAppear: () => void;
-  onDisappear: () => void;
-  onDismissed: ScreenProps['onDismissed'];
-  onHeaderBackButtonClicked: ScreenProps['onHeaderBackButtonClicked'];
-  onNativeDismissCancelled: ScreenProps['onDismissed'];
-  onGestureCancel: ScreenProps['onGestureCancel'];
-  onSheetDetentChanged: ScreenProps['onSheetDetentChanged'];
+  emit: NativeStackViewEmit;
+  pop: (count: number, sourceRouteKey: string) => void;
+  setNextDismissedKey: (key: string) => void;
 };
+
+function areSceneViewPropsEqual(previous: SceneViewProps, next: SceneViewProps) {
+  const { route: previousRoute, options: previousOptions, ...previousProps } = previous;
+  const { route: nextRoute, options: nextOptions, ...nextProps } = next;
+
+  return (
+    isRecordEqual(previousProps, nextProps) &&
+    isRecordEqual(previousRoute, nextRoute) &&
+    isRecordEqual(previousOptions, nextOptions)
+  );
+}
 
 const useNativeDriver = Platform.OS !== 'web';
 
-const SceneView = ({
+const SceneView = React.memo(function SceneView({
   index,
   focused,
   route,
-  descriptor,
-  previousDescriptor,
-  nextDescriptor,
+  options,
+  previousTitle,
+  nextGestureDirection,
   isPresentationModal,
   hasModalBelow,
   isPreloaded,
   isRemovalPrevented,
-  onWillDisappear,
-  onWillAppear,
-  onAppear,
-  onDisappear,
-  onDismissed,
-  onHeaderBackButtonClicked,
-  onNativeDismissCancelled,
-  onGestureCancel,
-  onSheetDetentChanged,
-}: SceneViewProps) => {
-  const { navigation, options, render } = descriptor;
-
+  emit,
+  pop,
+  setNextDismissedKey,
+}: SceneViewProps) {
   let {
     animation,
     animationMatchesGesture,
@@ -171,7 +185,6 @@ const SceneView = ({
 
   // workaround for rn-screens where gestureDirection has to be set on both
   // current and previous screen - software-mansion/react-native-screens/pull/1509
-  const nextGestureDirection = nextDescriptor?.options.gestureDirection;
   const gestureDirectionOverride =
     nextGestureDirection != null ? nextGestureDirection : gestureDirection;
 
@@ -254,10 +267,8 @@ const SceneView = ({
   const headerTopInsetEnabled =
     typeof statusBarTranslucent === 'boolean' ? statusBarTranslucent : topInset !== 0;
 
-  const canGoBack = previousDescriptor != null || parentHeaderBack != null;
-  const backTitle = previousDescriptor
-    ? getHeaderTitle(previousDescriptor.options, previousDescriptor.route.name)
-    : parentHeaderBack?.title;
+  const canGoBack = previousTitle !== undefined || parentHeaderBack != null;
+  const backTitle = previousTitle !== undefined ? previousTitle : parentHeaderBack?.title;
 
   const headerBack = React.useMemo(() => {
     if (canGoBack) {
@@ -344,124 +355,158 @@ const SceneView = ({
       );
 
   return (
-    <NavigationProvider route={route} navigation={navigation}>
-      <ScreenStackItem
-        screenId={route.key}
-        activityState={isPreloaded ? 0 : 2}
-        style={StyleSheet.absoluteFill}
-        aria-hidden={!focused}
-        customAnimationOnSwipe={animationMatchesGesture}
-        fullScreenSwipeEnabled={fullScreenGestureEnabled}
-        fullScreenSwipeShadowEnabled={fullScreenGestureShadowEnabled}
-        gestureEnabled={
-          Platform.OS === 'android'
-            ? // This prop enables handling of system back gestures on Android
-              // Since we handle them in JS side, we disable this
-              false
-            : gestureEnabled
-        }
-        homeIndicatorHidden={autoHideHomeIndicator}
-        hideKeyboardOnSwipe={keyboardHandlingEnabled}
-        navigationBarColor={navigationBarColor}
-        navigationBarTranslucent={navigationBarTranslucent}
-        navigationBarHidden={navigationBarHidden}
-        replaceAnimation={animationTypeForReplace}
-        stackPresentation={presentation === 'card' ? 'push' : presentation}
-        stackAnimation={animation}
-        screenOrientation={orientation}
-        sheetAllowedDetents={sheetAllowedDetents}
-        sheetLargestUndimmedDetentIndex={sheetLargestUndimmedDetentIndex}
-        sheetGrabberVisible={sheetGrabberVisible}
-        sheetInitialDetentIndex={sheetInitialDetentIndex}
-        sheetCornerRadius={sheetCornerRadius}
-        sheetElevation={sheetElevation}
-        sheetExpandsWhenScrolledToEdge={sheetExpandsWhenScrolledToEdge}
-        sheetShouldOverflowTopInset={sheetShouldOverflowTopInset}
-        sheetDefaultResizeAnimationEnabled={sheetResizeAnimationEnabled}
-        statusBarAnimation={statusBarAnimation}
-        statusBarHidden={statusBarHidden}
-        statusBarStyle={statusBarStyle}
-        statusBarColor={statusBarBackgroundColor}
-        statusBarTranslucent={statusBarTranslucent}
-        swipeDirection={gestureDirectionOverride}
-        transitionDuration={animationDuration}
-        onWillAppear={onWillAppear}
-        onWillDisappear={onWillDisappear}
-        onAppear={onAppear}
-        onDisappear={onDisappear}
-        onDismissed={onDismissed}
-        onGestureCancel={onGestureCancel}
-        onSheetDetentChanged={onSheetDetentChanged}
-        gestureResponseDistance={gestureResponseDistance}
-        nativeBackButtonDismissalEnabled={false} // on Android
-        onHeaderBackButtonClicked={onHeaderBackButtonClicked}
-        preventNativeDismiss={isRemovalPrevented} // on iOS
-        scrollEdgeEffects={{
-          bottom: scrollEdgeEffects?.bottom ?? 'automatic',
-          top: scrollEdgeEffects?.top ?? 'automatic',
-          left: scrollEdgeEffects?.left ?? 'automatic',
-          right: scrollEdgeEffects?.right ?? 'automatic',
-        }}
-        onNativeDismissCancelled={onNativeDismissCancelled}
-        onHeaderHeightChange={onHeaderHeightChange}
-        contentStyle={[
-          presentation !== 'transparentModal' &&
-            presentation !== 'containedTransparentModal' && {
-              backgroundColor: colors.background,
-            },
-          contentStyle,
-        ]}
-        unstable_sheetFooter={unstable_sheetFooter}
-        freezeOnBlur={false}
-        {...screenNativeProps}
-        headerConfig={headerConfig}>
-        <ScreenPresentationContext.Provider value={presentation}>
-          <AnimatedHeaderHeightContext.Provider value={animatedHeaderHeight}>
-            <HeaderHeightContext.Provider
-              value={headerShown !== false ? headerHeight : (parentHeaderHeight ?? 0)}>
-              {headerBackground != null ? (
-                /**
-                 * To show a custom header background, we render it at the top of the screen below the header
-                 * The header also needs to be positioned absolutely (with `translucent` style)
-                 */
-                <View
-                  style={[
-                    styles.background,
-                    isHeaderTransparent ? styles.translucent : null,
-                    { height: headerHeight },
-                  ]}>
-                  {headerBackground()}
-                </View>
-              ) : null}
-              {header != null && headerShown !== false ? (
-                <View
-                  onLayout={(e) => {
-                    const headerHeight = e.nativeEvent.layout.height;
+    <ScreenStackItem
+      screenId={route.key}
+      activityState={isPreloaded ? 0 : 2}
+      style={StyleSheet.absoluteFill}
+      aria-hidden={!focused}
+      customAnimationOnSwipe={animationMatchesGesture}
+      fullScreenSwipeEnabled={fullScreenGestureEnabled}
+      fullScreenSwipeShadowEnabled={fullScreenGestureShadowEnabled}
+      gestureEnabled={
+        Platform.OS === 'android'
+          ? // This prop enables handling of system back gestures on Android
+            // Since we handle them in JS side, we disable this
+            false
+          : gestureEnabled
+      }
+      homeIndicatorHidden={autoHideHomeIndicator}
+      hideKeyboardOnSwipe={keyboardHandlingEnabled}
+      navigationBarColor={navigationBarColor}
+      navigationBarTranslucent={navigationBarTranslucent}
+      navigationBarHidden={navigationBarHidden}
+      replaceAnimation={animationTypeForReplace}
+      stackPresentation={presentation === 'card' ? 'push' : presentation}
+      stackAnimation={animation}
+      screenOrientation={orientation}
+      sheetAllowedDetents={sheetAllowedDetents}
+      sheetLargestUndimmedDetentIndex={sheetLargestUndimmedDetentIndex}
+      sheetGrabberVisible={sheetGrabberVisible}
+      sheetInitialDetentIndex={sheetInitialDetentIndex}
+      sheetCornerRadius={sheetCornerRadius}
+      sheetElevation={sheetElevation}
+      sheetExpandsWhenScrolledToEdge={sheetExpandsWhenScrolledToEdge}
+      sheetShouldOverflowTopInset={sheetShouldOverflowTopInset}
+      sheetDefaultResizeAnimationEnabled={sheetResizeAnimationEnabled}
+      statusBarAnimation={statusBarAnimation}
+      statusBarHidden={statusBarHidden}
+      statusBarStyle={statusBarStyle}
+      statusBarColor={statusBarBackgroundColor}
+      statusBarTranslucent={statusBarTranslucent}
+      swipeDirection={gestureDirectionOverride}
+      transitionDuration={animationDuration}
+      onWillAppear={() => {
+        emit({
+          type: 'transitionStart',
+          data: { closing: false },
+          target: route.key,
+        });
+      }}
+      onWillDisappear={() => {
+        emit({
+          type: 'transitionStart',
+          data: { closing: true },
+          target: route.key,
+        });
+      }}
+      onAppear={() => {
+        emit({
+          type: 'transitionEnd',
+          data: { closing: false },
+          target: route.key,
+        });
+      }}
+      onDisappear={() => {
+        emit({
+          type: 'transitionEnd',
+          data: { closing: true },
+          target: route.key,
+        });
+      }}
+      onDismissed={(event) => {
+        pop(event.nativeEvent.dismissCount, route.key);
+        setNextDismissedKey(route.key);
+      }}
+      onGestureCancel={() => {
+        emit({
+          type: 'gestureCancel',
+          target: route.key,
+        });
+      }}
+      onSheetDetentChanged={(event) => {
+        emit({
+          type: 'sheetDetentChange',
+          target: route.key,
+          data: {
+            index: event.nativeEvent.index,
+            stable: event.nativeEvent.isStable,
+          },
+        });
+      }}
+      gestureResponseDistance={gestureResponseDistance}
+      nativeBackButtonDismissalEnabled={false} // on Android
+      onHeaderBackButtonClicked={() => pop(1, route.key)}
+      preventNativeDismiss={isRemovalPrevented} // on iOS
+      scrollEdgeEffects={{
+        bottom: scrollEdgeEffects?.bottom ?? 'automatic',
+        top: scrollEdgeEffects?.top ?? 'automatic',
+        left: scrollEdgeEffects?.left ?? 'automatic',
+        right: scrollEdgeEffects?.right ?? 'automatic',
+      }}
+      onNativeDismissCancelled={(event) => pop(event.nativeEvent.dismissCount, route.key)}
+      onHeaderHeightChange={onHeaderHeightChange}
+      contentStyle={[
+        presentation !== 'transparentModal' &&
+          presentation !== 'containedTransparentModal' && {
+            backgroundColor: colors.background,
+          },
+        contentStyle,
+      ]}
+      unstable_sheetFooter={unstable_sheetFooter}
+      freezeOnBlur={false}
+      {...screenNativeProps}
+      headerConfig={headerConfig}>
+      <ScreenPresentationContext.Provider value={presentation}>
+        <AnimatedHeaderHeightContext.Provider value={animatedHeaderHeight}>
+          <HeaderHeightContext.Provider
+            value={headerShown !== false ? headerHeight : (parentHeaderHeight ?? 0)}>
+            {headerBackground != null ? (
+              /**
+               * To show a custom header background, we render it at the top of the screen below the header
+               * The header also needs to be positioned absolutely (with `translucent` style)
+               */
+              <View
+                style={[
+                  styles.background,
+                  isHeaderTransparent ? styles.translucent : null,
+                  { height: headerHeight },
+                ]}>
+                {headerBackground()}
+              </View>
+            ) : null}
+            {header != null && headerShown !== false ? (
+              <View
+                onLayout={(e) => {
+                  const headerHeight = e.nativeEvent.layout.height;
 
-                    setHeaderHeight(headerHeight);
-                    rawAnimatedHeaderHeight.setValue(headerHeight);
-                  }}
-                  style={[styles.header, isHeaderTransparent ? styles.absolute : null]}>
-                  {header({
-                    back: headerBack,
-                    options,
-                    route,
-                    navigation,
-                  })}
-                </View>
-              ) : null}
-              <HeaderShownContext.Provider value={isParentHeaderShown || headerShown !== false}>
-                <HeaderBackContext.Provider value={headerBack}>
-                  {render()}
-                </HeaderBackContext.Provider>
-              </HeaderShownContext.Provider>
-            </HeaderHeightContext.Provider>
-          </AnimatedHeaderHeightContext.Provider>
-        </ScreenPresentationContext.Provider>
-      </ScreenStackItem>
-    </NavigationProvider>
+                  setHeaderHeight(headerHeight);
+                  rawAnimatedHeaderHeight.setValue(headerHeight);
+                }}
+                style={[styles.header, isHeaderTransparent ? styles.absolute : null]}>
+                <SceneHeader back={headerBack} />
+              </View>
+            ) : null}
+            <HeaderShownContext.Provider value={isParentHeaderShown || headerShown !== false}>
+              <HeaderBackContext.Provider value={headerBack}>
+                <SceneContent />
+              </HeaderBackContext.Provider>
+            </HeaderShownContext.Provider>
+          </HeaderHeightContext.Provider>
+        </AnimatedHeaderHeightContext.Provider>
+      </ScreenPresentationContext.Provider>
+    </ScreenStackItem>
   );
-};
+}, areSceneViewPropsEqual);
 
 type Props = {
   state: NativeStackViewState;
@@ -522,75 +567,30 @@ export function NativeStackView({
 
           const isModal = modalRouteKeys.includes(route.key);
 
+          // Outside the memo so the screen and header get the latest route and descriptor.
           return (
-            <SceneView
-              key={route.key}
-              index={index}
-              focused={isFocused}
-              route={route}
-              descriptor={descriptor}
-              previousDescriptor={previousDescriptor}
-              nextDescriptor={nextDescriptor}
-              isPresentationModal={isModal}
-              hasModalBelow={firstModalIndex !== -1 && activeIndex > firstModalIndex}
-              isPreloaded={routeIsPreloaded}
-              isRemovalPrevented={isRemovalPrevented(route.key)}
-              onWillDisappear={() => {
-                emit({
-                  type: 'transitionStart',
-                  data: { closing: true },
-                  target: route.key,
-                });
-              }}
-              onWillAppear={() => {
-                emit({
-                  type: 'transitionStart',
-                  data: { closing: false },
-                  target: route.key,
-                });
-              }}
-              onAppear={() => {
-                emit({
-                  type: 'transitionEnd',
-                  data: { closing: false },
-                  target: route.key,
-                });
-              }}
-              onDisappear={() => {
-                emit({
-                  type: 'transitionEnd',
-                  data: { closing: true },
-                  target: route.key,
-                });
-              }}
-              onDismissed={(event) => {
-                pop(event.nativeEvent.dismissCount, route.key);
-
-                setNextDismissedKey(route.key);
-              }}
-              onHeaderBackButtonClicked={() => {
-                pop(1, route.key);
-              }}
-              onNativeDismissCancelled={(event) => {
-                pop(event.nativeEvent.dismissCount, route.key);
-              }}
-              onGestureCancel={() => {
-                emit({
-                  type: 'gestureCancel',
-                  target: route.key,
-                });
-              }}
-              onSheetDetentChanged={(event) => {
-                emit({
-                  type: 'sheetDetentChange',
-                  target: route.key,
-                  data: {
-                    index: event.nativeEvent.index,
-                    stable: event.nativeEvent.isStable,
-                  },
-                });
-              }}
-            />
+            <NavigationProvider key={route.key} route={route} navigation={descriptor.navigation}>
+              <SceneDescriptorContext value={descriptor}>
+                <SceneView
+                  index={index}
+                  focused={isFocused}
+                  route={{ key: route.key, name: route.name, params: route.params }}
+                  options={descriptor.options}
+                  previousTitle={
+                    previousDescriptor &&
+                    getHeaderTitle(previousDescriptor.options, previousDescriptor.route.name)
+                  }
+                  nextGestureDirection={nextDescriptor?.options.gestureDirection}
+                  isPresentationModal={isModal}
+                  hasModalBelow={firstModalIndex !== -1 && activeIndex > firstModalIndex}
+                  isPreloaded={routeIsPreloaded}
+                  isRemovalPrevented={isRemovalPrevented(route.key)}
+                  emit={emit}
+                  pop={pop}
+                  setNextDismissedKey={setNextDismissedKey}
+                />
+              </SceneDescriptorContext>
+            </NavigationProvider>
           );
         })}
       </ScreenStack>
