@@ -174,6 +174,15 @@ describe.each(
     }
   );
 
+  it('renders loader data for a percent-encoded dynamic param', async () => {
+    const response = await server.fetchAsync('/loaders/posts/caf%C3%A9');
+    expect(response.status).toBe(200);
+    const html = getHtml(await response.text());
+    const data = JSON.parse(html.querySelector('[data-testid="loader-result"]')!.textContent);
+
+    expect(data).toEqual({ params: { postId: 'caf%C3%A9' } });
+  });
+
   (server.isExpoStart ? it.skip : it).each(getPageAndLoaderData('/loaders/env'))(
     'can access server environment variables for $url ($name)',
     async ({ getData, url }) => {
