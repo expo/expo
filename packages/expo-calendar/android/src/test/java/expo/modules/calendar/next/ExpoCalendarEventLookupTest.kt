@@ -6,17 +6,17 @@ import expo.modules.calendar.next.exceptions.EventNotFoundException
 import io.mockk.coEvery
 import io.mockk.mockk
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ExpoCalendarEventLookupTest {
   @Test
-  fun missingEventThrowsTheNativeNotFoundError() {
+  fun `given no event row, when findById, then throws EventNotFoundException`() = runTest {
     val repository = mockk<EventRepository>()
     coEvery { repository.findById(EventId(42)) } returns null
 
-    assertThrows(EventNotFoundException::class.java) {
-      runTest { ExpoCalendarEvent.findById("42", repository, mockk(), mockk()) }
-    }
+    val result = runCatching { ExpoCalendarEvent.findById("42", repository, mockk(), mockk()) }
+
+    assertTrue(result.exceptionOrNull() is EventNotFoundException)
   }
 }
