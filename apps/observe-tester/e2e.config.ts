@@ -6,8 +6,16 @@ const app = { bundleId: 'dev.expo.observe.demo' };
 export default {
   tests: 'e2e/**/*.e2e.ts',
   targets: [
-    { name: 'ios', engine: mobile({ platform: 'ios' }), app },
-    { name: 'android', engine: mobile({ platform: 'android' }), app },
+    {
+      name: 'ios',
+      engine: mobile({ platform: 'ios', device: process.env.OBSERVE_E2E_IOS_DEVICE }),
+      app,
+    },
+    {
+      name: 'android',
+      engine: mobile({ platform: 'android', device: process.env.OBSERVE_E2E_ANDROID_DEVICE }),
+      app,
+    },
   ],
   workers: 1,
   retries: 0,

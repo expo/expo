@@ -28,6 +28,8 @@ pnpm test:e2e:device --target ios
 pnpm test:e2e:device --target android
 ```
 
+When more than one simulator or emulator is booted, set `OBSERVE_E2E_IOS_DEVICE` or `OBSERVE_E2E_ANDROID_DEVICE` to the device name or UDID. Pass the same device to `--device` of `pnpm ios` and `pnpm android`.
+
 Use a fresh install for the first run. Setting `OBSERVE_E2E_PROJECT_ID` at build time enables the run marker, selects the EAS project, sets the `observe-tester-e2e` environment, and omits the `expo-observe` config plugin so the SDK uses its default granted-consent path. Keep the same environment variables for prebuild, build, and the runner. If the build uses `OBSERVE_ENV=staging`, set `EXPO_STAGING=1` for the CLI queries. The release build embeds JavaScript. Rebuild after changing a screen or workspace code.
 
 The runner preflights EAS access and prints a run ID. EAS CLI JSON is the source for every telemetry assertion. Find the report in `.e2e/report.json`. Use `E2E_TELEMETRY_DISABLED=1 pnpm exec e2e doctor` for device setup issues.
