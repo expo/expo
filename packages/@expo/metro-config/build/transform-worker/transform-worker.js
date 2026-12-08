@@ -149,7 +149,8 @@ async function transform(config, projectRoot, filename, data, options) {
         if (
         // Variables should be inlined in production. We only use this JS object to ensure HMR in development.
         options.dev) {
-            const relativePath = (0, node_path_1.relative)((0, node_path_1.dirname)(filename), projectRoot);
+            // Metro passes project-relative filenames; resolve before computing a module-relative context.
+            const relativePath = (0, node_path_1.relative)((0, node_path_1.dirname)((0, node_path_1.resolve)(projectRoot, filename)), projectRoot);
             const posixPath = (0, filePath_1.toPosixPath)(relativePath);
             // This virtual module uses a context module to conditionally observe and load all of the possible .env files in development.
             // We then merge them in the expected order.

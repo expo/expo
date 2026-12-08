@@ -13,6 +13,7 @@
 - Fix corruption of unrelated string literals in native exports containing DOM components by resolving HTML filenames before Hermes compilation. Defer Hermes compilation only for chunks that reference DOM components. ([#52752](https://github.com/expo/expo/pull/52752) by [@kitten](https://github.com/kitten))
 - Fix `new SharedWorker(new URL(...))` creating a dedicated `Worker` instead of a `SharedWorker` on web. ([#53392](https://github.com/expo/expo/pull/53392) by [@Gabrola](https://github.com/Gabrola))
 - Override and default-disable Terser's `compress.arrows` when minifying Hermes bundles to prevent Hermes workarounds from being transformed away. ([#55046](https://github.com/expo/expo/pull/55046) by [@kitten](https://github.com/kitten))
+- Resolve virtual dotenv context paths correctly when Metro passes project-relative filenames. ([#54409](https://github.com/expo/expo/pull/54409) by [@kitten](https://github.com/kitten))
 
 ### 💡 Others
 
