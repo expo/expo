@@ -108,10 +108,14 @@ SupportingPaneScaffold.MainPane = MainPane;
 SupportingPaneScaffold.SupportingPane = SupportingPane;
 
 /**
- * A `SupportingPaneScaffold` that also handles the system Back gesture, with a
- * predictive back animation. Matches Compose's `NavigableSupportingPaneScaffold`.
+ * A `SupportingPaneScaffold` that also handles the system Back gesture.
+ * Matches Compose's `NavigableSupportingPaneScaffold`.
  *
- * While the navigator can go back, the scaffold handles Back before React Native's `BackHandler`.
+ * When predictive back is on (`android.predictiveBackGestureEnabled: true` in the app config),
+ * the scaffold handles Back before React Native's `BackHandler` while the navigator can go back,
+ * and shows a predictive back animation. With the default (`false`), React Native gets Back first.
+ * The scaffold then handles Back only when no `BackHandler` listener does. In an Expo Router app,
+ * that is usually only on the first route.
  *
  * @platform android
  */
