@@ -1,4 +1,4 @@
-import { LinkBase, LinkBaseProps, mergeClasses } from '@expo/styleguide';
+import { Link, LinkProps, mergeClasses } from '@expo/styleguide';
 import { PropsWithChildren, ComponentType, Children, isValidElement } from 'react';
 
 import { AdditionalProps, HeadingType } from '~/common/headingManager';
@@ -111,11 +111,14 @@ export function createTextComponent(Element: TextElement, textClassName?: string
 
 const isExternalLink = (href?: string) => href?.includes('://');
 
-export const A = (props: LinkBaseProps & { isStyled?: boolean; shouldLeakReferrer?: boolean }) => {
+export const A = (
+  props: Omit<LinkProps, 'unstyled'> & { isStyled?: boolean; shouldLeakReferrer?: boolean }
+) => {
   const { isStyled, openInNewTab, shouldLeakReferrer, className, ...rest } = props;
 
   return (
-    <LinkBase
+    <Link
+      unstyled
       className={mergeClasses(
         'cursor-pointer decoration-0',
         'hocus:opacity-80',
