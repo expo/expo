@@ -571,12 +571,7 @@ export default class TreeFS implements MutableFileSystem {
     if (!contextRootResult.exists) {
       return;
     }
-    const {
-      ancestorOfRootIdx,
-      canonicalPath: rootRealPath,
-      node: contextRoot,
-      parentNode: contextRootParent,
-    } = contextRootResult;
+    const { ancestorOfRootIdx, canonicalPath: rootRealPath, node: contextRoot } = contextRootResult;
     if (!isDirectory(contextRoot)) {
       return;
     }
@@ -590,18 +585,13 @@ export default class TreeFS implements MutableFileSystem {
         ? contextRootAbsolutePath.replaceAll(path.sep, '/')
         : contextRootAbsolutePath;
 
-    for (const relativePathForComparison of this.#pathIterator(
-      contextRoot,
-      contextRootParent,
-      ancestorOfRootIdx,
-      {
-        alwaysYieldPosix: filterComparePosix,
-        canonicalPathOfRoot: rootRealPath,
-        follow,
-        recursive,
-        subtreeOnly: rootDir != null,
-      }
-    )) {
+    for (const relativePathForComparison of this.#pathIterator(contextRoot, ancestorOfRootIdx, {
+      alwaysYieldPosix: filterComparePosix,
+      canonicalPathOfRoot: rootRealPath,
+      follow,
+      recursive,
+      subtreeOnly: rootDir != null,
+    })) {
       if (
         filter == null ||
         filter.test(
@@ -1362,13 +1352,27 @@ export default class TreeFS implements MutableFileSystem {
       : this.#pathUtils.relativeToNormal(relativeOrAbsolutePath);
   }
 
+  // The nth ancestor of the root ('' is 0, '..' is 1, ...), reached through
+  // the '..' entries that link each ancestor to the next. An ancestor with
+  // nothing in the map has no entry, and is an empty directory, as in lookups.
+  #getNthAncestorOfRoot(n: number): DirectoryNode {
+    let node: MixedNode | null | undefined = this.#rootNode;
+    for (let i = 0; i < n && isDirectory(node); i++) {
+      node = node.get('..');
+    }
+    return isDirectory(node) ? node : new Map();
+  }
+
+  // An ancestor of the root does not hold the next ancestor down (or the root
+  // itself) as an entry, so for the nth ancestor, the (n-1)th is yielded first,
+  // under its basename.
   *#directoryNodeIterator(
     node: DirectoryNode,
-    parent: DirectoryNode | null | undefined,
-    ancestorOfRootIdx: number | null | undefined
+    ancestorOfRootIdx: number | null | undefined,
+    nextAncestorNode: DirectoryNode | null | undefined
   ): Generator<[string, MixedNode | null]> {
-    if (ancestorOfRootIdx != null && ancestorOfRootIdx > 0 && parent) {
-      yield [this.#pathUtils.getBasenameOfNthAncestor(ancestorOfRootIdx - 1), parent] as [
+    if (ancestorOfRootIdx != null && ancestorOfRootIdx > 0 && nextAncestorNode != null) {
+      yield [this.#pathUtils.getBasenameOfNthAncestor(ancestorOfRootIdx - 1), nextAncestorNode] as [
         string,
         MixedNode,
       ];
@@ -1382,7 +1386,6 @@ export default class TreeFS implements MutableFileSystem {
    */
   *#pathIterator(
     iterationRootNode: DirectoryNode,
-    iterationRootParentNode: DirectoryNode | null | undefined,
     ancestorOfRootIdx: number | null | undefined,
     opts: Readonly<{
       alwaysYieldPosix: boolean;
@@ -1411,19 +1414,41 @@ export default class TreeFS implements MutableFileSystem {
       }
     };
     populateIfEmpty(iterationRootNode, pathPrefix);
-
+    // Symlinks are resolved from the canonical path of their directory. The
+    // path where they were found differs when it passes through followed
+    // symlinks, or re-enters the root from an ancestor ('..' + 'project/link').
+    const makeFrame = (
+      node: DirectoryNode,
+      canonicalPath: string,
+      nodeAncestorOfRootIdx: number | null | undefined,
+      prefixWithSep: string,
+      frameFollowedLinks: ReadonlySet<FileMetadata>
+    ) => {
+      // Only the next ancestor down is itself an ancestor of the root. Every
+      // other entry of an ancestor is not.
+      const nextAncestorOfRootIdx =
+        nodeAncestorOfRootIdx != null && nodeAncestorOfRootIdx > 0
+          ? nodeAncestorOfRootIdx - 1
+          : null;
+      const nextAncestorNode =
+        nextAncestorOfRootIdx != null ? this.#getNthAncestorOfRoot(nextAncestorOfRootIdx) : null;
+      return {
+        canonicalPath,
+        entries: this.#directoryNodeIterator(node, nodeAncestorOfRootIdx, nextAncestorNode),
+        nextAncestorNode,
+        nextAncestorOfRootIdx,
+        prefixWithSep,
+        followedLinks: frameFollowedLinks,
+      };
+    };
     const stack = [
-      {
-        entries: this.#directoryNodeIterator(
-          iterationRootNode,
-          iterationRootParentNode,
-          ancestorOfRootIdx
-        ),
-        parentNode: iterationRootParentNode,
+      makeFrame(
+        iterationRootNode,
+        opts.canonicalPathOfRoot,
         ancestorOfRootIdx,
-        prefixWithSep: pathPrefix === '' ? '' : pathPrefix + pathSep,
-        followedLinks,
-      },
+        pathPrefix === '' ? '' : pathPrefix + pathSep,
+        followedLinks
+      ),
     ];
     while (stack.length > 0) {
       const frame = stack[stack.length - 1]!;
@@ -1435,7 +1460,12 @@ export default class TreeFS implements MutableFileSystem {
       const [name, node] = next.value;
       if (node == null) {
         continue;
-      } else if (opts.subtreeOnly && name === '..') {
+      }
+      // With no rootDir, '..' entries list files outside the project root.
+      // Inside a followed symlink they are skipped: those files are listed
+      // anyway, and a path through one (e.g. 'link-to-root/..') can't be
+      // joined lexically.
+      if (name === '..' && (opts.subtreeOnly || frame.followedLinks.size > 0)) {
         continue;
       }
 
@@ -1445,24 +1475,12 @@ export default class TreeFS implements MutableFileSystem {
           // regular file
           yield nodePath;
         } else {
-          // symlink
-          const nodePathWithSystemSeparators =
-            pathSep === path.sep ? nodePath : nodePath.replaceAll(pathSep, path.sep);
-
-          // Although both paths are normal, the node path may begin '..' so we
-          // can't simply concatenate.
-          const normalPathOfSymlink = path.join(
-            opts.canonicalPathOfRoot,
-            nodePathWithSystemSeparators
+          // symlink - look it up by its canonical path to resolve its target,
+          // which may itself be a symlink.
+          const resolved = this.#lookupByNormalPath(
+            this.#pathUtils.joinNormalToRelative(frame.canonicalPath, name).normalPath,
+            LOOKUP_OPTIONS
           );
-
-          // We can't resolve the symlink directly here because we only have
-          // its normal path, and we need a canonical path for resolution
-          // (imagine our normal path contains a symlink 'bar' -> '.', and we
-          // are at /foo/bar/baz where baz -> '..' - that should resolve to
-          // /foo, not /foo/bar). We *can* use _lookupByNormalPath to walk to
-          // the canonical symlink, and then to its target.
-          const resolved = this.#lookupByNormalPath(normalPathOfSymlink, LOOKUP_OPTIONS);
           if (!resolved.exists) {
             // Symlink goes nowhere, nothing to report.
             continue;
@@ -1475,17 +1493,15 @@ export default class TreeFS implements MutableFileSystem {
             // Symlink points to a directory - iterate over its contents using
             // the path where we found the symlink as a prefix.
             populateIfEmpty(target, nodePath);
-            stack.push({
-              entries: this.#directoryNodeIterator(
+            stack.push(
+              makeFrame(
                 target,
-                resolved.parentNode,
-                resolved.ancestorOfRootIdx
-              ),
-              parentNode: resolved.parentNode,
-              ancestorOfRootIdx: resolved.ancestorOfRootIdx,
-              prefixWithSep: nodePath + pathSep,
-              followedLinks: new Set([...frame.followedLinks, node]),
-            });
+                resolved.canonicalPath,
+                resolved.ancestorOfRootIdx,
+                nodePath + pathSep,
+                new Set([...frame.followedLinks, node])
+              )
+            );
           }
         }
       } else if (opts.recursive) {
@@ -1500,17 +1516,23 @@ export default class TreeFS implements MutableFileSystem {
               : opts.canonicalPathOfRoot + path.sep + nodePathWithSystemSeparators;
           this.#populateDirFromFilesystem(node, canonicalPath, false, false);
         }
-        const childAncestorOfRootIdx =
-          frame.ancestorOfRootIdx != null && frame.ancestorOfRootIdx > 0
-            ? frame.ancestorOfRootIdx - 1
-            : null;
-        stack.push({
-          entries: this.#directoryNodeIterator(node, frame.parentNode, childAncestorOfRootIdx),
-          parentNode: frame.parentNode,
-          ancestorOfRootIdx: childAncestorOfRootIdx,
-          prefixWithSep: nodePath + pathSep,
-          followedLinks: frame.followedLinks,
-        });
+        // A '..' entry is always one level up, including past the top of a
+        // Windows drive, where it holds the other drives and a join would stop.
+        const canonicalPath =
+          name !== '..'
+            ? this.#pathUtils.joinNormalToRelative(frame.canonicalPath, name).normalPath
+            : frame.canonicalPath === ''
+              ? '..'
+              : frame.canonicalPath + path.sep + '..';
+        stack.push(
+          makeFrame(
+            node,
+            canonicalPath,
+            node === frame.nextAncestorNode ? frame.nextAncestorOfRootIdx : null,
+            nodePath + pathSep,
+            frame.followedLinks
+          )
+        );
       }
     }
   }
