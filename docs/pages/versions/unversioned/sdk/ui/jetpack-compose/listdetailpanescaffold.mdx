@@ -21,7 +21,9 @@ The window width decides how many panes are visible. Two panes show at the expan
 
 ### List and detail with system Back
 
-`NavigableListDetailPaneScaffold` handles the system Back gesture with a predictive back animation. On a narrow window, Back closes the detail pane and shows the list again. Use the ref to open a pane, and `onCurrentDestinationChange` to know which item to show in the detail pane.
+`NavigableListDetailPaneScaffold` handles the system Back gesture. On a narrow window, Back closes the detail pane and shows the list again.
+
+> **info** The scaffold handles Back before React Native's [`BackHandler`](https://reactnative.dev/docs/backhandler), with a predictive back animation, only when predictive back is on (`android.predictiveBackGestureEnabled: true` in the app config). With the default (`false`), React Native gets Back first, and the scaffold handles Back only when no `BackHandler` listener does. In an Expo Router app, that is usually only on the first route. To keep the default, use `ListDetailPaneScaffold` and call `navigateBack` yourself, as in [Handle Back yourself](#handle-back-yourself). Use the ref to open a pane, and `onCurrentDestinationChange` to know which item to show in the detail pane.
 
 ```tsx
 import {
