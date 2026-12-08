@@ -466,8 +466,9 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         if (report.isFatal) {
           PendingErrorStore.write(context, report.toPendingError(mainSession.sessionId))
         } else {
+          val logRecord = report.toLogRecord(mainSession.sessionId)
           scope.launch {
-            mainSession.addLogs(listOf(report.toLogRecord(mainSession.sessionId)))
+            mainSession.addLogs(listOf(logRecord))
           }
         }
       }
@@ -650,7 +651,8 @@ internal data class JsErrorReport(
   @Field val message: String = "",
   @Field val stacktrace: String? = null,
   @Field val componentStack: String? = null,
-  @Field val isFatal: Boolean = false
+  @Field val isFatal: Boolean = false,
+  @Field val attributes: Map<String, Any?>? = null
 ) : Record {
   fun toErrorReport() = ErrorReport(
     source = ErrorSource.valueOf(source.name),
@@ -658,7 +660,8 @@ internal data class JsErrorReport(
     message = message,
     stacktrace = stacktrace,
     componentStack = componentStack,
-    isFatal = isFatal
+    isFatal = isFatal,
+    attributes = attributes
   )
 }
 

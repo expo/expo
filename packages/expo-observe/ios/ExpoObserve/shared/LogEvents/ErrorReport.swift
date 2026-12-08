@@ -4,6 +4,9 @@ import Foundation
 
 let jsExceptionLogName = "js.exception"
 
+/// The OTel exception keys the SDK sets on every `js.exception` event. Caller attributes can't use them.
+let exceptionAttributeKeys: Set<String> = ["exception.type", "exception.message", "exception.stacktrace"]
+
 /// An unhandled JavaScript error forwarded from the JS-side `global.ErrorUtils` handler. Recorded as
 /// a `js.exception` log event following OpenTelemetry's exception conventions.
 struct ErrorReport {
@@ -13,6 +16,7 @@ struct ErrorReport {
   var stacktrace: String?
   var componentStack: String?
   var isFatal: Bool = false
+  var attributes: [String: Any]?
 
   /// How the error was captured. A closed set so the `expo.error.source` attribute stays consistent.
   enum Source: String, CaseIterable {
@@ -30,7 +34,8 @@ struct ErrorReport {
       message: message,
       stacktrace: stacktrace,
       componentStack: componentStack,
-      isFatal: isFatal
+      isFatal: isFatal,
+      callerAttributes: attributes
     )
   }
 
@@ -83,21 +88,26 @@ private func makeExceptionLogRecord(
   stacktrace: String?,
   componentStack: String?,
   isFatal: Bool,
+  callerAttributes: [String: Any]? = nil,
   timestamp: String = Date.now.ISO8601Format()
 ) -> LogRecord {
-  var attributes: [String: Any] = [
+  let sanitized = sanitizeLogEventAttributes(callerAttributes, source: "reportError")
+  var attributes = (sanitized.attributes ?? [:]).filter { !exceptionAttributeKeys.contains($0.key) }
+  let droppedCount = sanitized.droppedCount + (sanitized.attributes?.count ?? 0) - attributes.count
+  attributes.merge([
     "expo.error.source": source,
     "expo.error.is_fatal": isFatal,
     "exception.type": type as Any,
     "exception.message": message,
     "exception.stacktrace": stacktrace as Any,
-  ]
+  ]) { _, sdkValue in sdkValue }
   if let componentStack {
     attributes["expo.error.component_stack"] = componentStack
   }
   return LogRecord(
     name: jsExceptionLogName,
     attributes: attributes,
+    droppedAttributesCount: droppedCount,
     severity: isFatal ? .fatal : .error,
     timestamp: timestamp
   )

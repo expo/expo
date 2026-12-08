@@ -1,4 +1,5 @@
 import AppMetrics from './app-metrics';
+import type { ObserveErrorAttributes, ObserveReportErrorOptions } from './types';
 
 /**
  * The `reportError` payload shape sent to the native AppMetrics module. The native record types
@@ -14,6 +15,35 @@ type NormalizedReportedError = {
 /** Returns `value` when it's a string, otherwise `undefined`, so non-string fields never reach native. */
 function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
+}
+
+/**
+ * Copies the string, number, and boolean attributes. Untyped callers can pass any value, and the
+ * Android bridge throws on some (a `BigInt`, a function), which would lose the error itself.
+ */
+function errorAttributes(
+  options: ObserveReportErrorOptions | undefined
+): ObserveErrorAttributes | undefined {
+  try {
+    const attributes = options?.attributes;
+    if (typeof attributes !== 'object' || attributes === null || Array.isArray(attributes)) {
+      return undefined;
+    }
+    const copy: ObserveErrorAttributes = {};
+    for (const [key, value] of Object.entries(attributes)) {
+      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+        copy[key] = value;
+      } else if (__DEV__) {
+        console.warn(
+          `[expo-observe] \`reportError\` dropped the \`${key}\` attribute: the value must be a string, number, or boolean.`
+        );
+      }
+    }
+    return copy;
+  } catch {
+    // A throwing getter must not lose the error.
+    return undefined;
+  }
 }
 
 /**
@@ -45,13 +75,16 @@ function normalizeReportedError(error: unknown): NormalizedReportedError {
  */
 export function reportCaughtError(
   error: unknown,
-  source: 'reportedByUser' | 'integration' = 'reportedByUser'
+  source: 'reportedByUser' | 'integration' = 'reportedByUser',
+  options?: ObserveReportErrorOptions
 ): void {
   try {
+    const attributes = errorAttributes(options);
     AppMetrics.reportError({
       source,
       ...normalizeReportedError(error),
       isFatal: false,
+      ...(attributes && { attributes }),
     });
   } catch (reportingError) {
     if (__DEV__) {

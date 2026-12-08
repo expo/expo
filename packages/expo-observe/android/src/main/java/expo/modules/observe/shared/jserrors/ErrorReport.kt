@@ -1,11 +1,15 @@
 package expo.modules.observe.shared.jserrors
 
 import expo.modules.observe.shared.logevents.Severity
+import expo.modules.observe.shared.logevents.sanitizeLogEventAttributes
 import expo.modules.observe.shared.storage.LogRecord
 import expo.modules.observe.shared.utils.JsonAny
 import expo.modules.observe.shared.utils.TimeUtils
 
 internal const val JS_EXCEPTION_LOG_NAME = "js.exception"
+
+/** The OTel exception keys the SDK sets on every `js.exception` event. Caller attributes can't use them. */
+internal val EXCEPTION_ATTRIBUTE_KEYS = setOf("exception.type", "exception.message", "exception.stacktrace")
 
 /**
  * An unhandled JavaScript error forwarded from the JS-side `global.ErrorUtils` handler. Recorded as
@@ -17,7 +21,8 @@ internal data class ErrorReport(
   val message: String = "",
   val stacktrace: String? = null,
   val componentStack: String? = null,
-  val isFatal: Boolean = false
+  val isFatal: Boolean = false,
+  val attributes: Map<String, Any?>? = null
 ) {
   /** Builds the `js.exception` log event for the live path. */
   fun toLogRecord(sessionId: String): LogRecord =
@@ -28,7 +33,8 @@ internal data class ErrorReport(
       message = message,
       stacktrace = stacktrace,
       componentStack = componentStack,
-      isFatal = isFatal
+      isFatal = isFatal,
+      callerAttributes = attributes
     )
 
   /**
@@ -92,9 +98,14 @@ private fun makeExceptionLogRecord(
   stacktrace: String?,
   componentStack: String?,
   isFatal: Boolean,
+  callerAttributes: Map<String, Any?>? = null,
   timestamp: String = TimeUtils.getCurrentTimestampInISOFormat()
 ): LogRecord {
+  val sanitized = sanitizeLogEventAttributes(callerAttributes, source = "reportError")
+  val kept = sanitized.attributes.orEmpty().filterKeys { it !in EXCEPTION_ATTRIBUTE_KEYS }
+  val droppedCount = sanitized.droppedCount + sanitized.attributes.orEmpty().size - kept.size
   val attributes = buildMap {
+    putAll(kept)
     put("expo.error.source", source)
     put("expo.error.is_fatal", isFatal)
     put("exception.type", type)
@@ -115,6 +126,7 @@ private fun makeExceptionLogRecord(
         Severity.ERROR
       }
       ).rawValue,
-    attributes = JsonAny.encodeMapToJsonString(attributes)
+    attributes = JsonAny.encodeMapToJsonString(attributes),
+    droppedAttributesCount = droppedCount
   )
 }

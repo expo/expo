@@ -613,6 +613,59 @@ describe('module Proxy', () => {
     expect(warnSpy).not.toHaveBeenCalled();
   });
 
+  it('forwards the attributes of a reported error in the same native payload', () => {
+    const Observe = loadModule();
+    const error = new Error('boom');
+    Observe.reportError(error, {
+      attributes: { 'api.operation': 'syncCart', 'http.status': 503, retried: true },
+    });
+    expect(mockAppMetrics.reportError).toHaveBeenCalledWith({
+      source: 'reportedByUser',
+      type: 'Error',
+      message: 'boom',
+      stacktrace: error.stack,
+      isFatal: false,
+      attributes: { 'api.operation': 'syncCart', 'http.status': 503, retried: true },
+    });
+  });
+
+  it('keeps only the string, number, and boolean attribute values', () => {
+    const Observe = loadModule();
+    Observe.reportError('boom', {
+      // Untyped JS can pass any value; the Android bridge throws on some and would lose the error.
+      attributes: {
+        ok: 'a',
+        n: 1,
+        b: false,
+        big: BigInt(10),
+        fn: () => {},
+        nested: { x: 1 },
+      } as any,
+    });
+    expect(mockAppMetrics.reportError).toHaveBeenCalledTimes(1);
+    expect(mockAppMetrics.reportError.mock.calls[0][0].attributes).toEqual({
+      ok: 'a',
+      n: 1,
+      b: false,
+    });
+  });
+
+  it.each([
+    ['a string', 'x'],
+    ['an array', ['x']],
+    ['null', null],
+  ])('reports the error without attributes when the attributes are %s', (_, attributes) => {
+    const Observe = loadModule();
+    // Untyped JS can pass any value.
+    Observe.reportError('boom', { attributes } as any);
+    Observe.reportError('boom', { attributes: { ok: 'a' } });
+    const payloads = mockAppMetrics.reportError.mock.calls.map(([payload]) => payload);
+    expect(payloads).toEqual([
+      { source: 'reportedByUser', message: 'boom', isFatal: false },
+      { source: 'reportedByUser', message: 'boom', isFatal: false, attributes: { ok: 'a' } },
+    ]);
+  });
+
   it('normalizes a non-Error thrown value with String() and no type or stacktrace', () => {
     const Observe = loadModule();
     Observe.reportError('just a string');

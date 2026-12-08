@@ -53,6 +53,24 @@ export type ObserveEventName =
   | (string & {});
 
 /**
+ * Attribute values accepted by `reportError`.
+ */
+export type ObserveErrorAttributes = Record<string, string | number | boolean>;
+
+/**
+ * Options for `reportError`.
+ */
+export type ObserveReportErrorOptions = {
+  /**
+   * Attributes attached to this error only. Unlike global attributes, they never land on another
+   * record. Values are strings, numbers, or booleans, so you can filter errors by them. Other
+   * values are dropped. Keys follow the same rules as `logEvent` attribute keys, and the
+   * `exception.type`, `exception.message`, and `exception.stacktrace` keys are reserved.
+   */
+  attributes?: ObserveErrorAttributes;
+};
+
+/**
  * User feedback sent by `reportFeedback`. Set `message`, `rating`, or both.
  */
 export type ObserveFeedback = {
@@ -545,18 +563,19 @@ export declare class ObserveModule extends NativeModule<ObserveModuleEvents> {
    * other value (a string, a plain object) is stringified as the message.
    *
    * @param error The caught value. An `Error` is preferred, but any thrown value is accepted.
+   * @param options Attributes for this error only.
    *
    * @example
    * ```ts
    * try {
    *   await syncCart();
    * } catch (error) {
-   *   Observe.reportError(error);
+   *   Observe.reportError(error, { attributes: { 'api.operation': 'syncCart' } });
    * }
    * ```
    */
   // eslint-disable-next-line handle-callback-err -- `error` is the caught value to report, not a Node callback error.
-  reportError(error: unknown): void;
+  reportError(error: unknown, options?: ObserveReportErrorOptions): void;
   /**
    * Reports feedback from a user as an `expo.feedback` event. Every installation sends feedback:
    * `sampleRate` and `errorSampleRate` do not apply to it. `dispatchingEnabled`,
