@@ -104,6 +104,7 @@ describe('getParsedHeaders', () => {
     ).toEqual({
       expectSignature: null,
       anonymousScopeKeyChallenge: null,
+      isLoopbackRequest: false,
       responseContentType: ResponseContentType.TEXT_PLAIN,
       hostname: null,
       platform: 'ios',
@@ -121,6 +122,7 @@ describe('getParsedHeaders', () => {
       responseContentType: ResponseContentType.TEXT_PLAIN,
       expectSignature: null,
       anonymousScopeKeyChallenge: null,
+      isLoopbackRequest: false,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -140,6 +142,7 @@ describe('getParsedHeaders', () => {
       responseContentType: ResponseContentType.APPLICATION_JSON,
       expectSignature: null,
       anonymousScopeKeyChallenge: null,
+      isLoopbackRequest: false,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -157,6 +160,7 @@ describe('getParsedHeaders', () => {
       responseContentType: ResponseContentType.APPLICATION_EXPO_JSON,
       expectSignature: null,
       anonymousScopeKeyChallenge: null,
+      isLoopbackRequest: false,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -182,6 +186,7 @@ describe('getParsedHeaders', () => {
       responseContentType: ResponseContentType.MULTIPART_MIXED,
       expectSignature: 'wat',
       anonymousScopeKeyChallenge: 'Y2hhbGxlbmdlLWZvci10ZXN0cw==',
+      isLoopbackRequest: false,
       hostname: 'localhost',
       // We don't care much about the platform here since it's already tested.
       platform: 'ios',
@@ -208,6 +213,22 @@ describe('getParsedHeaders', () => {
       protocol: 'https',
       forwarded: { authority: 'proxy.test:4443', protocol: 'https' },
     });
+  });
+
+  it('marks only a request from this computer as a loopback request', () => {
+    const isLoopbackRequest = (remoteAddress: string) =>
+      middleware.getParsedHeaders(
+        asReq({
+          url: 'http://localhost:3000',
+          headers: { host: 'localhost:8081', 'expo-platform': 'ios' },
+          socket: { remoteAddress } as ServerRequest['socket'],
+        })
+      ).isLoopbackRequest;
+    expect(isLoopbackRequest('127.0.0.1')).toBe(true);
+    expect(isLoopbackRequest('::1')).toBe(true);
+    expect(isLoopbackRequest('::ffff:127.0.0.1')).toBe(true);
+    expect(isLoopbackRequest('192.168.1.5')).toBe(false);
+    expect(isLoopbackRequest('::ffff:192.168.1.5')).toBe(false);
   });
 
   it('returns a null forwarded address for direct requests', () => {

@@ -60,6 +60,7 @@ interface ExpoGoManifestRequestInfo extends ManifestRequestInfo {
   responseContentType: ResponseContentType;
   expectSignature: string | null;
   anonymousScopeKeyChallenge?: string | null;
+  isLoopbackRequest?: boolean;
 }
 
 export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoManifestRequestInfo> {
@@ -113,6 +114,7 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
       anonymousScopeKeyChallenge: anonymousScopeKeyChallenge
         ? String(anonymousScopeKeyChallenge)
         : null,
+      isLoopbackRequest: isLoopbackAddress(req.socket?.remoteAddress),
       hostname: stripPort(req.headers['host']),
       protocol: forwarded?.protocol,
       forwarded,
@@ -286,7 +288,8 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
     const launchAssetUrl = getClientLaunchAssetUrl(bundleUrl, requestOptions.forwarded);
     const protocol = URL.canParse(launchAssetUrl) ? new URL(launchAssetUrl).protocol : 'http:';
     const unknownClientUrl = [launchAssetUrl, `${protocol}//${hostUri}/`].find(
-      (url) => !this.options.isDevServerUrl?.(url)
+      (url) =>
+        !this.options.isDevServerUrl?.(url, { isLoopbackRequest: requestOptions.isLoopbackRequest })
     );
     if (unknownClientUrl) {
       warnAboutUnknownClientAddress(unknownClientUrl);
@@ -355,6 +358,10 @@ export class ExpoGoManifestHandlerMiddleware extends ManifestMiddleware<ExpoGoMa
 }
 
 const warnedClientOrigins = new Set<string>();
+
+function isLoopbackAddress(address: string | undefined): boolean {
+  return !!address && (address === '::1' || /^(::ffff:)?127\./.test(address));
+}
 
 function warnAboutUnknownClientAddress(url: string) {
   const origin = URL.canParse(url) ? new URL(url).origin : url;

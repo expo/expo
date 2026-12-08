@@ -133,8 +133,13 @@ export class UrlCreator {
    * Returns whether the URL reaches this dev server: through the host of the proxy or the tunnel URL, or over HTTP
    * on the dev server port at a loopback address, an address of this computer, its host name, or the hostname override.
    * The request headers choose the host of the manifest URLs, so a URL that fails this check can point anywhere.
+   * A loopback address reaches this dev server only for a request from this computer. On another device, it is that
+   * device.
    */
-  public isDevServerUrl(url: string): boolean {
+  public isDevServerUrl(
+    url: string,
+    { isLoopbackRequest = false }: { isLoopbackRequest?: boolean } = {}
+  ): boolean {
     if (!URL.canParse(url)) {
       return false;
     }
@@ -154,7 +159,10 @@ export class UrlCreator {
     ) {
       return false;
     }
-    return getLocalHostnames(this.bundlerInfo.getHostnameOverride?.()).has(parsed.hostname);
+    return (
+      getLocalHostnames(this.bundlerInfo.getHostnameOverride?.()).has(parsed.hostname) &&
+      (isLoopbackRequest || !isLoopbackHostname(parsed.hostname))
+    );
   }
 
   public getDefaultRouteAddress(): string {
@@ -257,6 +265,10 @@ function getUrlComponentsFromProxyUrl(
     hostname: parsedProxyUrl.hostname,
     protocol,
   };
+}
+
+function isLoopbackHostname(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '[::1]' || /^127\.\d+\.\d+\.\d+$/.test(hostname);
 }
 
 /** Host names in the form of `URL.hostname` that reach this computer. */
