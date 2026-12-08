@@ -3,8 +3,10 @@
 package expo.modules.ui
 
 import androidx.compose.material3.adaptive.ExperimentalMaterial3AdaptiveApi
+import androidx.compose.material3.adaptive.layout.AdaptStrategy
 import androidx.compose.material3.adaptive.layout.AnimatedPane
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffold
+import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldDefaults
 import androidx.compose.material3.adaptive.layout.SupportingPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldRole
@@ -12,6 +14,7 @@ import androidx.compose.material3.adaptive.navigation.rememberSupportingPaneScaf
 import androidx.compose.runtime.Composable
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
+import expo.modules.kotlin.types.Enumerable
 import expo.modules.kotlin.types.OptimizedRecord
 import expo.modules.kotlin.views.AsyncFunctionHandle
 import expo.modules.kotlin.views.AsyncFunctionHandle2
@@ -26,6 +29,16 @@ enum class SupportingPaneScaffoldRoleValue(val value: String) : ThreePaneScaffol
   override fun toComposeRole(): ThreePaneScaffoldRole = when (this) {
     MAIN -> SupportingPaneScaffoldRole.Main
     SUPPORTING -> SupportingPaneScaffoldRole.Supporting
+  }
+}
+
+enum class SupportingPaneAdaptStrategyValue(val value: String) : Enumerable {
+  REFLOW("reflow"),
+  HIDE("hide");
+
+  fun toComposeStrategy(): AdaptStrategy = when (this) {
+    REFLOW -> AdaptStrategy.Reflow(SupportingPaneScaffoldRole.Main)
+    HIDE -> AdaptStrategy.Hide
   }
 }
 
@@ -44,6 +57,7 @@ data class SupportingPaneScaffoldValueChangeEvent(
 @OptimizedComposeProps
 data class SupportingPaneScaffoldProps(
   val initialDestinationHistory: List<SupportingPaneScaffoldDestinationItem> = emptyList(),
+  val supportingPaneAdaptStrategy: SupportingPaneAdaptStrategyValue = SupportingPaneAdaptStrategyValue.REFLOW,
   val modifiers: ModifierList = emptyList()
 ) : ComposeProps
 
@@ -56,6 +70,9 @@ fun FunctionalComposableScope.SupportingPaneScaffoldContent(
   onCurrentDestinationChange: (SupportingPaneScaffoldDestinationItem) -> Unit
 ) {
   val navigator = rememberSupportingPaneScaffoldNavigator(
+    adaptStrategies = SupportingPaneScaffoldDefaults.adaptStrategies(
+      supportingPaneAdaptStrategy = props.supportingPaneAdaptStrategy.toComposeStrategy()
+    ),
     initialDestinationHistory = props.initialDestinationHistory
       .ifEmpty { listOf(SupportingPaneScaffoldDestinationItem()) }
       .map { ThreePaneScaffoldDestinationItem<String>(it.pane.toComposeRole(), it.contentKey) }

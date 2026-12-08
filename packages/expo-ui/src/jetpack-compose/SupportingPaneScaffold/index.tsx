@@ -37,6 +37,19 @@ export type SupportingPaneScaffoldProps = {
    */
   initialDestinationHistory?: ThreePaneScaffoldDestinationItem<SupportingPaneScaffoldRole>[];
   /**
+   * How the supporting pane adapts when only one pane fits the window width.
+   * Mirrors the `supportingPaneAdaptStrategy` parameter of `SupportingPaneScaffoldDefaults.adaptStrategies`.
+   * - `reflow`: On a window that is 900dp or taller, or in tabletop posture, the supporting pane shows
+   *   under the main pane, also while the main pane is the current destination. On other windows,
+   *   only the current destination shows.
+   * - `hide`: Only the current destination shows, so the main pane shows alone until you call
+   *   `navigateTo('supporting')`.
+   *
+   * Set it when the component mounts.
+   * @default 'reflow'
+   */
+  supportingPaneAdaptStrategy?: 'reflow' | 'hide';
+  /**
    * Called on mount and each time the visible panes change, for example after navigation or a window size change.
    */
   onScaffoldValueChange?: (value: ThreePaneScaffoldValue<SupportingPaneScaffoldRole>) => void;
@@ -82,7 +95,8 @@ function SupportingPane(props: { children: ReactNode }) {
  * On a window 840dp or wider, both panes show side by side. On a narrower window that is 900dp
  * or taller, or in tabletop posture, the supporting pane shows under the main pane (`reflowed`).
  * On a narrower window that is less than 900dp tall, only the main pane shows until you call
- * `navigateTo('supporting')`.
+ * `navigateTo('supporting')`. Set `supportingPaneAdaptStrategy` to `'hide'` to show one pane on
+ * every narrower window.
  *
  * It does not handle the system Back gesture. Call `navigateBack` on the ref to go back.
  *
