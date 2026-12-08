@@ -1,4 +1,4 @@
-import type { StyleProp, ViewStyle } from 'react-native';
+import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
 
 /**
  * Shape of the native event passed to `onChange`.
@@ -49,6 +49,13 @@ export interface SegmentedControlProps {
    * Overrides the control's appearance irrespective of the system theme.
    */
   appearance?: 'dark' | 'light';
+  /**
+   * Seed color used to generate a Material 3 palette (`SchemeTonalSpot`) for the control.
+   * When omitted, the palette follows the device wallpaper on Android 12+ (Material You)
+   * or the static Material 3 baseline otherwise.
+   * @platform android
+   */
+  seedColor?: ColorValue;
   style?: StyleProp<ViewStyle>;
   testID?: string;
   /**

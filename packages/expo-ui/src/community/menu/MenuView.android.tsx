@@ -252,6 +252,7 @@ export function MenuView(props: MenuComponentProps & { ref?: React.Ref<MenuCompo
     ref,
     actions,
     colorScheme,
+    seedColor,
     onPressAction,
     onOpenMenu,
     onCloseMenu,
@@ -286,7 +287,7 @@ export function MenuView(props: MenuComponentProps & { ref?: React.Ref<MenuCompo
 
   return (
     <View style={style} testID={testID}>
-      <Host colorScheme={colorScheme} matchContents>
+      <Host colorScheme={colorScheme} seedColor={seedColor} matchContents>
         <Box>
           <RNHostView matchContents>
             <Pressable

@@ -49,6 +49,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
     style,
     accentColor,
     themeVariant,
+    seedColor,
     presentation = 'dialog',
     positiveButton,
     negativeButton,
@@ -104,7 +105,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
   if (presentation === 'dialog') {
     if (mode === 'time') {
       return (
-        <Host colorScheme={themeVariant} style={style}>
+        <Host colorScheme={themeVariant} seedColor={seedColor} style={style}>
           <AndroidTimePickerDialog
             {...dialogProps}
             variant={displayToAndroidVariant(display)}
@@ -117,7 +118,7 @@ export function DateTimePicker(props: DateTimePickerProps) {
       );
     }
     return (
-      <Host colorScheme={themeVariant} style={style}>
+      <Host colorScheme={themeVariant} seedColor={seedColor} style={style}>
         <AndroidDatePickerDialog
           {...dialogProps}
           variant={displayToAndroidVariant(display)}
@@ -128,7 +129,11 @@ export function DateTimePicker(props: DateTimePickerProps) {
   }
 
   return (
-    <Host matchContents={{ vertical: true }} colorScheme={themeVariant} style={style}>
+    <Host
+      matchContents={{ vertical: true }}
+      colorScheme={themeVariant}
+      seedColor={seedColor}
+      style={style}>
       <AndroidPicker
         initialDate={initialDate}
         displayedComponents={modeToDisplayedComponents(mode)}

@@ -15,6 +15,7 @@ export function SegmentedControl(props: SegmentedControlProps) {
     onValueChange,
     tintColor,
     appearance,
+    seedColor,
     style,
   } = props;
 
@@ -27,7 +28,11 @@ export function SegmentedControl(props: SegmentedControlProps) {
   const colors = tintColor ? { activeContainerColor: tintColor } : undefined;
 
   return (
-    <Host matchContents={{ vertical: true }} style={style} colorScheme={appearance}>
+    <Host
+      matchContents={{ vertical: true }}
+      style={style}
+      colorScheme={appearance}
+      seedColor={seedColor}>
       <SingleChoiceSegmentedButtonRow>
         {(values ?? []).map((label, index) => (
           <SegmentedButton
