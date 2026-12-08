@@ -106,7 +106,7 @@ export default [
     name: 'uploadDebugSymbols',
     type: 'boolean',
     description: [
-      'If set to `true`, the debug symbol (dSYM) files generated during the build are uploaded to Expo servers. Stored debug symbols are used by [Expo Observe](/eas/observe/errors/#upload-debug-symbols-with-expo-build) to symbolicate native crash stack traces. Defaults to `false`.',
+      'If set to `true`, the debug symbol (dSYM) files generated during the build are uploaded to Expo servers. Stored debug symbols are used by [Expo Observe](/eas/observe/errors/#upload-debug-symbols-with-expo-build) to symbolicate native crash stack traces. Defaults to `false`. Requires EAS CLI 28.1.0 or later. Older versions report **eas.json** as invalid.',
       '',
       '**Note**: only available for builds that run on Expo Build servers. Local builds do not upload debug symbols.',
     ],
