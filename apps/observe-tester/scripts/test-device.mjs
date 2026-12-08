@@ -1,5 +1,8 @@
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { createRequire } from 'node:module';
+
+const e2eNames = createRequire(import.meta.url)('../utils/e2eNames.json');
 
 const projectId = process.env.OBSERVE_E2E_PROJECT_ID;
 const cli = process.env.OBSERVE_E2E_CLI ?? 'eas';
@@ -35,7 +38,7 @@ try {
       }
     }
     const queryFlags = ['--project-id', projectId, '--json', '--non-interactive'];
-    check(cli, ['observe:events', 'observe-e2e.marker', '--limit', '1', ...queryFlags], {
+    check(cli, ['observe:events', e2eNames.marker, '--limit', '1', ...queryFlags], {
       timeout: 30_000,
     });
     check(cli, ['observe:session', '00000000-0000-4000-8000-000000000000', ...queryFlags], {

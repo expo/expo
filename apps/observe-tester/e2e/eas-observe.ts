@@ -2,9 +2,11 @@ import { execFile } from 'node:child_process';
 import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 
+import e2eNames from '../utils/e2eNames.json';
+
 const exec = promisify(execFile);
 const cli = process.env.OBSERVE_E2E_CLI ?? 'eas';
-const environment = 'observe-tester-e2e';
+const { environment } = e2eNames;
 
 class EasCommandError extends Error {
   get isUsageError() {
@@ -143,7 +145,7 @@ export async function marker(runId: string, phase = 'main') {
       pages<Event>(
         'events',
         'events',
-        'observe-e2e.marker',
+        e2eNames.marker,
         '--environment',
         environment,
         '--property',

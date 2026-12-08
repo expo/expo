@@ -1,12 +1,13 @@
 import { expect } from 'e2e';
 
+import e2eNames from '../utils/e2eNames.json';
 import { events, marker, poll, property } from './eas-observe';
 import { test } from './fixtures';
 
 test(
   'Dispatches automatically on background and starts a new main session after restart',
   { timeout: 270_000 },
-  async ({ device, run, tap }) => {
+  async ({ device, platform, run, tap }) => {
     // The dispatch of the link is done before the tap. Only the background dispatch sends the
     // event.
     const sendOnBackground = async (phase: string, severity: string) => {
@@ -24,7 +25,7 @@ test(
     const first = await sendOnBackground('main', 'info');
     const resumed = await sendOnBackground('resumed', 'warn');
     expect(resumed.sessionId).toBe(first.sessionId);
-    if (device.unstable_raw.selection.platform === 'ios') {
+    if (platform === 'ios') {
       const firstForeground = property(first.properties, 'foreground_id')?.value;
       const secondForeground = property(resumed.properties, 'foreground_id')?.value;
       expect(firstForeground).toBeTruthy();
@@ -47,7 +48,7 @@ test(
       await run.open('debug', { until: 'recorded' });
       await device.home();
       expect(
-        (await events('observe-e2e.marker')).some(
+        (await events(e2eNames.marker)).some(
           (entry) => property(entry.properties, 'run_id')?.value === run.id
         )
       ).toBe(false);

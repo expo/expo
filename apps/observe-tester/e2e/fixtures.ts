@@ -2,6 +2,8 @@ import { test as base } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 import { randomUUID } from 'node:crypto';
 
+import type { E2EConfigName } from '../components/E2ERun';
+
 type Run = {
   id: string;
   /**
@@ -13,7 +15,7 @@ type Run = {
    */
   open(
     route: string,
-    options?: { phase?: string; config?: string; until?: 'recorded' | 'settled' }
+    options?: { phase?: string; config?: E2EConfigName; until?: 'recorded' | 'settled' }
   ): Promise<void>;
 };
 
@@ -23,7 +25,7 @@ export const test = base.extend<{
   /** Taps a control that ends the app process, waits for the crash, and starts the app again. */
   crash: (testId: string) => Promise<void>;
 }>({
-  run: async ({ app, device, screen }, use) => {
+  run: async ({ app, device, platform, screen }, use) => {
     const id = `${process.env.OBSERVE_E2E_RUN_ID ?? 'observe'}-${randomUUID()}`;
     // Each test starts a new process, so that it has a session of its own.
     await app.open();
@@ -33,8 +35,10 @@ export const test = base.extend<{
       async open(route, { phase = 'main', config, until = 'settled' } = {}) {
         const params = new URLSearchParams({ runId: id, phase, ...(config && { config }) });
         await device.openLink(`observe://${route}?${params}`);
-        const { client, selection } = device.unstable_raw;
-        if (selection.platform === 'ios') {
+        if (platform === 'ios') {
+          // A fresh iOS simulator can ask to open the app before it delivers the link. The engine does
+          // not answer that prompt.
+          const { client, selection } = device.unstable_raw;
           const alert = await client.command.alert({ ...selection, action: 'get' });
           if (
             alert.launchConfirmationPrompt === true &&
@@ -69,16 +73,16 @@ export const test = base.extend<{
       });
     });
   },
-  crash: async ({ app, device, screen }, use) => {
+  crash: async ({ app, device, platform, screen }, use) => {
     await use(async (testId) => {
       const target = screen.getByTestId(testId);
       await screen.scrollUntilVisible(target);
       // The engine fails a tap when the app process ends during it. The check below proves the
       // crash.
       await target.tap().catch(() => {});
-      const { client, selection } = device.unstable_raw;
-      if (selection.platform === 'ios') {
+      if (platform === 'ios') {
         // The UI of an app that is not running cannot be read, but its application state can.
+        const { client, selection } = device.unstable_raw;
         await expect
           .poll(async () => {
             const state = await client.command.appState(selection);

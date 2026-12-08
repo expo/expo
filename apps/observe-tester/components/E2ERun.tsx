@@ -5,12 +5,13 @@ import { useEffect, useState } from 'react';
 import { AppState, StyleSheet, Text } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import e2eNames from '@/utils/e2eNames.json';
 import { fixtureHost } from '@/utils/fixtureHost';
 import { observeConfig } from '@/utils/observeConfig';
 
 // Config changes that a test selects with the `config` link parameter. An unknown name, such as
 // `default`, restores the base config.
-const presets: Record<string, Partial<ObserveConfig>> = {
+const presets = {
   ignored: {
     ignoredEvents: ['debug.info_button_pressed'],
     ignoredMetrics: ['expo.navigation.tti'],
@@ -19,7 +20,9 @@ const presets: Record<string, Partial<ObserveConfig>> = {
   'dispatch-disabled': { dispatchingEnabled: false },
   'errors-disabled': { errorHandlingEnabled: false },
   'network-filter': { networkTraces: { filter: { hosts: [fixtureHost], methods: ['GET'] } } },
-};
+} satisfies Record<string, Partial<ObserveConfig>>;
+
+export type E2EConfigName = keyof typeof presets | 'default';
 
 // The links that the app has applied. The focused route gives its link parameters again when the
 // user goes back to it, and that must not send a second marker.
@@ -58,9 +61,11 @@ export function E2ERun() {
     if (!runId || applied.has(key)) return;
     return onActive(async () => {
       applied.add(key);
-      if (config) Observe.configure({ ...observeConfig, ...presets[config] });
+      // The link can carry any name. An unknown name reads `undefined`.
+      if (config)
+        Observe.configure({ ...observeConfig, ...presets[config as keyof typeof presets] });
       const foreground = await AppMetrics.getForegroundSession();
-      Observe.logEvent('observe-e2e.marker', {
+      Observe.logEvent(e2eNames.marker, {
         attributes: { run_id: runId, phase, ...(foreground && { foreground_id: foreground.id }) },
       });
       setStatus(`${phase}: recorded`);
