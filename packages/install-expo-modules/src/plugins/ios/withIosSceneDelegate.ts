@@ -1,5 +1,6 @@
 import type { ConfigPlugin, InfoPlist } from '@expo/config-plugins';
 import { IOSConfig, withDangerousMod, withInfoPlist, withPlugins } from '@expo/config-plugins';
+import spawnAsync from '@expo/spawn-async';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
@@ -160,11 +161,15 @@ export async function migrateSceneDelegateLayoutAsync(appDelegatePath: string): 
 async function replaceDelegateFile(filePath: string, contents: string): Promise<void> {
   const target = await fs.promises.realpath(filePath);
   await fs.promises.access(target, fs.constants.W_OK);
-  const { mode } = await fs.promises.stat(target);
   const temporary = `${target}.${crypto.randomUUID()}.tmp`;
   try {
-    await fs.promises.writeFile(temporary, contents, { flag: 'wx', mode });
-    await fs.promises.chmod(temporary, mode);
+    // Keep file permissions, ACLs and extended attributes when replacing the original.
+    await spawnAsync('cp', [
+      process.platform === 'linux' ? '--preserve=all' : '-p',
+      target,
+      temporary,
+    ]);
+    await fs.promises.writeFile(temporary, contents);
     await fs.promises.rename(temporary, target);
   } finally {
     await fs.promises.rm(temporary, { force: true });
@@ -189,7 +194,10 @@ export function migrateSceneDelegateLayout({
   const hasLaunchStub =
     normalizeSwift(appDelegate) === normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE);
   if (sceneDelegate === null) {
-    if (hasLaunchStub) {
+    if (
+      normalizeSwift(withoutSwiftComments(appDelegate)) ===
+      normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE)
+    ) {
       throw new Error(
         `Cannot find ${SCENE_DELEGATE_FILE_NAME} next to the React Native launch stub. Follow the manual installation instructions at https://docs.expo.dev/bare/installing-expo-modules/`
       );
@@ -201,7 +209,9 @@ export function migrateSceneDelegateLayout({
   }
   if (
     !hasLaunchStub &&
-    !/\b(?:RCTDefaultReactNativeFactoryDelegate|startReactNative\s*\()/.test(sceneDelegate)
+    !/\b(?:RCTDefaultReactNativeFactoryDelegate|startReactNative\s*\()/.test(
+      withoutSwiftComments(sceneDelegate)
+    )
   ) {
     return null;
   }
@@ -236,6 +246,10 @@ function unsupportedDelegateError(fileName: string): Error {
   return new Error(
     `Cannot install Expo modules automatically because ${fileName} differs from the supported React Native 0.88 template. The file may contain custom code or come from a newer React Native template. Follow the manual installation instructions at https://docs.expo.dev/bare/installing-expo-modules/`
   );
+}
+
+function withoutSwiftComments(contents: string): string {
+  return contents.replace(/\/\*[\s\S]*?\*\/|\/\/[^\n\r]*/g, ' ');
 }
 
 function normalizeSwift(contents: string): string {

@@ -172,22 +172,21 @@ export function updateModulesAppDelegateSwift(
     }
   }
 
-  // Replace superclass with ExpoAppDelegate
-  contents = contents.replace(
-    /^(class\s+AppDelegate\s*:\s*)UIResponder,\s*UIApplicationDelegate(\W+)/m,
-    '$1ExpoAppDelegate$2'
-  );
-  // Only rewrite the stock launch method. An existing override may have custom callbacks after it.
-  contents = contents.replace(
-    /^([ \t]*)(func application\([^(){}]*\bdidFinishLaunchingWithOptions launchOptions[^(){}]*\)\s*->\s*Bool\s*\{(?:(?!^\1\})[\s\S])*?)(\breturn true\b)/m,
-    '$1override $2return super.application(application, didFinishLaunchingWithOptions: launchOptions)'
-  );
+  const reactNativeSuperclass =
+    /^(class\s+AppDelegate\s*:\s*)UIResponder,\s*UIApplicationDelegate(\W+)/m;
+  if (reactNativeSuperclass.test(contents)) {
+    contents = contents.replace(reactNativeSuperclass, '$1ExpoAppDelegate$2');
+    contents = contents.replace(
+      /\b(func application\([^(){}]*?\bdidFinishLaunchingWithOptions launchOptions[^(){}]*\)[^{]*\{(?:(?!\bfunc\s)[\s\S])*?)(\breturn true\b)/m,
+      'override $1return super.application(application, didFinishLaunchingWithOptions: launchOptions)'
+    );
+  }
 
   // Use Expo classes
   contents = contents.replace(/\b(RCTReactNativeFactory)(\()/, 'ExpoReactNativeFactory$2');
   contents = contents.replace(
-    /\bRCTDefaultReactNativeFactoryDelegate\b/,
-    'ExpoReactNativeFactoryDelegate'
+    /(\bclass\s+\w+\s*:\s*)RCTDefaultReactNativeFactoryDelegate\b/,
+    '$1ExpoReactNativeFactoryDelegate'
   );
   // SDK 59 and later keep no sourceURL(for:) method. `runAsync` rejects a legacy one with
   // `assertNoLegacySourceUrl` before any mod runs, so this transform does not check again.
