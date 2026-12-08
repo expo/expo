@@ -160,8 +160,10 @@ fun FunctionalComposableScope.NavigationDrawerContent(
   }
   val backDispatcherOwner = view.findViewTreeOnBackPressedDispatcherOwner()
   DisposableEffect(backDispatcherOwner) {
-    // `ReactActivity` re-adds its own callback each time the activity starts. Following the activity
-    // lifecycle, not the lifecycle of the screen, re-adds this callback after it, so it stays on top.
+    // This dispatcher gets Back first only when predictive back is on. Otherwise `ReactActivity` sends
+    // Back to JS first. `ReactActivity` re-adds its own callback each time the activity starts.
+    // Following the activity lifecycle, not the lifecycle of the screen, re-adds this callback after
+    // it, so it stays on top.
     // The dispatcher owner is the activity.
     backDispatcherOwner?.let { it.onBackPressedDispatcher.addCallback(it, backCallback) }
     onDispose { backCallback.remove() }
