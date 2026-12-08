@@ -11,27 +11,6 @@ import Combine
 import EXDevMenuObjC
 #endif
 
-/**
- Configuration options for customizing the dev menu appearance.
- Host apps (e.g., Expo Go) can set these to tailor the menu for their context.
- The defaults match the standard dev menu behavior.
- */
-@objc
-public class DevMenuConfiguration: NSObject {
-  /// Whether to show the debugging tip (e.g., "Debugging not working? Try manually reloading first.")
-  @objc public var showDebuggingTip: Bool = true
-
-  /// Whether to show the "Connected to:" host URL section
-  @objc public var showHostUrl: Bool = true
-
-  /// Whether to show the Fast Refresh toggle
-  @objc public var showFastRefresh: Bool = true
-
-  /// Custom title for the onboarding text. Use to replace "development builds" with e.g. "Expo Go".
-  /// When nil, the default "development builds" text is used.
-  @objc public var onboardingAppName: String?
-}
-
 class Dispatch {
   static func mainSync<T>(_ closure: () -> T) -> T {
     if Thread.isMainThread {
@@ -102,8 +81,6 @@ open class DevMenuManager: NSObject {
     return _currentAppContext
   }
 
-  @objc public var configuration = DevMenuConfiguration()
-
   static public var wasInitilized = false
 
   /**
@@ -151,14 +128,18 @@ open class DevMenuManager: NSObject {
   @objc
   public private(set) var currentManifest: Manifest? {
     didSet {
-      manifestSubject.send()
+      DispatchQueue.main.async { [weak self] in
+        self?.manifestSubject.send()
+      }
     }
   }
 
   @objc
   public private(set) var currentManifestURL: URL? {
     didSet {
-      manifestSubject.send()
+      DispatchQueue.main.async { [weak self] in
+        self?.manifestSubject.send()
+      }
     }
   }
 
@@ -205,9 +186,14 @@ open class DevMenuManager: NSObject {
   @objc
   public func setAppContext(_ appContext: AppContext?) {
     appContextLock.lock()
+    let previousContext = _currentAppContext
     _currentAppContext = appContext
     appContextLock.unlock()
-    if appContext != nil {
+    if let appContext {
+      if previousContext != nil && previousContext !== appContext {
+        registeredCallbacks = []
+        availableAppKeys = []
+      }
       isReloading = false
       lastReloadEventAt = Date()
       isNavigatingHome = false
@@ -238,6 +224,8 @@ open class DevMenuManager: NSObject {
     guard shouldClear else {
       return
     }
+    registeredCallbacks = []
+    availableAppKeys = []
     isReactAppRunning = false
     updateAutoLaunchObserver()
   }
@@ -356,15 +344,6 @@ open class DevMenuManager: NSObject {
       return false
     }
     return delegate.responds(to: #selector(DevMenuHostDelegate.devMenuNavigateHome))
-  }
-
-  @objc
-  public var shouldShowReactNativeDevMenu: Bool {
-    guard let delegate = hostDelegate,
-      delegate.responds(to: #selector(DevMenuHostDelegate.devMenuShouldShowReactNativeDevMenu)) else {
-      return true
-    }
-    return delegate.devMenuShouldShowReactNativeDevMenu?() ?? true
   }
 
   @objc
@@ -537,9 +516,17 @@ open class DevMenuManager: NSObject {
     availableAppKeysSubject.eraseToAnyPublisher()
   }
 
-  public var availableAppKeys: [String] = [] {
-    didSet {
-      availableAppKeysSubject.send(availableAppKeys)
+  private let availableAppKeysStorage = Mutex<[String]>([])
+
+  public var availableAppKeys: [String] {
+    get {
+      availableAppKeysStorage.withLock { $0 }
+    }
+    set {
+      availableAppKeysStorage.withLock { $0 = newValue }
+      DispatchQueue.main.async { [weak self] in
+        self?.availableAppKeysSubject.send(newValue)
+      }
     }
   }
 
@@ -585,25 +572,11 @@ open class DevMenuManager: NSObject {
   }
 
   func togglePerformanceMonitor() {
-    if let delegate = hostDelegate,
-       delegate.responds(to: #selector(DevMenuHostDelegate.devMenuTogglePerformanceMonitor)) {
-      delegate.devMenuTogglePerformanceMonitor?()
-      return
-    }
-
-    let devToolsDelegate = getDevToolsDelegate()
-    devToolsDelegate?.togglePerformanceMonitor()
+    getDevToolsDelegate()?.togglePerformanceMonitor()
   }
 
   func toggleInspector() {
-    if let delegate = hostDelegate,
-       delegate.responds(to: #selector(DevMenuHostDelegate.devMenuToggleElementInspector)) {
-      delegate.devMenuToggleElementInspector?()
-      return
-    }
-
-    let devToolsDelegate = getDevToolsDelegate()
-    devToolsDelegate?.toggleElementInsector()
+    getDevToolsDelegate()?.toggleElementInsector()
   }
 
   func openJSInspector() {

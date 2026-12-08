@@ -21,11 +21,11 @@ struct DevMenuMainView: View {
 
         DevMenuDeveloperTools()
 
-        if viewModel.configuration.showDebuggingTip && viewModel.appInfo?.engine == "Hermes" {
+        if viewModel.appInfo?.engine == "Hermes" {
           HermesDebuggerTip()
         }
 
-        if viewModel.configuration.showHostUrl, let hostUrl = viewModel.appInfo?.hostUrl {
+        if let hostUrl = viewModel.appInfo?.hostUrl {
           HostUrl(
             hostUrl: hostUrl,
             onCopy: viewModel.copyToClipboard,
@@ -35,9 +35,7 @@ struct DevMenuMainView: View {
 
         DevMenuAppInfo()
 
-        if viewModel.shouldShowReactNativeDevMenu {
-          DevMenuRNDevMenu(onOpenRNDevMenu: viewModel.openRNDevMenu)
-        }
+        DevMenuRNDevMenu(onOpenRNDevMenu: viewModel.openRNDevMenu)
       }
       .padding()
     }
