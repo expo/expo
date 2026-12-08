@@ -449,7 +449,7 @@ export function cleanPath(path: string) {
   path = path
     .replace(/\/+/g, '/') // Replace multiple slash (//) with single ones
     .replace(/^\//, '') // Remove extra leading slash
-    .replace(/\?.*$/, ''); // Remove query params which we will handle later
+    .replace(/[?#].*$/, ''); // Leave the query and fragment for the caller to handle
 
   // Make sure there is a trailing slash
   return path.endsWith('/') ? path : `${path}/`;
