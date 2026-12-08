@@ -1563,8 +1563,8 @@ importers:
         specifier: 4.31.0
         version: 4.31.0(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-web:
-        specifier: 0.22.0-canary-20261202-18668de
-        version: 0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
+        specifier: 0.22.0-rc.0
+        version: 0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
       react-native-worklets:
         specifier: 0.14.0
         version: 0.14.0(@babel/core@7.29.7)(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
@@ -15258,19 +15258,6 @@ packages:
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
 
-  react-native-web@0.22.0-canary-20261202-18668de:
-    resolution: {integrity: sha512-TTIAL3UEwteNlGI46bN4GtxhjBS+U/vQA+Q0JoOuugAQg8WFc8oKrsKm82nTodiJhuwFKpRbk6soaFZmnlRqCQ==}
-    peerDependencies:
-      '@types/react': ^19.0.0
-      react: ^19.0.0
-      react-dom: ^19.0.0
-      react-native: 0.89.0-rc.5
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-      react-native:
-        optional: true
-
   react-native-web@0.22.0-rc.0:
     resolution: {integrity: sha512-PNLfGz+adb4cwMVL2goleLv6w50U6jdd9t3cX+QzexLNwWpFz9fhsALkAGgTM+KvbtUCkNG6OMlb0LVYvMB5VQ==}
     peerDependencies:
@@ -25580,20 +25567,6 @@ snapshots:
     transitivePeerDependencies:
       - encoding
     optional: true
-
-  react-native-web@0.22.0-canary-20261202-18668de(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
-    dependencies:
-      '@react-native/normalize-colors': 0.88.1
-      invariant: 2.2.4
-      memoize-one: 6.0.0
-      nullthrows: 1.1.1
-      postcss-value-parser: 4.2.0
-      react: 19.3.0
-      react-dom: 19.3.0(react@19.3.0)
-      styleq: 0.2.1
-    optionalDependencies:
-      '@types/react': 19.3.0
-      react-native: 0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
 
   react-native-web@0.22.0-rc.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.0-rc.5(@babel/core@7.29.7)(@react-native/metro-config@0.87.1(@babel/core@7.29.7))(@types/react@19.3.0)(react@19.3.0))(react@19.3.0):
     dependencies:
