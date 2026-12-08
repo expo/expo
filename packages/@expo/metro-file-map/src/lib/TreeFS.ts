@@ -1084,6 +1084,7 @@ export default class TreeFS implements MutableFileSystem {
         }
 
         const remainingTargetPath = isLastSegment ? '' : targetNormalPath.slice(fromIdx);
+        const uncollectedTailLength = targetNormalPath.length - unseenPathFromIdx;
 
         // Append any subsequent path segments to the symlink target, and reset
         // with our new target.
@@ -1093,6 +1094,24 @@ export default class TreeFS implements MutableFileSystem {
         );
 
         targetNormalPath = joinedResult.normalPath;
+
+        // A symlink passed through on the way to an earlier symlink's target
+        // is no segment of the input path, and nor are the segments after it
+        // up to the uncollected tail, so the special cases below skip them.
+        let skippedSegments = 0;
+        if (!isUnseen) {
+          skippedSegments = 1;
+          if (joinedResult.collapsedSegments > 0) {
+            const headLength = remainingTargetPath.length - uncollectedTailLength;
+            for (
+              let sepIdx = remainingTargetPath.indexOf(path.sep);
+              sepIdx !== -1 && sepIdx < headLength;
+              sepIdx = remainingTargetPath.indexOf(path.sep, sepIdx + 1)
+            ) {
+              skippedSegments++;
+            }
+          }
+        }
 
         // Two special cases (covered by unit tests):
         //
@@ -1116,7 +1135,11 @@ export default class TreeFS implements MutableFileSystem {
           let node: MixedNode = this.#rootNode;
           let collapsedPath = '';
           const reverseAncestors = [];
-          for (let i = 0; i <= targetDepth && /* for Flow, always true: */ isDirectory(node); i++) {
+          for (
+            let i = 0;
+            i <= targetDepth - skippedSegments && /* for Flow, always true: */ isDirectory(node);
+            i++
+          ) {
             if (i >= targetDepth - joinedResult.collapsedSegments) {
               reverseAncestors.push({
                 ancestorOfRootIdx: i,
@@ -1138,10 +1161,14 @@ export default class TreeFS implements MutableFileSystem {
         // target itself (i.e. the basename of the normal target path) onwards,
         // or, if segments collapsed, from the first that didn't. Each
         // collapsed segment beyond the first removed a '../' before that.
+        // If this symlink was passed through and no segment of the
+        // uncollected tail collapsed, continue from where the tail now starts.
         unseenPathFromIdx =
-          normalSymlinkTarget.lastIndexOf(path.sep) +
-          1 -
-          3 * Math.max(0, joinedResult.collapsedSegments - 1);
+          joinedResult.collapsedSegments < skippedSegments
+            ? targetNormalPath.length - uncollectedTailLength
+            : normalSymlinkTarget.lastIndexOf(path.sep) +
+              1 -
+              3 * Math.max(0, joinedResult.collapsedSegments - 1);
 
         if (++followedSymlinks > MAX_SYMLINK_FOLLOWS) {
           return {
