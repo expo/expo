@@ -6,6 +6,7 @@ import {
   insertContentsInsideObjcFunctionBlock,
   insertContentsInsideSwiftFunctionBlock,
 } from '@expo/config-plugins/build/ios/codeMod';
+import { findMatchingBracketPosition } from '@expo/config-plugins/build/utils/matchBrackets';
 import fs from 'fs';
 import path from 'node:path';
 import semver from 'semver';
@@ -176,16 +177,13 @@ export function updateModulesAppDelegateSwift(
     /^(class\s+AppDelegate\s*:\s*)UIResponder,\s*UIApplicationDelegate(\W+)/m;
   if (reactNativeSuperclass.test(contents)) {
     contents = contents.replace(reactNativeSuperclass, '$1ExpoAppDelegate$2');
-    contents = contents.replace(
-      /\b(func application\([^(){}]*?\bdidFinishLaunchingWithOptions launchOptions[^(){}]*\)[^{]*\{(?:(?!\bfunc\s)[\s\S])*?)(\breturn true\b)/m,
-      'override $1return super.application(application, didFinishLaunchingWithOptions: launchOptions)'
-    );
+    contents = updateSwiftLaunchMethod(contents);
   }
 
   // Use Expo classes
   contents = contents.replace(/\b(RCTReactNativeFactory)(\()/, 'ExpoReactNativeFactory$2');
   contents = contents.replace(
-    /(\bclass\s+\w+\s*:\s*)RCTDefaultReactNativeFactoryDelegate\b/,
+    /(\b(?:class\s+\w+\s*:|typealias\s+\w+\s*=)\s*)RCTDefaultReactNativeFactoryDelegate\b/,
     '$1ExpoReactNativeFactoryDelegate'
   );
   // SDK 59 and later keep no sourceURL(for:) method. `runAsync` rejects a legacy one with
@@ -201,6 +199,34 @@ export function updateModulesAppDelegateSwift(
   }
 
   return contents;
+}
+
+function updateSwiftLaunchMethod(contents: string): string {
+  const declaration =
+    /\bfunc\s+application\(\s*_\s+application\s*:\s*(?:UIKit\.)?UIApplication\s*,\s*didFinishLaunchingWithOptions\s+launchOptions\b[^{]*\{/.exec(
+      contents
+    );
+  if (!declaration) {
+    return contents;
+  }
+  const start = declaration.index + declaration[0].length - 1;
+  const end = findMatchingBracketPosition(contents, '{', start);
+  if (end < 0) {
+    return contents;
+  }
+  const body = contents
+    .slice(start, end)
+    .replace(
+      /\breturn true\b(?=(?:\s|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/)*$)/,
+      'return super.application(application, didFinishLaunchingWithOptions: launchOptions)'
+    );
+  return (
+    contents.slice(0, declaration.index) +
+    'override ' +
+    declaration[0].slice(0, -1) +
+    body +
+    contents.slice(end)
+  );
 }
 
 /**

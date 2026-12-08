@@ -191,13 +191,10 @@ export function migrateSceneDelegateLayout({
   appDelegate: string;
   sceneDelegate: string | null;
 }): DelegateSources | null {
-  const hasLaunchStub =
-    normalizeSwift(appDelegate) === normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE);
+  const launchStub = normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE);
+  const usesLaunchStub = normalizeSwift(withoutSwiftComments(appDelegate)) === launchStub;
   if (sceneDelegate === null) {
-    if (
-      normalizeSwift(withoutSwiftComments(appDelegate)) ===
-      normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE)
-    ) {
+    if (usesLaunchStub) {
       throw new Error(
         `Cannot find ${SCENE_DELEGATE_FILE_NAME} next to the React Native launch stub. Follow the manual installation instructions at https://docs.expo.dev/bare/installing-expo-modules/`
       );
@@ -207,11 +204,11 @@ export function migrateSceneDelegateLayout({
   if (!sceneDelegate.trim()) {
     throw unsupportedDelegateError(SCENE_DELEGATE_FILE_NAME);
   }
+  const sceneCode = withoutSwiftComments(sceneDelegate);
   if (
-    !hasLaunchStub &&
-    !/\b(?:RCTDefaultReactNativeFactoryDelegate|startReactNative\s*\()/.test(
-      withoutSwiftComments(sceneDelegate)
-    )
+    !usesLaunchStub &&
+    (/\bclass\s+SceneDelegate\s*:\s*(?:Expo\.)?ExpoAppSceneDelegate\b/.test(sceneCode) ||
+      !/\b(?:RCTDefaultReactNativeFactoryDelegate|startReactNative\s*\()/.test(sceneCode))
   ) {
     return null;
   }
@@ -229,7 +226,7 @@ export function migrateSceneDelegateLayout({
     '\n',
     appDelegate.includes('\r\n') ? '\r\n' : '\n'
   );
-  if (!hasLaunchStub && appDelegate !== updatedAppDelegate) {
+  if (normalizeSwift(appDelegate) !== launchStub && appDelegate !== updatedAppDelegate) {
     throw unsupportedDelegateError('AppDelegate.swift');
   }
 
