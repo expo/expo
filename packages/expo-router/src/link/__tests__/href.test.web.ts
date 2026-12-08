@@ -69,14 +69,14 @@ describe(resolveHref, () => {
 });
 
 describe(resolveHrefStringWithSegments, () => {
-  it('collapses leading slashes so a catch-all param cannot produce a scheme-relative href', () => {
+  it('encodes a leading slash within a catch-all item to keep the href on the same origin', () => {
     const resolved = resolveHrefStringWithSegments(
       './settings',
       { segments: ['[...rest]'], params: { rest: '/evil.example' } },
       { relativeToDirectory: true }
     );
     expect(resolved.startsWith('//')).toBe(false);
-    expect(resolved).toBe('/evil.example/settings');
+    expect(resolved).toBe('/%2Fevil.example/settings');
   });
 
   it('collapses leading slashes from comma-substituted catch-all params', () => {
