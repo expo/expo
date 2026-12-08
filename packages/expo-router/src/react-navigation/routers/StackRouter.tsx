@@ -14,6 +14,7 @@ import {
   type ParamListBase,
   type Route,
   type RouteReplacement,
+  type RouterConfigOptions,
   RouterActionHandling,
   type RouterBrowserHistoryAction,
   type NavigationAction,
@@ -260,7 +261,8 @@ function stackRouterExtension({
   const getStateForDeclaredRoutes = (
     state: StackNavigationState<ParamListBase>,
     routeNames: string[],
-    replacement?: RouteReplacement
+    replacement?: RouteReplacement,
+    getReplacementRouteId?: RouterConfigOptions['routeGetIdList'][string]
   ): StackNavigationState<ParamListBase> => {
     const declaredRouteNames = new Set(routeNames);
     const { activeRoutes, preloadedRoutes } = getStackRoutes(state);
@@ -283,9 +285,15 @@ function stackRouterExtension({
       routeNames.includes(replacement.name) &&
       (routes.length === 0 || (replacement.redirect && focusedRouteRemoved && !isRedirectBelow))
     ) {
+      const id = getReplacementRouteId?.({ params: replacement.params });
+      // Like a push, the replacement takes over a preloaded route of the same name and ID.
+      const preloadedRoute = filteredPreloadedRoutes.find(
+        (route) =>
+          route.name === replacement.name &&
+          id === getReplacementRouteId?.({ params: route.params })
+      );
       routes.push({
-        key: nextKey(replacement.name),
-        name: replacement.name,
+        ...(preloadedRoute ?? { key: nextKey(replacement.name), name: replacement.name }),
         params: replacement.params,
       });
     } else if (routes.length === 0 && routeNames.length > 0) {
@@ -342,7 +350,13 @@ function stackRouterExtension({
             return { state, affectedRouteKey: activeRoutes[state.index]?.key };
           }
 
-          const result = getStateForDeclaredRoutes(state, routeNames, action.payload.replacement);
+          const replacement = action.payload.replacement;
+          const result = getStateForDeclaredRoutes(
+            state,
+            routeNames,
+            replacement,
+            replacement ? options.routeGetIdList[replacement.name] : undefined
+          );
           return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 

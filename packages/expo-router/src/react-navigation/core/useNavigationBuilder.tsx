@@ -378,10 +378,7 @@ export function useNavigationBuilder<
   ) as State;
   const replacement = getFocusedReplacement(committedState, routeNames, replacements);
   const replacementKey = JSON.stringify(replacement);
-  const getReplacementRouteId =
-    replacement?.redirect && replacement.params !== undefined
-      ? routeGetIdList[replacement.name]
-      : undefined;
+  const getReplacementRouteId = replacement ? routeGetIdList[replacement.name] : undefined;
   const state = React.useMemo(() => {
     const declaredState = router.getStateForDeclaredRoutes(
       committedState,
