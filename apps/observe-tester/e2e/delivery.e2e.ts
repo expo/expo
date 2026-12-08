@@ -40,7 +40,7 @@ test(
 
 test(
   'Dispatches queued events after Android connectivity returns',
-  { platforms: ['android'], timeout: 180_000 },
+  { platforms: ['android'], tags: ['local-only'], timeout: 180_000 },
   async ({ device, run }) => {
     try {
       await device.setAirplaneMode(true);

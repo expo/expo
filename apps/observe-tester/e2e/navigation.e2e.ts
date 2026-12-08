@@ -63,6 +63,7 @@ test(
       expect(entry.customParams?.url ?? null).toBeNull();
       expect(routeParams(entry)).toEqual({ userId: '42', tab: 'posts' });
     }
+    expect(entries.find((entry) => isFiltered(entry, 'tbt'))!.value).toBeGreaterThan(0);
   }
 );
 
@@ -97,6 +98,7 @@ test(
   'Sends standalone React Navigation metrics',
   {
     timeout: 180_000,
+    tags: ['local-only'],
     skip: !reactNavigation && 'Build with OBSERVE_E2E_NAVIGATION=react-navigation',
   },
   async ({ device, run, screen, tap }) => {

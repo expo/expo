@@ -1,7 +1,10 @@
 import { ObserveInteractiveMarker } from 'expo-observe';
 import { useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 import { Platform, ScrollView, StyleSheet, Text } from 'react-native';
 
+import { blockJSThread } from '@/components/hangTriggers.shared';
+import { e2eNavigation } from '@/utils/observeConfig';
 import { useTheme } from '@/utils/theme';
 
 export default function FilteredParamsScreen() {
@@ -12,6 +15,13 @@ export default function FilteredParamsScreen() {
     tab?: string;
   }>();
   const theme = useTheme();
+  useEffect(() => {
+    if (e2eNavigation !== 'router') return;
+    // Expo Router emits the page focus mark from an effect of the commit that mounts this screen.
+    // A later task runs after that mark, so the block adds to blocking time and not to render time.
+    const timer = setTimeout(() => blockJSThread(300), 0);
+    return () => clearTimeout(timer);
+  }, []);
 
   return (
     <ScrollView

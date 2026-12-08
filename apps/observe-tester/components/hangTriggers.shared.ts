@@ -1,7 +1,7 @@
 import type { HangTrigger } from '@/components/hangTriggers.types';
 
 // A busy loop, so the JavaScript thread cannot run anything else until it ends.
-function blockJSThread(ms: number) {
+export function blockJSThread(ms: number) {
   const end = Date.now() + ms;
   while (Date.now() < end) {}
 }
