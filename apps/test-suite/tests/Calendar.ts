@@ -1503,7 +1503,7 @@ export async function test(t: JasmineInterface) {
         t.it('deletes an event', async () => {
           const event = await createTestEvent(calendar);
           await event.delete();
-          let error;
+          let error: any;
 
           try {
             await CalendarEvent.get(event.id);
