@@ -134,7 +134,7 @@ it('renders the two native screens when switching tabs', async () => {
 
   expect(screen).toHavePathname('/one');
   expect(screenContainerRender).toHaveBeenCalledTimes(1);
-  expect(screenRender).toHaveBeenCalledTimes(1);
+  expect(screenRender.mock.calls.map(([props]) => props.activityState)).toEqual([2]);
 
   screenContainerRender.mockClear();
   screenRender.mockClear();
@@ -142,5 +142,5 @@ it('renders the two native screens when switching tabs', async () => {
 
   expect(screen).toHavePathname('/two');
   expect(screenContainerRender).toHaveBeenCalledTimes(1);
-  expect(screenRender).toHaveBeenCalledTimes(2);
+  expect(screenRender.mock.calls.map(([props]) => props.activityState)).toEqual([0, 2]);
 });
