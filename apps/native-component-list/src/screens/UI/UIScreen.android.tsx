@@ -363,6 +363,14 @@ export const UIScreens = [
     },
   },
   {
+    name: 'NavigationDrawer component',
+    route: 'ui/navigation-drawer',
+    options: {},
+    getComponent() {
+      return optionalRequire(() => require('./NavigationDrawerScreen'));
+    },
+  },
+  {
     name: 'Carousel component',
     route: 'ui/carousel',
     options: {},

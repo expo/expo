@@ -677,6 +677,30 @@ class ExpoUIModule : Module() {
       }
     }
 
+    ExpoUIView<NavigationDrawerProps>("NavigationDrawerView") {
+      val open by AsyncFunction()
+      val close by AsyncFunction()
+      val onCurrentValueChange by Event<DrawerValueChangeEvent>()
+
+      Content { props ->
+        NavigationDrawerContent(props, open, close) { onCurrentValueChange(it) }
+      }
+    }
+
+    ExpoUIView<DrawerSheetProps>("DrawerSheetView") {
+      Content { props ->
+        DrawerSheetContent(props)
+      }
+    }
+
+    ExpoUIView<NavigationDrawerItemProps>("NavigationDrawerItemView") {
+      val onButtonPressed by Event<Unit>()
+
+      Content { props ->
+        NavigationDrawerItemContent(props) { onButtonPressed(Unit) }
+      }
+    }
+
     ExpoUIView<HorizontalCenteredHeroCarouselProps>("HorizontalCenteredHeroCarouselView") {
       Content { props ->
         HorizontalCenteredHeroCarouselContent(props)
