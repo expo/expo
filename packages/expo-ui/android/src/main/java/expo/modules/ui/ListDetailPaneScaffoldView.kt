@@ -8,10 +8,8 @@ import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffold
 import androidx.compose.material3.adaptive.layout.ListDetailPaneScaffoldRole
 import androidx.compose.material3.adaptive.layout.PaneAdaptedValue
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldDestinationItem
-import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldPaneScope
 import androidx.compose.material3.adaptive.layout.ThreePaneScaffoldRole
 import androidx.compose.material3.adaptive.navigation.BackNavigationBehavior
-import androidx.compose.material3.adaptive.navigation.NavigableListDetailPaneScaffold
 import androidx.compose.material3.adaptive.navigation.rememberListDetailPaneScaffoldNavigator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,8 +65,6 @@ data class ListDetailPaneScaffoldValueChangeEvent(
 
 @OptimizedComposeProps
 data class ListDetailPaneScaffoldProps(
-  val navigable: Boolean = false,
-  val defaultBackBehavior: BackNavigationBehaviorValue = BackNavigationBehaviorValue.POP_UNTIL_SCAFFOLD_VALUE_CHANGE,
   val initialDestinationHistory: List<ListDetailPaneScaffoldDestinationItem> = emptyList(),
   val modifiers: ModifierList = emptyList()
 ) : ComposeProps
@@ -144,29 +140,11 @@ fun FunctionalComposableScope.ListDetailPaneScaffoldContent(
 
   val listPaneSlot = findChildSlotView(view, "listPane")
   val detailPaneSlot = findChildSlotView(view, "detailPane")
-  val listPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit = {
-    AnimatedPane { listPaneSlot?.renderSlot() }
-  }
-  val detailPane: @Composable ThreePaneScaffoldPaneScope.() -> Unit = {
-    AnimatedPane { detailPaneSlot?.renderSlot() }
-  }
-  val modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
-
-  if (props.navigable) {
-    NavigableListDetailPaneScaffold(
-      navigator = navigator,
-      listPane = listPane,
-      detailPane = detailPane,
-      modifier = modifier,
-      defaultBackBehavior = props.defaultBackBehavior.toComposeBehavior()
-    )
-  } else {
-    ListDetailPaneScaffold(
-      directive = navigator.scaffoldDirective,
-      scaffoldState = navigator.scaffoldState,
-      listPane = listPane,
-      detailPane = detailPane,
-      modifier = modifier
-    )
-  }
+  ListDetailPaneScaffold(
+    directive = navigator.scaffoldDirective,
+    scaffoldState = navigator.scaffoldState,
+    listPane = { AnimatedPane { listPaneSlot?.renderSlot() } },
+    detailPane = { AnimatedPane { detailPaneSlot?.renderSlot() } },
+    modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
+  )
 }
