@@ -325,6 +325,17 @@ describe(migrateSceneDelegateLayoutAsync, () => {
     expect(await fs.promises.readFile(scenePath, 'utf8')).toBe(sceneDelegate);
   });
 
+  it('stops when the RN launch stub has no sibling SceneDelegate.swift', async () => {
+    const appDelegatePath = path.join(dir, 'AppDelegate.swift');
+    await fs.promises.copyFile(
+      path.join(fixturesPath, 'AppDelegate-rn088-scene.swift'),
+      appDelegatePath
+    );
+    await expect(migrateSceneDelegateLayoutAsync(appDelegatePath)).rejects.toThrow(
+      /SceneDelegate\.swift/
+    );
+  });
+
   it('does nothing without SceneDelegate.swift', async () => {
     const appDelegatePath = path.join(dir, 'AppDelegate.swift');
     await fs.promises.writeFile(appDelegatePath, 'custom');

@@ -141,21 +141,34 @@ export async function writeSceneDelegateFileAsync(filePath: string): Promise<voi
 
 export async function migrateSceneDelegateLayoutAsync(appDelegatePath: string): Promise<void> {
   const sceneDelegatePath = getSceneDelegatePath(appDelegatePath);
-  if (!fs.existsSync(sceneDelegatePath)) {
-    return;
-  }
   const appDelegate = await fs.promises.readFile(appDelegatePath, 'utf8');
   const migrated = migrateSceneDelegateLayout({
     appDelegate,
-    sceneDelegate: await fs.promises.readFile(sceneDelegatePath, 'utf8'),
+    sceneDelegate: fs.existsSync(sceneDelegatePath)
+      ? await fs.promises.readFile(sceneDelegatePath, 'utf8')
+      : null,
   });
   if (!migrated) {
     return;
   }
   if (appDelegate !== migrated.appDelegate) {
-    await fs.promises.writeFile(appDelegatePath, migrated.appDelegate);
+    await replaceDelegateFile(appDelegatePath, migrated.appDelegate);
   }
-  await fs.promises.writeFile(sceneDelegatePath, migrated.sceneDelegate);
+  await replaceDelegateFile(sceneDelegatePath, migrated.sceneDelegate);
+}
+
+async function replaceDelegateFile(filePath: string, contents: string): Promise<void> {
+  const target = await fs.promises.realpath(filePath);
+  await fs.promises.access(target, fs.constants.W_OK);
+  const { mode } = await fs.promises.stat(target);
+  const temporary = `${target}.${crypto.randomUUID()}.tmp`;
+  try {
+    await fs.promises.writeFile(temporary, contents, { flag: 'wx', mode });
+    await fs.promises.chmod(temporary, mode);
+    await fs.promises.rename(temporary, target);
+  } finally {
+    await fs.promises.rm(temporary, { force: true });
+  }
 }
 
 type DelegateSources = { appDelegate: string; sceneDelegate: string };
@@ -169,12 +182,26 @@ type DelegateSources = { appDelegate: string; sceneDelegate: string };
 export function migrateSceneDelegateLayout({
   appDelegate,
   sceneDelegate,
-}: DelegateSources): DelegateSources | null {
+}: {
+  appDelegate: string;
+  sceneDelegate: string | null;
+}): DelegateSources | null {
   const hasLaunchStub =
     normalizeSwift(appDelegate) === normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE);
+  if (sceneDelegate === null) {
+    if (hasLaunchStub) {
+      throw new Error(
+        `Cannot find ${SCENE_DELEGATE_FILE_NAME} next to the React Native launch stub. Follow the manual installation instructions at https://docs.expo.dev/bare/installing-expo-modules/`
+      );
+    }
+    return null;
+  }
+  if (!sceneDelegate.trim()) {
+    throw unsupportedDelegateError(SCENE_DELEGATE_FILE_NAME);
+  }
   if (
     !hasLaunchStub &&
-    !/\bclass\s+SceneDelegate\s*:\s*RCTDefaultReactNativeFactoryDelegate\b/.test(sceneDelegate)
+    !/\b(?:RCTDefaultReactNativeFactoryDelegate|startReactNative\s*\()/.test(sceneDelegate)
   ) {
     return null;
   }

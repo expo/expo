@@ -179,7 +179,7 @@ export function updateModulesAppDelegateSwift(
   );
   // Only rewrite the stock launch method. An existing override may have custom callbacks after it.
   contents = contents.replace(
-    /^([ \t]*)(func application\([^(){}]*\bdidFinishLaunchingWithOptions launchOptions[^(){}]*\)\s*->\s*Bool\s*\{(?:(?!^\1\})[\s\S])*?)(\breturn true)(?=\s*^\1\})/m,
+    /^([ \t]*)(func application\([^(){}]*\bdidFinishLaunchingWithOptions launchOptions[^(){}]*\)\s*->\s*Bool\s*\{(?:(?!^\1\})[\s\S])*?)(\breturn true\b)/m,
     '$1override $2return super.application(application, didFinishLaunchingWithOptions: launchOptions)'
   );
 

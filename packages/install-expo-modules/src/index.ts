@@ -163,14 +163,12 @@ async function runAsync() {
     const sceneDelegate = fs.existsSync(sceneDelegatePath)
       ? fs.readFileSync(sceneDelegatePath, 'utf8')
       : null;
-    if (appDelegate.language === 'swift') {
-      assertNoLegacySourceUrl(appDelegate.contents, sdkVersion);
-    }
     if (sceneDelegate) {
       assertNoLegacySourceUrl(sceneDelegate, sdkVersion, path.basename(sceneDelegatePath));
-      if (appDelegate.language === 'swift') {
-        migrateSceneDelegateLayout({ appDelegate: appDelegate.contents, sceneDelegate });
-      }
+    }
+    if (appDelegate.language === 'swift') {
+      assertNoLegacySourceUrl(appDelegate.contents, sdkVersion);
+      migrateSceneDelegateLayout({ appDelegate: appDelegate.contents, sceneDelegate });
     }
   }
 

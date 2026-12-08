@@ -180,6 +180,19 @@ describe(updateModulesAppDelegateSwift, () => {
     expect(nextContents).toEqual(expectContents);
   });
 
+  it('preserves a trailing launch comment when migrating the older factory layout', () => {
+    const read = (file: string) => fs.readFileSync(path.join(fixturesPath, file), 'utf8');
+    const source = read('AppDelegate-rn083.swift').replace(
+      'return true',
+      'return true // startup complete'
+    );
+    const expected = read('AppDelegate-rn083-updated.swift').replace(
+      'return super.application(application, didFinishLaunchingWithOptions: launchOptions)',
+      'return super.application(application, didFinishLaunchingWithOptions: launchOptions) // startup complete'
+    );
+    expect(updateModulesAppDelegateSwift(source, '57.0.0')).toBe(expected);
+  });
+
   it('should migrate from RN 0.77 AppDelegate.swift', async () => {
     const rawContents = await fs.promises.readFile(
       path.join(fixturesPath, 'AppDelegate-rn077.swift'),
