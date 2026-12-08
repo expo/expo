@@ -8,12 +8,7 @@ import type { types as t } from '@babel/core';
 import generate from '@babel/generator';
 import type { SerializerConfigT } from '@expo/metro/metro-config';
 import { normalizePseudoGlobals } from '@expo/metro/metro-transform-plugins';
-import type {
-  MixedOutput,
-  Module,
-  ReadOnlyGraph,
-  SerializerOptions,
-} from '@expo/metro/metro/DeltaBundler/types';
+import type { MixedOutput, Module, ReadOnlyGraph } from '@expo/metro/metro/DeltaBundler/types';
 import * as JsFileWrapping from '@expo/metro/metro/ModuleGraph/worker/JsFileWrapping';
 import { locToKey } from '@expo/metro/metro/ModuleGraph/worker/importLocationsPlugin';
 import { isResolvedDependency } from '@expo/metro/metro/lib/isResolvedDependency';
@@ -30,10 +25,13 @@ import {
   InvalidRequireCallError,
   minifyCode,
 } from '../transform-worker/metro-transform-worker';
+import type { ExpoSerializerOptions } from './fork/baseJSBundle';
 import type { ExpoJsOutput } from './jsOutput';
 import { isExpoJsOutput } from './jsOutput';
+import { scopeHoistWebModules } from './scopeHoistWebModules';
 import { hasSideEffectWithDebugTrace } from './sideEffects';
 import {
+  composeSourceMaps,
   vlqMapFromDecodedMap,
   vlqMapFromEncodedMap,
   type BabelDecodedMap,
@@ -142,11 +140,14 @@ export async function reconcileTransformSerializerPlugin(
   entryPoint: string,
   preModules: readonly Module<MixedOutput>[],
   graph: ReadOnlyGraph,
-  options: SerializerOptions
+  options: ExpoSerializerOptions
 ): Promise<SerializerParameters> {
   if (!isOptimizeEnabled(graph)) {
     return [entryPoint, preModules, graph, options];
   }
+
+  const hoisted = scopeHoistWebModules(entryPoint, preModules, graph, options);
+  graph = hoisted.graph;
 
   // Convert all remaining AST and dependencies to standard output that Metro expects.
   // This is normally done in the transformer, but we skipped it so we could perform graph analysis (tree-shake).
@@ -270,6 +271,8 @@ export async function reconcileTransformSerializerPlugin(
       );
     }
 
+    const hoistedModules = hoisted.sources.get(value.path);
+    const sourceModules = hoistedModules && [value, ...hoistedModules];
     const result = generate(
       wrappedAst,
       {
@@ -281,9 +284,14 @@ export async function reconcileTransformSerializerPlugin(
         sourceFileName: value.path,
         sourceMaps: true,
       },
-      outputItem.data.code
+      sourceModules
+        ? Object.fromEntries(
+            sourceModules.map((module) => [module.path, module.getSource().toString('utf-8')])
+          )
+        : outputItem.data.code
     );
 
+    let hoistedMap = sourceModules && result.map;
     let code = result.code;
     let lineCount: number;
     let map: VlqMap;
@@ -300,13 +308,25 @@ export async function reconcileTransformSerializerPlugin(
         value.path,
         result.code,
         source,
-        rawMappings,
+        // Metro's minifier describes a single input file. Compose its map with
+        // Babel's multi-source map after minifying the combined factory.
+        hoistedMap
+          ? rawMappings.map(({ generated }) => ({ generated, original: generated }))
+          : rawMappings,
         reserved
       ));
-      ({ lineCount, map } = vlqMapFromEncodedMap(minifiedMap, code));
+      if (hoistedMap) {
+        hoistedMap = composeSourceMaps([
+          hoistedMap,
+          { version: 3, sources: [value.path], ...minifiedMap },
+        ]);
+      }
+      ({ lineCount, map } = hoistedMap
+        ? vlqMapFromDecodedMap(null, code)
+        : vlqMapFromEncodedMap(minifiedMap, code));
     } else {
       ({ lineCount, map } = vlqMapFromDecodedMap(
-        (result as { decodedMap?: BabelDecodedMap }).decodedMap,
+        hoistedMap ? null : (result as { decodedMap?: BabelDecodedMap }).decodedMap,
         code
       ));
     }
@@ -316,6 +336,8 @@ export async function reconcileTransformSerializerPlugin(
       code,
       lineCount,
       map,
+      scopeHoistedMap:
+        hoistedMap && sourceModules ? { map: hoistedMap, modules: sourceModules } : undefined,
       functionMap:
         // @ts-expect-error: https://github.com/facebook/metro/blob/6151e7eb241b15f3bb13b6302abeafc39d2ca3ad/packages/metro-transform-worker/src/index.js#L508-L512
         ast.metadata?.metro?.functionMap ??

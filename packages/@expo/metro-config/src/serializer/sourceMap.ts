@@ -25,6 +25,7 @@ import path from 'path';
 
 import { toPosixPath } from '../utils/filePath';
 import type { ExpoSerializerOptions } from './fork/baseJSBundle';
+import { isExpoJsOutput } from './jsOutput';
 
 export function getSourceMapOptions(
   options: ExpoSerializerOptions,
@@ -273,7 +274,7 @@ export function appendDebugIdToSourceMap(sourceMap: string, debugId: string): st
 export function sourceMapString(modules: readonly Module[], options: ExpoSourceMapOptions): string {
   const { debugId: _debugId, flatten: _flatten, ...generatorOptions } = options;
   const json = loadMetroSourceMapString().sourceMapString(modules, generatorOptions);
-  return normalizeSourceMapString(json, options);
+  return normalizeSourceMapString(restoreHoistedMappings(json, modules, options), options);
 }
 
 export async function sourceMapStringNonBlocking(
@@ -285,7 +286,56 @@ export async function sourceMapStringNonBlocking(
     modules,
     generatorOptions
   );
-  return normalizeSourceMapString(json, options);
+  return normalizeSourceMapString(restoreHoistedMappings(json, modules, options), options);
+}
+
+// Metro creates an indexed section for each module, including the placeholder
+// section for a hoisted factory. Preserve the section offsets and restore all
+// sources, including each source's ignore-list status.
+function restoreHoistedMappings(
+  json: string,
+  modules: readonly Module[],
+  options: ExpoSourceMapOptions
+): string | IndexedSourceMap {
+  const url = (module: Module) => options.getSourceUrl?.(module) ?? module.path;
+  const hoisted = new Map<string, ComposableSourceMap>();
+  for (const module of modules) {
+    const output = module.output.find((output) => output.type === 'js/module');
+    const entry = output && isExpoJsOutput(output) ? output.data.scopeHoistedMap : undefined;
+    if (!entry || !options.processModuleFilter(module)) {
+      continue;
+    }
+    const sources = new Map(entry.modules.map((source) => [source.path, source]));
+    const ignored: number[] = [];
+    const map = {
+      ...entry.map,
+      sources: entry.map.sources.map((path, index) => {
+        const source = path != null ? sources.get(path) : undefined;
+        if (source && options.shouldAddToIgnoreList?.(source)) {
+          ignored.push(index);
+        }
+        return source ? url(source) : path;
+      }),
+    };
+    if (ignored.length) {
+      map.ignoreList = map.x_google_ignoreList = ignored;
+    }
+    if (options.excludeSource) {
+      delete map.sourcesContent;
+    }
+    hoisted.set(url(module), map);
+  }
+  if (hoisted.size === 0) {
+    return json;
+  }
+
+  const map: IndexedSourceMap = JSON.parse(json);
+  for (const section of map.sections) {
+    if ('sources' in section.map && section.map.sources[0] != null) {
+      section.map = hoisted.get(section.map.sources[0]) ?? section.map;
+    }
+  }
+  return map;
 }
 
 export function normalizeSourceMapString(
