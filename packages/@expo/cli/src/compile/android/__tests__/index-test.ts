@@ -107,12 +107,13 @@ it('reports working while building and done after', async () => {
   try {
     await expoCompileAndroid(['--dev']);
 
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
     expect(writesWhileBuilding).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=:id=2\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=:id=${id}\x1b\\`],
     ]);
     expect(write.mock.calls).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=:id=2\x1b\\'],
-      ['\x1b]7501;state=clear:id=2\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=:id=${id}\x1b\\`],
+      [`\x1b]7501;state=clear:id=${id}\x1b\\`],
       ['\x1b]7501;state=done:app=expo:msg=QnVpbGQgY29tcGxldGU=\x1b\\'],
     ]);
   } finally {

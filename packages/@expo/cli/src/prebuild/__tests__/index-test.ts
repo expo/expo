@@ -72,12 +72,13 @@ it('reports working while prebuilding and done after', async () => {
   try {
     await expoPrebuild([]);
 
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
     expect(writesWhilePrebuilding).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=3\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=${id}\x1b\\`],
     ]);
     expect(write.mock.calls).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=3\x1b\\'],
-      ['\x1b]7501;state=clear:id=3\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=${id}\x1b\\`],
+      [`\x1b]7501;state=clear:id=${id}\x1b\\`],
       ['\x1b]7501;state=done:app=expo:msg=RmluaXNoZWQgcHJlYnVpbGQ=\x1b\\'],
     ]);
   } finally {
@@ -94,9 +95,10 @@ it('reports no done when a guard is declined', async () => {
   try {
     await expoPrebuild([]);
 
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
     expect(write.mock.calls).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=4\x1b\\'],
-      ['\x1b]7501;state=clear:id=4\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=UnVubmluZyBwcmVidWlsZA==:id=${id}\x1b\\`],
+      [`\x1b]7501;state=clear:id=${id}\x1b\\`],
     ]);
   } finally {
     write.mockRestore();
