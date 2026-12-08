@@ -163,6 +163,7 @@ function drawerRouterExtension({
         case 'JUMP_TO':
           if (
             isDrawerInHistory(previous) &&
+            !isDrawerInHistory(next) &&
             (backBehavior === 'history' || backBehavior === 'fullHistory') &&
             previous.routes[previous.index]?.key !== next.routes[next.index]?.key
           ) {

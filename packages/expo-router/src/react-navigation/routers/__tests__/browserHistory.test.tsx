@@ -123,6 +123,20 @@ test('popTo switches routes and reuses the open drawer browser entry', () => {
   expect(result.browserHistory).toBeUndefined();
 });
 
+test('popTo pushes a browser entry when switching routes keeps a default-open drawer closed', () => {
+  const router = DrawerRouter({ backBehavior: 'fullHistory', defaultStatus: 'open' });
+  const closed = expectHandled(
+    router.getStateForAction({ ...stack, type: 'drawer' }, DrawerActions.closeDrawer(), options)
+  );
+
+  const result = expectHandled(
+    router.getStateForAction(closed.state, StackActions.popTo('details'), options)
+  );
+
+  expect(result.state.history).toContainEqual({ type: 'drawer', status: 'closed' });
+  expect(result.browserHistory).toEqual({ type: 'push' });
+});
+
 test.each([
   [StackActions.push('index'), undefined],
   [CommonActions.navigate('index'), { type: 'push' }],
