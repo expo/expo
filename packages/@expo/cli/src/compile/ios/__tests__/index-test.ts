@@ -356,7 +356,7 @@ it('names the build script that failed first', async () => {
   );
 });
 
-it('retries when another build is using the build database', async () => {
+it('reports when another build is using the build database', async () => {
   const buildResults = {
     errors: [
       {
@@ -365,33 +365,22 @@ it('retries when another build is using the build database', async () => {
       },
     ],
   };
-  let builds = 0;
   jest.mocked(spawnAsync).mockImplementation(
     (command, args) =>
-      (command === 'xcodebuild' && args?.includes('-resultBundlePath') && builds++ === 0
+      (command === 'xcodebuild' && !args?.includes('-version')
         ? Promise.reject(Object.assign(new Error(), { status: 65 }))
         : Promise.resolve({
-            stdout:
-              command === 'xcrun'
-                ? JSON.stringify(buildResults)
-                : args?.includes('-showBuildSettings')
-                  ? JSON.stringify([
-                      {
-                        target: 'ReactNativeProject',
-                        buildSettings: {
-                          TARGET_BUILD_DIR: '/DerivedData/Build/Products/Debug-iphonesimulator',
-                          WRAPPER_NAME: 'ReactNativeProject.app',
-                        },
-                      },
-                    ])
-                  : '',
+            stdout: command === 'xcrun' ? JSON.stringify(buildResults) : '',
           })) as any
   );
 
-  await expoCompileIos(['--dev']);
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
 
-  expect(Log.warn).toHaveBeenCalledWith(
-    'Another build is using the same build folder. Retrying in 2s...'
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'Failed to build iOS project. Another build of this app is using the same build folder. Wait for it to finish, then try again.',
+    })
   );
 });
 
