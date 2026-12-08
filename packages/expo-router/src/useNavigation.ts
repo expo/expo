@@ -2,6 +2,7 @@
 
 import { getRootStackRouteNames } from './global-state/utils';
 import { resolveHref } from './link/href';
+import { previewNavigation } from './link/preview/preview-navigation';
 import type { NavigationProp, NavigationState } from './react-navigation/native';
 import { useNavigation as useUpstreamNavigation, useStateForPath } from './react-navigation/native';
 import type { Href } from './types';
@@ -64,28 +65,24 @@ export function useNavigation<
   },
 >(parent?: string | Href): T {
   const rnNavigation = useUpstreamNavigation<any>();
-  let navigation = rnNavigation;
   let state = useStateForPath();
 
   if (parent === undefined) {
     // If no parent is provided, return the current navigation object
-    return navigation;
+    return rnNavigation;
   }
 
-  // Check for the top-level navigator - we cannot fetch anything higher!
-  const currentId = navigation.getId();
-  if (currentId === '' || currentId === `/expo-router/build/views/Navigator`) {
-    return navigation;
+  if (rnNavigation === previewNavigation) {
+    // Keep the preview warning for named lookups.
+    previewNavigation.getId();
+    return rnNavigation;
   }
 
   if (typeof parent === 'object') {
     parent = resolveHref(parent);
   }
 
-  if (parent === '/') {
-    // This is the root navigator
-    return navigation.getParent(`/expo-router/build/views/Navigator`) ?? navigation.getParent(``);
-  } else if (parent?.startsWith('../')) {
+  if (parent?.startsWith('../')) {
     const names: string[] = [];
 
     while (state) {
@@ -128,22 +125,22 @@ export function useNavigation<
     }
   }
 
-  navigation = navigation.getParent(parent);
+  const navigation =
+    parent === '/'
+      ? (rnNavigation.getParent('/expo-router/build/views/Navigator') ?? rnNavigation.getParent(''))
+      : rnNavigation.getParent(parent);
 
-  if (process.env.NODE_ENV !== 'production') {
-    if (!navigation) {
-      navigation = rnNavigation;
-      const ids: (string | undefined)[] = [];
-      while (navigation) {
-        if (navigation.getId()) ids.push(navigation.getId());
-        navigation = navigation.getParent();
-      }
-
-      throw new Error(
-        `Could not find parent navigation with route "${parent}". Available routes are: '${ids.join("', '")}'`
-      );
-    }
+  if (navigation) {
+    return navigation;
   }
 
-  return navigation;
+  const ids: string[] = [];
+  for (let ancestor = rnNavigation; ancestor; ancestor = ancestor.getParent()) {
+    const id = ancestor.getId();
+    if (id) ids.push(id);
+  }
+
+  throw new Error(
+    `Could not find parent navigation with route "${parent}". Available routes are: '${ids.join("', '")}'`
+  );
 }

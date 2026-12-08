@@ -13,11 +13,7 @@ import { useRouteInfo } from '../../global-state/useRouteInfo';
 import { getRootStackRouteNames } from '../../global-state/utils';
 import { usePathname } from '../../hooks';
 import { RootNavigationStateContext } from '../../react-navigation/core/RootNavigationStateContext';
-import {
-  NavigationContext,
-  type NavigationProp,
-  type ParamListBase,
-} from '../../react-navigation/native';
+import { NavigationContext } from '../../react-navigation/native';
 import { findRouteNodeAndParamsForState } from '../../routeNode';
 import type { Href, UnknownOutputParams } from '../../types';
 import { useNavigation } from '../../useNavigation';
@@ -25,6 +21,7 @@ import { getQualifiedRouteComponent } from '../../useScreens';
 import { getStateForHref } from '../getStateForHref';
 import { getPathFromState } from '../linking';
 import { PreviewRouteContext } from './PreviewRouteContext';
+import { previewNavigation } from './preview-navigation';
 
 export function HrefPreview({ href }: { href: Href }) {
   // TODO(@ubax): Extract `linking` and `routeNode` into separate contexts to avoid unrelated rerenders.
@@ -113,7 +110,7 @@ function PreviewForRootHrefState({
     <PreviewRouteContext value={value}>
       <CompositionContext value={{ set: () => {}, unset: () => {} }}>
         {/* Using NavigationContext to override useNavigation */}
-        <NavigationContext value={navigationPropWithWarnings}>
+        <NavigationContext value={previewNavigation}>
           {/* `getQualifiedRouteComponent` returns a cached component per route node,
               so the identity is stable across renders. */}
           {/* oxlint-disable-next-line react/static-components */}
@@ -160,48 +157,3 @@ function getParamsAndNodeFromHref(
   // Linking has already parsed these values into the public search-param shape.
   return { params: params as UnknownOutputParams, routeNode, state: initialState };
 }
-
-const displayWarningForProp = (prop: string) => {
-  if (process.env.NODE_ENV !== 'production') {
-    console.warn(
-      `navigation.${prop} should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'.`
-    );
-  }
-};
-
-const createNOOPWithWarning = (prop: string) => () => displayWarningForProp(prop);
-
-const navigationPropWithWarnings: NavigationProp<ParamListBase> = {
-  setParams: createNOOPWithWarning('setParams'),
-  setOptions: createNOOPWithWarning('setOptions'),
-  addListener: (() => () => {}) as NavigationProp<ParamListBase>['addListener'],
-  removeListener: () => {},
-  isFocused: () => true,
-  canGoBack: () => false,
-  dispatch: createNOOPWithWarning('dispatch'),
-  navigate: createNOOPWithWarning('navigate'),
-  goBack: createNOOPWithWarning('goBack'),
-  reset: createNOOPWithWarning('reset'),
-  push: createNOOPWithWarning('push'),
-  pop: createNOOPWithWarning('pop'),
-  popToTop: createNOOPWithWarning('popToTop'),
-  preload: createNOOPWithWarning('preload'),
-  getId: () => {
-    displayWarningForProp('getId');
-    return '';
-  },
-  // @ts-expect-error
-  getParent: createNOOPWithWarning('getParent'),
-  getState: () => {
-    displayWarningForProp('getState');
-    return {
-      key: '',
-      routeKeySeq: 0,
-      index: 0,
-      routeNames: [],
-      routes: [],
-      type: '',
-      stale: false,
-    };
-  },
-};
