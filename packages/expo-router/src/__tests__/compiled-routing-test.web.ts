@@ -41,3 +41,20 @@ it('hydrates group routes from serialized metadata without enumerating or loadin
   expect(compiled.linking).toEqual(initialLinking);
   expect(getNavigationConfig(hydrated, true, options)).toEqual(initialLinking);
 });
+
+it('uses the module result from a split context when it is already available', () => {
+  const fixture = { default: () => null };
+  const context = inMemoryContext({ index: fixture });
+  const graph = compileRouteGraph(getRoutes(context, { platform: 'web', skipGenerated: true })!, {
+    sitemap: false,
+    notFound: false,
+  });
+  const pending = Promise.resolve(fixture);
+  const loadRoute = jest.fn().mockReturnValue(pending);
+  const splitContext = Object.assign(loadRoute, context) as RequireContext;
+  const [route] = hydrateRouteGraph(graph.root, splitContext).children;
+
+  expect(route?.loadRoute()).toBe(pending);
+  loadRoute.mockReturnValue(Object.assign(pending, { _result: fixture }));
+  expect(route?.loadRoute()).toBe(fixture);
+});
