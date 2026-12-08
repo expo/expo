@@ -1,9 +1,10 @@
 import { screen, act, fireEvent } from '@testing-library/react-native';
 import { type PropsWithChildren, useState } from 'react';
-import { Button, Text } from 'react-native';
+import { Button, Pressable, Text } from 'react-native';
 
 import { router } from '../imperative-api';
 import Drawer, { useDrawerStatus } from '../layouts/Drawer';
+import JSStack from '../layouts/JSStack';
 import Stack from '../layouts/Stack';
 import Tabs from '../layouts/Tabs';
 import { renderRouter } from '../testing-library';
@@ -586,4 +587,52 @@ it('closes the parent drawer when dismissTo switches tabs inside it', async () =
 
   expect(screen).toHavePathname('/tabs/b');
   expect(screen.getByTestId('drawer-status')).toHaveTextContent('closed');
+});
+
+describe('JS stack', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('keeps the revealed screen touchable after dismissTo closes the screens above it at once', async () => {
+    // Runs the card transitions on the JS thread, so the card progress listeners fire.
+    const { default: NativeAnimatedHelper } = jest.requireMock<{
+      default: { shouldUseNativeDriver: (config: object) => boolean };
+    }>('react-native/src/private/animated/NativeAnimatedHelper');
+    jest.spyOn(NativeAnimatedHelper, 'shouldUseNativeDriver').mockReturnValue(false);
+
+    function Home() {
+      const [taps, setTaps] = useState(0);
+      return (
+        <Pressable testID="counter" onPress={() => setTaps((value) => value + 1)}>
+          <Text>Taps: {taps}</Text>
+        </Pressable>
+      );
+    }
+    const finishTransition = () => act(async () => jest.advanceTimersByTime(1000));
+
+    await renderRouter({
+      _layout: () => (
+        <JSStack>
+          <JSStack.Screen name="index" />
+          <JSStack.Screen name="details" />
+          <JSStack.Screen name="modal" options={{ presentation: 'transparentModal' }} />
+        </JSStack>
+      ),
+      index: Home,
+      details: () => null,
+      modal: () => null,
+    });
+
+    await act(() => router.push('/details'));
+    await finishTransition();
+    await act(() => router.push('/modal'));
+    await finishTransition();
+    await act(() => router.dismissTo('/'));
+    await finishTransition();
+
+    expect(screen).toHavePathname('/');
+    await act(() => fireEvent.press(screen.getByTestId('counter')));
+    expect(screen.getByText('Taps: 1')).toBeVisible();
+  });
 });
