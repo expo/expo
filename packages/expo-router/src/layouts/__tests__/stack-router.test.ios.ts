@@ -216,6 +216,90 @@ describe('native preview identity', () => {
   );
 });
 
+test('singular replace prunes before the targeted source and replaces the browser entry', () => {
+  const { getStateForAction } = stackRouterOverride(RNStackRouter({}));
+  const state: StackNavigationState<{ index: undefined; '[id]': { id: string } }> = {
+    stale: false,
+    type: 'stack',
+    key: 'navigator:root',
+    routeKeySeq: 6,
+    index: 3,
+    routeNames: ['index', '[id]'],
+    routes: [
+      { key: 'index:0', name: 'index' },
+      { key: '[id]:1', name: '[id]', params: { id: 'target' } },
+      { key: 'index:2', name: 'index' },
+      { key: '[id]:3', name: '[id]', params: { id: 'target' } },
+      { key: '[id]:4', name: '[id]', params: { id: 'target' }, isPreloaded: true },
+      { key: '[id]:5', name: '[id]', params: { id: 'other' }, isPreloaded: true },
+    ],
+  };
+  const replace = StackActions.replace('[id]', { id: 'target' });
+  const action = {
+    ...replace,
+    target: 'navigator:root',
+    source: 'index:2',
+    payload: { ...replace.payload, singular: true },
+  };
+
+  const result = expectHandled(
+    getStateForAction!(state, action, { routeNames: state.routeNames, routeGetIdList: {} })
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'index:0', name: 'index' },
+    { key: '[id]:4', name: '[id]', params: { id: 'target' } },
+    { key: '[id]:3', name: '[id]', params: { id: 'target' } },
+    { key: '[id]:5', name: '[id]', params: { id: 'other' }, isPreloaded: true },
+  ]);
+  expect(result.state.index).toBe(2);
+  expect(result.state.routeKeySeq).toBe(6);
+  expect(result.affectedRouteKey).toBe('[id]:4');
+  expect(result.browserHistory).toEqual({ type: 'replace' });
+  expect(StackRouter({}).getBrowserHistoryForAction?.(state, result.state, action)).toEqual({
+    type: 'replace',
+  });
+});
+
+test('singular replace uses the params retained from the prepared route', () => {
+  const state: StackNavigationState<{ index: undefined; detail: { group: string } }> = {
+    stale: false,
+    type: 'stack',
+    key: 'navigator:root',
+    routeKeySeq: 4,
+    index: 2,
+    routeNames: ['index', 'detail'],
+    routes: [
+      { key: 'index:0', name: 'index' },
+      { key: 'detail:1', name: 'detail', params: { group: 'x' } },
+      { key: 'index:2', name: 'index' },
+      { key: 'detail:3', name: 'detail', params: { group: 'x' }, isPreloaded: true },
+    ],
+  };
+  const replace = StackActions.replace('detail');
+  const action = {
+    ...replace,
+    payload: {
+      ...replace.payload,
+      singular: (_name: string, params: object) => Reflect.get(params, 'group'),
+    },
+  };
+
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(state, action, {
+      routeNames: state.routeNames,
+      routeGetIdList: {},
+    })
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'index:0', name: 'index' },
+    { key: 'detail:3', name: 'detail', params: { group: 'x' } },
+  ]);
+  expect(result.state.index).toBe(1);
+  expect(result.browserHistory).toEqual({ type: 'replace' });
+});
+
 test('replace applies new params and keeps the prepared zoom screen ID for the same source', () => {
   const router = StackRouter({});
   const state: StackNavigationState<{
