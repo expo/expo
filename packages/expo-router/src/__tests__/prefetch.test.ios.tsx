@@ -883,11 +883,8 @@ it('can update <Screen /> options while prefetching in stack', async () => {
   });
 
   expect(headerTitle.mock.calls).toStrictEqual([
-    // TODO(@ubax): find out why this is called twice on initial render
-    [{ tintColor: 'rgb(0, 122, 255)', children: 'index' }],
     [{ tintColor: 'rgb(0, 122, 255)', children: 'index' }],
     [{ tintColor: 'rgb(0, 122, 255)', children: 'custom-title' }],
-    [{ tintColor: 'rgb(0, 122, 255)', children: 'index' }],
     [{ tintColor: 'rgb(0, 122, 255)', children: 'Updated while preloaded' }],
   ]);
 
@@ -900,17 +897,8 @@ it('can update <Screen /> options while prefetching in stack', async () => {
   await act(() => router.push('/second'));
 
   expect(headerTitle.mock.calls).toStrictEqual([
-    // Call after navigation
     [{ tintColor: 'rgb(0, 122, 255)', children: 'index' }],
     [{ tintColor: 'rgb(0, 122, 255)', children: 'Updated while preloaded' }],
-    // Call from the <Stack.Screen />
-    [{ tintColor: 'rgb(0, 122, 255)', children: 'index' }],
-    [
-      {
-        tintColor: 'rgb(0, 122, 255)',
-        children: 'Updated while preloaded',
-      },
-    ],
   ]);
 });
 
