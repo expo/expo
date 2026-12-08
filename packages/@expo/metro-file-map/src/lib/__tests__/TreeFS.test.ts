@@ -2908,7 +2908,7 @@ describe.each([['win32'], ['posix']] as const)('TreeFS on %s', (platform) => {
               }
               return markFallbackDir(result, 1);
             }
-            if (normalPath === p('../../store/real-dir') || normalPath === p('outside/dir-link')) {
+            if (normalPath === p('../../store/real-dir')) {
               result.set('found.js', [100, 5, 0, null, 0, null]);
               return markFallbackDir(result, 1);
             }
@@ -2973,6 +2973,70 @@ describe.each([['win32'], ['posix']] as const)('TreeFS on %s', (platform) => {
           const canonicalPath = call[0] as string;
           expect(canonicalPath).not.toContain('..');
         }
+      });
+
+      test('populates a symlinked directory outside roots by its real path', () => {
+        // A directory reached through a symlink is read from its real path. The
+        // symlink's path is inside a crawled root, which is never read from disk.
+        const fbTfs = makeFallbackTfs({
+          files: new Map([[p('src/linked'), [0, 0, 0, null, 'store/pkg', null] as any]]),
+        });
+        mockFallback.lookup.mockImplementation((normalPath: string) =>
+          normalPath === p('store') ? markFallbackDir(new Map()) : null
+        );
+        mockFallback.readdir.mockImplementation(
+          (normalPath: string, _absolutePath: string, dirNode: any) => {
+            const result = dirNode ?? new Map();
+            if (normalPath === p('store')) {
+              if (!result.has('pkg')) {
+                result.set('pkg', markFallbackDir(new Map()));
+              }
+              return markFallbackDir(result, 1);
+            }
+            if (normalPath === p('store/pkg')) {
+              result.set('index.js', [100, 5, 0, null, 0, null]);
+              return markFallbackDir(result, 1);
+            }
+            return dirNode;
+          }
+        );
+
+        const matches = [
+          ...fbTfs.matchFiles({ rootDir: p('/project/src'), follow: true, recursive: true }),
+        ];
+        expect(matches).toEqual([p('/project/src/linked/index.js')]);
+        expect(mockFallback.readdir).toHaveBeenCalledWith(
+          p('store/pkg'),
+          p('/project/store/pkg'),
+          expect.anything()
+        );
+      });
+
+      test('populates an ancestor of the root that matchFiles starts from', () => {
+        const fbTfs = makeFallbackTfs({
+          files: new Map([[p('src/index.js'), [0, 0, 0, null, 0, null] as any]]),
+        });
+        mockFallback.readdir.mockImplementation(
+          (normalPath: string, _absolutePath: string, dirNode: any) => {
+            const result = dirNode ?? new Map();
+            if (normalPath === p('..')) {
+              result.set('sibling', markFallbackDir(new Map()));
+              result.set('top.js', [100, 5, 0, null, 0, null]);
+              return markFallbackDir(result, 1);
+            }
+            if (normalPath === p('../sibling')) {
+              result.set('y.js', [100, 5, 0, null, 0, null]);
+              return markFallbackDir(result, 1);
+            }
+            return dirNode;
+          }
+        );
+
+        expect([...fbTfs.matchFiles({ rootDir: p('/'), follow: true, recursive: true })]).toEqual([
+          p('/project/src/index.js'),
+          p('/sibling/y.js'),
+          p('/top.js'),
+        ]);
       });
     });
 

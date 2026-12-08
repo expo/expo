@@ -1625,22 +1625,6 @@ export default class TreeFS implements MutableFileSystem {
     const { observations } = opts;
     const symlinkLookupOptions =
       observations == null ? LOOKUP_OPTIONS : { ...LOOKUP_OPTIONS, observations };
-    // Optimization: We can attempt to eagerly populate directories we're visiting
-    // if they're missing and not accessing a parent ('..')
-    const populateIfEmpty = (dirNode: DirectoryNode, dirPathPrefix: string): void => {
-      if (
-        this.#fallbackFilesystem != null &&
-        dirNode.size === 0 &&
-        dirPathPrefix !== '..' &&
-        !dirPathPrefix.endsWith(pathSep + '..')
-      ) {
-        const canonicalRoot = opts.canonicalPathOfRoot;
-        const rootCanonical =
-          dirPathPrefix === '' ? canonicalRoot : canonicalRoot + path.sep + dirPathPrefix;
-        this.#populateDirFromFilesystem(dirNode, rootCanonical, false, false);
-      }
-    };
-    populateIfEmpty(iterationRootNode, pathPrefix);
     // Symlinks are resolved from the canonical path of their directory. The
     // path where they were found differs when it passes through followed
     // symlinks, or re-enters the root from an ancestor ('..' + 'project/link').
@@ -1651,6 +1635,18 @@ export default class TreeFS implements MutableFileSystem {
       prefixWithSep: string,
       frameFollowedLinks: ReadonlySet<FileMetadata>
     ) => {
+      // Optimization: We can attempt to eagerly populate directories we're visiting
+      // if they're missing and not accessing a parent ('..'). A directory is read
+      // from its canonical path, not the path where it was found, which may pass
+      // through symlinks.
+      if (
+        this.#fallbackFilesystem != null &&
+        node.size === 0 &&
+        prefixWithSep !== '..' + pathSep &&
+        !prefixWithSep.endsWith(pathSep + '..' + pathSep)
+      ) {
+        this.#populateDirFromFilesystem(node, canonicalPath, false, false);
+      }
       if (observations) {
         observations.content.add(canonicalPath);
       }
@@ -1728,7 +1724,6 @@ export default class TreeFS implements MutableFileSystem {
           } else if (opts.recursive && opts.follow && !frame.followedLinks.has(node)) {
             // Symlink points to a directory - iterate over its contents using
             // the path where we found the symlink as a prefix.
-            populateIfEmpty(target, nodePath);
             stack.push(
               makeFrame(
                 target,
@@ -1741,17 +1736,6 @@ export default class TreeFS implements MutableFileSystem {
           }
         }
       } else if (opts.recursive) {
-        // Optimization: We can attempt to eagerly popuplate directories we're visiting
-        // if they're missing and not accessing a parent ('..')
-        if (this.#fallbackFilesystem != null && node.size === 0 && name !== '..') {
-          const nodePathWithSystemSeparators =
-            pathSep === path.sep ? nodePath : nodePath.replaceAll(pathSep, path.sep);
-          const canonicalPath =
-            opts.canonicalPathOfRoot === ''
-              ? nodePathWithSystemSeparators
-              : opts.canonicalPathOfRoot + path.sep + nodePathWithSystemSeparators;
-          this.#populateDirFromFilesystem(node, canonicalPath, false, false);
-        }
         // A '..' entry is always one level up, including past the top of a
         // Windows drive, where it holds the other drives and a join would stop.
         const canonicalPath =
