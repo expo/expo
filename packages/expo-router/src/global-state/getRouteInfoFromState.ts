@@ -39,6 +39,27 @@ export function areUrlObjectsEqual(a: UrlObject, b: UrlObject): boolean {
   );
 }
 
+export function getRouteInfoWithSharedFields(previous: UrlObject, next: UrlObject): UrlObject {
+  if (previous === next || areUrlObjectsEqual(previous, next)) {
+    return previous;
+  }
+
+  const segments = isArrayEqual(previous.segments, next.segments)
+    ? previous.segments
+    : next.segments;
+  // useSearchParams iterates these keys in order.
+  const params =
+    previous.params === next.params ||
+    (isEqual(previous.params, next.params) &&
+      isArrayEqual(Object.keys(previous.params), Object.keys(next.params)))
+      ? previous.params
+      : next.params;
+
+  return segments === next.segments && params === next.params
+    ? next
+    : { ...next, segments, params };
+}
+
 /**
  * A better typed version of `FocusedRouteState` that is easier to parse
  */
