@@ -303,7 +303,11 @@ describe('exports static', () => {
     for (const preload of page.querySelectorAll('link[as="script"]')) {
       preload.setAttribute('href', '/_expo/static/js/web/[mock].js');
     }
-    expect(page.toString()).toMatchSnapshot();
+    // React Native Web styles depend on which modules the server loads.
+    const markup = page
+      .toString()
+      .replace(/(<style id="react-native-stylesheet">)[\s\S]*?(<\/style>)/, '$1[styles]$2');
+    expect(markup).toMatchSnapshot();
 
     expect(
       (await getPageHtml(outputDir, 'rendering/about.html')).querySelector(
