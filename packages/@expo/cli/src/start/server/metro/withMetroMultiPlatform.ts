@@ -638,9 +638,10 @@ export function withExtendedResolver(
         platform === 'web' &&
         !context.dev &&
         !isServerEnvironment(context.customResolverOptions?.environment) &&
-        moduleName === 'expo-router/internal/compiled-route-data'
+        (moduleName === 'expo-router/internal/compiled-route-data' ||
+          moduleName === 'expo-router/internal/runtime-route-graph')
       ) {
-        const filePath = getCompiledRouteGraphModuleId(getMetroBundler());
+        const filePath = getCompiledRouteGraphModuleId(getMetroBundler(), moduleName);
         if (filePath) {
           return { type: 'sourceFile', filePath };
         }
