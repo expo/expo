@@ -371,7 +371,7 @@ import { blur } from '@expo/ui/jetpack-compose/modifiers';
 
 #### Progressive blur
 
-Use the `BlurRadiusSpec` factories to make a blur that changes across the component. Each gradient takes a start and an end radius, or 2 to 16 stops. All lengths are in dp. Compose caps a gradient radius at 150 pixels and throws an error for fewer than 2 or more than 16 stops.
+Use the `BlurRadiusSpec` factories to make a blur that changes across the component. Each gradient takes a start and an end radius, or 2 to 16 stops. All lengths are in dp. `blur` throws an error for fewer than 2 or more than 16 stops, or a negative radius. Compose caps a gradient radius at 150 pixels.
 
 | Factory                                                                                                                | Description                                                                                                                                                                                                         |
 | ---------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

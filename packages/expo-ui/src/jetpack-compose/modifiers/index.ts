@@ -272,8 +272,8 @@ export type BlurRadiusSpec =
  * Factories for a `BlurRadiusSpec`, which sets a blur radius that can change across the view.
  * They mirror Compose's `BlurRadiusSpec` companion functions. All lengths are in dp.
  *
- * A gradient takes 2 to 16 stops. Compose throws an error outside that range, and limits a
- * gradient radius to 150 pixels.
+ * A gradient takes 2 to 16 stops, and radii must not be negative. `blur` throws an error
+ * otherwise. Compose limits a gradient radius to 150 pixels.
  *
  * @example
  * ```tsx
@@ -348,6 +348,34 @@ export const BlurRadiusSpec = {
         },
 };
 
+// Compose throws an IllegalArgumentException for these values, which crashes the app.
+function assertValidBlurRadiusSpec(spec: BlurRadiusSpec) {
+  const name = `BlurRadiusSpec.${spec.type}`;
+  if ('stops' in spec && (spec.stops.length < 2 || spec.stops.length > 16)) {
+    const count = spec.stops.length === 1 ? '1 stop' : `${spec.stops.length} stops`;
+    throw new Error(
+      `${name} received ${count}. Jetpack Compose requires 2 to 16 stops for a gradient blur. Pass between 2 and 16 BlurStop values.`
+    );
+  }
+  const radii =
+    'radius' in spec
+      ? [spec.radius]
+      : 'startRadius' in spec
+        ? [spec.startRadius, spec.endRadius]
+        : [];
+  const negativeRadius = radii.find((radius) => radius < 0);
+  if (negativeRadius !== undefined) {
+    throw new Error(
+      `${name} received a negative radius (${negativeRadius}). Jetpack Compose does not accept a negative blur radius. Pass a radius of 0 or more.`
+    );
+  }
+  if (spec.type === 'radialGradient' && spec.fallOffRadius != null && !(spec.fallOffRadius > 0)) {
+    throw new Error(
+      `${name} received a fallOffRadius of ${spec.fallOffRadius}. Jetpack Compose requires a fallOffRadius greater than 0. Pass a positive value, or leave it out to use half of the smaller side of the view.`
+    );
+  }
+}
+
 /**
  * Applies a blur effect.
  *
@@ -367,10 +395,13 @@ export const blur = (
   radius: number | BlurRadiusSpec,
   edgeTreatment?: BlurredEdgeTreatment,
   alpha?: number
-) =>
-  typeof radius === 'number'
-    ? createModifier('blur', { radius, edgeTreatment })
-    : createModifier('blur', { blurRadiusSpec: radius, edgeTreatment, alpha });
+) => {
+  if (typeof radius === 'number') {
+    return createModifier('blur', { radius, edgeTreatment });
+  }
+  assertValidBlurRadiusSpec(radius);
+  return createModifier('blur', { blurRadiusSpec: radius, edgeTreatment, alpha });
+};
 
 /**
  * Adds rounded corners to the component.
