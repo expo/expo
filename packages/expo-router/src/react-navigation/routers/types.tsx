@@ -189,7 +189,7 @@ export type Router<
    * nothing changes.
    *
    * The stack, tab, and drawer routers also update `routeNames` and add a fallback route when no
-   * route is left. They store the same state when `ROUTE_NAMES_CHANGED` changes the route names.
+   * route is left. They use the same function when `ROUTE_NAMES_CHANGED` changes the route names.
    *
    * @param state State object to filter.
    * @param routeNames Route names currently declared by the navigator.
