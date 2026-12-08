@@ -11,7 +11,8 @@ name: AI code review (command)
 #   /review autonomous (either command, or @expo-bot review autonomous)
 #                            The autonomous review of every changed file, for any
 #                            package. expo-bot approves the PR or requests changes.
-#                            The commenter needs write access.
+#                            The commenter needs write access, and the PR must
+#                            target the default branch.
 #   @expo-bot check          the review half of "verify + review from one
 #                            comment" (verify-comment.yml owns the verify
 #                            half). Any tail belongs to verify (--fix), so
@@ -306,6 +307,8 @@ jobs:
       # access. If this step fails, the review runs without a sandbox.
       # `/review autonomous` from a commenter with write access puts every changed file
       # in the scope. From another commenter it is a review with every agent.
+      # The scope script gives no decision for a PR into another branch than the default
+      # one, or from a base commit without the autonomous prompts.
       - name: Check whether the review gets a sandbox
         id: scope
         if: steps.cmd.outputs.run == 'true'
@@ -334,9 +337,13 @@ jobs:
             fi
           fi
           echo "whole_pr=$whole_pr" >> "$GITHUB_OUTPUT"
-          WHOLE_PR=$whole_pr bash .github/scripts/ai-review-scope.sh
-          gh pr view "$PR" --repo "$REPO" --json isCrossRepository,labels,headRefOid \
-            --jq '"fork=\(.isCrossRepository)", "labeled=\(any(.labels[]; .name == "ai-review"))", "head=\(.headRefOid)"' >> "$GITHUB_OUTPUT"
+          # Read the head before the files.
+          # The script then fails a file list that is of another commit.
+          head=$(gh pr view "$PR" --repo "$REPO" --json headRefOid --jq .headRefOid)
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          WHOLE_PR=$whole_pr HEAD_SHA=$head bash .github/scripts/ai-review-scope.sh
+          gh pr view "$PR" --repo "$REPO" --json isCrossRepository,labels \
+            --jq '"fork=\(.isCrossRepository)", "labeled=\(any(.labels[]; .name == "ai-review"))"' >> "$GITHUB_OUTPUT"
 
       - name: Mint sandbox token
         if: >-
