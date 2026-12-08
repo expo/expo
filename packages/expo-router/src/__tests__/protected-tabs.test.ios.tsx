@@ -327,9 +327,9 @@ it('warns that no tab is visible when every declared tab is blocked', async () =
   });
 
   expect(warnSpy).toHaveBeenCalledWith(
-    'No screens are declared in ./(tabs)/_layout.js, so the navigator renders nothing. Only screens declared in the layout become visible. ' +
-      'Declare each screen you want to show, for example <Tabs.Screen name="index" /> or <NativeTabs.Trigger name="index" />. ' +
-      'Undeclared routes: settings.'
+    'No screen is visible in ./(tabs)/_layout.js, so the navigator renders nothing. ' +
+      '`Protected` guards block screens of this layout, and the fallback route "settings" has no visible screen. ' +
+      'Add a visible screen for "settings", for example <Tabs.Screen name="settings" />, or make a guard true.'
   );
 });
 
@@ -347,8 +347,8 @@ it('warns that no tab is visible when every declared tab of a root tab navigator
   });
 
   expect(warnSpy).toHaveBeenCalledWith(
-    'No screens are declared in ./_layout.js, so the navigator renders nothing. Only screens declared in the layout become visible. ' +
-      'Declare each screen you want to show, for example <Tabs.Screen name="index" /> or <NativeTabs.Trigger name="index" />. ' +
-      'Undeclared routes: settings.'
+    'No screen is visible in ./_layout.js, so the navigator renders nothing. ' +
+      '`Protected` guards block screens of this layout, and the fallback route "settings" has no visible screen. ' +
+      'Add a visible screen for "settings", for example <Tabs.Screen name="settings" />, or make a guard true.'
   );
 });

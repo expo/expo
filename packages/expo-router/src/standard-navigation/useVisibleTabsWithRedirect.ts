@@ -5,6 +5,7 @@ import { NOT_FOUND_ROUTE_NAME } from '../constants';
 import { useEnqueueRoutingIntent } from '../global-state/routingQueueContext';
 import { useRouterActions } from '../global-state/useRouterActions';
 import { useResolvedGuard } from '../layouts/GuardContext';
+import { useBlockedReplacements } from '../layouts/blockedRoutes';
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
 import { NavigatorStateContext } from '../react-navigation/core/useNavigationState';
 import {
@@ -54,6 +55,7 @@ export function useVisibleTabsWithRedirect<
   const routeNode = useRouteNode();
   const focusedRoute = routes.find((route) => route.key === focusedRouteKey);
   const guard = useResolvedGuard({ routeName: focusedRoute?.name });
+  const blockedReplacements = useBlockedReplacements(routeNode?.contextKey);
 
   const visibleRoutes = useMemo(
     () =>
@@ -85,6 +87,17 @@ export function useVisibleTabsWithRedirect<
     // TODO(@ubax): Consider throwing in __DEV__ instead of warning.
     // TODO: Skip this during HMR while placeholder descriptors lack `routeSource`.
     if (__DEV__ && visibleRoutes.length === 0 && guard === undefined) {
+      const fallbackName = Array.from(blockedReplacements?.values() ?? []).find(
+        (replacement) => replacement
+      )?.name;
+      if (fallbackName !== undefined) {
+        console.warn(
+          `No screen is visible in ${routeNode?.contextKey ?? 'the layout'}, so the navigator renders nothing. ` +
+            `\`Protected\` guards block screens of this layout, and the fallback route "${fallbackName}" has no visible screen. ` +
+            `Add a visible screen for "${fallbackName}", for example <Tabs.Screen name="${fallbackName}" />, or make a guard true.`
+        );
+        return;
+      }
       const undeclaredRoutes = routes
         .filter((route) => !isDeclaredInLayout(descriptors[route.key]))
         .map((route) => route.name)
