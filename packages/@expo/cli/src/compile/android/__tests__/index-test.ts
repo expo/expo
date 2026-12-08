@@ -79,8 +79,24 @@ it('builds the app for every architecture', async () => {
   expect(loadEnvFiles).toHaveBeenCalledWith('/app', { mode: 'development' });
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
-    ['app:assembleDebug', '-x', 'lint', '-x', 'test', '--configure-on-demand', '--build-cache'],
-    { cwd: '/app/android', stdio: 'inherit' }
+    [
+      'app:assembleDebug',
+      '-x',
+      'lint',
+      '-x',
+      'test',
+      '--configure-on-demand',
+      '--build-cache',
+      '-I',
+      expect.stringMatching(/build-failure\.init\.gradle$/),
+    ],
+    {
+      cwd: '/app/android',
+      stdio: 'inherit',
+      env: expect.objectContaining({
+        EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+      }),
+    }
   );
   expect(Log.log).toHaveBeenCalledWith(expect.stringContaining('Build complete'));
   expect(output()).toContain(`Binary: ${apkPath}`);
@@ -154,8 +170,24 @@ it('builds a production apk', async () => {
   expect(loadEnvFiles).toHaveBeenCalledWith('/app', { mode: 'production' });
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
-    ['app:assembleRelease', '-x', 'lint', '-x', 'test', '--configure-on-demand', '--build-cache'],
-    { cwd: '/app/android', stdio: 'inherit' }
+    [
+      'app:assembleRelease',
+      '-x',
+      'lint',
+      '-x',
+      'test',
+      '--configure-on-demand',
+      '--build-cache',
+      '-I',
+      expect.stringMatching(/build-failure\.init\.gradle$/),
+    ],
+    {
+      cwd: '/app/android',
+      stdio: 'inherit',
+      env: expect.objectContaining({
+        EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+      }),
+    }
   );
   expect(output()).toContain('Binary: /app/android/app/build/outputs/apk/release/app-release.apk');
 });
@@ -168,8 +200,24 @@ it('builds a production aab by default', async () => {
   expect(loadEnvFiles).toHaveBeenCalledWith('/app', { mode: 'production' });
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
-    ['app:bundleRelease', '-x', 'lint', '-x', 'test', '--configure-on-demand', '--build-cache'],
-    { cwd: '/app/android', stdio: 'inherit' }
+    [
+      'app:bundleRelease',
+      '-x',
+      'lint',
+      '-x',
+      'test',
+      '--configure-on-demand',
+      '--build-cache',
+      '-I',
+      expect.stringMatching(/build-failure\.init\.gradle$/),
+    ],
+    {
+      cwd: '/app/android',
+      stdio: 'inherit',
+      env: expect.objectContaining({
+        EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+      }),
+    }
   );
   expect(output()).toContain(
     'Binary: /app/android/app/build/outputs/bundle/release/app-release.aab'
@@ -211,6 +259,24 @@ it('reports a failed build', async () => {
     error: expect.objectContaining({ message: expect.stringContaining('error code 1') }),
   });
   expect(Log.log).not.toHaveBeenCalledWith(expect.stringContaining('Build complete'));
+});
+
+it('reports why the build failed', async () => {
+  const failure = [
+    `Execution failed for task ':app:compileDebugJavaWithJavac'.`,
+    'Compilation failed; see the compiler output below.',
+    '/app/android/app/src/main/java/com/example/Broken.java:2: error: incompatible types: String cannot be converted to int',
+  ].join('\n');
+  vol.fromJSON({ 'build-failure.txt': `${failure}\n` }, '/tmp');
+  jest.mocked(spawnAsync).mockRejectedValueOnce(Object.assign(new Error(), { status: 1 }));
+
+  await expect(expoCompileAndroid(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: `Failed to build Android project. "gradlew" exited with error code 1.\n${failure}`,
+    })
+  );
 });
 
 it(`reports when Java isn't set up`, async () => {
