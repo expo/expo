@@ -15,6 +15,7 @@ import {
 } from '../../react-navigation/native-stack';
 import type { NativeStackNavigationConfig } from '../../react-navigation/native-stack/types';
 import type { NavigatorContentProps } from '../../standard-navigation';
+import useLatestCallback from '../../utils/useLatestCallback';
 import { CompositionContext, mergeOptions, useCompositionRegistry } from './composition-options';
 import { DescriptorsContext } from './descriptors-context';
 import { usePreviewTransition } from './usePreviewTransition';
@@ -58,6 +59,8 @@ function NativeStackNavigatorContent({
   unstable_nativeProps,
 }: ContentArgs) {
   const fullDescriptors = descriptors as unknown as NativeStackDescriptorMap;
+  // The createProps factory can return a new pop callback for each state.
+  const latestPop = useLatestCallback(pop);
 
   const {
     computedState,
@@ -134,7 +137,7 @@ function NativeStackNavigatorContent({
           emit={emit}
           isPreloaded={isComputedRoutePreloaded}
           isRemovalPrevented={isRemovalPrevented}
-          pop={pop}
+          pop={latestPop}
           unstable_nativeProps={unstable_nativeProps}
         />
       </CompositionContext>

@@ -1,11 +1,13 @@
-import type { ComponentProps } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { Text } from 'react-native';
 import { Screen, ScreenContainer, ScreenStack, ScreenStackItem } from 'react-native-screens';
 
 import { router } from '../exports';
 import { Stack } from '../layouts/Stack';
 import { Tabs } from '../layouts/Tabs';
-import { act, renderRouter, screen } from '../testing-library';
+import { getFocusedRouteNameFromRoute, useRoute } from '../react-navigation/native';
+import type { NativeStackHeaderProps } from '../react-navigation/native-stack/types';
+import { act, fireEvent, renderRouter, screen } from '../testing-library';
 
 // Count renders at the boundary with react-native-screens. State updates inside the real
 // components and native rendering are outside this boundary.
@@ -54,10 +56,7 @@ it('counts native stack item renders on push, setParams, and back', async () => 
 
   expect(screen).toHavePathname('/fourth');
   expect(screenStackRender).toHaveBeenCalledTimes(1);
-  // Only the third and fourth items should render. ENG-29890.
   expect(stackItemRender.mock.calls.map(([props]) => props.screenId)).toEqual([
-    'index:0-0',
-    'second:0-1',
     'third:0-2',
     'fourth:0-3',
   ]);
@@ -68,13 +67,7 @@ it('counts native stack item renders on push, setParams, and back', async () => 
 
   expect(screen).toHavePathnameWithParams('/fourth?q=1');
   expect(screenStackRender).toHaveBeenCalledTimes(1);
-  // Only the fourth item should render. ENG-29890.
-  expect(stackItemRender.mock.calls.map(([props]) => props.screenId)).toEqual([
-    'index:0-0',
-    'second:0-1',
-    'third:0-2',
-    'fourth:0-3',
-  ]);
+  expect(stackItemRender.mock.calls.map(([props]) => props.screenId)).toEqual(['fourth:0-3']);
 
   screenStackRender.mockClear();
   stackItemRender.mockClear();
@@ -82,17 +75,30 @@ it('counts native stack item renders on push, setParams, and back', async () => 
 
   expect(screen).toHavePathname('/third');
   expect(screenStackRender).toHaveBeenCalledTimes(1);
-  // Only the third item should render. ENG-29890.
-  expect(stackItemRender.mock.calls.map(([props]) => props.screenId)).toEqual([
-    'index:0-0',
-    'second:0-1',
-    'third:0-2',
-  ]);
+  expect(stackItemRender.mock.calls.map(([props]) => props.screenId)).toEqual(['third:0-2']);
 });
 
-it('counts native stack item renders in both the inner and outer stack on an inner push', async () => {
+it('pushes an inner stack screen and updates the outer header without rendering outer stack items', async () => {
+  function OuterHeader({ focusedRouteName }: { focusedRouteName?: string }) {
+    return (
+      <>
+        <Text>Outer header: {focusedRouteName}</Text>
+        <Text>Outer route: {getFocusedRouteNameFromRoute(useRoute())}</Text>
+      </>
+    );
+  }
+  const outerOptions = {
+    header: jest.fn(({ route }: NativeStackHeaderProps) => (
+      <OuterHeader focusedRouteName={getFocusedRouteNameFromRoute(route)} />
+    )),
+  };
+
   await renderRouter({
-    _layout: () => <Stack />,
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="inner" options={outerOptions} />
+      </Stack>
+    ),
     index: () => <Text>Index</Text>,
     'inner/_layout': () => <Stack />,
     'inner/index': () => <Text>Inner index</Text>,
@@ -101,6 +107,8 @@ it('counts native stack item renders in both the inner and outer stack on an inn
 
   await act(() => router.push('/inner'));
   expect(screen).toHavePathname('/inner');
+  expect(screen.getByText('Outer header: index')).toBeOnTheScreen();
+  expect(screen.getByText('Outer route: index')).toBeOnTheScreen();
 
   screenStackRender.mockClear();
   stackItemRender.mockClear();
@@ -108,13 +116,39 @@ it('counts native stack item renders in both the inner and outer stack on an inn
 
   expect(screen).toHavePathname('/inner/detail');
   expect(screenStackRender).toHaveBeenCalledTimes(2);
-  // Only the two inner items should render. ENG-29890.
   expect(stackItemRender.mock.calls.map(([props]) => props.screenId)).toEqual([
-    'index:0-0',
-    'inner:0-1',
     'index:0-1-0',
     'detail:0-1-1',
   ]);
+  expect(screen.getByText('Outer header: detail')).toBeOnTheScreen();
+  expect(screen.getByText('Outer route: detail')).toBeOnTheScreen();
+  expect(outerOptions.header.mock.lastCall?.[0].route).toHaveProperty('state.index', 1);
+});
+
+it('updates the native header when an option replaces an undefined option', async () => {
+  await renderRouter({
+    _layout: function Layout() {
+      const [hidden, setHidden] = useState(false);
+      return (
+        <>
+          <Text onPress={() => setHidden(true)}>Hide header</Text>
+          <Stack>
+            <Stack.Screen
+              name="index"
+              options={hidden ? { headerShown: false } : { headerBackTitle: undefined }}
+            />
+          </Stack>
+        </>
+      );
+    },
+    index: () => <Text>Index</Text>,
+  });
+
+  expect(stackItemRender.mock.lastCall?.[0].headerConfig?.hidden).toBe(false);
+
+  await fireEvent.press(screen.getByText('Hide header'));
+
+  expect(stackItemRender.mock.lastCall?.[0].headerConfig?.hidden).toBe(true);
 });
 
 it('renders the two native screens when switching tabs', async () => {

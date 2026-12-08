@@ -376,19 +376,11 @@ describe('Stack.Toolbar with navigation', () => {
 
     await act(() => setPlacement!('right'));
 
-    // After placement change, two renders occur
-    // [0] For index
-    // [1] For detail with updated placement
-    expect(ScreenStackItem.mock.calls.length).toBe(2);
-    expect(ScreenStackItem.mock.calls[0]![0].headerConfig?.title).toBe('index');
-    expect(ScreenStackItem.mock.calls[1]![0].headerConfig?.title).toBe('detail');
-
-    expect(
-      ScreenStackItem.mock.calls[1]![0].headerConfig?.headerLeftBarButtonItems
-    ).toBeUndefined();
-    expect(ScreenStackItem.mock.calls[1]![0].headerConfig?.headerRightBarButtonItems).toHaveLength(
-      1
-    );
+    expect(ScreenStackItem).toHaveBeenCalledTimes(1);
+    const headerConfig = ScreenStackItem.mock.calls[0]![0].headerConfig;
+    expect(headerConfig?.title).toBe('detail');
+    expect(headerConfig?.headerLeftBarButtonItems).toBeUndefined();
+    expect(headerConfig?.headerRightBarButtonItems).toHaveLength(1);
   });
 });
 
