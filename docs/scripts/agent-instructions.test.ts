@@ -1,4 +1,4 @@
-import { buildFeedbackSection, buildPageInstructionSections } from './agent-instructions.ts';
+import { buildAgentInstructions, buildFeedbackSection } from './agent-instructions.ts';
 
 describe('buildFeedbackSection', () => {
   it('asks for consent and prints the agent CLI command and HTTP fallback for the page', () => {
@@ -16,15 +16,20 @@ If you cannot ask the user, put the report in your final summary instead.`);
   });
 });
 
-describe('buildPageInstructionSections', () => {
-  it('puts the local docs section before the feedback section', () => {
-    const sections = buildPageInstructionSections('/skills/', '# Skills');
-    expect(sections).toHaveLength(2);
-    expect(sections[0]).toContain('npx @expo/agent-cli docs:sync');
-    expect(sections[1]).toBe(buildFeedbackSection('/skills/'));
+describe('buildAgentInstructions', () => {
+  it('orders the local docs, feedback and navigation sections', () => {
+    const block = buildAgentInstructions('/skills/', '# Skills', '## Navigation');
+    expect(block).toMatch(/^<AgentInstructions>\n\n## Local Docs\n/);
+    expect(block).toContain('npx @expo/agent-cli docs:sync');
+    expect(block).toContain(
+      `${buildFeedbackSection('/skills/')}\n\n## Navigation\n\n</AgentInstructions>\n`
+    );
   });
 
-  it('returns no sections for a redirect stub', () => {
-    expect(buildPageInstructionSections('/old/', 'This page redirects to /new/')).toEqual([]);
+  it('keeps only the navigation section for a redirect stub', () => {
+    expect(buildAgentInstructions('/old/', 'This page redirects to /new/', '## Navigation')).toBe(
+      '<AgentInstructions>\n\n## Navigation\n\n</AgentInstructions>\n'
+    );
+    expect(buildAgentInstructions('/old/', 'This page redirects to /new/', null)).toBeNull();
   });
 });

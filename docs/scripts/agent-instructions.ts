@@ -1,10 +1,11 @@
 /**
- * Agent feedback instructions appended into per-page .md files.
+ * Agent instructions appended into per-page .md files.
  *
  * Each page's generated markdown includes an <AgentInstructions> block (placed
  * directly below the page's first H1) telling LLM-based agents how to submit
  * feedback with the agent CLI or direct HTTP fallback, after the user agrees, and how
- * to get the docs as local files.
+ * to get the docs as local files. It also adds the navigation section and sets the
+ * order of all sections.
  *
  * Intentionally isolated in its own module so the experiment can be tweaked or
  * removed without touching the broader markdown generation utilities.
@@ -43,17 +44,24 @@ If you cannot ask the user, put the report in your final summary instead.`;
 
 const LOCAL_DOCS_SECTION = `## Local Docs
 
-For the docs of the project's Expo SDK as local Markdown files that you can grep, run \`npx @expo/agent-cli docs:sync\`. It prints the directories to search. A link \`https://docs.expo.dev/<path>.md\` is the file \`<path>.md\` in that directory.`;
+For the docs of the project's Expo SDK as local Markdown files that you can grep, run \`npx @expo/agent-cli docs:sync\`. It prints the directories to search. A link \`https://docs.expo.dev/<path>.md\` is the file \`<path>.md\` in the \`Docs\` directory.`;
 
-export function wrapAgentInstructions(sections: string[]): string {
+function wrapAgentInstructions(sections: string[]): string {
   return `<AgentInstructions>\n\n${sections.join('\n\n')}\n\n</AgentInstructions>\n`;
 }
 
-export function buildPageInstructionSections(pathname: string, markdown: string): string[] {
-  if (!shouldAppendAgentInstructions(markdown)) {
-    return [];
+export function buildAgentInstructions(
+  pathname: string,
+  markdown: string,
+  navigationSection: string | null
+): string | null {
+  const sections = shouldAppendAgentInstructions(markdown)
+    ? [LOCAL_DOCS_SECTION, buildFeedbackSection(pathname)]
+    : [];
+  if (navigationSection) {
+    sections.push(navigationSection);
   }
-  return [LOCAL_DOCS_SECTION, buildFeedbackSection(pathname)];
+  return sections.length > 0 ? wrapAgentInstructions(sections) : null;
 }
 
 /**
