@@ -1,10 +1,10 @@
 {
   "source": {
     "url": "https://raw.githubusercontent.com/expo/eas-cli/main/packages/eas-cli/README.md",
-    "fetchedAt": "2026-12-06T08:07:26.499Z",
+    "fetchedAt": "2026-12-08T08:08:05.004Z",
     "cliVersion": "28.2.0"
   },
-  "totalCommands": 178,
+  "totalCommands": 180,
   "commands": [
     {
       "command": "eas account:audit [ACCOUNT_NAME]",
@@ -385,6 +385,16 @@
       "command": "eas integrations:convex:team:invite [CONVEX_TEAM]",
       "description": "send a Convex team invitation to your verified email address",
       "usage": "USAGE\n  $ eas integrations:convex:team:invite [CONVEX_TEAM] [--non-interactive]\n\nARGUMENTS\n  [CONVEX_TEAM]  Slug of the Convex team to invite yourself to\n\nFLAGS\n  --non-interactive  Run the command in non-interactive mode.\n\nDESCRIPTION\n  send a Convex team invitation to your verified email address"
+    },
+    {
+      "command": "eas integrations:github:connect",
+      "description": "connect a GitHub repository to the current EAS project",
+      "usage": "USAGE\n  $ eas integrations:github:connect [--json] [--non-interactive] [--repo <value>] [--base-directory <value>]\n\nFLAGS\n  --base-directory=<value>  Directory containing the app in the repository (defaults to existing settings or /)\n  --json                    Enable JSON output, non-JSON messages will be printed to stderr. Implies --non-interactive.\n  --non-interactive         Run the command in non-interactive mode.\n  --repo=<value>            GitHub repository in owner/repo format (github.com)\n\nDESCRIPTION\n  connect a GitHub repository to the current EAS project\n  The Expo GitHub app must already be installed and linked to the Expo account that owns the project. Authorize your\n  GitHub account in your Expo personal settings before running this command. Supports github.com repositories.\n\nEXAMPLES\n  $ eas integrations:github:connect --repo owner/repo\n\n  $ eas integrations:github:connect --repo owner/repo --json\n\n  $ eas integrations:github:connect --repo owner/monorepo --base-directory apps/mobile"
+    },
+    {
+      "command": "eas integrations:github:status",
+      "description": "show the GitHub repository linked to the current EAS project",
+      "usage": "USAGE\n  $ eas integrations:github:status [--json] [--non-interactive]\n\nFLAGS\n  --json             Enable JSON output, non-JSON messages will be printed to stderr. Implies --non-interactive.\n  --non-interactive  Run the command in non-interactive mode.\n\nDESCRIPTION\n  show the GitHub repository linked to the current EAS project"
     },
     {
       "command": "eas integrations:posthog:connect",
