@@ -1575,6 +1575,9 @@ importers:
         specifier: 0.13.0
         version: 0.13.0(patch_hash=0e7ca08ddb565252ea4479e4bb493c5c09756297ba0ec8845126edcfcc981b28)(@babel/core@7.29.7)(react-native@0.88.2(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
     devDependencies:
+      '@e2e-dev/eas':
+        specifier: 0.3.7
+        version: 0.3.7(@e2e-dev/mobile@0.13.0(@e2e-dev/core@0.26.0)(e2e@0.26.0))(e2e@0.26.0)
       '@e2e-dev/mobile':
         specifier: 0.13.0
         version: 0.13.0(@e2e-dev/core@0.26.0)(e2e@0.26.0)

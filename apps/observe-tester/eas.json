@@ -15,6 +15,23 @@
       "distribution": "internal",
       "channel": "preview"
     },
+    "e2e": {
+      "node": "22.23.3",
+      "pnpm": "12.2.1",
+      "environment": "preview",
+      "withoutCredentials": true,
+      "env": {
+        "OBSERVE_E2E_PROJECT_ID": "5310c5f2-8ab4-4d5e-8f53-a5c90aa9594a"
+      },
+      "ios": {
+        "simulator": true,
+        "buildConfiguration": "Release",
+        "image": "macos-tahoe-26.6-xcode-27.1"
+      },
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "production": {
       "pnpm": "12.2.1",
       "autoIncrement": true,

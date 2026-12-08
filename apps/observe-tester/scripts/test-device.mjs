@@ -38,15 +38,24 @@ try {
       }
     }
     const queryFlags = ['--project-id', projectId, '--json', '--non-interactive'];
-    check(cli, ['observe:events', e2eNames.marker, '--limit', '1', ...queryFlags], {
-      timeout: 30_000,
-    });
+    const testEnvironment = ['--environment', e2eNames.environment];
+    check(
+      cli,
+      ['observe:events', e2eNames.marker, '--limit', '1', ...testEnvironment, ...queryFlags],
+      {
+        timeout: 30_000,
+      }
+    );
     check(cli, ['observe:session', '00000000-0000-4000-8000-000000000000', ...queryFlags], {
       timeout: 30_000,
     });
-    check(cli, ['observe:traces', '--all-spans', '--limit', '1', ...queryFlags], {
-      timeout: 30_000,
-    });
+    check(
+      cli,
+      ['observe:traces', '--all-spans', '--limit', '1', ...testEnvironment, ...queryFlags],
+      {
+        timeout: 30_000,
+      }
+    );
     console.info(`Observe test run ${env.OBSERVE_E2E_RUN_ID}`);
     if (!env.OBSERVE_E2E_UPDATE_ID) {
       console.info('Omitting the OTA case (set OBSERVE_E2E_UPDATE_ID).');
