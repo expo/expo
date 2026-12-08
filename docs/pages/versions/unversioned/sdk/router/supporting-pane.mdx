@@ -1,0 +1,96 @@
+---
+title: Router Supporting Pane
+sidebar_title: Supporting Pane
+description: An Expo Router submodule that shows a main pane and a supporting pane with related content on Android.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-router'
+packageName: 'expo-router'
+platforms: ['android']
+isAlpha: true
+---
+
+import { RouterLogo } from '@expo/styleguide';
+
+import APISection from '~/components/plugins/APISection';
+import { BoxLink } from '~/ui/components/BoxLink';
+import { FileTree } from '~/ui/components/FileTree';
+import { Terminal } from '~/ui/components/Snippet';
+
+> **important** `SupportingPane` is an [alpha](/more/release-statuses/#alpha) API for Android. It requires [`@expo/ui`](/versions/unversioned/sdk/ui/jetpack-compose/supportingpanescaffold/).
+
+`expo-router/unstable-supporting-pane` exports `SupportingPane`, a layout that shows a main pane and a supporting pane with related content, for example a document and its comments. On Android, it uses the Material 3 [supporting pane layout](https://developer.android.com/develop/ui/compose/layouts/adaptive/build-a-supporting-pane-layout) through `SupportingPaneScaffold` from `@expo/ui`.
+
+- At the expanded window width (840dp and wider), the main pane and the supporting pane show side by side.
+- On a narrower window that is 900dp or taller, for example a phone in portrait, or in tabletop posture, the supporting pane shows under the main pane.
+- On other narrower windows, the supporting route replaces the main route.
+- When both panes show and no supporting route is open, the supporting pane is empty. On a phone in portrait, this is the lower part of the screen.
+- When the window size changes, for example when a foldable device folds or unfolds, the panes change and the open supporting route stays the same.
+
+## Installation
+
+Install `expo-router`. Then install `@expo/ui` and rebuild your app:
+
+<Terminal cmd={['$ npx expo install @expo/ui']} />
+
+<BoxLink
+  title="Install Expo Router"
+  description="Learn how to install Expo Router in your project."
+  href="/router/installation/"
+  Icon={RouterLogo}
+/>
+
+## Usage
+
+Use `SupportingPane` as the layout of a directory. The `index` route is the main pane. Every other route in the directory is the supporting pane. To use another route as the main pane, set [`unstable_settings.anchor`](/router/advanced/router-settings/) to its name.
+
+<FileTree
+  files={['app/document/_layout.tsx', 'app/document/index.tsx', 'app/document/comments.tsx']}
+/>
+
+```tsx app/document/_layout.tsx
+import { SupportingPane } from 'expo-router/unstable-supporting-pane';
+
+export default function Layout() {
+  return <SupportingPane />;
+}
+```
+
+```tsx app/document/index.tsx
+import { Link } from 'expo-router';
+import { Text, View } from 'react-native';
+
+export default function Document() {
+  return (
+    <View style={{ flex: 1 }}>
+      <Text>Document</Text>
+      <Link href="/document/comments">
+        <Text>Show comments</Text>
+      </Link>
+    </View>
+  );
+}
+```
+
+## Navigation, Back, and deep links
+
+The URL always names the open supporting route. For example, `/document/comments` opens the comments, and `/document` shows no supporting route.
+
+- Opening another supporting route replaces the current one. It does not add an entry to the back stack or to the browser history.
+- Back from a supporting route returns to the main route. When only one pane fits, the main route replaces the supporting route. When both panes show, the supporting pane becomes empty. Back from the main route leaves the layout.
+- A navigator inside the supporting route, such as a `Stack`, handles Back first. A navigator inside the main route gets Back only after the supporting route closes.
+- A deep link to a supporting route, such as `/document/comments`, adds the main route below it. Back then returns to the main route. On web, only `router.back()` returns to the main route after a deep link, because the browser history has no entry for it.
+
+## Known limitations
+
+- Two panes show only on Android. On iOS and web, `SupportingPane` shows one route at a time, and logs a warning. Add a way back to the main route in the supporting route, for example a link or a nested `Stack`.
+- The system Back gesture between the panes has no predictive back animation. On a short narrow window, the supporting pane can be empty while it animates out after Back.
+- On web, browser history entries that a navigator inside a supporting route adds stay after you open another supporting route. The browser Back button can then return to the previous supporting route.
+- While a supporting route is open, the main route is visible but not focused. For example, `useIsFocused` returns `false` in the main route.
+- The layout has the same name as the `SupportingPaneScaffold.SupportingPane` slot in `@expo/ui`. They are different components.
+
+## API
+
+```js
+import { SupportingPane } from 'expo-router/unstable-supporting-pane';
+```
+
+<APISection packageName="expo-router/supporting-pane" apiName="Supporting pane" />

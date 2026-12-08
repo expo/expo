@@ -235,6 +235,14 @@
       "expo-source": "./src/list-detail/index.ts",
       "default": "./build/list-detail/index.js"
     },
+    "./unstable-supporting-pane": {
+      "types": {
+        "expo-source": "./src/supporting-pane/index.ts",
+        "default": "./build/supporting-pane/index.d.ts"
+      },
+      "expo-source": "./src/supporting-pane/index.ts",
+      "default": "./build/supporting-pane/index.js"
+    },
     "./rsc": {
       "types": {
         "expo-source": "./src/rsc/exports.tsx",
