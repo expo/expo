@@ -134,6 +134,18 @@ export async function poll<T>(
   });
 }
 
+export function markers(runId: string) {
+  return pages<Event>(
+    'events',
+    'events',
+    e2eNames.marker,
+    '--environment',
+    environment,
+    '--property',
+    `run_id=${runId}`
+  );
+}
+
 export async function marker(runId: string, phase = 'main') {
   const matches = (item: Event) =>
     item.sessionId &&
@@ -141,16 +153,7 @@ export async function marker(runId: string, phase = 'main') {
     property(item.properties, 'phase')?.value === phase;
   const found = await poll(
     `marker ${runId} (${phase})`,
-    () =>
-      pages<Event>(
-        'events',
-        'events',
-        e2eNames.marker,
-        '--environment',
-        environment,
-        '--property',
-        `run_id=${runId}`
-      ),
+    () => markers(runId),
     (result) => result.some(matches)
   );
   const event = found.find(matches);

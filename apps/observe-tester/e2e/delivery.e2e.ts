@@ -1,7 +1,7 @@
 import { expect } from 'e2e';
+import { setTimeout as delay } from 'node:timers/promises';
 
-import e2eNames from '../utils/e2eNames.json';
-import { events, marker, poll, property } from './eas-observe';
+import { events, marker, markers, poll, property } from './eas-observe';
 import { test } from './fixtures';
 
 test(
@@ -47,11 +47,17 @@ test(
       // The dispatch cannot end while the device is offline.
       await run.open('debug', { until: 'recorded' });
       await device.home();
+      // An online background dispatch reaches EAS Observe within a few seconds. A marker that is
+      // still missing after this wait stayed on the offline device.
+      await delay(20_000);
+      // `poll` retries a failed CLI call.
       expect(
-        (await events(e2eNames.marker)).some(
-          (entry) => property(entry.properties, 'run_id')?.value === run.id
+        await poll(
+          `markers of ${run.id}`,
+          () => markers(run.id),
+          () => true
         )
-      ).toBe(false);
+      ).toEqual([]);
     } finally {
       await device.setAirplaneMode(false);
     }

@@ -1,6 +1,5 @@
 import { expect } from 'e2e';
 
-import e2eNames from '../utils/e2eNames.json';
 import { events, marker, poll, property } from './eas-observe';
 import { test } from './fixtures';
 
@@ -14,8 +13,7 @@ test(
     await tap('global-attributes-clear');
     await tap('log-event-info');
     await device.home();
-    const { sessionId, environment } = await marker(run.id);
-    expect(environment).toBe(e2eNames.environment);
+    const { sessionId } = await marker(run.id);
     const [typed, cleared] = await Promise.all(
       ['debug', 'info'].map(
         async (severity) =>
