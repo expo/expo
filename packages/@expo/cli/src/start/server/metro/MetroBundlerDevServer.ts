@@ -88,7 +88,7 @@ import { createInfoHandler, createOpen } from '../middleware/openHandlers';
 import type { ServerNext, ServerRequest, ServerResponse } from '../middleware/server.types';
 import { startTypescriptTypeGenerationAsync } from '../type-generation/startTypescriptTypeGeneration';
 import type { MetroTerminalReporter } from './MetroTerminalReporter';
-import { registerCompiledRouteGraph } from './compiledRouteGraph';
+import { getCompiledRouteGraphModuleId, registerCompiledRouteGraph } from './compiledRouteGraph';
 import {
   createServerComponentsMiddleware,
   fileURLToFilePath,
@@ -636,6 +636,16 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       'The server must be started before calling getStaticResourcesAsync.'
     );
 
+    const optimizeSsrClient =
+      platform === 'web' &&
+      mode === 'production' &&
+      isExporting &&
+      this.metro &&
+      getCompiledRouteGraphModuleId(
+        this.metro.getBundler().getBundler(),
+        'expo-router/internal/compiled-route-data'
+      );
+
     const resolvedMainModuleName =
       mainModuleName ?? './' + resolveRelativeEntryPoint(this.projectRoot, { platform });
     return await this.metroImportAsArtifactsAsync(resolvedMainModuleName, {
@@ -644,6 +654,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       mode,
       minify,
       environment: 'client',
+      ...(optimizeSsrClient ? { optimize: true, usedExports: true } : {}),
       includeSourceMaps,
       mainModuleName: resolvedMainModuleName,
       lazy: !env.EXPO_NO_METRO_LAZY,
