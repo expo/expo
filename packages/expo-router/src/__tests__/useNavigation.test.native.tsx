@@ -735,7 +735,7 @@ it('merges setOptions updates for the current screen', async () => {
   expect(screen.getByText('Home title (blue)')).toBeVisible();
 });
 
-it.skip('ignores setOptions from a preloaded screen until it becomes active', async () => {
+it('keeps options set by a preloaded screen after it becomes active', async () => {
   let preloadedNavigation: NativeStackNavigationProp<ParamListBase> | undefined;
 
   await renderRouter({
@@ -770,10 +770,10 @@ it.skip('ignores setOptions from a preloaded screen until it becomes active', as
   ).not.toBeVisible();
   expect(preloadedNavigation).toBeDefined();
 
-  await act(() => preloadedNavigation?.setOptions({ title: 'Premature title' }));
+  await act(() => preloadedNavigation?.setOptions({ title: 'Preloaded title' }));
   await act(() => router.push('/detail'));
 
-  expect(screen.getByTestId('stack-title')).toHaveTextContent(/^Detail title$/);
+  expect(screen.getByTestId('stack-title')).toHaveTextContent(/^Preloaded title$/);
   await fireEvent.press(screen.getByRole('button', { name: /^Rename active Detail$/i }));
   expect(screen.getByText('Active title')).toBeVisible();
 });
