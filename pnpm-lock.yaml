@@ -1651,6 +1651,9 @@ importers:
       esbuild:
         specifier: ^0.28.1
         version: 0.28.1
+      expo-atlas:
+        specifier: ^0.5.0
+        version: 0.5.0(expo@packages+expo)
       express:
         specifier: ^5.1.0
         version: 5.2.1
