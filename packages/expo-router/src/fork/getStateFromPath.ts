@@ -112,11 +112,8 @@ export function getStateFromPath<ParamList extends object>(
   }
 
   // In-app navigation from the root index supplies an empty segment list.
-  if (
-    segments === undefined &&
-    !remaining.split('/').some((segment) => segment.startsWith('(') && segment.endsWith(')'))
-  ) {
-    expo.sortGroupedRouteCopies(configWithRegexes);
+  if (segments === undefined) {
+    expo.sortGroupedRouteCopies(remaining, configWithRegexes);
   }
 
   if (remaining === '/') {

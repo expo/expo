@@ -411,7 +411,40 @@ export function getRouteConfigSorter(previousSegments: string[] = []) {
   };
 }
 
-export function sortGroupedRouteCopies(configs: RouteConfig[]) {
+function firstMatchUsesGroup(path: string, configs: RouteConfig[]) {
+  for (const config of configs) {
+    const match = config.regex?.exec(path);
+    if (!match) {
+      continue;
+    }
+
+    let lengthWithoutGroups = 0;
+    let captureIndex = 2;
+    for (const segment of config.pattern.split('/')) {
+      if (segment.startsWith(':') || segment.startsWith('*')) {
+        // Each dynamic segment has two captures. The first includes the trailing slash.
+        lengthWithoutGroups += match[captureIndex]?.length ?? 0;
+        captureIndex += 2;
+      } else if (matchGroupName(segment) == null) {
+        lengthWithoutGroups += segment.replace(/ /g, '%20').length + 1;
+      }
+    }
+
+    return lengthWithoutGroups < path.length;
+  }
+
+  return false;
+}
+
+export function sortGroupedRouteCopies(path: string, configs: RouteConfig[]) {
+  // A catch-all can also match an explicit group as a parameter in another copy.
+  if (
+    path.split('/').some((segment) => segment.startsWith('(') && segment.endsWith(')')) &&
+    firstMatchUsesGroup(path, configs)
+  ) {
+    return;
+  }
+
   const slotsByRoute = new Map<string, number[]>();
 
   configs.forEach((config, index) => {
