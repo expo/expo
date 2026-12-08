@@ -80,6 +80,7 @@ describe('FallbackWatcher', () => {
         extensions: new Set(['js']),
         basenames: new Set(),
         basenamePrefixes: [],
+        paths: new Set(),
       },
       ignored: null,
     });
