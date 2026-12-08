@@ -95,22 +95,12 @@ export type ListDetailPaneScaffoldProps = {
   children: ReactNode;
 };
 
-export type NavigableListDetailPaneScaffoldProps = ListDetailPaneScaffoldProps & {
-  /**
-   * Which entries the system Back gesture removes.
-   * @default 'popUntilScaffoldValueChange'
-   */
-  defaultBackBehavior?: BackNavigationBehavior;
-};
-
 type NativeListDetailPaneScaffoldProps = Omit<
-  NavigableListDetailPaneScaffoldProps,
+  ListDetailPaneScaffoldProps,
   'onScaffoldValueChange' | 'onCurrentDestinationChange'
 > &
   ViewEvent<'onScaffoldValueChange', ThreePaneScaffoldValue> &
-  ViewEvent<'onCurrentDestinationChange', ThreePaneScaffoldDestinationItem> & {
-    navigable: boolean;
-  };
+  ViewEvent<'onCurrentDestinationChange', ThreePaneScaffoldDestinationItem>;
 
 const NativeView: ComponentType<NativeListDetailPaneScaffoldProps> = requireNativeView(
   'ExpoUI',
@@ -131,9 +121,19 @@ function DetailPane(props: { children: ReactNode }) {
   return <Slot slotName="detailPane">{props.children}</Slot>;
 }
 
-function NativeListDetailPaneScaffold(
-  props: NavigableListDetailPaneScaffoldProps & { navigable: boolean }
-) {
+/**
+ * A layout that shows a list pane and a detail pane side by side on a wide window,
+ * and one pane on a narrow window. Matches Compose's `ListDetailPaneScaffold`, with its
+ * state held by a `ThreePaneScaffoldNavigator`.
+ *
+ * It does not handle the system Back gesture. Call `navigateBack` on the ref to go back.
+ *
+ * The window width, not the size of the component, decides how many panes are visible.
+ * Two panes show at the expanded width class (840dp and wider).
+ *
+ * @platform android
+ */
+export function ListDetailPaneScaffold(props: ListDetailPaneScaffoldProps) {
   const { modifiers, onScaffoldValueChange, onCurrentDestinationChange, ...restProps } = props;
   return (
     <NativeView
@@ -152,41 +152,5 @@ function NativeListDetailPaneScaffold(
   );
 }
 
-/**
- * A layout that shows a list pane and a detail pane side by side on a wide window,
- * and one pane on a narrow window. Matches Compose's `ListDetailPaneScaffold`, with its
- * state held by a `ThreePaneScaffoldNavigator`.
- *
- * It does not handle the system Back gesture. Call `navigateBack` on the ref to go back,
- * or use `NavigableListDetailPaneScaffold`.
- *
- * The window width, not the size of the component, decides how many panes are visible.
- * Two panes show at the expanded width class (840dp and wider).
- *
- * @platform android
- */
-export function ListDetailPaneScaffold(props: ListDetailPaneScaffoldProps) {
-  return <NativeListDetailPaneScaffold {...props} navigable={false} />;
-}
-
 ListDetailPaneScaffold.ListPane = ListPane;
 ListDetailPaneScaffold.DetailPane = DetailPane;
-
-/**
- * A `ListDetailPaneScaffold` that also handles the system Back gesture.
- * Matches Compose's `NavigableListDetailPaneScaffold`.
- *
- * When predictive back is on (`android.predictiveBackGestureEnabled: true` in the app config),
- * the scaffold handles Back before React Native's `BackHandler` while the navigator can go back,
- * and shows a predictive back animation. With the default (`false`), React Native gets Back first.
- * The scaffold then handles Back only when no `BackHandler` listener does. In an Expo Router app,
- * that is usually only on the first route.
- *
- * @platform android
- */
-export function NavigableListDetailPaneScaffold(props: NavigableListDetailPaneScaffoldProps) {
-  return <NativeListDetailPaneScaffold {...props} navigable />;
-}
-
-NavigableListDetailPaneScaffold.ListPane = ListPane;
-NavigableListDetailPaneScaffold.DetailPane = DetailPane;

@@ -2,4 +2,4 @@
 '@expo/ui': minor
 ---
 
-[Android] Add `ListDetailPaneScaffold` and `NavigableListDetailPaneScaffold` components based on Material 3 Adaptive.
+[Android] Add a `ListDetailPaneScaffold` component based on Material 3 Adaptive.

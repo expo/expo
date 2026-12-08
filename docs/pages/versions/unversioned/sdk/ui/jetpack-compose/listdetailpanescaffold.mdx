@@ -1,6 +1,6 @@
 ---
 title: ListDetailPaneScaffold
-description: Jetpack Compose ListDetailPaneScaffold and NavigableListDetailPaneScaffold components for list-detail layouts.
+description: A Jetpack Compose ListDetailPaneScaffold component for list-detail layouts.
 sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-ui'
 packageName: '@expo/ui'
 platforms: ['android', 'expo-go']
@@ -19,19 +19,17 @@ The window width decides how many panes are visible. Two panes show at the expan
 
 ## Usage
 
-### List and detail with system Back
+### List and detail
 
-`NavigableListDetailPaneScaffold` handles the system Back gesture. On a narrow window, Back closes the detail pane and shows the list again.
-
-> **info** The scaffold handles Back before React Native's [`BackHandler`](https://reactnative.dev/docs/backhandler), with a predictive back animation, only when predictive back is on (`android.predictiveBackGestureEnabled: true` in the app config). With the default (`false`), React Native gets Back first, and the scaffold handles Back only when no `BackHandler` listener does. In an Expo Router app, that is usually only on the first route. To keep the default, use `ListDetailPaneScaffold` and call `navigateBack` yourself, as in [Handle Back yourself](#handle-back-yourself). Use the ref to open a pane, and `onCurrentDestinationChange` to know which item to show in the detail pane.
+`ListDetailPaneScaffold` does not handle the system Back gesture. Use the ref to open a pane, and `onCurrentDestinationChange` to know which item to show in the detail pane. Call `navigateBack` on the ref when your app decides to go back, for example from a navigator or a header button. `navigateBack` resolves to `false` when there is no entry to go back to. Use `onScaffoldValueChange` to know whether one pane or two panes are visible.
 
 ```tsx
 import {
   Host,
   LazyColumn,
-  ListItem,
-  NavigableListDetailPaneScaffold,
+  ListDetailPaneScaffold,
   type ListDetailPaneScaffoldRef,
+  ListItem,
   Text,
 } from '@expo/ui/jetpack-compose';
 import {
@@ -49,12 +47,12 @@ export default function ListDetailExample() {
 
   return (
     <Host style={{ flex: 1 }}>
-      <NavigableListDetailPaneScaffold
+      <ListDetailPaneScaffold
         ref={setScaffold}
         onCurrentDestinationChange={destination =>
           setSelected(destination.contentKey ?? null)
         }>
-        <NavigableListDetailPaneScaffold.ListPane>
+        <ListDetailPaneScaffold.ListPane>
           <LazyColumn modifiers={[fillMaxSize()]}>
             {ITEMS.map(item => (
               <ListItem
@@ -71,23 +69,19 @@ export default function ListDetailExample() {
               </ListItem>
             ))}
           </LazyColumn>
-        </NavigableListDetailPaneScaffold.ListPane>
-        <NavigableListDetailPaneScaffold.DetailPane>
+        </ListDetailPaneScaffold.ListPane>
+        <ListDetailPaneScaffold.DetailPane>
           <Text>{selected ?? 'Select an item'}</Text>
-        </NavigableListDetailPaneScaffold.DetailPane>
-      </NavigableListDetailPaneScaffold>
+        </ListDetailPaneScaffold.DetailPane>
+      </ListDetailPaneScaffold>
     </Host>
   );
 }
 ```
 
-### Handle Back yourself
-
-`ListDetailPaneScaffold` does not handle the system Back gesture. Call `navigateBack` on the ref when your app decides to go back, for example from a navigator or a header button. `navigateBack` resolves to `false` when there is no entry to go back to. Use `onScaffoldValueChange` to know whether one pane or two panes are visible.
-
 ### Open a detail on mount
 
-Use `initialDestinationHistory` to open a detail without an animation, for example from a deep link. Start the history with the list entry so that Back returns to the list.
+Use `initialDestinationHistory` to open a detail without an animation, for example from a deep link. Start the history with the list entry so that `navigateBack` returns to the list.
 
 ```tsx
 <ListDetailPaneScaffold
@@ -102,10 +96,7 @@ Use `initialDestinationHistory` to open a detail without an animation, for examp
 ## API
 
 ```tsx
-import {
-  ListDetailPaneScaffold,
-  NavigableListDetailPaneScaffold,
-} from '@expo/ui/jetpack-compose';
+import { ListDetailPaneScaffold } from '@expo/ui/jetpack-compose';
 ```
 
 <APISection
