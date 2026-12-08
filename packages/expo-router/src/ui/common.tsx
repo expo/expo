@@ -83,15 +83,16 @@ export function buildTabAction(
     },
   };
 
+  // When a guard rejects the nested destination, the tab still opens with the state it has.
   return shouldResolve && config.targetState
-    ? (resolveNavigationDestination({
+    ? ((resolveNavigationDestination({
         targetState: config.targetState,
         navigationState,
         routeNode: config.layoutRouteNode,
         registry,
         action,
         // The resolver preserves the supplied action type.
-      }) as NavigationAction)
+      }) as NavigationAction | undefined) ?? action)
     : action;
 }
 

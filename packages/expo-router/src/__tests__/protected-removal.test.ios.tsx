@@ -607,3 +607,35 @@ it('does not change the focus of the parent navigator when it rejects a push to 
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
   ).toStrictEqual(['account', 'help']);
 });
+
+it('keeps the focused tab when a URL navigation to a blocked route of another tab is rejected', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Tabs>
+          <Tabs.Screen name="account" />
+          <Tabs.Screen name="help" />
+        </Tabs>
+      ),
+      'account/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/index': () => <Text testID="account">account</Text>,
+      'account/private': () => <Text testID="private">private</Text>,
+      help: () => <Text testID="help">help</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  await act(() => router.navigate('/help'));
+  await act(() => router.navigate('/account/private'));
+
+  expect(screen.getByTestId('help')).toBeVisible();
+  expect(screen).toHavePathname('/help');
+  expect(navigationRef.getRootState().routes[0]!.state!.index).toBe(1);
+});

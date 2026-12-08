@@ -359,6 +359,9 @@ function reduceTree(
         );
         return result;
       }
+      if (resolution.status === 'rejected') {
+        return result;
+      }
       if (resolution.status === 'external') {
         if (options.event === 'PRELOAD' || fromBrowserHistory) {
           return result;

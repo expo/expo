@@ -20,6 +20,8 @@ export type RouterRegistryEntry = {
     action: NavigationAction
   ) => RouterActionResult<NavigationState> | RouterActionHandling.Unhandled | null;
   shouldActionChangeFocus?: (action: NavigationAction) => boolean;
+  // Whether the navigator blocks the route that the action opens and has no route to open instead.
+  isRejectedNavigation?: (action: NavigationAction) => boolean;
   getStateForRouteFocus?: (state: NavigationState, routeKey: string) => NavigationState;
   getBrowserHistoryForRouteFocus?: (
     previous: NavigationState,
