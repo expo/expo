@@ -137,6 +137,9 @@ function linkTo(originalHref, options = {}) {
         return;
     }
     if ((0, url_1.shouldLinkExternally)(href)) {
+        if (options.event === 'PRELOAD') {
+            return;
+        }
         if (href.startsWith('//') && react_native_1.Platform.OS !== 'web') {
             href = `https:${href}`;
         }
@@ -144,6 +147,9 @@ function linkTo(originalHref, options = {}) {
         return;
     }
     if (href === '..' || href === '../') {
+        if (options.event === 'PRELOAD') {
+            return;
+        }
         store_1.store.assertIsReady();
         const navigationRef = store_1.store.navigationRef.current;
         if (navigationRef == null) {
