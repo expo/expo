@@ -312,7 +312,7 @@ it('replaces a fully guarded navigator in headless tabs with the headless tabs f
   expect(screen).toHaveSegments([]);
 });
 
-it('warns when every tab is guarded and the fallback route has no tab', async () => {
+it('warns that no tab is visible when every declared tab is blocked', async () => {
   await renderRouter({
     _layout: () => <Stack />,
     '(tabs)/_layout': () => (
@@ -327,12 +327,13 @@ it('warns when every tab is guarded and the fallback route has no tab', async ()
   });
 
   expect(warnSpy).toHaveBeenCalledWith(
-    'Expo Router could not open the fallback route "settings" of a protected route in "/(tabs)", because every visible tab is protected and "settings" has no visible tab. ' +
-      'Add a visible screen for "settings", or set `redirectTo` on the `Protected` component.'
+    'No screen is visible in ./(tabs)/_layout.js, so the navigator renders nothing. ' +
+      '`Protected` guards block screens of this layout, and the fallback route "settings" has no visible screen. ' +
+      'Add a visible screen for "settings", for example <Tabs.Screen name="settings" />, or make a guard true.'
   );
 });
 
-it('warns when every tab of a root tab navigator is guarded and the fallback route has no tab', async () => {
+it('warns that no tab is visible when every declared tab of a root tab navigator is blocked', async () => {
   await renderRouter({
     _layout: () => (
       <Tabs>
@@ -346,7 +347,8 @@ it('warns when every tab of a root tab navigator is guarded and the fallback rou
   });
 
   expect(warnSpy).toHaveBeenCalledWith(
-    'Expo Router could not open the fallback route "settings" of a protected route in "/", because every visible tab is protected and "settings" has no visible tab. ' +
-      'Add a visible screen for "settings", or set `redirectTo` on the `Protected` component.'
+    'No screen is visible in ./_layout.js, so the navigator renders nothing. ' +
+      '`Protected` guards block screens of this layout, and the fallback route "settings" has no visible screen. ' +
+      'Add a visible screen for "settings", for example <Tabs.Screen name="settings" />, or make a guard true.'
   );
 });

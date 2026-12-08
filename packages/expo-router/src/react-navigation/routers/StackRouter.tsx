@@ -13,6 +13,8 @@ import {
   type NavigationState,
   type ParamListBase,
   type Route,
+  type RouteReplacement,
+  type RouterConfigOptions,
   RouterActionHandling,
   type RouterBrowserHistoryAction,
   type NavigationAction,
@@ -258,7 +260,9 @@ function stackRouterExtension({
   // Render and `ROUTE_NAMES_CHANGED` both use this, so the shown state and the stored state agree.
   const getStateForDeclaredRoutes = (
     state: StackNavigationState<ParamListBase>,
-    routeNames: string[]
+    routeNames: string[],
+    replacement?: RouteReplacement,
+    getReplacementRouteId?: RouterConfigOptions['routeGetIdList'][string]
   ): StackNavigationState<ParamListBase> => {
     const declaredRouteNames = new Set(routeNames);
     const { activeRoutes, preloadedRoutes } = getStackRoutes(state);
@@ -272,7 +276,27 @@ function stackRouterExtension({
       routeNames.includes(route.name)
     );
 
-    if (routes.length === 0 && routeNames.length > 0) {
+    const focusedRouteRemoved = !routeNames.includes(activeRoutes[state.index]?.name ?? '');
+    // The redirect goes back to its route when that route is the entry below the removed routes.
+    const isRedirectBelow =
+      replacement?.params === undefined && routes.at(-1)?.name === replacement?.name;
+    if (
+      replacement &&
+      routeNames.includes(replacement.name) &&
+      (routes.length === 0 || (replacement.redirect && focusedRouteRemoved && !isRedirectBelow))
+    ) {
+      const id = getReplacementRouteId?.({ params: replacement.params });
+      // Like a push, the replacement takes over a preloaded route of the same name and ID.
+      const preloadedRoute = filteredPreloadedRoutes.find(
+        (route) =>
+          route.name === replacement.name &&
+          id === getReplacementRouteId?.({ params: route.params })
+      );
+      routes.push({
+        ...(preloadedRoute ?? { key: nextKey(replacement.name), name: replacement.name }),
+        params: replacement.params,
+      });
+    } else if (routes.length === 0 && routeNames.length > 0) {
       const fallbackName =
         initialRouteName !== undefined && routeNames.includes(initialRouteName)
           ? initialRouteName
@@ -326,7 +350,13 @@ function stackRouterExtension({
             return { state, affectedRouteKey: activeRoutes[state.index]?.key };
           }
 
-          const result = getStateForDeclaredRoutes(state, routeNames);
+          const replacement = action.payload.replacement;
+          const result = getStateForDeclaredRoutes(
+            state,
+            routeNames,
+            replacement,
+            replacement ? options.routeGetIdList[replacement.name] : undefined
+          );
           return { state: result, affectedRouteKey: result.routes[result.index]?.key };
         }
 
