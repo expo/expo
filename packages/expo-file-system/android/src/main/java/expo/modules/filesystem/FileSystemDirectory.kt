@@ -2,7 +2,6 @@ package expo.modules.filesystem
 
 import android.net.Uri
 import expo.modules.kotlin.services.FilePermissionService
-import java.io.File
 
 class FileSystemDirectory(uri: Uri) : FileSystemPath(uri) {
   fun validatePath() {
@@ -97,11 +96,8 @@ class FileSystemDirectory(uri: Uri) : FileSystemPath(uri) {
     if (uri.isContentUri || uri.isAssetUri) {
       return
     }
-    val parent = javaFile.canonicalFile
-    val child = File(parent, fileName).canonicalFile
-    if (child.parentFile?.canonicalPath != parent.canonicalPath) {
-      throw UnableToCreateException("child path escapes parent directory")
-    }
+    javaFile.directChildOrNull(fileName)
+      ?: throw UnableToCreateException("child path escapes parent directory")
   }
 
   // this function is internal and will be removed in the future (when returning arrays of shared objects is supported)

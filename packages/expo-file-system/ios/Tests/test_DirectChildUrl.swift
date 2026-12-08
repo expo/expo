@@ -47,4 +47,26 @@ struct DirectChildUrlTests {
     #expect(FileManager.default.fileExists(atPath: fileUrl.path))
     #expect(!FileManager.default.fileExists(atPath: root.appendingPathComponent("moved.txt").path))
   }
+
+  // A source that ends in ".." gives the name "..", so the target would be the parent of the destination.
+  // With `overwrite` that parent is deleted before the copy.
+  @Test
+  func testCopyRefusesASourceNameThatLeavesTheDestinationDirectory() throws {
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    let source = root.appendingPathComponent("source/child")
+    let destination = root.appendingPathComponent("destination/inner")
+    try FileManager.default.createDirectory(at: source, withIntermediateDirectories: true)
+    try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let siblingUrl = root.appendingPathComponent("destination/sibling.txt")
+    try Data("keep".utf8).write(to: siblingUrl)
+
+    let sourceDirectory = FileSystemDirectory(url: source.appendingPathComponent(".."))
+    let options = RelocationOptions()
+    options.overwrite = true
+    #expect(throws: UnableToCreateException.self) {
+      try sourceDirectory.copy(to: FileSystemDirectory(url: destination), options: options)
+    }
+    #expect(FileManager.default.fileExists(atPath: siblingUrl.path))
+  }
 }

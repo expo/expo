@@ -50,11 +50,13 @@ internal class FileSystemPath: SharedObject {
   func getMoveOrCopyPath(to destination: FileSystemPath) throws -> URL {
     if let destination = destination as? FileSystemDirectory {
       if self is FileSystemFile {
+        try validateSourceNameIsDirectChild(of: destination)
         return destination.url.appendingPathComponent(url.lastPathComponent)
       }
       // self if FileSystemDirectory
       // we match unix behavior https://askubuntu.com/a/763915
       if destination.exists {
+        try validateSourceNameIsDirectChild(of: destination)
         return destination.url.appendingPathComponent(url.lastPathComponent, isDirectory: true)
       }
       return destination.url
@@ -64,6 +66,13 @@ internal class FileSystemPath: SharedObject {
       throw CopyOrMoveDirectoryToFileException()
     }
     return destination.url
+  }
+
+  // Only the destination directory passed the permission check, so the source name has to stay inside it.
+  private func validateSourceNameIsDirectChild(of destination: FileSystemDirectory) throws {
+    guard directChildUrl(of: destination.url, name: url.lastPathComponent) != nil else {
+      throw UnableToCreateException("the source name must be a single path segment")
+    }
   }
 
   // Overwriting deletes the existing destination first. When the destination is the source
