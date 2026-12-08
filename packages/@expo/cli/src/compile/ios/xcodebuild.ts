@@ -4,7 +4,6 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { stripVTControlCharacters } from 'util';
 
-import * as Log from '../../log';
 import { createTempFilePath } from '../../utils/createTempPath';
 import { CommandError } from '../../utils/errors';
 import type { BuildProps } from './resolveOptions';
@@ -33,51 +32,50 @@ export async function buildAsync(
   props: Pick<BuildProps, 'xcodeProject' | 'configuration' | 'scheme'>
 ): Promise<void> {
   await removeExtendedAttributesAsync(projectRoot);
-  for (let retry = 0; ; retry++) {
-    const resultBundlePath = createTempFilePath('build.xcresult');
-    try {
-      await spawnAsync(
-        'xcodebuild',
-        [...getXcodeBuildArgs(props), '-resultBundlePath', resultBundlePath],
-        {
-          stdio: 'inherit',
-          env: { ...process.env, RCT_NO_LAUNCH_PACKAGER: 'true' },
-        }
-      );
-      return;
-    } catch (error: any) {
-      if (error.signal) {
-        throw new CommandError(
-          `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
-        );
+  const resultBundlePath = createTempFilePath('build.xcresult');
+  try {
+    await spawnAsync(
+      'xcodebuild',
+      [...getXcodeBuildArgs(props), '-resultBundlePath', resultBundlePath],
+      {
+        stdio: 'inherit',
+        env: { ...process.env, RCT_NO_LAUNCH_PACKAGER: 'true' },
       }
-      if (error.code) {
-        throw new CommandError(
-          `Failed to build iOS project. Could not run "xcodebuild" (${error.code}).`
-        );
-      }
-      const setupError = await spawnAsync('xcodebuild', ['-version']).then(
-        () => null,
-        (versionError) => versionError
-      );
-      if (setupError) {
-        throw new CommandError(
-          `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
-        );
-      }
-      const buildErrors = await getBuildErrorsAsync(resultBundlePath);
-      if (retry < 7 && /database is locked|two concurrent builds running/.test(buildErrors)) {
-        const seconds = 2 ** (retry + 1);
-        Log.warn(`Another build is using the same build folder. Retrying in ${seconds}s...`);
-        await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-        continue;
-      }
+    );
+  } catch (error: any) {
+    if (error.signal) {
       throw new CommandError(
-        `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.${buildErrors}`
+        `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
       );
-    } finally {
-      await fs.promises.rm(path.dirname(resultBundlePath), { recursive: true, force: true });
     }
+    if (error.code) {
+      throw new CommandError(
+        `Failed to build iOS project. Could not run "xcodebuild" (${error.code}).`
+      );
+    }
+    const setupError = await spawnAsync('xcodebuild', ['-version']).then(
+      () => null,
+      (versionError) => versionError
+    );
+    if (setupError) {
+      throw new CommandError(
+        `Failed to build iOS project. Xcode isn't set up: ${setupError.stderr.trim()}\nFix the problem above. If Xcode is installed but not selected, run \`sudo xcode-select --switch /Applications/Xcode.app\` or set DEVELOPER_DIR to it.`
+      );
+    }
+    const buildErrors = await getBuildErrorsAsync(resultBundlePath);
+    if (
+      buildErrors.includes('database is locked') &&
+      buildErrors.includes('there are two concurrent builds running')
+    ) {
+      throw new CommandError(
+        'Failed to build iOS project. Another build of this app is using the same build folder. Wait for it to finish, then try again.'
+      );
+    }
+    throw new CommandError(
+      `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.${buildErrors}`
+    );
+  } finally {
+    await fs.promises.rm(path.dirname(resultBundlePath), { recursive: true, force: true });
   }
 }
 
