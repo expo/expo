@@ -192,6 +192,8 @@ function createResolvedAction({
     ...(shouldPop ? { pop } : undefined),
     name: targetRoute.name,
     params,
+    // The stack reuses a prepared layout only when its nested route matches this target.
+    ...(childTarget && { preloadTarget: childTarget }),
     ...(targetRoute.path !== undefined ? { path: targetRoute.path } : undefined),
   };
   const baseAction = { ...action, payload };
