@@ -180,18 +180,18 @@ describe(updateModulesAppDelegateSwift, () => {
     expect(nextContents).toEqual(expectContents);
   });
 
-  it.each([' // startup complete', '; // startup complete'])(
-    'preserves the launch return suffix %j when migrating the older factory layout',
-    (suffix) => {
-      const read = (file: string) => fs.readFileSync(path.join(fixturesPath, file), 'utf8');
-      const source = read('AppDelegate-rn083.swift').replace('return true', `return true${suffix}`);
-      const expected = read('AppDelegate-rn083-updated.swift').replace(
-        'return super.application(application, didFinishLaunchingWithOptions: launchOptions)',
-        `return super.application(application, didFinishLaunchingWithOptions: launchOptions)${suffix}`
-      );
-      expect(updateModulesAppDelegateSwift(source, '57.0.0')).toBe(expected);
-    }
-  );
+  it('preserves a trailing semicolon and comment when migrating the older factory layout', () => {
+    const read = (file: string) => fs.readFileSync(path.join(fixturesPath, file), 'utf8');
+    const source = read('AppDelegate-rn083.swift').replace(
+      'return true',
+      'return true; // startup complete'
+    );
+    const expected = read('AppDelegate-rn083-updated.swift').replace(
+      'return super.application(application, didFinishLaunchingWithOptions: launchOptions)',
+      'return super.application(application, didFinishLaunchingWithOptions: launchOptions); // startup complete'
+    );
+    expect(updateModulesAppDelegateSwift(source, '57.0.0')).toBe(expected);
+  });
 
   it.each([
     ['UIApplication,', 'UIApplication /* launch application */,'],

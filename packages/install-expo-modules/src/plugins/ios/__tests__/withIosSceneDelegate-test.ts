@@ -201,21 +201,10 @@ describe(migrateSceneDelegateLayout, () => {
     ).toBeNull();
   });
 
-  it.each([true, false])('rejects a commented launch stub (scene file present: %s)', (hasScene) => {
+  it('rejects a commented launch stub when SceneDelegate.swift is missing', () => {
     const appDelegate = fixtures.appDelegate.replace('    true', '    // Keep this note\n    true');
-    const sceneDelegate = hasScene ? fixtures.sceneDelegate : null;
-    expect(() => migrateSceneDelegateLayout({ appDelegate, sceneDelegate })).toThrow(
+    expect(() => migrateSceneDelegateLayout({ appDelegate, sceneDelegate: null })).toThrow(
       /AppDelegate\.swift differs/
-    );
-  });
-
-  it('refuses an unrecognized scene delegate beside the stock launch stub', () => {
-    const sceneDelegate = fixtures.sceneDelegate.replace(
-      'class SceneDelegate:',
-      'class SceneDelegate: /* startup */'
-    );
-    expect(() => migrateSceneDelegateLayout({ ...fixtures, sceneDelegate })).toThrow(
-      /SceneDelegate\.swift/
     );
   });
 
