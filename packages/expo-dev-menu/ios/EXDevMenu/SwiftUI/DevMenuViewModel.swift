@@ -4,6 +4,11 @@ import Foundation
 import Combine
 import React
 import ExpoModulesCore
+#if os(macOS)
+import AppKit
+#elseif !os(tvOS)
+import UIKit
+#endif
 
 @MainActor
 class DevMenuViewModel: ObservableObject {
@@ -19,6 +24,8 @@ class DevMenuViewModel: ObservableObject {
 
   private let devMenuManager = DevMenuManager.shared
   private var cancellables = Set<AnyCancellable>()
+  private var hostUrlCopyDismissTask: Task<Void, Never>?
+  private var appInfoCopyDismissTask: Task<Void, Never>?
 
   init() {
     loadData()
@@ -144,19 +151,31 @@ class DevMenuViewModel: ObservableObject {
     }
   }
 
-  func copyToClipboard(_ content: String) {
-    #if !os(tvOS) && !os(macOS)
+  private func writeToPasteboard(_ content: String) {
+    #if os(macOS)
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(content, forType: .string)
+    #elseif !os(tvOS)
     UIPasteboard.general.string = content
-    hostUrlCopiedMessage = "Copied to clipboard"
+    #endif
+  }
 
-    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-      self.hostUrlCopiedMessage = nil
+  func copyToClipboard(_ content: String) {
+    #if !os(tvOS)
+    writeToPasteboard(content)
+    hostUrlCopiedMessage = "Copied to clipboard"
+    hostUrlCopyDismissTask?.cancel()
+    hostUrlCopyDismissTask = Task { [weak self] in
+      try? await Task.sleep(nanoseconds: 2_000_000_000)
+      if !Task.isCancelled {
+        self?.hostUrlCopiedMessage = nil
+      }
     }
     #endif
   }
 
   func copyAppInfo() {
-    #if !os(tvOS) && !os(macOS)
+    #if !os(tvOS)
     guard let appInfo = appInfo else {
       return
     }
@@ -174,14 +193,25 @@ class DevMenuViewModel: ObservableObject {
       info["sdkVersion"] = sdkVersion
     }
 
+    if let hostUrl = appInfo.hostUrl {
+      info["hostUrl"] = hostUrl
+    }
+
+    if let engine = appInfo.engine {
+      info["engine"] = engine
+    }
+
     let jsonData = try? JSONSerialization.data(withJSONObject: info, options: .prettyPrinted)
     let jsonString = jsonData.flatMap { String(data: $0, encoding: .utf8) } ?? "Unable to serialize app info"
 
-    UIPasteboard.general.string = jsonString
+    writeToPasteboard(jsonString)
     clipboardMessage = "Copied to clipboard"
-
-    DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
-      self.clipboardMessage = nil
+    appInfoCopyDismissTask?.cancel()
+    appInfoCopyDismissTask = Task { [weak self] in
+      try? await Task.sleep(nanoseconds: 2_000_000_000)
+      if !Task.isCancelled {
+        self?.clipboardMessage = nil
+      }
     }
     #endif
   }

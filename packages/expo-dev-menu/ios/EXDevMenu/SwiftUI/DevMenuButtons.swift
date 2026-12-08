@@ -56,20 +56,24 @@ struct DevMenuToggleButton: View {
         .frame(width: 24, height: 24)
         .foregroundColor(disabled ? .secondary : .primary)
         .opacity(0.6)
+        .accessibilityHidden(true)
 
       Text(title)
         .foregroundColor(disabled ? .secondary : .primary)
         .lineLimit(1)
         .minimumScaleFactor(0.8)
+        .accessibilityHidden(true)
 
       Spacer()
 
-      Toggle("", isOn: Binding(
+      Toggle(title, isOn: Binding(
         get: { isEnabled && !disabled },
         set: { _ in if !disabled { action() } }
       ))
+      .labelsHidden()
       .disabled(disabled)
     }
+    .accessibilityElement(children: .combine)
     .padding()
     .background(Color.expoSecondarySystemBackground)
     .opacity(disabled ? 0.6 : 1.0)

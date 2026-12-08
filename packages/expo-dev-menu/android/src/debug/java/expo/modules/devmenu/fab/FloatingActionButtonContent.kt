@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.composeunstyled.UnstyledIcon
 import com.composeunstyled.UnstyledText
 import expo.modules.devmenu.R
+import expo.modules.devmenu.compose.newtheme.NewAppTheme
 
 private val FabBlue = Color(0xFF007AFF)
 
@@ -116,12 +117,12 @@ fun FloatingActionButtonContent(
         modifier = Modifier
           .padding(top = 6.dp)
           .shadow(4.dp, RoundedCornerShape(percent = 50))
-          .background(Color.White, RoundedCornerShape(percent = 50))
+          .background(NewAppTheme.colors.background.element, RoundedCornerShape(percent = 50))
           .padding(horizontal = 10.dp, vertical = 4.dp)
       ) {
         UnstyledText(
           text = "Tools",
-          color = Color.Black,
+          color = NewAppTheme.colors.text.default,
           fontSize = 11.sp,
           fontWeight = FontWeight.SemiBold
         )
