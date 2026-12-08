@@ -6,4 +6,6 @@ The `invariant` calls use equivalent conditional `Error` throws to avoid retaini
 
 The `react-fast-compare` import points to the vendored copy.
 
+The default browser context uses the existing shared DOM helmet instances. This lets Expo Router mount its browser entry without loading this library until a route imports Head.
+
 This is a fork of `react-helmet-async` https://github.com/staylor/react-helmet-async

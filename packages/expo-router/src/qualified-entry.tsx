@@ -12,14 +12,14 @@ import { compiledRouteGraph } from 'expo-router/internal/compiled-route-data';
 import 'react';
 
 import { ExpoRoot } from './ExpoRoot';
-import { Head } from './head';
+import { HeadEntryProvider } from './head/HeadEntryProvider';
 import './fast-refresh';
 
 // Must be exported or Fast Refresh won't update the context
 export function App() {
   return (
-    <Head.Provider>
+    <HeadEntryProvider>
       <ExpoRoot context={ctx} compiledRouteGraph={compiledRouteGraph} />
-    </Head.Provider>
+    </HeadEntryProvider>
   );
 }

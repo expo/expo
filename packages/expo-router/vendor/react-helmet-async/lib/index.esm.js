@@ -437,7 +437,7 @@ var HelmetData = class {
 };
 
 // src/Provider.tsx
-var defaultValue = {};
+var defaultValue = isDocument ? new HelmetData({}, true).value : {};
 var Context = React2.createContext(defaultValue);
 var HelmetProvider = class _HelmetProvider extends Component {
   static canUseDOM = isDocument;

@@ -167,9 +167,13 @@ export function getChunkingStrategyFromExpoConfig(exp: ExpoConfig): 'granular' |
         chunking?: { mode: 'granular' | 'legacy' };
       })
     | undefined;
-  return experiments?.chunking?.mode === 'granular' &&
-    !exp.experiments?.reactServerComponentRoutes &&
-    !exp.experiments?.reactServerFunctions
+  if (experiments?.reactServerComponentRoutes || experiments?.reactServerFunctions) {
+    return 'legacy';
+  }
+  const mode = experiments?.chunking?.mode;
+  // SSR can select each route's chunks from Metro's asset manifest. Keep
+  // modules shared only by deferred routes out of the initial document.
+  return mode === 'granular' || (mode == null && exp.web?.output === 'server')
     ? 'granular'
     : 'legacy';
 }

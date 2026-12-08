@@ -53,6 +53,38 @@ describe('chunking options', () => {
     });
   });
 
+  it('uses granular chunking for server-rendered web exports by default', () => {
+    expect(
+      getChunkingStrategyFromExpoConfig({
+        name: 'test',
+        slug: 'test',
+        web: { output: 'server' },
+      })
+    ).toBe('granular');
+  });
+
+  it('honors an explicit legacy strategy for server-rendered web exports', () => {
+    expect(
+      getChunkingStrategyFromExpoConfig({
+        name: 'test',
+        slug: 'test',
+        web: { output: 'server' },
+        experiments: { chunking: { mode: 'legacy' } } as ExpoConfig['experiments'],
+      })
+    ).toBe('legacy');
+  });
+
+  it('keeps server component routes on legacy chunking', () => {
+    expect(
+      getChunkingStrategyFromExpoConfig({
+        name: 'test',
+        slug: 'test',
+        web: { output: 'server' },
+        experiments: { reactServerComponentRoutes: true },
+      })
+    ).toBe('legacy');
+  });
+
   it.each(['legacy', 'granular'] as const)(
     'keeps %s chunking independent of the async routes setting',
     (mode) => {
