@@ -237,7 +237,7 @@ export async function exportFromServerAsync(
     exp,
   });
 
-  const [resources, { manifest, serverManifest, renderAsync, executeLoaderAsync }] =
+  const [resources, { manifest, serverManifest, renderAsync, createLoaderExecutor }] =
     await Promise.all([
       devServer.getStaticResourcesAsync({
         includeSourceMaps,
@@ -258,6 +258,9 @@ export async function exportFromServerAsync(
     total: getHtmlFiles({ manifest, includeGroupVariations: false }).length,
     withLoaders: loaderReferences.size,
   });
+  const loaderExecutors = new Map(
+    Array.from(loaderReferences, (file) => [file, createLoaderExecutor(file)])
+  );
 
   // Group variations prerender several pathnames from one loader file, so these maps can differ
   // in size.
@@ -277,7 +280,8 @@ export async function exportFromServerAsync(
 
       const contextKey = getLoaderRouteContextKey(route);
 
-      const loaderResponse = loaderReferences.has(path.resolve(appDir, contextKey))
+      const executeLoaderAsync = loaderExecutors.get(path.resolve(appDir, contextKey));
+      const loaderResponse = executeLoaderAsync
         ? await executeLoaderAsync(normalizedPathname, route)
         : undefined;
 

@@ -25,6 +25,12 @@ const outputDir = join(packageRoot, 'dev-plugin-dist');
 // NODE_BINARY is set for Xcode builds via the `with-node.sh` script.
 const nodePath = process.env.NODE_BINARY || 'node';
 
+// For CI jobs that never serve the inspector. Declared in `turbo.json`, so it is part of the task hash.
+if (process.env.EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI === '1') {
+  console.log('Skipped the DevTools plugin web UI: EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI is set.');
+  process.exit(0);
+}
+
 const forceArgvIdx = argv.findIndex((item) => item === '-f' || item === '--force');
 if (forceArgvIdx === -1 && existsSync(outputDir)) {
   process.exit(0);

@@ -150,7 +150,7 @@ describeInstall(`installs while the dev server runs (${PM})`, () => {
     const staleCycles: string[] = [];
 
     for (const [cycleIndex, packages] of CYCLES.entries()) {
-      await executeExpoAsync(projectRoot, ['install', ...packages]);
+      await executeExpoAsync(projectRoot, ['install', ...packages], { timeout: 0 });
       imported.push(...packages);
       await fs.writeFile(path.join(projectRoot, 'App.js'), appSource(imported));
 

@@ -28,6 +28,9 @@ export interface ProjectProperties {
 
   /** Whether to use local expo/expo repository rather than clone a new one */
   useExpoRepoPath: string | undefined;
+
+  /** Whether iOS uses Swift Package Manager instead of CocoaPods */
+  useSwiftPM: boolean;
 }
 
 /**
@@ -60,6 +63,7 @@ export async function createExpoApp(
   await setupMetroConfigAsync(projectRoot, expoRepoPath);
   await setupAppJsonAsync(projectRoot, {
     appId: props.appId,
+    useSwiftPM: props.useSwiftPM,
   });
 
   return expoRepoPath;
@@ -288,9 +292,42 @@ export async function installCocoaPodsAsync(projectRoot: string) {
 }
 
 /**
+ * Set up the iOS project with Swift Package Manager, as `expo prebuild` does without `--no-install`.
+ */
+export async function setupSwiftPMAsync(projectRoot: string) {
+  // Keep in sync with packages/@expo/cli/src/prebuild/setupSwiftPM.ts.
+  const autolinkingConfigCommand = [
+    'node',
+    '--no-warnings',
+    '--eval',
+    "require('expo/bin/autolinking')",
+    'expo-modules-autolinking',
+    'react-native-config',
+    '--json',
+    '--platform',
+    'ios',
+  ];
+  await runAsync(
+    'node',
+    [
+      'node_modules/react-native/scripts/setup-apple-spm.js',
+      'add',
+      '--deintegrate',
+      '--yes',
+      '--config-command',
+      JSON.stringify(autolinkingConfigCommand),
+    ],
+    { cwd: projectRoot }
+  );
+}
+
+/**
  * Setup app.json
  */
-async function setupAppJsonAsync(projectRoot: string, { appId }: { appId: string }) {
+async function setupAppJsonAsync(
+  projectRoot: string,
+  { appId, useSwiftPM }: { appId: string; useSwiftPM: boolean }
+) {
   const appJsonPath = path.join(projectRoot, 'app.json');
   const appJson = await readJsonFileAsync(appJsonPath);
 
@@ -304,6 +341,15 @@ async function setupAppJsonAsync(projectRoot: string, { appId }: { appId: string
   // Add app id
   sectionAndroid.package = appId;
   sectionIos.bundleIdentifier = appId;
+
+  if (useSwiftPM) {
+    const experiments = exp.experiments ?? {};
+    assert(isJSONObject(experiments));
+    experiments.swiftPackageManager = true;
+    exp.experiments = experiments;
+  } else {
+    sectionIos.useCocoaPods = true;
+  }
 
   const plugins = exp.plugins ?? [];
   assert(isJSONArray(plugins));

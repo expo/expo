@@ -983,10 +983,14 @@ function renderLeftOutCompanionWarning(entries) {
           `warning: Expo module "${packageName}" links its pod ${linkedThrough} ${linkedAsPhrase(precompiled)}, so its product "${productName}" is left out of the app.`,
           [
             `CocoaPods links "${productName}" because ${companionCondition(autolinkWhen).because}. The sync continues without it, so the feature "${productName}" provides is unavailable at runtime.`,
-            `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
             ...(skipReason != null
-              ? [`The plugin could not generate a package for "${productName}": ${skipReason}`]
-              : []),
+              ? [
+                  `The plugin could not generate a package for "${productName}": ${skipReason}`,
+                  `If the app needs "${productName}", build the app with CocoaPods.`,
+                ]
+              : [
+                  `Swift Package Manager links "${productName}" only when ${packageName} is built from a checked-in Package.swift that exports it as a \`.library(name: "${productName}", …)\` product. Otherwise, if the app needs "${productName}", build the app with CocoaPods.`,
+                ]),
           ],
           moduleRoot
         )
@@ -1180,16 +1184,6 @@ function collectPodfileOnlySettings({ podfileProperties, env, podfileContents, a
   }
   if (autolinkingFlags != null && Object.keys(autolinkingFlags).length > 0) {
     settings.push(`expo.autolinking flags = ${JSON.stringify(autolinkingFlags)} (package.json)`);
-  }
-  // ExpoImage.podspec lets expo-image.disable-libdav1d override the variable.
-  const disableLibdav1d = env.EXPO_IMAGE_DISABLE_LIBDAV1D;
-  if (
-    (disableLibdav1d === '1' || disableLibdav1d === 'true') &&
-    podfileProperties['expo-image.disable-libdav1d'] == null
-  ) {
-    settings.push(
-      `EXPO_IMAGE_DISABLE_LIBDAV1D = ${JSON.stringify(disableLibdav1d)} (environment variable)`
-    );
   }
   return settings;
 }

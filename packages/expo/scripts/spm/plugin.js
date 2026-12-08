@@ -44,6 +44,7 @@ const { createRequire } = require('module');
 const path = require('path');
 
 const {
+  applyEnvironmentDefaults,
   readPodfileProperties,
   resolveAppTarget,
   xcodeProjectsContaining,
@@ -943,7 +944,9 @@ function linkSourceModules(modules, identities, records, emitContext, dumpManife
 
     const [first] = pods;
     const { moduleRoot, sources } = first;
-    const hasManifest = fs.existsSync(path.join(moduleRoot, 'Package.swift'));
+    // The plugin never builds expo-modules-core from source, so its Package.swift is no route.
+    const hasManifest =
+      mod.packageName !== CORE_PACKAGE && fs.existsSync(path.join(moduleRoot, 'Package.swift'));
 
     const precompiledSiblings = pods.filter((p) => linkedAs(p) === 'precompiled');
     if (precompiledSiblings.length > 0 && (hasManifest || sources.pureSwift)) {
@@ -1220,10 +1223,9 @@ function linkGeneratedCompanions(
         );
         continue;
       }
-      const companion = companionPackage(spmConfigProduct(moduleRoot, productName));
-      if (companion == null) continue;
       let emission;
       try {
+        const companion = companionPackage(spmConfigProduct(moduleRoot, productName));
         // Before the headers lookup, which can extract headers into the cache for a package
         // that is then never generated.
         rnLibraryLinks(companion.name, companion.placeholders, emitContext.reactNativeLibsDir);
@@ -2069,7 +2071,10 @@ function syncExpoModules(context, diagnostics) {
   // Read once so gating and registry agree. Read before `resolve`, which also reads the file
   // strictly, so a broken file reports this plugin's error rather than the autolinking one.
   const appTarget = resolveAppTarget(context.appRoot, diagnostics);
-  const podfileProperties = readPodfileProperties(appTarget.podfilePropertiesPath);
+  const podfileProperties = applyEnvironmentDefaults(
+    readPodfileProperties(appTarget.podfilePropertiesPath),
+    process.env
+  );
   const {
     modules,
     extraDependencies,

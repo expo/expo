@@ -819,6 +819,19 @@ describe('renderLeftOutCompanionWarning', () => {
     expect(text).not.toContain('error: ');
   });
 
+  // The checked-in Package.swift advice cannot help a companion the plugin tried to generate.
+  it('says why the plugin could not generate the package, then that CocoaPods links it', () => {
+    const text = renderLeftOutCompanionWarning([
+      { ...adapter({ podName: 'RNWorklets' }), skipReason: 'Its target has no name.' },
+    ]);
+
+    expect(text).toContain(
+      'The plugin could not generate a package for "ExpoModulesWorkletsAdapter": Its target has no name.\n' +
+        '  If the app needs "ExpoModulesWorkletsAdapter", build the app with CocoaPods.'
+    );
+    expect(text).not.toContain('checked-in Package.swift');
+  });
+
   it('names every left-out companion', () => {
     const text = renderLeftOutCompanionWarning([
       adapter({ podName: 'RNWorklets' }),
@@ -1646,16 +1659,6 @@ describe('CocoaPods-only settings', () => {
       { autolinkingFlags: { inhibit_warnings: true } },
       'expo.autolinking flags = {"inhibit_warnings":true} (package.json)',
     ],
-    [
-      'EXPO_IMAGE_DISABLE_LIBDAV1D',
-      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
-      'EXPO_IMAGE_DISABLE_LIBDAV1D = "1" (environment variable)',
-    ],
-    [
-      'an EXPO_IMAGE_DISABLE_LIBDAV1D of "true"',
-      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: 'true' } },
-      'EXPO_IMAGE_DISABLE_LIBDAV1D = "true" (environment variable)',
-    ],
   ])('lists %s', (_, input, line) => {
     expect(collect(input)).toEqual([line]);
   });
@@ -1686,6 +1689,10 @@ describe('CocoaPods-only settings', () => {
     [
       'EXPO_USE_PRECOMPILED_MODULES is set, which the plugin also reads',
       { env: { EXPO_USE_PRECOMPILED_MODULES: '0' } },
+    ],
+    [
+      'EXPO_IMAGE_DISABLE_LIBDAV1D is set, which the plugin also reads',
+      { env: { EXPO_IMAGE_DISABLE_LIBDAV1D: '1' } },
     ],
     [
       'the Podfile sets none of them',

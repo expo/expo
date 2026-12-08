@@ -865,6 +865,11 @@ describe(coreSupportsPackagesAsync, () => {
     expect(await coreSupportsPackagesAsync(corePath)).toBe(true);
   });
 
+  it('supports a core with ExpoPackage.swift in the per-target folder layout', async () => {
+    vol.fromJSON({ [path.join(corePath, 'ios/ExpoModulesCore/Core/ExpoPackage.swift')]: '' });
+    expect(await coreSupportsPackagesAsync(corePath)).toBe(true);
+  });
+
   it('does not support a missing core or a core without ExpoPackage.swift', async () => {
     vol.fromJSON({ [path.join(corePath, 'ios/Core/ModulesProvider.swift')]: '' });
     expect(await coreSupportsPackagesAsync(undefined)).toBe(false);

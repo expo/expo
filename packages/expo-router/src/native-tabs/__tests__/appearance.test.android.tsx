@@ -1,9 +1,10 @@
+import type { ColorValue } from 'react-native';
 import type {
   TabsScreenAppearanceAndroid,
   TabsScreenItemStateAppearanceAndroid,
 } from 'react-native-screens';
 
-import type { ColorType } from '../../color';
+import { Color, type ColorType } from '../../color';
 import { createAndroidScreenAppearance } from '../appearance';
 import type {
   NativeTabOptions,
@@ -16,7 +17,7 @@ jest.mock('../../color', (): typeof import('../../color') => ({
     android: {
       dynamic: {
         onSurfaceVariant: 'mock-onSurfaceVariant',
-        onSurface: 'mock-onSurface',
+        onSurface: '#1d1b20',
         onSecondaryContainer: 'mock-onSecondaryContainer',
         surfaceContainer: 'mock-surfaceContainer',
         primary: 'mock-primary',
@@ -32,7 +33,7 @@ describe(createAndroidScreenAppearance, () => {
 
     const expected: TabsScreenAppearanceAndroid = {
       tabBarBackgroundColor: 'mock-surfaceContainer',
-      tabBarItemRippleColor: 'mock-primary',
+      tabBarItemRippleColor: '#1d1b201a',
       tabBarItemLabelVisibilityMode: undefined,
       tabBarItemActiveIndicatorColor: 'mock-secondaryContainer',
       tabBarItemActiveIndicatorEnabled: true,
@@ -48,7 +49,7 @@ describe(createAndroidScreenAppearance, () => {
         tabBarItemIconColor: 'mock-onSurfaceVariant',
       },
       selected: {
-        tabBarItemTitleFontColor: 'mock-onSurface',
+        tabBarItemTitleFontColor: '#1d1b20',
         tabBarItemIconColor: 'mock-onSecondaryContainer',
       },
     };
@@ -141,7 +142,7 @@ describe(createAndroidScreenAppearance, () => {
       },
       {
         name: 'falls back to dynamic onSurface when nothing is provided',
-        expected: 'mock-onSurface',
+        expected: '#1d1b20',
       },
     ];
 
@@ -246,6 +247,19 @@ describe(createAndroidScreenAppearance, () => {
   )[])('forwards options.labelVisibilityMode=%p verbatim', (labelVisibilityMode) => {
     const result = createAndroidScreenAppearance({ labelVisibilityMode });
     expect(result.tabBarItemLabelVisibilityMode).toBe(labelVisibilityMode);
+  });
+
+  describe('default tabBarItemRippleColor', () => {
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('passes a null onSurface through unchanged', () => {
+      // The native module returns `null` when it cannot resolve the color, but the type is `ColorValue`.
+      jest.replaceProperty(Color.android.dynamic, 'onSurface', null as unknown as ColorValue);
+      const result = createAndroidScreenAppearance({});
+      expect(result.tabBarItemRippleColor).toBe(null);
+    });
   });
 
   it('reads rippleColor from options', () => {
