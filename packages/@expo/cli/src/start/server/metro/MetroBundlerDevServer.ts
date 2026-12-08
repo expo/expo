@@ -38,12 +38,7 @@ import assert from 'assert';
 import chalk from 'chalk';
 import type { RouteNode } from 'expo-router/build/Route';
 import type { LoaderFunction } from 'expo-server';
-import {
-  type RouteInfo,
-  type RoutesManifest,
-  type ImmutableRequest,
-  resolveLoaderContextKey,
-} from 'expo-server/private';
+import { type RouteInfo, type RoutesManifest, type ImmutableRequest } from 'expo-server/private';
 import path from 'path';
 
 import type {
@@ -700,14 +695,9 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     }
 
     const loaderData = loaderResult instanceof Response ? await loaderResult.json() : loaderResult;
-    const resolvedLoaderKey = resolveLoaderContextKey(
-      resolvedLoaderRoute.contextKey,
-      resolvedLoaderRoute.params
-    );
 
     renderOptions.loader = {
       data: loaderData ?? null,
-      key: resolvedLoaderKey,
     };
 
     return renderOptions;

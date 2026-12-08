@@ -304,7 +304,7 @@ export async function exportFromServerAsync(
         // a `request` and will produce identical headers.
         loaderHeadersByFile.set(`/${fileSystemPath}`, loaderHeaders);
 
-        renderOpts.loader = { data, key: loaderKey };
+        renderOpts.loader = { data };
       }
 
       renderOpts.hydrate = true;

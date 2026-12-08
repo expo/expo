@@ -42,7 +42,7 @@ it.each(['server', 'static'] as const)(
     const options = {
       route: { file: './post.tsx', page: '/post' },
       assets: { css: [], js: scripts },
-      loader: { key: '/post', data: loaderData },
+      loader: { data: loaderData },
     };
     const content =
       output === 'static'
@@ -86,7 +86,7 @@ describe.each(['server', 'static'] as const)('%s output with loader data', (outp
     const options = {
       route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
       params: { locale: 'en' },
-      loader: { key: '/en/index', data: loaderData },
+      loader: { data: loaderData },
     };
     const content =
       output === 'static'
@@ -114,7 +114,7 @@ describe.each(['server', 'static'] as const)('%s output with loader data', (outp
       const options = {
         route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
         params: { locale },
-        loader: { key: `/${locale}/index`, data: loaderData },
+        loader: { data: loaderData },
       };
       const content =
         output === 'static'
@@ -137,7 +137,7 @@ describe.each(['server', 'static'] as const)('%s output with loader data', (outp
     const options = {
       route: { file: './[locale]/index.tsx', page: '/[locale]/index' },
       params: { locale: 'en' },
-      loader: { key: '/en/index', data: loaderData },
+      loader: { data: loaderData },
     };
     const consoleWarn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
