@@ -31,7 +31,7 @@ class ExpoUpdatesAppLoaderManifestTest {
   fun rejectsScopeKeysThatPointOutsideTheProjectFolder() {
     for (scopeKey in listOf("", ".", "..")) {
       assertThrows(ManifestException::class.java) {
-        loader().processManifestJson(manifest(scopeKey))
+        loader().processManifestJson(manifest(scopeKey), anonymousScopeKeyChallenge = null)
       }
     }
   }

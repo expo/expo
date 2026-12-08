@@ -3,6 +3,7 @@ package host.exp.exponent
 
 import android.content.Context
 import android.net.Uri
+import android.text.TextUtils
 import android.util.Log
 import expo.modules.core.utilities.EmulatorUtilities
 import expo.modules.easclient.EASClientID
@@ -129,6 +130,12 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
     kernel.addAppLoaderForManifestUrl(manifestUrl, this)
 
     val httpManifestUrl = ExponentManifest.httpManifestUrl(manifestUrl)
+    // Projects on EAS Update have an owner, so they need no challenge.
+    val anonymousScopeKeyChallenge = if (httpManifestUrl.host in EAS_UPDATE_HOSTS) {
+      null
+    } else {
+      AnonymousScopeKey.createChallenge()
+    }
 
     val configMap = mutableMapOf<String, Any>().apply {
       this[UpdatesConfiguration.UPDATES_CONFIGURATION_UPDATE_URL_KEY] = httpManifestUrl
@@ -142,7 +149,7 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
         this[UpdatesConfiguration.UPDATES_CONFIGURATION_CHECK_ON_LAUNCH_KEY] = "ALWAYS"
         this[UpdatesConfiguration.UPDATES_CONFIGURATION_LAUNCH_WAIT_MS_KEY] = 60000
       }
-      this[UpdatesConfiguration.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY] = requestHeaders(httpManifestUrl)
+      this[UpdatesConfiguration.UPDATES_CONFIGURATION_REQUEST_HEADERS_KEY] = requestHeaders(httpManifestUrl, anonymousScopeKeyChallenge)
       this[UpdatesConfiguration.UPDATES_CONFIGURATION_RUNTIME_VERSION_KEY] = "exposdk:${Constants.SDK_VERSION}"
       // in Expo Go, embed the Expo Root Certificate and get the Expo Go intermediate certificate and development certificates from the multipart manifest response part
       this[UpdatesConfiguration.UPDATES_CONFIGURATION_CODE_SIGNING_CERTIFICATE] = context.assets.open("expo-root.pem").readBytes().decodeToString()
@@ -162,7 +169,7 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
     }
     val selectionPolicy = SelectionPolicy(
       ExpoGoLauncherSelectionPolicyFilterAware(sdkVersionsList),
-      LoaderSelectionPolicyFilterAware(configuration),
+      LoaderSelectionPolicyFilterAware(configuration, setOf(AnonymousScopeKey.CHALLENGE_HEADER)),
       ReaperSelectionPolicyDevelopmentClient()
     )
     val directory: File = try {
@@ -254,7 +261,10 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
           }
           // Expo Go shows the optimistic manifest before the update loads, so it checks the manifest first.
           try {
-            processManifestJson(JSONObject(update.manifest.getRawJson().toString()))
+            processManifestJson(
+              JSONObject(update.manifest.getRawJson().toString()),
+              update.updateEntity?.requestHeaders?.get(AnonymousScopeKey.CHALLENGE_HEADER)
+            )
           } catch (e: Exception) {
             callback.onError(e)
             didAbort = true
@@ -273,7 +283,10 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
           this@ExpoUpdatesAppLoader.launcher = launcher
           this@ExpoUpdatesAppLoader.isUpToDate = isUpToDate
           try {
-            val manifestJson = processManifestJson(launcher.launchedUpdate!!.manifest)
+            val launchedUpdate = launcher.launchedUpdate!!
+            // expo-updates keeps the headers of the request that downloaded the update, so this is the challenge of that request.
+            val anonymousScopeKeyChallenge = launchedUpdate.requestHeaders?.get(AnonymousScopeKey.CHALLENGE_HEADER)
+            val manifestJson = processManifestJson(launchedUpdate.manifest, anonymousScopeKeyChallenge)
             val manifest = Manifest.fromManifestJson(manifestJson)
             callback.onManifestCompleted(manifest)
 
@@ -345,15 +358,18 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
     shouldShowAppLoaderStatus = !manifest.isDevelopmentSilentLaunch()
   }
 
-  private fun requestHeaders(manifestUrl: Uri): Map<String, String?> =
-    requestHeaders(manifestUrl, ExpoViewKernel.instance.versionName)
+  private fun requestHeaders(manifestUrl: Uri, anonymousScopeKeyChallenge: String?): Map<String, String?> =
+    requestHeaders(manifestUrl, ExpoViewKernel.instance.versionName, anonymousScopeKeyChallenge)
 
   // XDL expects the full "exponent-" header names
-  internal fun requestHeaders(manifestUrl: Uri, versionName: String?): Map<String, String?> {
+  internal fun requestHeaders(manifestUrl: Uri, versionName: String?, anonymousScopeKeyChallenge: String? = null): Map<String, String?> {
     val headers = mutableMapOf<String, String>()
     headers["Expo-Updates-Environment"] = clientEnvironment
     headers["Expo-Client-Environment"] = clientEnvironment
     headers.putAll(getForwardedHeaders(manifestUrl))
+    if (anonymousScopeKeyChallenge != null) {
+      headers[AnonymousScopeKey.CHALLENGE_HEADER] = anonymousScopeKeyChallenge
+    }
     if (versionName != null) {
       headers["Exponent-Version"] = versionName
     }
@@ -428,7 +444,7 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
   }
 
   @Throws(JSONException::class, ManifestException::class)
-  internal fun processManifestJson(manifestJson: JSONObject): JSONObject {
+  internal fun processManifestJson(manifestJson: JSONObject, anonymousScopeKeyChallenge: String?): JSONObject {
     val manifest = Manifest.fromManifestJson(manifestJson)
     val scopeKey = manifest.getScopeKey()
     if (!isScopeKeySafeAsPath(scopeKey)) {
@@ -447,8 +463,25 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
       )
     }
 
-    // if the manifest is scoped to a random anonymous scope key, automatically verify it
-    if (ExponentManifest.isAnonymousExperience(manifest)) {
+    if (AnonymousScopeKey.isClaimed(manifest) && !AnonymousScopeKey.isProven(manifestJson, anonymousScopeKeyChallenge)) {
+      throw ManifestException(
+        null,
+        manifestUrl,
+        JSONObject().apply {
+          put("errorCode", "EXPERIENCE_SCOPE_KEY_SIGNATURE_NOT_VALID")
+          put(
+            "message",
+            "Expo Go could not open this project because the signature of its scope key \"${TextUtils.htmlEncode(scopeKey)}\" is missing or not valid. " +
+              "Expo Go gives a project without an owner its own storage only when the development server signs the manifest for this request. " +
+              "Restart the development server with the latest version of Expo CLI, and open the project from the URL that it shows."
+          )
+        }
+      )
+    }
+
+    // if the manifest is scoped to a random anonymous scope key, or the dev server proved its anonymous scope key
+    // above, automatically verify it
+    if (ExponentManifest.isAnonymousExperience(manifest) || AnonymousScopeKey.isClaimed(manifest)) {
       manifestJson.put(ExponentManifest.MANIFEST_IS_VERIFIED_KEY, true)
     }
 
