@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { Dispatch, SetStateAction } from 'react';
-import { StrictMode, useState } from 'react';
+import { StrictMode, useLayoutEffect, useState } from 'react';
 import { Text } from 'react-native';
 
 import { internalNavigationEvents } from '../global-state/internalNavigationEvents';
@@ -569,4 +569,42 @@ it('does not report a preloaded route when a guard change and a preload of the b
 
   expect(preloadedRouteKeys).toStrictEqual([]);
   expect(screen.getByTestId('index')).toBeVisible();
+});
+
+it('does not report a preloaded route when a fresh fallback screen preloads the blocked route', async () => {
+  let setSignedIn: Dispatch<SetStateAction<boolean>>;
+  const preloadedRouteKeys: string[] = [];
+
+  await renderRouter(
+    {
+      _layout: function Layout() {
+        const [signedIn, setState] = useState(true);
+        setSignedIn = setState;
+        return (
+          <Stack>
+            <Stack.Screen name="index" />
+            <Stack.Protected guard={signedIn}>
+              <Stack.Screen name="account" />
+            </Stack.Protected>
+          </Stack>
+        );
+      },
+      index: function Index() {
+        // Runs before the navigator stores its new route names.
+        useLayoutEffect(() => router.prefetch('/account'), []);
+        return <Text testID="index">index</Text>;
+      },
+      account: () => <Text testID="account">account</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+  const unsubscribe = internalNavigationEvents.addListener('routePreloaded', ({ routeKey }) =>
+    preloadedRouteKeys.push(routeKey)
+  );
+
+  await act(() => setSignedIn(false));
+  unsubscribe();
+
+  expect(screen.getByTestId('index')).toBeVisible();
+  expect(preloadedRouteKeys).toStrictEqual([]);
 });

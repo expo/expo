@@ -423,10 +423,15 @@ export function useNavigationBuilder<
     }
 
     const redirected = redirectBlockedNavigation(action, routeNames, replacements);
-    // Handled with no change, so a parent navigator does not show the blocked route.
-    return redirected === null
-      ? { state: current, affectedRouteKey: current.routes[current.index]?.key }
-      : router.getStateForAction(current, redirected, config);
+    if (redirected !== null) {
+      return router.getStateForAction(current, redirected, config);
+    }
+    // Handled with no change, so a parent navigator does not show the blocked route. An ignored
+    // preload affects no route.
+    return {
+      state: current,
+      affectedRouteKey: action.type === 'PRELOAD' ? undefined : current.routes[current.index]?.key,
+    };
   });
   const emitter = useEventEmitter<EventMapCore<State>>((e) => {
     const routeNames = [];
