@@ -588,6 +588,9 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
   }
 
   NSURL *httpManifestUrl = [[self class] _httpUrlFromManifestUrl:_manifestUrl];
+  // expo-updates loads a stored update again when its request headers differ from the current ones, so a new challenge
+  // in each request would make every EAS update look new. Projects on EAS Update have an owner and need no challenge.
+  NSString *anonymousScopeKeyChallenge = isEASUpdateHost(httpManifestUrl.host) ? nil : [EXAnonymousScopeKey createChallenge];
 
   NSMutableDictionary *updatesConfig = [[NSMutableDictionary alloc] initWithDictionary:@{
     EXUpdatesConfig.EXUpdatesConfigUpdateUrlKey: httpManifestUrl.absoluteString,
@@ -596,7 +599,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
     EXUpdatesConfig.EXUpdatesConfigEnabledKey: @YES,
     EXUpdatesConfig.EXUpdatesConfigLaunchWaitMsKey: launchWaitMs,
     EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchKey: shouldCheckOnLaunch ? EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchValueAlways : EXUpdatesConfig.EXUpdatesConfigCheckOnLaunchValueNever,
-    EXUpdatesConfig.EXUpdatesConfigRequestHeadersKey: [self _requestHeadersWithAnonymousScopeKeyChallenge:[EXAnonymousScopeKey createChallenge]],
+    EXUpdatesConfig.EXUpdatesConfigRequestHeadersKey: [self _requestHeadersWithAnonymousScopeKeyChallenge:anonymousScopeKeyChallenge],
     EXUpdatesConfig.EXUpdatesConfigRuntimeVersionKey: [NSString stringWithFormat:@"exposdk:%@", [EXVersions sharedInstance].sdkVersion],
   }];
 
@@ -837,7 +840,7 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 
 #pragma mark - headers
 
-- (NSDictionary *)_requestHeadersWithAnonymousScopeKeyChallenge:(NSString *)anonymousScopeKeyChallenge
+- (NSDictionary *)_requestHeadersWithAnonymousScopeKeyChallenge:(nullable NSString *)anonymousScopeKeyChallenge
 {
   NSDictionary *requestHeaders = @{
       @"Exponent-SDK-Version": [self _sdkVersions],
