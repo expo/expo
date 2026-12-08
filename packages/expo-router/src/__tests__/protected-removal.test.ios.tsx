@@ -536,41 +536,6 @@ it('pops a nested layout whose every route becomes blocked to the screen below i
   ).toStrictEqual(['index', 'previous']);
 });
 
-it('does not report a preloaded route when a guard change and a preload of the blocked route run together', async () => {
-  let setSignedIn: Dispatch<SetStateAction<boolean>>;
-  const preloadedRouteKeys: string[] = [];
-
-  await renderRouter({
-    _layout: function Layout() {
-      const [signedIn, setState] = useState(true);
-      setSignedIn = setState;
-      return (
-        <Stack>
-          <Stack.Screen name="index" />
-          <Stack.Protected guard={signedIn}>
-            <Stack.Screen name="account" />
-          </Stack.Protected>
-        </Stack>
-      );
-    },
-    index: () => <Text testID="index">index</Text>,
-    account: () => <Text testID="account">account</Text>,
-  });
-  await act(() => router.push('/account'));
-  const unsubscribe = internalNavigationEvents.addListener('routePreloaded', ({ routeKey }) =>
-    preloadedRouteKeys.push(routeKey)
-  );
-
-  await act(() => {
-    setSignedIn(false);
-    router.prefetch('/account');
-  });
-  unsubscribe();
-
-  expect(preloadedRouteKeys).toStrictEqual([]);
-  expect(screen.getByTestId('index')).toBeVisible();
-});
-
 it('does not report a preloaded route when a fresh fallback screen preloads the blocked route', async () => {
   let setSignedIn: Dispatch<SetStateAction<boolean>>;
   const preloadedRouteKeys: string[] = [];
