@@ -801,8 +801,9 @@ export default function Card({ title }: { title: string }) {
 
   expect(output.data.code).toContain('expo/dom/internal');
   expect(output.data.code).toContain('DOM(Card)');
+  expect(output.data.code).toContain('./app/Card.tsx');
   expect(output.data.code).not.toContain('<main');
-  expect(output.data.expoDomComponentReference).toBe('file:///root/app/Card.tsx');
+  expect(output.data.expoDomComponentReference).toBe('./app/Card.tsx');
   expect(result.dependencies.map((dependency) => dependency.name)).toEqual([
     'react',
     'expo/dom/internal',
