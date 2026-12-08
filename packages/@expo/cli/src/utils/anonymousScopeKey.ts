@@ -87,10 +87,14 @@ async function getOrCreatePrivateKeyAsync(): Promise<crypto.KeyObject> {
     }
     return privateKey;
   } catch (error: any) {
+    // A file system error has a `syscall`. A key that is not valid has none.
+    const nextStep = error.syscall
+      ? 'Check that Expo CLI can read and write the file.'
+      : 'Delete the file, and Expo CLI creates a new key. Projects without an owner then get a new scope key, ' +
+        'so Expo Go does not show the data that they stored before.';
     throw new CommandError(
       'ANONYMOUS_SCOPE_KEY',
-      `Expo CLI could not use the anonymous scope key in ${keyPath}: ${error.message}. ` +
-        `Delete the file, and Expo CLI creates a new key.`
+      `Expo CLI could not use the anonymous scope key in ${keyPath}: ${error.message}. ${nextStep}`
     );
   }
 }

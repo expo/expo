@@ -31,6 +31,22 @@ it('names the key file in the error when the file is not a valid key', async () 
   );
 });
 
+it('does not tell the user to delete a key file that Expo CLI cannot read', async () => {
+  vol.fromJSON({ [keyPath]: 'key' });
+  jest
+    .spyOn(fs.promises, 'readFile')
+    .mockRejectedValueOnce(
+      Object.assign(new Error('EACCES: permission denied'), { code: 'EACCES', syscall: 'open' })
+    );
+
+  const error = await loadModule()
+    .getAnonymousScopeKeyAsync('slug')
+    .catch((error) => error);
+
+  expect(error.message).toContain('Check that Expo CLI can read and write the file.');
+  expect(error.message).not.toContain('Delete the file');
+});
+
 it('does not use a key that is not a P-256 key', async () => {
   const { privateKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'secp384r1' });
   vol.fromJSON({ [keyPath]: privateKey.export({ type: 'pkcs8', format: 'pem' }) as string });
