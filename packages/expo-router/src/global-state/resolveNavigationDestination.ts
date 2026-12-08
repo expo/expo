@@ -20,6 +20,7 @@ import { createRouteKeyMinter, getChainFromRouteKey } from '../react-navigation/
 import { isActionHandled } from '../react-navigation/routers/utils';
 import { findRouteNodeByName, getValidInitialRouteName } from '../routeNode';
 import { sortRoutesWithInitial } from '../sortRoutes';
+import type { SingularOptions } from '../useScreens';
 import { getSingularId } from '../utils/getSingularId';
 import type { RouterRegistry, RouterRegistryEntry } from './routerRegistry';
 
@@ -29,10 +30,13 @@ type DestinationAction = NavigationAction & {
     name?: string;
     params?: object;
     path?: string;
+    singular?: SingularOptions;
     state?: RouteState;
     [key: string]: unknown;
   };
 };
+
+type PushIntent = Pick<DestinationAction['payload'], 'singular'>;
 
 type Options = {
   targetState: ResultState;
@@ -138,6 +142,7 @@ export function resolveNavigationDestination({
     action: resolvedAction,
     withAnchor,
     internalParams,
+    push: action.type === 'PUSH' ? { singular: action.payload.singular } : undefined,
   });
 }
 
@@ -163,9 +168,11 @@ function createResolvedAction({
   action,
   withAnchor = false,
   internalParams = {},
+  push,
 }: Omit<Options, 'action'> & {
   action: DestinationAction;
   rootRouteNode: RouteNode;
+  push?: PushIntent;
 }): DestinationAction {
   const targetRoute = getFocusedRoute(targetState);
   if (!targetRoute) {
@@ -198,6 +205,11 @@ function createResolvedAction({
   const parentChain = getChainFromRouteKey(
     selectedRoute?.key ?? createRouteKeyMinter(navigationState).mint(targetRoute.name)
   );
+  // Promoting a preloaded layout should reuse its prepared destination and anchor.
+  const isPromotingPreload =
+    push &&
+    selectedRoute &&
+    navigationState.routes.some((route) => route.key === selectedRoute.key && route.isPreloaded);
   const childState = resolveState({
     targetState: childTarget,
     navigationState: selectedRoute?.state,
@@ -208,6 +220,7 @@ function createResolvedAction({
     internalParams,
     parentChain,
     previewKey: action.payload.__internal__PreviewKey,
+    push: isPromotingPreload ? undefined : push,
     // Navigators below the `POP_TO` target get `NAVIGATE`, which pushes unless `pop` is set.
     pop: pop === true || action.type === 'POP_TO',
   });
@@ -231,6 +244,7 @@ function resolveState({
   internalParams,
   parentChain,
   previewKey,
+  push,
   pop,
 }: {
   targetState: PartialState<NavigationState>;
@@ -242,10 +256,12 @@ function resolveState({
   internalParams: InternalExpoRouterParams;
   parentChain: string;
   previewKey?: string;
+  push?: PushIntent;
   /** Requested for every level; createResolvedAction decides per level (see shouldPopTo). */
   pop?: boolean;
 }): NavigationState {
-  if (navigationState?.stale !== false || !registry.has(navigationState.key)) {
+  const entry = navigationState?.stale === false ? registry.get(navigationState.key) : undefined;
+  if (navigationState?.stale !== false || !entry) {
     return createDestinationState(targetState, routeNode, withAnchor, internalParams, parentChain);
   }
 
@@ -254,6 +270,8 @@ function resolveState({
     return navigationState;
   }
 
+  // Select intermediate layouts with NAVIGATE so their mounted state can resolve the leaf push.
+  const leafPush = entry.type === 'stack' && !targetRoute.state ? push : undefined;
   const action = createResolvedAction({
     targetState: targetState as ResultState,
     navigationState,
@@ -261,13 +279,14 @@ function resolveState({
     rootRouteNode,
     registry,
     action: {
-      type: 'NAVIGATE',
-      payload: { __internal__PreviewKey: previewKey, ...(pop ? { pop } : undefined) },
+      type: leafPush ? 'PUSH' : 'NAVIGATE',
+      payload: { ...leafPush, __internal__PreviewKey: previewKey, ...(pop ? { pop } : undefined) },
     },
     withAnchor,
     internalParams,
+    push,
   });
-  const result = registry.get(navigationState.key)?.reduce(navigationState, action);
+  const result = entry.reduce(navigationState, action);
   const selection = getSelection(result);
   if (!selection) {
     return createDestinationState(targetState, routeNode, withAnchor, internalParams, parentChain);
