@@ -9,7 +9,7 @@
 import type { TransformResultDependency } from '@expo/metro/metro/DeltaBundler';
 import countLines from '@expo/metro/metro/lib/countLines';
 import type { JsTransformerConfig, JsTransformOptions } from '@expo/metro/metro-transform-worker';
-import { relative, dirname } from 'node:path';
+import { relative, dirname, resolve } from 'node:path';
 
 import { getBrowserslistTargets } from './browserslist';
 import { wrapDevelopmentCSS } from './css';
@@ -174,7 +174,8 @@ export async function transform(
       // Variables should be inlined in production. We only use this JS object to ensure HMR in development.
       options.dev
     ) {
-      const relativePath = relative(dirname(filename), projectRoot);
+      // Metro passes project-relative filenames; resolve before computing a module-relative context.
+      const relativePath = relative(dirname(resolve(projectRoot, filename)), projectRoot);
       const posixPath = toPosixPath(relativePath);
 
       // This virtual module uses a context module to conditionally observe and load all of the possible .env files in development.
