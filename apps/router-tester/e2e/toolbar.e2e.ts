@@ -94,3 +94,21 @@ test(
     await expect(record).toHaveCount(0);
   }
 );
+
+test(
+  'Toolbar bottom submenu exposes its accessibility label and delivers its action',
+  { platforms: ['android'] },
+  async ({ app, device, platform, screen }) => {
+    await coldOpenLink({ app, device, platform }, 'router-tester://toolbar/bottom-menu');
+
+    const action = screen.getByTestId('e2e-bottom-menu-action');
+    await expect(action).toHaveText('Message action: None');
+    await screen.getByLabel('Message options').tap();
+
+    await expect(screen.getByText('Share actions')).toBeVisible();
+    await screen.getByLabel('More message actions').tap();
+    await screen.getByText('Copy message').tap();
+
+    await expect(action).toHaveText('Message action: Copied');
+  }
+);
