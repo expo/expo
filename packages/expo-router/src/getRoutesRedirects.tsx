@@ -105,20 +105,21 @@ export function getRedirectModule(redirectConfig: RedirectConfig) {
   return {
     default: function RedirectComponent() {
       const path = require('./hooks').useRouteInfo().pathnameWithParams;
+      const isPreview = require('./link/preview/PreviewRouteContext').useIsPreview();
       const opened = useRef(false);
       const isExternal = shouldLinkExternally(redirectConfig.destination);
       const href = isExternal ? redirectConfig.destination : convertRedirect(path, redirectConfig);
       const externalHref = process.env.EXPO_OS !== 'web' && isExternal ? href : undefined;
 
       useEffect(() => {
-        if (!externalHref || opened.current) {
+        if (!externalHref || isPreview || opened.current) {
           return;
         }
 
         // Strict Mode can replay the effect for the same visit.
         opened.current = true;
         Linking.openURL(externalHref.startsWith('//') ? `https:${externalHref}` : externalHref);
-      }, [externalHref]);
+      }, [externalHref, isPreview]);
 
       if (externalHref) {
         return null;
