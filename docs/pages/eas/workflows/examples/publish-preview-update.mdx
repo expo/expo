@@ -74,6 +74,9 @@ jobs:
   publish_preview_update:
     name: Publish preview update
     type: update
+    environment: development
     params:
       branch: ${{ github.ref_name || 'test' }}
 ```
+
+The job uses the `development` environment because your team opens these updates in development builds. Without `environment`, an `update` job uses `production` [environment variables](/eas/environment-variables/).
