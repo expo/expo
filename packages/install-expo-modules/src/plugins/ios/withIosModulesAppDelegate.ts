@@ -177,10 +177,10 @@ export function updateModulesAppDelegateSwift(
     /^(class\s+AppDelegate\s*:\s*)UIResponder,\s*UIApplicationDelegate(\W+)/m,
     '$1ExpoAppDelegate$2'
   );
-  // Add `override` keyword and return super call to didFinishLaunchingWithOptions
+  // Only rewrite the stock launch method. An existing override may have custom callbacks after it.
   contents = contents.replace(
-    /\b(func application\([\s\S]+?didFinishLaunchingWithOptions launchOptions[\s\S]+?\{[\s\S]+?)(return true)([\s\S]+?\})/m,
-    'override $1return super.application(application, didFinishLaunchingWithOptions: launchOptions)$3'
+    /^([ \t]*)(func application\([^(){}]*\bdidFinishLaunchingWithOptions launchOptions[^(){}]*\)\s*->\s*Bool\s*\{(?:(?!^\1\})[\s\S])*?)(\breturn true)(?=\s*^\1\})/m,
+    '$1override $2return super.application(application, didFinishLaunchingWithOptions: launchOptions)'
   );
 
   // Use Expo classes

@@ -144,14 +144,17 @@ export async function migrateSceneDelegateLayoutAsync(appDelegatePath: string): 
   if (!fs.existsSync(sceneDelegatePath)) {
     return;
   }
+  const appDelegate = await fs.promises.readFile(appDelegatePath, 'utf8');
   const migrated = migrateSceneDelegateLayout({
-    appDelegate: await fs.promises.readFile(appDelegatePath, 'utf8'),
+    appDelegate,
     sceneDelegate: await fs.promises.readFile(sceneDelegatePath, 'utf8'),
   });
   if (!migrated) {
     return;
   }
-  await fs.promises.writeFile(appDelegatePath, migrated.appDelegate);
+  if (appDelegate !== migrated.appDelegate) {
+    await fs.promises.writeFile(appDelegatePath, migrated.appDelegate);
+  }
   await fs.promises.writeFile(sceneDelegatePath, migrated.sceneDelegate);
 }
 
@@ -167,7 +170,12 @@ export function migrateSceneDelegateLayout({
   appDelegate,
   sceneDelegate,
 }: DelegateSources): DelegateSources | null {
-  if (!/\bclass\s+SceneDelegate\s*:\s*RCTDefaultReactNativeFactoryDelegate\b/.test(sceneDelegate)) {
+  const hasLaunchStub =
+    normalizeSwift(appDelegate) === normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE);
+  if (
+    !hasLaunchStub &&
+    !/\bclass\s+SceneDelegate\s*:\s*RCTDefaultReactNativeFactoryDelegate\b/.test(sceneDelegate)
+  ) {
     return null;
   }
 
@@ -180,15 +188,16 @@ export function migrateSceneDelegateLayout({
   ) {
     throw unsupportedDelegateError(SCENE_DELEGATE_FILE_NAME);
   }
-  if (normalizeSwift(appDelegate) !== normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE)) {
+  const updatedAppDelegate = createExpoAppDelegate(moduleName).replaceAll(
+    '\n',
+    appDelegate.includes('\r\n') ? '\r\n' : '\n'
+  );
+  if (!hasLaunchStub && appDelegate !== updatedAppDelegate) {
     throw unsupportedDelegateError('AppDelegate.swift');
   }
 
   return {
-    appDelegate: createExpoAppDelegate(moduleName).replaceAll(
-      '\n',
-      appDelegate.includes('\r\n') ? '\r\n' : '\n'
-    ),
+    appDelegate: updatedAppDelegate,
     sceneDelegate: SCENE_DELEGATE_CONTENTS.replaceAll(
       '\n',
       sceneDelegate.includes('\r\n') ? '\r\n' : '\n'

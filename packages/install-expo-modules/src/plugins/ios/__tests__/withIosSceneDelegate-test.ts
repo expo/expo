@@ -170,6 +170,41 @@ describe(migrateSceneDelegateLayout, () => {
     );
   });
 
+  it('preserves a user activity override added after installation', () => {
+    const migrated = migrateSceneDelegateLayout(fixtures)!;
+    const appDelegate = migrated.appDelegate.replace(
+      '\n}\n',
+      `
+  override func application(
+    _ application: UIApplication,
+    continue userActivity: NSUserActivity,
+    restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void
+  ) -> Bool {
+    return true
+  }
+}
+`
+    );
+    expect(migrateSceneDelegateLayout({ ...migrated, appDelegate })).toBeNull();
+    expect(updateModulesAppDelegateSwift(appDelegate, '58.0.0')).toBe(appDelegate);
+  });
+
+  it('refuses an unrecognized scene delegate beside the stock launch stub', () => {
+    const sceneDelegate = fixtures.sceneDelegate.replace(
+      'class SceneDelegate:',
+      'class SceneDelegate: /* startup */'
+    );
+    expect(() => migrateSceneDelegateLayout({ ...fixtures, sceneDelegate })).toThrow(
+      /SceneDelegate\.swift/
+    );
+  });
+
+  it('completes a migration interrupted after writing AppDelegate.swift', () => {
+    expect(migrateSceneDelegateLayout({ ...fixtures, appDelegate: expected.appDelegate })).toEqual(
+      expected
+    );
+  });
+
   it('accepts a different module name and whitespace', () => {
     const sceneDelegate = fixtures.sceneDelegate
       .replace('withModuleName: "HelloWorld"', 'withModuleName:"Probe"')
