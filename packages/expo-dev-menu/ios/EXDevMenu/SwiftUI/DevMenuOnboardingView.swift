@@ -10,7 +10,6 @@ struct DevMenuContentBottomKey: PreferenceKey {
 
 struct DevMenuOnboardingView: View {
   let onFinish: () -> Void
-  var appName: String = "development builds"
   var onContentBottomChange: (CGFloat) -> Void = { _ in }
   @State private var isVisible = true
 
@@ -32,8 +31,7 @@ struct DevMenuOnboardingView: View {
 private struct OnboardingOverlay: View {
   let onFinish: () -> Void
   @Binding var isVisible: Bool
-  var appName = "development builds"
-  
+
   var body: some View {
     ScrollView {
       VStack(spacing: 16) {
@@ -47,7 +45,7 @@ private struct OnboardingOverlay: View {
           .cornerRadius(12)
 
         VStack(spacing: 12) {
-          Text("This is the developer menu. It gives you access to useful tools in \(appName).")
+          Text("This is the developer menu. It gives you access to useful tools in your development builds.")
             .frame(maxWidth: .infinity, alignment: .leading)
             .font(.callout)
 
