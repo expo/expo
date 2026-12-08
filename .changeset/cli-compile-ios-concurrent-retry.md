@@ -2,4 +2,4 @@
 '@expo/cli': patch
 ---
 
-[Internal] Retry `expo compile:ios` when another build of the same app is running.
+[Internal] Show a clear error when `expo compile:ios` fails because another build of the same app is running.
