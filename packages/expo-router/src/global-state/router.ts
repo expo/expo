@@ -121,6 +121,10 @@ export function linkTo(originalHref: Href, options: LinkToOptions = {}) {
   }
 
   if (shouldLinkExternally(href)) {
+    if (options.event === 'PRELOAD') {
+      return;
+    }
+
     if (href.startsWith('//') && Platform.OS !== 'web') {
       href = `https:${href}`;
     }
@@ -130,6 +134,10 @@ export function linkTo(originalHref: Href, options: LinkToOptions = {}) {
   }
 
   if (href === '..' || href === '../') {
+    if (options.event === 'PRELOAD') {
+      return;
+    }
+
     store.assertIsReady();
     const navigationRef = store.navigationRef.current;
 

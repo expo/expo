@@ -8,6 +8,8 @@
 
 ### 🐛 Bug fixes
 
+- Keep the current screen visible when prefetching `..`, `../`, or an external URL. ([#54893](https://github.com/expo/expo/pull/54893) by [@Ubax](https://github.com/Ubax))
+
 ### 💡 Others
 
 ## 57.0.32 — 2026-11-23
