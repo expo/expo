@@ -88,6 +88,7 @@ import { createInfoHandler, createOpen } from '../middleware/openHandlers';
 import type { ServerNext, ServerRequest, ServerResponse } from '../middleware/server.types';
 import { startTypescriptTypeGenerationAsync } from '../type-generation/startTypescriptTypeGeneration';
 import type { MetroTerminalReporter } from './MetroTerminalReporter';
+import { registerCompiledRouteGraph } from './compiledRouteGraph';
 import {
   createServerComponentsMiddleware,
   fileURLToFilePath,
@@ -527,13 +528,18 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     const appDir = path.join(this.projectRoot, routerRoot);
     const url = this.getDevServerUrlOrAssert();
 
-    const { getStreamingContent, resolveMetadata, getManifest, getBuildTimeServerManifestAsync } =
-      await this.ssrLoadModule<typeof import('@expo/router-server/build/server/render')>(
-        require.resolve('@expo/router-server/node/render.js'),
-        {
-          environment: 'node',
-        }
-      );
+    const {
+      getStreamingContent,
+      resolveMetadata,
+      getManifest,
+      getBuildTimeServerManifestAsync,
+      getCompiledRouteGraph,
+    } = await this.ssrLoadModule<typeof import('@expo/router-server/build/server/render')>(
+      require.resolve('@expo/router-server/node/render.js'),
+      {
+        environment: 'node',
+      }
+    );
 
     const { exp } = getConfig(this.projectRoot);
     const isExportingWithSSR = exp.web?.output === 'server' && !this.isReactServerComponentsEnabled;
@@ -544,6 +550,14 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       skipStaticParams: isExportingWithSSR,
     });
     const inflatedServerManifest = inflateManifest(serverManifest);
+
+    if (isExportingWithSSR && this.instanceMetroOptions.isExporting) {
+      const graph = getCompiledRouteGraph?.({ ...exp.extra?.router });
+      if (graph) {
+        assert(this.metro, 'Metro must be started before registering the route graph.');
+        registerCompiledRouteGraph(this.metro.getBundler().getBundler(), graph);
+      }
+    }
 
     return {
       serverManifest,

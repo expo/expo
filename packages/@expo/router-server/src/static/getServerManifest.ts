@@ -6,6 +6,7 @@
  */
 
 import { ctx } from 'expo-router/_ctx';
+import { compileRouteGraph } from 'expo-router/internal/compiled-routing';
 import {
   getReactNavigationConfig,
   getRoutes,
@@ -62,4 +63,28 @@ export async function getManifest(options: GetRoutesOptions = {}) {
   // isn't an expo-router project or not fully set up yet, but has expo-router options
   // in the app.json already
   return getReactNavigationConfig(routeTree, false);
+}
+
+/** The browser can reuse the graph without discovering routes from its Metro context. */
+export function getCompiledRouteGraph(options: GetRoutesOptions = {}) {
+  // Redirect and rewrite nodes have generated loaders. Keep the runtime graph for these exports.
+  if (options.redirects?.length || options.rewrites?.length) {
+    return null;
+  }
+
+  const route = getRoutes(ctx, {
+    ...options,
+    preserveApiRoutes: false,
+    skipGenerated: true,
+    ignoreEntryPoints: true,
+    preserveRedirectAndRewrites: true,
+    platform: 'web',
+  });
+
+  return route
+    ? compileRouteGraph(route, {
+        sitemap: !options.skipGenerated && options.sitemap !== false,
+        notFound: !options.skipGenerated && options.notFound !== false,
+      })
+    : null;
 }

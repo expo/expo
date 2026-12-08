@@ -8,6 +8,7 @@
 //
 // @ts-ignore: Will not self-resolve without package.json:exports
 import { ctx } from 'expo-router/_ctx';
+import { compiledRouteGraph } from 'expo-router/internal/compiled-route-data';
 import 'react';
 
 import { ExpoRoot } from './ExpoRoot';
@@ -18,7 +19,7 @@ import './fast-refresh';
 export function App() {
   return (
     <Head.Provider>
-      <ExpoRoot context={ctx} />
+      <ExpoRoot context={ctx} compiledRouteGraph={compiledRouteGraph} />
     </Head.Provider>
   );
 }

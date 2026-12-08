@@ -26,6 +26,7 @@ import { env } from '../../../utils/env';
 import { isServerEnvironment } from '../middleware/metroOptions';
 import type { PlatformBundlers } from '../platformBundlers';
 import type { ExpoMetroConfig } from './ExpoMetroConfig';
+import { getCompiledRouteGraphModuleId } from './compiledRouteGraph';
 import type { AutolinkingModuleResolverInput } from './createExpoAutolinkingResolver';
 import {
   createAutolinkingModuleResolverInput,
@@ -623,6 +624,25 @@ export function withExtendedResolver(
           } else {
             external.replace satisfies never;
           }
+        }
+      }
+      return null;
+    },
+
+    function requestCompiledRouteGraph(
+      context: ResolutionContext,
+      moduleName: string,
+      platform: string | null
+    ): Resolution | null {
+      if (
+        platform === 'web' &&
+        !context.dev &&
+        !isServerEnvironment(context.customResolverOptions?.environment) &&
+        moduleName === 'expo-router/internal/compiled-route-data'
+      ) {
+        const filePath = getCompiledRouteGraphModuleId(getMetroBundler());
+        if (filePath) {
+          return { type: 'sourceFile', filePath };
         }
       }
       return null;

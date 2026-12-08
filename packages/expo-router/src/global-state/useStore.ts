@@ -9,6 +9,7 @@ import type { ExpoLinkingOptions, LinkingConfigOptions } from '../getLinkingConf
 import { getLinkingConfig } from '../getLinkingConfig';
 import { getRoutes } from '../getRoutes';
 import { getRedirectSourceRegex } from '../getRoutesRedirects';
+import { hydrateRouteGraph, type CompiledRouteGraph } from '../internal/compiled-routing';
 import type { RequireContext } from '../types';
 import { getQualifiedRouteComponent } from '../useScreens';
 import { cancelSplashScreenAnimationFrame } from '../utils/splash';
@@ -20,19 +21,22 @@ import type { StoreRedirects } from './types';
 export function useRouterConfig(
   context: RequireContext,
   linkingConfigOptions: LinkingConfigOptions,
-  serverUrl?: string
+  serverUrl?: string,
+  compiledRouteGraph?: CompiledRouteGraph | null
 ): { routerConfig: RouterConfig; rootComponent: ComponentType<any> } {
   const config = Constants.expoConfig?.extra?.router;
   const configValue = useMemo(() => {
     let linking: ExpoLinkingOptions | undefined;
     let rootComponent: ComponentType<any> = Fragment;
-    const routeNode = getRoutes(context, {
-      ...config,
-      skipGenerated: true,
-      ignoreEntryPoints: true,
-      platform: Platform.OS,
-      preserveRedirectAndRewrites: true,
-    });
+    const routeNode = compiledRouteGraph
+      ? hydrateRouteGraph(compiledRouteGraph.root, context)
+      : getRoutes(context, {
+          ...config,
+          skipGenerated: true,
+          ignoreEntryPoints: true,
+          platform: Platform.OS,
+          preserveRedirectAndRewrites: true,
+        });
 
     const redirects: StoreRedirects[] = [config?.redirects, config?.rewrites]
       .filter(Boolean)
@@ -47,14 +51,19 @@ export function useRouterConfig(
 
     if (routeNode) {
       // We have routes, so get the linking config and the root component
-      linking = getLinkingConfig(routeNode, context, {
-        metaOnly: linkingConfigOptions.metaOnly,
-        serverUrl,
-        redirects,
-        skipGenerated: config?.skipGenerated ?? false,
-        sitemap: config?.sitemap ?? true,
-        notFound: config?.notFound ?? true,
-      });
+      linking = getLinkingConfig(
+        routeNode,
+        context,
+        {
+          metaOnly: linkingConfigOptions.metaOnly,
+          serverUrl,
+          redirects,
+          skipGenerated: config?.skipGenerated ?? false,
+          sitemap: config?.sitemap ?? true,
+          notFound: config?.notFound ?? true,
+        },
+        compiledRouteGraph?.linking
+      );
       rootComponent = getQualifiedRouteComponent(routeNode);
     } else {
       // Only error in production, in development we will show the onboarding screen
@@ -67,7 +76,7 @@ export function useRouterConfig(
     }
 
     return { routerConfig: { linking, redirects, routeNode }, rootComponent };
-  }, [config, context, linkingConfigOptions, serverUrl]);
+  }, [config, context, linkingConfigOptions, serverUrl, compiledRouteGraph]);
 
   useEffect(() => {
     return cancelSplashScreenAnimationFrame;

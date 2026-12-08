@@ -13,6 +13,7 @@ import { RouterConfigContext } from './global-state/routerConfigContext';
 import { RoutingQueueProvider } from './global-state/routingQueueContext';
 import { useRouterConfig } from './global-state/useStore';
 import { shouldAppendNotFound, shouldAppendSitemap } from './global-state/utils';
+import type { CompiledRouteGraph } from './internal/compiled-routing';
 import { LinkPreviewContextProvider } from './link/preview/LinkPreviewContext';
 import { Screen } from './primitives';
 import type { LinkingOptions } from './react-navigation/native';
@@ -30,6 +31,8 @@ export type ExpoRootProps = {
   location?: URL | string;
   wrapper?: ComponentType<PropsWithChildren>;
   linking?: Partial<ExpoLinkingOptions>;
+  /** @internal */
+  compiledRouteGraph?: CompiledRouteGraph | null;
 };
 
 export type NativeIntent = {
@@ -88,6 +91,7 @@ function ContextNavigator({
   location: initialLocation = initialUrl,
   wrapper: WrapperComponent = Fragment,
   linking = {},
+  compiledRouteGraph,
 }: ExpoRootProps) {
   // location and linking.getInitialURL are both used to initialize the router state
   //  - location is used on web and during static rendering
@@ -105,7 +109,12 @@ function ContextNavigator({
     return undefined;
   }, []);
 
-  const { routerConfig, rootComponent } = useRouterConfig(context, linking, serverUrl);
+  const { routerConfig, rootComponent } = useRouterConfig(
+    context,
+    linking,
+    serverUrl,
+    compiledRouteGraph
+  );
   const { linking: linkingConfig, routeNode } = routerConfig;
 
   useDomComponentNavigation();

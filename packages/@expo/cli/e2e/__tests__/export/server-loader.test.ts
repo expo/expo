@@ -86,6 +86,20 @@ describe.each(
     }
   );
 
+  (server.isExpoStart ? it.skip : it)(
+    'ships the export-time route graph in the browser entry',
+    async () => {
+      const html = getHtml(await server.fetchAsync('/').then((response) => response.text()));
+      const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
+      const sources = scripts.flatMap((script) => {
+        const mapPath = path.join(server.outputDir, 'client', script.attributes.src + '.map');
+        const { sections } = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
+        return sections.flatMap(({ map }: { map: { sources: string[] } }) => map.sources);
+      });
+      expect(sources).toContainEqual(expect.stringMatching(/expo-router:compiled-route-graph:/));
+    }
+  );
+
   (server.isExpoStart ? it.skip : it)('has expected files', async () => {
     const files = findProjectFiles(path.join(server.outputDir, 'server'));
 

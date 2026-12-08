@@ -237,13 +237,13 @@ export async function exportFromServerAsync(
     exp,
   });
 
+  // The SSR export registers the compiled route graph before Metro resolves the client entry.
+  const renderFunction = devServer.getStaticRenderFunctionAsync();
+  if (isExportingWithSSR) {
+    await renderFunction;
+  }
   const [resources, { manifest, serverManifest, renderAsync, createLoaderExecutor }] =
-    await Promise.all([
-      devServer.getStaticResourcesAsync({
-        includeSourceMaps,
-      }),
-      devServer.getStaticRenderFunctionAsync(),
-    ]);
+    await Promise.all([devServer.getStaticResourcesAsync({ includeSourceMaps }), renderFunction]);
 
   makeRuntimeEntryPointsAbsolute(manifest, appDir);
 
