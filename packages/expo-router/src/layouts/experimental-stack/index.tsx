@@ -8,7 +8,7 @@ import { StackRouter } from '../../react-navigation/native';
 import { IsWithinNativeNavigator, integrateWithRouter } from '../../standard-navigation';
 import { isChildOfType } from '../../utils/children';
 import { Protected } from '../../views/Protected';
-import { stackRouterOverride } from '../StackClient';
+import { stackRouterOverride } from '../stack-router';
 import { mapProtectedScreen, StackHeader, StackScreen } from '../stack-utils';
 import { createBaseStackProps } from '../stack-utils/createBaseStackProps';
 import {
