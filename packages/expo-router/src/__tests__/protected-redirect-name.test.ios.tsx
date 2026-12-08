@@ -432,3 +432,83 @@ it('pushes the redirectTo route when the screen below the blocked screen is a di
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
   ).toStrictEqual(['index', 'login', 'settings', 'login']);
 });
+
+describe('link redirectTo', () => {
+  let consoleWarnSpy: jest.SpyInstance<void, Parameters<typeof console.warn>>;
+
+  beforeEach(() => {
+    consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    consoleWarnSpy.mockRestore();
+  });
+
+  it('warns that a link redirectTo is deprecated', async () => {
+    await renderRouter({
+      _layout: () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="login" />
+          <Stack.Protected guard={false} redirectTo="/login">
+            <Stack.Screen name="account" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      index: () => <Text testID="index">index</Text>,
+      login: () => <Text testID="login">login</Text>,
+      account: () => <Text testID="account">account</Text>,
+    });
+
+    expect(consoleWarnSpy).toHaveBeenCalledWith(
+      'The `redirectTo` "/login" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
+        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+    );
+  });
+
+  it('warns once for each link when a second guard starts to fail', async () => {
+    let setSubscribed: Dispatch<SetStateAction<boolean>>;
+
+    await renderRouter({
+      _layout: function Layout() {
+        const [subscribed, setState] = useState(true);
+        setSubscribed = setState;
+        return (
+          <Stack>
+            <Stack.Screen name="index" />
+            <Stack.Screen name="signin" />
+            <Stack.Screen name="upgrade" />
+            <Stack.Protected guard={false} redirectTo="/signin">
+              <Stack.Screen name="account" />
+            </Stack.Protected>
+            <Stack.Protected guard={subscribed} redirectTo="/upgrade">
+              <Stack.Screen name="premium" />
+            </Stack.Protected>
+          </Stack>
+        );
+      },
+      index: () => <Text testID="index">index</Text>,
+      signin: () => <Text testID="signin">signin</Text>,
+      upgrade: () => <Text testID="upgrade">upgrade</Text>,
+      account: () => <Text testID="account">account</Text>,
+      premium: () => <Text testID="premium">premium</Text>,
+    });
+
+    // The guard of `premium` passes, so only the `/signin` link warns.
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(1);
+
+    await act(() => setSubscribed(false));
+
+    expect(consoleWarnSpy).toHaveBeenCalledTimes(2);
+    expect(consoleWarnSpy).toHaveBeenNthCalledWith(
+      1,
+      'The `redirectTo` "/signin" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
+        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+    );
+    expect(consoleWarnSpy).toHaveBeenNthCalledWith(
+      2,
+      'The `redirectTo` "/upgrade" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
+        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+    );
+  });
+});

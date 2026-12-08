@@ -239,7 +239,7 @@ export default function LegacyRoute() {
 }
 ```
 
-For access control, use a protected route with `redirectTo`:
+For access control, use a protected route:
 
 ```tsx app/_layout.tsx
 import { Stack } from 'expo-router';
@@ -251,7 +251,7 @@ export default function RootLayout() {
 
   return (
     <Stack>
-      <Stack.Protected guard={isSignedIn} redirectTo="/sign-in">
+      <Stack.Protected guard={isSignedIn}>
         <Stack.Screen name="account" />
       </Stack.Protected>
       <Stack.Screen name="sign-in" />
