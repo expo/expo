@@ -1745,6 +1745,9 @@ importers:
         specifier: ^2.0.0
         version: 2.2.0
     devDependencies:
+      '@e2e-dev/eas':
+        specifier: 0.3.7
+        version: 0.3.7(@e2e-dev/mobile@0.13.0(@e2e-dev/core@0.26.0)(e2e@0.26.0))(e2e@0.26.0)
       '@e2e-dev/mobile':
         specifier: 0.13.0
         version: 0.13.0(@e2e-dev/core@0.26.0)(e2e@0.26.0)
@@ -8168,6 +8171,13 @@ packages:
     peerDependenciesMeta:
       ai:
         optional: true
+
+  '@e2e-dev/eas@0.3.7':
+    resolution: {integrity: sha512-swI7gktNQngcGmB38pXcHmF1WuX30DqTnO+yUmupKJYmBVHtDXpcXgLHBdySIbqsOeV14Ck6QcLO3BG4p9TEag==}
+    engines: {node: ^22.22.3 || >=24.8.0}
+    peerDependencies:
+      '@e2e-dev/mobile': '>=0.12.9 <1'
+      e2e: '>=0.15.0 <1'
 
   '@e2e-dev/mobile@0.13.0':
     resolution: {integrity: sha512-u8OsLJ7frXnX2+XitYJSLXnl2K9rXIItS8pwfFAZSxgHWtyQppxNEjl03kjOAAnYzeq3csojFG+EuAUea58BSQ==}
@@ -17797,6 +17807,11 @@ snapshots:
       '@napi-rs/image': 1.16.0
       pixelmatch: 8.0.0
       zod: 4.6.7
+
+  '@e2e-dev/eas@0.3.7(@e2e-dev/mobile@0.13.0(@e2e-dev/core@0.26.0)(e2e@0.26.0))(e2e@0.26.0)':
+    dependencies:
+      '@e2e-dev/mobile': 0.13.0(@e2e-dev/core@0.26.0)(e2e@0.26.0)
+      e2e: 0.26.0
 
   '@e2e-dev/mobile@0.13.0(@e2e-dev/core@0.26.0)(e2e@0.26.0)':
     dependencies:
