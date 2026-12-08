@@ -138,11 +138,13 @@ export function getStackBrowserHistoryAction(
   if (delta > 0) {
     return { type: 'push' };
   }
-  if (delta < 0) {
+  const focusedRoute = next.routes[next.index];
+  // A stack with no route left has no entry to go back to.
+  if (delta < 0 && focusedRoute) {
     return {
       type: 'pop',
       count: -delta,
-      target: { navigatorKey: next.key, routeKey: next.routes[next.index]!.key },
+      target: { navigatorKey: next.key, routeKey: focusedRoute.key },
     };
   }
   return undefined;

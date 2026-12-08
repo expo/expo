@@ -3322,6 +3322,39 @@ test('ROUTE_NAMES_CHANGED adds the fallback route to a navigator that has no rou
   expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual(result);
 });
 
+test('ROUTE_NAMES_CHANGED leaves no focused route when no route is declared', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'stack',
+    key: 'navigator:stack',
+    index: 0,
+    routeNames: ['home'],
+    routes: [{ key: 'home:stack-0', name: 'home' }],
+  };
+
+  expect(
+    router.getStateForAction(
+      state,
+      { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: [] } },
+      { routeNames: [], routeGetIdList: {} }
+    )
+  ).toEqual({
+    state: {
+      stale: false,
+      routeKeySeq: 1,
+      type: 'stack',
+      key: 'navigator:stack',
+      index: -1,
+      routeNames: [],
+      routes: [],
+    },
+    affectedRouteKey: undefined,
+    browserHistory: undefined,
+  });
+});
+
 test('getStateForDeclaredRoutes returns the state that ROUTE_NAMES_CHANGED stores', () => {
   const router = StackRouter({});
   const state: StackNavigationState<ParamListBase> = {
