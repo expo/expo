@@ -161,12 +161,14 @@ describe(migrateSceneDelegateLayout, () => {
 
   it('is idempotent with the later AppDelegate and CLI mods', () => {
     const migrated = migrateSceneDelegateLayout(fixtures)!;
-    expect(migrateSceneDelegateLayout(migrated)).toBeNull();
-    expect(updateModulesAppDelegateSwift(migrated.appDelegate, '58.0.0')).toBe(
-      expected.appDelegate
-    );
-    expect(updateVirtualMetroEntryIos(migrated.appDelegate)).toContain(
-      'forBundleRoot: ".expo/.virtual-metro-entry"'
+    const updated = updateModulesAppDelegateSwift(migrated.appDelegate, '58.0.0');
+    expect(updated).toBe(expected.appDelegate);
+    const appDelegate = updateVirtualMetroEntryIos(updated);
+    expect(appDelegate).toContain('forBundleRoot: ".expo/.virtual-metro-entry"');
+
+    expect(migrateSceneDelegateLayout({ ...migrated, appDelegate })).toBeNull();
+    expect(updateVirtualMetroEntryIos(updateModulesAppDelegateSwift(appDelegate, '58.0.0'))).toBe(
+      appDelegate
     );
   });
 
@@ -187,6 +189,24 @@ describe(migrateSceneDelegateLayout, () => {
     );
     expect(migrateSceneDelegateLayout({ ...migrated, appDelegate })).toBeNull();
     expect(updateModulesAppDelegateSwift(appDelegate, '58.0.0')).toBe(appDelegate);
+  });
+
+  it('leaves a custom Expo scene class that starts React Native intact', () => {
+    const sceneDelegate = expected.sceneDelegate.replace(
+      'class SceneDelegate: ExpoAppSceneDelegate {',
+      'class MainSceneDelegate: ExpoAppSceneDelegate {\n  func start() { factory.startReactNative() }'
+    );
+    expect(
+      migrateSceneDelegateLayout({ appDelegate: expected.appDelegate, sceneDelegate })
+    ).toBeNull();
+  });
+
+  it.each([true, false])('rejects a commented launch stub (scene file present: %s)', (hasScene) => {
+    const appDelegate = fixtures.appDelegate.replace('    true', '    // Keep this note\n    true');
+    const sceneDelegate = hasScene ? fixtures.sceneDelegate : null;
+    expect(() => migrateSceneDelegateLayout({ appDelegate, sceneDelegate })).toThrow(
+      /AppDelegate\.swift differs/
+    );
   });
 
   it('refuses an unrecognized scene delegate beside the stock launch stub', () => {
@@ -291,6 +311,105 @@ describe(migrateSceneDelegateLayoutAsync, () => {
         'utf8'
       )
     );
+  });
+
+  it('restores AppDelegate and can retry when SceneDelegate replacement fails', async () => {
+    const appPath = path.join(dir, 'AppDelegate.swift');
+    const scenePath = path.join(dir, 'SceneDelegate.swift');
+    const read = (file: string) => fs.promises.readFile(path.join(fixturesPath, file), 'utf8');
+    await fs.promises.copyFile(path.join(fixturesPath, 'AppDelegate-rn088-scene.swift'), appPath);
+    await fs.promises.copyFile(path.join(fixturesPath, 'SceneDelegate-rn088.swift'), scenePath);
+    const sceneTarget = await fs.promises.realpath(scenePath);
+    const renameFile = fs.promises.rename;
+    const rename = jest.spyOn(fs.promises, 'rename').mockImplementation(async (from, to) => {
+      if (to === sceneTarget) {
+        throw new Error('SceneDelegate replacement failed');
+      }
+      await renameFile(from, to);
+    });
+    try {
+      await expect(migrateSceneDelegateLayoutAsync(appPath)).rejects.toThrow(
+        'SceneDelegate replacement failed'
+      );
+    } finally {
+      rename.mockRestore();
+    }
+
+    expect(await fs.promises.readFile(appPath, 'utf8')).toBe(
+      await read('AppDelegate-rn088-scene.swift')
+    );
+    expect(await fs.promises.readFile(scenePath, 'utf8')).toBe(
+      await read('SceneDelegate-rn088.swift')
+    );
+    expect((await fs.promises.readdir(dir)).sort()).toEqual([
+      'AppDelegate.swift',
+      'SceneDelegate.swift',
+    ]);
+
+    await migrateSceneDelegateLayoutAsync(appPath);
+    expect(await fs.promises.readFile(appPath, 'utf8')).toBe(
+      await read('AppDelegate-rn088-scene-updated.swift')
+    );
+    expect(await fs.promises.readFile(scenePath, 'utf8')).toBe(
+      await read('SceneDelegate-rn088-updated.swift')
+    );
+  });
+
+  it('keeps the original AppDelegate backup if rollback fails', async () => {
+    const appPath = path.join(dir, 'AppDelegate.swift');
+    const scenePath = path.join(dir, 'SceneDelegate.swift');
+    await fs.promises.copyFile(path.join(fixturesPath, 'AppDelegate-rn088-scene.swift'), appPath);
+    await fs.promises.copyFile(path.join(fixturesPath, 'SceneDelegate-rn088.swift'), scenePath);
+    const originalApp = await fs.promises.readFile(appPath, 'utf8');
+    const renameFile = fs.promises.rename;
+    const rename = jest
+      .spyOn(fs.promises, 'rename')
+      .mockImplementationOnce(renameFile)
+      .mockRejectedValue(new Error('Rename failed'));
+    try {
+      await expect(migrateSceneDelegateLayoutAsync(appPath)).rejects.toThrow(
+        /Restore AppDelegate.swift from .*AppDelegate.swift.*\.backup/
+      );
+    } finally {
+      rename.mockRestore();
+    }
+
+    const backups = (await fs.promises.readdir(dir)).filter((file) => file.endsWith('.backup'));
+    const contents = await Promise.all(
+      backups.map((file) => fs.promises.readFile(path.join(dir, file), 'utf8'))
+    );
+    expect(contents).toEqual([originalApp]);
+  });
+
+  it('leaves both files intact when SceneDelegate cannot be prepared', async () => {
+    const appPath = path.join(dir, 'AppDelegate.swift');
+    const scenePath = path.join(dir, 'SceneDelegate.swift');
+    await fs.promises.copyFile(path.join(fixturesPath, 'AppDelegate-rn088-scene.swift'), appPath);
+    await fs.promises.copyFile(path.join(fixturesPath, 'SceneDelegate-rn088.swift'), scenePath);
+    const appDelegate = await fs.promises.readFile(appPath, 'utf8');
+    const sceneDelegate = await fs.promises.readFile(scenePath, 'utf8');
+    const sceneTarget = await fs.promises.realpath(scenePath);
+    const accessFile = fs.promises.access;
+    const access = jest.spyOn(fs.promises, 'access').mockImplementation(async (filePath, mode) => {
+      if (filePath === sceneTarget) {
+        throw new Error('SceneDelegate is read-only');
+      }
+      await accessFile(filePath, mode);
+    });
+    try {
+      await expect(migrateSceneDelegateLayoutAsync(appPath)).rejects.toThrow(
+        'SceneDelegate is read-only'
+      );
+    } finally {
+      access.mockRestore();
+    }
+
+    expect(await fs.promises.readFile(appPath, 'utf8')).toBe(appDelegate);
+    expect(await fs.promises.readFile(scenePath, 'utf8')).toBe(sceneDelegate);
+    expect((await fs.promises.readdir(dir)).sort()).toEqual([
+      'AppDelegate.swift',
+      'SceneDelegate.swift',
+    ]);
   });
 
   it('leaves both files intact when AppDelegate handles user activity', async () => {

@@ -152,27 +152,78 @@ export async function migrateSceneDelegateLayoutAsync(appDelegatePath: string): 
   if (!migrated) {
     return;
   }
-  if (appDelegate !== migrated.appDelegate) {
-    await replaceDelegateFile(appDelegatePath, migrated.appDelegate);
+  const temporaryFiles = new Set<string>();
+  const cleanup = () => [...temporaryFiles].map(removeTemporaryDelegate);
+  async function stage(filePath: string, contents: string) {
+    const target = await fs.promises.realpath(filePath);
+    await fs.promises.access(target, fs.constants.W_OK);
+    const temporary = `${target}.${crypto.randomUUID()}.tmp`;
+    temporaryFiles.add(temporary);
+    await copyDelegateFile(target, temporary);
+    await fs.promises.writeFile(temporary, contents);
+    return { target, temporary };
   }
-  await replaceDelegateFile(sceneDelegatePath, migrated.sceneDelegate);
+
+  try {
+    const scene = await stage(sceneDelegatePath, migrated.sceneDelegate);
+    if (appDelegate === migrated.appDelegate) {
+      await fs.promises.rename(scene.temporary, scene.target);
+    } else {
+      const app = await stage(appDelegatePath, migrated.appDelegate);
+      const backup = `${app.temporary}.backup`;
+      temporaryFiles.add(backup);
+      await copyDelegateFile(app.target, backup);
+      await fs.promises.rename(app.temporary, app.target);
+      try {
+        await fs.promises.rename(scene.temporary, scene.target);
+      } catch (error) {
+        try {
+          await fs.promises.rename(backup, app.target);
+        } catch (rollbackError) {
+          temporaryFiles.delete(backup);
+          throw new AggregateError(
+            [error, rollbackError],
+            `Could not replace SceneDelegate.swift or restore AppDelegate.swift. Restore AppDelegate.swift from ${backup}. ${error}. ${rollbackError}.`
+          );
+        }
+        throw error;
+      }
+    }
+  } catch (error) {
+    await Promise.allSettled(cleanup());
+    throw error;
+  }
+  await Promise.all(cleanup());
 }
 
-async function replaceDelegateFile(filePath: string, contents: string): Promise<void> {
-  const target = await fs.promises.realpath(filePath);
-  await fs.promises.access(target, fs.constants.W_OK);
-  const temporary = `${target}.${crypto.randomUUID()}.tmp`;
+async function copyDelegateFile(source: string, destination: string): Promise<void> {
+  if (process.platform === 'win32') {
+    await fs.promises.copyFile(source, destination);
+    return;
+  }
+  // Keep file permissions, ACLs and extended attributes when replacing the original.
+  await spawnAsync('cp', [
+    process.platform === 'linux' ? '--preserve=all' : '-p',
+    source,
+    destination,
+  ]);
+}
+
+async function removeTemporaryDelegate(filePath: string): Promise<void> {
   try {
-    // Keep file permissions, ACLs and extended attributes when replacing the original.
-    await spawnAsync('cp', [
-      process.platform === 'linux' ? '--preserve=all' : '-p',
-      target,
-      temporary,
-    ]);
-    await fs.promises.writeFile(temporary, contents);
-    await fs.promises.rename(temporary, target);
-  } finally {
-    await fs.promises.rm(temporary, { force: true });
+    await fs.promises.rm(filePath, { force: true });
+  } catch (error) {
+    if (
+      process.platform !== 'darwin' ||
+      !(error instanceof Error) ||
+      !('code' in error) ||
+      (error.code !== 'EACCES' && error.code !== 'EPERM')
+    ) {
+      throw error;
+    }
+    // A copied macOS ACL can deny deletion of the temporary file.
+    await spawnAsync('chmod', ['-N', filePath]);
+    await fs.promises.rm(filePath, { force: true });
   }
 }
 
@@ -192,7 +243,10 @@ export function migrateSceneDelegateLayout({
   sceneDelegate: string | null;
 }): DelegateSources | null {
   const launchStub = normalizeSwift(REACT_NATIVE_APP_DELEGATE_TEMPLATE);
-  const usesLaunchStub = normalizeSwift(withoutSwiftComments(appDelegate)) === launchStub;
+  const usesLaunchStub = normalizeSwift(appDelegate) === launchStub;
+  if (!usesLaunchStub && normalizeSwift(withoutSwiftComments(appDelegate)) === launchStub) {
+    throw unsupportedDelegateError('AppDelegate.swift');
+  }
   if (sceneDelegate === null) {
     if (usesLaunchStub) {
       throw new Error(
@@ -207,7 +261,7 @@ export function migrateSceneDelegateLayout({
   const sceneCode = withoutSwiftComments(sceneDelegate);
   if (
     !usesLaunchStub &&
-    (/\bclass\s+SceneDelegate\s*:\s*(?:Expo\.)?ExpoAppSceneDelegate\b/.test(sceneCode) ||
+    (/\bclass\s+\w+\s*:\s*(?:Expo\.)?ExpoAppSceneDelegate\b/.test(sceneCode) ||
       !/\b(?:RCTDefaultReactNativeFactoryDelegate|startReactNative\s*\()/.test(sceneCode))
   ) {
     return null;
@@ -226,7 +280,7 @@ export function migrateSceneDelegateLayout({
     '\n',
     appDelegate.includes('\r\n') ? '\r\n' : '\n'
   );
-  if (normalizeSwift(appDelegate) !== launchStub && appDelegate !== updatedAppDelegate) {
+  if (!usesLaunchStub && appDelegate !== updatedAppDelegate) {
     throw unsupportedDelegateError('AppDelegate.swift');
   }
 
