@@ -243,6 +243,7 @@ export function useTabTrigger(options: TabTriggerProps): UseTabTriggerResult {
                   options?.resetOnFocus
                 );
                 if (!action) {
+                  // TODO(@ubax): move console side effects out of the reducer.
                   warnRejectedNavigation(config.href);
                   return;
                 }

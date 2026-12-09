@@ -18,7 +18,7 @@ export type NavigationResolution =
   | { status: 'action'; action: NavigationAction }
   | { status: 'external'; href: string }
   | { status: 'invalid'; href: string }
-  // A mounted navigator blocks the destination and has no route to open instead.
+  // A mounted navigator rejects the navigation to a blocked route.
   | { status: 'rejected' };
 
 export type NavigateActionConfig = {

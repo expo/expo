@@ -413,7 +413,6 @@ it('rejects navigation to nested guarded routes and unlocks them as guards flip'
   expect(screen.getByTestId('a')).toBeVisible();
   expect(screen).toHavePathname('/a');
 
-  // B is still blocked, so the replace is rejected. C is blocked by the guard of B.
   await act(() => router.replace('/b'));
   expect(screen.getByTestId('a')).toBeVisible();
   expect(screen).toHavePathname('/a');
