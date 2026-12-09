@@ -903,6 +903,7 @@ it('shows the prefetched screen instance when replacing with the same href', asy
   expect(router.canGoBack()).toBe(false);
 });
 
+// TODO: Remove this copy when #55020 lands. That PR adds the same test.
 it.skip('shows the replacement query when a matching screen was prepared with another query', async () => {
   await renderRouter({
     _layout: () => <Stack />,

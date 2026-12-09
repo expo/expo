@@ -39,6 +39,7 @@ afterEach(() => {
   window.history.replaceState(null, '', '/');
 });
 
+// TODO: A `DrawerItem` with `href` renders as `<a role="link">` on web.
 it.skip('renders a drawer item with an href as an accessible anchor', () => {
   render(
     <ThemeProvider value={DefaultTheme}>

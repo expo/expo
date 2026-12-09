@@ -990,6 +990,7 @@ it('prefetching an external href leaves the app in the foreground', async () => 
   expect(screen.getByText('Home')).toBeVisible();
 });
 
+// TODO: `router.prefetch` from a preloaded screen warns and does nothing. Change this test to expect the warning.
 (Platform.OS === 'android' ? it.skip : it)(
   'defers a hook prefetch from a prepared screen until that screen opens',
   async () => {
@@ -1024,6 +1025,7 @@ it('prefetching an external href leaves the app in the foreground', async () => 
   }
 );
 
+// TODO: Reuse a prepared screen only for the same route and path params. Ignore the query; a custom `getId` wins.
 it.skip('opening another dynamic path does not reuse the prepared draft of a different path', async () => {
   await renderRouter({
     _layout: () => <Stack />,

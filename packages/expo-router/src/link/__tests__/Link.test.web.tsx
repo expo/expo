@@ -219,6 +219,7 @@ it('applies both a registered style and className to the anchor', () => {
   expect(window.getComputedStyle(link).color).toBe('rgb(255, 0, 0)');
 });
 
+// TODO: Resolve the href once with `relativeToDirectory` for the press, the prefetch, and the web anchor.
 it.skip('exposes the directory-relative destination to the browser', async () => {
   window.history.replaceState(null, '', '/parent');
   render(
@@ -382,6 +383,7 @@ it('delivers a relative href fragment to the destination', async () => {
   expect(await screen.findByRole('link', { name: 'Open guide notes' })).toBeVisible();
 });
 
+// TODO: Accept `_self` in `eventShouldPreventDefault`.
 it.skip('uses client navigation for an explicit _self target', async () => {
   render(
     <ExpoRoot
@@ -454,6 +456,7 @@ it('stays on the current page when the Link onPress cancels activation', async (
   expect(await screen.findByText('Detail')).toBeVisible();
 });
 
+// TODO: Leave `download` clicks to the browser on web.
 it.skip('leaves a same-tab download to the browser', () => {
   render(
     <ExpoRoot
@@ -657,6 +660,7 @@ it('leaves clicks on a _blank target to the browser', () => {
   expect(link).toHaveAttribute('target', '_blank');
 });
 
+// TODO: React Native Web adds `_` to a named target. Report it upstream.
 it.skip('preserves a named browser target and leaves activation to the browser', () => {
   render(
     <ExpoRoot

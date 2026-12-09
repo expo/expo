@@ -719,6 +719,7 @@ it('includes the anchors of both newly opened nested stacks', async () => {
   expect(screen.getByText('Home')).toBeVisible();
 });
 
+// TODO: An inserted anchor gets the dynamic params of its layout.
 it.skip('passes the dynamic layout parameter to an inserted anchor', async () => {
   await renderRouter({
     _layout: () => <Stack />,
@@ -1170,7 +1171,7 @@ it('resolves a queued relative href against the previous navigation in the same 
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-// SDK 59 or 60: a queued navigation waits until the new child navigator registers its router.
+// TODO(SDK 59 or 60): A queued navigation waits until the new child navigator registers its router.
 it.skip('keeps the first queued visit when both navigations open screens in a new child stack', async () => {
   await renderRouter({
     _layout: () => <Stack />,
@@ -1401,6 +1402,7 @@ it('keeps the host draft and Back destination when the DOM hook navigates to the
   expect(host.getByText('Home')).toBeVisible();
 });
 
+// TODO: Reuse a prepared screen only for the same route and path params. Ignore the query; a custom `getId` wins.
 it.skip('opens a fresh dynamic visit instead of promoting a prepared screen for another identity', async () => {
   await renderRouter({
     _layout: () => <Stack />,

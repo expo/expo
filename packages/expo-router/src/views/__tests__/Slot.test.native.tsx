@@ -234,7 +234,7 @@ it('returns to the previous sibling on Back after an explicit push', async () =>
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-// SDK 59: in a `Slot`, `navigate` replaces the current child; an explicit `push` still pushes.
+// TODO(SDK 59): In a `Slot`, `navigate` replaces the current child; an explicit `push` still pushes.
 it.skip('replaces the current sibling visit on ordinary navigation', async () => {
   await renderRouter({
     _layout: () => <Slot />,

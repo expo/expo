@@ -99,6 +99,7 @@ it('preserves browser Back through the surviving nested stack', async () => {
   });
 });
 
+// TODO: Browser Back after `dismissAll` returns to the previous visit (`/before`).
 it.skip('keeps the previous browser visit when dismissing to an unvisited stack anchor', async () => {
   await renderRouter({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,

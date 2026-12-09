@@ -195,6 +195,7 @@ it('reads committed history while a transition push suspends', async () => {
   expect(router.canDismiss()).toBe(true);
 });
 
+// TODO: `canGoBack` and `canDismiss` read the current history in a mount effect.
 it.skip("reads pushed history in the pushed screen's mount effect", async () => {
   await renderRouter({
     _layout: () => <Stack />,

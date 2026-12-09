@@ -42,6 +42,7 @@ it('keeps the cold-start 404 open after pressing its URL and replaces it on Back
   expect(router.canGoBack()).toBe(false);
 });
 
+// TODO: A push to the generated 404 acts like an app `+not-found` screen.
 it.skip('returns from the generated 404 to the same previous visit', async () => {
   await renderRouter({
     _layout: () => <Stack />,
@@ -79,6 +80,7 @@ it.skip('returns from the generated 404 to the same previous visit', async () =>
   expect(screen.getByText('Home')).toBeVisible();
 });
 
+// TODO: A push to the generated 404 acts like an app `+not-found` screen.
 it.skip('shows the requested URL after pushing the generated 404', async () => {
   await renderRouter({
     _layout: () => <Stack />,
