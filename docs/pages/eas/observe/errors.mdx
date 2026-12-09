@@ -204,7 +204,11 @@ Every build produces new UUIDs, so upload the dSYM files of each build you relea
 
 On both platforms, symbolication happens when you view a crash, so an upload also applies to earlier crashes.
 
-#### Find the Android debug symbols
+#### Find the debug symbols
+
+To upload the debug symbols yourself, first find them.
+
+##### Android
 
 Gradle writes the mapping file to **android/app/build/outputs/mapping/release/mapping.txt**. For a build with a product flavor, the folder has the name of the variant, such as **productionRelease**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
 
@@ -218,15 +222,17 @@ Gradle writes the mapping file to **android/app/build/outputs/mapping/release/ma
 }
 ```
 
-When the build finishes, download the build artifacts from the build details page. For a build in Android Studio or with Gradle on your computer, the file is at the same path in your project.
+When the build finishes, download the build artifacts from the build details page.
 
-#### Find the iOS debug symbols
+With `eas build --local`, the same `buildArtifactPaths` setting applies. EAS CLI writes the build artifacts to the directory where you ran the command, next to the **.aab** or **.apk** file. When the pattern matches one file, the artifact is the **mapping.txt** file itself, renamed to **build-&lt;timestamp&gt;.txt**. Do not pass `--output`. With it, EAS CLI writes the app and the build artifacts to the same path, so one file replaces the other.
+
+For a build in Android Studio or with Gradle on your computer, the file is at the same path in your project.
+
+##### iOS
 
 The location of the dSYM files depends on where you built the app.
 
-##### Expo Build
-
-Expo Build archives your app with fastlane. During the archive, fastlane compresses every dSYM in the archive into one file at **ios/build/&lt;app name&gt;.app.dSYM.zip**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
+**Expo Build**: Expo Build archives your app with fastlane. During the archive, fastlane compresses every dSYM in the archive into one file at **ios/build/&lt;app name&gt;.app.dSYM.zip**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
 
 ```json eas.json
 {
@@ -240,13 +246,9 @@ Expo Build archives your app with fastlane. During the archive, fastlane compres
 
 When the build finishes, download the build artifacts from the build details page. If the download is a **.tar.gz** archive, extract it to get the **.app.dSYM.zip** file.
 
-##### Local builds
+**Local builds**: With `eas build --local`, the same `buildArtifactPaths` setting applies. EAS CLI writes the build artifacts to the directory where you ran the command, next to the **.ipa** file. When the pattern matches one file, the artifact is the **.app.dSYM.zip** file itself, renamed to **build-&lt;timestamp&gt;.zip**. Do not pass `--output`. With it, EAS CLI writes the **.ipa** file and the build artifacts to the same path, so one file replaces the other.
 
-With `eas build --local`, the same `buildArtifactPaths` setting applies. EAS CLI writes the build artifacts to the directory where you ran the command, next to the **.ipa** file. When the pattern matches one file, the artifact is the **.app.dSYM.zip** file itself, renamed to **build-&lt;timestamp&gt;.zip**. Do not pass `--output`. With it, EAS CLI writes the **.ipa** file and the build artifacts to the same path, so one file replaces the other.
-
-##### Xcode archives
-
-When you archive the app in Xcode, the dSYM files are inside the archive:
+**Xcode archives**: When you archive the app in Xcode, the dSYM files are inside the archive:
 
 <Step label="1">
 
@@ -288,7 +290,7 @@ Click **Upload debug symbols**. For an Android crash, the dialog lists the mappi
 
 <Step label="3">
 
-Select the file and click **Upload**. For an iOS crash, select the **.zip** file with the dSYM files. For an Android crash, select the **mapping.txt** file or a **.zip** file that contains it. When processing finishes, the stack trace shows function names, files, and lines, and the **Symbolicated** tag appears next to it. Click the tag to see whether the debug symbols of each binary were uploaded or provided by Expo.
+Select the file and click **Upload**. For an Android crash, select the **mapping.txt** file or a **.zip** file that contains it. For an iOS crash, select the **.zip** file with the dSYM files. When processing finishes, the stack trace shows function names, files, and lines, and the **Symbolicated** tag appears next to it. For an iOS crash, click the tag to see whether the debug symbols of each binary were uploaded or provided by Expo.
 
 </Step>
 
