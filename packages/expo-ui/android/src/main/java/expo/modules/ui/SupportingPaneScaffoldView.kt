@@ -99,7 +99,7 @@ fun FunctionalComposableScope.SupportingPaneScaffoldContent(
   val supportingPaneSlot = findChildSlotView(view, "supportingPane")
   SupportingPaneScaffold(
     directive = navigator.scaffoldDirective,
-    scaffoldState = navigator.scaffoldState,
+    value = navigator.scaffoldValue,
     mainPane = { AnimatedPane { mainPaneSlot?.renderSlot() } },
     supportingPane = { AnimatedPane { supportingPaneSlot?.renderSlot() } },
     modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
