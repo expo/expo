@@ -73,7 +73,13 @@ type SearchHit = { url: string; hierarchy: Record<string, string | null> };
 type SkillsIndex = { skills: { name: string; url: string }[] };
 type NavigationArea = (typeof NAVIGATION_AREAS)[number];
 type PageEntry = { section: string; group?: string; title: string; path: string };
-type Heading = { level: number; text: string; line: number; propertyPath?: string };
+type Heading = {
+  level: number;
+  text: string;
+  line: number;
+  propertyPath?: string;
+  isNote?: boolean;
+};
 type NestedHeading = Heading & { index: number; parents: Heading[] };
 
 class InvalidInputError extends Error {}
@@ -251,14 +257,42 @@ function normalizeHeading(text: string) {
   return text.replaceAll('`', '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
+function nestedPropertyLevel(headings: Heading[]) {
+  const levels = headings
+    .filter(heading => heading.propertyPath !== undefined)
+    .map(heading => heading.level);
+  return levels.length > 0 ? Math.min(...levels) : undefined;
+}
+
+function isPropertyParent(earlier: Heading, heading: Heading) {
+  return Boolean(
+    earlier.propertyPath && heading.propertyPath?.startsWith(`${earlier.propertyPath}.`)
+  );
+}
+
 function withParents(headings: Heading[]): NestedHeading[] {
+  const minNestedLevel = nestedPropertyLevel(headings);
+  if (minNestedLevel !== undefined) {
+    for (const heading of headings) {
+      if (
+        heading.level >= minNestedLevel &&
+        heading.propertyPath === undefined &&
+        !heading.text.startsWith('`')
+      ) {
+        heading.isNote = true;
+      }
+    }
+  }
   return headings.map((heading, index) => {
     const parents: Heading[] = [];
     let level = heading.level;
     for (const earlier of headings.slice(0, index).reverse()) {
-      if (earlier.level < level) {
+      if (earlier.isNote) {
+        continue;
+      }
+      if (earlier.level < level || isPropertyParent(earlier, heading)) {
         parents.unshift(earlier);
-        level = earlier.level;
+        level = Math.min(level, earlier.level);
       }
     }
     return { ...heading, index, parents };
@@ -280,11 +314,22 @@ function matchPropertyPath(headings: NestedHeading[], wanted: string) {
     heading => normalizeHeading(heading.text) === APP_CONFIG_ROOT_KEY
   );
   const rootPrefix = `${APP_CONFIG_ROOT_KEY}.`;
-  const explicitTarget =
-    wanted.startsWith(rootPrefix) && !rootIsHeading ? wanted.slice(rootPrefix.length) : wanted;
+  const hasRootPrefix = wanted.startsWith(rootPrefix) && !rootIsHeading;
+  const explicitTarget = hasRootPrefix ? wanted.slice(rootPrefix.length) : wanted;
   const explicitMatches = headings.filter(heading => heading.propertyPath === explicitTarget);
   if (explicitMatches.length > 0) {
     return explicitMatches;
+  }
+  if (hasRootPrefix && !explicitTarget.includes('.')) {
+    const minNestedLevel = nestedPropertyLevel(headings);
+    if (minNestedLevel !== undefined) {
+      return headings.filter(
+        heading =>
+          heading.level === minNestedLevel - 1 &&
+          heading.propertyPath === undefined &&
+          normalizeHeading(heading.text) === explicitTarget
+      );
+    }
   }
 
   const keys = wanted.split('.');
@@ -320,7 +365,9 @@ function readSections(markdown: string, section: string, pagePath: string) {
           .slice(heading.index + 1)
           .find(
             next =>
-              next.level <= heading.level && (!prefix || !next.propertyPath?.startsWith(prefix))
+              next.level <= heading.level &&
+              (!next.isNote || heading.isNote) &&
+              (!prefix || !next.propertyPath?.startsWith(prefix))
           )?.line ?? lines.length;
       return [
         ...heading.parents.map(parent => lines[parent.line]),

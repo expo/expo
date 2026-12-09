@@ -402,23 +402,28 @@ describe(WebMcpTools, () => {
       '/versions/latest/config/app/index.md',
       [
         '# app.json / app.config.js',
+        '## Navigation',
         '## Properties',
         '### `name`',
-        'Type: `string` • Path: `name`',
+        'Type: `string`',
         'Top-level app name.',
         '### `runtimeVersion`',
-        'Type: `string` • Path: `runtimeVersion`',
+        'One of types:',
         '-   An `object` with the following properties:',
         '    #### `policy`',
         '    Type: `enum` • Path: `runtimeVersion.policy`',
         '    Valid values: `nativeVersion`.',
+        'Top-level runtime version.',
         '### `ios`',
-        'Type: `object` • Path: `ios`',
+        'Type: `object`',
         '#### `bundleIdentifier`',
         'Type: `string` • Path: `ios.bundleIdentifier`',
         'iOS bundle id.',
+        '#### `runtimeVersion`',
+        'One of types:',
+        'iOS runtime version.',
         '### `android`',
-        'Type: `object` • Path: `android`',
+        'Type: `object`',
         '#### `config`',
         'Type: `object` • Path: `android.config`',
         '##### `googleMaps`',
@@ -428,7 +433,7 @@ describe(WebMcpTools, () => {
         'Type: `string` • Path: `android.config.googleMaps.apiKey`',
         'Android Maps key.',
         '### `web`',
-        'Type: `object` • Path: `web`',
+        'Type: `object`',
         '#### `name`',
         'Type: `string` • Path: `web.name`',
         'Web app name.',
@@ -465,8 +470,16 @@ describe(WebMcpTools, () => {
       { path: configPath, section: 'android.config.googleMaps.apiKey' },
       { signal }
     );
+    const partialMapsApiKey = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'googleMaps.apiKey' },
+      { signal }
+    );
     const mapsGroup = await tools.get_page_markdown.execute(
       { path: configPath, section: 'expo.android.config.googleMaps' },
+      { signal }
+    );
+    const splashSection = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'web.splash' },
       { signal }
     );
     const splashBg = await tools.get_page_markdown.execute(
@@ -485,14 +498,28 @@ describe(WebMcpTools, () => {
       { path: configPath, section: 'expo.name' },
       { signal }
     );
+    const topLevelRuntime = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.runtimeVersion' },
+      { signal }
+    );
+    const iosRuntime = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.ios.runtimeVersion' },
+      { signal }
+    );
     const expoNotes = await tools.get_page_markdown.execute(
       { path: expoHeadingPath, section: 'expo.Setup.Notes' },
       { signal }
     );
 
+    expect(mapsApiKey).toContain('##### `googleMaps`');
     expect(mapsApiKey).toContain('Android Maps key.');
+    expect(partialMapsApiKey).toBe(mapsApiKey);
     expect(mapsGroup).toContain('Google Maps config.');
     expect(mapsGroup).toContain('Android Maps key.');
+    expect(splashSection).toContain('Bare note.');
+    expect(splashSection).toContain('Splash background.');
+    expect(splashBg).toContain('#### `splash`');
+    expect(splashBg).not.toContain('Existing React Native app?');
     expect(splashBg).toContain('Splash background.');
     expect(splashBg).not.toContain('Web background.');
     expect(webBg).toContain('Web background.');
@@ -500,10 +527,18 @@ describe(WebMcpTools, () => {
     expect(policy).toContain('Valid values: `nativeVersion`.');
     expect(topLevelName).toContain('Top-level app name.');
     expect(topLevelName).not.toContain('Web app name.');
+    expect(topLevelRuntime).toContain('Top-level runtime version.');
+    expect(topLevelRuntime).not.toContain('iOS runtime version.');
+    expect(iosRuntime).toContain('iOS runtime version.');
+    expect(iosRuntime).not.toContain('Top-level runtime version.');
     expect(expoNotes).toContain('Expo notes.');
     expect(expoNotes).not.toContain('Other notes.');
 
-    for (const invalid of ['expo.bundleIdentifier', 'config.android.googleMaps.apiKey']) {
+    for (const invalid of [
+      'expo.bundleIdentifier',
+      'expo.Navigation',
+      'config.android.googleMaps.apiKey',
+    ]) {
       await expect(
         tools.get_page_markdown.execute({ path: configPath, section: invalid }, { signal })
       ).resolves.toMatch(`Error: No heading on ${configPath} matches "${invalid}".`);
