@@ -640,6 +640,35 @@ it('keeps the focused tab when a URL navigation to a blocked route of another ta
   expect(navigationRef.getRootState().routes[0]!.state!.index).toBe(1);
 });
 
+it('rejects a URL push to a blocked route of a layout that is mounted below the focused screen', async () => {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'account/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/index': () => <Text testID="account">account</Text>,
+      'account/private': () => <Text testID="private">private</Text>,
+      help: () => <Text testID="help">help</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  await act(() => router.push('/help'));
+  await act(() => router.push('/account/private'));
+
+  expect(screen.getByTestId('help')).toBeVisible();
+  expect(screen).toHavePathname('/help');
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+  ).toStrictEqual(['account', 'help']);
+});
+
 it('warns when a navigation to a blocked route without redirectTo is rejected', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   await renderRouter({

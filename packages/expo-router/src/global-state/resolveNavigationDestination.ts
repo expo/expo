@@ -209,6 +209,23 @@ function createResolvedAction({
     return baseAction;
   }
 
+  if (
+    selectedRoute?.name === targetRoute.name &&
+    !isMounted(selectedRoute.state, registry) &&
+    isRejectedByMountedInstance({
+      targetRoute,
+      navigationState,
+      childTarget,
+      childNode,
+      rootRouteNode,
+      registry,
+      withAnchor,
+      internalParams,
+    })
+  ) {
+    return undefined;
+  }
+
   // Resolution and dispatch reduce the same state, so speculative minting produces the same key.
   const parentChain = getChainFromRouteKey(
     selectedRoute?.key ?? createRouteKeyMinter(navigationState).mint(targetRoute.name)
@@ -265,7 +282,7 @@ function resolveState({
   /** Requested for every level; createResolvedAction decides per level (see shouldPopTo). */
   pop?: boolean;
 }): NavigationState | undefined {
-  if (navigationState?.stale !== false || !registry.has(navigationState.key)) {
+  if (!isMounted(navigationState, registry)) {
     return createDestinationState(targetState, routeNode, withAnchor, internalParams, parentChain);
   }
 
@@ -297,6 +314,52 @@ function resolveState({
   }
 
   return isEqual(selection.state, navigationState) ? navigationState : selection.state;
+}
+
+function isMounted(
+  state: NavigationState | PartialState<NavigationState> | undefined,
+  registry: RouterRegistry
+): state is NavigationState {
+  return state?.stale === false && registry.has(state.key);
+}
+
+// A new instance of a layout, such as a push, has no mounted navigator to reject the navigation.
+// A mounted instance with the same params renders the same guards, so it decides instead.
+function isRejectedByMountedInstance({
+  targetRoute,
+  navigationState,
+  childTarget,
+  childNode,
+  rootRouteNode,
+  registry,
+  withAnchor,
+  internalParams,
+}: {
+  targetRoute: PartialRoute<Route<string>>;
+  navigationState: NavigationState;
+  childTarget: PartialState<NavigationState>;
+  childNode: RouteNode;
+  rootRouteNode: RouteNode;
+  registry: RouterRegistry;
+  withAnchor: boolean;
+  internalParams: InternalExpoRouterParams;
+}) {
+  const mountedRoute = navigationState.routes.findLast(
+    (route) => routesMatch(targetRoute, route) && isMounted(route.state, registry)
+  );
+  return (
+    mountedRoute !== undefined &&
+    resolveState({
+      targetState: childTarget,
+      navigationState: mountedRoute.state,
+      routeNode: childNode,
+      rootRouteNode,
+      registry,
+      withAnchor,
+      internalParams,
+      parentChain: getChainFromRouteKey(mountedRoute.key),
+    }) === undefined
+  );
 }
 
 function createDestinationState(
