@@ -7,7 +7,11 @@ import { Menu } from '../../swift-ui/Menu';
 import { RNHostView } from '../../swift-ui/RNHostView';
 import { Section } from '../../swift-ui/Section';
 import { Toggle } from '../../swift-ui/Toggle';
-import { disabled as disabledModifier, tint as tintModifier } from '../../swift-ui/modifiers';
+import {
+  accessibilityLabel as accessibilityLabelModifier,
+  disabled as disabledModifier,
+  tint as tintModifier,
+} from '../../swift-ui/modifiers';
 import type { ModifierConfig } from '../../types';
 import type { MenuAction, MenuComponentProps, MenuComponentRef, NativeActionEvent } from './types';
 
@@ -100,8 +104,17 @@ let warnedShowNoop = false;
  * Uses SwiftUI `Menu` for tap triggers and `ContextMenu` for long-press triggers.
  */
 export function MenuView(props: MenuComponentProps & { ref?: React.Ref<MenuComponentRef> }) {
-  const { ref, actions, onPressAction, shouldOpenOnLongPress, title, style, children, testID } =
-    props;
+  const {
+    ref,
+    actions,
+    onPressAction,
+    shouldOpenOnLongPress,
+    title,
+    accessibilityLabel,
+    style,
+    children,
+    testID,
+  } = props;
 
   // SwiftUI `Menu`/`ContextMenu` expose no programmatic open API, so `show()`
   // can't do anything on iOS. Surface that as a one-time dev warning instead of
@@ -141,7 +154,15 @@ export function MenuView(props: MenuComponentProps & { ref?: React.Ref<MenuCompo
           <ContextMenu.Items>{body}</ContextMenu.Items>
         </ContextMenu>
       ) : (
-        <Menu label={trigger}>{body}</Menu>
+        <Menu
+          label={trigger}
+          modifiers={
+            accessibilityLabel !== undefined
+              ? [accessibilityLabelModifier(accessibilityLabel)]
+              : undefined
+          }>
+          {body}
+        </Menu>
       )}
     </Host>
   );

@@ -131,6 +131,13 @@ export interface MenuComponentProps {
    */
   colorScheme?: ColorSchemeName;
   /**
+   * The label VoiceOver reads for the trigger. The SwiftUI `Menu` is the accessibility element of a tap
+   * trigger, so VoiceOver doesn't read the label of the React Native view inside it. Not applied when
+   * `shouldOpenOnLongPress` is `true`.
+   * @platform ios
+   */
+  accessibilityLabel?: string;
+  /**
    * Menu title shown at the top of the menu.
    * @platform ios
    */
