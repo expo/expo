@@ -687,8 +687,90 @@ it('warns when a navigation to a blocked route without redirectTo is rejected', 
   await act(() => router.push('/account'));
 
   expect(warn).toHaveBeenCalledWith(
-    'Expo Router did not navigate to "/account" because a `Protected` guard blocks the route and the guard has no `redirectTo`. ' +
-      'Set `redirectTo` on the guard to open another route, or do not navigate to the route while the guard fails.'
+    'Expo Router did not navigate to "/account" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
+      'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
   );
+  warn.mockRestore();
+});
+
+it('warns when a navigation is rejected because the redirectTo route is also blocked', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={false} redirectTo="login">
+          <Stack.Screen name="account" />
+        </Stack.Protected>
+        <Stack.Protected guard={false}>
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+    login: () => <Text testID="login">login</Text>,
+  });
+
+  await act(() => router.push('/account'));
+
+  expect(screen.getByTestId('index')).toBeVisible();
+  expect(screen).toHavePathname('/');
+  expect(warn).toHaveBeenCalledWith(
+    'Expo Router did not navigate to "/account" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
+      'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+  );
+  warn.mockRestore();
+});
+
+it('warns with the full href when a nested navigator rejects a navigation', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'account/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/index': () => <Text testID="account">account</Text>,
+      'account/private': () => <Text testID="private">private</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  await act(() => router.navigate('/account/private?tab=settings'));
+
+  expect(warn).toHaveBeenCalledWith(
+    'Expo Router did not navigate to "/account/private?tab=settings" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
+      'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+  );
+  warn.mockRestore();
+});
+
+it('does not warn when a prefetch of a blocked route is rejected', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={false}>
+          <Stack.Screen name="account" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+  });
+
+  await act(() => router.prefetch('/account'));
+
+  expect(warn).not.toHaveBeenCalled();
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+  ).toStrictEqual(['index']);
   warn.mockRestore();
 });

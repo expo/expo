@@ -363,8 +363,8 @@ function reduceTree(
         if (options.event !== 'PRELOAD' && process.env.NODE_ENV !== 'production') {
           // TODO(@ubax): move console side effects out of the reducer.
           console.warn(
-            `Expo Router did not navigate to "${operation.payload.originalHref ?? href}" because a \`Protected\` guard blocks the route and the guard has no \`redirectTo\`. ` +
-              'Set `redirectTo` on the guard to open another route, or do not navigate to the route while the guard fails.'
+            `Expo Router did not navigate to "${operation.payload.originalHref ?? href}" because a \`Protected\` guard blocks the route and no \`redirectTo\` leads to a route that is not protected. ` +
+              'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
           );
         }
         return result;
