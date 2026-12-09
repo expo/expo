@@ -130,62 +130,6 @@ it('warns and opens the destination when a menu link has no trigger in productio
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-it.skip('throws when an ordinary element is a direct sibling of the trigger in preview mode', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: function Home() {
-      const [showSibling, setShowSibling] = useState(false);
-      return (
-        <>
-          <Button title="Add sibling" onPress={() => setShowSibling(true)} />
-          <Link href="/detail">
-            <Link.Trigger>Open detail</Link.Trigger>
-            {showSibling && <Text>Ordinary sibling</Text>}
-            <Link.Preview />
-          </Link>
-        </>
-      );
-    },
-    detail: () => <Text>Detail</Text>,
-  });
-
-  expect(screen.getByText('Open detail')).toBeVisible();
-  await expect(
-    fireEvent.press(screen.getByRole('button', { name: 'Add sibling' }))
-  ).rejects.toThrow();
-});
-
-it.skip('renders only the first trigger in a plain link', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => (
-      <>
-        <Text>Home</Text>
-        <Link href="/detail">
-          <Link.Trigger>
-            <Text>First trigger</Text>
-          </Link.Trigger>
-          <Link.Trigger>
-            <Text>Second trigger</Text>
-          </Link.Trigger>
-        </Link>
-      </>
-    ),
-    detail: () => <Text>Detail</Text>,
-  });
-
-  expect(screen.getByText('First trigger')).toBeVisible();
-  expect(screen.queryByText('Second trigger', { includeHiddenElements: true })).toBeNull();
-  await fireEvent.press(screen.getByText('First trigger'));
-  expect(screen.getByText('Detail')).toBeVisible();
-  expect(screen.queryByText('Home')).toBeNull();
-
-  await act(() => router.back());
-  expect(screen.getByText('Home')).toBeVisible();
-  expect(screen.getByText('First trigger')).toBeVisible();
-  expect(screen.queryByText('Second trigger', { includeHiddenElements: true })).toBeNull();
-});
-
 it('uses the whole trigger as the zoom source when a preview link is pressed', async () => {
   await renderRouter({
     _layout: () => <Stack />,

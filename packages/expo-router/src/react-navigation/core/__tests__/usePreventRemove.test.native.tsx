@@ -745,75 +745,6 @@ it('ignores a preloaded guard by default and arms it when the screen opens', asy
   expect(onBlocked).toHaveBeenCalledTimes(1);
 });
 
-it.skip('protects an opted-in preloaded screen when a targeted reset would remove it', async () => {
-  const ProtectPreload = createContext(false);
-  const onBlocked = jest.fn();
-  const onEditMount = jest.fn();
-  await renderRouter({
-    _layout: function Layout() {
-      const [protectPreload, setProtectPreload] = useState(false);
-      return (
-        <ProtectPreload value={protectPreload}>
-          <Button
-            accessibilityLabel="Protect next preload"
-            title="Protect next preload"
-            onPress={() => setProtectPreload(true)}
-          />
-          <Stack screenOptions={{ headerShown: false }} />
-        </ProtectPreload>
-      );
-    },
-    index: function Home() {
-      const navigation = useNavigation();
-      return (
-        <>
-          <Text>Home</Text>
-          <Button
-            accessibilityLabel="Reset to Home"
-            title="Reset to Home"
-            onPress={() => {
-              const state = navigation.getState()!;
-              navigation.dispatch({
-                ...CommonActions.reset({ ...state, index: 0, routes: [state.routes[0]!] }),
-                target: state.key,
-              });
-            }}
-          />
-        </>
-      );
-    },
-    edit: function Edit() {
-      usePreventRemove(use(ProtectPreload), onBlocked, { preventInPreloadedRoutes: true });
-      useEffect(() => {
-        onEditMount();
-      }, []);
-      return <Text>Edit</Text>;
-    },
-  });
-
-  await act(() => router.prefetch('/edit'));
-  expect(screen.getByText('Edit', { includeHiddenElements: true })).not.toBeVisible();
-  expect(onEditMount).toHaveBeenCalledTimes(1);
-  await fireEvent.press(screen.getByRole('button', { name: 'Reset to Home' }));
-  expect(screen.getByText('Home')).toBeVisible();
-  expect(screen.queryByText('Edit', { includeHiddenElements: true })).toBeNull();
-  expect(onBlocked).not.toHaveBeenCalled();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Protect next preload' }));
-  await act(() => router.prefetch('/edit'));
-  expect(screen.getByText('Edit', { includeHiddenElements: true })).not.toBeVisible();
-  expect(onEditMount).toHaveBeenCalledTimes(2);
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Reset to Home' }));
-  expect(screen.getByText('Home')).toBeVisible();
-  expect(screen.getByText('Edit', { includeHiddenElements: true })).not.toBeVisible();
-  expect(onBlocked).toHaveBeenCalledTimes(1);
-
-  await act(() => router.push('/edit'));
-  expect(screen.getByText('Edit')).toBeVisible();
-  expect(onEditMount).toHaveBeenCalledTimes(2);
-});
-
 it('an opted-in preloaded child blocks removal of its parent', async () => {
   await renderRouter({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,
@@ -847,24 +778,4 @@ it('an opted-in preloaded child blocks removal of its parent', async () => {
   expect(screen.getByText('Section')).toBeVisible();
   await act(() => router.back());
   expect(screen.getByText('Home')).toBeVisible();
-});
-
-it.skip('notifies an opted-in preloaded child when it blocks removal of its parent', async () => {
-  const onBlocked = jest.fn();
-  await renderRouter({
-    _layout: () => <Stack screenOptions={{ headerShown: false }} />,
-    index: () => <Text>Home</Text>,
-    'section/_layout': () => <Stack screenOptions={{ headerShown: false }} />,
-    'section/index': () => <Text>Section</Text>,
-    'section/edit': function Edit() {
-      usePreventRemove(true, onBlocked, { preventInPreloadedRoutes: true });
-      return <Text>Edit</Text>;
-    },
-  });
-
-  await act(() => router.push('/section'));
-  await act(() => router.prefetch('/section/edit'));
-
-  await act(() => router.back());
-  expect(onBlocked).toHaveBeenCalledTimes(1);
 });

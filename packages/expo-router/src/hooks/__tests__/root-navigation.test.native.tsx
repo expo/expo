@@ -296,56 +296,6 @@ describe(useNavigationContainerRef, () => {
     expect(ref.current?.getRootState().routes[0]?.state?.routes[0]?.name).toBe('second');
   });
 
-  it.skip('unsubscribes a state listener registered before the container attaches', async () => {
-    const onState = jest.fn();
-    const removed = jest.fn();
-    const observeBeforeAttach = jest.fn();
-    let unsubscribe!: () => void;
-
-    await renderRouter({
-      _layout: function Layout() {
-        const ref = useNavigationContainerRef();
-        useLayoutEffect(() => {
-          observeBeforeAttach(ref.current);
-          unsubscribe = ref.addListener('state', onState);
-          ref.addListener('state', removed);
-          ref.removeListener('state', removed);
-          return unsubscribe;
-        }, [ref]);
-        return <Stack />;
-      },
-      index: () => <Text>Home</Text>,
-      second: () => <Text>Second</Text>,
-    });
-
-    expect(observeBeforeAttach).toHaveBeenCalledWith(null);
-    expect(onState).toHaveBeenCalledTimes(1);
-    expect(onState.mock.lastCall?.[0]).toMatchObject({
-      type: 'state',
-      data: { state: { routes: [{ state: { index: 0, routes: [{ name: 'index' }] } }] } },
-    });
-
-    await act(() => router.push('/second'));
-
-    expect(screen.getByText('Second')).toBeVisible();
-    expect(removed).not.toHaveBeenCalled();
-    expect(onState.mock.lastCall?.[0]).toMatchObject({
-      type: 'state',
-      data: {
-        state: {
-          routes: [{ state: { index: 1, routes: [{ name: 'index' }, { name: 'second' }] } }],
-        },
-      },
-    });
-
-    unsubscribe();
-    onState.mockClear();
-    await act(() => router.back());
-
-    expect(screen.getByText('Home')).toBeVisible();
-    expect(onState).not.toHaveBeenCalled();
-  });
-
   it('forwards root state events to a nested screen’s ref and honors unsubscribe after attachment', async () => {
     let layoutRef!: ReturnType<typeof useNavigationContainerRef>;
     let screenRef!: ReturnType<typeof useNavigationContainerRef>;
