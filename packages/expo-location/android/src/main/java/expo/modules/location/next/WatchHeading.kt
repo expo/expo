@@ -92,7 +92,6 @@ class HeadingUpdatesSource(
   @Volatile
   private var onUpdate: ((WatchUpdate<Heading>) -> Unit)? = null
   private var filter = 0.0
-  private var trueHeading = false
   private var lastEmittedHeading: Double? = null
 
   // Fallback for devices without a gyroscope, which report no rotation vector sensor.
@@ -106,6 +105,7 @@ class HeadingUpdatesSource(
     }
   }
 
+  @Synchronized
   private fun acceptedHeading(event: SensorEvent): Heading? {
     val magneticHeading = event.magneticHeading()
     val lastHeading = lastEmittedHeading
@@ -113,7 +113,7 @@ class HeadingUpdatesSource(
       return null
     }
     lastEmittedHeading = magneticHeading
-    return event.toHeading(magneticHeading, if (trueHeading) LocationModuleNext.headingDeclination else null)
+    return event.toHeading(magneticHeading, LocationModuleNext.headingDeclination)
   }
 
   @Synchronized
@@ -124,7 +124,6 @@ class HeadingUpdatesSource(
       throw HeadingUpdatesFailedException("The system could not start the rotation vector sensor")
     }
     filter = parameters.filter
-    trueHeading = parameters.trueHeading
     lastEmittedHeading = null
     this.onUpdate = onUpdate
   }
@@ -139,15 +138,9 @@ class HeadingUpdatesSource(
 
   override fun canDeliverUpdates(): Boolean = sensor != null
 
-  override fun onSensorChanged(event: SensorEvent?) {
-    event ?: return
+  override fun onSensorChanged(event: SensorEvent) {
     val onUpdate = this.onUpdate ?: return
-    val heading = synchronized(this) {
-      if (this.onUpdate == null) {
-        return
-      }
-      acceptedHeading(event)
-    } ?: return
+    val heading = acceptedHeading(event) ?: return
     onUpdate(WatchUpdate.Value(heading))
   }
 
