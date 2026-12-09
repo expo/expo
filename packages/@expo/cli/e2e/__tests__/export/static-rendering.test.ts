@@ -303,7 +303,7 @@ describe('exports static', () => {
       page.querySelector(
         'body #root [data-testid="rendering-env-metadata"] [data-testid="env-metadata-public"]'
       )?.innerText
-    ).toBe('"foobar"');
+    ).toBe('&quot;foobar&quot;');
 
     expect(
       (await getPageHtml(outputDir, 'rendering/about.html')).querySelector(

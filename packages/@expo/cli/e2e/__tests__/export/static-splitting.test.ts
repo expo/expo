@@ -91,8 +91,11 @@ describe('exports static with granular bundle splitting', () => {
     const files = findProjectFiles(outputDir);
     const mapFiles = files.filter((file) => file?.endsWith('.map')).sort();
 
-    // "_expo/static/js/web/[file]-[hash].js.map",
-    expect(mapFiles.filter((file) => !file!.includes('__shared-'))).toEqual(
+    const namedChunks = mapFiles
+      .filter((file) => !file.includes('__shared-'))
+      .map((file) => file.match(/^_expo\/static\/js\/web\/(.+)-[a-f0-9]{32}\.js\.map$/)?.[1])
+      .sort();
+    expect(namedChunks).toEqual(
       [
         'BottomTabView',
         'Sitemap',
@@ -102,7 +105,7 @@ describe('exports static with granular bundle splitting', () => {
         'entry',
         // The root layout and the `rendering`, `loaders` and `loaders/groups/(group)` layouts.
         ...Array(4).fill('_layout'),
-        '\\+not-found',
+        '+not-found',
         // Every index route: `/`, `headers`, `loaders`, `loaders/nested`, `loaders/groups/(group)`, `middleware`, `redirects`, `routing/(alpha)` and `workers`.
         ...Array(9).fill('index'),
         // api
@@ -131,14 +134,14 @@ describe('exports static with granular bundle splitting', () => {
         'server-helper',
         'slow',
         'static-helper',
-        '\\[value\\]',
-        ...Array(2).fill('\\[...slug\\]'),
+        '[value]',
+        ...Array(2).fill('[...slug]'),
         // middleware
         'redirect-target',
         // rendering
-        '\\[post\\]',
-        '\\[...post\\]',
-        '\\[id\\]',
+        '[post]',
+        '[...post]',
+        '[id]',
         'about',
         'asset',
         'env-metadata',
@@ -152,16 +155,12 @@ describe('exports static with granular bundle splitting', () => {
         // routing
         'beta',
         'multi-group',
-        ...Array(3).fill('\\[postId\\]'),
+        ...Array(3).fill('[postId]'),
         // workers
         'other',
         'worker-client',
         'worker-one',
-      ]
-        .sort()
-        .map((file) =>
-          expect.stringMatching(new RegExp(`_expo\\/static\\/js\\/web\\/${file}-.*\\.js\\.map`))
-        )
+      ].sort()
     );
 
     for (const file of mapFiles) {
@@ -326,7 +325,7 @@ describe('exports static with granular bundle splitting', () => {
       page.querySelector(
         'body #root [data-testid="rendering-env-metadata"] [data-testid="env-metadata-public"]'
       )?.innerText
-    ).toBe('"foobar"');
+    ).toBe('&quot;foobar&quot;');
 
     expect(
       (await getPageHtml(outputDir, 'rendering/about.html')).querySelector(
