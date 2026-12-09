@@ -56,8 +56,8 @@ export type DismissibleNavigationDrawerProps = PermanentNavigationDrawerProps & 
    */
   gesturesEnabled?: boolean;
   /**
-   * Called on mount and each time the drawer settles in a new state, for example after a swipe,
-   * a call to the ref, or the system Back gesture. Mirrors Compose's `DrawerState.currentValue`.
+   * Called each time the drawer settles in a new state, for example after a swipe, a call to the
+   * ref, or the system Back gesture. It is not called on mount. Mirrors Compose's `DrawerState.currentValue`.
    */
   onCurrentValueChange?: (value: DrawerValue) => void;
 };

@@ -39,6 +39,7 @@ import expo.modules.kotlin.views.AsyncFunctionHandle
 import expo.modules.kotlin.views.ComposeProps
 import expo.modules.kotlin.views.FunctionalComposableScope
 import expo.modules.kotlin.views.OptimizedComposeProps
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
@@ -166,9 +167,9 @@ fun FunctionalComposableScope.NavigationDrawerContent(
     onDispose { backCallback.remove() }
   }
 
-  // Also fires on mount, so JS knows the first value.
+  // JS knows the first value from `initialValue`.
   LaunchedEffect(drawerState) {
-    snapshotFlow { drawerState.currentValue }.collect {
+    snapshotFlow { drawerState.currentValue }.drop(1).collect {
       onCurrentValueChange(DrawerValueChangeEvent(if (it == DrawerValue.Open) DrawerValueValue.OPEN else DrawerValueValue.CLOSED))
     }
   }

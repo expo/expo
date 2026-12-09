@@ -25,7 +25,7 @@ Put the drawer sheet of the same type (`ModalDrawerSheet`, `DismissibleDrawerShe
 
 ### Modal drawer
 
-Use the ref to open and close the drawer. `onCurrentValueChange` is called on mount and each time the drawer opens or closes, for example after a swipe or the system Back gesture.
+Use the ref to open and close the drawer. `onCurrentValueChange` is called each time the drawer opens or closes, for example after a swipe or the system Back gesture. It is not called on mount.
 
 ```tsx
 import {
