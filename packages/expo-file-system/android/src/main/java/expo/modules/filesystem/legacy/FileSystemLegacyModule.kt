@@ -15,6 +15,7 @@ import android.util.Log
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
 import expo.modules.core.errors.ModuleDestroyedException
+import expo.modules.filesystem.directChildOrNull
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -857,7 +858,8 @@ open class FileSystemLegacyModule : Module() {
 
     documentFile.name?.let {
       val newFile = if (outputDir.isDirectory) {
-        File(outputDir.path, it)
+        outputDir.directChildOrNull(it)
+          ?: throw IOException("Invalid file name for ${documentFile.uri}.")
       } else {
         File(outputDir.path)
       }
