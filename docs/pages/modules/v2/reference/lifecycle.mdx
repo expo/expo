@@ -130,6 +130,6 @@ public final class MyModule: Module {
 }
 ```
 
-The hooks replace the `OnAppEntersForeground`, `OnAppBecomesActive`, and `OnAppEntersBackground` components of the [module definition DSL](/modules/module-api/) (domain-specific language). For the other components, a Swift module class with `@ExpoModule` can also have a `definition()` function.
+The hooks replace the `OnAppEntersForeground`, `OnAppBecomesActive`, and `OnAppEntersBackground` components of the [module definition domain-specific language (DSL)](/modules/module-api/). For the other components, a Swift module class with `@ExpoModule` can also have a `definition()` function.
 
 In Kotlin, there are no hooks for activity results, new intents, or app foreground and background. Use the React Native listeners, for example a `LifecycleEventListener` that you add with `reactContext.addLifecycleEventListener`.
