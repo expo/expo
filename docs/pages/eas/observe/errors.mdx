@@ -200,7 +200,9 @@ On Android, R8 writes a mapping file, **mapping.txt**, that maps the renamed cla
 
 On iOS, when Xcode builds your app for release, it writes the debug information of each binary to a separate **.dSYM** bundle. There is one bundle for the app and one for each framework that Xcode compiles. A prebuilt framework, such as Hermes, has no bundle in the archive. Expo Observe provides the debug symbols of the Hermes builds that React Native publishes, so Hermes frames are symbolicated without an upload. If your app builds Hermes from source, or uses another prebuilt framework, download its dSYM from the framework's publisher and add it to the **.zip** file you upload. A binary and its dSYM share a UUID. Each native crash report lists the UUIDs of the binaries in its stack trace, and Expo Observe uses them to find the matching dSYM files.
 
-Every build produces new UUIDs, so upload the dSYM files of each build you release. Symbolication happens when you view a crash, so an upload also applies to earlier crashes.
+Every build produces new UUIDs, so upload the dSYM files of each build you release.
+
+On both platforms, symbolication happens when you view a crash, so an upload also applies to earlier crashes.
 
 #### Find the debug symbols
 
