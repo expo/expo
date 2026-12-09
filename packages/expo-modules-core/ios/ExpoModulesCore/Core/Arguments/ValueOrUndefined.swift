@@ -1,8 +1,6 @@
 // Copyright 2021-present 650 Industries. All rights reserved.
 
-protocol AnyValueOrUndefined: AnyArgument {}
-
-public enum ValueOrUndefined<InnerType: AnyArgument>: AnyValueOrUndefined {
+public enum ValueOrUndefined<InnerType: AnyArgument>: AnyArgument {
   public static func getDynamicType() -> any AnyDynamicType {
     return DynamicValueOrUndefinedType<InnerType>()
   }
@@ -23,11 +21,6 @@ public enum ValueOrUndefined<InnerType: AnyArgument>: AnyValueOrUndefined {
     case .undefined: true
     default: false
     }
-  }
-
-  // @deprecated because of the typo
-  var isUndefinded: Bool {
-    return self.isUndefined
   }
 }
 
