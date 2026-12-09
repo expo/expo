@@ -25,7 +25,7 @@ Put the drawer sheet of the same type (`ModalDrawerSheet`, `DismissibleDrawerShe
 
 ### Modal drawer
 
-Use the ref to open and close the drawer. `onCurrentValueChange` is called each time the drawer opens or closes, for example after a swipe or the system Back gesture. It is not called on mount.
+Use the ref to open and close the drawer. `onCurrentValueChange` is called each time the drawer opens or closes, for example after a swipe or the system Back gesture. It is not called on mount. To match the Material 3 layout, pass `NavigationDrawerItem.ItemPadding` to the `padding` modifier of each item.
 
 ```tsx
 import {
@@ -38,7 +38,10 @@ import {
   type NavigationDrawerRef,
   Text,
 } from '@expo/ui/jetpack-compose';
+import { padding } from '@expo/ui/jetpack-compose/modifiers';
 import { useState } from 'react';
+
+const { start, top, end, bottom } = NavigationDrawerItem.ItemPadding;
 
 export default function ModalDrawerExample() {
   const [drawer, setDrawer] = useState<NavigationDrawerRef | null>(
@@ -60,7 +63,8 @@ export default function ModalDrawerExample() {
                 onClick={() => {
                   setSelected(item);
                   drawer?.close();
-                }}>
+                }}
+                modifiers={[padding(start, top, end, bottom)]}>
                 <NavigationDrawerItem.Label>
                   <Text>{item}</Text>
                 </NavigationDrawerItem.Label>

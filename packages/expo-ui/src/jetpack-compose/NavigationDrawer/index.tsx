@@ -4,6 +4,7 @@ import type { ColorValue } from 'react-native';
 
 import { type ModifierConfig, type ViewEvent } from '../../types';
 import type { PaddingValuesRecord } from '../Carousel';
+import { ExpoUIModule } from '../ExpoUIModule';
 import { parseJSXShape, type ShapeJSXElement, type ShapeRecordProps } from '../Shape';
 import { Slot } from '../SlotView';
 import { createViewModifierEventListener } from '../modifiers/utils';
@@ -339,6 +340,14 @@ export function NavigationDrawerItem({
   );
 }
 
+/**
+ * The padding in dp that Material 3 recommends around a `NavigationDrawerItem`. Use it with the
+ * `padding` modifier. Mirrors Compose's `NavigationDrawerItemDefaults.ItemPadding`.
+ */
+// The native module is untyped.
+NavigationDrawerItem.ItemPadding = ExpoUIModule.NavigationDrawerItemPadding as Readonly<
+  Required<PaddingValuesRecord>
+>;
 NavigationDrawerItem.Label = NavigationDrawerItemLabel;
 NavigationDrawerItem.Icon = NavigationDrawerItemIcon;
 NavigationDrawerItem.Badge = NavigationDrawerItemBadge;

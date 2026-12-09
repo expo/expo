@@ -27,9 +27,17 @@ const wifiIcon = require('../../../assets/icons/ui/wifi.xml');
 
 const destinations = [
   { key: 'Inbox', icon: mailIcon, badge: '24' },
-  { key: 'Profile', icon: personIcon },
-  { key: 'Network', icon: wifiIcon },
+  // The badge uses the label color.
+  { key: 'Profile', icon: personIcon, badge: '3', colors: { unselectedTextColor: '#B3261E' } },
+  {
+    key: 'Network',
+    icon: wifiIcon,
+    badge: 'New',
+    colors: { unselectedTextColor: '#B3261E', unselectedBadgeColor: '#0B57D0' },
+  },
 ];
+
+const { start, top, end, bottom } = NavigationDrawerItem.ItemPadding;
 
 const drawerTypes = ['modal', 'dismissible', 'permanent'] as const;
 
@@ -64,7 +72,8 @@ export default function NavigationDrawerScreen() {
         setSelected(destination.key);
         drawer?.close();
       }}
-      modifiers={[padding(12, 0, 12, 0)]}>
+      colors={destination.colors}
+      modifiers={[padding(start, top, end, bottom)]}>
       <NavigationDrawerItem.Icon>
         <Icon source={destination.icon} size={24} />
       </NavigationDrawerItem.Icon>
