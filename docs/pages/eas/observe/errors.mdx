@@ -8,7 +8,7 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 
-> **important** Error reporting in Expo Observe is in [preview](/more/release-statuses/#preview) and requires SDK 57 or later. Native crashes additionally require `expo-observe` 57.0.21 or later. See [Still to come](#still-to-come) for more features.
+> **important** Error reporting in Expo Observe requires SDK 57 or later. Native crashes additionally require `expo-observe` 57.0.21 or later. See [Still to come](#still-to-come) for more features.
 
 The `expo-observe` library records JavaScript errors and native crashes from your app alongside its performance metrics. Errors are persisted on-device, batched, and dispatched on the next flush. They appear in the **Errors** page of the Expo Observe dashboard.
 
@@ -328,6 +328,6 @@ See the [trigger reference](/eas/workflows/syntax/#onobservenew_error) for filte
 
 ## Still to come
 
-Error reporting is in preview, and the following are not available yet:
+The following are not available yet:
 
 - **Symbolication for Android**: uploading Android ProGuard and R8 mapping files is not supported yet.
