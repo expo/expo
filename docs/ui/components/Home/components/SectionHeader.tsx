@@ -39,7 +39,8 @@ export function SectionButton({ href, label, leftSlot, rightSlot }: SectionButto
       href={href}
       leftSlot={leftSlot}
       rightSlot={rightSlot}
-      className="shrink-0 rounded-full">
+      // On mobile, touch targets are at least 44px tall (Apple's guideline).
+      className="shrink-0 rounded-full max-md:h-11 max-md:px-4">
       {label}
     </Button>
   );

@@ -94,12 +94,12 @@ export function SetupExpo() {
   return (
     <>
       <SectionHeader
-        title="Setup Expo"
+        title="Set up Expo"
         description="Get started with Expo in a few commands and prompts"
       />
       <div className="overflow-hidden rounded-lg border-[0.5px] border-default bg-screen">
         <div className="flex items-center gap-4 border-b-[0.5px] border-secondary px-4">
-          <div role="tablist" aria-label="Setup Expo" className="flex gap-4 overflow-x-auto">
+          <div role="tablist" aria-label="Set up Expo" className="flex gap-4 overflow-x-auto">
             {TABS.map((tab, index) => (
               <button
                 key={tab.label}
