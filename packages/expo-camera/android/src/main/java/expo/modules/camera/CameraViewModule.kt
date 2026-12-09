@@ -489,7 +489,7 @@ class CameraViewModule : Module() {
       }
 
       AsyncFunction("takePicture") { view: ExpoCameraView, options: PictureOptions, promise: Promise ->
-        if (!EmulatorUtilities.isRunningOnEmulator()) {
+        if (!EmulatorUtilities.isRunningOnEmulator() || CameraUtils.hasCamera(appContext.reactContext)) {
           view.takePicture(options, promise, cacheDirectory, runtime)
         } else {
           val image = CameraViewHelper.generateSimulatorPhoto(view.width, view.height)

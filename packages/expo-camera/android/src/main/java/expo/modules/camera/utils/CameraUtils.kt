@@ -2,6 +2,8 @@ package expo.modules.camera.utils
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.hardware.camera2.CameraAccessException
+import android.hardware.camera2.CameraManager
 
 object CameraUtils {
   private const val GOOGLE_PLAY_STORE_PACKAGE = "com.android.vending"
@@ -43,5 +45,14 @@ object CameraUtils {
     }
 
     return isMLKitBarcodeScannerAvailable()
+  }
+
+  fun hasCamera(context: Context?): Boolean {
+    val cameraManager = context?.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return false
+    return try {
+      cameraManager.cameraIdList.isNotEmpty()
+    } catch (_: CameraAccessException) {
+      false
+    }
   }
 }
