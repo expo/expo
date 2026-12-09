@@ -360,6 +360,13 @@ function reduceTree(
         return result;
       }
       if (resolution.status === 'rejected') {
+        if (options.event !== 'PRELOAD' && process.env.NODE_ENV !== 'production') {
+          // TODO(@ubax): move console side effects out of the reducer.
+          console.warn(
+            `Expo Router did not navigate to "${operation.payload.originalHref ?? href}" because a \`Protected\` guard blocks the route and the guard has no \`redirectTo\`. ` +
+              'Set `redirectTo` on the guard to open another route, or do not navigate to the route while the guard fails.'
+          );
+        }
         return result;
       }
       if (resolution.status === 'external') {

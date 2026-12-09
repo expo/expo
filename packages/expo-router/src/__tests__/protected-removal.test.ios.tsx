@@ -639,3 +639,27 @@ it('keeps the focused tab when a URL navigation to a blocked route of another ta
   expect(screen).toHavePathname('/help');
   expect(navigationRef.getRootState().routes[0]!.state!.index).toBe(1);
 });
+
+it('warns when a navigation to a blocked route without redirectTo is rejected', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={false}>
+          <Stack.Screen name="account" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+  });
+
+  await act(() => router.push('/account'));
+
+  expect(warn).toHaveBeenCalledWith(
+    'Expo Router did not navigate to "/account" because a `Protected` guard blocks the route and the guard has no `redirectTo`. ' +
+      'Set `redirectTo` on the guard to open another route, or do not navigate to the route while the guard fails.'
+  );
+  warn.mockRestore();
+});
