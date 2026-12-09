@@ -39,19 +39,20 @@ The recommended way is to add the `NPM_TOKEN` secret to your account or project'
 
 For more information on how to do that, see [secret environment variables](/eas/environment-variables/manage/#create-variables-in-the-dashboard).
 
-When Expo Build detects that the `NPM_TOKEN` environment variable is available during a build, it automatically creates the following **.npmrc**:
+When Expo Build detects that the `NPM_TOKEN` environment variable is available during a build, it automatically adds the following line to the user-level **.npmrc** (**~/.npmrc**) on the build server:
 
-```ini .npmrc
+```ini ~/.npmrc
 //registry.npmjs.org/:_authToken=${NPM_TOKEN}
-registry=https://registry.npmjs.org/
 ```
 
-However, this only happens when **.npmrc** is not in your project's root directory. If you already have this file, you need to update it manually.
+Expo Build does not change the **.npmrc** in your project's root directory.
+
+> **Note**: For local builds with `eas build --local`, Expo Build creates a **.npmrc** in your project's root directory instead. This only happens when that file does not exist. The file also sets `registry=https://registry.npmjs.org/`.
 
 You can verify if it worked by viewing build logs and looking for the **Prepare project** build phase:
 
 <ContentSpotlight
-  alt=".npmrc created and shown in the build logs."
+  alt="The NPM_TOKEN auth token line added to ~/.npmrc, shown in the build logs."
   src="/static/images/eas-build/npmrc.png"
 />
 
