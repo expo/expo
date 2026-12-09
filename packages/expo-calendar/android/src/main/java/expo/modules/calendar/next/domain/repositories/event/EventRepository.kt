@@ -5,6 +5,7 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.provider.CalendarContract
 import expo.modules.calendar.exceptions.EventNotSavedException
+import expo.modules.calendar.extensions.putBooleanAsInt
 import expo.modules.calendar.next.domain.dto.event.EventExceptionInput
 import expo.modules.calendar.next.domain.model.event.EventEntity
 import expo.modules.calendar.next.domain.dto.event.EventInput
@@ -103,16 +104,16 @@ class EventRepository(private val contentResolver: ContentResolver) {
       put(CalendarContract.Events.ORGANIZER, it)
     }
     allDay?.let {
-      put(CalendarContract.Events.ALL_DAY, it)
+      putBooleanAsInt(CalendarContract.Events.ALL_DAY, it)
     }
     guestsCanModify?.let {
-      put(CalendarContract.Events.GUESTS_CAN_MODIFY, it)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_MODIFY, it)
     }
     guestsCanInviteOthers?.let {
-      put(CalendarContract.Events.GUESTS_CAN_INVITE_OTHERS, it)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_INVITE_OTHERS, it)
     }
     guestsCanSeeGuests?.let {
-      put(CalendarContract.Events.GUESTS_CAN_SEE_GUESTS, it)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_SEE_GUESTS, it)
     }
     accessLevel?.let {
       put(CalendarContract.Events.ACCESS_LEVEL, it.value)
