@@ -1,6 +1,6 @@
 {
   "name": "expo-constants",
-  "version": "58.0.13",
+  "version": "59.0.0",
   "description": "Provides system information that remains constant throughout the lifetime of your app.",
   "keywords": [
     "constants",

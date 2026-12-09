@@ -1,5 +1,23 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Load `expo-modules-autolinking` through the project's `expo` package instead of depending on it directly, so it uses the same version as `expo`. ([#52748](https://github.com/expo/expo/pull/52748) by [@tsapeta](https://github.com/tsapeta))
+- Updated dependencies. ([#54140](https://github.com/expo/expo/pull/54140), [#52102](https://github.com/expo/expo/pull/52102), [#51753](https://github.com/expo/expo/pull/51753), [#53452](https://github.com/expo/expo/pull/53452), [#52088](https://github.com/expo/expo/pull/52088), [#47993](https://github.com/expo/expo/pull/47993), [#48232](https://github.com/expo/expo/pull/48232), [#54761](https://github.com/expo/expo/pull/54761), [#52602](https://github.com/expo/expo/pull/52602), [#50575](https://github.com/expo/expo/pull/50575), [#52788](https://github.com/expo/expo/pull/52788), [#52781](https://github.com/expo/expo/pull/52781), [#54179](https://github.com/expo/expo/pull/54179), [#52831](https://github.com/expo/expo/pull/52831), [#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229), [#54983](https://github.com/expo/expo/pull/54983), [#52592](https://github.com/expo/expo/pull/52592))
+  - @expo/config-plugins@59.0.0
+  - @expo/require-utils@59.0.0
+  - @expo/config@59.0.0
+  - @expo/image-utils@0.13.0
+  - @expo/config-types@59.0.0
+  - @expo/json-file@11.3.0
+
 ## 58.0.16
 
 ### Patch Changes

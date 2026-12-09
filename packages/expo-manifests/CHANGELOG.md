@@ -1,5 +1,23 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [iOS] Ship an `EXManifestsHeaders.xcframework` with the iOS prebuilds. A module built from its checked-in Package.swift can depend on the `EXManifestsHeaders` product to compile against `EXManifests`. ([#54509](https://github.com/expo/expo/pull/54509) by [@chrfalch](https://github.com/chrfalch))
+
+### Patch Changes
+
+- [iOS] Move the iOS tests from `ios/Tests` to `ios/<Target>Tests`. ([#54326](https://github.com/expo/expo/pull/54326) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Publish the precompiled XCFrameworks, including the headers XCFramework, in the npm package. An app installed from npm and built with Swift Package Manager links them when a module compiles against their headers. ([#55010](https://github.com/expo/expo/pull/55010) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54302](https://github.com/expo/expo/pull/54302), [#54326](https://github.com/expo/expo/pull/54326), [#55229](https://github.com/expo/expo/pull/55229))
+  - expo-json-utils@59.0.0
+
 ## 58.0.1
 
 ### Patch Changes

@@ -1,5 +1,19 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix `blurMethod="dimezisBlurViewSdk31Plus"` blurring below API 31 when `blurTarget` is set. ([#52240](https://github.com/expo/expo/pull/52240) by [@lassiecoder](https://github.com/lassiecoder))
+- [iOS] Fix `BlurView` rendering nothing when it mounts at 0×0 and is sized later, for example inside `@expo/ui`'s `MaskedView`. The blur effect is now applied after layout instead of from `draw(_:)`. ([#52291](https://github.com/expo/expo/pull/52291) by [@dileepapeiris](https://github.com/dileepapeiris))
+- [iOS] Migrate `BlurView` to the views of Expo Modules v2. ([#53368](https://github.com/expo/expo/pull/53368) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Fix main-thread hangs when `BlurView` `intensity` changes often, for example when it is animated. An intensity change now moves the existing animator instead of creating a new one. ([#54037](https://github.com/expo/expo/pull/54037) by [@beqramo](https://github.com/beqramo))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.5
 
 ### Patch Changes

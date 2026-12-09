@@ -1,5 +1,18 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Replace the unused `androidx.appcompat:appcompat` dependency with `androidx.core:core`, which the module uses. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#54018](https://github.com/expo/expo/pull/54018) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Replace the deprecated `MobileCoreServices` API with `UniformTypeIdentifiers` for attachment MIME type detection. ([#41008](https://github.com/expo/expo/pull/41008) by [@tarikfp](https://github.com/tarikfp))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.3
 
 ### Patch Changes

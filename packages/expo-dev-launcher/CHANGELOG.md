@@ -1,5 +1,52 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- [iOS] Breaking change: the `EX_DEV_CLIENT_NETWORK_INSPECTOR` environment variable and Podfile property no longer turn off the Network Inspector of `expo-dev-launcher`. Every Debug build now compiles the inspector, and the `EXDevClientNetworkInspector` key in **Info.plist** turns it off at runtime. If your app sets `EX_DEV_CLIENT_NETWORK_INSPECTOR` to `false` and does not use `expo-build-properties`, add `EXDevClientNetworkInspector` to **Info.plist** as a Boolean set to `NO`. Otherwise, the inspector is on again in Debug builds. `pod install` prints a warning when the property is `false` and no app **Info.plist** sets the key.
+
+  `expo-build-properties` sets that key to `false` when `ios.networkInspector` is `false`, removes it when the option is `true`, and leaves it unchanged when the option is not set.
+
+  ([#54609](https://github.com/expo/expo/pull/54609) by [@chrfalch](https://github.com/chrfalch))
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Sign in to the launcher on a simulator or an emulator from the `__expo_device_code`, `__expo_device_match`, and `__expo_device_client` launch URL params. ([#53977](https://github.com/expo/expo/pull/53977) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix a crash on launch on Android 7 caused by `java.time.Duration`. ([#52494](https://github.com/expo/expo/pull/52494) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix the build with Xcode 27.0 (`cannot find 'axisBehavior' in scope`). ([#53668](https://github.com/expo/expo/pull/53668) by [@RaiN3772](https://github.com/RaiN3772))
+- Stop using the deprecated `profilePhoto` and `Update.runtimeVersion` GraphQL fields. ([#53410](https://github.com/expo/expo/pull/53410) by [@tchayen](https://github.com/tchayen))
+- [Android] Fix compilation warnings. ([#47587](https://github.com/expo/expo/pull/47587) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Move the iOS sources into one folder per target and build the prebuilt frameworks from a checked-in Package.swift. ([#54655](https://github.com/expo/expo/pull/54655) by [@chrfalch](https://github.com/chrfalch))
+- [Internal] Compile the Gradle plugin with Kotlin 2.3.21. ([#53699](https://github.com/expo/expo/pull/53699) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Open the account sheet at half height when signed in. ([#52530](https://github.com/expo/expo/pull/52530) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix the launcher losing its safe area and layout margins because its view controller was not in the view controller hierarchy. ([#52536](https://github.com/expo/expo/pull/52536) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Show the app icon and "Development Build" in the Home tab navigation bar. ([#52600](https://github.com/expo/expo/pull/52600) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Limit the launcher tab content to a centered 600 pt column on wide displays. ([#52532](https://github.com/expo/expo/pull/52532) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix filled buttons blending into the background in dark mode. ([#52534](https://github.com/expo/expo/pull/52534) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Stop the launcher from re-rendering on every dev server discovery refresh when the server list did not change. ([#52533](https://github.com/expo/expo/pull/52533) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix the network inspector not showing requests after the dev launcher loads an app while another app is loaded. ([#52430](https://github.com/expo/expo/pull/52430) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix the EAS Update not configured message not showing on the Updates tab. ([#52534](https://github.com/expo/expo/pull/52534) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Show the loading spinner only on the dev server row that is loading. ([#52534](https://github.com/expo/expo/pull/52534) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Show a large navigation title on each launcher tab. ([#52530](https://github.com/expo/expo/pull/52530) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Move the account button and the account sheet close button into the navigation toolbar. ([#52531](https://github.com/expo/expo/pull/52531) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix the Updates tab sort order and the Default Page Size setting so the list shows that many of the newest updates. ([#52534](https://github.com/expo/expo/pull/52534) by [@alanjhughes](https://github.com/alanjhughes))
+- [Android] Remove the `getDevServerSplitBundleURL` override because React Native 0.89 removes it. ([#52979](https://github.com/expo/expo/pull/52979) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [tvOS] Fix development builds where no view can take focus. The wrapper view around the React root view now forwards UIKit's preferred-focus search to it, so `hasTVPreferredFocus` and `focus()` work and the remote moves focus. ([#53524](https://github.com/expo/expo/pull/53524) by [@JavanPoirier](https://github.com/JavanPoirier))
+- [iOS] Added a prebuild config. The prebuilt Release XCFramework is an empty stub with the same headers and modules as the Debug XCFramework, so a Release app that links it gets no `expo-dev-launcher` code. The prebuilt Debug XCFramework does not include the network inspector yet. The dev launcher finds its images inside the prebuilt framework. The package no longer depends on `ReactAppDependencyProvider`. The dev launcher reads and clears the React host through its typed property, also in the prebuilt framework. ([#54333](https://github.com/expo/expo/pull/54333) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Connect to the development server's `/message` socket and network inspector on port 443 when the bundle URL is `https` with no port, such as an `expo start --tunnel` URL. ([#53466](https://github.com/expo/expo/pull/53466) by [@vonovak](https://github.com/vonovak))
+- [iOS] Build fewer Clang modules when Xcode uses explicit modules. The version defines of `ExpoModulesCore`, `ExpoObserve`, and `expo-dev-launcher` now go only to their C-family sources, so their Swift compiles reuse the Clang modules that other targets already built. ([#54963](https://github.com/expo/expo/pull/54963) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Check string prefixes with `hasPrefix(_:)`, which does not compile a regular expression when `RegexBuilder` is loaded. ([#55174](https://github.com/expo/expo/pull/55174) by [@jakex7](https://github.com/jakex7))
+- Updated dependencies. ([#53040](https://github.com/expo/expo/pull/53040), [#47587](https://github.com/expo/expo/pull/47587), [#54655](https://github.com/expo/expo/pull/54655), [#50344](https://github.com/expo/expo/pull/50344), [#52943](https://github.com/expo/expo/pull/52943), [#52667](https://github.com/expo/expo/pull/52667), [#54266](https://github.com/expo/expo/pull/54266), [#53451](https://github.com/expo/expo/pull/53451), [#53740](https://github.com/expo/expo/pull/53740), [#54509](https://github.com/expo/expo/pull/54509), [#54323](https://github.com/expo/expo/pull/54323), [#54326](https://github.com/expo/expo/pull/54326), [#54302](https://github.com/expo/expo/pull/54302), [#55010](https://github.com/expo/expo/pull/55010), [#52599](https://github.com/expo/expo/pull/52599), [#55229](https://github.com/expo/expo/pull/55229))
+  - expo-dev-menu@59.0.0
+  - expo-manifests@59.0.0
+  - @expo/schema-utils@59.0.0
+
 ## 58.0.15
 
 ### Patch Changes

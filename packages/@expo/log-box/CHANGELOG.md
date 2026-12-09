@@ -1,5 +1,22 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Replace glob with filesystem directory listings. ([#52762](https://github.com/expo/expo/pull/52762) by [@kitten](https://github.com/kitten))
+- Correctly resolve `@expo/log-box/lib` to its native implementation. ([#54434](https://github.com/expo/expo/pull/54434) by [@hassankhan](https://github.com/hassankhan))
+- Remove the unused `com.google.android.material:material` dependency on Android. ([#52322](https://github.com/expo/expo/pull/52322) by [@lukmccall](https://github.com/lukmccall))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+- [iOS] Read `EXPO_UNSTABLE_LOG_BOX`, `EXPO_DEVELOP_LOG_BOX` and `EXPO_DEBUG_LOG_BOX` from the `ExpoLogBoxSettings` package when built with SwiftPM. ([#54609](https://github.com/expo/expo/pull/54609) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54302](https://github.com/expo/expo/pull/54302), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/dom-webview@59.0.0
+  - @expo/log-box-utils@59.0.0
+
 ## 58.0.13
 
 ### Patch Changes
