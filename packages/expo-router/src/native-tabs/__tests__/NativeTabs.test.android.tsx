@@ -204,59 +204,6 @@ it('prefers the default and selected Android drawable icons over src', async () 
   });
 });
 
-it.skip('keeps the newer VectorIcon when the previous glyph resolves later', async () => {
-  const home = Promise.withResolvers<{ uri: string }>();
-  const star = Promise.withResolvers<{ uri: string }>();
-  const sources = { home: home.promise, star: star.promise };
-  const family = { getImageSource: jest.fn((name: 'home' | 'star') => sources[name]) };
-  await renderRouter({
-    _layout: function Layout() {
-      const [glyph, setGlyph] = useState<'home' | 'star'>('home');
-      return (
-        <>
-          <Button
-            title="Show star"
-            accessibilityLabel="Show star"
-            onPress={() => setGlyph('star')}
-          />
-          <NativeTabs>
-            <NativeTabs.Trigger name="index">
-              <NativeTabs.Trigger.Icon
-                src={<NativeTabs.Trigger.VectorIcon family={family} name={glyph} />}
-              />
-            </NativeTabs.Trigger>
-          </NativeTabs>
-        </>
-      );
-    },
-    index: () => <Text>Home</Text>,
-  });
-
-  expect(family.getImageSource).toHaveBeenLastCalledWith('home', 24, 'white');
-  expect(
-    tab.mock.calls.findLast(([props]) => props.screenKey === 'index')?.[0].android?.icon
-  ).toBeUndefined();
-
-  await fireEvent.press(screen.getByRole('button', { name: 'Show star' }));
-  expect(family.getImageSource).toHaveBeenLastCalledWith('star', 24, 'white');
-
-  await act(() => star.resolve({ uri: 'file:///star.png' }));
-  expect(
-    tab.mock.calls.findLast(([props]) => props.screenKey === 'index')?.[0].android?.icon
-  ).toMatchObject({
-    type: 'imageSource',
-    imageSource: { uri: 'file:///star.png' },
-  });
-
-  await act(() => home.resolve({ uri: 'file:///home.png' }));
-  expect(
-    tab.mock.calls.findLast(([props]) => props.screenKey === 'index')?.[0].android?.icon
-  ).toMatchObject({
-    type: 'imageSource',
-    imageSource: { uri: 'file:///star.png' },
-  });
-});
-
 it('updates Android IME insets without changing the selected tab', async () => {
   await renderRouter({
     _layout: function Layout() {

@@ -133,20 +133,6 @@ it('overrides fixture routes and adds new routes while keeping the other fixture
   expect(screen.getByText('Extra route')).toBeVisible();
 });
 
-it.skip('renders an inline route named appDir', async () => {
-  await renderRouter(
-    {
-      index: () => <Text>Home</Text>,
-      appDir: () => <Text>App directory route</Text>,
-    },
-    { initialUrl: '/appDir' }
-  );
-
-  expect(screen.getByText('App directory route')).toBeVisible();
-  await act(() => router.navigate('/'));
-  expect(screen.getByText('Home')).toBeVisible();
-});
-
 it('reads the active pathname without search params or a fragment', async () => {
   const result = await renderRouter(
     {
@@ -728,45 +714,6 @@ it('updates query params without an expected URL and preserves Back history', as
   expect(screen.getByText('Tab activity')).toBeVisible();
   await act(() => router.back());
   expect(screen.getByText('Home')).toBeVisible();
-});
-
-it.skip('accepts a matching expected URL after updating query params', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => <Text>Home</Text>,
-    profile: function Profile() {
-      const { tab } = useLocalSearchParams();
-      return <Text>Tab {tab}</Text>;
-    },
-  });
-
-  await act(() => router.push('/profile?tab=overview'));
-  await testRouter.setParams({ tab: 'activity' }, '/profile?tab=activity');
-  expect(screen.getByText('Tab activity')).toBeVisible();
-});
-
-it.skip('reports a mismatched expected URL after updating query params', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => <Text>Home</Text>,
-    profile: function Profile() {
-      const { tab } = useLocalSearchParams();
-      return <Text>Tab {tab}</Text>;
-    },
-  });
-
-  await act(() => router.push('/profile?tab=overview'));
-  await rejects(
-    testRouter.setParams({ tab: 'saved' }, '/profile?tab=activity'),
-    (error: unknown) => {
-      ok(error instanceof Error);
-      expect(stripVTControlCharacters(error.message)).toBe(
-        'expect(received).toHavePathnameWithParams(expected)\n\nExpected: "/profile?tab=activity"\nReceived: "/profile?tab=saved"'
-      );
-      return true;
-    }
-  );
-  expect(screen.getByText('Tab saved')).toBeVisible();
 });
 
 it('dismisses all visits above the bottom of the stack', async () => {

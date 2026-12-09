@@ -960,45 +960,6 @@ it('uses the action’s singular identity before the screen rule and leaves othe
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-it.skip('applies singular navigation inside a visited inactive tab stack', async () => {
-  await renderRouter(
-    {
-      _layout: () => (
-        <Tabs backBehavior="history">
-          <Tabs.Screen name="feed" />
-          <Tabs.Screen name="search" />
-        </Tabs>
-      ),
-      'feed/_layout': () => <Stack />,
-      'feed/index': () => <Text>Feed index</Text>,
-      'feed/users/[id]': function User() {
-        const { id } = useLocalSearchParams();
-        return <Text>User {id}</Text>;
-      },
-      'feed/settings': () => <Text>Feed settings</Text>,
-      search: () => <Text>Search results</Text>,
-    },
-    { initialUrl: '/feed' }
-  );
-
-  await act(() => router.push('/feed/users/42'));
-  await act(() => router.push('/feed/users/42'));
-  await act(() => router.push('/feed/users/7'));
-  await act(() => router.push('/feed/settings'));
-  await act(() => router.push('/search'));
-  expect(screen.getByText('Search results')).toBeVisible();
-
-  await act(() => router.navigate('/feed/users/42', { dangerouslySingular: true }));
-  expect(screen.getByText('User 42')).toBeVisible();
-
-  await act(() => router.back());
-  expect(screen.getByText('Feed settings')).toBeVisible();
-  await act(() => router.back());
-  expect(screen.getByText('User 7')).toBeVisible();
-  await act(() => router.back());
-  expect(screen.getByText('Feed index')).toBeVisible();
-});
-
 it('keeps Review open until the user confirms singular removal of a protected draft', async () => {
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   await renderRouter({

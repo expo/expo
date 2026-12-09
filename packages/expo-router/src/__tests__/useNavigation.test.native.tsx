@@ -306,26 +306,6 @@ it('updates only the current screen options through its absolute layout path', a
   expect(screen.getByText('Menu title')).toBeVisible();
 });
 
-it.skip('resolves an absolute layout path with a trailing slash', async () => {
-  const readId = jest.fn();
-
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'orders/_layout': () => <Stack />,
-      'orders/menu/_layout': () => <Stack />,
-      'orders/menu/index': function Menu() {
-        const navigation = useNavigation('/orders/menu/');
-        return <Button title="Read Menu ID" onPress={() => readId(navigation.getId())} />;
-      },
-    },
-    { initialUrl: '/orders/menu' }
-  );
-
-  await fireEvent.press(screen.getByRole('button', { name: /^Read Menu ID$/i }));
-  expect(readId).toHaveBeenCalledWith('/orders/menu');
-});
-
 it('resolves a group-qualified ancestor above another group', async () => {
   const readAncestor = jest.fn();
 
@@ -378,35 +358,6 @@ it('resolves one relative level to the enclosing group layout', async () => {
 
   await fireEvent.press(screen.getByRole('button', { name: /^Read group parent$/i }));
   expect(readParent).toHaveBeenCalledWith('/(a)', '(b)');
-});
-
-it.skip('resolves one relative level to a layout with a multi-segment path', async () => {
-  const readParent = jest.fn();
-
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'orders/_layout': () => <Stack />,
-      'orders/menu/_layout': () => <Stack />,
-      'orders/menu/items/_layout': () => <Stack />,
-      'orders/menu/items/index': function Items() {
-        const navigation = useNavigation('../');
-        return (
-          <Button
-            title="Read Items parent"
-            onPress={() => {
-              const state = navigation.getState();
-              readParent(navigation.getId(), state?.routes[state.index]?.name);
-            }}
-          />
-        );
-      },
-    },
-    { initialUrl: '/orders/menu/items' }
-  );
-
-  await fireEvent.press(screen.getByRole('button', { name: /^Read Items parent$/i }));
-  expect(readParent).toHaveBeenCalledWith('/orders/menu', 'items');
 });
 
 it('resolves two relative levels to the grandparent layout', async () => {
@@ -508,72 +459,6 @@ it('reports the available layouts for an unknown nested parent', async () => {
       },
       { initialUrl: '/orders/menu' }
     )
-  ).rejects.toThrow(
-    new Error(
-      "Could not find parent navigation with route \"/non-existent\". Available routes are: '/orders/menu', '/orders', '__root'"
-    )
-  );
-});
-
-it.skip('rejects an unknown layout from an explicit root navigator', async () => {
-  await expect(
-    renderRouter({
-      _layout: () => <Stack />,
-      index: function Home() {
-        useNavigation('/non-existent');
-        return <Text>Home</Text>;
-      },
-    })
-  ).rejects.toThrow(
-    new Error(
-      'Could not find parent navigation with route "/non-existent". Available routes are: \'__root\''
-    )
-  );
-});
-
-it.skip('rejects an unknown layout from an implicit root navigator', async () => {
-  await expect(
-    renderRouter({
-      index: function Home() {
-        useNavigation('/non-existent');
-        return <Text>Home</Text>;
-      },
-    })
-  ).rejects.toThrow(
-    new Error(
-      "Could not find parent navigation with route \"/non-existent\". Available routes are: '/expo-router/build/views/Navigator', '__root'"
-    )
-  );
-});
-
-it.skip('rejects an unknown nested parent in production', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'orders/_layout': () => <Stack />,
-      'orders/menu/_layout': () => <Stack />,
-      'orders/menu/index': function Menu() {
-        const [showLookup, setShowLookup] = useState(false);
-        return (
-          <>
-            <Button title="Look up parent" onPress={() => setShowLookup(true)} />
-            {showLookup && <UnknownParent />}
-          </>
-        );
-      },
-    },
-    { initialUrl: '/orders/menu' }
-  );
-
-  function UnknownParent() {
-    useNavigation('/non-existent');
-    return <Text>Unknown parent consumer</Text>;
-  }
-
-  jest.replaceProperty(process.env, 'NODE_ENV', 'production');
-
-  await expect(
-    fireEvent.press(screen.getByRole('button', { name: /^Look up parent$/i }))
   ).rejects.toThrow(
     new Error(
       "Could not find parent navigation with route \"/non-existent\". Available routes are: '/orders/menu', '/orders', '__root'"

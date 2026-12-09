@@ -1226,32 +1226,6 @@ it('restores the previous same-side toolbar when the winning toolbar unmounts', 
   expect(screen.getByText('Home')).toBeVisible();
 });
 
-it.skip('replaces regular layout toolbar items with a later asChild toolbar on the same side', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Stack>
-        <Stack.Screen name="index">
-          <Stack.Toolbar placement="right">
-            <Stack.Toolbar.Button icon="gear">Regular</Stack.Toolbar.Button>
-          </Stack.Toolbar>
-          <Stack.Toolbar placement="right" asChild>
-            <Button title="Custom action" onPress={() => {}} />
-          </Stack.Toolbar>
-        </Stack.Screen>
-      </Stack>
-    ),
-    index: () => <Text>Home</Text>,
-  });
-
-  expect(screen.getByText('Home')).toBeVisible();
-  expect(
-    within(screen.getByTestId('right-header')).getByRole('button', { name: 'Custom action' })
-  ).toBeVisible();
-  expect(
-    MockedScreenStackItem.mock.lastCall?.[0].headerConfig?.headerRightBarButtonItems
-  ).toBeUndefined();
-});
-
 it('replaces an asChild layout toolbar with later regular items on the same side', async () => {
   await renderRouter({
     _layout: () => (

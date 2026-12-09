@@ -164,29 +164,3 @@ it('omits unsupported search slots in the Android bottom toolbar', async () => {
   expect(updatedToolbar.children).toHaveLength(1);
   expect(within(updatedToolbar).getByTestId('Icon').props.source).toEqual({ uri: 'folder' });
 });
-
-it.skip('omits a badge from an Android bottom toolbar button', async () => {
-  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => (
-      <>
-        <Stack.Toolbar>
-          <Stack.Toolbar.Button icon={{ uri: 'inbox' }}>
-            <Stack.Toolbar.Badge>3</Stack.Toolbar.Badge>
-          </Stack.Toolbar.Button>
-        </Stack.Toolbar>
-        <Text>Inbox</Text>
-      </>
-    ),
-  });
-
-  expect(screen.getByText('Inbox')).toBeVisible();
-  expect(warn).toHaveBeenCalledWith(
-    'Stack.Toolbar.Badge is not supported in bottom toolbar (iOS limitation). The badge will be ignored.'
-  );
-
-  const toolbar = within(screen.getByTestId('HorizontalFloatingToolbar'));
-  expect(toolbar.getByTestId('Icon').props.source).toEqual({ uri: 'inbox' });
-  expect(toolbar.queryByTestId('Badge')).toBeNull();
-});

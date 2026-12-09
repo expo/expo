@@ -81,30 +81,3 @@ it('preserves the source anchor and an interactive target on web', async () => {
   await act(() => router.back());
   expect(await screen.findByRole('link', { name: 'Open detail' })).toBeVisible();
 });
-
-it.skip('keeps alignmentRect off the fallback anchor on web', () => {
-  const error = jest.spyOn(console, 'error').mockImplementation(() => {});
-  render(
-    <ExpoRoot
-      context={getMockContext({
-        index: () => (
-          <Link href="/detail" asChild>
-            <Link.AppleZoom alignmentRect={{ x: 21, y: 37, width: 140, height: 90 }}>
-              <a>Open detail</a>
-            </Link.AppleZoom>
-          </Link>
-        ),
-        detail: () => <p>Detail</p>,
-      })}
-    />
-  );
-
-  const link = screen.getByRole('link', { name: 'Open detail' });
-  expect(link).toHaveAttribute('href', '/detail');
-  expect(link).not.toHaveAttribute('alignmentrect');
-  expect(error).not.toHaveBeenCalledWith(
-    'React does not recognize the `%s` prop on a DOM element. If you intentionally want it to appear in the DOM as a custom attribute, spell it as lowercase `%s` instead. If you accidentally passed it from a parent component, remove it from the DOM element.',
-    'alignmentRect',
-    'alignmentrect'
-  );
-});

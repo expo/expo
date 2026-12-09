@@ -164,46 +164,6 @@ it('drops browser forward history when a new push branches', async () => {
   expect(screen.getByRole('heading', { name: 'One' })).toBeVisible();
 });
 
-it.skip('returns to the preceding page on browser Back after a singular push', async () => {
-  render(
-    <ExpoRoot
-      context={getMockContext({
-        _layout: () => <Stack screenOptions={{ headerShown: false }} />,
-        index: () => <h1>Home</h1>,
-        'users/[id]': function User() {
-          const { id } = useLocalSearchParams();
-          return <h1>User {id}</h1>;
-        },
-      })}
-    />
-  );
-
-  await act(async () => {
-    router.push('/users/42');
-    await jest.runAllTimersAsync();
-  });
-  await act(async () => {
-    router.push('/users/7');
-    await jest.runAllTimersAsync();
-  });
-  expect(window.location.pathname).toBe('/users/7');
-  expect(screen.getByRole('heading', { name: 'User 7' })).toBeVisible();
-
-  await act(async () => {
-    router.push('/users/42', { dangerouslySingular: true });
-    await jest.runAllTimersAsync();
-  });
-  expect(window.location.pathname).toBe('/users/42');
-  expect(screen.getByRole('heading', { name: 'User 42' })).toBeVisible();
-
-  await act(async () => {
-    window.history.back();
-    await jest.runAllTimersAsync();
-  });
-  expect(window.location.pathname).toBe('/users/7');
-  expect(screen.getByRole('heading', { name: 'User 7' })).toBeVisible();
-});
-
 it('preserves repeated query keys in the browser address and on Forward', async () => {
   render(
     <ExpoRoot
