@@ -170,16 +170,16 @@ class EventRepository(private val contentResolver: ContentResolver) {
       put(CalendarContract.Events.ORGANIZER, organizer.optional)
     }
     if (!allDay.isUndefined) {
-      put(CalendarContract.Events.ALL_DAY, allDay.optional)
+      putBooleanAsInt(CalendarContract.Events.ALL_DAY, allDay.optional)
     }
     if (!guestsCanModify.isUndefined) {
-      put(CalendarContract.Events.GUESTS_CAN_MODIFY, guestsCanModify.optional)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_MODIFY, guestsCanModify.optional)
     }
     if (!guestsCanInviteOthers.isUndefined) {
-      put(CalendarContract.Events.GUESTS_CAN_INVITE_OTHERS, guestsCanInviteOthers.optional)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_INVITE_OTHERS, guestsCanInviteOthers.optional)
     }
     if (!guestsCanSeeGuests.isUndefined) {
-      put(CalendarContract.Events.GUESTS_CAN_SEE_GUESTS, guestsCanSeeGuests.optional)
+      putBooleanAsInt(CalendarContract.Events.GUESTS_CAN_SEE_GUESTS, guestsCanSeeGuests.optional)
     }
     if (!accessLevel.isUndefined) {
       put(CalendarContract.Events.ACCESS_LEVEL, accessLevel.optional?.value)
