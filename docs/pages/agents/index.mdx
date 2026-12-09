@@ -89,10 +89,11 @@ Other agents do not have an official Expo plugin. To configure them, install [Ex
 
 ## How Expo supports AI agents
 
-Three pieces work together to give an AI agent consistent, Expo-specific context:
+Four pieces work together to give an AI agent consistent, Expo-specific context:
 
 - **Expo Skills:** The `expo` plugin adds Expo-specific instructions and slash commands to the agent. The agent applies known-good Expo patterns (SDK upgrades, Expo Workflows, native UI with Jetpack Compose and SwiftUI, API routes) instead of guessing from training data. Skills install once per machine.
 - **Expo MCP Server:** A remote Model Context Protocol (MCP) server that gives the agent live access to the latest Expo documentation, Expo Build history, Expo Update channels, and TestFlight metadata. The agent can install SDK-matching packages, read build logs, and take simulator screenshots through it. For agents with an official Expo plugin, the plugin registers this server, so you do not add it separately.
+- **Expo agent CLI:** `@expo/agent-cli` is the Expo CLI for development with AI agents. An agent runs it to check the project, run the app, and search the documentation. Each command reports its result in a format that an agent can read. Run it with `npx @expo/agent-cli`.
 - **Project context files:** `create-expo-app` writes **AGENTS.md** at the project root to point agents to the documentation for the Expo SDK version your project targets. When Claude Code is installed, it also writes **.claude/settings.json** to enable the Expo plugin.
 
 ## Set up Expo Skills and Expo MCP Server
@@ -176,7 +177,7 @@ Add shared project instructions to **AGENTS.md** so Claude Code, Codex, Cursor, 
 
 <Terminal cmd={['$ npx @expo/agent-cli agents:setup']} />
 
-`@expo/agent-cli` is the Expo CLI for development with AI agents. The `agents:setup` command sets up your project and your agents to use it. Commit the files that it changes.
+The command sets up your project and your agents to use the [Expo agent CLI](#how-expo-supports-ai-agents). Commit the files that it changes.
 
 To add the files yourself instead, follow these steps:
 
