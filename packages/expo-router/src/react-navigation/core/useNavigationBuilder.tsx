@@ -500,8 +500,13 @@ export function useNavigationBuilder<
     handleAction(action, committedState.key)
   );
 
+  const getRouteId = useLatestCallback<NonNullable<RouterRegistryEntry['getRouteId']>>(
+    (name, params) => routeGetIdList[name]?.({ params })
+  );
   const registryEntry = React.useMemo<RouterRegistryEntry>(
     () => ({
+      type: router.type,
+      getRouteId,
       reduce,
       shouldActionChangeFocus: router.shouldActionChangeFocus,
       getStateForRouteFocus: (registryState, routeKey) =>
@@ -510,7 +515,7 @@ export function useNavigationBuilder<
         router.getBrowserHistoryForRouteFocus?.(previous as State, next as State, childAction),
       routeNode: routeNode ?? undefined,
     }),
-    [reduce, routeNode, router]
+    [getRouteId, reduce, routeNode, router]
   );
 
   useRegisterRouter(committedState.key, registryEntry);

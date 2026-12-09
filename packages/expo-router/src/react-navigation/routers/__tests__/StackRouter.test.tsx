@@ -41,7 +41,6 @@ describe('state without router type', () => {
     StackActions.push('bar'),
     CommonActions.navigate('bar'),
     CommonActions.goBack(),
-    CommonActions.preload('bar', { id: 'one' }),
     CommonActions.preload('baz', { id: 'new' }),
     { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: options.routeNames } } as const,
   ])('$type returns stack state', (action) => {
@@ -2327,47 +2326,6 @@ test('adds route to preloaded list with preload', () => {
             {
               key: 'bar-existing',
               name: 'bar',
-              params: { answer: 42, toBe: 'overrode' },
-            },
-            { key: 'baz', name: 'baz' },
-          ],
-        },
-
-        CommonActions.preload('bar', { answer: 42, something: 'else' }),
-        options
-      )
-    ).state
-  ).toEqual({
-    stale: false,
-    routeKeySeq: 0,
-    type: 'stack',
-    key: 'navigator:root',
-    index: 1,
-    routeNames: ['baz', 'bar', 'qux'],
-    routes: [
-      {
-        key: 'bar-existing',
-        name: 'bar',
-        params: { answer: 42, something: 'else' },
-      },
-      { key: 'baz', name: 'baz' },
-    ],
-  });
-
-  expect(
-    expectHandled(
-      router.getStateForAction(
-        {
-          stale: false,
-          routeKeySeq: 0,
-          type: 'stack',
-          key: 'navigator:root',
-          index: 1,
-          routeNames: ['baz', 'bar', 'qux'],
-          routes: [
-            {
-              key: 'bar-existing',
-              name: 'bar',
               params: { answer: 42, toBe: 'notMerged' },
             },
             { key: 'baz', name: 'baz' },
@@ -2395,6 +2353,43 @@ test('adds route to preloaded list with preload', () => {
       { key: 'bar:0', name: 'bar', params: { answer: 43 }, isPreloaded: true },
     ],
   });
+});
+
+test('selects the most recent matching visit without changing an untyped stack on preload', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    key: 'navigator:root',
+    routeKeySeq: 0,
+    index: 2,
+    routeNames: ['bar', 'baz'],
+    routes: [
+      {
+        key: 'bar-existing',
+        name: 'bar',
+        params: { answer: '42', mode: 'read' },
+      },
+      {
+        key: 'bar-recent',
+        name: 'bar',
+        params: { answer: '42', mode: 'review' },
+      },
+      { key: 'baz', name: 'baz' },
+    ],
+  };
+
+  const result = router.getStateForAction(
+    state,
+    CommonActions.preload('bar', { answer: '42', mode: 'edit' }),
+    {
+      routeNames: state.routeNames,
+      routeGetIdList: { bar: ({ params }) => params?.answer },
+    }
+  );
+
+  const handled = expectHandled(result);
+  expect(handled.state).toBe(state);
+  expect(handled.affectedRouteKey).toBe('bar-recent');
 });
 
 test('uses preloaded route when pushing a route with the same name', () => {

@@ -4,6 +4,8 @@ import {
   StackRouter,
   type NavigationAction,
   type NavigationState,
+  type ParamListBase,
+  type StackNavigationState,
 } from '../../react-navigation/routers';
 import { expectHandled } from '../../react-navigation/routers/__tests__/__fixtures__/expectHandled';
 import { resolveNavigationDestination } from '../resolveNavigationDestination';
@@ -285,6 +287,128 @@ test('preloads into the mounted stack of an unfocused tab', () => {
   expect(action.target).toBe('settings-stack');
   expect(action.payload.name).toBe('details');
   expect(action.payload.state).toBeUndefined();
+});
+
+test('preloads a separate layout when its configured ID differs', () => {
+  const settingsStack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'settings-stack',
+    index: 0,
+    routeNames: ['index', 'details'],
+    routes: [{ key: 'index-key', name: 'index' }],
+  };
+  const stack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    key: 'root-stack',
+    index: 0,
+    routeNames: ['settings'],
+    routes: [
+      { key: 'settings:0', name: 'settings', params: { mode: 'read' }, state: settingsStack },
+    ],
+  };
+  const routeNode = node('root', [node('settings', [node('index'), node('details')])]);
+  const router = ExpoStackRouter({});
+  const getId = ({ params }: { params?: object }) => {
+    const mode = params && Reflect.get(params, 'mode');
+    return typeof mode === 'string' ? mode : undefined;
+  };
+  const registry: RouterRegistry = new Map([
+    [
+      'root-stack',
+      {
+        type: 'stack',
+        getRouteId: (_name, params) => getId({ params }),
+        reduce: (state, action) =>
+          // The registry erases the state and action types of the root stack.
+          router.getStateForAction(
+            state as StackNavigationState<ParamListBase>,
+            action as Parameters<typeof router.getStateForAction>[1],
+            { routeNames: stack.routeNames, routeGetIdList: { settings: getId } }
+          ),
+      },
+    ],
+    ['settings-stack', entry(StackRouter({}), settingsStack.routeNames)],
+  ]);
+
+  const action = resolveNavigationDestination({
+    targetState: {
+      routes: [
+        { name: 'settings', params: { mode: 'edit' }, state: { routes: [{ name: 'details' }] } },
+      ],
+    },
+    navigationState: stack,
+    routeNode,
+    registry,
+    action: { type: 'PRELOAD', payload: {} },
+  });
+
+  expect(action.target).toBe('root-stack');
+  expect(action.payload.name).toBe('settings');
+  expect(action.payload.state?.routes).toMatchObject([{ name: 'details' }]);
+});
+
+test('preloads into a covered matching layout in an untyped stack', () => {
+  const settingsStack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'settings-stack',
+    index: 0,
+    routeNames: ['index', 'details'],
+    routes: [{ key: 'index-key', name: 'index' }],
+  };
+  const stack: NavigationState = {
+    stale: false,
+    routeKeySeq: 0,
+    key: 'root-stack',
+    index: 1,
+    routeNames: ['settings', 'home'],
+    routes: [
+      { key: 'settings:0', name: 'settings', params: { mode: 'read' }, state: settingsStack },
+      { key: 'home:1', name: 'home' },
+    ],
+  };
+  const routeNode = node('root', [node('settings', [node('index'), node('details')])]);
+  const router = ExpoStackRouter({});
+  const getId = ({ params }: { params?: object }) => {
+    const mode = params && Reflect.get(params, 'mode');
+    return typeof mode === 'string' ? mode : undefined;
+  };
+  const registry: RouterRegistry = new Map([
+    [
+      'root-stack',
+      {
+        type: 'stack',
+        getRouteId: (_name, params) => getId({ params }),
+        reduce: (state, action) =>
+          // The registry erases the state and action types of the root stack.
+          router.getStateForAction(
+            state as StackNavigationState<ParamListBase>,
+            action as Parameters<typeof router.getStateForAction>[1],
+            { routeNames: stack.routeNames, routeGetIdList: { settings: getId } }
+          ),
+      },
+    ],
+    ['settings-stack', entry(StackRouter({}), settingsStack.routeNames)],
+  ]);
+
+  const action = resolveNavigationDestination({
+    targetState: {
+      routes: [
+        { name: 'settings', params: { mode: 'read' }, state: { routes: [{ name: 'details' }] } },
+      ],
+    },
+    navigationState: stack,
+    routeNode,
+    registry,
+    action: { type: 'PRELOAD', payload: {} },
+  });
+
+  expect(action.target).toBe('settings-stack');
+  expect(action.payload.name).toBe('details');
 });
 
 test('builds the synthetic root subtree without registered routers', () => {
