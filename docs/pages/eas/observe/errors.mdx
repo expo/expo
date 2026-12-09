@@ -192,7 +192,7 @@ With this setting, Expo Build uploads the R8 mapping file of an Android build, o
 
 > **info** Debug symbol upload only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload debug symbols.
 
-If the upload fails, the build still completes and shows a warning in the build logs. On Android, the build also shows a warning when it has no mapping file, because R8 is off, and it does not upload a mapping file larger than 256 MB. Development builds are not minified, so they skip the upload. For a local build, an Android Studio build, or an Xcode archive, find and upload the debug symbols yourself, as the following sections describe.
+If the upload fails, the build still completes and shows a warning in the build logs. On Android, the build also shows a warning and skips the upload when R8 is off and there is no mapping file, when the build writes more than one mapping file, or when the mapping file is larger than 256 MB. Development builds are not minified, so they skip the upload. For a local build, an Android Studio build, or an Xcode archive, find and upload the debug symbols yourself, as the following sections describe.
 
 #### About debug symbols
 
