@@ -81,6 +81,8 @@ type Location = {
 };
 type BrowserSlotRootProps = Omit<ExpoRootProps, 'compiledRouteGraph'> & {
   compiledRouteGraph?: CompiledRouteGraph | null;
+  /** A match already evaluated for this location during the server render. */
+  initialRouteMatch?: BrowserSlotMatch | null;
 };
 
 function readModule(context: RequireContext, key: string): LoadedRoute | PromiseLike<LoadedRoute> {
@@ -156,11 +158,16 @@ export function BrowserRoot({
   location,
   context,
   compiledRouteGraph: graph,
+  initialRouteMatch,
   ...props
 }: BrowserSlotRootProps) {
   const [current, setCurrent] = useState<Location>(() => {
     const path = pathFromLocation(location);
-    return { path, match: graph ? matchBrowserSlot(graph, path) : null, index: 0 };
+    const match =
+      initialRouteMatch === undefined
+        ? ((graph && matchBrowserSlot(graph, path)) ?? null)
+        : initialRouteMatch;
+    return { path, match, index: 0 };
   });
 
   return (

@@ -73,10 +73,10 @@ function prepareRenderContext(location: URL, options: GetStreamingContentOptions
   const headContext: { helmet?: any } = {};
   const { Root, custom } = getRootComponent();
   const graph = compiledRouteGraph?.browserSlot ? compiledRouteGraph : undefined;
-  const slot =
+  const initialRouteMatch =
     !custom && graph
       ? matchBrowserSlot(graph, location.pathname + location.search + location.hash)
-      : null;
+      : undefined;
   const { pathname, params, searchParams } = getRouteInfoForMatchedRoute(
     options.route,
     options.params ?? {},
@@ -90,6 +90,7 @@ function prepareRenderContext(location: URL, options: GetStreamingContentOptions
     getStyleElement,
   } = registerStaticRootComponent(BrowserRoot, {
     compiledRouteGraph: graph,
+    initialRouteMatch,
     location,
     context: ctx,
     wrapper: ({ children }: React.ComponentProps<any>) => (
@@ -111,7 +112,7 @@ function prepareRenderContext(location: URL, options: GetStreamingContentOptions
     : null;
 
   const styleNode =
-    slot && !slot.nativeHost ? (
+    initialRouteMatch && !initialRouteMatch.nativeHost ? (
       <DomStyleReset key="expo-dom-reset" />
     ) : (
       getStyleElement({ key: 'rnw-style-element' })
