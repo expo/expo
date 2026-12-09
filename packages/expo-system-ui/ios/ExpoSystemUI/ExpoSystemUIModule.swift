@@ -35,12 +35,12 @@ public class ExpoSystemUIModule: Module {
   private func restoreBackgroundColor() {
     let color = UserDefaults.standard.integer(forKey: Self.colorKey)
     if color > 0 {
-      setBackgroundColor(color)
+      applyBackgroundColor(color)
     } else {
       // TODO: Maybe read from the app manifest instead of from Info.plist.
       // Set / reset the initial color on reload and app start.
       let colorFromPlugin = Bundle.main.object(forInfoDictionaryKey: "RCTRootViewBackgroundColor") as? Int
-      setBackgroundColor(colorFromPlugin)
+      applyBackgroundColor(colorFromPlugin)
     }
   }
 
