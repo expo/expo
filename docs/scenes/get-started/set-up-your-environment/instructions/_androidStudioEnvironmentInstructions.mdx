@@ -1,3 +1,4 @@
+import { Collapsible } from '~/ui/components/Collapsible';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 import { Tabs, Tab } from '~/ui/components/Tabs';
@@ -44,15 +45,50 @@ export JAVA_HOME=/Library/Java/JavaVirtualMachines/zulu-17.jdk/Contents/Home
 
 <Tab label='Windows'>
 
-#### Windows prerequisites
-
-Use a package manager such as [Chocolatey](https://chocolatey.org/) to install the following dependencies.
-
 #### Install dependencies on Windows
 
-Install [Java SE Development Kit (JDK)](https://openjdk.org/):
+Install the Java SE Development Kit (JDK) 17. The following steps use the Microsoft Build of OpenJDK installer, which is free and doesn't require a package manager.
+
+<Collapsible summary="Install with winget or Chocolatey instead">
+
+If you already use a package manager on Windows, you can install the same JDK with one command instead of steps 1 and 2, and then continue with step 3.
+
+[winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/) is the Windows Package Manager from Microsoft. This command also sets the `JAVA_HOME` variable:
+
+<Terminal cmd={['$ winget install Microsoft.OpenJDK.17']} />
+
+[Chocolatey](https://chocolatey.org/) is a third-party package manager. Its open-source edition is free. Run this command in a PowerShell window opened with **Run as administrator**:
 
 <Terminal cmd={['$ choco install -y microsoft-openjdk17']} />
+
+</Collapsible>
+
+<Step label="1">
+
+Open the [Microsoft Build of OpenJDK download page](https://learn.microsoft.com/en-us/java/openjdk/download). Under **OpenJDK 17**, download the Windows **msi** file that matches your computer's processor:
+
+- **x64** for Intel and AMD processors. The file name ends with `windows-x64.msi`.
+- **AArch64 / ARM64** for Arm processors, such as Snapdragon. The file name ends with `windows-aarch64.msi`.
+
+To check your processor type, go to **Settings** > **System** > **About** and look at **System type**.
+
+</Step>
+
+<Step label="2">
+
+Open the downloaded **.msi** file to start the installer and follow the screens until you reach **Custom Setup**. Click the icon next to **Set JAVA_HOME variable** and select **Will be installed on local hard drive**. Keep the other options as they are, click **Next**, and then click **Install**. If Windows asks for permission to make changes, select **Yes**.
+
+</Step>
+
+<Step label="3">
+
+Open a new **PowerShell** window and run the following command to verify the installation:
+
+<Terminal cmd={['$ java -version']} />
+
+The output starts with `openjdk version "17`. If PowerShell can't find `java`, close every open PowerShell window and open a new one so it loads the updated environment variables.
+
+</Step>
 
 </Tab>
 
@@ -72,7 +108,7 @@ Follow [instructions from the Watchman documentation](https://facebook.github.io
 
 Install [Java SE Development Kit (JDK)](https://openjdk.org/):
 
-You can download and install [OpenJDK@17](http://openjdk.java.net/) from [AdoptOpenJDK](https://adoptopenjdk.net/) or your system packager.
+You can download and install OpenJDK 17 from [Eclipse Adoptium](https://adoptium.net/) or your system packager.
 
 </Step>
 
