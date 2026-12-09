@@ -178,7 +178,7 @@ describe(createCorsMiddleware, () => {
     expect(next.mock.calls[0][0]).toBeInstanceOf(Error);
   });
 
-  it('should allow a same-origin request with an opaque "null" origin', () => {
+  it('should allow a same-origin request with a "null" Origin header', () => {
     middleware(
       asRequest({
         url: '/no-referrer-form',
@@ -193,7 +193,7 @@ describe(createCorsMiddleware, () => {
   });
 
   it.each(['cross-site', 'same-site', 'none'])(
-    'should reject an opaque "null" origin with Sec-Fetch-Site: %s',
+    'should reject a "null" Origin header with Sec-Fetch-Site: %s',
     (secFetchSite) => {
       middleware(
         asRequest({
@@ -210,7 +210,7 @@ describe(createCorsMiddleware, () => {
     }
   );
 
-  it('should reject an opaque "null" origin without Sec-Fetch-Site', () => {
+  it('should reject a "null" Origin header without Sec-Fetch-Site', () => {
     middleware(
       asRequest({ url: '/', headers: { host: 'localhost:8081', origin: 'null' } }),
       res,

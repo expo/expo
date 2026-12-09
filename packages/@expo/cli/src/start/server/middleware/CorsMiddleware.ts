@@ -67,7 +67,7 @@ function parseOrigin(origin: string): URL | null {
   }
 }
 
-function isSameOriginOpaqueRequest(req: ServerRequest): boolean {
+function isSameOriginRequestWithNullOrigin(req: ServerRequest): boolean {
   return req.headers.origin === 'null' && req.headers['sec-fetch-site'] === 'same-origin';
 }
 
@@ -111,7 +111,7 @@ export function createCorsMiddleware(exp: ExpoConfig) {
   const allowedHosts = getAllowedCorsHosts(exp);
 
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
-    if (typeof req.headers.origin === 'string' && !isSameOriginOpaqueRequest(req)) {
+    if (typeof req.headers.origin === 'string' && !isSameOriginRequestWithNullOrigin(req)) {
       const { isSameOrigin, isLocalhost, isConfiguredHost } = getOriginAccess(
         req,
         req.headers.origin,
