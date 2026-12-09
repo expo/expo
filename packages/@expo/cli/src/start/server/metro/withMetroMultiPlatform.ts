@@ -26,7 +26,7 @@ import { env } from '../../../utils/env';
 import { isServerEnvironment } from '../middleware/metroOptions';
 import type { PlatformBundlers } from '../platformBundlers';
 import type { ExpoMetroConfig } from './ExpoMetroConfig';
-import { getCompiledRouteGraphModuleId } from './compiledRouteGraph';
+import { getCompiledRouteGraphModuleId, isBrowserSlotImport } from './compiledRouteGraph';
 import type { AutolinkingModuleResolverInput } from './createExpoAutolinkingResolver';
 import {
   createAutolinkingModuleResolverInput,
@@ -634,12 +634,29 @@ export function withExtendedResolver(
       moduleName: string,
       platform: string | null
     ): Resolution | null {
+      const environment = context.customResolverOptions?.environment;
+      const isClient = !isServerEnvironment(environment);
+      const isRenderExport =
+        environment === 'node' && context.customResolverOptions?.compiledRouteGraph != null;
       if (
         platform === 'web' &&
         !context.dev &&
-        !isServerEnvironment(context.customResolverOptions?.environment) &&
+        (isClient || isRenderExport) &&
+        moduleName === 'expo-router' &&
+        isBrowserSlotImport(getMetroBundler(), context.originModulePath)
+      ) {
+        // A shared barrel collects the union of exports used by every route. Resolve imports from
+        // eligible modules through a separate barrel so a Tabs route cannot preload its navigator
+        // on a Slot route that uses the same public package.
+        return getStrictResolver(context, platform)('expo-router/internal/browser-slot-exports');
+      }
+      if (
+        platform === 'web' &&
+        !context.dev &&
+        (isClient || isRenderExport) &&
         (moduleName === 'expo-router/internal/compiled-route-data' ||
-          moduleName === 'expo-router/internal/runtime-route-graph')
+          moduleName === 'expo-router/internal/browser-root' ||
+          (isClient && moduleName === 'expo-router/internal/runtime-route-graph'))
       ) {
         const filePath = getCompiledRouteGraphModuleId(getMetroBundler(), moduleName);
         if (filePath) {

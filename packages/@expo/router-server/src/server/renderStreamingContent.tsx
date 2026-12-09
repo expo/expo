@@ -8,9 +8,10 @@
 // import '@expo/metro-runtime';
 
 import * as Font from 'expo-font/build/server';
-import { ExpoRoot } from 'expo-router';
 import { ctx } from 'expo-router/_ctx';
 import Head from 'expo-router/head';
+import { BrowserRoot } from 'expo-router/internal/browser-root';
+import { compiledRouteGraph } from 'expo-router/internal/compiled-route-data';
 import { ServerDocument } from 'expo-router/internal/server';
 import {
   getRouteInfoForMatchedRoute,
@@ -80,7 +81,8 @@ function prepareRenderContext(location: URL, options: GetStreamingContentOptions
     // the seemingly unused `RootTagContext.Provider`.
     element,
     getStyleElement,
-  } = registerStaticRootComponent(ExpoRoot, {
+  } = registerStaticRootComponent(BrowserRoot, {
+    compiledRouteGraph: compiledRouteGraph?.browserSlot ? compiledRouteGraph : undefined,
     location,
     context: ctx,
     wrapper: ({ children }: React.ComponentProps<any>) => (

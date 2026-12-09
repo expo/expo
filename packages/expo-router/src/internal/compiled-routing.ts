@@ -11,6 +11,7 @@ type CompiledRoute = Pick<RouteNode, 'type' | 'contextKey' | 'route' | 'dynamic'
 export type CompiledRouteGraph = {
   root: CompiledRoute;
   linking: ReturnType<typeof getNavigationConfig>;
+  browserSlot?: { layouts: string[]; pages: Record<string, { loader: boolean }> };
 };
 
 export function compileRouteGraph(

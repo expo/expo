@@ -1,0 +1,72 @@
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+
+import { classifyBrowserSlotRoutes, isPlainSlotLayout } from '../classifyBrowserSlotRoutes';
+
+describe(isPlainSlotLayout, () => {
+  it('accepts a plain Slot and stylesheet imports', () => {
+    expect(
+      isPlainSlotLayout(`
+        import './app.css';
+        import { Slot as Outlet } from 'expo-router';
+        export default function Layout() { return <Outlet />; }
+      `)
+    ).toBe(true);
+  });
+
+  it.each([
+    'export default () => <Slot screenOptions={{}} />',
+    'export default () => <div><Slot /></div>',
+    'export const unstable_settings = {}; export default () => <Slot />',
+    'export default () => <Slot',
+  ])('keeps custom or invalid layouts on the compatibility path', (source) => {
+    expect(isPlainSlotLayout("import { Slot } from 'expo-router'; " + source)).toBe(false);
+  });
+});
+
+it('records loaders for eligible pages and rejects transitive navigation dependencies', async () => {
+  const project = await mkdtemp(path.join(os.tmpdir(), 'expo-slot-'));
+  try {
+    const app = path.join(project, 'app');
+    await mkdir(app);
+    const sources = {
+      '_layout.tsx': "import { Slot } from 'expo-router'; export default () => <Slot />;",
+      'index.tsx':
+        "import { read } from './read.server'; export const loader = read; export default () => <p />;",
+      'read.server.ts': 'export const read = () => true;',
+      'full.tsx': "import { view } from './common'; export default () => view();",
+      'common.tsx':
+        "import { useNavigation } from 'expo-router'; export const view = useNavigation;",
+    };
+    for (const [name, source] of Object.entries(sources)) {
+      await writeFile(path.join(app, name), source);
+    }
+
+    const page = (route: string) => ({
+      type: 'route' as const,
+      children: [],
+      dynamic: null,
+      contextKey: `./${route}.tsx`,
+      route,
+    });
+    const graph = {
+      root: {
+        ...page('_layout'),
+        type: 'layout' as const,
+        route: '',
+        children: [page('index'), page('full')],
+      },
+      linking: { screens: {} },
+    };
+    const result = await classifyBrowserSlotRoutes(graph, app, project);
+    expect(result?.browserSlot).toEqual({
+      layouts: ['./_layout.tsx'],
+      pages: { './index.tsx': { loader: true } },
+    });
+    expect([...result!.origins].some((file) => file.endsWith('/read.server.ts'))).toBe(true);
+    expect([...result!.origins].some((file) => file.endsWith('/common.tsx'))).toBe(false);
+  } finally {
+    await rm(project, { recursive: true, force: true });
+  }
+});

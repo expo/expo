@@ -1,0 +1,349 @@
+'use client';
+
+import {
+  Fragment,
+  lazy,
+  Suspense,
+  use,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ContextType,
+  type ReactNode,
+} from 'react';
+
+import type { ExpoRoot, ExpoRootProps } from '../ExpoRoot';
+import { Route, type LoadedRoute, type RouteNode } from '../Route';
+import { SafeAreaProvider } from '../SafeAreaProvider';
+import { RouteInfoProvider } from '../global-state/routeInfoContext';
+import {
+  ImperativeRoutingQueueBridge,
+  PendingIntentsContext,
+  RoutingQueueApiContext,
+  RoutingQueueProvider,
+} from '../global-state/routingQueueContext';
+import { resolveHref, resolveHrefStringWithSegments } from '../link/href';
+import { LinkPreviewContextProvider } from '../link/preview/LinkPreviewContext';
+import { LoaderContext } from '../loaders/LoaderContext';
+import { LoaderRouteLifecycle } from '../loaders/LoaderRouteLifecycle';
+import { readLoaderData } from '../loaders/readLoaderData';
+import { resolveLoaderPath } from '../loaders/resolveLoaderPath';
+import { fetchLoader } from '../loaders/utils';
+import { stripGroupSegmentsFromPath, getContextKey } from '../matchers';
+import { CanDismissContext } from '../react-navigation/core/CanDismissContext';
+import { CanGoBackContext } from '../react-navigation/core/CanGoBackContext';
+import { NavigationContainerRefContext } from '../react-navigation/core/NavigationContainerRefContext';
+import { NavigationFocusedRouteStateContext } from '../react-navigation/core/NavigationFocusedRouteStateContext';
+import { IsFocusedContext } from '../react-navigation/core/useIsFocused';
+import type { RequireContext, UnknownInputParams } from '../types';
+import { maybeHideSplashScreen } from '../utils/splash';
+import { shouldLinkExternally } from '../utils/url';
+import { Try } from '../views/Try';
+import { BrowserOutlet } from './BrowserSlot';
+import { matchBrowserSlot, type BrowserSlotMatch } from './browser-slot-match';
+import type { CompiledRouteGraph } from './compiled-routing';
+
+// Server exports render the compatibility branch in the first HTML shell as well.
+const LegacyRoot: typeof ExpoRoot = process.env.EXPO_SERVER
+  ? require('../ExpoRoot').ExpoRoot
+  : lazy(() => import('../ExpoRoot').then(({ ExpoRoot }) => ({ default: ExpoRoot })));
+const historyKey = '__expoRouterSlot';
+type HistoryState = { owner: string; index: number };
+type Location = { path: string; match: BrowserSlotMatch | null; index: number };
+type BrowserSlotRootProps = Omit<ExpoRootProps, 'compiledRouteGraph'> & {
+  compiledRouteGraph?: CompiledRouteGraph | null;
+};
+
+function readModule(context: RequireContext, key: string): LoadedRoute | PromiseLike<LoadedRoute> {
+  const module = context(key);
+  return module?._result ?? module;
+}
+
+function RouteFrame({
+  frame,
+  info,
+  context,
+  outlet,
+}: {
+  frame: BrowserSlotMatch['frames'][number];
+  info: BrowserSlotMatch['info'];
+  context: RequireContext;
+  outlet: ReactNode;
+}) {
+  const { node, params, loader } = frame;
+  const module = readModule(context, node.contextKey);
+  const { default: Screen, ErrorBoundary } = 'then' in module ? use(module) : module;
+  const route = useMemo<RouteNode>(
+    () => ({ ...node, children: [], loadRoute: () => ({ default: Screen }) }),
+    [node, Screen]
+  );
+  const screen = Screen ? <Screen segment={node.route} /> : null;
+  return (
+    <Route node={route} params={params}>
+      <BrowserOutlet value={outlet}>
+        {loader && (
+          <LoaderRouteLifecycle path={resolveLoaderPath(getContextKey(node.contextKey), info)} />
+        )}
+        {ErrorBoundary ? <Try catch={ErrorBoundary}>{screen}</Try> : screen}
+      </BrowserOutlet>
+    </Route>
+  );
+}
+
+function browserPath() {
+  return window.location.pathname + window.location.search + window.location.hash;
+}
+
+function toPublicPath(path: string) {
+  // Preserve query and fragment bytes while excluding Expo's group selectors from the address bar.
+  const suffix = path.search(/[?#]/);
+  const pathname = suffix === -1 ? path : path.slice(0, suffix);
+  return (stripGroupSegmentsFromPath(pathname) || '/') + (suffix === -1 ? '' : path.slice(suffix));
+}
+
+function pathFromLocation(location?: URL | string) {
+  if (location === undefined) return typeof window === 'undefined' ? '/' : browserPath();
+  const url = typeof location === 'string' ? new URL(location, 'http://localhost') : location;
+  return url.pathname + url.search + url.hash;
+}
+
+export function BrowserRoot({
+  wrapper: Wrapper = Fragment,
+  location,
+  context,
+  compiledRouteGraph: graph,
+  ...props
+}: BrowserSlotRootProps) {
+  const [current, setCurrent] = useState<Location>(() => {
+    const path = pathFromLocation(location);
+    return { path, match: graph ? matchBrowserSlot(graph, path) : null, index: 0 };
+  });
+
+  return (
+    <Wrapper>
+      <Suspense fallback={null}>
+        {graph && current.match ? (
+          <RoutingQueueProvider>
+            <BrowserNavigation
+              graph={graph}
+              context={context}
+              current={{ ...current, match: current.match }}
+              setCurrent={setCurrent}
+            />
+          </RoutingQueueProvider>
+        ) : (
+          <LegacyRoot
+            {...props}
+            context={context}
+            compiledRouteGraph={graph}
+            location={current.path}
+          />
+        )}
+      </Suspense>
+    </Wrapper>
+  );
+}
+
+function BrowserNavigation({
+  graph,
+  context,
+  current,
+  setCurrent,
+}: {
+  graph: CompiledRouteGraph;
+  context: RequireContext;
+  current: Location & { match: BrowserSlotMatch };
+  setCurrent: (location: Location) => void;
+}) {
+  const queue = use(RoutingQueueApiContext)!;
+  const pending = use(PendingIntentsContext);
+  const loaderContext = use(LoaderContext);
+  const historyOwner = useRef('');
+  // Store the qualified href for group variants whose public browser URLs are identical.
+  const entries = useRef([current.path]);
+  const latest = useRef<Location>(current);
+  const { frames, state, info } = current.match;
+
+  useLayoutEffect(() => {
+    const owner = (historyOwner.current ||= Math.random().toString(36).slice(2));
+    window.history.replaceState(
+      { ...window.history.state, [historyKey]: { owner, index: latest.current.index } },
+      ''
+    );
+
+    const onPopState = (event: PopStateEvent) => {
+      const entry: HistoryState | undefined = event.state?.[historyKey];
+      const index = entry?.owner === owner ? entry.index : 0;
+      const path =
+        entry?.owner === owner ? (entries.current[index] ?? browserPath()) : browserPath();
+      const next = { path, index, match: matchBrowserSlot(graph, path) };
+      latest.current = next;
+      queue.startTransition(() => setCurrent(next));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, [graph, queue.startTransition, setCurrent]);
+
+  useEffect(() => {
+    maybeHideSplashScreen();
+  }, []);
+
+  const update = useCallback(
+    (path: string, replace: boolean) => {
+      const previous = latest.current;
+      const index = replace ? previous.index : previous.index + 1;
+      const entry = { owner: historyOwner.current, index };
+      const history = window.history;
+      const next = {
+        path,
+        index,
+        match: matchBrowserSlot(graph, path, previous.match?.info.segments),
+      };
+      const publicPath = toPublicPath(path);
+      if (replace) {
+        history.replaceState({ ...history.state, [historyKey]: entry }, '', publicPath);
+      } else {
+        history.pushState({ [historyKey]: entry }, '', publicPath);
+        entries.current.length = index + 1;
+      }
+      entries.current[index] = path;
+      latest.current = next;
+      setCurrent(next);
+    },
+    [graph, setCurrent]
+  );
+
+  // The imperative router only asks the container for readiness, history and setParams. Route
+  // modules that consume the full navigation object are handled by the compatibility renderer.
+  const navigation = useMemo(
+    () =>
+      ({
+        isReady: () => true,
+        canGoBack: () => latest.current.index > 0,
+        getRootState: () => ({
+          type: 'stack',
+          index: latest.current.index,
+          routes: [],
+        }),
+        setParams: (params: UnknownInputParams) => {
+          const { match } = latest.current;
+          if (!match) return;
+          const template = '/' + match.info.segments.join('/');
+          update(
+            resolveHref({ pathname: template, params: { ...match.info.params, ...params } }),
+            true
+          );
+        },
+      }) as NonNullable<ContextType<typeof NavigationContainerRefContext>>,
+    [update]
+  );
+
+  useLayoutEffect(() => {
+    if (!pending.length) return;
+    const process = () => {
+      for (const intent of pending) {
+        const previous = latest.current;
+        if (intent.type === 'NAVIGATE_TO_HREF') {
+          const { href, options } = intent.payload;
+          if (shouldLinkExternally(href)) {
+            if (options.event === 'REPLACE') window.location.replace(href);
+            continue;
+          }
+
+          const resolved = resolveHrefStringWithSegments(href, previous.match?.info, options);
+          const path = resolved.startsWith('/')
+            ? resolved
+            : new URL(resolved, window.location.href).href;
+          const localPath = path.startsWith('/') ? path : pathFromLocation(path);
+          if (options.event === 'PRELOAD') {
+            const match = matchBrowserSlot(graph, localPath, previous.match?.info.segments);
+            if (match) {
+              for (const { node, loader } of match.frames) {
+                void Promise.resolve(readModule(context, node.contextKey))
+                  .then(() => {
+                    if (loader) {
+                      return readLoaderData(
+                        loaderContext,
+                        resolveLoaderPath(getContextKey(node.contextKey), match.info),
+                        fetchLoader
+                      );
+                    }
+                  })
+                  .catch(() => {});
+              }
+            } else {
+              void import('../ExpoRoot');
+            }
+            continue;
+          }
+          const previousIndex =
+            options.event === 'POP_TO' || options.event === 'NAVIGATE'
+              ? entries.current.lastIndexOf(localPath, previous.index)
+              : -1;
+          if (previousIndex >= 0) {
+            if (previousIndex < previous.index) window.history.go(previousIndex - previous.index);
+          } else if (options.event === 'PUSH' || localPath !== previous.path) {
+            update(localPath, options.event === 'REPLACE' || options.event === 'POP_TO');
+          }
+        } else if (intent.type === 'ACTION') {
+          const { action } = intent.payload;
+          let distance = 0;
+          if (action.type === 'GO_BACK') distance = 1;
+          if (action.type === 'POP') distance = (action.payload as { count: number }).count;
+          if (action.type === 'POP_TO_TOP') distance = previous.index;
+          if (distance > 0 && previous.index > 0) {
+            window.history.go(-Math.min(distance, previous.index));
+          }
+        }
+        if (!latest.current.match) break;
+      }
+      queue.dequeue(pending);
+    };
+    const canTransition = pending.every((intent) => intent.inTransition !== false);
+    const useTransition =
+      queue.transitionMode !== 'never' &&
+      (queue.transitionMode === 'always' ||
+        pending.every(
+          (intent) =>
+            intent.type === 'NAVIGATE_TO_HREF' && intent.payload.options.event === 'PRELOAD'
+        ));
+    if (canTransition && useTransition) queue.startTransition(process);
+    else process();
+  }, [context, graph, loaderContext, pending, queue, update]);
+
+  const outlet = frames.reduceRight<ReactNode>(
+    (child, frame) => (
+      <RouteFrame
+        key={
+          frame.node.type === 'layout' ? frame.node.route : `${frame.node.route}:${current.index}`
+        }
+        frame={frame}
+        info={info}
+        context={context}
+        outlet={child}
+      />
+    ),
+    null
+  );
+  return (
+    <LinkPreviewContextProvider>
+      <SafeAreaProvider>
+        <NavigationContainerRefContext value={navigation}>
+          <ImperativeRoutingQueueBridge queue={queue} />
+          <NavigationFocusedRouteStateContext value={state}>
+            <RouteInfoProvider value={info}>
+              <CanGoBackContext value={current.index > 0}>
+                <CanDismissContext value={current.index > 0}>
+                  <IsFocusedContext value={true}>{outlet}</IsFocusedContext>
+                </CanDismissContext>
+              </CanGoBackContext>
+            </RouteInfoProvider>
+          </NavigationFocusedRouteStateContext>
+        </NavigationContainerRefContext>
+      </SafeAreaProvider>
+    </LinkPreviewContextProvider>
+  );
+}

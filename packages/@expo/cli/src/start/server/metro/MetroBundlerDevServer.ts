@@ -88,6 +88,7 @@ import { createInfoHandler, createOpen } from '../middleware/openHandlers';
 import type { ServerNext, ServerRequest, ServerResponse } from '../middleware/server.types';
 import { startTypescriptTypeGenerationAsync } from '../type-generation/startTypescriptTypeGeneration';
 import type { MetroTerminalReporter } from './MetroTerminalReporter';
+import { classifyBrowserSlotRoutes } from './classifyBrowserSlotRoutes';
 import { getCompiledRouteGraphModuleId, registerCompiledRouteGraph } from './compiledRouteGraph';
 import {
   createServerComponentsMiddleware,
@@ -396,10 +397,18 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     platform?: string;
   }) {
     const artifactFilename = `_expo/server/render${this.serverOutputExtension}`;
+    // The discovery build resolved the default Router before the graph was registered.
+    // Give the final renderer a distinct Metro revision and resolution cache key.
+    const compiledRouteGraph =
+      this.metro && getCompiledRouteGraphModuleId(
+        this.metro.getBundler().getBundler(),
+        'expo-router/internal/compiled-route-data'
+      );
     const renderModule = await this.ssrLoadModuleContents(
       require.resolve('@expo/router-server/node/render.js'),
       {
         environment: 'node',
+        compiledRouteGraph: compiledRouteGraph || undefined,
         platform,
         entryFilename: artifactFilename,
         includeSourceMaps: !!includeSourceMaps,
@@ -555,7 +564,19 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       const graph = await getCompiledRouteGraph?.({ ...exp.extra?.router });
       if (graph) {
         assert(this.metro, 'Metro must be started before registering the route graph.');
-        registerCompiledRouteGraph(this.metro.getBundler().getBundler(), graph);
+        const slotRoutes =
+          !this.instanceMetroOptions.baseUrl &&
+          !exp.extra?.router?.skipGenerated &&
+          !exp.extra?.router?.redirects?.length &&
+          !exp.extra?.router?.rewrites?.length &&
+          !graph.root.children.some((route) => route.contextKey.startsWith('./+native-intent.'))
+            ? await classifyBrowserSlotRoutes(graph, appDir, this.projectRoot)
+            : undefined;
+        registerCompiledRouteGraph(
+          this.metro.getBundler().getBundler(),
+          { ...graph, browserSlot: slotRoutes?.browserSlot },
+          slotRoutes?.origins
+        );
       }
     }
 

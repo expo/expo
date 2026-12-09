@@ -3,10 +3,15 @@ import { createHash } from 'node:crypto';
 
 import { getMetroBundlerWithVirtualModules } from './metroVirtualModules';
 
-const moduleIds = new WeakMap<Bundler, string>();
+const moduleIds = new WeakMap<Bundler, { graph: string; slotOrigins?: Set<string> }>();
+const browserRootId = '\0expo-router:compiled-browser-root';
 const deferredRouteBuilderId = '\0expo-router:runtime-route-graph-deferred';
 
-export function registerCompiledRouteGraph(bundler: Bundler, graph: object) {
+export function registerCompiledRouteGraph(
+  bundler: Bundler,
+  graph: { browserSlot?: object },
+  slotOrigins?: Set<string>
+) {
   const serialized = JSON.stringify(graph);
   const hash = createHash('sha256').update(serialized).digest('hex');
   const id = `\0expo-router:compiled-route-graph:${hash}`;
@@ -16,14 +21,26 @@ export function registerCompiledRouteGraph(bundler: Bundler, graph: object) {
     `exports.compiledRouteGraph = JSON.parse(${JSON.stringify(serialized)});`
   );
   virtualModules.setVirtualModule(deferredRouteBuilderId, 'exports.runtimeRouteBuilder = null;');
-  moduleIds.set(bundler, id);
+  if (graph.browserSlot) {
+    virtualModules.setVirtualModule(
+      browserRootId,
+      'exports.BrowserRoot = require("expo-router/internal/compiled-browser-root").BrowserRoot;'
+    );
+  }
+  moduleIds.set(bundler, { graph: id, slotOrigins });
 }
 
 export function getCompiledRouteGraphModuleId(bundler: Bundler, moduleName: string) {
-  const graphId = moduleIds.get(bundler);
-  if (graphId) {
-    if (moduleName === 'expo-router/internal/compiled-route-data') return graphId;
+  const graph = moduleIds.get(bundler);
+  if (graph) {
+    if (moduleName === 'expo-router/internal/compiled-route-data') return graph.graph;
+    if (graph.slotOrigins && moduleName === 'expo-router/internal/browser-root')
+      return browserRootId;
     if (moduleName === 'expo-router/internal/runtime-route-graph') return deferredRouteBuilderId;
   }
   return undefined;
+}
+
+export function isBrowserSlotImport(bundler: Bundler, origin: string) {
+  return moduleIds.get(bundler)?.slotOrigins?.has(origin) ?? false;
 }

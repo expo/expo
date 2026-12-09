@@ -65,6 +65,8 @@ export type ExpoMetroOptions = Pick<SerializerOptions, 'includeSourceMaps' | 'ou
   liveBindings?: boolean;
   /** When true, indicates this bundle should contain only the loader export. */
   isLoaderBundle?: boolean;
+  /** Identifies an export-time graph for the final SSR renderer, after the discovery build. */
+  compiledRouteGraph?: string;
 };
 
 // See: @expo/metro-config/src/serializer/fork/baseJSBundle.ts `ExpoSerializerOptions`
@@ -212,6 +214,7 @@ export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
     hosted,
     liveBindings,
     isLoaderBundle,
+    compiledRouteGraph,
     excludeSource,
   } = withDefaults(options);
 
@@ -279,6 +282,7 @@ export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
       __proto__: null,
       environment,
       exporting: isExporting || undefined,
+      ...(compiledRouteGraph && { compiledRouteGraph }),
     },
     sourceMapUrl: fakeSourceMapUrl,
     sourceUrl: fakeSourceUrl,
