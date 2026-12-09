@@ -132,4 +132,12 @@ export interface BottomSheetProps {
    * @platform android
    */
   contentColor?: ColorValue;
+
+  /**
+   * Seed color used to generate a Material 3 palette (`SchemeTonalSpot`) for the sheet's Compose content, such as the drag handle.
+   * When omitted, the palette follows the device wallpaper on Android 12+ (Material You)
+   * or the static Material 3 baseline otherwise. Inside a `Host`, the sheet uses that `Host`'s palette.
+   * @platform android
+   */
+  seedColor?: ColorValue;
 }

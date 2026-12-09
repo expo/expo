@@ -1,4 +1,4 @@
-import type { ViewProps } from 'react-native';
+import type { ColorValue, ViewProps } from 'react-native';
 
 // -- Public types matching @react-native-community/datetimepicker ----------
 
@@ -95,6 +95,13 @@ export interface DateTimePickerProps extends Pick<ViewProps, 'style'> {
    * Force a specific color scheme on the picker.
    */
   themeVariant?: 'dark' | 'light';
+  /**
+   * Seed color used to generate a Material 3 palette (`SchemeTonalSpot`) for the picker and its dialogs.
+   * When omitted, the palette follows the device wallpaper on Android 12+ (Material You)
+   * or the static Material 3 baseline otherwise.
+   * @platform android
+   */
+  seedColor?: ColorValue;
   /**
    * IANA time zone name (e.g. 'America/New_York') for the picker display.
    * @platform ios

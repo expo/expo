@@ -131,6 +131,13 @@ export interface MenuComponentProps {
    */
   colorScheme?: ColorSchemeName;
   /**
+   * Seed color used to generate a Material 3 palette (`SchemeTonalSpot`) for the menu.
+   * When omitted, the palette follows the device wallpaper on Android 12+ (Material You)
+   * or the static Material 3 baseline otherwise.
+   * @platform android
+   */
+  seedColor?: ColorValue;
+  /**
    * Menu title shown at the top of the menu.
    * @platform ios
    */

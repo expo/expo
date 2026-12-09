@@ -95,4 +95,16 @@ describe('DateTimePicker (Android)', () => {
       expect(mockHostFn).toHaveBeenCalledWith(expect.objectContaining({ colorScheme: 'dark' }));
     }
   );
+
+  it.each([
+    ['inline', 'date'],
+    ['dialog', 'date'],
+    ['dialog', 'time'],
+  ] as const)('applies seedColor to the %s %s picker palette', async (presentation, mode) => {
+    await render(
+      <DateTimePicker value={value} presentation={presentation} mode={mode} seedColor="#386A20" />
+    );
+
+    expect(mockHostFn).toHaveBeenCalledWith(expect.objectContaining({ seedColor: '#386A20' }));
+  });
 });

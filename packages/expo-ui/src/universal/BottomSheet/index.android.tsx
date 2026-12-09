@@ -47,6 +47,7 @@ export function BottomSheet({
   contentPadding,
   containerColor,
   contentColor,
+  seedColor,
 }: BottomSheetProps) {
   const isInsideHost = useIsInsideNativeTree();
   const sheetRef = useRef<ModalBottomSheetRef>(null);
@@ -104,7 +105,7 @@ export function BottomSheet({
   }
   return (
     // Fill the parent, so `removeClippedSubviews` doesn't detach a zero-size host.
-    <Host style={StyleSheet.absoluteFill} pointerEvents="none">
+    <Host style={StyleSheet.absoluteFill} pointerEvents="none" seedColor={seedColor}>
       {sheet}
     </Host>
   );

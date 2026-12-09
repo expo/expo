@@ -16,4 +16,14 @@ describe('BottomSheet on Android', () => {
 
     expect(findNativeViewProps('ModalBottomSheetView')?.skipPartiallyExpanded).toBe(true);
   });
+
+  it('applies seedColor to the palette of its own Host', async () => {
+    await render(
+      <BottomSheet isPresented onDismiss={() => {}} seedColor="#386A20">
+        <Text>Content</Text>
+      </BottomSheet>
+    );
+
+    expect(findNativeViewProps('HostView')?.seedColor).toBe('#386A20');
+  });
 });
