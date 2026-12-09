@@ -221,6 +221,59 @@ it('loads a VectorIcon into the iOS item after its image source resolves', async
   });
 });
 
+it.skip('keeps the newer VectorIcon when the previous glyph resolves later', async () => {
+  const home = Promise.withResolvers<{ uri: string }>();
+  const star = Promise.withResolvers<{ uri: string }>();
+  const sources = { home: home.promise, star: star.promise };
+  const family = { getImageSource: jest.fn((name: 'home' | 'star') => sources[name]) };
+  await renderRouter({
+    _layout: function Layout() {
+      const [glyph, setGlyph] = useState<'home' | 'star'>('home');
+      return (
+        <>
+          <Button
+            title="Show star"
+            accessibilityLabel="Show star"
+            onPress={() => setGlyph('star')}
+          />
+          <NativeTabs>
+            <NativeTabs.Trigger name="index">
+              <NativeTabs.Trigger.Icon
+                src={<NativeTabs.Trigger.VectorIcon family={family} name={glyph} />}
+              />
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        </>
+      );
+    },
+    index: () => <Text>Home</Text>,
+  });
+
+  expect(family.getImageSource).toHaveBeenLastCalledWith('home', 24, 'white');
+  expect(
+    tab.mock.calls.findLast(([props]) => props.screenKey === 'index')?.[0].ios?.icon
+  ).toBeUndefined();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Show star' }));
+  expect(family.getImageSource).toHaveBeenLastCalledWith('star', 24, 'white');
+
+  await act(() => star.resolve({ uri: 'file:///star.png' }));
+  expect(
+    tab.mock.calls.findLast(([props]) => props.screenKey === 'index')?.[0].ios?.icon
+  ).toMatchObject({
+    type: 'imageSource',
+    imageSource: { uri: 'file:///star.png' },
+  });
+
+  await act(() => home.resolve({ uri: 'file:///home.png' }));
+  expect(
+    tab.mock.calls.findLast(([props]) => props.screenKey === 'index')?.[0].ios?.icon
+  ).toMatchObject({
+    type: 'imageSource',
+    imageSource: { uri: 'file:///star.png' },
+  });
+});
+
 it('renders both bottom accessory placements and shares updates from parent state', async () => {
   function Player({ status, onPlay }: { status: string; onPlay: () => void }) {
     const placement = NativeTabs.BottomAccessory.usePlacement();
@@ -314,4 +367,54 @@ it('updates iOS host props and keeps native selection connected', async () => {
   expect(screen.getByText('Settings')).toBeVisible();
   expect(host.mock.lastCall?.[0].direction).toBe('rtl');
   expect(host.mock.lastCall?.[0].ios?.onMoreTabSelected).toBe(onMoreTabSelected);
+});
+
+it.skip('applies the layout title offset to both tabs in standard and scroll-edge appearances', async () => {
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs titlePositionAdjustment={{ horizontal: 5, vertical: -2 }}>
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="settings" />
+      </NativeTabs>
+    ),
+    index: () => <Text>Home</Text>,
+    settings: () => <Text>Settings</Text>,
+  });
+
+  expect(screen.getByText('Home')).toBeVisible();
+  const home = tab.mock.calls.findLast(([props]) => props.screenKey === 'index')?.[0].ios;
+
+  await fireEvent(screen.getByTestId('native-tabs-host'), 'onTabSelected', {
+    nativeEvent: {
+      selectedScreenKey: 'settings',
+      provenance: 1,
+      actionOrigin: 'user',
+      isRepeated: false,
+      hasTriggeredSpecialEffect: false,
+    },
+  });
+  expect(screen.getByText('Settings')).toBeVisible();
+  const settings = tab.mock.calls.findLast(([props]) => props.screenKey === 'settings')?.[0].ios;
+
+  expect({
+    homeStandardStacked:
+      home?.standardAppearance?.stacked?.normal?.tabBarItemTitlePositionAdjustment,
+    homeStandardInline:
+      home?.standardAppearance?.inline?.selected?.tabBarItemTitlePositionAdjustment,
+    homeScrollEdge:
+      home?.scrollEdgeAppearance?.compactInline?.normal?.tabBarItemTitlePositionAdjustment,
+    settingsStandardStacked:
+      settings?.standardAppearance?.stacked?.normal?.tabBarItemTitlePositionAdjustment,
+    settingsStandardInline:
+      settings?.standardAppearance?.inline?.selected?.tabBarItemTitlePositionAdjustment,
+    settingsScrollEdge:
+      settings?.scrollEdgeAppearance?.compactInline?.normal?.tabBarItemTitlePositionAdjustment,
+  }).toEqual({
+    homeStandardStacked: { horizontal: 5, vertical: -2 },
+    homeStandardInline: { horizontal: 5, vertical: -2 },
+    homeScrollEdge: { horizontal: 5, vertical: -2 },
+    settingsStandardStacked: { horizontal: 5, vertical: -2 },
+    settingsStandardInline: { horizontal: 5, vertical: -2 },
+    settingsScrollEdge: { horizontal: 5, vertical: -2 },
+  });
 });

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, screen } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
 import { expectTypeOf } from 'expect-type';
 import {
   act as reactAct,
@@ -8,6 +8,7 @@ import {
   useCallback,
   useEffect,
   useState,
+  type PropsWithChildren,
 } from 'react';
 import { Button, Text } from 'react-native';
 
@@ -17,6 +18,7 @@ import {
   unstable_useIsNavigating,
   useFocusEffect,
   useIsFocused,
+  useNavigation,
   usePathname,
   useRouter,
   type NavigationTransitionMode,
@@ -276,6 +278,47 @@ it('honors never selected before the root mounts', async () => {
   await act(() => router.back());
   expect(screen.getByText('Home')).toBeVisible();
   expect(router.canGoBack()).toBe(false);
+});
+
+it.skip('honors the mode set at module scope in the root layout', async () => {
+  const details = Promise.withResolvers<string>();
+  const layout = {
+    default: function Layout() {
+      return (
+        <>
+          <Text testID="pending">{String(unstable_useIsNavigating())}</Text>
+          <Stack />
+        </>
+      );
+    },
+    SuspenseFallback: () => <Text>Loading screen</Text>,
+  };
+
+  await renderRouter({
+    get _layout() {
+      router.setTransitionMode('always');
+      // Metro evaluates a route module once even when several consumers read its exports.
+      Object.defineProperty(this, '_layout', { value: layout });
+      return layout;
+    },
+    index: () => <Text>Home</Text>,
+    details: function Details() {
+      return <Text>{use(details.promise)}</Text>;
+    },
+  });
+
+  const navigation = reactAct(() => router.push('/details'));
+  try {
+    expect(screen.getByTestId('pending')).toHaveTextContent('true');
+    expect(screen.getByText('Home')).toBeVisible();
+    expect(screen.queryByText('Loading screen', { includeHiddenElements: true })).toBeNull();
+  } finally {
+    await act(() => details.resolve('Details'));
+    await navigation;
+  }
+
+  expect(screen.getByText('Details')).toBeVisible();
+  expect(screen.getByTestId('pending')).toHaveTextContent('false');
 });
 
 it('applies the screen hook mode to later singleton navigation', async () => {
@@ -936,6 +979,137 @@ it('commits two eligible pushes in one always transition', async () => {
   await act(() => router.back());
   expect(screen.getByText('Home')).toBeVisible();
   expect(router.canGoBack()).toBe(false);
+});
+
+it.skip('keeps mounted screens and their effects when the mode changes', async () => {
+  type Effect = 'focus' | 'router' | 'navigation';
+  const EffectLogContext = createContext<(effect: Effect) => void>(() => {});
+
+  function EffectLog({ children }: PropsWithChildren) {
+    const [counts, setCounts] = useState({ focus: 0, router: 0, navigation: 0 });
+    const record = useCallback((effect: Effect) => {
+      setCounts((previous) => ({
+        ...previous,
+        [effect]: previous[effect] + 1,
+      }));
+    }, []);
+
+    return (
+      <EffectLogContext.Provider value={record}>
+        <Text testID="effect-counts">
+          {`Focus: ${counts.focus}, Router: ${counts.router}, Navigation: ${counts.navigation}`}
+        </Text>
+        {children}
+      </EffectLogContext.Provider>
+    );
+  }
+
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      index: function Home() {
+        const screenRouter = useRouter();
+        const navigation = useNavigation();
+        const record = use(EffectLogContext);
+        const [draft, setDraft] = useState('Empty home draft');
+
+        useFocusEffect(
+          useCallback(() => {
+            record('focus');
+          }, [record])
+        );
+        useEffect(() => {
+          record('router');
+        }, [record, screenRouter]);
+        useEffect(() => {
+          record('navigation');
+        }, [record, navigation]);
+
+        return (
+          <>
+            <Text testID="home-draft">{draft}</Text>
+            <Button title="Save home draft" onPress={() => setDraft('Saved home draft')} />
+            <Button
+              title="Enable transitions"
+              onPress={() => screenRouter.setTransitionMode('always')}
+            />
+          </>
+        );
+      },
+      details: () => <Text>Details</Text>,
+    },
+    { wrapper: EffectLog }
+  );
+
+  expect(screen.getByTestId('effect-counts')).toHaveTextContent(
+    'Focus: 1, Router: 1, Navigation: 1'
+  );
+  await fireEvent.press(screen.getByRole('button', { name: /^save home draft$/i }));
+  expect(screen.getByTestId('home-draft')).toHaveTextContent('Saved home draft');
+  await fireEvent.press(screen.getByRole('button', { name: /^enable transitions$/i }));
+  expect(screen.getByTestId('home-draft')).toHaveTextContent('Saved home draft');
+  expect(screen.getByTestId('effect-counts')).toHaveTextContent(
+    'Focus: 1, Router: 1, Navigation: 1'
+  );
+
+  await act(() => router.push('/details'));
+  expect(screen.getByText('Details')).toBeVisible();
+  await act(() => router.back());
+  expect(screen.getByTestId('effect-counts')).toHaveTextContent(
+    'Focus: 2, Router: 1, Navigation: 1'
+  );
+});
+
+it.skip('throws outside ExpoRoot without changing the mode of the next root', async () => {
+  function OutsideRoot() {
+    const screenRouter = useRouter();
+    return (
+      <Button title="Enable transitions" onPress={() => screenRouter.setTransitionMode('always')} />
+    );
+  }
+
+  const outsideRoot = await render(<OutsideRoot />);
+  await expect(
+    fireEvent.press(outsideRoot.getByRole('button', { name: /^enable transitions$/i }))
+  ).rejects.toThrow(
+    new Error(
+      'Attempted to navigate from a component rendered outside the Expo Router root. Render the component inside `ExpoRoot`. If this happened inside `ExpoRoot`, please report a bug at https://github.com/expo/expo/issues.'
+    )
+  );
+  await outsideRoot.unmount();
+
+  const details = Promise.withResolvers<string>();
+  await renderRouter({
+    _layout: {
+      default: function Layout() {
+        return (
+          <>
+            <Text testID="pending">{String(unstable_useIsNavigating())}</Text>
+            <Stack />
+          </>
+        );
+      },
+      SuspenseFallback: () => <Text>Loading screen</Text>,
+    },
+    index: () => <Text>Home</Text>,
+    details: function Details() {
+      return <Text>{use(details.promise)}</Text>;
+    },
+  });
+
+  const navigation = reactAct(() => router.push('/details'));
+  try {
+    expect(screen.getByTestId('pending')).toHaveTextContent('false');
+    expect(screen.getByText('Loading screen')).toBeVisible();
+    expect(screen.queryByText('Home')).toBeNull();
+  } finally {
+    await act(() => details.resolve('Details'));
+    await navigation;
+  }
+
+  expect(screen.getByText('Details')).toBeVisible();
+  await act(() => router.back());
+  expect(screen.getByText('Home')).toBeVisible();
 });
 
 it('uses always when a link is pressed', async () => {

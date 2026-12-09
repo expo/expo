@@ -741,3 +741,94 @@ it('distinguishes a text badge, an empty dot badge, and an omitted badge', async
     '9+'
   );
 });
+
+it.skip('clears and restores the text badge controlled by a layout Trigger', async () => {
+  await renderRouter({
+    _layout: function Layout() {
+      const [hidden, setHidden] = useState(false);
+      return (
+        <>
+          <Button
+            title="Toggle badge"
+            accessibilityLabel="Toggle badge"
+            onPress={() => setHidden(!hidden)}
+          />
+          <NativeTabs>
+            <NativeTabs.Trigger name="index" />
+            <NativeTabs.Trigger name="messages">
+              <NativeTabs.Trigger.Badge hidden={hidden}>9+</NativeTabs.Trigger.Badge>
+            </NativeTabs.Trigger>
+          </NativeTabs>
+        </>
+      );
+    },
+    index: () => <Text>Home</Text>,
+    messages: () => <Text>Messages</Text>,
+  });
+
+  const initialBadge = tab.mock.calls.findLast(([props]) => props.screenKey === 'messages')?.[0]
+    .badgeValue;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Toggle badge' }));
+  const hiddenBadge = tab.mock.calls.findLast(([props]) => props.screenKey === 'messages')?.[0]
+    .badgeValue;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Toggle badge' }));
+  const restoredBadge = tab.mock.calls.findLast(([props]) => props.screenKey === 'messages')?.[0]
+    .badgeValue;
+
+  expect(initialBadge).toBe('9+');
+  expect(restoredBadge).toBe('9+');
+  expect(hiddenBadge).toBe(undefined);
+});
+
+it.skip('clears and restores the text badge controlled by a mounted screen Trigger', async () => {
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs>
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="messages" />
+      </NativeTabs>
+    ),
+    index: () => <Text>Home</Text>,
+    messages: function Messages() {
+      const [hidden, setHidden] = useState(false);
+      return (
+        <>
+          <NativeTabs.Trigger>
+            <NativeTabs.Trigger.Badge hidden={hidden}>9+</NativeTabs.Trigger.Badge>
+          </NativeTabs.Trigger>
+          <Button
+            title="Toggle badge"
+            accessibilityLabel="Toggle badge"
+            onPress={() => setHidden(!hidden)}
+          />
+        </>
+      );
+    },
+  });
+
+  await fireEvent(screen.getByTestId('native-tabs-host'), 'onTabSelected', {
+    nativeEvent: {
+      selectedScreenKey: 'messages',
+      provenance: 1,
+      actionOrigin: 'user',
+      isRepeated: false,
+      hasTriggeredSpecialEffect: false,
+    },
+  });
+  const initialBadge = tab.mock.calls.findLast(([props]) => props.screenKey === 'messages')?.[0]
+    .badgeValue;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Toggle badge' }));
+  const hiddenBadge = tab.mock.calls.findLast(([props]) => props.screenKey === 'messages')?.[0]
+    .badgeValue;
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Toggle badge' }));
+  const restoredBadge = tab.mock.calls.findLast(([props]) => props.screenKey === 'messages')?.[0]
+    .badgeValue;
+
+  expect(initialBadge).toBe('9+');
+  expect(restoredBadge).toBe('9+');
+  expect(hiddenBadge).toBe(undefined);
+});

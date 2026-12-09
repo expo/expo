@@ -4,6 +4,7 @@ import { Button, Text } from 'react-native';
 
 import { router, useCanDismiss, usePathname, useRouter } from '../../exports';
 import Stack from '../../layouts/Stack';
+import Tabs from '../../layouts/Tabs';
 import { renderRouter } from '../../testing-library';
 
 afterEach(async () => {
@@ -244,6 +245,40 @@ it('does not count a prefetched screen as stack history', async () => {
 
   expect(screen.getByText('Home')).toBeVisible();
   expect(screen.getByText('Layout dismissible false')).toBeVisible();
+});
+
+it.skip('excludes tab Back history from dismissibility on the first render of a deep link', async () => {
+  await renderRouter(
+    {
+      _layout: {
+        unstable_settings: { anchor: 'a' },
+        default: () => (
+          <Tabs backBehavior="initialRoute">
+            <Tabs.Screen name="a" />
+            <Tabs.Screen name="b" />
+          </Tabs>
+        ),
+      },
+      a: () => <Text>A Home</Text>,
+      b: function B() {
+        const canDismiss = useCanDismiss();
+        const [firstCanDismiss] = useState(canDismiss);
+        return (
+          <>
+            <Text testID="first-dismissibility">B first dismissible {String(firstCanDismiss)}</Text>
+            <Text>B dismissible {String(canDismiss)}</Text>
+          </>
+        );
+      },
+    },
+    { initialUrl: '/b' }
+  );
+
+  expect(screen.getByText('B dismissible false')).toBeVisible();
+  expect(screen.getByTestId('first-dismissibility')).toHaveTextContent('B first dismissible false');
+
+  await act(() => router.back());
+  expect(screen.getByText('A Home')).toBeVisible();
 });
 
 it('throws when rendered outside an Expo Router root', async () => {

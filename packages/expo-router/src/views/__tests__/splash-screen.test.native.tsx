@@ -459,3 +459,17 @@ it('preserves a splash hold when the app renders the public Unmatched component'
     expect(splashVisible).toBe(true);
   });
 });
+
+it.skip('forwards splash animation options after migrating to Expo Router', async () => {
+  await jest.isolateModulesAsync(async () => {
+    const { SplashScreen }: typeof import('../../exports') = require('../../exports');
+    // Exercise the runtime call in a migrated app even when the Router declarations omit it.
+    const migratedSplashScreen = SplashScreen as typeof SplashScreen & {
+      setOptions(options: { duration: number; fade: boolean }): void;
+    };
+
+    migratedSplashScreen.setOptions({ duration: 500, fade: true });
+
+    expect(mockSplashModule.setOptions).toHaveBeenCalledWith({ duration: 500, fade: true });
+  });
+});

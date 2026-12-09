@@ -378,6 +378,124 @@ it('identifies the destination as a preview until it becomes a screen', async ()
   expect(screen.getByText('Home')).toBeVisible();
 });
 
+it.skip('identifies custom children as inside the preview', async () => {
+  function Card() {
+    return <Text testID="card-status">{`Card preview: ${useIsPreview()}`}</Text>;
+  }
+
+  await renderRouter({
+    index: function Home() {
+      return (
+        <>
+          <Text>Host preview: {String(useIsPreview())}</Text>
+          <Link href="/detail">
+            <Link.Trigger>Open detail</Link.Trigger>
+            <Link.Preview>
+              <Card />
+            </Link.Preview>
+          </Link>
+        </>
+      );
+    },
+    detail: () => <Text>Detail</Text>,
+  });
+
+  await act(() => nativePreview.mock.lastCall?.[0].onWillPreviewOpen?.());
+
+  expect(screen.getByText('Host preview: false')).toBeVisible();
+  const card = within(screen.getByTestId('preview-content')).getByTestId('card-status');
+  expect(card).toBeVisible();
+  const cardStatus = card.props.children;
+
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewWillClose?.());
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewDidClose?.());
+
+  expect(screen.getByText('Host preview: false')).toBeVisible();
+  expect(screen.queryByTestId('card-status', { includeHiddenElements: true })).toBeNull();
+  expect(cardStatus).toBe('Card preview: true');
+});
+
+it.skip('commits the prepared destination with updated query params on iPhone', async () => {
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="detail" dangerouslySingular={(_, params) => params.mode?.toString()} />
+      </Stack>
+    ),
+    index: () => <Text>Home</Text>,
+    host: function Host() {
+      const [mode, setMode] = useState('read');
+      const [status, setStatus] = useState('Host');
+      return (
+        <>
+          <Text>{status}</Text>
+          <Button title="Mark host" onPress={() => setStatus('Marked host')} />
+          <Button title="Change to edit" onPress={() => setMode('edit')} />
+          <Link href={{ pathname: '/detail', params: { mode } }}>
+            <Link.Trigger>Open detail</Link.Trigger>
+            <Link.Preview />
+          </Link>
+        </>
+      );
+    },
+    detail: function Detail() {
+      const params = useLocalSearchParams();
+      const [initialMode] = useState(params.mode);
+      return (
+        <View testID={`detail-preview-${useIsPreview()}`}>
+          <Text>Mounted as {initialMode}</Text>
+          <Text testID="params-json">{JSON.stringify(params)}</Text>
+        </View>
+      );
+    },
+  });
+
+  await act(() => router.push('/host'));
+  await fireEvent.press(screen.getByText('Mark host'));
+  await act(() => nativePreview.mock.lastCall?.[0].onWillPreviewOpen?.());
+
+  const prepared = screen.getByTestId('detail-preview-false', { includeHiddenElements: true });
+  const popup = within(screen.getByTestId('detail-preview-true'));
+  expect(prepared).not.toBeVisible();
+  expect(
+    within(prepared).getByText('Mounted as read', { includeHiddenElements: true })
+  ).toBeOnTheScreen();
+  const preparedParams = within(prepared).getByTestId('params-json', {
+    includeHiddenElements: true,
+  }).props.children;
+  expect(popup.getByText('{"mode":"read"}')).toBeVisible();
+
+  await waitFor(() => {
+    expect(nativePreview.mock.lastCall?.[0].previewActivationPath?.path.at(-1)?.key).toEqual(
+      expect.any(String)
+    );
+  });
+  const screenId = nativePreview.mock.lastCall?.[0].previewActivationPath?.path.at(-1)?.key;
+  await fireEvent.press(screen.getByText('Change to edit'));
+
+  await act(() =>
+    nativePreview.mock.lastCall?.[0].onPreviewTapped?.({ nativeEvent: { screenId } })
+  );
+
+  const committed = within(screen.getByTestId('detail-preview-false'));
+  expect(committed.getByText('Mounted as read')).toBeVisible();
+  const committedParams = committed.getByTestId('params-json').props.children;
+
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewWillClose?.());
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewDidClose?.());
+  await act(() => router.back());
+
+  expect(screen.getByText('Marked host')).toBeVisible();
+
+  await act(() => router.back());
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect({ preparedParams, committedParams }).toEqual({
+    preparedParams: '{"mode":"read"}',
+    committedParams: '{"mode":"edit"}',
+  });
+});
+
 it('prepares a separate preview for the active screen with the same configured ID', async () => {
   const result = await renderRouter({
     _layout: () => (
@@ -694,6 +812,34 @@ it('opens an external string href as an ordinary link', async () => {
   expect(screen.queryByTestId('preview-host', { includeHiddenElements: true })).toBeNull();
 });
 
+it.skip('opens an external object href without creating a preview host', async () => {
+  const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+  await renderRouter({
+    index: () => (
+      <>
+        <Text>Home</Text>
+        <Link href={{ pathname: 'https://example.com/help', params: { page: '1' } }}>
+          <Link.Trigger>Open help</Link.Trigger>
+          <Link.Preview>
+            <Text>Help card</Text>
+          </Link.Preview>
+        </Link>
+      </>
+    ),
+  });
+
+  const link = screen.getByText('Open help');
+  expect(link).toBeVisible();
+  expect(screen.queryByText('Help card', { includeHiddenElements: true })).toBeNull();
+
+  await fireEvent.press(link);
+
+  expect(openURL).toHaveBeenCalledTimes(1);
+  expect(openURL).toHaveBeenCalledWith('https://example.com/help?page=1');
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen.queryByTestId('preview-host', { includeHiddenElements: true })).toBeNull();
+});
+
 it('previews the document-relative destination', async () => {
   await renderRouter(
     {
@@ -752,6 +898,123 @@ it('previews a destination in the parent directory', async () => {
   expect(popup.getByText('Nested detail')).toBeVisible();
   expect(popup.queryByText('Root detail')).toBeNull();
   expect(screen.getByText('Current chapter')).toBeVisible();
+});
+
+it.skip('previews the directory-relative destination', async () => {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      catalog: () => (
+        <>
+          <Text>Catalog</Text>
+          <Link href="./detail" relativeToDirectory>
+            <Link.Trigger>Open detail</Link.Trigger>
+            <Link.Preview />
+          </Link>
+        </>
+      ),
+      'catalog/detail': () => <Text testID="destination">Catalog detail</Text>,
+      detail: () => <Text testID="destination">Root detail</Text>,
+    },
+    { initialUrl: '/catalog' }
+  );
+
+  await act(() => nativePreview.mock.lastCall?.[0].onWillPreviewOpen?.());
+
+  const destination = within(screen.getByTestId('preview-content')).getByTestId('destination');
+  expect(destination).toBeVisible();
+  const previewText = destination.props.children;
+  expect(screen.getByText('Catalog')).toBeVisible();
+
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewWillClose?.());
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewDidClose?.());
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  expect(screen.getByText('Catalog detail')).toBeVisible();
+  expect(previewText).toBe('Catalog detail');
+});
+
+it.skip('commits to the directory-relative destination', async () => {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      catalog: () => (
+        <>
+          <Text>Catalog</Text>
+          <Link href="./detail" relativeToDirectory>
+            <Link.Trigger>Open detail</Link.Trigger>
+            <Link.Preview>
+              <Text>Detail card</Text>
+            </Link.Preview>
+          </Link>
+        </>
+      ),
+      'catalog/detail': () => <Text testID="destination">Catalog detail</Text>,
+      detail: () => <Text testID="destination">Root detail</Text>,
+    },
+    { initialUrl: '/catalog' }
+  );
+
+  await act(() => nativePreview.mock.lastCall?.[0].onWillPreviewOpen?.());
+  expect(screen.getByText('Detail card')).toBeVisible();
+
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewTapped?.({ nativeEvent: {} }));
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewWillClose?.());
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewDidClose?.());
+
+  const committed = screen.getByTestId('destination');
+  expect(committed).toBeVisible();
+  const committedText = committed.props.children;
+
+  await act(() => router.back());
+  expect(screen.getByText('Catalog')).toBeVisible();
+
+  await fireEvent.press(screen.getByText('Open detail'));
+
+  expect(screen.getByText('Catalog detail')).toBeVisible();
+  expect(committedText).toBe('Catalog detail');
+});
+
+it.skip('preserves the dynamic parent of a relative preview and its commit', async () => {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'teams/[team]/summary': () => (
+        <>
+          <Text>Team summary</Text>
+          <Link href="./settings">
+            <Link.Trigger>Open settings</Link.Trigger>
+            <Link.Preview />
+          </Link>
+        </>
+      ),
+      'teams/[team]/settings': function TeamSettings() {
+        const { team } = useLocalSearchParams();
+        return <Text testID="settings">{`Settings for ${team}`}</Text>;
+      },
+      'teams/settings': () => <Text testID="settings">General team settings</Text>,
+    },
+    { initialUrl: '/teams/red/summary' }
+  );
+
+  await act(() => nativePreview.mock.lastCall?.[0].onWillPreviewOpen?.());
+
+  const previewed = within(screen.getByTestId('preview-content')).getByTestId('settings');
+  expect(previewed).toBeVisible();
+  const previewText = previewed.props.children;
+  expect(screen.getByText('Team summary')).toBeVisible();
+
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewTapped?.({ nativeEvent: {} }));
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewWillClose?.());
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewDidClose?.());
+
+  expect(screen.getByText('Settings for red')).toBeVisible();
+
+  await act(() => router.back());
+  await fireEvent.press(screen.getByText('Open settings'));
+
+  expect(screen.getByText('Settings for red')).toBeVisible();
+  expect(previewText).toBe('Settings for red');
 });
 
 it('previews the app unmatched screen for a missing destination', async () => {
@@ -846,6 +1109,46 @@ it('renders an inner link trigger without nesting a native preview host', async 
   const destination = within(popup.getByTestId('detail'));
   expect(destination.getByText('Open settings')).toBeVisible();
   expect(destination.queryByTestId('preview-host', { includeHiddenElements: true })).toBeNull();
+});
+
+it.skip('commits an explicit push to a new visit of the same screen', async () => {
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      detail: function Detail() {
+        const [status, setStatus] = useState('Detail');
+        return (
+          <>
+            <Text>{status}</Text>
+            <Button title="Mark detail" onPress={() => setStatus('Marked detail')} />
+            <Link href="/detail" push>
+              <Link.Trigger>Open new detail</Link.Trigger>
+              <Link.Preview>
+                <Text>Detail card</Text>
+              </Link.Preview>
+            </Link>
+          </>
+        );
+      },
+    },
+    { initialUrl: '/detail' }
+  );
+
+  await fireEvent.press(screen.getByText('Mark detail'));
+  await fireEvent(screen.getByTestId('preview-host'), 'willPreviewOpen');
+
+  const previewHost = screen.getByTestId('preview-host');
+  expect(screen.getByText('Detail card')).toBeVisible();
+
+  await fireEvent(previewHost, 'previewTapped', { nativeEvent: {} });
+  await fireEvent(previewHost, 'previewWillClose');
+  await fireEvent(previewHost, 'previewDidClose');
+
+  expect(screen.getByText('Detail')).toBeVisible();
+
+  await act(() => router.back());
+
+  expect(screen.getByText('Marked detail')).toBeVisible();
 });
 
 it('reports the activation path for the correct preloaded route with duplicate names', async () => {

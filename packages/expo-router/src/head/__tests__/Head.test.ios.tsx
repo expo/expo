@@ -1,6 +1,6 @@
 import Constants from 'expo-constants';
 import React from 'react';
-import { Button, Text } from 'react-native';
+import { Button, Platform, Text } from 'react-native';
 
 import * as hooks from '../../hooks';
 import { router } from '../../imperative-api';
@@ -216,6 +216,32 @@ it('registers a Handoff activity only while a route that opts in is focused', as
   expect([...activeActivities.values()]).toEqual([]);
 });
 
+it.skip('registers a Spotlight activity without a Handoff opt-in', async () => {
+  await renderRouter(
+    {
+      index: () => (
+        <>
+          <Head>
+            <meta property="expo:spotlight" content="true" />
+          </Head>
+          <Text>Searchable screen</Text>
+        </>
+      ),
+    },
+    { wrapper: Head.Provider }
+  );
+
+  expect(screen.getByText('Searchable screen')).toBeVisible();
+  expect(createActivity).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      isEligibleForSearch: true,
+      isEligibleForHandoff: false,
+      webpageURL: 'https://example.test/',
+      userInfo: { href: 'https://example.test/' },
+    })
+  );
+});
+
 it('forwards titles from title elements and Open Graph metadata with the description', async () => {
   await renderRouter(
     {
@@ -327,6 +353,59 @@ it('uses root-relative and absolute URL overrides for Handoff', async () => {
     expect.objectContaining({
       isEligibleForHandoff: true,
       webpageURL: 'https://example.test/offers/today',
+    })
+  );
+});
+
+it.skip('resolves a relative Handoff URL without a leading slash against the origin', async () => {
+  await renderRouter(
+    {
+      index: () => (
+        <>
+          <Head>
+            <meta property="expo:handoff" content="true" />
+            <meta property="og:url" content="offers/today" />
+          </Head>
+          <Text>Home screen</Text>
+        </>
+      ),
+    },
+    { wrapper: Head.Provider }
+  );
+
+  expect(screen.getByText('Home screen')).toBeVisible();
+  expect(createActivity).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      isEligibleForHandoff: true,
+      webpageURL: 'https://example.test/offers/today',
+    })
+  );
+});
+
+it.skip('uses the current route URL when the override is web-only', async () => {
+  await renderRouter(
+    {
+      offer: () => (
+        <>
+          <Head>
+            <meta property="expo:handoff" content="true" />
+            <meta
+              property="og:url"
+              content={Platform.select({ web: 'https://catalog.example.test', default: undefined })}
+            />
+          </Head>
+          <Text>Offer screen</Text>
+        </>
+      ),
+    },
+    { initialUrl: '/offer?tab=notes', wrapper: Head.Provider }
+  );
+
+  expect(screen.getByText('Offer screen')).toBeVisible();
+  expect(createActivity).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      isEligibleForHandoff: true,
+      webpageURL: 'https://example.test/offer?tab=notes',
     })
   );
 });

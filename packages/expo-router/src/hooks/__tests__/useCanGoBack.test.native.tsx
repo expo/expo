@@ -4,6 +4,11 @@ import { Button, Text } from 'react-native';
 
 import {
   ExpoRoot,
+  Navigator,
+  RouterActionHandling,
+  Slot,
+  StackRouter,
+  extendRouterActions,
   router,
   useCanGoBack,
   useNavigation,
@@ -14,7 +19,7 @@ import {
 import { Drawer } from '../../layouts/Drawer';
 import Stack from '../../layouts/Stack';
 import Tabs from '../../layouts/Tabs';
-import { DrawerActions } from '../../react-navigation/native';
+import { DrawerActions, StackActions } from '../../react-navigation/native';
 import { getMockContext, renderRouter } from '../../testing-library';
 
 jest.mock('react-native-drawer-layout', () => {
@@ -644,6 +649,59 @@ it('throws when rendered outside an Expo Router root', async () => {
       '`useCanGoBack` was called from a component rendered outside the Expo Router root. Render the component inside `ExpoRoot`.'
     )
   );
+});
+
+it.skip('enables Back when a custom router handles it on its only screen', async () => {
+  const ConfirmRouter = extendRouterActions(
+    StackRouter,
+    (state, action, { baseRouter, routeNames, routeGetIdList }) => {
+      switch (action.type) {
+        case 'GO_BACK':
+          switch (state.routes[state.index]?.name) {
+            case 'confirm':
+              return baseRouter.getStateForAction(state, StackActions.replace('edit'), {
+                routeNames,
+                routeGetIdList,
+              });
+          }
+      }
+
+      return RouterActionHandling.Delegate;
+    }
+  );
+
+  await renderRouter(
+    {
+      _layout: function Layout() {
+        const canGoBack = useCanGoBack();
+        return (
+          <>
+            <Button
+              title="Back"
+              accessibilityLabel="Back"
+              disabled={!canGoBack}
+              onPress={() => router.back()}
+            />
+            <Navigator router={ConfirmRouter}>
+              <Slot />
+            </Navigator>
+          </>
+        );
+      },
+      confirm: () => <Text>Confirm</Text>,
+      edit: () => <Text>Edit</Text>,
+    },
+    { initialUrl: '/confirm' }
+  );
+
+  expect(screen.getByText('Confirm')).toBeVisible();
+  expect(router.canGoBack()).toBe(true);
+  expect(screen.getByRole('button', { name: 'Back' })).toBeEnabled();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByText('Edit')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Back' })).toBeDisabled();
+  expect(router.canGoBack()).toBe(false);
 });
 
 it('reads the history of the root that owns each control when two roots overlap', async () => {
