@@ -50,6 +50,17 @@ public class ExpoSystemUIModule: Module {
 
   @MainActor
   private func setBackgroundColor(_ color: Int?) {
+    // Uses required reason API based on the following reason: CA92.1
+    if let color {
+      userDefaults.set(color, forKey: Self.colorKey)
+    } else {
+      userDefaults.removeObject(forKey: Self.colorKey)
+    }
+    applyBackgroundColor(color)
+  }
+
+  @MainActor
+  private func applyBackgroundColor(_ color: Int?) {
     guard let color else {
       if let window = UIApplication.shared.delegate?.window {
         // Uses required reason API based on the following reason: CA92.1
