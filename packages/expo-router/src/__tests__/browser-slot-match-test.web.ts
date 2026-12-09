@@ -1,4 +1,5 @@
-import { getStateFromCompiledPath, getStateFromPath } from '../fork/getStateFromPath';
+import { getStateFromCompiledPath } from '../fork/getStateFromCompiledPath';
+import { getStateFromPath } from '../fork/getStateFromPath';
 import { getRoutes } from '../getRoutes';
 import { matchBrowserSlot } from '../internal/browser-slot-match';
 import { compileRouteGraph } from '../internal/compiled-routing';

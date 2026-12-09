@@ -1,5 +1,6 @@
 import { INTERNAL_SLOT_NAME } from '../constants';
-import { getStateFromCompiledPath, type ResultState } from '../fork/getStateFromPath';
+import { getStateFromCompiledPath } from '../fork/getStateFromCompiledPath';
+import type { ResultState } from '../fork/getStateFromPath';
 import { getRouteInfoFromState } from '../global-state/getRouteInfoFromState';
 import type { FocusedRouteState } from '../react-navigation/core/NavigationFocusedRouteStateContext';
 import type { CompiledRouteGraph } from './compiled-routing';

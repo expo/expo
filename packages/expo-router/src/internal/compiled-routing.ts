@@ -1,5 +1,6 @@
 import type { RouteNode } from '../Route';
-import { compilePathConfig, type CompiledPathConfig } from '../fork/getStateFromPath';
+import type { CompiledPathConfig } from '../fork/getStateFromCompiledPath';
+import { compilePathConfig } from '../fork/getStateFromPath';
 import { getNavigationConfig } from '../getLinkingConfig';
 import type { RequireContext } from '../types';
 import { DefaultNavigator } from '../views/Navigator';
