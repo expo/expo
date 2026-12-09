@@ -41,6 +41,17 @@ export function test({ describe, expect, it, xit, beforeAll }: JasmineInterface)
       expect(await WorkletsTester.passThroughUIRuntime(counter)).toBe(counter);
     });
 
+    it('passes the arguments to worklets that are scheduled one after another', async () => {
+      const results = await Promise.all([
+        WorkletsTester.getArgumentsOfScheduledWorklet(),
+        WorkletsTester.getArgumentsOfScheduledWorklet(),
+      ]);
+      expect(results).toEqual([
+        [2026, 'worklet', true],
+        [2026, 'worklet', true],
+      ]);
+    });
+
     itIos('passes a captured shared object to a worklet', () => {
       const counter = WorkletsTester.createCounter();
       WorkletsTester.executeWorklet(() => {
