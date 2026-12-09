@@ -229,11 +229,11 @@ If the agent replies with the SDK version from **package.json**, the agent is re
 
 ## Search the documentation locally
 
-Run `npx @expo/agent-cli docs:sync` in your project to download the documentation for its Expo SDK as Markdown files. The command prints the directories, so an agent can search them with its own tools, such as `grep`. `npx @expo/agent-cli docs:search <query>` returns ranked pages with file paths and line numbers.
+The [Expo agent CLI](#how-expo-supports-ai-agents) can download the documentation for your project's Expo SDK as Markdown files. Run `npx @expo/agent-cli docs:sync` in your project. The command prints the directories, so an agent can search them with its own tools, such as `grep`. `npx @expo/agent-cli docs:search <query>` returns ranked pages with file paths and line numbers.
 
 ## Agent toolkits
 
-The agents mentioned in [Pick an agent](#pick-an-agent) read your code and documentation, among other things. To let an agent also act on your Expo project while it runs, pair it with a third-party toolkit. An agent toolkit can then tap through flows, read logs, inspect the React component tree, and profile performance.
+The agents mentioned in [Pick an agent](#pick-an-agent) read your code and documentation, among other things. The [Expo agent CLI](#how-expo-supports-ai-agents) lets an agent run your app, read the screen, tap and type, and collect runtime errors. For more ways to inspect, control, and profile the running app, pair the agent with a third-party toolkit.
 
 <BoxLink
   title="agent-device"
