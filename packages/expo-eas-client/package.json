@@ -36,7 +36,7 @@
   },
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",
-    "react-native": "0.89.0-rc.5"
+    "react-native": "0.89.0"
   },
   "jest": {
     "preset": "@expo/internal-scripts"
