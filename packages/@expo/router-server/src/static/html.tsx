@@ -26,3 +26,16 @@ export function Html({ children }: PropsWithChildren) {
     </html>
   );
 }
+
+// Match React Native Web's global defaults for raw DOM elements in the default document.
+// Native components still use React Native Web's generated stylesheet.
+export function DomStyleReset() {
+  return (
+    <style id="expo-dom-reset">
+      {'body{margin:0}' +
+        'button::-moz-focus-inner,input::-moz-focus-inner{border:0;padding:0}' +
+        'html{-ms-text-size-adjust:100%;-webkit-text-size-adjust:100%;-webkit-tap-highlight-color:transparent}' +
+        'input::-webkit-search-cancel-button,input::-webkit-search-decoration,input::-webkit-search-results-button,input::-webkit-search-results-decoration{display:none}'}
+    </style>
+  );
+}

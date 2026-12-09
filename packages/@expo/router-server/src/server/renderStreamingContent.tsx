@@ -11,6 +11,7 @@ import * as Font from 'expo-font/build/server';
 import { ctx } from 'expo-router/_ctx';
 import Head from 'expo-router/head';
 import { BrowserRoot } from 'expo-router/internal/browser-root';
+import { matchBrowserSlot } from 'expo-router/internal/browser-slot-match';
 import { compiledRouteGraph } from 'expo-router/internal/compiled-route-data';
 import { ServerDocument } from 'expo-router/internal/server';
 import {
@@ -23,6 +24,7 @@ import React, { type ReactNode } from 'react';
 import ReactDOMServer from 'react-dom/server';
 
 import { getRootComponent } from '../static/getRootComponent';
+import { DomStyleReset } from '../static/html';
 import { createDebug } from '../utils/debug';
 import {
   createFaviconAsNode,
@@ -69,7 +71,12 @@ export type GetStreamingContentOptions = {
 
 function prepareRenderContext(location: URL, options: GetStreamingContentOptions) {
   const headContext: { helmet?: any } = {};
-  const Root = getRootComponent();
+  const { Root, custom } = getRootComponent();
+  const graph = compiledRouteGraph?.browserSlot ? compiledRouteGraph : undefined;
+  const slot =
+    !custom && graph
+      ? matchBrowserSlot(graph, location.pathname + location.search + location.hash)
+      : null;
   const { pathname, params, searchParams } = getRouteInfoForMatchedRoute(
     options.route,
     options.params ?? {},
@@ -82,7 +89,7 @@ function prepareRenderContext(location: URL, options: GetStreamingContentOptions
     element,
     getStyleElement,
   } = registerStaticRootComponent(BrowserRoot, {
-    compiledRouteGraph: compiledRouteGraph?.browserSlot ? compiledRouteGraph : undefined,
+    compiledRouteGraph: graph,
     location,
     context: ctx,
     wrapper: ({ children }: React.ComponentProps<any>) => (
@@ -103,7 +110,14 @@ function prepareRenderContext(location: URL, options: GetStreamingContentOptions
       }
     : null;
 
-  return { headContext, element, getStyleElement, loadedData };
+  const styleNode =
+    slot && !slot.nativeHost ? (
+      <DomStyleReset key="expo-dom-reset" />
+    ) : (
+      getStyleElement({ key: 'rnw-style-element' })
+    );
+
+  return { headContext, element, styleNode, loadedData };
 }
 
 function FontResources() {
@@ -131,10 +145,7 @@ export async function getStreamingContent(
   options: GetStreamingContentOptions
 ): Promise<string | ReadableStream<Uint8Array>> {
   return Font.withServerContext(async () => {
-    const { headContext, element, getStyleElement, loadedData } = prepareRenderContext(
-      location,
-      options
-    );
+    const { headContext, element, styleNode, loadedData } = prepareRenderContext(location, options);
 
     const { headNodes: cssNodes } = createInjectedCssAsNodes(normalizeCssAssets(options.assets));
     const faviconNode = options.assets?.favicon
@@ -149,7 +160,7 @@ export async function getStreamingContent(
       headNodes: [
         ...(options.metadata?.headNodes ?? []),
         faviconNode,
-        getStyleElement({ key: 'rnw-style-element' }),
+        styleNode,
         ...(cssNodes ?? []),
         ...(headJsNodes ?? []),
       ].filter(Boolean),
