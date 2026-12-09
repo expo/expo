@@ -1,7 +1,6 @@
 // Copyright 2026-present 650 Industries. All rights reserved.
 
 import ExpoModulesJSI
-import RegexBuilder
 import SwiftUI
 
 // The color types decode from a string, a number, an array of components, or a `PlatformColor` or
@@ -403,186 +402,114 @@ private func colorFromRgba(_ rgba: UInt64) throws -> UIColor {
   return UIColor(red: red, green: green, blue: blue, alpha: alpha)
 }
 
-// MARK: - CSS Color Function Regex Patterns
+// MARK: - CSS Color Function Arguments
 
-// These are built from RegexBuilder primitives only. Composing regex-literal fragments
-// (e.g. /hsla?\(\s*/) inside a builder miscompiles on some OS runtime versions
-// (observed on the iOS 27.0 beta simulator) and the patterns silently stop matching.
+// Do not import `RegexBuilder` in this module. It declares `String: RegexComponent`, which makes
+// `String.starts(with:)` resolve to the `Regex` overload in this module and in each module that imports it.
 
-/// A CSS number like `-12`, `+1.5`, `.5` or `100`.
-nonisolated(unsafe) private let cssNumber = Regex {
-  Optionally {
-    CharacterClass.anyOf("-+")
+private let rgbFunctionPrefixes = ["rgb(", "rgba("]
+private let hslFunctionPrefixes = ["hsl(", "hsla("]
+private let hwbFunctionPrefixes = ["hwb("]
+
+/// The arguments of a CSS color function such as `rgb(255, 0, 0)` or `hsl(120 50% 50% / 0.5)`. Each argument is the
+/// text of a number, with its `%` sign when it has one.
+private struct CSSColorFunctionArguments {
+  let first: Substring
+  let second: Substring
+  let third: Substring
+  let alpha: Substring?
+
+  /// Parses `name(a b c)`, `name(a b c / alpha)`, `name(a, b, c)` or `name(a, b, c, alpha)`, where `name(` is one of
+  /// `prefixes`. The comma forms are valid only when `allowsCommas` is `true`. Returns `nil` for any other string.
+  init?(_ string: String, prefixes: [String], allowsCommas: Bool) {
+    guard let prefix = prefixes.first(where: { string.hasPrefix($0) }), string.hasSuffix(")") else {
+      return nil
+    }
+    let body = string.dropFirst(prefix.count).dropLast()
+    // One character for each token: "n" for a number, "," or "/" for a separator, and " " for whitespace between
+    // two numbers. Other whitespace is optional, so it is not recorded.
+    var form = ""
+    var numbers: [Substring] = []
+    var afterWhitespace = false
+    var index = body.startIndex
+
+    while index < body.endIndex {
+      let character = body[index]
+      if character.isWhitespace {
+        afterWhitespace = true
+        index = body.index(after: index)
+        continue
+      }
+      // A valid form has at most 7 characters, so another token makes the string invalid.
+      guard form.utf8.count < 7 else {
+        return nil
+      }
+      if character == "," || character == "/" {
+        form.append(character)
+        index = body.index(after: index)
+      } else if let end = cssNumberEnd(in: body, from: index) {
+        if afterWhitespace && form.last == "n" {
+          form.append(" ")
+        }
+        form.append("n")
+        numbers.append(body[index..<end])
+        index = end
+      } else {
+        return nil
+      }
+      afterWhitespace = false
+    }
+
+    switch form {
+    case "n n n", "n n n/n":
+      break
+    case "n,n,n", "n,n,n,n":
+      guard allowsCommas else {
+        return nil
+      }
+    default:
+      return nil
+    }
+    first = numbers[0]
+    second = numbers[1]
+    third = numbers[2]
+    alpha = numbers.count == 4 ? numbers[3] : nil
   }
-  ZeroOrMore(.digit)
-  Optionally {
-    "."
+
+  /// Returns the arguments of `hsl()` and `hwb()`: a hue with no `%` sign, then two percentages without their `%`
+  /// sign. Returns `nil` when the arguments have other units.
+  func hueAndPercentages() -> (hue: Substring, firstPercentage: Substring, secondPercentage: Substring)? {
+    guard !first.hasSuffix("%"), second.hasSuffix("%"), third.hasSuffix("%") else {
+      return nil
+    }
+    return (first, second.dropLast(), third.dropLast())
   }
-  OneOrMore(.digit)
 }
 
-nonisolated(unsafe) private let cssNumberOrPercent = Regex {
-  cssNumber
-  Optionally {
-    "%"
+/// Returns the end of the number that starts at `start`: an optional sign, digits with an optional fraction, and an
+/// optional `%` sign. Returns `nil` when no number starts at `start`.
+private func cssNumberEnd(in text: Substring, from start: Substring.Index) -> Substring.Index? {
+  var index = start
+  if text[index] == "-" || text[index] == "+" {
+    index = text.index(after: index)
   }
+  let integerEnd = text[index...].firstIndex { !$0.isNumber } ?? text.endIndex
+  var end = integerEnd
+  if integerEnd < text.endIndex && text[integerEnd] == "." {
+    let fractionStart = text.index(after: integerEnd)
+    let fractionEnd = text[fractionStart...].firstIndex { !$0.isNumber } ?? text.endIndex
+    if fractionEnd > fractionStart {
+      end = fractionEnd
+    }
+  }
+  guard end > index else {
+    return nil
+  }
+  if end < text.endIndex && text[end] == "%" {
+    end = text.index(after: end)
+  }
+  return end
 }
-
-nonisolated(unsafe) private let commaSeparator = Regex {
-  ZeroOrMore(.whitespace)
-  ","
-  ZeroOrMore(.whitespace)
-}
-
-nonisolated(unsafe) private let rgbCommaRegex = Regex {
-  "rgb"
-  Optionally {
-    "a"
-  }
-  "("
-  ZeroOrMore(.whitespace)
-  Capture {
-    cssNumberOrPercent
-  }
-  commaSeparator
-  Capture {
-    cssNumberOrPercent
-  }
-  commaSeparator
-  Capture {
-    cssNumberOrPercent
-  }
-  Optionally {
-    commaSeparator
-    Capture {
-      cssNumberOrPercent
-    }
-  }
-  ZeroOrMore(.whitespace)
-  ")"
-}.ignoresCase()
-
-nonisolated(unsafe) private let rgbSpaceRegex = Regex {
-  "rgb"
-  Optionally {
-    "a"
-  }
-  "("
-  ZeroOrMore(.whitespace)
-  Capture {
-    cssNumberOrPercent
-  }
-  OneOrMore(.whitespace)
-  Capture {
-    cssNumberOrPercent
-  }
-  OneOrMore(.whitespace)
-  Capture {
-    cssNumberOrPercent
-  }
-  Optionally {
-    ZeroOrMore(.whitespace)
-    "/"
-    ZeroOrMore(.whitespace)
-    Capture {
-      cssNumberOrPercent
-    }
-  }
-  ZeroOrMore(.whitespace)
-  ")"
-}.ignoresCase()
-
-nonisolated(unsafe) private let hslCommaRegex = Regex {
-  "hsl"
-  Optionally {
-    "a"
-  }
-  "("
-  ZeroOrMore(.whitespace)
-  Capture {
-    cssNumber
-  }
-  commaSeparator
-  Capture {
-    cssNumber
-  }
-  "%"
-  commaSeparator
-  Capture {
-    cssNumber
-  }
-  "%"
-  ZeroOrMore(.whitespace)
-  Optionally {
-    ","
-    ZeroOrMore(.whitespace)
-    Capture {
-      cssNumberOrPercent
-    }
-  }
-  ZeroOrMore(.whitespace)
-  ")"
-}.ignoresCase()
-
-nonisolated(unsafe) private let hslSpaceRegex = Regex {
-  "hsl"
-  Optionally {
-    "a"
-  }
-  "("
-  ZeroOrMore(.whitespace)
-  Capture {
-    cssNumber
-  }
-  OneOrMore(.whitespace)
-  Capture {
-    cssNumber
-  }
-  "%"
-  OneOrMore(.whitespace)
-  Capture {
-    cssNumber
-  }
-  "%"
-  ZeroOrMore(.whitespace)
-  Optionally {
-    "/"
-    ZeroOrMore(.whitespace)
-    Capture {
-      cssNumberOrPercent
-    }
-  }
-  ZeroOrMore(.whitespace)
-  ")"
-}.ignoresCase()
-
-nonisolated(unsafe) private let hwbRegex = Regex {
-  "hwb("
-  ZeroOrMore(.whitespace)
-  Capture {
-    cssNumber
-  }
-  OneOrMore(.whitespace)
-  Capture {
-    cssNumber
-  }
-  "%"
-  OneOrMore(.whitespace)
-  Capture {
-    cssNumber
-  }
-  "%"
-  ZeroOrMore(.whitespace)
-  Optionally {
-    "/"
-    ZeroOrMore(.whitespace)
-    Capture {
-      cssNumberOrPercent
-    }
-  }
-  ZeroOrMore(.whitespace)
-  ")"
-}.ignoresCase()
 
 // MARK: - CSS Color Function Parsers
 
@@ -662,36 +589,42 @@ private func hwbToUIColor(h: CGFloat, w: CGFloat, b: CGFloat, a: CGFloat) -> UIC
 }
 
 private func colorFromRGBString(_ rgbString: String) throws -> UIColor {
-  if let match = rgbString.wholeMatch(of: rgbCommaRegex) ?? rgbString.wholeMatch(of: rgbSpaceRegex) {
-    let r = parseRgbComponent(match.1)
-    let g = parseRgbComponent(match.2)
-    let b = parseRgbComponent(match.3)
-    let a = parseCssAlpha(match.4)
-    return UIColor(red: r, green: g, blue: b, alpha: a)
+  guard let arguments = CSSColorFunctionArguments(rgbString, prefixes: rgbFunctionPrefixes, allowsCommas: true) else {
+    throw InvalidRGBColorException(rgbString)
   }
-  throw InvalidRGBColorException(rgbString)
+  let r = parseRgbComponent(arguments.first)
+  let g = parseRgbComponent(arguments.second)
+  let b = parseRgbComponent(arguments.third)
+  let a = parseCssAlpha(arguments.alpha)
+  return UIColor(red: r, green: g, blue: b, alpha: a)
 }
 
 private func colorFromHSLString(_ hslString: String) throws -> UIColor {
-  if let match = hslString.wholeMatch(of: hslCommaRegex) ?? hslString.wholeMatch(of: hslSpaceRegex) {
-    let h = CGFloat(Double(match.1) ?? 0)
-    let s = CGFloat(min(max((Double(match.2) ?? 0) / 100.0, 0), 1))
-    let l = CGFloat(min(max((Double(match.3) ?? 0) / 100.0, 0), 1))
-    let a = parseCssAlpha(match.4)
-    return hslToUIColor(h: h, s: s, l: l, a: a)
+  guard
+    let arguments = CSSColorFunctionArguments(hslString, prefixes: hslFunctionPrefixes, allowsCommas: true),
+    let values = arguments.hueAndPercentages()
+  else {
+    throw InvalidHSLColorException(hslString)
   }
-  throw InvalidHSLColorException(hslString)
+  let h = CGFloat(Double(values.hue) ?? 0)
+  let s = CGFloat(min(max((Double(values.firstPercentage) ?? 0) / 100.0, 0), 1))
+  let l = CGFloat(min(max((Double(values.secondPercentage) ?? 0) / 100.0, 0), 1))
+  let a = parseCssAlpha(arguments.alpha)
+  return hslToUIColor(h: h, s: s, l: l, a: a)
 }
 
 private func colorFromHWBString(_ hwbString: String) throws -> UIColor {
-  if let match = hwbString.wholeMatch(of: hwbRegex) {
-    let h = CGFloat(Double(match.1) ?? 0)
-    let w = CGFloat((Double(match.2) ?? 0) / 100.0)
-    let b = CGFloat((Double(match.3) ?? 0) / 100.0)
-    let a = parseCssAlpha(match.4)
-    return hwbToUIColor(h: h, w: w, b: b, a: a)
+  guard
+    let arguments = CSSColorFunctionArguments(hwbString, prefixes: hwbFunctionPrefixes, allowsCommas: false),
+    let values = arguments.hueAndPercentages()
+  else {
+    throw InvalidHWBColorException(hwbString)
   }
-  throw InvalidHWBColorException(hwbString)
+  let h = CGFloat(Double(values.hue) ?? 0)
+  let w = CGFloat((Double(values.firstPercentage) ?? 0) / 100.0)
+  let b = CGFloat((Double(values.secondPercentage) ?? 0) / 100.0)
+  let a = parseCssAlpha(arguments.alpha)
+  return hwbToUIColor(h: h, w: w, b: b, a: a)
 }
 
 /// Color components for named colors following the [CSS3/SVG specification](https://www.w3.org/TR/css-color-3/#svg-color)

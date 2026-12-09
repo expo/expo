@@ -146,7 +146,7 @@ internal struct VideoTrack: Record, Equatable {
 
   static func from(hlsHeaderLine: String, idLine: String, mainUrl: URL) -> VideoTrack? {
     // The minimum information we require from a video track is it's resolution
-    guard hlsHeaderLine.starts(with: "#EXT-X-STREAM-INF"), hlsHeaderLine.contains("RESOLUTION") else {
+    guard hlsHeaderLine.hasPrefix("#EXT-X-STREAM-INF"), hlsHeaderLine.contains("RESOLUTION") else {
       return nil
     }
     // The information about the track is separated with ,
@@ -211,16 +211,16 @@ internal struct VideoTrack: Record, Equatable {
     guard let codecs else {
       return nil
     }
-    if codecs.starts(with: "avc1") {
+    if codecs.hasPrefix("avc1") {
       return "video/avc"
     }
-    if codecs.starts(with: "hvc1") {
+    if codecs.hasPrefix("hvc1") {
       return "video/hevc"
     }
-    if codecs.starts(with: "dvh1") {
+    if codecs.hasPrefix("dvh1") {
       return "video/dolby-vision"
     }
-    if codecs.starts(with: "av11") {
+    if codecs.hasPrefix("av11") {
       return "video/av1"
     }
     return nil // Unknown codec

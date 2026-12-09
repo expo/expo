@@ -151,6 +151,12 @@ struct ColorConvertiblesTests {
     testColorComponentsApprox(color, 255, 0, 0, 127.5)
   }
 
+  @Test
+  func `converts from rgba() with alpha that has no integer part`() throws {
+    let color = try CGColor.convert(from: "rgba(255, 0, 0, .5)", appContext: appContext)
+    testColorComponentsApprox(color, 255, 0, 0, 127.5)
+  }
+
   // MARK: - HSL CSS Functions
 
   @Test
@@ -296,6 +302,37 @@ struct ColorConvertiblesTests {
   func `throws for invalid hwb string`() {
     #expect(throws: InvalidHWBColorException.self) {
       try CGColor.convert(from: "hwb(invalid)", appContext: appContext)
+    }
+  }
+
+  @Test
+  func `throws for rgb string with invalid argument syntax`() {
+    let invalidRGBStrings = [
+      "rgb(255, 0 0)",
+      "rgb(255 0, 0)",
+      "rgb(255., 0, 0)",
+      "rgba(255, 0, 0, 0.5, 1)",
+      "rgb(255 0 0 / 0.5 1)",
+    ]
+
+    for rgb in invalidRGBStrings {
+      #expect(throws: InvalidRGBColorException.self) {
+        try CGColor.convert(from: rgb, appContext: appContext)
+      }
+    }
+  }
+
+  @Test
+  func `throws for hsl string with percent sign on hue`() {
+    #expect(throws: InvalidHSLColorException.self) {
+      try CGColor.convert(from: "hsl(120%, 100%, 50%)", appContext: appContext)
+    }
+  }
+
+  @Test
+  func `throws for hwb string with commas`() {
+    #expect(throws: InvalidHWBColorException.self) {
+      try CGColor.convert(from: "hwb(0, 0%, 0%)", appContext: appContext)
     }
   }
 
