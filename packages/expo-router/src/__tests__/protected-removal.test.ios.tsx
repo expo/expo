@@ -5,7 +5,6 @@ import { Text } from 'react-native';
 
 import { internalNavigationEvents } from '../global-state/internalNavigationEvents';
 import { navigationRef } from '../global-state/navigationRef';
-import { useLocalSearchParams } from '../hooks';
 import { router } from '../imperative-api';
 import JSStack from '../layouts/JSStack';
 import Stack from '../layouts/Stack';
@@ -643,64 +642,6 @@ it('keeps the focused tab when a URL navigation to a blocked route of another ta
   expect(screen.getByTestId('help')).toBeVisible();
   expect(screen).toHavePathname('/help');
   expect(navigationRef.getRootState().routes[0]!.state!.index).toBe(1);
-});
-
-it('rejects a URL push to a blocked route of a layout that is mounted below the focused screen', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'account/_layout': () => (
-        <Stack>
-          <Stack.Screen name="index" />
-          <Stack.Protected guard={false}>
-            <Stack.Screen name="private" />
-          </Stack.Protected>
-        </Stack>
-      ),
-      'account/index': () => <Text testID="account">account</Text>,
-      'account/private': () => <Text testID="private">private</Text>,
-      help: () => <Text testID="help">help</Text>,
-    },
-    { initialUrl: '/account' }
-  );
-
-  await act(() => router.push('/help'));
-  await act(() => router.push('/account/private'));
-
-  expect(screen.getByTestId('help')).toBeVisible();
-  expect(screen).toHavePathname('/help');
-  expect(
-    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
-  ).toStrictEqual(['account', 'help']);
-});
-
-it('runs a URL push to a route that the guard of a new layout instance allows by its search params', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'account/_layout': function AccountLayout() {
-        const { admin } = useLocalSearchParams();
-        return (
-          <Stack>
-            <Stack.Screen name="index" />
-            <Stack.Protected guard={admin === '1'}>
-              <Stack.Screen name="private" />
-            </Stack.Protected>
-          </Stack>
-        );
-      },
-      'account/index': () => <Text testID="account">account</Text>,
-      'account/private': () => <Text testID="private">private</Text>,
-      help: () => <Text testID="help">help</Text>,
-    },
-    { initialUrl: '/account' }
-  );
-
-  await act(() => router.push('/help'));
-  await act(() => router.push('/account/private?admin=1'));
-
-  expect(screen.getByTestId('private')).toBeVisible();
-  expect(screen).toHavePathname('/account/private');
 });
 
 it('warns when a navigation to a blocked route without redirectTo is rejected', async () => {

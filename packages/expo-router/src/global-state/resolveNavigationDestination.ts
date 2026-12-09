@@ -209,23 +209,6 @@ function createResolvedAction({
     return baseAction;
   }
 
-  if (
-    selectedRoute?.name === targetRoute.name &&
-    !isMounted(selectedRoute.state, registry) &&
-    isRejectedByMountedInstance({
-      targetRoute,
-      navigationState,
-      childTarget,
-      childNode,
-      rootRouteNode,
-      registry,
-      withAnchor,
-      internalParams,
-    })
-  ) {
-    return undefined;
-  }
-
   // Resolution and dispatch reduce the same state, so speculative minting produces the same key.
   const parentChain = getChainFromRouteKey(
     selectedRoute?.key ?? createRouteKeyMinter(navigationState).mint(targetRoute.name)
@@ -282,7 +265,7 @@ function resolveState({
   /** Requested for every level; createResolvedAction decides per level (see shouldPopTo). */
   pop?: boolean;
 }): NavigationState | undefined {
-  if (!isMounted(navigationState, registry)) {
+  if (navigationState?.stale !== false || !registry.has(navigationState.key)) {
     return createDestinationState(targetState, routeNode, withAnchor, internalParams, parentChain);
   }
 
@@ -314,66 +297,6 @@ function resolveState({
   }
 
   return isEqual(selection.state, navigationState) ? navigationState : selection.state;
-}
-
-function isMounted(
-  state: NavigationState | PartialState<NavigationState> | undefined,
-  registry: RouterRegistry
-): state is NavigationState {
-  return state?.stale === false && registry.has(state.key);
-}
-
-// A new instance of a layout, such as a push, has no mounted navigator to reject the navigation.
-// A mounted instance whose layout reads the same params decides instead. Guards that read other
-// per-instance values can differ between the instances.
-function isRejectedByMountedInstance({
-  targetRoute,
-  navigationState,
-  childTarget,
-  childNode,
-  rootRouteNode,
-  registry,
-  withAnchor,
-  internalParams,
-}: {
-  targetRoute: PartialRoute<Route<string>>;
-  navigationState: NavigationState;
-  childTarget: PartialState<NavigationState>;
-  childNode: RouteNode;
-  rootRouteNode: RouteNode;
-  registry: RouterRegistry;
-  withAnchor: boolean;
-  internalParams: InternalExpoRouterParams;
-}) {
-  const mountedRoute = navigationState.routes.findLast(
-    (route) =>
-      route.name === targetRoute.name &&
-      isMounted(route.state, registry) &&
-      isEqual(getLayoutParams(route), getLayoutParams(targetRoute))
-  );
-  return (
-    mountedRoute !== undefined &&
-    resolveState({
-      targetState: childTarget,
-      navigationState: mountedRoute.state,
-      routeNode: childNode,
-      rootRouteNode,
-      registry,
-      withAnchor,
-      internalParams,
-      parentChain: getChainFromRouteKey(mountedRoute.key),
-    }) === undefined
-  );
-}
-
-// The params that `useLocalSearchParams` returns in the layout of the route.
-function getLayoutParams(route: {
-  params?: object;
-  state?: NavigationState | PartialState<NavigationState>;
-}): object {
-  const state = route.state;
-  const child = state?.routes[state.index ?? state.routes.length - 1];
-  return { ...route.params, ...(child && getLayoutParams(child)) };
 }
 
 function createDestinationState(
