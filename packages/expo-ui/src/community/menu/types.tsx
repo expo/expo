@@ -65,6 +65,12 @@ export type MenuAction = {
    */
   image?: SFSymbol | ImageSourcePropType;
   /**
+   * The name of an image or symbol set in the app's asset catalog.
+   * Takes precedence over `image`.
+   * @platform ios
+   */
+  imageAssetName?: string;
+  /**
    * Tint color applied to the action's icon.
    *
    * Visually applied on Android via the leading `Icon`'s tint. On iOS, the
