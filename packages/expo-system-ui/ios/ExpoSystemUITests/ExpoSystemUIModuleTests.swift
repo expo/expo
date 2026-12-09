@@ -11,6 +11,7 @@ import Testing
 struct ExpoSystemUIModuleTests {
   let appContext: AppContext
   let runtime: ExpoRuntime
+  let colorKey = "ExpoSystemUI.backgroundColor"
 
   init() throws {
     appContext = TestAppContext()
@@ -33,5 +34,14 @@ struct ExpoSystemUIModuleTests {
       try await runtime.evalAsync("expo.modules.ExpoSystemUI.setBackgroundColorAsync(null)").isUndefined()
     }
     #expect(isUndefined)
+  }
+
+  @Test
+  func `setBackgroundColorAsync saves the color`() async throws {
+    defer { UserDefaults.standard.removeObject(forKey: colorKey) }
+    try await runtime.execute {
+      _ = try await runtime.evalAsync("expo.modules.ExpoSystemUI.setBackgroundColorAsync(4278190335)")
+    }
+    #expect(UserDefaults.standard.integer(forKey: colorKey) == 4278190335)
   }
 }
