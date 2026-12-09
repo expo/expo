@@ -15,6 +15,8 @@ In this tutorial, you build a module that stores the app theme that the user pre
 
 The steps are the same as in the [native module tutorial for the module definition domain-specific language (DSL)](/modules/native-module-tutorial/), and so is the TypeScript code. Only the native code is different.
 
+> **warning** Expo Modules API 2.0 is in beta and available in **SDK 59 and later**. Its API can still change.
+
 ---
 
 <Step label="1">
@@ -44,7 +46,7 @@ This tutorial doesn't cover web, so delete the web module:
 
 <Terminal cmd={['$ cd expo-settings', '$ rm src/ExpoSettingsModule.web.ts']} />
 
-Turn on Expo Modules API 2.0 for Android in **android/build.gradle**:
+Turn on Expo Modules API 2.0 for Android: add the `expoModule` block to **android/build.gradle**:
 
 ```groovy android/build.gradle
 expoModule {
@@ -60,7 +62,7 @@ Autolinking finds modules that use Expo Modules API 2.0 without a list, so remov
 }
 ```
 
-Replace the content of the following files with a minimal module:
+Replace the content of **android/src/main/java/expo/modules/settings/ExpoSettingsModule.kt** and **ios/ExpoSettingsModule.swift** with a minimal module:
 
 <CodeBlocksTable tabs={['ExpoSettingsModule.kt', 'ExpoSettingsModule.swift']}>
 
@@ -92,7 +94,7 @@ public class ExpoSettingsModule: Module {
 
 </CodeBlocksTable>
 
-The Kotlin file is **android/src/main/java/expo/modules/settings/ExpoSettingsModule.kt**, and the Swift file is **ios/ExpoSettingsModule.swift**.
+Then replace the content of the TypeScript files and the example app:
 
 ```ts src/ExpoSettings.types.ts
 export type ExpoSettingsModuleEvents = {};
@@ -298,7 +300,7 @@ Rebuild and run the app. When you press the button, the text doesn't change, bec
 
 ## Send an event when the theme changes
 
-The module sends an event with the payload `{ theme: string }` each time the theme changes. A record describes the payload, and `@Event` declares the event:
+The module sends an event with the payload `{ theme: string }` each time the theme changes. A record describes the payload, and `@Event` declares the event. Without a name, the JavaScript name of the event is the property name without the `on` prefix, `changeTheme`. The TypeScript code listens to `onChangeTheme`, so the native code passes that name to `@Event`:
 
 <CodeBlocksTable tabs={['ExpoSettingsModule.kt', 'ExpoSettingsModule.swift']}>
 
@@ -566,7 +568,7 @@ export function setTheme(theme: Theme): void {
 }
 ```
 
-If you change `Settings.setTheme(nextTheme)` to `Settings.setTheme('not-a-real-theme')` in the example app, TypeScript reports an error. If you ignore it and press the button, the native call throws an error, because `not-a-real-theme` isn't a value of the `Theme` enum.
+Rebuild and run the app. If you change `Settings.setTheme(nextTheme)` to `Settings.setTheme('not-a-real-theme')` in the example app, TypeScript reports an error. If you ignore it and press the button, the native call throws an error, because `not-a-real-theme` isn't a value of the `Theme` enum.
 
 </Step>
 

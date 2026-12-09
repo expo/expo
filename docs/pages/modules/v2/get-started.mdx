@@ -13,9 +13,7 @@ import { Step } from '~/ui/components/Step';
 
 A module that uses Expo Modules API 2.0 starts from the same template as any Expo module. You then turn on the API for Android, remove the module list from the module config, and replace the module class.
 
-> **warning** Expo Modules API 2.0 is in beta, and its API can still change.
-
-> **info** Expo Modules API 2.0 is available in **SDK 59 and later**. The `expo-modules-core` package of the SDK includes the Swift macros and the Kotlin library.
+> **warning** Expo Modules API 2.0 is in beta and available in **SDK 59 and later**. Its API can still change.
 
 <Step label="1">
 
@@ -61,15 +59,15 @@ This applies the Kotlin compiler plugin that reads the `@ExpoModule` and `@JS` a
 
 ## Remove the module list from the module config
 
-Autolinking finds the modules that use Expo Modules API 2.0 without a list. On Android, the Kotlin compiler plugin registers them. On iOS, autolinking scans the Swift source files of the module for `@ExpoModule` classes. So, remove the `modules` lists from **expo-module.config.json**:
+Autolinking finds the modules that use Expo Modules API 2.0 without a list. On Android, the Kotlin compiler plugin registers them. On iOS, autolinking scans the Swift source files of the module for `@ExpoModule` classes. So, in **expo-module.config.json**, remove the `apple` and `android` objects that hold the `modules` lists. Keep the `platforms` list. For example, a module for Android, iOS, and web has this config:
 
 ```json expo-module.config.json
 {
-  "platforms": ["apple", "android"]
+  "platforms": ["apple", "android", "web"]
 }
 ```
 
-> **warning** On iOS, a `modules` list turns off the scan, even an empty list. If the package also has a module that uses the [module definition domain-specific language (DSL)](/modules/module-api/), keep the `apple.modules` list, and add the `@ExpoModule` class to it.
+> **warning** On iOS, a `modules` list turns off the scan, even an empty list. If the package also has a module that uses the [module definition domain-specific language (DSL)](/modules/module-api/), keep that module in the `modules` list of its platform. On iOS, also add the `@ExpoModule` class to the `apple.modules` list.
 
 </Step>
 
@@ -109,7 +107,7 @@ public class MyModule: Module {
 
 </CodeBlocksTable>
 
-JavaScript loads the module the same way as before:
+JavaScript loads the module with `requireNativeModule`, the same as any other Expo module:
 
 ```ts
 import { requireNativeModule } from 'expo';
