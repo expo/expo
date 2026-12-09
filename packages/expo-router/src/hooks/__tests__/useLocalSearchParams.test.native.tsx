@@ -465,6 +465,7 @@ it('returns numeric and boolean query updates as strings', async () => {
   expect(screen.getByText('Params: {"q":"7","n":"true"}')).toBeVisible();
 });
 
+// SDK 59: `setParams({ key: undefined })` removes the key from `useLocalSearchParams`.
 it.skip('omits a cleared key from the returned object', async () => {
   await renderRouter(
     {
