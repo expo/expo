@@ -1,3 +1,4 @@
+import { matchDynamicName } from '../../matchers';
 import { hasParam, INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME } from '../../navigationParams';
 import { isArrayEqual } from '../core/isArrayEqual';
 import { BaseRouter } from './BaseRouter';
@@ -13,6 +14,7 @@ import {
   type DefaultRouterOptions,
   type NavigationState,
   type ParamListBase,
+  type PartialState,
   type Route,
   type RouteReplacement,
   type RouterConfigOptions,
@@ -24,13 +26,25 @@ import {
 export type StackActionType =
   | {
       type: 'REPLACE';
-      payload: { name: string; params?: object; state?: RouteState };
+      payload: {
+        name: string;
+        params?: object;
+        state?: RouteState;
+        /** @hidden */
+        preloadTarget?: PartialState<NavigationState>;
+      };
       source?: string;
       target?: string;
     }
   | {
       type: 'PUSH';
-      payload: { name: string; params?: object; state?: RouteState };
+      payload: {
+        name: string;
+        params?: object;
+        state?: RouteState;
+        /** @hidden */
+        preloadTarget?: PartialState<NavigationState>;
+      };
       source?: string;
       target?: string;
     }
@@ -52,6 +66,8 @@ export type StackActionType =
         params?: object;
         merge?: boolean;
         state?: RouteState;
+        /** @hidden */
+        preloadTarget?: PartialState<NavigationState>;
       };
       source?: string;
       target?: string;
@@ -120,6 +136,84 @@ function reconcileStackRoutes<ParamList extends ParamListBase>(
     index: activeRoutes.length - 1,
     routes: activeRoutes.concat(preloadedRoutes.filter((route) => !activeKeys.has(route.key))),
   };
+}
+
+function findPreloadedRoute(
+  preloadedRoutes: NavigationState['routes'],
+  {
+    name,
+    params,
+    preloadTarget,
+  }: { name: string; params?: object; preloadTarget?: PartialState<NavigationState> },
+  id: string | undefined,
+  getId: RouterConfigOptions['routeGetIdList'][string]
+) {
+  return preloadedRoutes.find((route) => {
+    if (route.name !== name) {
+      return false;
+    }
+
+    const preloadedId = getId?.({ params: route.params });
+    if (id !== undefined || preloadedId !== undefined) {
+      return id === preloadedId;
+    }
+
+    return (
+      matchesPreloadedPathParams(route, { name, params }) &&
+      matchesPreloadedChild(route.state, preloadTarget)
+    );
+  });
+}
+
+function matchesPreloadedChild(
+  preparedState: RouteState | undefined,
+  targetState: PartialState<NavigationState> | undefined
+): boolean {
+  if (!targetState) {
+    return true;
+  }
+  const prepared = preparedState?.routes[preparedState.index ?? preparedState.routes.length - 1];
+  const requested = targetState.routes[targetState.index ?? targetState.routes.length - 1];
+  return (
+    !!prepared &&
+    !!requested &&
+    matchesPreloadedPathParams(prepared, requested) &&
+    matchesPreloadedChild(prepared.state, requested.state)
+  );
+}
+
+function matchesPreloadedPathParams(
+  prepared: { name: string; params?: object },
+  requested: { name: string; params?: object }
+): boolean {
+  if (prepared.name !== requested.name) {
+    return false;
+  }
+  return requested.name.split('/').every((segment) => {
+    const match = matchDynamicName(segment);
+    if (!match) {
+      return true;
+    }
+
+    // Route params are keyed by name, but values can have any type.
+    const preloaded = (prepared.params as Record<string, unknown> | undefined)?.[match.name];
+    const requestedParam = (requested.params as Record<string, unknown> | undefined)?.[match.name];
+    const preloadedSegments: unknown[] = Array.isArray(preloaded) ? preloaded : [preloaded];
+    const requestedSegments: unknown[] = Array.isArray(requestedParam)
+      ? requestedParam
+      : [requestedParam];
+    return (
+      preloadedSegments.length === requestedSegments.length &&
+      preloadedSegments.every(
+        (value, index) =>
+          normalizePathSegment(value) === normalizePathSegment(requestedSegments[index])
+      )
+    );
+  });
+}
+
+function normalizePathSegment(value: unknown) {
+  return typeof value === 'number' ? String(value) : value;
 }
 
 /** Uses the active index change, except NAVIGATE can create a visit without growing the stack. */
@@ -383,10 +477,7 @@ function stackRouterExtension({
           const id = getId?.({ params: action.payload.params });
 
           // Re-use preloaded route if available
-          let route = preloadedRoutes.find(
-            (route) =>
-              route.name === action.payload.name && id === getId?.({ params: route.params })
-          );
+          let route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
 
           if (!route) {
             route = createRouteFromAction({ action, key: nextKey(action.payload.name) });
@@ -435,10 +526,7 @@ function stackRouterExtension({
           }
 
           if (!route) {
-            route = preloadedRoutes.find(
-              (route) =>
-                route.name === action.payload.name && id === getId?.({ params: route.params })
-            );
+            route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
           }
 
           if (route) {
@@ -617,10 +705,7 @@ function stackRouterExtension({
           // If the route doesn't exist, remove the current route and add the new one
           if (index === -1) {
             // Re-use preloaded route if available
-            let route = preloadedRoutes.find(
-              (route) =>
-                route.name === action.payload.name && id === getId?.({ params: route.params })
-            );
+            let route = findPreloadedRoute(preloadedRoutes, action.payload, id, getId);
 
             if (!route) {
               route = createRouteFromAction({ action, key: nextKey(action.payload.name) });
