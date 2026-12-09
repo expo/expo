@@ -12,8 +12,8 @@
 # Writes to $GITHUB_OUTPUT:
 #   autonomous=true|false       some changed file is in the scope
 #   only_autonomous=true|false  every changed file is in the scope, apart from changesets
-#                               that name only packages in the scope, and none holds
-#                               review rules (see changes_review_rules).
+#                               that name only packages in the scope, and none needs
+#                               a human review (see needs_human_review).
 #                               With HEAD_SHA, the PR's head is still that commit.
 #                               With WHOLE_PR, the base is the default branch at a commit
 #                               that holds the scope's prompts.
@@ -47,13 +47,31 @@ in_scope() {
   return 1
 }
 
-# These files are the rules that decide a PR: a package's REVIEW.md, the workflows,
-# the review prompts, the ecr launcher and the npm config that it installs with,
-# and the guides that reviewers read.
-# A PR must not change the rules that decide it.
-changes_review_rules() {
-  [[ ${1##*/} == REVIEW.md || $1 == .github/* || $1 == .expo-agents/* || $1 == scripts/expo-code-review ||
-    $1 == .npmrc || $1 == CONTRIBUTING.md || $1 == guides/* ]]
+# A PR must not change the rules that decide it: a package's REVIEW.md, the workflows,
+# the review prompts and the guides that reviewers read.
+# The other paths run in CI, at install time or in a git hook.
+# Keep them equal to rule 6 of .expo-agents/verify/prompt.md.
+# Only the file name is known here, so each package.json counts.
+needs_human_review() {
+  local path=${1,,}
+  case $path in
+    .github/* | .expo-agents/* | .expo-code-review/* | guides/* | contributing.md | \
+      bin/* | tools/* | scripts/* | .changeset/config.json) return 0 ;;
+  esac
+  case /$path in
+    */.eas/* | */fastlane/* | */patches/* | */.husky/* | */secrets/* | \
+      */.claude/* | */.agents/* | */.cursor/*) return 0 ;;
+  esac
+  case ${path##*/} in
+    review.md | agents.md | claude.md | gemini.md | .mcp.json | package.json | turbo.json | \
+      *.lock | *.lockb | *.lockfile | *-lock.yaml | *-lock.json | npm-shrinkwrap.json | package.resolved | \
+      binding.gyp | .pnpmfile.* | pnpm-workspace.yaml | .npmrc | .yarnrc* | bunfig.toml | gemfile | podfile | \
+      .gitmodules | .gitattributes | .lintstagedrc* | lint-staged.config.* | lefthook* | .lefthook* | \
+      .env* | *.pem | *.key | *.p8 | *.p12 | *.pfx | *.jks | *.keystore | *.cer | *.crt | *.mobileprovision)
+      return 0
+      ;;
+  esac
+  return 1
 }
 
 # ecr reads the scope's prompts from <config>/.expo-agents/code-review/ in the PR's base commit.
@@ -70,12 +88,18 @@ if [ "${1:-}" = --self-test ]; then
   in_scope packages/expo/src/index.ts && exit 1
   in_scope packages/patch-project-extra/index.ts && exit 1
   in_scope packages/patch-project && exit 1
-  changes_review_rules packages/patch-project/REVIEW.md
-  changes_review_rules packages/patch-project/PREVIEW.md && exit 1
-  changes_review_rules .github/workflows/ci.yml
-  changes_review_rules packages/expo/.github/notes.md && exit 1
-  changes_review_rules CONTRIBUTING.md
-  changes_review_rules packages/expo/CONTRIBUTING.md && exit 1
+  needs_human_review packages/patch-project/REVIEW.md
+  needs_human_review packages/patch-project/PREVIEW.md && exit 1
+  needs_human_review .github/workflows/ci.yml
+  needs_human_review packages/expo/.github/notes.md && exit 1
+  needs_human_review CONTRIBUTING.md
+  needs_human_review packages/expo/CONTRIBUTING.md && exit 1
+  needs_human_review tools/src/Publish.ts
+  needs_human_review apps/bare-expo/scripts/start.sh && exit 1
+  needs_human_review apps/eas-expo-go/.eas/workflows/build.yml
+  needs_human_review apps/bare-expo/ios/Podfile.lock
+  needs_human_review packages/expo/package.json
+  needs_human_review packages/expo-screen-orientation/src/OrientationLock.ts && exit 1
   WHOLE_PR=true in_scope packages/expo/src/index.ts
   echo "ai-review-scope self-test ok"
   exit 0
@@ -86,6 +110,7 @@ if [ "${#globs[@]}" -eq 0 ]; then
 fi
 # Each line is `<kind><TAB><path>[<TAB><packages>]`. A rename also lists its old path,
 # as kind `old`. A changeset lists the package names its front matter bumps.
+# A submodule pointer has kind `submodule`.
 # A name with a line break would read as two files, so it fails the whole list.
 # A failed page clears the list instead of keeping the pages before it.
 files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] |
@@ -93,6 +118,8 @@ files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] |
   then error("control character in a file name") else . end |
   if (.filename | test("^\\.changeset/[^/]+\\.md$")) and .status == "added"
   then "changeset\t\(.filename)\t\([(.patch // "") | scan("(?m)^\\+[\"'\'']?([@A-Za-z0-9._/-]+)[\"'\'']?: *(?:patch|minor|major) *$")[0]] | join(","))"
+  elif ((.patch // "") | test("(?m)^[-+]Subproject commit [0-9a-f]+$"))
+  then "submodule\t\(.filename)"
   else "file\t\(.filename)", (.previous_filename // empty | "old\t\(.)") end') ||
   files=""
 # The files API stops at 3000 files, so a longer PR cannot be all in the scope.
@@ -100,9 +127,10 @@ files=$(gh api --paginate "repos/$REPO/pulls/$PR/files" --jq '.[] |
 pr=$(gh api "repos/$REPO/pulls/$PR" \
   --jq '[.changed_files, .head.sha, .base.ref, .base.sha, .base.repo.default_branch] | @tsv') || pr=""
 IFS=$'\t' read -r changed head base_ref base_sha default_branch <<< "$pr"
-listed=$(grep -c $'^\\(file\\|changeset\\)\t' <<< "$files" || true)
+listed=$(grep -c $'^\\(file\\|changeset\\|submodule\\)\t' <<< "$files" || true)
 autonomous=false
 only_autonomous=false
+needs_human=""
 if [ -n "$files" ] && [ "${#globs[@]}" -gt 0 ] && [ "$changed" = "$listed" ] &&
   [ "${HEAD_SHA:-$head}" = "$head" ]; then
   only_autonomous=true
@@ -117,8 +145,10 @@ while IFS=$'\t' read -r kind file packages; do
     done
   elif in_scope "$file"; then
     [ "$kind" = old ] || autonomous=true
-    if changes_review_rules "$file"; then
-      echo "::notice::The PR changes review rules (a REVIEW.md, .github, .expo-agents, scripts/expo-code-review, .npmrc, CONTRIBUTING.md or guides), so expo-bot does not approve it or request changes. A maintainer must review the PR."
+    if [ "$kind" = submodule ] || needs_human_review "$file"; then
+      [ -n "$needs_human" ] ||
+        echo "::notice::expo-bot does not approve the PR or request changes, because the PR changes $file. A maintainer must review a change to that path (see needs_human_review in .github/scripts/ai-review-scope.sh)."
+      needs_human=$file
       only_autonomous=false
     fi
   else
