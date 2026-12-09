@@ -30,10 +30,8 @@ export type ListDetailPaneScaffoldProps = {
    * The navigator history when the component mounts. Later changes have no effect.
    * When omitted or empty, the history has one `list` entry.
    * Mirrors the `initialDestinationHistory` parameter of `rememberListDetailPaneScaffoldNavigator`.
-   * To open a detail directly, start the history with the list entry, for example
-   * `[{ pane: 'list' }, { pane: 'detail', contentKey: '1' }]`. On a narrow window, going back then
-   * returns to the list. On a wide window, both entries show the same panes, so use
-   * `navigateBack('popLatest')` to remove the detail entry.
+   * To open a detail directly, start with the list entry, for example
+   * `[{ pane: 'list' }, { pane: 'detail', contentKey: '1' }]`.
    */
   initialDestinationHistory?: ThreePaneScaffoldDestinationItem<ListDetailPaneScaffoldRole>[];
   /**
@@ -76,14 +74,10 @@ function DetailPane(props: { children: ReactNode }) {
 }
 
 /**
- * A layout that shows a list pane and a detail pane side by side on a wide window,
- * and one pane on a narrow window. Matches Compose's `ListDetailPaneScaffold`, with its
- * state held by a `ThreePaneScaffoldNavigator`.
+ * Shows a list pane and a detail pane. Matches Compose's `ListDetailPaneScaffold`.
+ * Both panes show on a window 840dp or wider. A narrower window shows one pane.
  *
  * It does not handle the system Back gesture. Call `navigateBack` on the ref to go back.
- *
- * The window width, not the size of the component, decides how many panes are visible.
- * Two panes show at the expanded width class (840dp and wider).
  *
  * @platform android
  */

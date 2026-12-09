@@ -17,8 +17,7 @@ import expo.modules.kotlin.types.Enumerable
 import expo.modules.kotlin.views.AsyncFunctionHandle
 import expo.modules.kotlin.views.AsyncFunctionHandle2
 import expo.modules.kotlin.views.FunctionalComposableScope
-import kotlinx.coroutines.withContext
-import kotlin.coroutines.cancellation.CancellationException
+import kotlinx.coroutines.launch
 
 interface ThreePaneScaffoldRoleValue : Enumerable {
   fun toComposeRole(): ThreePaneScaffoldRole
@@ -57,35 +56,18 @@ inline fun <reified R : ThreePaneScaffoldRoleValue, V> FunctionalComposableScope
   val scope = rememberCoroutineScope()
 
   navigateTo.handle { pane, contentKey ->
-    try {
-      withContext(scope.coroutineContext) {
-        navigator.navigateTo(pane.toComposeRole(), contentKey)
-      }
-    } catch (_: CancellationException) {
-      // A newer navigation call can cancel this animation. The destination is already added.
-    }
+    scope.launch { navigator.navigateTo(pane.toComposeRole(), contentKey) }.join()
   }
 
   navigateBack.handle { behavior ->
     val composeBehavior = behavior?.toComposeBehavior() ?: BackNavigationBehavior.PopUntilScaffoldValueChange
-    try {
-      withContext(scope.coroutineContext) {
-        // `navigateBack` clears the whole history when there is nowhere to go back to.
-        navigator.canNavigateBack(composeBehavior) && navigator.navigateBack(composeBehavior)
-      }
-    } catch (_: CancellationException) {
-      // A newer navigation call can cancel the animation, which starts after the history is popped.
-      true
-    }
-  }
-
-  // The navigator animates its state only when it navigates. React Native apps handle window size
-  // changes without recreating the activity, so a fold or resize must also move the panes.
-  // `seekBack` with fraction 0 animates the state to the current scaffold value.
-  LaunchedEffect(navigator.scaffoldDirective) {
-    if (navigator.scaffoldState.targetState != navigator.scaffoldValue) {
-      navigator.seekBack(fraction = 0f)
-    }
+    var popped = false
+    scope.launch {
+      // `navigateBack` clears the whole history when there is nowhere to go back to.
+      popped = navigator.canNavigateBack(composeBehavior)
+      if (popped) navigator.navigateBack(composeBehavior)
+    }.join()
+    popped
   }
 
   // Both events also fire on mount, so JS knows the first layout.
