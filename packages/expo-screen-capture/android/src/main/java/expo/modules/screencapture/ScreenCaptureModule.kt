@@ -5,6 +5,8 @@ import android.app.Activity
 import android.app.Application
 import android.content.Context
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import expo.modules.interfaces.permissions.Permissions
 import expo.modules.kotlin.Promise
@@ -109,6 +111,8 @@ class ScreenCaptureModule : Module() {
 
     OnDestroy {
       application?.unregisterActivityLifecycleCallbacks(secureFlagManager)
+      val hostActivity = safeCurrentActivity
+      Handler(Looper.getMainLooper()).post { secureFlagManager.release(hostActivity) }
       screenshotEventEmitter?.onHostDestroy()
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
         screenCaptureCallback?.let {

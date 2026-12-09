@@ -103,4 +103,38 @@ class SecureFlagManagerTest {
     assertFalse(activity.isSecure)
     assertFalse(startActivity().get().isSecure)
   }
+
+  @Test
+  fun `release clears the flag on the other activities and keeps it on the host activity`() {
+    val trackedHostActivity = startActivity().get()
+    manager.setScreenCapturePrevented(true, trackedHostActivity)
+    val fullscreenActivity = startActivity().get()
+
+    manager.release(trackedHostActivity)
+
+    assertFalse(fullscreenActivity.isSecure)
+    assertTrue(trackedHostActivity.isSecure)
+  }
+
+  @Test
+  fun `allow after prevent keeps the flag that an activity set on itself`() {
+    val sdkActivity = startActivity().get()
+    sdkActivity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    manager.setScreenCapturePrevented(true, hostActivity)
+
+    manager.setScreenCapturePrevented(false, hostActivity)
+
+    assertTrue(sdkActivity.isSecure)
+  }
+
+  @Test
+  fun `release after prevent keeps the flag that an activity set on itself`() {
+    val sdkActivity = startActivity().get()
+    sdkActivity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    manager.setScreenCapturePrevented(true, hostActivity)
+
+    manager.release(hostActivity)
+
+    assertTrue(sdkActivity.isSecure)
+  }
 }
