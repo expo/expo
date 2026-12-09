@@ -103,6 +103,7 @@ describe(WebMcpTools, () => {
     for (const [name, tool] of Object.entries(tools)) {
       const properties = Object.fromEntries(
         Object.entries(tool.inputSchema.properties).map(([key, prop]) => {
+          expect(prop.description.length).toBeLessThanOrEqual(150);
           const { description: _description, ...check } = prop;
           return [key, check];
         })
@@ -152,11 +153,13 @@ describe(WebMcpTools, () => {
     await tools.get_page_markdown.execute({}, { signal });
     await tools.get_site_overview.execute({}, { signal });
     await tools.get_page_markdown.execute({ path: 'https://docs.expo.dev/llms.txt' }, { signal });
+    await tools.get_page_markdown.execute({ path: '/llms.txt/' }, { signal });
     await tools.read_skill.execute({ skill_name: 'expo' }, { signal });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/get-started/create-a-project/index.md',
       '/index.md',
+      '/llms.txt',
       '/llms.txt',
       '/llms.txt',
       '/.well-known/agent-skills/index.json',
@@ -327,6 +330,10 @@ describe(WebMcpTools, () => {
       { signal }
     );
     const previewChildren = await tools.get_page_markdown.execute(
+      { path, section: 'CameraPreview.children' },
+      { signal }
+    );
+    const expoPreviewChildren = await tools.get_page_markdown.execute(
       { path, section: 'expo.CameraPreview.children' },
       { signal }
     );
@@ -367,6 +374,7 @@ describe(WebMcpTools, () => {
         'Preview children.',
       ].join('\n')
     );
+    expect(expoPreviewChildren).toBe(previewChildren);
     await expect(
       tools.get_page_markdown.execute({ path, section: 'Permissions' }, { signal })
     ).resolves.toBe(
@@ -376,6 +384,9 @@ describe(WebMcpTools, () => {
       'CameraPreveiw.children',
       'CameraPreveiw.Props.children',
       'CameraPreview.Prosp.children',
+      'Props.CameraPreview.children',
+      'CameraPreview.CameraPreview.children',
+      'expo.children',
     ]) {
       await expect(
         tools.get_page_markdown.execute({ path, section: misspelled }, { signal })
@@ -383,6 +394,126 @@ describe(WebMcpTools, () => {
         `Error: No heading on /versions/latest/sdk/camera/ matches "${misspelled}".`
       );
     }
+  });
+
+  it('matches nested app config paths including H5-capped, list-indented, and sibling-interrupted sections', async () => {
+    const configPath = '/versions/latest/config/app/';
+    responses.set(
+      '/versions/latest/config/app/index.md',
+      [
+        '# app.json / app.config.js',
+        '## Properties',
+        '### `name`',
+        'Type: `string` • Path: `name`',
+        'Top-level app name.',
+        '### `runtimeVersion`',
+        'Type: `string` • Path: `runtimeVersion`',
+        '-   An `object` with the following properties:',
+        '    #### `policy`',
+        '    Type: `enum` • Path: `runtimeVersion.policy`',
+        '    Valid values: `nativeVersion`.',
+        '### `ios`',
+        'Type: `object` • Path: `ios`',
+        '#### `bundleIdentifier`',
+        'Type: `string` • Path: `ios.bundleIdentifier`',
+        'iOS bundle id.',
+        '### `android`',
+        'Type: `object` • Path: `android`',
+        '#### `config`',
+        'Type: `object` • Path: `android.config`',
+        '##### `googleMaps`',
+        'Type: `object` • Path: `android.config.googleMaps`',
+        'Google Maps config.',
+        '##### `apiKey`',
+        'Type: `string` • Path: `android.config.googleMaps.apiKey`',
+        'Android Maps key.',
+        '### `web`',
+        'Type: `object` • Path: `web`',
+        '#### `name`',
+        'Type: `string` • Path: `web.name`',
+        'Web app name.',
+        '#### `backgroundColor`',
+        'Type: `string` • Path: `web.backgroundColor`',
+        'Web background.',
+        '#### `splash`',
+        'Type: `object` • Path: `web.splash`',
+        '#### Existing React Native app?',
+        'Bare note.',
+        '##### `backgroundColor`',
+        'Type: `string` • Path: `web.splash.backgroundColor`',
+        'Splash background.',
+      ].join('\n')
+    );
+    const expoHeadingPath = '/guides/expo-heading/';
+    responses.set(
+      '/guides/expo-heading/index.md',
+      [
+        '# Guide',
+        '## Expo',
+        '### Setup',
+        '#### Notes',
+        'Expo notes.',
+        '## Other',
+        '### Setup',
+        '#### Notes',
+        'Other notes.',
+      ].join('\n')
+    );
+    const { tools } = renderTools();
+
+    const mapsApiKey = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'android.config.googleMaps.apiKey' },
+      { signal }
+    );
+    const mapsGroup = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.android.config.googleMaps' },
+      { signal }
+    );
+    const splashBg = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.web.splash.backgroundColor' },
+      { signal }
+    );
+    const webBg = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'web.backgroundColor' },
+      { signal }
+    );
+    const policy = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'runtimeVersion.policy' },
+      { signal }
+    );
+    const topLevelName = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.name' },
+      { signal }
+    );
+    const expoNotes = await tools.get_page_markdown.execute(
+      { path: expoHeadingPath, section: 'expo.Setup.Notes' },
+      { signal }
+    );
+
+    expect(mapsApiKey).toContain('Android Maps key.');
+    expect(mapsGroup).toContain('Google Maps config.');
+    expect(mapsGroup).toContain('Android Maps key.');
+    expect(splashBg).toContain('Splash background.');
+    expect(splashBg).not.toContain('Web background.');
+    expect(webBg).toContain('Web background.');
+    expect(webBg).not.toContain('Splash background.');
+    expect(policy).toContain('Valid values: `nativeVersion`.');
+    expect(topLevelName).toContain('Top-level app name.');
+    expect(topLevelName).not.toContain('Web app name.');
+    expect(expoNotes).toContain('Expo notes.');
+    expect(expoNotes).not.toContain('Other notes.');
+
+    for (const invalid of ['expo.bundleIdentifier', 'config.android.googleMaps.apiKey']) {
+      await expect(
+        tools.get_page_markdown.execute({ path: configPath, section: invalid }, { signal })
+      ).resolves.toMatch(`Error: No heading on ${configPath} matches "${invalid}".`);
+    }
+    await expect(
+      tools.get_page_markdown.execute(
+        { path: expoHeadingPath, section: 'expo.Other.Notes' },
+        { signal }
+      )
+    ).resolves.toMatch(`Error: No heading on ${expoHeadingPath} matches "expo.Other.Notes".`);
   });
 
   it('asks the Kapa assistant and returns its answer with sources', async () => {
@@ -595,6 +726,10 @@ describe(WebMcpTools, () => {
     await tools.search_docs.execute({ query: 'camera' }, { signal });
     fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
     await tools.search_docs.execute({ query: 'camera' }, { signal });
+    responses.set('https://api.expo.dev/v2/feedback/docs-send', {
+      errors: [{ message: 'rejected' }],
+    });
+    await tools.send_feedback.execute({ feedback: 'Typo' }, { signal });
 
     expect(reportWebMcpToolCall.mock.calls.map(([params]) => params)).toEqual(
       [
@@ -607,6 +742,7 @@ describe(WebMcpTools, () => {
         ['get_page_markdown', 'not_found', 'http_404'],
         ['search_docs', 'error', 'http_500'],
         ['search_docs', 'error', 'TypeError'],
+        ['send_feedback', 'error', 'feedback_rejected'],
       ].map(([tool, outcome, error]) => ({
         webmcp_tool_name: tool,
         webmcp_outcome: outcome,

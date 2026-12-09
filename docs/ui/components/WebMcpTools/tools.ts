@@ -73,7 +73,7 @@ type SearchHit = { url: string; hierarchy: Record<string, string | null> };
 type SkillsIndex = { skills: { name: string; url: string }[] };
 type NavigationArea = (typeof NAVIGATION_AREAS)[number];
 type PageEntry = { section: string; group?: string; title: string; path: string };
-type Heading = { level: number; text: string; line: number };
+type Heading = { level: number; text: string; line: number; propertyPath?: string };
 type NestedHeading = Heading & { index: number; parents: Heading[] };
 
 class InvalidInputError extends Error {}
@@ -210,8 +210,9 @@ async function fetchTextAsync(url: string, signal: AbortSignal) {
 
 async function readPageMarkdownAsync(path: unknown, signal: AbortSignal) {
   const url = toSiteUrl(path);
-  const filePath = url.pathname.endsWith('.txt')
-    ? url.pathname
+  const cleanPathname = url.pathname.replace(/\/+$/, '');
+  const filePath = cleanPathname.endsWith('.txt')
+    ? cleanPathname
     : (getMarkdownFilePath(`${url.pathname}${url.search}`) ?? '/index.md');
   return await fetchTextAsync(filePath, signal);
 }
@@ -226,9 +227,21 @@ function parseMarkdown(markdown: string) {
       inCodeBlock = !inCodeBlock;
       return;
     }
-    const heading = inCodeBlock ? null : /^(#{1,6})\s+(.+?)\s*#*$/.exec(line);
+    if (inCodeBlock) {
+      return;
+    }
+    const heading = /^\s*(#{1,6})\s+(.+?)\s*#*$/.exec(line);
     if (heading) {
       headings.push({ level: heading[1].length, text: heading[2], line: index });
+      return;
+    }
+    const current = headings.at(-1);
+    if (current && current.propertyPath === undefined) {
+      const pathMatch = /•\s*Path:\s*`([^`]+)`/.exec(line);
+      const propertyPath = pathMatch ? normalizeHeading(pathMatch[1]) : '';
+      if (propertyPath) {
+        current.propertyPath = propertyPath;
+      }
     }
   });
   return { frontmatter: frontmatter?.[1] ?? '', lines, headings };
@@ -252,19 +265,38 @@ function withParents(headings: Heading[]): NestedHeading[] {
   });
 }
 
+function hasOrderedParents(parents: Heading[], keys: string[]) {
+  let cursor = 0;
+  for (const parent of parents) {
+    if (normalizeHeading(parent.text) === keys[cursor]) {
+      cursor++;
+    }
+  }
+  return cursor === keys.length;
+}
+
 function matchPropertyPath(headings: NestedHeading[], wanted: string) {
-  const keys = wanted.split('.');
-  const name = keys.pop();
   const rootIsHeading = headings.some(
     heading => normalizeHeading(heading.text) === APP_CONFIG_ROOT_KEY
   );
-  if (keys[0] === APP_CONFIG_ROOT_KEY && !rootIsHeading) {
+  const rootPrefix = `${APP_CONFIG_ROOT_KEY}.`;
+  const explicitTarget =
+    wanted.startsWith(rootPrefix) && !rootIsHeading ? wanted.slice(rootPrefix.length) : wanted;
+  const explicitMatches = headings.filter(heading => heading.propertyPath === explicitTarget);
+  if (explicitMatches.length > 0) {
+    return explicitMatches;
+  }
+
+  const keys = wanted.split('.');
+  const name = keys.pop();
+  if (!name || keys.length === 0) {
+    return [];
+  }
+  if (keys[0] === APP_CONFIG_ROOT_KEY && keys.length > 1 && !rootIsHeading) {
     keys.shift();
   }
   return headings.filter(
-    heading =>
-      normalizeHeading(heading.text) === name &&
-      keys.every(key => heading.parents.some(parent => normalizeHeading(parent.text) === key))
+    heading => normalizeHeading(heading.text) === name && hasOrderedParents(heading.parents, keys)
   );
 }
 
@@ -282,9 +314,14 @@ function readSections(markdown: string, section: string, pagePath: string) {
   }
   return matches
     .map(heading => {
+      const prefix = heading.propertyPath ? `${heading.propertyPath}.` : null;
       const end =
-        headings.slice(heading.index + 1).find(next => next.level <= heading.level)?.line ??
-        lines.length;
+        headings
+          .slice(heading.index + 1)
+          .find(
+            next =>
+              next.level <= heading.level && (!prefix || !next.propertyPath?.startsWith(prefix))
+          )?.line ?? lines.length;
       return [
         ...heading.parents.map(parent => lines[parent.line]),
         ...lines.slice(heading.line, end),
@@ -602,9 +639,8 @@ export function registerWebMcpTools() {
               type: 'string',
               maxLength: 200,
               description:
-                'A heading that get_page_info returns, such as "Installation", or a dotted path ' +
-                'of nested headings, such as "ios.bundleIdentifier". The match ignores case and ' +
-                'backticks.',
+                'A heading from get_page_info (such as "Installation") or a dotted path ' +
+                '(such as "ios.bundleIdentifier"). Ignores case and backticks.',
             },
           },
           additionalProperties: false,

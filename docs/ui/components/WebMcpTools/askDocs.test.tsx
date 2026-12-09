@@ -87,4 +87,25 @@ describe(askKapaAsync, () => {
 
     await expect(pending).rejects.toThrow('stopped');
   });
+
+  it('rejects with kapa_timeout when Kapa does not finish in time', async () => {
+    jest.useFakeTimers();
+    try {
+      chatState = {
+        error: null,
+        isGeneratingAnswer: true,
+        latest: { status: 'streaming', answer: 'Use', sources: [] },
+      };
+
+      const pending = askKapaAsync('Hi', new AbortController().signal);
+      jest.advanceTimersByTime(60_000);
+
+      await expect(pending).rejects.toMatchObject({
+        message: 'Kapa did not answer within 60 seconds.',
+        reason: 'kapa_timeout',
+      });
+    } finally {
+      jest.useRealTimers();
+    }
+  });
 });
