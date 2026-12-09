@@ -38,12 +38,7 @@ export default function ListDetailPaneScaffoldScreen() {
               {ITEMS.map((item) => (
                 <ListItem
                   key={item}
-                  modifiers={[
-                    clickable(() => {
-                      setSelected(item);
-                      scaffold?.navigateTo('detail', item);
-                    }),
-                  ]}>
+                  modifiers={[clickable(() => scaffold?.navigateTo('detail', item))]}>
                   <ListItem.HeadlineContent>
                     <Text>{item === selected ? `${item} (selected)` : item}</Text>
                   </ListItem.HeadlineContent>
