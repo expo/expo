@@ -24,7 +24,7 @@ import {
   RoutingQueueApiContext,
   RoutingQueueProvider,
 } from '../global-state/routingQueueContext';
-import { resolveHref, resolveHrefStringWithSegments } from '../link/href';
+import { resolveHrefStringWithSegments, resolveHrefWithRepeatedParams } from '../link/href';
 import { LinkPreviewContextProvider } from '../link/preview/LinkPreviewContext';
 import { LoaderContext } from '../loaders/LoaderContext';
 import { LoaderRouteLifecycle } from '../loaders/LoaderRouteLifecycle';
@@ -249,7 +249,10 @@ function BrowserNavigation({
           if (!match) return;
           const template = '/' + match.info.segments.join('/');
           update(
-            resolveHref({ pathname: template, params: { ...match.info.params, ...params } }),
+            resolveHrefWithRepeatedParams({
+              pathname: template,
+              params: { ...match.info.params, ...params },
+            }),
             true
           );
         },
