@@ -6,7 +6,7 @@ description: Learn how to migrate a module from the module definition DSL to Exp
 
 import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
 
-This guide shows how to migrate a module from the [module definition DSL](/modules/module-api/) (domain-specific language) to Expo Modules API 2.0.
+This guide shows how to migrate a module from the [module definition domain-specific language (DSL)](/modules/module-api/) to Expo Modules API 2.0.
 
 You don't have to migrate all modules at the same time. An app can use modules of both kinds. You can also migrate one platform of a module before the other. The JavaScript code of the module doesn't change, as long as the module and its functions keep their names.
 
@@ -109,7 +109,7 @@ public class HapticsModule: Module {
 | `Property`                                                                 | `@JS val` or `@JS var`                                       | `@JS var`                                                                         |
 | `Events` and `sendEvent`                                                   | `@Event` on a property created with `event<T>()`             | `@Event` on a function-typed `var`                                                |
 | `OnStartObserving` and `OnStopObserving`                                   | The `onStartObserving` and `onStopObserving` of `event<T>()` | `didStartListening(event:)` and `didStopListening(event:)`                        |
-| `OnCreate`                                                                 | Not available, use `by lazy` properties                      | `didCreate()`                                                                     |
+| `OnCreate`                                                                 | Not available. Use `by lazy` properties                      | `didCreate()`                                                                     |
 | `OnDestroy`                                                                | `override fun onDestroy()`                                   | `willDestroy()`                                                                   |
 | `Class` and `Constructor`                                                  | `@ExpoSharedObject` and `@JS constructor`                    | `@SharedObject` and `@JS init`                                                    |
 | A `Record` with `@Field` properties                                        | `@Record` on a data class                                    | `@Record` on a struct                                                             |
@@ -119,7 +119,7 @@ public class HapticsModule: Module {
 | `appContext.currentActivity`                                               | `currentActivity`                                            | Not applicable                                                                    |
 | Other `appContext` properties in Kotlin                                    | `legacyAppContext`, such as `legacyAppContext.permissions`   | Not applicable                                                                    |
 | `appContext` in Swift                                                      | Not applicable                                               | `appContext`                                                                      |
-| `OnActivityResult`, `OnNewIntent`, and other activity events               | Not available, use React Native listeners                    | Not applicable                                                                    |
+| `OnActivityResult`, `OnNewIntent`, and other activity events               | Not available. Use React Native listeners                    | Not applicable                                                                    |
 | `OnAppEntersForeground`, `OnAppBecomesActive`, and `OnAppEntersBackground` | Not applicable                                               | `appWillEnterForeground()`, `appDidBecomeActive()`, and `appDidEnterBackground()` |
 | Other app lifecycle components, such as `OnAppContextDestroys`             | Not applicable                                               | Keep them in a `definition()` function                                            |
 
