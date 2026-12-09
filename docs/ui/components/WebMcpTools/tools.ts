@@ -7,6 +7,8 @@ import { NavigationRoute } from '~/types/common';
 import { FEEDBACK_URL } from '~/ui/components/Footer/feedbackUrl';
 import { getMarkdownFilePath } from '~/ui/components/MarkdownActions/paths';
 
+import { ToolError } from './ToolError';
+
 type ToolInput = Record<string, unknown>;
 
 type PropertyCheck = {
@@ -50,10 +52,12 @@ const SEARCH = {
   url: 'https://QEX7PB7D46-dsn.algolia.net/1/indexes/expo/query',
   applicationId: 'QEX7PB7D46',
   searchOnlyApiKey: '6652d26570e8628af4601e1d78ad456b',
+  maxQueryBytes: 511,
 };
 
 const SKILLS_INDEX_URL = '/.well-known/agent-skills/index.json';
 const DOCS_ORIGIN = 'https://docs.expo.dev';
+const APP_CONFIG_ROOT_KEY = 'expo';
 
 const NAVIGATION_AREAS = [
   'home',
@@ -69,9 +73,18 @@ type SearchHit = { url: string; hierarchy: Record<string, string | null> };
 type SkillsIndex = { skills: { name: string; url: string }[] };
 type NavigationArea = (typeof NAVIGATION_AREAS)[number];
 type PageEntry = { section: string; group?: string; title: string; path: string };
+type Heading = {
+  level: number;
+  text: string;
+  line: number;
+  indent: number;
+  propertyPath?: string;
+  isNote?: boolean;
+};
+type NestedHeading = Heading & { index: number; parents: Heading[] };
 
 class InvalidInputError extends Error {}
-class NotFoundError extends Error {}
+class NotFoundError extends ToolError {}
 
 function toSiteUrl(path: unknown) {
   if (typeof path !== 'string' || !(path.startsWith('/') || /^https?:\/\//.test(path))) {
@@ -149,6 +162,16 @@ function errorOutcome(error: unknown) {
   return error instanceof NotFoundError ? 'not_found' : 'error';
 }
 
+function errorReason(error: unknown) {
+  if (error instanceof ToolError) {
+    return error.reason;
+  }
+  if (error instanceof InvalidInputError) {
+    return undefined;
+  }
+  return error instanceof Error ? error.name : typeof error;
+}
+
 async function runToolAsync(
   name: ToolName,
   handler: WebMcpTool['execute'],
@@ -156,11 +179,12 @@ async function runToolAsync(
   options: { signal: AbortSignal }
 ) {
   const startPage = window.location.pathname;
-  const report = (outcome: WebMcpToolCallParams['webmcp_outcome']) => {
+  const report = (outcome: WebMcpToolCallParams['webmcp_outcome'], reason?: string) => {
     reportWebMcpToolCall({
       webmcp_tool_name: name,
       webmcp_outcome: outcome,
       webmcp_tool_page: startPage,
+      ...(reason && { webmcp_error: reason }),
     });
   };
 
@@ -174,7 +198,7 @@ async function runToolAsync(
       report('cancelled');
       throw error;
     }
-    report(errorOutcome(error));
+    report(errorOutcome(error), errorReason(error));
     return errorResult(error);
   }
 }
@@ -183,66 +207,203 @@ async function fetchTextAsync(url: string, signal: AbortSignal) {
   const response = await fetch(url, { signal });
   if (!response.ok) {
     const message = `Could not read ${url} (HTTP ${response.status}).`;
-    throw response.status === 404 ? new NotFoundError(message) : new Error(message);
+    const reason = `http_${response.status}`;
+    throw response.status === 404
+      ? new NotFoundError(message, reason)
+      : new ToolError(message, reason);
   }
   return await response.text();
 }
 
 async function readPageMarkdownAsync(path: unknown, signal: AbortSignal) {
   const url = toSiteUrl(path);
-  return await fetchTextAsync(
-    getMarkdownFilePath(`${url.pathname}${url.search}`) ?? '/index.md',
-    signal
-  );
+  const cleanPathname = url.pathname.replace(/\/+$/, '');
+  const filePath = cleanPathname.endsWith('.txt')
+    ? cleanPathname
+    : (getMarkdownFilePath(`${url.pathname}${url.search}`) ?? '/index.md');
+  return await fetchTextAsync(filePath, signal);
 }
 
 function parseMarkdown(markdown: string) {
   const frontmatter = /^---\n([\S\s]*?)\n---\n/.exec(markdown);
   const lines = markdown.slice(frontmatter?.[0].length ?? 0).split('\n');
-  const headings: { level: number; text: string; line: number }[] = [];
+  const headings: Heading[] = [];
   let inCodeBlock = false;
   lines.forEach((line, index) => {
     if (/^\s*(```|~~~)/.test(line)) {
       inCodeBlock = !inCodeBlock;
       return;
     }
-    const heading = inCodeBlock ? null : /^(#{1,6})\s+(.+?)\s*#*$/.exec(line);
+    if (inCodeBlock) {
+      return;
+    }
+    const heading = /^\s*(#{1,6})\s+(.+?)\s*#*$/.exec(line);
     if (heading) {
-      headings.push({ level: heading[1].length, text: heading[2], line: index });
+      headings.push({
+        level: heading[1].length,
+        text: heading[2],
+        line: index,
+        indent: indentOf(line),
+      });
+      return;
+    }
+    const current = headings.at(-1);
+    if (current && current.propertyPath === undefined) {
+      const pathMatch = /•\s*Path:\s*`([^`]+)`/.exec(line);
+      const propertyPath = pathMatch ? normalizeHeading(pathMatch[1]) : '';
+      if (propertyPath) {
+        current.propertyPath = propertyPath;
+      }
     }
   });
   return { frontmatter: frontmatter?.[1] ?? '', lines, headings };
+}
+
+function indentOf(line: string) {
+  return line.length - line.trimStart().length;
+}
+
+function listItemEnd(lines: string[], heading: Heading, end: number) {
+  const outdented = lines
+    .slice(heading.line + 1, end)
+    .findIndex(line => line.trim() !== '' && indentOf(line) < heading.indent);
+  return outdented === -1 ? end : heading.line + 1 + outdented;
 }
 
 function normalizeHeading(text: string) {
   return text.replaceAll('`', '').replace(/\s+/g, ' ').trim().toLowerCase();
 }
 
-function readSections(markdown: string, section: string, pagePath: string) {
-  const { lines, headings } = parseMarkdown(markdown);
-  const wanted = normalizeHeading(section);
-  const sections = headings.flatMap((heading, index) => {
-    if (normalizeHeading(heading.text) !== wanted) {
-      return [];
-    }
-    const parentLines: string[] = [];
-    let level = heading.level;
-    for (const earlier of headings.slice(0, index).reverse()) {
-      if (earlier.level < level) {
-        parentLines.unshift(lines[earlier.line]);
-        level = earlier.level;
+function nestedPropertyLevel(headings: Heading[]) {
+  const levels = headings
+    .filter(heading => heading.propertyPath !== undefined)
+    .map(heading => heading.level);
+  return levels.length > 0 ? Math.min(...levels) : undefined;
+}
+
+function isPropertyParent(earlier: Heading, heading: Heading) {
+  return Boolean(
+    earlier.propertyPath && heading.propertyPath?.startsWith(`${earlier.propertyPath}.`)
+  );
+}
+
+function withParents(headings: Heading[]): NestedHeading[] {
+  const minNestedLevel = nestedPropertyLevel(headings);
+  if (minNestedLevel !== undefined) {
+    for (const heading of headings) {
+      if (
+        heading.level >= minNestedLevel &&
+        heading.propertyPath === undefined &&
+        !isCodeHeading(heading)
+      ) {
+        heading.isNote = true;
       }
     }
-    const end =
-      headings.slice(index + 1).find(next => next.level <= heading.level)?.line ?? lines.length;
-    return [[...parentLines, ...lines.slice(heading.line, end)].join('\n').trimEnd()];
+  }
+  return headings.map((heading, index) => {
+    const parents: Heading[] = [];
+    let level = heading.level;
+    for (const earlier of headings.slice(0, index).reverse()) {
+      if (earlier.isNote) {
+        continue;
+      }
+      if (earlier.level < level || isPropertyParent(earlier, heading)) {
+        parents.unshift(earlier);
+        level = Math.min(level, earlier.level);
+      }
+    }
+    return { ...heading, index, parents };
   });
-  if (sections.length === 0) {
+}
+
+function isCodeHeading(heading: Heading) {
+  return heading.text.startsWith('`');
+}
+
+function hasNearestParents(parents: Heading[], keys: string[]) {
+  const remaining = [...keys];
+  for (const parent of [...parents].reverse()) {
+    if (remaining.length === 0) {
+      return true;
+    }
+    if (normalizeHeading(parent.text) === remaining.at(-1)) {
+      remaining.pop();
+    } else if (isCodeHeading(parent)) {
+      return false;
+    }
+  }
+  return remaining.length === 0;
+}
+
+function matchPropertyPath(headings: NestedHeading[], wanted: string) {
+  const rootIsHeading = headings.some(
+    heading => normalizeHeading(heading.text) === APP_CONFIG_ROOT_KEY
+  );
+  const rootPrefix = `${APP_CONFIG_ROOT_KEY}.`;
+  const hasRootPrefix = wanted.startsWith(rootPrefix) && !rootIsHeading;
+  const explicitTarget = hasRootPrefix ? wanted.slice(rootPrefix.length) : wanted;
+  const explicitMatches = headings.filter(heading => heading.propertyPath === explicitTarget);
+  if (explicitMatches.length > 0) {
+    return explicitMatches;
+  }
+  if (hasRootPrefix && !explicitTarget.includes('.')) {
+    const minNestedLevel = nestedPropertyLevel(headings);
+    if (minNestedLevel !== undefined) {
+      return headings.filter(
+        heading =>
+          heading.level === minNestedLevel - 1 &&
+          heading.propertyPath === undefined &&
+          normalizeHeading(heading.text) === explicitTarget
+      );
+    }
+  }
+
+  const keys = wanted.split('.');
+  const name = keys.pop();
+  if (!name || keys.length === 0) {
+    return [];
+  }
+  if (keys[0] === APP_CONFIG_ROOT_KEY && keys.length > 1 && !rootIsHeading) {
+    keys.shift();
+  }
+  return headings.filter(
+    heading => normalizeHeading(heading.text) === name && hasNearestParents(heading.parents, keys)
+  );
+}
+
+function readSections(markdown: string, section: string, pagePath: string) {
+  const { lines, headings } = parseMarkdown(markdown);
+  const tree = withParents(headings);
+  const wanted = normalizeHeading(section);
+  const exactMatches = tree.filter(heading => normalizeHeading(heading.text) === wanted);
+  const matches = exactMatches.length > 0 ? exactMatches : matchPropertyPath(tree, wanted);
+  if (matches.length === 0) {
     throw new NotFoundError(
-      `No heading on ${pagePath} matches "${section}". Pass a heading that get_page_info returns for this page.`
+      `No heading on ${pagePath} matches "${section}". Pass a heading that get_page_info returns for this page.`,
+      'heading'
     );
   }
-  return sections.join('\n\n');
+  return matches
+    .map(heading => {
+      const prefix = heading.propertyPath ? `${heading.propertyPath}.` : null;
+      const nextHeadingLine =
+        headings
+          .slice(heading.index + 1)
+          .find(
+            next =>
+              next.level <= heading.level &&
+              (!next.isNote || heading.isNote) &&
+              (!prefix || !next.propertyPath?.startsWith(prefix))
+          )?.line ?? lines.length;
+      const end = listItemEnd(lines, heading, nextHeadingLine);
+      return [
+        ...heading.parents.map(parent => lines[parent.line]),
+        ...lines.slice(heading.line, end),
+      ]
+        .join('\n')
+        .trimEnd();
+    })
+    .join('\n\n');
 }
 
 async function getPageMarkdownAsync(
@@ -316,7 +477,8 @@ async function listSectionsAsync({ area, section }: ToolInput) {
   const matches = sections.filter(node => section === undefined || sectionName(node) === section);
   if (!matches.length) {
     throw new NotFoundError(
-      `No section named "${String(section)}" in ${String(area)}. Sections: ${sections.map(sectionName).join(', ')}.`
+      `No section named "${String(section)}" in ${String(area)}. Sections: ${sections.map(sectionName).join(', ')}.`,
+      'sidebar_section'
     );
   }
   return JSON.stringify(
@@ -331,10 +493,13 @@ async function searchDocsAsync(
   { signal }: { signal: AbortSignal }
 ) {
   const version = getVersionFromPath(window.location.pathname) ?? 'latest';
-  const params = new URLSearchParams({
-    query: requireText(query, 'query'),
-    hitsPerPage: String(limit),
-  });
+  const text = requireText(query, 'query');
+  if (new Blob([text]).size > SEARCH.maxQueryBytes) {
+    throw new InvalidInputError(
+      `query must be at most ${SEARCH.maxQueryBytes} bytes as UTF-8. Shorten it.`
+    );
+  }
+  const params = new URLSearchParams({ query: text, hitsPerPage: String(limit) });
 
   const response = await fetch(SEARCH.url, {
     method: 'POST',
@@ -349,7 +514,7 @@ async function searchDocsAsync(
     }),
   });
   if (!response.ok) {
-    throw new Error(`Search failed (HTTP ${response.status}).`);
+    throw new ToolError(`Search failed (HTTP ${response.status}).`, `http_${response.status}`);
   }
 
   const { hits } = (await response.json()) as { hits: SearchHit[] };
@@ -373,7 +538,7 @@ async function readSkillAsync({ skill_name }: ToolInput, { signal }: { signal: A
   const skill = index.skills.find(entry => entry.name === name);
   if (!skill) {
     const available = index.skills.map(entry => entry.name).join(', ');
-    throw new NotFoundError(`No skill named "${name}". Available skills: ${available}.`);
+    throw new NotFoundError(`No skill named "${name}". Available skills: ${available}.`, 'skill');
   }
   return await fetchTextAsync(toSiteUrl(skill.url).pathname, signal);
 }
@@ -405,11 +570,14 @@ async function sendFeedbackAsync(
     }),
   });
   if (!response.ok) {
-    throw new Error(`Feedback was not sent (HTTP ${response.status}).`);
+    throw new ToolError(
+      `Feedback was not sent (HTTP ${response.status}).`,
+      `http_${response.status}`
+    );
   }
   const { errors } = (await response.json()) as { errors?: unknown[] };
   if (errors) {
-    throw new Error(`Feedback was not sent: ${JSON.stringify(errors)}.`);
+    throw new ToolError(`Feedback was not sent: ${JSON.stringify(errors)}.`, 'feedback_rejected');
   }
   return 'Feedback sent to the Expo documentation team.';
 }
@@ -545,8 +713,8 @@ export function registerWebMcpTools() {
               type: 'string',
               maxLength: 200,
               description:
-                'A heading that get_page_info returns, such as "Installation". The match ignores ' +
-                'case and backticks.',
+                'A heading from get_page_info (such as "Installation") or a dotted path ' +
+                '(such as "ios.bundleIdentifier"). Ignores case and backticks.',
             },
           },
           additionalProperties: false,
