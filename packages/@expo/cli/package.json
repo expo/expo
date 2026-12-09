@@ -1,6 +1,6 @@
 {
   "name": "@expo/cli",
-  "version": "58.1.15",
+  "version": "59.0.0",
   "description": "The Expo CLI",
   "keywords": [
     "cli",

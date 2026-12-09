@@ -1,5 +1,141 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- Custom resolvers no longer get `context.redirectModulePath` and `context.doesFileExist`, which Metro 0.88 removed from the resolution context. Use `context.fileSystemLookup` to check whether a file exists. Instead of calling `redirectModulePath`, delegate to `context.resolveRequest`, which applies `"browser"` field redirections and returns `{ type: 'empty' }` for a module redirected to `false`. ([#55197](https://github.com/expo/expo/pull/55197) by [@robhogan](https://github.com/robhogan))
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Support dynamic WebSocket routes in DevTools plugins. The `serverEntryPoint` request handler now receives a `context` as the second argument. Return `context.upgrade(hooks)` to accept a WebSocket upgrade on any route under the plugin endpoint, or return a plain `Response` to reject it. ([#47745](https://github.com/expo/expo/pull/47745) by [@krystofwoldrich](https://github.com/krystofwoldrich))
+
+### Patch Changes
+
+- Scope React Server Functions to exports registered as `"use server"` and record them in the action manifest. Calls to other exports are rejected and filtered. ([#54754](https://github.com/expo/expo/pull/54754) by [@kitten](https://github.com/kitten))
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Prevent false fatal errors when loading split chunks that have not been preloaded. ([#54284](https://github.com/expo/expo/pull/54284) by [@kitten](https://github.com/kitten))
+- Detect Factory Droid, Grok Bot, Claude Cowork, and Muse in CLI telemetry. ([#53831](https://github.com/expo/expo/pull/53831) by [@davidmokos](https://github.com/davidmokos))
+- Make Android emulator window focusing on macOS error-resilient and skip focusing in non-interactive sessions. ([#55059](https://github.com/expo/expo/pull/55059) by [@kitten](https://github.com/kitten))
+- Add `EXPO_UNSTABLE_CDP_LOGS` to read app logs over a CDP session with each connected app. ([#54219](https://github.com/expo/expo/pull/54219) by [@huntie](https://github.com/huntie))
+- [Internal] Add `.aab` builds to `expo compile:android`. ([#53345](https://github.com/expo/expo/pull/53345) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show the build errors when `expo compile:android` fails. ([#55097](https://github.com/expo/expo/pull/55097) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show a clear error when the `expo compile:ios` scheme doesn't build its app target. ([#52810](https://github.com/expo/expo/pull/52810) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Check for macOS before `expo compile:ios` resolves the project. ([#52656](https://github.com/expo/expo/pull/52656) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Check that the `expo compile --output-dir` folder can be written to before building. ([#55113](https://github.com/expo/expo/pull/55113) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Check the `expo compile` flags before resolving the project. ([#52808](https://github.com/expo/expo/pull/52808) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Hide the shell script environment in `expo compile:ios` build logs. ([#53398](https://github.com/expo/expo/pull/53398) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Stop the build and exit with an error when `expo compile` is interrupted. ([#55091](https://github.com/expo/expo/pull/55091) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show the build errors when `expo compile:ios` fails. ([#54807](https://github.com/expo/expo/pull/54807) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show a clear error when `expo compile:ios` fails because another build of the same app is running. ([#55110](https://github.com/expo/expo/pull/55110) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show which build script failed in `expo compile:ios`. ([#55107](https://github.com/expo/expo/pull/55107) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show a clear error when the `expo compile:ios` project has no app target. ([#55114](https://github.com/expo/expo/pull/55114) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show what to do when Java isn't set up in `expo compile:android`. ([#54593](https://github.com/expo/expo/pull/54593) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Throw a `CommandError` when `expo compile:ios` runs outside macOS. ([#54088](https://github.com/expo/expo/pull/54088) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Only build simulator apps for the Mac's architecture in `expo compile:ios`. ([#54672](https://github.com/expo/expo/pull/54672) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Create the `expo compile` output directory before building, so a bad `--output-dir` fails right away. ([#54551](https://github.com/expo/expo/pull/54551) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Resolve `expo compile --output-dir` to its real path. ([#52661](https://github.com/expo/expo/pull/52661) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Fix `--output-dir` so symlinks don't delete the binary. ([#52478](https://github.com/expo/expo/pull/52478) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Make the `expo compile` help option explicit. ([#52479](https://github.com/expo/expo/pull/52479) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Add production builds to `expo compile` with `--prod --output-type <apk|app>`. ([#53127](https://github.com/expo/expo/pull/53127) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Fix `expo compile` showing `error code null` when `gradlew` or `xcodebuild` can't start or gets killed. ([#54248](https://github.com/expo/expo/pull/54248) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Show what to do when Xcode isn't set up in `expo compile:ios`. ([#54587](https://github.com/expo/expo/pull/54587) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Add `EXPO_UNSTABLE_CORE_NETWORK_INSPECTOR` to disable Expo's custom network inspection in favor of React Native's core network reporting. ([#52802](https://github.com/expo/expo/pull/52802) by [@huntie](https://github.com/huntie))
+- Fix the development server returning HTTP 500 for a same-origin form submitted from a page with `Referrer-Policy: no-referrer` ([#55170](https://github.com/expo/expo/pull/55170) by [@jaimeneto85](https://github.com/jaimeneto85))
+- Fix the `j` debug target list scrolling away under incoming logs when several apps are connected. The targets now show as a numbered menu under the logs. ([#54656](https://github.com/expo/expo/pull/54656) by [@huntie](https://github.com/huntie))
+- Fix out-of-memory error when exporting a static web app with many pages that use the same data loader. ([#54414](https://github.com/expo/expo/pull/54414) by [@hassankhan](https://github.com/hassankhan))
+- Fix dev server `.env` reloads for API routes and SSR, TypeScript setup on a new `tsconfig.json`, and typed routes when the CLI runs outside the project root. ([#54626](https://github.com/expo/expo/pull/54626) by [@robhogan](https://github.com/robhogan))
+- Fix `expo start` skipping all manifest assets (icons, splash images) when a config section on an asset path, such as `splash`, is `null` or `undefined`. ([#52975](https://github.com/expo/expo/pull/52975) by [@Shaurya55555](https://github.com/Shaurya55555))
+- Replace the HMR client with a no-op shim in production native bundles, so `expo/src/async-require/hmr.ts` and its dependencies (`pretty-format`, `@expo/log-box-utils`, `@expo/metro/metro-runtime/modules/HMRClient`) are no longer bundled. ([#53121](https://github.com/expo/expo/pull/53121) by [@huntie](https://github.com/huntie))
+- Fix dev-server calling `/_expo/debugger` against the external `REACT_NATIVE_PACKAGER_HOSTNAME` or `EXPO_PACKAGER_PROXY_URL` host instead of its local socket. ([#54163](https://github.com/expo/expo/pull/54163) by [@harpreetkbadhan](https://github.com/harpreetkbadhan))
+- Replace AppleScript calls when launching and focusing the iOS Simulator and DeviceHub apps with error-resilient `lsappinfo` checks and idempotent `open` calls. ([#55045](https://github.com/expo/expo/pull/55045) by [@kitten](https://github.com/kitten))
+- Fix `expo run:ios --device` staying open after installing and launching an app on a network-paired device when the bundler is disabled. ([#52741](https://github.com/expo/expo/pull/52741) by [@kitten](https://github.com/kitten))
+- Fix `expo lint` and `expo run` failing right after installing a missing package. ([#53887](https://github.com/expo/expo/pull/53887) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Fix server stack traces in development pointing at the wrong source file on Node 24.22 and later. Server bundle source maps are now read before their temporary files are removed, and loader bundles are marked in their bundle URL so Metro symbolicates them against the right bundle. ([#52102](https://github.com/expo/expo/pull/52102) by [@brentvatne](https://github.com/brentvatne))
+- Fix `npx expo start --localhost` refusing connections on `127.0.0.1`. ([#52324](https://github.com/expo/expo/pull/52324) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Fix `expo login --sso` and `--browser` hanging in CI. ([#53891](https://github.com/expo/expo/pull/53891) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Explain how to continue when a prompt can't be shown in non-interactive mode. ([#53904](https://github.com/expo/expo/pull/53904) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Handle browser launch failures gracefully on macOS and Linux instead of throwing unhandled errors when opening URLs in headless or restricted environments. ([#55052](https://github.com/expo/expo/pull/55052) by [@kitten](https://github.com/kitten))
+- Allow `POST /open-debugger` from devices on the network, so "Open DevTools" in React Native's dev menu works on a physical device. ([#54265](https://github.com/expo/expo/pull/54265) by [@huntie](https://github.com/huntie))
+- Fix `/open-stack-frame` to respond with status `500` when opening the editor throws. ([#54664](https://github.com/expo/expo/pull/54664) by [@vonovak](https://github.com/vonovak))
+- Report `expo login` waiting for the browser to the terminal with OSC 7501 program status. ([#52835](https://github.com/expo/expo/pull/52835) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Report OSC 7501 program status for `expo compile`. ([#53400](https://github.com/expo/expo/pull/53400) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status `done` when `expo customize` finishes. ([#54083](https://github.com/expo/expo/pull/54083) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Fix escape sequence fragments left in OSC 7501 program status messages. ([#53957](https://github.com/expo/expo/pull/53957) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Clear a prompt's OSC 7501 program status when the process is terminated while the prompt is showing. ([#52833](https://github.com/expo/expo/pull/52833) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status for `expo export`. ([#53478](https://github.com/expo/expo/pull/53478) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Show package names in OSC 7501 program status for package installs. ([#54183](https://github.com/expo/expo/pull/54183) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status while installing packages. ([#53128](https://github.com/expo/expo/pull/53128) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status for `expo lint`. ([#53480](https://github.com/expo/expo/pull/53480) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Show the password prompt in OSC 7501 program status for `expo login`. ([#55104](https://github.com/expo/expo/pull/55104) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status for `expo prebuild`. ([#53475](https://github.com/expo/expo/pull/53475) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report prompts waiting for input to the terminal with OSC 7501 program status. ([#51289](https://github.com/expo/expo/pull/51289) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Report OSC 7501 program status when `expo install` finishes and when a command fails. ([#53348](https://github.com/expo/expo/pull/53348) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Stop OSC 7501 program status from failing a command when reporting it throws. ([#53057](https://github.com/expo/expo/pull/53057) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Treat non-boolean `CI` values, like `CI=yes`, as false instead of failing. ([#53019](https://github.com/expo/expo/pull/53019) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [Internal] Include the parent CLI command in telemetry to distinguish nested command invocations. ([#53393](https://github.com/expo/expo/pull/53393) by [@davidmokos](https://github.com/davidmokos))
+- Read iOS app and Xcode Simulator `Info.plist` files directly instead of spawning `defaults read` for reliability. ([#55053](https://github.com/expo/expo/pull/55053) by [@kitten](https://github.com/kitten))
+- Fix dev server port selection for localhost and LAN connections, and avoid repeated network discovery during startup. ([#53235](https://github.com/expo/expo/pull/53235) by [@kitten](https://github.com/kitten))
+- Fix prompts exiting with code 0 when stdin is closed. ([#53941](https://github.com/expo/expo/pull/53941) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Remove the `/_expo/debugger` endpoint. The Expo dev menus open React Native DevTools through React Native's `/open-debugger` endpoint. ([#54268](https://github.com/expo/expo/pull/54268) by [@huntie](https://github.com/huntie))
+- Fix `expo run:ios --scheme` listing `[object Object]` instead of the scheme names when it can't prompt. ([#53951](https://github.com/expo/expo/pull/53951) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Use `.cjs` filenames for CommonJS server output in projects with `"type": "module"`. ([#54051](https://github.com/expo/expo/pull/54051) by [@kitten](https://github.com/kitten))
+- Remove the `[Expo] Configure project` build phase, the `Pods/` modules provider file, and its empty `ExpoModulesProviders` groups from the Xcode project when `expo prebuild --no-clean` sets up Swift Package Manager. ([#54207](https://github.com/expo/expo/pull/54207) by [@AnkitJhadev](https://github.com/AnkitJhadev))
+- Update `ws` dependency to `^8.23.1`. ([#54627](https://github.com/expo/expo/pull/54627) by [@tsapeta](https://github.com/tsapeta))
+- [Internal] Add the `expo compile`, `expo compile:ios` and `expo compile:android` commands. ([#51428](https://github.com/expo/expo/pull/51428) by [@ramonclaudio](https://github.com/ramonclaudio))
+- Update `@expo/code-signing-certificates` (temporary prerelease at `0.1.0-canary.1`). ([#53932](https://github.com/expo/expo/pull/53932) by [@kitten](https://github.com/kitten))
+- Fix corruption of unrelated string literals in native exports containing DOM components by resolving HTML filenames before Hermes compilation. Defer Hermes compilation only for chunks that reference DOM components. ([#52752](https://github.com/expo/expo/pull/52752) by [@kitten](https://github.com/kitten))
+- Replace glob with Node glob, tinyglobby, and filesystem directory listings. ([#52796](https://github.com/expo/expo/pull/52796) by [@kitten](https://github.com/kitten))
+- Upgrade Metro to 0.88.1 (`@expo/metro@~58.1.0`). Expo's default Metro config sets `transformer.unstable_shareTransformResults: false`, since Metro's new shared transform results don't work with Expo's CSS and tree shaking yet. It also sets `resolver.unstable_resolveExportsFromPackageRoot` and `resolver.unstable_applyBrowserSpecAfterExports` to `false`, which opts out of Metro 0.88's breaking changes to package resolution. Custom resolvers still get `context.redirectModulePath` and `context.doesFileExist`, `resolver.emptyModulePath` stays a file path, and a config that uses `expo/metro-config` still works under `react-native start` with React Native's Metro 0.87. ([#54404](https://github.com/expo/expo/pull/54404) by [@robhogan](https://github.com/robhogan))
+- Fix parsing Android device serials containing spaces. ([#53129](https://github.com/expo/expo/pull/53129) by [@kitten](https://github.com/kitten))
+- Improve source maps for exported API routes, server rendering, React Server Components, and native bundles. Fix missing maps and incorrect source paths, and consistently honor options to omit source code from maps. ([#52948](https://github.com/expo/expo/pull/52948) by [@kitten](https://github.com/kitten))
+- Fix opening browser URLs with query parameters and special characters on Windows and WSL. ([#52747](https://github.com/expo/expo/pull/52747) by [@kitten](https://github.com/kitten))
+- [Internal] Read `useWatchman` as upstream Metro does, now that `@expo/metro-config` defaults it to `false`. ([#53731](https://github.com/expo/expo/pull/53731) by [@robhogan](https://github.com/robhogan))
+- Use native Node.js certificate and key types and remove the direct `node-forge` dependency. ([#52817](https://github.com/expo/expo/pull/52817) by [@kitten](https://github.com/kitten))
+- Select the iOS device before installing CocoaPods when running `expo run:ios`. ([#52745](https://github.com/expo/expo/pull/52745) by [@kitten](https://github.com/kitten))
+- Remove the Zod production dependency by using schema-utils for DevTools validation and loading Zod from the optional MCP integration.
+
+  Declare `expo-mcp` as an optional peer dependency.
+
+  ([#52599](https://github.com/expo/expo/pull/52599) by [@kitten](https://github.com/kitten))
+
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- [Internal] Remove the unused `getStaticContent()` renderer. ([#53002](https://github.com/expo/expo/pull/53002) by [@hassankhan](https://github.com/hassankhan))
+- Scope React Server Function middleware in the dev-server to React Server `"use server"` target functions or files. Other RSC requests are now rejected. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+- Preserve HTTPS tunnel URLs when opening Expo Go, development builds, and the runtime selection page.
+
+  Keep development-build app schemes out of web and server URLs when using a WS tunnel.
+
+  ([#52750](https://github.com/expo/expo/pull/52750) by [@kitten](https://github.com/kitten))
+
+- In `expo serve`, load exported CommonJS server modules independently of the project module type and improve error handling. ([#52851](https://github.com/expo/expo/pull/52851) by [@kitten](https://github.com/kitten))
+- Fix `expo start --go` not finding the development build scheme when `expo-dev-client` is installed, which made the development build choice on the `/_expo/loading` page return 404. ([#55055](https://github.com/expo/expo/pull/55055) by [@expo-bot](https://github.com/expo-bot))
+- Use project-relative paths for `use dom` component references in development, production, and transform metadata to avoid Metro cache pollution and corruption. ([#55141](https://github.com/expo/expo/pull/55141) by [@kitten](https://github.com/kitten))
+- Warn when Worklets Bundle Mode is detected in the Metro configuration. ([#52450](https://github.com/expo/expo/pull/52450) by [@kitten](https://github.com/kitten))
+- [Internal] Fix messaging in RSC output to align with docs (RSC and Server Functions are experimental, not beta). ([#54760](https://github.com/expo/expo/pull/54760) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#54754](https://github.com/expo/expo/pull/54754), [#54140](https://github.com/expo/expo/pull/54140), [#53020](https://github.com/expo/expo/pull/53020), [#52311](https://github.com/expo/expo/pull/52311), [#52403](https://github.com/expo/expo/pull/52403), [#54756](https://github.com/expo/expo/pull/54756), [#52102](https://github.com/expo/expo/pull/52102), [#54051](https://github.com/expo/expo/pull/54051), [#51753](https://github.com/expo/expo/pull/51753), [#53452](https://github.com/expo/expo/pull/53452), [#52088](https://github.com/expo/expo/pull/52088), [#47993](https://github.com/expo/expo/pull/47993), [#48232](https://github.com/expo/expo/pull/48232), [#54761](https://github.com/expo/expo/pull/54761), [#52602](https://github.com/expo/expo/pull/52602), [#50575](https://github.com/expo/expo/pull/50575), [#52752](https://github.com/expo/expo/pull/52752), [#52788](https://github.com/expo/expo/pull/52788), [#52781](https://github.com/expo/expo/pull/52781), [#52762](https://github.com/expo/expo/pull/52762), [#52777](https://github.com/expo/expo/pull/52777), [#52688](https://github.com/expo/expo/pull/52688), [#54404](https://github.com/expo/expo/pull/54404), [#52991](https://github.com/expo/expo/pull/52991), [#52126](https://github.com/expo/expo/pull/52126), [#52523](https://github.com/expo/expo/pull/52523), [#54409](https://github.com/expo/expo/pull/54409), [#53565](https://github.com/expo/expo/pull/53565), [#52948](https://github.com/expo/expo/pull/52948), [#55046](https://github.com/expo/expo/pull/55046), [#53054](https://github.com/expo/expo/pull/53054), [#53052](https://github.com/expo/expo/pull/53052), [#53274](https://github.com/expo/expo/pull/53274), [#54031](https://github.com/expo/expo/pull/54031), [#54434](https://github.com/expo/expo/pull/54434), [#52322](https://github.com/expo/expo/pull/52322), [#54675](https://github.com/expo/expo/pull/54675), [#54841](https://github.com/expo/expo/pull/54841), [#55195](https://github.com/expo/expo/pull/55195), [#55197](https://github.com/expo/expo/pull/55197), [#53392](https://github.com/expo/expo/pull/53392), [#53731](https://github.com/expo/expo/pull/53731), [#54148](https://github.com/expo/expo/pull/54148), [#55140](https://github.com/expo/expo/pull/55140), [#50078](https://github.com/expo/expo/pull/50078), [#55165](https://github.com/expo/expo/pull/55165), [#55161](https://github.com/expo/expo/pull/55161), [#53732](https://github.com/expo/expo/pull/53732), [#54460](https://github.com/expo/expo/pull/54460), [#53805](https://github.com/expo/expo/pull/53805), [#54047](https://github.com/expo/expo/pull/54047), [#53238](https://github.com/expo/expo/pull/53238), [#53249](https://github.com/expo/expo/pull/53249), [#54143](https://github.com/expo/expo/pull/54143), [#52406](https://github.com/expo/expo/pull/52406), [#54637](https://github.com/expo/expo/pull/54637), [#54643](https://github.com/expo/expo/pull/54643), [#54642](https://github.com/expo/expo/pull/54642), [#54640](https://github.com/expo/expo/pull/54640), [#54644](https://github.com/expo/expo/pull/54644), [#54633](https://github.com/expo/expo/pull/54633), [#54687](https://github.com/expo/expo/pull/54687), [#54710](https://github.com/expo/expo/pull/54710), [#52290](https://github.com/expo/expo/pull/52290), [#54693](https://github.com/expo/expo/pull/54693), [#53115](https://github.com/expo/expo/pull/53115), [#52151](https://github.com/expo/expo/pull/52151), [#54650](https://github.com/expo/expo/pull/54650), [#52929](https://github.com/expo/expo/pull/52929), [#54627](https://github.com/expo/expo/pull/54627), [#52748](https://github.com/expo/expo/pull/52748), [#54258](https://github.com/expo/expo/pull/54258), [#54179](https://github.com/expo/expo/pull/54179), [#54715](https://github.com/expo/expo/pull/54715), [#52831](https://github.com/expo/expo/pull/52831), [#53663](https://github.com/expo/expo/pull/53663), [#54694](https://github.com/expo/expo/pull/54694), [#52932](https://github.com/expo/expo/pull/52932), [#52934](https://github.com/expo/expo/pull/52934), [#54753](https://github.com/expo/expo/pull/54753), [#55115](https://github.com/expo/expo/pull/55115), [#53002](https://github.com/expo/expo/pull/53002), [#52518](https://github.com/expo/expo/pull/52518), [#52310](https://github.com/expo/expo/pull/52310), [#54758](https://github.com/expo/expo/pull/54758), [#52599](https://github.com/expo/expo/pull/52599), [#55229](https://github.com/expo/expo/pull/55229), [#54609](https://github.com/expo/expo/pull/54609), [#54983](https://github.com/expo/expo/pull/54983), [#52307](https://github.com/expo/expo/pull/52307), [#54651](https://github.com/expo/expo/pull/54651), [#53734](https://github.com/expo/expo/pull/53734), [#55141](https://github.com/expo/expo/pull/55141), [#54654](https://github.com/expo/expo/pull/54654), [#53578](https://github.com/expo/expo/pull/53578), [#52592](https://github.com/expo/expo/pull/52592))
+  - @expo/router-server@59.0.0
+  - @expo/config-plugins@59.0.0
+  - @expo/metro-config@59.0.0
+  - @expo/prebuild-config@59.0.0
+  - @expo/require-utils@59.0.0
+  - @expo/config@59.0.0
+  - @expo/log-box@59.0.0
+  - @expo/env@2.7.0
+  - @expo/metro-file-map@59.0.0
+  - expo-server@59.0.0
+  - @expo/package-manager@1.15.0
+  - @expo/plist@0.11.0
+  - @expo/image-utils@0.13.0
+  - @expo/schema-utils@59.0.0
+  - @expo/log-box-utils@59.0.0
+  - @expo/platforms@59.0.0
+  - @expo/inline-modules@0.3.0
+  - @expo/json-file@11.3.0
+  - @expo/osascript@2.9.0
+
 ## 58.1.15
 
 ### Patch Changes

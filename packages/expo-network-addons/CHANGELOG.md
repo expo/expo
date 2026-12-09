@@ -1,5 +1,15 @@
 # expo-network-addons
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Internal] Compile the Gradle plugin with Kotlin 2.3.21. ([#53699](https://github.com/expo/expo/pull/53699) by [@lukmccall](https://github.com/lukmccall))
+
 ## 58.0.2
 
 ### Patch Changes

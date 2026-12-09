@@ -1,6 +1,6 @@
 {
   "name": "expo-secure-store",
-  "version": "58.0.2",
+  "version": "59.0.0",
   "description": "Provides a way to encrypt and securely store key-value pairs locally on the device.",
   "keywords": [
     "expo",

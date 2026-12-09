@@ -1,5 +1,22 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Add the `skipOnboarding` and `showMenuAtLaunch` options to the config plugin types. ([#53200](https://github.com/expo/expo/pull/53200) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Link `expo-dev-menu-interface` in Debug configurations only, like `expo-dev-menu` and `expo-dev-launcher`. ([#53879](https://github.com/expo/expo/pull/53879) by [@huntie](https://github.com/huntie))
+- Updated dependencies. ([#53040](https://github.com/expo/expo/pull/53040), [#52494](https://github.com/expo/expo/pull/52494), [#53668](https://github.com/expo/expo/pull/53668), [#53410](https://github.com/expo/expo/pull/53410), [#47587](https://github.com/expo/expo/pull/47587), [#53977](https://github.com/expo/expo/pull/53977), [#54655](https://github.com/expo/expo/pull/54655), [#53699](https://github.com/expo/expo/pull/53699), [#52530](https://github.com/expo/expo/pull/52530), [#52536](https://github.com/expo/expo/pull/52536), [#52600](https://github.com/expo/expo/pull/52600), [#52532](https://github.com/expo/expo/pull/52532), [#52534](https://github.com/expo/expo/pull/52534), [#52533](https://github.com/expo/expo/pull/52533), [#52430](https://github.com/expo/expo/pull/52430), [#52531](https://github.com/expo/expo/pull/52531), [#52979](https://github.com/expo/expo/pull/52979), [#53524](https://github.com/expo/expo/pull/53524), [#50344](https://github.com/expo/expo/pull/50344), [#52943](https://github.com/expo/expo/pull/52943), [#52667](https://github.com/expo/expo/pull/52667), [#54266](https://github.com/expo/expo/pull/54266), [#53451](https://github.com/expo/expo/pull/53451), [#53740](https://github.com/expo/expo/pull/53740), [#54509](https://github.com/expo/expo/pull/54509), [#54366](https://github.com/expo/expo/pull/54366), [#52902](https://github.com/expo/expo/pull/52902), [#54333](https://github.com/expo/expo/pull/54333), [#53879](https://github.com/expo/expo/pull/53879), [#54323](https://github.com/expo/expo/pull/54323), [#54609](https://github.com/expo/expo/pull/54609), [#54326](https://github.com/expo/expo/pull/54326), [#53466](https://github.com/expo/expo/pull/53466), [#54963](https://github.com/expo/expo/pull/54963), [#54302](https://github.com/expo/expo/pull/54302), [#55174](https://github.com/expo/expo/pull/55174), [#55010](https://github.com/expo/expo/pull/55010), [#55229](https://github.com/expo/expo/pull/55229), [#51883](https://github.com/expo/expo/pull/51883), [#53103](https://github.com/expo/expo/pull/53103))
+  - expo-dev-menu-interface@59.0.0
+  - expo-dev-menu@59.0.0
+  - expo-dev-launcher@59.0.0
+  - expo-manifests@59.0.0
+  - expo-updates-interface@59.0.0
+
 ## 58.0.15
 
 ### Patch Changes

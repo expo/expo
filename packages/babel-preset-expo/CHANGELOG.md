@@ -1,5 +1,21 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Fix Hermes production compilation of async arrow functions with destructured rest parameters. ([#52991](https://github.com/expo/expo/pull/52991) by [@kitten](https://github.com/kitten))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+- Register the exports of `"use server"` files as React does: register only exports that are functions, after the module body runs, and support re-exported, destructured, class, enum, namespace, and default expression exports. Namespace and type exports are no longer Server Function references, and client references support export names that are not identifiers. ([#54693](https://github.com/expo/expo/pull/54693) by [@kitten](https://github.com/kitten))
+- Use project-relative paths for `use dom` component references in development, production, and transform metadata to avoid Metro cache pollution and corruption. ([#55141](https://github.com/expo/expo/pull/55141) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#52224](https://github.com/expo/expo/pull/52224), [#53258](https://github.com/expo/expo/pull/53258), [#52652](https://github.com/expo/expo/pull/52652), [#49017](https://github.com/expo/expo/pull/49017), [#53287](https://github.com/expo/expo/pull/53287), [#53866](https://github.com/expo/expo/pull/53866), [#52355](https://github.com/expo/expo/pull/52355), [#55229](https://github.com/expo/expo/pull/55229), [#54983](https://github.com/expo/expo/pull/54983), [#53701](https://github.com/expo/expo/pull/53701), [#51524](https://github.com/expo/expo/pull/51524), [#53704](https://github.com/expo/expo/pull/53704), [#53383](https://github.com/expo/expo/pull/53383), [#53233](https://github.com/expo/expo/pull/53233), [#53206](https://github.com/expo/expo/pull/53206), [#52303](https://github.com/expo/expo/pull/52303), [#52920](https://github.com/expo/expo/pull/52920), [#52921](https://github.com/expo/expo/pull/52921), [#52919](https://github.com/expo/expo/pull/52919), [#54338](https://github.com/expo/expo/pull/54338), [#52507](https://github.com/expo/expo/pull/52507))
+  - expo-widgets@59.0.0
+
 ## 58.0.20
 
 No changes in this release.

@@ -1,5 +1,11 @@
 # @expo/config-types
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 58.0.3
 
 ### Patch Changes

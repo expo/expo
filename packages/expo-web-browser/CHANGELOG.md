@@ -1,5 +1,27 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Add optional authentication-session HTTP headers on Android, iOS 17.4 and later, and macOS 14.4 and later. ([#53527](https://github.com/expo/expo/pull/53527) by [@thomasvo-replit](https://github.com/thomasvo-replit))
+
+### Patch Changes
+
+- [iOS] Migrate to the Expo Modules API 2.0.
+
+  [iOS] Fix `getCustomTabsSupportingBrowsersAsync` throwing `UnavailabilityError` instead of returning an empty result.
+
+  ([#53087](https://github.com/expo/expo/pull/53087) by [@tsapeta](https://github.com/tsapeta))
+
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Fix `openAuthSessionAsync` and `openBrowserAsync` not opening the browser when App Links (`autoVerify`) are configured for the same domain, by pinning the Custom Tab to a browser package. ([#47524](https://github.com/expo/expo/pull/47524) by [@spaansba](https://github.com/spaansba))
+- [iOS] Present `POPOVER` as a form sheet on iPadOS 27 and later, where the browser stayed blank. ([#52374](https://github.com/expo/expo/pull/52374) by [@alanjhughes](https://github.com/alanjhughes))
+
 ## 58.0.6
 
 ### Patch Changes

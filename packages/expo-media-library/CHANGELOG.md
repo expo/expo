@@ -1,5 +1,23 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Add the `MediaLibrary` namespace with `getPermissions`, `requestPermissions`, `presentPermissionsPicker`, `addListener` and `removeAllListeners`. Deprecate the top-level `getPermissionsAsync`, `requestPermissionsAsync`, `presentPermissionsPicker`, `addListener` and `removeAllListeners`. ([#53581](https://github.com/expo/expo/pull/53581) by [@Wenszel](https://github.com/Wenszel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Allow album names with punctuation and emoji (for example "17.–24. May" or "Tom & Jerry") in `Album.create()`, which threw "Invalid relative path". ([#54843](https://github.com/expo/expo/pull/54843) by [@devonik](https://github.com/devonik))
+- [iOS] Restore React Native Image support for photo-library asset URLs by linking the image loader as a separate React Native pod. ([#52744](https://github.com/expo/expo/pull/52744) by [@kitten](https://github.com/kitten))
+
 ## 58.0.12
 
 ### Patch Changes

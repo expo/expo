@@ -1,5 +1,15 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix a crash in `expo-image-manipulator` when an image fails to load and the device later reconnects to the network. ([#52062](https://github.com/expo/expo/pull/52062) by [@charity-detalytics](https://github.com/charity-detalytics))
+
 ## 58.0.3
 
 ### Patch Changes
