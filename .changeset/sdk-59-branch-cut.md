@@ -123,6 +123,24 @@
 'jest-expo': major
 'patch-project': major
 'unimodules-app-loader': major
+'@expo/image-utils': minor
+'@expo/inline-modules': minor
+'@expo/json-file': minor
+'@expo/osascript': minor
+'@expo/package-manager': minor
+'@expo/plist': minor
+'@expo/schemer': minor
+'create-expo': minor
+'eslint-config-universe': minor
+'eslint-plugin-expo': minor
+'expo-app-intents': minor
+'expo-doctor': minor
+'expo-env-info': minor
+'expo-test-runner': minor
+'expo-type-information': minor
+'pod-install': minor
+'submit-expo-feedback': minor
+'uri-scheme': minor
 ---
 
 SDK 59 branch cut
