@@ -14,7 +14,6 @@ import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.NavigationDrawerItem
-import androidx.compose.material3.NavigationDrawerItemColors
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.PermanentDrawerSheet
 import androidx.compose.material3.PermanentNavigationDrawer
@@ -24,13 +23,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
-import androidx.compose.ui.graphics.Color as ComposeColor
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.dp
@@ -257,6 +254,10 @@ fun FunctionalComposableScope.NavigationDrawerItemContent(
   val modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
   val shape = remember(props.shape) { shapeFromShapeRecord(props.shape) }
 
+  val defaults = NavigationDrawerItemDefaults.colors()
+  val selectedTextColor = props.colors.selectedTextColor.composeOrNull ?: defaults.textColor(true).value
+  val unselectedTextColor = props.colors.unselectedTextColor.composeOrNull ?: defaults.textColor(false).value
+
   NavigationDrawerItem(
     label = { labelSlot?.renderSlot() },
     selected = props.selected,
@@ -266,30 +267,16 @@ fun FunctionalComposableScope.NavigationDrawerItemContent(
     badge = badgeSlot?.let { slot -> { slot.renderSlot() } },
     // The Compose default is the `CornerFull` shape token.
     shape = shape ?: CircleShape,
-    colors = props.colors.withDefaults(NavigationDrawerItemDefaults.colors())
+    // Like in Compose, a badge without its own color uses the label color.
+    colors = NavigationDrawerItemDefaults.colors(
+      selectedContainerColor = props.colors.selectedContainerColor.composeOrNull ?: defaults.containerColor(true).value,
+      unselectedContainerColor = props.colors.unselectedContainerColor.composeOrNull ?: defaults.containerColor(false).value,
+      selectedIconColor = props.colors.selectedIconColor.composeOrNull ?: defaults.iconColor(true).value,
+      unselectedIconColor = props.colors.unselectedIconColor.composeOrNull ?: defaults.iconColor(false).value,
+      selectedTextColor = selectedTextColor,
+      unselectedTextColor = unselectedTextColor,
+      selectedBadgeColor = props.colors.selectedBadgeColor.composeOrNull ?: selectedTextColor,
+      unselectedBadgeColor = props.colors.unselectedBadgeColor.composeOrNull ?: unselectedTextColor
+    )
   )
 }
-
-// `NavigationDrawerItemDefaults.colors` does not treat `Color.Unspecified` as "use the default".
-private fun NavigationDrawerItemColorsRecord.withDefaults(defaults: NavigationDrawerItemColors) =
-  object : NavigationDrawerItemColors {
-    @Composable
-    override fun iconColor(selected: Boolean): State<ComposeColor> =
-      pick(selected, selectedIconColor, unselectedIconColor) ?: defaults.iconColor(selected)
-
-    @Composable
-    override fun textColor(selected: Boolean): State<ComposeColor> =
-      pick(selected, selectedTextColor, unselectedTextColor) ?: defaults.textColor(selected)
-
-    @Composable
-    override fun badgeColor(selected: Boolean): State<ComposeColor> =
-      pick(selected, selectedBadgeColor, unselectedBadgeColor) ?: defaults.badgeColor(selected)
-
-    @Composable
-    override fun containerColor(selected: Boolean): State<ComposeColor> =
-      pick(selected, selectedContainerColor, unselectedContainerColor) ?: defaults.containerColor(selected)
-
-    @Composable
-    private fun pick(selected: Boolean, selectedColor: Color?, unselectedColor: Color?): State<ComposeColor>? =
-      (if (selected) selectedColor else unselectedColor).composeOrNull?.let { rememberUpdatedState(it) }
-  }

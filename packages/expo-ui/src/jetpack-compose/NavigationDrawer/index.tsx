@@ -136,6 +136,7 @@ export type NavigationDrawerItemProps = {
   shape?: ShapeJSXElement;
   /**
    * Colors of the item. A color that is not set uses the Material 3 default.
+   * A badge color that is not set uses the label color.
    */
   colors?: NavigationDrawerItemColors;
   /**
