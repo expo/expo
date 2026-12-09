@@ -1,4 +1,5 @@
 import type Bundler from '@expo/metro/metro/Bundler';
+import type { CompiledRouteGraph } from 'expo-router/build/internal/compiled-routing';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
 
@@ -19,7 +20,7 @@ const deferredRouteBuilderId = '\0expo-router:runtime-route-graph-deferred';
 
 export function registerCompiledRouteGraph(
   bundler: Bundler,
-  graph: { browserSlot?: object },
+  graph: CompiledRouteGraph,
   slotOrigins?: Set<string>,
   slotLinkOrigins?: Set<string>
 ) {

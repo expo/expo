@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 
@@ -8,6 +7,7 @@ import { reconcileTransformSerializerPlugin } from '../reconcileTransformSeriali
 import type { SerialAsset } from '../serializerAssets';
 import { treeShakeSerializer } from '../treeShakeSerializerPlugin';
 
+const { readFileSync } = jest.requireActual<typeof import('node:fs')>('node:fs');
 const runtime = readFileSync(
   createRequire(require.resolve('@expo/metro/metro-runtime/polyfills/require')).resolve(
     'metro-runtime/src/polyfills/require.js'
@@ -40,6 +40,7 @@ const files = {
 
 it('emits one factory, keeps both original sources, and initializes imports before the consumer', async () => {
   const bundle = await serializeSplitAsync(files, { ...options, minify: true }, processors);
+  assert.ok(Array.isArray(bundle));
   assert.equal(countFactories(bundle), 1);
   assert.equal(execute(bundle), 'Hello Tuesday');
   const { sections } = JSON.parse(bundle.find(({ type }) => type === 'map')!.source);
@@ -72,6 +73,7 @@ it('keeps separate factories for lazy and shared dependencies', async () => {
     options,
     processors
   );
+  assert.ok(Array.isArray(bundle));
   const js = bundle.filter(({ type }) => type === 'js');
   assert.equal(js.length, 2);
   assert.equal(
@@ -87,7 +89,7 @@ it('keeps separate factories when merging changes evaluation or lexical binding'
     ['export const day = 1;', 'day = 2;'],
     ['export function day() { return shadowed; }', 'const shadowed = 1; globalThis.value = day();'],
     ["module.exports.day = 'CommonJS';", 'globalThis.value = day;'],
-  ]) {
+  ] as const) {
     const bundle = await serializeSplitAsync(
       { 'index.js': `import { day } from './leaf'; ${entry}`, 'leaf.js': leaf },
       options,

@@ -81,7 +81,9 @@ function isInertInitializer(node: t.Node): boolean {
   );
 }
 
-function getLeafDeclarations(program: Program) {
+function getLeafDeclarations(
+  program: Program
+): { declarations: t.Statement[]; exports: Map<string, string> } | undefined {
   const declarations: t.Statement[] = [];
   const exports = new Map<string, string>();
 
@@ -129,6 +131,7 @@ function getLeafDeclarations(program: Program) {
   if (declarations.length > 0) {
     return { declarations, exports };
   }
+  return undefined;
 }
 
 function addSourceFilename<T extends t.Node>(node: T, filename: string): T {

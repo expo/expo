@@ -101,6 +101,7 @@ async function resolveLocalModule(from: string, specifier: string) {
     const existing = candidates.filter((candidate) => candidate != null);
     if (existing.length) return existing.length === 1 ? existing[0] : undefined;
   }
+  return undefined;
 }
 
 /** Recognize routes whose navigation requirements fit the browser Slot renderer. */

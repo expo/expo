@@ -17,6 +17,7 @@ import {
 
 import type { ExpoRoot, ExpoRootProps } from '../ExpoRoot';
 import { Route, type LoadedRoute, type RouteNode } from '../Route';
+import type { BrowserHistoryHandoff } from '../global-state/browserHistory.types';
 import { RouteInfoProvider } from '../global-state/routeInfoContext';
 import {
   ImperativeRoutingQueueBridge,
@@ -72,7 +73,12 @@ function DomShell({ children }: PropsWithChildren) {
 
 const historyKey = '__expoRouterSlot';
 type HistoryState = { owner: string; index: number };
-type Location = { path: string; match: BrowserSlotMatch | null; index: number };
+type Location = {
+  path: string;
+  match: BrowserSlotMatch | null;
+  index: number;
+  historyHandoff?: BrowserHistoryHandoff;
+};
 type BrowserSlotRootProps = Omit<ExpoRootProps, 'compiledRouteGraph'> & {
   compiledRouteGraph?: CompiledRouteGraph | null;
 };
@@ -124,6 +130,21 @@ function toPublicPath(path: string) {
   return (stripGroupSegmentsFromPath(pathname) || '/') + (suffix === -1 ? '' : path.slice(suffix));
 }
 
+function browserSlotEntryId(owner: string, index: number) {
+  return `expo-slot:${owner}:${index}`;
+}
+
+function handOffHistory(paths: string[], owner: string, index: number): BrowserHistoryHandoff {
+  return {
+    index,
+    entries: paths.map((qualifiedPath, entryIndex) => ({
+      id: browserSlotEntryId(owner, entryIndex),
+      path: toPublicPath(qualifiedPath),
+      qualifiedPath,
+    })),
+  };
+}
+
 function pathFromLocation(location?: URL | string) {
   if (location === undefined) return typeof window === 'undefined' ? '/' : browserPath();
   const url = typeof location === 'string' ? new URL(location, 'http://localhost') : location;
@@ -160,6 +181,7 @@ export function BrowserRoot({
             context={context}
             compiledRouteGraph={graph}
             location={current.path}
+            browserHistoryHandoff={current.historyHandoff}
           />
         )}
       </Suspense>
@@ -188,18 +210,48 @@ function BrowserNavigation({
   const { frames, state, info } = current.match;
 
   useLayoutEffect(() => {
-    const owner = (historyOwner.current ||= Math.random().toString(36).slice(2));
+    historyOwner.current ||= Math.random().toString(36).slice(2);
+    const owner = historyOwner.current;
+    const { index } = latest.current;
     window.history.replaceState(
-      { ...window.history.state, [historyKey]: { owner, index: latest.current.index } },
+      {
+        ...window.history.state,
+        id: browserSlotEntryId(owner, index),
+        [historyKey]: { owner, index },
+      },
       ''
     );
 
     const onPopState = (event: PopStateEvent) => {
       const entry: HistoryState | undefined = event.state?.[historyKey];
-      const index = entry?.owner === owner ? entry.index : 0;
-      const path =
-        entry?.owner === owner ? (entries.current[index] ?? browserPath()) : browserPath();
-      const next = { path, index, match: matchBrowserSlot(graph, path) };
+      const tracked =
+        entry != null &&
+        entry.owner === historyOwner.current &&
+        entries.current[entry.index] !== undefined;
+      const index = tracked ? entry.index : 0;
+      const path = tracked ? entries.current[index]! : browserPath();
+      const match = matchBrowserSlot(graph, path);
+      if (!tracked && match) {
+        const owner = (historyOwner.current = Math.random().toString(36).slice(2));
+        entries.current = [path];
+        window.history.replaceState(
+          {
+            ...window.history.state,
+            id: browserSlotEntryId(owner, index),
+            [historyKey]: { owner, index },
+          },
+          ''
+        );
+      }
+      const next = {
+        path,
+        index,
+        match,
+        historyHandoff:
+          !match && tracked
+            ? handOffHistory(entries.current, historyOwner.current, index)
+            : undefined,
+      };
       latest.current = next;
       queue.startTransition(() => setCurrent(next));
     };
@@ -213,19 +265,22 @@ function BrowserNavigation({
       const index = replace ? previous.index : previous.index + 1;
       const entry = { owner: historyOwner.current, index };
       const history = window.history;
-      const next = {
-        path,
-        index,
-        match: matchBrowserSlot(graph, path, previous.match?.info.segments),
-      };
+      const match = matchBrowserSlot(graph, path, previous.match?.info.segments);
+      const historyState = { id: browserSlotEntryId(entry.owner, index), [historyKey]: entry };
       const publicPath = toPublicPath(path);
       if (replace) {
-        history.replaceState({ ...history.state, [historyKey]: entry }, '', publicPath);
+        history.replaceState({ ...history.state, ...historyState }, '', publicPath);
       } else {
-        history.pushState({ [historyKey]: entry }, '', publicPath);
+        history.pushState(historyState, '', publicPath);
         entries.current.length = index + 1;
       }
       entries.current[index] = path;
+      const next = {
+        path,
+        index,
+        match,
+        historyHandoff: match ? undefined : handOffHistory(entries.current, entry.owner, index),
+      };
       latest.current = next;
       setCurrent(next);
     },
@@ -248,10 +303,16 @@ function BrowserNavigation({
           const { match } = latest.current;
           if (!match) return;
           const template = '/' + match.info.segments.join('/');
+          // The matcher has already decoded these values. The public hooks decode route info
+          // again for compatibility, so their values cannot round-trip the address bar.
+          let currentParams = {};
+          for (const frame of match.frames) {
+            currentParams = { ...currentParams, ...frame.params };
+          }
           update(
             resolveHrefWithRepeatedParams({
               pathname: template,
-              params: { ...match.info.params, ...params },
+              params: { ...currentParams, ...params },
             }),
             true
           );

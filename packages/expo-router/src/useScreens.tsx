@@ -290,10 +290,15 @@ export function getQualifiedRouteComponent(value: RouteNode) {
     process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy'
       ? undefined
       : (value.loadRoute() as LoadedRoute | PromiseLike<LoadedRoute>);
-  if (!initialModule || 'then' in initialModule) {
-    ScreenComponent = createAsyncScreenComponent(value, initialModule);
+  const pendingWebModule =
+    process.env.EXPO_OS === 'web' && initialModule && 'then' in initialModule
+      ? initialModule
+      : undefined;
+  if (!initialModule || pendingWebModule) {
+    ScreenComponent = createAsyncScreenComponent(value, pendingWebModule);
   } else {
-    const result = fromImport(value, initialModule);
+    // Native's synchronous route context retains its pre-existing contract.
+    const result = fromImport(value, initialModule as LoadedRoute);
     ScreenComponent = result.default!;
     LayoutSuspenseFallback = value.type === 'layout' ? result.SuspenseFallback : undefined;
   }

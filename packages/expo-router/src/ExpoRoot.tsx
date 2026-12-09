@@ -8,6 +8,7 @@ import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from './
 import { useDomComponentNavigation } from './domComponents/useDomComponentNavigation';
 import { NavigationContainer as UpstreamNavigationContainer } from './fork/NavigationContainer';
 import type { ExpoLinkingOptions } from './getLinkingConfig';
+import type { BrowserHistoryHandoff } from './global-state/browserHistory.types';
 import { RemovalPreventionProvider } from './global-state/removalPrevention';
 import { RouterConfigContext } from './global-state/routerConfigContext';
 import { RoutingQueueProvider } from './global-state/routingQueueContext';
@@ -34,6 +35,8 @@ export type ExpoRootProps = {
   linking?: Partial<ExpoLinkingOptions>;
   /** @internal */
   compiledRouteGraph?: CompiledRouteGraph | null;
+  /** @internal */
+  browserHistoryHandoff?: BrowserHistoryHandoff;
 };
 
 export type NativeIntent = {
@@ -93,6 +96,7 @@ function ContextNavigator({
   wrapper: WrapperComponent = Fragment,
   linking = {},
   compiledRouteGraph,
+  browserHistoryHandoff,
 }: ExpoRootProps) {
   // location and linking.getInitialURL are both used to initialize the router state
   //  - location is used on web and during static rendering
@@ -117,6 +121,10 @@ function ContextNavigator({
     compiledRouteGraph
   );
   const { linking: linkingConfig, routeNode } = routerConfig;
+  const routerConfigWithHistory = useMemo(
+    () => (browserHistoryHandoff ? { ...routerConfig, browserHistoryHandoff } : routerConfig),
+    [routerConfig, browserHistoryHandoff]
+  );
 
   useDomComponentNavigation();
 
@@ -137,7 +145,7 @@ function ContextNavigator({
   }
 
   return (
-    <RouterConfigContext.Provider value={routerConfig}>
+    <RouterConfigContext.Provider value={routerConfigWithHistory}>
       <RemovalPreventionProvider>
         <UpstreamNavigationContainer linking={linkingConfig as LinkingOptions<any>}>
           <WrapperComponent>

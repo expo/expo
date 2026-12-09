@@ -8,7 +8,14 @@ export type BrowserHistoryEntry = {
   id: string;
   path: string;
   // Restored verbatim when the browser returns to this entry.
-  state: NavigationState;
+  state?: NavigationState;
+  /** An inherited entry keeps its qualified path until the full router visits it. */
+  qualifiedPath?: string;
+};
+
+export type BrowserHistoryHandoff = {
+  entries: readonly Pick<BrowserHistoryEntry, 'id' | 'path' | 'qualifiedPath'>[];
+  index: number;
 };
 
 // Dispatch copies actions with object spread, which preserves enumerable symbols.
@@ -30,6 +37,7 @@ export type BrowserHistory = {
   idPrefix: string;
   entrySeq: number;
   visit: number;
+  fromBrowserSlot?: boolean;
 };
 
 /** A browser command produced by the reducer and run after commit. */

@@ -11,5 +11,5 @@ export { useCanGoBack } from '../hooks/useCanGoBack';
 export { useCanDismiss } from '../hooks/useCanDismiss';
 export { useCurrentRouteInfo } from '../hooks/useCurrentRouteInfo';
 export { useUnstableGlobalHref } from '../hooks/useUnstableGlobalHref';
-export { useIsFocused } from '../useIsFocused';
+export { useIsFocused } from '../react-navigation/core/useIsFocused';
 export { useIsNavigating as unstable_useIsNavigating } from '../global-state/useIsNavigating';

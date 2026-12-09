@@ -4,6 +4,9 @@ import path from 'node:path';
 
 import { classifyBrowserSlotRoutes, isPlainSlotLayout } from '../classifyBrowserSlotRoutes';
 
+jest.unmock('node:fs');
+jest.unmock('node:fs/promises');
+
 describe(isPlainSlotLayout, () => {
   it('accepts a plain Slot and stylesheet imports', () => {
     expect(
@@ -61,7 +64,7 @@ it('records loaders for eligible pages and rejects transitive navigation depende
         route: '',
         children: [page('index'), page('full'), page('native'), page('link')],
       },
-      linking: { screens: {} },
+      linking: { screens: { __root: { path: '', initialRouteName: undefined, screens: {} } } },
     };
     const result = await classifyBrowserSlotRoutes(graph, app, project);
     expect(result?.browserSlot).toEqual({

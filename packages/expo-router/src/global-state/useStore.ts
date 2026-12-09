@@ -20,7 +20,7 @@ import type { StoreRedirects } from './types';
 let routeBuilderPromise: Promise<NonNullable<typeof runtimeRouteBuilder>> | undefined;
 
 function loadRouteBuilder() {
-  return (routeBuilderPromise ??= import('../getRoutes').then(({ getRoutes }) => getRoutes));
+  return (routeBuilderPromise ??= import('../getRoutes.js').then(({ getRoutes }) => getRoutes));
 }
 
 // TODO(@ubax): rename this file to useRouterConfig.ts

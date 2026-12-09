@@ -15,7 +15,8 @@ afterEach(() => {
 });
 
 it('preserves repeated search values when updating params on a compiled Slot route', async () => {
-  window.history.replaceState(null, '', '/tickets/one?filter=open&tag=a&tag=b#details');
+  const path = '/tickets/one?filter=open&tag=a%2520b&tag=b#details';
+  window.history.replaceState(null, '', path);
   const context = inMemoryContext({
     _layout: () => <Slot />,
     'tickets/[id]': function Ticket() {
@@ -27,6 +28,7 @@ it('preserves repeated search values when updating params on a compiled Slot rou
   render(
     <BrowserRoot
       context={context}
+      location={path}
       compiledRouteGraph={{
         ...graph,
         browserSlot: {
@@ -40,10 +42,10 @@ it('preserves repeated search values when updating params on a compiled Slot rou
   const historyLength = window.history.length;
   await act(() => router.setParams({ filter: 'edited' }));
   expect(window.location.pathname).toBe('/tickets/one');
-  expect(window.location.search).toBe('?filter=edited&tag=a&tag=b');
+  expect(window.location.search).toBe('?filter=edited&tag=a%2520b&tag=b');
   expect(window.location.hash).toBe('#details');
   expect(window.history.length).toBe(historyLength);
-  expect(screen.getByText('["a","b"]').tagName).toBe('OUTPUT');
+  expect(screen.getByText('["a b","b"]').tagName).toBe('OUTPUT');
 
   await act(() => router.setParams({ id: 'two', tag: ['a,b', 2], filter: undefined }));
   expect(window.location.pathname).toBe('/tickets/two');

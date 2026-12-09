@@ -95,6 +95,7 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
   // TODO(@ubax): consider moving this state to ExpoRoot.
   const {
     state,
+    canGoBackInBrowserSlotHistory,
     isWaitingForLayouts,
     report,
     consumeReportEvents,
@@ -103,6 +104,7 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
     processIntent,
   } = useNavigationTreeReducer({
     initialState,
+    browserHistoryHandoff: routerConfig?.browserHistoryHandoff,
     routeNode: UNSTABLE_routeNode,
     registry,
     routesWithRemovalPrevented,
@@ -153,6 +155,7 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
   });
 
   const canGoBack = useLatestCallback(() => {
+    if (canGoBackInBrowserSlotHistory) return true;
     if (listeners.focus[0] == null) {
       return false;
     }
@@ -168,7 +171,7 @@ export function BaseNavigationContainer(props: InternalNavigationContainerProps)
 
   const getRootState = useLatestCallback(() => state);
   // TODO(@ubax): Back router.canGoBack() with this value (ENG-28350).
-  const focusedCanGoBack = getFocusedCanGoBack(state);
+  const focusedCanGoBack = getFocusedCanGoBack(state) || canGoBackInBrowserSlotHistory;
   const canDismiss = getCanDismiss(state);
 
   const getCurrentRoute = useLatestCallback(() => {

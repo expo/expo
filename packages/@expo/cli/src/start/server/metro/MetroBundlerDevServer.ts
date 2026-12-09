@@ -400,7 +400,8 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     // The discovery build resolved the default Router before the graph was registered.
     // Give the final renderer a distinct Metro revision and resolution cache key.
     const compiledRouteGraph =
-      this.metro && getCompiledRouteGraphModuleId(
+      this.metro &&
+      getCompiledRouteGraphModuleId(
         this.metro.getBundler().getBundler(),
         'expo-router/internal/compiled-route-data'
       );

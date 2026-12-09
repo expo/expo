@@ -7,6 +7,7 @@ import type {
   BrowserHistoryConfig,
   BrowserHistoryEntry,
   BrowserHistoryEvent,
+  BrowserHistoryHandoff,
   BrowserHistoryProjection,
   BrowserHistoryRestore,
   BrowserHistoryResetAction,
@@ -26,10 +27,27 @@ type PopTarget = NonNullable<PopAction['target']>;
 /** Starts tracking the browser entry that is current when the app loads. */
 export function createBrowserHistory(
   state: NavigationState,
-  config: BrowserHistoryConfig
+  config: BrowserHistoryConfig,
+  handoff?: BrowserHistoryHandoff
 ): BrowserHistoryProjection {
-  const id = `${config.browserHistoryIdPrefix}:0`;
   const path = getPathForState(state, config.linking);
+  if (handoff) {
+    const entries = handoff.entries.map((entry, index) =>
+      index === handoff.index ? { ...entry, path, state } : entry
+    );
+    return {
+      history: {
+        entries,
+        index: handoff.index,
+        idPrefix: config.browserHistoryIdPrefix,
+        entrySeq: 0,
+        visit: 0,
+        fromBrowserSlot: true,
+      },
+      events: [createReplaceEvent(entries[handoff.index]!.id, path)],
+    };
+  }
+  const id = `${config.browserHistoryIdPrefix}:0`;
   return {
     history: {
       entries: [{ id, path, state }],
@@ -103,7 +121,8 @@ function findBackDestinationIndex(history: BrowserHistory, action: PopAction): n
 
   // A single parent pop can remove several entries created by a nested stack.
   const targetIndex = history.entries.findLastIndex(
-    (entry, index) => index < history.index && isTargetRouteFocused(entry.state, target)
+    (entry, index) =>
+      index < history.index && entry.state && isTargetRouteFocused(entry.state, target)
   );
   return targetIndex === -1 ? fallbackIndex : targetIndex;
 }
@@ -203,18 +222,26 @@ function restoreTrackedEntry<Result extends { state: NavigationState }>(
     destination: trackedEntry,
     path: change.path,
   };
-  const reduced =
+  const savedState =
     trackedEntry.path === change.path
-      ? reduce(result, createResetIntent(trackedEntry.state, traversal))
-      : navigateToBrowserPath(
-          history,
-          trackedEntry.path,
-          result,
-          change.path,
-          config,
-          reduce,
-          traversal
-        );
+      ? (trackedEntry.state ??
+        parseNavigationStateFromPath(
+          trackedEntry.qualifiedPath ?? change.path,
+          result.state,
+          config
+        ))
+      : undefined;
+  const reduced = savedState
+    ? reduce(result, createResetIntent(savedState, traversal))
+    : navigateToBrowserPath(
+        history,
+        trackedEntry.path,
+        result,
+        change.path,
+        config,
+        reduce,
+        traversal
+      );
   if (reduced.state === result.state) {
     // The restore was prevented, so move the browser back to the entry that matches the UI.
     return {
@@ -269,7 +296,10 @@ function navigateToBrowserPath<Result extends { state: NavigationState }>(
 
   const state = parseNavigationStateFromPath(path, result.state, config);
   // A path outside the app falls back to the first entry.
-  return reduce(result, createResetIntent(state ?? history.entries[0]!.state, traversal));
+  return reduce(
+    result,
+    createResetIntent(state ?? history.entries[0]!.state ?? result.state, traversal)
+  );
 }
 
 function stripHash(path: string): string {
@@ -320,7 +350,12 @@ function restoreUntrackedEntry<Result extends { state: NavigationState }>(
   // An ID from a previous page load has no saved snapshot. Start tracking from this entry.
   return {
     result: reduced,
-    history: { ...history, entries: [{ id: change.id, path, state: reduced.state }], index: 0 },
+    history: {
+      ...history,
+      entries: [{ id: change.id, path, state: reduced.state }],
+      index: 0,
+      ...(history.fromBrowserSlot ? { fromBrowserSlot: false } : undefined),
+    },
     events: [createReplaceEvent(change.id, path)],
   };
 }
