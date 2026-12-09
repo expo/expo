@@ -52,3 +52,36 @@ it('preserves repeated search values when updating params on a compiled Slot rou
   expect(window.location.search).toBe('?tag=a%2Cb&tag=2');
   expect(screen.getByText('["a,b","2"]').tagName).toBe('OUTPUT');
 });
+
+it('replaces search params when navigating to the same compiled screen', async () => {
+  const path = '/tickets/one?filter=open';
+  window.history.replaceState(null, '', path);
+  const context = inMemoryContext({
+    _layout: () => <Slot />,
+    'tickets/[id]': function Ticket() {
+      return <output>{useGlobalSearchParams().filter}</output>;
+    },
+  });
+  const root = getRoutes(context, { platform: 'web', skipGenerated: true })!;
+  const graph = compileRouteGraph(root, { sitemap: false, notFound: false });
+  render(
+    <BrowserRoot
+      context={context}
+      location={path}
+      compiledRouteGraph={{
+        ...graph,
+        browserSlot: {
+          layouts: ['./_layout.js'],
+          pages: { './tickets/[id].js': { loader: false } },
+        },
+      }}
+    />
+  );
+
+  const historyLength = window.history.length;
+  await act(() => router.navigate('/tickets/one?filter=done'));
+  expect(screen.getByText('done').tagName).toBe('OUTPUT');
+  expect(window.location.search).toBe('?filter=done');
+  expect(window.history.length).toBe(historyLength);
+  expect(router.canGoBack()).toBe(false);
+});

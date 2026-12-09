@@ -17,6 +17,7 @@ export type CompiledRouteGraph = {
   browserSlot?: {
     layouts: string[];
     pages: Record<string, { loader: boolean; nativeHost?: boolean }>;
+    compatibilityLoaders?: string[];
   };
 };
 

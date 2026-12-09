@@ -83,32 +83,12 @@ export function isPlainSlotLayout(source: string): boolean {
   );
 }
 
-async function resolveLocalModule(from: string, specifier: string) {
-  const target = path.resolve(path.dirname(from), specifier);
-  const extension = path.extname(target);
-  if (/^\.[jt]sx?$/.test(extension)) return target;
-  for (const prefix of [target, path.join(target, 'index')]) {
-    // If resolution can differ by platform or by a project resolver, leave the route on
-    // the compatibility path. Only approve a local dependency with one source candidate.
-    const candidates = await Promise.all(
-      ['.tsx', '.ts', '.jsx', '.js'].flatMap((ext) =>
-        ['.web', '.native', ''].map(async (platform) => {
-          const file = prefix + platform + ext;
-          return (await fs.stat(file).catch(() => null))?.isFile() ? file : null;
-        })
-      )
-    );
-    const existing = candidates.filter((candidate) => candidate != null);
-    if (existing.length) return existing.length === 1 ? existing[0] : undefined;
-  }
-  return undefined;
-}
-
 /** Recognize routes whose navigation requirements fit the browser Slot renderer. */
 export async function classifyBrowserSlotRoutes(
   graph: CompiledRouteGraph,
   appDir: string,
-  projectRoot: string
+  projectRoot: string,
+  resolveLocalModule: (from: string, specifier: string) => string | undefined
 ) {
   const realProjectRoot = await fs.realpath(projectRoot);
   const layouts: string[] = [];
@@ -206,30 +186,29 @@ export async function classifyBrowserSlotRoutes(
     });
     if (!compatible) return false;
     for (const specifier of local) {
-      const dependency = await resolveLocalModule(file, specifier);
+      const dependency = resolveLocalModule(file, specifier);
       if (!dependency || !(await supportsPage(dependency, visited, host))) return false;
     }
     return true;
   }
 
-  async function visit(node: CompiledRouteGraph['root']) {
+  const compatibilityLoaders = new Set<string>();
+  async function visit(node: CompiledRouteGraph['root'], parentSupportsSlot: boolean) {
+    if (node.generated) return;
     const file = path.resolve(appDir, node.contextKey);
     if (node.type === 'layout') {
-      const source = !node.generated && (await fs.readFile(file, 'utf8').catch(() => null));
-      if (!source || !isPlainSlotLayout(source)) return;
-      layouts.push(node.contextKey);
-      origins.add(file);
-      origins.add(await fs.realpath(file));
-      for (const child of node.children) await visit(child);
-    } else if (node.type === 'route' && !node.generated) {
-      const visited = new Set<string>();
-      const host = { native: false, linkOrigins: new Set<string>() };
-      if (!(await supportsPage(file, visited, host))) return;
-      for (const origin of visited) origins.add(origin);
-      for (const origin of host.linkOrigins) linkOrigins.add(origin);
-      origins.add(file);
-      const ast = await readModule(await fs.realpath(file));
-      const loader = (ast?.program.body ?? []).some((statement) => {
+      const source = parentSupportsSlot && (await fs.readFile(file, 'utf8').catch(() => null));
+      const supportsSlot = !!source && isPlainSlotLayout(source);
+      if (supportsSlot) {
+        layouts.push(node.contextKey);
+        origins.add(file);
+        origins.add(await fs.realpath(file));
+      }
+      for (const child of node.children) await visit(child, supportsSlot);
+    } else if (node.type === 'route') {
+      const realFile = await fs.realpath(file).catch(() => null);
+      const ast = realFile && (await readModule(realFile));
+      const loader = ((ast && ast.program.body) || []).some((statement) => {
         if (!t.isExportNamedDeclaration(statement)) return false;
         const declaration = statement.declaration;
         return (
@@ -238,12 +217,29 @@ export async function classifyBrowserSlotRoutes(
             declaration.declarations.some(({ id }) => t.isIdentifier(id, { name: 'loader' })))
         );
       });
+      const visited = new Set<string>();
+      const host = { native: false, linkOrigins: new Set<string>() };
+      if (!parentSupportsSlot || !(await supportsPage(file, visited, host))) {
+        if (loader) compatibilityLoaders.add(node.contextKey);
+        return;
+      }
+      for (const origin of visited) origins.add(origin);
+      for (const origin of host.linkOrigins) linkOrigins.add(origin);
+      origins.add(file);
       pages[node.contextKey] = host.native ? { loader, nativeHost: true } : { loader };
     }
   }
 
-  await visit(graph.root);
+  await visit(graph.root, true);
   return Object.keys(pages).length
-    ? { browserSlot: { layouts, pages }, origins, linkOrigins }
+    ? {
+        browserSlot: {
+          layouts,
+          pages,
+          ...(compatibilityLoaders.size > 0 && { compatibilityLoaders: [...compatibilityLoaders] }),
+        },
+        origins,
+        linkOrigins,
+      }
     : undefined;
 }

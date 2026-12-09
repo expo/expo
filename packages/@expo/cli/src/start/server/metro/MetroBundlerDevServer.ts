@@ -565,16 +565,47 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       const graph = await getCompiledRouteGraph?.({ ...exp.extra?.router });
       if (graph) {
         assert(this.metro, 'Metro must be started before registering the route graph.');
-        const slotRoutes =
+        const bundler = this.metro.getBundler().getBundler();
+        const canUseBrowserSlot =
           !this.instanceMetroOptions.baseUrl &&
           !exp.extra?.router?.skipGenerated &&
           !exp.extra?.router?.redirects?.length &&
           !exp.extra?.router?.rewrites?.length &&
-          !graph.root.children.some((route) => route.contextKey.startsWith('./+native-intent.'))
-            ? await classifyBrowserSlotRoutes(graph, appDir, this.projectRoot)
-            : undefined;
+          !graph.root.children.some((route) => route.contextKey.startsWith('./+native-intent.'));
+        let slotRoutes: Awaited<ReturnType<typeof classifyBrowserSlotRoutes>>;
+        if (canUseBrowserSlot) {
+          const dependencyGraph = await bundler.getDependencyGraph();
+          const resolve = (from: string, name: string, environment: 'node' | undefined) =>
+            dependencyGraph.resolveDependency(
+              from,
+              { name, data: { key: name, asyncType: null, isESMImport: true, locs: [] } },
+              'web',
+              { dev: false, customResolverOptions: { environment, exporting: true } }
+            );
+          slotRoutes = await classifyBrowserSlotRoutes(
+            graph,
+            appDir,
+            this.projectRoot,
+            (from, name) => {
+              try {
+                const client = resolve(from, name, undefined);
+                const server = resolve(from, name, 'node');
+                if (
+                  client.type === 'sourceFile' &&
+                  server.type === 'sourceFile' &&
+                  client.filePath === server.filePath
+                ) {
+                  return client.filePath;
+                }
+              } catch {
+                // Leave unresolved imports to the normal Metro build and compatibility router.
+              }
+              return undefined;
+            }
+          );
+        }
         registerCompiledRouteGraph(
-          this.metro.getBundler().getBundler(),
+          bundler,
           {
             ...graph,
             matcher: slotRoutes ? graph.matcher : undefined,

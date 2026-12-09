@@ -16,6 +16,8 @@ export type BrowserHistoryEntry = {
 export type BrowserHistoryHandoff = {
   entries: readonly Pick<BrowserHistoryEntry, 'id' | 'path' | 'qualifiedPath'>[];
   index: number;
+  /** Stack-specific actions need the active Slot visits as navigator state. */
+  restoreStack?: boolean;
 };
 
 // Dispatch copies actions with object spread, which preserves enumerable symbols.

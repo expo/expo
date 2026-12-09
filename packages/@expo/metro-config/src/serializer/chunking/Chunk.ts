@@ -121,13 +121,22 @@ export class Chunk {
     const preModules = [...(options.preModules ?? this.preModules)];
     const dependencies = [...this.deps];
 
+    let hasCustomRunStatement = false;
+    const getRunModuleStatement =
+      this.isServer && this.isEntry
+        ? getServerRunModuleStatement(entryFile, this.options)
+        : this.options.getRunModuleStatement;
     const jsSplitBundle = getBaseJSBundleWithDependencies()(entryFile, preModules, dependencies, {
       ...this.options,
       sourceMapOptions: getSourceMapOptions(this.options, this.isServer),
-      getRunModuleStatement:
-        this.isServer && this.isEntry
-          ? getServerRunModuleStatement(entryFile, this.options)
-          : this.options.getRunModuleStatement,
+      getRunModuleStatement: (id, prefix) => {
+        const statement = getRunModuleStatement(id, prefix);
+        const run = `__r(${JSON.stringify(id)});`;
+        if (statement !== run && statement !== `${prefix ?? ''}${run}`) {
+          hasCustomRunStatement = true;
+        }
+        return statement;
+      },
       runBeforeMainModule:
         options.runBeforeMainModule ??
         serializerConfig?.getModulesRunBeforeMainModule?.(
@@ -144,7 +153,11 @@ export class Chunk {
       ...options,
     });
 
-    return { code: bundleToString(jsSplitBundle).code, paths: jsSplitBundle.paths };
+    return {
+      code: bundleToString(jsSplitBundle).code,
+      paths: jsSplitBundle.paths,
+      hasCustomRunStatement,
+    };
   }
 
   async serializeToSourceMapAsync(
@@ -308,6 +321,7 @@ export class Chunk {
             ...(this.strategy.getStableSerializationOptions(this).includeChunkCompletion &&
               hasNoPrelude && { isModuleRegistration: true }),
             ...(chunkMetadata.entryChunks !== undefined &&
+              !jsCode.hasCustomRunStatement &&
               hasNoPrelude && { entryRuntimePrefix: this.options.globalPrefix ?? '' }),
             requires: [...this.requiredChunks.values()].map((chunk) => {
               const filename = filenamesByChunk.get(chunk);

@@ -42,7 +42,11 @@ import type { RequireContext, UnknownInputParams } from '../types';
 import { shouldLinkExternally } from '../utils/url';
 import { Try } from '../views/Try';
 import { BrowserOutlet } from './BrowserSlot';
-import { matchBrowserSlot, type BrowserSlotMatch } from './browser-slot-match';
+import {
+  matchBrowserSlot,
+  matchCompiledBrowserRoute,
+  type BrowserSlotMatch,
+} from './browser-slot-match';
 import type { CompiledRouteGraph } from './compiled-routing';
 
 // Server exports render the compatibility branch in the first HTML shell as well.
@@ -79,7 +83,7 @@ type Location = {
   index: number;
   historyHandoff?: BrowserHistoryHandoff;
 };
-type BrowserSlotRootProps = Omit<ExpoRootProps, 'compiledRouteGraph'> & {
+type BrowserSlotRootProps = Omit<ExpoRootProps, 'compiledRouteGraph' | 'reuseRoutingQueue'> & {
   compiledRouteGraph?: CompiledRouteGraph | null;
   /** A match already evaluated for this location during the server render. */
   initialRouteMatch?: BrowserSlotMatch | null;
@@ -132,6 +136,10 @@ function toPublicPath(path: string) {
   return (stripGroupSegmentsFromPath(pathname) || '/') + (suffix === -1 ? '' : path.slice(suffix));
 }
 
+function withoutHash(path: string) {
+  return path.split('#', 1)[0]!;
+}
+
 function browserSlotEntryId(owner: string, index: number) {
   return `expo-slot:${owner}:${index}`;
 }
@@ -172,26 +180,27 @@ export function BrowserRoot({
 
   return (
     <Wrapper>
-      <Suspense fallback={null}>
+      <RoutingQueueProvider>
         {graph && current.match ? (
-          <RoutingQueueProvider>
-            <BrowserNavigation
-              graph={graph}
-              context={context}
-              current={{ ...current, match: current.match }}
-              setCurrent={setCurrent}
-            />
-          </RoutingQueueProvider>
-        ) : (
-          <LegacyRoot
-            {...props}
+          <BrowserNavigation
+            graph={graph}
             context={context}
-            compiledRouteGraph={graph}
-            location={current.path}
-            browserHistoryHandoff={current.historyHandoff}
+            current={{ ...current, match: current.match }}
+            setCurrent={setCurrent}
           />
+        ) : (
+          <Suspense fallback={null}>
+            <LegacyRoot
+              {...props}
+              context={context}
+              compiledRouteGraph={graph}
+              location={current.path}
+              browserHistoryHandoff={current.historyHandoff}
+              reuseRoutingQueue
+            />
+          </Suspense>
         )}
-      </Suspense>
+      </RoutingQueueProvider>
     </Wrapper>
   );
 }
@@ -235,12 +244,28 @@ function BrowserNavigation({
         entry != null &&
         entry.owner === historyOwner.current &&
         entries.current[entry.index] !== undefined;
-      const index = tracked ? entry.index : 0;
-      const path = tracked ? entries.current[index]! : browserPath();
+      const previous = latest.current;
+      const publicPath = browserPath();
+      const previousPublicPath = toPublicPath(previous.path);
+      const newHashEntry =
+        event.state == null &&
+        publicPath !== previousPublicPath &&
+        withoutHash(publicPath) === withoutHash(previousPublicPath);
+      const index = tracked ? entry.index : newHashEntry ? previous.index + 1 : 0;
+      const path = tracked
+        ? entries.current[index]!
+        : newHashEntry
+          ? withoutHash(previous.path) + window.location.hash
+          : publicPath;
       const match = matchBrowserSlot(graph, path);
       if (!tracked && match) {
-        const owner = (historyOwner.current = Math.random().toString(36).slice(2));
-        entries.current = [path];
+        if (newHashEntry) {
+          entries.current.splice(index, entries.current.length - index, path);
+        } else {
+          historyOwner.current = Math.random().toString(36).slice(2);
+          entries.current = [path];
+        }
+        const owner = historyOwner.current;
         window.history.replaceState(
           {
             ...window.history.state,
@@ -267,12 +292,15 @@ function BrowserNavigation({
   }, [graph, queue.startTransition, setCurrent]);
 
   const update = useCallback(
-    (path: string, replace: boolean) => {
+    (path: string, replace: boolean, destination?: BrowserSlotMatch | null) => {
       const previous = latest.current;
       const index = replace ? previous.index : previous.index + 1;
       const entry = { owner: historyOwner.current, index };
       const history = window.history;
-      const match = matchBrowserSlot(graph, path, previous.match?.info.segments);
+      const match =
+        destination === undefined
+          ? matchBrowserSlot(graph, path, previous.match?.info.segments)
+          : destination;
       const historyState = { id: browserSlotEntryId(entry.owner, index), [historyKey]: entry };
       const publicPath = toPublicPath(path);
       if (replace) {
@@ -303,7 +331,10 @@ function BrowserNavigation({
         canGoBack: () => latest.current.index > 0,
         getRootState: () => ({
           type: 'stack',
+          stale: false,
+          key: 'browser-slot',
           index: latest.current.index,
+          routeNames: [],
           routes: [],
         }),
         setParams: (params: UnknownInputParams) => {
@@ -324,14 +355,14 @@ function BrowserNavigation({
             true
           );
         },
-      }) as NonNullable<ContextType<typeof NavigationContainerRefContext>>,
+      }) as unknown as NonNullable<ContextType<typeof NavigationContainerRefContext>>,
     [update]
   );
 
   useLayoutEffect(() => {
     if (!pending.length) return;
     const process = () => {
-      for (const intent of pending) {
+      for (const [offset, intent] of pending.entries()) {
         const previous = latest.current;
         if (intent.type === 'NAVIGATE_TO_HREF') {
           const { href, options } = intent.payload;
@@ -346,24 +377,62 @@ function BrowserNavigation({
             : new URL(resolved, window.location.href).href;
           const localPath = path.startsWith('/') ? path : pathFromLocation(path);
           if (options.event === 'PRELOAD') {
-            const match = matchBrowserSlot(graph, localPath, previous.match?.info.segments);
-            if (match) {
-              for (const { node, loader } of match.frames) {
-                void Promise.resolve(readModule(context, node.contextKey))
-                  .then(() => {
-                    if (loader) {
-                      return readLoaderData(
-                        loaderContext,
-                        resolveLoaderPath(getContextKey(node.contextKey), match.info),
-                        fetchLoader
-                      );
-                    }
-                  })
-                  .catch(() => {});
-              }
-            } else {
-              void import('../ExpoRoot');
+            const match = matchCompiledBrowserRoute(
+              graph,
+              localPath,
+              previous.match?.info.segments
+            );
+            if (
+              !match ||
+              match.frames.some(({ node }) =>
+                node.type === 'layout'
+                  ? !graph.browserSlot?.layouts.includes(node.contextKey)
+                  : !graph.browserSlot?.pages[node.contextKey]
+              )
+            ) {
+              void import('../ExpoRoot').catch(() => {});
             }
+            for (const { node, loader } of match?.frames ?? []) {
+              if (node.generated) continue;
+              void Promise.resolve()
+                .then(() => readModule(context, node.contextKey))
+                .then(() => {
+                  if (loader && match) {
+                    return readLoaderData(
+                      loaderContext,
+                      resolveLoaderPath(getContextKey(node.contextKey), match.info),
+                      fetchLoader
+                    );
+                  }
+                })
+                .catch(() => {});
+            }
+            continue;
+          }
+          // Stack-specific options need the full reducer and the routes that preceded this visit.
+          if (options.dangerouslySingular || options.withAnchor) {
+            const next = {
+              ...previous,
+              match: null,
+              historyHandoff: {
+                ...handOffHistory(entries.current, historyOwner.current, previous.index),
+                restoreStack: true,
+              },
+            };
+            latest.current = next;
+            setCurrent(next);
+            queue.dequeue(pending.slice(0, offset));
+            return;
+          }
+          const destination = matchBrowserSlot(graph, localPath, previous.match?.info.segments);
+          if (
+            options.event === 'NAVIGATE' &&
+            destination &&
+            previous.match &&
+            destination.info.pathname === previous.match.info.pathname &&
+            destination.frames.at(-1)?.node === previous.match.frames.at(-1)?.node
+          ) {
+            if (localPath !== previous.path) update(localPath, true, destination);
             continue;
           }
           const previousIndex =
@@ -373,7 +442,11 @@ function BrowserNavigation({
           if (previousIndex >= 0) {
             if (previousIndex < previous.index) window.history.go(previousIndex - previous.index);
           } else if (options.event === 'PUSH' || localPath !== previous.path) {
-            update(localPath, options.event === 'REPLACE' || options.event === 'POP_TO');
+            update(
+              localPath,
+              options.event === 'REPLACE' || options.event === 'POP_TO',
+              destination
+            );
           }
         } else if (intent.type === 'ACTION') {
           const { action } = intent.payload;
@@ -385,7 +458,10 @@ function BrowserNavigation({
             window.history.go(-Math.min(distance, previous.index));
           }
         }
-        if (!latest.current.match) break;
+        if (!latest.current.match) {
+          queue.dequeue(pending.slice(0, offset + 1));
+          return;
+        }
       }
       queue.dequeue(pending);
     };
@@ -418,20 +494,22 @@ function BrowserNavigation({
   const Shell = current.match.nativeHost ? NativeShell : DomShell;
   return (
     <LinkPreviewContextProvider>
-      <Shell>
-        <NavigationContainerRefContext value={navigation}>
-          <ImperativeRoutingQueueBridge queue={queue} />
-          <NavigationFocusedRouteStateContext value={state}>
-            <RouteInfoProvider value={info}>
-              <CanGoBackContext value={current.index > 0}>
-                <CanDismissContext value={current.index > 0}>
-                  <IsFocusedContext value={true}>{outlet}</IsFocusedContext>
-                </CanDismissContext>
-              </CanGoBackContext>
-            </RouteInfoProvider>
-          </NavigationFocusedRouteStateContext>
-        </NavigationContainerRefContext>
-      </Shell>
+      <NavigationContainerRefContext value={navigation}>
+        <ImperativeRoutingQueueBridge queue={queue} />
+        <Suspense fallback={null}>
+          <Shell>
+            <NavigationFocusedRouteStateContext value={state}>
+              <RouteInfoProvider value={info}>
+                <CanGoBackContext value={current.index > 0}>
+                  <CanDismissContext value={current.index > 0}>
+                    <IsFocusedContext value={true}>{outlet}</IsFocusedContext>
+                  </CanDismissContext>
+                </CanGoBackContext>
+              </RouteInfoProvider>
+            </NavigationFocusedRouteStateContext>
+          </Shell>
+        </Suspense>
+      </NavigationContainerRefContext>
     </LinkPreviewContextProvider>
   );
 }

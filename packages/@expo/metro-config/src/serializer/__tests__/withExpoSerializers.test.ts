@@ -826,6 +826,37 @@ describe('Granular chunk emission', () => {
     }
   });
 
+  it('leaves executable entries with custom Metro run statements unguarded', async () => {
+    const args = await microBundle({
+      fs: publicGraph,
+      options: {
+        platform: 'web',
+        dev: false,
+        output: 'static',
+        splitChunks: true,
+        chunkingStrategy: 'granular',
+      },
+    });
+    args[3] = {
+      ...args[3],
+      getRunModuleStatement: (id) => `const appBoot = __r(${JSON.stringify(id)});`,
+    };
+    const serialize = createSerializerFromSerialProcessors({ projectRoot } as any, [], null);
+    const result = await serialize(...args);
+    if (
+      typeof result === 'string' ||
+      !('artifacts' in result) ||
+      !Array.isArray(result.artifacts)
+    ) {
+      throw new Error('Expected a granular export');
+    }
+    const entry = result.artifacts.find(
+      ({ metadata }: SerialAsset) => metadata.entryChunks !== undefined
+    );
+    expect(entry?.source).toContain('const appBoot = __r(');
+    expect(entry?.metadata.entryRuntimePrefix).toBeUndefined();
+  });
+
   it.each([
     { chunkingStrategy: 'legacy' as const },
     { platform: 'ios' },

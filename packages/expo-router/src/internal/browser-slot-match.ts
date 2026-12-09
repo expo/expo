@@ -13,9 +13,12 @@ function focusedState(state: ResultState): FocusedRouteState {
   return { routes: [{ ...route, state: child && focusedState(child) }] };
 }
 
-export function matchBrowserSlot(graph: CompiledRouteGraph, path: string, segments?: string[]) {
-  const eligibility = graph.browserSlot;
-  if (!eligibility || !graph.matcher) return null;
+export function matchCompiledBrowserRoute(
+  graph: CompiledRouteGraph,
+  path: string,
+  segments?: string[]
+) {
+  if (!graph.matcher) return null;
   const parsed = getStateFromCompiledPath(path, graph.linking, graph.matcher, segments);
   if (!parsed) return null;
 
@@ -25,7 +28,7 @@ export function matchBrowserSlot(graph: CompiledRouteGraph, path: string, segmen
 
   const frames: SlotFrame[] = [];
   let node = graph.root;
-  while (node.type === 'layout' && eligibility.layouts.includes(node.contextKey)) {
+  while (node.type === 'layout') {
     frames.push({ node, params: route.params });
     const child = route.state?.routes[0];
     const childNode = child && node.children.find((candidate) => candidate.route === child.name);
@@ -34,10 +37,27 @@ export function matchBrowserSlot(graph: CompiledRouteGraph, path: string, segmen
     node = childNode;
   }
 
-  const page = eligibility.pages[node.contextKey];
-  if (node.type !== 'route' || !page) return null;
-  frames.push({ node, params: route.params, loader: page.loader });
-  return { frames, state, info: getRouteInfoFromState(state), nativeHost: page.nativeHost };
+  if (node.type !== 'route' || node.generated) return null;
+  const page = graph.browserSlot?.pages[node.contextKey];
+  const loader = page?.loader ?? graph.browserSlot?.compatibilityLoaders?.includes(node.contextKey);
+  frames.push({ node, params: route.params, loader });
+  return { frames, state, info: getRouteInfoFromState(state), nativeHost: page?.nativeHost };
+}
+
+export function matchBrowserSlot(graph: CompiledRouteGraph, path: string, segments?: string[]) {
+  const eligibility = graph.browserSlot;
+  if (!eligibility) return null;
+  const match = matchCompiledBrowserRoute(graph, path, segments);
+  if (
+    !match ||
+    !match.frames.every(({ node }) =>
+      node.type === 'layout'
+        ? eligibility.layouts.includes(node.contextKey)
+        : !!eligibility.pages[node.contextKey]
+    )
+  )
+    return null;
+  return match;
 }
 
 export type BrowserSlotMatch = NonNullable<ReturnType<typeof matchBrowserSlot>>;

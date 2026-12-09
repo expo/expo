@@ -37,6 +37,8 @@ export type ExpoRootProps = {
   compiledRouteGraph?: CompiledRouteGraph | null;
   /** @internal */
   browserHistoryHandoff?: BrowserHistoryHandoff;
+  /** @internal Use the queue provided by the browser root during its handoff. */
+  reuseRoutingQueue?: boolean;
 };
 
 export type NativeIntent = {
@@ -59,16 +61,21 @@ const INITIAL_METRICS =
 /**
  * @hidden
  */
-export function ExpoRoot({ wrapper: ParentWrapper = Fragment, ...props }: ExpoRootProps) {
+export function ExpoRoot({
+  wrapper: ParentWrapper = Fragment,
+  reuseRoutingQueue,
+  ...props
+}: ExpoRootProps) {
   initScreensFeatureFlags();
   // On the server, the parent wrapper renders the HTML document and `<div id="root">`. It stays
   // outside the navigation container, so the container's Suspense boundary is inside `#root`
   // like in the browser.
+  const Queue = reuseRoutingQueue ? Fragment : RoutingQueueProvider;
   return (
     <ParentWrapper>
-      <RoutingQueueProvider>
+      <Queue>
         <ContextNavigator {...props} wrapper={AppWrapper} />
-      </RoutingQueueProvider>
+      </Queue>
     </ParentWrapper>
   );
 }

@@ -52,6 +52,7 @@ module.exports = {
       'expo-router',
       {
         asyncRoutes: parseAsyncRoutes(process.env.E2E_ROUTER_ASYNC),
+        root: process.env.E2E_ROUTER_ROOT,
         origin: 'http://localhost:8081/',
         sitemap:
           process.env.E2E_ROUTER_SITEMAP === 'false' ? false : process.env.E2E_ROUTER_SITEMAP,
