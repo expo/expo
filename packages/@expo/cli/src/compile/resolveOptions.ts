@@ -1,3 +1,4 @@
+import fs from 'fs';
 import path from 'path';
 
 import { ensureDirectory, maybeRealpathSync } from '../utils/dir';
@@ -61,10 +62,11 @@ export function resolveOutputDir(projectRoot: string, outputDir?: string): strin
   const realOutputDir = maybeRealpathSync(resolvedOutputDir) ?? resolvedOutputDir;
   try {
     ensureDirectory(realOutputDir);
+    fs.accessSync(realOutputDir, fs.constants.W_OK);
   } catch (error: any) {
     throw new CommandError(
       'BAD_ARGS',
-      `Could not create the output directory ${realOutputDir} (${error.code}).`
+      `Could not write to the output directory ${realOutputDir} (${error.code}).`
     );
   }
   return realOutputDir;

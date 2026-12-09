@@ -184,8 +184,8 @@ export const DIRECT_BUILD_STAND_INS: Record<string, Record<string, string>> = {
     ExpoModulesWorkletsHeaders: 'expo-modules-core/ExpoModulesWorklets',
   },
   expouiheaders: { ExpoUIHeaders: '@expo/ui/ExpoUI' },
-  exstructuredheadersheaders: {
-    EXStructuredHeadersHeaders: 'expo-structured-headers/EXStructuredHeaders',
+  expostructuredheadersheaders: {
+    ExpoStructuredHeadersHeaders: 'expo-structured-headers/ExpoStructuredHeaders',
   },
   exupdatesinterfaceheaders: {
     EXUpdatesInterfaceHeaders: 'expo-updates-interface/EXUpdatesInterface',

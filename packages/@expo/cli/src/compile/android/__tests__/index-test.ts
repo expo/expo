@@ -79,8 +79,24 @@ it('builds the app for every architecture', async () => {
   expect(loadEnvFiles).toHaveBeenCalledWith('/app', { mode: 'development' });
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
-    ['app:assembleDebug', '-x', 'lint', '-x', 'test', '--configure-on-demand', '--build-cache'],
-    { cwd: '/app/android', stdio: 'inherit' }
+    [
+      'app:assembleDebug',
+      '-x',
+      'lint',
+      '-x',
+      'test',
+      '--configure-on-demand',
+      '--build-cache',
+      '-I',
+      expect.stringMatching(/build-failure\.init\.gradle$/),
+    ],
+    {
+      cwd: '/app/android',
+      stdio: 'inherit',
+      env: expect.objectContaining({
+        EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+      }),
+    }
   );
   expect(Log.log).toHaveBeenCalledWith(expect.stringContaining('Build complete'));
   expect(output()).toContain(`Binary: ${apkPath}`);
@@ -107,12 +123,13 @@ it('reports working while building and done after', async () => {
   try {
     await expoCompileAndroid(['--dev']);
 
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
     expect(writesWhileBuilding).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=:id=2\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=:id=${id}\x1b\\`],
     ]);
     expect(write.mock.calls).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=:id=2\x1b\\'],
-      ['\x1b]7501;state=clear:id=2\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=:id=${id}\x1b\\`],
+      [`\x1b]7501;state=clear:id=${id}\x1b\\`],
       ['\x1b]7501;state=done:app=expo:msg=QnVpbGQgY29tcGxldGU=\x1b\\'],
     ]);
   } finally {
@@ -131,6 +148,7 @@ it('builds from a child directory of the project', async () => {
 });
 
 it('copies the app to the output directory', async () => {
+  vol.mkdirSync('/app/build');
   await expoCompileAndroid(['--dev', '--output-dir', 'build']);
 
   expect(removeAsync).toHaveBeenCalledWith('/app/build/app-debug.apk');
@@ -153,8 +171,24 @@ it('builds a production apk', async () => {
   expect(loadEnvFiles).toHaveBeenCalledWith('/app', { mode: 'production' });
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
-    ['app:assembleRelease', '-x', 'lint', '-x', 'test', '--configure-on-demand', '--build-cache'],
-    { cwd: '/app/android', stdio: 'inherit' }
+    [
+      'app:assembleRelease',
+      '-x',
+      'lint',
+      '-x',
+      'test',
+      '--configure-on-demand',
+      '--build-cache',
+      '-I',
+      expect.stringMatching(/build-failure\.init\.gradle$/),
+    ],
+    {
+      cwd: '/app/android',
+      stdio: 'inherit',
+      env: expect.objectContaining({
+        EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+      }),
+    }
   );
   expect(output()).toContain('Binary: /app/android/app/build/outputs/apk/release/app-release.apk');
 });
@@ -167,8 +201,24 @@ it('builds a production aab by default', async () => {
   expect(loadEnvFiles).toHaveBeenCalledWith('/app', { mode: 'production' });
   expect(spawnAsync).toHaveBeenCalledWith(
     '/app/android/gradlew',
-    ['app:bundleRelease', '-x', 'lint', '-x', 'test', '--configure-on-demand', '--build-cache'],
-    { cwd: '/app/android', stdio: 'inherit' }
+    [
+      'app:bundleRelease',
+      '-x',
+      'lint',
+      '-x',
+      'test',
+      '--configure-on-demand',
+      '--build-cache',
+      '-I',
+      expect.stringMatching(/build-failure\.init\.gradle$/),
+    ],
+    {
+      cwd: '/app/android',
+      stdio: 'inherit',
+      env: expect.objectContaining({
+        EXPO_COMPILE_BUILD_FAILURE_PATH: expect.stringMatching(/build-failure\.txt$/),
+      }),
+    }
   );
   expect(output()).toContain(
     'Binary: /app/android/app/build/outputs/bundle/release/app-release.aab'
@@ -212,6 +262,24 @@ it('reports a failed build', async () => {
   expect(Log.log).not.toHaveBeenCalledWith(expect.stringContaining('Build complete'));
 });
 
+it('reports why the build failed', async () => {
+  const failure = [
+    `Execution failed for task ':app:compileDebugJavaWithJavac'.`,
+    'Compilation failed; see the compiler output below.',
+    '/app/android/app/src/main/java/com/example/Broken.java:2: error: incompatible types: String cannot be converted to int',
+  ].join('\n');
+  vol.fromJSON({ 'build-failure.txt': `${failure}\n` }, '/tmp');
+  jest.mocked(spawnAsync).mockRejectedValueOnce(Object.assign(new Error(), { status: 1 }));
+
+  await expect(expoCompileAndroid(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: `Failed to build Android project. "gradlew" exited with error code 1.\n${failure}`,
+    })
+  );
+});
+
 it(`reports when Java isn't set up`, async () => {
   delete process.env.JAVA_HOME;
   const stderr =
@@ -244,6 +312,36 @@ it('reports when gradlew cannot start', async () => {
   );
 });
 
+it('stops gradlew and fails when compile is terminated', async () => {
+  let fail: ((error: Error) => void) | undefined;
+  const kill = jest.fn(() => fail?.(Object.assign(new Error(), { status: 1, signal: null })));
+  jest
+    .mocked(spawnAsync)
+    .mockImplementationOnce(
+      () => Object.assign(new Promise((_, reject) => (fail = reject)), { child: { kill } }) as any
+    );
+  const listeners = process.listeners('SIGTERM');
+  const reraise = jest.spyOn(process, 'kill').mockImplementation(() => true);
+
+  const compile = expoCompileAndroid(['--dev']);
+  while (!fail) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  process.emit('SIGTERM', 'SIGTERM');
+
+  await expect(compile).rejects.toThrow(/EXIT_CALLED/);
+  listeners.forEach((listener) => process.on('SIGTERM', listener));
+  expect(kill).toHaveBeenCalledWith('SIGTERM');
+  expect(Log.exception).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: 'Failed to build Android project. "gradlew" was stopped by SIGTERM.',
+    })
+  );
+  expect(reraise).toHaveBeenCalledWith(process.pid, 'SIGTERM');
+  expect(Log.exit).toHaveBeenCalledWith('', 143);
+  reraise.mockRestore();
+});
+
 it('reports when gradlew is stopped by a signal', async () => {
   jest
     .mocked(spawnAsync)
@@ -254,6 +352,7 @@ it('reports when gradlew is stopped by a signal', async () => {
   expect(Log.exit).toHaveBeenCalledWith(
     expect.objectContaining({
       message: 'Failed to build Android project. "gradlew" was stopped by SIGKILL.',
-    })
+    }),
+    137
   );
 });

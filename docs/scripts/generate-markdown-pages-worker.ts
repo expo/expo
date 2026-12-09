@@ -9,11 +9,9 @@ import path from 'node:path';
 import { parentPort, workerData } from 'node:worker_threads';
 
 import {
-  buildFeedbackSection,
+  buildAgentInstructions,
   buildPageSpecificNote,
-  shouldAppendAgentInstructions,
   urlPathFromHtmlPath,
-  wrapAgentInstructions,
 } from './agent-instructions.ts';
 import { buildNavigationSection } from './docs-navigation.ts';
 import {
@@ -141,16 +139,11 @@ parentPort!.on('message', (msg: { type: string; htmlPath?: string }) => {
 
     const mdxPath = findMdxSource(htmlPath, outDir, pagesDir);
     const frontmatter = mdxPath ? extractFrontmatter(mdxPath) : null;
-    const instructionSections: string[] = [];
-    if (shouldAppendAgentInstructions(markdown)) {
-      instructionSections.push(buildFeedbackSection(pathname));
-    }
-    const navigationSection = buildNavigationSection(pathname);
-    if (navigationSection) {
-      instructionSections.push(navigationSection);
-    }
-    const agentInstructions =
-      instructionSections.length > 0 ? wrapAgentInstructions(instructionSections) : null;
+    const agentInstructions = buildAgentInstructions(
+      pathname,
+      markdown,
+      buildNavigationSection(pathname)
+    );
     const pageNote = buildPageSpecificNote(pathname);
 
     if (agentInstructions) {

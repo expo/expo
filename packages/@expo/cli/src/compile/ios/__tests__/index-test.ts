@@ -144,12 +144,13 @@ it('reports working while building and done after', async () => {
   try {
     await expoCompileIos(['--dev']);
 
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
     expect(writesWhileBuilding).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgaU9TIGFwcA==:id=2\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgaU9TIGFwcA==:id=${id}\x1b\\`],
     ]);
     expect(write.mock.calls).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgaU9TIGFwcA==:id=2\x1b\\'],
-      ['\x1b]7501;state=clear:id=2\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgaU9TIGFwcA==:id=${id}\x1b\\`],
+      [`\x1b]7501;state=clear:id=${id}\x1b\\`],
       ['\x1b]7501;state=done:app=expo:msg=QnVpbGQgY29tcGxldGU=\x1b\\'],
     ]);
   } finally {
@@ -159,6 +160,7 @@ it('reports working while building and done after', async () => {
 });
 
 it('copies the app to the output directory', async () => {
+  vol.mkdirSync('/app/build');
   await expoCompileIos(['--dev', '--output-dir', 'build']);
 
   expect(removeAsync).toHaveBeenCalledWith('/app/build/ReactNativeProject.app');
@@ -272,6 +274,116 @@ it('reports the errors from the build', async () => {
   );
 });
 
+it('names the build script that failed first', async () => {
+  const message = 'Command PhaseScriptExecution failed with a nonzero exit code';
+  const failedScript = (title: string, startTime: number, duration: number, output: string[]) => ({
+    title,
+    startTime,
+    duration,
+    result: 'failed',
+    messages: [
+      ...output.map((line) => ({ type: 'notice', title: line })),
+      { type: 'error', title: message },
+    ],
+  });
+  const buildLog = {
+    title: 'Building workspace ReactNativeProject with scheme ReactNativeProject',
+    result: 'failed',
+    subsections: [
+      { title: 'Compile AppDelegate.swift', result: 'succeeded' },
+      failedScript("Run custom shell script '[CP] Copy XCFrameworks'", 0.125, 0.038, [
+        'Selected xcframework slice ios-arm64_x86_64-simulator',
+      ]),
+      failedScript(
+        "Run custom shell script '[CP-User] Generate app.config for prebuilt Constants.manifest'",
+        0.091,
+        0.071,
+        [
+          'Node found at: /usr/local/bin/node',
+          '/app/node_modules/@expo/json-file/build/JsonFile.js:229',
+          "            throw new _JsonFileError.default(`Error parsing JSON: ${json}`, e, 'EJSONPARSE', fileName);",
+          '                  ^',
+          '',
+          'JsonFileError: Error parsing JSON: {',
+          '  "expo": {',
+          '    "name": "ReactNativeProject"',
+          '  }',
+          '',
+          '├─ File: /app/app.json',
+          '└─ Cause: SyntaxError: JSON5: invalid end of input at 5:1',
+          '\u001b[90m  3 |\u001b[39m   }',
+          '  4 | }',
+          '> 5 |',
+          '    | ^',
+          '    at parseJsonString (/app/node_modules/@expo/json-file/build/JsonFile.js:229:19)',
+          '    at JsonFile.read (/app/node_modules/@expo/json-file/build/JsonFile.js:192:12)',
+          '',
+          'Node.js v24.22.2',
+        ]
+      ),
+    ],
+  };
+  jest.mocked(spawnAsync).mockImplementation(
+    (command, args) =>
+      (command === 'xcodebuild' && !args?.includes('-version')
+        ? Promise.reject(Object.assign(new Error(), { status: 65 }))
+        : Promise.resolve({
+            stdout:
+              command !== 'xcrun'
+                ? ''
+                : JSON.stringify(args?.includes('log') ? buildLog : { errors: [{ message }] }),
+          })) as any
+  );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: [
+        'Failed to build iOS project. "xcodebuild" exited with error code 65.',
+        `Run custom shell script '[CP-User] Generate app.config for prebuilt Constants.manifest': ${message}`,
+        'JsonFileError: Error parsing JSON: {',
+        '…',
+        '  }',
+        '├─ File: /app/app.json',
+        '└─ Cause: SyntaxError: JSON5: invalid end of input at 5:1',
+        '  3 |   }',
+        '  4 | }',
+        '> 5 |',
+        '    | ^',
+      ].join('\n'),
+    })
+  );
+});
+
+it('reports when another build is using the build database', async () => {
+  const buildResults = {
+    errors: [
+      {
+        message:
+          'unable to attach DB: error: accessing build database "/DerivedData/build.db": database is locked Possibly there are two concurrent builds running in the same filesystem location.',
+      },
+    ],
+  };
+  jest.mocked(spawnAsync).mockImplementation(
+    (command, args) =>
+      (command === 'xcodebuild' && !args?.includes('-version')
+        ? Promise.reject(Object.assign(new Error(), { status: 65 }))
+        : Promise.resolve({
+            stdout: command === 'xcrun' ? JSON.stringify(buildResults) : '',
+          })) as any
+  );
+
+  await expect(expoCompileIos(['--dev'])).rejects.toThrow(/EXIT_CALLED/);
+
+  expect(Log.exit).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message:
+        'Failed to build iOS project. Another build of this app is using the same build folder. Wait for it to finish, then try again.',
+    })
+  );
+});
+
 it(`reports when Xcode isn't set up`, async () => {
   const stderr =
     "xcode-select: error: tool 'xcodebuild' requires Xcode, but active developer directory '/Library/Developer/CommandLineTools' is a command line tools instance";
@@ -312,6 +424,37 @@ it('reports when xcodebuild cannot start', async () => {
   );
 });
 
+it('stops xcodebuild and fails when compile is terminated', async () => {
+  let fail: ((error: Error) => void) | undefined;
+  const kill = jest.fn(() => fail?.(Object.assign(new Error(), { status: 65, signal: null })));
+  jest.mocked(spawnAsync).mockImplementation((command, args) => {
+    if (command === 'xcodebuild' && args?.includes('-resultBundlePath')) {
+      return Object.assign(new Promise((_, reject) => (fail = reject)), { child: { kill } }) as any;
+    }
+    return Promise.resolve({ stdout: '' }) as any;
+  });
+  const listeners = process.listeners('SIGTERM');
+  const reraise = jest.spyOn(process, 'kill').mockImplementation(() => true);
+
+  const compile = expoCompileIos(['--dev']);
+  while (!fail) {
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  process.emit('SIGTERM', 'SIGTERM');
+
+  await expect(compile).rejects.toThrow(/EXIT_CALLED/);
+  listeners.forEach((listener) => process.on('SIGTERM', listener));
+  expect(kill).toHaveBeenCalledWith('SIGTERM');
+  expect(Log.exception).toHaveBeenCalledWith(
+    expect.objectContaining({
+      message: 'Failed to build iOS project. "xcodebuild" was stopped by SIGTERM.',
+    })
+  );
+  expect(reraise).toHaveBeenCalledWith(process.pid, 'SIGTERM');
+  expect(Log.exit).toHaveBeenCalledWith('', 143);
+  reraise.mockRestore();
+});
+
 it('reports when xcodebuild is stopped by a signal', async () => {
   jest
     .mocked(spawnAsync)
@@ -327,6 +470,7 @@ it('reports when xcodebuild is stopped by a signal', async () => {
   expect(Log.exit).toHaveBeenCalledWith(
     expect.objectContaining({
       message: 'Failed to build iOS project. "xcodebuild" was stopped by SIGKILL.',
-    })
+    }),
+    137
   );
 });

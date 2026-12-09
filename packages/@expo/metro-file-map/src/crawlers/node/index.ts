@@ -11,12 +11,20 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import H from '../../constants';
-import { RootPathUtils } from '../../lib/RootPathUtils';
+import { RootPathUtils, joinNormalPath } from '../../lib/RootPathUtils';
 import hasIncludedExtension from '../../lib/hasIncludedExtension';
 import type { CrawlerOptions, CrawlResult, FileData } from '../../types';
 
 function find(options: CrawlerOptions): Promise<FileData> {
-  const { extensions, ignore, includeSymlinks, rootDir, roots, subpath } = options;
+  const {
+    additionalFiles = [],
+    extensions,
+    ignore,
+    includeSymlinks,
+    rootDir,
+    roots,
+    subpath,
+  } = options;
   // A recrawl while watching diffs against the live file system, whose
   // consumers (e.g. a package.json cache) may hold contents read without a
   // stat, so it stats every file.
@@ -24,6 +32,7 @@ function find(options: CrawlerOptions): Promise<FileData> {
   const result: FileData = new Map();
   const pathUtils = new RootPathUtils(rootDir);
   const exts = new Set(extensions);
+  const additionalFileSet = new Set(additionalFiles);
 
   return new Promise((resolve) => {
     let activeCalls = 0;
@@ -67,9 +76,7 @@ function find(options: CrawlerOptions): Promise<FileData> {
             // easier to fall back to `pathUtils.absoluteToNormal`
             const childNormal = !isWithinRoot
               ? pathUtils.absoluteToNormal(file)
-              : dirNormal === ''
-                ? name
-                : dirNormal + path.sep + name;
+              : joinNormalPath(dirNormal, name);
 
             if (isDirectory) {
               // NOTE(@kitten): We'd like to be able to apply excludes to directories selectively based
@@ -80,7 +87,12 @@ function find(options: CrawlerOptions): Promise<FileData> {
               continue;
             }
 
-            if (!isSymbolicLink && !hasIncludedExtension(exts, name)) {
+            if (
+              !isSymbolicLink &&
+              !hasIncludedExtension(exts, name) &&
+              // Checking the size first avoids hashing every excluded path.
+              (additionalFileSet.size === 0 || !additionalFileSet.has(file))
+            ) {
               continue;
             }
 

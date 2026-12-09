@@ -17,14 +17,14 @@ For how the parts connect, see [Expo Simulators security model](/eas/simulators/
 
 | Action                          | Required role                                           |
 | ------------------------------- | ------------------------------------------------------- |
-| Start a session                 | Developer role or higher                                |
-| Stop a session                  | Developer role or higher                                |
+| Start a session                 | Runner role or higher                                   |
+| Stop a session                  | Runner role or higher                                   |
 | Delete a finished session       | Developer role or higher                                |
 | View sessions and their details | Any role that can view the project, including View Only |
 
 > **warning** Read access to a session includes its connection details while the session runs. A member with the View Only role can read the controller tokens of a running session through the REST API or the Expo GraphQL API.
 
-For automation, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) with the [Developer role](/accounts/account-types/#manage-access). Developer is the minimum role that can create and stop sessions.
+For automation, create a [robot user](/accounts/programmatic-access/#robot-users-and-access-tokens) with the [Runner role](/accounts/account-types/#manage-access). Runner is the minimum role that can create and stop sessions.
 
 If the user who started a session is deleted, Expo Simulators stops the session.
 
@@ -105,7 +105,7 @@ The `downloadUrl` does not change. Each request to it redirects to a new signed 
 
 <Collapsible summary="Can a member with the View Only role start a session?">
 
-No. Starting a session requires the Developer role or higher.
+No. Starting a session requires the Runner role or higher.
 
 </Collapsible>
 

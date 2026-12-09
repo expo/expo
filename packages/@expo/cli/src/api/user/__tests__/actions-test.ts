@@ -42,7 +42,8 @@ describe(showLoginPromptAsync, () => {
   it('prompts for OTP when 2FA is enabled', async () => {
     jest
       .mocked(promptAsync)
-      .mockImplementationOnce(async () => ({ username: 'hello', password: 'world' }))
+      .mockImplementationOnce(async () => ({ username: 'hello' }))
+      .mockImplementationOnce(async () => ({ password: 'world' }))
       .mockImplementationOnce(async () => ({ otp: '123456' }))
       .mockImplementation(() => {
         throw new Error("shouldn't happen");
@@ -136,7 +137,8 @@ describe(showLoginPromptAsync, () => {
     jest
       .mocked(promptAsync)
       .mockReset()
-      .mockImplementationOnce(async () => ({ username: 'USERNAME', password: 'PASSWORD' }));
+      .mockImplementationOnce(async () => ({ username: 'USERNAME' }))
+      .mockImplementationOnce(async () => ({ password: 'PASSWORD' }));
     jest.mocked(loginAsync).mockImplementation(async () => {});
 
     await showLoginPromptAsync();
@@ -160,12 +162,27 @@ describe(showLoginPromptAsync, () => {
     jest
       .mocked(promptAsync)
       .mockReset()
-      .mockImplementationOnce(async () => ({ username: 'USERNAME', password: 'PASSWORD' }));
+      .mockImplementationOnce(async () => ({ username: 'USERNAME' }))
+      .mockImplementationOnce(async () => ({ password: 'PASSWORD' }));
     jest.mocked(loginAsync).mockImplementation(async () => {});
 
     await showLoginPromptAsync({ browser: false });
 
     expect(loginAsync).toHaveBeenCalledTimes(1);
     expect(browserLoginAsync).not.toHaveBeenCalled();
+  });
+
+  it('asks for the email and the password as separate questions', async () => {
+    jest
+      .mocked(promptAsync)
+      .mockReset()
+      .mockResolvedValue({ username: 'hello', password: 'world' });
+
+    await showLoginPromptAsync({ browser: false });
+
+    expect(jest.mocked(promptAsync).mock.calls.map(([question]) => question)).toEqual([
+      expect.objectContaining({ message: 'Email or username' }),
+      expect.objectContaining({ message: 'Password' }),
+    ]);
   });
 });

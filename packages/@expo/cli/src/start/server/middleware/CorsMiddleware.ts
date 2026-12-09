@@ -59,8 +59,24 @@ function getAllowedCorsHosts(exp: ExpoConfig): string[] {
   return allowedHosts;
 }
 
+function parseOrigin(origin: string): URL | null {
+  try {
+    return new URL(origin);
+  } catch {
+    return null;
+  }
+}
+
+function isSameOriginRequestWithNullOrigin(req: ServerRequest): boolean {
+  return req.headers.origin === 'null' && req.headers['sec-fetch-site'] === 'same-origin';
+}
+
 function getOriginAccess(req: ServerRequest, origin: string, allowedHosts: string[]) {
-  const { host, hostname } = new URL(origin);
+  const url = parseOrigin(origin);
+  if (!url) {
+    return { isSameOrigin: false, isLocalhost: false, isConfiguredHost: false };
+  }
+  const { host, hostname } = url;
   // A forwarded request reaches us with the proxy's address in `Origin` and, depending on the
   // proxy, our own address in `Host`. Both name this dev server, so both count as same-origin.
   const isSameOrigin = host === req.headers.host || host === getForwardedHost(req);
@@ -82,16 +98,12 @@ export function createWebSocketOriginValidator(exp: ExpoConfig): (req: ServerReq
     if (typeof req.headers.origin !== 'string') {
       return true;
     }
-    try {
-      const { isSameOrigin, isConfiguredHost } = getOriginAccess(
-        req,
-        req.headers.origin,
-        allowedHosts
-      );
-      return isSameOrigin || isConfiguredHost;
-    } catch {
-      return false;
-    }
+    const { isSameOrigin, isConfiguredHost } = getOriginAccess(
+      req,
+      req.headers.origin,
+      allowedHosts
+    );
+    return isSameOrigin || isConfiguredHost;
   };
 }
 
@@ -99,7 +111,7 @@ export function createCorsMiddleware(exp: ExpoConfig) {
   const allowedHosts = getAllowedCorsHosts(exp);
 
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
-    if (typeof req.headers.origin === 'string') {
+    if (typeof req.headers.origin === 'string' && !isSameOriginRequestWithNullOrigin(req)) {
       const { isSameOrigin, isLocalhost, isConfiguredHost } = getOriginAccess(
         req,
         req.headers.origin,

@@ -195,9 +195,17 @@ export function extendRouter<
 
     return {
       ...router,
-      getStateForDeclaredRoutes(state, routeNames) {
+      getStateForDeclaredRoutes(state, routeNames, replacement, getReplacementRouteId) {
         // Render-phase fallback: the seeded state keeps its own `type` until an action stamps it.
-        return finish(router.getStateForDeclaredRoutes(start(state), routeNames), state.type);
+        return finish(
+          router.getStateForDeclaredRoutes(
+            start(state),
+            routeNames,
+            replacement,
+            getReplacementRouteId
+          ),
+          state.type
+        );
       },
       getStateForRouteFocus(state, key) {
         const typedState = ensureType(start(state));
@@ -221,7 +229,11 @@ export function extendRouter<
           return RouterActionHandling.Unhandled;
         }
 
-        const finishedState = finish(resolved.state, typedState.type);
+        // A no-op preload should not create a state change just by stamping the router type.
+        const finishedState =
+          action.type === 'PRELOAD' && resolved.state === typedState
+            ? finish(state, state.type)
+            : finish(resolved.state, typedState.type);
         if (router.getBrowserHistoryForAction) {
           const browserHistory = router.getBrowserHistoryForAction(
             typedState,

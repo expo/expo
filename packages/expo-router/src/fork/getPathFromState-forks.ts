@@ -179,7 +179,7 @@ export function encodeCatchAllSegment(value: unknown): string {
   return encodeURISegment(String(value).replace(/[\uD800-\uDFFF]/gu, '\uFFFD'));
 }
 
-function encodeURISegment(str: string, { preserveBrackets = false } = {}) {
+export function encodeURISegment(str: string, { preserveBrackets = false } = {}) {
   // Valid characters according to
   // https://datatracker.ietf.org/doc/html/rfc3986#section-3.3 (see pchar definition)
   str = String(str).replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@]/gu, (char) => encodeURIComponent(char));

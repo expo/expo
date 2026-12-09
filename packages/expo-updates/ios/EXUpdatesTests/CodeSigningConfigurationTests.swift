@@ -99,6 +99,26 @@ struct CodeSigningConfigurationTests {
         return true
       }
     }
+
+    @Test
+    func `throws for non-ASCII keyId`() {
+      let cert = getTestCertificate(TestCertificate.test)
+      #expect {
+        _ = try CodeSigningConfiguration(
+          embeddedCertificateString: cert,
+          metadata: [
+            CodeSigningMetadataFields.KeyIdFieldKey: "key-é"
+          ],
+          includeManifestResponseCertificateChain: false,
+          allowUnsignedManifests: false
+        )
+      } throws: { error in
+        guard case CodeSigningError.AcceptSignatureHeaderSerializationError = error else {
+          return false
+        }
+        return true
+      }
+    }
   }
 
   // MARK: - validateSignature

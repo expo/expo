@@ -1,4 +1,4 @@
-import { LinkBase, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses } from '@expo/styleguide';
 import { ArrowUpRightIcon } from '@expo/styleguide-icons/outline/ArrowUpRightIcon';
 import type { ComponentType, HTMLAttributes } from 'react';
 
@@ -30,7 +30,8 @@ export const SidebarSingleEntry = ({
   return (
     <Tooltip.Root delayDuration={500} disableHoverableContent>
       <Tooltip.Trigger asChild>
-        <LinkBase
+        <Link
+          unstyled
           href={href}
           className={mergeClasses(
             'flex min-h-8 items-center gap-3 rounded-lg px-2 py-1 text-sm leading-[100%]! text-secondary',
@@ -57,7 +58,7 @@ export const SidebarSingleEntry = ({
           {isExternal && (
             <ArrowUpRightIcon aria-hidden="true" className="ml-auto icon-sm text-icon-secondary" />
           )}
-        </LinkBase>
+        </Link>
       </Tooltip.Trigger>
       <Tooltip.Content
         side="bottom"

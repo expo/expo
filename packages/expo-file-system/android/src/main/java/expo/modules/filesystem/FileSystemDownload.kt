@@ -12,7 +12,6 @@ import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
-import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
@@ -83,7 +82,8 @@ suspend fun downloadFileWithStore(
       val fileName = URLUtil.guessFileName(url.toString(), contentDisposition, contentType)
 
       val destination = if (to is FileSystemDirectory) {
-        File(to.javaFile, fileName)
+        to.javaFile.directChildOrNull(fileName)
+          ?: throw UnableToDownloadException("the response does not give a valid file name")
       } else {
         to.javaFile
       }

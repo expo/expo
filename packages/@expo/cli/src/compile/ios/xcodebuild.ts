@@ -1,10 +1,13 @@
 import spawnAsync from '@expo/spawn-async';
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { stripVTControlCharacters } from 'util';
 
 import { createTempFilePath } from '../../utils/createTempPath';
 import { CommandError } from '../../utils/errors';
+import { spawnBuildAsync } from '../spawnBuildAsync';
 import type { BuildProps } from './resolveOptions';
 
 export function getXcodeBuildArgs(
@@ -33,7 +36,7 @@ export async function buildAsync(
   await removeExtendedAttributesAsync(projectRoot);
   const resultBundlePath = createTempFilePath('build.xcresult');
   try {
-    await spawnAsync(
+    await spawnBuildAsync(
       'xcodebuild',
       [...getXcodeBuildArgs(props), '-resultBundlePath', resultBundlePath],
       {
@@ -43,8 +46,14 @@ export async function buildAsync(
     );
   } catch (error: any) {
     if (error.signal) {
-      throw new CommandError(
-        `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
+      throw Object.assign(
+        new CommandError(
+          `Failed to build iOS project. "xcodebuild" was stopped by ${error.signal}.`
+        ),
+        {
+          exitCode: 128 + os.constants.signals[error.signal as NodeJS.Signals],
+          signal: error.receivedSignal,
+        }
       );
     }
     if (error.code) {
@@ -62,6 +71,14 @@ export async function buildAsync(
       );
     }
     const buildErrors = await getBuildErrorsAsync(resultBundlePath);
+    if (
+      buildErrors.includes('database is locked') &&
+      buildErrors.includes('there are two concurrent builds running')
+    ) {
+      throw new CommandError(
+        'Failed to build iOS project. Another build of this app is using the same build folder. Wait for it to finish, then try again.'
+      );
+    }
     throw new CommandError(
       `Failed to build iOS project. "xcodebuild" exited with error code ${error.status}.${buildErrors}`
     );
@@ -80,14 +97,82 @@ async function getBuildErrorsAsync(resultBundlePath: string): Promise<string> {
       resultBundlePath,
     ]);
     const { errors } = JSON.parse(stdout);
+    const failedScript = errors.some(
+      ({ message }: { message: string }) => message === SCRIPT_FAILED
+    )
+      ? await getFailedScriptAsync(resultBundlePath)
+      : undefined;
     return errors
-      .map(({ message, sourceURL }: { message: string; sourceURL?: string }) =>
-        sourceURL ? `\n${formatSourceLocation(sourceURL)}: ${message}` : `\n${message}`
-      )
+      .map(({ message, sourceURL }: { message: string; sourceURL?: string }) => {
+        if (sourceURL) {
+          return `\n${formatSourceLocation(sourceURL)}: ${message}`;
+        }
+        if (message === SCRIPT_FAILED && failedScript) {
+          return [`${failedScript.title}: ${message}`, ...getNodeErrorLines(failedScript.output)]
+            .map((line) => `\n${line}`)
+            .join('');
+        }
+        return `\n${message}`;
+      })
       .join('');
   } catch {
     return '';
   }
+}
+
+const SCRIPT_FAILED = 'Command PhaseScriptExecution failed with a nonzero exit code';
+
+type BuildLogSection = {
+  title: string;
+  startTime?: number;
+  duration?: number;
+  messages?: { type: string; title: string }[];
+  subsections?: BuildLogSection[];
+};
+
+async function getFailedScriptAsync(
+  resultBundlePath: string
+): Promise<{ title: string; output: string[] } | undefined> {
+  try {
+    const { stdout } = await spawnAsync('xcrun', [
+      'xcresulttool',
+      'get',
+      'log',
+      '--type',
+      'build',
+      '--path',
+      resultBundlePath,
+    ]);
+    const scripts: { title: string; output: string[]; end: number }[] = [];
+    const visit = (section: BuildLogSection) => {
+      if (
+        section.messages?.some(({ type, title }) => type === 'error' && title === SCRIPT_FAILED)
+      ) {
+        scripts.push({
+          title: section.title,
+          output: section.messages
+            .filter(({ type }) => type !== 'error')
+            .map(({ title }) => stripVTControlCharacters(title)),
+          end: (section.startTime ?? 0) + (section.duration ?? 0),
+        });
+      }
+      section.subsections?.forEach(visit);
+    };
+    visit(JSON.parse(stdout));
+    return scripts.sort((a, b) => a.end - b.end)[0];
+  } catch {
+    return undefined;
+  }
+}
+
+function getNodeErrorLines(output: string[]): string[] {
+  const start = output.findIndex((line) => /^\w*Error\b[^:]*: /.test(line));
+  if (start === -1) {
+    return [];
+  }
+  const end = output.findIndex((line, index) => index > start && /^\s+at\s/.test(line));
+  const lines = output.slice(start, end === -1 ? undefined : end).filter((line) => line.trim());
+  return lines.length > 8 ? [...lines.slice(0, 1), '…', ...lines.slice(-7)] : lines;
 }
 
 function formatSourceLocation(sourceURL: string): string {

@@ -8,7 +8,7 @@ import io.github.expo.modules.v2.Module
 @Record
 data class Point(val x: Int, val y: Int)
 
-@ExpoModule
+@ExpoModule(views = [DemoView::class])
 object ExpoV2Demo : Module() {
   @JS
   fun add(a: Int, b: Int): Int = a + b

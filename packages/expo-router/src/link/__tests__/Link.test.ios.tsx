@@ -672,7 +672,7 @@ describe('prefetch', () => {
     });
   });
 
-  it.each([false, true])('prefetches a protected route when guard is %s', async (guard) => {
+  it('prefetches a protected route when guard is true', async () => {
     const result = await renderRouter({
       index: () => {
         return <Link prefetch href="/test" />;
@@ -680,18 +680,13 @@ describe('prefetch', () => {
       test: () => <Text testID="guarded-content">guarded</Text>,
       _layout: () => (
         <Stack>
-          <Stack.Protected guard={guard}>
+          <Stack.Protected guard>
             <Stack.Screen name="test" />
           </Stack.Protected>
         </Stack>
       ),
     });
 
-    // The preloaded guarded route must not leak its content.
-    expect(screen.queryByTestId('guarded-content')).toBeNull();
-
-    // Guarded routes stay registered in the navigator, so the prefetch preloads
-    // the route like any other. Its content still renders nothing while guarded.
     const innerState = result.getRouterState()?.routes[0]?.state;
     if (!innerState) {
       throw new Error('Expected a stack navigator');
@@ -708,6 +703,36 @@ describe('prefetch', () => {
         name: 'test',
         params: {},
         isPreloaded: true,
+      },
+    ]);
+  });
+
+  it('does not prefetch a protected route when guard is false', async () => {
+    const result = await renderRouter({
+      index: () => {
+        return <Link prefetch href="/test" />;
+      },
+      test: () => <Text testID="guarded-content">guarded</Text>,
+      _layout: () => (
+        <Stack>
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="test" />
+          </Stack.Protected>
+        </Stack>
+      ),
+    });
+
+    expect(screen.queryByTestId('guarded-content')).toBeNull();
+    const innerState = result.getRouterState()?.routes[0]?.state;
+    if (!innerState) {
+      throw new Error('Expected a stack navigator');
+    }
+    // A failing guard blocks its route, so the navigator rejects the preload.
+    expect((innerState as StackNavigationState<ParamListBase>).routes).toEqual([
+      {
+        key: expect.stringMatching(/^index:/),
+        name: 'index',
+        path: '/',
       },
     ]);
   });
@@ -749,6 +774,67 @@ describe('Preview', () => {
     expect(screen.getByTestId('link-preview-native-view')).toBeVisible();
     expect(screen.getByTestId('link-preview-native-preview-view')).toBeVisible();
   });
+  it('prepares a separate preview for the active screen with the same configured ID', async () => {
+    const result = await renderRouter({
+      _layout: () => (
+        <Stack>
+          <Stack.Screen name="item" dangerouslySingular />
+        </Stack>
+      ),
+      index: () => <Text>Home</Text>,
+      item: function Item() {
+        const { mode } = useLocalSearchParams();
+        return (
+          <>
+            <Text>Item {mode}</Text>
+            <Link href="/item?mode=edit">
+              <Link.Trigger>Preview edit</Link.Trigger>
+              <Link.Preview />
+            </Link>
+          </>
+        );
+      },
+    });
+    await act(() => router.push('/item?mode=read'));
+    const readKey = result.getRouterState()?.routes[0]?.state?.routes[1]?.key;
+    expect(readKey).toMatch(/^item:/);
+
+    const nativePreview = jest.mocked(NativeLinkPreview);
+    await act(() => nativePreview.mock.lastCall?.[0].onWillPreviewOpen?.());
+    expect(screen.getByText('Item read')).toBeVisible();
+    await waitFor(() =>
+      expect(nativePreview.mock.lastCall?.[0].previewActivationPath?.path.at(-1)?.key).toMatch(
+        /^item:/
+      )
+    );
+    expect(nativePreview.mock.lastCall?.[0].previewActivationPath?.path.at(-1)?.key).not.toBe(
+      readKey
+    );
+
+    await act(() => nativePreview.mock.lastCall?.[0].onPreviewWillClose?.());
+    expect(screen.getByText('Item read')).toBeVisible();
+    expect(result.getRouterState()?.routes[0]?.state?.routes[1]?.key).toBe(readKey);
+
+    await act(() => nativePreview.mock.lastCall?.[0].onWillPreviewOpen?.());
+    await waitFor(() =>
+      expect(nativePreview.mock.lastCall?.[0].previewActivationPath?.path.at(-1)?.key).toMatch(
+        /^item:/
+      )
+    );
+    // Only the active link receives an activation path for this preview attempt.
+    const screenId = nativePreview.mock.lastCall?.[0].previewActivationPath?.path.at(-1)?.key;
+    await act(() =>
+      nativePreview.mock.lastCall?.[0].onPreviewTapped?.({
+        nativeEvent: { screenId },
+      })
+    );
+    expect(screen.getByText('Item edit')).toBeVisible();
+    expect(result.getRouterState()?.routes[0]?.state?.index).toBe(1);
+    expect(result.getRouterState()?.routes[0]?.state?.routes[1]?.key).toBe(screenId);
+    await act(() => router.back());
+    expect(screen.getByText('Home')).toBeVisible();
+  });
+
   it('navigates with the preloaded screen id reported by native', async () => {
     const emitters = require('../preview/native').__EVENTS__;
     const navigate = jest.fn();

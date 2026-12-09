@@ -3,21 +3,21 @@
   "publishPrebuilds": true,
   "products": [
     {
-      "name": "EXStructuredHeaders",
-      "podName": "EXStructuredHeaders",
+      "name": "ExpoStructuredHeaders",
+      "podName": "ExpoStructuredHeaders",
       "headersXCFramework": true,
       "platforms": [
         "iOS(\"16.4\")"
       ],
       "externalDependencies": [],
+      "swiftLanguageVersions": ["6"],
       "targets": [
         {
-          "type": "objc",
-          "name": "EXStructuredHeaders",
+          "type": "swift",
+          "name": "ExpoStructuredHeaders",
           "dependencies": [],
           "linkedFrameworks": [
-            "Foundation",
-            "UIKit"
+            "Foundation"
           ]
         }
       ]

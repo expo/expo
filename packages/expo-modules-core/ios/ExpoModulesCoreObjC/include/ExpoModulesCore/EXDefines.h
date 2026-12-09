@@ -11,7 +11,6 @@
 #endif
 
 #define EX_EXPORTED_METHODS_PREFIX __ex_export__
-#define EX_PROPSETTERS_PREFIX __ex_set__
 
 #define EX_DO_CONCAT(A, B) A ## B
 #define EX_CONCAT(A, B) EX_DO_CONCAT(A, B)
@@ -25,9 +24,6 @@
   static EXMethodInfo config = {#external_name, #method}; \
   return &config; \
   }
-
-#define EX_VIEW_PROPERTY(external_name, type, viewClass) \
-  - (void)EX_CONCAT(EX_PROPSETTERS_PREFIX, external_name):(type)value view:(viewClass *)view
 
 #define _EX_DEFINE_CUSTOM_LOAD(_custom_load_code) \
   EX_EXTERN void EXRegisterModule(Class); \

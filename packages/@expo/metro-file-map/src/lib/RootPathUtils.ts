@@ -56,6 +56,35 @@ function startsWithDriveLetter(str: string): boolean {
   return (c >= 65 && c <= 90) /* A-Z */ || (c >= 97 && c <= 122) /* a-z */;
 }
 
+// The index of the first "./" at or after `fromIdx` that ends a "." or ".."
+// segment, rather than a name such as "foo.", or -1 if there is none.
+function indexOfIndirectionSegment(fullPath: string, fromIdx: number): number {
+  for (
+    let idx = fullPath.indexOf(CURRENT_FRAGMENT, fromIdx);
+    idx !== -1;
+    idx = fullPath.indexOf(CURRENT_FRAGMENT, idx + CURRENT_FRAGMENT.length)
+  ) {
+    if (
+      idx === 0 ||
+      fullPath[idx - 1] === path.sep ||
+      (fullPath[idx - 1] === '.' && (idx === 1 || fullPath[idx - 2] === path.sep))
+    ) {
+      return idx;
+    }
+  }
+  return -1;
+}
+
+// Join a normal path and a normal path below it, either of which may be ''
+// (the root). The subpath must have no '..' segments, except when it is '..'
+// and normalPath is the root or an ancestor of it.
+export function joinNormalPath(normalPath: string, subpath: string): string {
+  if (normalPath === '') {
+    return subpath;
+  }
+  return subpath === '' ? normalPath : normalPath + path.sep + subpath;
+}
+
 export class RootPathUtils {
   #rootDir: string;
   #rootDirnames: readonly string[];
@@ -94,6 +123,11 @@ export class RootPathUtils {
     return this.#rootParts;
   }
 
+  // The number of ancestors of the root ('/' is 0, '/foo' is 1).
+  getDepth(): number {
+    return this.#rootDepth;
+  }
+
   // absolutePath may be any well-formed absolute path.
   absoluteToNormal(absolutePath: string): string {
     let endOfMatchingPrefix = 0;
@@ -128,7 +162,8 @@ export class RootPathUtils {
       this.#tryCollapseIndirectionsInSuffix(
         absolutePath,
         endOfMatchingPrefix,
-        upIndirectionsToPrepend
+        upIndirectionsToPrepend,
+        true
       )?.collapsedPath ?? this.#slowAbsoluteToNormal(absolutePath)
     );
   }
@@ -172,7 +207,7 @@ export class RootPathUtils {
 
   relativeToNormal(relativePath: string): string {
     return (
-      this.#tryCollapseIndirectionsInSuffix(relativePath, 0, 0)?.collapsedPath ??
+      this.#tryCollapseIndirectionsInSuffix(relativePath, 0, 0, true)?.collapsedPath ??
       path.relative(this.#rootDir, path.join(this.#rootDir, relativePath))
     );
   }
@@ -242,7 +277,7 @@ export class RootPathUtils {
     const left = normalPath.endsWith(path.sep) ? normalPath : normalPath + path.sep;
     const rawPath = left + relativePath;
     if (normalPath === '..' || normalPath.endsWith(SEP_UP_FRAGMENT)) {
-      const collapsed = this.#tryCollapseIndirectionsInSuffix(rawPath, 0, 0);
+      const collapsed = this.#tryCollapseIndirectionsInSuffix(rawPath, 0, 0, false);
       invariant(collapsed != null, 'Failed to collapse');
       return {
         collapsedSegments: collapsed.collapsedSegments,
@@ -264,17 +299,35 @@ export class RootPathUtils {
   #tryCollapseIndirectionsInSuffix(
     fullPath: string, // A string ending with the relative path to process
     startOfRelativePart: number, // Index of the start of part to process
-    implicitUpIndirections: number // 0=root-relative, 1=dirname(root)-relative...
+    implicitUpIndirections: number, // 0=root-relative, 1=dirname(root)-relative...
+    bailOnTrailingIndirection: boolean // Fall back on a final '.' or '..'
   ): { collapsedPath: string; collapsedSegments: number } | null {
     let totalUpIndirections = implicitUpIndirections;
     let collapsedSegments = 0;
     // Allow any sequence of indirection fragments at the start of the
     // unmatched suffix e.g /project/[../../foo], but bail out to Node's
-    // path.relative if we find a possible indirection after any later segment,
-    // or on any "./" that isn't a "../".
+    // path.relative on any later "." or ".." segment. A "./" that ends a name,
+    // e.g. in "foo./", is not an indirection.
     for (let pos = startOfRelativePart; ; pos += UP_FRAGMENT_SEP_LENGTH) {
       const nextIndirection = fullPath.indexOf(CURRENT_FRAGMENT, pos);
-      if (nextIndirection === -1) {
+      if (nextIndirection !== pos + 1 || fullPath[pos] !== '.') {
+        if (nextIndirection !== -1 && indexOfIndirectionSegment(fullPath, nextIndirection) !== -1) {
+          return null;
+        }
+        // The search above doesn't find a final '.' or '..' segment, as no
+        // separator follows it. Fall back for those too, unless the '..' is
+        // one of the leading indirections, e.g. for /project/root/foo/. or
+        // /project/root/foo/..
+        if (bailOnTrailingIndirection && fullPath.endsWith('.')) {
+          const lastSegmentIdx = fullPath.lastIndexOf(path.sep) + 1;
+          const lastSegmentLength = fullPath.length - lastSegmentIdx;
+          if (
+            lastSegmentLength === 1 ||
+            (lastSegmentLength === 2 && fullPath[lastSegmentIdx] === '.' && lastSegmentIdx > pos)
+          ) {
+            return null;
+          }
+        }
         // If we have any indirections, they may "collapse" if a subsequent
         // segment re-enters a directory we had previously exited, e.g:
         // /project/root/../root/foo should collapse to /project/root/foo' and
@@ -337,13 +390,6 @@ export class RootPathUtils {
       // paths need to survive this
       if (totalUpIndirections < this.#rootParts.length - ROOT_BASE_IDX) {
         totalUpIndirections++;
-      }
-
-      if (
-        nextIndirection !== pos + 1 || // Fallback when ./ later in the path, or leading
-        fullPath[pos] !== '.' // and for anything other than a leading ../
-      ) {
-        return null;
       }
     }
   }

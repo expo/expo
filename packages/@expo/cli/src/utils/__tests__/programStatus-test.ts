@@ -13,11 +13,13 @@ describe(withProgramStatus, () => {
     await withProgramStatus({ state: 'blocked', kind: 'question' }, async () => {
       await withProgramStatus({ state: 'working' }, async () => {});
     });
+    const [outer, inner] = write.mock.calls.map(([data]) => /:id=(\d+)/.exec(String(data))?.[1]);
+    expect(inner).not.toBe(outer);
     expect(write.mock.calls.map(([data]) => data)).toEqual([
-      '\x1b]7501;state=blocked:app=expo:kind=question:id=1\x1b\\',
-      '\x1b]7501;state=working:app=expo:id=2\x1b\\',
-      '\x1b]7501;state=clear:id=2\x1b\\',
-      '\x1b]7501;state=clear:id=1\x1b\\',
+      `\x1b]7501;state=blocked:app=expo:kind=question:id=${outer}\x1b\\`,
+      `\x1b]7501;state=working:app=expo:id=${inner}\x1b\\`,
+      `\x1b]7501;state=clear:id=${inner}\x1b\\`,
+      `\x1b]7501;state=clear:id=${outer}\x1b\\`,
     ]);
 
     write.mockRestore();

@@ -72,7 +72,12 @@ describe('attachActionListener', () => {
   });
 
   it('starts a tbt window at the dispatch time of each navigation after app launch', () => {
-    const blockingTime = { start: jest.fn(), setMetric: jest.fn(), dispose: jest.fn() };
+    const blockingTime = {
+      start: jest.fn(),
+      startUnlessFocused: jest.fn(),
+      setMetric: jest.fn(),
+      dispose: jest.fn(),
+    };
     cleanup();
     cleanup = attachActionListener(ref, storage, blockingTime);
     const now = jest.spyOn(performance, 'now');

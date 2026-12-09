@@ -1,8 +1,8 @@
 package expo.modules.updates.manifest
 
 import expo.modules.jsonutils.require
-import expo.modules.structuredheaders.Dictionary
-import expo.modules.structuredheaders.StringItem
+import expo.modules.structuredheaders.StructuredDictionary
+import expo.modules.structuredheaders.StructuredItem
 import expo.modules.updates.UpdatesConfiguration
 import expo.modules.updates.db.UpdatesDatabase
 import expo.modules.updates.db.dao.JSONDataDao
@@ -76,9 +76,7 @@ object ManifestMetadata {
         }
       }.toMap()
 
-      // ensure that this can be serialized to a structured-header dictionary
-      // this will throw for invalid values
-      Dictionary.valueOf(extraParamsToWrite.mapValues { elem -> StringItem.valueOf(elem.value) }).serialize()
+      StructuredDictionary(extraParamsToWrite.mapValues { (_, v) -> StructuredItem.string(v) }).serialize()
 
       JSONObject(extraParamsToWrite).toString()
     }

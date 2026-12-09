@@ -885,6 +885,222 @@ test('falls back to first route if route is removed on route names change', () =
   });
 });
 
+test('getStateForDeclaredRoutes shows the fallback route when every route is removed', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 1,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+    history: [
+      { type: 'route', key: 'bar-test' },
+      { type: 'route', key: 'baz-test' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['qux'])).toEqual({
+    stale: false,
+    routeKeySeq: 4,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 0,
+    routeNames: ['qux'],
+    routes: [{ key: 'qux:tab-3', name: 'qux' }],
+    history: [{ type: 'route', key: 'qux:tab-3' }],
+  });
+});
+
+test('render and ROUTE_NAMES_CHANGED add the fallback route to a navigator that has no routes', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 1,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: -1,
+    routeNames: [],
+    routes: [],
+    history: [],
+  };
+
+  const expected = {
+    stale: false,
+    routeKeySeq: 2,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 0,
+    routeNames: ['home'],
+    routes: [{ key: 'home:tab-1', name: 'home' }],
+    history: [{ type: 'route', key: 'home:tab-1' }],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['home'])).toEqual(expected);
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['home'] } },
+        { routeNames: ['home'], routeGetIdList: {} }
+      )
+    ).state
+  ).toEqual(expected);
+});
+
+test('render and ROUTE_NAMES_CHANGED move a removed focused tab to the first route in history', () => {
+  const router = TabRouter({ backBehavior: 'history' });
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 2,
+    routeNames: ['bar', 'baz', 'qux'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+      { key: 'qux-test', name: 'qux' },
+    ],
+    history: [
+      { type: 'route', key: 'bar-test' },
+      { type: 'route', key: 'baz-test' },
+      { type: 'route', key: 'qux-test' },
+    ],
+  };
+
+  const expected = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 0,
+    routeNames: ['bar', 'baz'],
+    routes: [
+      { key: 'bar-test', name: 'bar' },
+      { key: 'baz-test', name: 'baz' },
+    ],
+    history: [
+      { type: 'route', key: 'baz-test' },
+      { type: 'route', key: 'bar-test' },
+    ],
+  };
+
+  expect(router.getStateForDeclaredRoutes(state, ['bar', 'baz'])).toEqual(expected);
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: ['bar', 'baz'] } },
+        { routeNames: ['bar', 'baz'], routeGetIdList: {} }
+      )
+    ).state
+  ).toEqual(expected);
+});
+
+test('getStateForDeclaredRoutes applies the params of a redirect to an existing tab', () => {
+  const router = TabRouter({});
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 1,
+    routeNames: ['profile', 'private'],
+    routes: [
+      { key: 'profile-test', name: 'profile', params: { id: 'old' } },
+      { key: 'private-test', name: 'private' },
+    ],
+    history: [
+      { type: 'route', key: 'profile-test' },
+      { type: 'route', key: 'private-test' },
+    ],
+  };
+
+  const result = router.getStateForDeclaredRoutes(state, ['profile'], {
+    name: 'profile',
+    params: { id: 'new' },
+    redirect: true,
+  });
+
+  expect(result.index).toBe(0);
+  expect(result.routes).toEqual([{ key: 'profile-test', name: 'profile', params: { id: 'new' } }]);
+});
+
+test('rekeys an existing redirect tab when its getId changes', () => {
+  const router = TabRouter({ backBehavior: 'fullHistory' });
+  const state: TabNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 3,
+    type: 'tab',
+    key: 'navigator:tab',
+    index: 1,
+    routeNames: ['profile', 'private'],
+    routes: [
+      {
+        key: 'profile:tab-0',
+        name: 'profile',
+        params: { id: 'old' },
+        isPreloaded: true,
+        state: {
+          stale: false,
+          routeKeySeq: 1,
+          key: 'navigator:tab-0',
+          index: 0,
+          routeNames: ['details'],
+          routes: [{ key: 'details:tab-0-0', name: 'details' }],
+        },
+      },
+      { key: 'private:tab-1', name: 'private' },
+    ],
+    history: [
+      { type: 'route', key: 'profile:tab-0', params: { id: 'old' } },
+      { type: 'route', key: 'private:tab-1' },
+    ],
+  };
+  const config: RouterConfigOptions = {
+    routeNames: ['profile'],
+    routeGetIdList: { profile: ({ params }) => params?.id },
+  };
+  const replacement = { name: 'profile', params: { id: 'new' }, redirect: true };
+
+  const rendered = router.getStateForDeclaredRoutes(
+    state,
+    config.routeNames,
+    replacement,
+    config.routeGetIdList.profile
+  );
+
+  expect(rendered.index).toBe(0);
+  expect(rendered.routes).toEqual([
+    { key: 'profile:tab-3', name: 'profile', params: { id: 'new' } },
+  ]);
+  expect(rendered.history).toEqual([
+    { type: 'route', key: 'profile:tab-3', params: { id: 'new' } },
+  ]);
+  expect(
+    router.getStateForDeclaredRoutes(
+      state,
+      config.routeNames,
+      replacement,
+      ({ params }) => params?.id
+    )
+  ).toEqual(rendered);
+  expect(
+    expectHandled(
+      router.getStateForAction(
+        state,
+        { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: config.routeNames, replacement } },
+        config
+      )
+    )
+  ).toEqual({ state: rendered, affectedRouteKey: 'profile:tab-3' });
+});
+
 test('falls back to the first surviving route in state order', () => {
   const router = TabRouter({});
   const options: RouterConfigOptions = {

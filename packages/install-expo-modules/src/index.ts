@@ -22,7 +22,10 @@ import {
 } from './plugins/ios/withIosDeploymentTarget';
 import { withIosModules } from './plugins/ios/withIosModules';
 import { assertNoLegacySourceUrl } from './plugins/ios/withIosModulesAppDelegate';
-import { getSceneDelegatePath } from './plugins/ios/withIosSceneDelegate';
+import {
+  getSceneDelegatePath,
+  migrateSceneDelegateLayout,
+} from './plugins/ios/withIosSceneDelegate';
 import { withSwiftVersion } from './plugins/ios/withSwiftVersion';
 import { withXCParseXcodeProjectBaseMod } from './plugins/ios/withXCParseXcodeProject';
 import type { VersionInfo } from './utils/expoVersionMappings';
@@ -154,18 +157,18 @@ async function runAsync() {
     return;
   }
 
-  if (platformIos && sdkVersion && semver.gte(sdkVersion, '59.0.0')) {
+  if (platformIos && sdkVersion && semver.gte(sdkVersion, '58.0.0')) {
     const appDelegate = IOSConfig.Paths.getAppDelegate(projectRoot);
+    const sceneDelegatePath = getSceneDelegatePath(appDelegate.path);
+    const sceneDelegate = fs.existsSync(sceneDelegatePath)
+      ? fs.readFileSync(sceneDelegatePath, 'utf8')
+      : null;
+    if (sceneDelegate) {
+      assertNoLegacySourceUrl(sceneDelegate, sdkVersion, path.basename(sceneDelegatePath));
+    }
     if (appDelegate.language === 'swift') {
       assertNoLegacySourceUrl(appDelegate.contents, sdkVersion);
-    }
-    const sceneDelegatePath = getSceneDelegatePath(appDelegate.path);
-    if (fs.existsSync(sceneDelegatePath)) {
-      assertNoLegacySourceUrl(
-        fs.readFileSync(sceneDelegatePath, 'utf8'),
-        sdkVersion,
-        path.basename(sceneDelegatePath)
-      );
+      migrateSceneDelegateLayout({ appDelegate: appDelegate.contents, sceneDelegate });
     }
   }
 

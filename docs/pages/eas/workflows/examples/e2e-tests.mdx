@@ -42,7 +42,7 @@ In this guide, you'll learn how to run end-to-end (E2E) tests on Expo Workflows 
 
 If you haven't already, create a new project and sync it with Expo Services.
 
-Follow the [Get started with Expo Workflows guide](/eas/workflows/get-started/) to create a new project and sync it with Expo Services. Then, [configure your project](/eas/workflows/get-started/) and link your GitHub repository.
+Follow the [Get started with Expo Workflows guide](/eas/workflows/get-started/) to create a new project and sync it with Expo Services. Then, [link your GitHub repository](/eas/workflows/get-started/#automate-workflows-with-github-events).
 
 </Step>
 
@@ -159,7 +159,7 @@ jobs:
       flow_path: ['.maestro/home.yml', '.maestro/expand_test.yml']
 ```
 
-This workflow builds an **.apk** for Android using the `e2e-test` build profile from the previous step. Then it runs the **.maestro/home.yml** flow on the built APK.
+This workflow builds an **.apk** for Android using the `e2e-test` build profile from the previous step. Then it runs the **.maestro/home.yml** and **.maestro/expand_test.yml** flows on the built APK.
 
 Here's an example of the same test workflow for iOS:
 

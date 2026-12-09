@@ -46,12 +46,13 @@ it('reports working while linting and done after', async () => {
 
   await lintAsync([], options);
 
+  const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
   expect(writesWhileLinting).toEqual([
-    ['\x1b]7501;state=working:app=expo:msg=TGludGluZw==:id=1\x1b\\'],
+    [`\x1b]7501;state=working:app=expo:msg=TGludGluZw==:id=${id}\x1b\\`],
   ]);
   expect(write.mock.calls).toEqual([
-    ['\x1b]7501;state=working:app=expo:msg=TGludGluZw==:id=1\x1b\\'],
-    ['\x1b]7501;state=clear:id=1\x1b\\'],
+    [`\x1b]7501;state=working:app=expo:msg=TGludGluZw==:id=${id}\x1b\\`],
+    [`\x1b]7501;state=clear:id=${id}\x1b\\`],
     ['\x1b]7501;state=done:app=expo:msg=RmluaXNoZWQgbGludGluZw==\x1b\\'],
   ]);
 });
@@ -70,9 +71,10 @@ it('reports error before exiting when lint finds problems', async () => {
   try {
     await expect(lintAsync([], options)).rejects.toThrow(exited);
 
+    const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
     expect(write.mock.calls).toEqual([
-      ['\x1b]7501;state=working:app=expo:msg=TGludGluZw==:id=2\x1b\\'],
-      ['\x1b]7501;state=clear:id=2\x1b\\'],
+      [`\x1b]7501;state=working:app=expo:msg=TGludGluZw==:id=${id}\x1b\\`],
+      [`\x1b]7501;state=clear:id=${id}\x1b\\`],
       ['\x1b]7501;state=error:app=expo:msg=TGludCBmb3VuZCBwcm9ibGVtcw==\x1b\\'],
     ]);
   } finally {

@@ -15,6 +15,7 @@ import {
 } from '../../react-navigation/native-stack';
 import type { NativeStackNavigationConfig } from '../../react-navigation/native-stack/types';
 import type { NavigatorContentProps } from '../../standard-navigation';
+import useLatestCallback from '../../utils/useLatestCallback';
 import { CompositionContext, mergeOptions, useCompositionRegistry } from './composition-options';
 import { DescriptorsContext } from './descriptors-context';
 import { usePreviewTransition } from './usePreviewTransition';
@@ -28,6 +29,12 @@ export interface NativeStackNavigatorCreateProps {
   isPreloaded: (key: string) => boolean;
   isRemovalPrevented: (key: string) => boolean;
   pop: (count: number, sourceRouteKey: string) => void;
+  /**
+   * Removes the routes with these names from the stack, except the focused route.
+   *
+   * @deprecated A failing `Protected` guard without `redirectTo`, or with a route name
+   * `redirectTo`, removes its routes in the same render. This prop will be removed in the future.
+   */
   removeRoutes: (routeNames: string[]) => void;
   /** Registers pop-to-top on parent tab press, or returns undefined without a tab parent. */
   subscribePopToTopOnParentTabPress: () => (() => void) | undefined;
@@ -58,6 +65,8 @@ function NativeStackNavigatorContent({
   unstable_nativeProps,
 }: ContentArgs) {
   const fullDescriptors = descriptors as unknown as NativeStackDescriptorMap;
+  // The createProps factory can return a new pop callback for each state.
+  const latestPop = useLatestCallback(pop);
 
   const {
     computedState,
@@ -134,7 +143,7 @@ function NativeStackNavigatorContent({
           emit={emit}
           isPreloaded={isComputedRoutePreloaded}
           isRemovalPrevented={isRemovalPrevented}
-          pop={pop}
+          pop={latestPop}
           unstable_nativeProps={unstable_nativeProps}
         />
       </CompositionContext>

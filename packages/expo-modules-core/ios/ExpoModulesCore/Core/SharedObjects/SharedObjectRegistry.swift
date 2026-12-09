@@ -357,17 +357,6 @@ public final class SharedObjectRegistry: Sendable {
     return object
   }
 
-  /**
-   Ensures that there is a JS object paired with a given native object. If not, a plain JS object is created.
-   */
-  internal func ensureSharedJavaScriptObject(runtime: JavaScriptRuntime, nativeObject: SharedObject) -> JavaScriptObject {
-    if let jsObject = toJavaScriptObject(nativeObject) {
-      // JS object for this native object already exists in the registry, just return it.
-      return jsObject
-    }
-    return createSharedJavaScriptObject(runtime: runtime, nativeObject: nativeObject)
-  }
-
   /// Removes all pairs. Before that, the native states release the values of the runtime that created them, because
   /// a JS object of another runtime can keep a native state alive after that runtime is destroyed. This includes the
   /// released native states that such a JS object still holds.

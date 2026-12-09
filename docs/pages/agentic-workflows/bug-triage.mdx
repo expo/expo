@@ -194,7 +194,7 @@ source .eas/agents/start-session.sh "$PLATFORM" "$BUILD_ID" "Issue #$ISSUE_NUMBE
   cat agent-output/device.md
 } > agent-output/prompt.md
 
-env -u EXPO_TOKEN -u EXPO_TOKEN_SIMULATOR -u GITHUB_TOKEN \
+env -u EXPO_TOKEN -u GITHUB_TOKEN \
   timeout 20m bash .eas/agents/run-agent.sh agent-output/prompt.md device || true
 
 VERDICT=$(head -n 1 agent-output/evidence/verdict.md 2> /dev/null || true)
@@ -322,6 +322,10 @@ on:
         type: string
         required: true
 
+permissions:
+  account:
+    role: developer
+
 jobs:
   fingerprint:
     type: fingerprint
@@ -392,6 +396,10 @@ on:
         type: string
         required: true
 
+permissions:
+  account:
+    role: developer
+
 jobs:
   intake:
     if: ${{ !inputs.issue_number }}
@@ -407,7 +415,7 @@ jobs:
         name: File the TestFlight report as a GitHub issue
         run: |
           set -euo pipefail
-          EXPO_TOKEN="$EXPO_TOKEN_SIMULATOR" npx --yes eas-cli@latest testflight:feedback "$FEEDBACK_URL" --json > /tmp/feedback.json
+          npx --yes eas-cli@latest testflight:feedback "$FEEDBACK_URL" --json > /tmp/feedback.json
           node .eas/agents/feedback-issue.mjs /tmp/feedback.json /tmp/issue.md > /tmp/issue-title.txt
           ISSUE_NUMBER=$(node .eas/agents/github.mjs create-issue "$(cat /tmp/issue-title.txt)" /tmp/issue.md bug testflight)
           set-output issue_number "$ISSUE_NUMBER"

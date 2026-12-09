@@ -183,6 +183,32 @@ describe('createNavigationBlockingTime', () => {
     expect(onMeasured).toHaveBeenCalledWith({ ...metric, value: 0 });
   });
 
+  it('keeps a window with a focused page when a start must not drop it', () => {
+    const onMeasured = jest.fn();
+    const blockingTime = createNavigationBlockingTime(onMeasured)!;
+    blockingTime.start(1000);
+    blockingTime.setMetric(metric, 1100);
+    blockingTime.startUnlessFocused(1200);
+    MockPerformanceObserver.latest.emit(longTask(1010, 120));
+
+    endWindow();
+    expect(onMeasured).toHaveBeenCalledWith({ ...metric, value: 0.07 });
+  });
+
+  it('replaces a window without a focused page when a start must not drop a focused one', () => {
+    const onMeasured = jest.fn();
+    const blockingTime = createNavigationBlockingTime(onMeasured)!;
+    blockingTime.start(1000);
+    blockingTime.startUnlessFocused(1500);
+    blockingTime.setMetric(metric, 1600);
+    MockPerformanceObserver.latest.emit(longTask(1100, 200));
+
+    now = 3500;
+    jest.runOnlyPendingTimers();
+    expect(onMeasured).toHaveBeenCalledTimes(1);
+    expect(onMeasured).toHaveBeenCalledWith({ ...metric, value: 0 });
+  });
+
   it('does not report a navigation without a metric', () => {
     const onMeasured = jest.fn();
     createNavigationBlockingTime(onMeasured)!.start(1000);

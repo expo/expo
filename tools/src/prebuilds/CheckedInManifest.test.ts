@@ -913,19 +913,19 @@ it('direct stand-ins: requires externalDependencies to list "expo-manifests/EXMa
   );
 });
 
-it('direct stand-ins: replaces EXStructuredHeadersHeaders with expo-structured-headers/EXStructuredHeaders', async () => {
-  const input = withHeadersStandIn('EXStructuredHeadersHeaders', [
-    'expo-structured-headers/EXStructuredHeaders',
+it('direct stand-ins: replaces ExpoStructuredHeadersHeaders with expo-structured-headers/ExpoStructuredHeaders', async () => {
+  const input = withHeadersStandIn('ExpoStructuredHeadersHeaders', [
+    'expo-structured-headers/ExpoStructuredHeaders',
   ]);
   assert.deepEqual((await resolve(input.root, input.product))[0].dependencies, [
-    'expo-structured-headers/EXStructuredHeaders',
+    'expo-structured-headers/ExpoStructuredHeaders',
   ]);
 });
 
-it('direct stand-ins: requires externalDependencies to list "expo-structured-headers/EXStructuredHeaders"', async () => {
+it('direct stand-ins: requires externalDependencies to list "expo-structured-headers/ExpoStructuredHeaders"', async () => {
   await rejectsManifest(
-    withHeadersStandIn('EXStructuredHeadersHeaders', ['expo-modules-core/ExpoModulesCore']),
-    /: it names unknown dependency "expo-structured-headers\/EXStructuredHeaders", which the generated package/
+    withHeadersStandIn('ExpoStructuredHeadersHeaders', ['expo-modules-core/ExpoModulesCore']),
+    /: it names unknown dependency "expo-structured-headers\/ExpoStructuredHeaders", which the generated package/
   );
 });
 

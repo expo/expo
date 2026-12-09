@@ -532,7 +532,7 @@ internal struct MediaHandler {
   private func generatePairedUrls(photoFileExtension: String, videoFileExtension: String) throws
     -> (URL, URL) {
     let parsedVideoFileExtension =
-      videoFileExtension.starts(with: ".")
+      videoFileExtension.hasPrefix(".")
       ? String(videoFileExtension.dropFirst()) : videoFileExtension
     let photoUrl = try generateUrl(withFileExtension: photoFileExtension)
     let baseUrl = photoUrl.deletingLastPathComponent()

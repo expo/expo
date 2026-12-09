@@ -16,8 +16,6 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (NSDictionary *)constantsToExport;
 + (const NSString *)exportedModuleName;
-- (NSDictionary<NSString *, NSString *> *)getExportedMethods;
-- (void)callExportedMethod:(NSString *)methodName withArguments:(NSArray *)arguments resolver:(EXPromiseResolveBlock)resolver rejecter:(EXPromiseRejectBlock)rejecter;
 
 - (dispatch_queue_t)methodQueue;
 

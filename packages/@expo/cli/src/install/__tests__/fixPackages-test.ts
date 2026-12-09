@@ -142,9 +142,10 @@ describe(fixPackagesAsync, () => {
         sdkVersion: '55.0.0',
       });
 
+      const id = /:id=(\d+)/.exec(String(write.mock.calls[0]?.[0]))?.[1];
       expect(writesBeforePlugins).toEqual([
-        ['\x1b]7501;state=working:app=expo:msg=SW5zdGFsbGluZyBwYWNrYWdlcw==:id=5\x1b\\'],
-        ['\x1b]7501;state=clear:id=5\x1b\\'],
+        [`\x1b]7501;state=working:app=expo:msg=SW5zdGFsbGluZyBwYWNrYWdlcw==:id=${id}\x1b\\`],
+        [`\x1b]7501;state=clear:id=${id}\x1b\\`],
       ]);
     } finally {
       write.mockRestore();

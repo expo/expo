@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
+import expo.modules.filesystem.directChildOrNull
 import expo.modules.filesystem.fsops.CopyMoveStrategy
 import expo.modules.kotlin.AppContext
 import java.io.File
@@ -24,13 +25,13 @@ class JavaFile(override val uri: Uri) : UnifiedFileInterface, File(URI.create(ur
     get() = super<File>.parentFile?.toUri()?.let { JavaFile(it) }
 
   override fun createFile(mimeType: String, displayName: String): UnifiedFileInterface? {
-    val childFile = File(this, displayName)
+    val childFile = directChildOrNull(displayName) ?: return null
     childFile.createNewFile()
     return JavaFile(childFile.toUri())
   }
 
   override fun createDirectory(displayName: String): UnifiedFileInterface? {
-    val childFile = File(this, displayName)
+    val childFile = directChildOrNull(displayName) ?: return null
     childFile.mkdir()
     return JavaFile(childFile.toUri())
   }
