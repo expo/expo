@@ -367,6 +367,7 @@ it('decodes encoded setter and object href values once', async () => {
   expect(screen.getByText('Home value: /hello/world/again%2F')).toBeVisible();
 });
 
+// SDK 59: `useGlobalSearchParams` returns numeric query values as strings, like `useLocalSearchParams`.
 it.skip('exposes a numeric query update as a string', async () => {
   await renderRouter({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,
@@ -389,6 +390,7 @@ it.skip('exposes a numeric query update as a string', async () => {
   expect(screen.getByText('Search params: {"limit":"7"}')).toBeVisible();
 });
 
+// SDK 59: `useGlobalSearchParams` returns numeric query values as strings, like `useLocalSearchParams`.
 it.skip('exposes numeric entries in a repeated query update as strings', async () => {
   await renderRouter({
     _layout: () => <Stack screenOptions={{ headerShown: false }} />,
@@ -411,6 +413,7 @@ it.skip('exposes numeric entries in a repeated query update as strings', async (
   expect(screen.getByText('Search params: {"tag":["ink","7"]}')).toBeVisible();
 });
 
+// SDK 59: `setParams({ key: undefined })` removes the key from `useGlobalSearchParams`.
 it.skip('removes a cleared query parameter from the result', async () => {
   await renderRouter(
     {

@@ -1170,6 +1170,7 @@ it('resolves a queued relative href against the previous navigation in the same 
   expect(screen.getByText('Home')).toBeVisible();
 });
 
+// SDK 59 or 60: a queued navigation waits until the new child navigator registers its router.
 it.skip('keeps the first queued visit when both navigations open screens in a new child stack', async () => {
   await renderRouter({
     _layout: () => <Stack />,
