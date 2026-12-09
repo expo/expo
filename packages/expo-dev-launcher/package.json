@@ -11,6 +11,7 @@
   "scripts": {
     "build": "pnpm build:plugin",
     "build:plugin": "expo-build --base plugin cjs:src",
+    "test": "jest",
     "expo-module": "expo-module",
     "depscheck": "expo-module depscheck",
     "typecheck": "tsc -p plugin/tsconfig.json"
@@ -31,6 +32,7 @@
     "react-native": "*"
   },
   "devDependencies": {
+    "@expo/internal-scripts": "workspace:*",
     "@types/jest": "^30.0.0",
     "@types/node": "^22.14.0"
   }

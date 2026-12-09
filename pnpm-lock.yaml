@@ -4677,6 +4677,9 @@ importers:
         specifier: 0.89.0-rc.5
         version: 0.89.0-rc.5(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
     devDependencies:
+      '@expo/internal-scripts':
+        specifier: workspace:*
+        version: link:../@expo/internal-scripts
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
