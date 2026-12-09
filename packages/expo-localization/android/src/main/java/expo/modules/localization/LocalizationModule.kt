@@ -32,6 +32,10 @@ class LocalizationModule : Module() {
       return@Function getCalendars()
     }
 
+    Function("getRegion") {
+      return@Function getRegion(appContext.reactContext)
+    }
+
     Events(LOCALIZATION_SETTINGS_CHANGED)
 
     OnCreate {
@@ -96,8 +100,6 @@ class LocalizationModule : Module() {
         locales.add(
           mapOf(
             "languageTag" to locale.toLanguageTag(),
-            // On Android `regionCode` is the same as `countryCode`, except for miui where there's an additional region picker.
-            "regionCode" to getRegionCode(locale),
             "languageRegionCode" to getCountryCode(locale),
             "textDirection" to if (getLayoutDirectionFromLocale(locale) == LayoutDirection.RTL) {
               "rtl"

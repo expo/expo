@@ -1,10 +1,12 @@
 package expo.modules.localization
 
+import android.content.Context
 import android.icu.util.LocaleData
 import android.icu.util.ULocale
 import android.os.Build.VERSION
 import android.os.Build.VERSION_CODES
 import android.text.TextUtils
+import androidx.core.app.LocaleManagerCompat
 import java.util.*
 
 val USES_IMPERIAL = listOf("US", "LR", "MM")
@@ -31,11 +33,13 @@ fun getSystemProperty(key: String): String {
   }.getOrNull() ?: ""
 }
 
-fun getRegionCode(locale: Locale): String? {
+fun getRegion(context: Context?): String? {
   val miuiRegion = getSystemProperty("ro.miui.region")
-  return miuiRegion.ifEmpty {
-    getCountryCode(locale)
+  if (miuiRegion.isNotEmpty()) {
+    return miuiRegion
   }
+  val systemLocale = context?.let { LocaleManagerCompat.getSystemLocales(it).get(0) }
+  return getCountryCode(systemLocale ?: Locale.getDefault())
 }
 
 fun getMeasurementSystem(locale: Locale): String? {
@@ -53,9 +57,10 @@ fun getMeasurementSystem(locale: Locale): String? {
       else -> "metric"
     }
   } else {
-    if (getRegionCode(locale).equals("uk")) {
+    val countryCode = getCountryCode(locale)
+    if (countryCode == "GB") {
       "uk"
-    } else if (USES_IMPERIAL.contains(getRegionCode(locale))) {
+    } else if (USES_IMPERIAL.contains(countryCode)) {
       "us"
     } else {
       "metric"
@@ -69,7 +74,7 @@ fun getTemperatureUnit(locale: Locale): String? {
     // BCP 47 limits a keyword value to 8 characters.
     "fahrenhe" -> return "fahrenheit"
   }
-  val countryCode = getRegionCode(locale) ?: return null
+  val countryCode = getCountryCode(locale) ?: return null
   return if (USES_FAHRENHEIT.contains(countryCode)) {
     "fahrenheit"
   } else {

@@ -144,7 +144,6 @@ public class LocalizationModule: Module {
           languageCode: languageLocale.language.languageCode?.identifier,
           languageScriptCode: languageLocale.language.script?.identifier,
           languageRegionCode: languageLocale.region?.identifier,
-          regionCode: userSettingsLocale.region?.identifier,
           textDirection: languageLocale.language.characterDirection == .rightToLeft ? "rtl" : "ltr",
           decimalSeparator: userSettingsLocale.decimalSeparator,
           digitGroupingSeparator: userSettingsLocale.groupingSeparator,
@@ -156,6 +155,11 @@ public class LocalizationModule: Module {
           temperatureUnit: Self.getTemperatureUnit()
         )
       }
+  }
+
+  @JS
+  func getRegion() -> String? {
+    return Locale.current.region?.identifier
   }
 
   @objc

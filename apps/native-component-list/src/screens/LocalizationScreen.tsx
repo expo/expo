@@ -20,8 +20,11 @@ i18n.translations = {
 function HooksLocalizationSection() {
   const locales = Localization.useLocales();
   const calendars = Localization.useCalendars();
+  const region = Localization.useRegion();
   return (
     <>
+      <HeadingText>Region (hook)</HeadingText>
+      <MonoText>{JSON.stringify(region)}</MonoText>
       <HeadingText>Locales in Preference Order (hook)</HeadingText>
       <MonoText>{JSON.stringify(locales, null, 2)}</MonoText>
       <HeadingText>Calendars in Preference Order (hook)</HeadingText>
@@ -39,6 +42,9 @@ export default function LocalizationScreen() {
     <ScrollView>
       <View style={styles.container}>
         <HooksLocalizationSection />
+
+        <HeadingText>Region</HeadingText>
+        <MonoText>{JSON.stringify(Localization.getRegion())}</MonoText>
 
         <HeadingText>Locales in Preference Order</HeadingText>
         <MonoText>{JSON.stringify(Localization.getLocales(), null, 2)}</MonoText>

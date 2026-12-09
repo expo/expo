@@ -18,14 +18,7 @@ export type Locale = {
    */
   languageScriptCode: string | null;
   /**
-   * The region code for your device that comes from the Region setting under Language & Region on iOS, Region settings on Android and is parsed from locale on Web (can be `null` on Web).
-   * @example
-   * `'US'`.
-   */
-  regionCode: string | null;
-  /**
-   * The region code for the preferred language. When the language is not region-specific, it returns the same value as `regionCode`. When the language is region-specific, it returns the region code for the language (`en-CA` -> `CA`).
-   * Prefer using `regionCode` for any internalization purposes.
+   * The region code from the language tag, or `null` if the tag has no region (`en-CA` -> `CA`, `fr` -> `null`).
    * @example
    * `'US'`.
    */

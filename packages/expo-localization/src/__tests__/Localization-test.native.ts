@@ -43,7 +43,6 @@ describe(`Localization methods`, () => {
       languageCurrencyCode,
       languageCurrencySymbol,
       currencySymbol,
-      regionCode,
       temperatureUnit,
     } = Localization.getLocales()[0];
 
@@ -53,12 +52,15 @@ describe(`Localization methods`, () => {
     validateString(textDirection);
     validateString(currencyCode);
     validateString(currencySymbol);
-    validateString(regionCode);
     validateString(decimalSeparator);
     validateString(digitGroupingSeparator);
     validateString(languageCurrencyCode);
     validateString(languageCurrencySymbol);
     validateString(temperatureUnit);
+  });
+
+  it(`expect getRegion to return region`, async () => {
+    validateString(Localization.getRegion());
   });
 
   it(`expect getCalendars to return calendar`, async () => {

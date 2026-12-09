@@ -8,7 +8,6 @@ struct LocaleInfo {
   var languageCode: String?
   var languageScriptCode: String?
   var languageRegionCode: String?
-  var regionCode: String?
   var textDirection: String
   var decimalSeparator: String?
   var digitGroupingSeparator: String?

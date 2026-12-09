@@ -35,7 +35,6 @@ describe(`Localization methods`, () => {
       digitGroupingSeparator,
       decimalSeparator,
       temperatureUnit,
-      regionCode,
       languageRegionCode,
       // following values are null on web
       languageScriptCode,
@@ -51,7 +50,6 @@ describe(`Localization methods`, () => {
     validateString(decimalSeparator);
     validateString(digitGroupingSeparator);
     validateString(temperatureUnit);
-    validateString(regionCode);
     validateString(languageRegionCode);
 
     validateNull(languageScriptCode);
@@ -60,6 +58,10 @@ describe(`Localization methods`, () => {
     validateNull(currencySymbol);
     validateNull(languageCurrencyCode);
     validateNull(languageCurrencySymbol);
+  });
+
+  it(`expect getRegion to return region`, async () => {
+    validateString(Localization.getRegion());
   });
 
   it(`expect getCalendars to return calendar`, async () => {

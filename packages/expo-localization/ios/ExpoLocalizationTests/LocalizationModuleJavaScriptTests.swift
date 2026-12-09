@@ -34,7 +34,7 @@ struct LocalizationModuleJavaScriptTests {
       keys == """
         ["currencyCode","currencySymbol","decimalSeparator","digitGroupingSeparator","languageCode",\
         "languageCurrencyCode","languageCurrencySymbol","languageRegionCode","languageScriptCode","languageTag",\
-        "measurementSystem","regionCode","temperatureUnit","textDirection"]
+        "measurementSystem","temperatureUnit","textDirection"]
         """
     )
     let hasUndefined = try eval(

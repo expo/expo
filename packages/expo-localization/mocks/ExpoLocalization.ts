@@ -13,7 +13,6 @@ export function getLocales(): [Locale] {
       languageTag: 'en-US',
       languageCode: 'en',
       languageScriptCode: 'Latn',
-      regionCode: 'US',
       languageRegionCode: 'US',
       currencyCode: 'USD',
       currencySymbol: '$',
@@ -26,6 +25,10 @@ export function getLocales(): [Locale] {
       temperatureUnit: 'fahrenheit',
     },
   ];
+}
+
+export function getRegion(): string | null {
+  return 'US';
 }
 
 export function getCalendars(): [Calendar] {

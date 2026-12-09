@@ -131,12 +131,18 @@ export default {
         currencySymbol: null,
         languageCurrencyCode: null,
         languageCurrencySymbol: null,
-        // On web, we don't have a way to get the region code, except from the language tag. `regionCode` and `languageRegionCode` are the same.
-        regionCode: region || null,
         languageRegionCode: region || null,
         temperatureUnit,
       };
     }) as [Locale, ...Locale[]];
+  },
+  getRegion(): string | null {
+    try {
+      // On web, we don't have a way to get the region code, except from the language tag.
+      return new Intl.Locale(getNavigatorLocales()[0]).region || null;
+    } catch {
+      return null;
+    }
   },
   getCalendars(): [Calendar, ...Calendar[]] {
     const locale = ((typeof Intl !== 'undefined'

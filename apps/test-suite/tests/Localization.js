@@ -32,7 +32,6 @@ export function test(t) {
       const {
         languageTag,
         languageCode,
-        regionCode,
         currencyCode,
         currencySymbol,
         decimalSeparator,
@@ -43,7 +42,6 @@ export function test(t) {
       validateString(languageTag);
       validateString(languageCode);
       // following properties can be nullish if the locale does not provide/override them
-      t.expect(regionCode).toBeDefined();
       t.expect(currencyCode).toBeDefined();
       t.expect(currencySymbol).toBeDefined();
       t.expect(decimalSeparator).toBeDefined();
@@ -56,6 +54,11 @@ export function test(t) {
       if (measurementSystem) {
         t.expect(['metric', 'us', 'uk'].includes(measurementSystem)).toBe(true);
       }
+    });
+
+    t.it('expect getRegion to return a string or null', () => {
+      const region = Localization.getRegion();
+      t.expect(region === null || typeof region === 'string').toBe(true);
     });
 
     t.it('expect getCalendars to return at least a single calendar', () => {
