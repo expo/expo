@@ -9,9 +9,9 @@ import { CommandError } from './errors';
 
 /**
  * Projects without an owner get a scope key that contains a hash of this machine's public key.
- * Expo Go trusts such a scope key only when the dev server signs the full manifest together with
- * a challenge that Expo Go sent in the same request, so another server cannot claim the scope key
- * or replay an old manifest. Expo Go has the same constants in `AnonymousScopeKey.swift`.
+ * Expo Go accepts such a scope key only when the dev server signs the full manifest together with
+ * a challenge that Expo Go sent in the same request. Expo Go has the same constants in
+ * `AnonymousScopeKey.swift`.
  */
 const ANONYMOUS_SCOPE_KEY_PREFIX = '@anonymous-key/';
 export const ANONYMOUS_SCOPE_KEY_CHALLENGE_HEADER = 'expo-anonymous-scope-key-challenge';

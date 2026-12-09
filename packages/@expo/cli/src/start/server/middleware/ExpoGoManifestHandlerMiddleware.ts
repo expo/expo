@@ -374,8 +374,8 @@ function warnAboutUnknownClientAddress(url: string) {
   warnedClientOrigins.add(origin);
   Log.warn(
     `Expo Go requested this project at ${origin}, which is not a known address of this dev server. ` +
-      `Expo CLI did not sign the project's scope key, so the project uses the older anonymous scope key, and another ` +
-      `dev server can claim the same storage in Expo Go. Open the project from the URL that Expo CLI shows, or set ` +
+      `Expo CLI did not sign the project's scope key, so the project uses the older anonymous scope key and a ` +
+      `different storage folder in Expo Go. Open the project from the URL that Expo CLI shows, or set ` +
       `EXPO_PACKAGER_PROXY_URL to the address that Expo Go uses.`
   );
 }
