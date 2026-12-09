@@ -39,11 +39,7 @@ export function isRejectedNavigation(
   routeNames: string[],
   replacements: Replacements
 ): boolean {
-  const blockedNavigation = getBlockedNavigation(action, routeNames, replacements);
-  return (
-    blockedNavigation !== undefined &&
-    (action.type === 'PRELOAD' || !blockedNavigation.replacement?.redirect)
-  );
+  return getRedirect(action, routeNames, replacements) === null;
 }
 
 // Returns the action to run instead of a navigation to a blocked route, or `null` for a rejected
@@ -54,13 +50,9 @@ export function redirectBlockedNavigation(
   routeNames: string[],
   replacements: Replacements
 ): NavigationAction | null {
-  const blockedNavigation = getBlockedNavigation(action, routeNames, replacements);
-  if (!blockedNavigation) {
-    return action;
-  }
-  const { replacement } = blockedNavigation;
-  if (action.type === 'PRELOAD' || !replacement?.redirect) {
-    return null;
+  const redirect = getRedirect(action, routeNames, replacements);
+  if (!redirect) {
+    return redirect === null ? null : action;
   }
   // The same kind of navigation runs on the `redirectTo` route. The nested state and the path of
   // the blocked route do not apply to it. The action names a route, so its payload is an object.
@@ -71,20 +63,23 @@ export function redirectBlockedNavigation(
   } = action.payload as { state?: unknown; path?: unknown };
   return {
     ...action,
-    payload: { ...payload, name: replacement.name, params: replacement.params },
+    payload: { ...payload, name: redirect.name, params: redirect.params },
   };
 }
 
-// The blocked route that a navigation action opens, with the route that takes its place.
-function getBlockedNavigation(
+// The `redirectTo` route of a navigation to a blocked route, `null` for a rejected navigation, or
+// `undefined` when the action does not open a blocked route.
+function getRedirect(
   action: NavigationAction,
   routeNames: string[],
   replacements: Replacements
-): { replacement: RouteReplacement | undefined } | undefined {
+): RouteReplacement | null | undefined {
   const name = getNavigationRouteName(action);
-  return name !== undefined && !routeNames.includes(name) && replacements?.has(name)
-    ? { replacement: replacements.get(name) }
-    : undefined;
+  if (name === undefined || routeNames.includes(name) || !replacements?.has(name)) {
+    return undefined;
+  }
+  const replacement = replacements.get(name);
+  return action.type !== 'PRELOAD' && replacement?.redirect ? replacement : null;
 }
 
 // Actions whose `payload.name` is the route to open. Other actions keep their payload.
