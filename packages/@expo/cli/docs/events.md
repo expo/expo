@@ -109,6 +109,13 @@ const events = await capture.attach(child).collect();
 Events flush on natural exit; child code that calls `process.exit()` should
 `await flushEventLogger()` first, or trailing events may be lost.
 
+## Metro client logs
+
+Each `metro:client_log` event includes `app` (the native app identifier) and `platform`
+(the bundle platform, such as `ios` or `android`). For HMR logs, Metro reads the
+values from that client's initial bundle registration. Fields are `null` when the
+source does not supply them or the installed Metro version does not report them.
+
 ## Reducing terminal noise
 
 `src/utils/interactive.ts` exposes `shouldReduceLogs()` — true when the logger is active and

@@ -23,6 +23,7 @@ import type {
   BuildPhase,
   BundleDetails,
   BundleProgress,
+  ClientLogEvent,
   SnippetError,
   TerminalReportableEvent,
 } from './TerminalReporter.types';
@@ -121,6 +122,8 @@ declare module '2g' {
     'metro:client_log': {
       level: ClientLogLevel | null;
       mode: string | null;
+      app: string | null;
+      platform: string | null;
       data: unknown[] | null;
     };
     'metro:hmr_client_error': {
@@ -485,21 +488,21 @@ export class MetroTerminalReporter extends TerminalReporter {
     }
   }
 
-  #onClientLog(evt: {
-    type: 'client_log';
-    level?: ClientLogLevel;
-    data: unknown[];
-    mode?: string;
-    device?: string;
-  }) {
+  #onClientLog(evt: ClientLogEvent) {
     const { level = 'log' } = evt;
+    const metadata = {
+      level,
+      mode: evt.mode ?? null,
+      app: evt.app ?? null,
+      platform: evt.platform ?? null,
+    };
     // Apply printf-style format substitution (e.g. %s, %d) that browsers handle
     // natively in console methods but Node/Metro terminal logging does not.
     const data = evt.mode === CDP_LOG_MODE ? evt.data : applyConsoleFormatting(evt.data);
     const platformTag = usesDeviceColumn(evt.mode)
       ? this.#deviceColumnLabel(evt.mode, evt.device)
       : getPlatformTagForClientLog(evt.mode);
-    if (level === 'warn' || (level as string) === 'error') {
+    if (level === 'warn' || level === 'error') {
       let hasStack = false;
       const parsed = data.map((msg) => {
         // Quick check to see if an unsymbolicated stack is being logged.
@@ -565,14 +568,14 @@ export class MetroTerminalReporter extends TerminalReporter {
               ? symbolicated.filter((_, index) => !fallbackIndices.includes(index))
               : symbolicated;
 
-          event('client_log', { level, mode: evt.mode ?? null, data: symbolicated });
+          event('client_log', { ...metadata, data: symbolicated });
           this.#printClientLog(evt.mode, level, platformTag, filtered);
         })();
         return;
       }
     }
 
-    event('client_log', { level, mode: evt.mode ?? null, data });
+    event('client_log', { ...metadata, data });
     // Overwrite the Metro terminal logging so we can improve the warnings, symbolicate stacks, and inject extra info.
     this.#printClientLog(evt.mode, level, platformTag, data);
   }
