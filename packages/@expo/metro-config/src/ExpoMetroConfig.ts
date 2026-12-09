@@ -316,11 +316,6 @@ export function getDefaultConfig(
         web: ['browser'],
       },
       resolverMainFields: ['react-native', 'browser', 'main'],
-      // NOTE(@robhogan): Metro 0.88 reads `"exports"` from the package root, and applies `"browser"`
-      // redirections after it, by default (https://github.com/react/metro/pull/2174). Both can change
-      // which file a package import resolves to, so they stay off until a breaking SDK release.
-      unstable_resolveExportsFromPackageRoot: false,
-      unstable_applyBrowserSpecAfterExports: false,
       // NOTE(@robhogan): This is the file behind Metro 0.88's default specifier,
       // `metro:runtime/modules/empty-module`, which Metro before 0.87.2 can't resolve (e.g. React
       // Native's, under `react-native start` with an older lockfile), and which config code can't
