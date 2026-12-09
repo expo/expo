@@ -109,6 +109,17 @@ fun FunctionalComposableScope.NavigationDrawerContent(
   close: AsyncFunctionHandle<Unit>,
   onCurrentValueChange: (DrawerValueChangeEvent) -> Unit
 ) {
+  val drawerContentSlot = findChildSlotView(view, "drawerContent")
+  val contentSlot = findChildSlotView(view, "content")
+  val drawerContent: @Composable () -> Unit = { drawerContentSlot?.renderSlot() }
+  val content: @Composable () -> Unit = { contentSlot?.renderSlot() }
+  val modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
+
+  if (props.type == NavigationDrawerType.PERMANENT) {
+    PermanentNavigationDrawer(drawerContent = drawerContent, modifier = modifier, content = content)
+    return
+  }
+
   val drawerState = rememberDrawerState(props.initialValue.toComposeValue())
   val scope = rememberCoroutineScope()
 
@@ -128,9 +139,8 @@ fun FunctionalComposableScope.NavigationDrawerContent(
     }
   }
 
-  // The drawer sheets that take a `DrawerState` handle Back themselves, but in Material 3
-  // 1.5.0-beta01 with activity-compose 1.11 their handler cancels its own `close()`, and the drawer
-  // stays open. This callback closes the drawer on a scope that Back does not cancel.
+  // With activity-compose 1.11, the Back handler of a sheet that takes a `DrawerState` cancels its
+  // own `close()`. This callback closes the drawer on a scope that Back does not cancel.
   val backCallback = remember {
     object : OnBackPressedCallback(false) {
       override fun handleOnBackPressed() {
@@ -138,15 +148,14 @@ fun FunctionalComposableScope.NavigationDrawerContent(
       }
     }
   }
-  val backEnabled = props.type != NavigationDrawerType.PERMANENT && drawerState.isOpen
-  val currentBackEnabled by rememberUpdatedState(backEnabled)
-  SideEffect { backCallback.isEnabled = backEnabled && view.isAttachedToWindow }
-  // The composition outlives a screen that react-native-screens detaches, for example under a pushed
-  // screen. A detached drawer must not take Back from the visible screen.
+  val currentIsOpen by rememberUpdatedState(drawerState.isOpen)
+  SideEffect { backCallback.isEnabled = drawerState.isOpen && view.isAttachedToWindow }
+  // react-native-screens keeps the composition of a screen under a pushed screen.
+  // A detached drawer must not take Back from the visible screen.
   DisposableEffect(view) {
     val listener = object : View.OnAttachStateChangeListener {
       override fun onViewAttachedToWindow(v: View) {
-        backCallback.isEnabled = currentBackEnabled
+        backCallback.isEnabled = currentIsOpen
       }
 
       override fun onViewDetachedFromWindow(v: View) {
@@ -156,13 +165,10 @@ fun FunctionalComposableScope.NavigationDrawerContent(
     view.addOnAttachStateChangeListener(listener)
     onDispose { view.removeOnAttachStateChangeListener(listener) }
   }
+  // The owner is the activity. `ReactActivity` adds its callback again on each start, so this
+  // callback follows the activity lifecycle to stay above it.
   val backDispatcherOwner = view.findViewTreeOnBackPressedDispatcherOwner()
   DisposableEffect(backDispatcherOwner) {
-    // This dispatcher gets Back first only when predictive back is on. Otherwise `ReactActivity` sends
-    // Back to JS first. `ReactActivity` re-adds its own callback each time the activity starts.
-    // Following the activity lifecycle, not the lifecycle of the screen, re-adds this callback after
-    // it, so it stays on top.
-    // The dispatcher owner is the activity.
     backDispatcherOwner?.let { it.onBackPressedDispatcher.addCallback(it, backCallback) }
     onDispose { backCallback.remove() }
   }
@@ -174,14 +180,8 @@ fun FunctionalComposableScope.NavigationDrawerContent(
     }
   }
 
-  val drawerContentSlot = findChildSlotView(view, "drawerContent")
-  val contentSlot = findChildSlotView(view, "content")
-  val drawerContent: @Composable () -> Unit = { drawerContentSlot?.renderSlot() }
-  val content: @Composable () -> Unit = { contentSlot?.renderSlot() }
-  val modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)
-
-  when (props.type) {
-    NavigationDrawerType.MODAL -> ModalNavigationDrawer(
+  if (props.type == NavigationDrawerType.MODAL) {
+    ModalNavigationDrawer(
       drawerContent = drawerContent,
       modifier = modifier,
       drawerState = drawerState,
@@ -189,16 +189,12 @@ fun FunctionalComposableScope.NavigationDrawerContent(
       scrimColor = props.scrimColor.composeOrNull ?: DrawerDefaults.scrimColor,
       content = content
     )
-    NavigationDrawerType.DISMISSIBLE -> DismissibleNavigationDrawer(
+  } else {
+    DismissibleNavigationDrawer(
       drawerContent = drawerContent,
       modifier = modifier,
       drawerState = drawerState,
       gesturesEnabled = props.gesturesEnabled,
-      content = content
-    )
-    NavigationDrawerType.PERMANENT -> PermanentNavigationDrawer(
-      drawerContent = drawerContent,
-      modifier = modifier,
       content = content
     )
   }

@@ -227,12 +227,9 @@ function Content(props: { children: ReactNode }) {
  * A navigation drawer that opens over the content and covers the content with a scrim.
  * Matches Compose's `ModalNavigationDrawer`.
  *
- * The user opens it with a swipe from the start edge and closes it with a swipe, a tap on the
- * scrim, or the system Back gesture. While the drawer is open and predictive back is on
- * (`android.predictiveBackGestureEnabled: true` in the app config), it handles Back before
- * React Native's `BackHandler`. With the default (`false`), React Native gets Back first, and the
- * drawer closes only when no `BackHandler` listener handles Back. Back has no predictive back
- * animation.
+ * While the drawer is open, the system Back gesture closes it. The drawer gets Back before
+ * React Native's `BackHandler` only when `android.predictiveBackGestureEnabled` is `true` in the
+ * app config. Back has no predictive back animation.
  *
  * @platform android
  */
@@ -247,9 +244,7 @@ ModalNavigationDrawer.Content = Content;
  * A navigation drawer that pushes the content aside when it opens. It has no scrim.
  * Matches Compose's `DismissibleNavigationDrawer`.
  *
- * The user opens and closes it with a swipe. While the drawer is open, the system Back gesture
- * closes it. Back reaches the drawer before React Native's `BackHandler` only when predictive back is
- * on, as for `ModalNavigationDrawer`.
+ * The system Back gesture closes it as for `ModalNavigationDrawer`.
  *
  * @platform android
  */
