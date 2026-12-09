@@ -93,7 +93,20 @@ export default function StandaloneButtonExample() {
 
 When rendering multiple adjacent universal components, prefer wrapping the group in one `Host`. This avoids creating one platform-native host view per standalone component.
 
-```tsx GroupedButtonsExample.tsx
+<ComponentExample
+  title="GroupedButtonsExample.tsx"
+  android={{
+    src: '/static/images/expo-ui/examples/universal-host-grouped-buttons-android-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-host-grouped-buttons-android-dark.webp',
+    alt: 'Three Material 3 buttons labeled First, Second, and Third stacked in a column',
+  }}
+  ios={{
+    src: '/static/images/expo-ui/examples/universal-host-grouped-buttons-ios-light.webp',
+    darkSrc: '/static/images/expo-ui/examples/universal-host-grouped-buttons-ios-dark.webp',
+    alt: 'Three buttons labeled First, Second, and Third stacked in a column',
+  }}>
+
+```tsx
 import { Host, Column, Button } from '@expo/ui';
 
 export default function GroupedButtonsExample() {
@@ -108,6 +121,8 @@ export default function GroupedButtonsExample() {
   );
 }
 ```
+
+</ComponentExample>
 
 A universal component inside a React Native view, such as `View` or `ScrollView`, that a `Host` wraps does not create its own `Host`. The component still detects the outer `Host`. See [Placing components inside React Native views](#placing-components-inside-react-native-views) for how to handle this case. Universal components inside an [`RNHostView`](rnhostview) do create their own `Host`. On iOS, a universal component that you pass directly as `leading` or `trailing` of a `ListItem` uses the `Host` of the row. If you put the universal component inside a React Native view in `leading` or `trailing`, wrap the component in a `Host`.
 
