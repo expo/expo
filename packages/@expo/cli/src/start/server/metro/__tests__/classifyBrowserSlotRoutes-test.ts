@@ -36,6 +36,10 @@ it('records loaders for eligible pages and rejects transitive navigation depende
         "import { read } from './read.server'; export const loader = read; export default () => <p />;",
       'read.server.ts': 'export const read = () => true;',
       'full.tsx': "import { view } from './common'; export default () => view();",
+      'native.tsx': "import { NativeView } from './native-view'; export default NativeView;",
+      'native-view.tsx':
+        "import { View } from 'react-native'; export const NativeView = () => <View />;",
+      'link.tsx': "import { Link } from 'expo-router'; export default () => <Link href='/' />;",
       'common.tsx':
         "import { useNavigation } from 'expo-router'; export const view = useNavigation;",
     };
@@ -55,14 +59,18 @@ it('records loaders for eligible pages and rejects transitive navigation depende
         ...page('_layout'),
         type: 'layout' as const,
         route: '',
-        children: [page('index'), page('full')],
+        children: [page('index'), page('full'), page('native'), page('link')],
       },
       linking: { screens: {} },
     };
     const result = await classifyBrowserSlotRoutes(graph, app, project);
     expect(result?.browserSlot).toEqual({
       layouts: ['./_layout.tsx'],
-      pages: { './index.tsx': { loader: true } },
+      pages: {
+        './index.tsx': { loader: true },
+        './native.tsx': { loader: false, nativeHost: true },
+        './link.tsx': { loader: false, nativeHost: true },
+      },
     });
     expect([...result!.origins].some((file) => file.endsWith('/read.server.ts'))).toBe(true);
     expect([...result!.origins].some((file) => file.endsWith('/common.tsx'))).toBe(false);

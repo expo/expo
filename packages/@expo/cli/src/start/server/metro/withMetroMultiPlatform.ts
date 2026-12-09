@@ -671,7 +671,8 @@ export function withExtendedResolver(
         (isClient || isRenderExport) &&
         (moduleName === 'expo-router/internal/compiled-route-data' ||
           moduleName === 'expo-router/internal/browser-root' ||
-          (isClient && moduleName === 'expo-router/internal/runtime-route-graph'))
+          (isClient && (moduleName === 'expo-router/internal/runtime-route-graph' ||
+            moduleName === 'expo-router/internal/root-launcher')))
       ) {
         const filePath = getCompiledRouteGraphModuleId(getMetroBundler(), moduleName);
         if (filePath) {

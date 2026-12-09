@@ -36,7 +36,7 @@ export function matchBrowserSlot(graph: CompiledRouteGraph, path: string, segmen
   const page = eligibility.pages[node.contextKey];
   if (node.type !== 'route' || !page) return null;
   frames.push({ node, params: route.params, loader: page.loader });
-  return { frames, state, info: getRouteInfoFromState(state) };
+  return { frames, state, info: getRouteInfoFromState(state), nativeHost: page.nativeHost };
 }
 
 export type BrowserSlotMatch = NonNullable<ReturnType<typeof matchBrowserSlot>>;

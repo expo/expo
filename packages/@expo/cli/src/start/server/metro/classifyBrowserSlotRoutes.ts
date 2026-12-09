@@ -3,7 +3,7 @@ import type { CompiledRouteGraph } from 'expo-router/build/internal/compiled-rou
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-const browserImports = new Set(['react', 'react/jsx-runtime', 'react-dom', 'react-native']);
+const browserImports = new Set(['react', 'react/jsx-runtime', 'react-dom']);
 const routerImports = new Set([
   'Link',
   'router',
@@ -126,7 +126,11 @@ export async function classifyBrowserSlotRoutes(
     return result;
   };
 
-  async function supportsPage(name: string, visited = new Set<string>()): Promise<boolean> {
+  async function supportsPage(
+    name: string,
+    visited: Set<string>,
+    host: { native: boolean }
+  ): Promise<boolean> {
     const file = await fs.realpath(name).catch(() => null);
     if (
       !file ||
@@ -150,6 +154,10 @@ export async function classifyBrowserSlotRoutes(
         if (node.specifiers.length && !specifiers.length) return;
         const source = node.source.value;
         if (source === 'expo-router') {
+          host.native ||= specifiers.some(
+            (specifier) =>
+              t.isImportSpecifier(specifier) && t.isIdentifier(specifier.imported, { name: 'Link' })
+          );
           compatible &&=
             specifiers.length > 0 &&
             specifiers.every(
@@ -158,6 +166,8 @@ export async function classifyBrowserSlotRoutes(
                 t.isIdentifier(specifier.imported) &&
                 routerImports.has(specifier.imported.name)
             );
+        } else if (source === 'react-native') {
+          host.native = true;
         } else if (!browserImports.has(source) && source !== 'expo-router/head') {
           if (/^\.{1,2}\//.test(source)) {
             if (!source.endsWith('.css')) local.push(source);
@@ -191,7 +201,7 @@ export async function classifyBrowserSlotRoutes(
     if (!compatible) return false;
     for (const specifier of local) {
       const dependency = await resolveLocalModule(file, specifier);
-      if (!dependency || !(await supportsPage(dependency, visited))) return false;
+      if (!dependency || !(await supportsPage(dependency, visited, host))) return false;
     }
     return true;
   }
@@ -207,7 +217,8 @@ export async function classifyBrowserSlotRoutes(
       for (const child of node.children) await visit(child);
     } else if (node.type === 'route' && !node.generated) {
       const visited = new Set<string>();
-      if (!(await supportsPage(file, visited))) return;
+      const host = { native: false };
+      if (!(await supportsPage(file, visited, host))) return;
       for (const origin of visited) origins.add(origin);
       origins.add(file);
       const ast = await readModule(await fs.realpath(file));
@@ -220,7 +231,7 @@ export async function classifyBrowserSlotRoutes(
             declaration.declarations.some(({ id }) => t.isIdentifier(id, { name: 'loader' })))
         );
       });
-      pages[node.contextKey] = { loader };
+      pages[node.contextKey] = host.native ? { loader, nativeHost: true } : { loader };
     }
   }
 

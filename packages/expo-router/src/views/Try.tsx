@@ -24,7 +24,7 @@ export class Try extends Component<
 
   static getDerivedStateFromError(error: Error) {
     // Force hide the splash screen if an error occurs.
-    SplashScreen.hideAsync();
+    if (process.env.EXPO_OS !== 'web') SplashScreen.hideAsync();
 
     if (__DEV__ && error instanceof MetroServerError) {
       // Throw up to the LogBox.

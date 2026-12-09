@@ -6,18 +6,17 @@ import {
   Suspense,
   use,
   useCallback,
-  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ContextType,
+  type PropsWithChildren,
   type ReactNode,
 } from 'react';
 
 import type { ExpoRoot, ExpoRootProps } from '../ExpoRoot';
 import { Route, type LoadedRoute, type RouteNode } from '../Route';
-import { SafeAreaProvider } from '../SafeAreaProvider';
 import { RouteInfoProvider } from '../global-state/routeInfoContext';
 import {
   ImperativeRoutingQueueBridge,
@@ -39,7 +38,6 @@ import { NavigationContainerRefContext } from '../react-navigation/core/Navigati
 import { NavigationFocusedRouteStateContext } from '../react-navigation/core/NavigationFocusedRouteStateContext';
 import { IsFocusedContext } from '../react-navigation/core/useIsFocused';
 import type { RequireContext, UnknownInputParams } from '../types';
-import { maybeHideSplashScreen } from '../utils/splash';
 import { shouldLinkExternally } from '../utils/url';
 import { Try } from '../views/Try';
 import { BrowserOutlet } from './BrowserSlot';
@@ -50,6 +48,28 @@ import type { CompiledRouteGraph } from './compiled-routing';
 const LegacyRoot: typeof ExpoRoot = process.env.EXPO_SERVER
   ? require('../ExpoRoot').ExpoRoot
   : lazy(() => import('../ExpoRoot').then(({ ExpoRoot }) => ({ default: ExpoRoot })));
+const NativeShell: typeof DomShell = process.env.EXPO_SERVER
+  ? require('../SafeAreaProvider').SafeAreaProvider
+  : lazy(() =>
+      import('../SafeAreaProvider').then(({ SafeAreaProvider }) => ({ default: SafeAreaProvider }))
+    );
+
+function DomShell({ children }: PropsWithChildren) {
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flex: 1,
+        flexDirection: 'column',
+        minHeight: 0,
+        minWidth: 0,
+        position: 'relative',
+      }}>
+      {children}
+    </div>
+  );
+}
+
 const historyKey = '__expoRouterSlot';
 type HistoryState = { owner: string; index: number };
 type Location = { path: string; match: BrowserSlotMatch | null; index: number };
@@ -186,10 +206,6 @@ function BrowserNavigation({
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, [graph, queue.startTransition, setCurrent]);
-
-  useEffect(() => {
-    maybeHideSplashScreen();
-  }, []);
 
   const update = useCallback(
     (path: string, replace: boolean) => {
@@ -328,9 +344,10 @@ function BrowserNavigation({
     ),
     null
   );
+  const Shell = current.match.nativeHost ? NativeShell : DomShell;
   return (
     <LinkPreviewContextProvider>
-      <SafeAreaProvider>
+      <Shell>
         <NavigationContainerRefContext value={navigation}>
           <ImperativeRoutingQueueBridge queue={queue} />
           <NavigationFocusedRouteStateContext value={state}>
@@ -343,7 +360,7 @@ function BrowserNavigation({
             </RouteInfoProvider>
           </NavigationFocusedRouteStateContext>
         </NavigationContainerRefContext>
-      </SafeAreaProvider>
+      </Shell>
     </LinkPreviewContextProvider>
   );
 }

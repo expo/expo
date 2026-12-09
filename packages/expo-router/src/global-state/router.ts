@@ -1,4 +1,3 @@
-import * as Linking from 'expo-linking';
 import { IS_DOM } from 'expo/dom';
 import { Platform } from 'react-native';
 
@@ -10,6 +9,7 @@ import {
   emitDomSetParams,
 } from '../domComponents/emitDomEvent';
 import { resolveHref } from '../link/href';
+import { openExternalURL } from '../link/openExternalURL';
 import { getCanDismiss } from '../react-navigation/core/CanDismissContext';
 import { withWarnOnceIfCalledDuringRender } from '../react-navigation/core/isRenderingComponent';
 import type { Href, RoutePath, RouteInputParams } from '../types';
@@ -182,7 +182,7 @@ function linkToImpl(
       href = `https:${href}`;
     }
 
-    Linking.openURL(href);
+    void openExternalURL(href);
     return;
   }
 

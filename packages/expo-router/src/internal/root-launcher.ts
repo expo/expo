@@ -1,0 +1,1 @@
+export { renderRootComponent } from '../launchRootComponent';
