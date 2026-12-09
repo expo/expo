@@ -7,6 +7,7 @@ import expo.modules.calendar.domain.calendar.enums.CalendarAccessLevel
 import expo.modules.calendar.domain.calendar.records.CalendarSource
 import expo.modules.calendar.domain.event.enums.AlarmMethod
 import expo.modules.calendar.domain.event.enums.Availability
+import expo.modules.calendar.extensions.putBooleanAsInt
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.records.Required
@@ -35,8 +36,8 @@ data class NewCalendarInput(
 
     put(CalendarContract.Calendars.NAME, name)
     put(CalendarContract.Calendars.CALENDAR_DISPLAY_NAME, title)
-    put(CalendarContract.Calendars.VISIBLE, isVisible)
-    put(CalendarContract.Calendars.SYNC_EVENTS, isSynced)
+    putBooleanAsInt(CalendarContract.Calendars.VISIBLE, isVisible)
+    putBooleanAsInt(CalendarContract.Calendars.SYNC_EVENTS, isSynced)
     put(CalendarContract.Calendars.ACCOUNT_NAME, source.name)
     put(CalendarContract.Calendars.ACCOUNT_TYPE, source.resolvedType)
     put(CalendarContract.Calendars.CALENDAR_COLOR, color)
