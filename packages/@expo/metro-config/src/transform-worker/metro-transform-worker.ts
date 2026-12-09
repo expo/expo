@@ -654,7 +654,8 @@ async function transformJS(
       data: {
         code,
         lineCount,
-        // Reconcile re-runs Babel codegen and replaces `data.map` before any reader sees it.
+        // Reconcile re-runs Babel codegen and replaces `data.map` in the graph it serializes. The
+        // graph Metro keeps has this empty map.
         map: possibleReconcile ? { mappings: '', names: [] } : map,
         functionMap: file.functionMap,
         hasCjsExports: file.hasCjsExports,

@@ -19,11 +19,13 @@ export async function serializeToWithGraph(
   processors: SerializerPlugin[] = [],
   configOptions: SerializerConfigOptions = {}
 ) {
+  let serialized: Awaited<ReturnType<typeof microBundle>> | undefined;
   const serializer = createSerializerFromSerialProcessors(
     {
       projectRoot,
     },
-    processors,
+    // Return the graph that reaches the serializer, as the processors can replace it with a fork.
+    [...processors, (...props) => (serialized = props)],
     null, // originalSerializer
     configOptions
   );
@@ -40,11 +42,12 @@ export async function serializeToWithGraph(
   });
 
   const output = (await serializer(...serial)) as any;
+  assert(serialized);
   if (options.options?.output === 'static') {
     assert('artifacts' in output && Array.isArray(output.artifacts));
-    return [serial, output.artifacts as SerialAsset[]];
+    return [serialized, output.artifacts as SerialAsset[]];
   } else {
-    return [serial, output];
+    return [serialized, output];
   }
 }
 
