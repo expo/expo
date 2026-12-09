@@ -782,6 +782,26 @@ describe(`Worker`, () => {
     );
   });
 
+  it.each(['Worker', 'SharedWorker'])(
+    'preserves the %s constructor for the dependency rewrite pass',
+    (constructor) => {
+      const ast = astFromCode(`new ${constructor}(new URL('./worker', window.location.href));`);
+      const original = codeFromAst(ast);
+      const collected = collectDependencies(ast, { ...opts, collectOnly: true });
+
+      expect(codeFromAst(ast)).toBe(original);
+
+      const rewritten = collectDependencies(ast, {
+        ...opts,
+        dependencyMapName: collected.dependencyMapName,
+      });
+      const worker = { name: './worker', data: objectContaining({ asyncType: 'worker' }) };
+      expect(collected.dependencies).toContainEqual(worker);
+      expect(rewritten.dependencies).toContainEqual(worker);
+      expect(codeFromAst(ast)).toContain('.unstable_resolve(');
+    }
+  );
+
   it('collects dependency with SharedWorker constructor', () => {
     const ast = astFromCode(`
     const a = new SharedWorker(new URL("../path/to/module", import.meta.url));

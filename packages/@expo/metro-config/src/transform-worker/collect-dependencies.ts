@@ -205,7 +205,8 @@ function collectDependencies<TAst extends t.File>(
             // This works around COEP/CORP issues, since worker entrypoint scripts aren't necessarily expected to match these headers
             // A shared worker is keyed by its script URL, and a per-document Object URL would give
             // every document its own worker, so `new SharedWorker` keeps its constructor
-            if (path.node.callee.name === 'Worker') {
+            // Keep the constructor recognizable when the serializer collects dependencies again.
+            if (!state.collectOnly && path.node.callee.name === 'Worker') {
               path.get('callee').replaceWith(
                 makeCreateWorkerTemplate({
                   ASYNC_REQUIRE_MODULE_PATH: nullthrows(state.asyncRequireModulePathStringLiteral),
