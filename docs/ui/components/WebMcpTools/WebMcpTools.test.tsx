@@ -372,6 +372,13 @@ describe(WebMcpTools, () => {
     ).resolves.toBe(
       'Error: No heading on /versions/latest/sdk/camera/ matches "Permissions". Pass a heading that get_page_info returns for this page.'
     );
+    for (const misspelled of ['CameraPreveiw.children', 'CameraPreview.Prosp.children']) {
+      await expect(
+        tools.get_page_markdown.execute({ path, section: misspelled }, { signal })
+      ).resolves.toMatch(
+        `Error: No heading on /versions/latest/sdk/camera/ matches "${misspelled}".`
+      );
+    }
   });
 
   it('asks the Kapa assistant and returns its answer with sources', async () => {

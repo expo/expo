@@ -255,7 +255,11 @@ function matchPropertyPath(headings: NestedHeading[], wanted: string) {
   const keys = wanted.split('.');
   const name = keys.pop();
   const headingTexts = new Set(headings.map(heading => normalizeHeading(heading.text)));
-  const parentKeys = keys.filter(key => headingTexts.has(key));
+  const firstHeadingKey = keys.findIndex(key => headingTexts.has(key));
+  if (firstHeadingKey === -1) {
+    return [];
+  }
+  const parentKeys = keys.slice(firstHeadingKey);
   return headings.filter(
     heading =>
       normalizeHeading(heading.text) === name &&
