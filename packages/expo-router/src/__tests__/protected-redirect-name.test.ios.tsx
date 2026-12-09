@@ -512,3 +512,40 @@ describe('link redirectTo', () => {
     );
   });
 });
+
+it('runs a navigation on the redirectTo tab when its navigator blocks the nested route', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Tabs>
+          <Tabs.Screen name="index" />
+          <Tabs.Screen name="login" />
+          <Tabs.Protected guard={false} redirectTo="login">
+            <Tabs.Screen name="private" />
+          </Tabs.Protected>
+        </Tabs>
+      ),
+      index: () => <Text testID="index">index</Text>,
+      'login/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="page" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'login/index': () => <Text testID="login">login</Text>,
+      'login/page': () => <Text testID="login-page">login page</Text>,
+      'private/_layout': () => <Stack />,
+      'private/index': () => <Text testID="private">private</Text>,
+      'private/page': () => <Text testID="private-page">private page</Text>,
+    },
+    { initialUrl: '/login' }
+  );
+
+  await act(() => router.navigate('/'));
+  await act(() => router.navigate('/private/page'));
+
+  expect(screen.getByTestId('login')).toBeVisible();
+  expect(screen).toHavePathname('/login');
+});
