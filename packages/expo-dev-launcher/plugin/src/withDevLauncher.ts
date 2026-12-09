@@ -3,8 +3,9 @@ import {
   AndroidConfig,
   withInfoPlist,
   withAndroidManifest,
-  withXcodeProject,
+  withBaseMod,
   type ConfigPlugin,
+  type XcodeProject,
 } from 'expo/config-plugins';
 
 import { PluginConfigType, validateConfig } from './pluginConfig';
@@ -21,34 +22,71 @@ const pkg = require('../../package.json');
  * usage description. Any other Bonjour services or custom local network descriptions
  * added by the app will be preserved in release builds.
  */
-const withStripLocalNetworkKeysForRelease: ConfigPlugin = (config) => {
-  return withXcodeProject(config, (config) => {
-    const project = config.modResults;
-    const targetName = config.modRequest.projectName;
+export const withStripLocalNetworkKeysForRelease: ConfigPlugin = (config) => {
+  return withBaseMod<XcodeProject>(config, {
+    platform: 'ios',
+    mod: 'xcodeproj',
+    isProvider: false,
+    async action({ modRequest: { nextMod, ...modRequest }, ...config }) {
+      const results = await nextMod!({ ...config, modRequest });
+      addStripLocalNetworkKeysPhase(results.modResults, modRequest.projectName);
+      return results;
+    },
+  });
+};
 
-    const nativeTargetId = project.findTargetKey(targetName ?? '');
-    if (!nativeTargetId) {
-      console.warn(
-        `[Expo Dev Launcher] Could not find target "${targetName}" to add build phase script`
-      );
-      return config;
-    }
+const STRIP_PHASE_NAME = '[Expo Dev Launcher] Strip Local Network Keys for Release';
 
-    const buildPhaseName = '[Expo Dev Launcher] Strip Local Network Keys for Release';
+type BuildPhaseReference = { value: string; comment?: string };
 
-    const buildPhases = project.pbxNativeTargetSection()[nativeTargetId]?.buildPhases ?? [];
-    const existingPhase = buildPhases.find((phase: { comment?: string }) => {
-      return phase.comment === buildPhaseName;
-    });
+function unquote(value: unknown): string {
+  return typeof value === 'string' ? value.replace(/^"(.*)"$/, '$1') : '';
+}
 
-    if (existingPhase) {
-      return config;
-    }
+function copiesAppExtension(project: XcodeProject, phase: BuildPhaseReference): boolean {
+  const objects: Record<string, Record<string, any> | undefined> = project.hash.project.objects;
+  const copyPhase = objects.PBXCopyFilesBuildPhase?.[phase.value];
+  if (!copyPhase) {
+    return false;
+  }
+  return (copyPhase.files ?? []).some((file: BuildPhaseReference) => {
+    const fileRef = objects.PBXBuildFile?.[file.value]?.fileRef;
+    const reference = objects.PBXFileReference?.[fileRef] ?? objects.PBXReferenceProxy?.[fileRef];
+    return [reference?.path, reference?.name].some((name) => unquote(name).endsWith('.appex'));
+  });
+}
 
+function getStripPhaseIndex(project: XcodeProject, targetPhases: BuildPhaseReference[]): number {
+  const lastAppExtensionCopyIdx = targetPhases.findLastIndex((phase) =>
+    copiesAppExtension(project, phase)
+  );
+  if (lastAppExtensionCopyIdx >= 0) {
+    return lastAppExtensionCopyIdx + 1;
+  }
+  const firstEmbedIdx = targetPhases.findIndex((phase) =>
+    /^Embed |^\[CP\] Embed /.test(phase.comment ?? '')
+  );
+  return firstEmbedIdx >= 0 ? firstEmbedIdx : targetPhases.length;
+}
+
+export function addStripLocalNetworkKeysPhase(project: XcodeProject, targetName?: string) {
+  const nativeTargetId = project.findTargetKey(targetName ?? '');
+  if (!nativeTargetId) {
+    console.warn(
+      `[Expo Dev Launcher] Could not find target "${targetName}" to add build phase script`
+    );
+    return;
+  }
+
+  const hasPhase = (project.pbxNativeTargetSection()[nativeTargetId]?.buildPhases ?? []).some(
+    (phase: BuildPhaseReference) => phase.comment === STRIP_PHASE_NAME
+  );
+
+  if (!hasPhase) {
     project.addBuildPhase(
       [],
       'PBXShellScriptBuildPhase',
-      buildPhaseName,
+      STRIP_PHASE_NAME,
       nativeTargetId,
       {
         shellPath: '/bin/sh',
@@ -97,24 +135,16 @@ fi
       },
       undefined
     );
+  }
 
-    const targetPhases: { value: string; comment?: string }[] =
-      project.pbxNativeTargetSection()[nativeTargetId]?.buildPhases ?? [];
-    const addedIdx = targetPhases.findIndex((p) => p.comment === buildPhaseName);
-    if (addedIdx >= 0) {
-      const [added] = targetPhases.splice(addedIdx, 1);
-      if (added) {
-        const firstEmbedIdx = targetPhases.findIndex((p) =>
-          /^Embed |^\[CP\] Embed /.test(p.comment ?? '')
-        );
-        const insertIdx = firstEmbedIdx >= 0 ? firstEmbedIdx : targetPhases.length;
-        targetPhases.splice(insertIdx, 0, added);
-      }
-    }
-
-    return config;
-  });
-};
+  const targetPhases: BuildPhaseReference[] =
+    project.pbxNativeTargetSection()[nativeTargetId]?.buildPhases ?? [];
+  const stripPhaseIdx = targetPhases.findIndex((phase) => phase.comment === STRIP_PHASE_NAME);
+  const [stripPhase] = stripPhaseIdx >= 0 ? targetPhases.splice(stripPhaseIdx, 1) : [];
+  if (stripPhase) {
+    targetPhases.splice(getStripPhaseIndex(project, targetPhases), 0, stripPhase);
+  }
+}
 
 /**
  * Adds the required Info.plist keys for local network permission.
