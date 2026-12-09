@@ -324,7 +324,8 @@ function isMounted(
 }
 
 // A new instance of a layout, such as a push, has no mounted navigator to reject the navigation.
-// A mounted instance with the same params renders the same guards, so it decides instead.
+// A mounted instance whose layout reads the same params decides instead. Guards that read other
+// per-instance values can differ between the instances.
 function isRejectedByMountedInstance({
   targetRoute,
   navigationState,
@@ -345,7 +346,10 @@ function isRejectedByMountedInstance({
   internalParams: InternalExpoRouterParams;
 }) {
   const mountedRoute = navigationState.routes.findLast(
-    (route) => routesMatch(targetRoute, route) && isMounted(route.state, registry)
+    (route) =>
+      route.name === targetRoute.name &&
+      isMounted(route.state, registry) &&
+      isEqual(getLayoutParams(route), getLayoutParams(targetRoute))
   );
   return (
     mountedRoute !== undefined &&
@@ -360,6 +364,16 @@ function isRejectedByMountedInstance({
       parentChain: getChainFromRouteKey(mountedRoute.key),
     }) === undefined
   );
+}
+
+// The params that `useLocalSearchParams` returns in the layout of the route.
+function getLayoutParams(route: {
+  params?: object;
+  state?: NavigationState | PartialState<NavigationState>;
+}): object {
+  const state = route.state;
+  const child = state?.routes[state.index ?? state.routes.length - 1];
+  return { ...route.params, ...(child && getLayoutParams(child)) };
 }
 
 function createDestinationState(
