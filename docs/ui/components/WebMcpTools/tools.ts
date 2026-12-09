@@ -57,6 +57,7 @@ const SEARCH = {
 
 const SKILLS_INDEX_URL = '/.well-known/agent-skills/index.json';
 const DOCS_ORIGIN = 'https://docs.expo.dev';
+const APP_CONFIG_ROOT_KEY = 'expo';
 
 const NAVIGATION_AREAS = [
   'home',
@@ -254,16 +255,16 @@ function withParents(headings: Heading[]): NestedHeading[] {
 function matchPropertyPath(headings: NestedHeading[], wanted: string) {
   const keys = wanted.split('.');
   const name = keys.pop();
-  const headingTexts = new Set(headings.map(heading => normalizeHeading(heading.text)));
-  const firstHeadingKey = keys.findIndex(key => headingTexts.has(key));
-  if (firstHeadingKey === -1) {
-    return [];
+  const rootIsHeading = headings.some(
+    heading => normalizeHeading(heading.text) === APP_CONFIG_ROOT_KEY
+  );
+  if (keys[0] === APP_CONFIG_ROOT_KEY && !rootIsHeading) {
+    keys.shift();
   }
-  const parentKeys = keys.slice(firstHeadingKey);
   return headings.filter(
     heading =>
       normalizeHeading(heading.text) === name &&
-      parentKeys.every(key => heading.parents.some(parent => normalizeHeading(parent.text) === key))
+      keys.every(key => heading.parents.some(parent => normalizeHeading(parent.text) === key))
   );
 }
 
