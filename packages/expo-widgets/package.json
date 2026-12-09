@@ -52,7 +52,7 @@
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
     "expo": "workspace:*",
-    "react-native": "0.89.0-rc.5",
+    "react-native": "0.89.0",
     "resolve-workspace-root": "^2.0.0"
   },
   "peerDependencies": {
