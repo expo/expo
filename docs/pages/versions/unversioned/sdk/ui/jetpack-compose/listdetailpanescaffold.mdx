@@ -81,7 +81,7 @@ export default function ListDetailExample() {
 
 ### Open a detail on mount
 
-Use `initialDestinationHistory` to open a detail without an animation, for example from a deep link. Start the history with the list entry so that `navigateBack` returns to the list.
+Use `initialDestinationHistory` to open a detail without an animation, for example from a deep link. Start the history with the list entry. On a narrow window, `navigateBack()` then returns to the list. On a wide window, both entries show the same panes, so the default `navigateBack()` resolves to `false`. Call `navigateBack('popLatest')` to remove the detail entry at any window size.
 
 ```tsx
 <ListDetailPaneScaffold
