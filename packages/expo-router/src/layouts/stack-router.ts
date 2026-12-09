@@ -79,6 +79,21 @@ const getZoomTransitionIdFromAction = (action: NavigationAction): string | undef
   return undefined;
 };
 
+function getSingularBrowserHistory(
+  previous: StackNavigationState<ParamListBase>,
+  next: StackNavigationState<ParamListBase>,
+  action: NavigationAction
+): ReturnType<typeof getStackBrowserHistoryAction> {
+  if (!action.payload || !('singular' in action.payload) || !action.payload.singular) {
+    return undefined;
+  }
+  if (action.type === 'REPLACE' && next.index < previous.index) {
+    // Pruning earlier visits still replaces the current browser entry.
+    return { type: 'replace' };
+  }
+  return undefined;
+}
+
 /**
  * React Navigation matches a screen by its name or a 'getID' function that uniquely identifies a screen.
  * When a screen has been uniquely identified, the Stack can only have one instance of that screen.
@@ -96,7 +111,8 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
     getBrowserHistoryForAction: (previous, next, action) =>
       action.type === SYNC_REQUIRED_SCREENS
         ? undefined
-        : original.getBrowserHistoryForAction?.(previous, next, action),
+        : (getSingularBrowserHistory(previous, next, action) ??
+          original.getBrowserHistoryForAction?.(previous, next, action)),
     getStateForAction: (state, action, options) => {
       const previousState = state;
       state = ensureStateType(state, 'stack');
@@ -324,7 +340,45 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
             }
           }
 
-          return actionResult;
+          if (action.type !== 'REPLACE' || !actionSingularOptions) {
+            return actionResult;
+          }
+
+          const next = actionResult.state;
+          const replacedIndex = next.routes.findIndex(
+            (route) => route.key === actionResult.affectedRouteKey
+          );
+          const replacement = next.routes[replacedIndex];
+          if (!replacement) {
+            return actionResult;
+          }
+
+          const getId = getActionSingularIdFn(actionSingularOptions, replacement.name);
+          const id = getId?.({ params: replacement.params });
+          if (!id || !getId) {
+            return actionResult;
+          }
+
+          const routes = next.routes.filter(
+            (route, index) =>
+              index >= replacedIndex ||
+              route.name !== replacement.name ||
+              id !== getId({ params: route.params })
+          );
+          if (routes.length === next.routes.length) {
+            return actionResult;
+          }
+
+          const filteredState = {
+            ...next,
+            routes,
+            index: next.index - (next.routes.length - routes.length),
+          };
+          return {
+            ...actionResult,
+            state: filteredState,
+            browserHistory: { type: 'replace' },
+          };
         }
         case 'PRELOAD': {
           if (!state.routeNames.includes(action.payload.name)) {
