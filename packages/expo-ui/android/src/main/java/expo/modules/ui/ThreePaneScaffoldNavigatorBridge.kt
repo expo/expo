@@ -43,6 +43,8 @@ internal fun PaneAdaptedValue.toJs(): String = if (this == PaneAdaptedValue.Expa
 /**
  * Connects a three-pane scaffold navigator to the view's imperative functions and events.
  */
+// TODO(DVT-318): Handle system Back. Like the react-native-screens stack, the scaffold leaves Back to JS for now,
+// and the app or the router calls `navigateBack()`.
 @Composable
 inline fun <reified R : ThreePaneScaffoldRoleValue, V> FunctionalComposableScope.ThreePaneScaffoldNavigatorBridge(
   navigator: ThreePaneScaffoldNavigator<String>,
