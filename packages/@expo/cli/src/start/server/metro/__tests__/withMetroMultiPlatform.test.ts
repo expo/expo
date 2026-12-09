@@ -654,8 +654,6 @@ describe(withExtendedResolver, () => {
         unstable_conditionsByPlatform: {},
         unstable_enablePackageExports: true,
         getPackage: expect.any(Function),
-        doesFileExist: expect.any(Function),
-        redirectModulePath: expect.any(Function),
       },
       'react-foobar',
       platform
@@ -697,8 +695,6 @@ describe(withExtendedResolver, () => {
         unstable_conditionsByPlatform: {},
         unstable_enablePackageExports: true,
         getPackage: expect.any(Function),
-        doesFileExist: expect.any(Function),
-        redirectModulePath: expect.any(Function),
       },
       'react-foobar',
       platform
@@ -740,8 +736,6 @@ describe(withExtendedResolver, () => {
         unstable_conditionsByPlatform: {},
         unstable_enablePackageExports: true,
         getPackage: expect.any(Function),
-        doesFileExist: expect.any(Function),
-        redirectModulePath: expect.any(Function),
       },
       'react-foobar',
       platform

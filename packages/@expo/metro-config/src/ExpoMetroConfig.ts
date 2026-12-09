@@ -500,11 +500,6 @@ export function getDefaultConfig(
   // Expo defaults to the Node crawler and watcher, where Metro defaults to Watchman.
   (metroConfig.resolver as { useWatchman: boolean }).useWatchman = false;
 
-  // NOTE(@robhogan): Each Metro's default run statement calls the `__r` that its own `require`
-  // polyfill defines. Metro 0.88 prefixes it with `transformer.globalPrefix`, and Metro 0.87
-  // doesn't, so this leaves the run statement to the Metro that loads the config.
-  delete (metroConfig.serializer as { getRunModuleStatement?: unknown }).getRunModuleStatement;
-
   return withExpoSerializers(metroConfig, { unstable_beforeAssetSerializationPlugins });
 }
 
