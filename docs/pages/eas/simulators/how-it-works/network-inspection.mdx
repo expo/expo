@@ -143,11 +143,11 @@ Use EAS CLI to download the live capture. Sign in to EAS CLI with an Expo accoun
 
 If you started the session with `--network-capture-recording`, use the same command after the session stops. Choose a new output path if you already saved the live capture. Use `--artifact <index>` to choose a part if there are several.
 
+You can also find saved captures on the session page on expo.dev or in the `artifacts` returned by `eas simulator:get --json`.
+
 Without `--network-capture-recording`, download the capture while the session runs. Selecting **Turn off and restart** in the browser preview clears the live capture.
 
 Each entry in the file has the request and response, the status, and timings, plus the headers and bodies that you chose to keep.
-
-To keep the capture after the session stops, add `--network-capture-recording` when you start the session. Expo Simulators then saves the capture as HAR artifacts. Download them from the session page on expo.dev, or find them in the `artifacts` of `eas simulator:get --json`.
 
 ### Troubleshoot apps that fail during capture
 
