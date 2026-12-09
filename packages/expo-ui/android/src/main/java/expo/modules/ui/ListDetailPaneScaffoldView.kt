@@ -82,7 +82,7 @@ fun FunctionalComposableScope.ListDetailPaneScaffoldContent(
   val detailPaneSlot = findChildSlotView(view, "detailPane")
   ListDetailPaneScaffold(
     directive = navigator.scaffoldDirective,
-    scaffoldState = navigator.scaffoldState,
+    value = navigator.scaffoldValue,
     listPane = { AnimatedPane { listPaneSlot?.renderSlot() } },
     detailPane = { AnimatedPane { detailPaneSlot?.renderSlot() } },
     modifier = ModifierRegistry.applyModifiers(props.modifiers, appContext, composableScope, globalEventDispatcher)

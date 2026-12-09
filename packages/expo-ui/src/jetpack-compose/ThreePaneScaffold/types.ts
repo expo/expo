@@ -40,12 +40,14 @@ export type BackNavigationBehavior =
  */
 export type ThreePaneScaffoldNavigator<Role extends string> = {
   /**
-   * Adds an entry to the navigator history and animates the panes to show it.
+   * Adds an entry to the navigator history. The panes then animate to show it.
+   * The promise resolves when the history changes, before the animation ends.
    * Mirrors Compose's `ThreePaneScaffoldNavigator.navigateTo`.
    */
   navigateTo: (pane: Role, contentKey?: string | null) => Promise<void>;
   /**
-   * Removes entries from the navigator history and animates the panes to the previous state.
+   * Removes entries from the navigator history. The panes then animate to the previous state.
+   * The promise resolves when the history changes, before the animation ends.
    * Mirrors Compose's `ThreePaneScaffoldNavigator.navigateBack`.
    * @param backNavigationBehavior Which entries to remove. Defaults to `popUntilScaffoldValueChange`.
    * @returns A promise that resolves to `false` when there is no entry to go back to. The history then stays the same.
