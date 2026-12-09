@@ -30,22 +30,17 @@ export type SupportingPaneScaffoldProps = {
    * The navigator history when the component mounts. Later changes have no effect.
    * When omitted or empty, the history has one `main` entry.
    * Mirrors the `initialDestinationHistory` parameter of `rememberSupportingPaneScaffoldNavigator`.
-   * To open the supporting pane directly, start the history with the main entry, for example
-   * `[{ pane: 'main' }, { pane: 'supporting', contentKey: '1' }]`. On a narrow window, going back then
-   * returns to the main pane. On a wide window, both entries show the same panes, so use
-   * `navigateBack('popLatest')` to remove the supporting entry.
+   * To open the supporting pane directly, start with the main entry, for example
+   * `[{ pane: 'main' }, { pane: 'supporting', contentKey: '1' }]`.
    */
   initialDestinationHistory?: ThreePaneScaffoldDestinationItem<SupportingPaneScaffoldRole>[];
   /**
    * How the supporting pane adapts when only one pane fits the window width.
    * Mirrors the `supportingPaneAdaptStrategy` parameter of `SupportingPaneScaffoldDefaults.adaptStrategies`.
-   * - `reflow`: On a window that is 900dp or taller, or in tabletop posture, the supporting pane shows
-   *   under the main pane, also while the main pane is the current destination. On other windows,
-   *   only the current destination shows.
-   * - `hide`: Only the current destination shows, so the main pane shows alone until you call
-   *   `navigateTo('supporting')`.
+   * - `reflow`: The supporting pane can show under the main pane.
+   * - `hide`: Only the current destination shows.
    *
-   * Set it when the component mounts.
+   * A change applies right away.
    * @default 'reflow'
    */
   supportingPaneAdaptStrategy?: 'reflow' | 'hide';
@@ -89,18 +84,10 @@ function SupportingPane(props: { children: ReactNode }) {
 }
 
 /**
- * A layout that shows a main pane and a supporting pane with related content.
- * Matches Compose's `SupportingPaneScaffold`, with its state held by a `ThreePaneScaffoldNavigator`.
- *
- * On a window 840dp or wider, both panes show side by side. On a narrower window that is 900dp
- * or taller, or in tabletop posture, the supporting pane shows under the main pane (`reflowed`).
- * On a narrower window that is less than 900dp tall, only the main pane shows until you call
- * `navigateTo('supporting')`. Set `supportingPaneAdaptStrategy` to `'hide'` to show one pane on
- * every narrower window.
+ * Shows a main pane and a supporting pane with related content. Matches Compose's
+ * `SupportingPaneScaffold`. The window size decides how the panes show.
  *
  * It does not handle the system Back gesture. Call `navigateBack` on the ref to go back.
- *
- * The window size, not the size of the component, decides how panes are shown.
  *
  * @platform android
  */

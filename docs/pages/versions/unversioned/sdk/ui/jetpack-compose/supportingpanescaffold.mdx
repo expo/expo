@@ -14,7 +14,7 @@ Expo UI SupportingPaneScaffold matches the Material 3 Adaptive [`SupportingPaneS
 The window size decides how the panes are shown:
 
 - On a window 840dp or wider, both panes show side by side.
-- On a narrower window that is 900dp or taller, or in tabletop posture, the supporting pane shows under the main pane. For example, most phones in portrait show both panes this way. `onScaffoldValueChange` then reports the supporting pane as `reflowed`. To show one pane instead, see [Show one pane on every narrow window](#show-one-pane-on-every-narrow-window).
+- On a narrower window that is 900dp or taller, or in tabletop posture, the supporting pane shows under the main pane. For example, a tall phone in portrait, such as a Pixel 8 (411×914dp), shows both panes this way. `onScaffoldValueChange` then reports the supporting pane as `reflowed`. To show one pane instead, see [Show one pane on every narrow window](#show-one-pane-on-every-narrow-window).
 - On a narrower window that is less than 900dp tall, only the main pane shows. Call `navigateTo('supporting')` on the ref to show the supporting pane instead.
 
 ## Installation
@@ -75,7 +75,7 @@ export default function SupportingPaneExample() {
 
 ### Show one pane on every narrow window
 
-By default, the supporting pane shows under the main pane on a narrow window that is 900dp or taller, or in tabletop posture, also before you call `navigateTo('supporting')`. Set `supportingPaneAdaptStrategy` to `'hide'` to show only the current pane on every window narrower than 840dp. The main pane then shows alone until you call `navigateTo('supporting')`, and the supporting pane then replaces it. On a window 840dp or wider, both panes still show side by side.
+By default, the supporting pane shows under the main pane on a narrow window that is 900dp or taller, or in tabletop posture, also before you call `navigateTo('supporting')`. Set `supportingPaneAdaptStrategy` to `'hide'` to show only the current pane on every window narrower than 840dp. The main pane then shows alone until you call `navigateTo('supporting')`, and the supporting pane then replaces it. On a window 840dp or wider, both panes still show side by side. A change of `supportingPaneAdaptStrategy` applies right away. You do not need to mount the component again.
 
 ```tsx
 <SupportingPaneScaffold supportingPaneAdaptStrategy="hide">
