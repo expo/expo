@@ -177,7 +177,32 @@ it('uses the child Stack anchor on cold entry to a denied child route', async ()
   expect(screen.getByText('Secret')).toBeVisible();
 });
 
-it('uses the Stack anchor and removes older guarded visits when the focused route is revoked', async () => {
+it('shows an accessible screen when the stack anchor is protected on first render', async () => {
+  const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+  await renderRouter({
+    _layout: {
+      unstable_settings: { anchor: 'secret' },
+      default: () => (
+        <Stack>
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="secret" />
+          </Stack.Protected>
+          <Stack.Screen name="index" />
+        </Stack>
+      ),
+    },
+    index: () => <Text testID="index">index</Text>,
+    secret: () => <Text testID="secret">secret</Text>,
+  });
+
+  expect(screen.getByTestId('index')).toBeVisible();
+  expect(warnSpy).toHaveBeenCalledWith(
+    'Expo Router skipped the anchor "secret" in "./_layout.js" because its guard was false on first render. Use an anchor that is accessible on first render.'
+  );
+});
+
+it('focuses the preceding public visit and removes guarded visits when the focused Stack route is revoked', async () => {
   let setAccess: Dispatch<SetStateAction<boolean>>;
 
   await renderRouter(
@@ -227,13 +252,13 @@ it('uses the Stack anchor and removes older guarded visits when the focused rout
 
   await act(() => setAccess(false));
 
-  expect(screen.getByText('Home')).toBeVisible();
-  expect(screen).toHavePathname('/home');
+  expect(screen.getByLabelText('Saved draft')).toBeVisible();
+  expect(screen).toHavePathname('/before');
   expect(screen.getByTestId('is-navigating')).toHaveTextContent('false');
 
   await act(() => router.back());
-  expect(screen.getByLabelText('Saved draft')).toBeVisible();
-  expect(screen).toHavePathname('/before');
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen).toHavePathname('/home');
 });
 
 it('removes all visits to a revoked dynamic index route and preserves the public visits between them', async () => {
@@ -1094,7 +1119,7 @@ it('rejects duplicate screen aliases across a denied guard boundary', async () =
   ).rejects.toThrow(new Error('Screen names must be unique: otp/[flow],otp/[flow]'));
 });
 
-it('renders nothing without crashing when every route is guarded from the start', async () => {
+it('does not render the navigator when every route is guarded from the start', async () => {
   const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
   await renderRouter({
@@ -1119,8 +1144,9 @@ it('renders nothing without crashing when every route is guarded from the start'
   expect(screen.queryByTestId('index', { includeHiddenElements: true })).toBeNull();
   expect(screen.queryByTestId('second', { includeHiddenElements: true })).toBeNull();
   expect(warnSpy).toHaveBeenCalledWith(
-    'All routes in this navigator are protected. Ensure at least one route is accessible.'
+    'Every route of the navigator in "app/_layout" is protected, so the navigator renders nothing. Make at least one route accessible, or protect the layout in its parent layout.'
   );
+  expect(JSON.stringify(screen.toJSON())).not.toContain('RNSScreenStack');
   await act(() => router.push('/second'));
 
   expect(screen.getByTestId('layout')).toBeVisible();
@@ -1162,7 +1188,7 @@ it('replaces a fully guarded nested navigator with the parent fallback when they
   expect(screen).toHavePathname('/');
 });
 
-it('redirects to the parent anchor when all nested guards flip false', async () => {
+it('returns to the preceding parent visit when all nested guards flip false', async () => {
   let setGuard: Dispatch<SetStateAction<boolean>>;
 
   await renderRouter({
@@ -1195,12 +1221,12 @@ it('redirects to the parent anchor when all nested guards flip false', async () 
 
   await act(() => setGuard(false));
 
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(screen).toHavePathname('/');
-
-  await act(() => router.back());
   expect(screen.getByText('Before')).toBeVisible();
   expect(screen).toHavePathname('/before');
+
+  await act(() => router.back());
+  expect(screen.getByTestId('index')).toBeVisible();
+  expect(screen).toHavePathname('/');
 });
 
 it('does not redirect when the parent anchor is the fully guarded navigator', async () => {
@@ -1231,7 +1257,7 @@ it('does not redirect when the parent anchor is the fully guarded navigator', as
   expect(screen.queryByTestId('index', { includeHiddenElements: true })).toBeNull();
   expect(screen).toHavePathname('/nested');
   expect(warnSpy).toHaveBeenCalledWith(
-    'All routes in this navigator are protected. Ensure at least one route is accessible.'
+    'Every route of the navigator in "app/nested/_layout" is protected, so the navigator renders nothing. Make at least one route accessible, or protect the layout in its parent layout.'
   );
 });
 
@@ -1315,7 +1341,7 @@ it('redirects out of a fully guarded nested navigator via redirectTo', async () 
   expect(screen).toHavePathname('/login');
 });
 
-it('returns to the last screen when all root routes become accessible again', async () => {
+it('starts the navigator at its first route when all root routes become accessible again', async () => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
   let setGuard: Dispatch<SetStateAction<boolean>>;
 
@@ -1351,8 +1377,8 @@ it('returns to the last screen when all root routes become accessible again', as
 
   await act(() => setGuard(true));
 
-  expect(screen.getByTestId('second')).toBeVisible();
-  expect(screen).toHavePathname('/second');
+  expect(screen.getByTestId('index')).toBeVisible();
+  expect(screen).toHavePathname('/');
   expect(router.canGoBack()).toBe(false);
 });
 
@@ -1601,7 +1627,7 @@ it('redirects a fully guarded layout without warning that no screens are declare
       _layout: () => <Stack />,
       'tabs/_layout': () => (
         <Tabs>
-          <Tabs.Protected guard={false} redirectTo="/login">
+          <Tabs.Protected guard={false} redirectTo="/sign-in">
             <Tabs.Screen name="index" />
             <Tabs.Screen name="second" />
           </Tabs.Protected>
@@ -1609,18 +1635,24 @@ it('redirects a fully guarded layout without warning that no screens are declare
       ),
       'tabs/index': () => <Text>Tab Home</Text>,
       'tabs/second': () => <Text>Second</Text>,
-      login: () => <Text>Login</Text>,
+      'sign-in': () => <Text>Sign In</Text>,
     },
     { initialUrl: '/tabs/second' }
   );
 
-  expect(screen).toHavePathname('/login');
-  expect(screen.getByText('Login')).toBeVisible();
+  expect(screen).toHavePathname('/sign-in');
+  expect(screen.getByText('Sign In')).toBeVisible();
   expect(screen.queryByText('Second', { includeHiddenElements: true })).toBeNull();
-  expect(warnSpy).not.toHaveBeenCalled();
+  // Only the deprecation warning of the link `redirectTo`. No other test in this file uses this
+  // link, so the warning, which prints once for each layout and link, always prints here.
+  expect(warnSpy).toHaveBeenCalledTimes(1);
+  expect(warnSpy).toHaveBeenCalledWith(
+    'The `redirectTo` "/sign-in" of a `Protected` component in "app/tabs/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
+      'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+  );
 });
 
-it('warns when every tab is guarded and the fallback route has no tab', async () => {
+it('warns that no tab is visible when every declared tab is blocked', async () => {
   const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
   await renderRouter({
@@ -1638,12 +1670,13 @@ it('warns when every tab is guarded and the fallback route has no tab', async ()
 
   expect(screen.queryByTestId('home', { includeHiddenElements: true })).toBeNull();
   expect(warnSpy).toHaveBeenCalledWith(
-    'Expo Router could not open the fallback route "settings" of a protected route in "/(tabs)", because every visible tab is protected and "settings" has no visible tab. ' +
-      'Add a visible screen for "settings", or set `redirectTo` on the `Protected` component.'
+    'No screen is visible in ./(tabs)/_layout.js, so the navigator renders nothing. ' +
+      '`Protected` guards block screens of this layout, and the fallback route "settings" has no visible screen. ' +
+      'Add a visible screen for "settings", for example <Tabs.Screen name="settings" />, or make a guard true.'
   );
 });
 
-it('warns when every tab of a root tab navigator is guarded and the fallback route has no tab', async () => {
+it('warns that no tab is visible when every declared tab of a root tab navigator is blocked', async () => {
   const warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
   await renderRouter({
@@ -1660,7 +1693,8 @@ it('warns when every tab of a root tab navigator is guarded and the fallback rou
 
   expect(screen.queryByTestId('home', { includeHiddenElements: true })).toBeNull();
   expect(warnSpy).toHaveBeenCalledWith(
-    'Expo Router could not open the fallback route "settings" of a protected route in "/", because every visible tab is protected and "settings" has no visible tab. ' +
-      'Add a visible screen for "settings", or set `redirectTo` on the `Protected` component.'
+    'No screen is visible in ./_layout.js, so the navigator renders nothing. ' +
+      '`Protected` guards block screens of this layout, and the fallback route "settings" has no visible screen. ' +
+      'Add a visible screen for "settings", for example <Tabs.Screen name="settings" />, or make a guard true.'
   );
 });
