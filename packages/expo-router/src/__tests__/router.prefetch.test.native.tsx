@@ -818,6 +818,36 @@ it('prepares different query data without rewriting the active screen', async ()
   expect(screen.getByText('Home')).toBeVisible();
 });
 
+it("keeps the active query when the prepared href shares the visible screen's configured ID", async () => {
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="users/[id]" dangerouslySingular />
+      </Stack>
+    ),
+    index: () => <Text>Home</Text>,
+    'users/[id]': function User() {
+      const { id, mode } = useLocalSearchParams();
+      return (
+        <Text>
+          User {id}: {mode}
+        </Text>
+      );
+    },
+  });
+
+  await act(() => router.push('/users/42?mode=read'));
+  expect(screen.getByText('User 42: read')).toBeVisible();
+
+  await act(() => router.prefetch('/users/42?mode=edit'));
+
+  expect(screen.getByText('User 42: read')).toBeVisible();
+  await act(() => router.navigate('/users/42?mode=edit'));
+  expect(screen.getByText('User 42: edit')).toBeVisible();
+  await act(() => router.back());
+  expect(screen.getByText('Home')).toBeVisible();
+});
+
 it('prepares new query data on a second prefetch of the same screen', async () => {
   await renderRouter({
     _layout: () => <Stack />,
