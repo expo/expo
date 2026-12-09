@@ -190,9 +190,9 @@ To store the debug symbols of each build, set `uploadDebugSymbols` to `true` in 
 
 With this setting, Expo Build uploads the R8 mapping file of an Android build, or the dSYM files of an iOS build, when the build finishes. The upload appears in [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols), and its **Uploaded by** column links to the build. Expo Observe then uses these files to symbolicate native crashes from that build.
 
-> **info** Debug symbol upload only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload debug symbols.
+> **info** Debug symbol upload requires EAS CLI 28.3.0 or later for Android (28.1.0 or later for iOS) and only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload debug symbols.
 
-If the upload fails, the build still completes and shows a warning in the build logs. On Android, the build also shows a warning and skips the upload when R8 is off and there is no mapping file, when the build writes more than one mapping file, or when the mapping file is larger than 256 MB. Development builds are not minified, so they skip the upload. For a local build, an Android Studio build, or an Xcode archive, find and upload the debug symbols yourself, as the following sections describe.
+If the upload fails, the build still completes and shows a warning in the build logs. On Android, the build also shows a warning and skips the upload when R8 is off and there is no mapping file, when the build writes more than one mapping file, or when the mapping file is larger than 256 MiB. Development builds are not minified, so they skip the upload. For a local build, an Android Studio build, or an Xcode archive, find and upload the debug symbols yourself, as the following sections describe.
 
 #### About debug symbols
 
@@ -282,7 +282,7 @@ Open a native crash in [**Observe** > **Errors**](https://expo.dev/accounts/[acc
 
 <Step label="2">
 
-Click **Upload debug symbols**. For an iOS crash, the dialog lists each binary that needs debug symbols with its UUID. For an Android crash, it lists the mapping file with its mapping ID. The dialog shows whether the debug symbols are **Uploaded**, **Provided by Expo**, or **Missing**. A binary marked **Provided by Expo** needs no upload.
+Click **Upload debug symbols**. For an Android crash, the dialog lists the mapping file with its mapping ID. For an iOS crash, it lists each binary that needs debug symbols with its UUID. The dialog shows whether the debug symbols are **Uploaded**, **Provided by Expo**, or **Missing**. A binary marked **Provided by Expo** needs no upload.
 
 </Step>
 
@@ -292,7 +292,7 @@ Select the file and click **Upload**. For an iOS crash, select the **.zip** file
 
 </Step>
 
-A mapping file can be at most 256 MB uncompressed, and its header must have a `pg_map_id` line. The **.dSYM** bundles can be at any depth in the **.zip** file. The file must be at most 1 GB, contain at most 1,000 dSYM files, and not be protected with a password. The dSYM files in it must add up to at most 2 GB uncompressed, so split a larger set into several **.zip** files. Only members who can publish to the project can upload or delete debug symbols.
+A mapping file can be at most 256 MiB uncompressed, and its header must have a `pg_map_id` line. The **.dSYM** bundles can be at any depth in the **.zip** file. The file must be at most 1 GB, contain at most 1,000 dSYM files, and not be protected with a password. The dSYM files in it must add up to at most 2 GB uncompressed, so split a larger set into several **.zip** files. Only members who can publish to the project can upload or delete debug symbols.
 
 To upload debug symbols before a crash, or to see and delete earlier uploads, navigate to [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols).
 
