@@ -574,7 +574,11 @@ export class MetroBundlerDevServer extends BundlerDevServer {
             : undefined;
         registerCompiledRouteGraph(
           this.metro.getBundler().getBundler(),
-          { ...graph, browserSlot: slotRoutes?.browserSlot },
+          {
+            ...graph,
+            matcher: slotRoutes ? graph.matcher : undefined,
+            browserSlot: slotRoutes?.browserSlot,
+          },
           slotRoutes?.origins
         );
       }

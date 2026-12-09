@@ -71,8 +71,20 @@ export function getStateFromPath<ParamList extends object>(
   options?: Options<ParamList>,
   segments?: string[]
 ): ResultState | undefined {
-  const { initialRoutes, configs, configWithRegexes } = getConfigResources(options, segments);
+  return getStateFromConfigResources(
+    path,
+    options,
+    segments,
+    prepareConfigResources(options, segments)
+  );
+}
 
+function getStateFromConfigResources<ParamList extends object>(
+  path: string,
+  options: Options<ParamList> | undefined,
+  segments: string[] | undefined,
+  { initialRoutes, configs, configWithRegexes }: ConfigResources
+): ResultState | undefined {
   const screens = options?.screens;
 
   const expoPath = expo.getUrlWithReactNavigationConcessions(path);
@@ -155,22 +167,54 @@ export function getStateFromPath<ParamList extends object>(
   return result;
 }
 
-/**
- * Reference to the most recently computed config resources.
- */
-let cachedConfigResources: [Options<object> | undefined, ConfigResources] = [
-  undefined,
-  prepareConfigResources(),
-];
+export type CompiledPathConfig = {
+  initialRoutes: InitialRouteConfig[];
+  configs: (Omit<RouteConfig, 'regex' | 'parse'> & { regexSource?: string })[];
+};
 
-function getConfigResources<ParamList extends object>(
-  options: Options<ParamList> | undefined,
-  previousSegments?: string[]
-) {
-  // Recompute every time because config resources depend on the current state.
-  cachedConfigResources = [options, prepareConfigResources(options, previousSegments)];
+/** Compile the serializable linking configuration that Expo generates from route files. */
+export function compilePathConfig(options: Options<object>): CompiledPathConfig {
+  validatePathConfig(options);
+  const initialRoutes = getInitialRoutes(options);
+  const configs = getNormalizedConfigs(initialRoutes, options.screens);
+  checkForDuplicatedConfigs(configs);
+  return {
+    initialRoutes,
+    configs: configs.map(({ parse, ...config }) => {
+      if (parse) {
+        throw new Error('Compiled Expo route configs cannot contain custom parameter parsers.');
+      }
+      return { ...config, regexSource: expo.configRegExp(config)?.source };
+    }),
+  };
+}
 
-  return cachedConfigResources[1];
+const resolvedPathConfigs = new WeakMap<CompiledPathConfig, RouteConfig[]>();
+
+export function getStateFromCompiledPath<ParamList extends object>(
+  path: string,
+  options: Options<ParamList>,
+  compiled: CompiledPathConfig,
+  segments?: string[]
+): ResultState | undefined {
+  let normalized = resolvedPathConfigs.get(compiled);
+  if (!normalized) {
+    normalized = compiled.configs.map(({ regexSource, ...config }) => ({
+      ...config,
+      regex: regexSource ? new RegExp(regexSource) : undefined,
+    }));
+    resolvedPathConfigs.set(compiled, normalized);
+  }
+
+  // Group ordering is local to the request and the originating screen.
+  const configs = segments?.length
+    ? [...normalized].sort(expo.getRouteConfigSorter(segments))
+    : normalized;
+  return getStateFromConfigResources(path, options, segments, {
+    initialRoutes: compiled.initialRoutes,
+    configs,
+    configWithRegexes: segments === undefined ? [...configs] : configs,
+  });
 }
 
 function prepareConfigResources(options?: Options<object>, previousSegments?: string[]) {

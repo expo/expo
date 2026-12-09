@@ -1,4 +1,5 @@
 import type { RouteNode } from '../Route';
+import { compilePathConfig, type CompiledPathConfig } from '../fork/getStateFromPath';
 import { getNavigationConfig } from '../getLinkingConfig';
 import type { RequireContext } from '../types';
 import { DefaultNavigator } from '../views/Navigator';
@@ -11,6 +12,7 @@ type CompiledRoute = Pick<RouteNode, 'type' | 'contextKey' | 'route' | 'dynamic'
 export type CompiledRouteGraph = {
   root: CompiledRoute;
   linking: ReturnType<typeof getNavigationConfig>;
+  matcher?: CompiledPathConfig;
   browserSlot?: {
     layouts: string[];
     pages: Record<string, { loader: boolean; nativeHost?: boolean }>;
@@ -34,7 +36,8 @@ export function compileRouteGraph(
     };
   }
 
-  return { root: serialize(route), linking: getNavigationConfig(route, true, options) };
+  const linking = getNavigationConfig(route, true, options);
+  return { root: serialize(route), linking, matcher: compilePathConfig(linking) };
 }
 
 export function hydrateRouteGraph(node: CompiledRoute, context: RequireContext): RouteNode {

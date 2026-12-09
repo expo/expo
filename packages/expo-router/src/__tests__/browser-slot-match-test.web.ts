@@ -1,3 +1,4 @@
+import { getStateFromCompiledPath, getStateFromPath } from '../fork/getStateFromPath';
 import { getRoutes } from '../getRoutes';
 import { matchBrowserSlot } from '../internal/browser-slot-match';
 import { compileRouteGraph } from '../internal/compiled-routing';
@@ -35,5 +36,22 @@ it('leaves unsupported routes and generated pages to the compatibility renderer'
   const graph = createGraph();
   for (const path of ['/tabs', '/_sitemap', '/unknown']) {
     expect(matchBrowserSlot(graph, path)).toBeNull();
+  }
+});
+
+it('preserves the normal matcher across repeated grouped and dynamic requests', () => {
+  const graph = createGraph();
+  const compiled = JSON.parse(JSON.stringify(graph.matcher));
+  const urls: [string, string[] | undefined][] = [
+    ['/(two)/items/red%20blue?q=one&q=two#section', undefined],
+    ['/items/other', ['(two)']],
+    ['/items/other', ['(one)']],
+    ['/unknown', undefined],
+    ['/items/other', undefined],
+  ];
+  for (const [url, segments] of urls) {
+    expect(getStateFromCompiledPath(url, graph.linking, compiled, segments)).toEqual(
+      getStateFromPath(url, graph.linking, segments)
+    );
   }
 });

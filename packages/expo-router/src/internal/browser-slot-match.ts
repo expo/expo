@@ -1,5 +1,5 @@
 import { INTERNAL_SLOT_NAME } from '../constants';
-import { getStateFromPath, type ResultState } from '../fork/getStateFromPath';
+import { getStateFromCompiledPath, type ResultState } from '../fork/getStateFromPath';
 import { getRouteInfoFromState } from '../global-state/getRouteInfoFromState';
 import type { FocusedRouteState } from '../react-navigation/core/NavigationFocusedRouteStateContext';
 import type { CompiledRouteGraph } from './compiled-routing';
@@ -14,8 +14,8 @@ function focusedState(state: ResultState): FocusedRouteState {
 
 export function matchBrowserSlot(graph: CompiledRouteGraph, path: string, segments?: string[]) {
   const eligibility = graph.browserSlot;
-  if (!eligibility) return null;
-  const parsed = getStateFromPath(path, graph.linking, segments);
+  if (!eligibility || !graph.matcher) return null;
+  const parsed = getStateFromCompiledPath(path, graph.linking, graph.matcher, segments);
   if (!parsed) return null;
 
   const state = focusedState(parsed);
