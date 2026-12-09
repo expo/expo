@@ -28,9 +28,8 @@ import expo.modules.location.next.LocationTaskConsumer
 import expo.modules.location.next.Position
 import expo.modules.location.next.SETTINGS_REQUEST_CODE
 import expo.modules.location.next.geofencing.GmsGeofencingTaskConsumer
-import expo.modules.location.next.WatchEvent
+import expo.modules.location.next.WatchUpdate
 import expo.modules.location.next.toPosition
-import expo.modules.location.next.toWatchEvent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlin.coroutines.resume
@@ -167,7 +166,7 @@ private class GmsPositionUpdatesSource(
 
   @SuppressLint("MissingPermission")
   @Synchronized
-  override fun startUpdates(parameters: WatchPositionParameters, onUpdate: (WatchEvent) -> Unit) {
+  override fun startUpdates(parameters: WatchPositionParameters, onUpdate: (WatchUpdate<Position>) -> Unit) {
     clearCallback()
     val locationRequest = LocationRequest
       .Builder(parameters.priority.toGmsPriority(), parameters.interval.inWholeMilliseconds)
@@ -180,7 +179,7 @@ private class GmsPositionUpdatesSource(
           return
         }
         locationResult.lastLocation?.let {
-          onUpdate(WatchEvent(data = it.toPosition()))
+          onUpdate(WatchUpdate.Value(it.toPosition()))
           available = true
         }
       }
@@ -201,7 +200,7 @@ private class GmsPositionUpdatesSource(
           if (callback == locationCallback) {
             available = false
             callback = null
-            onUpdate(it.toWatchEvent())
+            onUpdate(WatchUpdate.Failure(it))
           }
         }
       }

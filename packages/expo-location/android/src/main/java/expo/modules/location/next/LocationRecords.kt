@@ -10,8 +10,8 @@ import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.records.Required
 import expo.modules.kotlin.types.Enumerable
 import expo.modules.kotlin.types.OptimizedRecord
-import expo.modules.location.next.locationProviders.BackgroundUpdatesParameters
 import expo.modules.location.next.locationProviders.GetCurrentPositionOptions
+import expo.modules.location.next.locationProviders.BackgroundUpdatesParameters
 import expo.modules.location.next.locationProviders.LocationPriority
 import expo.modules.location.next.locationProviders.WatchPositionParameters
 import kotlin.time.Duration

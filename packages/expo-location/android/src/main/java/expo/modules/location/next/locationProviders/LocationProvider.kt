@@ -6,9 +6,10 @@ import expo.modules.interfaces.taskManager.TaskManagerInterface
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.location.next.LocationProfile
 import expo.modules.location.next.Position
-import expo.modules.location.next.WatchEvent
+import expo.modules.location.next.WatchUpdate
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
+import expo.modules.kotlin.records.Record
 
 enum class LocationPriority {
   HIGH_ACCURACY,
@@ -101,14 +102,14 @@ sealed interface EnableLocationServicesResult {
   object ResolutionPending : EnableLocationServicesResult
 }
 
-interface UpdatesSource<Parameters> {
-  fun startUpdates(parameters: Parameters, onUpdate: (WatchEvent) -> Unit)
+interface UpdatesSource<Parameters, Data : Record> {
+  fun startUpdates(parameters: Parameters, onUpdate: (WatchUpdate<Data>) -> Unit)
   fun stopUpdates()
   fun isSubscribed(): Boolean
   fun canDeliverUpdates(): Boolean
 }
 
-typealias PositionUpdatesSource = UpdatesSource<WatchPositionParameters>
+typealias PositionUpdatesSource = UpdatesSource<WatchPositionParameters, Position>
 
 interface LocationProvider {
   val name: String

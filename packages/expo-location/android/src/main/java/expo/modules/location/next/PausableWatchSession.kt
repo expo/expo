@@ -20,8 +20,16 @@ class WatchEvent(
   @Field val error: WatchError? = null
 ) : Record
 
-internal fun Throwable.toWatchEvent(): WatchEvent = toCodedException().let {
-  WatchEvent(error = WatchError(code = it.code, message = it.message ?: it.toString()))
+sealed interface WatchUpdate<out Data : Record> {
+  data class Value<Data : Record>(val data: Data) : WatchUpdate<Data>
+  data class Failure(val cause: Throwable) : WatchUpdate<Nothing>
+}
+
+internal fun WatchUpdate<Record>.toWatchEvent(): WatchEvent = when (this) {
+  is WatchUpdate.Value -> WatchEvent(data = data)
+  is WatchUpdate.Failure -> cause.toCodedException().let {
+    WatchEvent(error = WatchError(code = it.code, message = it.message ?: it.toString()))
+  }
 }
 
 class WatchStatus(
@@ -34,29 +42,33 @@ class WatchStatus(
   @Field val isInForeground: Boolean = true
 ) : Record
 
-class PausableWatchSession<Parameters>(
+class PausableWatchSession<Parameters, Data : Record>(
   initialParameters: Parameters,
-  private val source: UpdatesSource<Parameters>,
+  private val source: UpdatesSource<Parameters, Data>,
   private var areUpdatesAllowed: Boolean
 ) {
 
   private var activeParameters: Parameters = initialParameters
-  private var stagedParameters: Parameters = initialParameters
+
+  @Volatile
+  var stagedParameters: Parameters = initialParameters
+    private set
 
   var isPaused: Boolean = false
   var isStarted: Boolean = false
   var isReleased: Boolean = false
 
   private var onEvent: ((WatchEvent) -> Unit)? = null
+  private var onUpdate: ((WatchUpdate<Data>) -> Unit)? = null
 
   @Synchronized
   private fun handleUpdatesRequest(): Throwable? {
     val shouldBeActive = !isPaused && isStarted && !isReleased && areUpdatesAllowed
     val shouldRequestUpdates = !source.isSubscribed() && shouldBeActive
-    val onEvent = this.onEvent
-    if (shouldRequestUpdates && onEvent != null) {
+    val onUpdate = this.onUpdate
+    if (shouldRequestUpdates && onUpdate != null) {
       return try {
-        source.startUpdates(activeParameters, onEvent)
+        source.startUpdates(activeParameters, onUpdate)
         null
       } catch (cause: Throwable) {
         cause
@@ -70,7 +82,7 @@ class PausableWatchSession<Parameters>(
 
   private fun emitEventOnFailure(cause: Throwable?) {
     cause ?: return
-    onEvent?.invoke(cause.toWatchEvent())
+    onEvent?.invoke(WatchUpdate.Failure(cause).toWatchEvent())
   }
 
   @Synchronized
@@ -95,6 +107,7 @@ class PausableWatchSession<Parameters>(
   fun start(onEvent: (WatchEvent) -> Unit) {
     isStarted = true
     this.onEvent = onEvent
+    this.onUpdate = { update -> onEvent(update.toWatchEvent()) }
     emitEventOnFailure(handleUpdatesRequest())
   }
 
@@ -102,6 +115,7 @@ class PausableWatchSession<Parameters>(
   fun stop() {
     isStarted = false
     onEvent = null
+    onUpdate = null
     handleUpdatesRequest()
   }
 
@@ -138,7 +152,7 @@ class PausableWatchSession<Parameters>(
 }
 
 abstract class WatchHandle(private val eventName: String) : SharedObject() {
-  abstract val session: PausableWatchSession<*>
+  abstract val session: PausableWatchSession<*, *>
 
   override fun onStartListeningToEvent(eventName: String) {
     if (eventName == this.eventName) {

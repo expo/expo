@@ -10,10 +10,14 @@ import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.records.Field
 import expo.modules.kotlin.records.Record
 import expo.modules.kotlin.types.OptimizedRecord
+import expo.modules.location.next.locationProviders.GetCurrentPositionOptions
+import expo.modules.location.next.locationProviders.LocationPriority
 import expo.modules.location.next.locationProviders.UpdatesSource
 import kotlin.math.abs
+import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.nanoseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptimizedRecord
 class Heading(
@@ -22,6 +26,12 @@ class Heading(
   @Field val accuracy: Double? = null,
   @Field val timestamp: Double
 ) : Record
+
+internal val HEADING_REFERENCE_FIX_OPTIONS = GetCurrentPositionOptions(
+  maxCachedAge = 1.hours,
+  timeout = 60.seconds,
+  priority = LocationPriority.LOW_POWER
+)
 
 internal fun Position.declination(): Double {
   return GeomagneticField(
@@ -32,13 +42,16 @@ internal fun Position.declination(): Double {
   ).declination.toDouble()
 }
 
-data class WatchHeadingParameters(val filter: Double)
+class HeadingWatchOptions(
+  @Field val filter: Double? = null,
+  @Field val trueHeading: Boolean = true
+) : Record
+
+data class WatchHeadingParameters(val filter: Double, val trueHeading: Boolean)
 
 private fun normalizedDegrees(degrees: Double): Double = (degrees % 360.0 + 360.0) % 360.0
 
 private fun angularDistance(from: Double, to: Double): Double = abs((to - from + 540.0) % 360.0 - 180.0)
-
-private fun SensorEvent.isUnreliable(): Boolean = accuracy == SensorManager.SENSOR_STATUS_UNRELIABLE
 
 private fun SensorEvent.magneticHeading(): Double {
   val rotationMatrix = FloatArray(9)
@@ -58,8 +71,8 @@ private fun SensorEvent.epochMillis(): Double {
   return (bootTime + timestamp.nanoseconds).inWholeMilliseconds.toDouble()
 }
 
-private fun SensorEvent.toHeading(magneticHeading: Double): Heading = Heading(
-  trueHeading = LocationModuleNext.headingDeclination?.let { normalizedDegrees(magneticHeading + it) },
+private fun SensorEvent.toHeading(magneticHeading: Double, declination: Double?): Heading = Heading(
+  trueHeading = declination?.let { normalizedDegrees(magneticHeading + it) },
   magneticHeading = magneticHeading,
   accuracy = headingAccuracy(),
   timestamp = epochMillis()
@@ -72,21 +85,15 @@ internal fun validatedHeadingFilter(degrees: Double): Double {
   return degrees
 }
 
-private sealed interface Reading {
-  data object Unreliable : Reading
-  data object Filtered : Reading
-  data class Accepted(val heading: Heading) : Reading
-}
-
 class HeadingUpdatesSource(
   private val sensorManager: SensorManager
-) : UpdatesSource<WatchHeadingParameters>, SensorEventListener {
+) : UpdatesSource<WatchHeadingParameters, Heading>, SensorEventListener {
 
   @Volatile
-  private var onUpdate: ((WatchEvent) -> Unit)? = null
+  private var onUpdate: ((WatchUpdate<Heading>) -> Unit)? = null
   private var filter = 0.0
+  private var trueHeading = false
   private var lastEmittedHeading: Double? = null
-  private var wasUnreliable = false
 
   // Fallback for devices without a gyroscope, which report no rotation vector sensor.
   private val sensor: Sensor? = sensorManager.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
@@ -99,31 +106,26 @@ class HeadingUpdatesSource(
     }
   }
 
-  private fun classify(event: SensorEvent): Reading {
-    val hasBecomeUnreliable = event.isUnreliable() && !wasUnreliable
-    wasUnreliable = event.isUnreliable()
-    if (hasBecomeUnreliable) {
-      return Reading.Unreliable
-    }
+  private fun acceptedHeading(event: SensorEvent): Heading? {
     val magneticHeading = event.magneticHeading()
     val lastHeading = lastEmittedHeading
     if (lastHeading != null && angularDistance(lastHeading, magneticHeading) < filter) {
-      return Reading.Filtered
+      return null
     }
     lastEmittedHeading = magneticHeading
-    return Reading.Accepted(event.toHeading(magneticHeading))
+    return event.toHeading(magneticHeading, if (trueHeading) LocationModuleNext.headingDeclination else null)
   }
 
   @Synchronized
-  override fun startUpdates(parameters: WatchHeadingParameters, onUpdate: (WatchEvent) -> Unit) {
+  override fun startUpdates(parameters: WatchHeadingParameters, onUpdate: (WatchUpdate<Heading>) -> Unit) {
     clearSubscription()
     val sensor = sensor ?: throw HeadingUnavailableException()
     if (!sensorManager.registerListener(this, sensor, SensorManager.SENSOR_DELAY_UI)) {
       throw HeadingUpdatesFailedException("The system could not start the rotation vector sensor")
     }
     filter = parameters.filter
+    trueHeading = parameters.trueHeading
     lastEmittedHeading = null
-    wasUnreliable = false
     this.onUpdate = onUpdate
   }
 
@@ -140,27 +142,21 @@ class HeadingUpdatesSource(
   override fun onSensorChanged(event: SensorEvent?) {
     event ?: return
     val onUpdate = this.onUpdate ?: return
-    val reading = synchronized(this) {
+    val heading = synchronized(this) {
       if (this.onUpdate == null) {
         return
       }
-      classify(event)
-    }
-    when (reading) {
-      Reading.Unreliable -> onUpdate(HeadingUnreliableException().toWatchEvent())
-      Reading.Filtered -> Unit
-      is Reading.Accepted -> onUpdate(WatchEvent(data = reading.heading))
-    }
+      acceptedHeading(event)
+    } ?: return
+    onUpdate(WatchUpdate.Value(heading))
   }
 
   override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
 }
 
-class HeadingWatchHandle(override val session: PausableWatchSession<WatchHeadingParameters>) : WatchHandle(HEADING_CHANGED)
+class HeadingWatchHandle(override val session: PausableWatchSession<WatchHeadingParameters, Heading>) : WatchHandle(HEADING_CHANGED)
 
 class HeadingUnavailableException :
   CodedException("This device has neither a rotation vector nor a geomagnetic rotation vector sensor, so it cannot report its heading. Catch this error where the app starts watching the heading, and hide compass features on this device")
-class HeadingUnreliableException :
-  CodedException("The heading sensor is unreliable, usually because of magnetic interference. Ask the user to move the device away from it and calibrate the compass")
 class InvalidHeadingFilterException : CodedException("Heading filter must be a finite, non-negative number of degrees")
 class HeadingUpdatesFailedException(message: String) : CodedException(message)

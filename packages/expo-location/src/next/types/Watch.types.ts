@@ -54,8 +54,9 @@ export type WatchStatus = {
    */
   areUpdatesAllowed?: boolean;
   /**
-   * Whether the app is in the foreground. On Android, the watcher holds the system request or the
-   * sensor only while it is `true` or while a location foreground service is running.
+   * Whether the app is in the foreground, as the module last saw it. On Android, the watcher holds
+   * the system request or the sensor only while it is `true` or while a location foreground service
+   * is running. On iOS, it only reports the state and does not change what the watcher does.
    */
   isInForeground: boolean;
 };

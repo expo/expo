@@ -2,13 +2,19 @@ import type { EventSubscription } from 'expo';
 
 import { NativeLocationModuleNext } from '../native';
 import type { NativeHeadingWatchHandleClass } from '../native';
-import type { Heading, HeadingWatchError, HeadingWatchStatus, WatchHeadingParams } from '../types';
+import type {
+  Heading,
+  HeadingWatchError,
+  HeadingWatchOptions,
+  HeadingWatchStatus,
+  WatchHeadingParams,
+} from '../types';
 
 export class HeadingWatchHandle {
   private readonly nativeHandle: NativeHeadingWatchHandleClass;
 
-  constructor(filter?: number) {
-    this.nativeHandle = NativeLocationModuleNext.watchHeading(filter);
+  constructor(options: HeadingWatchOptions = {}) {
+    this.nativeHandle = NativeLocationModuleNext.watchHeading(options);
   }
 
   pause(): void {
@@ -21,6 +27,22 @@ export class HeadingWatchHandle {
 
   withFilter(degrees: number): this {
     this.nativeHandle.withFilter(degrees);
+    return this;
+  }
+
+  /**
+   * Stages whether the watcher may use location to fill `trueHeading`. It has no effect until
+   * `restart()`. With `true`, the watcher reads the device position to find the magnetic
+   * declination there, which needs foreground location permission. This helps the watcher report
+   * a true heading, but is not required for heading updates and does not guarantee one:
+   * `trueHeading` stays `null` until a position is known. With `false`, the watcher never touches
+   * location and `trueHeading` is always `null`. A new watcher starts with the value given in its
+   * options, `true` by default.
+   *
+   * @return The same handle, for chaining.
+   */
+  withTrueHeading(enabled: boolean): this {
+    this.nativeHandle.withTrueHeading(enabled);
     return this;
   }
 
@@ -54,11 +76,11 @@ export class HeadingWatchHandle {
 }
 
 export function watchHeading({
-  filter,
   onHeading,
   onError,
+  ...options
 }: WatchHeadingParams): HeadingWatchHandle {
-  const handle = new HeadingWatchHandle(filter);
+  const handle = new HeadingWatchHandle(options);
   handle.addListener(onHeading, onError);
   return handle;
 }

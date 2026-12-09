@@ -16,13 +16,30 @@ export type HeadingUpdate = WatchUpdate<Heading>;
  */
 export type HeadingWatchStatus = WatchStatus;
 
-export type WatchHeadingParams = {
+/**
+ * Initial settings of a heading watcher. Each one has a `with*` setter on the handle for later
+ * changes.
+ */
+export type HeadingWatchOptions = {
+  /**
+   * The smallest change of the magnetic heading, in degrees, that delivers a new value. `0`
+   * delivers every reading.
+   * @default 1
+   */
   filter?: number;
+  /**
+   * Whether the watcher may use location to fill `trueHeading`. See
+   * `HeadingWatchHandle.withTrueHeading` for what it does and what it needs.
+   * @default true
+   */
+  trueHeading?: boolean;
+};
+
+export type WatchHeadingParams = HeadingWatchOptions & {
   onHeading: (heading: Heading) => void;
   /**
-   * Called when the heading source reports an error. On iOS, the watcher stops and needs
-   * `resume()` or `restart()`. On Android, the error reports an unreliable sensor and headings
-   * keep arriving.
+   * Called when the heading source reports an error. The watcher stops and needs `resume()` or
+   * `restart()`.
    */
   onError?: (error: HeadingWatchError) => void;
 };
