@@ -47,6 +47,18 @@ export const _isLocalHostname = (hostname: string) => {
   }
 };
 
+function parseOrigin(origin: string): URL | null {
+  try {
+    return new URL(origin);
+  } catch {
+    return null;
+  }
+}
+
+function isSameOriginRequestWithNullOrigin(req: ServerRequest): boolean {
+  return req.headers.origin === 'null' && req.headers['sec-fetch-site'] === 'same-origin';
+}
+
 export function createCorsMiddleware(exp: ExpoConfig) {
   const allowedHosts = [...DEFAULT_ALLOWED_CORS_HOSTS];
   // Support for expo-router API routes
@@ -58,13 +70,14 @@ export function createCorsMiddleware(exp: ExpoConfig) {
   }
 
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
-    if (typeof req.headers.origin === 'string') {
-      const { host, hostname } = new URL(req.headers.origin);
+    if (typeof req.headers.origin === 'string' && !isSameOriginRequestWithNullOrigin(req)) {
+      const url = parseOrigin(req.headers.origin);
       // A forwarded request reaches us with the proxy's address in `Origin` and, depending on the
       // proxy, our own address in `Host`. Both name this dev server, so both count as same-origin.
-      const isSameOrigin = host === req.headers.host || host === getForwardedHost(req);
-      const isLocalhost = _isLocalHostname(hostname);
-      const isAllowedHost = allowedHosts.includes(host) || isLocalhost;
+      const isSameOrigin =
+        url != null && (url.host === req.headers.host || url.host === getForwardedHost(req));
+      const isLocalhost = url != null && _isLocalHostname(url.hostname);
+      const isAllowedHost = url != null && (allowedHosts.includes(url.host) || isLocalhost);
       if (!isSameOrigin && !isAllowedHost) {
         next(
           new Error(
