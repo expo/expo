@@ -131,6 +131,8 @@ export default class CameraView extends Component<CameraViewProps> {
    * Returns the available lenses for the currently selected camera.
    *
    * @return An array of `LensInfo` objects containing both the stable `deviceType` identifier and the `localizedName` for display purposes. The `deviceType` can be passed to the `selectedLens` prop.
+   * On Android, this lists the ultra-wide lens when the camera can zoom below 1x, and is otherwise empty.
+   * @platform android
    * @platform ios
    */
   async getAvailableLensesAsync(): Promise<LensInfo[]> {
