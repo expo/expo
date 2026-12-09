@@ -271,6 +271,8 @@ export class Chunk {
     }
 
     const preModules = new Set(finalPreModules);
+    const hasNoPrelude =
+      finalPreModules.length === 0 && !unstable_beforeAssetSerializationPlugins?.length;
     const assets = await serializeJavaScriptArtifactsAsync({
       includeSourceMaps: includeSourceMaps && !!this.options.sourceMapUrl,
       inlineSourceMap: !!this.options.inlineSourceMap,
@@ -304,8 +306,9 @@ export class Chunk {
             ...chunkMetadata,
             isAsync: this.isAsync,
             ...(this.strategy.getStableSerializationOptions(this).includeChunkCompletion &&
-              finalPreModules.length === 0 &&
-              !unstable_beforeAssetSerializationPlugins?.length && { isModuleRegistration: true }),
+              hasNoPrelude && { isModuleRegistration: true }),
+            ...(chunkMetadata.entryChunks !== undefined &&
+              hasNoPrelude && { entryRuntimePrefix: this.options.globalPrefix ?? '' }),
             requires: [...this.requiredChunks.values()].map((chunk) => {
               const filename = filenamesByChunk.get(chunk);
               assert(filename, 'Precomputed filename missing for required chunk: ' + chunk.name);

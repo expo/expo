@@ -29,6 +29,8 @@ export type SerialAsset = {
     isAsync?: boolean;
     /** This script only registers module factories and records its completion. */
     isModuleRegistration?: boolean;
+    /** Metro global prefix for a granular application entry with no prelude of its own. */
+    entryRuntimePrefix?: string;
     modulePaths?: string[];
     paths?: Record<string, AsyncModulePaths>;
     // React server action reference from the static babel pass of client modules.
