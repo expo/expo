@@ -1,21 +1,22 @@
-import { DiscordIcon } from '@expo/styleguide-icons/custom/DiscordIcon';
+import { mergeClasses } from '@expo/styleguide';
 import { GithubIcon } from '@expo/styleguide-icons/custom/GithubIcon';
-import { Edit05Icon } from '@expo/styleguide-icons/outline/Edit05Icon';
-import { File02Icon } from '@expo/styleguide-icons/outline/File02Icon';
-import { MessageTextSquare02Icon } from '@expo/styleguide-icons/outline/MessageTextSquare02Icon';
+import { File04Icon } from '@expo/styleguide-icons/outline/File04Icon';
+import { MessageCircle02Icon } from '@expo/styleguide-icons/outline/MessageCircle02Icon';
 import * as Dialog from '@radix-ui/react-dialog';
 import type { ReactNode } from 'react';
 import { FormattedMessage, useIntl } from 'react-intl';
 
-import { A, CALLOUT, LI } from '../Text';
+import { A, LI } from '../Text';
 import { FeedbackDialog } from './FeedbackDialog';
-import { githubUrl } from './utils';
 
-const LINK_CLASSES = 'inline-flex items-center mb-1 focus-visible:outline-offset-4';
-const ICON_CLASSES = 'flex items-center mr-2.5 text-icon-secondary shrink-0';
+const LINK_CLASSES =
+  'inline-flex items-center gap-1 text-sm leading-[1.4] font-medium text-secondary focus-visible:outline-offset-4 hocus:text-default hocus:opacity-100';
+const ICON_CLASSES = 'icon-sm text-icon-secondary shrink-0';
+const LI_CLASSES = 'm-0! flex items-center';
+const EMPHASIS_CLASSES = 'font-medium text-default focus-visible:outline-offset-4 hocus:underline';
 
 export const IssuesLink = ({ title, repositoryUrl }: { title: string; repositoryUrl?: string }) => (
-  <LI>
+  <LI className={LI_CLASSES}>
     <A
       isStyled
       openInNewTab
@@ -24,74 +25,20 @@ export const IssuesLink = ({ title, repositoryUrl }: { title: string; repository
       }
       className={LINK_CLASSES}>
       <GithubIcon aria-hidden="true" className={ICON_CLASSES} />
-      <CALLOUT theme="secondary">View open bug reports for {title}</CALLOUT>
+      <span>View open bug reports for {title}</span>
     </A>
-  </LI>
-);
-
-export const ForumsLink = ({ isAPIPage, title }: { isAPIPage: boolean; title: string }) => {
-  const intl = useIntl();
-  return isAPIPage ? (
-    <LI>
-      <A isStyled openInNewTab href="https://chat.expo.dev/" className={LINK_CLASSES}>
-        <DiscordIcon aria-hidden="true" className={ICON_CLASSES} />
-        <CALLOUT theme="secondary">Ask a question on the forums about {title}</CALLOUT>
-      </A>
-    </LI>
-  ) : (
-    <LI>
-      <A
-        isStyled
-        openInNewTab
-        href="https://chat.expo.dev/"
-        className={LINK_CLASSES}
-        shouldLeakReferrer>
-        <DiscordIcon aria-hidden="true" className={ICON_CLASSES} />
-        <CALLOUT theme="secondary">{intl.formatMessage({ id: 'footerAskOnForums' })}</CALLOUT>
-      </A>
-    </LI>
-  );
-};
-
-export const EditPageLink = ({ pathname }: { pathname: string }) => {
-  const intl = useIntl();
-  return (
-    <LI>
-      <A isStyled openInNewTab href={githubUrl(pathname)} className={LINK_CLASSES}>
-        <Edit05Icon aria-hidden="true" className={ICON_CLASSES} />
-        <CALLOUT theme="secondary">{intl.formatMessage({ id: 'footerEditPage' })}</CALLOUT>
-      </A>
-    </LI>
-  );
-};
-
-export const LlmsTxtLink = () => (
-  <LI className="flex items-center">
-    <File02Icon aria-hidden="true" className={ICON_CLASSES} />
-    <CALLOUT theme="secondary" tag="span">
-      <FormattedMessage
-        id="footerLlmsView"
-        values={{
-          llmsLink: (chunks: ReactNode) => (
-            <A openInNewTab href="/llms.txt" className="focus-visible:outline-offset-4">
-              {chunks}
-            </A>
-          ),
-        }}
-      />
-    </CALLOUT>
   </LI>
 );
 
 export const ShareFeedbackLink = ({ pathname }: { pathname?: string }) => {
   const intl = useIntl();
   return (
-    <LI>
+    <LI className={LI_CLASSES}>
       <Dialog.Root>
-        <Dialog.Trigger className="h-5.5 focus-visible:outline-offset-4">
+        <Dialog.Trigger className="h-5 focus-visible:outline-offset-4">
           <A isStyled className={LINK_CLASSES}>
-            <MessageTextSquare02Icon aria-hidden="true" className={ICON_CLASSES} />
-            <CALLOUT theme="secondary">{intl.formatMessage({ id: 'footerShareFeedback' })}</CALLOUT>
+            <MessageCircle02Icon aria-hidden="true" className={ICON_CLASSES} />
+            <span>{intl.formatMessage({ id: 'footerShareFeedback' })}</span>
           </A>
         </Dialog.Trigger>
         <FeedbackDialog pathname={pathname} />
@@ -99,3 +46,31 @@ export const ShareFeedbackLink = ({ pathname }: { pathname?: string }) => {
     </LI>
   );
 };
+
+const TEXT_LINK_CLASSES = mergeClasses(
+  LI_CLASSES,
+  'gap-1 text-sm leading-[1.4] font-medium text-secondary'
+);
+
+export const BlogAndChangelogLink = () => (
+  <LI className={TEXT_LINK_CLASSES}>
+    <File04Icon aria-hidden="true" className={ICON_CLASSES} />
+    <span>
+      <FormattedMessage
+        id="footerReadBlogAndChangelog"
+        values={{
+          blogLink: (chunks: ReactNode) => (
+            <A openInNewTab href="https://expo.dev/blog" className={EMPHASIS_CLASSES}>
+              {chunks}
+            </A>
+          ),
+          changelogLink: (chunks: ReactNode) => (
+            <A openInNewTab href="https://expo.dev/changelog" className={EMPHASIS_CLASSES}>
+              {chunks}
+            </A>
+          ),
+        }}
+      />
+    </span>
+  </LI>
+);
