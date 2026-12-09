@@ -51,9 +51,9 @@ Install the Java SE Development Kit (JDK) 17. The following steps use the Micros
 
 <Collapsible summary="Install with winget or Chocolatey instead">
 
-If you already use a package manager on Windows, you can install the same JDK with one command instead of steps 1 and 2, and then continue with step 3.
+If you already use a package manager on Windows, you can install the same JDK with one command instead of steps 1 and 2. Both commands also set the `JAVA_HOME` variable. Then continue with step 3.
 
-[winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/) is the Windows Package Manager from Microsoft. This command also sets the `JAVA_HOME` variable:
+[winget](https://learn.microsoft.com/en-us/windows/package-manager/winget/) is the Windows Package Manager from Microsoft:
 
 <Terminal cmd={['$ winget install Microsoft.OpenJDK.17']} />
 
@@ -65,10 +65,10 @@ If you already use a package manager on Windows, you can install the same JDK wi
 
 <Step label="1">
 
-Open the [Microsoft Build of OpenJDK download page](https://learn.microsoft.com/en-us/java/openjdk/download). Under **OpenJDK 17**, download the Windows **msi** file that matches your computer's processor:
+Open the [Microsoft Build of OpenJDK download page](https://learn.microsoft.com/en-us/java/openjdk/download). Under **OpenJDK 17**, download the Windows **.exe** installer that matches your computer's processor:
 
-- **x64** for Intel and AMD processors. The file name ends with `windows-x64.msi`.
-- **AArch64 / ARM64** for Arm processors, such as Snapdragon. The file name ends with `windows-aarch64.msi`.
+- **x64** for Intel and AMD processors. The file name ends with `windows-x64.exe`.
+- **AArch64 / ARM64** for Arm processors, such as Snapdragon. The file name ends with `windows-aarch64.exe`.
 
 To check your processor type, go to **Settings** > **System** > **About** and look at **System type**.
 
@@ -76,17 +76,19 @@ To check your processor type, go to **Settings** > **System** > **About** and lo
 
 <Step label="2">
 
-Open the downloaded **.msi** file to start the installer and follow the screens until you reach **Custom Setup**. Click the icon next to **Set JAVA_HOME variable** and select **Will be installed on local hard drive**. Keep the other options as they are, click **Next**, and then click **Install**. If Windows asks for permission to make changes, select **Yes**.
+Open the downloaded **.exe** file to start the installer and follow the screens until you reach **Select Additional Tasks**. Select **Set or override JAVA_HOME variable** and keep the other options as they are. Click **Next**, and then click **Install**. If Windows asks for permission to make changes, select **Yes**.
 
 </Step>
 
 <Step label="3">
 
-Open a new **PowerShell** window and run the following command to verify the installation:
+Open a new **PowerShell** window and run the following commands to verify the installation:
 
-<Terminal cmd={['$ java -version']} />
+<Terminal cmd={['$ java -version', '$ echo $env:JAVA_HOME']} />
 
-The output starts with `openjdk version "17`. If PowerShell can't find `java`, close every open PowerShell window and open a new one so it loads the updated environment variables.
+The first line of the `java -version` output shows the JDK version, for example, `openjdk version "17.0.21.1" 2026-11-17 LTS`. The second command prints the folder where the JDK is installed.
+
+If PowerShell can't find `java`, close every open PowerShell window and open a new one so it loads the updated environment variables. If the second command prints nothing, run the installer again and select **Set or override JAVA_HOME variable** in step 2.
 
 </Step>
 
@@ -108,7 +110,7 @@ Follow [instructions from the Watchman documentation](https://facebook.github.io
 
 Install [Java SE Development Kit (JDK)](https://openjdk.org/):
 
-You can download and install OpenJDK 17 from [Eclipse Adoptium](https://adoptium.net/) or your system packager.
+You can download and install OpenJDK 17 from [Eclipse Adoptium](https://adoptium.net/temurin/releases/?os=linux&version=17) or your system packager.
 
 </Step>
 
