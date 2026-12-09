@@ -9,7 +9,7 @@ export type ModulesV2Feature = {
   swift: LanguageStatus;
   /** The status of the feature in Kotlin. */
   kotlin: LanguageStatus;
-  /** An optional note that appears next to the statuses. */
+  /** An optional note that appears in parentheses after the feature name. */
   note?: string;
 };
 
