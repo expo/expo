@@ -26,7 +26,7 @@ import { env } from '../../../utils/env';
 import { isServerEnvironment } from '../middleware/metroOptions';
 import type { PlatformBundlers } from '../platformBundlers';
 import type { ExpoMetroConfig } from './ExpoMetroConfig';
-import { getCompiledRouteGraphModuleId, isBrowserSlotImport } from './compiledRouteGraph';
+import { getBrowserSlotImport, getCompiledRouteGraphModuleId } from './compiledRouteGraph';
 import type { AutolinkingModuleResolverInput } from './createExpoAutolinkingResolver';
 import {
   createAutolinkingModuleResolverInput,
@@ -284,6 +284,13 @@ export function withExtendedResolver(
 ) {
   if (isReactServerComponentsEnabled) {
     Log.warn(`Experimental React Server Components (RSC) are enabled.`);
+  }
+
+  if (isExporting && !isReactServerComponentsEnabled) {
+    config = {
+      ...config,
+      resolver: { ...config.resolver, unstable_allowVirtualModules: true },
+    };
   }
 
   const aliases: { [key: string]: Record<string, string> } = {
@@ -642,13 +649,21 @@ export function withExtendedResolver(
         platform === 'web' &&
         !context.dev &&
         (isClient || isRenderExport) &&
-        moduleName === 'expo-router' &&
-        isBrowserSlotImport(getMetroBundler(), context.originModulePath)
+        moduleName === 'expo-router'
       ) {
-        // A shared barrel collects the union of exports used by every route. Resolve imports from
-        // eligible modules through a separate barrel so a Tabs route cannot preload its navigator
-        // on a Slot route that uses the same public package.
-        return getStrictResolver(context, platform)('expo-router/internal/browser-slot-exports');
+        const entry = getBrowserSlotImport(getMetroBundler(), context.originModulePath);
+        if (entry) {
+          const resolution = getStrictResolver(context, platform)(entry);
+          if (resolution.type === 'sourceFile') {
+            // Metro caches physical source resolutions by directory. Use virtual resolutions for
+            // both entries in these directories so one route cannot change a sibling's imports.
+            return {
+              type: 'virtualModule',
+              virtualPath: resolution.filePath + '.expo-slot-entry.js',
+              source: `export * from ${JSON.stringify(resolution.filePath)};`,
+            };
+          }
+        }
       }
       if (
         platform === 'web' &&
