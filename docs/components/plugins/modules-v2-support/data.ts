@@ -85,11 +85,3 @@ const STATUS_LABELS: Record<LanguageStatus, string> = {
 export function getLanguageStatusLabel(status: LanguageStatus): string {
   return STATUS_LABELS[status];
 }
-
-export function getModulesV2Feature(id: string): ModulesV2Feature {
-  const feature = modulesV2Features.find(feature => feature.id === id);
-  if (!feature) {
-    throw new Error(`Unknown Expo Modules API 2.0 feature: "${id}"`);
-  }
-  return feature;
-}
