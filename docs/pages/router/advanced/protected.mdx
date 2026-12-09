@@ -15,7 +15,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## Overview
 
-Protected screens allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to open a protected screen without `redirectTo`, the navigation does nothing. This applies when the navigator that contains the `Protected` component is already mounted. A navigation into a layout that is not mounted yet opens the anchor route of that layout. If the active screen becomes protected, the stack returns to the nearest available screen below it. If none remains, Expo Router opens the anchor route or the first available screen.
+Protected screens allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to open a protected screen without `redirectTo`, the navigation does nothing. If the active screen becomes protected, the stack returns to the nearest available screen below it. If none remains, Expo Router opens the anchor route or the first available screen.
 
 <FileTree
   files={[
@@ -113,6 +113,8 @@ In this case:
 ## Use the default redirect
 
 If the app opens at a protected route, the navigator shows its anchor route or the first available screen. If a guard changes while the protected screen shows, the stack returns to the nearest available screen below it, or to the anchor route when none remains. A navigation to a protected route without `redirectTo` does nothing.
+
+> **info** A navigation does nothing only when the navigator that contains the `Protected` component is already mounted. A navigation into a layout that is not mounted yet opens the anchor route of that layout.
 
 <FileTree
   files={[
