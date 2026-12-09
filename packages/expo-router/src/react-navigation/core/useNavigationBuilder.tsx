@@ -11,7 +11,6 @@ import { useEnqueueRoutingIntent } from '../../global-state/routingQueueContext'
 import { findStateByKey, resetNavigatorState } from '../../global-state/stateUtils';
 import {
   getFocusedReplacement,
-  isRejectedNavigation,
   redirectBlockedNavigation,
   seedNewRouteStates,
   useBlockedReplacements,
@@ -393,13 +392,13 @@ export function useNavigationBuilder<
       ? completeState
       : { ...completeState, routeNames };
   }, [committedState, routeNamesKey, router, replacementKey, routeNode, getReplacementRouteId]);
-  const isRejected = useLatestCallback((action: NavigationAction) =>
-    isRejectedNavigation(action, routeNames, replacements)
+  const isRejected = useLatestCallback(
+    (action: NavigationAction) =>
+      redirectBlockedNavigation(action, routeNames, replacements) === null
   );
   // A rejected action does not focus this navigator in its parent.
   const shouldActionChangeFocus = useLatestCallback(
-    (action: NavigationAction) =>
-      !isRejected(action) && (router.shouldActionChangeFocus?.(action) ?? false)
+    (action: NavigationAction) => !isRejected(action) && router.shouldActionChangeFocus(action)
   );
   const reduce = useLatestCallback<RouterRegistryEntry['reduce']>((registryState, action) => {
     const config = { routeNames, routeGetIdList };
