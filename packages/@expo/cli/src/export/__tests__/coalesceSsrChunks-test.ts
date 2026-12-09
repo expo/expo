@@ -73,7 +73,7 @@ it('preserves combined source map offsets and replaces the original annotations'
     },
   ];
   const files: ExportAssetMap = new Map();
-  const [url] = createSsrChunkCoalescer([one, two, ...mapAssets], files, '')([one, two]);
+  const url = createSsrChunkCoalescer([one, two, ...mapAssets], files, '')([one, two])[0]!;
   const map = files.get(url.slice(1) + '.map')!;
   const script = files.get(url.slice(1))!;
   expect(JSON.parse(String(map.contents)).sections).toEqual([

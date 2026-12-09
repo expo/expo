@@ -821,6 +821,7 @@ describe('Granular chunk emission', () => {
     const paths = Object.values(artifacts[0]!.metadata.paths!).flatMap(Object.values);
     expect(paths.every(Array.isArray)).toBe(true);
     for (const asset of artifacts.filter((asset) => asset.metadata.isAsync)) {
+      expect(asset.metadata.isModuleRegistration).toBe(true);
       expect(asset.source).toContain('__expo_chunk_completion__');
     }
   });
@@ -1168,6 +1169,7 @@ describe('Granular chunk emission', () => {
     const js = artifacts.filter((asset) => asset.type === 'js');
     expect(unstablePlugin).toHaveBeenCalledTimes(js.length);
     for (const asset of js) {
+      expect(asset.metadata.isModuleRegistration).toBeUndefined();
       expect(asset.source).toContain('globalThis.pluginRan = true;');
       const sourceMap = artifacts.find(
         (candidate) => candidate.filename === asset.filename + '.map'
