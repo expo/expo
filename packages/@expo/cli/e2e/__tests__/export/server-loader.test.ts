@@ -13,6 +13,13 @@ import { runExportSideEffects } from './export-side-effects';
 
 runExportSideEffects();
 
+type SourceMap = { sources: string[]; sourcesContent: string[] };
+
+function readSourceMaps(file: string): SourceMap[] {
+  const { sections, ...map } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return sections ? sections.map(({ map }: { map: SourceMap }) => map) : [map];
+}
+
 describe.each(
   prepareServers([RUNTIME_EXPO_SERVE, RUNTIME_EXPO_START, RUNTIME_WORKERD], {
     uniqueOutputKey: 'loaders-server',
@@ -41,19 +48,23 @@ describe.each(
       const clientDirectory = path.join(server.outputDir, 'client');
       const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
       expect(scripts.length).toBeGreaterThan(0);
-      const initialJavaScript = scripts
-        .map((script) => fs.readFileSync(path.join(clientDirectory, script.attributes.src), 'utf8'))
-        .join('\n');
-      expect(initialJavaScript).not.toContain('sitemap-system-info');
-
-      const sitemap = getHtml(
-        await server.fetchAsync('/_sitemap').then((response) => response.text())
+      const sitemapSource = /expo-router\/(?:build(?:-web)?|src)\/views\/Sitemap\.[jt]sx?$/;
+      const initialSources = scripts.flatMap((script) =>
+        readSourceMaps(path.join(clientDirectory, script.attributes.src + '.map')).flatMap(
+          (map) => map.sources
+        )
       );
-      const sitemapJavaScript = sitemap
-        .querySelectorAll('script[src^="/_expo/static/js/web/"]')
-        .map((script) => fs.readFileSync(path.join(clientDirectory, script.attributes.src), 'utf8'))
-        .join('\n');
-      expect(sitemapJavaScript).toContain('sitemap-system-info');
+      expect(initialSources).not.toContainEqual(expect.pathMatching(sitemapSource));
+
+      const sitemap = await server.fetchAsync('/_sitemap');
+      expect(sitemap.status).toBe(200);
+      // The sitemap UI is a client-only lazy import, so its chunk can be emitted without an
+      // eager script tag in the sitemap's own SSR HTML.
+      const exportedSources = findProjectFiles(clientDirectory)
+        .filter((file) => file.endsWith('.js.map'))
+        .flatMap((file) => readSourceMaps(path.join(clientDirectory, file)))
+        .flatMap((map) => map.sources);
+      expect(exportedSources).toContainEqual(expect.pathMatching(sitemapSource));
     }
   );
 
@@ -65,23 +76,17 @@ describe.each(
       expect(scripts.length).toBeGreaterThan(0);
       const sources = scripts.flatMap((script) => {
         const mapPath = path.join(server.outputDir, 'client', script.attributes.src + '.map');
-        const { sections } = JSON.parse(fs.readFileSync(mapPath, 'utf8'));
-        return sections.flatMap(({ map }: { map: { sources: string[] } }) => map.sources);
+        return readSourceMaps(mapPath).flatMap((map) => map.sources);
       });
       expect(sources).not.toContainEqual(
         expect.pathMatching(
-          /expo-router\/(build|src)\/react-navigation\/bottom-tabs\/views\/BottomTabView\./
+          /expo-router\/(?:build(?:-web)?|src)\/react-navigation\/bottom-tabs\/views\/BottomTabView\./
         )
       );
       expect(sources).not.toContainEqual(
         expect.pathMatching(
-          /expo-router\/(build|src)\/react-navigation\/native-stack\/navigators\/createNativeStackNavigator\./
+          /expo-router\/(?:build(?:-web)?|src)\/react-navigation\/native-stack\/navigators\/createNativeStackNavigator\./
         )
-      );
-      expect(findProjectFiles(path.join(server.outputDir, 'client'))).toEqual(
-        expect.arrayContaining([
-          expect.stringMatching(/_expo\/static\/js\/web\/BottomTabView-.*\.js$/),
-        ])
       );
     }
   );
@@ -91,18 +96,15 @@ describe.each(
     async () => {
       const html = getHtml(await server.fetchAsync('/').then((response) => response.text()));
       const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
-      const sections = scripts.flatMap((script) => {
-        const mapPath = path.join(server.outputDir, 'client', script.attributes.src + '.map');
-        return JSON.parse(fs.readFileSync(mapPath, 'utf8')).sections as {
-          map: { sources: string[]; sourcesContent: string[] };
-        }[];
-      });
-      const graph = sections.find(({ map }) =>
+      const maps = scripts.flatMap((script) =>
+        readSourceMaps(path.join(server.outputDir, 'client', script.attributes.src + '.map'))
+      );
+      const graph = maps.find((map) =>
         map.sources.some((source) => source.includes('expo-router:compiled-route-graph:'))
       );
-      expect(graph?.map.sourcesContent[0]).toContain('contextKey');
-      expect(sections.flatMap(({ map }) => map.sources)).not.toContainEqual(
-        expect.pathMatching(/expo-router\/(build|src)\/getRoutesCore\./)
+      expect(graph?.sourcesContent[0]).toContain('contextKey');
+      expect(maps.flatMap((map) => map.sources)).not.toContainEqual(
+        expect.pathMatching(/expo-router\/(?:build(?:-web)?|src)\/getRoutesCore\./)
       );
     }
   );

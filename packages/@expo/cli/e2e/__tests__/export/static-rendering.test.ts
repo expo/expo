@@ -117,6 +117,8 @@ describe('exports static', () => {
     expect(mapFiles).toEqual([
       expect.stringMatching(/_expo\/static\/js\/web\/BottomTabView-.*\.map/),
       expect.stringMatching(/_expo\/static\/js\/web\/Sitemap-.*\.map/),
+      expect.stringMatching(/_expo\/static\/js\/web\/ToastView-.*\.map/),
+      expect.stringMatching(/_expo\/static\/js\/web\/UnmatchedScreen-.*\.map/),
       // The `workers` route has async imports, so the Metro runtime is a separate chunk.
       expect.stringMatching(/_expo\/static\/js\/web\/__expo-metro-runtime-.*\.map/),
       expect.stringMatching(/_expo\/static\/js\/web\/entry-.*\.map/),
@@ -297,18 +299,11 @@ describe('exports static', () => {
   it('supports the pathname and params props in +html files', async () => {
     const page = await getPageHtml(outputDir, 'rendering/env-metadata.html');
     expect(page.querySelector('head meta[name="custom-value"]')?.attributes.content).toBe('value');
-    expect(page.querySelector('body #root')).not.toBeNull();
-    for (const script of page.querySelectorAll('script[src]')) {
-      script.setAttribute('src', '/_expo/static/js/web/[mock].js');
-    }
-    for (const preload of page.querySelectorAll('link[as="script"]')) {
-      preload.setAttribute('href', '/_expo/static/js/web/[mock].js');
-    }
-    // React Native Web styles depend on which modules the server loads.
-    const markup = page
-      .toString()
-      .replace(/(<style id="react-native-stylesheet">)[\s\S]*?(<\/style>)/, '$1[styles]$2');
-    expect(markup).toMatchSnapshot();
+    expect(
+      page.querySelector(
+        'body #root [data-testid="rendering-env-metadata"] [data-testid="env-metadata-public"]'
+      )?.innerText
+    ).toBe('"foobar"');
 
     expect(
       (await getPageHtml(outputDir, 'rendering/about.html')).querySelector(

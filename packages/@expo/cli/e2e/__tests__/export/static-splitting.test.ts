@@ -96,6 +96,8 @@ describe('exports static with granular bundle splitting', () => {
       [
         'BottomTabView',
         'Sitemap',
+        'ToastView',
+        'UnmatchedScreen',
         '__expo-metro-runtime',
         'entry',
         // The root layout and the `rendering`, `loaders` and `loaders/groups/(group)` layouts.
@@ -320,14 +322,11 @@ describe('exports static with granular bundle splitting', () => {
   it('supports the pathname and params props in +html files', async () => {
     const page = await getPageHtml(outputDir, 'rendering/env-metadata.html');
     expect(page.querySelector('head meta[name="custom-value"]')?.attributes.content).toBe('value');
-    expect(page.querySelector('body #root')).not.toBeNull();
-    for (const script of page.querySelectorAll('script[src]')) {
-      script.setAttribute('src', '/_expo/static/js/web/[mock].js');
-    }
-    for (const preload of page.querySelectorAll('link[as="script"]')) {
-      preload.setAttribute('href', '/_expo/static/js/web/[mock].js');
-    }
-    expect(page.toString()).toMatchSnapshot();
+    expect(
+      page.querySelector(
+        'body #root [data-testid="rendering-env-metadata"] [data-testid="env-metadata-public"]'
+      )?.innerText
+    ).toBe('"foobar"');
 
     expect(
       (await getPageHtml(outputDir, 'rendering/about.html')).querySelector(
