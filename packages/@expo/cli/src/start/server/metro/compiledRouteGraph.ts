@@ -6,7 +6,12 @@ import { getMetroBundlerWithVirtualModules } from './metroVirtualModules';
 
 const moduleIds = new WeakMap<
   Bundler,
-  { graph: string; slotOrigins?: Set<string>; slotDirectories?: Set<string> }
+  {
+    graph: string;
+    slotOrigins?: Set<string>;
+    slotLinkOrigins?: Set<string>;
+    slotDirectories?: Set<string>;
+  }
 >();
 const browserLauncherId = '\0expo-router:compiled-browser-launcher';
 const browserRootId = '\0expo-router:compiled-browser-root';
@@ -15,7 +20,8 @@ const deferredRouteBuilderId = '\0expo-router:runtime-route-graph-deferred';
 export function registerCompiledRouteGraph(
   bundler: Bundler,
   graph: { browserSlot?: object },
-  slotOrigins?: Set<string>
+  slotOrigins?: Set<string>,
+  slotLinkOrigins?: Set<string>
 ) {
   const serialized = JSON.stringify(graph);
   const hash = createHash('sha256').update(serialized).digest('hex');
@@ -39,6 +45,7 @@ export function registerCompiledRouteGraph(
   moduleIds.set(bundler, {
     graph: id,
     slotOrigins,
+    slotLinkOrigins,
     slotDirectories: slotOrigins && new Set([...slotOrigins].map((file) => path.dirname(file))),
   });
 }
@@ -59,7 +66,8 @@ export function getCompiledRouteGraphModuleId(bundler: Bundler, moduleName: stri
 export function getBrowserSlotImport(bundler: Bundler, origin: string) {
   const graph = moduleIds.get(bundler);
   if (!graph?.slotDirectories?.has(path.dirname(origin))) return undefined;
-  return graph.slotOrigins?.has(origin)
+  if (!graph.slotOrigins?.has(origin)) return 'expo-router';
+  return graph.slotLinkOrigins?.has(origin)
     ? 'expo-router/internal/browser-slot-exports'
-    : 'expo-router';
+    : 'expo-router/internal/browser-slot-dom-exports';
 }

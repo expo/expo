@@ -112,6 +112,7 @@ export async function classifyBrowserSlotRoutes(
   const realProjectRoot = await fs.realpath(projectRoot);
   const layouts: string[] = [];
   const origins = new Set<string>();
+  const linkOrigins = new Set<string>();
   const pages: NonNullable<CompiledRouteGraph['browserSlot']>['pages'] = {};
   const parsed = new Map<string, Promise<ReturnType<typeof parse>>>();
   const readModule = (name: string) => {
@@ -129,7 +130,7 @@ export async function classifyBrowserSlotRoutes(
   async function supportsPage(
     name: string,
     visited: Set<string>,
-    host: { native: boolean }
+    host: { native: boolean; linkOrigins: Set<string> }
   ): Promise<boolean> {
     const file = await fs.realpath(name).catch(() => null);
     if (
@@ -154,10 +155,14 @@ export async function classifyBrowserSlotRoutes(
         if (node.specifiers.length && !specifiers.length) return;
         const source = node.source.value;
         if (source === 'expo-router') {
-          host.native ||= specifiers.some(
+          const hasLink = specifiers.some(
             (specifier) =>
               t.isImportSpecifier(specifier) && t.isIdentifier(specifier.imported, { name: 'Link' })
           );
+          if (hasLink) {
+            host.native = true;
+            host.linkOrigins.add(file);
+          }
           compatible &&=
             specifiers.length > 0 &&
             specifiers.every(
@@ -217,9 +222,10 @@ export async function classifyBrowserSlotRoutes(
       for (const child of node.children) await visit(child);
     } else if (node.type === 'route' && !node.generated) {
       const visited = new Set<string>();
-      const host = { native: false };
+      const host = { native: false, linkOrigins: new Set<string>() };
       if (!(await supportsPage(file, visited, host))) return;
       for (const origin of visited) origins.add(origin);
+      for (const origin of host.linkOrigins) linkOrigins.add(origin);
       origins.add(file);
       const ast = await readModule(await fs.realpath(file));
       const loader = (ast?.program.body ?? []).some((statement) => {
@@ -236,5 +242,7 @@ export async function classifyBrowserSlotRoutes(
   }
 
   await visit(graph.root);
-  return Object.keys(pages).length ? { browserSlot: { layouts, pages }, origins } : undefined;
+  return Object.keys(pages).length
+    ? { browserSlot: { layouts, pages }, origins, linkOrigins }
+    : undefined;
 }

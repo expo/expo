@@ -1,3 +1,4 @@
+import 'expo/internal/async-require';
 import { createElement, startTransition, type ComponentType } from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 

@@ -579,7 +579,8 @@ export class MetroBundlerDevServer extends BundlerDevServer {
             matcher: slotRoutes ? graph.matcher : undefined,
             browserSlot: slotRoutes?.browserSlot,
           },
-          slotRoutes?.origins
+          slotRoutes?.origins,
+          slotRoutes?.linkOrigins
         );
       }
     }

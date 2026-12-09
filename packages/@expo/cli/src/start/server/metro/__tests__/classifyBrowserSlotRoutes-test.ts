@@ -74,6 +74,7 @@ it('records loaders for eligible pages and rejects transitive navigation depende
     });
     expect([...result!.origins].some((file) => file.endsWith('/read.server.ts'))).toBe(true);
     expect([...result!.origins].some((file) => file.endsWith('/common.tsx'))).toBe(false);
+    expect([...result!.linkOrigins].map((file) => path.basename(file))).toEqual(['link.tsx']);
   } finally {
     await rm(project, { recursive: true, force: true });
   }

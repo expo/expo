@@ -1,4 +1,5 @@
 ---
+'expo': patch
 'expo-router': minor
 '@expo/cli': minor
 ---
