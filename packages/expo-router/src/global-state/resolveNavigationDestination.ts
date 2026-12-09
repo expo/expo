@@ -208,6 +208,10 @@ function createResolvedAction({
   if (!childTarget || !childNode) {
     return baseAction;
   }
+  // The nested state of a blocked route does not apply to its `redirectTo` route.
+  if (selectedRoute && selectedRoute.name !== targetRoute.name) {
+    return baseAction;
+  }
 
   // Resolution and dispatch reduce the same state, so speculative minting produces the same key.
   const parentChain = getChainFromRouteKey(
@@ -227,9 +231,7 @@ function createResolvedAction({
     pop: pop === true || action.type === 'POP_TO',
   });
   if (!childState) {
-    // A rejection below a `redirectTo` route does not count. The nested state of the blocked route
-    // does not apply to the `redirectTo` route.
-    return selectedRoute?.name === targetRoute.name ? undefined : baseAction;
+    return undefined;
   }
 
   return {

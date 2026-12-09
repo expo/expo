@@ -19,7 +19,7 @@ With Expo Router, all routes are always defined and accessible. You can use runt
 
 ## Using Protected Routes
 
-[Protected routes](/router/advanced/protected/) allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to navigate to a protected screen, the navigation does nothing. If a screen becomes protected while it is active, the user is redirected to the anchor route (usually the index screen) or the first available screen in the stack. Consider the following project structure that has a `/sign-in` route that is always accessible and a `(app)` group that requires authentication:
+[Protected routes](/router/advanced/protected/) allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to navigate to a protected screen without `redirectTo`, the navigation does nothing. If a screen becomes protected while it is active, the user is redirected to the anchor route (usually the index screen) or the first available screen in the stack. Consider the following project structure that has a `/sign-in` route that is always accessible and a `(app)` group that requires authentication:
 
 <FileTree
   files={[

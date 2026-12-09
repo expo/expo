@@ -33,7 +33,8 @@ export function getFocusedReplacement(
     : undefined;
 }
 
-// A preload of a blocked route, or a navigation to a blocked route without `redirectTo`.
+// A preload of a blocked route, or a navigation to a blocked route with no `redirectTo` route that is
+// not blocked.
 export function isRejectedNavigation(
   action: NavigationAction,
   routeNames: string[],

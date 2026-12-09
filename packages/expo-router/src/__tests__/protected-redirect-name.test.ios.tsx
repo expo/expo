@@ -462,7 +462,7 @@ describe('link redirectTo', () => {
 
     expect(consoleWarnSpy).toHaveBeenCalledWith(
       'The `redirectTo` "/login" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+        'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
   });
 
@@ -503,12 +503,12 @@ describe('link redirectTo', () => {
     expect(consoleWarnSpy).toHaveBeenNthCalledWith(
       1,
       'The `redirectTo` "/signin" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+        'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
     expect(consoleWarnSpy).toHaveBeenNthCalledWith(
       2,
       'The `redirectTo` "/upgrade" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+        'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
   });
 });

@@ -514,7 +514,7 @@ test('redirects a fully guarded layout without warning that no screens are decla
   expect(warnSpy).toHaveBeenCalledTimes(1);
   expect(warnSpy).toHaveBeenCalledWith(
     'The `redirectTo` "/sign-in" of a `Protected` component in "app/tabs/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-      'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+      'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
   );
 });
 
