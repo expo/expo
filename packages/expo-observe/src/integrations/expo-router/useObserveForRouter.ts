@@ -3,6 +3,7 @@ import { use, useCallback, useEffect, useRef } from 'react';
 import AppMetrics, { type MetricAttributes } from '../../app-metrics';
 import { useAssertValueDoesNotChange } from '../../useAssertValueDoesNotChange';
 import { getNavigationMetricParams } from '../navigationConfig';
+import { getMainSession } from '../shared/mainSession';
 import { ObserveRouterIntegrationContext } from './ObserveRouterIntegrationProvider';
 import { emitTTI } from './emitTTI';
 import { getRouterIntegrationConfig, isInitialized } from './init';
@@ -120,8 +121,10 @@ export function useObserveForRouter(): MarkInteractive | null {
       const interactiveTimeSeconds = (now - currentScreenData.dispatchTime) / 1000;
       // TODO(@ubax): we should count the time against the action which caused the first navigation
       // and add a param stating if during that time there was any navigation
+      const mainSession = getMainSession();
+      if (!mainSession) return;
       await emitTTI({
-        session: AppMetrics.getMainSession(),
+        session: mainSession,
         timestamp,
         routeName: routePattern,
         value: interactiveTimeSeconds,

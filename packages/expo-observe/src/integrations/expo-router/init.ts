@@ -1,6 +1,6 @@
-import AppMetrics from '../../app-metrics';
 import type { ObserveIntegrationsConfig } from '../../types';
 import { getNavigationMetricParams } from '../navigationConfig';
+import { getMainSession } from '../shared/mainSession';
 import { createNavigationBlockingTime } from '../shared/navigation/blockingTime';
 import { emitTTI } from './emitTTI';
 import { buildRoutePattern } from './routeName';
@@ -37,7 +37,7 @@ export function initListeners(
 ): () => void {
   const appLaunchTime = performance.now();
   const blockingTime = createNavigationBlockingTime((metric) =>
-    AppMetrics.getMainSession().addMetric(metric)
+    getMainSession()?.addMetric(metric)
   );
 
   const observer = new PerformanceObserver((list) => {
@@ -139,7 +139,8 @@ export function initListeners(
       storage.interactiveScreensIds.add(e.screenId);
     }
 
-    const mainSession = AppMetrics.getMainSession();
+    const mainSession = getMainSession();
+    if (!mainSession) return;
     const navigationParams = getNavigationMetricParams(
       routerIntegrationConfig,
       e.params,

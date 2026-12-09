@@ -81,6 +81,19 @@ afterEach(() => {
 });
 
 describe('createStateChangeHandler', () => {
+  it('does not reject when the main session cannot be read', async () => {
+    (AppMetrics.getMainSession as jest.Mock).mockImplementationOnce(() => {
+      throw new Error(
+        'Cannot return shared object: its JavaScript instance is no longer available.'
+      );
+    });
+
+    await expect(handle(stackState([{ key: 'a' }]), undefined)).resolves.toBeUndefined();
+    expect(storage.hasRecordedInitialTtr).toBe(true);
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+    warnSpy.mockClear();
+  });
+
   it('records cold_ttr with isAppLaunch=true on the first focused state', async () => {
     jest.spyOn(performance, 'now').mockReturnValue(appLaunchTime + 100);
     handle(stackState([{ key: 'a' }]), undefined);
