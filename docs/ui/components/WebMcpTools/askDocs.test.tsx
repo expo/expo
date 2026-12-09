@@ -68,9 +68,10 @@ describe(askKapaAsync, () => {
   it('rejects when Kapa reports an error', async () => {
     chatState = { error: 'captcha failed', isGeneratingAnswer: false };
 
-    await expect(askKapaAsync('Hi', new AbortController().signal)).rejects.toThrow(
-      'Kapa could not answer: captcha failed'
-    );
+    await expect(askKapaAsync('Hi', new AbortController().signal)).rejects.toMatchObject({
+      message: 'Kapa could not answer: captcha failed',
+      reason: 'kapa_error',
+    });
   });
 
   it('rejects when the agent aborts while the answer is still streaming', async () => {

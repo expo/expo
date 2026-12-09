@@ -151,11 +151,13 @@ describe(WebMcpTools, () => {
     await tools.get_page_markdown.execute({ path: '/get-started/create-a-project/' }, { signal });
     await tools.get_page_markdown.execute({}, { signal });
     await tools.get_site_overview.execute({}, { signal });
+    await tools.get_page_markdown.execute({ path: 'https://docs.expo.dev/llms.txt' }, { signal });
     await tools.read_skill.execute({ skill_name: 'expo' }, { signal });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/get-started/create-a-project/index.md',
       '/index.md',
+      '/llms.txt',
       '/llms.txt',
       '/.well-known/agent-skills/index.json',
       '/.well-known/agent-skills/expo/SKILL.md',
@@ -324,6 +326,10 @@ describe(WebMcpTools, () => {
       { path, section: 'children' },
       { signal }
     );
+    const previewChildren = await tools.get_page_markdown.execute(
+      { path, section: 'expo.CameraPreview.children' },
+      { signal }
+    );
 
     expect(installation).toBe(
       [
@@ -345,6 +351,15 @@ describe(WebMcpTools, () => {
         '#### `children`',
         'Camera children.',
         '',
+        '# Expo Camera',
+        '## CameraPreview',
+        '### Props',
+        '#### `children`',
+        'Preview children.',
+      ].join('\n')
+    );
+    expect(previewChildren).toBe(
+      [
         '# Expo Camera',
         '## CameraPreview',
         '### Props',
@@ -453,6 +468,11 @@ describe(WebMcpTools, () => {
       [tools.search_docs, { query: 'camera', limit: 0 }, 'limit must be at least 1.'],
       [tools.search_docs, { query: 'a'.repeat(201) }, 'query must be at most 200 characters.'],
       [
+        tools.search_docs,
+        { query: '路由'.repeat(100) },
+        'query must be at most 511 bytes as UTF-8. Shorten it.',
+      ],
+      [
         tools.read_skill,
         { skill_name: 'a'.repeat(101) },
         'skill_name must be at most 100 characters.',
@@ -531,7 +551,12 @@ describe(WebMcpTools, () => {
         webmcp_outcome: 'invalid_input',
         webmcp_tool_page: cameraPage,
       },
-      { webmcp_tool_name: 'read_skill', webmcp_outcome: 'not_found', webmcp_tool_page: cameraPage },
+      {
+        webmcp_tool_name: 'read_skill',
+        webmcp_outcome: 'not_found',
+        webmcp_tool_page: cameraPage,
+        webmcp_error: 'skill',
+      },
       { webmcp_tool_name: 'ask_docs', webmcp_outcome: 'cancelled', webmcp_tool_page: cameraPage },
     ]);
   });
@@ -557,21 +582,25 @@ describe(WebMcpTools, () => {
     await tools.get_page_markdown.execute({ path: '/nope/' }, { signal });
     failNextRequest(500);
     await tools.search_docs.execute({ query: 'camera' }, { signal });
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await tools.search_docs.execute({ query: 'camera' }, { signal });
 
     expect(reportWebMcpToolCall.mock.calls.map(([params]) => params)).toEqual(
       [
         ['search_docs', 'invalid_input'],
         ['get_page_markdown', 'invalid_input'],
         ['get_page_markdown', 'invalid_input'],
-        ['get_page_markdown', 'not_found'],
-        ['list_sections', 'not_found'],
-        ['read_skill', 'not_found'],
-        ['get_page_markdown', 'not_found'],
-        ['search_docs', 'error'],
-      ].map(([tool, outcome]) => ({
+        ['get_page_markdown', 'not_found', 'heading'],
+        ['list_sections', 'not_found', 'sidebar_section'],
+        ['read_skill', 'not_found', 'skill'],
+        ['get_page_markdown', 'not_found', 'http_404'],
+        ['search_docs', 'error', 'http_500'],
+        ['search_docs', 'error', 'TypeError'],
+      ].map(([tool, outcome, error]) => ({
         webmcp_tool_name: tool,
         webmcp_outcome: outcome,
         webmcp_tool_page: '/',
+        ...(error && { webmcp_error: error }),
       }))
     );
   });
