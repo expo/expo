@@ -743,6 +743,7 @@ it('throws when Navigator.Slot renders outside a Navigator', async () => {
   );
 });
 
+// TODO: The route that `Navigator.Slot` renders is focused.
 it.skip('reports focus in the visible route rendered by Navigator.Slot', async () => {
   await renderRouter({
     _layout: () => (

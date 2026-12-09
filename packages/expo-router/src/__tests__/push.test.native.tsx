@@ -471,7 +471,7 @@ it('pushes onto a previously visited inactive tab stack', async () => {
   expect(screen.getByText('List')).toBeVisible();
 });
 
-// SDK 59: `router.push` to the current href of an inactive tab stack creates a new visit.
+// TODO(SDK 59): `router.push` to the current href of an inactive tab stack creates a new visit.
 it.skip('creates a new visit for the current href in an inactive tab stack', async () => {
   await renderRouter(
     {

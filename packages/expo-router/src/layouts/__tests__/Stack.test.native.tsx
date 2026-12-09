@@ -666,6 +666,7 @@ it('updates Stack.Title from route params while preserving Stack.Header styling'
   });
 });
 
+// TODO: Merge `Stack.Title` and `Stack.Header` in tree order, and warn when two are mounted at the same time.
 it.skip('replaces an earlier custom Stack.Title with the last plain Stack.Title', async () => {
   await renderRouter({
     _layout: () => <Stack />,
@@ -792,6 +793,7 @@ it('restores the stock header and preserves the page when a custom Stack.Header 
   expect(screen.getByRole('button', { name: 'Saved draft' })).toBeVisible();
 });
 
+// TODO: Merge `Stack.Title` and `Stack.Header` in tree order, and warn when two are mounted at the same time.
 it.skip('shows the last custom Stack.Header over an earlier hidden Stack.Header', async () => {
   await renderRouter({
     _layout: () => <Stack />,
@@ -859,6 +861,7 @@ it('restores the native Back button and its action when a hidden BackButton unmo
   expect(screen.getByText('Library content')).toBeVisible();
 });
 
+// TODO: Merge `Stack.Title` and `Stack.Header` in tree order, and warn when two are mounted at the same time.
 it.skip('keeps the last Stack.Title after an earlier title updates', async () => {
   await renderRouter({
     _layout: () => <Stack />,

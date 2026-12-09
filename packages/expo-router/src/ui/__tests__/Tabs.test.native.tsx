@@ -301,6 +301,7 @@ it('reads inherited trigger focus and switches parent tabs from a custom trigger
   expect(screen.getByText('Pear screen')).toBeVisible();
 });
 
+// TODO: Forward the props of `Tabs asChild` to the wrapper.
 it.skip('forwards Tabs asChild props to the wrapper while retaining navigation', async () => {
   function CustomTabs({ accessibilityLabel, children, ...props }: ViewProps) {
     return (
@@ -683,6 +684,7 @@ it('resets an inactive tab on long press without running its press handler', asy
   expect(screen.getByText('Home screen')).toBeVisible();
 });
 
+// TODO: A screen `tabPress` listener can prevent the tab change.
 it.skip('keeps the current tab when a screen listener prevents tabPress', async () => {
   const onTabPress = jest.fn();
 
@@ -725,6 +727,7 @@ it.skip('keeps the current tab when a screen listener prevents tabPress', async 
   expect(screen.getByText('Home screen')).toBeVisible();
 });
 
+// TODO: The screen listener gets `tabPress` on the first press of an unvisited tab.
 it.skip('delivers tabPress to the screen listener on the first press of an unvisited tab', async () => {
   const onTabPress = jest.fn();
 
@@ -750,6 +753,7 @@ it.skip('delivers tabPress to the screen listener on the first press of an unvis
   expect(onTabPress).toHaveBeenCalledWith('settings');
 });
 
+// TODO: The screen listener gets `tabLongPress` on the first long press of an unvisited tab.
 it.skip('delivers tabLongPress to the screen listener on the first long press of an unvisited tab', async () => {
   const onTabLongPress = jest.fn();
 
@@ -878,6 +882,7 @@ it('passes the native detach default to a custom slot renderer', async () => {
   expect(screen.getByText('detach true')).toBeVisible();
 });
 
+// TODO: `loaded` is `false` until the tab first gets focus.
 it.skip('reports an inactive anchored tab as unloaded until it first receives focus', async () => {
   await renderRouter(
     {

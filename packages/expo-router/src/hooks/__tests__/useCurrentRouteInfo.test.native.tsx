@@ -128,6 +128,7 @@ it('reports the pathname and segments of each layout while its child route chang
   expect(screen.getByText('Team segments teams/[team]')).toBeVisible();
 });
 
+// TODO: In a layout, `pathnameWithParams` is the URL of the layout, without the params of its child.
 it.skip('reports the URL of a layout without the path params of its child', async () => {
   await renderRouter(
     {

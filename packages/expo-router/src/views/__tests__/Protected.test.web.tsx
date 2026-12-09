@@ -118,6 +118,7 @@ it('updates the browser URL when a denied cold entry has an explicit redirect', 
   expect(window.location.pathname).toBe('/secret');
 });
 
+// TODO: Revoking access removes only the protected visits. The other browser visits keep their order.
 it.skip('preserves the public browser visit between a revoked visit and the current screen', async () => {
   let setAccess: Dispatch<SetStateAction<boolean>>;
 

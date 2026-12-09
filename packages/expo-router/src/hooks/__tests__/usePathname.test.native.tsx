@@ -350,6 +350,7 @@ it('decodes characters in a dynamic segment', async () => {
   expect(screen.getByText('Path /users/Jane Doe')).toBeVisible();
 });
 
+// TODO: `usePathname()` excludes the search and the fragment on the generated 404 screen.
 it.skip('excludes search and fragment from the built-in unmatched pathname', async () => {
   await renderRouter(
     {

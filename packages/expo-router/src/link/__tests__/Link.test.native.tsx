@@ -916,6 +916,7 @@ it('passes a native asChild Link ref to its child host', async () => {
   expect(screen.getByRole('link', { name: 'Foo' })).toBeVisible();
 });
 
+// TODO: On iOS, check `href` before `ZoomTransitionSourceContextProvider` reads `href.pathname`.
 (Platform.OS === 'ios' ? it.skip : it)('requires an href', async () => {
   await expect(
     render(
@@ -1040,6 +1041,7 @@ it('an unfocused prefetch Link leaves its own destination unmounted', async () =
   expect(screen.getByText('Detail')).toBeVisible();
 });
 
+// TODO: Resolve the href once with `relativeToDirectory` for the press, the prefetch, and the web anchor.
 it.skip('prefetch uses the same directory-relative destination as the press', async () => {
   await renderRouter(
     {
@@ -1105,6 +1107,7 @@ it('prefetch prepares the new destination after the href changes', async () => {
   expect(router.canGoBack()).toBe(false);
 });
 
+// TODO: A prefetch to an already prepared destination reuses it. Compare the resolved href, not the object.
 it.skip('prefetch keeps its prepared instance when the object href describes the same destination', async () => {
   let mounts = 0;
   await renderRouter({

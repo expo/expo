@@ -293,6 +293,7 @@ it('reads the focused child stack from a layout handler', async () => {
   expect(screen.getByText('Layout Back: false')).toBeVisible();
 });
 
+// TODO: `canGoBack` and `canDismiss` read the current history in a mount effect.
 it.skip("reads pushed history in the pushed screen's mount effect", async () => {
   await renderRouter({
     _layout: () => <Stack />,
