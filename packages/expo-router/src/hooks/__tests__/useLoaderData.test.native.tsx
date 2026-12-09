@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react-native';
-import { Suspense, useState } from 'react';
+import { startTransition, StrictMode, Suspense, useState } from 'react';
 import { Button, Text } from 'react-native';
 
 import { router, Slot, useLoaderData, useRouter } from '../../exports';
@@ -18,6 +18,7 @@ afterEach(async () => {
   defaultLoaderContextValue.client.clear();
   defaultLoaderContextValue.store.reset();
   fetchLoaderMock.mockReset();
+  jest.restoreAllMocks();
 });
 
 it('shows the nearest fallback during the first native fetch', async () => {
@@ -202,4 +203,66 @@ it('shows the route data in two child readers', async () => {
 
   expect(screen.getByText('First Ada')).toBeVisible();
   expect(screen.getByText('Second Ada')).toBeVisible();
+});
+
+it('does not log an error when Strict Mode renders a reader of settled data again', async () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+  const profile = Promise.withResolvers<string>();
+  fetchLoaderMock.mockReturnValueOnce(profile.promise);
+
+  function Profile() {
+    const name = useLoaderData<() => string>();
+    return <Text>Profile {name}</Text>;
+  }
+
+  await renderRouter({
+    index: () => (
+      <StrictMode>
+        <Suspense fallback={<Text>Loading profile</Text>}>
+          <Profile />
+        </Suspense>
+      </StrictMode>
+    ),
+  });
+  jest.useRealTimers();
+  expect(screen.getByText('Loading profile')).toBeVisible();
+
+  await act(() => profile.resolve('Ada'));
+
+  expect(screen.getByText('Profile Ada')).toBeVisible();
+  expect(consoleError).not.toHaveBeenCalled();
+});
+
+it('does not log an error when React replays a render whose loader settled', async () => {
+  const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+  fetchLoaderMock.mockResolvedValueOnce('Ada');
+
+  function Profile() {
+    const name = useLoaderData<() => string>();
+    // A hook after `useLoaderData()`: the replay must keep the hook order.
+    const [label] = useState('Profile');
+    return (
+      <Text>
+        {label} {name}
+      </Text>
+    );
+  }
+
+  await renderRouter({
+    index: function Home() {
+      const [shown, setShown] = useState(false);
+      return (
+        <>
+          <Button title="Show profile" onPress={() => startTransition(() => setShown(true))} />
+          <Suspense fallback={<Text>Loading profile</Text>}>{shown && <Profile />}</Suspense>
+        </>
+      );
+    },
+  });
+  jest.useRealTimers();
+
+  await fireEvent.press(screen.getByRole('button', { name: /^Show profile$/i }));
+
+  expect(screen.getByText('Profile Ada')).toBeVisible();
+  expect(consoleError).not.toHaveBeenCalled();
 });

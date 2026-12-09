@@ -82,8 +82,9 @@ describe(useLoaderData, () => {
     await act(async () => remount());
 
     expect(data).toEqual({ hydrated: true });
-    expect(ctx.store.get('/index')).toEqual({
-      data: { hydrated: true },
+    expect(ctx.store.get('/index')).toMatchObject({
+      status: 'fulfilled',
+      value: { hydrated: true },
     });
     expect(fetchLoaderMock).not.toHaveBeenCalled();
   });
@@ -116,8 +117,9 @@ describe(useLoaderData, () => {
       await fetchLoaderMock.mock.results[0]!.value;
     });
     expect(hook.result.current).toEqual({ version: 2 });
-    expect(ctx.store.get('/index')).toEqual({
-      data: { version: 2 },
+    expect(ctx.store.get('/index')).toMatchObject({
+      status: 'fulfilled',
+      value: { version: 2 },
     });
   });
 
@@ -174,8 +176,9 @@ describe(useLoaderData, () => {
       store.retain(client.revalidate());
     });
 
-    expect(ctx.store.get('/index')).toEqual({
-      data: { live: true },
+    expect(ctx.store.get('/index')).toMatchObject({
+      status: 'fulfilled',
+      value: { live: true },
     });
     expect(ctx.store.get('/inactive')).toBeUndefined();
   });
@@ -312,7 +315,10 @@ describe(useLoaderData, () => {
     });
 
     expect(hook.result.current).toEqual({ version: 2 });
-    expect(ctx.store.get('/index')).toEqual({ data: { version: 2 } });
+    expect(ctx.store.get('/index')).toMatchObject({
+      status: 'fulfilled',
+      value: { version: 2 },
+    });
     expect(renders).toBe(rendersBeforeOldSettle);
     replacementUnsubscribe();
   });
@@ -377,10 +383,7 @@ describe(useLoaderData, () => {
       const { ctx } = createLoaderTestContext();
 
       function UserScreen({ path }: { path: string }) {
-        const result = readLoaderData(ctx, path, fetchLoaderMock);
-        if (result instanceof Promise) {
-          use(result);
-        }
+        use(readLoaderData(ctx, path, fetchLoaderMock));
         return <Text>User</Text>;
       }
 
