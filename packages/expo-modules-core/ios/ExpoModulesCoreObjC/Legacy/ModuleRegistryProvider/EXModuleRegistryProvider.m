@@ -7,10 +7,6 @@
 
 #import <React/RCTLog.h>
 
-// Forward declaration for LegacyModuleRegistry (Swift)
-// This allows SPM prebuilds to use the Swift-based registry
-@class EXLegacyModuleRegistry;
-
 static dispatch_once_t onceToken;
 static NSMutableSet<Class> *EXModuleClasses;
 static NSMutableSet<Class> *EXSingletonModuleClasses;
