@@ -16,8 +16,7 @@ import expo.modules.kotlin.modules.ModuleDefinition
 import java.text.DecimalFormatSymbols
 import java.util.*
 
-private const val LOCALE_SETTINGS_CHANGED = "onLocaleSettingsChanged"
-private const val CALENDAR_SETTINGS_CHANGED = "onCalendarSettingsChanged"
+private const val LOCALIZATION_SETTINGS_CHANGED = "onLocalizationSettingsChanged"
 
 class LocalizationModule : Module() {
   private var observer: () -> Unit = {}
@@ -33,15 +32,14 @@ class LocalizationModule : Module() {
       return@Function getCalendars()
     }
 
-    Events(LOCALE_SETTINGS_CHANGED, CALENDAR_SETTINGS_CHANGED)
+    Events(LOCALIZATION_SETTINGS_CHANGED)
 
     OnCreate {
       appContext.reactContext?.let {
         setRTLFromStringResources(it)
       }
       observer = {
-        this@LocalizationModule.sendEvent(LOCALE_SETTINGS_CHANGED)
-        this@LocalizationModule.sendEvent(CALENDAR_SETTINGS_CHANGED)
+        this@LocalizationModule.sendEvent(LOCALIZATION_SETTINGS_CHANGED)
       }
       Notifier.registerObserver(observer)
     }
