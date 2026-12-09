@@ -8,6 +8,8 @@ import { CodeBlocksTable } from '~/components/plugins/CodeBlocksTable';
 
 This guide shows how to migrate a module from the [module definition domain-specific language (DSL)](/modules/module-api/) to Expo Modules API 2.0.
 
+> **warning** Expo Modules API 2.0 is in beta and available in **SDK 59 and later**. Its API can still change.
+
 You don't have to migrate all modules at the same time. An app can use modules of both kinds. You can also migrate one platform of a module before the other. The JavaScript code of the module doesn't change, as long as the module and its functions keep their names.
 
 ## Set up the module
@@ -19,7 +21,9 @@ You don't have to migrate all modules at the same time. An app can use modules o
 
 ## Replace the module definition
 
-Delete the `definition()` function and add `@ExpoModule` to the class, with the name from the `Name` component. Then replace each definition component with a declaration. In Kotlin, the annotations and `Module` come from the `io.github.expo.modules.v2` package instead of `expo.modules.kotlin`.
+Delete the `definition()` function and add `@ExpoModule` to the class, with the name from the `Name` component. Then replace each definition component with a declaration. In Swift, keep a `definition()` function only for the app lifecycle components that have no replacement, such as `OnAppContextDestroys`.
+
+In Kotlin, the annotations and `Module` come from the `io.github.expo.modules.v2` package instead of `expo.modules.kotlin`. The `androidContext`, `reactContext`, and `currentActivity` properties come from the `io.github.expo.modules.v2.react` package. The `legacyAppContext` property comes from the `expo.modules.v2` package.
 
 The following example is the `expo-haptics` module before and after the migration.
 
@@ -63,7 +67,7 @@ public class HapticsModule: Module {
 
 ### After
 
-The migrated Kotlin module also takes the `ImpactStyle` enum instead of a `String`. An enum argument checks the value for you, so the module no longer converts the string itself.
+The migrated Kotlin module also takes the `ImpactStyle` enum instead of a `String`. An enum argument checks the value for you, so the module no longer converts the string itself. The `impactAsync` function now starts on the JavaScript thread, so the `vibrate` function moves the work to another thread with `withContext(Dispatchers.IO)`. For more information, see [Move long work off the JavaScript thread](#move-long-work-off-the-javascript-thread).
 
 <CodeBlocksTable tabs={['HapticsModule.kt', 'HapticsModule.swift']}>
 
@@ -78,6 +82,10 @@ class HapticsModule : Module() {
     currentActivity
       ?.findViewById<View>(android.R.id.content)
       ?.performHapticFeedback(type.toHapticFeedbackType())
+  }
+
+  private suspend fun vibrate(type: VibrationType): Unit = withContext(Dispatchers.IO) {
+    // Call the vibrator service.
   }
 }
 ```
@@ -125,12 +133,12 @@ public class HapticsModule: Module {
 
 For the details of each declaration, see the reference pages, starting with [Modules](/modules/v2/reference/modules/). For the lifecycle and the app context, see [Lifecycle and app context](/modules/v2/reference/lifecycle/).
 
-## Threads
+## Move long work off the JavaScript thread
 
-The functions of the module definition DSL can run on a queue that you choose with `.runOnQueue`. With Expo Modules API 2.0, functions start on the JavaScript thread, including asynchronous functions. Move long work off the JavaScript thread with `withContext` in Kotlin or the `.concurrent` option in Swift. For more information, see [Concurrency](/modules/v2/reference/concurrency/).
+In the module definition DSL, an `AsyncFunction` runs on a background thread unless `.runOnQueue` picks another queue. With Expo Modules API 2.0, functions start on the JavaScript thread, including asynchronous functions. So, check each `AsyncFunction` that had no `.runOnQueue`. Move its long work off the JavaScript thread with `withContext` in Kotlin or the `.concurrent` option in Swift. For more information, see [Concurrency](/modules/v2/reference/concurrency/).
 
-## Enums
+## Update the enums
 
-Enums that implement `Enumerable` keep working. In Kotlin, import `Enumerable` from `io.github.expo.modules.v2` instead of `expo.modules.kotlin.types`.
+In Swift, enums that implement `Enumerable` keep working. In Kotlin, import `Enumerable` from `io.github.expo.modules.v2` instead of `expo.modules.kotlin.types`.
 
 In Kotlin, make every enum that JavaScript passes or gets implement `Enumerable`. An enum without it still converts, but it logs a warning, and code shrinking with R8 can remove the entries that the conversion needs in a release build.
