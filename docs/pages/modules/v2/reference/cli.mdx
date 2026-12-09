@@ -12,6 +12,8 @@ The `expo-modules` command has tools for modules that use Expo Modules API 2.0. 
 
 A command with a language prefix, such as `swift:expand`, uses the tools of that language and reads only its source files. A command without a prefix, such as `typegen`, gives a result that doesn't depend on the native language.
 
+> **info** The `typegen`, `swift:expand`, and `swift:check` commands run an executable from the `expo-modules-macros` package. This executable is built for macOS. On other platforms, pass a locally built executable with the `--scanner` option.
+
 ## Generate TypeScript types
 
 `typegen` generates the TypeScript types of the native API that a module exports to JavaScript:
@@ -63,8 +65,6 @@ A native type that has no TypeScript equivalent becomes `unknown`, and the comma
 | `--scanner <path>`   | The scanner executable to use. Defaults to the scanner of the `expo-modules-macros` version that `expo-modules-core` uses. |
 
 The command replaces only a file that it generated. When the module exports nothing, it deletes the file.
-
-> **info** The scanner that reads the source files is a macOS executable, so `typegen` runs only on macOS.
 
 ## Expand the Swift macros
 

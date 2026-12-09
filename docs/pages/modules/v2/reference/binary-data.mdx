@@ -9,7 +9,7 @@ import { LanguageSupport } from '~/components/plugins/modules-v2-support';
 
 JavaScript stores binary data in an `ArrayBuffer` and reads it through views: typed arrays, such as `Uint8Array` or `Float32Array`, and `DataView`. A module can take and return binary data in two ways:
 
-- **As a copy:** a byte array in Kotlin, or `Data` and `ArrayBuffer` in Swift. Native code owns the bytes, and changes don't reach JavaScript.
+- **As a copy:** a byte array in Kotlin, or `Data` in Swift. Native code owns the bytes, and changes don't reach JavaScript. A Swift `ArrayBuffer` is a copy only when the JavaScript buffer is in the JavaScript heap. For more information, see [Array buffers](#array-buffers).
 - **As the JavaScript object:** a typed array. Native code reads and writes the memory of the JavaScript array, without a copy.
 
 ## Byte arrays

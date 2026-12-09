@@ -72,7 +72,27 @@ subscription.remove();
 
 ## Start and stop observing
 
-In Swift, a module overrides `didStartListening(event:)` and `didStopListening(event:)`. They run when JavaScript adds the first listener of an event and removes the last one. For more information, see [Lifecycle hooks](/modules/v2/reference/lifecycle/#lifecycle-hooks).
+In Swift, a module overrides `didStartListening(event:)` and `didStopListening(event:)`. They run when JavaScript adds the first listener of an event and removes the last one. The `event` argument is the JavaScript name of the event:
+
+```swift
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @Event("batteryLevelDidChange")
+  var onBatteryLevelChange: (BatteryLevelEvent) -> Void
+
+  public override func didStartListening(event: String) {
+    if event == "batteryLevelDidChange" {
+      // Start the native work that sends the event.
+    }
+  }
+
+  public override func didStopListening(event: String) {
+    if event == "batteryLevelDidChange" {
+      // Stop the native work.
+    }
+  }
+}
+```
 
 In Kotlin, `event()` takes two optional functions: `onStartObserving` and `onStopObserving`. Use them to start native work only while JavaScript listens to the event, for example to register a broadcast receiver:
 

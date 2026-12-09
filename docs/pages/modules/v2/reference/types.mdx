@@ -30,32 +30,32 @@ Both languages accept `null` and `undefined` for a nullable or optional argument
 
 ## Collections
 
-| JavaScript | Kotlin                                                                                              | Swift                           |
-| ---------- | --------------------------------------------------------------------------------------------------- | ------------------------------- |
-| `Array`    | `List`, `Collection`, `Array`, `IntArray`, `LongArray`, `FloatArray`, `DoubleArray`, `BooleanArray` | `Array`                         |
-| `Object`   | `Map` with `String` keys                                                                            | `Dictionary` with `String` keys |
-| `Set`      | Not supported                                                                                       | `Set`                           |
+| JavaScript | Kotlin                                                                                                     | Swift                           |
+| ---------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------- |
+| `Array`    | `List`, `Set`, `Collection`, `Array`, `IntArray`, `LongArray`, `FloatArray`, `DoubleArray`, `BooleanArray` | `Array`                         |
+| `Object`   | `Map` with `String` keys                                                                                   | `Dictionary` with `String` keys |
+| `Set`      | Not supported. A Kotlin `Set` converts to an `Array`                                                       | `Set`                           |
 
 In Kotlin, a `Set` converts to and from a JavaScript `Array`. A `Collection` argument gets a `List`, and a `Collection` result converts to an array in the order of iteration. In Swift, a `Set` argument also accepts an array, and an array argument also accepts a single value, which becomes an array with one element.
 
 ## Other types
 
-| JavaScript                        | Kotlin                                                  | Swift                                                                                       |
-| --------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `string` or `number` of an enum   | An enum that implements `Enumerable`                    | An enum that implements `Enumerable`                                                        |
-| `Date`                            | Not supported                                           | `Date`                                                                                      |
-| `string` with a URL or a path     | `URL`, `URI`, `android.net.Uri`, `File`, `Path`         | `URL`                                                                                       |
-| `string` with a UUID              | `UUID`, `Uuid`                                          | Not supported. Use `String`                                                                 |
-| A color                           | Not supported                                           | `UIColor`, `CGColor`, SwiftUI `Color`                                                       |
-| `number` of seconds               | `Duration`                                              | Not supported. Use `Double`                                                                 |
-| `Promise` (result)                | `Promise`                                               | `Task`                                                                                      |
-| `Object` with known properties    | [Record](/modules/v2/reference/records/)                | [Record](/modules/v2/reference/records/)                                                    |
-| One of a few types                | [Union](/modules/v2/reference/unions/)                  | [Union](/modules/v2/reference/unions/)                                                      |
-| `Array` or `Object` of fixed size | `Pair`, `Triple` (see [Tuples](#tuples))                | [Tuple](#tuples)                                                                            |
-| `function`                        | [Lambda](#closure-arguments)                            | [Closure](#closure-arguments)                                                               |
-| Instance of a shared object class | [`SharedObject`](/modules/v2/reference/shared-objects/) | [`SharedObject`](/modules/v2/reference/shared-objects/)                                     |
-| `ArrayBuffer`, typed arrays       | `ByteArray`, `TypedArray`                               | `Data`, `ArrayBuffer`, `TypedArray` (see [Binary data](/modules/v2/reference/binary-data/)) |
-| Any value, without a conversion   | [`JavaScriptValue`](#javascript-values)                 | [`JavaScriptValue`](#javascript-values)                                                     |
+| JavaScript                                           | Kotlin                                                  | Swift                                                                                       |
+| ---------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `string` or `number` of an enum                      | An enum that implements `Enumerable`                    | An enum that implements `Enumerable`                                                        |
+| `Date`                                               | Not supported                                           | `Date`                                                                                      |
+| `string` with a URL or a path                        | `URL`, `URI`, `android.net.Uri`, `File`, `Path`         | `URL`                                                                                       |
+| `string` with a universally unique identifier (UUID) | `UUID`, `Uuid`                                          | Not supported. Use `String`                                                                 |
+| A color                                              | Not supported                                           | `UIColor`, `CGColor`, SwiftUI `Color`                                                       |
+| `number` of seconds                                  | `Duration`                                              | Not supported. Use `Double`                                                                 |
+| `Promise` (result)                                   | `Promise`                                               | `Task`                                                                                      |
+| `Object` with known properties                       | [Record](/modules/v2/reference/records/)                | [Record](/modules/v2/reference/records/)                                                    |
+| One of a few types                                   | [Union](/modules/v2/reference/unions/)                  | [Union](/modules/v2/reference/unions/)                                                      |
+| `Array` or `Object` of fixed size                    | `Pair`, `Triple` (see [Tuples](#tuples))                | [Tuple](#tuples)                                                                            |
+| `function`                                           | [Lambda](#closure-arguments)                            | [Closure](#closure-arguments)                                                               |
+| Instance of a shared object class                    | [`SharedObject`](/modules/v2/reference/shared-objects/) | [`SharedObject`](/modules/v2/reference/shared-objects/)                                     |
+| `ArrayBuffer`, typed arrays                          | `ByteArray`, `TypedArray`                               | `Data`, `ArrayBuffer`, `TypedArray` (see [Binary data](/modules/v2/reference/binary-data/)) |
+| Any value, without a conversion                      | [`JavaScriptValue`](#javascript-values)                 | [`JavaScriptValue`](#javascript-values)                                                     |
 
 In Swift, a `Date` argument also accepts a number of milliseconds since the epoch, or a string that the JavaScript `Date` constructor can parse.
 

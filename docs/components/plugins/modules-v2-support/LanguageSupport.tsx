@@ -8,7 +8,7 @@ type LanguageSupportProps = {
 
 /**
  * Shows which languages support an Expo Modules API 2.0 feature. Place it below the heading of the
- * section that describes the feature.
+ * section that describes the feature. Throws when `feature` isn't an `id` in `modulesV2Features`.
  */
 export function LanguageSupport({ feature }: LanguageSupportProps) {
   const { swift, kotlin } = getModulesV2Feature(feature);
