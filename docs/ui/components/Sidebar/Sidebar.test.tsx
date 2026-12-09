@@ -94,18 +94,12 @@ describe(Sidebar, () => {
 
     expect(getCrawlerValues(container, 'data-section-name')).toEqual(['Integrations']);
     expect(getCrawlerValues(container, 'data-group-name')).toEqual(['Advanced']);
-    expect(screen.getByRole('button', { name: 'Analytics and error reports' })).toHaveAttribute(
-      'data-collapsible-active',
-      'true'
-    );
-    expect(screen.getByRole('button', { name: 'Using PostHog' })).toHaveAttribute(
-      'data-collapsible-active',
-      'true'
-    );
-    expect(screen.getByRole('button', { name: 'Advanced' })).toHaveAttribute(
-      'data-collapsible-active',
-      'true'
-    );
+    for (const name of ['Analytics and error reports', 'Using PostHog', 'Advanced']) {
+      const button = screen.getByRole('button', { name });
+      expect(button).toHaveAttribute('data-collapsible-active', 'true');
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+    }
+    expect(screen.getByRole('link', { name: 'Recipes' })).toBeInTheDocument();
   });
 
   it('marks only the active tutorial track section', () => {

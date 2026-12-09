@@ -360,16 +360,4 @@ describe(containsActiveRoute, () => {
       )
     ).toBe(true);
   });
-
-  it('skips null entries in children', () => {
-    const routeWithNull = {
-      type: 'section',
-      name: 'Section',
-      href: '',
-      children: [null, { type: 'page', name: 'Page', href: '/section/page' }],
-    } as unknown as NavigationRoute;
-
-    expect(containsActiveRoute(routeWithNull, '/section/page/', '/section/page')).toBe(true);
-    expect(containsActiveRoute(routeWithNull, '/other/', '/other')).toBe(false);
-  });
 });

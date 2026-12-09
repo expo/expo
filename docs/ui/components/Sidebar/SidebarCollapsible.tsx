@@ -4,7 +4,7 @@ import { useRouter } from 'next/compat/router';
 import type { PropsWithChildren } from 'react';
 import { useEffect, useRef, useState } from 'react';
 
-import { containsActiveRoute, isRouteActive } from '~/common/routes';
+import { containsActiveRoute, listsActivePage } from '~/common/routes';
 import { NavigationRoute } from '~/types/common';
 
 import { CALLOUT } from '../Text';
@@ -42,16 +42,12 @@ export function SidebarCollapsible({ info, children }: Props) {
     window.sidebarState[info.name] = !isOpen;
   };
 
-  const listsActivePage = (info.children ?? []).some(
-    child =>
-      Boolean(child) &&
-      child.type === 'page' &&
-      isRouteActive(child, router?.asPath, router?.pathname)
-  );
+  const isActiveGroup =
+    info.type === 'group' && listsActivePage(info, router?.asPath, router?.pathname);
 
   const customDataAttributes = {
     ...(containsActiveChild && { 'data-collapsible-active': true }),
-    ...(info.type === 'group' && listsActivePage && { 'data-group-name': info.name }),
+    ...(isActiveGroup && { 'data-group-name': info.name }),
   };
 
   return (
