@@ -318,7 +318,7 @@ it('uses hydrated null and false without fetching', async () => {
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it.skip('preserves an encoded number sign in a dynamic loader path', async () => {
+it('preserves an encoded number sign in a dynamic loader path', async () => {
   const bodies = new Map([
     ['/_expo/loaders/users/a', '"User a"'],
     ['/_expo/loaders/users/a%23b', '"User a#b"'],

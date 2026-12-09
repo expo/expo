@@ -1481,7 +1481,7 @@ it('selects the visible Tabs anchor when the revoked tab shares its URL', async 
   expect(screen).toHavePathname('/');
 });
 
-it.skip('keeps only accessible visits in Tabs Back history after access is restored', async () => {
+it('keeps only accessible visits in Tabs Back history after access is restored', async () => {
   let setAccess: Dispatch<SetStateAction<boolean>>;
 
   await renderRouter({
@@ -1527,7 +1527,7 @@ it.skip('keeps only accessible visits in Tabs Back history after access is resto
   expect(screen.getByText('Before')).toBeVisible();
 });
 
-it.skip('goes Back to the preceding public tab while access remains revoked', async () => {
+it('goes Back to the preceding public tab while access remains revoked', async () => {
   let revokeAccess: Dispatch<SetStateAction<boolean>>;
 
   await renderRouter({
