@@ -60,7 +60,6 @@ exceptions:
   - '.*Async Storage.*'
   - '.*Autolinking.*'
   - '.*AuthSession.*'
-  - '.*AVIF.*'
   - '.*AWS Amplify Console.*'
   - '.*AWS.*'
   - '.*Babel.*'
