@@ -3,8 +3,8 @@
 #
 # routing.jsonc is the one list of autonomous review paths. Run this from a checkout
 # of the default branch, so a PR cannot change the list it is checked against.
-# ecr reads routing.jsonc from the PR's base commit, so a PR into another branch can
-# get a different answer from ecr. ecr still gates the sandbox on its own.
+# The review workflows give ecr the same routing.jsonc with `--config-dir`.
+# ecr still gates the sandbox on its own.
 #
 # Env: GH_TOKEN, REPO, PR. WHOLE_PR=true puts every changed file in the scope: a
 # maintainer asked for the autonomous review of this PR with `/review autonomous`.
@@ -15,8 +15,8 @@
 #                               that name only packages in the scope, and none needs
 #                               a human review (see needs_human_review).
 #                               With HEAD_SHA, the PR's head is still that commit.
-#                               With WHOLE_PR, the base is the default branch at a commit
-#                               that holds the scope's prompts.
+#                               The PR's base commit holds the scope's prompts.
+#                               With WHOLE_PR, the base branch is the default branch.
 # It does not fail: if it cannot read the scope or the files, it writes false.
 set -euo pipefail
 
@@ -162,12 +162,11 @@ while IFS=$'\t' read -r kind file packages; do
   fi
 done <<< "$files"
 [ "$autonomous" = true ] || only_autonomous=false
-# With WHOLE_PR, ecr takes the routing from this checkout and the scope's prompts from the
-# PR's base commit.
-# Another base branch can hold changed prompts, and ecr reviews with the root prompts
-# when the base commit has none.
-if [ "${WHOLE_PR:-}" = true ] && [ "$only_autonomous" = true ]; then
-  if [ "$base_ref" != "$default_branch" ]; then
+# ecr takes the routing from this checkout and the scope's prompts from the PR's base commit.
+# ecr reviews with the root prompts when the base commit has none.
+# With WHOLE_PR, another base branch can hold changed prompts.
+if [ "$only_autonomous" = true ]; then
+  if [ "${WHOLE_PR:-}" = true ] && [ "$base_ref" != "$default_branch" ]; then
     echo "::notice::The PR's base branch is not $default_branch, so expo-bot does not approve the PR or request changes. Comment /review autonomous again when the PR targets $default_branch."
     only_autonomous=false
   elif ! base_has_scope_prompts; then

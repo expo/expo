@@ -23,11 +23,7 @@ name: AI code review (command)
 #
 # Also dispatchable manually (Actions → this workflow → Run workflow) with a PR
 # number. Dispatch requires write access, so it carries the same maintainers-only
-# gate as the comment path. The `config-from-checkout` input exists for PRs whose
-# base commit predates the reviewer config — `ecr ci` loads configuration from the
-# PR's trusted base commit and fails closed when that commit has no config, so
-# such PRs can only be reviewed by trusting this base-ref checkout's config
-# (still never the PR head).
+# gate as the comment path.
 
 on:
   issue_comment:
@@ -43,11 +39,6 @@ on:
         type: string
         required: false
         default: ''
-      config-from-checkout:
-        description: Load reviewer config from this checkout instead of the PR's base commit (for PRs whose base predates the reviewer config)
-        type: boolean
-        required: false
-        default: false
 
 # Every write uses an expo-bot token (see GH_TOKEN in the steps), never GITHUB_TOKEN,
 # so GITHUB_TOKEN only needs to read the repository for the checkout.
@@ -203,10 +194,11 @@ jobs:
       # config, and never `gh pr checkout` the PR head. The reviewer engine itself
       # is the PUBLISHED @expo/code-review-cli (fetched by npx), not built from any
       # checkout, so attacker-controlled PR code never runs here. The diff + PR
-      # metadata come from the API (`gh pr diff`/`gh pr view`); `ecr ci` loads
-      # configuration from the PR's immutable base commit and reads source from a
-      # head worktree scrubbed of ambient runtime config (opencode.json, plugins,
-      # AGENTS.md, .env, …) — the same trust model as expo-code-review.yml.
+      # metadata come from the API (`gh pr diff`/`gh pr view`); `ecr ci` loads its
+      # root config and routing from this checkout and a scope's config from the PR's
+      # immutable base commit. It reads source from a head worktree scrubbed of
+      # ambient runtime config (opencode.json, plugins, AGENTS.md, .env, …) — the
+      # same trust model as expo-code-review.yml.
       - name: Checkout (base ref only — never the PR head)
         if: steps.cmd.outputs.run == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -307,8 +299,9 @@ jobs:
       # access. If this step fails, the review runs without a sandbox.
       # `/review autonomous` from a commenter with write access puts every changed file
       # in the scope. From another commenter it is a review with every agent.
-      # The scope script gives no decision for a PR into another branch than the default
-      # one, or from a base commit without the autonomous prompts.
+      # The scope script gives no decision for a PR from a base commit without the
+      # autonomous prompts. With `/review autonomous`, it also gives none for a PR into
+      # another branch than the default one.
       - name: Check whether the review gets a sandbox
         id: scope
         if: steps.cmd.outputs.run == 'true'
@@ -379,7 +372,6 @@ jobs:
           ROUTE: ${{ steps.cmd.outputs.route }}
           DISPATCH: ${{ github.event_name == 'workflow_dispatch' }}
           PR_NUMBER: ${{ inputs.pr }}
-          CONFIG_FROM_CHECKOUT: ${{ inputs.config-from-checkout }}
           SANDBOX_MCP_CONFIG: ${{ runner.temp }}/review-sandbox-mcp.json
           HEAD_SHA: ${{ steps.scope.outputs.head }}
           WHOLE_PR: ${{ steps.scope.outputs.whole_pr }}
@@ -411,13 +403,10 @@ jobs:
             # infers the trigger-gate bypass from GITHUB_EVENT_NAME=issue_comment,
             # so pass --force explicitly.
             ARGS+=(--force)
-            if [ "$CONFIG_FROM_CHECKOUT" = "true" ]; then
-              # Operator trust decision (absolute path): PRs whose base commit
-              # predates the reviewer config have no trusted-base config to load,
-              # so trust this base-ref checkout's config — still never the PR head.
-              ARGS+=(--config-dir "$GITHUB_WORKSPACE/.expo-agents/code-review")
-            fi
           fi
+          # The root config and routing of this checkout, which the guard cleared.
+          # The PR's base commit can hold an older config that does not match this workflow file.
+          CONFIG_DIR="$GITHUB_WORKSPACE/.expo-agents/code-review"
           if [ "$WHOLE_PR" = "true" ]; then
             # ecr routes files only by the paths in routing.jsonc, so give it a copy of
             # this checkout's config that sends every file to the autonomous scope.
@@ -427,8 +416,9 @@ jobs:
             cp -R .expo-agents/code-review/. "$WHOLE_PR_CONFIG"
             sed 's#^[[:space:]]*//.*##' .expo-agents/code-review/routing.jsonc \
               | jq '(.scopes[] | select(.name == "autonomous")).paths = ["**/*"]' > "$WHOLE_PR_CONFIG/routing.jsonc"
-            ARGS+=(--config-dir "$WHOLE_PR_CONFIG")
+            CONFIG_DIR=$WHOLE_PR_CONFIG
           fi
+          ARGS+=(--config-dir "$CONFIG_DIR")
           # REVIEW_SANDBOX_TOKEN is the child token. The config's mcpServers.sandbox reads it.
           if [ -f "$SANDBOX_MCP_CONFIG" ]; then
             REVIEW_SANDBOX_TOKEN=$(jq -r '.mcpServers.sandbox.headers.Authorization | sub("^Bearer "; "")' "$SANDBOX_MCP_CONFIG")
