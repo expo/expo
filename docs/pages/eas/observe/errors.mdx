@@ -204,11 +204,7 @@ Every build produces new UUIDs, so upload the dSYM files of each build you relea
 
 On both platforms, symbolication happens when you view a crash, so an upload also applies to earlier crashes.
 
-#### Find the debug symbols
-
-To upload the debug symbols yourself, first find them.
-
-##### Android
+#### Find the Android debug symbols
 
 Gradle writes the mapping file to **android/app/build/outputs/mapping/release/mapping.txt**. For a build with a product flavor, the folder has the name of the variant, such as **productionRelease**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
 
@@ -224,7 +220,9 @@ Gradle writes the mapping file to **android/app/build/outputs/mapping/release/ma
 
 When the build finishes, download the build artifacts from the build details page. For a build in Android Studio or with Gradle on your computer, the file is at the same path in your project.
 
-On iOS, the location of the dSYM files depends on where you built the app.
+#### Find the iOS debug symbols
+
+The location of the dSYM files depends on where you built the app.
 
 ##### Expo Build
 
