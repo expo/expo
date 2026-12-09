@@ -59,8 +59,6 @@ public class ExpoSystemUIModule: Module {
   private func applyBackgroundColor(_ color: Int?) {
     guard let color else {
       if let window = UIApplication.shared.delegate?.window {
-        // Uses required reason API based on the following reason: CA92.1
-        UserDefaults.standard.removeObject(forKey: Self.colorKey)
         let interfaceStyle = window?.traitCollection.userInterfaceStyle
         window?.backgroundColor = nil
 
@@ -75,7 +73,6 @@ public class ExpoSystemUIModule: Module {
       }
       return
     }
-    UserDefaults.standard.set(color, forKey: Self.colorKey)
     let backgroundColor = EXUtilities.uiColor(color)
     // Set the app-wide window, this could have future issues when running multiple React apps,
     // i.e. dev client can't use expo-system-ui.
