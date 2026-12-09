@@ -421,7 +421,20 @@ describe(WebMcpTools, () => {
         'iOS bundle id.',
         '#### `runtimeVersion`',
         'One of types:',
+        '-   An `object` with the following properties:',
+        '    ##### `policy`',
+        '    Type: `enum` • Path: `ios.runtimeVersion.policy`',
+        '    Valid values: `appVersion`.',
         'iOS runtime version.',
+        '#### `icon`',
+        'One of types:',
+        '-   An `object` with the following properties:',
+        '    ##### `tinted`',
+        '',
+        '    Type: `string` • Path: `ios.icon.tinted`',
+        '    ',
+        '    The tinted icon.',
+        'Local path or remote URL to the iOS icon.',
         '### `android`',
         'Type: `object`',
         '#### `config`',
@@ -494,6 +507,10 @@ describe(WebMcpTools, () => {
       { path: configPath, section: 'runtimeVersion.policy' },
       { signal }
     );
+    const tintedIcon = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'ios.icon.tinted' },
+      { signal }
+    );
     const topLevelName = await tools.get_page_markdown.execute(
       { path: configPath, section: 'expo.name' },
       { signal }
@@ -525,6 +542,9 @@ describe(WebMcpTools, () => {
     expect(webBg).toContain('Web background.');
     expect(webBg).not.toContain('Splash background.');
     expect(policy).toContain('Valid values: `nativeVersion`.');
+    expect(policy).not.toContain('Top-level runtime version.');
+    expect(tintedIcon).toContain('The tinted icon.');
+    expect(tintedIcon).not.toContain('Local path or remote URL to the iOS icon.');
     expect(topLevelName).toContain('Top-level app name.');
     expect(topLevelName).not.toContain('Web app name.');
     expect(topLevelRuntime).toContain('Top-level runtime version.');
@@ -538,6 +558,8 @@ describe(WebMcpTools, () => {
       'expo.bundleIdentifier',
       'expo.Navigation',
       'config.android.googleMaps.apiKey',
+      'ios.policy',
+      'android.apiKey',
     ]) {
       await expect(
         tools.get_page_markdown.execute({ path: configPath, section: invalid }, { signal })

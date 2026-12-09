@@ -77,6 +77,7 @@ type Heading = {
   level: number;
   text: string;
   line: number;
+  indent: number;
   propertyPath?: string;
   isNote?: boolean;
 };
@@ -238,7 +239,12 @@ function parseMarkdown(markdown: string) {
     }
     const heading = /^\s*(#{1,6})\s+(.+?)\s*#*$/.exec(line);
     if (heading) {
-      headings.push({ level: heading[1].length, text: heading[2], line: index });
+      headings.push({
+        level: heading[1].length,
+        text: heading[2],
+        line: index,
+        indent: indentOf(line),
+      });
       return;
     }
     const current = headings.at(-1);
@@ -251,6 +257,17 @@ function parseMarkdown(markdown: string) {
     }
   });
   return { frontmatter: frontmatter?.[1] ?? '', lines, headings };
+}
+
+function indentOf(line: string) {
+  return line.length - line.trimStart().length;
+}
+
+function listItemEnd(lines: string[], heading: Heading, end: number) {
+  const outdented = lines
+    .slice(heading.line + 1, end)
+    .findIndex(line => line.trim() !== '' && indentOf(line) < heading.indent);
+  return outdented === -1 ? end : heading.line + 1 + outdented;
 }
 
 function normalizeHeading(text: string) {
@@ -277,7 +294,7 @@ function withParents(headings: Heading[]): NestedHeading[] {
       if (
         heading.level >= minNestedLevel &&
         heading.propertyPath === undefined &&
-        !heading.text.startsWith('`')
+        !isCodeHeading(heading)
       ) {
         heading.isNote = true;
       }
@@ -299,14 +316,23 @@ function withParents(headings: Heading[]): NestedHeading[] {
   });
 }
 
-function hasOrderedParents(parents: Heading[], keys: string[]) {
-  let cursor = 0;
-  for (const parent of parents) {
-    if (normalizeHeading(parent.text) === keys[cursor]) {
-      cursor++;
+function isCodeHeading(heading: Heading) {
+  return heading.text.startsWith('`');
+}
+
+function hasNearestParents(parents: Heading[], keys: string[]) {
+  const remaining = [...keys];
+  for (const parent of [...parents].reverse()) {
+    if (remaining.length === 0) {
+      return true;
+    }
+    if (normalizeHeading(parent.text) === remaining.at(-1)) {
+      remaining.pop();
+    } else if (isCodeHeading(parent)) {
+      return false;
     }
   }
-  return cursor === keys.length;
+  return remaining.length === 0;
 }
 
 function matchPropertyPath(headings: NestedHeading[], wanted: string) {
@@ -341,7 +367,7 @@ function matchPropertyPath(headings: NestedHeading[], wanted: string) {
     keys.shift();
   }
   return headings.filter(
-    heading => normalizeHeading(heading.text) === name && hasOrderedParents(heading.parents, keys)
+    heading => normalizeHeading(heading.text) === name && hasNearestParents(heading.parents, keys)
   );
 }
 
@@ -360,7 +386,7 @@ function readSections(markdown: string, section: string, pagePath: string) {
   return matches
     .map(heading => {
       const prefix = heading.propertyPath ? `${heading.propertyPath}.` : null;
-      const end =
+      const nextHeadingLine =
         headings
           .slice(heading.index + 1)
           .find(
@@ -369,6 +395,7 @@ function readSections(markdown: string, section: string, pagePath: string) {
               (!next.isNote || heading.isNote) &&
               (!prefix || !next.propertyPath?.startsWith(prefix))
           )?.line ?? lines.length;
+      const end = listItemEnd(lines, heading, nextHeadingLine);
       return [
         ...heading.parents.map(parent => lines[parent.line]),
         ...lines.slice(heading.line, end),
