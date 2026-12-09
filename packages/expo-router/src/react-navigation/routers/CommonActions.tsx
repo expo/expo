@@ -23,6 +23,8 @@ export type NavigateAction = {
     merge?: boolean;
     pop?: boolean;
     state?: RouteState;
+    /** @hidden */
+    preloadTarget?: PartialState<NavigationState>;
   };
   source?: string;
   target?: string;

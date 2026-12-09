@@ -12,6 +12,11 @@ import {
   StackRouter,
   type StackNavigationState,
 } from '..';
+import {
+  INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
+  INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
+} from '../../../navigationParams';
 import { createInitialState } from '../../core/createInitialState';
 import { expectHandled } from './__fixtures__/expectHandled';
 
@@ -36,7 +41,6 @@ describe('state without router type', () => {
     StackActions.push('bar'),
     CommonActions.navigate('bar'),
     CommonActions.goBack(),
-    CommonActions.preload('bar', { id: 'one' }),
     CommonActions.preload('baz', { id: 'new' }),
     { type: 'ROUTE_NAMES_CHANGED', payload: { routeNames: options.routeNames } } as const,
   ])('$type returns stack state', (action) => {
@@ -2322,47 +2326,6 @@ test('adds route to preloaded list with preload', () => {
             {
               key: 'bar-existing',
               name: 'bar',
-              params: { answer: 42, toBe: 'overrode' },
-            },
-            { key: 'baz', name: 'baz' },
-          ],
-        },
-
-        CommonActions.preload('bar', { answer: 42, something: 'else' }),
-        options
-      )
-    ).state
-  ).toEqual({
-    stale: false,
-    routeKeySeq: 0,
-    type: 'stack',
-    key: 'navigator:root',
-    index: 1,
-    routeNames: ['baz', 'bar', 'qux'],
-    routes: [
-      {
-        key: 'bar-existing',
-        name: 'bar',
-        params: { answer: 42, something: 'else' },
-      },
-      { key: 'baz', name: 'baz' },
-    ],
-  });
-
-  expect(
-    expectHandled(
-      router.getStateForAction(
-        {
-          stale: false,
-          routeKeySeq: 0,
-          type: 'stack',
-          key: 'navigator:root',
-          index: 1,
-          routeNames: ['baz', 'bar', 'qux'],
-          routes: [
-            {
-              key: 'bar-existing',
-              name: 'bar',
               params: { answer: 42, toBe: 'notMerged' },
             },
             { key: 'baz', name: 'baz' },
@@ -2390,6 +2353,43 @@ test('adds route to preloaded list with preload', () => {
       { key: 'bar:0', name: 'bar', params: { answer: 43 }, isPreloaded: true },
     ],
   });
+});
+
+test('selects the most recent matching visit without changing an untyped stack on preload', () => {
+  const router = StackRouter({});
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    key: 'navigator:root',
+    routeKeySeq: 0,
+    index: 2,
+    routeNames: ['bar', 'baz'],
+    routes: [
+      {
+        key: 'bar-existing',
+        name: 'bar',
+        params: { answer: '42', mode: 'read' },
+      },
+      {
+        key: 'bar-recent',
+        name: 'bar',
+        params: { answer: '42', mode: 'review' },
+      },
+      { key: 'baz', name: 'baz' },
+    ],
+  };
+
+  const result = router.getStateForAction(
+    state,
+    CommonActions.preload('bar', { answer: '42', mode: 'edit' }),
+    {
+      routeNames: state.routeNames,
+      routeGetIdList: { bar: ({ params }) => params?.answer },
+    }
+  );
+
+  const handled = expectHandled(result);
+  expect(handled.state).toBe(state);
+  expect(handled.affectedRouteKey).toBe('bar-recent');
 });
 
 test('uses preloaded route when pushing a route with the same name', () => {
@@ -2737,6 +2737,213 @@ test('does not use preloaded route when pushing a route with different ID', () =
   });
 });
 
+test('replaces with a fresh route when the preloaded catch-all has different segments', () => {
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['home', 'docs/[...parts]'],
+    routes: [
+      { key: 'home', name: 'home' },
+      { key: 'prepared', name: 'docs/[...parts]', params: { parts: ['a/b'] }, isPreloaded: true },
+    ],
+  };
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      state,
+      StackActions.replace('docs/[...parts]', { parts: ['a', 'b'] }),
+      {
+        routeNames: state.routeNames,
+        routeGetIdList: {},
+      }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'docs/[...parts]:0', name: 'docs/[...parts]', params: { parts: ['a', 'b'] } },
+    { key: 'prepared', name: 'docs/[...parts]', params: { parts: ['a/b'] }, isPreloaded: true },
+  ]);
+});
+
+test('popTo creates a fresh route for a different path when getId returns undefined', () => {
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['home', 'users/[id]'],
+    routes: [
+      { key: 'home', name: 'home' },
+      { key: 'prepared', name: 'users/[id]', params: { id: '42' }, isPreloaded: true },
+    ],
+  };
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(state, StackActions.popTo('users/[id]', { id: '7' }), {
+      routeNames: state.routeNames,
+      routeGetIdList: { 'users/[id]': () => undefined },
+    })
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'users/[id]:0', name: 'users/[id]', params: { id: '7' } },
+    { key: 'prepared', name: 'users/[id]', params: { id: '42' }, isPreloaded: true },
+  ]);
+});
+
+test('popTo reuses a prepared dynamic route when only query params differ', () => {
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['home', 'users/[id]'],
+    routes: [
+      { key: 'home', name: 'home' },
+      {
+        key: 'prepared',
+        name: 'users/[id]',
+        params: { id: '42', tab: 'overview' },
+        isPreloaded: true,
+      },
+    ],
+  };
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      state,
+      StackActions.popTo('users/[id]', { id: '42', tab: 'activity' }),
+      {
+        routeNames: state.routeNames,
+        routeGetIdList: {},
+      }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'prepared', name: 'users/[id]', params: { id: '42', tab: 'activity' } },
+  ]);
+});
+
+test('popTo reuses a prepared dynamic route when a numeric action param matches a URL param', () => {
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['home', 'users/[id]'],
+    routes: [
+      { key: 'home', name: 'home' },
+      {
+        key: 'prepared',
+        name: 'users/[id]',
+        params: { id: '42', tab: 'overview' },
+        isPreloaded: true,
+      },
+    ],
+  };
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      state,
+      StackActions.popTo('users/[id]', { id: 42, tab: 'activity' }),
+      {
+        routeNames: state.routeNames,
+        routeGetIdList: {},
+      }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'prepared', name: 'users/[id]', params: { id: 42, tab: 'activity' } },
+  ]);
+});
+
+test('push reuses a prepared layout when its nested route matches the preload target', () => {
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['home', 'users'],
+    routes: [
+      { key: 'home', name: 'home' },
+      {
+        key: 'prepared',
+        name: 'users',
+        isPreloaded: true,
+        state: { routes: [{ key: 'user', name: '[id]', params: { id: '42' } }] },
+      },
+    ],
+  };
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      state,
+      {
+        type: 'PUSH',
+        payload: {
+          name: 'users',
+          preloadTarget: { routes: [{ name: '[id]', params: { id: '42' } }] },
+        },
+      },
+      { routeNames: state.routeNames, routeGetIdList: {} }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'home', name: 'home' },
+    {
+      key: 'prepared',
+      name: 'users',
+      state: { routes: [{ key: 'user', name: '[id]', params: { id: '42' } }] },
+    },
+  ]);
+});
+
+test('push creates a fresh layout when its nested route differs from the preload target', () => {
+  const state: StackNavigationState<ParamListBase> = {
+    stale: false,
+    routeKeySeq: 0,
+    type: 'stack',
+    key: 'navigator:root',
+    index: 0,
+    routeNames: ['home', 'users'],
+    routes: [
+      { key: 'home', name: 'home' },
+      {
+        key: 'prepared',
+        name: 'users',
+        isPreloaded: true,
+        state: { routes: [{ key: 'user', name: '[id]', params: { id: '42' } }] },
+      },
+    ],
+  };
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      state,
+      {
+        type: 'PUSH',
+        payload: { name: 'users', preloadTarget: { routes: [{ name: 'settings' }] } },
+      },
+      { routeNames: state.routeNames, routeGetIdList: {} }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'home', name: 'home' },
+    { key: 'users:0', name: 'users' },
+    {
+      key: 'prepared',
+      name: 'users',
+      isPreloaded: true,
+      state: { routes: [{ key: 'user', name: '[id]', params: { id: '42' } }] },
+    },
+  ]);
+});
+
 test('uses preloaded route when replacing current route', () => {
   const router = StackRouter({});
   const options: RouterConfigOptions = {
@@ -2784,6 +2991,54 @@ test('uses preloaded route when replacing current route', () => {
       },
     ],
   });
+});
+
+test('clears prepared params on replace with an empty params object', () => {
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      {
+        stale: false,
+        routeKeySeq: 0,
+        type: 'stack',
+        key: 'navigator:root',
+        index: 0,
+        routeNames: ['baz', 'bar'],
+        routes: [
+          { key: 'baz', name: 'baz' },
+          {
+            key: 'bar-preloaded',
+            name: 'bar',
+            path: '/bar',
+            params: {
+              answer: 42,
+              [INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME]: 'preview',
+              [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'source',
+              [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME]: 'bar-preloaded',
+            },
+          },
+        ],
+      },
+      {
+        type: 'REPLACE',
+        payload: {
+          name: 'bar',
+          params: {},
+          state: { routes: [{ name: 'child' }], __internal__routerActionState: true },
+        },
+      },
+      { routeNames: ['baz', 'bar'], routeGetIdList: {} }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    {
+      key: 'bar-preloaded',
+      name: 'bar',
+      path: '/bar',
+      params: {},
+      state: { routes: [{ name: 'child' }] },
+    },
+  ]);
 });
 
 test('uses preloaded route with the same ID when replacing current route', () => {
@@ -2941,6 +3196,37 @@ test('uses preloaded route with the same name when popTo replaces current route'
       },
     ],
   });
+});
+
+test('shallow merges params when popTo replaces current route and merge is true', () => {
+  const result = expectHandled(
+    StackRouter({}).getStateForAction(
+      {
+        stale: false,
+        routeKeySeq: 0,
+        type: 'stack',
+        key: 'navigator:root',
+        index: 1,
+        routeNames: ['baz', 'bar', 'qux'],
+        routes: [
+          { key: 'baz', name: 'baz' },
+          { key: 'qux', name: 'qux' },
+          {
+            key: 'bar-preloaded',
+            name: 'bar',
+            params: { id: '42', filter: { order: 'latest', archived: true } },
+          },
+        ],
+      },
+      StackActions.popTo('bar', { filter: { order: 'oldest' } }, { merge: true }),
+      { routeNames: ['baz', 'bar', 'qux'], routeGetIdList: {} }
+    )
+  );
+
+  expect(result.state.routes).toEqual([
+    { key: 'baz', name: 'baz' },
+    { key: 'bar-preloaded', name: 'bar', params: { id: '42', filter: { order: 'oldest' } } },
+  ]);
 });
 
 test('uses preloaded route with the same ID when popTo replaces current route', () => {

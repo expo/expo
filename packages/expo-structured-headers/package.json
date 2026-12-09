@@ -25,6 +25,6 @@
   "homepage": "https://github.com/expo/expo/tree/main/packages/expo-structured-headers",
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",
-    "react-native": "0.89.0-rc.5"
+    "react-native": "0.89.0"
   }
 }

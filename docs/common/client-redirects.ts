@@ -361,7 +361,8 @@ const RENAMED_PAGES: Record<string, string> = {
   // Redirects for removed API docs based on Sentry
   '/versions/latest/sdk/facebook/': '/guides/authentication/',
   '/versions/latest/sdk/taskmanager/': '/versions/latest/sdk/task-manager/',
-  '/versions/latest/sdk/videothumbnails/': '/versions/latest/sdk/video-thumbnails/',
+  '/versions/latest/sdk/videothumbnails/': '/versions/v58.0.0/sdk/video-thumbnails/',
+  '/versions/latest/sdk/video-thumbnails/': '/versions/v58.0.0/sdk/video-thumbnails/',
   '/versions/latest/sdk/appearance/': '/versions/latest/react-native/appearance/',
   '/versions/latest/sdk/app-loading/': '/versions/latest/sdk/splash-screen/',
   '/versions/latest/sdk/app-auth/': '/guides/authentication/',
