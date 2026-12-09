@@ -42,6 +42,15 @@ export function isRejectedNavigation(
   return getRedirect(action, routeNames, replacements) === null;
 }
 
+export function warnRejectedNavigation(href: string) {
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn(
+      `Expo Router did not navigate to "${href}" because a \`Protected\` guard blocks the route and no \`redirectTo\` leads to a route that is not protected. ` +
+        'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+    );
+  }
+}
+
 // Returns the action to run instead of a navigation to a blocked route, or `null` for a rejected
 // navigation. `null` keeps a parent navigator from taking the action and showing the blocked
 // route. Other actions are returned unchanged.

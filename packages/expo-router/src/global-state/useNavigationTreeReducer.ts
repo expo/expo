@@ -5,6 +5,7 @@ import * as React from 'react';
 import type { RouteNode } from '../Route';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
 import { collectMissingLayouts, loadLayouts } from '../layoutAnchor';
+import { warnRejectedNavigation } from '../layouts/blockedRoutes';
 import { warnIfScreenParam } from '../navigationParams';
 import { deepFreeze } from '../react-navigation/core/deepFreeze';
 import type {
@@ -360,12 +361,9 @@ function reduceTree(
         return result;
       }
       if (resolution.status === 'rejected') {
-        if (options.event !== 'PRELOAD' && process.env.NODE_ENV !== 'production') {
+        if (options.event !== 'PRELOAD') {
           // TODO(@ubax): move console side effects out of the reducer.
-          console.warn(
-            `Expo Router did not navigate to "${operation.payload.originalHref ?? href}" because a \`Protected\` guard blocks the route and no \`redirectTo\` leads to a route that is not protected. ` +
-              'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
-          );
+          warnRejectedNavigation(operation.payload.originalHref ?? href);
         }
         return result;
       }

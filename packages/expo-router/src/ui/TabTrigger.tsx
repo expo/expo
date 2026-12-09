@@ -8,6 +8,7 @@ import { appendBaseUrl } from '../fork/getPathFromState';
 import { useEnqueueRoutingIntent } from '../global-state/routingQueueContext';
 import { findStateByKey } from '../global-state/stateUtils';
 import { router } from '../imperative-api';
+import { warnRejectedNavigation } from '../layouts/blockedRoutes';
 import { shouldHandleMouseEvent } from '../link/useLinkToPathProps';
 import { stripGroupSegmentsFromPath } from '../matchers';
 import type { TabNavigationState } from '../react-navigation/native';
@@ -242,6 +243,7 @@ export function useTabTrigger(options: TabTriggerProps): UseTabTriggerResult {
                   options?.resetOnFocus
                 );
                 if (!action) {
+                  warnRejectedNavigation(config.href);
                   return;
                 }
                 return config.contextKey !== contextKey

@@ -30,6 +30,10 @@ beforeEach(() => {
   shown = [];
 });
 
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 it('removes a blocked screen and its route in the same render', async () => {
   let setSignedIn: Dispatch<SetStateAction<boolean>>;
 
@@ -720,7 +724,6 @@ it('warns when a navigation to a blocked route without redirectTo is rejected', 
     'Expo Router did not navigate to "/account" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
       'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
   );
-  warn.mockRestore();
 });
 
 it('warns when a navigation is rejected because the redirectTo route is also blocked', async () => {
@@ -750,7 +753,6 @@ it('warns when a navigation is rejected because the redirectTo route is also blo
     'Expo Router did not navigate to "/account" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
       'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
   );
-  warn.mockRestore();
 });
 
 it('warns with the full href when a nested navigator rejects a navigation', async () => {
@@ -778,7 +780,6 @@ it('warns with the full href when a nested navigator rejects a navigation', asyn
     'Expo Router did not navigate to "/account/private?tab=settings" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
       'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
   );
-  warn.mockRestore();
 });
 
 it('does not warn when a prefetch of a blocked route is rejected', async () => {
@@ -802,5 +803,4 @@ it('does not warn when a prefetch of a blocked route is rejected', async () => {
   expect(
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
   ).toStrictEqual(['index']);
-  warn.mockRestore();
 });
