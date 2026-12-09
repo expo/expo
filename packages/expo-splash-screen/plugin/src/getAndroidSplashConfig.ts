@@ -7,6 +7,7 @@ export function getAndroidSplashConfig({ android = {}, ...rest }: Props): Androi
 
   return {
     drawable: root.drawable,
+    exitAnimation: root.exitAnimation ?? 'custom',
     imageWidth: root.imageWidth ?? 100,
     resizeMode: root.resizeMode ?? 'contain',
 
