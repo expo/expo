@@ -303,6 +303,9 @@ export class Chunk {
           metadata: {
             ...chunkMetadata,
             isAsync: this.isAsync,
+            ...(this.strategy.getStableSerializationOptions(this).includeChunkCompletion &&
+              finalPreModules.length === 0 &&
+              !unstable_beforeAssetSerializationPlugins?.length && { isModuleRegistration: true }),
             requires: [...this.requiredChunks.values()].map((chunk) => {
               const filename = filenamesByChunk.get(chunk);
               assert(filename, 'Precomputed filename missing for required chunk: ' + chunk.name);

@@ -39,6 +39,7 @@ import {
   sortMatchedAssetsByEntryPoints,
 } from '../start/server/metro/serializeHtml';
 import { learnMore } from '../utils/link';
+import { createSsrChunkCoalescer } from './coalesceSsrChunks';
 import { event, debugEvent } from './events';
 import { generateFaviconAssetAsync } from './favicon';
 import { persistMetroAssetsAsync } from './persistMetroAssets';
@@ -448,6 +449,7 @@ export async function exportFromServerAsync(
         .map((asset) => toAssetUrl(asset.filename));
 
       const htmlRoutes = getHtmlFiles({ manifest, includeGroupVariations: false });
+      const coalesceSsrChunks = createSsrChunkCoalescer(resources.artifacts, files, baseUrl);
 
       // Build per-route async chunk assignments
       const routeAssets = new Map<string, string[]>();
@@ -457,12 +459,10 @@ export async function exportFromServerAsync(
         }
 
         if (isGranular) {
-          routeAssets.set(
-            route.contextKey,
-            getGranularAssetsForRoute(jsArtifacts, route.entryPoints)
-              .filter((asset) => !topLevelJs.has(asset))
-              .map((asset) => toAssetUrl(asset.filename))
+          const startupAssets = getGranularAssetsForRoute(jsArtifacts, route.entryPoints).filter(
+            (asset) => !topLevelJs.has(asset)
           );
+          routeAssets.set(route.contextKey, coalesceSsrChunks(startupAssets));
           continue;
         }
 

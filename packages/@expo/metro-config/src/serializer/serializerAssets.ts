@@ -27,6 +27,8 @@ export type SerialAsset = {
     /** Media query for a `css-external` stylesheet (e.g. `screen and (min-width: 900px)`). */
     media?: string;
     isAsync?: boolean;
+    /** This script only registers module factories and records its completion. */
+    isModuleRegistration?: boolean;
     modulePaths?: string[];
     paths?: Record<string, AsyncModulePaths>;
     // React server action reference from the static babel pass of client modules.
