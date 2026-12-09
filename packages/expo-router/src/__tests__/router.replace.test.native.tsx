@@ -903,32 +903,6 @@ it('shows the prefetched screen instance when replacing with the same href', asy
   expect(router.canGoBack()).toBe(false);
 });
 
-// TODO: Remove this copy when #55020 lands. That PR adds the same test.
-it.skip('shows the replacement query when a matching screen was prepared with another query', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => <Text>Home</Text>,
-    edit: () => <Text>Edit</Text>,
-    details: function Details() {
-      const { tab } = useLocalSearchParams();
-      return <Text>Details: {tab}</Text>;
-    },
-  });
-
-  await act(() => router.push('/edit'));
-  await act(() => router.prefetch('/details?tab=overview'));
-  expect(screen.getByText('Details: overview', { includeHiddenElements: true })).not.toBeVisible();
-
-  await act(() => router.replace('/details?tab=activity'));
-  const details = screen.getByText(/^Details: /);
-  expect(details).toBeVisible();
-
-  expect(details).toHaveTextContent('Details: activity');
-
-  await act(() => router.back());
-  expect(screen.getByText('Home')).toBeVisible();
-});
-
 it('leaves a prepared screen intact when replacing with a different configured screen ID', async () => {
   await renderRouter({
     _layout: () => (

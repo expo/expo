@@ -1402,33 +1402,6 @@ it('keeps the host draft and Back destination when the DOM hook navigates to the
   expect(host.getByText('Home')).toBeVisible();
 });
 
-// TODO: Reuse a prepared screen only for the same route and path params. Ignore the query; a custom `getId` wins.
-it.skip('opens a fresh dynamic visit instead of promoting a prepared screen for another identity', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => <Text>Home</Text>,
-    'users/[id]': function User() {
-      const { id } = useLocalSearchParams();
-      const [originalId] = useState(id);
-      return (
-        <Text>
-          User {id} mounted as {originalId}
-        </Text>
-      );
-    },
-  });
-
-  await act(() => router.prefetch('/users/42'));
-  expect(
-    screen.getByText('User 42 mounted as 42', { includeHiddenElements: true })
-  ).not.toBeVisible();
-
-  await act(() => router.navigate('/users/7'));
-  expect(screen.getByText('User 7 mounted as 7')).toBeVisible();
-  await act(() => router.back());
-  expect(screen.getByText('Home')).toBeVisible();
-});
-
 it('expands each part of a catch-all array in an object href', async () => {
   await renderRouter({
     _layout: () => <Stack />,

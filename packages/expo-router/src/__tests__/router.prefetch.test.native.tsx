@@ -1025,34 +1025,6 @@ it('prefetching an external href leaves the app in the foreground', async () => 
   }
 );
 
-// TODO: Reuse a prepared screen only for the same route and path params. Ignore the query; a custom `getId` wins.
-it.skip('opening another dynamic path does not reuse the prepared draft of a different path', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => <Text>Home</Text>,
-    'users/[id]': function User() {
-      const { id } = useLocalSearchParams();
-      const [draft] = useState(`Draft for ${id}`);
-      return (
-        <Text>
-          User {id}: {draft}
-        </Text>
-      );
-    },
-  });
-
-  await act(() => router.prefetch('/users/42'));
-  expect(
-    screen.getByText('User 42: Draft for 42', { includeHiddenElements: true })
-  ).not.toBeVisible();
-
-  await act(() => router.push('/users/7'));
-
-  expect(screen.getByText('User 7: Draft for 7')).toBeVisible();
-  await act(() => router.back());
-  expect(screen.getByText('Home')).toBeVisible();
-});
-
 it("prefetches within the hook's root when the singleton is bound to another root", async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
   const first = getMockContext({
