@@ -288,6 +288,7 @@ export function NativeTabsNavigatorWrapper(props: NativeTabsProps) {
     labelVisibilityMode,
     tintColor,
     disableTransparentOnScrollEdge,
+    titlePositionAdjustment,
   } = props;
 
   const screenOptions = useMemo(() => {
@@ -319,6 +320,7 @@ export function NativeTabsNavigatorWrapper(props: NativeTabsProps) {
       disableIndicator,
       labelVisibilityMode,
       tintColor,
+      titlePositionAdjustment,
     };
   }, [
     labelStyle,
@@ -334,6 +336,7 @@ export function NativeTabsNavigatorWrapper(props: NativeTabsProps) {
     labelVisibilityMode,
     tintColor,
     disableTransparentOnScrollEdge,
+    titlePositionAdjustment,
   ]);
 
   return (

@@ -151,6 +151,7 @@ it('when no options are passed, default ones are used', async () => {
     disableIndicator: undefined,
     labelVisibilityMode: undefined,
     tintColor: undefined,
+    titlePositionAdjustment: undefined,
   } as NativeTabOptions);
 });
 

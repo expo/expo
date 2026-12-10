@@ -103,6 +103,33 @@ it('uses shadowColor when it is passed to NativeTabs in both standardAppearance 
   expect(TabsScreen.mock.calls[0]![0].ios?.scrollEdgeAppearance!.tabBarShadowColor).toBe('red');
 });
 
+it('uses titlePositionAdjustment when it is passed to NativeTabs', async () => {
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs titlePositionAdjustment={{ vertical: 4 }}>
+        <NativeTabs.Trigger name="index" />
+      </NativeTabs>
+    ),
+    index: () => <View testID="index" />,
+  });
+
+  expect(screen.getByTestId('index')).toBeVisible();
+  expect(TabsScreen).toHaveBeenCalledTimes(1);
+  const { standardAppearance, scrollEdgeAppearance } = TabsScreen.mock.calls[0]![0].ios!;
+  expect(standardAppearance!.stacked!.normal!.tabBarItemTitlePositionAdjustment).toEqual({
+    vertical: 4,
+  });
+  expect(standardAppearance!.stacked!.selected!.tabBarItemTitlePositionAdjustment).toEqual({
+    vertical: 4,
+  });
+  expect(scrollEdgeAppearance!.stacked!.normal!.tabBarItemTitlePositionAdjustment).toEqual({
+    vertical: 4,
+  });
+  expect(scrollEdgeAppearance!.stacked!.selected!.tabBarItemTitlePositionAdjustment).toEqual({
+    vertical: 4,
+  });
+});
+
 it('sets tabBarHiddenAnimationEnabled to false when disableHiddenAnimation is true', async () => {
   await renderRouter({
     _layout: () => (
