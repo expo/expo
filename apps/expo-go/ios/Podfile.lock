@@ -3101,7 +3101,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-slider (5.2.1):
+  - react-native-slider (5.2.2):
     - boost
     - DoubleConversion
     - fast_float
@@ -3121,7 +3121,7 @@ PODS:
     - React-graphics
     - React-ImageManager
     - React-jsi
-    - react-native-slider/common (= 5.2.1)
+    - react-native-slider/common (= 5.2.2)
     - React-NativeModulesApple
     - React-RCTFabric
     - React-renderercss
@@ -3131,7 +3131,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-slider/common (5.2.1):
+  - react-native-slider/common (5.2.2):
     - boost
     - DoubleConversion
     - fast_float
@@ -4719,7 +4719,7 @@ DEPENDENCIES:
   - "react-native-safe-area-context (from `../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.0_@babel+core@7.29.7_@react-nat_e373ad9f0fcdd0920c40358c962f7bd0/node_modules/react-native-safe-area-context`)"
   - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.0_@babel+core_78cc2f6435fb94a9fe92433bd5cd3f85/node_modules/@react-native-segmented-control/segmented-control`)"
   - "react-native-skia (from `../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_e199e89c1bcecc9c16ffac282a0c0ebf/node_modules/@shopify/react-native-skia`)"
-  - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.1/node_modules/@react-native-community/slider`)"
+  - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider`)"
   - react-native-view-shot (from `../modules/react-native-view-shot`)
   - react-native-webview (from `../modules/react-native-webview`)
   - React-NativeModulesApple (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/core/platform/ios`)
@@ -5082,7 +5082,7 @@ EXTERNAL SOURCES:
   react-native-skia:
     :path: "../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_e199e89c1bcecc9c16ffac282a0c0ebf/node_modules/@shopify/react-native-skia"
   react-native-slider:
-    :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.1/node_modules/@react-native-community/slider"
+    :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider"
   react-native-view-shot:
     :path: "../modules/react-native-view-shot"
   react-native-webview:
@@ -5339,7 +5339,7 @@ SPEC CHECKSUMS:
   react-native-safe-area-context: 23ea663c378ed95d3b33fe3b9482170cdbe212d9
   react-native-segmented-control: ac73ec4f4e78420c6aa541d33811cf9774b955d5
   react-native-skia: 59e33058db25f798df49925643d995f70c335122
-  react-native-slider: 023768b0d606e4d5f011d36d6ccc822ef05c4672
+  react-native-slider: 23d8d36a7e8217acb1f71c39bd2f946022bad56a
   react-native-view-shot: 447517d8ddbcc42cdbe6d5785312cbabd82ba487
   react-native-webview: 8320dd54c6e9a876972321273d0bb56f2cc3e722
   React-NativeModulesApple: df1ca9b59e84d4b77a848811f5bb8bb4397ea564
