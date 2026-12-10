@@ -1,12 +1,22 @@
-import { defineLocationTask, Location, LocationProvider, type Position } from 'expo-location/next';
+import {
+  defineGeofencingTask,
+  defineLocationTask,
+  Location,
+  LocationProvider,
+  type GeofencingEvent,
+  type Heading,
+  type Position,
+} from 'expo-location/next';
 import { Platform } from 'react-native';
 
 import type { JasmineInterface } from '../types';
 
 export const BACKGROUND_LOCATION_TASK = 'next-background-location-updates';
+export const GEOFENCING_TASK = 'nextGeofencing';
 export const POSITION_TIMEOUT = 17000;
 export const PERMISSION_TIMEOUT = 5000;
 export const TASK_TIMEOUT = 3000;
+export const HEADING_TIMEOUT = 5000;
 const EARLIEST_FIX_TIMESTAMP = Date.UTC(2000, 0, 1);
 const CLOCK_SKEW_TOLERANCE = 60000;
 
@@ -37,6 +47,85 @@ export function nextTaskPosition(timeoutMs: number): Promise<Position> {
       resolve(position);
     };
   });
+}
+
+type GeofencingDeferred = {
+  identifier: string;
+  resolve: (event: GeofencingEvent) => void;
+};
+
+let pendingGeofencingEvent: GeofencingDeferred | null = null;
+let lastGeofencingError: string | null = null;
+
+export function nextGeofencingEvent(
+  identifier: string,
+  timeoutMs: number
+): Promise<GeofencingEvent> {
+  lastGeofencingError = null;
+  const deferred: GeofencingDeferred = { identifier, resolve: () => {} };
+  pendingGeofencingEvent = deferred;
+  return new Promise<GeofencingEvent>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      if (pendingGeofencingEvent === deferred) {
+        pendingGeofencingEvent = null;
+      }
+      const lastError =
+        lastGeofencingError === null ? '' : `, last task error: ${lastGeofencingError}`;
+      reject(
+        new Error(
+          `the task received no event for the region '${identifier}' within ${timeoutMs} ms${lastError}`
+        )
+      );
+    }, timeoutMs);
+    deferred.resolve = (event) => {
+      clearTimeout(timer);
+      if (pendingGeofencingEvent === deferred) {
+        pendingGeofencingEvent = null;
+      }
+      resolve(event);
+    };
+  });
+}
+
+export function headingOrPending<T>(t: JasmineInterface, call: () => T): T {
+  try {
+    return call();
+  } catch (error: any) {
+    if (error?.code === 'ERR_HEADING_UNAVAILABLE') {
+      t.pending('the device has no heading sensor');
+    }
+    throw error;
+  }
+}
+
+export async function geofencingOrPending<T>(
+  t: JasmineInterface,
+  call: () => Promise<T>
+): Promise<T> {
+  try {
+    return await call();
+  } catch (error: any) {
+    if (error?.code === 'ERR_GEOFENCING_UNSUPPORTED') {
+      t.pending('the selected location provider cannot monitor regions');
+    }
+    throw error;
+  }
+}
+
+export function expectHeading(t: JasmineInterface, heading: Heading) {
+  const now = Date.now();
+  t.expect(typeof heading.magneticHeading).toBe('number');
+  t.expect(heading.magneticHeading).toBeGreaterThanOrEqual(0);
+  t.expect(heading.magneticHeading).toBeLessThanOrEqual(360);
+  t.expect(heading.trueHeading === null || (heading.trueHeading >= 0 && heading.trueHeading <= 360))
+    .withContext('trueHeading')
+    .toBe(true);
+  t.expect(heading.accuracy === null || heading.accuracy >= 0)
+    .withContext('accuracy')
+    .toBe(true);
+  t.expect(typeof heading.timestamp).toBe('number');
+  t.expect(heading.timestamp).toBeGreaterThanOrEqual(EARLIEST_FIX_TIMESTAMP);
+  t.expect(heading.timestamp).toBeLessThanOrEqual(now + CLOCK_SKEW_TOLERANCE);
 }
 
 export function expectPosition(t: JasmineInterface, position: Position) {
@@ -124,5 +213,17 @@ defineLocationTask({
   onPosition: (position) => pendingTaskPosition?.resolve(position),
   onError: (error) => {
     lastTaskError = `${error.code}: ${error.message}`;
+  },
+});
+
+defineGeofencingTask({
+  taskName: GEOFENCING_TASK,
+  onEvent: (event) => {
+    if (pendingGeofencingEvent?.identifier === event.identifier) {
+      pendingGeofencingEvent.resolve(event);
+    }
+  },
+  onError: (error) => {
+    lastGeofencingError = `${error.code}: ${error.message}`;
   },
 });

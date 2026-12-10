@@ -1,6 +1,8 @@
 import { PermissionStatus } from 'expo';
 import {
   BackgroundSessionState,
+  GeofencingHandle,
+  HeadingWatchHandle,
   Location,
   LocationAccuracy,
   LocationProfile,
@@ -15,6 +17,7 @@ import {
   useNotificationPermissions,
   type Address,
   type Coordinates,
+  type GeofencingRegion,
   type LocationPermissionResponse,
   type PositionWatchStatus,
 } from 'expo-location/next';
@@ -29,6 +32,9 @@ import {
   BACKGROUND_LOCATION_TASK,
   describeForEachProvider,
   expectPosition,
+  GEOFENCING_TASK,
+  geofencingOrPending,
+  headingOrPending,
   PERMISSION_TIMEOUT,
   selectDefaultProvider,
   TASK_TIMEOUT,
@@ -42,6 +48,20 @@ const SESSION_TIMEOUT = 3000;
 const SESSION_POLL_INTERVAL = 100;
 const ANDROID_O = 26;
 const PLACE_TOLERANCE_DEGREES = 1;
+const ANDROID_MAX_GEOFENCING_REGIONS = 100;
+
+const WARSAW_REGION: GeofencingRegion = {
+  identifier: 'warsaw',
+  latitude: 52.2297,
+  longitude: 21.0122,
+  radius: 200,
+};
+const KRAKOW_REGION: GeofencingRegion = {
+  identifier: 'krakow',
+  latitude: 50.0647,
+  longitude: 19.945,
+  radius: 200,
+};
 
 const INFINITE_LOOP = {
   query: '1 Infinite Loop, Cupertino',
@@ -221,9 +241,25 @@ export async function test(t: JasmineInterface, portal: TestPortal) {
     return Location.watchPosition({ onPosition: () => {} });
   }
 
-  async function registeredLocationTask() {
+  function headingHandle() {
+    return headingOrPending(t, () =>
+      Location.watchHeading({ trueHeading: false, onHeading: () => {} })
+    );
+  }
+
+  async function registeredTask(taskName: string) {
     const tasks = await TaskManager.getRegisteredTasksAsync();
-    return requireNotNull(tasks.find((task) => task.taskName === BACKGROUND_LOCATION_TASK));
+    return requireNotNull(tasks.find((task) => task.taskName === taskName));
+  }
+
+  function registeredLocationTask() {
+    return registeredTask(BACKGROUND_LOCATION_TASK);
+  }
+
+  async function monitoredRegionIdentifiers() {
+    const task = await registeredTask(GEOFENCING_TASK);
+    const regions: GeofencingRegion[] = task.options.regions;
+    return regions.map((region) => region.identifier).sort();
   }
 
   function expectRegisteredProfile(task: TaskManager.TaskManagerTask, profile: RegisteredProfile) {
@@ -622,6 +658,247 @@ export async function test(t: JasmineInterface, portal: TestPortal) {
       );
     });
 
+    t.describe('Location.watchHeading()', () => {
+      t.it('reports the watcher flags', () => {
+        const handle = headingHandle();
+        try {
+          const status = handle.status();
+          expectWatchStatus(status);
+          t.expect(status.isHandleAlive).toBe(true);
+          t.expect(status.isStarted).toBe(true);
+          t.expect(status.isPaused).toBe(false);
+          t.expect(status.isSubscribed).toBe(true);
+          t.expect(status.isInForeground).toBe(true);
+          if (isAndroid) {
+            t.expect(status.canDeliverUpdates).toBe(true);
+            t.expect(status.areUpdatesAllowed).toBe(true);
+          }
+        } finally {
+          handle.dispose();
+        }
+      });
+
+      t.it('toggles paused and subscribed', () => {
+        const handle = headingHandle();
+        try {
+          handle.pause();
+          t.expect(handle.status().isPaused).toBe(true);
+          t.expect(handle.status().isSubscribed).toBe(false);
+
+          t.expect(handle.resume()).toBe(true);
+          const resumed = handle.status();
+          t.expect(resumed.isPaused).toBe(false);
+          t.expect(resumed.isSubscribed).toBe(true);
+        } finally {
+          handle.dispose();
+        }
+      });
+
+      t.it('restarts with a staged filter', () => {
+        const handle = headingHandle();
+        try {
+          t.expect(handle.withFilter(0)).toBe(handle);
+          t.expect(handle.withFilter(5)).toBe(handle);
+          t.expect(handle.withTrueHeading(false)).toBe(handle);
+          t.expect(handle.restart()).toBe(true);
+          const restarted = handle.status();
+          t.expect(restarted.isSubscribed).toBe(true);
+          t.expect(restarted.isHandleAlive).toBe(true);
+          t.expect(restarted.isPaused).toBe(false);
+        } finally {
+          handle.dispose();
+        }
+      });
+
+      t.it('stays paused after restart()', () => {
+        const handle = headingHandle();
+        try {
+          handle.pause();
+          handle.withFilter(10).restart();
+          t.expect(handle.status().isPaused).toBe(true);
+          t.expect(handle.status().isSubscribed).toBe(false);
+
+          t.expect(handle.resume()).toBe(true);
+          t.expect(handle.status().isSubscribed).toBe(true);
+        } finally {
+          handle.dispose();
+        }
+      });
+
+      t.it('rejects a filter that is negative or not finite', () => {
+        const handle = headingHandle();
+        try {
+          expectThrownCode(() => handle.withFilter(-1), 'ERR_INVALID_HEADING_FILTER');
+          expectThrownCode(
+            () => handle.withFilter(Number.POSITIVE_INFINITY),
+            'ERR_INVALID_HEADING_FILTER'
+          );
+        } finally {
+          handle.dispose();
+        }
+        expectThrownCode(
+          () =>
+            Location.watchHeading({
+              filter: -1,
+              trueHeading: false,
+              onHeading: () => {},
+            }),
+          'ERR_INVALID_HEADING_FILTER'
+        );
+      });
+
+      t.it('throws on a disposed handle', async () => {
+        const handle = headingHandle();
+        handle.dispose();
+        t.expect(await TestUtils.expectMethodToThrowAsync(() => handle.status())).toBeDefined();
+      });
+    });
+
+    t.describe('Location.HeadingWatchHandle', () => {
+      t.it('creates a watcher without a listener', () => {
+        const handle = headingOrPending(
+          t,
+          () => new HeadingWatchHandle({ filter: 2, trueHeading: false })
+        );
+        try {
+          const status = handle.status();
+          expectWatchStatus(status);
+          t.expect(status.isHandleAlive).toBe(true);
+          t.expect(status.isStarted).toBe(!isAndroid);
+        } finally {
+          handle.dispose();
+        }
+      });
+
+      t.it('starts on the first listener', () => {
+        const handle = headingOrPending(t, () => new HeadingWatchHandle({ trueHeading: false }));
+        try {
+          const subscription = handle.addListener(() => {});
+          t.expect(handle.status().isStarted).toBe(true);
+
+          subscription.remove();
+          t.expect(handle.status().isStarted).toBe(!isAndroid);
+        } finally {
+          handle.dispose();
+        }
+      });
+    });
+
+    describeWithPermissions('Location.watchHeading() with the true heading', () => {
+      t.it('creates a watcher with the default options', () => {
+        const handle = headingOrPending(t, () => Location.watchHeading({ onHeading: () => {} }));
+        try {
+          const status = handle.status();
+          expectWatchStatus(status);
+          t.expect(status.isStarted).toBe(true);
+          t.expect(status.isSubscribed).toBe(true);
+        } finally {
+          handle.dispose();
+        }
+      });
+
+      t.it('restarts after the true heading is staged', () => {
+        const handle = headingHandle();
+        try {
+          t.expect(handle.withTrueHeading(true).restart()).toBe(true);
+          t.expect(handle.status().isSubscribed).toBe(true);
+
+          t.expect(handle.withTrueHeading(false).restart()).toBe(true);
+          t.expect(handle.status().isSubscribed).toBe(true);
+        } finally {
+          handle.dispose();
+        }
+      });
+    });
+
+    t.describe('Location.GeofencingHandle', () => {
+      t.it('rejects a region that cannot be monitored', async () => {
+        const handle = new GeofencingHandle(GEOFENCING_TASK);
+        const invalidRegionLists: GeofencingRegion[][] = [
+          [{ ...WARSAW_REGION, radius: 0 }],
+          [{ ...WARSAW_REGION, radius: -1 }],
+          [{ ...WARSAW_REGION, latitude: 91 }],
+          [{ ...WARSAW_REGION, longitude: 181 }],
+          [{ ...WARSAW_REGION, identifier: '' }],
+          [WARSAW_REGION, { ...KRAKOW_REGION, identifier: WARSAW_REGION.identifier }],
+        ];
+        for (const regions of invalidRegionLists) {
+          await expectRejectionCode(() => handle.start(regions), 'ERR_GEOFENCING_REGION_INVALID');
+        }
+      });
+
+      t.it('rejects a task name with characters other than ASCII letters and digits', async () => {
+        await expectRejectionCode(async () => {
+          await new GeofencingHandle('next-geofencing').start([WARSAW_REGION]);
+        }, 'ERR_GEOFENCING_TASK_NAME_INVALID');
+        await expectRejectionCode(async () => {
+          await new GeofencingHandle('').start([WARSAW_REGION]);
+        }, 'ERR_GEOFENCING_TASK_NAME_INVALID');
+      });
+
+      if (isAndroid) {
+        t.it('rejects more regions than Android monitors per app', async () => {
+          const regions = Array.from(
+            { length: ANDROID_MAX_GEOFENCING_REGIONS + 1 },
+            (_, index) => ({
+              ...WARSAW_REGION,
+              identifier: `region${index}`,
+            })
+          );
+          await expectRejectionCode(
+            () => new GeofencingHandle(GEOFENCING_TASK).start(regions),
+            'ERR_GEOFENCING_REGION_LIMIT_EXCEEDED'
+          );
+        });
+      }
+    });
+
+    describeWithPermissions('Location.GeofencingHandle', () => {
+      t.beforeAll(async () => {
+        await new GeofencingHandle(GEOFENCING_TASK).stop();
+      });
+
+      t.afterAll(async () => {
+        await new GeofencingHandle(GEOFENCING_TASK).stop();
+      });
+
+      t.it(
+        'starts and stops the monitoring',
+        async () => {
+          const handle = new GeofencingHandle(GEOFENCING_TASK);
+          t.expect(await handle.hasStarted()).toBe(false);
+
+          await geofencingOrPending(t, () => handle.start([WARSAW_REGION]));
+          t.expect(await handle.hasStarted()).toBe(true);
+          t.expect((await registeredTask(GEOFENCING_TASK)).taskType).toBe('geofencingNext');
+          t.expect(await monitoredRegionIdentifiers()).toEqual([WARSAW_REGION.identifier]);
+
+          await handle.stop();
+          t.expect(await handle.hasStarted()).toBe(false);
+        },
+        TASK_TIMEOUT
+      );
+
+      t.it(
+        'replaces the regions on a second start()',
+        async () => {
+          const handle = new GeofencingHandle(GEOFENCING_TASK);
+          await geofencingOrPending(t, () => handle.start([WARSAW_REGION]));
+          await handle.start([KRAKOW_REGION]);
+          t.expect(await monitoredRegionIdentifiers()).toEqual([KRAKOW_REGION.identifier]);
+
+          await handle.stop();
+        },
+        TASK_TIMEOUT
+      );
+
+      t.it('resolves when stop() is called without a started monitoring', async () => {
+        const handle = new GeofencingHandle(GEOFENCING_TASK);
+        await handle.stop();
+        t.expect(await handle.hasStarted()).toBe(false);
+      });
+    });
+
     describeWithPermissions('Location permission hooks', () => {
       t.it('useForegroundLocationPermissions() reports the foreground permission', async () => {
         const permission = await readHookValue(
@@ -766,6 +1043,12 @@ export async function test(t: JasmineInterface, portal: TestPortal) {
     t.describe('Location.defineLocationTask()', () => {
       t.it('defines the task', () => {
         t.expect(TaskManager.isTaskDefined(BACKGROUND_LOCATION_TASK)).toBe(true);
+      });
+    });
+
+    t.describe('Location.defineGeofencingTask()', () => {
+      t.it('defines the task', () => {
+        t.expect(TaskManager.isTaskDefined(GEOFENCING_TASK)).toBe(true);
       });
     });
 
