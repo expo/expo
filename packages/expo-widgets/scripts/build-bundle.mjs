@@ -17,7 +17,7 @@ const [, , possibleProjectRoot = process.cwd(), platform = 'ios', bundleOutput] 
 // support React Native <= 62
 let projectRoot;
 if (fs.existsSync(path.join(possibleProjectRoot, 'package.json'))) {
-  projectRoot = possibleProjectRoot;
+  projectRoot = path.resolve(possibleProjectRoot);
 } else if (fs.existsSync(path.join(possibleProjectRoot, '..', 'package.json'))) {
   projectRoot = path.resolve(possibleProjectRoot, '..');
 } else {
@@ -59,6 +59,7 @@ const result = await spawn(
     cwd: projectRoot,
     env: {
       ...process.env,
+      PWD: projectRoot,
       EXPO_OVERRIDE_METRO_CONFIG: path.join(__dirname, '../metro.config.js'),
     },
   }

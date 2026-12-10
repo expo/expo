@@ -102,6 +102,7 @@ async function bundleRegistryEntry({ projectRoot, platform, entryPath, bundlePat
       cwd: projectRoot,
       env: {
         ...process.env,
+        PWD: projectRoot,
         EXPO_OVERRIDE_METRO_CONFIG: registryMetroConfigPath,
       },
     }
