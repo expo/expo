@@ -124,6 +124,7 @@ describe('scanAppleSources().pureSwift', () => {
     });
     try {
       expect(scanAppleSources(root)).toEqual({
+        hasSourceDir: true,
         hasSources: true,
         pureSwift: true,
         importsReact: false,
