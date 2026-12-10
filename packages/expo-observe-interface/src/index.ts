@@ -180,7 +180,8 @@ type NativeObservePackage = {
  * earlier one.
  *
  * When `expo-observe` is not installed, the function does nothing, so a library can call it
- * without a dependency on `expo-observe`.
+ * without a dependency on `expo-observe`. When the installed `expo-observe` is too old to start
+ * the integration, a development build prints a warning once `Observe.configure` enables it.
  *
  * @example
  * ```ts
@@ -207,11 +208,14 @@ type NativeObservePackage = {
 export function registerObserveIntegration<Config extends object = object>(
   integration: ObserveIntegration<Config>
 ): void {
+  const { name } = integration;
   const host = getHost();
   if (!host) {
+    if (__DEV__) {
+      warnIfEnabledInOutdatedObserve(name);
+    }
     return;
   }
-  const { name } = integration;
   const minimumApiVersion = host.minimumApiVersion ?? host.apiVersion;
   if (API_VERSION < minimumApiVersion || API_VERSION > host.apiVersion) {
     if (__DEV__) {
@@ -251,6 +255,41 @@ export function registerObserveIntegration<Config extends object = object>(
 }
 
 type CallResult<T> = { ok: true; value: T } | { ok: false };
+
+type OutdatedObserveModule = {
+  getIntegrations?(): Record<string, unknown> | null;
+  addListener(
+    eventName: 'configure',
+    listener: (event: { integrations?: Record<string, unknown> | null }) => void
+  ): { remove(): void };
+};
+
+/**
+ * Versions of `expo-observe` before the `ObserveIntegrations` module cannot start an integration
+ * that a library registers. When the app enables this integration in `Observe.configure` with such
+ * a version, prints a warning once, so the integration does not stop without a message.
+ */
+function warnIfEnabledInOutdatedObserve(name: string): void {
+  const observe = requireOptionalNativeModule<OutdatedObserveModule>('ExpoObserve');
+  if (!observe) {
+    return;
+  }
+  let warned = false;
+  const warnIfEnabled = (integrations: Record<string, unknown> | null | undefined) => {
+    if (warned || !integrations?.[name]) {
+      return;
+    }
+    warned = true;
+    console.warn(
+      `[expo-observe-interface] \`integrations: { '${name}': ... }\` was set, but the '${name}' ` +
+        'integration does not start, because the installed expo-observe does not support ' +
+        `integrations that other packages register. Update expo-observe to the version for your ` +
+        'Expo SDK with `npx expo install expo-observe`.'
+    );
+  };
+  warnIfEnabled(observe.getIntegrations?.());
+  observe.addListener('configure', ({ integrations }) => warnIfEnabled(integrations));
+}
 
 /**
  * Finds the `ObserveIntegrations` module of `expo-observe`. On iOS it is in `expo.packages`. Android

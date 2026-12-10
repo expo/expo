@@ -84,7 +84,7 @@ public final class ObserveModule: Module {
       IntegrationHost.shared.apply(integrationConfigs)
       self.appContext?.moduleRegistry.getModule(implementing: ObserveIntegrationsModule.self)?.apply(integrationConfigs)
 
-      // Broadcast the integrations config so integration libraries (e.g. expo-image) can activate.
+      // Broadcast the integrations config so `Observe.registerIntegration` callbacks can run.
       self.lastIntegrations = config.integrations ?? [:]
       self.emit(event: "configure", payload: ["integrations": self.lastIntegrations])
     }

@@ -195,6 +195,8 @@ class ObserveIntegrationsModule : Module() {
 
     /** The integrations that expo-observe runs in JavaScript without a registration. */
     val BUILT_IN_JAVASCRIPT_INTEGRATIONS = setOf(
+      // Earlier versions of expo-image start their integration from the `configure` event, without a
+      // registration.
       "expo-image",
       "expo-router",
       "react-native-reanimated",
