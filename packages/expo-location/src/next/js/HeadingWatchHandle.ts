@@ -31,13 +31,7 @@ export class HeadingWatchHandle {
   }
 
   /**
-   * Stages whether the watcher may use location to fill `trueHeading`. It has no effect until
-   * `restart()`. With `true`, the watcher reads the device position to find the magnetic
-   * declination there, which needs foreground location permission. This helps the watcher report
-   * a true heading, but is not required for heading updates and does not guarantee one:
-   * `trueHeading` stays `null` until a position is known. With `false`, the watcher does not read
-   * the location; `trueHeading` is `null` unless a declination is already known from an earlier
-   * read. A new watcher starts with the value given in its options, `true` by default.
+   * Stages whether the watcher uses location to report `trueHeading`. Applied on `restart()`.
    *
    * @return The same handle, for chaining.
    */

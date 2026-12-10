@@ -634,7 +634,7 @@ export default function LocationNextScreen() {
 
         <Section
           title="Heading"
-          note="iOS: the simulator has no magnetometer, so start throws there; use a device. trueHeading stays null until CoreLocation has a location fix, which needs foreground access. Android: trueHeading uses the selected provider's last known position, read asynchronously, and stays null without one."
+          note="iOS: the simulator has no magnetometer, so start throws there; use a device. trueHeading stays null until CoreLocation has a location fix, which needs foreground access. Android: trueHeading needs foreground access. When the watcher is created or restarted, it takes a position up to 1 hour old, or asks for one low-power fix for up to 60 s. trueHeading stays null until a position is known."
           right={<WatchIndicator status={headingStatus} />}>
           <GridButton
             label="start"
