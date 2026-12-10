@@ -3274,7 +3274,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNGestureHandler (3.5.0):
+  - RNGestureHandler (3.5.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3874,7 +3874,7 @@ DEPENDENCIES:
   - "RNCMaskedView (from `../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.0_@babel+core@7.29.7_@rea_1af90677fb1930c138a18391ade575b1/node_modules/@react-native-masked-view/masked-view`)"
   - "RNCPicker (from `../../../node_modules/.pnpm/@react-native-picker+picker@2.13.4_react-native@0.89.0_@babel+core@7.29.7_@react-native_0d7d0ae8e5c83952e9f9109a99703a2a/node_modules/@react-native-picker/picker`)"
   - "RNDateTimePicker (from `../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.3.0_expo@packages+expo_react-native@0.89.0_@ba_90fc4d8345411c399110f68867c69366/node_modules/@react-native-community/datetimepicker`)"
-  - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.5.0_react-native@0.89.0_@babel+core@7.29.7_@react-native_9c0b73809fc45b60134844e2262a2a4f/node_modules/react-native-gesture-handler`)"
+  - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.5.1_react-native@0.89.0_@babel+core@7.29.7_@react-native_97d3ba61d2c5204a0a13ef69a9eb90a0/node_modules/react-native-gesture-handler`)"
   - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.8.1_react-native-worklets@0.14.1_@babel+core@7.29.7_@react-na_7efb7d68a396cac5a0bbb91bf07b42dc/node_modules/react-native-reanimated`)"
   - "RNScreens (from `../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro-_4bab5707d02c0d85e759d90c0a8272c7/node_modules/react-native-screens`)"
   - "RNSVG (from `../../../node_modules/.pnpm/react-native-svg@15.16.2_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro-con_216a1b7cff2e0786de5abb9993a282b6/node_modules/react-native-svg`)"
@@ -4373,7 +4373,7 @@ EXTERNAL SOURCES:
   RNDateTimePicker:
     :path: "../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.3.0_expo@packages+expo_react-native@0.89.0_@ba_90fc4d8345411c399110f68867c69366/node_modules/@react-native-community/datetimepicker"
   RNGestureHandler:
-    :path: "../../../node_modules/.pnpm/react-native-gesture-handler@3.5.0_react-native@0.89.0_@babel+core@7.29.7_@react-native_9c0b73809fc45b60134844e2262a2a4f/node_modules/react-native-gesture-handler"
+    :path: "../../../node_modules/.pnpm/react-native-gesture-handler@3.5.1_react-native@0.89.0_@babel+core@7.29.7_@react-native_97d3ba61d2c5204a0a13ef69a9eb90a0/node_modules/react-native-gesture-handler"
   RNReanimated:
     :path: "../../../node_modules/.pnpm/react-native-reanimated@4.8.1_react-native-worklets@0.14.1_@babel+core@7.29.7_@react-na_7efb7d68a396cac5a0bbb91bf07b42dc/node_modules/react-native-reanimated"
   RNScreens:
@@ -4594,7 +4594,7 @@ SPEC CHECKSUMS:
   RNCMaskedView: 3c083fa3b863ec66f3b4ac1f55d8b1104c5514f7
   RNCPicker: 6cf06b09607c5fa5dc2574fb22857a230491ec38
   RNDateTimePicker: 4250029946c6de12afa3d13bc639ad4bbd3a1acc
-  RNGestureHandler: 71d3a0b6d569bbf9e1373ee556833527c3f75da4
+  RNGestureHandler: 101eca40daa3f9caad632833d96ed3c6b1ffd62c
   RNReanimated: 73dc241750a93a4069f0ba6a53daf66a82f9b59f
   RNScreens: 2bd87d7698d07d582f4553c8e0de3cd87002c80f
   RNSVG: a7d3bce1671d04aef0d3880e221a77dbfba11c62
