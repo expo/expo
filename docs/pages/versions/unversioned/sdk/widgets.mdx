@@ -778,6 +778,33 @@ for (const instance of activeInstances) {
 }
 ```
 
+#### Listening for starts and state changes
+
+Use `addStartListener` on the factory to learn when an activity of that type starts. The listener receives activities that your app starts with `start()` and activities that a [push-to-start notification](#remote-updates-with-push-notifications) starts.
+
+Use `addStateListener` on an instance to learn when its state changes, for example when the user dismisses it from the Lock Screen. An instance sends state events only after your app gets it from `start()` or `getInstances()`.
+
+Both listeners receive events only while your app runs. Call `getInstances()` when your app launches to find activities that started or changed while it was not running.
+
+```tsx
+import type { LiveActivity } from 'expo-widgets';
+import DeliveryActivity from './DeliveryActivity';
+
+function observe(instance: LiveActivity<DeliveryActivityProps>) {
+  return instance.addStateListener(event => {
+    if (event.state === 'dismissed') {
+      console.log('Dismissed:', event.activityId);
+    }
+  });
+}
+
+DeliveryActivity.getInstances().forEach(observe);
+const startSubscription = DeliveryActivity.addStartListener(observe);
+
+// Later, when you no longer need updates:
+startSubscription.remove();
+```
+
 #### Ending a Live Activity
 
 Use `end` to finish a Live Activity. You can choose the dismissal policy, optionally provide a final content state, and pass a `contentDate` so the system can ignore stale updates.

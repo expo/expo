@@ -19,6 +19,9 @@ const noopLiveActivityFactory = {
   getInstances() {
     return [];
   },
+  addStartListener() {
+    return { remove() {} };
+  },
 };
 
 export function createWidget(name: string, layout: string, initialProps?: Record<string, unknown>) {
