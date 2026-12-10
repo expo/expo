@@ -283,11 +283,12 @@ export default function TabLayout() {
     <Tabs>
       <Tabs.Screen name="index" />
       <Tabs.Screen name="feed" />
-      <Tabs.Screen name="hidden" options={{ href: null }} />
     </Tabs>
   );
 }
 ```
+
+In JavaScript tabs, navigation and deep links to a screen with `href: null` now redirect to a visible tab. To keep the screen reachable, move it to a parent stack alongside the tabs group. See [Hiding a tab](/router/advanced/tabs/#hiding-a-tab) for an example.
 
 ### Update protected routes
 

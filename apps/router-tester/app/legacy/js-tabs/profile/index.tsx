@@ -9,7 +9,6 @@ export default function Profile() {
         title="Go to Profile Details"
       />
       <DemoButton testID="e2e-goto-home" href="/legacy/js-tabs" title="Go to Home" />
-      <DemoButton testID="e2e-goto-hidden" href="/legacy/js-tabs/hidden" title="Go to Hidden" />
     </DemoScreen>
   );
 }

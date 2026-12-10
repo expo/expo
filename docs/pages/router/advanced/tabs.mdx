@@ -170,7 +170,7 @@ The supported tab bar options are listed below:
 
 ### Hiding a tab
 
-Sometimes you want a route to exist but not show up in the tab bar. You can pass `href: null` to disable the button:
+Set `href: null` on a `Tabs.Screen` to hide the tab. In SDK 58 and later, in-app navigation and deep links to a hidden route redirect. The redirect goes to the initial tab if it is visible. Otherwise, it goes to the first visible tab.
 
 ```tsx src/app/(tabs)/_layout.tsx
 import { Tabs } from 'expo-router';
@@ -178,16 +178,20 @@ import { Tabs } from 'expo-router';
 export default function TabLayout() {
   return (
     <Tabs>
-      <Tabs.Screen
-        name="index"
-        options={{
-          /* @info Adding `href: null` in this tab's `options` will not show this tab in the tab bar.*/
-          href: null,
-          /* @end */
-        }}
-      />
+      <Tabs.Screen name="index" />
+      <Tabs.Screen name="settings" options={{ href: null }} />
     </Tabs>
   );
+}
+```
+
+To keep a screen reachable without adding a tab, put it in a parent `Stack` alongside the tabs group. For example, keep `Tabs` in **src/app/(tabs)/\_layout.tsx**, add **src/app/details.tsx**, and render `Stack` in the root layout. A link to `/details` opens the screen above the tabs.
+
+```tsx src/app/_layout.tsx
+import { Stack } from 'expo-router';
+
+export default function RootLayout() {
+  return <Stack />;
 }
 ```
 
