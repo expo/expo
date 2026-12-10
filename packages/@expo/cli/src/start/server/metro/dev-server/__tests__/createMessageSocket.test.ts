@@ -169,12 +169,32 @@ describe(createMessagesSocket, () => {
     });
   });
 
-  it('forwards requests and responses to target clients', async () => {
+  it('lets an external client get its ID but not list peers or send them requests', async () => {
+    const trusted = server.connect('/message?name=local');
+    const external = server.connect('/message', { headers: { 'X-Forwarded-Proto': 'https' } });
+    await Promise.all([once(trusted, 'open'), once(external, 'open')]);
+    const trustedId = await requestClientId(trusted);
+
+    const peers = once(external, 'message');
+    external.send(serializeMessage({ id: 'peers', method: 'getpeers', target: 'server' }));
+    const [data] = await peers;
+    expect(JSON.parse(data.toString())).toMatchObject({ id: 'peers', result: {} });
+
+    const received = jest.fn();
+    trusted.on('message', received);
+    external.send(serializeMessage({ id: 'external', method: 'testrequest', target: trustedId }));
+    expect(await requestClientId(external)).toEqual(expect.any(String));
+    await requestClientId(trusted);
+    expect(received).toHaveBeenCalledTimes(1);
+  });
+
+  it('forwards requests to external peers but only accepts a reply from the target', async () => {
     const client1 = server.connect('/message');
-    const client2 = server.connect('/message');
+    const client2 = server.connect('/message', { headers: { 'X-Forwarded-Proto': 'https' } });
+    const otherClient = server.connect('/message', { headers: { 'X-Forwarded-Proto': 'https' } });
 
     // Wait until the sockets are connected
-    await Promise.all([once(client1, 'open'), once(client2, 'open')]);
+    await Promise.all([once(client1, 'open'), once(client2, 'open'), once(otherClient, 'open')]);
 
     // Fetch the client IDs of both
     const [client1Id, client2Id] = await Promise.all([
@@ -216,6 +236,11 @@ describe(createMessagesSocket, () => {
       id: { requestId: request.id, clientId: client1Id },
       result: { received: 'message' },
     };
+    otherClient.send(serializeMessage(response));
+    await requestClientId(otherClient);
+    await requestClientId(client1);
+    expect(client1Listener).toHaveBeenCalledTimes(1);
+    client1Listener.mockClear();
     client2.send(serializeMessage(response));
 
     // Ensure client1 received the response
@@ -227,6 +252,10 @@ describe(createMessagesSocket, () => {
         result: response.result,
       });
     });
+    client2.send(serializeMessage(response));
+    await requestClientId(client2);
+    await requestClientId(client1);
+    expect(client1Listener).toHaveBeenCalledTimes(2);
   });
 });
 
