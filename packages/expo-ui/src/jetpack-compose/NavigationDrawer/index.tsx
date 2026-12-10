@@ -260,7 +260,7 @@ DismissibleNavigationDrawer.Content = Content;
 
 /**
  * A navigation drawer that is always visible next to the content. It has no open or closed state.
- * Matches Compose's `PermanentNavigationDrawer`. Material 3 recommends it for wide windows.
+ * Matches Compose's `PermanentNavigationDrawer`. Material 3 recommends it when the app has enough horizontal space.
  *
  * @experimental
  * @platform android

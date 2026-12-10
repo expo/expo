@@ -160,21 +160,23 @@ fun FunctionalComposableScope.NavigationDrawerContent(
     val listener = object : View.OnAttachStateChangeListener {
       override fun onViewAttachedToWindow(v: View) {
         backCallback.isEnabled = currentIsOpen
+        v.findViewTreeOnBackPressedDispatcherOwner()?.let { owner ->
+          owner.onBackPressedDispatcher.addCallback(owner, backCallback)
+        }
       }
 
       override fun onViewDetachedFromWindow(v: View) {
-        backCallback.isEnabled = false
+        backCallback.remove()
       }
     }
     view.addOnAttachStateChangeListener(listener)
-    onDispose { view.removeOnAttachStateChangeListener(listener) }
-  }
-  // The owner is the activity. `ReactActivity` adds its callback again on each start, so this
-  // callback follows the activity lifecycle to stay above it.
-  val backDispatcherOwner = view.findViewTreeOnBackPressedDispatcherOwner()
-  DisposableEffect(backDispatcherOwner) {
-    backDispatcherOwner?.let { it.onBackPressedDispatcher.addCallback(it, backCallback) }
-    onDispose { backCallback.remove() }
+    if (view.isAttachedToWindow) {
+      listener.onViewAttachedToWindow(view)
+    }
+    onDispose {
+      view.removeOnAttachStateChangeListener(listener)
+      backCallback.remove()
+    }
   }
 
   // JS knows the first value from `initialValue`.
