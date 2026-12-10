@@ -1,4 +1,4 @@
-import { useEffect, useReducer, useMemo } from 'react';
+import { useEffect, useReducer } from 'react';
 
 import ExpoLocalization, { addSettingsListener } from './ExpoLocalization';
 
@@ -48,10 +48,9 @@ export const getCalendars = ExpoLocalization.getCalendars;
  * Returns the result of `getter`, and calls `getter` again each time the OS localization settings change.
  */
 function useSettingsValue<T>(getter: () => T) {
-  const [key, invalidate] = useReducer(() => [], []);
-  const value = useMemo(getter, [key]);
+  const [value, update] = useReducer(() => getter(), undefined, getter);
   useEffect(() => {
-    const subscription = addSettingsListener(invalidate);
+    const subscription = addSettingsListener(update);
     return subscription.remove;
   }, []);
   return value;
