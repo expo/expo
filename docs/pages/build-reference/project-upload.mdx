@@ -1,7 +1,7 @@
 ---
 title: How EAS CLI uploads your project
 sidebar_title: Project upload process
-description: Learn which files EAS CLI uploads to Expo Build and how the version control workflow changes them.
+description: Learn which files EAS CLI uploads to Expo Build, how version control workflows change them, and how to troubleshoot upload errors.
 ---
 
 import { YesIcon, NoIcon } from '~/ui/components/DocIcons';
@@ -78,33 +78,47 @@ The **Project archive content** section on the build details page lists the file
 
 ## Troubleshooting upload errors
 
-Before Expo Build starts a job, EAS CLI requests signed upload URLs from Expo. It then sends two `PUT` requests directly from your computer or CI runner to `storage.googleapis.com`: one for the project archive and one for project metadata.
+Before Expo Build starts a job, EAS CLI requests signed upload URLs from Expo. It then uploads your project archive and project metadata directly from your computer or CI runner to `storage.googleapis.com` using `PUT` requests. Cloud builds can also upload project fingerprint data before creating the build.
 
 If those uploads fail, you may see output like this:
 
 <Terminal
   cmd={[
     'Failed to upload metadata to EAS Build',
+    '',
     'Reason: Request failed: 403 (Forbidden)',
+    '',
     'Failed to upload the project tarball to EAS Build',
+    '',
     'Reason: Request failed: 403 (Forbidden)',
   ]}
 />
 
-A metadata upload failure is a non-fatal warning. A project archive upload failure stops the command before Expo creates a build.
+If the metadata upload fails, EAS CLI shows a warning and continues. If the project archive upload fails, EAS CLI stops before Expo creates a build for that platform.
 
 ### Collect diagnostic details
 
-- Update to the latest EAS CLI version so upload errors display Google Cloud Storage error details (`Code`, `Message`, and `Details`) when available.
-- Run your command with `EXPO_DEBUG=1` to inspect safe upload diagnostics, including the HTTP status, response headers, and whether a proxy variable is configured.
+EAS CLI 28.3.0 and later append the Google Cloud Storage error details after the HTTP status. Earlier versions show only the HTTP status.
 
-### Common causes of HTTP 403 errors
+<Terminal
+  cmd={[
+    "Reason: Request failed: 403 (Forbidden) - AccessDenied: Access denied. (We're sorry, but this service is not available in your location)",
+  ]}
+/>
 
-- **Regional or IP restrictions from Google Cloud Storage**: When error details include `AccessDenied` and `We're sorry, but this service is not available in your location`, Google Cloud Storage rejected the upload based on your egress IP address. This occurs in restricted regions or when Google misclassifies an IP address's location. Try another network or turn off any VPN routing through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
-- **Corporate proxies, VPNs, or firewalls**: An outbound firewall or TLS-inspecting proxy can block `PUT` requests to `storage.googleapis.com` with an HTML error page. It can also strip or alter signed headers such as `x-goog-content-length-range`, causing `SignatureDoesNotMatch` or `MalformedSecurityHeader`. Allow outbound HTTPS `PUT` requests to `storage.googleapis.com` and `api.expo.dev` without modifying `x-goog-*` headers. To route EAS CLI through a proxy, set the lowercase `https_proxy` environment variable, because EAS CLI does not read uppercase `HTTPS_PROXY`. See [Troubleshooting proxies](/troubleshooting/proxies/) for setup details.
+To inspect more upload details in EAS CLI 28.3.0 and later, run your command with `EXPO_DEBUG=1`:
 
-### Workarounds that skip the local upload
+<Terminal cmd={['$ EXPO_DEBUG=1 eas build --platform android']} />
 
-- **Trigger builds from GitHub**: [Trigger builds from the Expo GitHub App](/build/building-from-github/) so Expo Build fetches your repository from GitHub instead of uploading an archive from your machine.
+The upload debug output includes the HTTP status, selected response headers, and whether `https_proxy` is set. EAS CLI removes the signed URL query string from this output.
+
+### Find the cause of an HTTP 403 error
+
+- **Regional or IP restrictions from Google Cloud Storage**: In EAS CLI 28.3.0 and later, the error includes `AccessDenied` and `We're sorry, but this service is not available in your location`. Google Cloud Storage rejected the upload based on the location of your public IP address. This occurs in restricted regions or when Google misclassifies an IP address's location. Try another network or turn off any virtual private network (VPN) routing through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
+- **Corporate proxies, VPNs, or firewalls**: A firewall or proxy that inspects Transport Layer Security (TLS) traffic can block `PUT` requests to `storage.googleapis.com` and return an HTML error page. A proxy can also strip or alter signed headers such as `x-goog-content-length-range`, causing `SignatureDoesNotMatch`. Allow outbound HTTPS `POST` requests to `api.expo.dev/graphql` and `PUT` requests to `storage.googleapis.com` without modifying `x-goog-*` headers. To route EAS CLI through a proxy, set the lowercase `https_proxy` environment variable for cross-platform compatibility. See [Command-line application proxy configuration](/troubleshooting/proxies/#command-line-application-proxy-configuration) for setup details.
+
+### Build without an upload from your computer
+
+- **Trigger builds from GitHub**: [Trigger builds from the Expo GitHub App](/build/building-from-github/) so EAS CLI does not upload an archive from your computer. This requires a prior successful CLI build for each target platform.
 - **Run local builds**: [Run Expo Build locally](/build-reference/local-builds/) with `eas build --local` to build from your local directory without uploading to cloud storage.
-- **Run workflows from a Git ref**: For Expo Workflows, run `eas workflow:run <workflow-file> --ref <branch-or-commit>` so Expo fetches the commit from GitHub instead of uploading local files.
+- **Run workflows from a Git ref**: For Expo Workflows, run `eas workflow:run <workflow-file> --ref <branch-or-commit>` to skip the local upload. The ref and workflow file at that ref must exist in your local repository and on the linked remote repository.
