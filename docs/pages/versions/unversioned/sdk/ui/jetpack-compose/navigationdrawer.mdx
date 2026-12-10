@@ -16,7 +16,7 @@ Expo UI navigation drawers match the Material 3 [navigation drawer](https://deve
 
 - `ModalNavigationDrawer` opens over the content and covers the content with a scrim.
 - `DismissibleNavigationDrawer` pushes the content aside when it opens.
-- `PermanentNavigationDrawer` is always visible next to the content. Material 3 recommends it for wide windows.
+- `PermanentNavigationDrawer` is always visible next to the content. Material 3 recommends it when the app has enough horizontal space.
 
 Put the drawer sheet of the same type (`ModalDrawerSheet`, `DismissibleDrawerSheet` or `PermanentDrawerSheet`) in the `DrawerContent` slot, and `NavigationDrawerItem` components in the sheet.
 
@@ -90,7 +90,7 @@ export default function ModalDrawerExample() {
 }
 ```
 
-### System Back
+### Back gesture
 
 While a modal or dismissible drawer is open, the system Back gesture closes it. Which handler gets Back first depends on the `android.predictiveBackGestureEnabled` app config property:
 
