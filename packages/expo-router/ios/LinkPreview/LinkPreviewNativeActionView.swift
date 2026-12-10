@@ -82,20 +82,7 @@ class LinkPreviewNativeActionView: RouterViewWithLogger, LinkPreviewMenuUpdatabl
   }
 
   func updateMenu() {
-    let subActions = subActions.map { subAction -> UIMenuElement in
-      // A disabled inline section keeps its layout, so each child is shown as a disabled copy.
-      // `copy()` returns `Any`, and a copy of a `UIAction` is a `UIAction`.
-      if disabled && displayInline, let action = subAction.baseUiAction.copy() as? UIAction {
-        action.attributes.insert(.disabled)
-        return action
-      }
-      // `UIMenu` has no disabled attribute, so a disabled submenu is shown as its disabled action.
-      // Inline sections are disabled through their children above.
-      if subAction.isMenuAction && subAction.disabled && !subAction.displayInline {
-        return subAction.baseUiAction
-      }
-      return subAction.uiAction
-    }
+    let subActions = subActions.map { $0.menuElement(parentDisabled: disabled && displayInline) }
     var options: UIMenu.Options = []
     if #available(iOS 17.0, *) {
       if displayAsPalette {
@@ -130,6 +117,25 @@ class LinkPreviewNativeActionView: RouterViewWithLogger, LinkPreviewMenuUpdatabl
     }
 
     parentMenuUpdatable?.updateMenu()
+  }
+
+  // `UIMenu` has no disabled attribute. A disabled submenu shows as its disabled action.
+  // A disabled inline section disables its children instead.
+  private func menuElement(parentDisabled: Bool) -> UIMenuElement {
+    if isMenuAction && displayInline {
+      return parentDisabled
+        ? menuAction.replacingChildren(subActions.map { $0.menuElement(parentDisabled: true) })
+        : menuAction
+    }
+    if isMenuAction && disabled {
+      return baseUiAction
+    }
+    // `copy()` returns `Any`; a copy of a `UIAction` is a `UIAction`.
+    guard parentDisabled, let action = baseUiAction.copy() as? UIAction else {
+      return uiAction
+    }
+    action.attributes.insert(.disabled)
+    return action
   }
 
   func updateUiAction() {
