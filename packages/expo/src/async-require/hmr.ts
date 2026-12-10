@@ -11,6 +11,7 @@
 import MetroHMRClient from '@expo/metro/metro-runtime/modules/HMRClient';
 import prettyFormat, { plugins } from 'pretty-format';
 
+import getDevServer from './getDevServer';
 import {
   getConnectionError,
   getFullBundlerUrl,
@@ -93,6 +94,9 @@ const HMRClient = {
 
   registerBundle(requestUrl: string) {
     assert(hmrClient, 'Expected HMRClient.setup() call at startup.');
+    if (!isDevServerBundle(requestUrl)) {
+      return;
+    }
     pendingEntryPoints.push(requestUrl);
     registerBundleEntryPoints(hmrClient);
   },
@@ -311,6 +315,26 @@ function setHMRUnavailableReason(reason: string) {
     setTimeout(() => {
       console.warn(reason);
     }, 500);
+  }
+}
+
+// Metro resolves each entry point in its own project and fails on a bundle from another server.
+// Compare with the bundle origin and not with the `setup()` host: Android adds the default port there.
+function isDevServerBundle(requestUrl: string): boolean {
+  const requestOrigin = getHttpOrigin(requestUrl);
+  const serverOrigin = getHttpOrigin(getDevServer().url);
+  return requestOrigin === null || serverOrigin === null || requestOrigin === serverOrigin;
+}
+
+function getHttpOrigin(url: string | null | undefined): string | null {
+  if (!url) {
+    return null;
+  }
+  try {
+    const { protocol, origin } = new URL(url);
+    return protocol === 'http:' || protocol === 'https:' ? origin : null;
+  } catch {
+    return null;
   }
 }
 
