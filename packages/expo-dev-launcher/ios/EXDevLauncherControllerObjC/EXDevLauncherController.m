@@ -254,6 +254,9 @@ static const NSTimeInterval EXDevLauncherDefaultRequestTimeout = 10.0;
 
   NSURL* initialUrl = [EXDevLauncherController initialUrlFromProcessInfo];
   if (initialUrl && hasGrantedNetworkPermission) {
+    // `--initialUrl` can carry the `__expo_device_*` params like a deep link does. `loadApp` drops
+    // every `__expo_*` param, so the device code does not reach the dev server or the saved URLs.
+    [EXDevLauncherDeviceLogin handle:initialUrl];
     [self loadApp:initialUrl withProjectUrl:nil onSuccess:nil onError:navigateToLauncher];
     return;
   }
