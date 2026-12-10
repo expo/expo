@@ -16,6 +16,8 @@ import type { WebSocketServer } from 'ws';
 
 import type { MetroBundlerDevServer } from './MetroBundlerDevServer';
 import { Log } from '../../../log';
+import { env } from '../../../utils/env';
+import { isLoopbackHostname } from '../../../utils/net';
 import type { ConnectAppType } from '../middleware/server.types';
 
 export interface SecureServerOptions {
@@ -42,6 +44,12 @@ interface RunServerOptionsFork {
   secureServerOptions?: SecureServerOptions;
   waitForBundler?: boolean;
   watch?: boolean;
+}
+
+function isLoopbackHost(host: string | undefined): boolean {
+  if (!host || /[\s/@\\?#%,]/.test(host)) return false;
+  const url = URL.parse(`http://${host}`);
+  return !!url && isLoopbackHostname(url.hostname.replace(/\.$/, ''));
 }
 
 export const runServer = async (
@@ -91,16 +99,25 @@ export const runServer = async (
     assert(typeof (middleware as any).use === 'function');
   }
   const serverApp = middleware as ConnectAppType;
+  const requireLoopbackHost =
+    host === '127.0.0.1' && !env.EXPO_PACKAGER_PROXY_URL && !env.REACT_NATIVE_PACKAGER_HOSTNAME;
+  const handleRequest: http.RequestListener = (request, response) => {
+    if (requireLoopbackHost && !isLoopbackHost(request.headers.host)) {
+      response.writeHead(403).end();
+    } else {
+      serverApp(request, response);
+    }
+  };
 
   let httpServer: http.Server | https.Server;
   let protocol: 'http' | 'https';
 
   if (secureServerOptions != null) {
     protocol = 'https';
-    httpServer = https.createServer(secureServerOptions, serverApp);
+    httpServer = https.createServer(secureServerOptions, handleRequest);
   } else {
     protocol = 'http';
-    httpServer = http.createServer(serverApp);
+    httpServer = http.createServer(handleRequest);
   }
 
   httpServer.on('error', (error) => {
@@ -186,6 +203,10 @@ export const runServer = async (
       });
 
       httpServer.on('upgrade', (request, socket, head) => {
+        if (requireLoopbackHost && !isLoopbackHost(request.headers.host)) {
+          socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+          return;
+        }
         const { pathname } = new URL(request.url!, 'http://localhost');
         if (pathname != null && websocketEndpoints[pathname]) {
           websocketEndpoints[pathname].handleUpgrade(request, socket, head, (ws) => {
