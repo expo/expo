@@ -3,7 +3,6 @@ import {
   extendRouterActions,
   type ParamListBase,
   type RouterActionContext,
-  RouterActionHandling,
   type TabActionType as RNTabActionType,
   type TabNavigationState,
   type TabRouterOptions as RNTabRouterOptions,
@@ -11,6 +10,7 @@ import {
 } from '../react-navigation/native';
 import { ensureStateHistory } from '../react-navigation/routers/TabRouter';
 import { attachRouteState, type RouteState } from '../react-navigation/routers/attachRouteState';
+import { RouterActionHandling } from '../react-navigation/routers/types';
 import { getTabRoute, type TriggerMap } from './common';
 
 export type ExpoTabRouterOptions = RNTabRouterOptions & {

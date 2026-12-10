@@ -10,8 +10,7 @@ export { SceneStyleInterpolators, TransitionPresets, TransitionSpecs };
 /**
  * Views
  */
-export { BottomTabBar } from './views/BottomTabBar';
-export { BottomTabView } from './views/BottomTabView';
+export { BottomTabBar, BottomTabView } from './views/BottomTabViews';
 
 /**
  * Utilities

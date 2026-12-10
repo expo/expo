@@ -11,9 +11,9 @@ import {
   extendRouterActions,
   type NavigationState,
   type PartialState,
-  RouterActionHandling,
   TabRouter,
 } from '../react-navigation/native';
+import { RouterActionHandling } from '../react-navigation/routers/types';
 import { isActionHandled } from '../react-navigation/routers/utils';
 
 const zoomParamNames = [

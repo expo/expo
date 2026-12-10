@@ -11,9 +11,11 @@ import type {
   VlqMap,
 } from '@expo/metro/metro-source-map';
 import type { JsTransformerConfig } from '@expo/metro/metro-transform-worker';
+import type { Module } from '@expo/metro/metro/DeltaBundler/types';
 
 import type { EmbeddedVaryDim } from '../cache-vary/ambient';
 import type { Options as CollectDependenciesOptions } from '../transform-worker/collect-dependencies';
+import type { ComposableSourceMap } from './sourceMap';
 
 export type JSFileType = 'js/script' | 'js/module' | 'js/module/asset';
 
@@ -32,6 +34,8 @@ export type JsOutput = {
     };
 
     ast?: t.File;
+
+    scopeHoistedMap?: { map: ComposableSourceMap; modules: readonly Module[] };
 
     hasCjsExports?: boolean;
 

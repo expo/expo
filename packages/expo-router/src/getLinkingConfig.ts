@@ -74,16 +74,17 @@ export function getLinkingConfig(
     skipGenerated,
     sitemap,
     notFound,
-  }: LinkingConfigOptions & RouterOptions
+  }: LinkingConfigOptions & RouterOptions,
+  compiledConfig?: ReturnType<typeof getNavigationConfig>
 ): ExpoLinkingOptions {
   // Returning `undefined` / `null` from `getInitialURL` are valid values, so we need to track if it's been called.
   let hasCachedInitialUrl = false;
   let initialUrl: ReturnType<typeof getInitialURL> | undefined;
   let initialExternalHref: string | undefined;
 
-  const nativeLinkingKey = context
-    .keys()
-    .find((key) => key.match(/^\.\/\+native-intent\.[tj]sx?$/));
+  const nativeLinkingKey = compiledConfig
+    ? undefined
+    : context.keys().find((key) => key.match(/^\.\/\+native-intent\.[tj]sx?$/));
   const nativeLinking: NativeIntent | undefined = nativeLinkingKey
     ? context(nativeLinkingKey)
     : undefined;
@@ -117,10 +118,12 @@ export function getLinkingConfig(
     return stageInitialExternalRedirect(href) ? '/' : href;
   }
 
-  const config = getNavigationConfig(routes, metaOnly, {
-    sitemap: skipGenerated ? false : sitemap,
-    notFound: skipGenerated ? false : notFound,
-  });
+  const config =
+    (metaOnly ? compiledConfig : undefined) ??
+    getNavigationConfig(routes, metaOnly, {
+      sitemap: skipGenerated ? false : sitemap,
+      notFound: skipGenerated ? false : notFound,
+    });
 
   return {
     prefixes: [],

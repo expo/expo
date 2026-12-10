@@ -101,6 +101,32 @@ test('starts tracking the current browser entry', () => {
   });
 });
 
+test('adopts the current browser Slot entry and preserves entries on either side', () => {
+  const state = stack(['b']);
+  const entries = [
+    { id: 'slot:0', path: '/a' },
+    { id: 'slot:1', path: '/b' },
+    { id: 'slot:2', path: '/c' },
+  ];
+  const adopted = createBrowserHistory(state, config, { entries, index: 1 });
+
+  expect(adopted.history).toEqual({
+    entries: [
+      { id: 'slot:0', path: '/a' },
+      { id: 'slot:1', path: '/b', state },
+      { id: 'slot:2', path: '/c' },
+    ],
+    index: 1,
+    idPrefix: 'p',
+    entrySeq: 0,
+    visit: 0,
+    fromBrowserSlot: true,
+  });
+  expect(adopted.events).toEqual([
+    { type: 'browser-history', op: 'replace', entryId: 'slot:1', path: '/b' },
+  ]);
+});
+
 test('pushes an entry and drops forward entries when instructed to push', () => {
   const previous = stack(['a']);
   const next = stack(['a', 'c']);

@@ -65,6 +65,8 @@ export type ExpoMetroOptions = Pick<SerializerOptions, 'includeSourceMaps' | 'ou
   liveBindings?: boolean;
   /** When true, indicates this bundle should contain only the loader export. */
   isLoaderBundle?: boolean;
+  /** Identifies an export-time graph for the final SSR renderer, after the discovery build. */
+  compiledRouteGraph?: string;
 };
 
 // See: @expo/metro-config/src/serializer/fork/baseJSBundle.ts `ExpoSerializerOptions`
@@ -167,9 +169,13 @@ export function getChunkingStrategyFromExpoConfig(exp: ExpoConfig): 'granular' |
         chunking?: { mode: 'granular' | 'legacy' };
       })
     | undefined;
-  return experiments?.chunking?.mode === 'granular' &&
-    !exp.experiments?.reactServerComponentRoutes &&
-    !exp.experiments?.reactServerFunctions
+  if (experiments?.reactServerComponentRoutes || experiments?.reactServerFunctions) {
+    return 'legacy';
+  }
+  const mode = experiments?.chunking?.mode;
+  // SSR can select each route's chunks from Metro's asset manifest. Keep
+  // modules shared only by deferred routes out of the initial document.
+  return mode === 'granular' || (mode == null && exp.web?.output === 'server')
     ? 'granular'
     : 'legacy';
 }
@@ -208,6 +214,7 @@ export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
     hosted,
     liveBindings,
     isLoaderBundle,
+    compiledRouteGraph,
     excludeSource,
   } = withDefaults(options);
 
@@ -275,6 +282,7 @@ export function getMetroDirectBundleOptions(options: ExpoMetroOptions) {
       __proto__: null,
       environment,
       exporting: isExporting || undefined,
+      ...(compiledRouteGraph && { compiledRouteGraph }),
     },
     sourceMapUrl: fakeSourceMapUrl,
     sourceUrl: fakeSourceUrl,

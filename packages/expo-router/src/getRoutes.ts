@@ -36,7 +36,7 @@ export function getRoutes(contextModule: RequireContext, options: Options = {}):
       } else if (route === '_sitemap' && type === 'route') {
         return {
           loadRoute() {
-            const { Sitemap, getNavOptions } = require('./views/Sitemap');
+            const { Sitemap, getNavOptions } = require('./views/SitemapRoute');
             return { default: Sitemap, getNavOptions };
           },
           route: '_sitemap',

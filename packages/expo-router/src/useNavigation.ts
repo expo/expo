@@ -2,8 +2,9 @@
 
 import { getRootStackRouteNames } from './global-state/utils';
 import { resolveHref } from './link/href';
+import { useNavigation as useUpstreamNavigation } from './react-navigation/core/useNavigation';
+import { useStateForPath } from './react-navigation/core/useStateForPath';
 import type { NavigationProp, NavigationState } from './react-navigation/native';
-import { useNavigation as useUpstreamNavigation, useStateForPath } from './react-navigation/native';
 import type { Href } from './types';
 
 /**

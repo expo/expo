@@ -10,7 +10,10 @@ import { Children, forwardRef, useMemo } from 'react';
 
 import { useContextKey, useRouteNode } from '../Route';
 import { resolveHref } from '../link/href';
-import { isNativeTabTrigger, convertTabPropsToOptions } from '../native-tabs/NativeTabTrigger';
+import {
+  isNativeTabTrigger,
+  nativeTabTriggerOptions,
+} from '../native-tabs/nativeTabTriggerOptions';
 import type { EventMapBase, NavigationState } from '../react-navigation/native';
 import type { PickPartial } from '../types';
 import type { ScreenProps } from '../useScreens';
@@ -60,7 +63,7 @@ export function useFilterScreenChildren<
       }
 
       if (isNativeTabTrigger(child, contextKey)) {
-        const options = convertTabPropsToOptions(child.props);
+        const options = child.type[nativeTabTriggerOptions](child.props);
         screens.push({
           ...child.props,
           options: exclude ? { ...options, hidden: true } : options,

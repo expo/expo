@@ -88,6 +88,8 @@ import { createInfoHandler, createOpen } from '../middleware/openHandlers';
 import type { ServerNext, ServerRequest, ServerResponse } from '../middleware/server.types';
 import { startTypescriptTypeGenerationAsync } from '../type-generation/startTypescriptTypeGeneration';
 import type { MetroTerminalReporter } from './MetroTerminalReporter';
+import { classifyBrowserSlotRoutes } from './classifyBrowserSlotRoutes';
+import { getCompiledRouteGraphModuleId, registerCompiledRouteGraph } from './compiledRouteGraph';
 import {
   createServerComponentsMiddleware,
   fileURLToFilePath,
@@ -395,10 +397,19 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     platform?: string;
   }) {
     const artifactFilename = `_expo/server/render${this.serverOutputExtension}`;
+    // The discovery build resolved the default Router before the graph was registered.
+    // Give the final renderer a distinct Metro revision and resolution cache key.
+    const compiledRouteGraph =
+      this.metro &&
+      getCompiledRouteGraphModuleId(
+        this.metro.getBundler().getBundler(),
+        'expo-router/internal/compiled-route-data'
+      );
     const renderModule = await this.ssrLoadModuleContents(
       require.resolve('@expo/router-server/node/render.js'),
       {
         environment: 'node',
+        compiledRouteGraph: compiledRouteGraph || undefined,
         platform,
         entryFilename: artifactFilename,
         includeSourceMaps: !!includeSourceMaps,
@@ -527,13 +538,18 @@ export class MetroBundlerDevServer extends BundlerDevServer {
     const appDir = path.join(this.projectRoot, routerRoot);
     const url = this.getDevServerUrlOrAssert();
 
-    const { getStreamingContent, resolveMetadata, getManifest, getBuildTimeServerManifestAsync } =
-      await this.ssrLoadModule<typeof import('@expo/router-server/build/server/render')>(
-        require.resolve('@expo/router-server/node/render.js'),
-        {
-          environment: 'node',
-        }
-      );
+    const {
+      getStreamingContent,
+      resolveMetadata,
+      getManifest,
+      getBuildTimeServerManifestAsync,
+      getCompiledRouteGraph,
+    } = await this.ssrLoadModule<typeof import('@expo/router-server/build/server/render')>(
+      require.resolve('@expo/router-server/node/render.js'),
+      {
+        environment: 'node',
+      }
+    );
 
     const { exp } = getConfig(this.projectRoot);
     const isExportingWithSSR = exp.web?.output === 'server' && !this.isReactServerComponentsEnabled;
@@ -544,6 +560,62 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       skipStaticParams: isExportingWithSSR,
     });
     const inflatedServerManifest = inflateManifest(serverManifest);
+
+    if (isExportingWithSSR && this.instanceMetroOptions.isExporting) {
+      const graph = await getCompiledRouteGraph?.({ ...exp.extra?.router });
+      if (graph) {
+        assert(this.metro, 'Metro must be started before registering the route graph.');
+        const bundler = this.metro.getBundler().getBundler();
+        const canUseBrowserSlot =
+          !this.instanceMetroOptions.baseUrl &&
+          !exp.extra?.router?.skipGenerated &&
+          !exp.extra?.router?.redirects?.length &&
+          !exp.extra?.router?.rewrites?.length &&
+          !graph.root.children.some((route) => route.contextKey.startsWith('./+native-intent.'));
+        let slotRoutes: Awaited<ReturnType<typeof classifyBrowserSlotRoutes>>;
+        if (canUseBrowserSlot) {
+          const dependencyGraph = await bundler.getDependencyGraph();
+          const resolve = (from: string, name: string, environment: 'node' | undefined) =>
+            dependencyGraph.resolveDependency(
+              from,
+              { name, data: { key: name, asyncType: null, isESMImport: true, locs: [] } },
+              'web',
+              { dev: false, customResolverOptions: { environment, exporting: true } }
+            );
+          slotRoutes = await classifyBrowserSlotRoutes(
+            graph,
+            appDir,
+            this.projectRoot,
+            (from, name) => {
+              try {
+                const client = resolve(from, name, undefined);
+                const server = resolve(from, name, 'node');
+                if (
+                  client.type === 'sourceFile' &&
+                  server.type === 'sourceFile' &&
+                  client.filePath === server.filePath
+                ) {
+                  return client.filePath;
+                }
+              } catch {
+                // Leave unresolved imports to the normal Metro build and compatibility router.
+              }
+              return undefined;
+            }
+          );
+        }
+        registerCompiledRouteGraph(
+          bundler,
+          {
+            ...graph,
+            matcher: slotRoutes ? graph.matcher : undefined,
+            browserSlot: slotRoutes?.browserSlot,
+          },
+          slotRoutes?.origins,
+          slotRoutes?.linkOrigins
+        );
+      }
+    }
 
     return {
       serverManifest,
@@ -622,6 +694,16 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       'The server must be started before calling getStaticResourcesAsync.'
     );
 
+    const optimizeSsrClient =
+      platform === 'web' &&
+      mode === 'production' &&
+      isExporting &&
+      this.metro &&
+      getCompiledRouteGraphModuleId(
+        this.metro.getBundler().getBundler(),
+        'expo-router/internal/compiled-route-data'
+      );
+
     const resolvedMainModuleName =
       mainModuleName ?? './' + resolveRelativeEntryPoint(this.projectRoot, { platform });
     return await this.metroImportAsArtifactsAsync(resolvedMainModuleName, {
@@ -630,6 +712,7 @@ export class MetroBundlerDevServer extends BundlerDevServer {
       mode,
       minify,
       environment: 'client',
+      ...(optimizeSsrClient ? { optimize: true, usedExports: true } : {}),
       includeSourceMaps,
       mainModuleName: resolvedMainModuleName,
       lazy: !env.EXPO_NO_METRO_LAZY,

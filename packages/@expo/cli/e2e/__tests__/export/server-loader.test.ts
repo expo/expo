@@ -13,6 +13,13 @@ import { runExportSideEffects } from './export-side-effects';
 
 runExportSideEffects();
 
+type SourceMap = { sources: string[]; sourcesContent: string[] };
+
+function readSourceMaps(file: string): SourceMap[] {
+  const { sections, ...map } = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return sections ? sections.map(({ map }: { map: SourceMap }) => map) : [map];
+}
+
 describe.each(
   prepareServers([RUNTIME_EXPO_SERVE, RUNTIME_EXPO_START, RUNTIME_WORKERD], {
     uniqueOutputKey: 'loaders-server',
@@ -21,6 +28,7 @@ describe.each(
         E2E_ROUTER_WEB_OUTPUT: 'server',
         TEST_SECRET_KEY: 'test-secret-key',
       },
+      cliFlags: ['--source-maps'],
     },
     serve: {
       env: {
@@ -32,6 +40,74 @@ describe.each(
   })
 )('server loader - $name', (config) => {
   const server = setupServer(config);
+
+  (server.isExpoStart ? it.skip : it)(
+    'keeps the sitemap UI out of the initial route scripts',
+    async () => {
+      const html = getHtml(await server.fetchAsync('/').then((response) => response.text()));
+      const clientDirectory = path.join(server.outputDir, 'client');
+      const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
+      expect(scripts.length).toBeGreaterThan(0);
+      const sitemapSource = /expo-router\/(?:build(?:-web)?|src)\/views\/Sitemap\.[jt]sx?$/;
+      const initialSources = scripts.flatMap((script) =>
+        readSourceMaps(path.join(clientDirectory, script.attributes.src + '.map')).flatMap(
+          (map) => map.sources
+        )
+      );
+      expect(initialSources).not.toContainEqual(expect.pathMatching(sitemapSource));
+
+      const sitemap = await server.fetchAsync('/_sitemap');
+      expect(sitemap.status).toBe(200);
+      // The sitemap UI is a client-only lazy import, so its chunk can be emitted without an
+      // eager script tag in the sitemap's own SSR HTML.
+      const exportedSources = findProjectFiles(clientDirectory)
+        .filter((file) => file.endsWith('.js.map'))
+        .flatMap((file) => readSourceMaps(path.join(clientDirectory, file)))
+        .flatMap((map) => map.sources);
+      expect(exportedSources).toContainEqual(expect.pathMatching(sitemapSource));
+    }
+  );
+
+  (server.isExpoStart ? it.skip : it)(
+    'keeps optional navigators out of the initial route scripts',
+    async () => {
+      const html = getHtml(await server.fetchAsync('/').then((response) => response.text()));
+      const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
+      expect(scripts.length).toBeGreaterThan(0);
+      const sources = scripts.flatMap((script) => {
+        const mapPath = path.join(server.outputDir, 'client', script.attributes.src + '.map');
+        return readSourceMaps(mapPath).flatMap((map) => map.sources);
+      });
+      expect(sources).not.toContainEqual(
+        expect.pathMatching(
+          /expo-router\/(?:build(?:-web)?|src)\/react-navigation\/bottom-tabs\/views\/BottomTabView\./
+        )
+      );
+      expect(sources).not.toContainEqual(
+        expect.pathMatching(
+          /expo-router\/(?:build(?:-web)?|src)\/react-navigation\/native-stack\/navigators\/createNativeStackNavigator\./
+        )
+      );
+    }
+  );
+
+  (server.isExpoStart ? it.skip : it)(
+    'ships the export-time route graph in the browser entry',
+    async () => {
+      const html = getHtml(await server.fetchAsync('/').then((response) => response.text()));
+      const scripts = html.querySelectorAll('script[src^="/_expo/static/js/web/"]');
+      const maps = scripts.flatMap((script) =>
+        readSourceMaps(path.join(server.outputDir, 'client', script.attributes.src + '.map'))
+      );
+      const graph = maps.find((map) =>
+        map.sources.some((source) => source.includes('expo-router:compiled-route-graph:'))
+      );
+      expect(graph?.sourcesContent[0]).toContain('contextKey');
+      expect(maps.flatMap((map) => map.sources)).not.toContainEqual(
+        expect.pathMatching(/expo-router\/(?:build(?:-web)?|src)\/getRoutesCore\./)
+      );
+    }
+  );
 
   (server.isExpoStart ? it.skip : it)('has expected files', async () => {
     const files = findProjectFiles(path.join(server.outputDir, 'server'));

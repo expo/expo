@@ -39,6 +39,7 @@ import {
   sortMatchedAssetsByEntryPoints,
 } from '../start/server/metro/serializeHtml';
 import { learnMore } from '../utils/link';
+import { createSsrChunkCoalescer } from './coalesceSsrChunks';
 import { event, debugEvent } from './events';
 import { generateFaviconAssetAsync } from './favicon';
 import { persistMetroAssetsAsync } from './persistMetroAssets';
@@ -237,13 +238,13 @@ export async function exportFromServerAsync(
     exp,
   });
 
+  // The SSR export registers the compiled route graph before Metro resolves the client entry.
+  const renderFunction = devServer.getStaticRenderFunctionAsync();
+  if (isExportingWithSSR) {
+    await renderFunction;
+  }
   const [resources, { manifest, serverManifest, renderAsync, createLoaderExecutor }] =
-    await Promise.all([
-      devServer.getStaticResourcesAsync({
-        includeSourceMaps,
-      }),
-      devServer.getStaticRenderFunctionAsync(),
-    ]);
+    await Promise.all([devServer.getStaticResourcesAsync({ includeSourceMaps }), renderFunction]);
 
   makeRuntimeEntryPointsAbsolute(manifest, appDir);
 
@@ -448,6 +449,12 @@ export async function exportFromServerAsync(
         .map((asset) => toAssetUrl(asset.filename));
 
       const htmlRoutes = getHtmlFiles({ manifest, includeGroupVariations: false });
+      const startupScripts = createSsrChunkCoalescer(
+        resources.artifacts,
+        files,
+        baseUrl,
+        isGranular && topLevelJs.size === 1 ? topLevelJs.values().next().value : undefined
+      );
 
       // Build per-route async chunk assignments
       const routeAssets = new Map<string, string[]>();
@@ -457,12 +464,10 @@ export async function exportFromServerAsync(
         }
 
         if (isGranular) {
-          routeAssets.set(
-            route.contextKey,
-            getGranularAssetsForRoute(jsArtifacts, route.entryPoints)
-              .filter((asset) => !topLevelJs.has(asset))
-              .map((asset) => toAssetUrl(asset.filename))
+          const startupAssets = getGranularAssetsForRoute(jsArtifacts, route.entryPoints).filter(
+            (asset) => !topLevelJs.has(asset)
           );
+          routeAssets.set(route.contextKey, startupScripts.coalesce(startupAssets));
           continue;
         }
 
@@ -494,7 +499,7 @@ export async function exportFromServerAsync(
         callback: (manifest) => {
           manifest.assets = {
             css: cssAssets,
-            js: topLevelJsAssets,
+            js: startupScripts.usesPackedRuntime ? [] : topLevelJsAssets,
             favicon: faviconAsset?.href,
           };
           manifest.rendering = {
@@ -506,10 +511,18 @@ export async function exportFromServerAsync(
             ? [...manifest.htmlRoutes, ...manifest.notFoundRoutes]
             : manifest.htmlRoutes;
           for (const route of routes) {
-            const asyncChunks =
-              routeAssets.get(route.file) ?? (isGranular ? fallbackJsAssets : undefined);
-            if (asyncChunks) {
-              route.assets = { css: [], js: asyncChunks };
+            let scripts = routeAssets.get(route.file);
+            if (isGranular) {
+              scripts ??= startupScripts.usesPackedRuntime
+                ? [...topLevelJsAssets, ...fallbackJsAssets]
+                : fallbackJsAssets;
+              if (!startupScripts.usesPackedRuntime && topLevelJs.size === 1) {
+                scripts = scripts.filter((script) => script !== topLevelJsAssets[0]);
+              }
+              scripts = startupScripts.replaceEntryUrl(scripts);
+            }
+            if (scripts) {
+              route.assets = { css: [], js: scripts };
             }
           }
         },

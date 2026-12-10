@@ -26,7 +26,7 @@ export { Navigator, Slot };
 // Expo Router Views
 export { ExpoRoot } from './ExpoRoot';
 export { Unmatched } from './views/Unmatched';
-export { Sitemap } from './views/Sitemap';
+export { Sitemap } from './views/SitemapRoute';
 export { useSitemap, type SitemapType } from './views/useSitemap';
 export type { ErrorBoundaryProps } from './views/Try';
 export { ErrorBoundary } from './views/ErrorBoundary';
@@ -100,16 +100,13 @@ export type { RouteSource } from './react-navigation/native';
 
 // Router factories for use with `createStandardRouterNavigator` / `integrateWithRouter`,
 // and the helpers for customizing them.
-export {
-  attachRouteState,
-  extendRouter,
-  extendRouterActions,
-  isActionHandled,
-  RouterActionHandling,
-  StackRouter,
-  TabRouter,
-} from './react-navigation/routers';
-export { NativeStackView } from './react-navigation/native-stack';
+export { attachRouteState } from './react-navigation/routers/attachRouteState';
+export { extendRouter, extendRouterActions } from './react-navigation/routers/extendRouter';
+export { isActionHandled } from './react-navigation/routers/utils';
+export { RouterActionHandling } from './react-navigation/routers/types';
+export { StackRouter } from './react-navigation/routers/StackRouter';
+export { TabRouter } from './react-navigation/routers/TabRouter';
+export { NativeStackView } from './react-navigation/native-stack/views/NativeStackView';
 export { enableLegacyHeaderAppearance } from './react-navigation/native-stack/views/headerAppearance';
 export type {
   NativeStackDescriptorMap,

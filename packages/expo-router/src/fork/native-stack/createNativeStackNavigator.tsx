@@ -7,13 +7,13 @@ import {
   INTERNAL_EXPO_ROUTER_GESTURE_ENABLED_OPTION_NAME,
   type InternalNavigationOptions,
 } from '../../navigationParams';
-import {
-  NativeStackView,
-  type NativeStackDescriptorMap,
-  type NativeStackNavigationEventMap,
-  type NativeStackNavigationOptions,
-} from '../../react-navigation/native-stack';
-import type { NativeStackNavigationConfig } from '../../react-navigation/native-stack/types';
+import type {
+  NativeStackDescriptorMap,
+  NativeStackNavigationConfig,
+  NativeStackNavigationEventMap,
+  NativeStackNavigationOptions,
+} from '../../react-navigation/native-stack/types';
+import { NativeStackView } from '../../react-navigation/native-stack/views/NativeStackView';
 import type { NavigatorContentProps } from '../../standard-navigation';
 import useLatestCallback from '../../utils/useLatestCallback';
 import { CompositionContext, mergeOptions, useCompositionRegistry } from './composition-options';

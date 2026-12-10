@@ -10,7 +10,8 @@ import { ctx as rootContext } from 'expo-router/_ctx-html';
 export function getRootComponent() {
   const keys = rootContext.keys();
   if (!keys.length) {
-    return (require('./html') as typeof import('./html')).Html;
+    const { Html } = require('./html') as typeof import('./html');
+    return { Root: Html, custom: false };
   }
   if (keys.length > 1) {
     throw new Error(`Multiple components match the root HTML element: ${keys.join(', ')}`);
@@ -21,5 +22,5 @@ export function getRootComponent() {
     throw new Error(`The root HTML element "${keys[0]}" is missing the required default export.`);
   }
 
-  return exp.default;
+  return { Root: exp.default, custom: true };
 }

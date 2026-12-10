@@ -16,17 +16,17 @@ import {
   useBlockedReplacements,
 } from '../../layouts/blockedRoutes';
 import useLatestCallback from '../../utils/useLatestCallback';
-import {
-  type DefaultRouterOptions,
-  type NavigationAction,
-  type NavigationState,
-  type ParamListBase,
-  type Route,
-  type Router,
-  type RouterConfigOptions,
-  type RouterFactory,
-  isActionHandled,
+import type {
+  DefaultRouterOptions,
+  NavigationAction,
+  NavigationState,
+  ParamListBase,
+  Route,
+  Router,
+  RouterConfigOptions,
+  RouterFactory,
 } from '../routers';
+import { isActionHandled } from '../routers/utils';
 import { Group } from './Group';
 import { NavigationBuilderContext } from './NavigationBuilderContext';
 import { NavigationHelpersContext } from './NavigationHelpersContext';

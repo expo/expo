@@ -84,6 +84,14 @@
       "types": "./types/index.d.ts",
       "default": "./types/index.js"
     },
+    "./internal/async-require": {
+      "types": {
+        "expo-source": "./src/async-require/index.ts",
+        "default": "./build/async-require/index.d.ts"
+      },
+      "expo-source": "./src/async-require/index.ts",
+      "default": "./build/async-require/index.js"
+    },
     "./internal/async-require-module": {
       "types": {
         "expo-source": "./src/async-require/asyncRequireModule.ts",

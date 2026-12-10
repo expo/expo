@@ -325,8 +325,9 @@ await Promise.all([
 
 // Stale cleanup across all output directories
 const outDirs = new Set(targets.map((t) => path.resolve(baseDir, t.output)));
-const existingFiles = (await Promise.all([...outDirs].map(findOutputFiles))).flat();
-const staleFiles = existingFiles.filter((file) => !writtenFiles.has(file));
+// An output directory can contain another target, so a stale path may be discovered twice.
+const existingFiles = new Set((await Promise.all([...outDirs].map(findOutputFiles))).flat());
+const staleFiles = [...existingFiles].filter((file) => !writtenFiles.has(file));
 await Promise.all(staleFiles.map((file) => fs.promises.rm(file)));
 
 for (const [input, files] of filesByInput) {

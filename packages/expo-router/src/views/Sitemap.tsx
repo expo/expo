@@ -13,45 +13,30 @@ import type { Href } from '../types';
 import { NoSSR } from './NoSSR';
 import type { PressableProps } from './Pressable';
 import { Pressable } from './Pressable';
+import { getSitemapOptions } from './sitemapOptions';
 import type { SitemapType } from './useSitemap';
 import { useSitemap } from './useSitemap';
 
 const INDENT = 20;
 
 export function getNavOptions(): NativeStackNavigationOptions {
-  return {
-    title: 'sitemap',
-    presentation: 'modal',
-    headerLargeTitle: false,
-    headerTitleStyle: {
-      color: 'white',
-    },
-    headerShown: true,
-    headerTintColor: 'white',
-    headerLargeTitleStyle: {
-      color: 'white',
-    },
-    headerStyle: {
-      backgroundColor: 'black',
-      // @ts-expect-error: mistyped
-      borderBottomColor: '#323232',
-    },
-    header: () => {
-      const WrapperElement = Platform.OS === 'android' ? SafeAreaView : View;
-      return (
-        <WrapperElement style={styles.header}>
-          <View style={styles.headerContent}>
-            <View style={styles.headerIcon}>
-              <SitemapIcon />
-            </View>
-            <Text role="heading" aria-level={1} style={styles.title}>
-              Sitemap
-            </Text>
-          </View>
-        </WrapperElement>
-      );
-    },
-  };
+  return { ...getSitemapOptions(), header: () => <SitemapHeader /> };
+}
+
+export function SitemapHeader() {
+  const WrapperElement = Platform.OS === 'android' ? SafeAreaView : View;
+  return (
+    <WrapperElement style={styles.header}>
+      <View style={styles.headerContent}>
+        <View style={styles.headerIcon}>
+          <SitemapIcon />
+        </View>
+        <Text role="heading" aria-level={1} style={styles.title}>
+          Sitemap
+        </Text>
+      </View>
+    </WrapperElement>
+  );
 }
 
 export const Sitemap: React.FC = () => {
@@ -64,7 +49,7 @@ export const Sitemap: React.FC = () => {
   );
 };
 
-function SitemapInner() {
+export function SitemapInner() {
   const sitemap = useSitemap();
   const children = React.useMemo(
     () => sitemap?.children.filter(({ isInternal }) => !isInternal) ?? [],

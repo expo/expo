@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type BrowserContext } from '@playwright/test';
 
 import { clearEnv, restoreEnv } from '../../__tests__/export/export-side-effects';
 import { getServerTesterRoot } from '../../__tests__/utils';
@@ -20,6 +20,23 @@ test.describe('server rendering with async routes in production', () => {
       TEST_SECRET_KEY: 'test-secret-key',
     },
   });
+
+  async function getLazyAboutChunks(context: BrowserContext) {
+    const probe = await context.newPage();
+    try {
+      await probe.goto(new URL('/rendering/links', expoServe.url).href);
+      await probe.getByTestId('route-links-mounted').waitFor({ state: 'attached' });
+      const scripts: string[] = [];
+      probe.on('request', (request) => {
+        if (request.resourceType() === 'script') scripts.push(request.url());
+      });
+      await probe.getByTestId('links-one').click();
+      await expect(probe.getByTestId('content')).toHaveText('About');
+      return scripts;
+    } finally {
+      await probe.close();
+    }
+  }
 
   test.beforeAll(async () => {
     console.time('expo export');
@@ -87,12 +104,7 @@ test.describe('server rendering with async routes in production', () => {
     const pageErrors = pageCollectErrors(page);
     await page.goto(new URL('/rendering/links', expoServe.url).href);
     await expect(page.getByTestId('links-one')).toBeVisible();
-    const html = await (
-      await page.request.get(new URL('/rendering/about', expoServe.url).href)
-    ).text();
-    const urls = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(
-      (match) => new URL(match[1]!, expoServe.url).href
-    );
+    const urls = await getLazyAboutChunks(page.context());
     const targetUrl = urls.find((url) => /\/about-[^/]+\.js$/.test(url))!;
     await page.addScriptTag({ url: targetUrl });
     const sharedUrl = await page.evaluate(
@@ -144,12 +156,7 @@ test.describe('server rendering with async routes in production', () => {
     const pageErrors = pageCollectErrors(page);
     await page.goto(new URL('/rendering/links', expoServe.url).href);
     await expect(page.getByTestId('links-one')).toBeVisible();
-    const html = await (
-      await page.request.get(new URL('/rendering/about', expoServe.url).href)
-    ).text();
-    const urls = [...html.matchAll(/<script[^>]*src="([^"]+)"/g)].map(
-      (match) => new URL(match[1]!, expoServe.url).href
-    );
+    const urls = await getLazyAboutChunks(page.context());
     const targetUrl = urls.find((url) => /\/about-[^/]+\.js$/.test(url))!;
     expect(targetUrl).toBeTruthy();
     // Register the route before loading its shared dependency.

@@ -8,17 +8,18 @@
 //
 // @ts-ignore: Will not self-resolve without package.json:exports
 import { ctx } from 'expo-router/_ctx';
+import { BrowserRoot } from 'expo-router/internal/browser-root';
+import { compiledRouteGraph } from 'expo-router/internal/compiled-route-data';
 import 'react';
 
-import { ExpoRoot } from './ExpoRoot';
-import { Head } from './head';
+import { HeadEntryProvider } from './head/HeadEntryProvider';
 import './fast-refresh';
 
 // Must be exported or Fast Refresh won't update the context
 export function App() {
   return (
-    <Head.Provider>
-      <ExpoRoot context={ctx} />
-    </Head.Provider>
+    <HeadEntryProvider>
+      <BrowserRoot context={ctx} compiledRouteGraph={compiledRouteGraph} />
+    </HeadEntryProvider>
   );
 }

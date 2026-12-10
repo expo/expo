@@ -8,21 +8,24 @@ import { INTERNAL_SLOT_NAME, NOT_FOUND_ROUTE_NAME, SITEMAP_ROUTE_NAME } from './
 import { useDomComponentNavigation } from './domComponents/useDomComponentNavigation';
 import { NavigationContainer as UpstreamNavigationContainer } from './fork/NavigationContainer';
 import type { ExpoLinkingOptions } from './getLinkingConfig';
+import type { BrowserHistoryHandoff } from './global-state/browserHistory.types';
 import { RemovalPreventionProvider } from './global-state/removalPrevention';
 import { RouterConfigContext } from './global-state/routerConfigContext';
 import { RoutingQueueProvider } from './global-state/routingQueueContext';
 import { useRouterConfig } from './global-state/useStore';
 import { shouldAppendNotFound, shouldAppendSitemap } from './global-state/utils';
+import type { CompiledRouteGraph } from './internal/compiled-routing';
 import { LinkPreviewContextProvider } from './link/preview/LinkPreviewContext';
 import { Screen } from './primitives';
+import { useNavigationBuilder } from './react-navigation/core/useNavigationBuilder';
 import type { LinkingOptions } from './react-navigation/native';
-import { StackRouter, useNavigationBuilder } from './react-navigation/native';
+import { StackRouter } from './react-navigation/routers/StackRouter';
 import { initScreensFeatureFlags } from './screensFeatureFlags';
 import type { RequireContext } from './types';
 import { maybeHideSplashScreen } from './utils/splash';
 import { parseUrlUsingCustomBase } from './utils/url';
 import { RootUnmatched } from './views/RootUnmatched';
-import { Sitemap } from './views/Sitemap';
+import { Sitemap } from './views/SitemapRoute';
 import * as SplashScreen from './views/Splash';
 
 export type ExpoRootProps = {
@@ -30,6 +33,12 @@ export type ExpoRootProps = {
   location?: URL | string;
   wrapper?: ComponentType<PropsWithChildren>;
   linking?: Partial<ExpoLinkingOptions>;
+  /** @internal */
+  compiledRouteGraph?: CompiledRouteGraph | null;
+  /** @internal */
+  browserHistoryHandoff?: BrowserHistoryHandoff;
+  /** @internal Use the queue provided by the browser root during its handoff. */
+  reuseRoutingQueue?: boolean;
 };
 
 export type NativeIntent = {
@@ -52,16 +61,21 @@ const INITIAL_METRICS =
 /**
  * @hidden
  */
-export function ExpoRoot({ wrapper: ParentWrapper = Fragment, ...props }: ExpoRootProps) {
+export function ExpoRoot({
+  wrapper: ParentWrapper = Fragment,
+  reuseRoutingQueue,
+  ...props
+}: ExpoRootProps) {
   initScreensFeatureFlags();
   // On the server, the parent wrapper renders the HTML document and `<div id="root">`. It stays
   // outside the navigation container, so the container's Suspense boundary is inside `#root`
   // like in the browser.
+  const Queue = reuseRoutingQueue ? Fragment : RoutingQueueProvider;
   return (
     <ParentWrapper>
-      <RoutingQueueProvider>
+      <Queue>
         <ContextNavigator {...props} wrapper={AppWrapper} />
-      </RoutingQueueProvider>
+      </Queue>
     </ParentWrapper>
   );
 }
@@ -88,6 +102,8 @@ function ContextNavigator({
   location: initialLocation = initialUrl,
   wrapper: WrapperComponent = Fragment,
   linking = {},
+  compiledRouteGraph,
+  browserHistoryHandoff,
 }: ExpoRootProps) {
   // location and linking.getInitialURL are both used to initialize the router state
   //  - location is used on web and during static rendering
@@ -105,8 +121,17 @@ function ContextNavigator({
     return undefined;
   }, []);
 
-  const { routerConfig, rootComponent } = useRouterConfig(context, linking, serverUrl);
+  const { routerConfig, rootComponent } = useRouterConfig(
+    context,
+    linking,
+    serverUrl,
+    compiledRouteGraph
+  );
   const { linking: linkingConfig, routeNode } = routerConfig;
+  const routerConfigWithHistory = useMemo(
+    () => (browserHistoryHandoff ? { ...routerConfig, browserHistoryHandoff } : routerConfig),
+    [routerConfig, browserHistoryHandoff]
+  );
 
   useDomComponentNavigation();
 
@@ -127,7 +152,7 @@ function ContextNavigator({
   }
 
   return (
-    <RouterConfigContext.Provider value={routerConfig}>
+    <RouterConfigContext.Provider value={routerConfigWithHistory}>
       <RemovalPreventionProvider>
         <UpstreamNavigationContainer linking={linkingConfig as LinkingOptions<any>}>
           <WrapperComponent>

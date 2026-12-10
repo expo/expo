@@ -6,16 +6,37 @@ import {
 } from '../global-state/createSeededNavigationState';
 import { RouterConfigContext } from '../global-state/routerConfigContext';
 import { withLoadedLayouts } from '../layoutAnchor';
-import {
-  type LinkingOptions,
-  getStateFromPath as getStateFromPathDefault,
-  type NavigationContainerRef,
-  type ParamListBase,
+import type {
+  LinkingOptions,
+  NavigationContainerRef,
+  ParamListBase,
 } from '../react-navigation/native';
 import { ROOT_CHAIN } from '../react-navigation/routers/stateKeys';
+import { getSingularId } from '../utils/getSingularId';
 import { extractExpoPathFromURL } from './extractPathFromURL';
+import { getStateFromPath as getStateFromPathDefault, type ResultState } from './getStateFromPath';
 
 const linkingHandlers: symbol[] = [];
+
+// A handoff starts from the same active Slot stack even when the next action needs StackRouter.
+function appendSlotVisit(initial: ResultState | undefined, target: ResultState): ResultState {
+  if (!initial) return target;
+  const index = initial.index ?? initial.routes.length - 1;
+  const previous = initial.routes[index];
+  const route = target.routes[target.index ?? target.routes.length - 1]!;
+  if (
+    previous?.state &&
+    route.state &&
+    previous.name === route.name &&
+    getSingularId(previous.name, previous) === getSingularId(route.name, route)
+  ) {
+    const routes = initial.routes.slice(0, index + 1);
+    routes[index] = { ...route, state: appendSlotVisit(previous.state, route.state) };
+    return { ...initial, routes, index };
+  }
+  const routes = [...initial.routes.slice(0, index + 1), route];
+  return { ...initial, routes, index: routes.length - 1 };
+}
 
 type Options = LinkingOptions<ParamListBase>;
 
@@ -62,7 +83,23 @@ export function useLinking(
         path = `/${path}`;
       }
 
-      const parsedState = path ? getStateFromPath(path, config) : undefined;
+      let parsedState = path ? getStateFromPath(path, config) : undefined;
+      const handoff = routerConfig?.browserHistoryHandoff;
+      if (handoff?.restoreStack) {
+        let stack: ResultState | undefined;
+        let previous: string | undefined;
+        for (const entry of handoff.entries.slice(0, handoff.index + 1)) {
+          const href = entry.qualifiedPath ?? entry.path;
+          const target = getStateFromPath(href, config);
+          const hashOnly =
+            previous !== undefined &&
+            href !== previous &&
+            href.split('#', 1)[0] === previous.split('#', 1)[0];
+          if (target && !hashOnly) stack = appendSlotVisit(stack, target);
+          previous = href;
+        }
+        parsedState = stack ?? parsedState;
+      }
       const routeNode = routerConfig?.routeNode;
       return routeNode
         ? withLoadedLayouts(() => createSeededRootState(parsedState, routeNode))

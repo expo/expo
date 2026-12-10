@@ -1,5 +1,5 @@
-import { CommonActions } from '../routers';
 import type { ParamListBase } from '../routers';
+import * as CommonActions from '../routers/CommonActions';
 import type {
   NavigationContainerEventMap,
   NavigationContainerRef,

@@ -169,13 +169,16 @@ export function prepareServers(
           command: [
             'node_modules/.bin/workerd',
             'serve',
+            '--control-fd=1',
             path.join(
               projectRoot,
               generateOutputDir('workerd', uniqueOutputKey),
               'server/config.capnp'
             ),
           ],
-          host: (chunk: any) => processFindPrefixedValue(chunk, 'Workerd server listening'),
+          // Worker module evaluation can run before workerd binds its socket.
+          host: (chunk: Buffer) =>
+            /"event":"listen","socket":"http"/.test(String(chunk)) ? 'http://127.0.0.1' : null,
           port: 8787,
           cwd: projectRoot,
           env: {

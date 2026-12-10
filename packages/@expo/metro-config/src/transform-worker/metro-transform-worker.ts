@@ -610,6 +610,7 @@ async function transformJS(
         ? {
             ...generatedSourceMap,
             version: 3,
+            names: [...generatedSourceMap.names],
             sources: generatedSourceMap.sources.map((source) => source ?? file.filename),
           }
         : undefined

@@ -1,12 +1,21 @@
 import type { UrlObject } from '../global-state/getRouteInfoFromState';
 import type { LinkToOptions } from '../global-state/routing';
 import type { Href } from '../types';
+import { stringifySearchParams } from '../utils/queryParams';
 
 /** Resolve an href object into a fully qualified, relative href. */
 export const resolveHref = (href: Href | string): string => {
-  if (typeof href === 'string') {
-    return href;
-  }
+  return typeof href === 'string' ? href : resolveHrefObject(href, createQueryParams);
+};
+
+export function resolveHrefWithRepeatedParams(href: Exclude<Href, string>): string {
+  return resolveHrefObject(href, stringifySearchParams);
+}
+
+function resolveHrefObject(
+  href: Exclude<Href, string>,
+  stringifyQuery: (params: Record<string, unknown>) => string
+): string {
   const path = href.pathname ?? '';
   if (!href?.params) {
     return path;
@@ -15,13 +24,13 @@ export const resolveHref = (href: Href | string): string => {
     ...href.params,
   });
   const { '#': fragment, ...query } = params;
-  const paramsString = createQueryParams(query);
+  const paramsString = stringifyQuery(query);
   return (
     pathname +
     (paramsString ? `?${paramsString}` : '') +
     (fragment == null ? '' : `#${encodeURIComponent(fragment.toString())}`)
   );
-};
+}
 
 export function resolveHrefStringWithSegments(
   href: string,

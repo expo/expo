@@ -26,6 +26,7 @@ import { env } from '../../../utils/env';
 import { isServerEnvironment } from '../middleware/metroOptions';
 import type { PlatformBundlers } from '../platformBundlers';
 import type { ExpoMetroConfig } from './ExpoMetroConfig';
+import { getBrowserSlotImport, getCompiledRouteGraphModuleId } from './compiledRouteGraph';
 import type { AutolinkingModuleResolverInput } from './createExpoAutolinkingResolver';
 import {
   createAutolinkingModuleResolverInput,
@@ -283,6 +284,13 @@ export function withExtendedResolver(
 ) {
   if (isReactServerComponentsEnabled) {
     Log.warn(`Experimental React Server Components (RSC) are enabled.`);
+  }
+
+  if (isExporting && !isReactServerComponentsEnabled) {
+    config = {
+      ...config,
+      resolver: { ...config.resolver, unstable_allowVirtualModules: true },
+    };
   }
 
   const aliases: { [key: string]: Record<string, string> } = {
@@ -623,6 +631,53 @@ export function withExtendedResolver(
           } else {
             external.replace satisfies never;
           }
+        }
+      }
+      return null;
+    },
+
+    function requestCompiledRouteGraph(
+      context: ResolutionContext,
+      moduleName: string,
+      platform: string | null
+    ): Resolution | null {
+      const environment = context.customResolverOptions?.environment;
+      const isClient = !isServerEnvironment(environment);
+      const isRenderExport =
+        environment === 'node' && context.customResolverOptions?.compiledRouteGraph != null;
+      if (
+        platform === 'web' &&
+        !context.dev &&
+        (isClient || isRenderExport) &&
+        moduleName === 'expo-router'
+      ) {
+        const entry = getBrowserSlotImport(getMetroBundler(), context.originModulePath);
+        if (entry) {
+          const resolution = getStrictResolver(context, platform)(entry);
+          if (resolution.type === 'sourceFile') {
+            // Metro caches physical source resolutions by directory. Use virtual resolutions for
+            // both entries in these directories so one route cannot change a sibling's imports.
+            return {
+              type: 'virtualModule',
+              virtualPath: resolution.filePath + '.expo-slot-entry.js',
+              source: `export * from ${JSON.stringify(resolution.filePath)};`,
+            };
+          }
+        }
+      }
+      if (
+        platform === 'web' &&
+        !context.dev &&
+        (isClient || isRenderExport) &&
+        (moduleName === 'expo-router/internal/compiled-route-data' ||
+          moduleName === 'expo-router/internal/browser-root' ||
+          (isClient &&
+            (moduleName === 'expo-router/internal/runtime-route-graph' ||
+              moduleName === 'expo-router/internal/root-launcher')))
+      ) {
+        const filePath = getCompiledRouteGraphModuleId(getMetroBundler(), moduleName);
+        if (filePath) {
+          return { type: 'sourceFile', filePath };
         }
       }
       return null;

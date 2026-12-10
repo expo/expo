@@ -6,12 +6,17 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ScreenErrorBoundaryContext, useContextKey, useRouteNode } from '../Route';
 import { GuardContextProvider } from '../layouts/GuardContext';
-import { StackRouter } from '../layouts/StackClient';
-import { useFilterScreenChildren } from '../layouts/withLayoutContext';
-import type { RouterFactory } from '../react-navigation/native';
-import { useNavigationBuilder } from '../react-navigation/native';
+import { StackRouter } from '../layouts/stack-router';
+import { useFilterScreenChildren, withLayoutContext } from '../layouts/withLayoutContext';
+import { useNavigationBuilder } from '../react-navigation/core/useNavigationBuilder';
+import type {
+  ParamListBase,
+  RouterFactory,
+  StackNavigationState,
+  StackRouterOptions,
+} from '../react-navigation/native';
 import { getValidInitialRouteName } from '../routeNode';
-import { createStandardRouterNavigator, type NavigatorContentProps } from '../standard-navigation';
+import type { StandardRouterNavigatorProps } from '../standard-navigation/types';
 import { useSortedScreens } from '../useScreens';
 import { Screen } from './Screen';
 import type { ErrorBoundaryProps } from './Try';
@@ -151,15 +156,41 @@ export function useNavigatorContext() {
   return context;
 }
 
-function SlotContent({ state, descriptors }: NavigatorContentProps<any>) {
-  const focusedRouteKey = state.routes[state.index]?.key;
+type SlotNavigatorProps = StandardRouterNavigatorProps<
+  StackNavigationState<ParamListBase>,
+  Record<string, any>,
+  Record<string, never>,
+  object,
+  StackRouterOptions
+>;
 
-  return focusedRouteKey ? (descriptors[focusedRouteKey]?.render() ?? null) : null;
+function SlotNavigator({
+  unstable_screenErrorBoundary,
+  ref: _ref,
+  ...options
+}: SlotNavigatorProps & { ref?: unknown }) {
+  const routeNode = useRouteNode();
+  const { state, descriptors, NavigationContent } = useNavigationBuilder(StackRouter, {
+    ...options,
+    initialRouteName: getValidInitialRouteName(routeNode),
+  });
+
+  const focusedRoute = state.routes[state.index];
+  const content = (
+    <NavigationContent>
+      {focusedRoute ? descriptors[focusedRoute.key]?.render() : null}
+    </NavigationContent>
+  );
+  return unstable_screenErrorBoundary ? (
+    <ScreenErrorBoundaryContext value={unstable_screenErrorBoundary}>
+      {content}
+    </ScreenErrorBoundaryContext>
+  ) : (
+    content
+  );
 }
 
-const RouterSlot = createStandardRouterNavigator(SlotContent, StackRouter, {
-  activityDefaultThreshold: 1,
-});
+const RouterSlot = withLayoutContext(SlotNavigator);
 
 /**
  * Renders the currently selected content.

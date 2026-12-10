@@ -14,7 +14,7 @@ import type {
   BottomTabNavigationEventMap,
   BottomTabNavigationOptions,
 } from '../types';
-import { BottomTabView } from '../views/BottomTabView';
+import { BottomTabView } from '../views/BottomTabViews';
 
 export interface BottomTabNavigatorCreateProps {
   isPreloaded: (key: string) => boolean;

@@ -84,4 +84,5 @@ export { useStateForPath } from './useStateForPath';
  * @deprecated Will be removed in a future SDK.
  */
 export { validatePathConfig } from '../../fork/validatePathConfig';
-export * from '../routers';
+// Router implementations belong to the compatibility entry and individual navigators.
+export type * from '../routers';

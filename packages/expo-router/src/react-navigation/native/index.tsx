@@ -40,3 +40,4 @@ export { useRoutePath } from './useRoutePath';
  */
 export { useScrollToTop } from './useScrollToTop';
 export * from '../core';
+export * from '../routers';

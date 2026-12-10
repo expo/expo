@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useCallback, type ReactElement, type ReactNode } from 'react';
+import { use, useCallback } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
@@ -16,6 +16,7 @@ import {
   type NativeTabsTriggerBadgeProps,
   type NativeTabsTriggerLabelProps,
 } from './common/elements';
+import { nativeTabTriggerOptions } from './nativeTabTriggerOptions';
 import type { NativeTabOptions, NativeTabTriggerProps } from './types';
 import { appendIconOptions } from './utils/optionsIconConverter';
 
@@ -93,6 +94,10 @@ export const NativeTabTrigger = Object.assign(NativeTabTriggerImpl, {
   Icon: NativeTabsTriggerIcon,
   Badge: NativeTabsTriggerBadge,
   VectorIcon: NativeTabsTriggerVectorIcon,
+});
+
+Object.defineProperty(NativeTabTrigger, nativeTabTriggerOptions, {
+  value: convertTabPropsToOptions,
 });
 
 export function convertTabPropsToOptions(
@@ -205,29 +210,4 @@ function appendLabelOptions(options: NativeTabOptions, props: NativeTabsTriggerL
       options.selectedLabelStyle = StyleSheet.flatten(props.selectedStyle) ?? undefined;
     }
   }
-}
-
-export function isNativeTabTrigger(
-  child: ReactNode,
-  contextKey?: string
-): child is ReactElement<NativeTabTriggerProps & { name: string }> {
-  if (isChildOfType(child, NativeTabTrigger)) {
-    if ('name' in child.props && !child.props.name) {
-      throw new Error(
-        `<Trigger /> component in \`default export\` at \`app${contextKey}/_layout\` must have a \`name\` prop when used as a child of a Layout Route.`
-      );
-    }
-
-    if (process.env.NODE_ENV !== 'production') {
-      if ((['component', 'getComponent'] as const).some((key) => key in child.props)) {
-        throw new Error(
-          `<Trigger /> component in \`default export\` at \`app${contextKey}/_layout\` must not have a \`component\` or \`getComponent\` prop when used as a child of a Layout Route`
-        );
-      }
-    }
-
-    return true;
-  }
-
-  return false;
 }

@@ -755,22 +755,9 @@ it(`export var with trailing exports (const and function)`, async () => {
     "__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
 
-      console.log('keep', (0, require(_dependencyMap[0]).add)(1, 2));
-    },"/app/index.js",["/app/lib.js"]);
-    __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
-      "use strict";
-
-      Object.defineProperty(exports, '__esModule', {
-        value: true
-      });
-      Object.defineProperty(exports, "add", {
-        enumerable: true,
-        get: function () {
-          return add;
-        }
-      });
       const add = function () {};
-    },"/app/lib.js",[]);
+      console.log('keep', add(1, 2));
+    },"/app/index.js",[]);
     __r("/app/index.js");"
   `);
 
@@ -1188,14 +1175,13 @@ it(`removes unused exports`, async () => {
   expect(artifacts).toMatchInlineSnapshot(`
     [
       {
-        "filename": "_expo/static/js/web/index-c2509941615149769c29c0e33208cdfa.js",
+        "filename": "_expo/static/js/web/index-b8e172f6ae271c7a3e4372380d999637.js",
         "metadata": {
           "expoDomComponentReferences": [],
           "isAsync": false,
           "loaderReferences": [],
           "modulePaths": [
             "/app/index.js",
-            "/app/math.js",
           ],
           "paths": {},
           "reactServerReferences": [],
@@ -1205,19 +1191,11 @@ it(`removes unused exports`, async () => {
         "source": "__d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
       "use strict";
 
-      console.log('keep', (0, require(_dependencyMap[0]).add)(1, 2));
-    },"/app/index.js",["/app/math.js"]);
-    __d(function (global, require, _$$_IMPORT_DEFAULT, _$$_IMPORT_ALL, module, exports, _dependencyMap) {
-      "use strict";
-
-      Object.defineProperty(exports, '__esModule', {
-        value: true
-      });
-      exports.add = add;
       function add(a, b) {
         return a + b;
       }
-    },"/app/math.js",[]);
+      console.log('keep', add(1, 2));
+    },"/app/index.js",[]);
     __r("/app/index.js");",
         "type": "js",
       },

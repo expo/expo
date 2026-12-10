@@ -6,6 +6,7 @@ import type { RouteNode } from '../Route';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
 import { collectMissingLayouts, loadLayouts } from '../layoutAnchor';
 import { warnIfScreenParam } from '../navigationParams';
+import { getFocusedCanGoBack } from '../react-navigation/core/CanGoBackContext';
 import { deepFreeze } from '../react-navigation/core/deepFreeze';
 import type {
   InitialState,
@@ -27,6 +28,7 @@ import {
   browserHistoryTraversal,
   type BrowserHistory,
   type BrowserHistoryEvent,
+  type BrowserHistoryHandoff,
   type BrowserHistoryProjection,
   type BrowserHistoryResetAction,
 } from './browserHistory.types';
@@ -88,6 +90,7 @@ type TreeOperation =
 
 type Options = {
   initialState: InitialState | undefined;
+  browserHistoryHandoff?: BrowserHistoryHandoff;
   routeNode?: RouteNode;
   registry: RouterRegistry;
   routesWithRemovalPrevented?: ReadonlySet<string>;
@@ -280,6 +283,32 @@ function reduceOperation(
   let replay: { index: number; path: string } | undefined;
   if (operation.type === 'ACTION') {
     const action: BrowserHistoryResetAction = operation.payload.action;
+    const history = result.history;
+    if (
+      action.type === 'GO_BACK' &&
+      history?.fromBrowserSlot &&
+      history.index > 0 &&
+      !getFocusedCanGoBack(result.state)
+    ) {
+      // The lightweight router kept URL entries, so there may be browser history even when
+      // the compatibility navigator was mounted with no preceding screen on its stack.
+      const destination = history.entries[history.index - 1]!;
+      const restored = restoreNavigationFromBrowser(
+        history,
+        result,
+        destination,
+        config,
+        (current, intent) =>
+          reduceTree(current, { ...intent, actionId: operation.actionId }, config, true)
+      );
+      if (!restored.history || restored.history.index === history.index) {
+        return restored.result;
+      }
+      return applyHistoryProjection(restored.result, {
+        history: restored.history,
+        events: [{ type: 'browser-history', op: 'go', delta: -1 }, ...restored.events],
+      });
+    }
     const traversal = action[browserHistoryTraversal];
     if (action.type === 'RESET' && traversal) {
       const history = result.history;
@@ -558,6 +587,7 @@ function appendReportEvents(
 
 export function useNavigationTreeReducer({
   initialState,
+  browserHistoryHandoff,
   routeNode,
   registry,
   routesWithRemovalPrevented = EMPTY_SET,
@@ -586,7 +616,7 @@ export function useNavigationTreeReducer({
       }
       // TODO(@ubax): check if deepFreeze is needed here.
       const state = deepFreeze(value);
-      const initial = createBrowserHistory(state, config);
+      const initial = createBrowserHistory(state, config, browserHistoryHandoff);
       return appendReportEvents(
         { state, report: undefined, eventSeq: 0, history: initial.history },
         initial.events
@@ -674,6 +704,7 @@ export function useNavigationTreeReducer({
 
   return {
     state: result.state,
+    canGoBackInBrowserSlotHistory: !!result.history?.fromBrowserSlot && result.history.index > 0,
     isWaitingForLayouts: result.deferred !== undefined,
     report: result.report,
     consumeReportEvents,
