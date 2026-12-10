@@ -38,7 +38,7 @@ public class ModuleRegistryEncoder: Encodable {
   public func encode(to encoder: Encoder) throws {
     var container = encoder.unkeyedContainer()
     registry.getModuleNames().forEach {
-      guard let definition = registry.get(moduleWithName: $0)?.definition() else {
+      guard let definition = registry.get(moduleHolderForName: $0)?.definition else {
         return
       }
       try? container.encode(ModuleDefinitionEncoder(definition))
