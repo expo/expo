@@ -68,16 +68,13 @@ For dynamic routes, Href's need to be objects and their parameters are strictly 
 
 ### Relative paths
 
-Statically typed routes do not support relative paths. You'll need to use absolute paths for all routes:
+Typed routes accept relative paths that start with `./` or `../`, and `..`. TypeScript accepts these forms without checking whether the destination exists. Use absolute paths to check destinations against the generated route types.
 
 ```tsx
-✅ <Link href="/about" />
-
-// Relative paths are not supported
-❌ <Link href="./about" />
+<Link href="./about">About</Link>
 ```
 
-You can leverage the `useSegments()` hooks from `expo-router` to create complex relative paths. Consider the following structure:
+Consider the following structure:
 
 <FileTree
   files={[
@@ -105,7 +102,7 @@ export function Button() {
 }
 ```
 
-Now, you can leverage `<Button />` from both **src/app/(feed)/feed.tsx** and **src/app/(search)/search.tsx** to push `./profile` while preserving the current tab.
+You can use `<Button />` from both **src/app/(feed)/feed.tsx** and **src/app/(search)/search.tsx** to open the profile in the current tab.
 
 If you require the segments for a specific use, you can pass the full route to `useSegments`:
 
