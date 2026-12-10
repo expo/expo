@@ -25,6 +25,7 @@ static const NSTimeInterval EXInitialMessageDelay = 0.2;
  * React Native's dev loading view module, with its messages shown in the capsule that React Native 0.90 gives them.
  * Its behavior follows `RCTDevLoadingView` in React Native 0.90.
  */
+NS_EXTENSION_UNAVAILABLE_IOS("The dev loading banner shows only in the host app")
 @interface EXDevLoadingView : RCTDevLoadingView <RCTInvalidating>
 @end
 
