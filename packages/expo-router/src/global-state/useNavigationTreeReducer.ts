@@ -6,6 +6,7 @@ import * as React from 'react';
 import type { RouteNode } from '../Route';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
 import { collectMissingLayouts, loadLayouts } from '../layoutAnchor';
+import { warnRejectedNavigation } from '../layouts/blockedRoutes';
 import { warnIfScreenParam } from '../navigationParams';
 import { deepFreeze } from '../react-navigation/core/deepFreeze';
 import type {
@@ -357,6 +358,13 @@ function reduceTree(
         console.warn(
           `Could not generate a valid navigation state for the given path: ${invalidHref}`
         );
+        return result;
+      }
+      if (resolution.status === 'rejected') {
+        if (options.event !== 'PRELOAD') {
+          // TODO(@ubax): move console side effects out of the reducer.
+          warnRejectedNavigation(operation.payload.originalHref ?? href);
+        }
         return result;
       }
       if (resolution.status === 'external') {

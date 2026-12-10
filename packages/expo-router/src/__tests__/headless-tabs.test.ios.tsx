@@ -354,48 +354,54 @@ it('does not use a parent guard redirect for a tab with the same route name', as
   expect(screen.queryByTestId('login')).toBeNull();
 });
 
-it('opens the nested stack anchor when an inherited trigger targets a guarded route', async () => {
-  await renderRouter(
-    {
-      _layout: () => (
-        <Tabs>
-          <TabList>
-            <TabTrigger name="a" href="/a/b/private" />
-          </TabList>
-          <TabSlot />
-        </Tabs>
-      ),
-      'a/_layout': () => (
-        <Tabs>
-          <TabList>
-            <TabTrigger name="index" href="/a" />
-            <TabTrigger name="b" href="/a/b" />
-          </TabList>
-          <TabTrigger name="a" testID="inherited-private-trigger" />
-          <TabSlot />
-        </Tabs>
-      ),
-      'a/index': () => <Text testID="a-index">A</Text>,
-      'a/b/_layout': () => (
-        <Stack>
-          <Stack.Screen name="index" />
-          <Stack.Protected guard={false}>
-            <Stack.Screen name="private" />
-          </Stack.Protected>
-        </Stack>
-      ),
-      'a/b/index': () => <Text testID="b-index">B</Text>,
-      'a/b/private': () => <Text testID="private">Private</Text>,
-    },
-    { initialUrl: '/a/b' }
-  );
+it('keeps the focused tab when an inherited trigger to a blocked route is pressed', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    await renderRouter(
+      {
+        _layout: () => (
+          <Tabs>
+            <TabList>
+              <TabTrigger name="a" href="/a/b/private" />
+            </TabList>
+            <TabSlot />
+          </Tabs>
+        ),
+        'a/_layout': () => (
+          <Tabs>
+            <TabList>
+              <TabTrigger name="index" href="/a" />
+              <TabTrigger name="b" href="/a/b" />
+            </TabList>
+            <TabTrigger name="a" testID="inherited-private-trigger" />
+            <TabSlot />
+          </Tabs>
+        ),
+        'a/index': () => <Text testID="a-index">A</Text>,
+        'a/b/_layout': () => (
+          <Stack>
+            <Stack.Screen name="index" />
+            <Stack.Protected guard={false}>
+              <Stack.Screen name="private" />
+            </Stack.Protected>
+          </Stack>
+        ),
+        'a/b/index': () => <Text testID="b-index">B</Text>,
+        'a/b/private': () => <Text testID="private">Private</Text>,
+      },
+      { initialUrl: '/a/b' }
+    );
 
-  await act(() => router.navigate('/a'));
-  expect(screen.getByTestId('a-index')).toBeVisible();
+    await act(() => router.navigate('/a'));
+    await fireEvent.press(screen.getByTestId('inherited-private-trigger'));
 
-  await fireEvent.press(screen.getByTestId('inherited-private-trigger'));
-
-  expect(screen.getByTestId('b-index')).toBeVisible();
-  expect(screen.queryByTestId('private')).toBeNull();
-  expect(screen).toHavePathname('/a/b');
+    expect(screen.getByTestId('a-index')).toBeVisible();
+    expect(screen).toHavePathname('/a');
+    expect(warn).toHaveBeenCalledWith(
+      'Expo Router did not navigate to "/a/b/private" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
+        'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+    );
+  } finally {
+    warn.mockRestore();
+  }
 });

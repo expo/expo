@@ -62,7 +62,7 @@ export function resolveNavigationDestination({
   action,
   withAnchor = false,
   internalParams = {},
-}: Options): DestinationAction {
+}: Options): DestinationAction | undefined {
   if (!supportedActionTypes.has(action.type)) {
     throw new Error(`Unsupported destination action type: ${action.type}`);
   }
@@ -175,7 +175,7 @@ function createResolvedAction({
 }: Omit<Options, 'action'> & {
   action: DestinationAction;
   rootRouteNode: RouteNode;
-}): DestinationAction {
+}): DestinationAction | undefined {
   const targetRoute = getFocusedRoute(targetState);
   if (!targetRoute) {
     return action;
@@ -198,10 +198,19 @@ function createResolvedAction({
     ...(targetRoute.path !== undefined ? { path: targetRoute.path } : undefined),
   };
   const baseAction = { ...action, payload };
-  const result = registry.get(navigationState.key)?.reduce(navigationState, baseAction);
+  const entry = registry.get(navigationState.key);
+  // A rejection at any level rejects the whole navigation, so no parent focuses this navigator.
+  if (entry?.isRejectedNavigation?.(baseAction)) {
+    return undefined;
+  }
+  const result = entry?.reduce(navigationState, baseAction);
   const selectedRoute = getSelection(result)?.route;
 
   if (!childTarget || !childNode) {
+    return baseAction;
+  }
+  // The nested state of a blocked route does not apply to its `redirectTo` route.
+  if (selectedRoute && selectedRoute.name !== targetRoute.name) {
     return baseAction;
   }
 
@@ -222,6 +231,9 @@ function createResolvedAction({
     // Navigators below the `POP_TO` target get `NAVIGATE`, which pushes unless `pop` is set.
     pop: pop === true || action.type === 'POP_TO',
   });
+  if (!childState) {
+    return undefined;
+  }
 
   return {
     ...baseAction,
@@ -255,7 +267,7 @@ function resolveState({
   previewKey?: string;
   /** Requested for every level; createResolvedAction decides per level (see shouldPopTo). */
   pop?: boolean;
-}): NavigationState {
+}): NavigationState | undefined {
   if (navigationState?.stale !== false || !registry.has(navigationState.key)) {
     return createDestinationState(targetState, routeNode, withAnchor, internalParams, parentChain);
   }
@@ -278,6 +290,9 @@ function resolveState({
     withAnchor,
     internalParams,
   });
+  if (!action) {
+    return undefined;
+  }
   const result = registry.get(navigationState.key)?.reduce(navigationState, action);
   const selection = getSelection(result);
   if (!selection) {

@@ -20,6 +20,9 @@ export type RouterRegistryEntry = {
     action: NavigationAction
   ) => RouterActionResult<NavigationState> | RouterActionHandling.Unhandled | null;
   shouldActionChangeFocus?: (action: NavigationAction) => boolean;
+  // Whether the action preloads a blocked route, or opens a blocked route with no `redirectTo` route
+  // that is not blocked.
+  isRejectedNavigation?: (action: NavigationAction) => boolean;
   getStateForRouteFocus?: (state: NavigationState, routeKey: string) => NavigationState;
   getBrowserHistoryForRouteFocus?: (
     previous: NavigationState,

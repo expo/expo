@@ -30,7 +30,7 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-it('opens the Stack anchor when an in-app attempt to open a guarded screen is redirected', async () => {
+it('keeps the current Stack screen when an in-app attempt to open a denied screen is blocked', async () => {
   let grantAccess: Dispatch<SetStateAction<boolean>>;
 
   await renderRouter({
@@ -59,9 +59,9 @@ it('opens the Stack anchor when an in-app attempt to open a guarded screen is re
   await act(() => router.push('/before'));
   await fireEvent.press(screen.getByLabelText('Open Secret'));
 
-  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen.getByLabelText('Open Secret')).toBeVisible();
   expect(screen.queryByText('Secret', { includeHiddenElements: true })).toBeNull();
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/before');
 
   await act(() => grantAccess(true));
   await act(() => router.push('/secret'));
@@ -1648,7 +1648,7 @@ it('redirects a fully guarded layout without warning that no screens are declare
   expect(warnSpy).toHaveBeenCalledTimes(1);
   expect(warnSpy).toHaveBeenCalledWith(
     'The `redirectTo` "/sign-in" of a `Protected` component in "app/tabs/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-      'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+      'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
   );
 });
 
