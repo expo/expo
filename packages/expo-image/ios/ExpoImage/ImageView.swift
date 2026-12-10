@@ -316,6 +316,10 @@ public final class ImageView: ExpoView {
       // We do want to ignore that one and wait for the new request to load.
       if code != SDWebImageError.cancelled.rawValue {
         onError(["error": error.localizedDescription])
+        appContext?.moduleRegistry.getModule(implementing: ImageModule.self)?.emitImageLoadFailed(
+          url: imageUrl ?? bestSource?.uri,
+          error: error
+        )
       }
       return
     }

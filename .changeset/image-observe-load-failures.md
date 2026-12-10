@@ -1,0 +1,5 @@
+---
+'expo-image': minor
+---
+
+With the new `reportErrors` option, the EAS Observe integration reports image load failures as `image.error` errors with a code in `expo.error.code` and a sanitized URL. Cancelled loads are not reported. Add codes to `ignoredCodes` in the `expo-image` integration config to skip them.

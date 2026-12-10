@@ -49,8 +49,14 @@ class GlideRequestListener(
     // Post the event, like `onLoad` in `onResourceReady`.
     val imageWrapper = expoImageViewWrapper.get()
     if (imageWrapper != null) {
-      imageWrapper.appContext.mainQueue.launch {
+      val appContext = imageWrapper.appContext
+      appContext.mainQueue.launch {
         imageWrapper.onError.invoke(ImageErrorEvent(errorMessage))
+        if (model !is DecodedModel) {
+          appContext.registry
+            .getModule<ExpoImageModule>()
+            ?.emitImageLoadFailed(model.toString(), e)
+        }
       }
     }
 
