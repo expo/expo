@@ -52,7 +52,11 @@ enum class BackNavigationBehaviorValue(val value: String) : Enumerable {
 }
 
 // The default adapt strategies only hide panes, so a pane is either expanded or hidden.
-private fun PaneAdaptedValue.toJs(): String = if (this == PaneAdaptedValue.Expanded) "expanded" else "hidden"
+private fun PaneAdaptedValue.toJs(): String = if (this == PaneAdaptedValue.Expanded) {
+  "expanded"
+} else {
+  "hidden"
+}
 
 @OptimizedRecord
 data class ListDetailPaneScaffoldDestinationItem(
@@ -100,7 +104,9 @@ fun FunctionalComposableScope.ListDetailPaneScaffoldContent(
     scope.launch {
       // `navigateBack` clears the whole history when there is nowhere to go back to.
       popped = navigator.canNavigateBack(composeBehavior)
-      if (popped) navigator.navigateBack(composeBehavior)
+      if (popped) {
+        navigator.navigateBack(composeBehavior)
+      }
     }.join()
     popped
   }
