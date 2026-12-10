@@ -8,6 +8,8 @@ describe(LoaderSuspenseStore, () => {
     expect(store.seed('/p', 'late hydration')).toBe(false);
 
     store.settle('/p', { data: 'fresh' });
+    expect(store.ready('/p')).toBe(pending);
+    expect(store.ready('/p')).toMatchObject({ status: 'fulfilled', value: undefined });
     await pending;
 
     expect(store.value('/p')).toEqual({ data: 'fresh' });

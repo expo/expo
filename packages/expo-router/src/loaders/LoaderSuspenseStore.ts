@@ -1,7 +1,9 @@
 import type { LoaderResult } from './types';
 
-type Pending = { promise: Promise<void>; wake: () => void };
-type Entry = { value?: LoaderResult; pending?: Pending; version: number };
+type Wakeable = Promise<void> & { status: 'pending' | 'fulfilled'; value?: undefined };
+type Pending = { promise: Wakeable; wake: () => void };
+type Entry = { value?: LoaderResult; pending?: Pending; ready?: Wakeable; version: number };
+const READY: Wakeable = Object.assign(Promise.resolve(), { status: 'fulfilled' as const });
 
 /** Stores values and stable Suspense wakeables without deciding which routes retain them. */
 export class LoaderSuspenseStore {
@@ -20,12 +22,25 @@ export class LoaderSuspenseStore {
     return this.entries.get(path)?.pending?.promise;
   }
 
+  ready(path: string) {
+    return this.entries.get(path)?.ready ?? READY;
+  }
+
   suspend(path: string): Promise<void> {
     const entry: Entry = this.entries.get(path) ?? { version: 0 };
     if (!entry.pending) {
-      let wake!: () => void;
-      const promise = new Promise<void>((resolve) => (wake = resolve));
-      entry.pending = { promise, wake };
+      let resolve!: () => void;
+      const promise: Wakeable = Object.assign(new Promise<void>((wake) => (resolve = wake)), {
+        status: 'pending' as const,
+      });
+      entry.pending = {
+        promise,
+        wake() {
+          promise.status = 'fulfilled';
+          promise.value = undefined;
+          resolve();
+        },
+      };
       entry.version = ++this.revision;
       this.entries.set(path, entry);
     }
@@ -40,8 +55,13 @@ export class LoaderSuspenseStore {
   }
 
   settle(path: string, result: LoaderResult) {
-    const pending = this.entries.get(path)?.pending;
-    this.entries.set(path, { value: result, version: ++this.revision });
+    const entry = this.entries.get(path);
+    const pending = entry?.pending;
+    this.entries.set(path, {
+      value: result,
+      ready: pending?.promise ?? entry?.ready ?? READY,
+      version: ++this.revision,
+    });
     pending?.wake();
   }
 

@@ -24,7 +24,6 @@ export type LoaderRead<T> = {
   get(): T;
   readonly [snapshot]: Snapshot;
 };
-const READY = Object.assign(Promise.resolve(), { status: 'fulfilled', value: undefined });
 
 export const activeLoaderRuntimes = new Set<LoaderRuntime>();
 
@@ -71,7 +70,9 @@ export class LoaderRuntime {
     const seen: Snapshot = { runtime: this, record, owner, version: this.store.version(path) };
     return {
       [snapshot]: seen,
-      ready: claim.awaiting ? (this.store.pending(path) ?? READY) : READY,
+      ready: claim.awaiting
+        ? (this.store.pending(path) ?? this.store.ready(path))
+        : this.store.ready(path),
       get: () => {
         // React may replay using an older fulfilled thenable after cancellation. Read the
         // current generation, and suspend again if its replacement is still pending.
