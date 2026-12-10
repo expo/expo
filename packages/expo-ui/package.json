@@ -167,7 +167,7 @@
     "@types/react": "~19.3.0",
     "react-native-reanimated": "4.7.0",
     "react-native-web": "0.22.0-rc.1",
-    "react-native-worklets": "0.14.0"
+    "react-native-worklets": "0.14.1"
   },
   "peerDependencies": {
     "@babel/core": "*",
