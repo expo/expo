@@ -16,11 +16,8 @@ public class PermissionsModule: Module {
       ])
     }
 
-    AsyncFunction("getPermissionsAsync") { (promise: Promise) in
-      Task {
-        let permission = await requester.getPermissionsAsync()
-        promise.legacyResolver(EXPermissionsService.parsePermission(fromRequester: permission))
-      }
+    AsyncFunction("getPermissionsAsync") { () async -> [AnyHashable: Any] in
+      EXPermissionsService.parsePermission(fromRequester: await requester.getPermissionsAsync())
     }
 
     AsyncFunction("requestPermissionsAsync") { (requestedPermissions: NotificationPermissionRecord, promise: Promise) in
