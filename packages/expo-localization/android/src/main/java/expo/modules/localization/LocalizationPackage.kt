@@ -9,9 +9,10 @@ import android.content.res.Configuration
 import androidx.core.content.ContextCompat
 import expo.modules.core.interfaces.ApplicationLifecycleListener
 import expo.modules.core.interfaces.Package
+import java.util.concurrent.CopyOnWriteArrayList
 
 object Notifier {
-  private val observers = mutableListOf<() -> Unit>()
+  private val observers = CopyOnWriteArrayList<() -> Unit>()
 
   fun registerObserver(observer: () -> Unit) {
     observers.add(observer)
