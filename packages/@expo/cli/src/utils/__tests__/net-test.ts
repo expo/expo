@@ -1,37 +1,93 @@
-import { isLocalSocket as _isLocalSocket, isMatchingOrigin } from '../net';
+import type { IncomingMessage } from 'node:http';
 
-const isLocalSocket = _isLocalSocket as (x: any) => boolean;
+import { isLocalRequest, isMatchingOrigin } from '../net';
 
-describe(isLocalSocket, () => {
-  it('detects loopback sockets', () => {
-    expect(isLocalSocket({ localAddress: '127.0.0.1', remoteAddress: '127.0.0.1' })).toBe(true);
-    expect(isLocalSocket({ remoteFamily: 'IPv4', remoteAddress: '127.0.0.1' })).toBe(true);
-    expect(isLocalSocket({ remoteFamily: 'IPv6', remoteAddress: '::ffff:127.0.0.1' })).toBe(true);
-    expect(isLocalSocket({ remoteFamily: 'IPv6', remoteAddress: '::1' })).toBe(true);
-    expect(isLocalSocket({ localAddress: '::1', remoteAddress: '::1', remoteFamily: 'IPv6' })).toBe(
-      true
-    );
-    expect(
-      isLocalSocket({ localAddress: '::ffff:127.0.0.1', remoteAddress: '::ffff:127.0.0.1' })
-    ).toBe(true);
-    expect(
-      isLocalSocket({ localAddress: '::ffff:127.0.0.1', remoteAddress: '::ffff:127.0.0.1' })
-    ).toBe(true);
+function createRequest(
+  socket: Partial<IncomingMessage['socket']>,
+  headers: Parameters<typeof isLocalRequest>[0]['headers'] = {}
+): Parameters<typeof isLocalRequest>[0] {
+  return { socket: socket as IncomingMessage['socket'], headers };
+}
+
+describe(isLocalRequest, () => {
+  it.each([
+    ['127.0.0.1', 'IPv4'],
+    ['::ffff:127.0.0.1', 'IPv6'],
+    ['::1', 'IPv6'],
+  ])('accepts direct requests from %s', (remoteAddress, remoteFamily) => {
+    expect(isLocalRequest(createRequest({ remoteAddress, remoteFamily }))).toBe(true);
   });
 
-  it('rejects other connections', () => {
-    expect(
-      isLocalSocket({ remoteFamily: 'IPv4', localAddress: '127.0.0.1', remoteAddress: '10.0.0.2' })
-    ).toBe(false);
-    expect(
-      isLocalSocket({ remoteFamily: 'IPv4', localAddress: '127.0.0.1', remoteAddress: '100.0.0.1' })
-    ).toBe(false);
-    expect(
-      isLocalSocket({ remoteFamily: 'IPv4', localAddress: '127.0.0.1', remoteAddress: '1.1.1.1' })
-    ).toBe(false);
-    expect(isLocalSocket({ remoteFamily: 'IPv4', localAddress: '::1', remoteAddress: '::2' })).toBe(
-      false
+  it('accepts a same-device request to its LAN address', () => {
+    const address = '192.168.1.10';
+    const req = createRequest(
+      { localAddress: address, remoteAddress: address, remoteFamily: 'IPv4' },
+      { host: `${address}:8081` }
     );
+    expect(isLocalRequest(req)).toBe(true);
+  });
+
+  it.each(['10.0.0.2', '100.0.0.1', '192.0.2.1'])(
+    'rejects remote clients at %s',
+    (remoteAddress) => {
+      expect(
+        isLocalRequest(
+          createRequest({ localAddress: '127.0.0.1', remoteAddress, remoteFamily: 'IPv4' })
+        )
+      ).toBe(false);
+    }
+  );
+
+  it.each([
+    ['x-forwarded-proto', 'https'],
+    ['x-forwarded-host', 'tunnel.example'],
+    ['x-forwarded-for', '192.0.2.1'],
+    ['forwarded', 'PROTO=https'],
+  ])('rejects a loopback request with %s', (header, value) => {
+    const req = createRequest(
+      { remoteAddress: '127.0.0.1', remoteFamily: 'IPv4' },
+      { [header]: value }
+    );
+    expect(isLocalRequest(req)).toBe(false);
+  });
+
+  it('rejects a loopback request when an earlier Forwarded field contains a protocol', () => {
+    const req = createRequest(
+      { remoteAddress: '127.0.0.1', remoteFamily: 'IPv4' },
+      { forwarded: ['PROTO=https', 'by=_proxy'] }
+    );
+    expect(isLocalRequest(req)).toBe(false);
+  });
+
+  it.each([
+    ['x-forwarded-for', '::ffff:127.0.0.1'],
+    ['x-forwarded-host', '[::ffff:127.0.0.1]'],
+  ])('accepts an IPv4-mapped loopback address in %s', (header, value) => {
+    const req = createRequest(
+      { remoteAddress: '127.0.0.1', remoteFamily: 'IPv4' },
+      { [header]: value }
+    );
+    expect(isLocalRequest(req)).toBe(true);
+  });
+
+  it.each([
+    { value: '127.0.0.1, ::1', local: true },
+    { value: ['127.0.0.1, ::1', ' ::ffff:127.0.0.1 '], local: true },
+    { value: '192.0.2.1, 127.0.0.1', local: false },
+    { value: ['192.0.2.1', '127.0.0.1, ::1'], local: false },
+  ])('classifies the X-Forwarded-For chain $value as local=$local', ({ value, local }) => {
+    const req = createRequest(
+      { remoteAddress: '127.0.0.1', remoteFamily: 'IPv4' },
+      { 'x-forwarded-for': value }
+    );
+    expect(isLocalRequest(req)).toBe(local);
+  });
+
+  it('keeps a forwarded socket non-local for subsequent requests', () => {
+    const socket = { remoteAddress: '127.0.0.1', remoteFamily: 'IPv4' };
+    expect(isLocalRequest(createRequest(socket))).toBe(true);
+    expect(isLocalRequest(createRequest(socket, { 'x-forwarded-proto': 'https' }))).toBe(false);
+    expect(isLocalRequest(createRequest(socket))).toBe(false);
   });
 });
 
