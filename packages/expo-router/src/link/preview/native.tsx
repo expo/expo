@@ -194,6 +194,7 @@ export function LinkZoomTransitionSource(props: LinkZoomTransitionSourceProps) {
       collapsable={false}
       collapsableChildren={false}
       style={{ display: 'contents' }}
+      pointerEvents="box-none"
     />
   );
 }

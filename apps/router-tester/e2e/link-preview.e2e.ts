@@ -112,3 +112,18 @@ test(
     await expect(screen.getByTestId('e2e-router-tester-home')).toHaveText('Current Path: /');
   }
 );
+
+test(
+  'Link wrappers after an element do not catch the hit test of that element',
+  { platforms: ['ios'] },
+  async ({ app, device, platform, screen }) => {
+    await coldOpenLink({ app, device, platform }, 'router-tester://link-preview/inspector');
+
+    await expect(screen.getByTestId('e2e-link-preview-inspector-hit')).toHaveText('Hit: None');
+    await screen.getByTestId('e2e-link-preview-inspector-hit-test').tap();
+
+    await expect(screen.getByTestId('e2e-link-preview-inspector-hit')).toHaveText(
+      'Hit: Inspector target'
+    );
+  }
+);
