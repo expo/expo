@@ -65,6 +65,7 @@ EX_REGISTER_SINGLETON_MODULE(KernelLinkingManager);
   }
 
   if (destinationApp) {
+    [EXLaunchURLDeviceLogin clear];
     [[EXKernel sharedInstance] sendUrl:urlToRoute.absoluteString toAppRecord:destinationApp];
   } else {
     if ([EXKernel sharedInstance].browserController) {

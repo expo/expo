@@ -53,6 +53,12 @@ public final class LaunchURLDeviceLogin: NSObject {
     #endif
   }
 
+  /// For an open that does not go through `resolveLaunchUrl:` and `ExpoGoHomeBridge`, so the request
+  /// of an earlier URL cannot sign in for it.
+  @objc public static func clear() {
+    _ = take()
+  }
+
   /// The captured request, once.
   static func take() -> LaunchURLDeviceLoginRequest? {
     lock.lock()

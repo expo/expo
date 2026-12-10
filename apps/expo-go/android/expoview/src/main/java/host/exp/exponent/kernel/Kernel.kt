@@ -514,7 +514,8 @@ class Kernel : KernelInterface() {
   override fun openExperience(options: ExperienceOptions) {
     // Emulator only: on a device, a link from another app could sign Expo Go in to the sender's
     // account. An emulator has the same risk, because the check does not look at the sender. That
-    // is the accepted risk: a launch URL can already open any project.
+    // is the accepted risk: a launch URL can already open any project. The check reads `Build`
+    // properties, so a device with a custom ROM can pass it, also in a release build.
     val deviceLogin = LaunchUrlDeviceLoginRequest.parse(Uri.parse(options.manifestUri))
       ?.takeIf { EmulatorUtilities.isRunningOnEmulator() }
     if (deviceLogin == null) {
