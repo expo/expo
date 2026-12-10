@@ -322,7 +322,6 @@ export function getQualifiedRouteComponent(value: RouteNode) {
     const InheritedSuspenseFallback = use(SuspenseFallbackContext);
     const ScreenErrorBoundary = use(ScreenErrorBoundaryContext);
     const guard = useResolvedGuard({ routeName: value.route });
-    const isGuarded = guard !== undefined;
     const isRouteType = value.type === 'route';
 
     const ResolvedSuspenseFallback =
