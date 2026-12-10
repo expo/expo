@@ -1,9 +1,19 @@
+import { vol } from 'memfs';
+
 import {
   attachImportStackToRootMessage,
   nearestImportStack,
   likelyContainsCodeFrame,
   dropStackIfContainsCodeFrame,
+  getErrorOverlayHtmlAsync,
 } from '../metroErrorInterface';
+
+jest.mock('../../../../log');
+jest.mock('../log-box/LogBoxLog', () => ({
+  LogBoxLog: jest.fn(() => ({
+    symbolicate: (_type: string, callback: () => void) => callback(),
+  })),
+}));
 
 type ErrorWithImportStack = Error & {
   _expoImportStack?: string;
@@ -241,5 +251,28 @@ describe('dropStackIfContainsCodeFrame', () => {
       `);
     dropStackIfContainsCodeFrame(error);
     expect(error.stack).toBeUndefined();
+  });
+});
+
+describe('getErrorOverlayHtmlAsync', () => {
+  afterEach(() => {
+    vol.reset();
+  });
+
+  it('loads the overlay from its original entry point without copying it', async () => {
+    vol.fromJSON({
+      '/app/package.json': '{}',
+      '/app/node_modules/expo-router/_error.js': 'module.exports = {};',
+    });
+
+    const html = await getErrorOverlayHtmlAsync({
+      projectRoot: '/app',
+      routerRoot: 'app',
+      error: new Error('render failed'),
+    });
+
+    expect(html).toContain('_expo-static-error');
+    expect(html).toContain('<script src="/node_modules/expo-router/_error.bundle?');
+    expect(vol.existsSync('/app/.expo/static-tmp')).toBe(false);
   });
 });

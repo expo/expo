@@ -4,73 +4,17 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  */
-import { getMetroServerRoot } from '@expo/config/paths';
 import { evalModule } from '@expo/require-utils';
 import fs from 'fs';
 import path from 'path';
 
 import { IS_METRO_BUNDLE_ERROR_SYMBOL, logMetroError } from './metro/metroErrorInterface';
-import type { ExpoMetroOptions } from './middleware/metroOptions';
-import { createBundleUrlPath } from './middleware/metroOptions';
 import { augmentLogs } from './serverLogLikeMetro';
-import { delayAsync } from '../../utils/delay';
-import { isPathInside } from '../../utils/dir';
 import { SilentError } from '../../utils/errors';
 import { toPosixPath } from '../../utils/filePath';
 import { profile } from '../../utils/profile';
 
 const debug = require('debug')('expo:start:server:getStaticRenderFunctions') as typeof console.log;
-
-/** The list of input keys will become optional, everything else will remain the same. */
-export type PickPartial<T, K extends keyof T> = Omit<T, K> & Partial<Pick<T, K>>;
-
-async function ensureFileInRootDirectory(projectRoot: string, otherFile: string) {
-  // Cannot be accessed using Metro's server API, we need to move the file
-  // into the project root and try again.
-  if (!isPathInside(otherFile, projectRoot)) {
-    return otherFile;
-  }
-
-  // Copy the file into the project to ensure it works in monorepos.
-  // This means the file cannot have any relative imports.
-  const tempDir = path.join(projectRoot, '.expo/static-tmp');
-  await fs.promises.mkdir(tempDir, { recursive: true });
-  const moduleId = path.join(tempDir, path.basename(otherFile));
-  await fs.promises.writeFile(moduleId, await fs.promises.readFile(otherFile, 'utf8'));
-  // Sleep to give watchman time to register the file.
-  await delayAsync(50);
-  return moduleId;
-}
-
-export async function createMetroEndpointAsync(
-  projectRoot: string,
-  devServerUrl: string,
-  absoluteFilePath: string,
-  props: PickPartial<ExpoMetroOptions, 'mainModuleName' | 'bytecode'>
-): Promise<string> {
-  const root = getMetroServerRoot(projectRoot);
-  const safeOtherFile = await ensureFileInRootDirectory(projectRoot, absoluteFilePath);
-  const serverPath = path.relative(root, safeOtherFile).replace(/\.[jt]sx?$/, '');
-
-  const urlFragment = createBundleUrlPath({
-    mainModuleName: serverPath,
-    lazy: false,
-    asyncRoutes: false,
-    inlineSourceMap: false,
-    engine: 'hermes',
-    minify: false,
-    bytecode: false,
-    ...props,
-  });
-
-  let url: string;
-  if (devServerUrl) {
-    url = new URL(urlFragment.replace(/^\//, ''), devServerUrl).toString();
-  } else {
-    url = '/' + urlFragment.replace(/^\/+/, '');
-  }
-  return url;
-}
 
 export function evalMetroAndWrapFunctions<T = Record<string, any>>(
   projectRoot: string,
