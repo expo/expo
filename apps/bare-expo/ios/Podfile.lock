@@ -2685,7 +2685,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-view-shot (6.1.1):
+  - react-native-view-shot (6.4.0):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3831,7 +3831,7 @@ DEPENDENCIES:
   - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.0_@babel+core_78cc2f6435fb94a9fe92433bd5cd3f85/node_modules/@react-native-segmented-control/segmented-control`)"
   - "react-native-skia (from `../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.1_react-native-worklets@0_e199e89c1bcecc9c16ffac282a0c0ebf/node_modules/@shopify/react-native-skia`)"
   - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider`)"
-  - "react-native-view-shot (from `../../../node_modules/.pnpm/react-native-view-shot@6.1.1_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro_2fe81cb658959f228a5c04b5d9b9f1fa/node_modules/react-native-view-shot`)"
+  - "react-native-view-shot (from `../../../node_modules/.pnpm/react-native-view-shot@6.4.0_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro_0f372ca98f9394e1781a56d108a1687d/node_modules/react-native-view-shot`)"
   - "react-native-webview (from `../../../node_modules/.pnpm/react-native-webview@14.0.1_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro-_e2cd517d79b8ae9391df38b2df5502b1/node_modules/react-native-webview`)"
   - "React-NativeModulesApple (from `../../../node_modules/.pnpm/react-native@0.89.0_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._30c3c3966bf94a9604c23e5d97f49ce4/node_modules/react-native/ReactCommon/react/nativemodule/core/platform/ios`)"
   - "React-networking (from `../../../node_modules/.pnpm/react-native@0.89.0_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babel+core@7._30c3c3966bf94a9604c23e5d97f49ce4/node_modules/react-native/ReactCommon/react/networking`)"
@@ -4287,7 +4287,7 @@ EXTERNAL SOURCES:
   react-native-slider:
     :path: "../../../node_modules/.pnpm/@react-native-community+slider@5.2.2/node_modules/@react-native-community/slider"
   react-native-view-shot:
-    :path: "../../../node_modules/.pnpm/react-native-view-shot@6.1.1_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro_2fe81cb658959f228a5c04b5d9b9f1fa/node_modules/react-native-view-shot"
+    :path: "../../../node_modules/.pnpm/react-native-view-shot@6.4.0_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro_0f372ca98f9394e1781a56d108a1687d/node_modules/react-native-view-shot"
   react-native-webview:
     :path: "../../../node_modules/.pnpm/react-native-webview@14.0.1_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro-_e2cd517d79b8ae9391df38b2df5502b1/node_modules/react-native-webview"
   React-NativeModulesApple:
@@ -4551,7 +4551,7 @@ SPEC CHECKSUMS:
   react-native-segmented-control: ac73ec4f4e78420c6aa541d33811cf9774b955d5
   react-native-skia: 92617c5a624a480a5195a6867073a817b60763aa
   react-native-slider: 601470c50dd7fd02e41cde0c29a9dd53f38e19a3
-  react-native-view-shot: bc09ff3f31b3cd1d538bdc59304ddb81f9ec8e4b
+  react-native-view-shot: ec8ead0761e97c33d072a978b78a8a5a65560bd2
   react-native-webview: 070e1030be3a19896b77f77a0b4f90f68ee1a5db
   React-NativeModulesApple: f503f9d7d9cc3c4f898f25ad0d591ac71b6aacfa
   React-networking: 37b9be2f866970f9177b7bdec3766c6f0fde1496
