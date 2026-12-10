@@ -9,6 +9,7 @@
 ### 🐛 Bug fixes
 
 - Prevent false fatal errors when loading split chunks that have not been preloaded. ([#54284](https://github.com/expo/expo/pull/54284) by [@kitten](https://github.com/kitten))
+- Fix the development server exiting when an app loads a bundle from another server. The HMR client now registers only the bundles that the development server serves. ([#54315](https://github.com/expo/expo/pull/54315) by [@ryok90](https://github.com/ryok90))
 
 ### 💡 Others
 
