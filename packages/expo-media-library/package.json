@@ -89,5 +89,8 @@
         "RCTImageURLLoader": "MediaLibraryImageLoader"
       }
     }
+  },
+  "swiftpmConfig": {
+    "scaffold": false
   }
 }

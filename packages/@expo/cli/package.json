@@ -76,7 +76,7 @@
     "@expo/router-server": "workspace:^",
     "@expo/schema-utils": "workspace:^",
     "@expo/spawn-async": "^1.8.0",
-    "@expo/ws-tunnel": "^2.0.1",
+    "@expo/ws-tunnel": "^2.1.2",
     "@expo/xcpretty": "^4.4.6",
     "@react-native/asset-utils": "0.89.0",
     "@react-native/dev-middleware": "0.89.0",

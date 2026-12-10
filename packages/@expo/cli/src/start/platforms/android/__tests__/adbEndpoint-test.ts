@@ -78,6 +78,7 @@ describe(resolveAdbEndpoint, () => {
   it.each([
     ['tcp:5041', { type: 'tcp', host: '127.0.0.1', port: 5041, scope: 'local' }],
     ['tcp:localhost:5041', { type: 'tcp', host: 'localhost', port: 5041, scope: 'local' }],
+    ['tcp:127.0.0.2:5041', { type: 'tcp', host: '127.0.0.2', port: 5041, scope: 'local' }],
     ['tcp:[::1]:5041', { type: 'tcp', host: '::1', port: 5041, scope: 'local' }],
     ['tcp:192.0.2.10:5041', { type: 'tcp', host: '192.0.2.10', port: 5041, scope: 'remote' }],
   ])('parses the socket specification %s', (specification, endpoint) => {

@@ -3160,7 +3160,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-view-shot (6.1.1):
+  - react-native-view-shot (6.4.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -5235,8 +5235,8 @@ SPEC CHECKSUMS:
   ExpoLogBox: 0516bb65fc52c87db08c08730ac56bf3a42ad8e1
   ExpoMailComposer: c2930c6ce0d11b61c2c774d82174a42dc703764c
   ExpoMaps: 9878be41a141b8973e91f3449b9d24c460e23faf
-  ExpoMediaLibrary: a8694f52b155cb565a93a0e0a02e88610b13d149
-  ExpoMediaLibraryImageLoader: 55107b9fc478fb0a47abd5f2c66ee317b45c7974
+  ExpoMediaLibrary: 1bb30fe6a8bab72158db0ca5f1b856787b995fcc
+  ExpoMediaLibraryImageLoader: 2a4f24efae6bc2652a619b3d8a8cd2d05056f9e2
   ExpoMediaSession: b05882a7aacf7df1339f111367b06b801a1fc3ec
   ExpoMeshGradient: 7ee8b14c8bbcdfadf3e22530d6a6a4c8845dc8ba
   ExpoModulesCore: 497d69363233e93b09b8bd54c4f7bd69a238c4f6
@@ -5340,7 +5340,7 @@ SPEC CHECKSUMS:
   react-native-segmented-control: ac73ec4f4e78420c6aa541d33811cf9774b955d5
   react-native-skia: 59e33058db25f798df49925643d995f70c335122
   react-native-slider: 23d8d36a7e8217acb1f71c39bd2f946022bad56a
-  react-native-view-shot: 447517d8ddbcc42cdbe6d5785312cbabd82ba487
+  react-native-view-shot: 357e9de1f2bc25cb763bac8417eefc6ebdd768b7
   react-native-webview: 8320dd54c6e9a876972321273d0bb56f2cc3e722
   React-NativeModulesApple: df1ca9b59e84d4b77a848811f5bb8bb4397ea564
   React-networking: 54463215946a494b812ab475ec319ad0c15f00ab

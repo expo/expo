@@ -3337,8 +3337,8 @@ SPEC CHECKSUMS:
   ExpoImage: 63280752a44c991ae1f57dac4c5e5112802ce03d
   ExpoImageManipulator: 87b7a20d3dac7194a04a789b286ffc247efdae69
   ExpoLinking: 4f7b8065d0f7979d8939add00cf4e49ce6184b3f
-  ExpoMediaLibrary: 7e70cbd590acc2b1a21f486ade3134890197b184
-  ExpoMediaLibraryImageLoader: 6131955b7bbc3f9ce4c4c97cec9b1b6455a7828d
+  ExpoMediaLibrary: b31123ef597c0f9f8ef33e1b5e907386ef7ab16c
+  ExpoMediaLibraryImageLoader: 1185218aff50113a50a1bf3bed87c0f4e418b2a7
   ExpoModulesCore: 55b4fee4f99c2f746d3649fbd1b99cb9f0074d0b
   ExpoModulesJSI: d9f7f7a1625c1a29cb116a6c264f1752230d4783
   ExpoModulesTestCore: 6a0e96b5e20076c1a5f4d18863474bb98853c6d9

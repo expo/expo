@@ -1,6 +1,6 @@
 {
   "name": "react-native-view-shot",
-  "version": "6.1.1",
+  "version": "6.4.0",
   "description": "Capture a React Native view to an image",
   "type": "module",
   "main": "lib/index.js",
@@ -15,6 +15,27 @@
     },
     "./package.json": "./package.json"
   },
+  "files": [
+    "src",
+    "lib",
+    "android",
+    "ios",
+    "windows",
+    "Package.swift",
+    "react-native-view-shot.podspec",
+    "react-native.config.cjs",
+    "!**/__tests__",
+    "!android/src/test",
+    "!android/build",
+    "!android/.gradle",
+    "!android/local.properties",
+    "!android/*.iml",
+    "!ios/**/xcuserdata",
+    "!ios/**/project.xcworkspace",
+    "!windows/RNViewShot.Tests",
+    "!windows/**/bin",
+    "!windows/**/obj"
+  ],
   "keywords": [
     "react-native",
     "screenshot",
@@ -37,8 +58,11 @@
     "format": "prettier --write \"**/*.{js,jsx,ts,tsx,json,md}\"",
     "format:check": "prettier --check \"**/*.{js,jsx,ts,tsx,json,md}\"",
     "type-check": "tsc --noEmit",
-    "build": "tsc",
-    "prepare": "npm run build"
+    "build": "tsc -p tsconfig.build.json",
+    "prepare": "npm run build",
+    "changeset": "changeset",
+    "version-packages": "changeset version && npm install --package-lock-only --legacy-peer-deps",
+    "release": "changeset publish"
   },
   "peerDependencies": {
     "react": ">=18.0.0",
@@ -58,9 +82,11 @@
     "@babel/preset-env": "^8.0.6",
     "@babel/preset-react": "^8.0.1",
     "@babel/preset-typescript": "^8.0.1",
+    "@changesets/changelog-github": "^1.0.1",
+    "@changesets/cli": "^3.0.3",
     "@eslint/js": "^10",
     "@types/jest": "^30.0.0",
-    "@types/react": "^19.1.1",
+    "@types/react": "^19.3.0",
     "@types/react-test-renderer": "^19.1.0",
     "babel-jest": "^30.2.0",
     "eslint": "^10.11.0",
@@ -70,15 +96,18 @@
     "jest": "^30.3.0",
     "jest-environment-jsdom": "^30.3.0",
     "prettier": "^3.4.2",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "react-native": "^0.84.1",
-    "react-test-renderer": "^19.2.4",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-native": "^0.88.1",
+    "react-test-renderer": "^19.3.1",
     "typescript": "^7.0.2"
   },
   "engines": {
     "node": ">=20.19.4",
     "npm": ">=10"
+  },
+  "swiftpmConfig": {
+    "name": "ReactNativeViewShot"
   },
   "codegenConfig": {
     "name": "rnviewshot",
@@ -87,6 +116,5 @@
     "android": {
       "javaPackageName": "fr.greweb.reactnativeviewshot"
     }
-  },
-  "stableVersion": "4.0.2"
+  }
 }

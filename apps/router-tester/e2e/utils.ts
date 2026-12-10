@@ -23,3 +23,10 @@ export async function coldOpenLink(
     }
   }
 }
+
+// Returns `NaN` for an unknown version, so a `< n` skip check still runs the test.
+export async function getIosMajorVersion(device: Fixtures['device']) {
+  const { client, selection } = device.unstable_raw;
+  const { device: info } = await client.devices.capabilities(selection);
+  return Number(info.osVersion?.split('.')[0]);
+}
