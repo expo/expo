@@ -22,7 +22,7 @@ To reach Metro on your computer without local egress, start Metro with a public 
 
 Run the local egress client on macOS or Linux with an arm64 or x64 processor.
 
-Expo Simulators can reuse a running iOS Simulator with local egress support. Some sessions start a fresh Simulator.
+Expo Simulators can reuse a running iOS Simulator with local egress support. Some sessions start a fresh simulator.
 
 When you start a session with `--egress local`, these steps occur:
 
@@ -53,7 +53,7 @@ On iOS, coverage depends on the client:
 | Clients that read proxy environment variables, such as gRPC and libcurl | Exit from your computer.     |
 | HTTP and HTTPS requests, WebSocket connections                          | Supported through the proxy. |
 
-Local egress on iOS can block new direct connections that bypass the proxy. Connections already open on a reused Simulator can continue.
+Local egress on iOS can block new direct connections that bypass the proxy. Connections already open on a reused simulator can continue.
 
 ## Reach a server on your computer
 
@@ -146,7 +146,9 @@ If you started the session with `--network-capture-recording`, use the same comm
 
 You can also find saved captures on the session page on expo.dev or in the `artifacts` returned by `eas simulator:get --json`.
 
-Without `--network-capture-recording`, download the capture while the session runs. Selecting **Turn off and restart** in the browser preview clears the live capture.
+Without `--network-capture-recording`, download the capture while the session runs. When the simulator restarts after you select **Turn off and restart**, it clears the live capture.
+
+If **Turn off and restart** fails during an iOS session with local egress, stop the session and start a new session without `--network-capture`.
 
 Each entry in the file has the request and response, the status, and timings, plus the headers and bodies that you chose to keep.
 
