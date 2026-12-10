@@ -18,6 +18,7 @@
 - Fix matching origin checks not equalising `localhost` with `127.0.0.1` and `::1` ([#55273](https://github.com/expo/expo/pull/55273) by [@kitten](https://github.com/kitten))
 - Fix web error overlay bundling in standalone projects by resolving the error overlay entry point directly instead of copying it into `.expo/static-tmp`. ([#55144](https://github.com/expo/expo/pull/55144) by [@kitten](https://github.com/kitten))
 - Keep Metro running when handling an HMR client message fails. ([#55287](https://github.com/expo/expo/pull/55287) by [@kitten](https://github.com/kitten))
+- Treat forwarded dev server requests as external when checking access to local-only capabilities. ([#55288](https://github.com/expo/expo/pull/55288) by [@kitten](https://github.com/kitten))
 
 ### 💡 Others
 

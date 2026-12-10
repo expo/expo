@@ -4,7 +4,7 @@ import { type WebSocket, WebSocketServer, type RawData as WebSocketRawData } fro
 import { createBroadcaster } from './utils/createSocketBroadcaster';
 import { createSocketMap, type SocketId } from './utils/createSocketMap';
 import { parseRawMessage, serializeMessage } from './utils/socketMessages';
-import { isLocalSocket, isMatchingOrigin } from '../../../../utils/net';
+import { isLocalRequest, isMatchingOrigin } from '../../../../utils/net';
 
 type MessageSocketOptions = {
   logger: {
@@ -29,8 +29,7 @@ export function createMessagesSocket(options: MessageSocketOptions) {
 
   server.on('connection', (socket, req) => {
     const client = clients.registerSocket(socket);
-    const isTrustedClient =
-      isLocalSocket(req.socket) && isMatchingOrigin(req, options.serverBaseUrl);
+    const isTrustedClient = isLocalRequest(req) && isMatchingOrigin(req, options.serverBaseUrl);
 
     // Assign the query parameters to the socket, used for `getpeers` requests
     // NOTE(cedric): this looks like a legacy feature, might be able to drop it

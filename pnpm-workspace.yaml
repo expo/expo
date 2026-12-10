@@ -58,3 +58,4 @@ minimumReleaseAgeExclude:
   - 'babel-preset-expo'
   - 'jest-expo'
   - 'expo-atlas'
+  - fetch-nodeshim@0.4.12
