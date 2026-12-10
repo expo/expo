@@ -2644,7 +2644,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNReanimated (4.8.0):
+  - RNReanimated (4.8.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2667,37 +2667,12 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - RNReanimated/apple (= 4.8.0)
-    - RNReanimated/common (= 4.8.0)
-    - RNReanimated/view (= 4.8.0)
+    - RNReanimated/apple (= 4.8.1)
+    - RNReanimated/common (= 4.8.1)
+    - RNReanimated/view (= 4.8.1)
     - RNWorklets
     - Yoga
-  - RNReanimated/apple (4.8.0):
-    - hermes-engine
-    - RCTRequired
-    - RCTTypeSafety
-    - React-bridging
-    - React-Core
-    - React-Core-prebuilt
-    - React-cxxstableapi
-    - React-debug
-    - React-Fabric
-    - React-featureflags
-    - React-graphics
-    - React-hermes
-    - React-ImageManager
-    - React-jsi
-    - React-NativeModulesApple
-    - React-RCTFabric
-    - React-renderercss
-    - React-rendererdebug
-    - React-utils
-    - ReactCodegen
-    - ReactCommon/turbomodule/core
-    - ReactNativeDependencies
-    - RNWorklets
-    - Yoga
-  - RNReanimated/common (4.8.0):
+  - RNReanimated/apple (4.8.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2722,7 +2697,32 @@ PODS:
     - ReactNativeDependencies
     - RNWorklets
     - Yoga
-  - RNReanimated/view (4.8.0):
+  - RNReanimated/common (4.8.1):
+    - hermes-engine
+    - RCTRequired
+    - RCTTypeSafety
+    - React-bridging
+    - React-Core
+    - React-Core-prebuilt
+    - React-cxxstableapi
+    - React-debug
+    - React-Fabric
+    - React-featureflags
+    - React-graphics
+    - React-hermes
+    - React-ImageManager
+    - React-jsi
+    - React-NativeModulesApple
+    - React-RCTFabric
+    - React-renderercss
+    - React-rendererdebug
+    - React-utils
+    - ReactCodegen
+    - ReactCommon/turbomodule/core
+    - ReactNativeDependencies
+    - RNWorklets
+    - Yoga
+  - RNReanimated/view (4.8.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2796,7 +2796,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNWorklets (0.14.0):
+  - RNWorklets (0.14.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2819,10 +2819,10 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
-    - RNWorklets/apple (= 0.14.0)
-    - RNWorklets/common (= 0.14.0)
+    - RNWorklets/apple (= 0.14.1)
+    - RNWorklets/common (= 0.14.1)
     - Yoga
-  - RNWorklets/apple (0.14.0):
+  - RNWorklets/apple (0.14.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2846,7 +2846,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - RNWorklets/common (0.14.0):
+  - RNWorklets/common (0.14.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -3031,9 +3031,9 @@ DEPENDENCIES:
   - "ReactCommon/turbomodule/core (from `../../../node_modules/.pnpm/react-native@0.89.0_@babel+core@7.29.7_@types+react@19.3.0_react@19.3.0/node_modules/react-native/ReactCommon`)"
   - "ReactNativeDependencies (from `../../../node_modules/.pnpm/react-native@0.89.0_@babel+core@7.29.7_@types+react@19.3.0_react@19.3.0/node_modules/react-native/third-party-podspecs/ReactNativeDependencies.podspec`)"
   - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.5.0_react-native@0.89.0_@babel+core@7.29.7_@react-native_9c0b73809fc45b60134844e2262a2a4f/node_modules/react-native-gesture-handler`)"
-  - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.8.0_react-native-worklets@0.14.0_@babel+core@7.29.7_@react-na_6d23bae6ba55db3431916f9f5668dd72/node_modules/react-native-reanimated`)"
+  - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.8.1_react-native-worklets@0.14.1_@babel+core@7.29.7_@react-na_7efb7d68a396cac5a0bbb91bf07b42dc/node_modules/react-native-reanimated`)"
   - "RNScreens (from `../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro-_4bab5707d02c0d85e759d90c0a8272c7/node_modules/react-native-screens`)"
-  - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.14.0_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_d881bcf259333fb98557da4f1113387c/node_modules/react-native-worklets`)"
+  - "RNWorklets (from `../../../node_modules/.pnpm/react-native-worklets@0.14.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_543127aa644c77585125eace1d9eaac3/node_modules/react-native-worklets`)"
   - SocketRocket (from `build/rndeps-facades/SocketRocket`)
   - UMAppLoader (from `../../../packages/unimodules-app-loader/ios`)
   - UMAppLoader/Tests (from `../../../packages/unimodules-app-loader/ios`)
@@ -3306,11 +3306,11 @@ EXTERNAL SOURCES:
   RNGestureHandler:
     :path: "../../../node_modules/.pnpm/react-native-gesture-handler@3.5.0_react-native@0.89.0_@babel+core@7.29.7_@react-native_9c0b73809fc45b60134844e2262a2a4f/node_modules/react-native-gesture-handler"
   RNReanimated:
-    :path: "../../../node_modules/.pnpm/react-native-reanimated@4.8.0_react-native-worklets@0.14.0_@babel+core@7.29.7_@react-na_6d23bae6ba55db3431916f9f5668dd72/node_modules/react-native-reanimated"
+    :path: "../../../node_modules/.pnpm/react-native-reanimated@4.8.1_react-native-worklets@0.14.1_@babel+core@7.29.7_@react-na_7efb7d68a396cac5a0bbb91bf07b42dc/node_modules/react-native-reanimated"
   RNScreens:
     :path: "../../../node_modules/.pnpm/react-native-screens@4.31.0_react-native@0.89.0_@babel+core@7.29.7_@react-native+metro-_4bab5707d02c0d85e759d90c0a8272c7/node_modules/react-native-screens"
   RNWorklets:
-    :path: "../../../node_modules/.pnpm/react-native-worklets@0.14.0_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_d881bcf259333fb98557da4f1113387c/node_modules/react-native-worklets"
+    :path: "../../../node_modules/.pnpm/react-native-worklets@0.14.1_@babel+core@7.29.7_@react-native+metro-config@0.87.1_@babe_543127aa644c77585125eace1d9eaac3/node_modules/react-native-worklets"
   SocketRocket:
     :path: build/rndeps-facades/SocketRocket
   UMAppLoader:
@@ -3439,9 +3439,9 @@ SPEC CHECKSUMS:
   ReactCommon: 5aac59507ae9a978ae0fcddc91deb00897bd34e7
   ReactNativeDependencies: 0a738c857a038978517a576cad35e0bf3bd7b437
   RNGestureHandler: ad0afd71e674c1d676faa813eed2a861f46082f6
-  RNReanimated: dd54b9f8543d1084bf7ed8837619a1d1e01aa196
+  RNReanimated: e9d0d3aca640100034f2116ab45130176718d1fe
   RNScreens: 2bd87d7698d07d582f4553c8e0de3cd87002c80f
-  RNWorklets: 1d66861f05b914c8437171f04f324712c8493126
+  RNWorklets: 166eefc8a3d44901c74c1459089479a2fe997f51
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
   SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
