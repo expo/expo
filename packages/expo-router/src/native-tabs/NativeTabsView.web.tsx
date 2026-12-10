@@ -1,5 +1,5 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@radix-ui/react-tabs';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 
 import nativeTabsStyles from '../../assets/native-tabs.module.css';
 import type { NativeTabOptions, NativeTabsViewProps } from './types';
@@ -19,6 +19,7 @@ export function NativeTabsView(props: NativeTabsViewProps) {
       key={tab.name}
       name={tab.name}
       title={tab.options.title ?? tab.name}
+      accessibilityLabel={tab.options.tabBarItemAccessibilityLabel ?? tab.options.hiddenTitle}
       badgeValue={tab.options.badgeValue}
     />
   ));
@@ -60,19 +61,28 @@ export function NativeTabsView(props: NativeTabsViewProps) {
 
 interface TabItemProps {
   title: string;
+  accessibilityLabel?: string;
   badgeValue?: string;
   name: string;
 }
 
 function TabItem(props: TabItemProps) {
-  const { title, badgeValue, name } = props;
+  const { title, accessibilityLabel, badgeValue, name } = props;
   const isBadgeEmpty = badgeValue === ' ';
+  const badgeId = useId();
+  const hasBadgeText = !!badgeValue && !isBadgeEmpty;
 
   return (
-    <TabsTrigger value={name} className={nativeTabsStyles.navigationMenuTrigger}>
+    <TabsTrigger
+      value={name}
+      aria-label={accessibilityLabel}
+      // `aria-label` replaces the badge text in the accessible name.
+      aria-describedby={accessibilityLabel && hasBadgeText ? badgeId : undefined}
+      className={nativeTabsStyles.navigationMenuTrigger}>
       <span className={nativeTabsStyles.tabText}>{title}</span>
       {badgeValue && (
         <div
+          id={badgeId}
           className={`${nativeTabsStyles.tabBadge} ${isBadgeEmpty ? nativeTabsStyles.emptyTabBadge : ''}`}>
           {badgeValue}
         </div>
