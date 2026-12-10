@@ -3,6 +3,7 @@
 import Testing
 
 @testable import ExpoAppMetrics
+@testable import ExpoModulesCore
 
 @Suite("ErrorReport")
 struct ErrorReportTests {
@@ -70,13 +71,16 @@ struct ErrorReportTests {
   }
 
   @Test
+  @JavaScriptActor
   func `records the attributes of a reported error on its own record`() throws {
-    let report = ErrorReport(
-      source: .reportedByUser,
-      message: "boom",
-      // The JS bridge sends every number as a `Double`.
-      attributes: ["api.operation": "syncCart", "http.status": 503.0, "retried": true]
+    let appContext = AppContext.create()
+    let value = try appContext.runtime.eval(
+      """
+      ({ source: 'reportedByUser', message: 'boom',
+         attributes: { 'api.operation': 'syncCart', 'http.status': 503, retried: true } })
+      """
     )
+    let report = try ErrorReport.from(object: value.asObject(), appContext: appContext)
 
     let record = report.toLogRecord()
     let attributes = try #require(record.attributes?.value as? [String: Any])
@@ -91,6 +95,7 @@ struct ErrorReportTests {
     let report = ErrorReport(
       source: .reportedByUser,
       message: "boom",
+      isFatal: false,
       attributes: ["expo.error.source": "spoofed", "session.id": "spoofed", "screen": "cart"]
     )
 
@@ -108,6 +113,7 @@ struct ErrorReportTests {
       source: .reportedByUser,
       type: "TypeError",
       message: "boom",
+      isFatal: false,
       attributes: ["exception.type": "X", "exception.message": "spoofed", "exception.context": "kept"]
     )
 

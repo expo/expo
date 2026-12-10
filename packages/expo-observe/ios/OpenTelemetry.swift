@@ -296,7 +296,10 @@ extension Event.Log {
       let (typed, dropped) = otAttributesFromUserDict(userDict)
       // The ingest keeps only the first `maxLogAttributeCount` attributes, so SDK keys go first.
       // Sorting also makes the cut deterministic, because dictionary order is random.
-      let isSdkKey = { (key: String) in key.hasPrefix("expo.") || exceptionAttributeKeys.contains(key) }
+      let isException = name == jsExceptionLogName
+      let isSdkKey = { (key: String) in
+        key.hasPrefix("expo.") || (isException && exceptionAttributeKeys.contains(key))
+      }
       let sorted = typed.sorted {
         let (lhsIsSdk, rhsIsSdk) = (isSdkKey($0.key), isSdkKey($1.key))
         return lhsIsSdk != rhsIsSdk ? lhsIsSdk : $0.key < $1.key

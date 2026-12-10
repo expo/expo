@@ -604,18 +604,22 @@ class LogEventToOTLogRecordTest {
   }
 
   @Test
-  fun `keeps the exception attributes when an error has too many attributes`() {
+  fun `prioritizes exception attributes only on exception logs`() {
     val exceptionKeys = listOf("exception.message", "exception.stacktrace", "exception.type")
     // Caller keys that sort before the SDK exception keys.
     val otherKeys = (0 until 200).map { "exception.a%03d".format(it) }
-    val ot = makeLog(severity = "error").copy(
+    val log = makeLog(severity = "error").copy(
       name = "js.exception",
       attributes = JsonObject((exceptionKeys + otherKeys).associateWith { JsonPrimitive("v") })
-    ).toOTLogRecord()
+    )
 
-    val keys = ot.attributes.map { it.key }
+    val keys = log.toOTLogRecord().attributes.map { it.key }
     assertEquals(128, keys.size)
     assertTrue(keys.containsAll(exceptionKeys))
+
+    val ordinaryKeys = log.copy(name = "test.event").toOTLogRecord().attributes.map { it.key }
+    assertEquals(128, ordinaryKeys.size)
+    assertTrue(ordinaryKeys.none { it in exceptionKeys })
   }
 
   @Test
