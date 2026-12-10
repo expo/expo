@@ -5,7 +5,7 @@ export type {
   LinkPreviewProps,
   LinkTriggerProps,
 } from './elements';
-export type { LinkAppleZoomProps } from './zoom/link-apple-zoom';
+export type { AppleZoomDimmingVisualEffect, LinkAppleZoomProps } from './zoom/link-apple-zoom';
 export { usePreventZoomTransitionDismissal } from './zoom/usePreventZoomTransitionDismissal';
 export { type UsePreventZoomTransitionDismissalOptions } from './zoom/usePreventZoomTransitionDismissal.types';
 export type { DismissalBoundsRect } from './zoom/zoom-transition-context';

@@ -101,6 +101,18 @@ If you need more control over the alignment rectangle, you can pass an `alignmen
 </Link.AppleZoom>
 ```
 
+### Customizing the backdrop
+
+You can customize the dimmed backdrop displayed behind the zoomed screen during presentation and interactive pull-to-dismiss using `dimmingVisualEffect` and `dimmingColor` on `Link.AppleZoom`.
+
+> **info** These props map to UIKit's [`dimmingVisualEffect`](https://developer.apple.com/documentation/uikit/uiviewcontroller/transition/zoomoptions/dimmingvisualeffect) and [`dimmingColor`](https://developer.apple.com/documentation/uikit/uiviewcontroller/transition/zoomoptions/dimmingcolor) on `UIViewController.Transition.ZoomOptions` (iOS 18+).
+
+```tsx
+<Link.AppleZoom dimmingVisualEffect="systemThinMaterial" dimmingColor="rgba(0, 0, 0, 0.2)">
+  <Image source={{ uri: 'https://example.com/image-1.jpg' }} style={{ width: 100, height: 150 }} />
+</Link.AppleZoom>
+```
+
 ## Complete example
 
 Here's a more complex example showing a gallery grid with zoom transitions to detail views. The source screen component (**src/app/index.tsx**) uses `Link.AppleZoom` to wrap an `Image` component:

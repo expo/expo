@@ -5,12 +5,22 @@ import UIKit
 class LinkSourceInfo {
   var alignment: CGRect?
   var animateAspectRatioChange: Bool
+  var dimmingVisualEffect: UIBlurEffect.Style?
+  var dimmingColor: UIColor?
   weak var view: UIView?
 
-  init(view: UIView, alignment: CGRect?, animateAspectRatioChange: Bool) {
+  init(
+    view: UIView,
+    alignment: CGRect?,
+    animateAspectRatioChange: Bool,
+    dimmingVisualEffect: UIBlurEffect.Style? = nil,
+    dimmingColor: UIColor? = nil
+  ) {
     self.view = view
     self.alignment = alignment
     self.animateAspectRatioChange = animateAspectRatioChange
+    self.dimmingVisualEffect = dimmingVisualEffect
+    self.dimmingColor = dimmingColor
   }
 }
 
@@ -85,6 +95,28 @@ class LinkZoomTransitionsSourceRepository {
     defer { lock.unlock() }
     if let source: LinkSourceInfo = sources[identifier], !identifier.isEmpty {
       source.animateAspectRatioChange = animateAspectRatioChange
+    }
+  }
+
+  func updateDimmingVisualEffect(
+    identifier: String,
+    dimmingVisualEffect: UIBlurEffect.Style?
+  ) {
+    lock.lock()
+    defer { lock.unlock() }
+    if let source = sources[identifier], !identifier.isEmpty {
+      source.dimmingVisualEffect = dimmingVisualEffect
+    }
+  }
+
+  func updateDimmingColor(
+    identifier: String,
+    dimmingColor: UIColor?
+  ) {
+    lock.lock()
+    defer { lock.unlock() }
+    if let source = sources[identifier], !identifier.isEmpty {
+      source.dimmingColor = dimmingColor
     }
   }
 }
@@ -163,6 +195,28 @@ class LinkZoomTransitionSource: DisplayContentsView, LinkZoomRepositoryAccess,
     }
   }
 
+  var dimmingVisualEffect: UIBlurEffect.Style? {
+    didSet {
+      if child != nil {
+        sourceRepository?.updateDimmingVisualEffect(
+          identifier: identifier,
+          dimmingVisualEffect: dimmingVisualEffect
+        )
+      }
+    }
+  }
+
+  var dimmingColor: UIColor? {
+    didSet {
+      if child != nil {
+        sourceRepository?.updateDimmingColor(
+          identifier: identifier,
+          dimmingColor: dimmingColor
+        )
+      }
+    }
+  }
+
   var identifier: String = "" {
     didSet {
       guard identifier != oldValue else { return }
@@ -173,7 +227,9 @@ class LinkZoomTransitionSource: DisplayContentsView, LinkZoomRepositoryAccess,
             source: LinkSourceInfo(
               view: child,
               alignment: alignment,
-              animateAspectRatioChange: animateAspectRatioChange
+              animateAspectRatioChange: animateAspectRatioChange,
+              dimmingVisualEffect: dimmingVisualEffect,
+              dimmingColor: dimmingColor
             )
           )
         } else {
@@ -206,7 +262,9 @@ class LinkZoomTransitionSource: DisplayContentsView, LinkZoomRepositoryAccess,
       source: LinkSourceInfo(
         view: childComponentView,
         alignment: alignment,
-        animateAspectRatioChange: animateAspectRatioChange
+        animateAspectRatioChange: animateAspectRatioChange,
+        dimmingVisualEffect: dimmingVisualEffect,
+        dimmingColor: dimmingColor
       )
     )
     super.mountChildComponentView(childComponentView, index: index)
@@ -317,6 +375,15 @@ class LinkZoomTransitionEnabler: RouterViewWithLogger, LinkZoomRepositoryAccess 
         let sourceRepository = self.sourceRepository
         let alignmentViewRepository = self.alignmentViewRepository
         let logger = self.logger
+
+        if let sourceInfo = sourceRepository?.getSource(identifier: identifier) {
+          if let blurStyle = sourceInfo.dimmingVisualEffect {
+            options.dimmingVisualEffect = UIBlurEffect(style: blurStyle)
+          }
+          if let dimmingColor = sourceInfo.dimmingColor {
+            options.dimmingColor = dimmingColor
+          }
+        }
 
         options.alignmentRectProvider = { context in
           guard
