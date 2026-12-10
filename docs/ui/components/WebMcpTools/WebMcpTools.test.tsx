@@ -32,7 +32,10 @@ const fetchMock = jest.fn(async (...[url]: FetchCall) => {
 });
 const signal = new AbortController().signal;
 
-function setModelContext(value?: { registerTool: typeof registerTool }) {
+function setModelContext(value?: {
+  registerTool: typeof registerTool;
+  waitForToolsUntil?: (promise: Promise<unknown>) => void;
+}) {
   Object.defineProperty(document, 'modelContext', { configurable: true, value });
 }
 
@@ -55,6 +58,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setModelContext(undefined);
+  delete window.__expoWebMcpReady;
   window.history.pushState({}, '', '/');
 });
 
@@ -827,6 +831,122 @@ describe(WebMcpTools, () => {
       'Unable to register the WebMCP tool search_docs',
       duplicateError
     );
+    errorSpy.mockRestore();
+  });
+
+  it('signals readiness with waitForToolsUntil and resolves the head promise after all registrations settle', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const waitForToolsUntil = jest.fn<(promise: Promise<unknown>) => void>();
+    const headResolve = jest.fn();
+    window.__expoWebMcpReady = headResolve;
+
+    const deferreds: { resolve: () => void; reject: (error: Error) => void }[] = [];
+    const syncError = new DOMException('Duplicate tool', 'InvalidStateError');
+    const asyncError = new Error('Async registration failure');
+
+    registerTool.mockImplementation(tool => {
+      if (tool.name === 'search_docs') {
+        throw syncError;
+      }
+      return new Promise<void>((resolve, reject) => {
+        deferreds.push({ resolve, reject });
+      });
+    });
+
+    setModelContext({ registerTool, waitForToolsUntil });
+    render(<WebMcpTools />);
+
+    expect(waitForToolsUntil).toHaveBeenCalledTimes(1);
+    const [readyPromise] = waitForToolsUntil.mock.calls[0];
+    let readySettled = false;
+    void readyPromise.then(() => {
+      readySettled = true;
+    });
+
+    deferreds[0].reject(asyncError);
+    for (const deferred of deferreds.slice(1, -1)) {
+      deferred.resolve();
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(readySettled).toBe(false);
+    expect(headResolve).not.toHaveBeenCalled();
+
+    deferreds.at(-1)?.resolve();
+    await readyPromise;
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(readySettled).toBe(true);
+    expect(headResolve).toHaveBeenCalledTimes(1);
+    expect(window.__expoWebMcpReady).toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Unable to register the WebMCP tool search_docs',
+      syncError
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Unable to register the WebMCP tool get_page_markdown',
+      asyncError
+    );
+    errorSpy.mockRestore();
+  });
+
+  it('resolves and clears the head readiness callback on bailout and early unmount', async () => {
+    const bailoutResolve = jest.fn();
+    window.__expoWebMcpReady = bailoutResolve;
+
+    const { unmount: unmountBailout } = render(<WebMcpTools />);
+    expect(bailoutResolve).toHaveBeenCalledTimes(1);
+    expect(window.__expoWebMcpReady).toBeUndefined();
+    unmountBailout();
+
+    const unmountResolve = jest.fn();
+    window.__expoWebMcpReady = unmountResolve;
+    const resolvers: (() => void)[] = [];
+    registerTool.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          resolvers.push(resolve);
+        })
+    );
+
+    const { unmount, options } = renderTools();
+    expect(unmountResolve).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(options.every(({ signal: toolSignal }) => toolSignal.aborted)).toBe(true);
+    expect(unmountResolve).toHaveBeenCalledTimes(1);
+    expect(window.__expoWebMcpReady).toBeUndefined();
+
+    for (const resolve of resolvers) {
+      resolve();
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(unmountResolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('still settles head readiness and cleans up tools if waitForToolsUntil throws', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const waitError = new Error('waitForToolsUntil failed');
+    const waitForToolsUntil = jest.fn(() => {
+      throw waitError;
+    });
+    const headResolve = jest.fn();
+    window.__expoWebMcpReady = headResolve;
+
+    setModelContext({ registerTool, waitForToolsUntil });
+    const { unmount } = render(<WebMcpTools />);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(registerTool).toHaveBeenCalledTimes(9);
+    expect(errorSpy).toHaveBeenCalledWith('Unable to signal WebMCP tool readiness', waitError);
+    expect(headResolve).toHaveBeenCalledTimes(1);
+    expect(window.__expoWebMcpReady).toBeUndefined();
+
+    const options = registerTool.mock.calls.map(([, toolOptions]) => toolOptions);
+    unmount();
+    expect(options.every(({ signal: toolSignal }) => toolSignal.aborted)).toBe(true);
     errorSpy.mockRestore();
   });
 });

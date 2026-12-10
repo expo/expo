@@ -6,6 +6,7 @@ interface Window {
 
   __sidebarScroll: number;
   sidebarState: Record<string, boolean>;
+  __expoWebMcpReady?: () => void;
 
   cometlyDomainOverrides?: string[];
   cometToken?: () => string;
