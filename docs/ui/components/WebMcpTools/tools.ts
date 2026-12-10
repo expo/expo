@@ -923,9 +923,7 @@ export function registerWebMcpTools() {
     try {
       modelContext.waitForToolsUntil(ready);
     } catch (error) {
-      if (!signal.aborted) {
-        console.error('Unable to signal WebMCP tool readiness', error);
-      }
+      console.error('Unable to signal WebMCP tool readiness', error);
     }
   }
   void ready.finally(resolveHeadReady);
