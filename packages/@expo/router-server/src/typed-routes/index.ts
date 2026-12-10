@@ -4,7 +4,10 @@ import { requireContext, type RequireContextPonyFill } from 'expo-router/interna
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { getTypedRoutesDeclarationFile } from './generate';
+import {
+  getTypedRoutesDeclarationFile,
+  type GetTypedRoutesDeclarationFileOptions,
+} from './generate';
 
 const defaultCtx = requireContext(process.env.EXPO_ROUTER_APP_ROOT, true, EXPO_ROUTER_CTX_IGNORE);
 
@@ -82,7 +85,7 @@ export function getWatchHandler(
 export const regenerateDeclarations = debounce(
   (
     outputDir: string,
-    options: { partialTypedGroups?: boolean } = {},
+    options: Omit<GetTypedRoutesDeclarationFileOptions, 'testIgnoreComments'> = {},
     ctx: RequireContextPonyFill = defaultCtx
   ) => {
     // Don't crash the process, just log the error. The user will most likely fix it and continue
