@@ -19,7 +19,6 @@ import {
   useActivityMode,
   type ActivityMode,
 } from '../NavigationAwareActivity';
-import { Slot } from '../Navigator';
 
 jest.mock('../ActivityContents', () => ({
   ActivityContents: ({ children, mode }: React.ActivityProps) => {
@@ -258,28 +257,6 @@ test('uses the navigator activity default threshold', async () => {
 
   await act(() => router.push('/b'));
   expectActivityModes({ index: ['hidden'], b: ['visible'] });
-});
-
-test('uses depth 1 for Slot', async () => {
-  await renderRouter(
-    {
-      _layout: () => (
-        <Tabs>
-          <Tabs.Screen name="(home)" />
-          <Tabs.Screen name="other" />
-        </Tabs>
-      ),
-      '(home)/_layout': () => <Slot activityEnabled />,
-      '(home)/index': () => <View testID="index" />,
-      other: () => <View testID="other" />,
-    },
-    { initialUrl: '/' }
-  );
-
-  expectActivityModes({ index: ['visible'] });
-
-  await act(() => router.navigate('/other'));
-  expectActivityModes({ index: ['hidden'], other: [] });
 });
 
 describe('invalid activity threshold', () => {

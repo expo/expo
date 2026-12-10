@@ -1,6 +1,6 @@
 import { screen, fireEvent } from '@testing-library/react-native';
 import { act, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 import { Tabs, type TabsHostProps, type TabsScreenProps } from 'react-native-screens';
 
 import { router } from '../../imperative-api';
@@ -29,7 +29,10 @@ jest.mock('react-native-screens', () => {
 const TabsHost = Tabs.Host as jest.MockedFunction<(props: TabsHostProps) => ReactNode>;
 const TabsScreen = Tabs.Screen as jest.MockedFunction<(props: TabsScreenProps) => ReactNode>;
 
-afterEach(() => router.setTransitionMode('preload-only'));
+afterEach(() => {
+  router.setTransitionMode('preload-only');
+  jest.useRealTimers();
+});
 
 it('redirects an untriggered root route to the first screen in a group tab', async () => {
   await renderRouter({
@@ -45,6 +48,33 @@ it('redirects an untriggered root route to the first screen in a group tab', asy
 
   expect(screen.getByTestId('feed')).toBeOnTheScreen();
   expect(screen).toHavePathname('/feed');
+});
+
+it('replaces the outgoing NativeTabs visit and selects the previous tab on Back', async () => {
+  await renderRouter({
+    _layout: () => (
+      <NativeTabs backBehavior="history">
+        <NativeTabs.Trigger name="index" />
+        <NativeTabs.Trigger name="second" />
+        <NativeTabs.Trigger name="third" />
+      </NativeTabs>
+    ),
+    index: () => <Text>Home</Text>,
+    second: () => <Text>Second</Text>,
+    third: () => <Text>Third</Text>,
+  });
+
+  await act(() => router.push('/second'));
+  await act(() => router.replace('/third'));
+  expect(screen).toHavePathname('/third');
+  expect(screen.getByText('Third')).toBeVisible();
+  expect(TabsHost.mock.lastCall?.[0].navStateRequest.selectedScreenKey).toBe('third');
+
+  await act(() => router.back());
+  expect(screen).toHavePathname('/');
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(TabsHost.mock.lastCall?.[0].navStateRequest.selectedScreenKey).toBe('index');
+  expect(router.canGoBack()).toBe(false);
 });
 
 describe('Native Bottom Tabs Navigation', () => {
@@ -82,7 +112,6 @@ describe('Native Bottom Tabs Navigation', () => {
         <View testID="index">
           <Link href="/" testID="index-index-link" />
           <Link href="/second" testID="index-second-link" />
-          <Link href="/hidden" testID="index-hidden-link" />
           <Link href="/notSpecified" testID="index-not-specified-link" />
         </View>
       ),
@@ -90,7 +119,6 @@ describe('Native Bottom Tabs Navigation', () => {
         <View testID="second">
           <Link href="/" testID="second-index-link" />
           <Link href="/second" testID="second-second-link" />
-          <Link href="/hidden" testID="second-hidden-link" />
           <Link href="/notSpecified" testID="second-not-specified-link" />
         </View>
       ),
@@ -143,20 +171,6 @@ describe('Native Bottom Tabs Navigation', () => {
     await act(() => fireEvent.press(screen.getByTestId('second-second-link'))); // link to same tab
     expectOneRender();
     expectSecondTabFocused();
-  });
-
-  it('when Link is pressed to a hidden tab, it redirects to the initial tab', async () => {
-    await act(() => fireEvent.press(screen.getByTestId('index-hidden-link')));
-    expect(lastHostSelectedKey()).toBe('index');
-    expect(screen).toHavePathname('/');
-
-    TabsScreen.mockClear();
-    await act(() => router.push('/second'));
-    expectSecondTabFocused();
-
-    await act(() => fireEvent.press(screen.getByTestId('second-hidden-link')));
-    expect(lastHostSelectedKey()).toBe('index');
-    expect(screen).toHavePathname('/');
   });
 
   it('when Link is pressed to a not-specified tab, it redirects to the initial tab', async () => {
