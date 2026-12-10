@@ -80,7 +80,7 @@ The **Project archive content** section on the build details page lists the file
 
 Before Expo Build starts a job, EAS CLI requests signed upload URLs from Expo. It then uploads your project archive and project metadata directly from your computer or CI runner to `storage.googleapis.com` using `PUT` requests. Cloud builds can also upload project fingerprint data before creating the build.
 
-If those uploads fail, you may see output like this:
+If those uploads fail, EAS CLI 28.2.0 and earlier show output like this:
 
 <Terminal
   cmd={[
@@ -94,31 +94,31 @@ If those uploads fail, you may see output like this:
   ]}
 />
 
-If the metadata upload fails, EAS CLI shows a warning and continues. If the project archive upload fails, EAS CLI stops before Expo creates a build for that platform.
+If the metadata or fingerprint upload fails, EAS CLI shows a warning and continues. If the project archive upload fails, EAS CLI stops before Expo creates a build for that platform.
 
 ### Collect diagnostic details
 
-EAS CLI 28.3.0 and later append Google Cloud Storage error details after the HTTP status when available. They also print a `GCS details for support` line with the time of the failure in UTC, the request URL without its signature, and, when available, the Google Cloud Storage upload ID. Earlier versions show only the HTTP status.
+When an upload returns an HTTP error, EAS CLI 28.3.0 and later append Google Cloud Storage (GCS) error details when available. EAS CLI also prints a `GCS details for support` line. The line starts with the upload ID when available. It then shows the failure time in Coordinated Universal Time (UTC) and the request URL without its query string. For HTTP errors, earlier versions show only the HTTP status.
 
 <Terminal
   cmd={[
     "Reason: Request failed: 403 (Forbidden) - AccessDenied: Access denied. (We're sorry, but this service is not available in your location)",
-    'GCS details for support: upload ID <upload-id>, time 2026-12-10T21:04:05Z, URL https://storage.googleapis.com/turtle-v2-projects/<object-path>',
+    'GCS details for support: upload ID <upload-id>, time 2026-12-10T21:04:05Z, URL https://storage.googleapis.com/<bucket>/<object-path>',
   ]}
 />
 
-If you contact Expo support about an upload error, include every `GCS details for support` line from the output. Support can use the upload ID and the time to trace the request with Google Cloud. If a line has no upload ID, the response did not include one. This can happen when a proxy or firewall answers the request instead of Google Cloud Storage.
+If you contact [Expo support](https://expo.dev/contact) about an upload error, include every `GCS details for support` line privately in your ticket. Support uses the upload ID, time, and URL to trace the request with Google Cloud. Before posting logs in a public issue, replace the upload ID and object path with placeholders. A line without an upload ID means the response omitted that header. This can happen when a proxy or firewall responds instead of Google Cloud Storage. If the connection fails before a response arrives, EAS CLI prints the network error instead of a support line.
 
 To inspect more upload details in EAS CLI 28.3.0 and later, run your command with `EXPO_DEBUG=1`:
 
 <Terminal cmd={['$ EXPO_DEBUG=1 eas build --platform android']} />
 
-The upload debug output includes the HTTP status, selected response headers, and whether `https_proxy` is set. EAS CLI removes the signed URL query string from this output.
+The upload debug output reports whether `https_proxy` and `HTTPS_PROXY` are set and removes the signed URL query string. For HTTP errors, it also includes the status and selected response headers. For connection failures, it logs the network error details instead.
 
 ### Find the cause of an HTTP 403 error
 
-- **Regional or IP restrictions from Google Cloud Storage**: In EAS CLI 28.3.0 and later, check whether the error includes `AccessDenied` and `We're sorry, but this service is not available in your location`. This indicates Google Cloud Storage rejected the upload based on your public IP address. This occurs in restricted regions or when Google misclassifies an IP address's location. Try another network or turn off any virtual private network (VPN) routing through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
-- **Corporate proxies, VPNs, or firewalls**: A firewall or proxy that inspects Transport Layer Security (TLS) traffic can block `PUT` requests to `storage.googleapis.com`. In EAS CLI 28.3.0 and later, an HTML error page reports `Received an HTML response`. A proxy can also strip or alter signed headers such as `x-goog-content-length-range`, causing `SignatureDoesNotMatch`. Allow outbound HTTPS `POST` requests to `api.expo.dev/graphql` and `PUT` requests to `storage.googleapis.com` without modifying `x-goog-*` headers. EAS CLI reads the lowercase `https_proxy` environment variable, so set `https_proxy` to route requests through a proxy. See [Command-line application proxy configuration](/troubleshooting/proxies/#command-line-application-proxy-configuration) for setup details.
+- **Regional or IP restrictions**: In EAS CLI 28.3.0 and later, check for `AccessDenied` and `We're sorry, but this service is not available in your location`. Google Cloud Storage reports that the service is unavailable in your location. This occurs in restricted regions or when Google misclassifies an IP address's location. Try another network or turn off any virtual private network (VPN) routing through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
+- **Corporate proxies, VPNs, or firewalls**: A firewall or proxy that inspects Transport Layer Security (TLS) traffic can block `PUT` requests to `storage.googleapis.com`. In EAS CLI 28.3.0 and later, if the server labels the error response `text/html`, EAS CLI reports `Received an HTML response`. A proxy can also strip or alter signed headers such as `x-goog-content-length-range`, causing `SignatureDoesNotMatch`. Allow outbound HTTPS `POST` requests to `api.expo.dev/graphql` and `PUT` requests to `storage.googleapis.com` without modifying `x-goog-*` headers. EAS CLI reads the lowercase `https_proxy` environment variable, so set `https_proxy` to route requests through a proxy. See [Command-line application proxy configuration](/troubleshooting/proxies/#command-line-application-proxy-configuration) for an example configuration.
 
 ### Build without an upload from your computer
 
