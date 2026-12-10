@@ -97,6 +97,37 @@ describe('Native Bottom Tabs Navigation', () => {
     );
     expect(screen.getByTestId(activeTestId)).toBeTruthy();
   });
+
+  it('hides and restores the tab bar without remounting the selected screen', async () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      {
+        name: 'index',
+        options: { title: 'Index' },
+        contentRenderer: () => <button>Screen action</button>,
+      },
+    ];
+    const { rerender } = render(
+      <NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />
+    );
+    expect(screen.getByRole('tab', { name: 'Index' })).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByRole('tabpanel', { name: 'Index' });
+    const screenAction = screen.getByRole('button', { name: 'Screen action' });
+
+    rerender(
+      <NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} hidden />
+    );
+    expect(screen.queryByRole('tablist', { hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tabpanel', { hidden: true })).not.toBeInTheDocument();
+    expect(panel).not.toHaveAttribute('aria-labelledby');
+    expect(screen.getByRole('button', { name: 'Screen action' })).toBe(screenAction);
+
+    await userEvent.tab();
+    expect(screenAction).toHaveFocus();
+
+    rerender(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
+    expect(screen.getByRole('tab', { name: 'Index' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Index' })).toBe(panel);
+  });
 });
 
 describe('Focused tab handling', () => {
