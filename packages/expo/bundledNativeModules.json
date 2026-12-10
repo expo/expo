@@ -107,7 +107,7 @@
   "react-native-gesture-handler": "~3.5.0",
   "react-native-keyboard-controller": "1.22.7",
   "react-native-maps": "1.29.11",
-  "react-native-pager-view": "9.0.7",
+  "react-native-pager-view": "10.0.3",
   "react-native-worklets": "0.14.0",
   "react-native-reanimated": "4.8.0",
   "react-native-screens": "~4.31.0",
