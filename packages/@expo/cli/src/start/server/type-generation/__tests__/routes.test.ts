@@ -1,3 +1,6 @@
+import type Server from '@expo/metro/metro/Server';
+import { getWatchHandler } from '@expo/router-server/build/typed-routes';
+
 import {
   extrapolateGroupRoutes,
   CATCH_ALL,
@@ -6,8 +9,42 @@ import {
   CAPTURE_GROUP_REGEX,
   ARRAY_GROUP_REGEX,
   getTypedRoutesUtils,
+  setupTypedRoutes,
   TYPED_ROUTES_EXCLUSION_REGEX,
 } from '../routes';
+
+jest.mock('@expo/router-server/build/typed-routes', () => ({
+  version: 52,
+  getWatchHandler: jest.fn(),
+  regenerateDeclarations: jest.fn(),
+}));
+jest.mock('../../metro/metroWatchTypeScriptFiles');
+
+describe(setupTypedRoutes, () => {
+  const originalAppRoot = process.env.EXPO_ROUTER_APP_ROOT;
+
+  afterEach(() => {
+    if (originalAppRoot === undefined) delete process.env.EXPO_ROUTER_APP_ROOT;
+    else process.env.EXPO_ROUTER_APP_ROOT = originalAppRoot;
+  });
+
+  it('passes the router options to the watcher', async () => {
+    const plugin = { partialRouteTypes: true };
+    // The mocked file watcher does not read the Metro server.
+    const metro = {} as Server;
+
+    await setupTypedRoutes({
+      metro,
+      server: { close: jest.fn() },
+      projectRoot: '/project',
+      routerDirectory: '/project/app',
+      typesDirectory: '/project/.expo/types',
+      plugin,
+    });
+
+    expect(getWatchHandler).toHaveBeenCalledWith('/project/.expo/types', { options: plugin });
+  });
+});
 
 describe(`${CAPTURE_DYNAMIC_PARAMS}`, () => {
   it('can match dynamic route params', () => {
