@@ -4463,7 +4463,7 @@ SPEC CHECKSUMS:
   ExpoModulesJSI: d9f7f7a1625c1a29cb116a6c264f1752230d4783
   ExpoModulesTestCore: 6a0e96b5e20076c1a5f4d18863474bb98853c6d9
   ExpoModulesWorklets: 6f2c220f161c557f762f35c57c914057e536f44f
-  ExpoModulesWorkletsAdapter: e3454b3f06bd54db013f893f60aa0e6c0c84069b
+  ExpoModulesWorkletsAdapter: 37e204fd65496a629d13716de230233c5c8ecaa4
   ExpoNetwork: 92aefa9d2d62c48f5f2820f728ac9f537841cf05
   ExpoNotifications: 30cc259201b43dc1ab49aadf3b7a326e3bcbcc73
   ExpoObserve: ab994b5fa817cb3bfcd611691e2c36c9968b3572
