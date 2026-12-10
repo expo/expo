@@ -232,6 +232,7 @@ function Content(props: { children: ReactNode }) {
  * React Native's `BackHandler` only when `android.predictiveBackGestureEnabled` is `true` in the
  * app config. Back has no predictive back animation.
  *
+ * @experimental
  * @platform android
  */
 export function ModalNavigationDrawer(props: ModalNavigationDrawerProps) {
@@ -247,6 +248,7 @@ ModalNavigationDrawer.Content = Content;
  *
  * The system Back gesture closes it as for `ModalNavigationDrawer`.
  *
+ * @experimental
  * @platform android
  */
 export function DismissibleNavigationDrawer(props: DismissibleNavigationDrawerProps) {
@@ -260,6 +262,7 @@ DismissibleNavigationDrawer.Content = Content;
  * A navigation drawer that is always visible next to the content. It has no open or closed state.
  * Matches Compose's `PermanentNavigationDrawer`. Material 3 recommends it for wide windows.
  *
+ * @experimental
  * @platform android
  */
 export function PermanentNavigationDrawer(props: PermanentNavigationDrawerProps) {
@@ -272,6 +275,7 @@ PermanentNavigationDrawer.Content = Content;
 /**
  * The surface of a `ModalNavigationDrawer`. Matches Compose's `ModalDrawerSheet`.
  *
+ * @experimental
  * @platform android
  */
 export function ModalDrawerSheet(props: DrawerSheetProps) {
@@ -281,6 +285,7 @@ export function ModalDrawerSheet(props: DrawerSheetProps) {
 /**
  * The surface of a `DismissibleNavigationDrawer`. Matches Compose's `DismissibleDrawerSheet`.
  *
+ * @experimental
  * @platform android
  */
 export function DismissibleDrawerSheet(props: DrawerSheetProps) {
@@ -290,6 +295,7 @@ export function DismissibleDrawerSheet(props: DrawerSheetProps) {
 /**
  * The surface of a `PermanentNavigationDrawer`. Matches Compose's `PermanentDrawerSheet`.
  *
+ * @experimental
  * @platform android
  */
 export function PermanentDrawerSheet(props: DrawerSheetProps) {
@@ -321,6 +327,7 @@ function NavigationDrawerItemBadge(props: { children: ReactNode }) {
  * A selectable item of a navigation drawer, with a pill-shaped indicator when selected.
  * Matches Compose's `NavigationDrawerItem`.
  *
+ * @experimental
  * @platform android
  */
 export function NavigationDrawerItem({
