@@ -1,23 +1,20 @@
 'use client';
 
 import { requireOptionalNativeModule } from 'expo';
-import type {
-  ExpoAppMetricsModuleType,
-  ObserveIntegrationsConfig,
-  ObserveModule,
-} from 'expo-observe';
+import { registerObserveIntegration } from 'expo-observe-interface';
+import type { ObserveClient, ObserveIntegrationContext } from 'expo-observe-interface';
 import { Dimensions, PixelRatio } from 'react-native';
 
 import type { ImageNativeModule } from './Image.types';
 
 /**
- * Configuration for the `expo-observe` integration, set through
+ * Configuration for the EAS Observe integration, set through
  * `Observe.configure({ integrations: { 'expo-image': ... } })`. Passing `true` enables it with
  * defaults; the object form tunes the behavior.
  *
- * The `declare module 'expo-observe'` augmentation that registers the `'expo-image'` key lives in
- * `Image.types.ts` (always in the package's public type graph via `export *`, so it is picked up
- * whenever expo-image is imported). `Image.types.ts` `import type`s this from here. It is exported
+ * The `declare module 'expo-observe-interface'` augmentation that registers the `'expo-image'` key
+ * lives in `Image.types.ts` (always in the package's public type graph via `export *`, so it is
+ * picked up whenever expo-image is imported). `Image.types.ts` `import type`s this from here. It is exported
  * from this module but not from the package entry, so it is not part of the public API.
  */
 export type ExpoImageIntegrationConfig = {
@@ -47,26 +44,17 @@ export type ExpoImageIntegrationConfig = {
 
 const DEFAULT_OVERSIZE_THRESHOLD = 1.5;
 
-// Guards `initObserveIntegrationIfNeeded` so repeated calls wire up the integration only once.
-let initialized = false;
+// Guards `initObserveIntegrationIfNeeded` so repeated calls register the integration only once.
+let registered = false;
 
 // Exported for testing purposes only.
 export type IntegrationState = {
-  enabled: boolean;
   threshold: number;
   includeUrlParams: boolean;
   // URLs already reported under the current configuration, as they were reported (so without
   // query and fragment unless `includeUrlParams` is set). Only oversized images are added.
   reported: Set<string>;
-  // Subscription to the native `imageLoaded` event, held only while the integration is enabled.
-  subscription: { remove: () => void } | null;
-  // Native modules resolved when the integration initializes; either may be absent.
-  appMetrics: ExpoAppMetricsModuleType | null;
-  imageModule: ImageNativeModule | null;
-};
-
-type Integrations = ObserveIntegrationsConfig & {
-  'expo-image'?: ExpoImageIntegrationConfig;
+  observe: ObserveClient;
 };
 
 // Exported for testing purposes only.
@@ -117,9 +105,6 @@ function sanitizeUrl(
 
 // Exported for testing purposes only.
 export function reportIfOversized(state: IntegrationState, image: LoadedImage): void {
-  if (!state.enabled || !state.appMetrics) {
-    return;
-  }
   const { width, height, screenWidth, screenHeight, pixelRatio } = image;
   if (!image.url || !(width > 0) || !(height > 0)) {
     return;
@@ -143,26 +128,22 @@ export function reportIfOversized(state: IntegrationState, image: LoadedImage): 
     return;
   }
   state.reported.add(url);
-  try {
-    state.appMetrics.logEvent('expo-image.oversized', {
-      displayName: 'Oversized image loaded',
-      severity: 'warn',
-      body: `Image loaded at ${width}×${height}px is far larger than this device's screen (${screenWidth}×${screenHeight}pt @${pixelRatio}x). Constrain it with the maxWidth/maxHeight load options.`,
-      attributes: {
-        url,
-        // True when sanitization changed the URL; WHATWG normalization alone does not count.
-        urlSanitized: sanitizedUrl.sanitized,
-        imageWidth: width,
-        imageHeight: height,
-        screenWidth,
-        screenHeight,
-        pixelRatio,
-      },
-    });
-  } catch {
-    console.warn('[expo-image] Failed to logEvent for oversized image.');
-    // Reporting is best-effort; a logging failure must not disrupt image loading.
-  }
+  state.observe.logEvent({
+    name: 'expo-image.oversized',
+    displayName: 'Oversized image loaded',
+    severity: 'warn',
+    body: `Image loaded at ${width}×${height}px is far larger than this device's screen (${screenWidth}×${screenHeight}pt @${pixelRatio}x). Constrain it with the maxWidth/maxHeight load options.`,
+    attributes: {
+      url,
+      // True when sanitization changed the URL; WHATWG normalization alone does not count.
+      urlSanitized: sanitizedUrl.sanitized,
+      imageWidth: width,
+      imageHeight: height,
+      screenWidth,
+      screenHeight,
+      pixelRatio,
+    },
+  });
 }
 
 // Exported for testing purposes only.
@@ -181,57 +162,35 @@ export function handleImageLoaded(
 }
 
 // Exported for testing purposes only.
-export function activate(
-  state: IntegrationState,
-  integrations: Integrations,
+export function setup(
+  imageModule: Pick<ImageNativeModule, 'addListener'>,
+  { config, observe }: ObserveIntegrationContext<ExpoImageIntegrationConfig>,
   handle = handleImageLoaded
-): void {
-  const config = integrations['expo-image'];
-  const configObject = typeof config === 'object' && config !== null ? config : {};
-  state.enabled = !!config;
-  state.threshold = configObject.oversizeThreshold ?? DEFAULT_OVERSIZE_THRESHOLD;
-  state.includeUrlParams = configObject.includeUrlParams ?? false;
-  // A new configure may change the threshold (or enable the integration), so start a fresh dedup
-  // set: images already reported under the previous settings become eligible to report again.
-  state.reported = new Set<string>();
-  if (state.enabled && !state.subscription && state.imageModule) {
-    state.subscription = state.imageModule.addListener('imageLoaded', (image) =>
-      handle(state, image)
-    );
-  } else if (!state.enabled && state.subscription) {
-    state.subscription.remove();
-    state.subscription = null;
-  }
-}
-
-// Exported for testing purposes only.
-export function initObserveIntegrationIfNeededImpl(
-  activate: (state: IntegrationState, integrations: Integrations) => void
-): void {
-  const observe = requireOptionalNativeModule<ObserveModule>('ExpoObserve');
-  if (!observe) {
-    return;
-  }
+): () => void {
   const state: IntegrationState = {
-    enabled: false,
-    threshold: DEFAULT_OVERSIZE_THRESHOLD,
-    includeUrlParams: false,
+    threshold: config.oversizeThreshold ?? DEFAULT_OVERSIZE_THRESHOLD,
+    includeUrlParams: config.includeUrlParams ?? false,
     reported: new Set<string>(),
-    subscription: null,
-    appMetrics: requireOptionalNativeModule<ExpoAppMetricsModuleType>('ExpoAppMetrics'),
-    imageModule: requireOptionalNativeModule<ImageNativeModule>('ExpoImage'),
+    observe,
   };
-  activate(state, observe.getIntegrations());
-  observe.addListener('configure', ({ integrations }) => activate(state, integrations));
+  const subscription = imageModule.addListener('imageLoaded', (image) => handle(state, image));
+  return () => subscription.remove();
 }
 
 /**
- * Wires the expo-observe oversized-image integration. Idempotent.
+ * Registers the oversized-image integration with EAS Observe. Idempotent.
  */
 export function initObserveIntegrationIfNeeded(): void {
-  if (initialized) {
+  if (registered) {
     return;
   }
-  initialized = true;
-  initObserveIntegrationIfNeededImpl(activate);
+  registered = true;
+  const imageModule = requireOptionalNativeModule<ImageNativeModule>('ExpoImage');
+  if (!imageModule) {
+    return;
+  }
+  registerObserveIntegration<ExpoImageIntegrationConfig>({
+    name: 'expo-image',
+    setup: (context) => setup(imageModule, context),
+  });
 }

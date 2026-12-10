@@ -5039,6 +5039,9 @@ importers:
 
   packages/expo-image:
     dependencies:
+      expo-observe-interface:
+        specifier: workspace:~
+        version: link:../expo-observe-interface
       react:
         specifier: '*'
         version: 19.3.0
@@ -5067,9 +5070,6 @@ importers:
       expo:
         specifier: workspace:*
         version: link:../expo
-      expo-observe:
-        specifier: workspace:*
-        version: link:../expo-observe
       react-native-web:
         specifier: 0.22.0
         version: 0.22.0(@types/react@19.3.0)(react-dom@19.3.0(react@19.3.0))(react-native@0.89.1(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
