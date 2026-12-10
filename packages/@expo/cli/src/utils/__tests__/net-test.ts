@@ -2,6 +2,7 @@ import type { IncomingMessage } from 'node:http';
 
 import {
   isLocalRequest,
+  isLoopbackHostname,
   isMatchingOrigin,
   isOriginMatchingHost,
   parseForwardedRequestInfo,
@@ -246,5 +247,40 @@ describe(parseForwardedRequestInfo, () => {
     expect(parseForwardedRequestInfo(asReq({ 'x-forwarded-host': 'not a host' }))).toBeNull();
     expect(parseForwardedRequestInfo(asReq({ 'x-forwarded-proto': 'gopher' }))).toBeNull();
     expect(parseForwardedRequestInfo(asReq({ forwarded: 'for=192.0.2.1' }))).toBeNull();
+  });
+});
+
+describe(isLoopbackHostname, () => {
+  it('accepts localhost', () => {
+    expect(isLoopbackHostname('localhost')).toBe(true);
+  });
+
+  it('accepts 127.0.0.1 and related IPs', () => {
+    expect(isLoopbackHostname('127.0.0.1')).toBe(true);
+    expect(isLoopbackHostname('127.255.255.255')).toBe(true);
+    // rejects invalid IP
+    expect(isLoopbackHostname('127.999.999.999')).toBe(false);
+    expect(isLoopbackHostname('127.0.0.999')).toBe(false);
+    // rejects unrelated IP
+    expect(isLoopbackHostname('128.0.0.1')).toBe(false);
+  });
+
+  it('accepts IPv6 local address', () => {
+    expect(isLoopbackHostname('::ffff:127.0.0.1')).toBe(true);
+    expect(isLoopbackHostname('::ffff:127.1.1.1')).toBe(true);
+    expect(isLoopbackHostname('::1')).toBe(true);
+    // rejects unrelated IPv6 addresses
+    expect(isLoopbackHostname('::2')).toBe(false);
+    expect(isLoopbackHostname('::ffff:0.0.0.1')).toBe(false);
+  });
+
+  it('rejects other hostnames', () => {
+    expect(isLoopbackHostname('localghost')).toBe(false);
+    expect(isLoopbackHostname('example.com')).toBe(false);
+  });
+
+  it('rejects dot-free hostnames that merely start with 127', () => {
+    expect(isLoopbackHostname('127a1b1c1')).toBe(false);
+    expect(isLoopbackHostname('127x999x999x999')).toBe(false);
   });
 });

@@ -96,7 +96,7 @@ const isLocalHostname = (hostname: string) => {
   }
 };
 
-const isLoopbackHostname = (hostname: string): boolean => {
+export const isLoopbackHostname = (hostname: string): boolean => {
   if (hostname === 'localhost') {
     return true;
   }
