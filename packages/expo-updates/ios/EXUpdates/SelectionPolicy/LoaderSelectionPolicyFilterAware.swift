@@ -13,9 +13,19 @@ import Foundation
 @objcMembers
 public final class LoaderSelectionPolicyFilterAware: NSObject, LoaderSelectionPolicy {
   private let config: UpdatesConfig
+  private let ignoredRequestHeaderKeys: Set<String>
 
-  public required init(config: UpdatesConfig) {
+  public required convenience init(config: UpdatesConfig) {
+    self.init(config: config, ignoredRequestHeaderKeys: [])
+  }
+
+  /**
+   * The policy leaves out `ignoredRequestHeaderKeys` when it compares the request headers of an update with the
+   * configured ones. Use it for headers that have a new value in each request.
+   */
+  public init(config: UpdatesConfig, ignoredRequestHeaderKeys: Set<String>) {
     self.config = config
+    self.ignoredRequestHeaderKeys = ignoredRequestHeaderKeys
   }
 
   public func shouldLoadNewUpdate(_ newUpdate: Update?, withLaunchedUpdate launchedUpdate: Update?, filters: [String: Any]?) -> Bool {
@@ -40,7 +50,7 @@ public final class LoaderSelectionPolicyFilterAware: NSObject, LoaderSelectionPo
     }
 
     // if new update doesn't match the configured request headers, don't load it
-    if newUpdate.requestHeaders != nil && newUpdate.requestHeaders != config.requestHeaders {
+    if newUpdate.requestHeaders != nil && !hasConfiguredRequestHeaders(newUpdate.requestHeaders) {
       return false
     }
 
@@ -50,7 +60,7 @@ public final class LoaderSelectionPolicyFilterAware: NSObject, LoaderSelectionPo
     }
 
     // if the launched update no longer matches the configured request headers, we should load the new update
-    if launchedUpdate.requestHeaders != nil && launchedUpdate.requestHeaders != config.requestHeaders {
+    if launchedUpdate.requestHeaders != nil && !hasConfiguredRequestHeaders(launchedUpdate.requestHeaders) {
       return true
     }
 
@@ -80,5 +90,10 @@ public final class LoaderSelectionPolicyFilterAware: NSObject, LoaderSelectionPo
     }
 
     return launchedUpdate.commitTime.compare(directive.commitTime) == .orderedAscending
+  }
+
+  private func hasConfiguredRequestHeaders(_ requestHeaders: [String: String]?) -> Bool {
+    return requestHeaders?.filter { !ignoredRequestHeaderKeys.contains($0.key) } ==
+      config.requestHeaders.filter { !ignoredRequestHeaderKeys.contains($0.key) }
   }
 }

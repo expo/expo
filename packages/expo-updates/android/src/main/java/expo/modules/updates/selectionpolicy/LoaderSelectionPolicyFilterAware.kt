@@ -11,8 +11,14 @@ import org.json.JSONObject
  * matches the given manifest filters.
  *
  * Uses `commitTime` to determine ordering of updates.
+ *
+ * The policy leaves out [ignoredRequestHeaderKeys] when it compares the request headers of an update with the
+ * configured ones. Use it for headers that have a new value in each request.
  */
-class LoaderSelectionPolicyFilterAware(private val config: UpdatesConfiguration) : LoaderSelectionPolicy {
+class LoaderSelectionPolicyFilterAware @JvmOverloads constructor(
+  private val config: UpdatesConfiguration,
+  private val ignoredRequestHeaderKeys: Set<String> = emptySet()
+) : LoaderSelectionPolicy {
   override fun shouldLoadNewUpdate(
     newUpdate: UpdateEntity?,
     launchedUpdate: UpdateEntity?,
@@ -40,7 +46,7 @@ class LoaderSelectionPolicyFilterAware(private val config: UpdatesConfiguration)
     }
 
     // if new update doesn't match the configured request headers, don't load it
-    if (newUpdate.requestHeaders != null && newUpdate.requestHeaders != config.requestHeaders) {
+    if (newUpdate.requestHeaders != null && !hasConfiguredRequestHeaders(newUpdate.requestHeaders)) {
       return false
     }
 
@@ -50,7 +56,7 @@ class LoaderSelectionPolicyFilterAware(private val config: UpdatesConfiguration)
     }
 
     // if the launched update no longer matches the configured request headers, we should load the new update
-    if (launchedUpdate.requestHeaders != null && launchedUpdate.requestHeaders != config.requestHeaders) {
+    if (launchedUpdate.requestHeaders != null && !hasConfiguredRequestHeaders(launchedUpdate.requestHeaders)) {
       return true
     }
 
@@ -80,5 +86,10 @@ class LoaderSelectionPolicyFilterAware(private val config: UpdatesConfiguration)
     } else {
       directive.commitTime.after(launchedUpdate.commitTime)
     }
+  }
+
+  private fun hasConfiguredRequestHeaders(requestHeaders: Map<String, String>?): Boolean {
+    return requestHeaders?.filterKeys { it !in ignoredRequestHeaderKeys } ==
+      config.requestHeaders.filterKeys { it !in ignoredRequestHeaderKeys }
   }
 }

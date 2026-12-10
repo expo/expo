@@ -198,6 +198,26 @@ struct LoaderSelectionPolicyFilterAwareTests {
     let result = loaderPolicy.shouldLoadNewUpdate(updateOverrideWithDifferentBranch, withLaunchedUpdate: updateDefault1, filters: manifestFilters)
     #expect(result == false)
   }
+
+  @Test
+  func `should ignore the given request headers when it compares updates`() {
+    let perRequestHeader = "expo-per-request-value"
+    let configWithPerRequestHeader = try! UpdatesConfig.config(
+      fromDictionary: [
+        UpdatesConfig.EXUpdatesConfigUpdateUrlKey: url?.absoluteString ?? "",
+        UpdatesConfig.EXUpdatesConfigRuntimeVersionKey: runtimeVersion,
+        UpdatesConfig.EXUpdatesConfigScopeKeyKey: scopeKey,
+        UpdatesConfig.EXUpdatesConfigRequestHeadersKey: headers.merging([perRequestHeader: "new"]) { $1 },
+        UpdatesConfig.EXUpdatesConfigDisableAntiBrickingMeasures: true
+      ]
+    )
+    updateWithOverrideHeaders.requestHeaders = headers.merging([perRequestHeader: "old"]) { $1 }
+    updateDefault1.requestHeaders = configWithPerRequestHeader.requestHeaders
+
+    let loaderPolicy = LoaderSelectionPolicyFilterAware(config: configWithPerRequestHeader, ignoredRequestHeaderKeys: [perRequestHeader])
+    let result = loaderPolicy.shouldLoadNewUpdate(updateDefault1, withLaunchedUpdate: updateWithOverrideHeaders, filters: manifestFilters)
+    #expect(result == false)
+  }
 }
 
 // swiftlint:enable force_try

@@ -239,6 +239,26 @@ class LoaderSelectionPolicyFilterAwareTest {
   }
 
   @Test
+  fun `should ignore the given request headers when it compares updates`() {
+    val perRequestHeader = "expo-per-request-value"
+    val configWithPerRequestHeader = UpdatesConfiguration.create(
+      context,
+      config,
+      UpdatesConfigurationOverride(updateUrl = url, requestHeaders = headers + (perRequestHeader to "new"))
+    )
+    updateWithOverrideHeaders.updateEntity.requestHeaders = headers + (perRequestHeader to "old")
+    updateDefault1.updateEntity.requestHeaders = configWithPerRequestHeader.requestHeaders
+
+    val loaderPolicy = LoaderSelectionPolicyFilterAware(configWithPerRequestHeader, setOf(perRequestHeader))
+    val result = loaderPolicy.shouldLoadNewUpdate(
+      updateDefault1.updateEntity,
+      updateWithOverrideHeaders.updateEntity,
+      manifestFilters
+    )
+    Truth.assertThat(result).isFalse()
+  }
+
+  @Test
   fun `should load new update when launched update doesn't match filters`() {
     val loaderPolicy = LoaderSelectionPolicyFilterAware(configWithOverride)
     val result = loaderPolicy.shouldLoadNewUpdate(
