@@ -2178,8 +2178,8 @@ importers:
         specifier: ^1.8.0
         version: 1.8.0
       '@expo/ws-tunnel':
-        specifier: ^2.0.1
-        version: 2.0.1(ws@8.19.0)
+        specifier: ^2.1.2
+        version: 2.1.2(typescript@6.0.3)(ws@8.19.0)
       '@expo/xcpretty':
         specifier: ^4.4.6
         version: 4.4.6
@@ -8570,8 +8570,8 @@ packages:
       react: '*'
       react-native: 0.88.2
 
-  '@expo/ws-tunnel@2.0.1':
-    resolution: {integrity: sha512-mljsRffbOHzmSimYQbQu9h9NR3alwCCwEEouRGFL4QRTt8dNvsNtKEPa/5jHmtDLDtsh4xXsWKwzjN9BTpeXHQ==}
+  '@expo/ws-tunnel@2.1.2':
+    resolution: {integrity: sha512-rL1m6Foo2nsgjT2FTXGJv29ctNopCfNxiP1TRntI4ZJt2+CVAi4S91+9eRHyoBdp/0sAM9XGFEt5poVaiHPziQ==}
     peerDependencies:
       ws: ^8.0.0
 
@@ -12772,6 +12772,9 @@ packages:
 
   fetch-nodeshim@0.4.10:
     resolution: {integrity: sha512-m6I8ALe4L4XpdETy7MJZWs6L1IVMbjs99bwbpIKphxX+0CTns4IKDWJY0LWfr4YsFjfg+z1TjzTMU8lKl8rG0w==}
+
+  fetch-nodeshim@0.4.12:
+    resolution: {integrity: sha512-DxrjbMfYLxVX6jxRDewznK5LqRftGWVt+BWCmz/07iQZ4YswOOiIclmyWfzACC9/f/lShnBqVky+HBMSrVvy0g==}
 
   fetch-retry@4.1.1:
     resolution: {integrity: sha512-e6eB7zN6UBSwGVwrbWVH+gdLnkW9WwHhmq2YDK1Sh30pzx1onRVGBvogTlUeWxwTa+L86NYdo4hFkh7O8ZjSnA==}
@@ -18168,9 +18171,13 @@ snapshots:
       react: 19.3.0
       react-native: 0.88.2(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
 
-  '@expo/ws-tunnel@2.0.1(ws@8.19.0)':
+  '@expo/ws-tunnel@2.1.2(typescript@6.0.3)(ws@8.19.0)':
     dependencies:
+      2g: 1.0.1(typescript@6.0.3)
+      fetch-nodeshim: 0.4.12
       ws: 8.19.0
+    transitivePeerDependencies:
+      - typescript
 
   '@expo/xcpretty@4.4.6':
     dependencies:
@@ -22462,6 +22469,8 @@ snapshots:
       picomatch: 4.0.7
 
   fetch-nodeshim@0.4.10: {}
+
+  fetch-nodeshim@0.4.12: {}
 
   fetch-retry@4.1.1: {}
 

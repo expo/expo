@@ -2,7 +2,7 @@ import type { NextHandleFunction } from 'connect';
 import { WebSocketServer } from 'ws';
 
 import { env, envIsHeadless } from '../../../../utils/env';
-import { isLocalSocket, isMatchingOrigin } from '../../../../utils/net';
+import { isLocalRequest, isMatchingOrigin } from '../../../../utils/net';
 import type { TerminalReporter } from '../TerminalReporter';
 import { event } from '../inspectorEvents';
 import { createHandlersFactory } from './createHandlersFactory';
@@ -60,7 +60,7 @@ export function createDebugMiddleware({
 
   // Explicitly limit debugger websocket to loopback requests
   debuggerWebsocketEndpoint.on('connection', (socket, request) => {
-    if (!isLocalSocket(request.socket) || !isMatchingOrigin(request, serverBaseUrl)) {
+    if (!isLocalRequest(request) || !isMatchingOrigin(request, serverBaseUrl)) {
       // NOTE: `socket.close` nicely closes the websocket, which will still allow incoming messages
       // `socket.terminate` instead forcefully closes down the socket
       socket.terminate();
@@ -69,8 +69,7 @@ export function createDebugMiddleware({
 
   return {
     debugMiddleware(req, res, next) {
-      // The debugger middleware is skipped entirely if the connection isn't a loopback request
-      if (isLocalSocket(req.socket)) {
+      if (isLocalRequest(req)) {
         return middleware(req, res, next);
       } else {
         return next();

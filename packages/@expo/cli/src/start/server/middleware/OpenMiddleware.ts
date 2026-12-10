@@ -1,4 +1,4 @@
-import { isLocalSocket, isMatchingOrigin } from '../../../utils/net';
+import { isLocalRequest, isMatchingOrigin } from '../../../utils/net';
 import { disableResponseCache, ExpoMiddleware } from './ExpoMiddleware';
 import { parsePlatformHeader } from './resolvePlatform';
 import type { ServerRequest, ServerResponse } from './server.types';
@@ -225,7 +225,7 @@ function sendError(res: ServerResponse, statusCode: number, body: ErrorBody) {
 }
 
 function assertSameDevice(req: ServerRequest): ErrorBody | null {
-  if (isLocalSocket(req.socket)) {
+  if (isLocalRequest(req)) {
     return null;
   }
   return {
