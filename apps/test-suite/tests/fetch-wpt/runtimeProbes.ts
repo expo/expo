@@ -8,7 +8,10 @@ export type RuntimeProbeResult = {
   fetchResultIsResponse: boolean;
   fetchResultToStringTag: string;
   fetchResultHeadersIsHeaders: boolean;
-  benchmarks: Record<string, { iterations: number; medianMs: number }>;
+  /** Operations in each timed sample. */
+  benchmarkIterations: number;
+  /** Median milliseconds for `benchmarkIterations` operations, by benchmark name. */
+  benchmarks: Record<string, number>;
 };
 
 /** Typical request headers, in the unsorted order that app code writes them. */
@@ -32,14 +35,35 @@ function median(values: number[]): number {
   return sorted[Math.floor(sorted.length / 2)];
 }
 
-function measure(iterations: number, run: () => void): { iterations: number; medianMs: number } {
+const BENCHMARK_ITERATIONS = 2_000;
+const BENCHMARK_SAMPLES = 7;
+
+/** Returns the median milliseconds for one sample. `run` gets a different index on each call. */
+function measure(run: (callIndex: number) => void): number {
   const samples: number[] = [];
-  for (let sample = 0; sample < 7; sample++) {
+  let callIndex = 0;
+  for (let sample = 0; sample < BENCHMARK_SAMPLES; sample++) {
     const startedAt = performance.now();
-    for (let index = 0; index < iterations; index++) run();
+    for (let index = 0; index < BENCHMARK_ITERATIONS; index++) run(callIndex++);
     samples.push(performance.now() - startedAt);
   }
-  return { iterations, medianMs: Math.round(median(samples) * 100) / 100 };
+  return Math.round(median(samples) * 100) / 100;
+}
+
+/**
+ * Creates one `HEADER_INIT` copy for each benchmark call, with values that no earlier call used.
+ * `newValueNames` lists the headers that get a new value; the other values stay the same.
+ */
+function createInitsWithNewValues(newValueNames: string[]): [string, string][][] {
+  const inits: [string, string][][] = [];
+  for (let index = 0; index < BENCHMARK_ITERATIONS * BENCHMARK_SAMPLES; index++) {
+    inits.push(
+      HEADER_INIT.map(([name, value]) =>
+        newValueNames.includes(name) ? [name, `${value}-${index}`] : [name, value]
+      )
+    );
+  }
+  return inits;
 }
 
 /** Keeps the constructed object reachable, so the engine cannot skip the construction. */
@@ -47,19 +71,27 @@ let lastCreatedHeaders: Headers | null = null;
 
 /** Builds, reads and iterates a 10-entry Headers object, the common patterns in app code. */
 function benchmarkHeaders(HeadersClass: HeadersConstructor) {
-  const iterations = 2_000;
+  // A request ID changes on every request; the worst case changes every value.
+  const initsWithNewRequestId = createInitsWithNewValues(['X-Request-Id']);
+  const initsWithAllNewValues = createInitsWithNewValues(HEADER_INIT.map(([name]) => name));
   return {
-    construct: measure(iterations, () => {
+    construct: measure(() => {
       lastCreatedHeaders = new HeadersClass(HEADER_INIT);
     }),
-    constructFromRecord: measure(iterations, () => {
+    constructNewRequestId: measure((callIndex) => {
+      lastCreatedHeaders = new HeadersClass(initsWithNewRequestId[callIndex]);
+    }),
+    constructAllNewValues: measure((callIndex) => {
+      lastCreatedHeaders = new HeadersClass(initsWithAllNewValues[callIndex]);
+    }),
+    constructFromRecord: measure(() => {
       lastCreatedHeaders = new HeadersClass(HEADER_INIT_RECORD);
     }),
-    get: measure(iterations, () => {
+    get: measure(() => {
       const headers = new HeadersClass(HEADER_INIT);
       for (const name of HEADER_NAMES) headers.get(name);
     }),
-    iterate: measure(iterations, () => {
+    iterate: measure(() => {
       const headers = new HeadersClass(HEADER_INIT);
       let count = 0;
       for (const _entry of headers as any) count++;
@@ -90,6 +122,7 @@ export async function runRuntimeProbesAsync(options: {
     fetchResultIsResponse: response instanceof Response,
     fetchResultToStringTag: Object.prototype.toString.call(response),
     fetchResultHeadersIsHeaders: response.headers instanceof Headers,
+    benchmarkIterations: BENCHMARK_ITERATIONS,
     benchmarks,
   };
 }
