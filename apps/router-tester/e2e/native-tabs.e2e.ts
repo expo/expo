@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 
-import { coldOpenLink } from './utils';
+import { coldOpenLink, getIosMajorVersion } from './utils';
 
 test(
   'Native Tabs keep a pushed screen when you switch tabs',
@@ -124,10 +124,7 @@ test(
   'Native Tabs bar shows the bottom accessory',
   { platforms: ['ios'] },
   async ({ app, device, platform, screen }) => {
-    const { client, selection } = device.unstable_raw;
-    const { device: info } = await client.devices.capabilities(selection);
-    // An unknown version runs the test, so a missing accessory cannot pass as a skip.
-    test.skip(Number(info.osVersion?.split('.')[0]) < 26, 'The bottom accessory needs iOS 26.');
+    test.skip((await getIosMajorVersion(device)) < 26, 'The bottom accessory needs iOS 26.');
     await coldOpenLink({ app, device, platform }, 'router-tester://native-tabs/bar-options');
 
     await expect(screen.getByText('Bad Habits')).toBeVisible();

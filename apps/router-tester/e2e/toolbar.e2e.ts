@@ -1,7 +1,7 @@
 import { test } from '@e2e-dev/mobile';
 import { expect } from 'e2e';
 
-import { coldOpenLink } from './utils';
+import { coldOpenLink, getIosMajorVersion } from './utils';
 
 test(
   'Toolbar header button delivers presses and follows its disabled state',
@@ -61,10 +61,7 @@ test(
   { platforms: ['ios', 'android'] },
   async ({ app, device, platform, screen }) => {
     if (platform === 'ios') {
-      const { client, selection } = device.unstable_raw;
-      const { device: info } = await client.devices.capabilities(selection);
-      // An unknown version runs the test, so a missing toolbar cannot pass as a skip.
-      test.skip(Number(info.osVersion?.split('.')[0]) < 18, 'The bottom toolbar needs iOS 18.');
+      test.skip((await getIosMajorVersion(device)) < 18, 'The bottom toolbar needs iOS 18.');
     }
     await coldOpenLink({ app, device, platform }, 'router-tester://toolbar/bottom');
 
@@ -117,10 +114,7 @@ test(
   'Toolbar bottom submenus follow their disabled state',
   { platforms: ['ios'] },
   async ({ app, device, platform, screen }) => {
-    const { client, selection } = device.unstable_raw;
-    const { device: info } = await client.devices.capabilities(selection);
-    // An unknown version runs the test, so a missing toolbar cannot pass as a skip.
-    test.skip(Number(info.osVersion?.split('.')[0]) < 18, 'The bottom toolbar needs iOS 18.');
+    test.skip((await getIosMajorVersion(device)) < 18, 'The bottom toolbar needs iOS 18.');
     await coldOpenLink({ app, device, platform }, 'router-tester://toolbar/bottom-menu');
 
     const action = screen.getByTestId('e2e-bottom-menu-action');
