@@ -20,7 +20,7 @@ To reach Metro on your computer without local egress, start Metro with a public 
 
 ## How local egress works
 
-Local egress is an experimental feature for Android and iOS sessions. It is available only on accounts where Expo enables it. [Contact Expo](https://expo.dev/contact) to enable it.
+On iOS, Expo Simulators can reuse a prepared Simulator that supports local egress. If the prepared Simulator lacks the egress guard, Expo Simulators boots a Simulator for the session.
 
 When you start a session with `--egress local`, these steps occur:
 
@@ -51,8 +51,6 @@ On iOS, coverage depends on the client:
 | Clients that read proxy environment variables, such as gRPC and libcurl | Exit from your computer.      |
 | HTTP and HTTPS requests, WebSocket connections                          | Supported through the proxy.  |
 | Connections that ignore both the system proxy and the variables         | Refused inside the simulator. |
-
-The session log lists refused connections, once for each destination in each process, with the function that tried to connect.
 
 ## Reach a server on your computer
 
