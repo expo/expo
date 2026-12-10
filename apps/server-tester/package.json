@@ -32,7 +32,7 @@
     "react-native-gesture-handler": "~3.3.0",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "4.31.0",
-    "react-native-web": "0.22.0-rc.0"
+    "react-native-web": "0.22.0-rc.1"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",
