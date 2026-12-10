@@ -90,7 +90,7 @@ Add `--network-capture-recording` alongside `--network-capture` to save the capt
 
 While the session runs, the browser preview shows captured requests under **Network requests** in its **Tools** panel. You can also [follow requests in your terminal](#follow-requests-in-your-terminal).
 
-> **warning** Network capture decrypts HTTPS. The bodies and query values you keep can contain credentials in cleartext. With `--network-capture-recording`, Expo Simulators keeps the HAR as a session artifact until the session is deleted. Anyone who can view the project can get the artifact's download link. Keep only the fields you need. Treat the preview link, artifact download link, and HAR file as secret. Apps that pin certificates fail to connect while capture is active.
+> **warning** Network capture decrypts HTTPS. The bodies and query values you keep can contain credentials in cleartext. With `--network-capture-recording`, Expo Simulators keeps the HAR as a session artifact for 30 days after upload. Anyone who can view the project can get the artifact's download link. Keep only the fields you need. Treat the preview link, artifact download link, and HAR file as secret. Apps that pin certificates fail to connect while capture is active.
 
 ### What gets recorded
 
