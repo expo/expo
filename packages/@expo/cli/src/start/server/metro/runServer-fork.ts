@@ -186,6 +186,13 @@ export const runServer = async (
         config
       );
 
+      // NOTE(@kitten): Metro's WebSocket adapter does not handle rejected client message handlers.
+      const onClientMessage = hmrServer.onClientMessage.bind(hmrServer);
+      hmrServer.onClientMessage = (client, message, sendFn) =>
+        onClientMessage(client, message, sendFn).catch((error) => {
+          Log.exception(error instanceof Error ? error : new Error(String(error)));
+        });
+
       Object.assign(websocketEndpoints, {
         '/hot': createWebsocketServer({
           websocketServer: hmrServer,
