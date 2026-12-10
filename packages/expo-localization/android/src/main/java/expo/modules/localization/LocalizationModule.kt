@@ -146,7 +146,11 @@ class LocalizationModule : Module() {
             "languageCode" to locale.language,
             "regionCode" to getCountryCode(locale),
             "scriptCode" to locale.script.ifEmpty { null },
-            "textDirection" to if (locale.layoutDirection == LayoutDirection.RTL) { "rtl" } else { "ltr" }
+            "textDirection" to if (locale.layoutDirection == LayoutDirection.RTL) {
+              "rtl"
+            } else {
+              "ltr"
+            }
           )
         )
       } catch (e: Exception) {
