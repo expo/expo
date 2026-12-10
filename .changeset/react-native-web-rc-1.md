@@ -11,7 +11,9 @@
 'expo-camera': patch
 'expo-checkbox': patch
 'expo-gl': patch
+'expo-image': patch
 'expo-router': patch
+'expo-sqlite': patch
 'expo-system-ui': patch
 ---
 
