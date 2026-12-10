@@ -219,6 +219,14 @@
       "expo-source": "./src/unstable-native-tabs.ts",
       "default": "./build/unstable-native-tabs.js"
     },
+    "./unstable-multi-column": {
+      "types": {
+        "expo-source": "./src/multi-column/index.ts",
+        "default": "./build/multi-column/index.d.ts"
+      },
+      "expo-source": "./src/multi-column/index.ts",
+      "default": "./build/multi-column/index.js"
+    },
     "./unstable-split-view": {
       "types": {
         "expo-source": "./src/split-view/index.ts",

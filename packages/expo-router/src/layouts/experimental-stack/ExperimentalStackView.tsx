@@ -6,6 +6,7 @@ import type { NavigatorDescriptor } from 'standard-navigation';
 import { StackV5 as ScreensStackV5 } from '../../optional-libraries/react-native-screens';
 import { useTheme } from '../../react-navigation/native';
 import { useDismissedRouteError } from '../../react-navigation/native-stack/utils/useDismissedRouteError';
+import { DirectStackHostContext } from './DirectStackHostContext';
 import type {
   ExperimentalStackNavigationOptions,
   ExperimentalStackViewEmit,
@@ -42,9 +43,11 @@ export function ExperimentalStackView({
 }: Props) {
   const { colors } = useTheme();
   const { setNextDismissedKey } = useDismissedRouteError(state, isPreloaded);
+  const isDirectHost = React.use(DirectStackHostContext);
 
-  return (
-    <View style={[styles.container, { backgroundColor: colors.background }]}>
+  const host = (
+    // Stacks nested in the screens are not direct children of the parent native view.
+    <DirectStackHostContext value={false}>
       <ScreensStackV5.Host>
         {state.routes.map((route) => {
           const descriptor = descriptors[route.key]!;
@@ -117,8 +120,15 @@ export function ExperimentalStackView({
           );
         })}
       </ScreensStackV5.Host>
-    </View>
+    </DirectStackHostContext>
   );
+
+  // A native parent such as `Split.Column` integrates the host only when it is its direct child.
+  // The wrapper gives the theme background when no screen covers the host, for example during root swaps.
+  if (isDirectHost) {
+    return host;
+  }
+  return <View style={[styles.container, { backgroundColor: colors.background }]}>{host}</View>;
 }
 
 type ScreenViewProps = {

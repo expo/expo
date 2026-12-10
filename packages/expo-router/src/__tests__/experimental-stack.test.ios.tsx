@@ -1,12 +1,18 @@
 import { act, screen } from '@testing-library/react-native';
 import { use, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Text, type NativeSyntheticEvent } from 'react-native';
+import { Text, View, type NativeSyntheticEvent } from 'react-native';
 import type { TabSelectedEvent, TabsHostProps, TabsScreenProps } from 'react-native-screens';
 
 import { router } from '../imperative-api';
 import { ExperimentalStack } from '../layouts/experimental-stack';
+import { DirectStackHostContext } from '../layouts/experimental-stack/DirectStackHostContext';
 import { NativeTabs } from '../native-tabs';
-import { DarkTheme, ThemeProvider, usePreventRemove } from '../react-navigation/native';
+import {
+  DarkTheme,
+  DefaultTheme,
+  ThemeProvider,
+  usePreventRemove,
+} from '../react-navigation/native';
 import { IsWithinNativeNavigator } from '../standard-navigation';
 import { renderRouter } from '../testing-library';
 
@@ -634,5 +640,47 @@ describe('ExperimentalStack — theme background', () => {
     expect(screen.getByTestId('StackV5.Screen').children[0]).toHaveStyle({
       backgroundColor: DarkTheme.colors.background,
     });
+  });
+});
+
+describe('ExperimentalStack — direct native host', () => {
+  it('renders the host as a direct child of the parent view when DirectStackHostContext is true', async () => {
+    await renderRouter(
+      {
+        a: () => <Text testID="a">A</Text>,
+        _layout: () => (
+          <View testID="column">
+            <DirectStackHostContext value>
+              <ExperimentalStack />
+            </DirectStackHostContext>
+          </View>
+        ),
+      },
+      { initialUrl: '/a' }
+    );
+
+    expect(screen.getByTestId('StackV5.Host').parent?.props.testID).toBe('column');
+  });
+
+  it('wraps the host of a nested stack inside a direct stack', async () => {
+    await renderRouter(
+      {
+        'inner/a': () => <Text testID="a">A</Text>,
+        'inner/_layout': () => <ExperimentalStack />,
+        _layout: () => (
+          <View testID="column">
+            <DirectStackHostContext value>
+              <ExperimentalStack />
+            </DirectStackHostContext>
+          </View>
+        ),
+      },
+      { initialUrl: '/inner/a' }
+    );
+
+    // The outer stack renders its host first, and the inner stack renders inside the outer screen.
+    const hosts = screen.getAllByTestId('StackV5.Host');
+    expect(hosts[0]?.parent?.props.testID).toBe('column');
+    expect(hosts[1]?.parent).toHaveStyle({ backgroundColor: DefaultTheme.colors.background });
   });
 });
