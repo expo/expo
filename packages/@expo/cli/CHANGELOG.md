@@ -15,6 +15,7 @@
 - Make Android emulator window focusing on macOS error-resilient and skip focusing in non-interactive sessions. ([#55059](https://github.com/expo/expo/pull/55059) by [@kitten](https://github.com/kitten))
 - Handle browser launch failures gracefully on macOS and Linux instead of throwing unhandled errors when opening URLs in headless or restricted environments. ([#55052](https://github.com/expo/expo/pull/55052) by [@kitten](https://github.com/kitten))
 - Fix dev server `.env` reloads for API routes and SSR, TypeScript setup on a new `tsconfig.json`, and typed routes when the CLI runs outside the project root. ([#54626](https://github.com/expo/expo/pull/54626) by [@robhogan](https://github.com/robhogan))
+- Fix matching origin checks not equalising `localhost` with `127.0.0.1` and `::1` ([#55273](https://github.com/expo/expo/pull/55273) by [@kitten](https://github.com/kitten))
 
 ### 💡 Others
 

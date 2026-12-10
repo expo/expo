@@ -24,6 +24,11 @@ interface AbstractIncomingMessage {
   headers: IncomingHttpHeaders | Record<string, string | string[]>;
 }
 
+const isLoopbackHostname = (hostname: string): boolean =>
+  hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]';
+
+const getPort = (url: URL): string => url.port || (url.protocol === 'https:' ? '443' : '80');
+
 export const isMatchingOrigin = (
   request: AbstractIncomingMessage,
   serverBaseUrl: string
@@ -32,15 +37,19 @@ export const isMatchingOrigin = (
   if (!request.headers.origin) {
     return true;
   }
-  let actualHost: string;
+  let actual: URL;
   try {
-    actualHost = new URL(`${request.headers.origin}`).host;
+    actual = new URL(`${request.headers.origin}`);
   } catch {
-    // Malformed Origin — treat as untrusted.
     return false;
   }
-  const expectedHost = new URL(serverBaseUrl).host;
-  return actualHost === expectedHost;
+  const expected = new URL(serverBaseUrl);
+  return (
+    actual.host === expected.host ||
+    (getPort(actual) === getPort(expected) &&
+      isLoopbackHostname(actual.hostname) &&
+      isLoopbackHostname(expected.hostname))
+  );
 };
 
 const DEV_CALL_THROTTLE_MS = 2_000;
