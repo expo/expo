@@ -451,11 +451,12 @@ export async function instantiateMetroAsync(
   const serverBaseUrl = metroBundler
     .getUrlCreator()
     .constructUrl({ scheme: 'http', hostType: 'localhost' });
+  const isAllowedOrigin = isExporting ? () => false : createWebSocketOriginValidator(exp);
 
   // Create the core middleware stack for Metro, including websocket listeners
   const { middleware, messagesSocket, eventsSocket, websocketEndpoints } = createMetroMiddleware(
     metroConfig,
-    { getMetroBundler, serverBaseUrl }
+    { getMetroBundler, isAllowedOrigin, serverBaseUrl }
   );
 
   let websocketUpgradeHandler: WebsocketUpgradeHandler | undefined;
@@ -492,7 +493,6 @@ export async function instantiateMetroAsync(
       return middleware.use(metroMiddleware);
     };
 
-    const isAllowedOrigin = createWebSocketOriginValidator(exp);
     const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint({ isAllowedOrigin });
     Object.assign(websocketEndpoints, devtoolsWebsocketEndpoints);
 

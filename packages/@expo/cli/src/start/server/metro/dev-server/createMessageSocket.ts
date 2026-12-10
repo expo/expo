@@ -4,7 +4,11 @@ import { type WebSocket, WebSocketServer, type RawData as WebSocketRawData } fro
 import { isLocalRequest, isMatchingOrigin } from '../../../../utils/net';
 import { createBroadcaster } from './utils/createSocketBroadcaster';
 import { createSocketMap, type SocketId } from './utils/createSocketMap';
-import { parseRawMessage, serializeMessage } from './utils/socketMessages';
+import {
+  isAllowedClientBroadcastMethod,
+  parseRawMessage,
+  serializeMessage,
+} from './utils/socketMessages';
 
 declare module '2g' {
   interface EventRegistry {
@@ -26,7 +30,6 @@ type MessageSocketOptions = {
   serverBaseUrl: string;
 };
 
-const CLIENT_BROADCAST_ALLOWED_METHODS = new Set(['reload', 'devMenu']);
 const MAX_PENDING_PEER_REQUESTS = 256;
 
 const event = events.debug('command_socket');
@@ -145,7 +148,7 @@ function createClientMessageHandler(
 
     // Handle broadcast messages
     if (messageIsBroadcast(message)) {
-      if (!isTrustedClient || !CLIENT_BROADCAST_ALLOWED_METHODS.has(message.method)) {
+      if (!isTrustedClient || !isAllowedClientBroadcastMethod(message.method)) {
         return;
       }
       return broadcast(null, data.toString());
