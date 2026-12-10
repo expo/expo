@@ -26,7 +26,7 @@ final class LiveActivity: SharedObject {
       throw LiveActivityNotFoundException(id)
     }
 
-    return activity.content.state.props.flatMap(LiveActivityAttributes.jsonObject) ?? [:]
+    return activity.attributes.mergedProps(with: activity.content.state.props) ?? [:]
   }
 
   func update(props: String?, options: LiveActivityUpdateOptions) async throws {
