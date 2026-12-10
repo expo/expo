@@ -16,6 +16,11 @@ struct LiveActivityAttributes: ActivityAttributes {
   init(url: String? = nil) {
     self.url = url
   }
+
+  static func jsonObject(_ json: String) -> [String: Any]? {
+    let object = try? JSONSerialization.jsonObject(with: Data(json.utf8))
+    return object as? [String: Any]
+  }
 }
 
 public struct WidgetLiveActivity: Widget {

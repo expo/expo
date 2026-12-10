@@ -21,6 +21,14 @@ final class LiveActivity: SharedObject {
     return activity.activityState.stringValue
   }
 
+  func getProps() throws -> [String: Any] {
+    guard let activity = Activity<LiveActivityAttributes>.activities.first(where: { $0.id == id }) else {
+      throw LiveActivityNotFoundException(id)
+    }
+
+    return activity.content.state.props.flatMap(LiveActivityAttributes.jsonObject) ?? [:]
+  }
+
   func update(props: String?, options: LiveActivityUpdateOptions) async throws {
     guard let activity = Activity<LiveActivityAttributes>.activities.first(where: { $0.id == id }) else {
       throw LiveActivityNotFoundException(id)

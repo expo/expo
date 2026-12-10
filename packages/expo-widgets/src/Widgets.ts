@@ -129,6 +129,15 @@ export class LiveActivity<T extends object = object> {
   }
 
   /**
+   * Returns the current props of this Live Activity, including props from push notification updates.
+   * Throws if ActivityKit no longer returns the activity.
+   * @platform ios
+   */
+  getProps(): T {
+    return this.nativeLiveActivity.getProps() as T;
+  }
+
+  /**
    * Updates the Live Activity's content. The UI reflects the new properties immediately.
    * @param props The updated content properties.
    * @param options Options for updating the content's stale date, relevance score, and content date.
