@@ -5,39 +5,60 @@
  * and works out of the box with the expo jest preset.
  *  */
 
-import { Locale, Calendar, CalendarIdentifier } from '../src/Localization.types';
+import {
+  CalendarIdentifier,
+  Currency,
+  Locale,
+  MeasurementSystem,
+  NumberFormat,
+  TemperatureUnit,
+  Weekday,
+} from '../src/Localization.types';
 
 export function getLocales(): [Locale] {
   return [
     {
       languageTag: 'en-US',
       languageCode: 'en',
-      languageScriptCode: 'Latn',
-      languageRegionCode: 'US',
-      currencyCode: 'USD',
-      currencySymbol: '$',
-      languageCurrencyCode: 'USD',
-      languageCurrencySymbol: '$',
-      decimalSeparator: '.',
-      digitGroupingSeparator: ',',
+      scriptCode: 'Latn',
+      regionCode: 'US',
       textDirection: 'ltr',
-      measurementSystem: 'us',
-      temperatureUnit: 'fahrenheit',
     },
   ];
+}
+
+export function getCurrencies(): Currency[] {
+  return [{ code: 'USD', symbol: '$' }];
+}
+
+export function getCalendar(): CalendarIdentifier | null {
+  return CalendarIdentifier.GREGORY;
+}
+
+export function getFirstWeekday(): Weekday | null {
+  return Weekday.SUNDAY;
+}
+
+export function getMeasurementSystem(): MeasurementSystem | null {
+  return 'us';
+}
+
+export function getNumberFormat(): NumberFormat {
+  return { decimalSeparator: '.', groupingSeparator: ',' };
 }
 
 export function getRegion(): string | null {
   return 'US';
 }
 
-export function getCalendars(): [Calendar] {
-  return [
-    {
-      calendar: CalendarIdentifier.GREGORY,
-      uses24hourClock: true,
-      firstWeekday: 1,
-      timeZone: 'America/New_York',
-    },
-  ];
+export function getTemperatureUnit(): TemperatureUnit | null {
+  return 'fahrenheit';
+}
+
+export function getTimeZone(): string | null {
+  return 'America/New_York';
+}
+
+export function getUses24hourClock(): boolean | null {
+  return true;
 }

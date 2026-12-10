@@ -32,44 +32,59 @@ function validateBoolean(result: unknown): asserts result is boolean {
 
 describe(`Localization methods`, () => {
   it(`expect getLocales to return locale`, async () => {
-    const {
-      languageTag,
-      languageCode,
-      languageScriptCode,
-      textDirection,
-      digitGroupingSeparator,
-      decimalSeparator,
-      currencyCode,
-      languageCurrencyCode,
-      languageCurrencySymbol,
-      currencySymbol,
-      temperatureUnit,
-    } = Localization.getLocales()[0];
+    const { languageTag, languageCode, scriptCode, regionCode, textDirection } =
+      Localization.getLocales()[0];
 
     validateString(languageTag);
     validateString(languageCode);
-    validateString(languageScriptCode);
+    validateString(scriptCode);
+    validateString(regionCode);
     validateString(textDirection);
-    validateString(currencyCode);
-    validateString(currencySymbol);
+  });
+
+  it(`expect getCurrencies to return currencies`, async () => {
+    const currencies = Localization.getCurrencies();
+
+    expect(currencies.length).toBeGreaterThan(0);
+    for (const { code, symbol } of currencies) {
+      validateString(code);
+      validateString(symbol);
+    }
+  });
+
+  it(`expect getCalendar to return calendar`, async () => {
+    validateString(Localization.getCalendar());
+  });
+
+  it(`expect getFirstWeekday to return a number`, async () => {
+    validateNumber(Localization.getFirstWeekday());
+  });
+
+  it(`expect getMeasurementSystem to return measurement system`, async () => {
+    validateString(Localization.getMeasurementSystem());
+  });
+
+  it(`expect getNumberFormat to return separators`, async () => {
+    const { decimalSeparator, groupingSeparator } = Localization.getNumberFormat();
+
     validateString(decimalSeparator);
-    validateString(digitGroupingSeparator);
-    validateString(languageCurrencyCode);
-    validateString(languageCurrencySymbol);
-    validateString(temperatureUnit);
+    validateString(groupingSeparator);
   });
 
   it(`expect getRegion to return region`, async () => {
     validateString(Localization.getRegion());
   });
 
-  it(`expect getCalendars to return calendar`, async () => {
-    const { calendar, timeZone, uses24hourClock, firstWeekday } = Localization.getCalendars()[0];
+  it(`expect getTemperatureUnit to return temperature unit`, async () => {
+    validateString(Localization.getTemperatureUnit());
+  });
 
-    validateString(calendar);
-    validateString(timeZone);
-    validateNumber(firstWeekday);
-    validateBoolean(uses24hourClock);
+  it(`expect getTimeZone to return time zone`, async () => {
+    validateString(Localization.getTimeZone());
+  });
+
+  it(`expect getUses24hourClock to return a boolean`, async () => {
+    validateBoolean(Localization.getUses24hourClock());
   });
 });
 

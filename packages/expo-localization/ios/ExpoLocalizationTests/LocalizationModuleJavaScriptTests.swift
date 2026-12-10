@@ -32,9 +32,7 @@ struct LocalizationModuleJavaScriptTests {
     let keys = try eval("JSON.stringify(Object.keys(expo.modules.ExpoLocalization.getLocales()[0]).sort())")
     #expect(
       keys == """
-        ["currencyCode","currencySymbol","decimalSeparator","digitGroupingSeparator","languageCode",\
-        "languageCurrencyCode","languageCurrencySymbol","languageRegionCode","languageScriptCode","languageTag",\
-        "measurementSystem","temperatureUnit","textDirection"]
+        ["languageCode","languageTag","regionCode","scriptCode","textDirection"]
         """
     )
     let hasUndefined = try eval(
@@ -46,13 +44,54 @@ struct LocalizationModuleJavaScriptTests {
   }
 
   @Test
-  func `getCalendars returns the calendar fields with their JavaScript types`() throws {
-    let types = try eval(
+  func `getCurrencies returns unique currencies with a string code and symbol`() throws {
+    let result = try eval(
       """
-      JSON.stringify(Object.entries(expo.modules.ExpoLocalization.getCalendars()[0]).map(([key, value]) => key + ':' + typeof value))
+      (() => {
+        const currencies = expo.modules.ExpoLocalization.getCurrencies();
+        const valid = currencies.every(({ code, symbol }) => typeof code === 'string' && typeof symbol === 'string');
+        const unique = new Set(currencies.map(({ code }) => code)).size === currencies.length;
+        return String(Array.isArray(currencies) && valid && unique);
+      })()
       """
     )
-    #expect(types == #"["calendar:string","timeZone:string","uses24hourClock:boolean","firstWeekday:number"]"#)
+    #expect(result == "true")
+  }
+
+  @Test
+  func `getFirstWeekday returns a weekday from 1 to 7`() throws {
+    let weekday = try eval("String(expo.modules.ExpoLocalization.getFirstWeekday())")
+    #expect((1...7).map(String.init).contains(weekday))
+  }
+
+  @Test
+  func `getMeasurementSystem returns a known system`() throws {
+    let system = try eval("expo.modules.ExpoLocalization.getMeasurementSystem()")
+    #expect(["metric", "us", "uk"].contains(system))
+  }
+
+  @Test
+  func `getNumberFormat returns both separators`() throws {
+    let keys = try eval("JSON.stringify(Object.keys(expo.modules.ExpoLocalization.getNumberFormat()).sort())")
+    #expect(keys == #"["decimalSeparator","groupingSeparator"]"#)
+  }
+
+  @Test
+  func `getTemperatureUnit returns a known unit`() throws {
+    let unit = try eval("expo.modules.ExpoLocalization.getTemperatureUnit()")
+    #expect(["celsius", "fahrenheit"].contains(unit))
+  }
+
+  @Test
+  func `getTimeZone returns a time zone identifier`() throws {
+    let timeZone = try eval("expo.modules.ExpoLocalization.getTimeZone()")
+    #expect(!timeZone.isEmpty)
+  }
+
+  @Test
+  func `getUses24hourClock returns a boolean`() throws {
+    let type = try eval("typeof expo.modules.ExpoLocalization.getUses24hourClock()")
+    #expect(type == "boolean")
   }
 
   @Test

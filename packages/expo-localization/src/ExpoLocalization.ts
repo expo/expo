@@ -1,39 +1,18 @@
 /* eslint-env browser */
 import { type EventSubscription, Platform } from 'expo';
 
-import type { Calendar, CalendarIdentifier, Locale } from './Localization.types';
+import type {
+  CalendarIdentifier,
+  Currency,
+  Locale,
+  MeasurementSystem,
+  NumberFormat,
+  TemperatureUnit,
+  Weekday,
+} from './Localization.types';
 
 const FALLBACK_LOCALE = 'en-US';
-
-const getNavigatorLocales = (): [string, ...string[]] => {
-  if (Platform.isDOMAvailable) {
-    if (navigator.languages?.length > 0) {
-      return navigator.languages as [string, ...string[]];
-    } else if (navigator.language) {
-      return [navigator.language];
-    }
-  }
-  const dtFormatLocale = Intl?.DateTimeFormat()?.resolvedOptions()?.locale;
-  if (dtFormatLocale) {
-    return [dtFormatLocale];
-  }
-  return [FALLBACK_LOCALE];
-};
-
-type ExtendedLocale = Intl.Locale &
-  // typescript definitions for navigator language don't include some modern Intl properties
-  // textInfo is deprecated. It is used for backward compatibility
-  Partial<{
-    getTextInfo: () => { direction: 'ltr' | 'rtl' };
-    textInfo: { direction: 'ltr' | 'rtl' };
-    timeZones: string[];
-    weekInfo: { firstDay: number };
-    hourCycles: string[];
-    timeZone: string;
-    calendars: string[];
-  }>;
-
-const WEB_LANGUAGE_CHANGE_EVENT = 'languagechange';
+const LANGUAGE_CHANGE_EVENT = 'languagechange';
 
 // https://wisevoter.com/country-rankings/countries-that-use-fahrenheit/
 const USES_FAHRENHEIT = new Set([
@@ -74,95 +53,174 @@ export function addSettingsListener(
   // NOTE(@kitten): We never use the event's data
   listener: (event?: unknown) => void
 ): EventSubscription {
-  addEventListener(WEB_LANGUAGE_CHANGE_EVENT, listener);
+  addEventListener(LANGUAGE_CHANGE_EVENT, listener);
   return {
-    remove: () => removeEventListener(WEB_LANGUAGE_CHANGE_EVENT, listener),
+    remove: () => removeEventListener(LANGUAGE_CHANGE_EVENT, listener),
   };
+}
+
+function getNavigatorLanguages(): [string, ...string[]] {
+  if (Platform.isDOMAvailable) {
+    if (navigator.languages?.length > 0) {
+      return navigator.languages as [string, ...string[]];
+    } else if (navigator.language) {
+      return [navigator.language];
+    }
+  }
+  const options = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions() : null;
+  return [options?.locale || FALLBACK_LOCALE];
+}
+
+function getNavigatorLanguage(): string {
+  return getNavigatorLanguages()[0];
+}
+
+function isObject(value: unknown): value is object {
+  return value != null && typeof value === 'object';
+}
+
+function getLocaleFirstDay(locale: Intl.Locale): number | null {
+  if ('getWeekInfo' in locale) {
+    const { firstDay } = locale.getWeekInfo();
+
+    if (firstDay != null) {
+      return firstDay;
+    }
+  }
+
+  if ('weekInfo' in locale) {
+    const { weekInfo } = locale;
+
+    if (isObject(weekInfo) && 'firstDay' in weekInfo) {
+      const { firstDay } = weekInfo;
+
+      if (typeof firstDay === 'number') {
+        return firstDay;
+      }
+    }
+  }
+
+  return null;
+}
+
+function getLocaleTextDirection(locale: Intl.Locale): Locale['textDirection'] {
+  if ('getTextInfo' in locale) {
+    const { direction } = locale.getTextInfo();
+
+    if (direction != null) {
+      return direction;
+    }
+  }
+
+  if ('textInfo' in locale) {
+    const { textInfo } = locale;
+
+    if (isObject(textInfo) && 'direction' in textInfo) {
+      const { direction } = textInfo;
+
+      if (direction === 'ltr' || direction === 'rtl') {
+        return direction;
+      }
+    }
+  }
+
+  return USES_RTL.has(locale.language) ? 'rtl' : 'ltr';
+}
+
+function parseLocale(language: string): Intl.Locale | undefined {
+  try {
+    if (typeof Intl !== 'undefined') {
+      return new Intl.Locale(language);
+    }
+  } catch {}
+
+  return;
+}
+
+function getRegion(): string | null {
+  return parseLocale(getNavigatorLanguage())?.region ?? null;
 }
 
 export default {
   getLocales(): [Locale, ...Locale[]] {
-    const locales = getNavigatorLocales();
-    return locales.map((languageTag) => {
-      // TextInfo is an experimental API that is not available in all browsers.
-      // We might want to consider using a locale lookup table instead.
+    const languages = getNavigatorLanguages();
 
-      let locale = {} as ExtendedLocale;
-
-      // Properties added only for compatibility with native, use `toLocaleString` instead.
-      let digitGroupingSeparator: string | null = null;
-      let decimalSeparator: string | null = null;
-      let temperatureUnit: 'fahrenheit' | 'celsius' | null = null;
-      let textDirection: 'ltr' | 'rtl' | null = null;
-      // Gracefully handle language codes like `en-GB-oed` which is unsupported
-      // but is otherwise a valid language tag (grandfathered)
-      try {
-        digitGroupingSeparator =
-          Array.from((10000).toLocaleString(languageTag)).filter((c) => c > '9' || c < '0')[0] ||
-          null; // using 1e5 instead of 1e4 since for some locales (like pl-PL) 1e4 does not use digit grouping
-
-        decimalSeparator = (1.1).toLocaleString(languageTag).substring(1, 2);
-
-        if (typeof Intl !== 'undefined') {
-          locale = new Intl.Locale(languageTag) as unknown as ExtendedLocale;
-        }
-      } catch {}
-
-      const { region, language, script } = locale;
-
-      textDirection =
-        locale.getTextInfo?.()?.direction ??
-        locale.textInfo?.direction ??
-        languageTextDirection(language);
-
-      if (region) {
-        temperatureUnit = regionToTemperatureUnit(region);
-      }
+    return languages.map((languageTag) => {
+      const locale = parseLocale(languageTag);
 
       return {
         languageTag,
-        languageCode: language || languageTag.split('-')[0] || 'en',
-        languageScriptCode: script || null,
-        textDirection,
-        digitGroupingSeparator,
-        decimalSeparator,
-        measurementSystem: null,
-        currencyCode: null,
-        currencySymbol: null,
-        languageCurrencyCode: null,
-        languageCurrencySymbol: null,
-        languageRegionCode: region || null,
-        temperatureUnit,
+        languageCode: locale?.language || languageTag.split('-')[0] || 'en',
+        scriptCode: locale?.script || null,
+        regionCode: locale?.region || null,
+        textDirection: locale != null ? getLocaleTextDirection(locale) : 'ltr',
       };
     }) as [Locale, ...Locale[]];
   },
-  getRegion(): string | null {
+  getCurrencies(): Currency[] {
+    return [];
+  },
+  getCalendar(): CalendarIdentifier | null {
     try {
-      // On web, we don't have a way to get the region code, except from the language tag.
-      return new Intl.Locale(getNavigatorLocales()[0]).region || null;
+      const { calendar } = Intl.DateTimeFormat(getNavigatorLanguage()).resolvedOptions();
+      return calendar != null ? (calendar as CalendarIdentifier) : null;
     } catch {
       return null;
     }
   },
-  getCalendars(): [Calendar, ...Calendar[]] {
-    const locale = ((typeof Intl !== 'undefined'
-      ? Intl.DateTimeFormat().resolvedOptions()
-      : null) ?? null) as unknown as null | ExtendedLocale;
-    return [
-      {
-        calendar: ((locale?.calendar || locale?.calendars?.[0]) as CalendarIdentifier) || null,
-        timeZone: locale?.timeZone || locale?.timeZones?.[0] || null,
-        uses24hourClock: (locale?.hourCycle || locale?.hourCycles?.[0])?.startsWith('h2') ?? null, //https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/hourCycle
-        firstWeekday: locale?.weekInfo?.firstDay || null,
-      },
-    ];
+  getFirstWeekday(): Weekday | null {
+    const locale = parseLocale(getNavigatorLanguage());
+
+    if (locale == null) {
+      return null;
+    }
+
+    const firstDay = getLocaleFirstDay(locale);
+
+    // `Intl.Locale` numbers the days from Monday (1) to Sunday (7). `Weekday` numbers them from Sunday (1) to Saturday (7).
+    return firstDay != null && firstDay >= 1 && firstDay <= 7
+      ? (((firstDay % 7) + 1) as Weekday)
+      : null;
+  },
+  getMeasurementSystem(): MeasurementSystem | null {
+    return null;
+  },
+  getNumberFormat(): NumberFormat {
+    try {
+      // Some locales (like pl-PL) do not group 4-digit numbers
+      const parts = new Intl.NumberFormat(getNavigatorLanguage()).formatToParts(10000.1);
+
+      return {
+        decimalSeparator: parts.find((part) => part.type === 'decimal')?.value ?? null,
+        groupingSeparator: parts.find((part) => part.type === 'group')?.value ?? null,
+      };
+    } catch {
+      return { decimalSeparator: null, groupingSeparator: null };
+    }
+  },
+  getRegion,
+  getTemperatureUnit(): TemperatureUnit | null {
+    const region = getRegion();
+    return region ? (USES_FAHRENHEIT.has(region) ? 'fahrenheit' : 'celsius') : null;
+  },
+  getTimeZone(): string | null {
+    const options = typeof Intl !== 'undefined' ? Intl.DateTimeFormat().resolvedOptions() : null;
+    return options?.timeZone ?? null;
+  },
+  getUses24hourClock(): boolean | null {
+    try {
+      // resolvedOptions() only returns hourCycle and hour12 when the format includes an hour
+      const { hourCycle, hour12 } = Intl.DateTimeFormat(getNavigatorLanguage(), {
+        hour: 'numeric',
+      }).resolvedOptions();
+
+      if (hourCycle != null) {
+        return hourCycle === 'h23' || hourCycle === 'h24';
+      }
+
+      return hour12 != null ? !hour12 : null;
+    } catch {
+      return null;
+    }
   },
 };
-
-function regionToTemperatureUnit(region: string) {
-  return USES_FAHRENHEIT.has(region) ? 'fahrenheit' : 'celsius';
-}
-
-function languageTextDirection(language: string) {
-  return USES_RTL.has(language) ? 'rtl' : 'ltr';
-}

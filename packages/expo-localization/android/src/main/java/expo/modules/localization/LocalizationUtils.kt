@@ -7,7 +7,8 @@ import android.os.Build.VERSION
 import android.os.Build.VERSION_CODES
 import android.text.TextUtils
 import androidx.core.app.LocaleManagerCompat
-import java.util.*
+import java.util.Calendar
+import java.util.Locale
 
 val USES_IMPERIAL = listOf("US", "LR", "MM")
 
@@ -33,13 +34,16 @@ fun getSystemProperty(key: String): String {
   }.getOrNull() ?: ""
 }
 
+fun getSystemLocale(context: Context?): Locale {
+  return context?.let { LocaleManagerCompat.getSystemLocales(it).get(0) } ?: Locale.getDefault()
+}
+
 fun getRegion(context: Context?): String? {
   val miuiRegion = getSystemProperty("ro.miui.region")
   if (miuiRegion.isNotEmpty()) {
     return miuiRegion
   }
-  val systemLocale = context?.let { LocaleManagerCompat.getSystemLocales(it).get(0) }
-  return getCountryCode(systemLocale ?: Locale.getDefault())
+  return getCountryCode(getSystemLocale(context))
 }
 
 fun getMeasurementSystem(locale: Locale): String? {
@@ -66,6 +70,21 @@ fun getMeasurementSystem(locale: Locale): String? {
       "metric"
     }
   }
+}
+
+fun getFirstWeekday(locale: Locale): Int {
+  // Android stores the "First day of week" regional preference as the `fw` keyword.
+  when (locale.getUnicodeLocaleType("fw")) {
+    "sun" -> return Calendar.SUNDAY
+    "mon" -> return Calendar.MONDAY
+    "tue" -> return Calendar.TUESDAY
+    "wed" -> return Calendar.WEDNESDAY
+    "thu" -> return Calendar.THURSDAY
+    "fri" -> return Calendar.FRIDAY
+    "sat" -> return Calendar.SATURDAY
+  }
+
+  return Calendar.getInstance(locale).firstDayOfWeek
 }
 
 fun getTemperatureUnit(locale: Locale): String? {

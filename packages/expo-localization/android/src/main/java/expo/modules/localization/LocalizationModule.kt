@@ -4,17 +4,20 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Build.VERSION
 import android.os.Build.VERSION_CODES
-import android.text.TextUtils.getLayoutDirectionFromLocale
 import android.text.format.DateFormat
 import android.util.LayoutDirection
 import android.util.Log
 import androidx.core.content.edit
 import androidx.core.os.LocaleListCompat
+import androidx.core.text.layoutDirection
 import com.facebook.react.modules.i18nmanager.I18nUtil
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 import java.text.DecimalFormatSymbols
-import java.util.*
+import java.util.Calendar
+import java.util.Currency
+import java.util.Locale
+import java.util.TimeZone
 
 private const val LOCALIZATION_SETTINGS_CHANGED = "onLocalizationSettingsChanged"
 
@@ -28,12 +31,49 @@ class LocalizationModule : Module() {
       return@Function getPreferredLocales()
     }
 
-    Function("getCalendars") {
-      return@Function getCalendars()
+    Function("getCurrencies") {
+      return@Function getCurrencies()
+    }
+
+    Function("getCalendar") {
+      return@Function if (VERSION.SDK_INT >= VERSION_CODES.O) {
+        Calendar.getInstance(getSystemLocale(appContext.reactContext)).calendarType
+      } else {
+        "gregory"
+      }
+    }
+
+    Function("getFirstWeekday") {
+      return@Function getFirstWeekday(getSystemLocale(appContext.reactContext))
+    }
+
+    Function("getMeasurementSystem") {
+      return@Function getMeasurementSystem(getSystemLocale(appContext.reactContext))
+    }
+
+    Function("getNumberFormat") {
+      val symbols = DecimalFormatSymbols.getInstance(getSystemLocale(appContext.reactContext))
+
+      return@Function mapOf(
+        "decimalSeparator" to symbols.decimalSeparator.toString(),
+        "groupingSeparator" to symbols.groupingSeparator.toString()
+      )
     }
 
     Function("getRegion") {
       return@Function getRegion(appContext.reactContext)
+    }
+
+    Function("getTemperatureUnit") {
+      return@Function getTemperatureUnit(getSystemLocale(appContext.reactContext))
+    }
+
+    Function("getTimeZone") {
+      return@Function TimeZone.getDefault().id
+    }
+
+    Function("getUses24hourClock") {
+      return@Function appContext.reactContext?.let { DateFormat.is24HourFormat(it) }
     }
 
     Events(LOCALIZATION_SETTINGS_CHANGED)
@@ -71,21 +111,31 @@ class LocalizationModule : Module() {
     return configValue ?: defaultValue.takeIf { wasSetByConfig }
   }
 
-  private fun getCurrencyProperties(locale: Locale): Map<String, Any?> {
-    return try {
+  private fun getCurrencies(): List<Map<String, String>> {
+    val systemLocale = getSystemLocale(appContext.reactContext)
+
+    val regionLocale = getRegion(appContext.reactContext)?.let {
+      runCatching { Locale.Builder().setLocale(systemLocale).setRegion(it).build() }.getOrNull()
+    }
+
+    val preferredLocales = with(LocaleListCompat.getDefault()) {
+      (0 until size()).mapNotNull { get(it) }
+    }
+
+    val locales = listOf(regionLocale ?: systemLocale) + preferredLocales
+    val codes = mutableSetOf<String>()
+
+    return locales.mapNotNull { locale ->
+      val currency = runCatching { Currency.getInstance(locale) }.getOrNull()
+        ?: return@mapNotNull null
+
+      if (!codes.add(currency.currencyCode)) {
+        return@mapNotNull null
+      }
+
       mapOf(
-        // Android (except MIUI) has no separate region selection, so `languageCurrencyCode` and `languageCurrencySymbol` are the same as `currencyCode` and `currencySymbol`, and both are specific to the current locale in the list.
-        "currencyCode" to Currency.getInstance(locale).currencyCode,
-        "currencySymbol" to Currency.getInstance(locale).getSymbol(locale),
-        "languageCurrencyCode" to Currency.getInstance(locale).currencyCode,
-        "languageCurrencySymbol" to Currency.getInstance(locale).getSymbol(locale)
-      )
-    } catch (e: Exception) {
-      mapOf(
-        "currencyCode" to null,
-        "currencySymbol" to null,
-        "languageCurrencyCode" to null,
-        "languageCurrencySymbol" to null
+        "code" to currency.currencyCode,
+        "symbol" to currency.getSymbol(locale)
       )
     }
   }
@@ -96,25 +146,14 @@ class LocalizationModule : Module() {
     for (i in 0 until localeList.size()) {
       try {
         val locale: Locale = localeList.get(i) ?: continue
-        val decimalFormat = DecimalFormatSymbols.getInstance(locale)
         locales.add(
           mapOf(
             "languageTag" to locale.toLanguageTag(),
-            "languageRegionCode" to getCountryCode(locale),
-            "textDirection" to if (getLayoutDirectionFromLocale(locale) == LayoutDirection.RTL) {
-              "rtl"
-            } else {
-              "ltr"
-            },
             "languageCode" to locale.language,
-            "languageScriptCode" to locale.script.ifEmpty { null },
-            // the following two properties should be deprecated once Intl makes it way to RN, instead use toLocaleString
-            "decimalSeparator" to decimalFormat.decimalSeparator.toString(),
-            "digitGroupingSeparator" to decimalFormat.groupingSeparator.toString(),
-
-            "measurementSystem" to getMeasurementSystem(locale),
-            "temperatureUnit" to getTemperatureUnit(locale)
-          ) + getCurrencyProperties(locale)
+            "regionCode" to getCountryCode(locale),
+            "scriptCode" to locale.script.ifEmpty { null },
+            "textDirection" to if (locale.layoutDirection == LayoutDirection.RTL) { "rtl" } else { "ltr" }
+          )
         )
       } catch (e: Exception) {
         // warn about the problematic locale
@@ -123,31 +162,5 @@ class LocalizationModule : Module() {
       }
     }
     return locales
-  }
-
-  private fun uses24HourClock(): Boolean {
-    if (appContext.reactContext == null) {
-      return false
-    }
-    return DateFormat.is24HourFormat(appContext.reactContext)
-  }
-
-  private fun getCalendarType(): String {
-    return if (VERSION.SDK_INT >= VERSION_CODES.O) {
-      Calendar.getInstance().calendarType.toString()
-    } else {
-      "gregory"
-    }
-  }
-
-  private fun getCalendars(): List<Map<String, Any?>> {
-    return listOf(
-      mapOf(
-        "calendar" to getCalendarType(),
-        "uses24hourClock" to uses24HourClock(), // we ideally would use hourCycle (one of h12, h23, h11, h24) instead, but not sure how to get it on android
-        "firstWeekday" to Calendar.getInstance().firstDayOfWeek,
-        "timeZone" to Calendar.getInstance().timeZone.id
-      )
-    )
   }
 }
