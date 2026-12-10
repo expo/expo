@@ -47,6 +47,14 @@ jest.mock('../../serverLogLikeMetro', () => {
 });
 
 describe('symbolicate React stacks', () => {
+  beforeAll(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '0';
+  });
+
+  afterAll(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
   const buildID = '1';
 
   const terminal = {
@@ -319,6 +327,14 @@ describe('symbolicate React stacks', () => {
 });
 
 describe('client log platform prefix and format substitution', () => {
+  beforeAll(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '0';
+  });
+
+  afterAll(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
   const terminal = {
     log: jest.fn(),
     persistStatus: jest.fn(),
