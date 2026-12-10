@@ -36,6 +36,11 @@ import UIKit
       return
     }
 
+    // First, so a new session replaces an expired one before the expiry check below.
+    if signInFromLaunchURLIfPending(url: url, snackParams: snackParams, completion: completion) {
+      return
+    }
+
     let expiredMessage = consumeExpiredSessionMessage()
 
     if presentDeviceLoginIfPending(
@@ -173,6 +178,48 @@ import UIKit
     }
     AuthenticationService.deactivateExpiredSession()
     return message
+  }
+
+  /// Signs in with the approved device code of the launch URL, then continues the open. True when the
+  /// sign in has taken over the open. A failure only writes a log line: the open continues as before,
+  /// and a requested sign in sheet still shows.
+  private func signInFromLaunchURLIfPending(
+    url: String,
+    snackParams: NSDictionary?,
+    completion: @escaping (Bool, String?) -> Void
+  ) -> Bool {
+    guard let request = LaunchURLDeviceLogin.take() else {
+      return false
+    }
+
+    Task { @MainActor in
+      if await self.signIn(with: request) {
+        // The URL can also ask for the sign in sheet, as a fallback for a client without this flow.
+        PendingDeviceLogin.shared.clear()
+      }
+      self.openApp(url: url, snackParams: snackParams, completion: completion)
+    }
+    return true
+  }
+
+  @MainActor
+  private func signIn(with request: LaunchURLDeviceLoginRequest) async -> Bool {
+    guard let homeViewModel else {
+      print("[DeviceLogin] Home is not ready, so the launch URL could not sign in.")
+      return false
+    }
+    do {
+      let outcome = try await DeviceLoginService.poll(deviceCode: request.deviceCode, matchValue: request.matchValue)
+      guard case .session(let secret, let expiresAt) = outcome else {
+        // Only the outcome: never log the device code or the session secret.
+        print("[DeviceLogin] The launch URL could not sign in: \(outcome)")
+        return false
+      }
+      return await homeViewModel.authService.completeLogin(with: secret, expiresAt: expiresAt) != .failed
+    } catch {
+      print("[DeviceLogin] The launch URL could not sign in: \(error.localizedDescription)")
+      return false
+    }
   }
 
   /// True when a sign in has taken over the open, so the caller should stop and let it finish.

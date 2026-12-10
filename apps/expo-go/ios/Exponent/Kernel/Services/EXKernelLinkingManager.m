@@ -212,6 +212,8 @@ EX_REGISTER_SINGLETON_MODULE(KernelLinkingManager);
 
 + (NSURL *)resolveLaunchUrl:(NSURL *)url
 {
+  // Before the `__expo_*` params are removed: `ExpoGoHomeBridge` signs in with them when it opens the URL.
+  [EXLaunchURLDeviceLogin captureFromURL:url];
   NSURL *launchUrl = [[DevMenuManager shared] applyLaunchParamsFromURL:url];
   if ([launchUrl isEqual:url]) {
     return url;
