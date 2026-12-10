@@ -3,7 +3,7 @@
 import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 
-import { ExpoRoot } from '../../exports';
+import { ExpoRoot, router } from '../../exports';
 import { getMockContext } from '../../testing-library/mock-config';
 
 beforeEach(() => {
@@ -41,4 +41,15 @@ it('renders accessible headings and actionable anchors on the default 404', asyn
     fireEvent.click(sitemap);
   });
   expect(screen.getByRole('heading', { name: 'App sitemap' })).toBeVisible();
+});
+
+it('links to the requested URL after pushing the default 404', async () => {
+  render(<ExpoRoot context={getMockContext({ index: () => <h1>Home</h1> })} location="/" />);
+
+  await act(() => router.push('/missing/a%2Fb'));
+
+  expect(screen.getByRole('link', { name: 'yourscheme:///missing/a%2Fb' })).toHaveAttribute(
+    'href',
+    '/missing/a%2Fb'
+  );
 });
