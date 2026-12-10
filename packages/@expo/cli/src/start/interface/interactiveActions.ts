@@ -221,7 +221,9 @@ export class DevServerManagerActions {
   }
 
   reloadApp() {
-    Log.log(`${BLT} Reloading apps`);
+    if (!env.EXPO_UNSTABLE_CDP_LOGS) {
+      Log.log(`${BLT} Reloading apps`);
+    }
     // Send reload requests over the dev servers
     this.devServerManager.broadcastMessage('reload');
   }

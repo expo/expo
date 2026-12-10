@@ -1129,14 +1129,21 @@ describe('app dividers', () => {
 
   it('centers the device and message in a divider as wide as the terminal', () => {
     process.stdout.columns = 40;
-    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
 
     expect(printed()).toBe('----- iPhone 18 Pro: App reloaded ------');
   });
 
+  it('centers a message that belongs to no device', () => {
+    process.stdout.columns = 40;
+    reporter.logDivider('Reloading apps');
+
+    expect(printed()).toBe('------------ Reloading apps ------------');
+  });
+
   it('stops the divider at 120 columns', () => {
     process.stdout.columns = 200;
-    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
 
     expect(printed()).toHaveLength(120);
   });
@@ -1235,7 +1242,7 @@ describe('repeated CDP logs', () => {
 
     reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
     reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
-    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
     reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
     await terminal.flush();
 
