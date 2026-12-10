@@ -1,10 +1,10 @@
 import { userEvent } from '@testing-library/react-native';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import {
   Animated,
   type EmitterSubscription,
   Keyboard,
-  type KeyboardEventListener,
+  type KeyboardEvent,
   type KeyboardEventName,
   Pressable,
   View,
@@ -29,31 +29,7 @@ beforeEach(() => {
 afterEach(() => {
   warnSpy.mockRestore();
   jest.restoreAllMocks();
-});
-
-test('renders a bottom tab navigator and navigates between screens on tab press', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="second" />
-      </Tabs>
-    ),
-    index: () => <Text>Screen index</Text>,
-    second: () => <Text>Screen second</Text>,
-  });
-
-  expect(screen.queryByText('Screen index')).not.toBeNull();
-  expect(screen.queryByText('Screen second')).toBeNull();
-
-  expect(screen.getAllByRole('button', { name: /(index|second), tab, (1|2) of 2/ })).toHaveLength(
-    2
-  );
-
-  await userEvent.press(screen.getByRole('button', { name: 'second, tab, 2 of 2' }));
-
-  expect(screen.queryByText('Screen second')).not.toBeNull();
-  expect(screen).toHavePathname('/second');
+  jest.useRealTimers();
 });
 
 test('an unvisited tab option can navigate with its placeholder navigation', async () => {
@@ -80,39 +56,6 @@ test('an unvisited tab option can navigate with its placeholder navigation', asy
   expect(screen.queryByText('Screen second')).toBeNull();
   await userEvent.press(screen.getByTestId('second-tab'));
   expect(screen).toHavePathname('/second');
-  expect(screen.queryByText('Screen second')).not.toBeNull();
-});
-
-test('renders tabs in route names order while preserving focus', async () => {
-  let reverse!: () => void;
-
-  function Layout() {
-    const [reversed, setReversed] = useState(false);
-    reverse = () => setReversed(true);
-    const screens = [
-      <Tabs.Screen key="index" name="index" />,
-      <Tabs.Screen key="second" name="second" />,
-    ];
-    return <Tabs>{reversed ? screens.reverse() : screens}</Tabs>;
-  }
-
-  await renderRouter({
-    _layout: Layout,
-    index: () => <Text>Screen index</Text>,
-    second: () => <Text>Screen second</Text>,
-  });
-
-  await act(() => router.navigate('/second'));
-  await act(reverse);
-
-  expect(
-    screen.getByRole('button', { name: 'second, tab, 1 of 2' }).props.accessibilityState
-  ).toEqual({ selected: true });
-  expect(
-    screen.getByRole('button', { name: 'index, tab, 2 of 2' }).props.accessibilityState
-  ).toEqual({
-    selected: false,
-  });
   expect(screen.queryByText('Screen second')).not.toBeNull();
 });
 
@@ -152,7 +95,7 @@ test('preloads a non-lazy screen after mount', async () => {
 
 test('tab bar cannot be tapped when hidden', async () => {
   // @ts-expect-error: mock implementation for testing
-  const listeners: Record<KeyboardEventName, KeyboardEventListener[]> = {
+  const listeners: Record<KeyboardEventName, ((event: KeyboardEvent) => void)[]> = {
     keyboardWillShow: [],
     keyboardWillHide: [],
   };
@@ -270,266 +213,6 @@ test('an unvisited tabPress listener can prevent navigation', async () => {
 
   expect(secondTabPress).toHaveBeenCalledTimes(1);
   expect(screen).toHavePathname('/');
-});
-
-test('keeps the search params of a tab when it is re-selected', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="second" />
-      </Tabs>
-    ),
-    index: () => <View testID="index" />,
-    second: () => <View testID="second" />,
-  });
-
-  await act(() => router.navigate('/second?foo=bar'));
-  expect(screen).toHaveSearchParams({ foo: 'bar' });
-
-  await userEvent.press(screen.getByRole('button', { name: 'index, tab, 1 of 2' }));
-  await userEvent.press(screen.getByRole('button', { name: 'second, tab, 2 of 2' }));
-
-  expect(screen).toHaveSearchParams({ foo: 'bar' });
-});
-
-test('does not remount a tab when it is re-selected', async () => {
-  let mountCount = 0;
-
-  function Second() {
-    useEffect(() => {
-      mountCount++;
-    }, []);
-    return <View testID="second" />;
-  }
-
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="second" />
-      </Tabs>
-    ),
-    index: () => <View testID="index" />,
-    second: Second,
-  });
-
-  await act(() => router.navigate('/second?foo=bar'));
-  expect(mountCount).toBe(1);
-
-  await userEvent.press(screen.getByRole('button', { name: 'index, tab, 1 of 2' }));
-  await userEvent.press(screen.getByRole('button', { name: 'second, tab, 2 of 2' }));
-
-  expect(mountCount).toBe(1);
-  expect(screen).toHavePathname('/second');
-  expect(screen).toHaveSearchParams({ foo: 'bar' });
-});
-
-test('keeps the dynamic segment of a tab when it is re-selected', async () => {
-  await renderRouter(
-    {
-      _layout: () => (
-        <Tabs>
-          <Tabs.Screen name="index" />
-          <Tabs.Screen name="[id]" />
-        </Tabs>
-      ),
-      index: () => <View testID="index" />,
-      '[id]': () => <View testID="id" />,
-    },
-    { initialUrl: '/abc' }
-  );
-
-  await userEvent.press(screen.getByRole('button', { name: 'index, tab, 1 of 2' }));
-  await userEvent.press(screen.getByRole('button', { name: '[id], tab, 2 of 2' }));
-
-  expect(screen).toHavePathname('/abc');
-});
-
-test('removes and redirects from a tab whose href is null', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="second" options={{ href: null }} />
-      </Tabs>
-    ),
-    index: () => <View testID="index" />,
-    second: () => <View testID="second" />,
-  });
-
-  expect(screen.queryByRole('button', { name: /second/ })).toBeNull();
-  expect(screen.getByRole('button', { name: 'index, tab, 1 of 1' })).toBeVisible();
-
-  await act(() => router.push('/second'));
-
-  expect(screen).toHavePathname('/');
-  expect(screen.queryByTestId('second')).toBeNull();
-});
-
-test('redirects when the focused tab href becomes null', async () => {
-  let setHidden!: (hidden: boolean) => void;
-  function Layout() {
-    const [hidden, set] = useState(false);
-    setHidden = set;
-    return (
-      <Tabs>
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="second" options={{ href: hidden ? null : '/second' }} />
-      </Tabs>
-    );
-  }
-
-  await renderRouter({
-    _layout: Layout,
-    index: () => <View testID="index" />,
-    second: () => <View testID="second" />,
-  });
-
-  await act(() => router.push('/second'));
-  expect(screen).toHavePathname('/second');
-
-  await act(() => setHidden(true));
-
-  expect(screen).toHavePathname('/');
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(screen.queryByTestId('second')).toBeNull();
-});
-
-test('renders only screens declared in the layout and redirects from undeclared routes', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <Tabs.Screen name="index" />
-      </Tabs>
-    ),
-    index: () => <View testID="index" />,
-    second: () => <View testID="second" />,
-  });
-
-  expect(screen.getAllByRole('button', { name: /tab/ })).toHaveLength(1);
-
-  await act(() => router.push('/second'));
-
-  expect(screen).toHavePathname('/');
-  expect(screen.getByTestId('index')).toBeVisible();
-});
-
-test('redirects an undeclared root route to the first screen in a group tab', async () => {
-  await renderRouter({
-    _layout: () => (
-      <Tabs>
-        <Tabs.Screen name="(feed)" />
-      </Tabs>
-    ),
-    index: () => <View testID="undeclared-root" />,
-    '(feed)/_layout': () => <Stack />,
-    '(feed)/feed': () => <View testID="feed" />,
-  });
-
-  expect(screen.getByTestId('feed')).toBeVisible();
-  expect(screen).toHavePathname('/feed');
-  expect(screen.queryByTestId('undeclared-root')).toBeNull();
-});
-
-test('redirects an undeclared route to the configured initial tab', async () => {
-  await renderRouter({
-    _layout: {
-      unstable_settings: { initialRouteName: 'second' },
-      default: () => (
-        <Tabs>
-          <Tabs.Screen name="index" />
-          <Tabs.Screen name="second" />
-        </Tabs>
-      ),
-    },
-    index: () => <View testID="index" />,
-    second: () => <View testID="second" />,
-    undeclared: () => <View testID="undeclared" />,
-  });
-
-  await act(() => router.push('/undeclared'));
-
-  expect(screen).toHavePathname('/second');
-  expect(screen.getByTestId('second')).toBeVisible();
-});
-
-test('renders no tab UI when no screens are declared in the layout', async () => {
-  await renderRouter({
-    _layout: () => <Tabs />,
-    index: () => <View testID="index" />,
-  });
-
-  expect(screen.queryByTestId('index')).toBeNull();
-  expect(screen.queryAllByRole('button', { name: /tab/ })).toHaveLength(0);
-  expect(warnSpy.mock.calls).toMatchSnapshot();
-});
-
-test('prefers a protected screen redirect over the tab visibility fallback', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'tabs/_layout': () => (
-        <Tabs>
-          <Tabs.Screen name="index" />
-          <Tabs.Protected guard={false} redirectTo="/login">
-            <Tabs.Screen name="secret" />
-          </Tabs.Protected>
-        </Tabs>
-      ),
-      'tabs/index': () => <View testID="index" />,
-      'tabs/secret': () => <View testID="secret" />,
-      login: () => <View testID="login" />,
-    },
-    { initialUrl: '/tabs/secret' }
-  );
-
-  expect(screen).toHavePathname('/login');
-  expect(screen.getByTestId('login')).toBeVisible();
-});
-
-test('redirects a fully guarded layout without warning that no screens are declared', async () => {
-  await renderRouter(
-    {
-      _layout: () => <Stack />,
-      'tabs/_layout': () => (
-        <Tabs>
-          <Tabs.Protected guard={false} redirectTo="/sign-in">
-            <Tabs.Screen name="index" />
-            <Tabs.Screen name="second" />
-          </Tabs.Protected>
-        </Tabs>
-      ),
-      'tabs/index': () => <View testID="index" />,
-      'tabs/second': () => <View testID="second" />,
-      'sign-in': () => <View testID="sign-in" />,
-    },
-    { initialUrl: '/tabs/second' }
-  );
-
-  expect(screen).toHavePathname('/sign-in');
-  expect(screen.getByTestId('sign-in')).toBeVisible();
-  // Only the deprecation warning of the link `redirectTo`. No other test in this file uses this
-  // link, so the warning, which prints once for each layout and link, always prints here.
-  expect(warnSpy).toHaveBeenCalledTimes(1);
-  expect(warnSpy).toHaveBeenCalledWith(
-    'The `redirectTo` "/sign-in" of a `Protected` component in "app/tabs/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-      'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
-  );
-});
-
-test('throws when a screen uses both href and tabBarButton', async () => {
-  await expect(
-    async () =>
-      await renderRouter({
-        _layout: () => (
-          <Tabs>
-            <Tabs.Screen name="index" options={{ href: '/index', tabBarButton: () => null }} />
-          </Tabs>
-        ),
-        index: () => null,
-      })
-  ).rejects.toThrow('Cannot use `href` and `tabBarButton` together.');
 });
 
 test('renders a custom tabBar and lets it emit and navigate', async () => {

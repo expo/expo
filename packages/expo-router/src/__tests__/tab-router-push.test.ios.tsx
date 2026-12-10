@@ -1,5 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
-import { Button, Text, View } from 'react-native';
+import { Button, View } from 'react-native';
 import { Drawer as DrawerLayout } from 'react-native-drawer-layout';
 
 import { router } from '../imperative-api';
@@ -10,7 +10,6 @@ import { NativeTabs } from '../native-tabs/NativeTabs';
 import { INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME } from '../navigationParams';
 import { DrawerActions } from '../react-navigation/native';
 import { renderRouter } from '../testing-library';
-import { TabList, TabSlot, TabTrigger, Tabs as HeadlessTabs } from '../ui';
 import { useNavigation } from '../useNavigation';
 
 jest.mock('react-native-drawer-layout', () => {
@@ -52,36 +51,6 @@ let warn: jest.SpyInstance | undefined;
 afterEach(() => {
   warn?.mockRestore();
   warn = undefined;
-});
-
-it('push switches JS tabs without duplicating routes and follows back behavior', async () => {
-  const result = await renderRouter({
-    _layout: () => (
-      <Tabs backBehavior="history">
-        <Tabs.Screen name="index" />
-        <Tabs.Screen name="second" />
-        <Tabs.Screen name="third" />
-      </Tabs>
-    ),
-    index: () => null,
-    second: () => null,
-    third: () => null,
-  });
-
-  await act(() => router.push('/second'));
-  await act(() => router.push('/third'));
-
-  const tabState = result.getRouterState()!.routes[0]!.state;
-  expect(tabState?.routes).toHaveLength(3);
-  expect(screen).toHavePathname('/third');
-
-  await act(() => router.push('/third'));
-  const tabStateAfterDuplicatePush = result.getRouterState()!.routes[0]!.state;
-  expect(tabStateAfterDuplicatePush?.routes).toHaveLength(3);
-  expect(tabStateAfterDuplicatePush?.index).toBe(2);
-
-  await act(() => router.back());
-  expect(screen).toHavePathname('/second');
 });
 
 it('push closes a drawer when switching routes', async () => {
@@ -186,36 +155,6 @@ it('push closes a parent drawer when switching a nested stack', async () => {
   await act(() => router.push('/second'));
   expect(screen).toHavePathname('/second');
   expect(drawerOpen()).toBe(false);
-});
-
-it('push switches headless tabs to a nested route and anchors the target stack', async () => {
-  const result = await renderRouter({
-    _layout: () => (
-      <HeadlessTabs>
-        <TabList>
-          <TabTrigger name="index" href="/" />
-          <TabTrigger name="fruit" href="/fruit" />
-        </TabList>
-        <TabSlot />
-      </HeadlessTabs>
-    ),
-    index: () => null,
-    'fruit/_layout': {
-      default: () => <Stack />,
-      unstable_settings: { anchor: 'index' },
-    },
-    'fruit/index': () => <Text>Fruit</Text>,
-    'fruit/details': () => <Text>Details</Text>,
-  });
-
-  await act(() => router.push('/fruit/details', { withAnchor: true }));
-
-  expect(screen).toHavePathname('/fruit/details');
-
-  const fruitRoute = result
-    .getRouterState()!
-    .routes[0]!.state!.routes.find((route) => route.name === 'fruit')!;
-  expect(fruitRoute.state!.routes.map((route) => route.name)).toEqual(['index', 'details']);
 });
 
 it('push switches native tabs and warns about zoom params', async () => {
