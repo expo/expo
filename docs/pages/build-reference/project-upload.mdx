@@ -98,7 +98,7 @@ If the metadata upload fails, EAS CLI shows a warning and continues. If the proj
 
 ### Collect diagnostic details
 
-EAS CLI 28.3.0 and later append the Google Cloud Storage error details after the HTTP status. Earlier versions show only the HTTP status.
+EAS CLI 28.3.0 and later append Google Cloud Storage error details after the HTTP status when available. Earlier versions show only the HTTP status.
 
 <Terminal
   cmd={[
@@ -114,11 +114,11 @@ The upload debug output includes the HTTP status, selected response headers, and
 
 ### Find the cause of an HTTP 403 error
 
-- **Regional or IP restrictions from Google Cloud Storage**: In EAS CLI 28.3.0 and later, the error includes `AccessDenied` and `We're sorry, but this service is not available in your location`. Google Cloud Storage rejected the upload based on the location of your public IP address. This occurs in restricted regions or when Google misclassifies an IP address's location. Try another network or turn off any virtual private network (VPN) routing through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
-- **Corporate proxies, VPNs, or firewalls**: A firewall or proxy that inspects Transport Layer Security (TLS) traffic can block `PUT` requests to `storage.googleapis.com` and return an HTML error page. A proxy can also strip or alter signed headers such as `x-goog-content-length-range`, causing `SignatureDoesNotMatch`. Allow outbound HTTPS `POST` requests to `api.expo.dev/graphql` and `PUT` requests to `storage.googleapis.com` without modifying `x-goog-*` headers. To route EAS CLI through a proxy, set the lowercase `https_proxy` environment variable for cross-platform compatibility. See [Command-line application proxy configuration](/troubleshooting/proxies/#command-line-application-proxy-configuration) for setup details.
+- **Regional or IP restrictions from Google Cloud Storage**: In EAS CLI 28.3.0 and later, check whether the error includes `AccessDenied` and `We're sorry, but this service is not available in your location`. This indicates Google Cloud Storage rejected the upload based on your public IP address. This occurs in restricted regions or when Google misclassifies an IP address's location. Try another network or turn off any virtual private network (VPN) routing through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
+- **Corporate proxies, VPNs, or firewalls**: A firewall or proxy that inspects Transport Layer Security (TLS) traffic can block `PUT` requests to `storage.googleapis.com`. In EAS CLI 28.3.0 and later, an HTML error page reports `Received an HTML response`. A proxy can also strip or alter signed headers such as `x-goog-content-length-range`, causing `SignatureDoesNotMatch`. Allow outbound HTTPS `POST` requests to `api.expo.dev/graphql` and `PUT` requests to `storage.googleapis.com` without modifying `x-goog-*` headers. EAS CLI reads the lowercase `https_proxy` environment variable, so set `https_proxy` to route requests through a proxy. See [Command-line application proxy configuration](/troubleshooting/proxies/#command-line-application-proxy-configuration) for setup details.
 
 ### Build without an upload from your computer
 
 - **Trigger builds from GitHub**: [Trigger builds from the Expo GitHub App](/build/building-from-github/) so EAS CLI does not upload an archive from your computer. This requires a prior successful CLI build for each target platform.
 - **Run local builds**: [Run Expo Build locally](/build-reference/local-builds/) with `eas build --local` to build from your local directory without uploading to cloud storage.
-- **Run workflows from a Git ref**: For Expo Workflows, run `eas workflow:run <workflow-file> --ref <branch-or-commit>` to skip the local upload. The ref and workflow file at that ref must exist in your local repository and on the linked remote repository.
+- **Run workflows from a Git ref**: For Expo Workflows, run `eas workflow:run <workflow-file> --ref <branch-or-commit>` to skip the local upload. Choose a ref that resolves locally to a commit in the linked GitHub repository. The workflow file must exist at that commit.
