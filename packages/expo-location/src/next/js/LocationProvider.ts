@@ -8,6 +8,8 @@ import type { LocationProviderRefType } from '../types';
  * returns a provider to pass to `setLocationProvider`. The default tries Google Play services first
  * and falls back to the Android framework, so most apps never need this.
  *
+ * See [Pick the location provider on Android](#pick-the-location-provider-on-android).
+ *
  * @platform android
  */
 export class LocationProvider {
@@ -44,7 +46,10 @@ export class LocationProvider {
 }
 
 /**
- * Selects the provider that serves all later location requests.
+ * Selects the provider that serves all later location requests. A `LocationUpdatesHandle` or
+ * `GeofencingHandle` keeps the provider selected when it was constructed.
+ *
+ * See [Pick the location provider on Android](#pick-the-location-provider-on-android).
  *
  * @param provider A provider from `LocationProvider`.
  * @platform android
