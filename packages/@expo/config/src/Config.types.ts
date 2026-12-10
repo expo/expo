@@ -92,6 +92,17 @@ export type ExpoGoConfig = {
     [key: string]: any;
   };
   username?: string;
+  /**
+   * Proves that the dev server owns the `@anonymous-key/` scope key of a project without an owner.
+   * `publicKey` is the base64 DER of the P-256 public key whose hash is in the scope key.
+   * `signedManifest` is the manifest without this field, as the exact string that the signature covers.
+   * `signature` is the base64 DER ECDSA signature of the client's challenge and `signedManifest`.
+   */
+  anonymousIdentity?: {
+    publicKey: string;
+    signedManifest: string;
+    signature: string;
+  };
 };
 
 export type EASConfig = {

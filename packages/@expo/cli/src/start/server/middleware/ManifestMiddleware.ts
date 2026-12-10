@@ -78,6 +78,7 @@ export type ManifestMiddlewareOptions = {
   /** Should instruct the bundler to create minified bundles. */
   minify?: boolean;
   constructUrl: UrlCreator['constructUrl'];
+  isDevServerUrl?: UrlCreator['isDevServerUrl'];
   isNativeWebpack?: boolean;
   privateKeyPath?: string;
 };

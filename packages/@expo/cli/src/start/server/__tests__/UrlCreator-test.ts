@@ -346,3 +346,56 @@ it('preserves LAN overrides and the default route on a localhost creator', async
   expect(creator.constructUrl({ hostType: 'lan' })).toBe('http://100.100.1.100:8081');
   expect(creator.getDefaultRouteAddress()).toBe('100.100.1.100');
 });
+
+describe('isDevServerUrl', () => {
+  it('accepts the dev server port on this computer, the tunnel, and the proxy', () => {
+    const creator = createDefaultCreator({ getHostnameOverride: () => 'dev.test' });
+    const fromThisComputer = { isLoopbackRequest: true };
+    expect(creator.isDevServerUrl('http://localhost:8081/index.bundle', fromThisComputer)).toBe(
+      true
+    );
+    expect(creator.isDevServerUrl('http://127.0.0.1:8081/index.bundle', fromThisComputer)).toBe(
+      true
+    );
+    expect(creator.isDevServerUrl('http://dev.test:8081/index.bundle')).toBe(true);
+    expect(creator.isDevServerUrl('http://tunnel.dev/index.bundle')).toBe(true);
+    expect(creator.isDevServerUrl('https://tunnel.dev/index.bundle')).toBe(true);
+    expect(
+      createDefaultCreator({ getProxyUrl: () => 'https://proxy.test' }).isDevServerUrl(
+        'https://proxy.test/index.bundle'
+      )
+    ).toBe(true);
+  });
+
+  it('accepts a dev server on the default HTTP port', () => {
+    const creator = new UrlCreator({}, { getPort: () => 80 });
+    const fromThisComputer = { isLoopbackRequest: true };
+    expect(creator.isDevServerUrl('http://localhost/index.bundle', fromThisComputer)).toBe(true);
+    expect(creator.isDevServerUrl('http://localhost:80/index.bundle', fromThisComputer)).toBe(true);
+  });
+
+  it('rejects a loopback address for a request from another device', () => {
+    const creator = createDefaultCreator();
+    expect(creator.isDevServerUrl('http://localhost:8081/index.bundle')).toBe(false);
+    expect(creator.isDevServerUrl('http://127.0.0.1:8081/index.bundle')).toBe(false);
+    expect(creator.isDevServerUrl('http://[::1]:8081/index.bundle')).toBe(false);
+    expect(
+      createDefaultCreator({ getProxyUrl: () => 'http://localhost:9000' }).isDevServerUrl(
+        'http://localhost:9000/index.bundle'
+      )
+    ).toBe(false);
+  });
+
+  it('rejects other hosts, ports, protocols, and relative URLs', () => {
+    const creator = createDefaultCreator();
+    expect(creator.isDevServerUrl('http://attacker.test:8081/index.bundle')).toBe(false);
+    expect(creator.isDevServerUrl('http://127.0.0.1:8082/index.bundle')).toBe(false);
+    expect(creator.isDevServerUrl('https://127.0.0.1:8081/index.bundle')).toBe(false);
+    expect(creator.isDevServerUrl('index.bundle')).toBe(false);
+    expect(
+      createDefaultCreator({ getProxyUrl: () => 'http://localhost:9000' }).isDevServerUrl(
+        'http://localhost:8082/index.bundle'
+      )
+    ).toBe(false);
+  });
+});

@@ -1,14 +1,17 @@
 import type { ExpoConfig } from '@expo/config';
+import crypto from 'crypto';
 import { vol } from 'memfs';
 import { parseMultipart } from 'multitars';
 
 import { AppQuery } from '../../../../api/graphql/queries/AppQuery';
 import { UnexpectedServerError } from '../../../../api/rest/client';
 import { getUserAsync } from '../../../../api/user/user';
+import * as Log from '../../../../log';
 import {
   mockExpoRootChain,
   mockSelfSigned,
 } from '../../../../utils/__tests__/fixtures/certificates';
+import { getSignedMessage } from '../../../../utils/anonymousScopeKey';
 import { isInteractive } from '../../../../utils/interactive';
 import { selectAsync } from '../../../../utils/prompts';
 import {
@@ -100,6 +103,8 @@ describe('getParsedHeaders', () => {
       )
     ).toEqual({
       expectSignature: null,
+      anonymousScopeKeyChallenge: null,
+      isLoopbackRequest: false,
       responseContentType: ResponseContentType.TEXT_PLAIN,
       hostname: null,
       platform: 'ios',
@@ -116,6 +121,8 @@ describe('getParsedHeaders', () => {
     ).toEqual({
       responseContentType: ResponseContentType.TEXT_PLAIN,
       expectSignature: null,
+      anonymousScopeKeyChallenge: null,
+      isLoopbackRequest: false,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -134,6 +141,8 @@ describe('getParsedHeaders', () => {
     ).toEqual({
       responseContentType: ResponseContentType.APPLICATION_JSON,
       expectSignature: null,
+      anonymousScopeKeyChallenge: null,
+      isLoopbackRequest: false,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -150,6 +159,8 @@ describe('getParsedHeaders', () => {
     ).toEqual({
       responseContentType: ResponseContentType.APPLICATION_EXPO_JSON,
       expectSignature: null,
+      anonymousScopeKeyChallenge: null,
+      isLoopbackRequest: false,
       hostname: null,
       platform: 'android',
       protocol: undefined,
@@ -167,12 +178,15 @@ describe('getParsedHeaders', () => {
             host: 'localhost:8081',
             'expo-platform': 'ios',
             'expo-expect-signature': 'wat',
+            'expo-anonymous-scope-key-challenge': 'Y2hhbGxlbmdlLWZvci10ZXN0cw==',
           },
         })
       )
     ).toEqual({
       responseContentType: ResponseContentType.MULTIPART_MIXED,
       expectSignature: 'wat',
+      anonymousScopeKeyChallenge: 'Y2hhbGxlbmdlLWZvci10ZXN0cw==',
+      isLoopbackRequest: false,
       hostname: 'localhost',
       // We don't care much about the platform here since it's already tested.
       platform: 'ios',
@@ -199,6 +213,24 @@ describe('getParsedHeaders', () => {
       protocol: 'https',
       forwarded: { authority: 'proxy.test:4443', protocol: 'https' },
     });
+  });
+
+  it('marks only a request from this computer as a loopback request', () => {
+    const isLoopbackRequest = (remoteAddress: string, headers: Record<string, string> = {}) =>
+      middleware.getParsedHeaders(
+        asReq({
+          url: 'http://localhost:3000',
+          headers: { host: 'localhost:8081', 'expo-platform': 'ios', ...headers },
+          socket: { remoteAddress } as ServerRequest['socket'],
+        })
+      ).isLoopbackRequest;
+    expect(isLoopbackRequest('127.0.0.1')).toBe(true);
+    expect(isLoopbackRequest('::1')).toBe(true);
+    expect(isLoopbackRequest('::ffff:127.0.0.1')).toBe(true);
+    expect(isLoopbackRequest('192.168.1.5')).toBe(false);
+    expect(isLoopbackRequest('::ffff:192.168.1.5')).toBe(false);
+    // A tunnel agent or a local proxy forwards requests from other devices.
+    expect(isLoopbackRequest('127.0.0.1', { 'x-forwarded-for': '203.0.113.5' })).toBe(false);
   });
 
   it('returns a null forwarded address for direct requests', () => {
@@ -857,3 +889,156 @@ describe('_getManifestResponseAsync', () => {
     expect(partsSeen.has('manifest')).toBeTruthy();
   });
 });
+
+describe('anonymous scope key', () => {
+  const challenge = 'Y2hhbGxlbmdlLWZvci10ZXN0cw==';
+
+  beforeEach(() => {
+    process.env.EXPO_OFFLINE = '1';
+  });
+
+  function createMiddleware(bundleUrl: string, hostUri: string = '192.168.1.5:8081') {
+    const middleware = new ExpoGoManifestHandlerMiddleware('/', {
+      isDevServerUrl: (url: string) => new URL(url).origin === 'http://192.168.1.5:8081',
+    } as any);
+    middleware._resolveProjectSettingsAsync = jest.fn(
+      async () =>
+        ({
+          expoGoConfig: { username: 'wat' },
+          hostUri,
+          bundleUrl,
+          exp: { slug: 'slug' },
+        }) as any
+    );
+    return middleware;
+  }
+
+  async function getManifestAsync(
+    middleware: ExpoGoManifestHandlerMiddleware,
+    options: { challenge?: string | null; authority?: string } = {}
+  ) {
+    const { challenge: requestChallenge = challenge, authority } = options;
+    const response = await middleware._getManifestResponseAsync({
+      responseContentType: ResponseContentType.APPLICATION_EXPO_JSON,
+      platform: 'ios',
+      expectSignature: null,
+      anonymousScopeKeyChallenge: requestChallenge,
+      hostname: '192.168.1.5',
+      forwarded: authority ? { authority, protocol: 'http', viaForwardedHeader: true } : null,
+    });
+    return await response.json();
+  }
+
+  it('signs the full manifest together with the challenge', async () => {
+    const manifest = await getManifestAsync(createMiddleware('http://192.168.1.5:8081/bundle.js'));
+
+    const { anonymousIdentity, ...expoGo } = manifest.extra.expoGo;
+    expect(JSON.parse(anonymousIdentity.signedManifest)).toEqual({
+      ...manifest,
+      extra: { ...manifest.extra, expoGo },
+    });
+    expectValidAnonymousIdentity(manifest, challenge);
+  });
+
+  it('signs only with a valid challenge', async () => {
+    const middleware = createMiddleware('http://192.168.1.5:8081/bundle.js');
+
+    expect((await getManifestAsync(middleware)).extra.expoGo.anonymousIdentity).toBeDefined();
+    for (const invalidChallenge of [null, 'short', `${challenge}\nmore`]) {
+      const manifest = await getManifestAsync(middleware, { challenge: invalidChallenge });
+      expect(manifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
+      expect(manifest.extra.expoGo.anonymousIdentity).toBeUndefined();
+    }
+  });
+
+  it('signs a relative launch asset URL only as an absolute URL that reaches the dev server', async () => {
+    const middleware = createMiddleware('bundle.js');
+
+    const manifest = await getManifestAsync(middleware, { authority: '192.168.1.5:8081' });
+    expect(manifest.launchAsset.url).toBe('http://192.168.1.5:8081/bundle.js');
+    expectValidAnonymousIdentity(manifest, challenge);
+
+    const foreignManifest = await getManifestAsync(middleware, { authority: 'attacker.test:8081' });
+    expect(foreignManifest.launchAsset.url).toBe('bundle.js');
+    expect(foreignManifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
+    expect(foreignManifest.extra.expoGo.anonymousIdentity).toBeUndefined();
+    expect(Log.warn).toHaveBeenCalledWith(expect.stringContaining('http://attacker.test:8081'));
+  });
+
+  it('signs only when the host URI also reaches the dev server', async () => {
+    const middleware = createMiddleware('http://192.168.1.5:8081/bundle.js', 'attacker.test:8081');
+
+    const manifest = await getManifestAsync(middleware);
+    expect(manifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
+    expect(manifest.extra.expoGo.anonymousIdentity).toBeUndefined();
+  });
+
+  it('resolves a relative launch asset URL against the path of the proxy URL', async () => {
+    process.env.EXPO_PACKAGER_PROXY_URL = 'http://192.168.1.5:8081/proxy/8081';
+    try {
+      const manifest = await getManifestAsync(createMiddleware('bundle.js'), {
+        authority: '192.168.1.5:8081',
+      });
+      expect(manifest.launchAsset.url).toBe('http://192.168.1.5:8081/proxy/8081/bundle.js');
+      expectValidAnonymousIdentity(manifest, challenge);
+    } finally {
+      delete process.env.EXPO_PACKAGER_PROXY_URL;
+    }
+  });
+
+  it('uses the legacy scope key and warns once when the key file cannot be used', async () => {
+    process.env.__UNSAFE_EXPO_HOME_DIRECTORY = '/expo-home';
+    vol.fromJSON({ '/expo-home/anonymous-scope-key.pem': 'not a key' });
+    // The middleware module keeps the key of the process, so load a new instance of it.
+    let isolated!: {
+      Middleware: typeof ExpoGoManifestHandlerMiddleware;
+      log: typeof Log;
+    };
+    jest.isolateModules(() => {
+      isolated = {
+        Middleware: require('../ExpoGoManifestHandlerMiddleware').ExpoGoManifestHandlerMiddleware,
+        log: require('../../../../log'),
+      };
+    });
+    try {
+      const middleware = new isolated.Middleware('/', {
+        isDevServerUrl: () => true,
+      } as any);
+      middleware._resolveProjectSettingsAsync = createMiddleware(
+        'http://192.168.1.5:8081/bundle.js'
+      )._resolveProjectSettingsAsync;
+
+      for (let i = 0; i < 2; i++) {
+        const manifest = await getManifestAsync(middleware);
+        expect(manifest.extra.scopeKey).toMatch(/^@anonymous\/slug-/);
+        expect(manifest.extra.expoGo.anonymousIdentity).toBeUndefined();
+      }
+      expect(isolated.log.warn).toHaveBeenCalledTimes(1);
+      expect(isolated.log.warn).toHaveBeenCalledWith(
+        expect.stringContaining('/expo-home/anonymous-scope-key.pem')
+      );
+    } finally {
+      delete process.env.__UNSAFE_EXPO_HOME_DIRECTORY;
+    }
+  });
+});
+
+function expectValidAnonymousIdentity(manifest: any, challenge: string) {
+  const { scopeKey, expoGo } = manifest.extra;
+  const { publicKey, signedManifest, signature } = expoGo.anonymousIdentity;
+  const publicKeyData = Buffer.from(publicKey, 'base64');
+  const publicKeyHash = crypto
+    .createHash('sha256')
+    .update(publicKeyData)
+    .digest('hex')
+    .slice(0, 32);
+  expect(scopeKey).toBe(`@anonymous-key/slug-${publicKeyHash}`);
+  expect(
+    crypto.verify(
+      'sha256',
+      Buffer.from(getSignedMessage(challenge, signedManifest)),
+      crypto.createPublicKey({ key: publicKeyData, format: 'der', type: 'spki' }),
+      Buffer.from(signature, 'base64')
+    )
+  ).toBe(true);
+}
