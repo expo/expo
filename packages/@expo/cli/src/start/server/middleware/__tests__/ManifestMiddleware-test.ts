@@ -167,6 +167,35 @@ describe('checkBrowserRequestAsync', () => {
   });
 });
 
+describe('getSingleHtmlTemplateAsync', () => {
+  it('enables async routes in the web entry script for single output', async () => {
+    const exp = {
+      name: 'my-app',
+      slug: 'my-app',
+      extra: { router: { asyncRoutes: { web: true } } },
+    };
+    jest.mocked(getConfig).mockReturnValueOnce({
+      exp,
+      pkg: {},
+      rootConfig: { expo: exp },
+      staticConfigPath: null,
+      dynamicConfigPath: null,
+      dynamicConfigObjectType: null,
+      hasUnusedStaticConfig: false,
+    });
+    const middleware = new MockManifestMiddleware('/', {
+      constructUrl: () => 'http://localhost:8080',
+    });
+
+    await middleware.getSingleHtmlTemplateAsync();
+
+    expect(createTemplateHtmlFromExpoConfigAsync).toHaveBeenLastCalledWith('/', {
+      exp,
+      scripts: [expect.stringMatching(/[?&]transform\.asyncRoutes=true(?:&|$)/)],
+    });
+  });
+});
+
 describe('_getBundleUrl', () => {
   beforeEach(() => {
     vol.reset();
