@@ -15,7 +15,7 @@ import { VideoBoxLink } from '~/ui/components/VideoBoxLink';
 
 ## Overview
 
-Protected screens allow you to prevent users from accessing certain routes using client-side navigation. By default, if a user tries to open a protected screen, Expo Router opens the anchor route (usually the index screen) or the first available screen. If the active screen becomes protected, the stack returns to the nearest available screen below it. If none remains, Expo Router opens the anchor route or the first available screen.
+Protected screens allow you to prevent users from accessing certain routes using client-side navigation. If a user tries to open a screen whose guard fails and has no `redirectTo`, the navigation does nothing. If the active screen becomes protected, the stack returns to the nearest available screen below it. If none remains, Expo Router opens the anchor route or the first available screen.
 
 <FileTree
   files={[
@@ -50,7 +50,7 @@ export function AppLayout() {
 }
 ```
 
-In this example, the `/private` route is inaccessible because the `guard` is false. When a user attempts to access `/private`, they are redirected to the anchor route, which is the **index** screen.
+In this example, the `/private` route is inaccessible because the `guard` is false. When a user attempts to navigate to `/private`, the navigation does nothing. When the app opens at `/private`, it shows the anchor route, which is the **index** screen.
 
 Additionally, if the user is on `/private/page` and the `guard` condition changes to **false**, they will be redirected automatically.
 
@@ -112,7 +112,9 @@ In this case:
 
 ## Use the default redirect
 
-If access is denied, the navigator redirects to its anchor route or the first available screen.
+If the app opens at a protected route, the navigator shows its anchor route or the first available screen. If a guard changes while the protected screen shows, the stack returns to the nearest available screen below it, or to the anchor route when none remains. A navigation to a protected route without `redirectTo` does nothing.
+
+> **info** A navigation does nothing only when the navigator that contains the `Protected` component is already mounted. A navigation into a layout that is not mounted yet opens the anchor route of that layout. This includes a push that adds a new copy of a layout to the stack.
 
 <FileTree
   files={[

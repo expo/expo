@@ -33,6 +33,15 @@ export function getFocusedReplacement(
     : undefined;
 }
 
+export function warnRejectedNavigation(href: string) {
+  if (process.env.NODE_ENV !== 'production') {
+    console.warn(
+      `Expo Router did not navigate to "${href}" because a \`Protected\` guard blocks the route and no \`redirectTo\` leads to a route that is not protected. ` +
+        'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+    );
+  }
+}
+
 // Returns the action to run instead of a navigation to a blocked route, or `null` when the action
 // must do nothing. `null` keeps a parent navigator from taking the action and showing the blocked
 // route. Other actions are returned unchanged.
@@ -50,7 +59,7 @@ export function redirectBlockedNavigation(
     return action;
   }
   const replacement = replacements.get(blockedRouteName);
-  if (action.type === 'PRELOAD' || !replacement) {
+  if (action.type === 'PRELOAD' || !replacement?.redirect) {
     return null;
   }
   // The same kind of navigation runs on the replacement. The nested state and the path of the
