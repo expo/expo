@@ -1,7 +1,7 @@
 import * as Log from '../../../log';
+import type { ForwardedRequestInfo } from '../../../utils/net';
+import { parseForwardedRequestInfo } from '../../../utils/net';
 import { disableResponseCache, ExpoMiddleware } from './ExpoMiddleware';
-import type { ForwardedRequestInfo } from './resolveForwarded';
-import { parseForwardedRequestInfo } from './resolveForwarded';
 import type { RuntimePlatform } from './resolvePlatform';
 import {
   assertMissingRuntimePlatform,

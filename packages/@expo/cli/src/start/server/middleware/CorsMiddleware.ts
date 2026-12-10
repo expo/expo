@@ -1,23 +1,7 @@
 import type { ExpoConfig } from '@expo/config';
 
-import { parseForwardedRequestInfo } from './resolveForwarded';
+import { isOriginMatchingHost } from '../../../utils/net';
 import type { ServerRequest, ServerResponse } from './server.types';
-
-/**
- * Normalize a forwarded address to a `host` comparable with an `Origin` header, dropping the port
- * when it's the default for the protocol, as the browser does.
- */
-function getForwardedHost(req: ServerRequest): string | null {
-  const forwarded = parseForwardedRequestInfo(req);
-  if (!forwarded?.authority) {
-    return null;
-  }
-  try {
-    return new URL(`${forwarded.protocol ?? 'http'}://${forwarded.authority}`).host;
-  } catch {
-    return null;
-  }
-}
 
 const DEFAULT_ALLOWED_CORS_HOSTS = [
   'devtools', // Support local Chrome DevTools `devtools://devtools`
@@ -59,30 +43,8 @@ function getAllowedCorsHosts(exp: ExpoConfig): string[] {
   return allowedHosts;
 }
 
-function parseOrigin(origin: string): URL | null {
-  try {
-    return new URL(origin);
-  } catch {
-    return null;
-  }
-}
-
 function isSameOriginRequestWithNullOrigin(req: ServerRequest): boolean {
   return req.headers.origin === 'null' && req.headers['sec-fetch-site'] === 'same-origin';
-}
-
-function getOriginAccess(req: ServerRequest, origin: string, allowedHosts: string[]) {
-  const url = parseOrigin(origin);
-  if (!url) {
-    return { isSameOrigin: false, isLocalhost: false, isConfiguredHost: false };
-  }
-  const { host, hostname } = url;
-  // A forwarded request reaches us with the proxy's address in `Origin` and, depending on the
-  // proxy, our own address in `Host`. Both name this dev server, so both count as same-origin.
-  const isSameOrigin = host === req.headers.host || host === getForwardedHost(req);
-  const isLocalhost = _isLocalHostname(hostname);
-  const isConfiguredHost = allowedHosts.includes(host);
-  return { isSameOrigin, isLocalhost, isConfiguredHost };
 }
 
 /**
@@ -98,12 +60,8 @@ export function createWebSocketOriginValidator(exp: ExpoConfig): (req: ServerReq
     if (typeof req.headers.origin !== 'string') {
       return true;
     }
-    const { isSameOrigin, isConfiguredHost } = getOriginAccess(
-      req,
-      req.headers.origin,
-      allowedHosts
-    );
-    return isSameOrigin || isConfiguredHost;
+    const origin = URL.parse(req.headers.origin);
+    return !!origin && (isOriginMatchingHost(req) || allowedHosts.includes(origin.host));
   };
 }
 
@@ -112,13 +70,10 @@ export function createCorsMiddleware(exp: ExpoConfig) {
 
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
     if (typeof req.headers.origin === 'string' && !isSameOriginRequestWithNullOrigin(req)) {
-      const { isSameOrigin, isLocalhost, isConfiguredHost } = getOriginAccess(
-        req,
-        req.headers.origin,
-        allowedHosts
-      );
-      const isAllowedHost = isConfiguredHost || isLocalhost;
-      if (!isSameOrigin && !isAllowedHost) {
+      const origin = URL.parse(req.headers.origin);
+      const isLocalhost = !!origin && _isLocalHostname(origin.hostname);
+      const isConfiguredHost = !!origin && allowedHosts.includes(origin.host);
+      if (!origin || (!isOriginMatchingHost(req) && !isLocalhost && !isConfiguredHost)) {
         next(
           new Error(
             `Unauthorized request from ${req.headers.origin}. ` +
@@ -127,7 +82,7 @@ export function createCorsMiddleware(exp: ExpoConfig) {
           )
         );
         return;
-      } else if (!isLocalhost && isAllowedHost) {
+      } else if (!isLocalhost && isConfiguredHost) {
         // Skipped for localhost to only allow requests from this dev-sever and not escalate
         // the cross-origin resource sharing that's allowed beyond the browser's defaults
         res.setHeader('Access-Control-Allow-Origin', req.headers.origin);
