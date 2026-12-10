@@ -8,15 +8,19 @@ final class HeadingWatchHandle: SharedObject {
   private let lock = NSLock()
   private var activeFilter: CLLocationDegrees?
   private var stagedFilter: CLLocationDegrees?
+  private var activeTrueHeading: Bool
+  private var stagedTrueHeading: Bool
   private var isStarted = false
   private var isPaused = false
   private var isReleased = false
   private var isStreaming = false
 
-  init(filter: CLLocationDegrees?, source: HeadingUpdatesSource) throws {
+  init(filter: CLLocationDegrees?, trueHeading: Bool, source: HeadingUpdatesSource) throws {
     try Self.validate(filter)
     self.activeFilter = filter
     self.stagedFilter = filter
+    self.activeTrueHeading = trueHeading
+    self.stagedTrueHeading = trueHeading
     self.source = source
     super.init()
     source.onHeading = { [weak self] heading in
@@ -56,10 +60,17 @@ final class HeadingWatchHandle: SharedObject {
     }
   }
 
+  func withTrueHeading(_ enabled: Bool) {
+    lock.withLock {
+      stagedTrueHeading = enabled
+    }
+  }
+
   func restart() -> Bool {
     lock.withLock {
-      if stagedFilter != activeFilter {
+      if stagedFilter != activeFilter || stagedTrueHeading != activeTrueHeading {
         activeFilter = stagedFilter
+        activeTrueHeading = stagedTrueHeading
         stopStreaming()
       }
       reconcile()
@@ -74,6 +85,7 @@ final class HeadingWatchHandle: SharedObject {
       status.isHandleAlive = !isReleased
       status.isStarted = isStarted
       status.isPaused = isPaused
+      status.isInForeground = PositionWatcher.isAppInForeground
       return status
     }
   }
@@ -116,8 +128,9 @@ final class HeadingWatchHandle: SharedObject {
   private func startStreaming() {
     isStreaming = true
     let filter = activeFilter
+    let reportsTrueHeading = activeTrueHeading
     DispatchQueue.main.async { [source] in
-      source.start(filter: filter)
+      source.start(filter: filter, trueHeading: reportsTrueHeading)
     }
   }
 
