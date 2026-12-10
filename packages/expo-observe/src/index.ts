@@ -44,7 +44,6 @@ export type {
   ObserveAttributes,
   ObserveConfig,
   ObserveConsent,
-  ObserveErrorAttributes,
   ObserveEventName,
   ObserveFeedback,
   ObserveIntegrationsConfig,

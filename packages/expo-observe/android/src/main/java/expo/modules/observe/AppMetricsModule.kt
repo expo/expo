@@ -154,6 +154,15 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           validateDisplayName(options?.displayName)
         )
         val severity = options?.severity?.toSeverity() ?: Severity.INFO
+        val record = LogRecord(
+          sessionId = mainSession.sessionId,
+          timestamp = TimeUtils.getCurrentTimestampInISOFormat(),
+          name = validatedName,
+          body = validatedBody,
+          severity = severity.rawValue,
+          attributes = attributes?.let { JsonAny.encodeMapToJsonString(it) },
+          droppedAttributesCount = sanitized.droppedCount
+        )
 
         scope.launch {
           // Attach any pending startup metrics first so the session has them
@@ -164,19 +173,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           // Globals merge happens inside `sessionManager.addLogs` so every
           // persistence path picks them up. The session waits for its row
           // before inserting.
-          mainSession.addLogs(
-            listOf(
-              LogRecord(
-                sessionId = mainSession.sessionId,
-                timestamp = TimeUtils.getCurrentTimestampInISOFormat(),
-                name = validatedName,
-                body = validatedBody,
-                severity = severity.rawValue,
-                attributes = attributes?.let { JsonAny.encodeMapToJsonString(it) },
-                droppedAttributesCount = sanitized.droppedCount
-              )
-            )
-          )
+          mainSession.addLogs(listOf(record))
         }
       }
 

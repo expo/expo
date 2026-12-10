@@ -68,7 +68,8 @@ private func withoutNonFiniteNumbers(_ value: Any) -> Any? {
 /// which rule fired.
 func sanitizeLogEventAttributes(
   _ attributes: [String: Any]?,
-  source: String = "logEvent"
+  source: String = "logEvent",
+  extraReservedKeys: Set<String> = []
 ) -> SanitizedLogAttributes {
   guard let attributes else {
     return SanitizedLogAttributes(attributes: nil, droppedCount: 0)
@@ -84,7 +85,9 @@ func sanitizeLogEventAttributes(
       emptyKeyDrops += 1
       continue
     }
-    if reservedAttributePatterns.contains(where: { trimmedKey.wholeMatch(of: $0) != nil }) {
+    if extraReservedKeys.contains(trimmedKey) || reservedAttributePatterns.contains(where: {
+      trimmedKey.wholeMatch(of: $0) != nil
+    }) {
       reservedKeyDrops.append(key)
       continue
     }

@@ -91,23 +91,24 @@ private func makeExceptionLogRecord(
   callerAttributes: [String: Any]? = nil,
   timestamp: String = Date.now.ISO8601Format()
 ) -> LogRecord {
-  let sanitized = sanitizeLogEventAttributes(callerAttributes, source: "reportError")
-  var attributes = (sanitized.attributes ?? [:]).filter { !exceptionAttributeKeys.contains($0.key) }
-  let droppedCount = sanitized.droppedCount + (sanitized.attributes?.count ?? 0) - attributes.count
-  attributes.merge([
-    "expo.error.source": source,
-    "expo.error.is_fatal": isFatal,
-    "exception.type": type as Any,
-    "exception.message": message,
-    "exception.stacktrace": stacktrace as Any,
-  ]) { _, sdkValue in sdkValue }
+  let sanitized = sanitizeLogEventAttributes(
+    callerAttributes,
+    source: "reportError",
+    extraReservedKeys: exceptionAttributeKeys
+  )
+  var attributes = sanitized.attributes ?? [:]
+  attributes["expo.error.source"] = source
+  attributes["expo.error.is_fatal"] = isFatal
+  attributes["exception.type"] = type as Any
+  attributes["exception.message"] = message
+  attributes["exception.stacktrace"] = stacktrace as Any
   if let componentStack {
     attributes["expo.error.component_stack"] = componentStack
   }
   return LogRecord(
     name: jsExceptionLogName,
     attributes: attributes,
-    droppedAttributesCount: droppedCount,
+    droppedAttributesCount: sanitized.droppedCount,
     severity: isFatal ? .fatal : .error,
     timestamp: timestamp
   )

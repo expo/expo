@@ -53,21 +53,15 @@ export type ObserveEventName =
   | (string & {});
 
 /**
- * Attribute values accepted by `reportError`.
- */
-export type ObserveErrorAttributes = Record<string, string | number | boolean>;
-
-/**
  * Options for `reportError`.
  */
 export type ObserveReportErrorOptions = {
   /**
-   * Attributes attached to this error only. Unlike global attributes, they never land on another
-   * record. Values are strings, numbers, or booleans, so you can filter errors by them. Other
-   * values are dropped. Keys follow the same rules as `logEvent` attribute keys, and the
-   * `exception.type`, `exception.message`, and `exception.stacktrace` keys are reserved.
+   * Attributes for this error. A per-error value takes precedence over a global value for the same key.
+   * The `logEvent` key rules also apply here. The `exception.type`, `exception.message`,
+   * and `exception.stacktrace` keys are reserved.
    */
-  attributes?: ObserveErrorAttributes;
+  attributes?: ObserveAttributes;
 };
 
 /**

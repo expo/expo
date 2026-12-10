@@ -101,11 +101,13 @@ private fun makeExceptionLogRecord(
   callerAttributes: Map<String, Any?>? = null,
   timestamp: String = TimeUtils.getCurrentTimestampInISOFormat()
 ): LogRecord {
-  val sanitized = sanitizeLogEventAttributes(callerAttributes, source = "reportError")
-  val kept = sanitized.attributes.orEmpty().filterKeys { it !in EXCEPTION_ATTRIBUTE_KEYS }
-  val droppedCount = sanitized.droppedCount + sanitized.attributes.orEmpty().size - kept.size
+  val sanitized = sanitizeLogEventAttributes(
+    callerAttributes,
+    source = "reportError",
+    extraReservedKeys = EXCEPTION_ATTRIBUTE_KEYS
+  )
   val attributes = buildMap {
-    putAll(kept)
+    putAll(sanitized.attributes.orEmpty())
     put("expo.error.source", source)
     put("expo.error.is_fatal", isFatal)
     put("exception.type", type)
@@ -127,6 +129,6 @@ private fun makeExceptionLogRecord(
       }
       ).rawValue,
     attributes = JsonAny.encodeMapToJsonString(attributes),
-    droppedAttributesCount = droppedCount
+    droppedAttributesCount = sanitized.droppedCount
   )
 }

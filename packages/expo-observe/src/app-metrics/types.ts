@@ -718,7 +718,7 @@ export interface ExpoAppMetricsModuleType {
     componentStack?: string;
     isFatal: boolean;
     /** Caller attributes for this error only, from `Observe.reportError`. */
-    attributes?: Record<string, string | number | boolean>;
+    attributes?: Record<string, LogAttributeValue>;
   }): void;
 
   /**

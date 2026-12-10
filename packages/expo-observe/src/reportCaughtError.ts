@@ -1,5 +1,5 @@
 import AppMetrics from './app-metrics';
-import type { ObserveErrorAttributes, ObserveReportErrorOptions } from './types';
+import type { ObserveAttributes, ObserveReportErrorOptions } from './types';
 
 /**
  * The `reportError` payload shape sent to the native AppMetrics module. The native record types
@@ -17,31 +17,52 @@ function stringOrUndefined(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
 }
 
-/**
- * Copies the string, number, and boolean attributes. Untyped callers can pass any value, and the
- * Android bridge throws on some (a `BigInt`, a function), which would lose the error itself.
- */
+function canBridgeAttribute(value: unknown): boolean {
+  const type = typeof value;
+  if (type !== 'bigint' && type !== 'symbol' && type !== 'function') {
+    return true;
+  }
+  if (__DEV__) {
+    console.warn(`[expo-observe] \`reportError\` dropped an attribute value of type ${type}.`);
+  }
+  return false;
+}
+
+function copyAttributeValue(value: unknown, ancestors: WeakSet<object>): unknown {
+  if (typeof value !== 'object' || value === null) {
+    return value;
+  }
+  if (ancestors.has(value)) {
+    throw new TypeError('Circular error attributes');
+  }
+  ancestors.add(value);
+  const copy = Array.isArray(value)
+    ? value.filter(canBridgeAttribute).map((item) => copyAttributeValue(item, ancestors))
+    : Object.fromEntries(
+        Object.entries(value)
+          .filter(([, item]) => canBridgeAttribute(item))
+          .map(([key, item]) => [key, copyAttributeValue(item, ancestors)])
+      );
+  ancestors.delete(value);
+  return copy;
+}
+
 function errorAttributes(
   options: ObserveReportErrorOptions | undefined
-): ObserveErrorAttributes | undefined {
+): ObserveAttributes | undefined {
   try {
     const attributes = options?.attributes;
     if (typeof attributes !== 'object' || attributes === null || Array.isArray(attributes)) {
       return undefined;
     }
-    const copy: ObserveErrorAttributes = {};
-    for (const [key, value] of Object.entries(attributes)) {
-      if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
-        copy[key] = value;
-      } else if (__DEV__) {
-        console.warn(
-          `[expo-observe] \`reportError\` dropped the \`${key}\` attribute: the value must be a string, number, or boolean.`
-        );
-      }
-    }
-    return copy;
+    // The copy preserves the attribute map shape while stripping values the Android bridge can reject.
+    return copyAttributeValue(attributes, new WeakSet()) as ObserveAttributes;
   } catch {
-    // A throwing getter must not lose the error.
+    if (__DEV__) {
+      console.warn(
+        '[expo-observe] `reportError` could not copy the attributes. Pass an attribute map with readable values and no circular references.'
+      );
+    }
     return undefined;
   }
 }

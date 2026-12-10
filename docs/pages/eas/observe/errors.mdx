@@ -91,7 +91,7 @@ async function handleSync() {
 
 `reportError` accepts any thrown value. An `Error` contributes its name, message, and stack trace. Any other value (a string, a plain object, a number) is stringified into the message without a stack trace.
 
-To add context to one error, pass `attributes`. Values must be strings, numbers, or booleans. The attributes go on this error only. Global attributes from `setGlobalAttributes` are also added to the error.
+To add context to one error, pass `attributes`. They support the same value types as [event attributes](/eas/observe/events/#attach-attributes). When an error attribute and a global attribute share a key, the error attribute takes precedence.
 
 ```tsx
 Observe.reportError(error, {

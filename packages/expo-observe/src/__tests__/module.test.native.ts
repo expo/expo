@@ -629,24 +629,23 @@ describe('module Proxy', () => {
     });
   });
 
-  it('keeps only the string, number, and boolean attribute values', () => {
+  it('preserves nested attributes and drops values that would fail the native call', () => {
     const Observe = loadModule();
     Observe.reportError('boom', {
-      // Untyped JS can pass any value; the Android bridge throws on some and would lose the error.
+      // Untyped callers can pass values that the Android bridge rejects.
       attributes: {
         ok: 'a',
-        n: 1,
-        b: false,
         big: BigInt(10),
-        fn: () => {},
-        nested: { x: 1 },
+        symbol: Symbol('invalid'),
+        nested: { x: 1, big: BigInt(10) },
+        list: [false, Symbol('invalid'), () => {}, { x: 2 }],
       } as any,
     });
     expect(mockAppMetrics.reportError).toHaveBeenCalledTimes(1);
     expect(mockAppMetrics.reportError.mock.calls[0][0].attributes).toEqual({
       ok: 'a',
-      n: 1,
-      b: false,
+      nested: { x: 1 },
+      list: [false, { x: 2 }],
     });
   });
 
