@@ -224,6 +224,58 @@ it('pressing an inherited deep trigger resolves its href in the focused parent t
   expect(screen.getByTestId('a-b')).toBeVisible();
 });
 
+it('keeps the focused tab when an inherited trigger to a blocked route is pressed', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
+    await renderRouter(
+      {
+        _layout: () => (
+          <Tabs>
+            <TabList>
+              <TabTrigger name="a" href="/a/b/private" />
+            </TabList>
+            <TabSlot />
+          </Tabs>
+        ),
+        'a/_layout': () => (
+          <Tabs>
+            <TabList>
+              <TabTrigger name="index" href="/a" />
+              <TabTrigger name="b" href="/a/b" />
+            </TabList>
+            <TabTrigger name="a" testID="inherited-private-trigger" />
+            <TabSlot />
+          </Tabs>
+        ),
+        'a/index': () => <Text testID="a-index">A</Text>,
+        'a/b/_layout': () => (
+          <Stack>
+            <Stack.Screen name="index" />
+            <Stack.Protected guard={false}>
+              <Stack.Screen name="private" />
+            </Stack.Protected>
+          </Stack>
+        ),
+        'a/b/index': () => <Text testID="b-index">B</Text>,
+        'a/b/private': () => <Text testID="private">Private</Text>,
+      },
+      { initialUrl: '/a/b' }
+    );
+
+    await act(() => router.navigate('/a'));
+    await fireEvent.press(screen.getByTestId('inherited-private-trigger'));
+
+    expect(screen.getByTestId('a-index')).toBeVisible();
+    expect(screen).toHavePathname('/a');
+    expect(warn).toHaveBeenCalledWith(
+      'Expo Router did not navigate to "/a/b/private" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
+        'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+    );
+  } finally {
+    warn.mockRestore();
+  }
+});
+
 it('should respect `unstable_settings on native', async () => {
   await renderFruitApp({ initialUrl: '/orange' });
   expect(screen).toHaveSegments(['(group)', 'orange']);

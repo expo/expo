@@ -126,7 +126,7 @@ registry of a bare dev build.
 2. In native-component-list, open APIs → Expo Modules Core → Jest Mock Generator.
 3. The generated `module.exports = …` is copied to your clipboard.
 4. Paste it over `src/preset/moduleMocks/expoModules.js`.
-5. Format it: `npx prettier --write src/preset/moduleMocks/expoModules.js`.
+5. Format it: `pnpm format src/preset/moduleMocks/expoModules.js`.
 6. Verify: `et check-packages jest-expo`.
 
 The generator reflects only the modules linked into `bare-expo` (the full SDK, via its

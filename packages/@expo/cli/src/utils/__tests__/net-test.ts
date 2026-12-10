@@ -55,6 +55,24 @@ describe(isMatchingOrigin, () => {
     );
   });
 
+  it.each([
+    ['http://localhost:8181', 'http://127.0.0.1:8181'],
+    ['http://127.0.0.1:8181', 'http://localhost:8181'],
+    ['http://[::1]:8181', 'http://localhost:8181'],
+    ['http://localhost', 'http://127.0.0.1:80'],
+    ['https://localhost', 'https://[::1]:443'],
+  ])('matches loopback origin %s to %s on the same port', (origin, serverBaseUrl) => {
+    expect(isMatchingOrigin({ headers: { origin } }, serverBaseUrl)).toBe(true);
+  });
+
+  it('requires the same effective port and two loopback hostnames to match aliases', () => {
+    const request = { headers: { origin: 'http://localhost' } };
+
+    expect(isMatchingOrigin(request, 'https://[::1]')).toBe(false);
+    expect(isMatchingOrigin(request, 'http://example.com')).toBe(false);
+    expect(isMatchingOrigin(request, 'http://[::1]')).toBe(true);
+  });
+
   it('treats a malformed Origin header as untrusted', () => {
     expect(isMatchingOrigin({ headers: { origin: 'not-a-url' } }, 'http://127.0.0.1:8181')).toBe(
       false

@@ -23,6 +23,8 @@ export function installExpoGlobalPolyfill() {
     reloadAppAsync: async () => {
       window.location.reload();
     },
+    getDevReloadState: () => null,
+    setDevReloadState: () => {},
 
     expoModulesCoreVersion: undefined,
     cacheDir: undefined,

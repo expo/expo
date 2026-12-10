@@ -17,6 +17,7 @@ import type {
   ObserveModuleEvents,
   ObserveAttributes,
   ObserveFeedback,
+  ObserveReportErrorOptions,
 } from './types';
 
 class ExpoObserveModule extends NativeModule<ObserveModuleEvents> implements ObserveModule {
@@ -42,8 +43,8 @@ class ExpoObserveModule extends NativeModule<ObserveModuleEvents> implements Obs
   logEvent(name: string, options?: LogEventOptions): void {
     AppMetrics.logEvent(name, options);
   }
-  reportError(error: unknown): void {
-    reportCaughtError(error);
+  reportError(error: unknown, options?: ObserveReportErrorOptions): void {
+    reportCaughtError(error, 'reportedByUser', options);
   }
   reportFeedback(feedback: ObserveFeedback): void {
     reportFeedback(feedback, this);

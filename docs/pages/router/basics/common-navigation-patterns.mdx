@@ -250,7 +250,7 @@ export default function RootLayout() {
 
 This way, you can fetch your auth state from a store and show the appropriate screens. If the auth state changes, the layout will re-render, so if `isLoggedIn` changes from `false` to `true`, the app will automatically navigate to the root of the `(tabs)` group.
 
-Another benefit of protected routes is that they are checked even if you deep link into a page directly. For example, if an unauthenticated user deep links into the modal screen above, they will be redirected to the sign-in page.
+Another benefit of protected routes is that they are checked even if you deep link into a page directly. For example, if an unauthenticated user opens the app with a deep link to the modal screen above, they will be redirected to the sign-in page. In a running app, the deep link does nothing.
 
 Protected routes can also be used to conditionally show bottom tabs. In this example, the `vip` tab will only be shown to authenticated users who are VIP members:
 

@@ -94,7 +94,7 @@
       "url": "https://agile-minnow-543.convex.site/mcp",
       "tokenEnv": "REVIEW_SANDBOX_TOKEN",
       "tools": ["list_sandboxes", "create_sandbox", "sandbox_write_file", "sandbox_exec"],
-      "agents": ["deep", "verifier"],
+      "agents": ["deep", "grok-deep", "verifier"],
       "extraTokenTools": ["destroy_sandbox"],
       "forkLabel": "ai-review",
       "tokenInfoUrl": "https://agile-minnow-543.convex.site/tokens/info",
@@ -189,7 +189,8 @@
   // refuses to review. Keep the three in sync.
   "auth": {
     "providers": {
-      "anthropic": { "tokenEnv": "CLAUDE_CODE_REVIEW_EXPO_OSS_API_TOKEN" }
+      "anthropic": { "tokenEnv": "CLAUDE_CODE_REVIEW_EXPO_OSS_API_TOKEN" },
+      "xai": { "mode": "oauth", "tokenEnv": "XAI_OAUTH_ACCESS_TOKEN" }
     }
   },
 
@@ -199,7 +200,7 @@
   // stacked PR already adds it. Such findings are never dropped — they render in a
   // collapsed "Addressed in stacked PRs" section, are counted in a visible audit line,
   // and are only excluded from the blocking decision. Critical/secrets/security
-  // findings are never requalifiable. Loaded only from the trusted base commit, so a
+  // findings are never requalifiable. Loaded only from the default branch, so a
   // PR cannot enable, widen, or disable its own requalification.
   // "stack": {
   //   "enabled": false,          // turn the feature on
