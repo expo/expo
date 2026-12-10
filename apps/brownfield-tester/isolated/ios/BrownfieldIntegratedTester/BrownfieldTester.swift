@@ -107,7 +107,7 @@ class BrownfieldTester: ObservableObject {
         let nativeMessage: [String: Any] = [
             "source": ["platform": "iOS"],
             "counter": messageCounter,
-            "timestamp": Int64(Date().timeIntervalSince1970 * 1000),
+            "timestamp": Int(Date().timeIntervalSince1970 * 1000),
             "array": ["ab", "c", false, 1, 2.45] as [Any]
         ]
         

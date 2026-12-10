@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.13.0
+
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Drop the getenv dependency. ([#52932](https://github.com/expo/expo/pull/52932) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#52102](https://github.com/expo/expo/pull/52102), [#52831](https://github.com/expo/expo/pull/52831), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/require-utils@59.0.0
+
 ## 0.12.5
 
 ### Patch Changes

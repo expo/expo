@@ -1,5 +1,19 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Remove the unused `androidx.appcompat:appcompat` dependency. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Read the vertical bar edge from React Native's `StatusBar`. ([#54744](https://github.com/expo/expo/pull/54744) by [@alanjhughes](https://github.com/alanjhughes))
+- [Web] Correctly resolve `expo-status-bar` to its web implementation. ([#54357](https://github.com/expo/expo/pull/54357) by [@hassankhan](https://github.com/hassankhan))
+- [Web] Give `StatusBar` and its methods the same types on web as on Android and iOS. Before, a TypeScript 7 project that type checks with `moduleSuffixes: [".web", ""]` got an error for each `StatusBar` prop and method argument. ([#52926](https://github.com/expo/expo/pull/52926) by [@mozzius](https://github.com/mozzius))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses when the module is built from source. ([#53103](https://github.com/expo/expo/pull/53103) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.4
 
 ### Patch Changes

@@ -363,6 +363,21 @@ export type PushTokenEvent = {
 };
 
 /**
+ * Event emitted when the state of a Live Activity changes.
+ * @platform ios
+ */
+export type LiveActivityStateEvent = {
+  /**
+   * The ID of the Live Activity.
+   */
+  activityId: string;
+  /**
+   * The new state of the Live Activity.
+   */
+  state: LiveActivityState;
+};
+
+/**
  * Event emitted when a push-to-start token is received.
  * @platform ios
  */
@@ -409,6 +424,12 @@ export type ExpoWidgetsEvents = {
    * @platform ios
    */
   onExpoWidgetsPushToStartTokenReceived: (event: PushToStartTokenEvent) => void;
+  /**
+   * Function that is invoked when a Live Activity of any type starts.
+   * @param event The ID of the Live Activity and its name.
+   * @platform ios
+   */
+  onExpoWidgetsLiveActivityStarted: (event: { activityId: string; name: string }) => void;
 };
 
 /**
@@ -420,6 +441,11 @@ export type LiveActivityEvents = {
    * @param event Token event details.
    */
   onExpoWidgetsTokenReceived: (event: PushTokenEvent) => void;
+  /**
+   * Function that is invoked when the state of a Live Activity changes.
+   * @param event State event details.
+   */
+  onExpoWidgetsLiveActivityStateChanged: (event: LiveActivityStateEvent) => void;
 };
 
 export declare class NativeWidgetObject extends SharedObject {
@@ -456,6 +482,7 @@ export type NativeLiveActivityUpdateOptions = Omit<
 export declare class NativeLiveActivity extends SharedObject<LiveActivityEvents> {
   getId(): string;
   getState(): LiveActivityState;
+  getProps(): Record<string, any>;
   update(props: string, options: NativeLiveActivityUpdateOptions): Promise<void>;
   end(
     dismissalPolicy?: string,

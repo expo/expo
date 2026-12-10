@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.23.0
+
+### Minor Changes
+
+- Sort sources, directory entries, and autolinking arrays by code point instead of the system locale, so the fingerprint is the same on every machine. Fingerprints change once on upgrade for most projects. ([#53968](https://github.com/expo/expo/pull/53968) by [@expo-tuft](https://github.com/apps/expo-tuft))
+
+### Patch Changes
+
+- Drop the `glob` dependency and update `minimatch` to `^10.2.6`. ([#53091](https://github.com/expo/expo/pull/53091) by [@kitten](https://github.com/kitten))
+- Fix all Android Expo module sources being left out of the fingerprint when a module declares a gradle plugin that is resolved from Maven without a `sourceDir`, such as the one in `expo-widgets`. Native changes to Expo modules change the Android fingerprint again. ([#52153](https://github.com/expo/expo/pull/52153) by [@wildseansy](https://github.com/wildseansy))
+- Keep the modules that an app config requires from a linked dependency, such as a config plugin from a workspace package in a monorepo, in the fingerprint. Fingerprints change once on upgrade for projects that require such modules. ([#52371](https://github.com/expo/expo/pull/52371) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#52688](https://github.com/expo/expo/pull/52688), [#52934](https://github.com/expo/expo/pull/52934))
+  - @expo/env@2.7.0
+
 ## 0.21.6
 
 ### Patch Changes

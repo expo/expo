@@ -1,5 +1,17 @@
 # create-expo-module
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Add an `spm.config.json` that marks the module as built from source and, for SwiftUI modules, declares the dependency on `@expo/ui`, so the Expo SwiftPM plugin can build it. `create-expo-module` writes this file only for a module with Apple support, also when it adds Apple support to an existing module that has no `spm.config.json`. ([#54577](https://github.com/expo/expo/pull/54577) by [@chrfalch](https://github.com/chrfalch))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- Fix the CLI failing to start with `Cannot find module '@expo/env'`. ([#53326](https://github.com/expo/expo/pull/53326) by [@alanjhughes](https://github.com/alanjhughes))
+
 ## 58.0.3
 
 ### Patch Changes

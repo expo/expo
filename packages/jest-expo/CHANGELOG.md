@@ -1,5 +1,28 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Mock the views that `@expo/ui` reads from its package object (`expo.packages['@expo/ui']`). ([#53866](https://github.com/expo/expo/pull/53866) by [@tsapeta](https://github.com/tsapeta))
+- Mock the `ObservableState` and `WorkletCallback` classes of `@expo/ui`. Before, tests that rendered a component using `useNativeState` or `withAnimation`, such as `PagerView`, failed with `ExpoUI.ObservableState is not a constructor`. ([#53569](https://github.com/expo/expo/pull/53569) by [@expo-bot](https://github.com/expo-bot))
+- Initialize `globalThis.expo.packages` before registering the `@expo/ui` package mock so the preset does not throw when used with an older `expo-modules-core`. ([#54514](https://github.com/expo/expo/pull/54514) by [@tsapeta](https://github.com/tsapeta))
+- Mock the views that `expo-live-photo` reads from its package object (`expo.packages['expo-live-photo']`), and remove the mocks of the `ExpoLivePhoto` module, which no longer exists. ([#54801](https://github.com/expo/expo/pull/54801) by [@tsapeta](https://github.com/tsapeta))
+- Mock the copy of `expo-modules-core` that `expo` resolves, so a second copy elsewhere in `node_modules` is not left unmocked. ([#53296](https://github.com/expo/expo/pull/53296) by [@maschwenk](https://github.com/maschwenk))
+- Mock the `AssetRegistry` that `import { AssetRegistry } from 'react-native'` returns, so `expo-asset` and `@expo/vector-icons` no longer fail with `Module "1" is missing from the asset registry`. ([#52048](https://github.com/expo/expo/pull/52048) by [@expo-bot](https://github.com/expo-bot))
+- Make `addListener` on generated native module mocks register the listener and return a subscription with `remove()`, so `expo-notifications` `setNotificationHandler()` no longer throws `handleSubscription.remove is not a function`. ([#53298](https://github.com/expo/expo/pull/53298) by [@abhiramshaji-cyber](https://github.com/abhiramshaji-cyber))
+- Add `setConsent` to the `ExpoObserve` mock. ([#53710](https://github.com/expo/expo/pull/53710) by [@Ubax](https://github.com/Ubax))
+- Added mocks for the pedometer Recording API functions. ([#35652](https://github.com/expo/expo/pull/35652) by [@Krisztiaan](https://github.com/Krisztiaan))
+- Replace the `@react-native/jest-preset` Babel transform when React Native 0.89 sets it to a resolved `babel-jest` path. ([#52979](https://github.com/expo/expo/pull/52979) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Add `canUseDeviceCredentialsAuthentication` to the `ExpoSecureStore` mock. ([#41409](https://github.com/expo/expo/pull/41409) by [@JakubKorytko](https://github.com/JakubKorytko))
+- Mock `addListener` and `removeListeners` on `StatusBarManager`, so components that use React Native's `useVerticalBarEdgeIOS` render in tests. ([#53898](https://github.com/expo/expo/pull/53898) by [@huntie](https://github.com/huntie))
+- Add the native mock for `Notifications.setNotificationCategoriesAsync`. ([#40132](https://github.com/expo/expo/pull/40132) by [@vonovak](https://github.com/vonovak))
+
 ## 58.0.12
 
 ### Patch Changes

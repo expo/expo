@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+### Minor Changes
+
+- Replace `node-forge` with Node.js crypto and Peculiar ASN.1. Add async parsing. Replace bag/ASN.1 APIs with certificate DER access and require Node.js `^20.18.3 || >=22.0.0`. ([#52818](https://github.com/expo/expo/pull/52818) by [@kitten](https://github.com/kitten))
+
 ## 0.7.2
 
 ### Patch Changes
