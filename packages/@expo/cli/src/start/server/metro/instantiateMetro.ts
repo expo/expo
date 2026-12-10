@@ -119,7 +119,7 @@ export class LogRespectingTerminal extends LiveLineTerminal {
   #writeStderr = (text: string) => process.stderr.write(text);
 
   constructor(stream: import('node:net').Socket | import('node:stream').Writable) {
-    super(stream, { ttyPrint: true });
+    super(stream);
 
     const sendLog = (...msg: any[]) => {
       if (!msg.length) {
@@ -128,8 +128,6 @@ export class LogRespectingTerminal extends LiveLineTerminal {
         const [format, ...args] = msg;
         this.log(format, ...args);
       }
-      // Flush the logs to the terminal immediately so logs at the end of the process are not lost.
-      this.flush();
     };
 
     const sendStderr = (level: 'warn' | 'error', ...msg: any[]) => {
