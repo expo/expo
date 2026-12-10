@@ -11,5 +11,7 @@ open class ExpoFirebaseMessagingService : FirebaseMessagingService() {
 
   override fun onMessageReceived(remoteMessage: RemoteMessage) = firebaseMessagingDelegate.onMessageReceived(remoteMessage)
   override fun onNewToken(token: String) = firebaseMessagingDelegate.onNewToken(token)
+  override fun onRegistered(installationId: String) = firebaseMessagingDelegate.onRegistered(installationId)
+  override fun onUnregistered(installationId: String) = firebaseMessagingDelegate.onUnregistered(installationId)
   override fun onDeletedMessages() = firebaseMessagingDelegate.onDeletedMessages()
 }
