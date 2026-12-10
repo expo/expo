@@ -45,10 +45,8 @@ export class ValidationError<T> extends Error {
     const errors = flattenValidationResults(result);
     const title = typeof schema.title === 'string' ? schema.title : 'Value';
     super(
-      `Invalid options object. ${title} options object does not match the defined schema.\n` +
-        toErrorsMessages(errors)
-          .map((line) => ` - options${line}`)
-          .join('\n')
+      `Invalid options object. ${title} options object does not match the defined schema.` +
+        toErrorsMessages(errors).join('')
     );
     this.name = 'ValidationError';
     this.errors = errors;
