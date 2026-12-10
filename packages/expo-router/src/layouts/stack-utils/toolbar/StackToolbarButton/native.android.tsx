@@ -44,7 +44,7 @@ export const NativeToolbarButton: React.FC<NativeToolbarButtonProps> = (props) =
       colors={getIconButtonContainerColors(toolbarColors.buttonContainerColor)}>
       <Icon
         source={props.source}
-        tint={tintColor}
+        tint={props.disabled && tintColor !== null ? undefined : tintColor}
         size={24}
         contentDescription={getBadgeContentDescription(
           props.accessibilityLabel ?? props.label,

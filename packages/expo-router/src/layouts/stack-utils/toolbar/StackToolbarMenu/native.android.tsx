@@ -198,7 +198,11 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
           }}>
           {props.source && (
             <DropdownMenuItem.LeadingIcon>
-              <Icon source={props.source} tint={sourceTint} size={MENU_ITEM_ICON_SIZE} />
+              <Icon
+                source={props.source}
+                tint={props.disabled && sourceTint !== null ? undefined : sourceTint}
+                size={MENU_ITEM_ICON_SIZE}
+              />
             </DropdownMenuItem.LeadingIcon>
           )}
           <DropdownMenuItem.Text>
@@ -212,7 +216,11 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
             </ComposeText>
           </DropdownMenuItem.Text>
           <DropdownMenuItem.TrailingIcon>
-            <Icon source={arrowRightIcon} tint={tintColor} size={MENU_ITEM_ICON_SIZE} />
+            <Icon
+              source={arrowRightIcon}
+              tint={props.disabled ? undefined : tintColor}
+              size={MENU_ITEM_ICON_SIZE}
+            />
           </DropdownMenuItem.TrailingIcon>
         </DropdownMenuItem>
         <DropdownMenuPopup
@@ -245,7 +253,7 @@ export const NativeToolbarMenu: React.FC<NativeToolbarMenuProps> = (props) => {
       modifiers={toolbarColors.buttonContainerColor ? [] : [background(backgroundColor)]}>
       <Icon
         source={props.source}
-        tint={sourceTint}
+        tint={props.disabled && sourceTint !== null ? undefined : sourceTint}
         size={24}
         contentDescription={getBadgeContentDescription(
           props.accessibilityLabel ?? props.label,

@@ -172,6 +172,13 @@ describe('NativeToolbarMenu', () => {
         expect(icon.props.tint).toBe('red');
       });
 
+      it('lets a disabled trigger icon inherit the button color', async () => {
+        await render(<NativeToolbarMenu {...defaultProps} disabled tintColor="red" />);
+
+        const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
+        expect(icon.props.tint).toBeUndefined();
+      });
+
       it('falls back to dynamic onSurface when imageRenderingMode is template and no tintColor', async () => {
         await render(<NativeToolbarMenu {...defaultProps} imageRenderingMode="template" />);
 
@@ -642,6 +649,19 @@ describe('NativeToolbarMenu', () => {
       });
 
       expect(screen.getAllByTestId('DropdownMenuPopup')[1]!.props.expanded).toBe(true);
+    });
+
+    it('lets disabled submenu icons inherit the item color', async () => {
+      await renderNested({ disabled: true, source: { uri: 'nested-icon' }, tintColor: 'red' });
+
+      const leadingIcon = within(screen.getByTestId('DropdownMenuItem.LeadingIcon')).getByTestId(
+        'Icon'
+      );
+      const arrowIcon = within(screen.getByTestId('DropdownMenuItem.TrailingIcon')).getByTestId(
+        'Icon'
+      );
+      expect(leadingIcon.props.tint).toBeUndefined();
+      expect(arrowIcon.props.tint).toBeUndefined();
     });
 
     it('shows leading icon when source provided', async () => {
