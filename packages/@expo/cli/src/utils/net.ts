@@ -37,7 +37,7 @@ export const isMatchingOrigin = (
   if (!request.headers.origin) {
     return true;
   }
-  let actual: string;
+  let actual: URL;
   try {
     actual = new URL(`${request.headers.origin}`);
   } catch {
