@@ -4,12 +4,12 @@
  * This source code is licensed under the MIT license found in the
  * LICENSE file in the root directory of this source tree.
  */
-import { getMetroServerRoot } from '@expo/config/paths';
+import { convertEntryPointToRelative, getMetroServerRoot } from '@expo/config/paths';
 import { parseWebBuildErrors } from '@expo/log-box/utils';
+import { resolveFrom } from '@expo/require-utils';
 import chalk from 'chalk';
 import { stripVTControlCharacters } from 'node:util';
 import path from 'path';
-import resolveFrom from 'resolve-from';
 import type { StackFrame } from 'stacktrace-parser';
 import { parse } from 'stacktrace-parser';
 import terminalLink from 'terminal-link';
@@ -22,7 +22,7 @@ import { Log } from '../../../log';
 import { stripAnsi } from '../../../utils/ansi';
 import { env } from '../../../utils/env';
 import { CommandError, SilentError } from '../../../utils/errors';
-import { createMetroEndpointAsync } from '../getStaticRenderFunctions';
+import { createBundleUrlPath } from '../middleware/metroOptions';
 
 const isDebug = require('debug').enabled('expo:start:server:metro');
 
@@ -311,24 +311,31 @@ export async function getErrorOverlayHtmlAsync({
   const serializedLogBox = JSON.stringify(logBoxContext).replace(/</g, '\\u003c');
   const html = `<html><head><style>#root,body,html{height:100%;background-color:black}body{overflow:hidden}#root{display:flex}</style></head><body><div id="root"></div><script id="_expo-static-error" type="application/json">${serializedLogBox}</script></body></html>`;
 
+  const errorOverlayFile = resolveFrom(projectRoot, 'expo-router/_error');
+  if (!errorOverlayFile) {
+    throw new Error(
+      `Could not resolve "expo-router/_error" from "${projectRoot}" because the "expo-router" package could not be found. Install "expo-router" in your project and restart the dev server.`
+    );
+  }
+
   // TODO: We could reuse the pre-built DOM Log Box from @expo/log-box
-  const errorOverlayEntry = await createMetroEndpointAsync(
-    projectRoot,
-    // Keep the URL relative
-    '',
-    resolveFrom(projectRoot, 'expo-router/_error'),
-    {
-      mode: 'development',
-      platform: 'web',
-      minify: false,
-      optimize: false,
-      usedExports: false,
-      baseUrl: '',
-      routerRoot,
-      isExporting: false,
-      reactCompiler: false,
-    }
-  );
+  const errorOverlayEntry = createBundleUrlPath({
+    mainModuleName: convertEntryPointToRelative(projectRoot, errorOverlayFile),
+    mode: 'development',
+    platform: 'web',
+    lazy: false,
+    asyncRoutes: false,
+    inlineSourceMap: false,
+    engine: 'hermes',
+    minify: false,
+    bytecode: false,
+    optimize: false,
+    usedExports: false,
+    baseUrl: '',
+    routerRoot,
+    isExporting: false,
+    reactCompiler: false,
+  });
 
   const escapedSrc = errorOverlayEntry.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const htmlWithJs = html.replace('</body>', `<script src="${escapedSrc}"></script></body>`);
