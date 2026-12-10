@@ -442,7 +442,7 @@ Here is an example of using the config plugin in the app config file:
 
 On Android, enabling `useFcmInstallationId` changes the address returned by `getDevicePushTokenAsync()`. The result includes `fcmTargetType: 'fid'`. If you send directly through FCM, store the address and its type together. Send installation IDs in `message.fid` and legacy registration tokens in `message.token`. Older app versions omit `fcmTargetType` for registration tokens. If you send through the Expo Push Service, continue using `getExpoPushTokenAsync()`.
 
-The Android manifest setting applies to every Firebase Cloud Messaging client in the app. If a custom `FirebaseMessagingService` handles messaging events, forward its `onRegistered(installationId)` and `onUnregistered(installationId)` callbacks to Expo's `FirebaseMessagingDelegate`. This lets Expo observe address changes and re-registration while the app runs.
+The Android manifest setting applies to every Firebase Cloud Messaging client in the app. If a custom `FirebaseMessagingService` handles messaging events, forward its `onRegistered(installationId)` and `onUnregistered(installationId)` callbacks to Expo's `FirebaseMessagingDelegate`. This lets the library track address changes and re-registration while the app runs.
 
 If your app overrides `deviceId` or `applicationId`, call `getExpoPushTokenAsync()` with the same options on its first launch after upgrading. Earlier versions did not save those overrides for automatic registration updates.
 
