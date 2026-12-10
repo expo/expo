@@ -199,7 +199,7 @@
   // stacked PR already adds it. Such findings are never dropped — they render in a
   // collapsed "Addressed in stacked PRs" section, are counted in a visible audit line,
   // and are only excluded from the blocking decision. Critical/secrets/security
-  // findings are never requalifiable. Loaded only from the trusted base commit, so a
+  // findings are never requalifiable. Loaded only from the default branch, so a
   // PR cannot enable, widen, or disable its own requalification.
   // "stack": {
   //   "enabled": false,          // turn the feature on
