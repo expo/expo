@@ -118,78 +118,67 @@ describe(resolveDependencyConfigImplIosAsync, () => {
     expect(result?.podspecPath).toBe(undefined);
   });
 
-  it('should resolve reactNativeSourceDir from the Expo module config against the package root', async () => {
-    vol.fromJSON({
-      '/app/node_modules/expo-test/ExpoTestImageLoader.podspec': '',
-      '/app/node_modules/expo-test/ios/ExpoTest.podspec': '',
-    });
-    const result = await resolveDependencyConfigImplIosAsync(
-      { path: '/app/node_modules/expo-test', version: '1.0.0' },
-      undefined,
-      new ExpoModuleConfig({
-        platforms: ['apple'],
-        apple: {
-          podspecPath: 'ios/ExpoTest.podspec',
-          reactNativeSourceDir: 'ios/ImageLoader',
-        },
-      })
-    );
-    expect(result).toEqual({
-      podspecPath: '/app/node_modules/expo-test/ExpoTestImageLoader.podspec',
-      sourceDir: '/app/node_modules/expo-test/ios/ImageLoader',
-      version: '1.0.0',
-      configurations: [],
-      scriptPhases: [],
-    });
-  });
-
-  describe('reactNativeSourceDir outside the package', () => {
-    const resolveWithSourceDir = (reactNativeSourceDir: string) => {
-      vol.fromJSON({
-        '/app/node_modules/expo-test/ExpoTestImageLoader.podspec': '',
-        '/app/node_modules/expo-test/ios/ExpoTest.podspec': '',
-      });
-      return resolveDependencyConfigImplIosAsync(
-        { path: '/app/node_modules/expo-test', version: '1.0.0' },
-        undefined,
-        new ExpoModuleConfig({
-          platforms: ['apple'],
-          apple: { podspecPath: 'ios/ExpoTest.podspec', reactNativeSourceDir },
-        })
-      );
-    };
+  describe('sourceDir from react-native.config.js', () => {
+    const resolution = { path: '/app/node_modules/react-native-test', version: '1.0.0' };
+    const resolveWithSourceDir = (sourceDir: unknown) =>
+      resolveDependencyConfigImplIosAsync(resolution, { sourceDir: sourceDir as string });
 
     let warnSpy: jest.SpyInstance;
     beforeEach(() => {
+      vol.fromJSON({
+        '/app/node_modules/react-native-test/RNTest.podspec': '',
+      });
       warnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
     });
     afterEach(() => {
       warnSpy.mockRestore();
     });
 
-    it.each(['../other-lib/ios', '/app/node_modules/other-lib/ios', 'ios/../../expo-test-other'])(
-      'drops %s and warns with the package name and the configured value',
-      async (reactNativeSourceDir) => {
-        const result = await resolveWithSourceDir(reactNativeSourceDir);
+    it('resolves sourceDir against the package root', async () => {
+      const result = await resolveWithSourceDir('ios/SPM');
+      expect(result?.sourceDir).toBe('/app/node_modules/react-native-test/ios/SPM');
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['.', '/app/node_modules/react-native-test'],
+      [
+        '/app/node_modules/react-native-test/ios/ImageLoader',
+        '/app/node_modules/react-native-test/ios/ImageLoader',
+      ],
+      ['ios/../ios/ImageLoader', '/app/node_modules/react-native-test/ios/ImageLoader'],
+    ])('keeps %s inside the package', async (sourceDir, expected) => {
+      const result = await resolveWithSourceDir(sourceDir);
+      expect(result?.sourceDir).toBe(expected);
+      expect(warnSpy).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      '../other-lib/ios',
+      '/app/node_modules/other-lib/ios',
+      'ios/../../react-native-test-other',
+    ])(
+      'drops %s outside the package and warns with the setting and the value',
+      async (sourceDir) => {
+        const result = await resolveWithSourceDir(sourceDir);
         expect(result).not.toBeNull();
         expect(result).not.toHaveProperty('sourceDir');
         expect(warnSpy).toHaveBeenCalledTimes(1);
-        expect(warnSpy.mock.calls[0][0]).toContain('/app/node_modules/expo-test');
-        expect(warnSpy.mock.calls[0][0]).toContain(`"${reactNativeSourceDir}"`);
+        expect(warnSpy.mock.calls[0][0]).toContain('platforms.ios.sourceDir');
+        expect(warnSpy.mock.calls[0][0]).toContain('react-native.config.js');
+        expect(warnSpy.mock.calls[0][0]).toContain(`"${sourceDir}"`);
+        expect(warnSpy.mock.calls[0][0]).toContain('/app/node_modules/react-native-test');
       }
     );
 
-    it.each([
-      ['.', '/app/node_modules/expo-test'],
-      [
-        '/app/node_modules/expo-test/ios/ImageLoader',
-        '/app/node_modules/expo-test/ios/ImageLoader',
-      ],
-      ['ios/../ios/ImageLoader', '/app/node_modules/expo-test/ios/ImageLoader'],
-    ])('keeps %s inside the package', async (reactNativeSourceDir, expected) => {
-      const result = await resolveWithSourceDir(reactNativeSourceDir);
-      expect(result?.sourceDir).toBe(expected);
-      expect(warnSpy).not.toHaveBeenCalled();
+    it('ignores a non-string value and warns without throwing', async () => {
+      const result = await resolveWithSourceDir(42);
+      expect(result).not.toBeNull();
+      expect(result).not.toHaveProperty('sourceDir');
+      expect(warnSpy).toHaveBeenCalledTimes(1);
+      expect(warnSpy.mock.calls[0][0]).toContain('platforms.ios.sourceDir');
+      expect(warnSpy.mock.calls[0][0]).toContain('react-native.config.js');
+      expect(warnSpy.mock.calls[0][0]).toContain('/app/node_modules/react-native-test');
     });
   });
 

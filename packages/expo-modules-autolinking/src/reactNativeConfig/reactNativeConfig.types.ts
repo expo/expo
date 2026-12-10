@@ -61,16 +61,22 @@ export interface RNConfigResult {
 }
 
 export type RNConfigReactNativePlatformsConfigAndroid = any;
-export type RNConfigReactNativePlatformsConfigIos = any;
+/** The `platforms.ios` (or `tvos`, `macos`) config of a dependency in `react-native.config.js`. */
+export interface RNConfigReactNativePlatformsConfigIos {
+  /** Folder, relative to the package root, where React Native's SwiftPM autolinking looks for `Package.swift`. */
+  sourceDir?: string;
+  configurations?: string[];
+  scriptPhases?: unknown[];
+}
 export type RNConfigReactNativePlatformsConfigWeb = any;
 
 export interface RNConfigReactNativePlatformsConfig {
   root?: string;
   platforms?: {
     android?: RNConfigReactNativePlatformsConfigAndroid;
-    ios?: RNConfigReactNativePlatformsConfigIos;
-    tvos?: RNConfigReactNativePlatformsConfigIos;
-    macos?: RNConfigReactNativePlatformsConfigIos;
+    ios?: RNConfigReactNativePlatformsConfigIos | null;
+    tvos?: RNConfigReactNativePlatformsConfigIos | null;
+    macos?: RNConfigReactNativePlatformsConfigIos | null;
     web?: RNConfigReactNativePlatformsConfigWeb;
   };
 }

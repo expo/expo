@@ -229,12 +229,6 @@ export type RawModuleConfigApple = {
   podspecPath?: string | string[];
 
   /**
-   * Directory of the package's React Native (non-Expo) iOS sources, relative to the package root.
-   * React Native's SwiftPM autolinking reads that library's `Package.swift` from this directory.
-   */
-  reactNativeSourceDir?: string;
-
-  /**
    * Swift product module name. If empty, the pod name is used for Swift imports.
    * To have multiple modules, string array is also supported.
    */
