@@ -1,5 +1,5 @@
 import { events } from '2g';
-import resolveFrom from 'resolve-from';
+import { vol } from 'memfs';
 
 import { Log } from '../../../../log';
 import * as interactive from '../../../../utils/interactive';
@@ -18,9 +18,6 @@ import {
 } from '../metroErrorInterface';
 
 jest.mock('../../../../log');
-jest.mock('../../getStaticRenderFunctions', () => ({
-  createMetroEndpointAsync: jest.fn().mockResolvedValue('/_expo/error.bundle'),
-}));
 jest.mock('2g', () => {
   const actual = jest.requireActual('2g');
   const event = Object.assign(jest.fn(), actual.events('metro'));
@@ -366,15 +363,27 @@ describe('logMetroError', () => {
   );
 
   it('does not repeat a formatted error but still generates its overlay', async () => {
-    jest.mocked(resolveFrom).mockReturnValueOnce('/app/node_modules/expo-router/_error.js');
-    const error = new Error('render failed');
-    await logMetroErrorWithStack('/app', { error, stack: [] });
-    await logMetroErrorAsync({ projectRoot: '/app', error });
-    const html = await getErrorOverlayHtmlAsync({ projectRoot: '/app', routerRoot: 'app', error });
-    expect(events('metro')).toHaveBeenCalledTimes(1);
-    expect(Log.log).toHaveBeenCalledTimes(4);
-    expect(html).toContain('_expo-static-error');
-    expect(html).toContain('/_expo/error.bundle');
+    vol.fromJSON({
+      '/app/package.json': '{}',
+      '/app/node_modules/expo-router/_error.js': 'module.exports = {};',
+    });
+    try {
+      const error = new Error('render failed');
+      await logMetroErrorWithStack('/app', { error, stack: [] });
+      await logMetroErrorAsync({ projectRoot: '/app', error });
+      const html = await getErrorOverlayHtmlAsync({
+        projectRoot: '/app',
+        routerRoot: 'app',
+        error,
+      });
+      expect(events('metro')).toHaveBeenCalledTimes(1);
+      expect(Log.log).toHaveBeenCalledTimes(4);
+      expect(html).toContain('_expo-static-error');
+      expect(html).toContain('<script src="/node_modules/expo-router/_error.bundle?');
+      expect(vol.existsSync('/app/.expo/static-tmp')).toBe(false);
+    } finally {
+      vol.reset();
+    }
   });
 
   it('symbolicates server bundle frames inside node_modules', async () => {
