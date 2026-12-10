@@ -2801,7 +2801,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-keyboard-controller (1.22.7):
+  - react-native-keyboard-controller (1.25.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -2821,7 +2821,7 @@ PODS:
     - React-graphics
     - React-ImageManager
     - React-jsi
-    - react-native-keyboard-controller/common (= 1.22.7)
+    - react-native-keyboard-controller/common (= 1.25.0)
     - React-NativeModulesApple
     - React-RCTFabric
     - React-renderercss
@@ -2831,7 +2831,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-keyboard-controller/common (1.22.7):
+  - react-native-keyboard-controller/common (1.25.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -4712,7 +4712,7 @@ DEPENDENCIES:
   - React-Mapbuffer (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon`)
   - React-microtasksnativemodule (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/microtasks`)
   - React-mutationobservernativemodule (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/mutationobserver`)
-  - "react-native-keyboard-controller (from `../../../node_modules/.pnpm/react-native-keyboard-controller@1.22.7_react-native-reanimated@4.8.0_react-native-work_4fb49c44824354a59862e95e3635f35c/node_modules/react-native-keyboard-controller`)"
+  - "react-native-keyboard-controller (from `../../../node_modules/.pnpm/react-native-keyboard-controller@1.25.0_react-native-reanimated@4.8.0_react-native-work_f25f803ebf6d4e71ba11085cd9c9891f/node_modules/react-native-keyboard-controller`)"
   - "react-native-maps/Maps (from `../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c_627dad487c5962b93223034e417d25d7/node_modules/react-native-maps`)"
   - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.0.1_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_4a7b69544a6a379e1862007ff2e74071/node_modules/@react-native-community/netinfo`)"
   - "react-native-pager-view (from `../../../node_modules/.pnpm/react-native-pager-view@9.0.7_react-native@0.89.0_@babel+core@7.29.7_@react-native+metr_cca3247245f6576a964b7fbfccd5505a/node_modules/react-native-pager-view`)"
@@ -5068,7 +5068,7 @@ EXTERNAL SOURCES:
   React-mutationobservernativemodule:
     :path: "../../../react-native-lab/react-native/packages/react-native/ReactCommon/react/nativemodule/mutationobserver"
   react-native-keyboard-controller:
-    :path: "../../../node_modules/.pnpm/react-native-keyboard-controller@1.22.7_react-native-reanimated@4.8.0_react-native-work_4fb49c44824354a59862e95e3635f35c/node_modules/react-native-keyboard-controller"
+    :path: "../../../node_modules/.pnpm/react-native-keyboard-controller@1.25.0_react-native-reanimated@4.8.0_react-native-work_f25f803ebf6d4e71ba11085cd9c9891f/node_modules/react-native-keyboard-controller"
   react-native-maps:
     :path: "../../../node_modules/.pnpm/react-native-maps@1.29.11_patch_hash=5e16f03715866ceb6d474a5d95d767ff6508f6ae0de4d70f8c_627dad487c5962b93223034e417d25d7/node_modules/react-native-maps"
   react-native-netinfo:
@@ -5332,7 +5332,7 @@ SPEC CHECKSUMS:
   React-Mapbuffer: 59da6a4dd716af2c84498865ba56a270c15b052e
   React-microtasksnativemodule: 1dcb09749d648043eddb6222ef380d37d6b9361d
   React-mutationobservernativemodule: d6b1a60cd2e306b4453676c423b4166830aa4691
-  react-native-keyboard-controller: f6b42b5e7a198cdaee7e207f44f4e5176ff4af02
+  react-native-keyboard-controller: d9f1118e03555adc58db39cadedffb485576653d
   react-native-maps: c0f41f74faef453253994633aaead7bc7ba2f622
   react-native-netinfo: 3c34bd13d8844e32c89290f1408e22a02aeab608
   react-native-pager-view: 868e01bd7d9586cc0a97abf40c66bf940d388e88

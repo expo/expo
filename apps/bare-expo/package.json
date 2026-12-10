@@ -67,7 +67,7 @@
     "react-dom": "19.3.0",
     "react-native": "0.89.0",
     "react-native-gesture-handler": "~3.5.0",
-    "react-native-keyboard-controller": "^1.22.7",
+    "react-native-keyboard-controller": "^1.25.0",
     "react-native-pager-view": "9.0.7",
     "react-native-reanimated": "4.8.0",
     "react-native-safe-area-context": "~5.11.1",
