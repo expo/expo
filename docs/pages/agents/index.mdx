@@ -89,10 +89,11 @@ Other agents do not have an official Expo plugin. To configure them, install [Ex
 
 ## How Expo supports AI agents
 
-Three pieces work together to give an AI agent consistent, Expo-specific context:
+Four pieces work together to give an AI agent consistent, Expo-specific context and tools:
 
 - **Expo Skills:** The `expo` plugin adds Expo-specific instructions and slash commands to the agent. The agent applies known-good Expo patterns (SDK upgrades, Expo Workflows, native UI with Jetpack Compose and SwiftUI, API routes) instead of guessing from training data. Skills install once per machine.
 - **Expo MCP Server:** A remote Model Context Protocol (MCP) server that gives the agent live access to the latest Expo documentation, Expo Build history, Expo Update channels, and TestFlight metadata. The agent can install SDK-matching packages, read build logs, and take simulator screenshots through it. For agents with an official Expo plugin, the plugin registers this server, so you do not add it separately.
+- **Expo agent CLI:** [`@expo/agent-cli`](https://github.com/expo/expo-agent-cli) is an experimental CLI for AI agents, built on top of Expo CLI and EAS CLI. With it, an agent can create a project and run the app on a local simulator or emulator, or on [Expo Simulators](/eas/simulators/introduction/) with `--eas`. In the running app, the agent can read what is on the screen, tap and type, and collect runtime errors. The CLI also tells the agent when a change needs a native rebuild. Run `npx @expo/agent-cli help workflow` to start.
 - **Project context files:** `create-expo-app` writes **AGENTS.md** at the project root to point agents to the documentation for the Expo SDK version your project targets. When Claude Code is installed, it also writes **.claude/settings.json** to enable the Expo plugin.
 
 ## Set up Expo Skills and Expo MCP Server
@@ -172,7 +173,13 @@ Add shared project instructions to **AGENTS.md** so Claude Code, Codex, Cursor, 
 
 ## Set up an existing project
 
-`create-expo-app` writes the project context files only when it creates a new project. For an existing project, add the same files at the project root yourself.
+`create-expo-app` writes the project context files only when it creates a new project. For an existing project, run this command at the project root:
+
+<Terminal cmd={['$ npx @expo/agent-cli agents:setup']} />
+
+The command sets up your project and your agents to use the [Expo agent CLI](#how-expo-supports-ai-agents). It also rewrites supported Expo CLI commands in an existing **AGENTS.md**, such as `npx expo start`, to use the agent CLI. Review the files that it changes, then commit them.
+
+To add the same files that `create-expo-app` writes instead, follow these steps:
 
 <Step label="1">
 
@@ -222,11 +229,11 @@ If the agent replies with the SDK version from **package.json**, the agent is re
 
 ## Search the documentation locally
 
-Run `npx @expo/agent-cli docs:sync` in your project to download the documentation for its Expo SDK as Markdown files. The command prints the directories, so an agent can search them with its own tools, such as `grep`. `npx @expo/agent-cli docs:search <query>` returns ranked pages with file paths and line numbers.
+The [Expo agent CLI](#how-expo-supports-ai-agents) can download the documentation for your project's Expo SDK as Markdown files. Run `npx @expo/agent-cli docs:sync` in your project. The command prints the directories, so an agent can search them with its own tools, such as `grep`. `npx @expo/agent-cli docs:search <query>` returns ranked pages with file paths and line numbers.
 
 ## Agent toolkits
 
-The agents mentioned in [Pick an agent](#pick-an-agent) read your code and documentation, among other things. To let an agent also act on your Expo project while it runs, pair it with a third-party toolkit. An agent toolkit can then tap through flows, read logs, inspect the React component tree, and profile performance.
+The agents mentioned in [Pick an agent](#pick-an-agent) read your code and documentation, among other things. The [Expo agent CLI](#how-expo-supports-ai-agents) lets an agent run your app, read the screen, tap and type, and collect runtime errors. For more ways to inspect, control, and profile the running app, pair the agent with a third-party toolkit.
 
 <BoxLink
   title="agent-device"

@@ -9,7 +9,7 @@ import { router } from '../imperative-api';
 import JSStack from '../layouts/JSStack';
 import Stack from '../layouts/Stack';
 import Tabs from '../layouts/Tabs';
-import { type NavigationProp, type ParamListBase } from '../react-navigation/native';
+import { type NavigationProp, type ParamListBase, StackActions } from '../react-navigation/native';
 import {
   type CommonNavigationAction,
   extendRouterActions,
@@ -27,6 +27,10 @@ let shown: string[];
 
 beforeEach(() => {
   shown = [];
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
 });
 
 it('removes a blocked screen and its route in the same render', async () => {
@@ -294,7 +298,7 @@ it('focuses the fallback tab in the same render when the focused tab is blocked'
   expect(screen).toHavePathname('/');
 });
 
-it('runs a push to a blocked route on the fallback without showing the blocked route', async () => {
+it('rejects a push to a blocked route without redirectTo', async () => {
   await renderRouter({
     _layout: () => (
       <Stack
@@ -319,11 +323,11 @@ it('runs a push to a blocked route on the fallback without showing the blocked r
   await act(() => router.push('/account'));
 
   expect(shown).not.toContain('index > settings > account');
-  expect(screen.getByTestId('index')).toBeVisible();
-  expect(screen).toHavePathname('/');
+  expect(screen.getByTestId('settings')).toBeVisible();
+  expect(screen).toHavePathname('/settings');
   expect(
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
-  ).toStrictEqual(['index', 'settings', 'index']);
+  ).toStrictEqual(['index', 'settings']);
 });
 
 it('gives the fresh fallback screen the same key in render and in the stored state in Strict Mode', async () => {
@@ -572,4 +576,172 @@ it('does not report a preloaded route when a fresh fallback screen preloads the 
 
   expect(screen.getByTestId('index')).toBeVisible();
   expect(preloadedRouteKeys).toStrictEqual([]);
+});
+
+it('does not change the focus of the parent navigator when it rejects a push to a blocked route', async () => {
+  let accountNavigation: NavigationProp<ParamListBase>;
+
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'account/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/index': function AccountIndex() {
+        accountNavigation = useNavigation<NavigationProp<ParamListBase>>();
+        return <Text testID="account">account</Text>;
+      },
+      'account/private': () => <Text testID="private">private</Text>,
+      help: () => <Text testID="help">help</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  await act(() => router.push('/help'));
+  await act(() => accountNavigation.dispatch(StackActions.push('private')));
+
+  expect(screen.getByTestId('help')).toBeVisible();
+  expect(screen).toHavePathname('/help');
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+  ).toStrictEqual(['account', 'help']);
+});
+
+it('keeps the focused tab when a URL navigation to a blocked route of another tab is rejected', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Tabs>
+          <Tabs.Screen name="account" />
+          <Tabs.Screen name="help" />
+        </Tabs>
+      ),
+      'account/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/index': () => <Text testID="account">account</Text>,
+      'account/private': () => <Text testID="private">private</Text>,
+      help: () => <Text testID="help">help</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  await act(() => router.navigate('/help'));
+  await act(() => router.navigate('/account/private'));
+
+  expect(screen.getByTestId('help')).toBeVisible();
+  expect(screen).toHavePathname('/help');
+  expect(navigationRef.getRootState().routes[0]!.state!.index).toBe(1);
+});
+
+it('warns when a navigation to a blocked route without redirectTo is rejected', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={false}>
+          <Stack.Screen name="account" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+  });
+
+  await act(() => router.push('/account'));
+
+  expect(warn).toHaveBeenCalledWith(
+    'Expo Router did not navigate to "/account" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
+      'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+  );
+});
+
+it('warns when a navigation is rejected because the redirectTo route is also blocked', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={false} redirectTo="login">
+          <Stack.Screen name="account" />
+        </Stack.Protected>
+        <Stack.Protected guard={false}>
+          <Stack.Screen name="login" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+    login: () => <Text testID="login">login</Text>,
+  });
+
+  await act(() => router.push('/account'));
+
+  expect(screen.getByTestId('index')).toBeVisible();
+  expect(screen).toHavePathname('/');
+  expect(warn).toHaveBeenCalledWith(
+    'Expo Router did not navigate to "/account" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
+      'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+  );
+});
+
+it('warns with the full href when a nested navigator rejects a navigation', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      'account/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/index': () => <Text testID="account">account</Text>,
+      'account/private': () => <Text testID="private">private</Text>,
+    },
+    { initialUrl: '/account' }
+  );
+
+  await act(() => router.navigate('/account/private?tab=settings'));
+
+  expect(warn).toHaveBeenCalledWith(
+    'Expo Router did not navigate to "/account/private?tab=settings" because a `Protected` guard blocks the route and no `redirectTo` leads to a route that is not protected. ' +
+      'Set `redirectTo` on the guard to a route that is not protected, or do not navigate to the route while the guard fails.'
+  );
+});
+
+it('does not warn when a prefetch of a blocked route is rejected', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen name="index" />
+        <Stack.Protected guard={false}>
+          <Stack.Screen name="account" />
+        </Stack.Protected>
+      </Stack>
+    ),
+    index: () => <Text testID="index">index</Text>,
+    account: () => <Text testID="account">account</Text>,
+  });
+
+  await act(() => router.prefetch('/account'));
+
+  expect(warn).not.toHaveBeenCalled();
+  expect(
+    navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
+  ).toStrictEqual(['index']);
 });

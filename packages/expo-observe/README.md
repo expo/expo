@@ -106,7 +106,7 @@ See [User-defined events](https://docs.expo.dev/eas/observe/events/).
 
 ## Errors
 
-On SDK 57 and later, unhandled JavaScript errors are recorded automatically. Wrap a subtree in `ObserveErrorBoundary` to catch render errors, and call `Observe.reportError` for the errors you handle yourself. This feature is in preview.
+On SDK 57 and later, unhandled JavaScript errors are recorded automatically. Wrap a subtree in `ObserveErrorBoundary` to catch render errors, and call `Observe.reportError` for the errors you handle yourself.
 
 See [Error reporting](https://docs.expo.dev/eas/observe/errors/).
 

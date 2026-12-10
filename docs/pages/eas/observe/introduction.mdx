@@ -72,7 +72,7 @@ Traditional development-time profiling tools show how your app performs on your 
 - **Session investigation**: Drill into individual user sessions to understand why certain devices or conditions lead to slower performance
 - **User-defined events**: Log custom signals from your app with `Observe.logEvent` and analyze them alongside performance data
 - **Traces**: [Measure operations in your app](/eas/observe/traces/) with custom spans, and record network requests as spans
-- **Error reporting** (in preview): [Record JavaScript errors and native crashes](/eas/observe/errors/) and investigate their stack traces in the dashboard
+- **Error reporting**: [Record JavaScript errors and native crashes](/eas/observe/errors/) and investigate their stack traces in the dashboard
 - **CLI, MCP, and dashboard access**: Query metrics from the terminal with `eas observe:` commands, from an AI agent through the [Expo Model Context Protocol (MCP) Server](/eas/observe/ai-agents/), or view them in the Expo dashboard
 
 ## When to use Expo Observe
@@ -88,13 +88,13 @@ Traditional development-time profiling tools show how your app performs on your 
 | Query performance metrics from an AI agent through MCP | <YesIcon />    |
 | Track user-defined events from your app                | <YesIcon />    |
 | Measure operations and network requests with traces    | <YesIcon />    |
-| Track JavaScript errors in production (in preview)     | <YesIcon />    |
-| Track native crashes in production (in preview)        | <YesIcon />    |
+| Track JavaScript errors in production                  | <YesIcon />    |
+| Track native crashes in production                     | <YesIcon />    |
 | Development-time profiling and debugging               | <NoIcon />     |
 
 **Development-time profiling and debugging**: Use [React Native DevTools](/debugging/tools/#debugging-with-react-native-devtools) for debugging and [Expo Atlas](/guides/analyzing-bundles/) for bundle inspection.
 
-**JavaScript errors**: On SDK 57 and later, Expo Observe records JavaScript errors and shows them in the dashboard with symbolicated stack traces. This feature is in [preview](/more/release-statuses/#preview). See [Error reporting](/eas/observe/errors/) for setup and current limitations.
+**JavaScript errors**: On SDK 57 and later, Expo Observe records JavaScript errors and shows them in the dashboard with symbolicated stack traces. See [Error reporting](/eas/observe/errors/) for setup and current limitations.
 
 **Native crashes**: On SDK 57 with `expo-observe` 57.0.21 and later, Expo Observe records native crashes on Android and iOS and shows them in the dashboard alongside JavaScript errors. Native stack traces are not symbolicated in the dashboard. See [Error reporting](/eas/observe/errors/) for details.
 
@@ -104,7 +104,7 @@ Traditional development-time profiling tools show how your app performs on your 
 
 <Collapsible summary="What metrics does Expo Observe track?">
 
-Expo Observe tracks startup metrics (cold launch time, warm launch time, time to first render, time to interactive, and bundle load time) and [Expo Update download time](/eas/observe/eas-update/). On SDK 56 and later, the [navigation integrations](/eas/observe/integrations/expo-router/) add per-route render and interactive timings. See the [Metrics reference](/eas/observe/reference/metrics/) for detailed descriptions of each metric. You can also log your own signals as [user-defined events](/eas/observe/events/) and record [JavaScript errors and native crashes](/eas/observe/errors/) (in preview).
+Expo Observe tracks startup metrics (cold launch time, warm launch time, time to first render, time to interactive, and bundle load time) and [Expo Update download time](/eas/observe/eas-update/). On SDK 56 and later, the [navigation integrations](/eas/observe/integrations/expo-router/) add per-route render and interactive timings. See the [Metrics reference](/eas/observe/reference/metrics/) for detailed descriptions of each metric. You can also log your own signals as [user-defined events](/eas/observe/events/) and record [JavaScript errors and native crashes](/eas/observe/errors/).
 
 </Collapsible>
 
