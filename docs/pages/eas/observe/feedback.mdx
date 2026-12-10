@@ -11,9 +11,7 @@ import { FileTree } from '~/ui/components/FileTree';
 
 > **important** User feedback in Expo Observe is in [preview](/more/release-statuses/#preview) and requires `expo-observe` 58.1.0 or later.
 
-`Observe.reportFeedback` sends feedback from your users to Expo Observe. The API has no UI. You build the feedback form, and the API sends what the user enters. `expo-observe` sends each report as an event named `expo.feedback`. The dashboard shows the reports on the [**Observe > Feedback**](#view-feedback) page.
-
-`reportFeedback` works on Android and iOS. On web, it sends nothing.
+`Observe.reportFeedback` is a headless API that works on Android and iOS. Build your own feedback form and use the API to send each report as an `expo.feedback` event. View reports in the Expo dashboard under [**Observe > Feedback**](https://expo.dev/accounts/[account]/projects/[project]/observe/feedback).
 
 ## Report feedback
 
@@ -40,19 +38,6 @@ Observe.reportFeedback({
 
 The dashboard uses the scale to compare ratings from different scales. Set `scale` to match your UI, and send the value that the user selected as the `rating`.
 
-`reportFeedback` drops the report and prints a warning in development when:
-
-- The `id` is empty.
-- The report has no `message` and no `rating`. An empty `message` counts as no message.
-- The `rating` is not a whole number.
-- The `scale.min` or `scale.max` is not a whole number, or `scale.min` is not less than `scale.max`.
-- The `scale.min` is less than 0, or the `scale.max` is more than 10.
-- The `rating` is less than `scale.min` or more than `scale.max`.
-- The report has a `scale` and no `rating`.
-- An argument has the wrong type.
-
-`reportFeedback` returns nothing. To tell the user that a report is not valid, check the input before you call it, as the [Expo Router example](#feedback-screen-with-expo-router) below does.
-
 ## Sampling and configuration
 
 Every installation sends feedback. [`sampleRate` and `errorSampleRate`](/eas/observe/configuration/#sampling) do not apply to it, so you get all feedback even when you sample other events.
@@ -64,8 +49,6 @@ Other options apply to feedback the same way as to other events:
 - In a debug build, `expo-observe` drops feedback unless `dispatchInDebug` is `true`.
 
 ## Feedback UI examples
-
-Each example sets the `scale` that its UI shows. The form uses the default scale from 0 to 10.
 
 <Collapsible summary="Feedback screen with Expo Router">
 
@@ -157,7 +140,6 @@ export default function FeedbackScreen() {
 
   function send() {
     const text = message.trim();
-    // `reportFeedback` drops a report without a message or a rating, so tell the user here.
     if (!text && rating === undefined) {
       setError('Add a message or a rating.');
       return;
@@ -327,6 +309,32 @@ export function StarFeedback() {
         </Pressable>
       ))}
     </View>
+  );
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Support request for a missing permission">
+
+If users need camera access to scan a receipt but can't enable it in your app, give them a button to ask your support team for help. Use a message to describe the issue and attributes to identify the permission and feature.
+
+```tsx
+import { Observe } from 'expo-observe';
+import { Button } from 'react-native';
+
+export function CameraAccessSupportButton() {
+  return (
+    <Button
+      title="Request help with camera access"
+      onPress={() =>
+        Observe.reportFeedback({
+          id: 'permission-support',
+          message: 'I need camera access to scan a receipt.',
+          attributes: { permission: 'camera', feature: 'receipt-scanner' },
+        })
+      }
+    />
   );
 }
 ```
