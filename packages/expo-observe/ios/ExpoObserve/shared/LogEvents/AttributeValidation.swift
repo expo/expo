@@ -85,9 +85,11 @@ func sanitizeLogEventAttributes(
       emptyKeyDrops += 1
       continue
     }
-    if extraReservedKeys.contains(trimmedKey) || reservedAttributePatterns.contains(where: {
-      trimmedKey.wholeMatch(of: $0) != nil
-    }) {
+    if extraReservedKeys.contains(trimmedKey)
+      || reservedAttributePatterns.contains(where: {
+        trimmedKey.wholeMatch(of: $0) != nil
+      })
+    {
       reservedKeyDrops.append(key)
       continue
     }
