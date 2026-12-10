@@ -23,6 +23,7 @@ import type {
   ObserveFeedback,
   ObserveIntegrationsConfig,
   ObserveModule,
+  ObserveReportErrorOptions,
 } from './types';
 
 /**
@@ -139,7 +140,8 @@ const Observe: ObserveModule = new Proxy(native, {
     }
 
     if (prop === 'reportError') {
-      return (error: unknown) => reportCaughtError(error);
+      return (error: unknown, options?: ObserveReportErrorOptions) =>
+        reportCaughtError(error, 'reportedByUser', options);
     }
     if (prop === 'reportFeedback') {
       return (feedback: ObserveFeedback) => reportFeedback(feedback, target);
