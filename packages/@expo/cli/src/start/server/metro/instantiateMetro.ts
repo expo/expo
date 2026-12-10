@@ -459,6 +459,7 @@ export async function instantiateMetroAsync(
 
   let websocketUpgradeHandler: WebsocketUpgradeHandler | undefined;
   let closeDebugMiddleware: (() => void) | undefined;
+  let expectReloads: (() => void) | undefined;
 
   if (!isExporting) {
     // Enable correct CORS headers for Expo Router features
@@ -469,11 +470,13 @@ export async function instantiateMetroAsync(
       debugMiddleware,
       debugWebsocketEndpoints,
       close: closeDebug,
+      expectReloads: expectDebugReloads,
     } = createDebugMiddleware({
       serverBaseUrl,
       reporter,
     });
     closeDebugMiddleware = closeDebug;
+    expectReloads = expectDebugReloads;
     Object.assign(websocketEndpoints, debugWebsocketEndpoints);
     middleware.use(debugMiddleware);
 
@@ -726,7 +729,15 @@ export async function instantiateMetroAsync(
     hmrServer,
     server,
     middleware,
-    messageSocket: messagesSocket,
+    messageSocket: {
+      ...messagesSocket,
+      broadcast(...message: Parameters<typeof messagesSocket.broadcast>) {
+        if (message[0] === 'reload' && messagesSocket.getClientCount() > 0) {
+          expectReloads?.();
+        }
+        return messagesSocket.broadcast(...message);
+      },
+    },
     address,
     reporter,
   };

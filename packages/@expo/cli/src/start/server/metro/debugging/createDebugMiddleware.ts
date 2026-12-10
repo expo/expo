@@ -18,6 +18,7 @@ import { recordNetworkResponse } from './messageHandlers/NetworkResponse';
 interface DebugMiddleware {
   debugMiddleware: NextHandleFunction;
   debugWebsocketEndpoints: Record<string, WebSocketServer>;
+  expectReloads(): void;
   close(): void;
 }
 
@@ -103,6 +104,9 @@ export function createDebugMiddleware({
       }
     },
     debugWebsocketEndpoints: websocketEndpoints,
+    expectReloads() {
+      consoleTargetWatcher?.expectReloads();
+    },
     close() {
       consoleTargetWatcher?.close();
     },
