@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'host.exp.exponent'
-version = '58.0.3'
+version = '59.0.0'
 
 expoModule {
   v2 true
@@ -14,6 +14,6 @@ android {
   namespace "expo.modules.keepawake"
   defaultConfig {
     versionCode 16
-    versionName "58.0.3"
+    versionName "59.0.0"
   }
 }

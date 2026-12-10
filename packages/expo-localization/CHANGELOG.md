@@ -1,5 +1,21 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Migrate to the Expo Modules API 2.0. ([#53075](https://github.com/expo/expo/pull/53075) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Move the iOS sources and `PrivacyInfo.xcprivacy` into `ios/<Target>`, and the tests into `ios/<Target>Tests`. ([#54328](https://github.com/expo/expo/pull/54328) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Make `measurementSystem` and `temperatureUnit` follow the Measurement system and Temperature regional preferences (the `ms` and `mu` locale keywords). ([#52475](https://github.com/expo/expo/pull/52475) by [@lassiecoder](https://github.com/lassiecoder))
+- [iOS][Internal] Remove the iOS 16 availability checks and replace the deprecated `Locale.currencyCode` with `Locale.currency?.identifier`. ([#54853](https://github.com/expo/expo/pull/54853) by [@zoontek](https://github.com/zoontek))
+- [iOS] Fix `temperatureUnit` ignoring the Temperature setting in Language & Region. ([#52504](https://github.com/expo/expo/pull/52504) by [@vonovak](https://github.com/vonovak))
+- Fix the Android `supportedLocales` config plugin failing prebuild with `Failed to match "/versionName "[\d.]+"/"` when the app version has a prerelease suffix, such as `1.0.0-beta.1`. ([#52512](https://github.com/expo/expo/pull/52512) by [@Cawlumm](https://github.com/Cawlumm))
+
 ## 58.0.5
 
 ### Patch Changes

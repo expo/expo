@@ -8,7 +8,7 @@ import { ContentSpotlight } from '~/ui/components/ContentSpotlight';
 import { Terminal } from '~/ui/components/Snippet';
 import { Step } from '~/ui/components/Step';
 
-> **important** Error reporting in Expo Observe requires SDK 57 or later. Native crashes additionally require `expo-observe` 57.0.21 or later. See [Still to come](#still-to-come) for more features.
+> **important** Error reporting in Expo Observe requires SDK 57 or later. Native crashes additionally require `expo-observe` 57.0.21 or later.
 
 The `expo-observe` library records JavaScript errors and native crashes from your app alongside its performance metrics. Errors are persisted on-device, batched, and dispatched on the next flush. They appear in the **Errors** page of the Expo Observe dashboard.
 
@@ -163,20 +163,23 @@ With this flag, EAS CLI uploads the Android and iOS source maps produced when yo
 
 Source maps only apply to JavaScript. Native frames need the debug symbols of the native binary instead.
 
-On Android, frames from Java and Kotlin exceptions already carry the class, method, and line number.
+On Android, frames from Java and Kotlin exceptions carry the class, method, and line number. When R8 minifies a release build, it renames classes and methods, so a frame reads like `k5.run(r8-map-id-cd52f585…:500)`. R8 is on for release builds when `android.enableMinifyInReleaseBuilds` is `true` in **android/gradle.properties**, which is the default in new projects. To see the original names for these frames, upload the R8 mapping file of the build to Expo Observe.
 
 On iOS, the device resolves frames in system libraries to symbol names. The dashboard shows frames in your app and its bundled frameworks as a binary name and an offset, such as `MyApp + 19160`. To see function names, files, and lines for these frames, upload the app's debug symbol (dSYM) files to Expo Observe.
 
-> **info** Native crash symbolication requires `expo-observe` 57.0.25 or later for SDK 57, and 58.0.5 or later for SDK 58. Crash reports from earlier versions do not include the universally unique identifiers (UUIDs) of the binaries, which Expo Observe needs to find the debug symbols.
+> **info** Native crash symbolication on iOS requires `expo-observe` 57.0.25 or later for SDK 57, and 58.0.5 or later for SDK 58. Crash reports from earlier versions do not include the universally unique identifiers (UUIDs) of the binaries, which Expo Observe needs to find the debug symbols.
 
 #### Upload debug symbols with Expo Build
 
-To store the debug symbols of each iOS build, set `uploadDebugSymbols` to `true` in the `ios` object of the build profile in **eas.json**:
+To store the debug symbols of each build, set `uploadDebugSymbols` to `true` in the `android` and `ios` objects of the build profile in **eas.json**:
 
 ```json eas.json
 {
   "build": {
     "production": {
+      "android": {
+        "uploadDebugSymbols": true
+      },
       "ios": {
         "uploadDebugSymbols": true
       }
@@ -185,25 +188,51 @@ To store the debug symbols of each iOS build, set `uploadDebugSymbols` to `true`
 }
 ```
 
-With this setting, Expo Build uploads the dSYM files of the build when the build finishes. The upload appears in [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols), and its **Uploaded by** column links to the build. Expo Observe then uses these files to symbolicate native crashes from that build.
+With this setting, Expo Build uploads the R8 mapping file of an Android build, or the dSYM files of an iOS build, when the build finishes. The upload appears in [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols), and its **Uploaded by** column links to the build. Expo Observe then uses these files to symbolicate native crashes from that build.
 
-> **info** Debug symbol upload only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload debug symbols.
+> **info** Debug symbol upload requires EAS CLI 28.3.0 or later for Android (28.1.0 or later for iOS) and only works for builds that run on Expo Build servers. Local builds created with `eas build --local` do not upload debug symbols.
 
-If the upload fails, the build still completes and shows a warning in the build logs. For a local build or an Xcode archive, find and upload the dSYM files yourself, as the following sections describe.
+If the upload fails, the build still completes and shows a warning in the build logs. On Android, the build also shows a warning and skips the upload when R8 is off and there is no mapping file, when the build writes more than one mapping file, or when the mapping file is larger than 256 MiB. Development builds are not minified, so they skip the upload. For a local build, an Android Studio build, or an Xcode archive, find and upload the debug symbols yourself, as the following sections describe.
 
 #### About debug symbols
 
-When Xcode builds your app for release, it writes the debug information of each binary to a separate **.dSYM** bundle. There is one bundle for the app and one for each framework that Xcode compiles. A prebuilt framework, such as Hermes, has no bundle in the archive. Expo Observe provides the debug symbols of the Hermes builds that React Native publishes, so Hermes frames are symbolicated without an upload. If your app builds Hermes from source, or uses another prebuilt framework, download its dSYM from the framework's publisher and add it to the **.zip** file you upload. A binary and its dSYM share a UUID. Each native crash report lists the UUIDs of the binaries in its stack trace, and Expo Observe uses them to find the matching dSYM files.
+On Android, R8 writes a mapping file, **mapping.txt**, that maps the renamed classes and methods back to the original ones. The header of the file has an ID, `pg_map_id`, and R8 writes the same ID into each renamed frame as `r8-map-id-<ID>`. Expo Observe uses this ID to find the matching mapping file. The ID changes when the code changes, so upload the mapping file of each build you release.
 
-Every build produces new UUIDs, so upload the dSYM files of each build you release. Symbolication happens when you view a crash, so an upload also applies to earlier crashes.
+On iOS, when Xcode builds your app for release, it writes the debug information of each binary to a separate **.dSYM** bundle. There is one bundle for the app and one for each framework that Xcode compiles. A prebuilt framework, such as Hermes, has no bundle in the archive. Expo Observe provides the debug symbols of the Hermes builds that React Native publishes, so Hermes frames are symbolicated without an upload. If your app builds Hermes from source, or uses another prebuilt framework, download its dSYM from the framework's publisher and add it to the **.zip** file you upload. A binary and its dSYM share a UUID. Each native crash report lists the UUIDs of the binaries in its stack trace, and Expo Observe uses them to find the matching dSYM files.
+
+Every build produces new UUIDs, so upload the dSYM files of each build you release.
+
+On both platforms, symbolication happens when you view a crash, so an upload also applies to earlier crashes.
 
 #### Find the debug symbols
 
-To upload the dSYM files yourself, first find them. Their location depends on where you built the app.
+To upload the debug symbols yourself, first find them.
 
-##### Expo Build
+##### Android
 
-Expo Build archives your app with fastlane. During the archive, fastlane compresses every dSYM in the archive into one file at **ios/build/&lt;app name&gt;.app.dSYM.zip**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
+Gradle writes the mapping file to **android/app/build/outputs/mapping/release/mapping.txt**. For a build with a product flavor, the folder has the name of the variant, such as **productionRelease**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
+
+```json eas.json
+{
+  "build": {
+    "production": {
+      "buildArtifactPaths": ["android/app/build/outputs/mapping/**/mapping.txt"]
+    }
+  }
+}
+```
+
+When the build finishes, download the build artifacts from the build details page.
+
+With `eas build --local`, the same `buildArtifactPaths` setting applies. EAS CLI writes the build artifacts to the directory where you ran the command, next to the **.aab** or **.apk** file. When the pattern matches one file, the artifact is the **mapping.txt** file itself, renamed to **build-&lt;timestamp&gt;.txt**. Do not pass `--output`. With it, EAS CLI writes the app and the build artifacts to the same path, so one file replaces the other.
+
+For a build in Android Studio or with Gradle on your computer, the file is at the same path in your project.
+
+##### iOS
+
+The location of the dSYM files depends on where you built the app.
+
+**Expo Build**: Expo Build archives your app with fastlane. During the archive, fastlane compresses every dSYM in the archive into one file at **ios/build/&lt;app name&gt;.app.dSYM.zip**. With [`uploadDebugSymbols`](#upload-debug-symbols-with-expo-build), Expo Build uploads this file for you. To upload it yourself instead, add it to `buildArtifactPaths` in the build profile in **eas.json**:
 
 ```json eas.json
 {
@@ -217,13 +246,9 @@ Expo Build archives your app with fastlane. During the archive, fastlane compres
 
 When the build finishes, download the build artifacts from the build details page. If the download is a **.tar.gz** archive, extract it to get the **.app.dSYM.zip** file.
 
-##### Local builds
+**Local builds**: With `eas build --local`, the same `buildArtifactPaths` setting applies. EAS CLI writes the build artifacts to the directory where you ran the command, next to the **.ipa** file. When the pattern matches one file, the artifact is the **.app.dSYM.zip** file itself, renamed to **build-&lt;timestamp&gt;.zip**. Do not pass `--output`. With it, EAS CLI writes the **.ipa** file and the build artifacts to the same path, so one file replaces the other.
 
-With `eas build --local`, the same `buildArtifactPaths` setting applies. EAS CLI writes the build artifacts to the directory where you ran the command, next to the **.ipa** file. When the pattern matches one file, the artifact is the **.app.dSYM.zip** file itself, renamed to **build-&lt;timestamp&gt;.zip**. Do not pass `--output`. With it, EAS CLI writes the **.ipa** file and the build artifacts to the same path, so one file replaces the other.
-
-##### Xcode archives
-
-When you archive the app in Xcode, the dSYM files are inside the archive:
+**Xcode archives**: When you archive the app in Xcode, the dSYM files are inside the archive:
 
 <Step label="1">
 
@@ -259,19 +284,25 @@ Open a native crash in [**Observe** > **Errors**](https://expo.dev/accounts/[acc
 
 <Step label="2">
 
-Click **Upload debug symbols**. The dialog lists each binary that needs debug symbols with its UUID, and shows whether its debug symbols are **Uploaded**, **Provided by Expo**, or **Missing**. A binary marked **Provided by Expo** needs no upload.
+Click **Upload debug symbols**. For an Android crash, the dialog lists the mapping file with its mapping ID. For an iOS crash, it lists each binary that needs debug symbols with its UUID. The dialog shows whether the debug symbols are **Uploaded**, **Provided by Expo**, or **Missing**. A binary marked **Provided by Expo** needs no upload.
 
 </Step>
 
 <Step label="3">
 
-Select the **.zip** file and click **Upload**. Expo Observe reads the dSYM files and stores their symbols. When processing finishes, the stack trace shows function names, files, and lines, and the **Symbolicated** tag appears next to it. Click the tag to see whether the debug symbols of each binary were uploaded or provided by Expo.
+Select the file and click **Upload**. For an Android crash, select the **mapping.txt** file or a **.zip** file that contains it. For an iOS crash, select the **.zip** file with the dSYM files. When processing finishes, the stack trace shows function names, files, and lines, and the **Symbolicated** tag appears next to it. For an iOS crash, click the tag to see whether the debug symbols of each binary were uploaded or provided by Expo.
 
 </Step>
 
-The **.dSYM** bundles can be at any depth in the **.zip** file. The file must be at most 1 GB, contain at most 1,000 dSYM files, and not be protected with a password. The dSYM files in it must add up to at most 2 GB uncompressed, so split a larger set into several **.zip** files. Only members who can publish to the project can upload or delete debug symbols.
+A mapping file can be at most 256 MiB uncompressed, and its header must have a `pg_map_id` line. The **.dSYM** bundles can be at any depth in the **.zip** file. The file must be at most 1 GB, contain at most 1,000 dSYM files, and not be protected with a password. The dSYM files in it must add up to at most 2 GB uncompressed, so split a larger set into several **.zip** files. Only members who can publish to the project can upload or delete debug symbols.
 
 To upload debug symbols before a crash, or to see and delete earlier uploads, navigate to [**Project settings** > **Observe debug symbols**](https://expo.dev/accounts/[account]/projects/[project]/settings/debug-symbols).
+
+#### Limits on Android
+
+- If your R8 rules include `-renamesourcefileattribute`, R8 does not write the mapping ID into the frames, and Expo Observe cannot match a mapping file to the crash. Remove the rule to deobfuscate the frames.
+- R8 can merge an exception class into another class. The deobfuscated stack trace then shows the other class as the exception type, and the frames are still correct. To keep the class, add a `-keep,allowobfuscation class` rule for it.
+- The error title and the grouping use the exception class name as reported, so they show the renamed class. The same crash from two builds can appear as two errors.
 
 ## View errors
 
@@ -325,9 +356,3 @@ This workflow displays the error details and waits for approval. It matches new 
 Newness is per project, environment, and error fingerprint, not per platform or app version. Repeated occurrences of the same group do not start another run. Adding the workflow does not trigger runs for existing error groups.
 
 See the [trigger reference](/eas/workflows/syntax/#onobservenew_error) for filter behavior and the [`observe` context](/eas/workflows/syntax/#observe) for all event fields. The event context does not include the stack trace.
-
-## Still to come
-
-The following are not available yet:
-
-- **Symbolication for Android**: uploading Android ProGuard and R8 mapping files is not supported yet.

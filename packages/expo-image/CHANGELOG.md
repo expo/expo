@@ -1,5 +1,39 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Create the second image view only when an image replaces the current one. This makes mounting an image faster. ([#53171](https://github.com/expo/expo/pull/53171) by [@mozzius](https://github.com/mozzius))
+- [Android] Skip the load setup that ran before the first layout and was then discarded. This makes mounting an image faster. ([#53172](https://github.com/expo/expo/pull/53172) by [@mozzius](https://github.com/mozzius))
+- [Android] Base the image view on `ImageView` instead of `AppCompatImageView`. This makes creating an image view faster. ([#53173](https://github.com/expo/expo/pull/53173) by [@mozzius](https://github.com/mozzius))
+- [Android] Remove the `glide-transformations` dependency. The stack blur that `blurRadius` uses is now part of `expo-image`. ([#53045](https://github.com/expo/expo/pull/53045) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#53924](https://github.com/expo/expo/pull/53924) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix a `CALayerInvalidGeometry` crash when an image decodes to a size of `0x0` and `contentFit` is `cover` or `contain`.
+
+  Images with no pixels now use the container size for layout in every `contentFit` mode, including `none` and `scale-down`, which previously used a zero size.
+
+  ([#49936](https://github.com/expo/expo/pull/49936) by [@expo-bot](https://github.com/expo-bot))
+
+- [Android] Report image downloads to React Native's core network reporter, so they show in the React Native DevTools Network panel. ([#53030](https://github.com/expo/expo/pull/53030) by [@huntie](https://github.com/huntie))
+- [Android] Stop loading the image again on each update of the view when `allowDownscaling` and `decodeFormat` keep their values. A Reanimated layout transition no longer decodes the image on every frame. ([#54595](https://github.com/expo/expo/pull/54595) by [@RaiN3772](https://github.com/RaiN3772))
+- [Android] Use one memory cache entry for all views that show the same source with `allowDownscaling` set to `false`. With the `memory` or `memory-disk` cache policy, a second view of the image at another size now shows it from the memory cache instead of decoding it again. ([#54596](https://github.com/expo/expo/pull/54596) by [@RaiN3772](https://github.com/RaiN3772))
+- Fix images laying out as `0x0` when the size is declared by the source (an asset loaded with `require` or a `width`/`height` on the `ImageSource`) and not by the style. ([#48748](https://github.com/expo/expo/pull/48748) by [@expo-bot](https://github.com/expo-bot))
+- [iOS] Fix the `disk` cache policy keeping images from the disk cache in the memory cache. ([#53956](https://github.com/expo/expo/pull/53956) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Keep the rendered image when the view's size changes and the image is still suitable for display at the new size. Also round the downscaled image size to the nearest pixel. This helps scaled images keep their aspect ratio as best as possible. ([#52424](https://github.com/expo/expo/pull/52424) by [@ide](https://github.com/ide))
+- [iOS] Report image downloads to React Native's core network reporter, so they show in the React Native DevTools Network panel, with the app code that called `Image.loadAsync` or `useImage` as the initiator. `Image.prefetch` and the blurhash and thumbhash generators now share the image loaders instead of creating a downloader per call. ([#52868](https://github.com/expo/expo/pull/52868) by [@huntie](https://github.com/huntie))
+- [iOS] Downscale static images to the view's size off the main thread. ([#53133](https://github.com/expo/expo/pull/53133) by [@tslater](https://github.com/tslater))
+- [iOS] Decode AVIF with libdav1d instead of libaom in the precompiled framework, to match source builds and reduce memory use. ([#52640](https://github.com/expo/expo/pull/52640) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fix the precompiled WebP coder linking libwebp 1.1.0, which is affected by CVE-2023-4863. It now links libwebp 1.6.0, and source builds require libwebp 1.3.2 or later. ([#53978](https://github.com/expo/expo/pull/53978) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Respect the `expo-image.disable-libdav1d` Podfile property when the app builds with the Expo SwiftPM plugin. The app then links `libavif` without the `libdav1d` decoder. ([#54617](https://github.com/expo/expo/pull/54617) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.17
 
 ### Patch Changes

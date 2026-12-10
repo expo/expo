@@ -1,6 +1,6 @@
 {
   "name": "expo-router",
-  "version": "58.0.26",
+  "version": "59.0.0",
   "description": "Expo Router is a file-based router for React Native and web applications.",
   "keywords": [
     "expo",
@@ -297,7 +297,7 @@
     "@expo/metro-runtime": "workspace:^",
     "@expo/schema-utils": "workspace:^",
     "@radix-ui/react-tabs": "^1.1.12",
-    "@react-native/normalize-colors": "0.89.0-rc.5",
+    "@react-native/normalize-colors": "0.89.0",
     "client-only": "^0.0.1",
     "expo-glass-effect": "workspace:^",
     "expo-server": "workspace:^",

@@ -1,5 +1,33 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Scope React Server Functions to exports registered as `"use server"` and record them in the action manifest. Calls to other exports are rejected and filtered. ([#54754](https://github.com/expo/expo/pull/54754) by [@kitten](https://github.com/kitten))
+- Fix the React warning `Invalid DOM property hreflang` for language alternates returned from `generateMetadata()`. ([#53020](https://github.com/expo/expo/pull/53020) by [@hassankhan](https://github.com/hassankhan))
+- Wait for Suspense content to fully render before sending server-rendered HTML to known crawlers and link preview bots. ([#52311](https://github.com/expo/expo/pull/52311) by [@hassankhan](https://github.com/hassankhan))
+- Move CSRF and flag checks ahead of body decoding for RSC renderer. ([#54756](https://github.com/expo/expo/pull/54756) by [@kitten](https://github.com/kitten))
+- Use `.cjs` filenames for CommonJS server output in projects with `"type": "module"`. ([#54051](https://github.com/expo/expo/pull/54051) by [@kitten](https://github.com/kitten))
+- [Internal] Record `reactServerExportNames` serializer metadata and pass this on to `resolveClientEntry` for RSC rendering. ([#54754](https://github.com/expo/expo/pull/54754) by [@kitten](https://github.com/kitten))
+- [Internal] Add a `resolveModuleExports` option to the React Server Components renderer to filter the module exports that `__webpack_require__` returns. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+- `useLoaderData()` now returns loader data for URLs with percent-encoded or reserved characters. ([#55115](https://github.com/expo/expo/pull/55115) by [@hassankhan](https://github.com/hassankhan))
+- Use the Expo Router `origin` option to allow form submissions when the server runs behind a proxy. ([#53115](https://github.com/expo/expo/pull/53115) by [@kitten](https://github.com/kitten))
+- [Internal] Remove the unused `getStaticContent()` renderer. ([#53002](https://github.com/expo/expo/pull/53002) by [@hassankhan](https://github.com/hassankhan))
+- Ignore file watch events outside the app directory when generating typed routes on Windows. ([#52518](https://github.com/expo/expo/pull/52518) by [@tedy69](https://github.com/tedy69))
+- Fix hydration mismatch errors caused by inconsistent client and server loader keys. ([#52310](https://github.com/expo/expo/pull/52310) by [@hassankhan](https://github.com/hassankhan))
+- [Internal] Use Web standard body decoding for RSC and enforce a 1 MiB body limit. ([#54758](https://github.com/expo/expo/pull/54758) by [@kitten](https://github.com/kitten))
+- Scope React Server Function middleware in the dev-server to React Server `"use server"` target functions or files. Other RSC requests are now rejected. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#54765](https://github.com/expo/expo/pull/54765), [#54499](https://github.com/expo/expo/pull/54499), [#54184](https://github.com/expo/expo/pull/54184), [#53077](https://github.com/expo/expo/pull/53077), [#52776](https://github.com/expo/expo/pull/52776), [#53115](https://github.com/expo/expo/pull/53115), [#54715](https://github.com/expo/expo/pull/54715), [#54753](https://github.com/expo/expo/pull/54753), [#53002](https://github.com/expo/expo/pull/53002), [#55229](https://github.com/expo/expo/pull/55229), [#53734](https://github.com/expo/expo/pull/53734), [#53103](https://github.com/expo/expo/pull/53103))
+  - expo-font@59.0.0
+  - expo-server@59.0.0
+  - @expo/metro-runtime@59.0.0
+  - expo-constants@59.0.0
+
 ## 58.0.17
 
 ### Patch Changes

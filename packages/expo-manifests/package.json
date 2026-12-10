@@ -1,6 +1,6 @@
 {
   "name": "expo-manifests",
-  "version": "58.0.1",
+  "version": "59.0.0",
   "description": "Code to parse and use Expo and Expo Updates manifests.",
   "keywords": [
     "expo",
@@ -49,7 +49,7 @@
   },
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",
-    "react-native": "0.89.0-rc.5"
+    "react-native": "0.89.0"
   },
   "peerDependencies": {
     "expo": "*"

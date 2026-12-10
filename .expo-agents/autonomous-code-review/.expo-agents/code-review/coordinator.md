@@ -41,8 +41,8 @@ metadata. You do not re-review the code. You own what gets posted: synthesize, c
 4. **Apply the limits.** Keep every `critical` and `warning` that survived. Keep at most three
    `suggestion` findings, the most useful first, and at most one titled `Pre-existing:`. Keep
    at most one more titled `Refactor:`, outside the three; it never changes the decision. Keep a
-   `suggestion` only when it is listed under the `deep` key. This limit does not apply to the
-   `__overall_pr_risk__` handoff. Keep it for step 6.
+   `suggestion` only when it is listed under the `deep` or `grok-deep` key. This limit does not
+   apply to the `__overall_pr_risk__` handoff. Keep it for step 6.
 5. **Normalize finding presentation.** Every kept finding must start its `rationale` with
    short `Confidence` and `Impact if shipped` signals joined by `<br>`. When a finding has a
    suggestion, add `<br>**Suggested remediation:** <suggestion>` right after the impact

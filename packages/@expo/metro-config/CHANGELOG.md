@@ -1,5 +1,71 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- Use Metro 0.88's package resolution defaults. `resolver.unstable_resolveExportsFromPackageRoot` and `resolver.unstable_applyBrowserSpecAfterExports` are no longer set to `false`, so an import of a package subpath, such as `swr/infinite`, reads `"exports"` from the package's root `package.json` even when the subpath has a `package.json` of its own, and an object-valued `"browser"` or `"react-native"` field redirects the file that `"exports"` resolves to, not the requested subpath. On native, this moves `react-dom/server`, `msw/native` (msw 2) and `nanoid/async` (nanoid 3) to builds that need Node.js. To keep the previous resolution, set both options to `false` in `metro.config.js`. ([#55195](https://github.com/expo/expo/pull/55195) by [@robhogan](https://github.com/robhogan))
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Internal] Record `reactServerExportNames` serializer metadata and pass this on to `resolveClientEntry` for RSC rendering. ([#54754](https://github.com/expo/expo/pull/54754) by [@kitten](https://github.com/kitten))
+- Fix corruption of unrelated string literals in native exports containing DOM components by resolving HTML filenames before Hermes compilation. Defer Hermes compilation only for chunks that reference DOM components. ([#52752](https://github.com/expo/expo/pull/52752) by [@kitten](https://github.com/kitten))
+- Replace glob with Node glob and tinyglobby for workspace package discovery. ([#52777](https://github.com/expo/expo/pull/52777) by [@kitten](https://github.com/kitten))
+- Upgrade Metro to 0.88.1 (`@expo/metro@~58.1.0`). Expo's default Metro config sets `transformer.unstable_shareTransformResults: false`, since Metro's new shared transform results don't work with Expo's CSS and tree shaking yet. It also sets `resolver.unstable_resolveExportsFromPackageRoot` and `resolver.unstable_applyBrowserSpecAfterExports` to `false`, which opts out of Metro 0.88's breaking changes to package resolution. Custom resolvers still get `context.redirectModulePath` and `context.doesFileExist`, `resolver.emptyModulePath` stays a file path, and a config that uses `expo/metro-config` still works under `react-native start` with React Native's Metro 0.87. ([#54404](https://github.com/expo/expo/pull/54404) by [@robhogan](https://github.com/robhogan))
+- Fix Hermes production compilation of async arrow functions with destructured rest parameters. ([#52991](https://github.com/expo/expo/pull/52991) by [@kitten](https://github.com/kitten))
+- Fix invalid CSS transformer output when (unstable) graph optimization is enabled. ([#52126](https://github.com/expo/expo/pull/52126) by [@kitten](https://github.com/kitten))
+- Avoid a deprecation warning when displaying CSS code frames. ([#52523](https://github.com/expo/expo/pull/52523) by [@LuisPeixoto](https://github.com/LuisPeixoto))
+- Resolve virtual dotenv context paths correctly when Metro passes project-relative filenames. ([#54409](https://github.com/expo/expo/pull/54409) by [@kitten](https://github.com/kitten))
+- Fix production folding of `Platform.OS` and `Platform.select` through named, default, and namespace imports in the Rust transformer, including `expo` re-exports and React Native subpaths. Preserve import side effects when folding removes all uses of an imported value. ([#53565](https://github.com/expo/expo/pull/53565) by [@kitten](https://github.com/kitten))
+- Improve source maps for exported API routes, server rendering, React Server Components, and native bundles. Fix missing maps and incorrect source paths, and consistently honor options to omit source code from maps. ([#52948](https://github.com/expo/expo/pull/52948) by [@kitten](https://github.com/kitten))
+- Override and default-disable Terser's `compress.arrows` when minifying Hermes bundles to prevent Hermes workarounds from being transformed away. ([#55046](https://github.com/expo/expo/pull/55046) by [@kitten](https://github.com/kitten))
+- Omit module debug names consistently in production native transforms while preserving optional dependency diagnostics.
+
+  Preserve source-based dependency calls when module wrapping is disabled.
+
+  ([#53054](https://github.com/expo/expo/pull/53054) by [@kitten](https://github.com/kitten))
+
+- Fix production folding of Platform.OS and Platform.select imports from React Native, React Native Web, and Expo Modules Core. Preserve statement boundaries and safely remove losing branches and their dependencies. ([#53052](https://github.com/expo/expo/pull/53052) by [@kitten](https://github.com/kitten))
+- Bump to `noxcturnal@^0.1.13` ([#53274](https://github.com/expo/expo/pull/53274) by [@kitten](https://github.com/kitten))
+- Use granular chunking for web exports that have async imports inside web workers. The file of a web worker includes the modules that the worker imports asynchronously. ([#54031](https://github.com/expo/expo/pull/54031) by [@hassankhan](https://github.com/hassankhan))
+- Fix async imports inside web workers for web exports that use legacy chunking. ([#54031](https://github.com/expo/expo/pull/54031) by [@hassankhan](https://github.com/hassankhan))
+- Narrow `watcher.additionalExts` to `.env` files, so other files ending in `.local` or `.development` are no longer crawled and watched. ([#54675](https://github.com/expo/expo/pull/54675) by [@robhogan](https://github.com/robhogan))
+- Parse Flow files with `flow-parser` to match React Native and Metro. This adds support for newer Flow syntax, such as `-readonly` mapped types. ([#54841](https://github.com/expo/expo/pull/54841) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- `getDefaultConfig` includes Metro's default `serializer.getRunModuleStatement` again. It calls `__r` with `transformer.globalPrefix`, as the `require` polyfill of React Native 0.89's Metro defines it. ([#55197](https://github.com/expo/expo/pull/55197) by [@robhogan](https://github.com/robhogan))
+- Fix `new SharedWorker(new URL(...))` creating a dedicated `Worker` instead of a `SharedWorker` on web. ([#53392](https://github.com/expo/expo/pull/53392) by [@Gabrola](https://github.com/Gabrola))
+- [Internal] `getDefaultConfig` sets `resolver.useWatchman` to `false` in place of `null`. ([#53731](https://github.com/expo/expo/pull/53731) by [@robhogan](https://github.com/robhogan))
+- Update to `noxcturnal@^0.1.11` ([#52406](https://github.com/expo/expo/pull/52406) by [@kitten](https://github.com/kitten))
+- Fix original source locations for dependency errors and deep React Native import warnings while reducing unnecessary source analysis in Noxcturnal. ([#54637](https://github.com/expo/expo/pull/54637) by [@kitten](https://github.com/kitten))
+- Support `inlineRequires` for ESM imports in Noxcturnal while preserving import timing, interop, and live bindings. ([#54643](https://github.com/expo/expo/pull/54643) by [@kitten](https://github.com/kitten))
+- Fix CommonJS `inlineRequires` in Noxcturnal, including same-declaration aliases and Metro 0.88.1 object destructuring. ([#54642](https://github.com/expo/expo/pull/54642) by [@kitten](https://github.com/kitten))
+- Fix quoted module names, imported calls, helper name collisions, unwrapped dependencies, and server dynamic dependency handling in Noxcturnal. ([#54640](https://github.com/expo/expo/pull/54640) by [@kitten](https://github.com/kitten))
+- Use consistent native module options and compiler-injected require calls in Noxcturnal while preserving Babel for custom configurations, custom transformers, React Native codegen, and worklets. ([#54644](https://github.com/expo/expo/pull/54644) by [@kitten](https://github.com/kitten))
+- Update Noxcturnal to version 0.2.0. ([#54633](https://github.com/expo/expo/pull/54633) by [@kitten](https://github.com/kitten))
+- Update Noxcturnal to 0.2.1 to reduce repeated parsing and retained analysis data. ([#54687](https://github.com/expo/expo/pull/54687) by [@kitten](https://github.com/kitten))
+- Update Noxcturnal to 0.2.2 to fix parsing of dotfile module names. ([#54710](https://github.com/expo/expo/pull/54710) by [@kitten](https://github.com/kitten))
+- Drop modules imported only inside `if (__DEV__)` from production bundles when the Noxcturnal transformer runs with minification disabled. Minified Noxcturnal output also removes comments. ([#52290](https://github.com/expo/expo/pull/52290) by [@kitten](https://github.com/kitten))
+- Record the export names of `"use server"` files under the `reactServerExportNames` metadata key in Noxcturnal, as `babel-preset-expo` does. ([#54693](https://github.com/expo/expo/pull/54693) by [@kitten](https://github.com/kitten))
+- [Internal] Use semantic import binding facts for native Platform transforms instead of replaying import visitors. ([#54650](https://github.com/expo/expo/pull/54650) by [@kitten](https://github.com/kitten))
+- Preserve externally provided public environment variables while hot reloading dotenv values in development. ([#54258](https://github.com/expo/expo/pull/54258) by [@kitten](https://github.com/kitten))
+- Reduce Noxcturnal visitor overhead by filtering matching nodes before they reach JavaScript. ([#52406](https://github.com/expo/expo/pull/52406) by [@kitten](https://github.com/kitten))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+- Compile `"use server"` and `"use client"` files natively in Noxcturnal, with the same results as Babel: register only exports that are functions, after the module body runs, and support re-exported, destructured, class, enum, namespace, and default expression exports. Files with both directives, and restricted `server-only` and `client-only` imports, now fail with the same errors as Babel. ([#54694](https://github.com/expo/expo/pull/54694) by [@kitten](https://github.com/kitten))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- Scope React Server Function middleware in the dev-server to React Server `"use server"` target functions or files. Other RSC requests are now rejected. ([#54753](https://github.com/expo/expo/pull/54753) by [@kitten](https://github.com/kitten))
+- Update to `noxcturnal@^0.1.10` ([#52307](https://github.com/expo/expo/pull/52307) by [@kitten](https://github.com/kitten))
+- Fix quoted export names when rewriting React Native exports for web. ([#54651](https://github.com/expo/expo/pull/54651) by [@kitten](https://github.com/kitten))
+- Use project-relative paths for `use dom` component references in development, production, and transform metadata to avoid Metro cache pollution and corruption. ([#55141](https://github.com/expo/expo/pull/55141) by [@kitten](https://github.com/kitten))
+- Fix serialized widget JSX runtime references when generated helper names collide with authored bindings. ([#54654](https://github.com/expo/expo/pull/54654) by [@kitten](https://github.com/kitten))
+- Bump to `noxcturnal@^0.1.14` ([#53578](https://github.com/expo/expo/pull/53578) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#52102](https://github.com/expo/expo/pull/52102), [#52602](https://github.com/expo/expo/pull/52602), [#50575](https://github.com/expo/expo/pull/50575), [#52781](https://github.com/expo/expo/pull/52781), [#52688](https://github.com/expo/expo/pull/52688), [#52831](https://github.com/expo/expo/pull/52831), [#52932](https://github.com/expo/expo/pull/52932), [#52934](https://github.com/expo/expo/pull/52934), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/require-utils@59.0.0
+  - @expo/config@59.0.0
+  - @expo/env@2.7.0
+  - @expo/platforms@59.0.0
+  - @expo/json-file@11.3.0
+
 ## 58.0.17
 
 ### Patch Changes

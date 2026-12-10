@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.11.0
+
+### Minor Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Drop the base64-js dependency. ([#52929](https://github.com/expo/expo/pull/52929) by [@kitten](https://github.com/kitten))
+- Update `@xmldom/xmldom` dependency to `^0.8.15`. ([#54627](https://github.com/expo/expo/pull/54627) by [@tsapeta](https://github.com/tsapeta))
+
 ## 0.10.1
 
 ### Patch Changes

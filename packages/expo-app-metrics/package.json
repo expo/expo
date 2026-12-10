@@ -1,6 +1,6 @@
 {
   "name": "expo-app-metrics",
-  "version": "58.0.14",
+  "version": "59.0.0",
   "description": "Replaced by expo-observe. Importing this package throws an error with the migration steps.",
   "keywords": [
     "ExpoAppMetrics",

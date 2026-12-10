@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix the build when `expo-task-manager` is in `buildFromSource` and `unimodules-app-loader` is not. ([#53275](https://github.com/expo/expo/pull/53275) by [@alanjhughes](https://github.com/alanjhughes))
+- Add a checked-in `Package.swift` for Swift Package Manager. On iOS, the package no longer depends directly on `UMAppLoader`. ([#53972](https://github.com/expo/expo/pull/53972) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Renamed `HeadlessAppLoader.isRunning` and `TaskServiceInterface.isStartedByHeadlessLoader` to `isRunningInHeadlessMode`, renamed `TaskService.getAppLoader` to `getHeadlessAppLoader`. Each of these only ever answered a question about headless mode, but their names read as general app or loader state, so callers and implementers treated the answer as more than it was. ([#52630](https://github.com/expo/expo/pull/52630) by [@HubertBer](https://github.com/HubertBer))
+- [Android] Fix an issue where scheduling a job would fail when `RECEIVE_BOOT_COMPLETED` is not in the app manifest, which led to crashes in the background. Add `RECEIVE_BOOT_COMPLETED` permission to the manifest, set job persistence based on whether this permission is in the manifest. ([#51701](https://github.com/expo/expo/pull/51701) by [@HubertBer](https://github.com/HubertBer))
+- [Android] Fix JS timers, and anything built on them such as `fetch()`, hanging in background tasks on React Native 0.86 and later. The headless task that keeps timers alive no longer finishes as soon as it starts. ([#51306](https://github.com/expo/expo/pull/51306) by [@zocario](https://github.com/zocario))
+- [Android] Fix a `NullPointerException` in `TaskService.executeTask` when a task event (for example a background location update delivered by `JobScheduler`) arrives while the app is not loaded and the headless app loader is unavailable. The event now stays queued instead of crashing the app. ([#54355](https://github.com/expo/expo/pull/54355) by [@ayush-jadaun](https://github.com/ayush-jadaun))
+- [iOS] Add a task runner that runs a JavaScript task on demand and returns its result. ([#51594](https://github.com/expo/expo/pull/51594) by [@behenate](https://github.com/behenate))
+- [iOS] Use quoted imports between public headers so a prebuilt `ExpoTaskManager.xcframework` can be imported. ([#54475](https://github.com/expo/expo/pull/54475) by [@chrfalch](https://github.com/chrfalch))
+- Report task executor errors and tasks that are not defined to native task consumers. ([#51592](https://github.com/expo/expo/pull/51592) by [@behenate](https://github.com/behenate))
+- [iOS] Stop the previous consumer when a task is registered again with another task type, and fix a crash when listing a task registered without options. ([#51593](https://github.com/expo/expo/pull/51593) by [@behenate](https://github.com/behenate))
+- Updated dependencies. ([#54326](https://github.com/expo/expo/pull/54326), [#55229](https://github.com/expo/expo/pull/55229), [#54302](https://github.com/expo/expo/pull/54302), [#54476](https://github.com/expo/expo/pull/54476))
+  - unimodules-app-loader@59.0.0
+
 ## 58.0.12
 
 ### Patch Changes

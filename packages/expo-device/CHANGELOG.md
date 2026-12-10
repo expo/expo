@@ -1,5 +1,19 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Compute `deviceYearClass` without the `com.facebook.device.yearclass` library. ([#53046](https://github.com/expo/expo/pull/53046) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Migrate to the Expo Modules API 2.0. ([#52615](https://github.com/expo/expo/pull/52615) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix a crash on launch when the system does not recognize the host CPU, for example in the simulator on Apple M6 Macs. ([#53558](https://github.com/expo/expo/pull/53558) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Move the iOS sources and `PrivacyInfo.xcprivacy` into `ios/<Target>`, and the tests into `ios/<Target>Tests`. ([#54328](https://github.com/expo/expo/pull/54328) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.5
 
 ### Patch Changes

@@ -1,5 +1,46 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Remove the unused `lifecycle-runtime` and the deprecated `lifecycle-common-java8` dependencies. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Prevent duplicate notification responses when the activity is recreated in the same process. ([#49117](https://github.com/expo/expo/pull/49117) by [@sang88ho](https://github.com/sang88ho))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Accept `null` in `setRegistrationInfoAsync` so `setAutoServerRegistrationEnabledAsync(false)` resolves and clears stored registration info.
+
+  [Android] Reject `setAutoServerRegistrationEnabledAsync(false)` when the stored registration info cannot be deleted.
+
+  ([#54431](https://github.com/expo/expo/pull/54431) by [@emmanuelchucks](https://github.com/emmanuelchucks))
+
+- [iOS] Move the iOS sources and `PrivacyInfo.xcprivacy` into `ios/<Target>`, and the tests into `ios/<Target>Tests`. ([#54328](https://github.com/expo/expo/pull/54328) by [@chrfalch](https://github.com/chrfalch))
+- Add `setNotificationCategoriesAsync` to replace all notification categories in one call on Android and iOS. Pass an empty array to remove all categories.
+
+  [Android] Store notification categories as JSON while continuing to read categories saved by earlier app versions. Older native versions cannot read categories saved after this upgrade. Register categories again after a native downgrade.
+
+  [Android] Remove the category methods and constants from `NotificationsService`, plus `CategoriesDelegate`, `ExpoCategoriesDelegate`, `NotificationsCategoriesSerializer`, and `ExpoNotificationsCategoriesSerializer`. Native integrations that use these APIs must update for the next SDK.
+
+  ([#40132](https://github.com/expo/expo/pull/40132) by [@vonovak](https://github.com/vonovak))
+
+- [iOS] Breaking change: `Notification.date` is now in milliseconds since the Unix epoch, as on Android. It was in seconds. If your app multiplies this value by 1000 on iOS, remove that conversion. ([#54663](https://github.com/expo/expo/pull/54663) by [@LouisRaverdy](https://github.com/LouisRaverdy))
+- [iOS] `Notification.date` and `getNextTriggerDateAsync` now return whole milliseconds, as on Android. ([#54673](https://github.com/expo/expo/pull/54673) by [@vonovak](https://github.com/vonovak))
+- Update Firebase Messaging to 26.0.1 on Android. ([#53217](https://github.com/expo/expo/pull/53217) by [@vonovak](https://github.com/vonovak))
+- [iOS] `requestPermissionsAsync` now resolves with the denied status, instead of rejecting with `ERR_PERMISSIONS_REQUEST_NOTIFICATIONS`, when the user denies the prompt in an iOS app on an Apple Silicon Mac ("Designed for iPad"). ([#52828](https://github.com/expo/expo/pull/52828) by [@LizunovSergey](https://github.com/LizunovSergey))
+- Deprecate `ExplicitlySupportedDevicePushToken`. Use `NativeDevicePushToken` instead. ([#54923](https://github.com/expo/expo/pull/54923) by [@vonovak](https://github.com/vonovak))
+- Deprecate `setNotificationCategoryAsync` and `deleteNotificationCategoryAsync` in favor of `setNotificationCategoriesAsync`. The existing methods remain functional. Register the complete category list with the bulk API. ([#53352](https://github.com/expo/expo/pull/53352) by [@vonovak](https://github.com/vonovak))
+- Remove the `abort-controller` dependency. The package now uses the global `AbortController` that React Native and web browsers provide. ([#54186](https://github.com/expo/expo/pull/54186) by [@v1rtl](https://github.com/v1rtl))
+- [Android] Fix importing `expo-notifications` throwing `Cannot find native module 'ExpoTopicSubscriptionModule'` in Expo Go. ([#52182](https://github.com/expo/expo/pull/52182) by [@fixfon](https://github.com/fixfon))
+- Behavior change: a push token listener added with `addPushTokenListener` is now called only when the token differs from the last one it received, on all platforms. Previously, it was called with every `onDevicePushToken` event, for example after each `getDevicePushTokenAsync()` call, even when the token was unchanged. Each listener keeps track of its own last token. ([#50875](https://github.com/expo/expo/pull/50875) by [@MxCrts](https://github.com/MxCrts))
+- Remove the Android ShortcutBadger dependency. On Android, `setBadgeCountAsync` now returns `false` for nonzero counts, and `getBadgeCountAsync` always returns `0`. Setting the count to `0` still dismisses all notifications. Badges from active notifications remain supported. ([#53271](https://github.com/expo/expo/pull/53271) by [@vonovak](https://github.com/vonovak))
+- Updated dependencies. ([#54302](https://github.com/expo/expo/pull/54302), [#54326](https://github.com/expo/expo/pull/54326), [#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229))
+  - expo-application@59.0.0
+  - @expo/image-utils@0.13.0
+  - expo-constants@59.0.0
+
 ## 58.1.6
 
 ### Patch Changes

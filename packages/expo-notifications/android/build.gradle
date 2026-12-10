@@ -16,13 +16,13 @@ plugins {
 apply plugin: 'org.jetbrains.kotlin.plugin.serialization'
 
 group = 'host.exp.exponent'
-version = '58.1.6'
+version = '59.0.0'
 
 android {
   namespace "expo.modules.notifications"
   defaultConfig {
     versionCode 21
-    versionName '58.1.6'
+    versionName '59.0.0'
     testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     consumerProguardFiles 'proguard-rules.pro'
   }

@@ -1,5 +1,136 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- [Android][iOS] `ExperimentalStack` now requires `react-native-screens` 5.0.0-beta.2 or later and throws an error when it renders with an older version. Install `react-native-screens` 5 and rebuild your native app, or use `Stack`. ([#54898](https://github.com/expo/expo/pull/54898) by [@Ubax](https://github.com/Ubax))
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Remove a protected screen and its route in the same render when its guard fails, and accept a route name of the same navigator in the `redirectTo` prop of `Protected`. ([#54555](https://github.com/expo/expo/pull/54555) by [@Ubax](https://github.com/Ubax))
+- [iOS] `SplitView` now requires `react-native-screens` 5.0.0-beta.2 or later, accepts `Stack.HeaderConfig` props in `header`, and adds `stackIntegration` to `SplitView.Content`. Move the former toolbar and appearance options into the `ios` object. ([#54372](https://github.com/expo/expo/pull/54372) by [@Ubax](https://github.com/Ubax))
+
+### Patch Changes
+
+- Use the label of `Stack.Toolbar.Button` and `Stack.Toolbar.Menu` as the TalkBack description on Android when `accessibilityLabel` is not set. ([#54293](https://github.com/expo/expo/pull/54293) by [@Ubax](https://github.com/Ubax))
+- Upgrade React Native to 0.88.1. ([#52403](https://github.com/expo/expo/pull/52403) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Upgrade `react-native-screens` to 4.30.1. ([#52447](https://github.com/expo/expo/pull/52447) by [@Ubax](https://github.com/Ubax))
+- Fix `router.navigate()` between routes of a layout with multiple dynamic segments, such as `[org]/[project]`. ([#51571](https://github.com/expo/expo/pull/51571) by [@Arthur031221](https://github.com/Arthur031221))
+- Stop logging an unsupported `screenOption` warning for the internal `hidden` option in `ExperimentalStackView`. ([#54456](https://github.com/expo/expo/pull/54456) by [@samuelbadru](https://github.com/samuelbadru))
+- Use the active navigation theme background color in `ExperimentalStackView` instead of hardcoded `'white'`. ([#54455](https://github.com/expo/expo/pull/54455) by [@samuelbadru](https://github.com/samuelbadru))
+- [Android] `Stack.Toolbar.Menu` now uses the Material 3 Expressive menu. Each inline submenu is a group, and each action with `isOn` is a selectable item. The `cornerRadius` prop is deprecated and has no effect. ([#52885](https://github.com/expo/expo/pull/52885) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Internal] Vendor the `nanoid` dependency. ([#54379](https://github.com/expo/expo/pull/54379) by [@Ubax](https://github.com/Ubax))
+- [iOS] `Link.Trigger` is now in the accessibility tree when the link has a `Link.Preview` or a `Link.Menu`. The children of `Link.AppleZoom` and `Link.AppleZoomTarget` are now in the accessibility tree too. ([#54297](https://github.com/expo/expo/pull/54297) by [@Ubax](https://github.com/Ubax))
+- Make the `renderingMode` prop of `NativeTabs.Trigger.Icon` work on Android and for SF Symbols, and accept a separate mode for the selected state. The default and selected icons can now use different rendering modes on iOS. ([#52061](https://github.com/expo/expo/pull/52061) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add `axisBehavior` to `Stack.Toolbar.Button` and `Stack.Toolbar.Menu` so an item can stay in the horizontal bar on iPhone Duo. ([#52956](https://github.com/expo/expo/pull/52956) by [@huntie](https://github.com/huntie))
+- [iOS] Fix `accessibilityLabel` and `accessibilityHint` not being applied to `Stack.Toolbar.Button` in the bottom toolbar. ([#54294](https://github.com/expo/expo/pull/54294) by [@Ubax](https://github.com/Ubax))
+- [Android] Add the `buttonContainerColor` prop to header `Stack.Toolbar` to draw its buttons and menu buttons on a round container in that color. ([#52195](https://github.com/expo/expo/pull/52195) by [@zholmes1](https://github.com/zholmes1))
+- Remove the direct `react-fast-compare` dependency. ([#54380](https://github.com/expo/expo/pull/54380) by [@Ubax](https://github.com/Ubax))
+- [Internal] Vendor the `@radix-ui/react-slot` dependency.
+
+  `asChild` on `Link` and `TabTrigger` no longer supports a Radix `Slottable` child. Before, when your app and `expo-router` resolved the same `@radix-ui/react-slot` instance, the props and the ref went to the child of `Slottable`. Now they go to `Slottable` itself. Pass the target element as the direct child instead.
+
+  ([#54383](https://github.com/expo/expo/pull/54383) by [@Ubax](https://github.com/Ubax))
+
+- Open configured external redirects once at launch, show the index route after a native intent rewrite, and let browser Back return to the preceding page. ([#54867](https://github.com/expo/expo/pull/54867) by [@Ubax](https://github.com/Ubax))
+- On iOS, `disabled` now disables the bottom toolbar button that opens a `Stack.Toolbar.Menu`. ([#54295](https://github.com/expo/expo/pull/54295) by [@Ubax](https://github.com/Ubax))
+- [iOS] Check string prefixes with `hasPrefix(_:)`, which does not compile a regular expression when `RegexBuilder` is loaded. ([#55174](https://github.com/expo/expo/pull/55174) by [@jakex7](https://github.com/jakex7))
+- Use Material's default ripple color for `NativeTabs` on Android: `onSurface` at 10% opacity instead of an opaque `primary`. ([#55001](https://github.com/expo/expo/pull/55001) by [@josunghoon53](https://github.com/josunghoon53))
+- Accept `backgroundImage` in the `contentStyle` of `NativeTabs` and `NativeTabs.Trigger`. ([#52897](https://github.com/expo/expo/pull/52897) by [@alkhaled](https://github.com/alkhaled))
+- Use the text of a hidden `NativeTabs.Trigger.Label` as the accessibility label of the tab on Android and iOS. ([#54292](https://github.com/expo/expo/pull/54292) by [@Ubax](https://github.com/Ubax))
+- `NativeTabs` shows a `Trigger` wrapped in `Protected` when its guard passes, and hides that tab when the guard fails. ([#51802](https://github.com/expo/expo/pull/51802) by [@maaz-bin-hassan](https://github.com/maaz-bin-hassan))
+- [iOS] Fix a crash when a `NativeTabs.Trigger` `role` changes to or from `"search"` on a mounted tab. ([#52816](https://github.com/expo/expo/pull/52816) by [@Ubax](https://github.com/Ubax))
+- Include the MIT `LICENSE` file in the published package. ([#53717](https://github.com/expo/expo/pull/53717) by [@huntie](https://github.com/huntie))
+- Fix native deep links to external redirects so the app opens the destination once and shows the index route on launch. A running app keeps its current screen and Back history. On native, the router skips `redirectSystemPath` when a config redirect resolves to an external destination. ([#54867](https://github.com/expo/expo/pull/54867) by [@Ubax](https://github.com/Ubax))
+- Choose the first alphabetical group when a cold deep link matches tied copies of a shared route. ([#54937](https://github.com/expo/expo/pull/54937) by [@Ubax](https://github.com/Ubax))
+- Preserve encoded path parameters when resolving relative navigation. ([#54884](https://github.com/expo/expo/pull/54884) by [@Ubax](https://github.com/Ubax))
+- Skip rendering unchanged native stack items during navigation. ([#55136](https://github.com/expo/expo/pull/55136) by [@jakub-agent](https://github.com/jakub-agent))
+- Fix redirects to group tabs when the focused route has no visible tab trigger. ([#52604](https://github.com/expo/expo/pull/52604) by [@Ubax](https://github.com/Ubax))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+- Add `useCanDismiss()` to read dismiss capability during render. ([#52139](https://github.com/expo/expo/pull/52139) by [@Ubax](https://github.com/Ubax))
+- Restore child query parameters in layout useLocalSearchParams. ([#51893](https://github.com/expo/expo/pull/51893) by [@Ubax](https://github.com/Ubax))
+- Fix `Stack.Toolbar` and other composition header items disappearing briefly when switching back to a tab or screen hidden with `activityEnabled`. ([#53856](https://github.com/expo/expo/pull/53856) by [@huntie](https://github.com/huntie))
+- Fix `activityEnabled` not hiding the screens of nested navigators, such as a `Stack` in a `NativeTabs` tab. ([#52967](https://github.com/expo/expo/pull/52967) by [@Ubax](https://github.com/Ubax))
+- Use the accessibility label for nested bottom toolbar menus on Android. ([#55111](https://github.com/expo/expo/pull/55111) by [@jakub-agent](https://github.com/jakub-agent))
+- Fix `router.canDismiss()` returning `false` in an anchored stack opened from a deep link. ([#51983](https://github.com/expo/expo/pull/51983) by [@Ubax](https://github.com/Ubax))
+- Warn in development when a native stack route above a modal has no `presentation` or, on iOS, uses `presentation: 'card'`. ([#51857](https://github.com/expo/expo/pull/51857) by [@Ubax](https://github.com/Ubax))
+- Correctly resolve `expo-router/_ctx` to its native implementation. ([#54358](https://github.com/expo/expo/pull/54358) by [@hassankhan](https://github.com/hassankhan))
+- Stack and tab navigators now show their fallback route in the same render that removes all their current routes. ([#54554](https://github.com/expo/expo/pull/54554) by [@Ubax](https://github.com/Ubax))
+- Deprecate the `removeRoutes` stack navigator prop and the `REMOVE_ROUTES` stack action in favor of `Protected` guards. ([#54557](https://github.com/expo/expo/pull/54557) by [@Ubax](https://github.com/Ubax))
+- Fix `dismissTo` when the destination is in another tab or drawer route. ([#54920](https://github.com/expo/expo/pull/54920) by [@Ubax](https://github.com/Ubax))
+- Remove the `expo-status-bar` dependency. The iPhone Duo vertical bar edge now comes from React Native. ([#53898](https://github.com/expo/expo/pull/53898) by [@huntie](https://github.com/huntie))
+- Keep preloaded screen state tied to the matching dynamic route. ([#55018](https://github.com/expo/expo/pull/55018) by [@Ubax](https://github.com/Ubax))
+- Throw an error when an external URL is passed as `redirectTo` for `Protected`. ([#53841](https://github.com/expo/expo/pull/53841) by [@Ubax](https://github.com/Ubax))
+- Type-check against React Native's generated TypeScript types. `headerLargeTitleStyle` takes `fontWeight` from `TextStyle`, like `headerTitleStyle`, and refs use React Native's component instance types, such as `ViewInstance` and `PressableInstance`. ([#53902](https://github.com/expo/expo/pull/53902) by [@huntie](https://github.com/huntie))
+- Keep ancestor and child route params separate when a nested route reuses a dynamic param name. ([#53801](https://github.com/expo/expo/pull/53801) by [@Ubax](https://github.com/Ubax))
+- Fix unhandled `REMOVE_ROUTES` warning when a stack with `Stack.Protected` unmounts during startup. ([#53415](https://github.com/expo/expo/pull/53415) by [@Ubax](https://github.com/Ubax))
+- Fix an infinite loop when a `Stack.Protected` guard falls back to a route from the `redirects` config. ([#53632](https://github.com/expo/expo/pull/53632) by [@Ubax](https://github.com/Ubax))
+- Update the accessibility label when a Native Tabs label changes on iOS. ([#55092](https://github.com/expo/expo/pull/55092) by [@jakub-agent](https://github.com/jakub-agent))
+- Infer JSON response bodies in `useLoaderData()` when a loader returns a typed response. ([#53734](https://github.com/expo/expo/pull/53734) by [@hassankhan](https://github.com/hassankhan))
+- Fix the first fade or shift animation when opening a lazy JavaScript tab. ([#52619](https://github.com/expo/expo/pull/52619) by [@Ubax](https://github.com/Ubax))
+- Prevent `<Link>` from dropping the search params, hash, or part of an external URL from its `href` when they contain parentheses. ([#52587](https://github.com/expo/expo/pull/52587) by [@hassankhan](https://github.com/hassankhan))
+- Wait for a tap before opening external URLs from configured redirects in iOS link previews. ([#54896](https://github.com/expo/expo/pull/54896) by [@Ubax](https://github.com/Ubax))
+- [iOS] Fix a `Link.Trigger` child disappearing when it remounts inside a `Link` with `Link.Menu` or `Link.Preview`. ([#50736](https://github.com/expo/expo/pull/50736) by [@oscnord](https://github.com/oscnord))
+- `useLoaderData()` now returns loader data for URLs with percent-encoded or reserved characters. ([#55115](https://github.com/expo/expo/pull/55115) by [@hassankhan](https://github.com/hassankhan))
+- Use the Expo Router `origin` option to allow form submissions when the server runs behind a proxy. ([#53115](https://github.com/expo/expo/pull/53115) by [@kitten](https://github.com/kitten))
+- Apply internal config redirects when the app opens from a deep link on iOS and Android. ([#54882](https://github.com/expo/expo/pull/54882) by [@Ubax](https://github.com/Ubax))
+- Encode query names in object hrefs, write the `#` parameter as the URL fragment, and treat `null` path parameters as empty segments. ([#54889](https://github.com/expo/expo/pull/54889) by [@Ubax](https://github.com/Ubax))
+- Made `@react-native-masked-view/masked-view` an optional peer dependency. Install it to keep the masked back button label on iOS in `expo-router/js-stack`. ([#53733](https://github.com/expo/expo/pull/53733) by [@theeket](https://github.com/theeket))
+- Use the redirect of the outermost failing guard for nested protected routes. ([#53450](https://github.com/expo/expo/pull/53450) by [@Ubax](https://github.com/Ubax))
+- Keep the module-level `router` and `useNavigationContainerRef()` working after an Android Activity relaunch. ([#53447](https://github.com/expo/expo/pull/53447) by [@Ubax](https://github.com/Ubax))
+- Port React Navigation accessibility fixes: use `aria-current` for the focused drawer item on web, expose the disabled state of `PlatformPressable`, and fix a JS stack screen that ignored touches after a route below a transparent modal was removed. ([#54296](https://github.com/expo/expo/pull/54296) by [@Ubax](https://github.com/Ubax))
+- Keep the current screen visible when prefetching `..`, `../`, or an external URL. ([#54893](https://github.com/expo/expo/pull/54893) by [@Ubax](https://github.com/Ubax))
+- Apply destination parameters when `replace` or `dismissTo` opens a prefetched stack screen and preserve same-source zoom transitions. ([#55020](https://github.com/expo/expo/pull/55020) by [@Ubax](https://github.com/Ubax))
+- Drop `useRouter().prefetch()` calls made while a screen is preloaded. ([#54958](https://github.com/expo/expo/pull/54958) by [@Ubax](https://github.com/Ubax))
+- Keep imperative navigation working after an Android Activity relaunch when the old root finishes loading its initial link late. ([#54636](https://github.com/expo/expo/pull/54636) by [@Ubax](https://github.com/Ubax))
+- Keep escaped slashes inside their original catch-all segments when parsing and generating URLs. ([#54955](https://github.com/expo/expo/pull/54955) by [@Ubax](https://github.com/Ubax))
+- Preserve the parameters of an open stack screen when prefetching a destination with the same screen ID. ([#54990](https://github.com/expo/expo/pull/54990) by [@Ubax](https://github.com/Ubax))
+- Keep the current screen and back stack when an in-app redirect opens an external URL. ([#54866](https://github.com/expo/expo/pull/54866) by [@Ubax](https://github.com/Ubax))
+- Allow navigators to open when the configured anchor is protected on first render. ([#54555](https://github.com/expo/expo/pull/54555) by [@Ubax](https://github.com/Ubax))
+- Fix a redirect loop when a protected route without `redirectTo` shares its URL with the fallback route. ([#53426](https://github.com/expo/expo/pull/53426) by [@Ubax](https://github.com/Ubax))
+- Require `react-native-screens` 5.0.0-beta.2 or later for apps that opt in to Screens 5. ([#54242](https://github.com/expo/expo/pull/54242) by [@Ubax](https://github.com/Ubax))
+- Require `react-native-screens` 5.0.0-beta.1 or later with Screens 5. ([#53220](https://github.com/expo/expo/pull/53220) by [@Ubax](https://github.com/Ubax))
+- Match redirect and rewrite sources against the full path in the app, the same as the server. Use a catch-all source such as `/old/[...path]` to redirect child paths. ([#53634](https://github.com/expo/expo/pull/53634) by [@Ubax](https://github.com/Ubax))
+- Preserve URL fragments in relative links and in custom-scheme deep links on iOS and Android. ([#54880](https://github.com/expo/expo/pull/54880) by [@Ubax](https://github.com/Ubax))
+- Preserve browser Back and Forward history when continuing a prevented traversal from the current visit on web. ([#53367](https://github.com/expo/expo/pull/53367) by [@dustinsoftware](https://github.com/dustinsoftware))
+- Allow retrying async route loads after a route chunk fails to download. ([#51741](https://github.com/expo/expo/pull/51741) by [@SectionTN](https://github.com/SectionTN))
+- Screens no longer render again when you navigate to them with the same param values. ([#51984](https://github.com/expo/expo/pull/51984) by [@Ubax](https://github.com/Ubax))
+- Fix `usePathname` and `useUnstableGlobalHref` when `router.setParams` sets a single dynamic path parameter to `0` or `NaN` or clears a query parameter or fragment with `undefined`. ([#54892](https://github.com/expo/expo/pull/54892) by [@Ubax](https://github.com/Ubax))
+- Remove earlier matching stack visits when replacing a route with `dangerouslySingular`. ([#55019](https://github.com/expo/expo/pull/55019) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add `backTitle` and `backVisible` to SplitView column headers. ([#52562](https://github.com/expo/expo/pull/52562) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add `subtitle` to SplitView column headers. ([#52556](https://github.com/expo/expo/pull/52556) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add `titleStyle` and `largeTitleStyle` with `color` to SplitView column headers. ([#52563](https://github.com/expo/expo/pull/52563) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add a `header` prop with a title and a large title to `SplitView.Column` and `SplitView.Inspector`, and add `SplitView.Content` to configure the content column. ([#52373](https://github.com/expo/expo/pull/52373) by [@Ubax](https://github.com/Ubax))
+- [iOS] `SplitView` now applies the left and right safe area insets to its columns, main content, and inspector when it shows more than one column. Set `horizontalSafeAreaInsets` to change this. ([#52391](https://github.com/expo/expo/pull/52391) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add `searchBar` to the `header` of SplitView columns. ([#52553](https://github.com/expo/expo/pull/52553) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add `leftToolbar` and `rightToolbar` to the `header` of SplitView columns. ([#52554](https://github.com/expo/expo/pull/52554) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add `disabled` and `selected` to SplitView toolbar items. ([#52555](https://github.com/expo/expo/pull/52555) by [@Ubax](https://github.com/Ubax))
+- [iOS] Add `tintColor`, `badge`, `variant`, background grouping, xcasset icons and accessibility props to SplitView toolbar items. ([#52557](https://github.com/expo/expo/pull/52557) by [@Ubax](https://github.com/Ubax))
+- Skip re-renders in `usePathname`, `useSegments`, and `useGlobalSearchParams` when the returned value stays the same. ([#55135](https://github.com/expo/expo/pull/55135) by [@jakub-agent](https://github.com/jakub-agent))
+- Stop re-rendering headless tab triggers when the tab navigator renders without a tab state change. ([#53803](https://github.com/expo/expo/pull/53803) by [@Ubax](https://github.com/Ubax))
+- Stop rebuilding headless tab triggers on unrelated navigation, and resolve relative trigger hrefs from their layout params. ([#53802](https://github.com/expo/expo/pull/53802) by [@Ubax](https://github.com/Ubax))
+- Add the `unstable_requiredScreensBelow` prop to `Stack.Screen` to add screens below a screen when a deep link or a navigation adds it to the stack. ([#51695](https://github.com/expo/expo/pull/51695) by [@Ubax](https://github.com/Ubax))
+- Fix redirects so dynamic segments match the URL and query strings are preserved. ([#52711](https://github.com/expo/expo/pull/52711) by [@itisrmk](https://github.com/itisrmk))
+- [web] Make the "Go back" control on the default 404 screen work with the keyboard and screen readers. ([#54291](https://github.com/expo/expo/pull/54291) by [@Ubax](https://github.com/Ubax))
+- Warn in development when the `redirectTo` prop of `Protected` is a link. Use a route name of the same navigator instead. A link in `redirectTo` will be removed in the future. ([#54558](https://github.com/expo/expo/pull/54558) by [@Ubax](https://github.com/Ubax))
+- Warn in development when `navigation.getState()`, `navigation.canGoBack()`, `router.canGoBack()`, or `router.canDismiss()` are called during render. ([#52848](https://github.com/expo/expo/pull/52848) by [@Ubax](https://github.com/Ubax))
+- Replace the current browser history entry when redirecting or using a replace operation with an external URL on web. ([#54878](https://github.com/expo/expo/pull/54878) by [@Ubax](https://github.com/Ubax))
+- Use `inert` instead of `aria-hidden` for unfocused screens on web. ([#52839](https://github.com/expo/expo/pull/52839) by [@hassankhan](https://github.com/hassankhan))
+- Do not edit `ios/Podfile` when the app uses Swift Package Manager. ([#54983](https://github.com/expo/expo/pull/54983) by [@chrfalch](https://github.com/chrfalch))
+- Warn when a header toolbar button or menu uses the unsupported `image` prop on iOS. ([#53201](https://github.com/expo/expo/pull/53201) by [@Ubax](https://github.com/Ubax))
+- Updated dependencies. ([#54486](https://github.com/expo/expo/pull/54486), [#53984](https://github.com/expo/expo/pull/53984), [#51972](https://github.com/expo/expo/pull/51972), [#54474](https://github.com/expo/expo/pull/54474), [#53040](https://github.com/expo/expo/pull/53040), [#54666](https://github.com/expo/expo/pull/54666), [#54671](https://github.com/expo/expo/pull/54671), [#52762](https://github.com/expo/expo/pull/52762), [#53210](https://github.com/expo/expo/pull/53210), [#53076](https://github.com/expo/expo/pull/53076), [#52884](https://github.com/expo/expo/pull/52884), [#52598](https://github.com/expo/expo/pull/52598), [#54361](https://github.com/expo/expo/pull/54361), [#54090](https://github.com/expo/expo/pull/54090), [#54068](https://github.com/expo/expo/pull/54068), [#52844](https://github.com/expo/expo/pull/52844), [#52376](https://github.com/expo/expo/pull/52376), [#52227](https://github.com/expo/expo/pull/52227), [#53781](https://github.com/expo/expo/pull/53781), [#53765](https://github.com/expo/expo/pull/53765), [#54992](https://github.com/expo/expo/pull/54992), [#54720](https://github.com/expo/expo/pull/54720), [#52439](https://github.com/expo/expo/pull/52439), [#53401](https://github.com/expo/expo/pull/53401), [#53399](https://github.com/expo/expo/pull/53399), [#53485](https://github.com/expo/expo/pull/53485), [#52993](https://github.com/expo/expo/pull/52993), [#52190](https://github.com/expo/expo/pull/52190), [#53494](https://github.com/expo/expo/pull/53494), [#52323](https://github.com/expo/expo/pull/52323), [#47930](https://github.com/expo/expo/pull/47930), [#51030](https://github.com/expo/expo/pull/51030), [#52189](https://github.com/expo/expo/pull/52189), [#53375](https://github.com/expo/expo/pull/53375), [#52312](https://github.com/expo/expo/pull/52312), [#52682](https://github.com/expo/expo/pull/52682), [#52112](https://github.com/expo/expo/pull/52112), [#55130](https://github.com/expo/expo/pull/55130), [#52807](https://github.com/expo/expo/pull/52807), [#52820](https://github.com/expo/expo/pull/52820), [#54014](https://github.com/expo/expo/pull/54014), [#52225](https://github.com/expo/expo/pull/52225), [#52362](https://github.com/expo/expo/pull/52362), [#53492](https://github.com/expo/expo/pull/53492), [#53088](https://github.com/expo/expo/pull/53088), [#52616](https://github.com/expo/expo/pull/52616), [#52653](https://github.com/expo/expo/pull/52653), [#52402](https://github.com/expo/expo/pull/52402), [#52265](https://github.com/expo/expo/pull/52265), [#52186](https://github.com/expo/expo/pull/52186), [#52464](https://github.com/expo/expo/pull/52464), [#53122](https://github.com/expo/expo/pull/53122), [#53573](https://github.com/expo/expo/pull/53573), [#54872](https://github.com/expo/expo/pull/54872), [#53767](https://github.com/expo/expo/pull/53767), [#54773](https://github.com/expo/expo/pull/54773), [#51607](https://github.com/expo/expo/pull/51607), [#52609](https://github.com/expo/expo/pull/52609), [#52606](https://github.com/expo/expo/pull/52606), [#54406](https://github.com/expo/expo/pull/54406), [#54830](https://github.com/expo/expo/pull/54830), [#54546](https://github.com/expo/expo/pull/54546), [#54575](https://github.com/expo/expo/pull/54575), [#54330](https://github.com/expo/expo/pull/54330), [#54831](https://github.com/expo/expo/pull/54831), [#53866](https://github.com/expo/expo/pull/53866), [#54563](https://github.com/expo/expo/pull/54563), [#54545](https://github.com/expo/expo/pull/54545), [#53975](https://github.com/expo/expo/pull/53975), [#54428](https://github.com/expo/expo/pull/54428), [#54533](https://github.com/expo/expo/pull/54533), [#53970](https://github.com/expo/expo/pull/53970), [#54699](https://github.com/expo/expo/pull/54699), [#55064](https://github.com/expo/expo/pull/55064), [#54470](https://github.com/expo/expo/pull/54470), [#54936](https://github.com/expo/expo/pull/54936), [#53900](https://github.com/expo/expo/pull/53900), [#54434](https://github.com/expo/expo/pull/54434), [#52322](https://github.com/expo/expo/pull/52322), [#53115](https://github.com/expo/expo/pull/53115), [#53717](https://github.com/expo/expo/pull/53717), [#54715](https://github.com/expo/expo/pull/54715), [#53663](https://github.com/expo/expo/pull/53663), [#54753](https://github.com/expo/expo/pull/54753), [#53002](https://github.com/expo/expo/pull/53002), [#52599](https://github.com/expo/expo/pull/52599), [#55229](https://github.com/expo/expo/pull/55229), [#54609](https://github.com/expo/expo/pull/54609), [#53734](https://github.com/expo/expo/pull/53734), [#52899](https://github.com/expo/expo/pull/52899), [#52116](https://github.com/expo/expo/pull/52116), [#54302](https://github.com/expo/expo/pull/54302), [#53901](https://github.com/expo/expo/pull/53901), [#53294](https://github.com/expo/expo/pull/53294), [#46549](https://github.com/expo/expo/pull/46549), [#52792](https://github.com/expo/expo/pull/52792), [#54060](https://github.com/expo/expo/pull/54060), [#53103](https://github.com/expo/expo/pull/53103), [#53704](https://github.com/expo/expo/pull/53704))
+  - @expo/ui@59.0.0
+  - @expo/log-box@59.0.0
+  - expo-glass-effect@59.0.0
+  - expo-linking@59.0.0
+  - expo-server@59.0.0
+  - @expo/metro-runtime@59.0.0
+  - @expo/schema-utils@59.0.0
+  - expo-constants@59.0.0
+  - expo-symbols@59.0.0
+
 ## 58.0.26
 
 ### Patch Changes

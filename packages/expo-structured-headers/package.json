@@ -1,6 +1,6 @@
 {
   "name": "expo-structured-headers",
-  "version": "58.0.1",
+  "version": "59.0.0",
   "description": "Expo module implementation of a parser based on https://httpwg.org/specs/rfc8941.html",
   "main": "index.js",
   "scripts": {
@@ -25,6 +25,6 @@
   "homepage": "https://github.com/expo/expo/tree/main/packages/expo-structured-headers",
   "devDependencies": {
     "@expo/internal-scripts": "workspace:*",
-    "react-native": "0.89.0-rc.5"
+    "react-native": "0.89.0"
   }
 }

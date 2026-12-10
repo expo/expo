@@ -1,5 +1,43 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [Android] Compile the app and its Android libraries against API level 37.1 when they use the default compile SDK 37. Jetpack Compose 1.13 requires 37.1. Set `android.compileSdkMinorVersion` in **gradle.properties** to use another minor level, or set it to `0` to turn this off. ([#54532](https://github.com/expo/expo/pull/54532) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Add a repeatable `--swift-module-name <podName>=<targetName>` option to `generate-modules-provider`, so the modules provider imports and qualifies the classes of a pod that builds as a SwiftPM target not named after the pod. ([#54599](https://github.com/expo/expo/pull/54599) by [@chrfalch](https://github.com/chrfalch))
+- On iOS, generated modules providers also list the modules declared with `@ExpoModule` (Expo Modules API 2.0) by npm package, as an `ExpoPackage` for each package, in the new `packages` property. Local modules and inline modules declared with `@ExpoModule` are in the `$local` package. The property is generated only when the installed `expo-modules-core` supports it. Module registration doesn't change: all modules stay in `getModuleClasses()`. ([#52647](https://github.com/expo/expo/pull/52647) by [@tsapeta](https://github.com/tsapeta))
+- On iOS, the `ExpoPackage` of each package in generated modules providers also lists the `@SharedObject` and `@ExpoView` classes that `scan-packages` finds, in `sharedObjects` and `views`. Add `views` to `ExpoPackage`. ([#53486](https://github.com/expo/expo/pull/53486) by [@tsapeta](https://github.com/tsapeta))
+
+### Patch Changes
+
+- [iOS] Detect `ExpoPackage.swift` in the new `expo-modules-core` folder layout. ([#54530](https://github.com/expo/expo/pull/54530) by [@chrfalch](https://github.com/chrfalch))
+- Enable `@ExpoModule` scanning on non-macOS hosts now that `expo-modules-macros` ships Linux and Windows binaries. ([#54506](https://github.com/expo/expo/pull/54506) by [@chiroro-jr](https://github.com/chiroro-jr))
+- [Android] Use Kotlin 2.3.21 as the default `kotlinVersion` to match React Native. ([#53699](https://github.com/expo/expo/pull/53699) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Fix the automatic `kspVersion` selection when AGP built-in Kotlin is enabled. ([#55014](https://github.com/expo/expo/pull/55014) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- On iOS, the generated modules provider qualifies a class with its Swift module through a module selector, as in `ExpoClipboard::ClipboardModule`, when autolinking can determine that module. That's every class of a package with one Swift module, and a scanned class of a package with several when one pod is in the closest directory above its source file. A class qualified this way no longer makes the provider ambiguous when another package has a class of the same name, and a type of the same name in the app target no longer shadows it. ([#53540](https://github.com/expo/expo/pull/53540) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] `prebuilt-metadata` lists the Expo products each product depends on as `expoDependencies`. ([#54577](https://github.com/expo/expo/pull/54577) by [@chrfalch](https://github.com/chrfalch))
+- [Internal] [iOS] Add a single description of the precompiled xcframework artifact layout, located per package version, so the producer, the CocoaPods integrator and the artifact cache can stop each encoding their own copy. ([#50109](https://github.com/expo/expo/pull/50109) by [@chrfalch](https://github.com/chrfalch))
+- Make precompiled-module warnings from `pod install` and the prebuilt metadata script say what failed, why, and what to do next. All `pod install` warnings now use the `[Expo-precompiled]` prefix. ([#54972](https://github.com/expo/expo/pull/54972) by [@chrfalch](https://github.com/chrfalch))
+- On iOS, the generated modules provider qualifies the scanned `@SharedObject` and `@ExpoView` classes of a package with one Swift module, as in `ExpoBrownfield.SharedState`, so a type of the same name in the app target doesn't shadow them. ([#53539](https://github.com/expo/expo/pull/53539) by [@tsapeta](https://github.com/tsapeta))
+- [Internal] [iOS] Scan the Swift sources of packages with `scanPackages()` of `expo-modules-macros`, the new name of `scanModules()`. Fall back to `scanModules()` for `expo-modules-macros` 0.36.0 and older. ([#53542](https://github.com/expo/expo/pull/53542) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add the `autolinkWhen` condition and the `variants` of each SPM package to the prebuilt metadata. The `autolinkWhen` of an SPM package also accepts `equals`, which links the package only when the Podfile property has that value. An SPM package entry that the prebuilt metadata cannot read, and two entries that declare one Swift package, are now listed in the `spmPackageProblems` of their product, in place of a warning. ([#54617](https://github.com/expo/expo/pull/54617) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Add a `--strict-podfile-properties` option that stops the `resolve` and `generate-modules-provider` commands with an error when `ios/Podfile.properties.json` is not valid JSON or not a JSON object, or when its `apple.extraPods` value is not a string that holds a JSON array. ([#54661](https://github.com/expo/expo/pull/54661) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Fix the `ExpoModulesCore` checksum in `Podfile.lock` changing with the project path when precompiled modules are on. `pod install --deployment` now passes with a lockfile from another machine. ([#50207](https://github.com/expo/expo/pull/50207) by [@cristunaranjo](https://github.com/cristunaranjo))
+- [iOS] The generated modules provider finds the classes of debug-only packages, such as `expo-dev-launcher`, by name at runtime instead of importing their Swift modules. A Release build with Swift Package Manager then links when the debug-only packages are empty. If an app links a debug-only pod, such as `expo-dev-menu`, in a Release configuration, the provider now registers it there too. Add `:configurations => ['Debug']` to that `pod` line to keep it out of Release. ([#54305](https://github.com/expo/expo/pull/54305) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Respect `expo-image.disable-libdav1d` with precompiled modules under CocoaPods. ([#54725](https://github.com/expo/expo/pull/54725) by [@chrfalch](https://github.com/chrfalch))
+- Read `package.json` and other files as UTF-8 when integrating precompiled modules on iOS, so `pod install` no longer skips a module whose `package.json` has non-ASCII text when the shell sets no UTF-8 locale. ([#54971](https://github.com/expo/expo/pull/54971) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Add the `equals` form of the `autolinkWhen` Podfile property condition, which links a product only when the property has that value. ([#54611](https://github.com/expo/expo/pull/54611) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Add the `manifestOnly` product key to `spm.config.json`, for a product that only a checked-in `Package.swift` exports and that has no CocoaPods pod. ([#54611](https://github.com/expo/expo/pull/54611) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Show a warning during `pod install` when `ios.swiftPackages` is set, because CocoaPods builds do not link these packages. ([#54993](https://github.com/expo/expo/pull/54993) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#52102](https://github.com/expo/expo/pull/52102), [#52831](https://github.com/expo/expo/pull/52831), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/require-utils@59.0.0
+  - @expo/platforms@59.0.0
+
 ## 58.0.15
 
 ### Patch Changes

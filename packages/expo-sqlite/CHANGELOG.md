@@ -1,5 +1,27 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Implement `Enumerable` on `SQLAction`. ([#53938](https://github.com/expo/expo/pull/53938) by [@ramonclaudio](https://github.com/ramonclaudio))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly. ([#54585](https://github.com/expo/expo/pull/54585) by [@chrfalch](https://github.com/chrfalch))
+- Avoid importing the package barrel in `expo-sqlite/kv-store` and `expo-sqlite/localStorage/install` so unused `./hooks` and `./WebConfiguration` modules (and `expo-asset` on web) are not pulled into bundles. ([#54504](https://github.com/expo/expo/pull/54504) by [@cliffordfajardo](https://github.com/cliffordfajardo))
+- Reduce the size of the native library on Android. ([#52401](https://github.com/expo/expo/pull/52401) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Honor `enableFTS`, `useSQLCipher` and `customBuildFlags` when building with Swift Package Manager. ([#54601](https://github.com/expo/expo/pull/54601) by [@chrfalch](https://github.com/chrfalch))
+- Ship the sqlite-vec framework on iOS, so the `withSQLiteVecExtension` option bundles the extension when `expo-sqlite` builds from source and `bundledExtensions['sqlite-vec']` has a library path. Precompiled `expo-sqlite` builds do not include sqlite-vec yet. ([#54604](https://github.com/expo/expo/pull/54604) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Link and embed the sqlite-vec framework under Swift Package Manager when `expo.sqlite.withSQLiteVecExtension` is `"true"`. ([#54611](https://github.com/expo/expo/pull/54611) by [@chrfalch](https://github.com/chrfalch))
+- Fix `SQLiteProvider` skipping re-renders when only `children` change. Re-import the database when `assetSource` changes, and keep it open when a new object has the same contents. ([#45099](https://github.com/expo/expo/pull/45099) by [@vladlenskiy](https://github.com/vladlenskiy))
+- [iOS][Android] Fix every later transaction on a connection failing with `cannot commit transaction - SQL statements in progress` after a statement fails with `database is locked`, by resetting the statement when its run fails. ([#51413](https://github.com/expo/expo/pull/51413) by [@expo-bot](https://github.com/expo-bot))
+- [iOS][Android] Fix `finalizeAsync()` and `finalizeSync()` not reporting the earlier error of a failed `run()`, by resetting the statement only when the run fails with `database is locked`. ([#53339](https://github.com/expo/expo/pull/53339) by [@expo-tuft](https://github.com/apps/expo-tuft))
+- Exclude the DevTools plugin client and `@expo/devtools` from production bundles. ([#54503](https://github.com/expo/expo/pull/54503) by [@cliffordfajardo](https://github.com/cliffordfajardo))
+- Fix corrupted BLOB values returned by `getAllAsync` and `getAllSync` on web. ([#55047](https://github.com/expo/expo/pull/55047) by [@chrfalch](https://github.com/chrfalch))
+- [Web] The SQLite worker now loads its WebAssembly module on the next turn, without opening the database files. A synchronous call throws immediately until that load finishes. If the load fails, the next synchronous call asks the worker to try again and returns at once. After the worker has loaded, a synchronous call waits up to 15 seconds instead of stopping after a fixed number of pauses. ([#53213](https://github.com/expo/expo/pull/53213) by [@Kudo](https://github.com/Kudo))
+
 ## 58.0.14
 
 ### Patch Changes

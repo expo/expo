@@ -1,6 +1,6 @@
 {
   "name": "@expo/prebuild-config",
-  "version": "58.0.16",
+  "version": "59.0.0",
   "description": "Get the prebuild config",
   "keywords": [
     "expo",
@@ -43,7 +43,7 @@
     "@expo/image-utils": "workspace:^",
     "@expo/json-file": "workspace:^",
     "@expo/require-utils": "workspace:^",
-    "@react-native/normalize-colors": "0.89.0-rc.5",
+    "@react-native/normalize-colors": "0.89.0",
     "debug": "^4.3.1",
     "semver": "^7.7.4"
   },
