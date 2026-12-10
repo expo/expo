@@ -98,13 +98,16 @@ If the metadata upload fails, EAS CLI shows a warning and continues. If the proj
 
 ### Collect diagnostic details
 
-EAS CLI 28.3.0 and later append Google Cloud Storage error details after the HTTP status when available. Earlier versions show only the HTTP status.
+EAS CLI 28.3.0 and later append Google Cloud Storage error details after the HTTP status when available. They also print a `Details for support` line with the Google Cloud Storage upload ID, the time of the failure in UTC, and the bucket name. Earlier versions show only the HTTP status.
 
 <Terminal
   cmd={[
     "Reason: Request failed: 403 (Forbidden) - AccessDenied: Access denied. (We're sorry, but this service is not available in your location)",
+    'Details for support: upload ID <upload-id>, time 2026-12-10T21:04:05Z, bucket turtle-v2-projects',
   ]}
 />
+
+If you contact Expo support about an upload error, include the complete `Details for support` line. Support can use the upload ID and the time to trace the request with Google Cloud.
 
 To inspect more upload details in EAS CLI 28.3.0 and later, run your command with `EXPO_DEBUG=1`:
 
