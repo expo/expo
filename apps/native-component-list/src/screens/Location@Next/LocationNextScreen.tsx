@@ -32,7 +32,7 @@ const PERMISSION_SHAPE = '{ status, granted, canAskAgain, scope, accuracy, expir
 const POSITION_SHAPE =
   '{ coordinates: { latitude, longitude }, timestamp, mocked,\n' +
   '  altitude, mslAltitude, speed, heading,\n' +
-  '  horizontalAccuracy, verticalAccuracy, speedAccuracy }\n' +
+  '  horizontalAccuracy, verticalAccuracy, speedAccuracy, headingAccuracy }\n' +
   'Every field except coordinates, timestamp and mocked may be null.';
 
 const ADDRESS_SHAPE =
@@ -338,10 +338,11 @@ export default function LocationNextScreen() {
   // Every Position the screen sees goes through here, whatever produced it.
   const recordFix = (position: Position, source: string) => {
     fixCount.current += 1;
+    const n = fixCount.current;
     setFixes((previous) =>
       [
         {
-          n: fixCount.current,
+          n,
           latitude: position.coordinates.latitude,
           longitude: position.coordinates.longitude,
           at: Date.now(),
@@ -369,10 +370,11 @@ export default function LocationNextScreen() {
         expected: `${GEOFENCING_EVENT_SHAPE}\nOne call per region state change.`,
       });
       geofencingFixCount.current += 1;
+      const n = geofencingFixCount.current;
       setGeofencingFixes((previous) =>
         [
           {
-            n: geofencingFixCount.current,
+            n,
             identifier: entry.event.identifier,
             state: entry.event.state,
             timestamp: entry.event.timestamp,
@@ -537,7 +539,7 @@ export default function LocationNextScreen() {
             label="getPosition"
             onPress={run(
               'position',
-              `${POSITION_SHAPE}\nAsks for AUTOMOTIVE_NAVIGATION (high accuracy) and no cached fix.\nUp to the 90s native timeout. null if no fix is available.`,
+              `${POSITION_SHAPE}\nAsks for AUTOMOTIVE_NAVIGATION (high accuracy) and no cached fix.\nWaits up to the default 30 s timeout. null if no fix is available.`,
               async () => {
                 const position = await Location.getPosition({
                   profile: LocationProfile.AUTOMOTIVE_NAVIGATION,
@@ -545,6 +547,20 @@ export default function LocationNextScreen() {
                 });
                 if (position) {
                   recordFix(position, 'getPosition');
+                }
+                return position;
+              }
+            )}
+          />
+          <GridButton
+            label="last known"
+            onPress={run(
+              'position',
+              `${POSITION_SHAPE}\ntimeout 0: returns the last known location of any age, without a new request.\nnull when the device has none.`,
+              async () => {
+                const position = await Location.getPosition({ timeout: 0 });
+                if (position) {
+                  recordFix(position, 'lastKnown');
                 }
                 return position;
               }
@@ -676,6 +692,22 @@ export default function LocationNextScreen() {
             )}
           />
           <GridButton
+            label="true heading off"
+            onPress={run(
+              'heading',
+              'Immediate. true once re-subscribed. The watcher stops using location for trueHeading.',
+              withHeadingWatcher((handle) => handle.withTrueHeading(false).restart())
+            )}
+          />
+          <GridButton
+            label="true heading on"
+            onPress={run(
+              'heading',
+              'Immediate. true once re-subscribed. The watcher uses location again.\nNeeds foreground access; trueHeading can still be null.',
+              withHeadingWatcher((handle) => handle.withTrueHeading(true).restart())
+            )}
+          />
+          <GridButton
             label="filter 10°"
             onPress={run(
               'heading',
@@ -687,7 +719,7 @@ export default function LocationNextScreen() {
             label="status"
             onPress={run(
               'heading',
-              'Immediate. { isSubscribed, isHandleAlive, isStarted, isPaused }. Android adds canDeliverUpdates, areUpdatesAllowed, isInForeground.',
+              'Immediate. { isSubscribed, isHandleAlive, isStarted, isPaused, isInForeground }.\nAndroid adds canDeliverUpdates and areUpdatesAllowed.',
               withHeadingWatcher((handle) => handle.status())
             )}
           />
@@ -964,15 +996,19 @@ export default function LocationNextScreen() {
         </Section>
       </ScrollView>
 
-      <View
+      <ScrollView
         style={{
+          flexGrow: 0,
+          maxHeight: '35%',
+          borderTopWidth: 4,
+          borderTopColor: Colors.border,
+        }}
+        contentContainerStyle={{
           flexDirection: 'row',
           gap: 12,
           paddingHorizontal: 16,
           paddingTop: 10,
           paddingBottom: 16 + insets.bottom,
-          borderTopWidth: 4,
-          borderTopColor: Colors.border,
         }}>
         <View style={{ flex: 1 }}>
           <Text style={{ fontWeight: 'bold', marginBottom: 4 }}>Actual</Text>
@@ -982,7 +1018,7 @@ export default function LocationNextScreen() {
           <Text style={{ fontWeight: 'bold', marginBottom: 4 }}>Expected</Text>
           <Text style={{ fontSize: 11 }}>{output.expected || '—'}</Text>
         </View>
-      </View>
+      </ScrollView>
     </View>
   );
 }
