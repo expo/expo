@@ -35,6 +35,21 @@ describe(convertRedirect, () => {
   it('aligns a source that still has a leading slash', () => {
     expect(convertRedirect('/old/abc', redirect('/old/[id]', '/new/[id]'))).toBe('/new/abc');
   });
+
+  it('joins catch-all segments with slashes in a catch-all destination', () => {
+    expect(
+      convertRedirect(
+        '/redirect/docs/router/intro',
+        redirect('/redirect/docs/[...path]', '/guides/[...path]')
+      )
+    ).toBe('/guides/router/intro');
+  });
+
+  it('keeps only the first catch-all segment in a single-segment destination', () => {
+    expect(
+      convertRedirect('/files/folder/sub/file.txt', redirect('/files/[...p]', '/dirs/[p]'))
+    ).toBe('/dirs/folder');
+  });
 });
 
 describe(applyRedirects, () => {
