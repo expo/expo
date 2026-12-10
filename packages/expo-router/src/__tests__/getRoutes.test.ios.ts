@@ -600,6 +600,28 @@ describe('entry points', () => {
 });
 
 describe('anchor', () => {
+  it('does not use the anchors of other array groups in the entry points of an unconfigured group', () => {
+    const routes = getRoutes(
+      inMemoryContext({
+        '(alpha,beta,gamma)/_layout': {
+          unstable_settings: { alpha: { anchor: 'list' }, beta: { anchor: 'saved' } },
+          default: () => null,
+        },
+        '(alpha,beta,gamma)/list': () => null,
+        '(alpha,beta,gamma)/saved': () => null,
+        '(alpha,beta,gamma)/item': () => null,
+      }),
+      { skipGenerated: true }
+    );
+
+    const gamma = routes?.children.find((child) => child.route === '(gamma)');
+    expect(gamma?.children.find((child) => child.route === 'item')?.entryPoints).toEqual([
+      'expo-router/build/views/Navigator.js',
+      './(alpha,beta,gamma)/_layout.js',
+      './(alpha,beta,gamma)/item.js',
+    ]);
+  });
+
   it('warns when using the deprecated initialRouteName setting', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
