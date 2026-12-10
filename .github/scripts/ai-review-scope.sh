@@ -23,7 +23,11 @@ set -euo pipefail
 ROUTING=.expo-agents/code-review/routing.jsonc
 
 # Only full-line `//` comments are stripped, so keep the file free of trailing ones.
-mapfile -t globs < <(sed 's#^[[:space:]]*//.*##' "$ROUTING" |
+# The self-test must pass with the bash 3.2 of macOS, so no `mapfile` and no `${var,,}`.
+globs=()
+while IFS= read -r glob; do
+  globs+=("$glob")
+done < <(sed 's#^[[:space:]]*//.*##' "$ROUTING" |
   jq -r '.scopes[] | select(.name == "autonomous") | .paths[]')
 
 # Bash globs do not match like ecr's, so accept only `<dir>/**` and match its prefix.
@@ -53,7 +57,9 @@ in_scope() {
 # Keep them equal to rule 6 of .expo-agents/verify/prompt.md.
 # Only the file name is known here, so each package.json counts.
 needs_human_review() {
-  local path=${1,,}
+  local path
+  # A path that `tr` cannot read needs a human review.
+  path=$(tr '[:upper:]' '[:lower:]' <<< "$1") || return 0
   case $path in
     .github/* | .expo-agents/* | .expo-code-review/* | guides/* | contributing.md | \
       bin/* | tools/* | scripts/* | .changeset/config.json) return 0 ;;
