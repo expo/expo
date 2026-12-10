@@ -315,32 +315,6 @@ export function StarFeedback() {
 
 </Collapsible>
 
-<Collapsible summary="Support request for a missing project">
-
-Add a button to the project list so users can ask for help when a project they expect to see is missing. Include the screen name to give your support team context.
-
-```tsx
-import { Observe } from 'expo-observe';
-import { Button } from 'react-native';
-
-export function MissingProjectSupportButton() {
-  return (
-    <Button
-      title="Report a missing project"
-      onPress={() =>
-        Observe.reportFeedback({
-          id: 'missing-project',
-          message: 'A project I expected to see is missing from my project list.',
-          attributes: { screen: 'projects' },
-        })
-      }
-    />
-  );
-}
-```
-
-</Collapsible>
-
 ## View feedback
 
 The [**Observe > Feedback**](https://expo.dev/accounts/[account]/projects/[project]/observe/feedback) page of the dashboard lists your feedback by `id`. For each `id`, the page shows how your users rate it.
