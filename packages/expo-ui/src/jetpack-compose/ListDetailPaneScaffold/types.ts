@@ -43,14 +43,19 @@ export type ThreePaneScaffoldNavigator<Role extends string> = {
    * Adds an entry to the navigator history. The panes then animate to show it.
    * The promise resolves when the history changes, before the animation ends.
    * Mirrors Compose's `ThreePaneScaffoldNavigator.navigateTo`.
+   * @param pane The pane to activate.
+   * @param contentKey The optional key for the pane content. The `onCurrentDestinationChange`
+   * callback receives it as `destination.contentKey`.
    */
   navigateTo: (pane: Role, contentKey?: string | null) => Promise<void>;
   /**
    * Removes entries from the navigator history. The panes then animate to the previous state.
-   * The promise resolves when the history changes, before the animation ends.
    * Mirrors Compose's `ThreePaneScaffoldNavigator.navigateBack`.
    * @param backNavigationBehavior Which entries to remove. Defaults to `popUntilScaffoldValueChange`.
-   * @returns A promise that resolves to `false` when there is no entry to go back to. The history then stays the same.
+   * @returns A promise fulfilled with `true` when the history changes, before the animation ends,
+   * or `false` when no earlier entry matches `backNavigationBehavior`. With the default behavior,
+   * this includes a wide window where every entry shows the same panes. On `false`, the history
+   * stays the same.
    */
   navigateBack: (backNavigationBehavior?: BackNavigationBehavior) => Promise<boolean>;
 };

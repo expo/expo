@@ -10,14 +10,14 @@ isAlpha: true
 import APISection from '~/components/plugins/APISection';
 import { APIInstallSection } from '~/components/plugins/InstallSection';
 
-> **important** `ListDetailPaneScaffold` is an [alpha](/more/release-statuses/#alpha) API. Its API can change in a minor release.
+> **important** `ListDetailPaneScaffold` is an [alpha](/more/release-statuses/#alpha) API. It can have breaking changes in a minor release of `@expo/ui`.
 
-Expo UI ListDetailPaneScaffold matches the Material 3 Adaptive [`ListDetailPaneScaffold`](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail) API. It shows a list pane and a detail pane side by side on a wide window, and one pane on a narrow window.
+Expo UI ListDetailPaneScaffold matches the Material 3 Adaptive [`ListDetailPaneScaffold`](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail) API.
 
 The window width decides how many panes are visible:
 
-- On a window 840dp or wider, the list pane and the detail pane show side by side.
-- On a narrower window, only the current pane shows. A tablet in portrait or an unfolded foldable can be narrower than 840dp.
+- On a window at least 840 density-independent pixels (dp) wide, the list pane and the detail pane show side by side.
+- On a narrower window, only the current pane shows. A tablet in portrait or an unfolded foldable can be narrower than 840 dp.
 
 ## Installation
 
@@ -27,10 +27,12 @@ The window width decides how many panes are visible:
 
 ### List and detail
 
-`ListDetailPaneScaffold` does not handle the system Back gesture. Use the ref to open a pane, and `onCurrentDestinationChange` to know which item to show in the detail pane. Call `navigateBack` on the ref when your app decides to go back, for example from a navigator or a header button. `navigateBack` resolves to `false` when there is no entry to go back to. Use `onScaffoldValueChange` to know whether one pane or two panes are visible.
+Your app handles the system Back gesture. Use the ref to open a pane and `onCurrentDestinationChange` to track which item to show in the detail pane. Call `navigateBack` on the ref when your app decides to go back, for example from a navigator or a button. With the default behavior, the promise returned by `navigateBack` is fulfilled with `false` if no earlier entry changes which panes are visible. On a wide window, both panes stay visible for every entry. Use `onScaffoldValueChange` to track which panes are visible.
 
-```tsx
+```tsx ListDetailExample.tsx
 import {
+  Button,
+  Column,
   Host,
   LazyColumn,
   ListDetailPaneScaffold,
@@ -50,11 +52,15 @@ export default function ListDetailExample() {
   const [scaffold, setScaffold] =
     useState<ListDetailPaneScaffoldRef | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
+  const [isListHidden, setIsListHidden] = useState(false);
 
   return (
     <Host style={{ flex: 1 }}>
       <ListDetailPaneScaffold
         ref={setScaffold}
+        onScaffoldValueChange={value =>
+          setIsListHidden(value.list === 'hidden')
+        }
         onCurrentDestinationChange={destination =>
           setSelected(destination.contentKey ?? null)
         }>
@@ -76,7 +82,14 @@ export default function ListDetailExample() {
           </LazyColumn>
         </ListDetailPaneScaffold.ListPane>
         <ListDetailPaneScaffold.DetailPane>
-          <Text>{selected ?? 'Select an item'}</Text>
+          <Column>
+            {isListHidden && (
+              <Button onClick={() => scaffold?.navigateBack()}>
+                <Text>Back to list</Text>
+              </Button>
+            )}
+            <Text>{selected ?? 'Select an item'}</Text>
+          </Column>
         </ListDetailPaneScaffold.DetailPane>
       </ListDetailPaneScaffold>
     </Host>
@@ -84,9 +97,11 @@ export default function ListDetailExample() {
 }
 ```
 
-### Open a detail on mount
+### Open the detail pane on mount
 
-Use `initialDestinationHistory` to open a detail without an animation, for example from a deep link. Start the history with the list entry. On a narrow window, `navigateBack()` then returns to the list. On a wide window, both entries show the same panes, so the default `navigateBack()` resolves to `false`. `navigateBack('popLatest')` removes the detail entry also when both panes stay visible.
+Use `initialDestinationHistory` to open the detail pane without an animation, for example from a deep link. Start the history with the list entry. Initialize your selected item from the last entry in that history. `onCurrentDestinationChange` fires only for changes after mount.
+
+On a narrow window, `navigateBack()` returns to the list. On a wide window, both entries show the same panes, so the promise returned by `navigateBack()` is fulfilled with `false`. `navigateBack('popLatest')` removes the detail entry even when both panes stay visible.
 
 ```tsx
 <ListDetailPaneScaffold

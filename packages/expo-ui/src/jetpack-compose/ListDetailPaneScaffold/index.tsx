@@ -1,24 +1,25 @@
+import { requireNativeView } from 'expo';
 import type { ReactNode, Ref } from 'react';
 
-import { type ModifierConfig } from '../../types';
+import { type ModifierConfig, type ViewEvent } from '../../types';
 import { Slot } from '../SlotView';
-import {
-  NativeThreePaneScaffold,
-  requireNativeThreePaneScaffoldView,
-} from '../ThreePaneScaffold/NativeThreePaneScaffold';
+import { createViewModifierEventListener } from '../modifiers/utils';
 import type {
   ThreePaneScaffoldDestinationItem,
   ThreePaneScaffoldNavigator,
   ThreePaneScaffoldValue,
-} from '../ThreePaneScaffold/types';
+} from './types';
 
-export type * from '../ThreePaneScaffold/types';
+export type * from './types';
 
 /**
  * A pane of the list-detail scaffold. Mirrors Compose's `ListDetailPaneScaffoldRole`.
  */
 export type ListDetailPaneScaffoldRole = 'list' | 'detail';
 
+/**
+ * Ref type of `ListDetailPaneScaffold`, which exposes `navigateTo` and `navigateBack`.
+ */
 export type ListDetailPaneScaffoldRef = ThreePaneScaffoldNavigator<ListDetailPaneScaffoldRole>;
 
 export type ListDetailPaneScaffoldProps = {
@@ -39,7 +40,8 @@ export type ListDetailPaneScaffoldProps = {
    */
   onScaffoldValueChange?: (value: ThreePaneScaffoldValue<ListDetailPaneScaffoldRole>) => void;
   /**
-   * Called on mount and each time the latest entry of the navigator history changes.
+   * Called when the latest entry of the navigator history changes after mount.
+   * Use `initialDestinationHistory` to determine the initial destination.
    * It is not called when a new latest entry is equal to the previous one.
    */
   onCurrentDestinationChange?: (
@@ -55,7 +57,18 @@ export type ListDetailPaneScaffoldProps = {
   children: ReactNode;
 };
 
-const NativeView = requireNativeThreePaneScaffoldView<ListDetailPaneScaffoldRole>(
+type NativeListDetailPaneScaffoldProps = Omit<
+  ListDetailPaneScaffoldProps,
+  'onScaffoldValueChange' | 'onCurrentDestinationChange'
+> &
+  ViewEvent<'onScaffoldValueChange', ThreePaneScaffoldValue<ListDetailPaneScaffoldRole>> &
+  ViewEvent<
+    'onCurrentDestinationChange',
+    ThreePaneScaffoldDestinationItem<ListDetailPaneScaffoldRole>
+  >;
+
+const NativeView = requireNativeView<NativeListDetailPaneScaffoldProps>(
+  'ExpoUI',
   'ListDetailPaneScaffoldView'
 );
 
@@ -83,7 +96,22 @@ function DetailPane(props: { children: ReactNode }) {
  * @platform android
  */
 export function ListDetailPaneScaffold(props: ListDetailPaneScaffoldProps) {
-  return <NativeThreePaneScaffold {...props} NativeView={NativeView} />;
+  const { modifiers, onScaffoldValueChange, onCurrentDestinationChange, ...restProps } = props;
+  return (
+    <NativeView
+      {...restProps}
+      modifiers={modifiers}
+      {...(modifiers ? createViewModifierEventListener(modifiers) : undefined)}
+      onScaffoldValueChange={
+        onScaffoldValueChange ? ({ nativeEvent }) => onScaffoldValueChange(nativeEvent) : undefined
+      }
+      onCurrentDestinationChange={
+        onCurrentDestinationChange
+          ? ({ nativeEvent }) => onCurrentDestinationChange(nativeEvent)
+          : undefined
+      }
+    />
+  );
 }
 
 ListDetailPaneScaffold.ListPane = ListPane;
