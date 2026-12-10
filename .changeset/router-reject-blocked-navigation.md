@@ -1,0 +1,5 @@
+---
+'expo-router': patch
+---
+
+A navigation to a route that a failing `Protected` guard without `redirectTo` blocks now does nothing when the navigator that contains the guard is mounted, instead of opening the anchor route.

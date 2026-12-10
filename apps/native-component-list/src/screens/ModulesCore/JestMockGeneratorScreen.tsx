@@ -20,6 +20,10 @@ const blacklist = [
   'TestExpoUi',
   'WorkletsTesterModule',
   'ExpoVideoDashSupportModule',
+  'BenchmarkingExpoModule',
+  'NativeModulesTester',
+  'SimpleModule',
+  'TestView',
   'ExpoDevMenu',
   'ExpoDevLauncher',
   'DevMenuPreferences',
@@ -37,6 +41,88 @@ type ModuleRegistrySchema = {
   constants: { name: string; type: string; value: any }[][];
   views: { name: string; props: { name: string }[] }[];
 }[];
+
+// Module object members that core installs, not the module's API.
+const internalMembers = ['ViewPrototypes', '__expo_module_name__', '__expo_default_view__'];
+
+// `@JS` functions are host functions whose `length` is always 0, but their argument count check runs
+// before they decode the arguments or call native code, so a call with too many arguments throws
+// an error that reports the expected count without side effects.
+async function getArgumentsCount(fn: (...args: unknown[]) => unknown, name: string) {
+  let message = '';
+  try {
+    await fn(...Array.from({ length: 64 }));
+  } catch (e: any) {
+    message = e?.message ?? String(e);
+  }
+  const match = message.match(/takes (?:from \d+ to )?(\d+) argument/);
+  if (!match) {
+    throw new Error(`Cannot get the arguments count of '${name}': ${message}`);
+  }
+  return Number(match[1]);
+}
+
+// Matches the types and values of `ConstantEncoder` in expo-modules-core.
+function getConstant(name: string, value: unknown) {
+  if (value === null || value === undefined) {
+    return { name, type: 'null', value: null };
+  }
+  if (typeof value === 'object') {
+    return { name, type: Array.isArray(value) ? 'array' : 'object', value: null };
+  }
+  return { name, type: typeof value, value };
+}
+
+// The `@ExpoModule` macro binds `@JS` members and `@ExpoView` views straight into the module object,
+// so they are missing from the native module definition.
+async function addJavaScriptMembers(m: ModuleRegistrySchema[number]) {
+  const object = globalThis.expo?.modules?.[m.name];
+  if (!object) {
+    return m;
+  }
+  const knownMembers = new Set([
+    ...internalMembers,
+    ...m.functions.map((fn) => fn.name),
+    ...m.properties.map((p) => p.name),
+    ...m.constants.flat().map((ct) => ct.name),
+  ]);
+  const functions = [...m.functions];
+  const properties = [...m.properties];
+  const constants = [...(m.constants[0] ?? [])];
+  const views = [...m.views];
+
+  const defaultViewConfig = Object.prototype.hasOwnProperty.call(object, '__expo_default_view__')
+    ? globalThis.expo.getViewConfig(m.name)
+    : null;
+  if (defaultViewConfig) {
+    views.push({
+      name: m.name,
+      props: Object.keys(defaultViewConfig.validAttributes).map((name) => ({ name })),
+    });
+  }
+  for (const name of Object.getOwnPropertyNames(object)) {
+    if (knownMembers.has(name)) {
+      continue;
+    }
+    const viewConfig = globalThis.expo.getViewConfig(m.name, name);
+    if (viewConfig) {
+      views.push({
+        name,
+        props: Object.keys(viewConfig.validAttributes).map((name) => ({ name })),
+      });
+      continue;
+    }
+    const descriptor = Object.getOwnPropertyDescriptor(object, name)!;
+    if (descriptor.set) {
+      properties.push({ name });
+    } else if (typeof descriptor.value !== 'function') {
+      constants.push(getConstant(name, object[name]));
+    } else if (!('prototype' in descriptor.value)) {
+      functions.push({ name, argumentsCount: await getArgumentsCount(descriptor.value, name) });
+    }
+  }
+  return { ...m, functions, properties, constants: [constants, ...m.constants.slice(1)], views };
+}
 
 const keysOrder = ['type', 'functionType', 'name', 'argumentsCount', 'key'];
 
@@ -76,21 +162,23 @@ const replacer = (_key: string, value: any) => {
   return value;
 };
 
-function getExpoModuleSpecs() {
+async function getExpoModuleSpecs() {
   if (!JestMockSchema) {
     throw new Error(
       'JestMockSchemaModule is unavailable. Run this screen inside a bare dev build such as bare-expo.'
     );
   }
-  const schema = JSON.parse(JestMockSchema.getModulesSchema()) as ModuleRegistrySchema;
+  const schema = await Promise.all(
+    (JSON.parse(JestMockSchema.getModulesSchema()) as ModuleRegistrySchema)
+      .filter(isIncludedModule)
+      .map(addJavaScriptMembers)
+  );
 
   const methodsMock = Object.fromEntries(
-    schema
-      .filter(isIncludedModule)
-      .map((m) => [m.name, m.functions.map((fn) => ({ ...fn, key: fn.name }))])
+    schema.map((m) => [m.name, m.functions.map((fn) => ({ ...fn, key: fn.name }))])
   );
   const constantsMock = Object.fromEntries(
-    schema.filter(isIncludedModule).map((m) => [
+    schema.map((m) => [
       m.name,
       {
         ...Object.fromEntries(m.properties.map((p) => [p.name, { type: 'property' }])),
@@ -109,7 +197,6 @@ function getExpoModuleSpecs() {
   );
   const viewsMock = Object.fromEntries(
     schema
-      .filter(isIncludedModule)
       .map(
         (m) =>
           [
@@ -141,13 +228,13 @@ export default function JestMockGeneratorScreen() {
     if (Platform.OS !== 'ios') {
       return;
     }
-    try {
-      const generated = `module.exports = ${JSON.stringify(getExpoModuleSpecs(), replacer)};`;
-      setCode(generated);
-      setStringAsync(generated);
-    } catch (e: any) {
-      setError(e?.message ?? String(e));
-    }
+    getExpoModuleSpecs()
+      .then((specs) => {
+        const generated = `module.exports = ${JSON.stringify(specs, replacer)};`;
+        setCode(generated);
+        setStringAsync(generated);
+      })
+      .catch((e: any) => setError(e?.message ?? String(e)));
   }, []);
 
   if (Platform.OS !== 'ios') {
@@ -170,7 +257,7 @@ export default function JestMockGeneratorScreen() {
     <View style={styles.container}>
       <Text style={styles.instructions}>
         Copied to your clipboard. Paste over
-        packages/jest-expo/src/preset/moduleMocks/expoModules.js, then run prettier.
+        packages/jest-expo/src/preset/moduleMocks/expoModules.js, then format it.
       </Text>
       <Button title="Copy to clipboard again" onPress={() => setStringAsync(code)} />
       <ScrollView style={styles.output}>

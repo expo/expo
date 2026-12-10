@@ -13,7 +13,8 @@ export type ProtectedRedirectRoute = { name: string; params?: object };
 export type ProtectedProps = {
   guard: boolean;
   /**
-   * Where to go when `guard` is false. Defaults to the containing navigator's anchor.
+   * Where to go when `guard` is false. Without it, a navigation to the protected screen does
+   * nothing, and a protected screen that shows falls back to the containing navigator's anchor.
    *
    * A route name of the same navigator, or a route name with params, replaces the protected
    * screen in the same render. Any other string or href object is a link that the protected

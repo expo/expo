@@ -8,6 +8,7 @@ import type {
   LiveActivityDismissalPolicy,
   LiveActivityStartOptions,
   LiveActivityState,
+  LiveActivityStateEvent,
   LiveActivityUpdateOptions,
   NativeLiveActivity,
   NativeLiveActivityFactory,
@@ -128,6 +129,16 @@ export class LiveActivity<T extends object = object> {
   }
 
   /**
+   * Returns the current props of this Live Activity. If a push-to-start notification set `props`
+   * in `attributes`, the result includes them, and the content-state props override the same keys.
+   * Throws if ActivityKit no longer returns the activity.
+   * @platform ios
+   */
+  getProps(): T {
+    return this.nativeLiveActivity.getProps() as T;
+  }
+
+  /**
    * Updates the Live Activity's content. The UI reflects the new properties immediately.
    * @param props The updated content properties.
    * @param options Options for updating the content's stale date, relevance score, and content date.
@@ -198,6 +209,17 @@ export class LiveActivity<T extends object = object> {
   addPushTokenListener(listener: (event: PushTokenEvent) => void): EventSubscription {
     return this.nativeLiveActivity.addListener('onExpoWidgetsTokenReceived', listener);
   }
+
+  /**
+   * Adds a listener for state changes of this Live Activity, for example when the user dismisses it.
+   * The listener receives events only while your app runs.
+   * @param listener Callback invoked when the state changes.
+   * @returns An event subscription that can be used to remove the listener.
+   * @platform ios
+   */
+  addStateListener(listener: (event: LiveActivityStateEvent) => void): EventSubscription {
+    return this.nativeLiveActivity.addListener('onExpoWidgetsLiveActivityStateChanged', listener);
+  }
 }
 
 /**
@@ -208,7 +230,10 @@ export class LiveActivity<T extends object = object> {
 export class LiveActivityFactory<T extends object = object> {
   /** @hidden */
   private nativeLiveActivityFactory: NativeLiveActivityFactory;
+  /** @hidden */
+  private name: string;
   constructor(name: string, layout: LiveActivityComponent<T>) {
+    this.name = name;
     this.nativeLiveActivityFactory = new ExpoWidgetsModule.LiveActivityFactory(
       name,
       layout as unknown as string
@@ -254,6 +279,28 @@ export class LiveActivityFactory<T extends object = object> {
     return this.nativeLiveActivityFactory
       .getInstances()
       .map((instance) => new LiveActivity<T>(instance));
+  }
+
+  /**
+   * Adds a listener for starts of this Live Activity type. The listener receives activities that
+   * your app starts with `start()` and activities that a push-to-start notification starts.
+   * The listener receives events only while your app runs, so also call `getInstances()` when your app launches.
+   * @param listener Callback invoked with the new Live Activity.
+   * @returns An event subscription that can be used to remove the listener.
+   * @platform ios
+   */
+  addStartListener(listener: (activity: LiveActivity<T>) => void): EventSubscription {
+    return ExpoWidgetsModule.addListener('onExpoWidgetsLiveActivityStarted', (event) => {
+      if (event.name !== this.name) {
+        return;
+      }
+      const activity = this.getInstances().find(
+        (instance) => instance.getId() === event.activityId
+      );
+      if (activity) {
+        listener(activity);
+      }
+    });
   }
 }
 

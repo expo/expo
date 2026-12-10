@@ -93,6 +93,30 @@ internal final class CoreModule: Module {
     appContext?.reloadAppAsync(reason)
   }
 
+  @JS
+  func getDevReloadState(key: String) -> String? {
+    #if DEBUG
+    return Self.devReloadState.withLock { $0[bundleKey]?[key] }
+    #else
+    return nil
+    #endif
+  }
+
+  @JS
+  func setDevReloadState(key: String, value: String) {
+    #if DEBUG
+    Self.devReloadState.withLock { $0[bundleKey, default: [:]][key] = value }
+    #endif
+  }
+
+  #if DEBUG
+  private static let devReloadState = Mutex<[String: [String: String]]>([:])
+
+  private var bundleKey: String {
+    return appContext?.bundleURL?.absoluteString ?? ""
+  }
+  #endif
+
   /**
    Installs the worklet UI runtime from the holder object that the worklets JS code passes to
    `global.expo.installOnUIRuntime`. The holder belongs to the runtime that calls the function, which is also

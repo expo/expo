@@ -462,7 +462,7 @@ describe('link redirectTo', () => {
 
     expect(consoleWarnSpy).toHaveBeenCalledWith(
       'The `redirectTo` "/login" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+        'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
   });
 
@@ -503,12 +503,49 @@ describe('link redirectTo', () => {
     expect(consoleWarnSpy).toHaveBeenNthCalledWith(
       1,
       'The `redirectTo` "/signin" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+        'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
     expect(consoleWarnSpy).toHaveBeenNthCalledWith(
       2,
       'The `redirectTo` "/upgrade" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
-        'Use the name of a route in the same layout, or remove `redirectTo` to use the anchor route.'
+        'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
   });
+});
+
+it('runs a navigation on the redirectTo tab when its navigator blocks the nested route', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Tabs>
+          <Tabs.Screen name="index" />
+          <Tabs.Screen name="login" />
+          <Tabs.Protected guard={false} redirectTo="login">
+            <Tabs.Screen name="private" />
+          </Tabs.Protected>
+        </Tabs>
+      ),
+      index: () => <Text testID="index">index</Text>,
+      'login/_layout': () => (
+        <Stack>
+          <Stack.Screen name="index" />
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="page" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'login/index': () => <Text testID="login">login</Text>,
+      'login/page': () => <Text testID="login-page">login page</Text>,
+      'private/_layout': () => <Stack />,
+      'private/index': () => <Text testID="private">private</Text>,
+      'private/page': () => <Text testID="private-page">private page</Text>,
+    },
+    { initialUrl: '/login' }
+  );
+
+  await act(() => router.navigate('/'));
+  await act(() => router.navigate('/private/page'));
+
+  expect(screen.getByTestId('login')).toBeVisible();
+  expect(screen).toHavePathname('/login');
 });
