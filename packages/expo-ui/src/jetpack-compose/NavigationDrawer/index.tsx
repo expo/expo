@@ -17,12 +17,14 @@ export type DrawerValue = 'open' | 'closed';
 export type NavigationDrawerRef = {
   /**
    * Opens the drawer with an animation. Mirrors Compose's `DrawerState.open`.
-   * The promise resolves after the animation ends, or when a swipe, another call, or an unmount interrupts it.
+   * The promise is fulfilled after the animation ends, or when a swipe, another call, or an
+   * unmount interrupts it.
    */
   open: () => Promise<void>;
   /**
    * Closes the drawer with an animation. Mirrors Compose's `DrawerState.close`.
-   * The promise resolves after the animation ends, or when a swipe, another call, or an unmount interrupts it.
+   * The promise is fulfilled after the animation ends, or when a swipe, another call, or an
+   * unmount interrupts it.
    */
   close: () => Promise<void>;
 };
@@ -58,7 +60,8 @@ export type DismissibleNavigationDrawerProps = PermanentNavigationDrawerProps & 
   gesturesEnabled?: boolean;
   /**
    * Called each time the drawer settles in a new state, for example after a swipe, a call to the
-   * ref, or the system Back gesture. It is not called on mount. Mirrors Compose's `DrawerState.currentValue`.
+   * ref, or the system Back gesture. It is not called on mount. Mirrors Compose's
+   * `DrawerState.currentValue`.
    */
   onCurrentValueChange?: (value: DrawerValue) => void;
 };
@@ -74,12 +77,13 @@ export type ModalNavigationDrawerProps = DismissibleNavigationDrawerProps & {
 export type DrawerSheetProps = {
   /**
    * The shape of the sheet.
-   * @default DrawerDefaults.shape for `ModalDrawerSheet`, a rectangle for the other sheets
+   * @default DrawerDefaults.shape for ModalDrawerSheet, a rectangle for the other sheets
    */
   drawerShape?: ShapeJSXElement;
   /**
    * The background color of the sheet.
-   * @default DrawerDefaults.modalContainerColor for `ModalDrawerSheet`, DrawerDefaults.standardContainerColor for the other sheets
+   * @default DrawerDefaults.modalContainerColor for ModalDrawerSheet,
+   * DrawerDefaults.standardContainerColor for the other sheets
    */
   drawerContainerColor?: ColorValue;
   /**
@@ -89,7 +93,8 @@ export type DrawerSheetProps = {
   drawerContentColor?: ColorValue;
   /**
    * The tonal elevation of the sheet in dp.
-   * @default The `DrawerDefaults` elevation of the sheet type
+   * @default DrawerDefaults.ModalDrawerElevation, DrawerDefaults.DismissibleDrawerElevation, or
+   * DrawerDefaults.PermanentDrawerElevation, depending on the sheet type
    */
   drawerTonalElevation?: number;
   /**
@@ -145,7 +150,7 @@ export type NavigationDrawerItemProps = {
    */
   modifiers?: ModifierConfig[];
   /**
-   * `Label`, `Icon` and `Badge` slots.
+   * `Label`, `Icon`, and `Badge` slots.
    */
   children?: ReactNode;
 };
@@ -228,9 +233,10 @@ function Content(props: { children: ReactNode }) {
  * A navigation drawer that opens over the content and covers the content with a scrim.
  * Matches Compose's `ModalNavigationDrawer`.
  *
- * While the drawer is open, the system Back gesture closes it. The drawer gets Back before
- * React Native's `BackHandler` only when `android.predictiveBackGestureEnabled` is `true` in the
- * app config. Back has no predictive back animation.
+ * The system Back gesture can close an open drawer. On Android 13 and later, the drawer gets
+ * Back before React Native's `BackHandler` when `android.predictiveBackGestureEnabled` is `true`
+ * in the app config. Otherwise, `BackHandler` listeners get Back first. Back has no predictive
+ * back animation.
  *
  * @experimental
  * @platform android
@@ -260,7 +266,7 @@ DismissibleNavigationDrawer.Content = Content;
 
 /**
  * A navigation drawer that is always visible next to the content. It has no open or closed state.
- * Matches Compose's `PermanentNavigationDrawer`. Material 3 recommends it when the app has enough horizontal space.
+ * Matches Compose's `PermanentNavigationDrawer`.
  *
  * @experimental
  * @platform android

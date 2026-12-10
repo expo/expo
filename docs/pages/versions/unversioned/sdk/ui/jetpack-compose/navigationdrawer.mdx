@@ -10,15 +10,15 @@ isAlpha: true
 import APISection from '~/components/plugins/APISection';
 import { APIInstallSection } from '~/components/plugins/InstallSection';
 
-> **important** The navigation drawer components are an [alpha](/more/release-statuses/#alpha) API. Their API can change in a minor release.
+> **important** The navigation drawer components are an [alpha](/more/release-statuses/#alpha) API. These components can have breaking changes in a minor release of `@expo/ui`.
 
 Expo UI navigation drawers match the Material 3 [navigation drawer](https://developer.android.com/develop/ui/compose/components/drawer) API. There are three drawer types:
 
 - `ModalNavigationDrawer` opens over the content and covers the content with a scrim.
 - `DismissibleNavigationDrawer` pushes the content aside when it opens.
-- `PermanentNavigationDrawer` is always visible next to the content. Material 3 recommends it when the app has enough horizontal space.
+- `PermanentNavigationDrawer` is always visible next to the content.
 
-Put the drawer sheet of the same type (`ModalDrawerSheet`, `DismissibleDrawerSheet` or `PermanentDrawerSheet`) in the `DrawerContent` slot, and `NavigationDrawerItem` components in the sheet.
+Put the drawer sheet of the same type (`ModalDrawerSheet`, `DismissibleDrawerSheet`, or `PermanentDrawerSheet`) in the `DrawerContent` slot. Put `NavigationDrawerItem` components in the sheet.
 
 ## Installation
 
@@ -92,14 +92,20 @@ export default function ModalDrawerExample() {
 
 ### Back gesture
 
-While a modal or dismissible drawer is open, the system Back gesture closes it. Which handler gets Back first depends on the `android.predictiveBackGestureEnabled` app config property:
+Which handler receives Back first for an open modal or dismissible drawer depends on the [`android.predictiveBackGestureEnabled`](/versions/latest/config/app/#predictivebackgestureenabled) property in your [app config](/workflow/configuration/).
 
-- `true`: The drawer handles Back before React Native's [`BackHandler`](https://reactnative.dev/docs/backhandler), so your `BackHandler` listeners do not get that event.
-- `false` (the default): Your `BackHandler` listeners get Back first. The drawer closes only when no listener handles Back. In an Expo Router app, the router handles Back whenever it can go back.
+- With `true` on Android 13 and later, the drawer consumes Back and closes. React Native's [`BackHandler`](https://reactnative.dev/docs/backhandler) listeners do not receive the event.
+- With `false` (the default), or on Android 12 and earlier, `BackHandler` listeners get Back first. The drawer closes only when no listener handles Back. Expo Router handles Back when it can go back.
+
+To give the drawer priority over Expo Router on Android 13 and later, set `android.predictiveBackGestureEnabled` to `true` and rebuild your app.
+
+When `BackHandler` gets Back first, register a `hardwareBackPress` listener on the focused screen while the drawer is open. Use `initialValue` and `onCurrentValueChange` to track whether the drawer is open. Call `close()` on the ref and return `true` to consume the event. Remove the listener when the drawer closes or the screen loses focus so the router can handle Back.
+
+If the drawer starts open on the initial screen, defer registration with `setTimeout` in the screen's focus effect and clear the timeout in its cleanup. This lets the router register its listener first. `BackHandler` calls the most recently registered listener first.
 
 While the drawer is closed, Back goes to React Native as usual. Back does not show a predictive back animation.
 
-### Turn off the swipe
+### Swipe gestures
 
 Set `gesturesEnabled` to `false` to stop the user from opening and closing the drawer with a swipe. The ref and the system Back gesture still work.
 
