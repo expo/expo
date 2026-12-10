@@ -3994,7 +3994,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - RNCPicker (2.11.4):
+  - RNCPicker (2.13.4):
     - boost
     - DoubleConversion
     - fast_float
@@ -4760,7 +4760,7 @@ DEPENDENCIES:
   - ReactCommon/turbomodule/core (from `../../../react-native-lab/react-native/packages/react-native/ReactCommon`)
   - "RNCAsyncStorage (from `../modules/@react-native-async-storage/async-storage`)"
   - "RNCMaskedView (from `../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.0_@babel+core@7.29.7_@rea_1af90677fb1930c138a18391ade575b1/node_modules/@react-native-masked-view/masked-view`)"
-  - "RNCPicker (from `../../../node_modules/.pnpm/@react-native-picker+picker@2.11.4_react-native@0.89.0_@babel+core@7.29.7_@react-native_b16b3150e8ae6474e1f0b4560d7a81b9/node_modules/@react-native-picker/picker`)"
+  - "RNCPicker (from `../../../node_modules/.pnpm/@react-native-picker+picker@2.13.4_react-native@0.89.0_@babel+core@7.29.7_@react-native_0d7d0ae8e5c83952e9f9109a99703a2a/node_modules/@react-native-picker/picker`)"
   - "RNDateTimePicker (from `../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.3.0_expo@packages+expo_react-native@0.89.0_@ba_90fc4d8345411c399110f68867c69366/node_modules/@react-native-community/datetimepicker`)"
   - "RNGestureHandler (from `../../../node_modules/.pnpm/react-native-gesture-handler@3.5.0_react-native@0.89.0_@babel+core@7.29.7_@react-native_9c0b73809fc45b60134844e2262a2a4f/node_modules/react-native-gesture-handler`)"
   - "RNReanimated (from `../../../node_modules/.pnpm/react-native-reanimated@4.8.0_react-native-worklets@0.14.0_@babel+core@7.29.7_@react-na_6d23bae6ba55db3431916f9f5668dd72/node_modules/react-native-reanimated`)"
@@ -5164,7 +5164,7 @@ EXTERNAL SOURCES:
   RNCMaskedView:
     :path: "../../../node_modules/.pnpm/@react-native-masked-view+masked-view@0.3.2_react-native@0.89.0_@babel+core@7.29.7_@rea_1af90677fb1930c138a18391ade575b1/node_modules/@react-native-masked-view/masked-view"
   RNCPicker:
-    :path: "../../../node_modules/.pnpm/@react-native-picker+picker@2.11.4_react-native@0.89.0_@babel+core@7.29.7_@react-native_b16b3150e8ae6474e1f0b4560d7a81b9/node_modules/@react-native-picker/picker"
+    :path: "../../../node_modules/.pnpm/@react-native-picker+picker@2.13.4_react-native@0.89.0_@babel+core@7.29.7_@react-native_0d7d0ae8e5c83952e9f9109a99703a2a/node_modules/@react-native-picker/picker"
   RNDateTimePicker:
     :path: "../../../node_modules/.pnpm/@react-native-community+datetimepicker@9.3.0_expo@packages+expo_react-native@0.89.0_@ba_90fc4d8345411c399110f68867c69366/node_modules/@react-native-community/datetimepicker"
   RNGestureHandler:
@@ -5380,7 +5380,7 @@ SPEC CHECKSUMS:
   ReactCommon: 37a16f31c0a344193334c133a0fc750fd68cee47
   RNCAsyncStorage: 43fe87fdcd0ea5b8c0fd28aa53fbc1380dd0bc8e
   RNCMaskedView: 7ef9859e64bfd72a8d09a58e13056951ce990a6c
-  RNCPicker: be1e68b60d433a0c400ceb1344ce1c93223b285c
+  RNCPicker: 72c4b639a77ed2ef4b51305a71dc68b5d25aeb39
   RNDateTimePicker: c02e590e8af6db5777543fd1f9f3d2a1da6e62b5
   RNGestureHandler: d449f1fd484da38a29212b751072b1c31113f424
   RNReanimated: f23bafdd2db9aa41d13934650b8577cdca6277e5
