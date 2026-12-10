@@ -99,7 +99,7 @@
   "expo-web-browser": "~59.0.0",
   "expo-widgets": "~59.0.0",
   "jest-expo": "~59.0.0",
-  "lottie-react-native": "~7.5.0",
+  "lottie-react-native": "~7.5.2",
   "react": "19.3.0",
   "react-dom": "19.3.0",
   "react-native": "0.89.0",
