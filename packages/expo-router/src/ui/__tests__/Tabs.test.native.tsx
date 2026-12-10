@@ -1878,6 +1878,129 @@ it('resolves a deep trigger again when switching back to a visited stack', async
   expect(screen.getByText('Banana detail taste')).toBeVisible();
 });
 
+it.skip('creates fresh stack content when a removed active tab is added again', async () => {
+  await renderRouter({
+    _layout: function Layout() {
+      const [showLibrary, setShowLibrary] = useState(false);
+      return (
+        <Tabs>
+          <TabList>
+            <TabTrigger name="home" href="/" />
+            {showLibrary && (
+              <TabTrigger name="library" href="/library">
+                <Text>Open Library</Text>
+              </TabTrigger>
+            )}
+          </TabList>
+          <TabSlot />
+          <Button testID="add-library" title="Add Library" onPress={() => setShowLibrary(true)} />
+          <Button
+            testID="remove-library"
+            title="Remove Library"
+            onPress={() => setShowLibrary(false)}
+          />
+        </Tabs>
+      );
+    },
+    index: () => <Text>Home screen</Text>,
+    'library/_layout': () => <Stack />,
+    'library/index': () => (
+      <Link href="/library/details" push>
+        Open Details
+      </Link>
+    ),
+    'library/details': function Details() {
+      const [draft, setDraft] = useState('Empty Library draft');
+      return (
+        <View>
+          <Text>{draft}</Text>
+          <Button
+            testID="edit-library"
+            title="Edit Library"
+            onPress={() => setDraft('Saved Library draft')}
+          />
+        </View>
+      );
+    },
+  });
+
+  expect(screen.queryByText('Open Library')).toBeNull();
+  await fireEvent.press(screen.getByTestId('add-library'));
+  await fireEvent.press(screen.getByText('Open Library'));
+  await fireEvent.press(screen.getByText('Open Details'));
+  await fireEvent.press(screen.getByTestId('edit-library'));
+  expect(screen.getByText('Saved Library draft')).toBeVisible();
+
+  await fireEvent.press(screen.getByTestId('remove-library'));
+  expect(screen.getByText('Home screen')).toBeVisible();
+  expect(screen.queryByText('Open Library')).toBeNull();
+
+  await fireEvent.press(screen.getByTestId('add-library'));
+  await fireEvent.press(screen.getByText('Open Library'));
+  expect(screen.getByText('Open Details')).toBeVisible();
+  await fireEvent.press(screen.getByText('Open Details'));
+  expect(screen.getByText('Empty Library draft')).toBeVisible();
+});
+
+it.skip('preserves a surviving tab and its Back destination when another trigger is removed', async () => {
+  await renderRouter({
+    _layout: function Layout() {
+      const [showOrange, setShowOrange] = useState(true);
+      return (
+        <Tabs options={{ backBehavior: 'history' }}>
+          <TabList>
+            <TabTrigger name="apple" href="/">
+              <Text>Open Apple</Text>
+            </TabTrigger>
+            {showOrange && (
+              <TabTrigger name="orange" href="/orange">
+                <Text>Open Orange</Text>
+              </TabTrigger>
+            )}
+            <TabTrigger name="pear" href="/pear">
+              <Text>Open Pear</Text>
+            </TabTrigger>
+          </TabList>
+          <TabSlot />
+          <Button
+            testID="remove-orange"
+            title="Remove Orange"
+            onPress={() => setShowOrange(false)}
+          />
+        </Tabs>
+      );
+    },
+    index: function Apple() {
+      const [draft, setDraft] = useState('Empty Apple draft');
+      return (
+        <View>
+          <Text>{draft}</Text>
+          <Button
+            testID="edit-apple"
+            title="Edit Apple"
+            onPress={() => setDraft('Saved Apple draft')}
+          />
+        </View>
+      );
+    },
+    orange: () => <Text>Orange screen</Text>,
+    pear: () => <Text>Pear screen</Text>,
+  });
+
+  await fireEvent.press(screen.getByTestId('edit-apple'));
+  await fireEvent.press(screen.getByText('Open Pear'));
+  expect(screen.getByText('Pear screen')).toBeVisible();
+  await fireEvent.press(screen.getByText('Open Orange'));
+  expect(screen.getByText('Orange screen')).toBeVisible();
+  await fireEvent.press(screen.getByText('Open Apple'));
+
+  await fireEvent.press(screen.getByTestId('remove-orange'));
+  expect(screen.getByText('Saved Apple draft')).toBeVisible();
+  await act(() => router.back());
+  expect(screen.getByText('Pear screen')).toBeVisible();
+  expect(router.canGoBack()).toBe(false);
+});
+
 it('keeps the active screen mounted when only its trigger href changes', async () => {
   await renderRouter({
     _layout: function Layout() {

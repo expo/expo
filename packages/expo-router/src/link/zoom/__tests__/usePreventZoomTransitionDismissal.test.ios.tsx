@@ -69,6 +69,130 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+it.skip('applies dismissal bounds on the first zoom visit', async () => {
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen
+          name="detail"
+          options={{ gestureEnabled: true, unstable_nativeProps: { testID: 'detail-stack-item' } }}
+        />
+      </Stack>
+    ),
+    index: () => (
+      <Link href="/detail" asChild>
+        <Link.AppleZoom>
+          <Pressable>
+            <Text>Zoom to detail</Text>
+          </Pressable>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    detail: function Detail() {
+      const [maxY, setMaxY] = useState(400);
+      usePreventZoomTransitionDismissal({
+        unstable_dismissalBoundsRect: { minX: 10, maxX: 200, minY: 20, maxY },
+      });
+      return (
+        <>
+          <Text>Detail</Text>
+          <Button title="Extend the dismissal area" onPress={() => setMaxY(401)} />
+        </>
+      );
+    },
+  });
+
+  await fireEvent.press(screen.getByRole('link', { name: 'Zoom to detail' }));
+  expect(screen.getByText('Detail')).toBeVisible();
+  expect(nativeEnabler).toHaveBeenCalled();
+  const firstBounds = nativeEnabler.mock.lastCall?.[0].dismissalBoundsRect;
+  const firstItem = nativeStackItem.mock.calls.findLast(
+    ([props]) => props.testID === 'detail-stack-item'
+  );
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Extend the dismissal area' }));
+  expect(screen.getByText('Detail')).toBeVisible();
+  expect(nativeEnabler.mock.lastCall?.[0].dismissalBoundsRect).toStrictEqual({
+    minX: 10,
+    maxX: 200,
+    minY: 20,
+    maxY: 401,
+  });
+  const updatedItem = nativeStackItem.mock.calls.findLast(
+    ([props]) => props.testID === 'detail-stack-item'
+  );
+  expect(updatedItem?.[0].gestureEnabled).toBe(false);
+
+  expect({ bounds: firstBounds, gestureEnabled: firstItem?.[0].gestureEnabled }).toStrictEqual({
+    bounds: { minX: 10, maxX: 200, minY: 20, maxY: 400 },
+    gestureEnabled: false,
+  });
+});
+
+it.skip('blocks swipe dismissal without options and still allows programmatic Back', async () => {
+  function PreventDismissal() {
+    usePreventZoomTransitionDismissal();
+    return <Text>Dismissal restricted</Text>;
+  }
+
+  await renderRouter({
+    _layout: () => (
+      <Stack>
+        <Stack.Screen
+          name="detail"
+          options={{ gestureEnabled: true, unstable_nativeProps: { testID: 'detail-stack-item' } }}
+        />
+      </Stack>
+    ),
+    index: () => (
+      <>
+        <Text>Home</Text>
+        <Link href="/detail" asChild>
+          <Link.AppleZoom>
+            <Pressable>
+              <Text>Zoom to detail</Text>
+            </Pressable>
+          </Link.AppleZoom>
+        </Link>
+      </>
+    ),
+    detail: function Detail() {
+      const [preventDismissal, setPreventDismissal] = useState(false);
+      const router = useRouter();
+      return (
+        <>
+          <Text>Detail</Text>
+          {preventDismissal && <PreventDismissal />}
+          <Button title="Restrict dismissal" onPress={() => setPreventDismissal(true)} />
+          <Button title="Close detail" onPress={() => router.back()} />
+        </>
+      );
+    },
+  });
+
+  await fireEvent.press(screen.getByRole('link', { name: 'Zoom to detail' }));
+  expect(screen.getByText('Detail')).toBeVisible();
+  expect(nativeEnabler.mock.lastCall?.[0].dismissalBoundsRect).toBeNull();
+  const initialDetail = nativeStackItem.mock.calls.findLast(
+    ([props]) => props.testID === 'detail-stack-item'
+  );
+  expect(initialDetail?.[0].gestureEnabled).toBe(true);
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Restrict dismissal' }));
+  expect(screen.getByText('Dismissal restricted')).toBeVisible();
+  const bounds = nativeEnabler.mock.lastCall?.[0].dismissalBoundsRect;
+  const detail = nativeStackItem.mock.calls.findLast(
+    ([props]) => props.testID === 'detail-stack-item'
+  );
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Close detail' }));
+  expect(screen.getByText('Home')).toBeVisible();
+  expect({ bounds, gestureEnabled: detail?.[0].gestureEnabled }).toStrictEqual({
+    bounds: { maxX: 0, maxY: 0 },
+    gestureEnabled: false,
+  });
+});
+
 it('updates bounds on the same destination and preserves omitted coordinates', async () => {
   const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
@@ -564,6 +688,60 @@ it('warns about reversed Y coordinates and accepts a corrected minimum', async (
     minY: 0,
     maxY: 100,
   });
+});
+
+it.skip('uses the bounds from the last consumer to render while both are mounted', async () => {
+  function FirstArea() {
+    const [label, setLabel] = useState('Refresh first area');
+    usePreventZoomTransitionDismissal({ unstable_dismissalBoundsRect: { minY: 100 } });
+    return <Button title={label} onPress={() => setLabel('First area refreshed')} />;
+  }
+
+  function SecondArea() {
+    usePreventZoomTransitionDismissal({ unstable_dismissalBoundsRect: { minY: 200 } });
+    return <Text>Second area</Text>;
+  }
+
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <Link href="/detail" asChild>
+        <Link.AppleZoom>
+          <Pressable>
+            <Text>Zoom to detail</Text>
+          </Pressable>
+        </Link.AppleZoom>
+      </Link>
+    ),
+    detail: function Detail() {
+      const [showFirst, setShowFirst] = useState(false);
+      const [showSecond, setShowSecond] = useState(false);
+      return (
+        <>
+          <Button title="Show first area" onPress={() => setShowFirst(true)} />
+          <Button title="Show second area" onPress={() => setShowSecond(true)} />
+          {showFirst && <FirstArea />}
+          {showSecond && <SecondArea />}
+        </>
+      );
+    },
+  });
+
+  await fireEvent.press(screen.getByRole('link', { name: 'Zoom to detail' }));
+  expect(nativeEnabler.mock.lastCall?.[0].dismissalBoundsRect).toBeNull();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Show first area' }));
+  expect(nativeEnabler.mock.lastCall?.[0].dismissalBoundsRect).toStrictEqual({ minY: 100 });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Show second area' }));
+  expect(screen.getByRole('button', { name: 'Refresh first area' })).toBeVisible();
+  expect(screen.getByText('Second area')).toBeVisible();
+  expect(nativeEnabler.mock.lastCall?.[0].dismissalBoundsRect).toStrictEqual({ minY: 200 });
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Refresh first area' }));
+  expect(screen.getByRole('button', { name: 'First area refreshed' })).toBeVisible();
+  expect(screen.getByText('Second area')).toBeVisible();
+  expect(nativeEnabler.mock.lastCall?.[0].dismissalBoundsRect).toStrictEqual({ minY: 100 });
 });
 
 it('does not set navigation options for an unfocused preloaded route', async () => {
