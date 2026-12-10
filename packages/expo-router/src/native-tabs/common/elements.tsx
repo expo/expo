@@ -14,8 +14,8 @@ export interface NativeTabsTriggerLabelProps {
   /**
    * If true, the label will be hidden.
    *
-   * On Android and iOS, the text of the hidden label is used as the accessibility label of the tab,
-   * unless the trigger sets `accessibilityLabel`.
+   * Expo Router uses the hidden label text as the tab's accessibility label unless the trigger sets
+   * `accessibilityLabel`.
    *
    * @default false
    */
