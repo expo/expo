@@ -1,8 +1,10 @@
 import { vol } from 'memfs';
+import { once } from 'node:events';
 
 import { withMetroServer } from './utils';
 import { openInEditorAsync } from '../../../../../utils/editor';
 import { createMetroMiddleware } from '../createMetroMiddleware';
+import { serializeMessage } from '../utils/socketMessages';
 
 jest.mock('../../../../../utils/editor');
 
@@ -129,6 +131,56 @@ describe(createMetroMiddleware, () => {
         metro.eventsSocket.endpoint,
         metro.eventsSocket.server
       );
+    });
+
+    it('delivers local Metro events and relays allowed commands to external devices', async () => {
+      const events = server.connect('/events', {
+        origin: 'http://localhost',
+        headers: { Host: 'localhost' },
+      });
+      const messages = server.connect('/message', { headers: { 'X-Forwarded-Proto': 'https' } });
+      await Promise.all([once(events, 'open'), once(messages, 'open')]);
+
+      const report = { type: 'bundle_build_started' };
+      const receivedEvent = once(events, 'message');
+      metro.eventsSocket.reportMetroEvent(report);
+      expect((await receivedEvent)[0].toString()).toBe(serializeMessage(report));
+
+      const receivedCommand = once(messages, 'message');
+      events.send(serializeMessage({ type: 'command', command: 'unsupported' }));
+      events.send(serializeMessage({ type: 'command', command: 'reload' }));
+      expect((await receivedCommand)[0].toString()).toBe(serializeMessage({ method: 'reload' }));
+    });
+
+    it('rejects browser origins that do not match the dev server on /events', async () => {
+      const socket = server.connect('/events', {
+        headers: { Host: 'localhost', Origin: 'http://localhost:3000' },
+      });
+      await expect(once(socket, 'open')).rejects.toThrow('Unexpected server response: 403');
+    });
+
+    it('lets a forwarded client connect without giving it events or commands', async () => {
+      const external = server.connect('/events', { headers: { 'X-Forwarded-Proto': 'https' } });
+      const local = server.connect('/events');
+      const messages = server.connect('/message');
+      await Promise.all([once(external, 'open'), once(local, 'open'), once(messages, 'open')]);
+
+      const externalMessage = jest.fn();
+      external.on('message', externalMessage);
+      const localEvent = once(local, 'message');
+      const report = { type: 'bundle_build_started' };
+      metro.eventsSocket.reportMetroEvent(report);
+      expect((await localEvent)[0].toString()).toBe(serializeMessage(report));
+
+      const receivedCommand = once(messages, 'message');
+      external.send(serializeMessage({ type: 'command', command: 'reload' }));
+      const pong = once(external, 'pong');
+      external.ping();
+      await pong;
+      expect(externalMessage).not.toHaveBeenCalled();
+
+      metro.messagesSocket.broadcast('devMenu');
+      expect((await receivedCommand)[0].toString()).toBe(serializeMessage({ method: 'devMenu' }));
     });
   });
 });

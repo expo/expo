@@ -4,6 +4,7 @@ import type MetroBundler from '@expo/metro/metro/Bundler';
 import connect from 'connect';
 import { Body } from 'fetch-nodeshim';
 import fs from 'node:fs';
+import type { IncomingMessage } from 'node:http';
 import path from 'node:path';
 
 import { compression } from './compression';
@@ -16,6 +17,7 @@ import { shouldThrottleRemoteDevCall } from '../../../../utils/net';
 
 interface MetroMiddlewareOptions {
   getMetroBundler(): MetroBundler;
+  isAllowedOrigin(request: IncomingMessage): boolean;
   serverBaseUrl: string;
 }
 
@@ -29,7 +31,11 @@ export function createMetroMiddleware(
   options: MetroMiddlewareOptions
 ) {
   const messages = createMessagesSocket({ logger: Log, serverBaseUrl: options.serverBaseUrl });
-  const events = createEventsSocket(messages);
+  const events = createEventsSocket({
+    broadcast: messages.broadcast,
+    isAllowedOrigin: options.isAllowedOrigin,
+    serverBaseUrl: options.serverBaseUrl,
+  });
 
   const middleware = connect()
     .use(noCacheMiddleware)

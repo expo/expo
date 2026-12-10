@@ -21,6 +21,7 @@
 - Treat forwarded dev server requests as external when checking access to local-only capabilities. ([#55288](https://github.com/expo/expo/pull/55288) by [@kitten](https://github.com/kitten))
 - Restrict peer commands on the Metro message socket while preserving device reload and dev menu delivery. ([#55293](https://github.com/expo/expo/pull/55293) by [@kitten](https://github.com/kitten))
 - Apply the dev server origin policy to DevTools plugin WebSocket connections. ([#55294](https://github.com/expo/expo/pull/55294) by [@kitten](https://github.com/kitten))
+- Restore local Metro event delivery and limit who can send reload and dev menu commands through the event socket. ([#55295](https://github.com/expo/expo/pull/55295) by [@kitten](https://github.com/kitten))
 
 ### 💡 Others
 
