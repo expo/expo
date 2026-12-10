@@ -11,7 +11,7 @@ import { FileTree } from '~/ui/components/FileTree';
 
 > **important** User feedback in Expo Observe is in [preview](/more/release-statuses/#preview) and requires `expo-observe` 58.1.0 or later.
 
-`Observe.reportFeedback` is a headless API that works on Android and iOS. Build your own feedback form and use the API to send each report as an `expo.feedback` event. View reports in the Expo dashboard under [**Observe > Feedback**](https://expo.dev/accounts/[account]/projects/[project]/observe/feedback).
+Collect feedback on Android and iOS with `Observe.reportFeedback`, a headless API you can call from your own form. The API sends each submission as an `expo.feedback` event. You can read the reports in [**Observe > Feedback**](https://expo.dev/accounts/[account]/projects/[project]/observe/feedback).
 
 ## Report feedback
 
@@ -52,7 +52,7 @@ Other options apply to feedback the same way as to other events:
 
 <Collapsible summary="Feedback screen with Expo Router">
 
-This example adds a floating button to every screen. The button opens a feedback screen as an iOS sheet. The report includes the route pattern of the screen the user came from, for example, `/(tabs)/sessions/[sessionId]`. The route pattern has no route parameter values, so the report does not carry IDs or other data from the URL.
+This example adds a floating button that opens the feedback screen as a sheet. Each report includes the originating screen's route pattern, such as `/(tabs)/sessions/[sessionId]`, so you can see where users opened the form without collecting route parameter values.
 
 <FileTree
   files={[
@@ -121,7 +121,7 @@ const styles = StyleSheet.create({
 });
 ```
 
-The feedback screen reads `from` with `useLocalSearchParams()`, checks the input, and sends the report. On iOS, the `ScrollView` starts the form below the sheet header and keeps the text field and the send button above the keyboard:
+The feedback screen reads `from` with `useLocalSearchParams()`, checks the input, and sends the report.
 
 ```tsx src/app/feedback.tsx
 import { Observe } from 'expo-observe';
@@ -218,7 +218,7 @@ const styles = StyleSheet.create({
 
 <Collapsible summary="Feedback screen with React Navigation">
 
-With React Navigation, use the route name of the current screen. The route name has no route parameter values. Read it from the navigation container ref when the user presses the button.
+With React Navigation, include the current screen's route name in the report.
 
 <FileTree files={[['App.tsx', 'Root stack and floating button']]} />
 
@@ -315,23 +315,23 @@ export function StarFeedback() {
 
 </Collapsible>
 
-<Collapsible summary="Support request for a missing permission">
+<Collapsible summary="Support request for a missing project">
 
-If users need camera access to scan a receipt but can't enable it in your app, give them a button to ask your support team for help. Use a message to describe the issue and attributes to identify the permission and feature.
+Add a button to the project list so users can ask for help when a project they expect to see is missing. Include the screen name to give your support team context.
 
 ```tsx
 import { Observe } from 'expo-observe';
 import { Button } from 'react-native';
 
-export function CameraAccessSupportButton() {
+export function MissingProjectSupportButton() {
   return (
     <Button
-      title="Request help with camera access"
+      title="Report a missing project"
       onPress={() =>
         Observe.reportFeedback({
-          id: 'permission-support',
-          message: 'I need camera access to scan a receipt.',
-          attributes: { permission: 'camera', feature: 'receipt-scanner' },
+          id: 'missing-project',
+          message: 'A project I expected to see is missing from my project list.',
+          attributes: { screen: 'projects' },
         })
       }
     />
