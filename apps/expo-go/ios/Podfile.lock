@@ -3160,7 +3160,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-view-shot (6.1.1):
+  - react-native-view-shot (6.4.0):
     - boost
     - DoubleConversion
     - fast_float
@@ -5340,7 +5340,7 @@ SPEC CHECKSUMS:
   react-native-segmented-control: ac73ec4f4e78420c6aa541d33811cf9774b955d5
   react-native-skia: 59e33058db25f798df49925643d995f70c335122
   react-native-slider: 23d8d36a7e8217acb1f71c39bd2f946022bad56a
-  react-native-view-shot: 447517d8ddbcc42cdbe6d5785312cbabd82ba487
+  react-native-view-shot: 357e9de1f2bc25cb763bac8417eefc6ebdd768b7
   react-native-webview: 8320dd54c6e9a876972321273d0bb56f2cc3e722
   React-NativeModulesApple: df1ca9b59e84d4b77a848811f5bb8bb4397ea564
   React-networking: 54463215946a494b812ab475ec319ad0c15f00ab
