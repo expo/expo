@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import type { ClientOptions } from 'ws';
 import { WebSocket } from 'ws';
 
+import { createWebSocketOriginValidator } from '../../../devServerOrigins';
 import { createMetroMiddleware } from '../createMetroMiddleware';
 
 export function withMetroServer(projectRoot = '/project'): {
@@ -22,6 +23,7 @@ export function withMetroServer(projectRoot = '/project'): {
         ({
           ready: () => Promise.resolve(),
         }) as any,
+      isAllowedOrigin: createWebSocketOriginValidator({ name: 'test', slug: 'test' }),
       serverBaseUrl: 'http://localhost',
     }
   );

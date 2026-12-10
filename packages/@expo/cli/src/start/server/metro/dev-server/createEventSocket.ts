@@ -1,20 +1,28 @@
+import type { IncomingMessage } from 'node:http';
 import { format as prettyFormat, plugins as prettyPlugins } from 'pretty-format';
 import { WebSocketServer } from 'ws';
 
 import type { createMessagesSocket } from './createMessageSocket';
 import { createBroadcaster } from './utils/createSocketBroadcaster';
 import { createSocketMap } from './utils/createSocketMap';
-import { parseRawMessage, serializeMessage } from './utils/socketMessages';
+import {
+  isAllowedClientBroadcastMethod,
+  parseRawMessage,
+  serializeMessage,
+} from './utils/socketMessages';
+import { isLocalRequest, isMatchingOrigin } from '../../../../utils/net';
 
 const debug = require('debug')('expo:metro:devserver:eventsSocket') as typeof console.log;
 
 type EventsSocketOptions = {
   /** The message endpoint broadcaster, used to relay commands from Metro */
   broadcast: ReturnType<typeof createMessagesSocket>['broadcast'];
+  isAllowedOrigin: (request: IncomingMessage) => boolean;
+  serverBaseUrl: string;
 };
 
 /**
- * Metro events server that dispatches all Metro events to connected clients.
+ * Metro events server that dispatches events to local clients.
  * This includes logs, errors, bundling progression, etc.
  */
 export function createEventsSocket(options: EventsSocketOptions) {
@@ -23,17 +31,15 @@ export function createEventsSocket(options: EventsSocketOptions) {
 
   const server = new WebSocketServer({
     noServer: true,
-    verifyClient({ origin }: { origin: string }) {
-      // This exposes the full JS logs and enables issuing commands like reload
-      // so let's make sure only locally running stuff can connect to it
-      // origin is only checked if it is set, e.g. when the request is made from a (CORS) browser
-      // any 'back-end' connection isn't CORS at all, and has full control over the origin header,
-      // so there is no point in checking it security wise
-      return !origin || origin.startsWith('http://localhost:') || origin.startsWith('file:');
-    },
+    verifyClient: ({ req }, callback) => callback(options.isAllowedOrigin(req), 403),
   });
 
-  server.on('connection', (socket) => {
+  server.on('connection', (socket, req) => {
+    const isTrustedClient = isLocalRequest(req) && isMatchingOrigin(req, options.serverBaseUrl);
+    if (!isTrustedClient) {
+      socket.on('error', () => socket.terminate());
+      return;
+    }
     const client = clients.registerSocket(socket);
 
     // Register disconnect handlers
@@ -45,7 +51,9 @@ export function createEventsSocket(options: EventsSocketOptions) {
       if (!message) return;
 
       if (message.type === 'command') {
-        options.broadcast(message.command, message.params);
+        if (isAllowedClientBroadcastMethod(message.command)) {
+          options.broadcast(message.command, message.params);
+        }
       } else {
         debug(`Received unknown message type: ${message.type}`);
       }
@@ -54,7 +62,7 @@ export function createEventsSocket(options: EventsSocketOptions) {
 
   return {
     endpoint: '/events' as const,
-    server: new WebSocketServer({ noServer: true }),
+    server,
     reportMetroEvent: (event: any) => {
       // Avoid serializing data if there are no clients
       if (!clients.map.size) {

@@ -3,7 +3,11 @@ import { type WebSocket, WebSocketServer, type RawData as WebSocketRawData } fro
 
 import { createBroadcaster } from './utils/createSocketBroadcaster';
 import { createSocketMap, type SocketId } from './utils/createSocketMap';
-import { parseRawMessage, serializeMessage } from './utils/socketMessages';
+import {
+  isAllowedClientBroadcastMethod,
+  parseRawMessage,
+  serializeMessage,
+} from './utils/socketMessages';
 import { isLocalRequest, isMatchingOrigin } from '../../../../utils/net';
 
 type MessageSocketOptions = {
@@ -15,7 +19,6 @@ type MessageSocketOptions = {
 
 const debug = require('debug')('expo:metro:devserver:messageSocket') as typeof console.log;
 
-const CLIENT_BROADCAST_ALLOWED_METHODS = new Set(['reload', 'devMenu']);
 const MAX_PENDING_PEER_REQUESTS = 256;
 
 /**
@@ -118,7 +121,7 @@ function createClientMessageHandler(
 
     // Handle broadcast messages
     if (messageIsBroadcast(message)) {
-      if (!isTrustedClient || !CLIENT_BROADCAST_ALLOWED_METHODS.has(message.method)) {
+      if (!isTrustedClient || !isAllowedClientBroadcastMethod(message.method)) {
         debug(`Refused broadcast message from untrusted client (method: ${message.method})`);
         return;
       }

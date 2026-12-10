@@ -5,6 +5,10 @@ const debug = require('debug')('expo:metro:dev-server:messages') as typeof conso
 /** The current websocket-based communication between Metro, CLI, and client devices */
 const PROTOCOL_VERSION = 2;
 
+export function isAllowedClientBroadcastMethod(method: unknown): method is 'reload' | 'devMenu' {
+  return method === 'reload' || method === 'devMenu';
+}
+
 /**
  * Parse the incoming raw message data and return the parsed object.
  * This returns null if the protocol version did not match expected version.
