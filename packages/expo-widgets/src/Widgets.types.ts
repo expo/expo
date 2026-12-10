@@ -482,6 +482,7 @@ export type NativeLiveActivityUpdateOptions = Omit<
 export declare class NativeLiveActivity extends SharedObject<LiveActivityEvents> {
   getId(): string;
   getState(): LiveActivityState;
+  getProps(): Record<string, any>;
   update(props: string, options: NativeLiveActivityUpdateOptions): Promise<void>;
   end(
     dismissalPolicy?: string,

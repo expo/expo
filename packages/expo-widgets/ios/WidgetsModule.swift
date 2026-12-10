@@ -135,6 +135,10 @@ public final class WidgetsModule: Module {
         try instance.getState()
       }
 
+      Function("getProps") { (instance: LiveActivity) in
+        try instance.getProps()
+      }
+
       AsyncFunction("update") { (instance: LiveActivity, props: String?, options: LiveActivityUpdateOptions) in
         try await instance.update(props: props, options: options)
       }

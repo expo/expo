@@ -778,6 +778,14 @@ for (const instance of activeInstances) {
 }
 ```
 
+Use `getProps()` on an instance to read the props that the activity shows, for example after your server updated it with a push notification.
+
+```tsx
+for (const instance of DeliveryActivity.getInstances()) {
+  console.log(instance.getId(), instance.getProps());
+}
+```
+
 #### Listening for starts and state changes
 
 Use `addStartListener` on the factory to learn when an activity of that type starts. The listener receives activities that your app starts with `start()` and activities that a [push-to-start notification](#remote-updates-with-push-notifications) starts.
