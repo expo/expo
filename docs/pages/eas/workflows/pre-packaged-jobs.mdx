@@ -16,7 +16,7 @@ Build your project into an Android or iOS app.
 
 Build jobs can be customized so that you can execute custom commands during the build process. See [Custom builds](/custom-builds/get-started/) for more information.
 
-To build an iOS app that does not use Expo or React Native, skip to [Build an Xcode project](#build-an-xcode-project). That build has its own prerequisites and syntax.
+For an app that does not use Expo or React Native, skip to [Build a Gradle project](#build-a-gradle-project) or [Build an Xcode project](#build-an-xcode-project). These builds have their own prerequisites and syntax.
 
 <Prerequisites>
   <Requirement title="A project configured for Expo Build">
@@ -219,6 +219,251 @@ jobs:
       platform: ios
       profile: preview
       refresh_ad_hoc_provisioning_profile: true
+```
+
+</Collapsible>
+
+### Build a Gradle project
+
+Set `builder: gradle` to build an Android app, such as an app written in Kotlin, from its Gradle project. The job runs Gradle with the wrapper in your repository and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The job does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
+
+<Prerequisites>
+  <Requirement title="A project on expo.dev">
+    Create a project on [expo.dev](https://expo.dev/). To build commits from GitHub, [link your
+    repository to the project](/eas/workflows/get-started/#automate-workflows-with-github-events).
+    The `eas workflow:run` command can start the workflow without a linked repository. This command
+    needs a **package.json** and an [app config](/workflow/configuration/) that contains the project
+    ID.
+  </Requirement>
+  <Requirement title="A Gradle wrapper in your repository">
+    The job builds with the Gradle wrapper of your project. Commit the **gradlew** script and the
+    **gradle/wrapper** directory.
+  </Requirement>
+  <Requirement title="A keystore for builds with stored credentials">
+    By default, the job signs the build with a keystore that Expo Services stores for your project.
+    See [Android signing credentials](#android-signing-credentials). With `credentials: none`, a
+    build needs no stored keystore.
+  </Requirement>
+</Prerequisites>
+
+#### Gradle build syntax
+
+```yaml
+jobs:
+  build_android:
+    type: build
+    runs_on: linux-medium | linux-large # optional
+    image: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for a list of available images.
+    params:
+      platform: android # required
+      builder: gradle # required
+      distribution: store | internal # optional - default: store
+      credentials: remote | none # optional - default: remote
+      app_identifier: string # required for builds with credentials: remote
+      keystore_name: string # optional - for builds with credentials: remote
+      project_directory: string # optional
+      gradle_command: string # optional
+      application_archive_path: string # optional
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the job checks out your project.
+```
+
+#### Gradle build parameters
+
+You can pass the following parameters into the `params` list:
+
+| Parameter                | Type    | Description                                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform                 | string  | **Required.** Set it to `android`.                                                                                                                                                                                                                                                                              |
+| builder                  | string  | **Required.** Set it to `gradle`.                                                                                                                                                                                                                                                                               |
+| distribution             | string  | Optional. How you distribute the app. Use `store` for the Google Play Store, or `internal` for an Android Package (APK) that you install on devices directly. Defaults to `store`.                                                                                                                              |
+| credentials              | string  | Optional. Who signs the build. With `remote`, the job signs the build with the [keystore stored for `app_identifier`](#android-signing-credentials). The value `none` leaves signing to your project. Defaults to `remote`.                                                                                     |
+| app_identifier           | string  | **Required** for builds with `credentials: remote`, optional for builds with `credentials: none`. The application ID of the app. If you set `app_identifier`, the build fails when the built app has another application ID.                                                                                    |
+| keystore_name            | string  | Optional, for builds with `credentials: remote`. The name of the build credentials whose keystore signs the build. The Credentials page shows this name. Defaults to the default build credentials of `app_identifier`.                                                                                         |
+| project_directory        | string  | Optional. The directory that holds the Gradle wrapper. A relative path such as `android` starts from the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project. To start from the repository root instead, begin the path with `/`. Defaults to the base directory. |
+| gradle_command           | string  | Optional. The tasks and flags that the job passes to the Gradle wrapper, such as `:app:bundleRelease`. See [Gradle command and artifacts](#gradle-command-and-artifacts) for the default.                                                                                                                       |
+| application_archive_path | string  | Optional. The path or glob pattern of the **.apk** or **.aab** files that the build writes, relative to `project_directory`. To start from the repository root instead, begin the path with `/`. See [Gradle command and artifacts](#gradle-command-and-artifacts) for the default.                             |
+| auto_increment           | boolean | Optional. Whether the job sets the [version code](#version-code) of the app. Defaults to `true` for `store` builds and to `false` for `internal` builds.                                                                                                                                                        |
+| message                  | string  | Optional. Custom message attached to the build.                                                                                                                                                                                                                                                                 |
+
+By default, the job runs on the `latest` [Android server image](/build-reference/infrastructure/#android-server-images). To build with another image, set [`image`](/eas/workflows/syntax/#jobsjob_idimage) on the job.
+
+#### Gradle command and artifacts
+
+The job runs the Gradle wrapper in `project_directory` with the Gradle command in `gradle_command`. If you do not set `gradle_command`, the Gradle command depends on the build:
+
+- A `store` build runs `bundleRelease`.
+- An `internal` build with `credentials: remote` runs `assembleRelease`.
+- An `internal` build with `credentials: none` runs `assembleDebug`.
+
+After the Gradle build, the job takes every **.apk** and **.aab** file in any **build/outputs** directory under `project_directory`. These files are the artifacts of the build. To take other **.apk** or **.aab** files instead, set `application_archive_path`. For example, set it when your project changes the build directory of Gradle.
+
+A build job builds one application, so every artifact must have the same application ID. The default tasks build every application module and every product flavor of your project. To build one application, set `gradle_command` to a task that names one module and one variant, such as `:app:bundlePaidRelease`. For another application, add another build job.
+
+The job checks the artifacts before the upload. In these cases, the build fails and the job uploads no artifact:
+
+- The artifacts have more than one application ID, for example an app and its test APK.
+- You set `app_identifier`, and an artifact has another application ID.
+- The build uses `credentials: remote`, and an artifact lacks the signature of the stored keystore.
+
+In these cases, the job only shows a warning in the build logs:
+
+- A `store` build produces an APK.
+- An `internal` build produces an Android App Bundle (AAB).
+- A `store` build produces a debuggable AAB.
+- The build uses `credentials: none`, and the job cannot verify a signature in an artifact.
+- `auto_increment` is `true`, and an artifact has a version code other than the one that the job set.
+
+If the job finds several artifacts, it uploads them as one **.tar.gz** archive. A later job that uses the build takes only one file from the archive. If the later job needs a specific file, upload only that file. To do so, set `gradle_command` to a task that builds one file, or set `application_archive_path` to the path of one file.
+
+#### Android signing credentials
+
+With `credentials: remote`, the job signs the build with a keystore that Expo Services stores for your project. This keystore signs the build in place of the signing configuration of your project.
+
+Before the build, add signing credentials for the application ID of your app on the [Credentials page](https://expo.dev/accounts/[account]/projects/[project]/credentials) of your project. The page asks for:
+
+- **Application identifier**: Enter the application ID of your app.
+- **Android upload keystore**: Upload the **.jks** or **.p12** keystore file that signs your app. Then enter the keystore password and the key alias. For a **.jks** keystore, also enter the key password.
+
+You can skip the Google Service Account Key. The build job does not use it.
+
+Then set `app_identifier` in the job to the same application ID.
+
+The Credentials page saves the keystore in the default build credentials of the application ID. To sign with other build credentials of the same application ID, set `keystore_name` to their name on the Credentials page.
+
+With `credentials: remote`, the job passes the stored keystore to the Android Gradle plugin through Gradle properties. The job does not change your Gradle build files. If a Gradle build file reads a file such as **keystore.properties** and the file is missing, the build fails. Create a missing file in an [`after_checkout` hook](#gradle-build-hooks), or change the build file to work without the file. The created file can hold placeholder values, including a keystore path that does not exist, because the stored keystore signs the build.
+
+With `credentials: none`, the job reads no stored keystore and leaves signing to your project. Gradle signs a debug APK with a debug key. To get a signed release build, add a signing configuration to your Gradle build files. Without one, the artifacts are unsigned and the build logs show a warning.
+
+Your keystore does not have to be in your repository for a build with `credentials: none`. Upload your keystore as a [file environment variable](/eas/environment-variables/faq/#can-i-use-file-environment-variables-in-my-expo-services-project), and add its passwords as environment variables. [Create these variables](/eas/environment-variables/manage/#create-environment-variables) in the [environment that the job reads](#gradle-build-environment-variables). The value of a file variable is the path of the file. Read the variables in your signing configuration, for example with `System.getenv`.
+
+#### Version code
+
+When `auto_increment` is `true`, the job sets the version code of the build. The job compares the version code in your project with the last number that Expo Services stored for the application ID. Then the job adds one to the larger of the two. If Expo Services has stored no number yet and your project has version code 1, the build keeps 1. Expo Services stores the new number for the next build. The number in your repository stays the same.
+
+The job does not read version codes from the Google Play Store. If the store already has your app, set the version code in your project above the highest version code that the store has.
+
+To read the version code of your project, the job first runs the Gradle command with `--dry-run`. The Gradle command must run a task that packages an application, such as `assembleRelease` or `bundleRelease`. If the job finds more than one application ID in this run, it fails before the Gradle build starts.
+
+The job cannot read a version code that a task sets during the build. In that case, declare the version code in your Gradle build files, or set `auto_increment` to `false`.
+
+With `auto_increment`, all split APKs of a build get the same version code. If your project gives each split APK its own version code, set `auto_increment` to `false`.
+
+#### Gradle build environment variables
+
+The job reads [Expo Services environment variables](/eas/environment-variables/) from the `production` environment for `store` builds, and from `preview` for `internal` builds. Set [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) on the job to use another environment. Gradle and the steps of your hooks can read these variables.
+
+#### Gradle build outputs
+
+The job sets these [outputs of the Build job](#outputs): `build_id`, `app_build_version`, `app_identifier`, `app_version`, `distribution`, `git_commit_hash`, and `platform`.
+
+#### Gradle build hooks
+
+The job supports the following hook:
+
+- `after_checkout`: steps to run after the job checks out your project.
+
+Use `after_checkout` to prepare the project. For example, a step can create a file that the Gradle build needs and that your repository does not contain. The steps run before the first Gradle command of the job.
+
+See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+#### Gradle build examples
+
+Here are some practical examples of building a Gradle project. The first three examples run the default Gradle task, which builds every application module and every product flavor. If these modules or flavors have their own application IDs, set `gradle_command` as in the last example.
+
+<Collapsible summary="Build a debug APK on pull requests">
+
+This workflow builds a debug APK of your app when you open or update a pull request that targets the main branch. The build needs no stored keystore.
+
+```yaml .eas/workflows/build-android-debug.yml
+name: Build Android debug app
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  build_android_debug:
+    name: Build Android debug app
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      credentials: none
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for the Google Play Store">
+
+This workflow builds an AAB of your app for the Google Play Store, the default `distribution`, whenever you push to the main branch. The job does not upload the AAB to the store. Replace `com.example.myapp` with the application ID of your app.
+
+```yaml .eas/workflows/build-android-store.yml
+name: Build Android app for the Google Play Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build Android
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build a signed APK for internal distribution">
+
+This workflow builds a signed APK of your app whenever you push to the main branch. Replace `com.example.myapp` with the application ID of your app.
+
+```yaml .eas/workflows/build-android-internal.yml
+name: Build Android app for internal distribution
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android_internal:
+    name: Build Android internal
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      distribution: internal
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build one product flavor">
+
+This workflow builds the `paid` product flavor of your app for the Google Play Store whenever you push to the main branch. Replace `:app:bundlePaidRelease` with the task of your module and flavor, and `com.example.myapp.paid` with the application ID of the flavor. For a debug APK of the same flavor, use a task such as `:app:assemblePaidDebug` in the first example.
+
+```yaml .eas/workflows/build-android-paid.yml
+name: Build Android paid flavor for the Google Play Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android_paid:
+    name: Build Android paid flavor
+    type: build
+    params:
+      platform: android
+      builder: gradle
+      app_identifier: com.example.myapp.paid
+      gradle_command: ':app:bundlePaidRelease'
 ```
 
 </Collapsible>
