@@ -29,10 +29,13 @@ export function createBrowserHistory(
   config: BrowserHistoryConfig
 ): BrowserHistoryProjection {
   const id = `${config.browserHistoryIdPrefix}:0`;
-  const path = getPathForState(state, config.linking);
+  const destination = getPathForState(state, config.linking);
+  const source = config.linking?.initialRewriteSource;
+  const rewrite = source ? { source, destination } : undefined;
+  const path = rewrite?.source ?? destination;
   return {
     history: {
-      entries: [{ id, path, state }],
+      entries: [{ id, path, state, rewrite }],
       index: 0,
       idPrefix: config.browserHistoryIdPrefix,
       entrySeq: 1,
@@ -56,13 +59,7 @@ export function applyRouterHistoryAction(
 ): BrowserHistoryProjection {
   const path = getPathForState(nextState, config.linking);
   if (traversal) {
-    return selectAndUpdateHistoryEntry(
-      history,
-      traversal.index,
-      nextState,
-      path,
-      path !== traversal.path
-    );
+    return selectAndUpdateHistoryEntry(history, traversal.index, nextState, path, traversal.path);
   }
   if (action?.type === 'push') {
     return addHistoryEntry(history, nextState, path, 'push');
@@ -82,11 +79,12 @@ function addHistoryEntry(
   history: BrowserHistory,
   state: NavigationState,
   path: string,
-  browserOperation: 'push' | 'replace'
+  browserOperation: 'push' | 'replace',
+  rewrite?: BrowserHistoryEntry['rewrite']
 ): BrowserHistoryProjection {
   const id = `${history.idPrefix}:${history.entrySeq}`;
   // Navigating after Back discards the forward branch: A -> B, Back, then C becomes A -> C.
-  const entries = [...history.entries.slice(0, history.index + 1), { id, path, state }];
+  const entries = [...history.entries.slice(0, history.index + 1), { id, path, state, rewrite }];
   return {
     history: { ...history, entries, index: entries.length - 1, entrySeq: history.entrySeq + 1 },
     events: [{ type: 'browser-history', op: browserOperation, entryId: id, path }],
@@ -123,9 +121,10 @@ function selectAndUpdateHistoryEntry(
   index: number,
   state: NavigationState,
   path: string,
-  replace = true
+  browserPath?: string
 ): BrowserHistoryProjection {
   const updatedHistory = updateHistoryEntry(history, index, state, path);
+  const entry = updatedHistory.entries[index]!;
   const events: BrowserHistoryEvent[] = [];
   if (index !== history.index) {
     // A router pop selected an earlier entry. Move the browser there before updating its URL;
@@ -136,8 +135,8 @@ function selectAndUpdateHistoryEntry(
       delta: index - history.index,
     });
   }
-  if (replace) {
-    events.push(createReplaceEvent(updatedHistory.entries[index]!.id, path));
+  if (entry.path !== browserPath) {
+    events.push(createReplaceEvent(entry.id, entry.path));
   }
   return { history: updatedHistory, events };
 }
@@ -155,8 +154,28 @@ function updateHistoryEntry(
     );
   }
   const entries = [...history.entries];
-  entries[index] = { ...entries[index]!, path, state };
+  const entry = entries[index]!;
+  entries[index] = { ...entry, path: getEntryPath(entry, path), state };
   return { ...history, entries, index };
+}
+
+/** The URL of a rewrite entry keeps the rewrite source while the route shows the destination. */
+function getEntryPath(entry: BrowserHistoryEntry, path: string): string {
+  const { rewrite } = entry;
+  if (!rewrite || path === rewrite.destination) {
+    return rewrite?.source ?? path;
+  }
+  // A query or hash change on the destination, such as `setParams`, keeps the source pathname.
+  const [pathname, suffix] = splitPathSuffix(path);
+  if (pathname === splitPathSuffix(rewrite.destination)[0]) {
+    return splitPathSuffix(rewrite.source)[0] + suffix;
+  }
+  return path;
+}
+
+function splitPathSuffix(path: string): [string, string] {
+  const index = path.search(/[?#]/);
+  return index === -1 ? [path, ''] : [path.slice(0, index), path.slice(index)];
 }
 
 /**
@@ -227,10 +246,12 @@ function restoreTrackedEntry<Result extends { state: NavigationState }>(
     };
   }
   const path = getPathForState(reduced.state, config.linking);
+  const updatedHistory = updateHistoryEntry(history, trackedIndex, reduced.state, path);
+  const updatedPath = updatedHistory.entries[trackedIndex]!.path;
   return {
     result: reduced,
-    history: updateHistoryEntry(history, trackedIndex, reduced.state, path),
-    events: path === change.path ? [] : [createReplaceEvent(trackedEntry.id, path)],
+    history: updatedHistory,
+    events: updatedPath === change.path ? [] : [createReplaceEvent(trackedEntry.id, updatedPath)],
   };
 }
 
@@ -304,23 +325,34 @@ function restoreUntrackedEntry<Result extends { state: NavigationState }>(
   config: BrowserHistoryConfig,
   reduce: Reduce<Result>
 ): BrowserHistoryRestore<Result> {
+  // The browser may show a URL that the server rewrote, for example after a reload and Back.
+  const rewriteDestination = config.linking?.rewritePagePath?.(change.path);
   const reduced = navigateToBrowserPath(
     history,
     history.entries[history.index]!.path,
     result,
-    change.path,
+    rewriteDestination ?? change.path,
     config,
     reduce
   );
-  const path = getPathForState(reduced.state, config.linking);
+  const statePath = getPathForState(reduced.state, config.linking);
+  const rewrite = rewriteDestination ? { source: change.path, destination: statePath } : undefined;
+  const path = rewrite?.source ?? statePath;
   if (change.id === null) {
     // The browser created this entry (e.g. a hash link). Assign an ID without pushing it again.
-    return { result: reduced, ...addHistoryEntry(history, reduced.state, path, 'replace') };
+    return {
+      result: reduced,
+      ...addHistoryEntry(history, reduced.state, path, 'replace', rewrite),
+    };
   }
   // An ID from a previous page load has no saved snapshot. Start tracking from this entry.
   return {
     result: reduced,
-    history: { ...history, entries: [{ id: change.id, path, state: reduced.state }], index: 0 },
+    history: {
+      ...history,
+      entries: [{ id: change.id, path, state: reduced.state, rewrite }],
+      index: 0,
+    },
     events: [createReplaceEvent(change.id, path)],
   };
 }

@@ -8,7 +8,7 @@ import { getRouteSegmentsFromState } from './getRouteInfoFromState';
 
 export type PathLinking = Pick<
   ExpoLinkingOptions,
-  'config' | 'getPathFromState' | 'getStateFromPath'
+  'config' | 'getPathFromState' | 'getStateFromPath' | 'initialRewriteSource' | 'rewritePagePath'
 >;
 
 /** The linking functions with the router defaults for anything the config leaves out. */
