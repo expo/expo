@@ -79,6 +79,7 @@ function DetailPane(props: { children: ReactNode }) {
  *
  * It does not handle the system Back gesture. Call `navigateBack` on the ref to go back.
  *
+ * @experimental
  * @platform android
  */
 export function ListDetailPaneScaffold(props: ListDetailPaneScaffoldProps) {
