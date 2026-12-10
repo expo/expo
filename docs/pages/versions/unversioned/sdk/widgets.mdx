@@ -895,6 +895,29 @@ To start a Live Activity remotely, send a `start` event to the push-to-start tok
 
 Remote start requires iOS 17.2 or later. Include `input-push-token: 1` in the `aps` payload on iOS 18 or later if you want APNs to provide a new per-activity token for future updates.
 
+A `start` event can also set `props` in `attributes`, as a JSON string like `content-state.props`. Use `attributes.props` for values that do not change while the activity runs, such as an order ID. The system keeps `attributes` from the start, and `update` and `end` events cannot change them. Use `content-state.props` for values that change, such as the ETA or the status. Each `update` and `end` event replaces the whole `content-state`, so send all changing props and `name` in every event. The activity renders both sets of props together, and `getProps()` returns them together. If a key is in both, the `content-state` value is used.
+
+```json
+{
+  "aps": {
+    "timestamp": 1778832000,
+    "event": "start",
+    "attributes-type": "LiveActivityAttributes",
+    "attributes": {
+      "props": "{\"orderId\":\"A-1042\"}"
+    },
+    "content-state": {
+      "name": "DeliveryActivity",
+      "props": "{\"etaMinutes\":15,\"status\":\"Your delivery is on the way\"}"
+    },
+    "alert": {
+      "title": "Delivery started",
+      "body": "Your delivery is on the way"
+    }
+  }
+}
+```
+
 To update a Live Activity remotely, send an `update` event to that activity's per-activity token:
 
 ```json

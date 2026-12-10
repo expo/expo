@@ -129,7 +129,8 @@ export class LiveActivity<T extends object = object> {
   }
 
   /**
-   * Returns the current props of this Live Activity, including props from push notification updates.
+   * Returns the current props of this Live Activity. If a push-to-start notification set `props`
+   * in `attributes`, the result includes them, and the content-state props override the same keys.
    * Throws if ActivityKit no longer returns the activity.
    * @platform ios
    */
