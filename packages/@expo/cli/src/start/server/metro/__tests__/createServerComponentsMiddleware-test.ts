@@ -2,6 +2,7 @@ import { createServerComponentsMiddleware } from '../createServerComponentsMiddl
 
 function setup() {
   let renderOptions: any;
+  let renderHeaders: Record<string, string> | undefined;
   const evaluate = jest.fn(() => ({}));
   const ssrLoadModuleContents = jest.fn(async (file: string) => ({
     metadata:
@@ -42,7 +43,8 @@ function setup() {
     ssrLoadModule: jest.fn(async (file: string | null) => {
       if (file?.endsWith('rsc-renderer.js')) {
         return {
-          renderRsc: (_args: unknown, opts: any) => {
+          renderRsc: (args: { headers: Record<string, string> }, opts: any) => {
+            renderHeaders = args.headers;
             renderOptions = opts;
             return new ReadableStream();
           },
@@ -51,20 +53,22 @@ function setup() {
       return { default: () => ({}) };
     }) as any,
   });
-  const render = async (query = '') => {
+  const render = async (query = '', headers: Record<string, string> = {}) => {
     const response = await middleware.handler.POST(
       new Request(`http://localhost/_flight/web/ACTION_./actions.ts/save.txt${query}`, {
         method: 'POST',
-        headers: { 'expo-platform': 'web' },
+        headers: { ...headers, 'expo-platform': 'web' },
         body: '[]',
       })
     );
     if (!response.ok) throw new Error(await response.text());
+    return renderHeaders;
   };
   return {
     middleware,
     evaluate,
     ssrLoadModuleContents,
+    render,
     async resolve(file: string, query?: string): Promise<{ id: string; chunks: string[] }> {
       await render(query);
       return renderOptions.resolveClientEntry(file, true);
@@ -76,6 +80,13 @@ function setup() {
 }
 
 const moduleExports = { save: async () => {}, unregistered: async () => {} };
+
+it('uses the Forwarded protocol when X-Forwarded-Proto is absent', async () => {
+  const { render } = setup();
+  await expect(render('', { forwarded: 'proto=https' })).resolves.toMatchObject({
+    'x-forwarded-proto': 'https',
+  });
+});
 
 it.each(['./ordinary.ts', '__proto__'])('rejects %j before evaluating its bundle', async (file) => {
   const test = setup();
