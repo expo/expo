@@ -35,21 +35,30 @@ public class ExpoSystemUIModule: Module {
   private func restoreBackgroundColor() {
     let color = UserDefaults.standard.integer(forKey: Self.colorKey)
     if color > 0 {
-      setBackgroundColor(color)
+      applyBackgroundColor(color)
     } else {
       // TODO: Maybe read from the app manifest instead of from Info.plist.
       // Set / reset the initial color on reload and app start.
       let colorFromPlugin = Bundle.main.object(forInfoDictionaryKey: "RCTRootViewBackgroundColor") as? Int
-      setBackgroundColor(colorFromPlugin)
+      applyBackgroundColor(colorFromPlugin)
     }
   }
 
   @MainActor
   private func setBackgroundColor(_ color: Int?) {
+    // Uses required reason API based on the following reason: CA92.1
+    if let color {
+      UserDefaults.standard.set(color, forKey: Self.colorKey)
+    } else {
+      UserDefaults.standard.removeObject(forKey: Self.colorKey)
+    }
+    applyBackgroundColor(color)
+  }
+
+  @MainActor
+  private func applyBackgroundColor(_ color: Int?) {
     guard let color else {
       if let window = UIApplication.shared.delegate?.window {
-        // Uses required reason API based on the following reason: CA92.1
-        UserDefaults.standard.removeObject(forKey: Self.colorKey)
         let interfaceStyle = window?.traitCollection.userInterfaceStyle
         window?.backgroundColor = nil
 
@@ -64,7 +73,6 @@ public class ExpoSystemUIModule: Module {
       }
       return
     }
-    UserDefaults.standard.set(color, forKey: Self.colorKey)
     let backgroundColor = EXUtilities.uiColor(color)
     // Set the app-wide window, this could have future issues when running multiple React apps,
     // i.e. dev client can't use expo-system-ui.
