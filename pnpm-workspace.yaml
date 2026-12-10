@@ -57,3 +57,4 @@ minimumReleaseAgeExclude:
   - 'expo-modules-jsi'
   - 'babel-preset-expo'
   - 'jest-expo'
+  - fetch-nodeshim@0.4.12

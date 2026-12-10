@@ -1,7 +1,7 @@
 import { disableResponseCache, ExpoMiddleware } from './ExpoMiddleware';
 import { parsePlatformHeader } from './resolvePlatform';
 import type { ServerRequest, ServerResponse } from './server.types';
-import { isLocalSocket, isMatchingOrigin } from '../../../utils/net';
+import { isLocalRequest, isMatchingOrigin } from '../../../utils/net';
 
 export const OpenEndpoint = '/_expo/open';
 
@@ -225,7 +225,7 @@ function sendError(res: ServerResponse, statusCode: number, body: ErrorBody) {
 }
 
 function assertSameDevice(req: ServerRequest): ErrorBody | null {
-  if (isLocalSocket(req.socket)) {
+  if (isLocalRequest(req)) {
     return null;
   }
   return {
