@@ -1,6 +1,7 @@
 import net from 'node:net';
 import { setTimeout as delayAsync } from 'node:timers/promises';
 
+import { isLoopbackHostname } from '../../../utils/net';
 import { event } from '../events';
 import { isAdbTimeoutReason } from './adbProcess';
 
@@ -260,13 +261,9 @@ function tcpEndpoint(host: string, port: number, source: AdbEndpointSource): Adb
     type: 'tcp',
     host,
     port,
-    scope: isLocalhost(host) ? 'local' : 'remote',
+    scope: isLoopbackHostname(host.toLowerCase()) ? 'local' : 'remote',
     source,
   };
-}
-
-function isLocalhost(host: string): boolean {
-  return ['localhost', '127.0.0.1', '::1'].includes(stripIpv6Brackets(host).toLowerCase());
 }
 
 function stripIpv6Brackets(host: string): string {

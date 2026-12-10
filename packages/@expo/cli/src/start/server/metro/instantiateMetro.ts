@@ -23,6 +23,7 @@ import { Log } from '../../../log';
 import { env } from '../../../utils/env';
 import { CommandError } from '../../../utils/errors';
 import { shouldReduceLogs } from '../../../utils/interactive';
+import { createWebSocketOriginValidator } from '../devServerOrigins';
 import type DevToolsPluginManager from '../devtools/DevToolsPluginManager';
 import { DevToolsPluginEndpoint } from '../devtools/DevToolsPluginManager';
 import { createCorsMiddleware } from '../middleware/CorsMiddleware';
@@ -454,7 +455,8 @@ export async function instantiateMetroAsync(
       return middleware.use(metroMiddleware);
     };
 
-    const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint();
+    const isAllowedOrigin = createWebSocketOriginValidator(exp);
+    const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint({ isAllowedOrigin });
     Object.assign(websocketEndpoints, devtoolsWebsocketEndpoints);
 
     // Register WebSocket endpoints contributed by DevTools plugins. A plugin's `serverEntryPoint`
@@ -464,7 +466,9 @@ export async function instantiateMetroAsync(
     // fetch-based request handler, plugin server modules are loaded eagerly here.
     for (const plugin of await devToolsPluginManager.queryPluginsAsync()) {
       try {
-        for (const [route, server] of Object.entries(await plugin.getWebSocketServersAsync())) {
+        for (const [route, server] of Object.entries(
+          await plugin.getWebSocketServersAsync(isAllowedOrigin)
+        )) {
           Object.assign(websocketEndpoints, {
             [`${DevToolsPluginEndpoint}/${plugin.packageName}${route}`]: server,
           });

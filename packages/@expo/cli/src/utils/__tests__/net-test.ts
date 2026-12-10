@@ -1,6 +1,12 @@
 import type { IncomingMessage } from 'node:http';
 
-import { isLocalRequest, isMatchingOrigin } from '../net';
+import {
+  isLocalRequest,
+  isLoopbackHostname,
+  isMatchingOrigin,
+  isOriginMatchingHost,
+  parseForwardedRequestInfo,
+} from '../net';
 
 function createRequest(
   socket: Partial<IncomingMessage['socket']>,
@@ -133,5 +139,148 @@ describe(isMatchingOrigin, () => {
     expect(isMatchingOrigin({ headers: { origin: 'not-a-url' } }, 'http://127.0.0.1:8181')).toBe(
       false
     );
+  });
+});
+
+describe(isOriginMatchingHost, () => {
+  it.each([
+    { forwarded: 'host="proxy.test:80";proto=https' },
+    { 'x-forwarded-host': 'proxy.test:80', 'x-forwarded-proto': 'https' },
+  ])('preserves the non-default HTTPS port in %j', (forwardingHeaders) => {
+    expect(
+      isOriginMatchingHost({
+        headers: {
+          ...forwardingHeaders,
+          origin: 'https://proxy.test:80',
+          host: 'localhost:8081',
+        },
+      })
+    ).toBe(true);
+  });
+});
+
+describe(parseForwardedRequestInfo, () => {
+  const asReq = (headers: Record<string, string>) => ({ headers });
+
+  it(`returns null when the request was not forwarded`, () => {
+    expect(parseForwardedRequestInfo(asReq({ host: 'localhost:8081' }))).toBeNull();
+  });
+
+  it(`parses the RFC 7239 "Forwarded" header`, () => {
+    expect(
+      parseForwardedRequestInfo(asReq({ forwarded: 'host="proxy.test:4443";proto=https' }))
+    ).toEqual({ authority: 'proxy.test:4443', protocol: 'https', viaForwardedHeader: true });
+  });
+
+  it(`parses unquoted and reordered "Forwarded" parameters`, () => {
+    expect(
+      parseForwardedRequestInfo(asReq({ forwarded: 'for=192.0.2.1;proto=http;host=proxy.test' }))
+    ).toEqual({ authority: 'proxy.test', protocol: 'http', viaForwardedHeader: true });
+  });
+
+  it(`uses the first element when a proxy chain appended to "Forwarded"`, () => {
+    expect(
+      parseForwardedRequestInfo(
+        asReq({ forwarded: 'host="proxy.test:4443";proto=https, host=inner.test;proto=http' })
+      )
+    ).toEqual({ authority: 'proxy.test:4443', protocol: 'https', viaForwardedHeader: true });
+  });
+
+  it(`falls back to the "X-Forwarded-*" headers`, () => {
+    expect(
+      parseForwardedRequestInfo(
+        asReq({ 'x-forwarded-host': 'proxy.test:4443', 'x-forwarded-proto': 'https' })
+      )
+    ).toEqual({ authority: 'proxy.test:4443', protocol: 'https', viaForwardedHeader: false });
+  });
+
+  it(`uses the first value of comma-separated "X-Forwarded-*" headers`, () => {
+    expect(
+      parseForwardedRequestInfo(
+        asReq({ 'x-forwarded-host': 'proxy.test, inner.test', 'x-forwarded-proto': 'https, http' })
+      )
+    ).toEqual({ authority: 'proxy.test', protocol: 'https', viaForwardedHeader: false });
+  });
+
+  it(`prefers "Forwarded" over the "X-Forwarded-*" headers`, () => {
+    expect(
+      parseForwardedRequestInfo(
+        asReq({
+          forwarded: 'host=proxy.test;proto=https',
+          'x-forwarded-host': 'ignored.test',
+          'x-forwarded-proto': 'http',
+        })
+      )
+    ).toEqual({ authority: 'proxy.test', protocol: 'https', viaForwardedHeader: true });
+  });
+
+  it(`returns the protocol alone when no host was forwarded`, () => {
+    expect(parseForwardedRequestInfo(asReq({ 'x-forwarded-proto': 'https' }))).toEqual({
+      protocol: 'https',
+      viaForwardedHeader: false,
+    });
+  });
+
+  it(`returns the authority alone when no protocol was forwarded`, () => {
+    expect(parseForwardedRequestInfo(asReq({ 'x-forwarded-host': 'proxy.test:4443' }))).toEqual({
+      authority: 'proxy.test:4443',
+      viaForwardedHeader: false,
+    });
+  });
+
+  it(`normalizes the authority and drops anything but host and port`, () => {
+    expect(
+      parseForwardedRequestInfo(asReq({ 'x-forwarded-host': 'user@Proxy.TEST:4443/../evil' }))
+    ).toEqual({ authority: 'proxy.test:4443', viaForwardedHeader: false });
+  });
+
+  it(`treats the authority as proxy-added when only "X-Forwarded-Host" carries it`, () => {
+    expect(
+      parseForwardedRequestInfo(
+        asReq({ forwarded: 'proto=https', 'x-forwarded-host': 'proxy.test:4443' })
+      )
+    ).toEqual({ authority: 'proxy.test:4443', protocol: 'https', viaForwardedHeader: false });
+  });
+
+  it(`ignores unusable values`, () => {
+    expect(parseForwardedRequestInfo(asReq({ 'x-forwarded-host': '' }))).toBeNull();
+    expect(parseForwardedRequestInfo(asReq({ 'x-forwarded-host': 'not a host' }))).toBeNull();
+    expect(parseForwardedRequestInfo(asReq({ 'x-forwarded-proto': 'gopher' }))).toBeNull();
+    expect(parseForwardedRequestInfo(asReq({ forwarded: 'for=192.0.2.1' }))).toBeNull();
+  });
+});
+
+describe(isLoopbackHostname, () => {
+  it('accepts localhost', () => {
+    expect(isLoopbackHostname('localhost')).toBe(true);
+  });
+
+  it('accepts 127.0.0.1 and related IPs', () => {
+    expect(isLoopbackHostname('127.0.0.1')).toBe(true);
+    expect(isLoopbackHostname('127.255.255.255')).toBe(true);
+    // rejects invalid IP
+    expect(isLoopbackHostname('127.999.999.999')).toBe(false);
+    expect(isLoopbackHostname('127.0.0.999')).toBe(false);
+    // rejects unrelated IP
+    expect(isLoopbackHostname('128.0.0.1')).toBe(false);
+  });
+
+  it('accepts IPv6 local address', () => {
+    expect(isLoopbackHostname('::ffff:127.0.0.1')).toBe(true);
+    expect(isLoopbackHostname('::ffff:127.1.1.1')).toBe(true);
+    expect(isLoopbackHostname('::1')).toBe(true);
+    // rejects unrelated IPv6 addresses
+    expect(isLoopbackHostname('::2')).toBe(false);
+    expect(isLoopbackHostname('::ffff:0.0.0.1')).toBe(false);
+  });
+
+  it('rejects other hostnames', () => {
+    expect(isLoopbackHostname('localghost')).toBe(false);
+    expect(isLoopbackHostname('example.com')).toBe(false);
+  });
+
+  it('rejects dot-free hostnames that merely start with 127', () => {
+    expect(isLoopbackHostname('127a1b1c1')).toBe(false);
+    expect(isLoopbackHostname('127x999x999x999')).toBe(false);
   });
 });
