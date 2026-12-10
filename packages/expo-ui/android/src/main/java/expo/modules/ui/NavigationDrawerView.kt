@@ -54,7 +54,11 @@ enum class DrawerValueValue(val value: String) : Enumerable {
   CLOSED("closed"),
   OPEN("open");
 
-  fun toComposeValue(): DrawerValue = if (this == OPEN) DrawerValue.Open else DrawerValue.Closed
+  fun toComposeValue(): DrawerValue = if (this == OPEN) {
+    DrawerValue.Open
+  } else {
+    DrawerValue.Closed
+  }
 }
 
 @OptimizedRecord
@@ -176,7 +180,15 @@ fun FunctionalComposableScope.NavigationDrawerContent(
   // JS knows the first value from `initialValue`.
   LaunchedEffect(drawerState) {
     snapshotFlow { drawerState.currentValue }.drop(1).collect {
-      onCurrentValueChange(DrawerValueChangeEvent(if (it == DrawerValue.Open) DrawerValueValue.OPEN else DrawerValueValue.CLOSED))
+      onCurrentValueChange(
+        DrawerValueChangeEvent(
+          if (it == DrawerValue.Open) {
+            DrawerValueValue.OPEN
+          } else {
+            DrawerValueValue.CLOSED
+          }
+        )
+      )
     }
   }
 
