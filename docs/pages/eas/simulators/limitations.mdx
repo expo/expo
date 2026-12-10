@@ -8,10 +8,11 @@ The Expo Simulators commands are experimental. Their flags and behavior can chan
 
 ## Access and versions
 
-| Limit                                              | Alternative                                                                                                                        |
-| -------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Only accounts on a paid plan can start sessions.   | Check access with `eas simulator:availability`. See [Expo Simulators access](/eas/simulators/reference/usage-and-billing/#access). |
-| The `simulator:*` commands and flags change often. | Use the latest EAS CLI, and read `eas simulator:start --help`.                                                                     |
+| Limit                                                                           | Alternative                                                                                                                                                                        |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Only accounts on a paid plan can start sessions.                                | Check access with `eas simulator:availability`. See [Expo Simulators access](/eas/simulators/reference/usage-and-billing/#access).                                                 |
+| The `simulator:*` commands and flags change often.                              | Use the latest EAS CLI, and read `eas simulator:start --help`.                                                                                                                     |
+| The local egress client requires macOS or Linux with an arm64 or x64 processor. | Start the session with `--non-interactive` and run [the local egress client](/eas/simulators/reference/cli/#simulatoregress) on a supported computer with the session credentials. |
 
 ## Platforms and devices
 
