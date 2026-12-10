@@ -11,6 +11,9 @@ function isSameOriginRequestWithNullOrigin(req: ServerRequest): boolean {
 export function createCorsMiddleware(exp: ExpoConfig) {
   const allowedHosts = getAllowedOriginHosts(exp);
 
+  // NOTE(@kitten): This checks browser origins, not client access. Metro intentionally serves
+  // bundles and source maps to clients that can reach it. Matching Origin to Host allows LAN
+  // and custom hostnames, but does not validate DNS or protect against DNS rebinding.
   return (req: ServerRequest, res: ServerResponse, next: (err?: Error) => void) => {
     const originHeader = req.headers.origin;
     if (typeof originHeader === 'string' && !isSameOriginRequestWithNullOrigin(req)) {
