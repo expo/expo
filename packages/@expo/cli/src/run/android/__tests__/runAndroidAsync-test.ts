@@ -3,6 +3,7 @@ import { vol } from 'memfs';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
 import { assembleAsync, installAsync } from '../../../start/platforms/android/gradle';
 import type { DevServerManager } from '../../../start/server/DevServerManager';
+import { isInteractive } from '../../../utils/interactive';
 import { loadEnvFiles } from '../../../utils/nodeEnv';
 import { resolveMetroPortAsync } from '../../../utils/port';
 import { startBundlerAsync } from '../../startBundler';
@@ -10,6 +11,8 @@ import { waitForReusedDevServerAsync } from '../../waitForReusedDevServer';
 import { runAndroidAsync } from '../runAndroidAsync';
 
 jest.mock('../../../log');
+
+jest.mock('../../../utils/interactive');
 
 jest.mock('../../../utils/port');
 jest.mock('../../../utils/nodeEnv', () => ({
@@ -184,5 +187,41 @@ describe(runAndroidAsync, () => {
       port: 8081,
       variant: 'debug',
     });
+  });
+
+  it('reports build and install, and done after opening without a dev server', async () => {
+    vol.fromJSON(
+      {
+        ...rnFixture,
+        '/package.json': JSON.stringify({}),
+        'node_modules/expo/package.json': JSON.stringify({
+          version: '53.0.0',
+        }),
+      },
+      '/'
+    );
+    jest.mocked(startBundlerAsync).mockReturnValueOnce({
+      stopAsync: jest.fn(),
+      getDefaultDevServer: jest.fn(() => ({ openCustomRuntimeAsync: jest.fn() })),
+    } as any);
+    jest.mocked(isInteractive).mockReturnValue(true);
+    const write = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
+
+    try {
+      await runAndroidAsync('/', { bundler: false, variant: 'release' });
+
+      expect(write.mock.calls.map(([data]) => String(data).replace(/:id=\d+/, ''))).toEqual([
+        '\x1b]7501;state=working:app=expo:msg=QnVuZGxpbmcgSmF2YVNjcmlwdA==\x1b\\',
+        '\x1b]7501;state=clear\x1b\\',
+        '\x1b]7501;state=working:app=expo:msg=QnVpbGRpbmcgQW5kcm9pZCBhcHA=\x1b\\',
+        '\x1b]7501;state=clear\x1b\\',
+        '\x1b]7501;state=working:app=expo:msg=SW5zdGFsbGluZyBvbiBtb2Nr\x1b\\',
+        '\x1b]7501;state=clear\x1b\\',
+        '\x1b]7501;state=done:app=expo:msg=T3BlbmVkIG9uIG1vY2s=\x1b\\',
+      ]);
+    } finally {
+      write.mockRestore();
+      jest.mocked(isInteractive).mockReturnValue(false);
+    }
   });
 });
