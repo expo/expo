@@ -63,7 +63,7 @@ export const getFirstWeekday: () => Weekday | null = ExpoLocalization.getFirstWe
 /**
  * The measurement system of the device.
  * On iOS, it comes from the Measurement System setting under Language & Region.
- * On Android, it comes from the first system locale: the Measurement system regional preference (the `ms` locale keyword) first, then the region of that locale. On MIUI, it does not use the MIUI region setting.
+ * On Android, it comes from the first system locale: the Measurement system regional preference (the `ms` locale keyword) first, then the region of that locale.
  * Is `null` on Web, as user chosen measurement system is not exposed on the web and using locale to determine measurement systems is unreliable.
  * @example
  * `'metric'`, `'us'`, `'uk'`.
@@ -88,7 +88,7 @@ export const getNumberFormat: () => NumberFormat = ExpoLocalization.getNumberFor
 
 /**
  * The region code for the device. It comes from the Region setting under Language & Region on iOS.
- * On Android, it is the region of the first system locale. The Region setting on Android 16 changes this region. The per-app language does not change it. On MIUI, it comes from the MIUI region setting.
+ * On Android, it is the region of the first system locale. The Region setting on Android 16 changes this region. The per-app language does not change it.
  * On Web, it is parsed from the first locale and can be `null`.
  * @example
  * `'US'`, `'PL'`.
@@ -98,7 +98,7 @@ export const getRegion: () => string | null = ExpoLocalization.getRegion;
 /**
  * The temperature unit of the device.
  * On iOS, it comes from the Temperature setting under Language & Region.
- * On Android, it comes from the first system locale: the Temperature regional preference (the `mu` locale keyword) first, then the region of that locale. On MIUI, it does not use the MIUI region setting.
+ * On Android, it comes from the first system locale: the Temperature regional preference (the `mu` locale keyword) first, then the region of that locale.
  * On Web, it comes from the region of the first navigator locale.
  * On Android and Web, returns `null` if the region is unknown.
  * @example

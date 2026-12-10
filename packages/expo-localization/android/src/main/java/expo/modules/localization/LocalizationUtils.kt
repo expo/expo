@@ -38,12 +38,21 @@ fun getSystemLocale(context: Context?): Locale {
   return context?.let { LocaleManagerCompat.getSystemLocales(it).get(0) } ?: Locale.getDefault()
 }
 
-fun getRegion(context: Context?): String? {
+fun getRegionLocale(context: Context?): Locale {
+  val systemLocale = getSystemLocale(context)
   val miuiRegion = getSystemProperty("ro.miui.region")
-  if (miuiRegion.isNotEmpty()) {
-    return miuiRegion
+
+  if (miuiRegion.isEmpty()) {
+    return systemLocale
   }
-  return getCountryCode(getSystemLocale(context))
+
+  return runCatching {
+    Locale.Builder().setLocale(systemLocale).setRegion(miuiRegion).build()
+  }.getOrDefault(systemLocale)
+}
+
+fun getRegion(context: Context?): String? {
+  return getCountryCode(getRegionLocale(context))
 }
 
 fun getMeasurementSystem(locale: Locale): String? {

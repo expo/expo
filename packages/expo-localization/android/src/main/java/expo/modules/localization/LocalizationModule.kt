@@ -44,11 +44,11 @@ class LocalizationModule : Module() {
     }
 
     Function("getFirstWeekday") {
-      return@Function getFirstWeekday(getSystemLocale(appContext.reactContext))
+      return@Function getFirstWeekday(getRegionLocale(appContext.reactContext))
     }
 
     Function("getMeasurementSystem") {
-      return@Function getMeasurementSystem(getSystemLocale(appContext.reactContext))
+      return@Function getMeasurementSystem(getRegionLocale(appContext.reactContext))
     }
 
     Function("getNumberFormat") {
@@ -65,7 +65,7 @@ class LocalizationModule : Module() {
     }
 
     Function("getTemperatureUnit") {
-      return@Function getTemperatureUnit(getSystemLocale(appContext.reactContext))
+      return@Function getTemperatureUnit(getRegionLocale(appContext.reactContext))
     }
 
     Function("getTimeZone") {
@@ -112,17 +112,11 @@ class LocalizationModule : Module() {
   }
 
   private fun getCurrencies(): List<Map<String, String>> {
-    val systemLocale = getSystemLocale(appContext.reactContext)
-
-    val regionLocale = getRegion(appContext.reactContext)?.let {
-      runCatching { Locale.Builder().setLocale(systemLocale).setRegion(it).build() }.getOrNull()
-    }
-
     val preferredLocales = with(LocaleListCompat.getDefault()) {
       (0 until size()).mapNotNull { get(it) }
     }
 
-    val locales = listOf(regionLocale ?: systemLocale) + preferredLocales
+    val locales = listOf(getRegionLocale(appContext.reactContext)) + preferredLocales
     val codes = mutableSetOf<String>()
 
     return locales.mapNotNull { locale ->
