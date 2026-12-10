@@ -9,6 +9,7 @@ import { resolveBuildCache, uploadBuildCache } from '../../utils/build-cache-pro
 import { CommandError } from '../../utils/errors';
 import { loadEnvFiles } from '../../utils/nodeEnv';
 import { ensurePortAvailabilityAsync } from '../../utils/port';
+import { reportProgramResult, withProgramStatus } from '../../utils/programStatus';
 import { getSchemesForAndroidAsync } from '../../utils/scheme';
 import { ensureNativeProjectAsync } from '../ensureNativeProject';
 import { event, debugEvent } from '../events';
@@ -64,23 +65,27 @@ export async function runAndroidAsync(projectRoot: string, { install, ...options
 
     if (isProduction) {
       eagerBundleOptions = JSON.stringify(
-        await exportEagerAsync(projectRoot, {
-          dev: false,
-          platform: 'android',
-        })
+        await withProgramStatus({ state: 'working', msg: 'Bundling JavaScript' }, () =>
+          exportEagerAsync(projectRoot, {
+            dev: false,
+            platform: 'android',
+          })
+        )
       );
     }
 
     const done = event.span();
     try {
-      await assembleAsync(androidProjectRoot, {
-        variant: props.variant,
-        port: props.port,
-        appName: props.appName,
-        buildCache: props.buildCache,
-        architectures: props.architectures,
-        eagerBundleOptions,
-      });
+      await withProgramStatus({ state: 'working', msg: 'Building Android app' }, () =>
+        assembleAsync(androidProjectRoot, {
+          variant: props.variant,
+          port: props.port,
+          appName: props.appName,
+          buildCache: props.buildCache,
+          architectures: props.architectures,
+          eagerBundleOptions,
+        })
+      );
     } catch (error) {
       event('build:failed', { platform: 'android', error: event.error(error as Error) });
       throw error;
@@ -117,33 +122,40 @@ export async function runAndroidAsync(projectRoot: string, { install, ...options
     }
   }
 
-  const doneInstall = event.span();
-  if (options.binary) {
-    // Attempt to install the APK from the file path
-    const binaryPath = path.join(options.binary);
+  await withProgramStatus(
+    { state: 'working', msg: `Installing on ${props.device.device.name}` },
+    async () => {
+      const doneInstall = event.span();
+      if (options.binary) {
+        // Attempt to install the APK from the file path
+        const binaryPath = path.join(options.binary);
 
-    if (!fs.existsSync(binaryPath)) {
-      throw new CommandError(`The path to the custom Android binary does not exist: ${binaryPath}`);
+        if (!fs.existsSync(binaryPath)) {
+          throw new CommandError(
+            `The path to the custom Android binary does not exist: ${binaryPath}`
+          );
+        }
+        Log.log(chalk.gray`\u203A Installing ${binaryPath}`);
+        await props.device.installAppAsync(binaryPath);
+      } else {
+        await installAppAsync(androidProjectRoot, props);
+      }
+      doneInstall('install', { platform: 'android', appId: props.packageName });
+
+      if (props.shouldReuseDevServer && mode === 'development') {
+        await waitForReusedDevServerAsync(props.port);
+      }
+
+      await manager.getDefaultDevServer().openCustomRuntimeAsync(
+        'emulator',
+        {
+          applicationId: props.packageName,
+          customAppId: props.customAppId,
+          launchActivity: props.launchActivity,
+        },
+        { device: props.device.device }
+      );
     }
-    Log.log(chalk.gray`\u203A Installing ${binaryPath}`);
-    await props.device.installAppAsync(binaryPath);
-  } else {
-    await installAppAsync(androidProjectRoot, props);
-  }
-  doneInstall('install', { platform: 'android', appId: props.packageName });
-
-  if (props.shouldReuseDevServer && mode === 'development') {
-    await waitForReusedDevServerAsync(props.port);
-  }
-
-  await manager.getDefaultDevServer().openCustomRuntimeAsync(
-    'emulator',
-    {
-      applicationId: props.packageName,
-      customAppId: props.customAppId,
-      launchActivity: props.launchActivity,
-    },
-    { device: props.device.device }
   );
 
   event('launch', { platform: 'android', appId: props.packageName });
@@ -151,6 +163,7 @@ export async function runAndroidAsync(projectRoot: string, { install, ...options
   if (props.shouldStartBundler) {
     logProjectLogsLocation();
   } else {
+    reportProgramResult({ state: 'done', msg: `Opened on ${props.device.device.name}` });
     await manager.stopAsync();
   }
 
