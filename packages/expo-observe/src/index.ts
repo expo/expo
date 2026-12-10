@@ -53,5 +53,6 @@ export type {
   ObserveNavigationIntegrationConfig,
   ObserveNetworkTracesConfig,
   ObserveReanimatedIntegrationConfig,
+  ObserveReportErrorOptions,
 } from './types';
 export { useObserve } from './useObserve';

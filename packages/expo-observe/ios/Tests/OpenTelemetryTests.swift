@@ -232,6 +232,26 @@ struct OpenTelemetryTests {
   }
 
   @Test
+  func `toOTLogRecord keeps the exception attributes when an error has too many attributes`() {
+    let exceptionKeys = ["exception.message", "exception.stacktrace", "exception.type"]
+    // Caller keys that sort before the SDK exception keys.
+    let otherKeys = (0..<200).map { String(format: "exception.a%03d", $0) }
+    let log = Event.Log(
+      name: "js.exception",
+      body: nil,
+      timestamp: "2026-01-09T12:08:09.123Z",
+      severity: .error,
+      attributes: AnyCodable(Dictionary(uniqueKeysWithValues: (exceptionKeys + otherKeys).map { ($0, "v" as Any) })),
+      droppedAttributesCount: 0,
+      sessionId: testSessionId
+    )
+    let keys = log.toOTLogRecord(inSampleRate: true).attributes.map(\.key)
+
+    #expect(keys.count == 128)
+    #expect(Set(keys).isSuperset(of: exceptionKeys))
+  }
+
+  @Test
   func `toOTLogRecord keeps all attributes when there are exactly 128`() {
     // 125 record attributes plus `session.id`, `event.name` and `expo.in_sample_rate`.
     let recordKeys = (0..<125).map { String(format: "k%03d", $0) }

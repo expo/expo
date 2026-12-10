@@ -93,7 +93,8 @@ private fun withoutNonFiniteNumbers(value: Any?): Any? = when {
  */
 internal fun sanitizeLogEventAttributes(
   attributes: Map<String, Any?>?,
-  source: String = "logEvent"
+  source: String = "logEvent",
+  extraReservedKeys: Set<String> = emptySet()
 ): SanitizedLogAttributes {
   if (attributes == null) {
     return SanitizedLogAttributes(attributes = null, droppedCount = 0)
@@ -110,7 +111,7 @@ internal fun sanitizeLogEventAttributes(
       emptyKeyDrops += 1
       continue
     }
-    if (RESERVED_ATTRIBUTE_PATTERNS.any { it.matches(trimmedKey) }) {
+    if (trimmedKey in extraReservedKeys || RESERVED_ATTRIBUTE_PATTERNS.any { it.matches(trimmedKey) }) {
       reservedKeyDrops += key
       continue
     }
