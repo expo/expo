@@ -3068,7 +3068,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - SocketRocket
     - Yoga
-  - react-native-segmented-control (2.5.7):
+  - react-native-segmented-control (2.8.0):
     - React-Core
   - react-native-skia (2.14.0):
     - boost
@@ -4717,7 +4717,7 @@ DEPENDENCIES:
   - "react-native-netinfo (from `../../../node_modules/.pnpm/@react-native-community+netinfo@12.0.1_patch_hash=ced0cb79848978ecc3e780a4d812d94868434_4a7b69544a6a379e1862007ff2e74071/node_modules/@react-native-community/netinfo`)"
   - "react-native-pager-view (from `../../../node_modules/.pnpm/react-native-pager-view@10.0.3_react-native@0.89.0_@babel+core@7.29.7_@react-native+met_9fbb849554a9afc7b98242a1880b3b16/node_modules/react-native-pager-view`)"
   - "react-native-safe-area-context (from `../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.0_@babel+core@7.29.7_@react-nat_e373ad9f0fcdd0920c40358c962f7bd0/node_modules/react-native-safe-area-context`)"
-  - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.5.7_react-native@0.89.0_@babel+core_10aaf53e734d05c6f1b54cd8f22c44cc/node_modules/@react-native-segmented-control/segmented-control`)"
+  - "react-native-segmented-control (from `../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.0_@babel+core_78cc2f6435fb94a9fe92433bd5cd3f85/node_modules/@react-native-segmented-control/segmented-control`)"
   - "react-native-skia (from `../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.0_react-native-worklets@0_9800890e26385304f5e8432017e418d2/node_modules/@shopify/react-native-skia`)"
   - "react-native-slider (from `../../../node_modules/.pnpm/@react-native-community+slider@5.2.1/node_modules/@react-native-community/slider`)"
   - react-native-view-shot (from `../modules/react-native-view-shot`)
@@ -5078,7 +5078,7 @@ EXTERNAL SOURCES:
   react-native-safe-area-context:
     :path: "../../../node_modules/.pnpm/react-native-safe-area-context@5.11.1_react-native@0.89.0_@babel+core@7.29.7_@react-nat_e373ad9f0fcdd0920c40358c962f7bd0/node_modules/react-native-safe-area-context"
   react-native-segmented-control:
-    :path: "../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.5.7_react-native@0.89.0_@babel+core_10aaf53e734d05c6f1b54cd8f22c44cc/node_modules/@react-native-segmented-control/segmented-control"
+    :path: "../../../node_modules/.pnpm/@react-native-segmented-control+segmented-control@2.8.0_react-native@0.89.0_@babel+core_78cc2f6435fb94a9fe92433bd5cd3f85/node_modules/@react-native-segmented-control/segmented-control"
   react-native-skia:
     :path: "../../../node_modules/.pnpm/@shopify+react-native-skia@2.14.0_react-native-reanimated@4.8.0_react-native-worklets@0_9800890e26385304f5e8432017e418d2/node_modules/@shopify/react-native-skia"
   react-native-slider:
@@ -5337,7 +5337,7 @@ SPEC CHECKSUMS:
   react-native-netinfo: 3c34bd13d8844e32c89290f1408e22a02aeab608
   react-native-pager-view: b580845d576e75c2320703306475cb3de40ad35f
   react-native-safe-area-context: 23ea663c378ed95d3b33fe3b9482170cdbe212d9
-  react-native-segmented-control: bf6e0032726727498e18dd437ae88afcdbc18e99
+  react-native-segmented-control: ac73ec4f4e78420c6aa541d33811cf9774b955d5
   react-native-skia: 59e33058db25f798df49925643d995f70c335122
   react-native-slider: 023768b0d606e4d5f011d36d6ccc822ef05c4672
   react-native-view-shot: 447517d8ddbcc42cdbe6d5785312cbabd82ba487
