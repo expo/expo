@@ -68,9 +68,11 @@ export async function loadRequestHandlerAsync({
 export async function loadWebSocketServerAsync({
   packageName,
   serverEntryPoint,
+  isAllowedOrigin,
 }: {
   packageName: string;
   serverEntryPoint: string;
+  isAllowedOrigin: (request: IncomingMessage) => boolean;
 }): Promise<Record<string, WebSocketServer>> {
   debug('Loading DevTools plugin WebSocket server module: %s', serverEntryPoint);
   const serverModule = (await loadModule(serverEntryPoint)) as {
@@ -89,7 +91,10 @@ export async function loadWebSocketServerAsync({
       }
       // Routes are mounted relative to the plugin endpoint, so they must be absolute.
       const normalizedRoute = route.startsWith('/') ? route : `/${route}`;
-      const server = new WebSocketServer({ noServer: true });
+      const server = new WebSocketServer({
+        noServer: true,
+        verifyClient: ({ req }, callback) => callback(isAllowedOrigin(req), 403),
+      });
       server.on('connection', (socket, request) =>
         handler(socket, convertUpgradeRequest(request, normalizedRoute), server)
       );

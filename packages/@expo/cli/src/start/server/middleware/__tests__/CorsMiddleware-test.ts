@@ -1,6 +1,6 @@
 import type { ExpoConfig } from '@expo/config';
 
-import { createCorsMiddleware, _isLocalHostname } from '../CorsMiddleware';
+import { createCorsMiddleware } from '../CorsMiddleware';
 import type { ServerNext, ServerRequest, ServerResponse } from '../server.types';
 
 describe(createCorsMiddleware, () => {
@@ -38,13 +38,23 @@ describe(createCorsMiddleware, () => {
     expect(next.mock.calls[0][0]).not.toBeInstanceOf(Error);
   });
 
-  it('should skip CORS headers from "localhost"', () => {
-    const origin = 'http://localhost:8082/';
-    middleware(asRequest({ url: 'http://localhost:8082/', headers: { origin } }), res, next);
-    expect(resHeaders['Access-Control-Allow-Origin']).toBe(undefined);
-    expect(next).toHaveBeenCalled();
-    expect(next.mock.calls[0][0]).not.toBeInstanceOf(Error);
-  });
+  it.each([
+    { hostname: 'localhost', configured: false },
+    { hostname: 'localhost', configured: true },
+    { hostname: '[::1]', configured: false },
+    { hostname: '[::1]', configured: true },
+  ])(
+    'lets loopback origin $hostname through without granting read access (configured=$configured)',
+    ({ hostname, configured }) => {
+      const origin = `http://${hostname}:8082`;
+      const handler = configured
+        ? createCorsMiddleware({ ...config, extra: { router: { origin } } })
+        : middleware;
+      handler(asRequest({ url: '/', headers: { host: 'localhost:8081', origin } }), res, next);
+      expect(resHeaders['Access-Control-Allow-Origin']).toBeUndefined();
+      expect(next).toHaveBeenCalledWith();
+    }
+  );
 
   it('should allow requests from origin same as host', () => {
     const host = '192.168.1.1:8081';
@@ -111,8 +121,10 @@ describe(createCorsMiddleware, () => {
     );
     // Simulate metro to reset the hardcoded CORS header
     res.setHeader('Access-Control-Allow-Origin', 'devtools://devtools');
+    res.setHeader('access-control-allow-origin', 'devtools://devtools');
 
     expect(resHeaders['Access-Control-Allow-Origin']).toBe(origin);
+    expect(resHeaders['access-control-allow-origin']).toBeUndefined();
     expect(next).toHaveBeenCalled();
     expect(next.mock.calls[0][0]).not.toBeInstanceOf(Error);
   });
@@ -153,40 +165,5 @@ describe(createCorsMiddleware, () => {
     expect(resHeaders['Access-Control-Allow-Methods']).toBeUndefined();
     expect(next).toHaveBeenCalled();
     expect(next.mock.calls[0][0]).not.toBeInstanceOf(Error);
-  });
-});
-
-describe(_isLocalHostname, () => {
-  it('accepts localhost', () => {
-    expect(_isLocalHostname('localhost')).toBe(true);
-  });
-
-  it('accepts 127.0.0.1 and related IPs', () => {
-    expect(_isLocalHostname('127.0.0.1')).toBe(true);
-    expect(_isLocalHostname('127.255.255.255')).toBe(true);
-    // rejects invalid IP
-    expect(_isLocalHostname('127.999.999.999')).toBe(false);
-    expect(_isLocalHostname('127.0.0.999')).toBe(false);
-    // rejects unrelated IP
-    expect(_isLocalHostname('128.0.0.1')).toBe(false);
-  });
-
-  it('accepts IPv6 local address', () => {
-    expect(_isLocalHostname('::ffff:127.0.0.1')).toBe(true);
-    expect(_isLocalHostname('::ffff:127.1.1.1')).toBe(true);
-    expect(_isLocalHostname('::1')).toBe(true);
-    // rejects unrelated IPv6 addresses
-    expect(_isLocalHostname('::2')).toBe(false);
-    expect(_isLocalHostname('::ffff:0.0.0.1')).toBe(false);
-  });
-
-  it('rejects other hostnames', () => {
-    expect(_isLocalHostname('localghost')).toBe(false);
-    expect(_isLocalHostname('example.com')).toBe(false);
-  });
-
-  it('rejects dot-free hostnames that merely start with 127', () => {
-    expect(_isLocalHostname('127a1b1c1')).toBe(false);
-    expect(_isLocalHostname('127x999x999x999')).toBe(false);
   });
 });

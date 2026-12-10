@@ -1,4 +1,5 @@
 import { validate, ValidationError } from '@expo/schema-utils';
+import type { IncomingMessage } from 'node:http';
 import type { WebSocketServer } from 'ws';
 
 import type { DevToolsPluginInfo } from './DevToolsPlugin.schema';
@@ -113,7 +114,9 @@ export class DevToolsPlugin {
    * upgrades, so this is how a plugin opts into them. Returns an empty object when the plugin
    * exports no handlers.
    */
-  async getWebSocketServersAsync(): Promise<Record<string, WebSocketServer>> {
+  async getWebSocketServersAsync(
+    isAllowedOrigin: (request: IncomingMessage) => boolean
+  ): Promise<Record<string, WebSocketServer>> {
     if (!this.plugin.serverEntryPoint) {
       return {};
     }
@@ -122,6 +125,7 @@ export class DevToolsPlugin {
       this._webSocketServers = await loadWebSocketServerAsync({
         packageName: this.plugin.packageName,
         serverEntryPoint: this.plugin.serverEntryPoint,
+        isAllowedOrigin,
       });
     }
 

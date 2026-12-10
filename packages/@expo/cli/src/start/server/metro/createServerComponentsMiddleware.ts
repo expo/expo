@@ -20,6 +20,7 @@ import { stripAnsi } from '../../../utils/ansi';
 import { toPosixPath } from '../../../utils/filePath';
 import { memoize } from '../../../utils/fn';
 import { getIpAddressAsync } from '../../../utils/ip';
+import { parseForwardedRequestInfo } from '../../../utils/net';
 import { streamToStringAsync } from '../../../utils/stream';
 import {
   createBundleUrlSearchParams,
@@ -83,7 +84,7 @@ export function createServerComponentsMiddleware(
         args.headers['x-forwarded-for'] = args.headers['x-real-ip'];
       }
       if (args.headers['x-forwarded-proto'] == null) {
-        args.headers['x-forwarded-proto'] = 'http';
+        args.headers['x-forwarded-proto'] = parseForwardedRequestInfo(args)?.protocol ?? 'http';
       }
 
       // Dev server-only implementation.
