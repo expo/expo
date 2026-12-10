@@ -13,6 +13,8 @@ const defaultCtx = requireContext(process.env.EXPO_ROUTER_APP_ROOT, true, EXPO_R
 
 export type { RequireContextPonyFill } from 'expo-router/internal/testing';
 
+type TypedRoutesOptions = Omit<GetTypedRoutesDeclarationFileOptions, 'testIgnoreComments'>;
+
 /**
  * This file is imported via `@expo/cli`. While users should be using the same SDK version of `expo-router` as `@expo/cli`,
  * this export allows us to ensure that the version of the `expo-router` package is compatible with the version of `@expo/cli`.
@@ -24,7 +26,15 @@ export const version = 52;
  */
 export function getWatchHandler(
   outputDir: string,
-  { ctx = defaultCtx, regenerateFn = regenerateDeclarations } = {} // Exposed for testing
+  {
+    ctx = defaultCtx,
+    regenerateFn = regenerateDeclarations,
+    options = {},
+  }: {
+    ctx?: RequireContextPonyFill;
+    regenerateFn?: typeof regenerateDeclarations;
+    options?: TypedRoutesOptions;
+  } = {}
 ) {
   const routeFiles = new Set(ctx.keys().filter((key) => isTypedRoute(key)));
 
@@ -63,9 +73,7 @@ export function getWatchHandler(
     }
 
     if (shouldRegenerate) {
-      // TODO(@kitten): This was altered from `regenerateFn(outputDir, ctx)` which, as per the types, is incorrect
-      // It's unclear whether fixing this will have other unintended consequences!
-      regenerateFn(outputDir, {}, ctx);
+      regenerateFn(outputDir, options, ctx);
     }
   };
 }
@@ -85,7 +93,7 @@ export function getWatchHandler(
 export const regenerateDeclarations = debounce(
   (
     outputDir: string,
-    options: Omit<GetTypedRoutesDeclarationFileOptions, 'testIgnoreComments'> = {},
+    options: TypedRoutesOptions = {},
     ctx: RequireContextPonyFill = defaultCtx
   ) => {
     // Don't crash the process, just log the error. The user will most likely fix it and continue
