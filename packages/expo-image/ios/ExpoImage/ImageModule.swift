@@ -16,17 +16,20 @@ public final class ImageModule: Module {
     imageManager: SDWebImageManager(cache: SDImageCache.shared, loader: SDImageLoadersManager.shared)
   )
 
-  // Whether JS subscribed to `imageLoaded`. Skips the per-image-load bridge hop when nothing is
-  // listening
-  private var hasImageLoadedListener = false
+  // Whether JS subscribed to `imageLoaded` and `imageLoadFailed`. Skips the per-image-load bridge
+  // hop when nothing is listening
+  private let hasImageLoadedListener = Mutex(false)
+  private let hasImageLoadFailedListener = Mutex(false)
 
   public func definition() -> ModuleDefinition {
     Name("ExpoImage")
 
-    Events("imageLoaded")
+    Events("imageLoaded", "imageLoadFailed")
 
-    OnStartObserving("imageLoaded") { self.hasImageLoadedListener = true }
-    OnStopObserving("imageLoaded") { self.hasImageLoadedListener = false }
+    OnStartObserving("imageLoaded") { self.hasImageLoadedListener.withLock { $0 = true } }
+    OnStopObserving("imageLoaded") { self.hasImageLoadedListener.withLock { $0 = false } }
+    OnStartObserving("imageLoadFailed") { self.hasImageLoadFailedListener.withLock { $0 = true } }
+    OnStopObserving("imageLoadFailed") { self.hasImageLoadFailedListener.withLock { $0 = false } }
 
     OnCreate {
       ImageModule.registerCoders()
@@ -345,7 +348,7 @@ public final class ImageModule: Module {
   }
 
   func emitImageLoaded(url: String, width: CGFloat, height: CGFloat) {
-    guard hasImageLoadedListener, width > 0, height > 0, !url.isEmpty else {
+    guard hasImageLoadedListener.withLock({ $0 }), width > 0, height > 0, !url.isEmpty else {
       return
     }
     emit(event: "imageLoaded", payload: [
@@ -353,6 +356,16 @@ public final class ImageModule: Module {
       "width": Double(width),
       "height": Double(height)
     ])
+  }
+
+  func emitImageLoadFailed(url: URL?, error: Error) {
+    guard hasImageLoadFailedListener.withLock({ $0 }), let url, let failure = ImageLoadFailure.from(error) else {
+      return
+    }
+    var payload: [String: Any] = ["url": url.absoluteString, "code": failure.code]
+    payload["httpStatus"] = failure.httpStatus
+    payload["detail"] = failure.detail
+    emit(event: "imageLoadFailed", payload: payload)
   }
 
   static func generatePlaceholder(

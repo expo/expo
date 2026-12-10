@@ -49,8 +49,14 @@ class GlideRequestListener(
     // Post the event, like `onLoad` in `onResourceReady`.
     val imageWrapper = expoImageViewWrapper.get()
     if (imageWrapper != null) {
-      imageWrapper.appContext.mainQueue.launch {
+      val appContext = imageWrapper.appContext
+      appContext.mainQueue.launch {
         imageWrapper.onError.invoke(ImageErrorEvent(errorMessage))
+        if (model !is DecodedModel) {
+          appContext.registry
+            .getModule<ExpoImageModule>()
+            ?.emitImageLoadFailed(model.toString(), e)
+        }
       }
     }
 
@@ -80,6 +86,13 @@ class GlideRequestListener(
       ImageCacheType.fromNativeValue(dataSource)
     }
 
+    // `resource` is already scaled down to the view by the downsample strategy, which records the
+    // size of the source it decoded on the target. `imageLoaded` reports that size, so an image
+    // much larger than the screen is still flagged when its view is small.
+    val loadedTarget = target as? ImageViewWrapperTarget
+    val loadedWidth = loadedTarget?.sourceWidth?.takeIf { it > 0 } ?: intrinsicWidth
+    val loadedHeight = loadedTarget?.sourceHeight?.takeIf { it > 0 } ?: intrinsicHeight
+
     val imageWrapper = expoImageViewWrapper.get() ?: return false
     val appContext = imageWrapper.appContext
     appContext.mainQueue.launch {
@@ -101,7 +114,7 @@ class GlideRequestListener(
       if (model !is DecodedModel) {
         appContext.registry
           .getModule<ExpoImageModule>()
-          ?.emitImageLoaded(model.toString(), intrinsicWidth, intrinsicHeight)
+          ?.emitImageLoaded(model.toString(), loadedWidth, loadedHeight)
       }
     }
 
