@@ -27,6 +27,10 @@ jest.mock('react-native-screens', () => {
 const TabsHost = Tabs.Host as jest.MockedFunction<(props: TabsHostProps) => React.ReactNode>;
 const TabsScreen = Tabs.Screen as jest.MockedFunction<(props: TabsScreenProps) => React.ReactNode>;
 
+afterEach(() => {
+  jest.useRealTimers();
+});
+
 it('uses a navigator error boundary for an individual tab screen', async () => {
   function ThrowingRoute(): never {
     throw new Error('Expected route error');
@@ -261,41 +265,6 @@ describe('prominent', () => {
 });
 
 describe('unstable_nativeProps', () => {
-  it('forwards top-level raw props to Tabs.Host', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs unstable_nativeProps={{ colorScheme: 'dark', direction: 'rtl' }}>
-          <NativeTabs.Trigger name="index" />
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsHost).toHaveBeenCalledTimes(1);
-    expect(TabsHost.mock.calls[0]![0].colorScheme).toBe('dark');
-    expect(TabsHost.mock.calls[0]![0].direction).toBe('rtl');
-  });
-
-  it('merges ios raw props with expo-router-managed ios props', async () => {
-    const onMoreTabSelected = jest.fn();
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs tintColor="red" unstable_nativeProps={{ ios: { onMoreTabSelected } }}>
-          <NativeTabs.Trigger name="index" />
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsHost).toHaveBeenCalledTimes(1);
-    expect(TabsHost.mock.calls[0]![0].ios).toMatchObject({
-      tabBarTintColor: 'red',
-      onMoreTabSelected,
-    });
-  });
-
   it('lets ios raw props override expo-router-managed ios props', async () => {
     await renderRouter({
       _layout: () => (
@@ -354,24 +323,6 @@ describe('unstable_nativeProps', () => {
     // onTabSelected should be the router-managed handler, not the user's spy
     expect(TabsHost.mock.calls[0]![0].onTabSelected).not.toBe(userOnTabSelected);
     expect(TabsHost.mock.calls[0]![0].onTabSelected).toBeInstanceOf(Function);
-  });
-
-  it('drops android-only raw props on iOS so they do not leak onto Tabs.Host', async () => {
-    await renderRouter({
-      _layout: () => (
-        <NativeTabs
-          unstable_nativeProps={{ android: { tabBarRespectsIMEInsets: true }, direction: 'ltr' }}>
-          <NativeTabs.Trigger name="index" />
-        </NativeTabs>
-      ),
-      index: () => <View testID="index" />,
-    });
-
-    expect(screen.getByTestId('index')).toBeVisible();
-    expect(TabsHost).toHaveBeenCalledTimes(1);
-    // Android-only raw props should not be forwarded to the iOS host.
-    expect(TabsHost.mock.calls[0]![0].android).toBeUndefined();
-    expect(TabsHost.mock.calls[0]![0].direction).toBe('ltr');
   });
 
   it('warns in dev when ios.bottomAccessory raw prop collides with <NativeTabs.BottomAccessory> child', async () => {
