@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
+import { useState } from 'react';
 
 import { NativeTabsView } from '../NativeTabsView';
 import type { NativeTabsViewProps } from '../types';
@@ -169,6 +170,80 @@ describe('Native Bottom Tabs Navigation', () => {
     rerender(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
     expect(screen.getByRole('tab', { name: 'Index' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel', { name: 'Index' })).toBe(panel);
+  });
+
+  it('reports one press when clicking another tab and one when clicking it again', async () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      { name: 'home', options: {}, contentRenderer: () => null },
+      { name: 'about', options: {}, contentRenderer: () => null },
+    ];
+    const onTabChange = jest.fn();
+
+    function ControlledTabs() {
+      const [focusedIndex, setFocusedIndex] = useState(0);
+      return (
+        <NativeTabsView
+          tabs={tabs}
+          focusedIndex={focusedIndex}
+          provenance={0}
+          onTabChange={(event) => {
+            onTabChange(event);
+            setFocusedIndex(tabs.findIndex((tab) => tab.name === event.selectedKey));
+          }}
+        />
+      );
+    }
+
+    render(<ControlledTabs />);
+
+    const aboutTab = screen.getByRole('tab', { name: 'about' });
+    await userEvent.click(aboutTab);
+    expect(aboutTab).toHaveAttribute('aria-selected', 'true');
+    expect(onTabChange).toHaveBeenCalledTimes(1);
+    expect(onTabChange).toHaveBeenLastCalledWith({
+      selectedKey: 'about',
+      provenance: 0,
+      isNativeAction: true,
+    });
+
+    await userEvent.click(aboutTab);
+    expect(onTabChange).toHaveBeenCalledTimes(2);
+    expect(onTabChange).toHaveBeenLastCalledWith({
+      selectedKey: 'about',
+      provenance: 0,
+      isNativeAction: true,
+    });
+  });
+
+  it('reports one press per keyboard activation of the selected tab', async () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      { name: 'home', options: {}, contentRenderer: () => null },
+    ];
+    const onTabChange = jest.fn();
+
+    render(
+      <NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={onTabChange} />
+    );
+
+    await userEvent.tab();
+    expect(screen.getByRole('tab', { name: 'home' })).toHaveFocus();
+    expect(onTabChange).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{Enter}');
+    expect(onTabChange).toHaveBeenCalledTimes(1);
+    expect(onTabChange).toHaveBeenLastCalledWith({
+      selectedKey: 'home',
+      provenance: 0,
+      isNativeAction: true,
+    });
+
+    await userEvent.keyboard(' ');
+    expect(onTabChange).toHaveBeenCalledTimes(2);
+    expect(onTabChange).toHaveBeenLastCalledWith({
+      selectedKey: 'home',
+      provenance: 0,
+      isNativeAction: true,
+    });
   });
 });
 
