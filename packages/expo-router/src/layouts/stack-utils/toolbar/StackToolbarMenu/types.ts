@@ -177,6 +177,15 @@ export interface StackToolbarMenuProps {
    */
   tintColor?: StackHeaderItemSharedProps['tintColor'];
   /**
+   * The color of the icon when `disabled` is `true`.
+   * In a nested menu, it also colors the label and the submenu arrow.
+   * When not set, the menu uses the disabled colors of Material 3.
+   * An icon with `iconRenderingMode` set to `'original'` keeps its own colors and ignores this prop.
+   *
+   * @platform android
+   */
+  disabledTintColor?: ColorValue;
+  /**
    * Optional title to show on top of the menu.
    *
    * @platform android
@@ -238,6 +247,7 @@ export interface NativeToolbarMenuProps {
   style?: StyleProp<TextStyle>;
   title?: string;
   tintColor?: ColorValue;
+  disabledTintColor?: ColorValue;
   variant?: 'plain' | 'done' | 'prominent';
   elementSize?: 'auto' | 'small' | 'medium' | 'large';
   /** @platform android */
