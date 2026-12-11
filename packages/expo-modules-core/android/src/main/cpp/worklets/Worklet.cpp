@@ -2,7 +2,29 @@
 
 #include "../types/JNIToJSIConverter.h"
 
+#include <android/log.h>
+
 namespace expo {
+
+namespace {
+
+std::shared_ptr<worklets::WorkletRuntime> lockWorkletRuntime(
+  jni::alias_ref<WorkletNativeRuntime::javaobject> workletRuntimeHolder,
+  const char *action
+) {
+  auto workletRuntime = workletRuntimeHolder->cthis()->workletRuntime.lock();
+  if (!workletRuntime) {
+    __android_log_print(
+      ANDROID_LOG_WARN,
+      Worklet::TAG,
+      "Cannot %s the worklet: its worklet runtime was destroyed, for example by a reload. The worklet is skipped.",
+      action
+    );
+  }
+  return workletRuntime;
+}
+
+} // namespace
 
 void Worklet::registerNatives() {
   javaClassLocal()->registerNatives({
@@ -18,7 +40,10 @@ void Worklet::schedule(
   jni::alias_ref<WorkletNativeRuntime::javaobject> workletRuntimeHolder,
   jni::alias_ref<Serializable::javaobject> synchronizable
 ) {
-  auto workletRuntime = workletRuntimeHolder->cthis()->workletRuntime.lock();
+  auto workletRuntime = lockWorkletRuntime(workletRuntimeHolder, "schedule");
+  if (!workletRuntime) {
+    return;
+  }
   auto worklet = std::dynamic_pointer_cast<worklets::SerializableWorklet>(
     synchronizable->cthis()->getSerializable()
   );
@@ -31,7 +56,10 @@ void Worklet::execute(
   jni::alias_ref<WorkletNativeRuntime::javaobject> workletRuntimeHolder,
   jni::alias_ref<Serializable::javaobject> synchronizable
 ) {
-  auto workletRuntime = workletRuntimeHolder->cthis()->workletRuntime.lock();
+  auto workletRuntime = lockWorkletRuntime(workletRuntimeHolder, "execute");
+  if (!workletRuntime) {
+    return;
+  }
   auto worklet = std::dynamic_pointer_cast<worklets::SerializableWorklet>(
     synchronizable->cthis()->getSerializable()
   );
@@ -45,12 +73,15 @@ void Worklet::scheduleWithArgs(
   jni::alias_ref<Serializable::javaobject> synchronizable,
   jni::alias_ref<jni::JArrayClass<jobject>> args
 ) {
-  auto workletRuntime = workletRuntimeHolder->cthis()->workletRuntime.lock();
+  auto workletRuntime = lockWorkletRuntime(workletRuntimeHolder, "schedule");
+  if (!workletRuntime) {
+    return;
+  }
   auto worklet = std::dynamic_pointer_cast<worklets::SerializableWorklet>(
     synchronizable->cthis()->getSerializable()
   );
 
-  workletRuntime->schedule([&worklet, globalArgs = jni::make_global(args)](jsi::Runtime &rt) mutable {
+  workletRuntime->schedule([worklet = std::move(worklet), globalArgs = jni::make_global(args)](jsi::Runtime &rt) mutable {
     JNIEnv *env = jni::Environment::current();
     std::vector<jsi::Value> convertedArgs = convertArray(env, rt, globalArgs);
 
@@ -69,7 +100,10 @@ void Worklet::executeWithArgs(
   jni::alias_ref<Serializable::javaobject> synchronizable,
   jni::alias_ref<jni::JArrayClass<jobject>> args
 ) {
-  auto workletRuntime = workletRuntimeHolder->cthis()->workletRuntime.lock();
+  auto workletRuntime = lockWorkletRuntime(workletRuntimeHolder, "execute");
+  if (!workletRuntime) {
+    return;
+  }
   auto worklet = std::dynamic_pointer_cast<worklets::SerializableWorklet>(
     synchronizable->cthis()->getSerializable()
   );
