@@ -339,7 +339,7 @@ describe('NpmPackageManager', () => {
       }
     );
 
-    it('moves an existing versioned devDependency to dependencies', async () => {
+    it('keeps an existing versioned devDependency in devDependencies without a flag', async () => {
       vol.fromJSON(
         {
           'package.json': JSON.stringify({
@@ -356,8 +356,25 @@ describe('NpmPackageManager', () => {
         vol.readFileSync(path.join(projectRoot, 'package.json')).toString()
       );
 
-      expect(packageFile).toHaveProperty('dependencies', { 'expo-constants': '~18.0.9' });
-      expect(packageFile).toHaveProperty('devDependencies', { typescript: '~5.9.2' });
+      expect(packageFile).toEqual({
+        devDependencies: { 'expo-constants': '~18.0.9', typescript: '~5.9.2' },
+      });
+    });
+
+    it('removes dependencies when a move with -D empties it', async () => {
+      vol.fromJSON(
+        { 'package.json': JSON.stringify({ dependencies: { typescript: '~5.8.0' } }) },
+        projectRoot
+      );
+
+      const npm = new NpmPackageManager({ cwd: projectRoot });
+      await npm.addAsync(['-D', 'typescript@~5.9.2']);
+
+      const packageFile = JSON.parse(
+        vol.readFileSync(path.join(projectRoot, 'package.json')).toString()
+      );
+
+      expect(packageFile).toEqual({ devDependencies: { typescript: '~5.9.2' } });
     });
 
     it('installs dist-tag versions with --save', async () => {

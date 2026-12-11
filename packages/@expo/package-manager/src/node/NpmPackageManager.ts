@@ -167,16 +167,25 @@ export class NpmPackageManager extends BasePackageManager {
     const pkg =
       await JsonFile.readAsync<Record<typeof packageType, { [pkgName: string]: string }>>(pkgPath);
 
-    // npm moves a package between the two lists instead of keeping it in both
-    const otherType = packageType === 'dependencies' ? 'devDependencies' : 'dependencies';
-
+    // Like npm, keep an existing devDependency where it is unless -D moves a dependency there
+    const written = new Set<typeof packageType>();
     packageSpecs.forEach((spec) => {
-      pkg[packageType] = pkg[packageType] || {};
-      pkg[packageType][spec.name!] = spec.rawSpec;
-      delete pkg[otherType]?.[spec.name!];
+      const name = spec.name!;
+      const type = pkg.devDependencies?.[name] ? 'devDependencies' : packageType;
+      pkg[type] = pkg[type] || {};
+      pkg[type][name] = spec.rawSpec;
+      written.add(type);
+      if (type === 'devDependencies' && pkg.dependencies?.[name]) {
+        delete pkg.dependencies[name];
+        if (!Object.keys(pkg.dependencies).length) {
+          delete (pkg as Partial<typeof pkg>).dependencies;
+        }
+      }
     });
 
-    pkg[packageType] = this.orderDependencies(pkg[packageType]);
+    written.forEach((type) => {
+      pkg[type] = this.orderDependencies(pkg[type]);
+    });
 
     await JsonFile.writeAsync(pkgPath, pkg, { json5: false });
   }
