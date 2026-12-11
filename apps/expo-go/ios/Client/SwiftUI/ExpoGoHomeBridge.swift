@@ -36,6 +36,11 @@ import UIKit
       return
     }
 
+    // First, so a new session replaces an expired one before the expiry check below.
+    if signInFromLaunchURLIfPending(url: url, snackParams: snackParams, completion: completion) {
+      return
+    }
+
     let expiredMessage = consumeExpiredSessionMessage()
 
     if presentDeviceLoginIfPending(
@@ -173,6 +178,63 @@ import UIKit
     }
     AuthenticationService.deactivateExpiredSession()
     return message
+  }
+
+  /// Signs in with the approved device code of the launch URL, then continues the open. True when the
+  /// sign in has taken over the open. A failure only writes a log line: the open continues as before,
+  /// and a requested sign in sheet still shows.
+  private func signInFromLaunchURLIfPending(
+    url: String,
+    snackParams: NSDictionary?,
+    completion: @escaping (Bool, String?) -> Void
+  ) -> Bool {
+    // Home first, so a request stays for the next attempt when Home is not ready.
+    guard let homeViewModel, let request = LaunchURLDeviceLogin.take() else {
+      return false
+    }
+
+    let browserController = EXKernel.sharedInstance().browserController
+    browserController?.showAppLoadingOverlay(withStatusText: "Opening project...")
+    Task { @MainActor in
+      if await self.signIn(with: request, authService: homeViewModel.authService) {
+        // The URL can also ask for the sign in sheet, as a fallback for a client without this flow.
+        PendingDeviceLogin.shared.clear()
+      } else {
+        // The open can still stop at the sign in sheet or at an expired session.
+        browserController?.hideAppLoadingOverlay()
+      }
+      self.openApp(url: url, snackParams: snackParams, completion: completion)
+    }
+    return true
+  }
+
+  @MainActor
+  private func signIn(with request: LaunchURLDeviceLoginRequest, authService: AuthenticationService) async -> Bool {
+    do {
+      // The project opens after this call, so it must not wait long.
+      let outcome = try await DeviceLoginService.poll(
+        deviceCode: request.deviceCode,
+        matchValue: request.matchValue,
+        timeout: 10
+      )
+      guard case .session(let secret, let expiresAt) = outcome else {
+        // Only the outcome: never log the device code or the session secret.
+        print("[DeviceLogin] The launch URL could not sign in: \(outcome)")
+        return false
+      }
+      guard await authService.completeLogin(with: secret, expiresAt: expiresAt) != .failed else {
+        return false
+      }
+      guard authService.user != nil else {
+        // No actor means no username, which the manifest check needs, so this is not a usable session.
+        await authService.signOut()
+        return false
+      }
+      return true
+    } catch {
+      print("[DeviceLogin] The launch URL could not sign in: \(error.localizedDescription)")
+      return false
+    }
   }
 
   /// True when a sign in has taken over the open, so the caller should stop and let it finish.

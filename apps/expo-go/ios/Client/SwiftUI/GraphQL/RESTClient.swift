@@ -17,7 +17,8 @@ actor RESTClient {
 
   func post<Request: Encodable, Response: Decodable>(
     path: String,
-    body: Request
+    body: Request,
+    timeout: TimeInterval? = nil
   ) async throws -> Response {
     guard let url = URL(string: baseURL + path) else {
       throw LoginError.apiError("Invalid URL")
@@ -25,6 +26,9 @@ actor RESTClient {
 
     var request = URLRequest(url: url)
     request.httpMethod = "POST"
+    if let timeout {
+      request.timeoutInterval = timeout
+    }
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
 
     let encoder = JSONEncoder()

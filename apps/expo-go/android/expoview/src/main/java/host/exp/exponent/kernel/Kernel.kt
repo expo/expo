@@ -24,6 +24,7 @@ import com.facebook.react.modules.network.OkHttpClientProvider
 import com.facebook.react.soloader.OpenSourceMergedSoMapping
 import com.facebook.soloader.SoLoader
 import de.greenrobot.event.EventBus
+import expo.modules.core.utilities.EmulatorUtilities
 import expo.modules.devmenu.launch.ExpoLauncherUrl
 import expo.modules.devmenu.launch.applyDevMenuLaunchParams
 import expo.modules.jsonutils.require
@@ -511,6 +512,25 @@ class Kernel : KernelInterface() {
 
   @Suppress("DEPRECATION")
   override fun openExperience(options: ExperienceOptions) {
+    // Emulator only: on a device, a link from another app could sign Expo Go in to the sender's
+    // account. An emulator has the same risk, because the check does not look at the sender. That
+    // is the accepted risk: a launch URL can already open any project. The check reads `Build`
+    // properties, so a device with a custom ROM can pass it, also in a release build.
+    val deviceLogin = LaunchUrlDeviceLoginRequest.parse(Uri.parse(options.manifestUri))
+      ?.takeIf { EmulatorUtilities.isRunningOnEmulator() }
+    if (deviceLogin == null) {
+      openResolvedExperience(options)
+      return
+    }
+    // The sign in comes first, so the project's requests already have the session.
+    kernelScope.launch {
+      signInFromLaunchUrl(applicationContext, deviceLogin)
+      openResolvedExperience(options)
+    }
+  }
+
+  @Suppress("DEPRECATION")
+  private fun openResolvedExperience(options: ExperienceOptions) {
     val launch = ExpoLauncherUrl(Uri.parse(options.manifestUri))
     launch.applyDevMenuLaunchParams(DevMenuSharedPreferencesAdapter(applicationContext, exponentSharedPreferences))
     // A target is normalized to `exp(s)://` like on iOS, so it shares its task with a scanned `exp://` URL.
