@@ -169,6 +169,13 @@ open class SharedObject: AnySharedObject {
     return nil
   }
 
+  /// Whether core binds the `@JS` members of the class on an instance that a worklet gets. Overridden by the
+  /// `@SharedObject` macro for the `.worklet` option, so a subclass inherits the value. Without it, the instance in a
+  /// worklet runtime has only the members of the base `SharedObject` class.
+  open class var _isAvailableInWorklets: Bool {
+    return false
+  }
+
   /// Binds the class's `@JS` members onto its JavaScript prototype. Overridden by the `@SharedObject`
   /// macro; a `class func`, so a call through `AnyJavaScriptClass` resolves per subclass.
   @JavaScriptActor

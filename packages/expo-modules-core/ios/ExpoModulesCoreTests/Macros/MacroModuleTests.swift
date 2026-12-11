@@ -15,7 +15,7 @@ private struct MacroOptions {
 
 // `@unchecked Sendable`: the `.concurrent` and `.withAsync` members send `self` off the JavaScript thread,
 // which Swift 6 mode allows only for a `Sendable` module.
-@ExpoModule
+@ExpoModule(.worklet)
 private final class MacroGreeter: Module, @unchecked Sendable {
   @JS
   func greet(name: String) -> String {
@@ -499,6 +499,15 @@ private struct MacroModuleTests {
     let attachedRuntime = JavaScriptRuntime()
     try appContext.attach(runtime: attachedRuntime)
     #expect(try attachedRuntime.eval("expo.modules.MacroGreeter.greet('Expo')").asString() == "Hi, Expo")
+  }
+
+  @Test
+  func `gives no module object in an attached runtime without the worklet option`() throws {
+    register(MacroRenamed(appContext: appContext))
+    let attachedRuntime = JavaScriptRuntime()
+    try appContext.attach(runtime: attachedRuntime)
+    #expect(try runtime.eval("expo.modules.RenamedMacroModule.ping()").asString() == "pong")
+    #expect(try attachedRuntime.eval("typeof expo.modules.RenamedMacroModule").asString() == "undefined")
   }
 
   @Test

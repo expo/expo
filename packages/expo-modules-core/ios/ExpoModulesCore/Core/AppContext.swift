@@ -848,7 +848,8 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
   /// with a `ClassDefinition` or registers it in `_classTypes`, a package exports it, or the `@SharedObject` macro gives
   /// it its own class. A subclass without a JS class gets the prototype of that superclass, because a function that
   /// declares the superclass as its return type gives it that class in the main runtime. Returns the base prototype
-  /// when none of these classes has a JS class, as the main runtime does.
+  /// when none of these classes has a JS class, as the main runtime does, and when the class with the macro doesn't
+  /// have the `.worklet` option.
   @JavaScriptActor
   private func instancePrototype(
     for nativeType: SharedObject.Type,
@@ -860,7 +861,18 @@ public class AppContext: NSObject, EXAppContextProtocol, @unchecked Sendable {
     while let currentType = type {
       let typeId = ObjectIdentifier(currentType)
 
-      if currentType.hasOwnJSClass || findClassDefinition(for: typeId) != nil || findClassType(for: typeId) != nil {
+      if findClassDefinition(for: typeId) != nil {
+        return try classPrototype(for: currentType, in: runtime, prototypes: prototypes)
+      }
+      if currentType.hasOwnJSClass || findClassType(for: typeId) != nil {
+        guard currentType._isAvailableInWorklets else {
+          log.warn(
+            "The '\(currentType._jsName)' class isn't available in worklet runtimes, so its instance in a worklet has "
+              + "only the members of `SharedObject`. To call its members in a worklet, opt the class in with "
+              + "`@SharedObject(.worklet)` when they are safe to call from more than one thread."
+          )
+          return try basePrototype(for: nativeType, in: runtime)
+        }
         return try classPrototype(for: currentType, in: runtime, prototypes: prototypes)
       }
       type = class_getSuperclass(currentType) as? SharedObject.Type

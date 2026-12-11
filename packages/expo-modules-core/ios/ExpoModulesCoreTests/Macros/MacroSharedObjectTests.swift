@@ -13,7 +13,7 @@ private struct MacroPoint {
   var y: Int = 0
 }
 
-@SharedObject
+@SharedObject(.worklet)
 private final class MacroCounter: SharedObject {
   private var value: Int
 
@@ -631,6 +631,22 @@ private struct MacroSharedObjectTests {
       counter = new expo.modules.MacroSharedObjectModule.MacroCounter(1)
       counter.__expo_shared_object_id__
       """).asInt()
+  }
+
+  @Test
+  func `binds the members of a class without the worklet option only in the main runtime`() throws {
+    register(MacroSharedObjectModule(appContext: appContext))
+    let id = try runtime.eval(
+      """
+      named = new expo.modules.MacroSharedObjectModule.RenamedCounter('a')
+      named.__expo_shared_object_id__
+      """).asInt()
+    let attachedRuntime = try appContext.addRuntime()
+    try attachedRuntime.eval("named = expo.SharedObject.__resolveInWorklet(\(id))")
+
+    #expect(try runtime.eval("named.ping()").asString() == "pong")
+    #expect(try attachedRuntime.eval("typeof named.ping").asString() == "undefined")
+    #expect(try attachedRuntime.eval("Object.getPrototypeOf(named) === expo.SharedObject.prototype").asBool())
   }
 
   @Test

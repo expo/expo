@@ -51,7 +51,7 @@ public final class WorkletsTesterModule: Module, @unchecked Sendable {
   }
 }
 
-@SharedObject
+@SharedObject(.worklet)
 public final class WorkletsTesterCounter: SharedObject {
   @JS
   var value = 0
