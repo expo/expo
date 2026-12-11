@@ -18,7 +18,7 @@ On first launch, the app adds 5 sample memories. It does this one time only. The
 
 ## Language
 
-All user-facing and Siri-facing text is in Norwegian Bokmål: the UI, the sample memories, the intent and entity metadata, and the skill. The test iPhone runs Siri in Norwegian. Siri also called the tool intents with the earlier English text (see [FINDINGS.md](FINDINGS.md)). `project.yml` sets `options.developmentLanguage: nb`, so the app's development region is `nb`. The strings are in the source. There is no string catalog and no other language. The app name on the device is "Minner".
+All user-facing and Siri-facing text is in Norwegian Bokmål: the UI, the sample memories, the intent and entity metadata, and the skill. The test iPhone runs Siri in Norwegian. Siri also reached SearchMemories with the earlier English text, and probably AddMemory (see [FINDINGS.md](FINDINGS.md)). `project.yml` sets `options.developmentLanguage: nb`, so the app's development region is `nb`. The strings are in the source. There is no string catalog and no other language. The app name on the device is "Minner".
 
 ## Siri layer
 
