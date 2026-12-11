@@ -15,6 +15,7 @@ private class ChainRoot: SharedObject {
   override class var _jsName: String { "ChainRoot" }
   override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainRoot.self }
   override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+  override class var _isAvailableInWorklets: Bool { true }
 
   @JavaScriptActor
   override class func _decorateClass(prototype: borrowing JavaScriptObject, in runtime: JavaScriptRuntime) throws {
@@ -100,6 +101,7 @@ private class ChainRefRoot: SharedRef<String> {
   override class var _jsName: String { "ChainRefRoot" }
   override class var _jsClassType: (any AnyJavaScriptClass.Type)? { ChainRefRoot.self }
   override class var _jsSuperclassType: (any AnyJavaScriptClass.Type)? { super._jsClassType }
+  override class var _isAvailableInWorklets: Bool { true }
 }
 
 /// A subclass of `ChainRefRoot` with the macro.
