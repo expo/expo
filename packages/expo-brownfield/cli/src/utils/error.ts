@@ -7,6 +7,7 @@ type ErrorType =
   | 'ios-directory-not-found'
   | 'ios-directory-unknown-error'
   | 'ios-framework-not-found'
+  | 'ios-framework-nested-frameworks'
   | 'ios-hermes-framework-not-found'
   | 'ios-host-provided-without-prebuilds'
   | 'ios-pod-install-cancelled'
@@ -38,6 +39,8 @@ class CLIError {
     'ios-directory-unknown-error': 'Unknown error occurred while finding brownfield iOS scheme',
     'ios-framework-not-found':
       'Could not find the compiled brownfield framework in the Xcode build products directory (checked the products root and XCFrameworkIntermediates/). This usually means the xcodebuild step failed or built a different scheme than expected. Re-run with --verbose to inspect the build log, and confirm the scheme name matches `ios.targetName` in your expo-brownfield plugin config. Missing framework',
+    'ios-framework-nested-frameworks':
+      'The compiled brownfield framework contains a `Frameworks` folder, and the App Store rejects a framework that contains other frameworks. A build phase of the brownfield target, such as an Embed Frameworks phase or a script phase, copied them into the framework. Remove that embed step and ship each nested framework as a separate xcframework that the host app embeds. If an Expo build phase embedded it, report a bug at https://github.com/expo/expo/issues. If no build phase embeds it anymore, the folder is left from an earlier build: delete the `Build/Products` folder that contains it and build again. Nested frameworks',
     'ios-hermes-framework-not-found': 'Could not find hermes framework in the project at path',
     'ios-host-provided-without-prebuilds':
       'ios.hostProvidedFrameworks is set but precompiled modules are not enabled. Without precompiled modules, third-party pods (like SDWebImage) are statically linked into the brownfield framework itself, so there is no separate xcframework to strip. Enable `ios.usePrecompiledModules: true` in expo-build-properties (run `pod install` afterwards), or remove ios.hostProvidedFrameworks from the expo-brownfield plugin config.',

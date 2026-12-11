@@ -40,8 +40,9 @@ if [ ! -f "$JSI_DIR/apple/scripts/build-swiftpm-app-phase.sh" ]; then
 fi
 export RN_DIR
 
-# The app embeds and signs ExpoModulesJSI. The extension only links it, so the copy that the
-# script would embed goes to a scratch folder, unsigned and without a dSYM.
+# The app embeds and signs ExpoModulesJSI. The extension only links it, without a dSYM. An older
+# expo-modules-jsi embeds the framework in every target, not only in apps, so the copy that it
+# embeds goes to a scratch folder, unsigned.
 export TARGET_BUILD_DIR="$DERIVED_FILE_DIR/ExpoModulesJSI-not-embedded"
 export CODE_SIGNING_ALLOWED=NO
 export DWARF_DSYM_FOLDER_PATH=

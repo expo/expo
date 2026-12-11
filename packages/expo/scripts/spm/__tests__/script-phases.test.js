@@ -464,6 +464,7 @@ describe('the ExpoModulesJSI build phase', () => {
                 OBJROOT: path.join(tmp, 'obj'),
                 BUILT_PRODUCTS_DIR: path.join(tmp, 'products'),
                 TARGET_BUILD_DIR: path.join(tmp, 'target'),
+                WRAPPER_EXTENSION: 'app',
                 FRAMEWORKS_FOLDER_PATH: 'Frameworks',
                 CODE_SIGNING_ALLOWED: 'NO',
                 DWARF_DSYM_FOLDER_PATH: dsymFolder,
@@ -603,11 +604,26 @@ describe('the ExpoModulesJSI build phase', () => {
               holder.kill();
             }
           }, 20000);
+
+          it('links but does not embed the framework in a framework target', () => {
+            const result = runStubbedScript({
+              WRAPPER_EXTENSION: 'framework',
+              FRAMEWORKS_FOLDER_PATH: 'MyKit.framework/Frameworks',
+            });
+            expect(result.stderr).toBe('');
+            expect(result.status).toBe(0);
+            expect(
+              fs.existsSync(
+                path.join(tmp, 'products', 'ExpoModulesJSI.framework', 'ExpoModulesJSI')
+              )
+            ).toBe(true);
+            expect(fs.existsSync(path.join(tmp, 'target', 'MyKit.framework'))).toBe(false);
+          });
         }
       );
     });
 
-    it('builds, copies, embeds and signs the framework', () => {
+    it('builds and copies the framework, and embeds and signs it in an app target', () => {
       const body = fs.readFileSync(PACKAGE_SCRIPT_PATH, 'utf8');
       expect(body).toContain('"$JSI_DIR/apple/scripts/build-xcframework.sh"');
       expect(body).toContain('$BUILT_PRODUCTS_DIR/ExpoModulesJSI.framework/');
