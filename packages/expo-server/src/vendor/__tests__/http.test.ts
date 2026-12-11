@@ -1,9 +1,10 @@
 import * as http from 'node:http';
+import * as net from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { PassThrough } from 'node:stream';
 
 import { respond as expressRespond } from '../express';
-import { respond } from '../http';
+import { convertRequest, respond } from '../http';
 import { respond as vercelRespond } from '../vercel';
 
 class MockServerResponse extends PassThrough {
@@ -405,5 +406,38 @@ describe('respond with an HTTP client', () => {
     await handled;
     expect(cancel).toHaveBeenCalled();
     await close(server);
+  });
+});
+
+describe(convertRequest, () => {
+  async function convertRequestTarget(target: string): Promise<string> {
+    let resolveUrl!: (url: string) => void;
+    const converted = new Promise<string>((resolve) => {
+      resolveUrl = resolve;
+    });
+    const server = http.createServer((request, response) => {
+      resolveUrl(convertRequest(request, response).url);
+      response.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const socket = net.connect(port, '127.0.0.1', () => {
+      socket.end(`GET ${target} HTTP/1.1\r\nHost: app.test\r\nConnection: close\r\n\r\n`);
+    });
+    socket.resume();
+    try {
+      return await converted;
+    } finally {
+      socket.destroy();
+      await new Promise((resolve) => server.close(resolve));
+    }
+  }
+
+  it.each([
+    ['//other.test/api/reset', 'http://app.test//other.test/api/reset'],
+    ['/\\other.test/api/reset', 'http://app.test//other.test/api/reset'],
+    ['http://other.test/api/reset?token=1', 'http://app.test/api/reset?token=1'],
+  ])('takes the origin of %s from the Host header', async (target, expected) => {
+    await expect(convertRequestTarget(target)).resolves.toBe(expected);
   });
 });
