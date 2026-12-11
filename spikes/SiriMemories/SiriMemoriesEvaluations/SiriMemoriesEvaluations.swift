@@ -145,11 +145,15 @@ struct SiriMemoriesEvaluations {
 
   /// The `arguments` strings show an entity only by its title, and a check can match the entity's other properties.
   private static func argumentValueText(_ intent: AnyAppIntent, _ name: String) -> String {
-    if let entity: AnyAppEntity = try? intent[dynamicMember: name] {
-      return "AnyAppEntity \(propertiesText { entity[dynamicMember: $0] }) [\(entity.identifier)]"
+    // A check expects either an app entity or a transient one, so report which reads succeed.
+    let appEntity: AnyAppEntity? = try? intent[dynamicMember: name]
+    let transientEntity: AnyTransientAppEntity? = try? intent[dynamicMember: name]
+    let reads = "reads as AnyAppEntity: \(appEntity != nil), as AnyTransientAppEntity: \(transientEntity != nil)"
+    if let appEntity {
+      return "\(reads)\n        \(propertiesText { appEntity[dynamicMember: $0] }) [\(appEntity.identifier)]"
     }
-    if let entity: AnyTransientAppEntity = try? intent[dynamicMember: name] {
-      return "AnyTransientAppEntity \(propertiesText { entity[dynamicMember: $0] })"
+    if let transientEntity {
+      return "\(reads)\n        \(propertiesText { transientEntity[dynamicMember: $0] })"
     }
     let value: (any IntentValueExpressing)? = intent[dynamicMember: name]
     return value.map { String(describing: $0) } ?? "unreadable"
