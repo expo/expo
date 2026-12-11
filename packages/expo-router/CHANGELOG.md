@@ -8,6 +8,7 @@
 
 ### 🐛 Bug fixes
 
+- Blocked unsafe URL schemes, such as `javascript:`, in navigation. ([#55267](https://github.com/expo/expo/pull/55267) by [@hassankhan](https://github.com/hassankhan))
 - Keep the current screen visible when prefetching `..`, `../`, or an external URL. ([#54893](https://github.com/expo/expo/pull/54893) by [@Ubax](https://github.com/Ubax))
 
 ### 💡 Others
