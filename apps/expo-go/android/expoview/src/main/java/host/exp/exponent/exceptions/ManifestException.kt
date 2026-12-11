@@ -132,6 +132,11 @@ class ManifestException : ExponentException {
             canRetry = false
           }
 
+          "EXPERIENCE_SCOPE_KEY_NOT_VALID" -> {
+            formattedMessage = rawMessage
+            canRetry = false
+          }
+
           "USER_SNACK_NOT_FOUND", "SNACK_NOT_FOUND" ->
             formattedMessage = "No snack found at $manifestUrl."
 

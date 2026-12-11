@@ -252,6 +252,14 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
             didAbort = true
             return
           }
+          // Expo Go shows the optimistic manifest before the update loads, so it checks the manifest first.
+          try {
+            processManifestJson(JSONObject(update.manifest.getRawJson().toString()))
+          } catch (e: Exception) {
+            callback.onError(e)
+            didAbort = true
+            return
+          }
           setShouldShowAppLoaderStatus(update.manifest)
           callback.onOptimisticManifest(update.manifest)
           status = AppLoaderStatus.DOWNLOADING_NEW_UPDATE
@@ -419,24 +427,46 @@ class ExpoUpdatesAppLoader @JvmOverloads constructor(
     return ManifestException(Exception("Incompatible SDK version"), manifestUrl, errorJson)
   }
 
+  @Throws(JSONException::class, ManifestException::class)
+  internal fun processManifestJson(manifestJson: JSONObject): JSONObject {
+    val manifest = Manifest.fromManifestJson(manifestJson)
+    val scopeKey = manifest.getScopeKey()
+    if (!isScopeKeySafeAsPath(scopeKey)) {
+      throw ManifestException(
+        null,
+        manifestUrl,
+        JSONObject().apply {
+          put("errorCode", "EXPERIENCE_SCOPE_KEY_NOT_VALID")
+          put(
+            "message",
+            "Expo Go could not open this project because its scope key \"$scopeKey\" is empty, \".\" or \"..\". " +
+              "Expo Go uses the scope key as a folder name, so this key could point outside the project's own folder. " +
+              "Use a scope key of the form \"@owner/slug\"."
+          )
+        }
+      )
+    }
+
+    // if the manifest is scoped to a random anonymous scope key, automatically verify it
+    if (ExponentManifest.isAnonymousExperience(manifest)) {
+      manifestJson.put(ExponentManifest.MANIFEST_IS_VERIFIED_KEY, true)
+    }
+
+    // otherwise set verified to false
+    if (!manifestJson.has(ExponentManifest.MANIFEST_IS_VERIFIED_KEY)) {
+      manifestJson.put(ExponentManifest.MANIFEST_IS_VERIFIED_KEY, false)
+    }
+
+    return manifestJson
+  }
+
   companion object {
     private val TAG = ExpoUpdatesAppLoader::class.java.simpleName
     const val UPDATES_EVENT_NAME = "Expo.nativeUpdatesEvent"
 
-    @Throws(JSONException::class)
-    private fun processManifestJson(manifestJson: JSONObject): JSONObject {
-      // if the manifest is scoped to a random anonymous scope key, automatically verify it
-      if (ExponentManifest.isAnonymousExperience(Manifest.fromManifestJson(manifestJson))) {
-        manifestJson.put(ExponentManifest.MANIFEST_IS_VERIFIED_KEY, true)
-      }
-
-      // otherwise set verified to false
-      if (!manifestJson.has(ExponentManifest.MANIFEST_IS_VERIFIED_KEY)) {
-        manifestJson.put(ExponentManifest.MANIFEST_IS_VERIFIED_KEY, false)
-      }
-
-      return manifestJson
-    }
+    // `ScopedContext` uses the URL-encoded scope key as a folder name. URL encoding changes "/" but keeps ".",
+    // so only these keys point outside the project's own folder.
+    private fun isScopeKeySafeAsPath(scopeKey: String): Boolean = scopeKey !in setOf("", ".", "..")
   }
 
   init {
