@@ -9,13 +9,14 @@ import { TerminalSquareIcon } from '@expo/styleguide-icons/outline/TerminalSquar
 import { type ComponentType, type SVGProps } from 'react';
 
 import { HomeCard, SectionHeader } from '~/ui/components/Home/components';
-import { SdkIcon } from '~/ui/components/Home/resources';
+import { ExactIcon, SdkIcon } from '~/ui/components/Home/resources';
 
 const PRODUCTS: {
   title: string;
   description: string;
   href: string;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
+  openInNewTab?: boolean;
 }[] = [
   {
     title: 'SDK',
@@ -24,16 +25,24 @@ const PRODUCTS: {
     Icon: SdkIcon,
   },
   {
-    title: 'Submit',
-    description: 'Ship to the app stores without the busywork',
-    href: '/deploy/submit-to-app-stores/',
-    Icon: EasSubmitIcon,
+    title: 'Exact',
+    description:
+      'Write an app once and run it natively on the web, macOS, iOS, and Linux, with your coding agent.',
+    href: 'https://exact.expo.dev/docs',
+    Icon: ExactIcon,
+    openInNewTab: true,
   },
   {
-    title: 'Workflows',
-    description: 'Mobile CI/CD built for React Native',
-    href: '/eas/workflows/get-started/',
-    Icon: Dataflow01Icon,
+    title: 'MCP',
+    description: 'Equip your AI assistants with the knowledge to build native Expo apps.',
+    href: '/mcp/',
+    Icon: TerminalSquareIcon,
+  },
+  {
+    title: 'Simulator',
+    description: "Put a screen in your agent's hands. Spin up secure cloud simulators on demand.",
+    href: '/eas/simulators/introduction/',
+    Icon: Phone01Icon,
   },
   {
     title: 'Build',
@@ -43,11 +52,10 @@ const PRODUCTS: {
     Icon: EasBuildIcon,
   },
   {
-    title: 'Updates',
-    description:
-      'Instantly deliver live updates, bug fixes, content changes, beta features, and more',
-    href: '/eas-update/introduction/',
-    Icon: LayersTwo01Icon,
+    title: 'Submit',
+    description: 'Ship to the app stores without the busywork',
+    href: '/deploy/submit-to-app-stores/',
+    Icon: EasSubmitIcon,
   },
   {
     title: 'Hosting',
@@ -56,34 +64,36 @@ const PRODUCTS: {
     Icon: Cloud01Icon,
   },
   {
+    title: 'Updates',
+    description:
+      'Instantly deliver live updates, bug fixes, content changes, beta features, and more',
+    href: '/eas-update/introduction/',
+    Icon: LayersTwo01Icon,
+  },
+  {
     title: 'Observe',
     description: 'Monitoring that knows your build pipeline to measure how your app feels.',
     href: '/eas/observe/',
     Icon: ActivityIcon,
   },
   {
-    title: 'Simulator',
-    description: "Put a screen in your agent's hands. Spin up secure cloud simulators on demand.",
-    href: '/eas/simulators/introduction/',
-    Icon: Phone01Icon,
-  },
-  {
-    title: 'MCP',
-    description: 'Equip your AI assistants with the knowledge to build native Expo apps.',
-    href: '/mcp/',
-    Icon: TerminalSquareIcon,
+    title: 'Workflows',
+    description: 'Mobile CI/CD built for React Native',
+    href: '/eas/workflows/get-started/',
+    Icon: Dataflow01Icon,
   },
 ];
 
 export function Ecosystem() {
   return (
     <>
-      <SectionHeader title="The Expo ecosystem" />
+      <SectionHeader title="Expo Ecosystem" />
       <div className="grid grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
-        {PRODUCTS.map(({ title, description, href, Icon }) => (
+        {PRODUCTS.map(({ title, description, href, Icon, openInNewTab }) => (
           <HomeCard
             key={title}
             href={href}
+            openInNewTab={openInNewTab}
             title={title}
             description={description}
             icon={<Icon aria-hidden className="icon-lg text-icon-default" />}
