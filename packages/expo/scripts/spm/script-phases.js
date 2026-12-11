@@ -147,8 +147,8 @@ export RN_DIR
 exec /bin/bash "$JSI_DIR/apple/scripts/build-swiftpm-app-phase.sh"
 `;
 
-/** Each phase, keyed by the npm package of the module that needs it. */
 // Also listed in packages/@expo/cli/src/prebuild/wireSwiftPMFrameworkTargets.ts (MIRRORED_SCRIPT_PHASES); a test checks they match.
+/** Each phase, keyed by the npm package of the module that needs it. */
 const SCRIPT_PHASES = [
   {
     packageName: 'expo-modules-jsi',

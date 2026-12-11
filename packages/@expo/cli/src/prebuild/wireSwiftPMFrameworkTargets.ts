@@ -236,8 +236,11 @@ function mirrorPackageProducts({ objects, app, target, sources, deriveId }: Wiri
  */
 function mirrorBaseConfiguration({ objects, app, target }: Wiring): void {
   const [xcconfigId] =
-    entriesOf<{ path?: string }>(objects, 'PBXFileReference').find(
-      ([, file]) => file.path && unquote(file.path) === GENERATED_XCCONFIG_PATH
+    entriesOf<{ path?: string; sourceTree?: string }>(objects, 'PBXFileReference').find(
+      ([, file]) =>
+        file.path &&
+        unquote(file.path) === GENERATED_XCCONFIG_PATH &&
+        unquote(file.sourceTree ?? '') === 'SOURCE_ROOT'
     ) ?? [];
   if (!xcconfigId) {
     throw new Error(
