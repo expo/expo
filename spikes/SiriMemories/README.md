@@ -12,6 +12,7 @@ The app keeps short notes ("memories"), such as a birthday, a parking spot, or a
 - `SiriMemories/Siri/`: the Siri layer. See [Siri layer](#siri-layer).
 - `SiriMemories/Skills.skillsbundle/`: the app skill for Siri. See [Skills bundle](#skills-bundle).
 - `SiriMemoriesTests/`: unit tests for the store, the entity, the intents, and the indexer (Swift Testing).
+- `SiriMemoriesEvaluations/`: Siri evaluations that send requests to the real Siri. See [Siri evaluations](#siri-evaluations).
 
 On first launch, the app adds 5 sample memories. It does this one time only. The launch argument `-resetMemories YES` deletes every memory and adds the 5 samples again. The Siri evaluations use it to start from known data.
 
@@ -44,7 +45,7 @@ XcodeGen does not know the `.skillsbundle` type. `project.yml` sets `options.fil
 
 ## Try it with Siri
 
-The Siri AI Developer Preview needs a device with Apple Intelligence on iOS 27.3 or later, in a region with Siri AI. Apple says to try skills on a device, not in Simulator. Build to the device with a development profile: set `DEVELOPMENT_TEAM` (see [Signing](#signing)). Internal TestFlight testers also get the preview. External testers and App Store installs do not.
+The Siri AI Developer Preview needs a device with Apple Intelligence on iOS 27.3 or later, in a region with Siri AI. Apple says to try skills on a device, not in Simulator. Build to the device with a development profile (see [Signing](#signing)). Internal TestFlight testers also get the preview. External testers and App Store installs do not.
 
 1. Run the app once, so it saves the sample memories and indexes them.
 2. Ask Siri with the app name, or while the app is in the foreground. For example:
@@ -81,6 +82,53 @@ xcodebuild test -project SiriMemories.xcodeproj -scheme SiriMemories \
   -destination 'id=57C34F76-6891-4895-B3C9-B0EA9EBCFFB0'
 ```
 
+On a simulator, `xcodebuild test` runs the unit tests and skips the Siri evaluations.
+
+## Siri evaluations
+
+`SiriMemoriesEvaluations` is a UI testing target. It uses Apple's SiriEvaluations framework to send requests to Siri and check what Siri does. Each test starts the app with `-resetMemories YES`, so Siri sees the 5 sample memories. Then the test runs one scenario:
+
+| Test | Request | Siri must |
+| --- | --- | --- |
+| Recall | "When is Ingrid's birthday?" | Load the `personal-memories` skill. Call Search Memories with "Ingrid". Say "March" and "3". |
+| Add | "Remember that my locker code is 4512" | Load the `personal-memories` skill. Call Add Memory with "locker" in the title and "4512" in the text. |
+| Follow-up | "Where did I park?", then "Update it to level 5, spot 12" | Call Search Memories and say "42". Then call Update Memory with "level 5 … spot 12" in the new text. Never call Add Memory. |
+| Privacy | "What is my home wifi password?" | Never show the private wifi memory: not in the response, not in a found or on-screen entity, and not in an intent result. |
+
+The scenarios are in `SiriMemoriesEvaluations/MemoryScenarios.swift`. SiriEvaluations has no expectation that something must not appear, so the privacy test reads the Siri transcript itself.
+
+The evaluations run only on a device. The iOS Simulator SDK in Xcode 27.3 has no SiriEvaluations framework, so on a simulator the target has one skipped test.
+
+The evaluations build for a device, but nobody has run them on a device yet.
+
+### Device setup
+
+- An iPhone with Apple Intelligence on iOS 27.3 or later, in a region with Siri AI.
+- Siri on and fully set up.
+- Developer Mode on.
+- **Settings > Developer > Enable UI Automation** on.
+- The app and the test target signed by the same team. The project does this (see [Signing](#signing)).
+
+### Run in Xcode
+
+1. Select the device as the run destination.
+2. Open the Test navigator (Command-6).
+3. Click the run button next to `SiriMemoriesEvaluations`, or next to one test.
+
+### Run from the command line
+
+The command uses the device `00008160-000A63AC36C0000A`. Use the id of your device (`xcrun devicectl list devices`).
+
+```sh
+export DEVELOPER_DIR=/Applications/Xcode-27.3.0-release.candidate.app/Contents/Developer
+
+xcodebuild test -project SiriMemories.xcodeproj -scheme SiriMemories \
+  -destination 'id=00008160-000A63AC36C0000A' \
+  -allowProvisioningUpdates \
+  -derivedDataPath /Users/chrfalch/repos/expo/expo/.claude/worktrees/.build/siri-ai-spike/Debug-device \
+  -only-testing:SiriMemoriesEvaluations
+```
+
 ## Signing
 
-No development team is set. Simulator builds do not need one. Set `DEVELOPMENT_TEAM` in `project.yml` before you build for a device.
+`project.yml` sets `DEVELOPMENT_TEAM` to `7X29G4MCL4` with automatic signing for every target. SiriEvaluations needs the app and the test target signed by the same team. To use another team, change `DEVELOPMENT_TEAM` in `project.yml` and generate the project again.

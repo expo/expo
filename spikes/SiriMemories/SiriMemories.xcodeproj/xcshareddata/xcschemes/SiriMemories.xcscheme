@@ -29,6 +29,20 @@
             buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
+               BlueprintIdentifier = "8B84C1D14656BC53539D6965"
+               BuildableName = "SiriMemoriesEvaluations.xctest"
+               BlueprintName = "SiriMemoriesEvaluations"
+               ReferencedContainer = "container:SiriMemories.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
                BlueprintIdentifier = "93369A5C4BD0CAA0AFC85D3C"
                BuildableName = "SiriMemoriesTests.xctest"
                BlueprintName = "SiriMemoriesTests"
@@ -60,6 +74,16 @@
                BlueprintIdentifier = "93369A5C4BD0CAA0AFC85D3C"
                BuildableName = "SiriMemoriesTests.xctest"
                BlueprintName = "SiriMemoriesTests"
+               ReferencedContainer = "container:SiriMemories.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "8B84C1D14656BC53539D6965"
+               BuildableName = "SiriMemoriesEvaluations.xctest"
+               BlueprintName = "SiriMemoriesEvaluations"
                ReferencedContainer = "container:SiriMemories.xcodeproj">
             </BuildableReference>
          </TestableReference>

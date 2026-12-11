@@ -13,7 +13,7 @@ options:
 settings:
   base:
     SWIFT_VERSION: "6.0"
-    DEVELOPMENT_TEAM: ""
+    DEVELOPMENT_TEAM: 7X29G4MCL4
     CODE_SIGN_STYLE: Automatic
     MARKETING_VERSION: "1.0"
     CURRENT_PROJECT_VERSION: "1"
@@ -43,15 +43,30 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.chrfalch.SiriMemoriesTests
         GENERATE_INFOPLIST_FILE: YES
+  SiriMemoriesEvaluations:
+    # SiriEvaluations runs only in a UI testing target, on a device.
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - SiriMemoriesEvaluations
+    dependencies:
+      - target: SiriMemories
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.chrfalch.SiriMemoriesEvaluations
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: SiriMemories
 schemes:
   SiriMemories:
     build:
       targets:
         SiriMemories: all
         SiriMemoriesTests: [test]
+        SiriMemoriesEvaluations: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - SiriMemoriesTests
+        - SiriMemoriesEvaluations
