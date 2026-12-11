@@ -127,6 +127,8 @@ internal class HostView(context: Context, appContext: AppContext) :
   private val onLayoutContent by EventDispatcher<LayoutContentEvent>()
   private var lastDispatchedContentSize: IntSize? = null
   private var lastFitContentsStyleSize: Pair<Double?, Double?>? = null
+  private var isMeasuringToFitContents = false
+  private var pendingFitContentsLayout: Pair<IntSize, Density>? = null
 
   // The size a child fraction was resolved against, in dp.
   // matchContents would otherwise publish the percentage result and the next pass divides it again.
@@ -349,6 +351,11 @@ internal class HostView(context: Context, appContext: AppContext) :
   }
 
   private fun dispatchOnLayoutContent(size: IntSize, density: Density) {
+    if (isMeasuringToFitContents) {
+      // `measureToFitContents` measures more than once. Only the size of the last pass is sent.
+      pendingFitContentsLayout = size to density
+      return
+    }
     if (lastDispatchedContentSize == size) {
       return
     }
@@ -398,6 +405,19 @@ internal class HostView(context: Context, appContext: AppContext) :
    * gets, so the ideal size must not be replaced by the smaller measured size.
    */
   private fun measureToFitContents(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    isMeasuringToFitContents = true
+    try {
+      measureContentToFit(widthMeasureSpec, heightMeasureSpec)
+    } finally {
+      isMeasuringToFitContents = false
+    }
+    pendingFitContentsLayout?.let { (size, density) ->
+      pendingFitContentsLayout = null
+      dispatchOnLayoutContent(size, density)
+    }
+  }
+
+  private fun measureContentToFit(widthMeasureSpec: Int, heightMeasureSpec: Int) {
     val fitHorizontal = props.fitContentsHorizontal.value == true
     val fitVertical = props.fitContentsVertical.value == true
     val matchHorizontal = props.matchContentsHorizontal.value == true
@@ -414,13 +434,15 @@ internal class HostView(context: Context, appContext: AppContext) :
     val idealWidth = composeView.measuredWidth
 
     val widthLimit = measureSpecLimit(widthMeasureSpec)
-    if (fitHorizontal && widthLimit != null && idealWidth > widthLimit) {
+    // Before Yoga gets the first style size, it can give the host a size of 0. A height measured
+    // at a width of 0 is the height of a label with one character on each line.
+    if (fitHorizontal && widthLimit != null && widthLimit > 0 && idealWidth > widthLimit) {
       super.onMeasure(MeasureSpec.makeMeasureSpec(widthLimit, MeasureSpec.AT_MOST), heightSpecForWidth)
     }
     val idealHeight = composeView.measuredHeight
 
     val heightLimit = measureSpecLimit(heightMeasureSpec)
-    if (fitVertical && heightLimit != null && idealHeight > heightLimit) {
+    if (fitVertical && heightLimit != null && heightLimit > 0 && idealHeight > heightLimit) {
       super.onMeasure(
         MeasureSpec.makeMeasureSpec(composeView.measuredWidth, MeasureSpec.EXACTLY),
         MeasureSpec.makeMeasureSpec(heightLimit, MeasureSpec.AT_MOST)

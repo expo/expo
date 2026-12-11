@@ -91,12 +91,22 @@ struct HostView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
         : AnyLayout(ZStackLayout(alignment: alignment))
       let fitHorizontal = !props.useViewportSizeMeasurement && props.fitContentsHorizontal
       let fitVertical = !props.useViewportSizeMeasurement && props.fitContentsVertical
+      let fitsContents = fitHorizontal || fitVertical
       Group {
-        if fitHorizontal || fitVertical {
+        if fitsContents {
           FitContentsLayout(fitHorizontal: fitHorizontal, fitVertical: fitVertical) {
+            // The probe must measure the content with the host modifiers, such as `padding`.
             HostLayout {
               Children()
             }
+            .modifier(LayoutDirectionModifier(layoutDirection: layoutDirection))
+            .modifier(ColorSchemeModifier(colorScheme: props.colorScheme?.toColorScheme()))
+            .modifier(SeedColorModifier(seedColor: props.seedColor))
+            .applyModifiers(
+              props.modifiers,
+              appContext: props.appContext,
+              globalEventDispatcher: props.globalEventDispatcher
+            )
             FitContentsProbe(props: props)
           }
         } else {
@@ -115,7 +125,7 @@ struct HostView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
       .modifier(ColorSchemeModifier(colorScheme: props.colorScheme?.toColorScheme()))
       .modifier(SeedColorModifier(seedColor: props.seedColor))
       .applyModifiers(
-        props.modifiers,
+        fitsContents ? nil : props.modifiers,
         appContext: props.appContext,
         globalEventDispatcher: props.globalEventDispatcher
       )
@@ -250,6 +260,7 @@ private struct FitContentsLayout: Layout {
 
   private struct Measurement {
     let fitted: CGSize
+    let proposal: ProposedViewSize
     let styleSize: CGSize
   }
 
@@ -265,14 +276,7 @@ private struct FitContentsLayout: Layout {
       return
     }
     let measurement = measure(content, proposal: proposal)
-    content.place(
-      at: bounds.origin,
-      anchor: .topLeading,
-      proposal: ProposedViewSize(
-        width: fitHorizontal ? bounds.width : proposal.width,
-        height: fitVertical ? bounds.height : proposal.height
-      )
-    )
+    content.place(at: bounds.origin, anchor: .topLeading, proposal: measurement.proposal)
     if subviews.count > 1 {
       subviews[1].place(at: bounds.origin, anchor: .topLeading, proposal: ProposedViewSize(measurement.styleSize))
     }
@@ -288,13 +292,17 @@ private struct FitContentsLayout: Layout {
     var height = proposal.height
     var idealHeight: CGFloat = 0
     if fitVertical {
-      idealHeight = content.sizeThatFits(ProposedViewSize(width: width, height: nil)).height
+      // Before Yoga gets the first style size, it can give the host a width of 0. A height
+      // measured at that width is the height of a label with one character on each line.
+      let widthForHeight = fitHorizontal && width == 0 ? idealWidth : width
+      idealHeight = content.sizeThatFits(ProposedViewSize(width: widthForHeight, height: nil)).height
       height = min(idealHeight, bounded(proposal.height) ?? idealHeight)
     }
-    let size = content.sizeThatFits(ProposedViewSize(width: width, height: height))
-    let fitted = CGSize(width: width ?? size.width, height: height ?? size.height)
+    let contentProposal = ProposedViewSize(width: width, height: height)
+    let fitted = content.sizeThatFits(contentProposal)
     return Measurement(
       fitted: fitted,
+      proposal: contentProposal,
       styleSize: CGSize(
         width: fitHorizontal ? idealWidth : fitted.width,
         height: fitVertical ? idealHeight : fitted.height

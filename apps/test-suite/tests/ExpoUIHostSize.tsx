@@ -253,6 +253,9 @@ export async function test(
 
     it('limits a fitContents Host to the width of its parent', async () => {
       const { laid, content } = await measureFit({ parentWidth: NARROW_WIDTH, label: LONG_LABEL });
+      expect(laid.width).toBeGreaterThan(0);
+      expect(laid.height).toBeGreaterThan(0);
+      expect(content.width).toBeGreaterThan(0);
 
       expect(laid.width).toBeLessThan(NARROW_WIDTH + TOLERANCE);
       expect(content.width).toBeLessThan(laid.width + TOLERANCE);
@@ -266,6 +269,9 @@ export async function test(
         withSibling: true,
       });
 
+      expect(laid.width).toBeGreaterThan(0);
+      expect(laid.height).toBeGreaterThan(0);
+      expect(content.width).toBeGreaterThan(0);
       expect(laid.width).toBeLessThan(ROW_WIDTH - ROW_GAP - SIBLING_WIDTH + TOLERANCE);
       expect(content.width).toBeLessThan(laid.width + TOLERANCE);
       expect(Math.abs(laid.height - content.height)).toBeLessThan(TOLERANCE);
@@ -282,7 +288,9 @@ export async function test(
       expect(before.laid.width).toBeLessThan(NARROW_WIDTH + TOLERANCE);
       expect(after.laid.width).toBeGreaterThan(NARROW_WIDTH + TOLERANCE);
       expect(after.laid.width).toBeLessThan(WIDE_WIDTH + TOLERANCE);
-      expect(Math.abs(after.laid.width - after.content.width)).toBeLessThan(TOLERANCE);
+      expect(after.content.width).toBeGreaterThan(0);
+      // A wrapped SwiftUI text is as wide as its longest line, which can be narrower than the host.
+      expect(after.content.width).toBeLessThan(after.laid.width + TOLERANCE);
       expect(Math.abs(after.laid.height - after.content.height)).toBeLessThan(TOLERANCE);
     });
   });
