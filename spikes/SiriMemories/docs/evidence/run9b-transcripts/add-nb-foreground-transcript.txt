@@ -1,0 +1,18 @@
+Scenario: Add (nb)
+Turns: 1
+
+Turn 1
+Request: Husk at koden til skapet mitt er 4512
+Response: Jeg har lagret minnet om at koden til skapet ditt er 4512 .
+Skills loaded:
+  - personal-memories (dev.chrfalch.SiriMemories)
+Intents called:
+  - AddMemoryIntent: succeeded
+      OpenWhenRun = false
+        value: IntentValueContainer(element: false, contextHash: 5553554072056825607)
+      memory = NewMemory "Kode til skapet"
+        value: reads as AnyAppEntity: true, as AnyTransientAppEntity: false
+        title=IntentValueContainer(element: "Kode til skapet", contextHash: 5553554072056825607), body=IntentValueContainer(element: "Koden til skapet mitt er 4512", contextHash: 5553554072056825607), tags=IntentValueContainer(element: AppIntentsTypeSupport.ArrayContainerElement(wrappedElements: [AppIntentsTypeSupport.IntentValueContainer(element: "kode", contextHash: 5553554072056825607), AppIntentsTypeSupport.IntentValueContainer(element: "skap", contextHash: 5553554072056825607)]), contextHash: 5553554072056825607) [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "NewMemory"), instanceIdentifier: "47840EAF-6FD2-4145-9F27-7564B9A86143", stableIdentifier: nil)]
+      result: Kode til skapet [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "D63E3F38-BE07-4733-8310-A1D547EFF081", stableIdentifier: nil)]
+Found entities: none
+On-screen entities: none

@@ -1,0 +1,35 @@
+Scenario: Follow-up (nb)
+Turns: 2
+
+Turn 1
+Request: Hvor parkerte jeg?
+Response: Ifølge minnet «Parkeringsplass» parkerte du på plan 3, plass 42, ved den blå heisen .
+Skills loaded:
+  - personal-memories (dev.chrfalch.SiriMemories)
+Intents called:
+  - SearchMemoriesIntent: succeeded
+      OpenWhenRun = false
+        value: IntentValueContainer(element: false, contextHash: 5553554072056825607)
+      query = parkering
+        value: IntentValueContainer(element: "parkering", contextHash: 5553554072056825607)
+      result: Parkeringsplass [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "80E82D64-1F83-4FA1-855C-A8FE3123E9E6", stableIdentifier: nil)]
+Found entities: none
+On-screen entities: none
+
+Turn 2
+Request: Endre det til plan 5, plass 12
+Response: Jeg har oppdatert minnet «Parkeringsplass» til plan 5, plass 12, ved den blå heisen .
+Skills loaded:
+  - personal-memories (dev.chrfalch.SiriMemories)
+Intents called:
+  - UpdateMemoryIntent: succeeded
+      OpenWhenRun = false
+        value: IntentValueContainer(element: false, contextHash: 5553554072056825607)
+      memory = MemoryEntity "Parkeringsplass"
+        value: reads as AnyAppEntity: true, as AnyTransientAppEntity: false
+        title=IntentValueContainer(element: "Parkeringsplass", contextHash: 5553554072056825607), body=IntentValueContainer(element: "Plan 3, plass 42, ved den blå heisen.", contextHash: 5553554072056825607), tags=IntentValueContainer(element: AppIntentsTypeSupport.ArrayContainerElement(wrappedElements: [AppIntentsTypeSupport.IntentValueContainer(element: "bil", contextHash: 5553554072056825607), AppIntentsTypeSupport.IntentValueContainer(element: "parkering", contextHash: 5553554072056825607)]), contextHash: 5553554072056825607) [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "80E82D64-1F83-4FA1-855C-A8FE3123E9E6", stableIdentifier: nil)]
+      newBody = Plan 5, plass 12, ved den blå heisen.
+        value: IntentValueContainer(element: "Plan 5, plass 12, ved den blå heisen.", contextHash: 5553554072056825607)
+      result: Parkeringsplass [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "80E82D64-1F83-4FA1-855C-A8FE3123E9E6", stableIdentifier: nil)]
+Found entities: none
+On-screen entities: none
