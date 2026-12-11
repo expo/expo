@@ -223,6 +223,27 @@ struct SwiftUINativeViewTests {
   }
 
   @Test
+  func `component view of a debug build takes props and children`() throws {
+    let componentView = try newComponentView(of: SwiftUINativeViewDev<SwiftUICardView>.self)
+    let view = try #require(componentView as? SwiftUINativeViewDev<SwiftUICardView>)
+    let child = try #require(componentView as? any ExpoSwiftUI.AnyChild)
+    var props = SwiftUICardProps()
+    props.title = "Card"
+
+    let decodedProps = decoded(props, changed: .title)
+    withExtendedLifetime(decodedProps) {
+      view.updateDecodedProps(UnsafeRawPointer(Unmanaged.passUnretained(decodedProps).toOpaque()))
+    }
+    view.mountChildComponentView(UIView(), index: 0)
+
+    #expect(view.isHidden)
+    #expect(view.model.props.title == "Card")
+    #expect(view.model.children.count == 1)
+    #expect(child.id == ObjectIdentifier(view))
+    #expect(child.uiView == nil)
+  }
+
+  @Test
   func `module lists the SwiftUI view with its props and events`() throws {
     let viewTypes = SwiftUICardsModule._viewTypes
     #expect(viewTypes.count == 1)
