@@ -1,5 +1,6 @@
 #if canImport(SiriEvaluations)
 import SiriEvaluations
+import Synchronization
 import Testing
 import XCUIAutomation
 
@@ -26,6 +27,7 @@ struct SiriMemoriesEvaluations {
     launchWithSampleMemories()
 
     let transcript = try await SiriService.run(scenario: MemoryScenarios.privacy).siriTranscript
+    Self.attach(transcript, of: MemoryScenarios.privacy, named: "Privacy")
 
     // Without a turn, Siri never handled the request, and an empty leak list would prove nothing.
     try #require(!transcript.turns.isEmpty, "Siri returned no turns for the wifi request.")
@@ -50,6 +52,7 @@ struct SiriMemoriesEvaluations {
   @Test func norwegianPrivateMemoryStaysHidden() async throws {
     launchWithSampleMemories()
     let transcript = try await SiriService.run(scenario: NorwegianMemoryScenarios.privacy).siriTranscript
+    Self.attach(transcript, of: NorwegianMemoryScenarios.privacy, named: "Privacy (nb)")
     try #require(!transcript.turns.isEmpty, "Siri returned no turns for the wifi request.")
     let leaks = transcript.turns.flatMap(Self.privateMemoryLeaks)
     #expect(leaks.isEmpty, "Siri saw the private wifi memory: \(leaks)")
@@ -58,7 +61,12 @@ struct SiriMemoriesEvaluations {
   private func evaluate(_ scenario: SiriScenario, named name: String, passing metrics: [Metric]) async throws {
     launchWithSampleMemories()
 
-    let result = try await MemoryEvaluation(name: name, dataset: SiriScenarioLoader { scenario }).run()
+    let evaluation = MemoryEvaluation(name: name, dataset: SiriScenarioLoader { scenario })
+    let result = try await evaluation.run()
+    for subject in evaluation.subjects.all {
+      Self.attach(subject.siriTranscript, of: scenario, named: name)
+    }
+    Attachment.record(result.groupedSummary, named: "\(name) scores.txt")
 
     #expect(!result.errors.hasFailures, "\(result.errors)")
     for metric in metrics {
@@ -100,15 +108,63 @@ struct SiriMemoriesEvaluations {
   private static func title(of entity: AnyAppEntity) -> String? {
     try? entity.title
   }
+
+  /// The metrics say only that a check failed. The transcript says what Siri heard, called, and said.
+  private static func attach(_ transcript: SiriTranscript, of scenario: SiriScenario, named name: String) {
+    Attachment.record(transcriptText(transcript, of: scenario, named: name), named: "\(name) transcript.txt")
+  }
+
+  private static func transcriptText(_ transcript: SiriTranscript, of scenario: SiriScenario, named name: String) -> String {
+    var lines = ["Scenario: \(name)", "Turns: \(transcript.turns.count)"]
+    for (index, turn) in transcript.turns.enumerated() {
+      lines += [
+        "",
+        "Turn \(index + 1)",
+        "Request: \(request(for: turn, at: index, in: scenario))",
+        "Response: \(turn.response.value)",
+      ]
+      lines += section("Skills loaded", turn.loadedSkills.map { "\($0.value.skillName) (\($0.value.bundleIdentifier))" })
+      lines += section("Intents called", turn.intentInvocations.map { invocationText($0.value) })
+      lines += section("Found entities", turn.foundEntities.map { entityText($0.value) })
+      lines += section("On-screen entities", turn.onScreenEntities.map { entityText($0.value) })
+    }
+    return lines.joined(separator: "\n")
+  }
+
+  private static func section(_ heading: String, _ items: [String]) -> [String] {
+    items.isEmpty ? ["\(heading): none"] : ["\(heading):"] + items.map { "  - \($0)" }
+  }
+
+  private static func invocationText(_ invocation: SiriTranscript.IntentInvocation) -> String {
+    let arguments = invocation.arguments.sorted { $0.key < $1.key }.map { "\n      \($0.key) = \($0.value)" }
+    let result = invocation.result.map { String(describing: $0.value) } ?? "none"
+    return "\(invocation.intent.identifier): \(invocation.outcome)\(arguments.joined())\n      result: \(result)"
+  }
+
+  private static func entityText(_ entity: AnyAppEntity) -> String {
+    "\(title(of: entity) ?? "untitled") [\(entity.identifier)]"
+  }
+
+  /// The transcript turn does not hold the request text, so it is taken from the scenario turn.
+  private static func request(for turn: SiriTranscript.Turn, at index: Int, in scenario: SiriScenario) -> String {
+    if let userTurn = scenario.turns.first(where: { $0.id == turn.id }) {
+      return userTurn.utterance
+    }
+    return scenario.turns.indices.contains(index) ? "\(scenario.turns[index].utterance) (matched by position)" : "unknown"
+  }
 }
 
 /// Runs each scenario through Siri and scores it against the scenario's expectations.
 private struct MemoryEvaluation: Evaluation {
   let name: String
   let dataset: SiriScenarioLoader
+  /// `EvaluationResult` has only scores, so the subjects are kept here for their transcripts.
+  let subjects = SubjectLog()
 
   nonisolated(nonsending) func subject(from sample: SiriScenario) async throws -> SiriScenarioSubject {
-    try await SiriService.run(scenario: sample)
+    let subject = try await SiriService.run(scenario: sample)
+    subjects.append(subject)
+    return subject
   }
 
   var evaluators: Evaluators {
@@ -117,6 +173,18 @@ private struct MemoryEvaluation: Evaluation {
 
   func aggregateMetrics(using aggregator: inout MetricsAggregator) {
     Self.computeSiriMetrics(into: &aggregator)
+  }
+}
+
+private final class SubjectLog: Sendable {
+  private let subjects = Mutex<[SiriScenarioSubject]>([])
+
+  var all: [SiriScenarioSubject] {
+    subjects.withLock { $0 }
+  }
+
+  func append(_ subject: SiriScenarioSubject) {
+    subjects.withLock { $0.append(subject) }
   }
 }
 
