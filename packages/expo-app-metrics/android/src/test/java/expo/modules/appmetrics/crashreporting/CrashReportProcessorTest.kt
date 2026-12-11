@@ -1,5 +1,6 @@
 package expo.modules.appmetrics.crashreporting
 
+import android.app.ActivityManager
 import android.app.ApplicationExitInfo
 import expo.modules.appmetrics.ObserveConsentGrantedRule
 import kotlinx.coroutines.test.runTest
@@ -349,7 +350,14 @@ class CrashReportProcessorTest {
     runTest {
       exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_CRASH, timestampMillis = 1_000)
       exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_ANR, timestampMillis = 2_000)
-      exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_SIGNALED, status = 9, timestampMillis = 3_000)
+      exitRecords += ExitRecord(
+        reason = ApplicationExitInfo.REASON_SIGNALED,
+        status = 9,
+        description = null,
+        timestampMillis = 3_000,
+        pid = 123,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+      )
 
       processor().process()
 
