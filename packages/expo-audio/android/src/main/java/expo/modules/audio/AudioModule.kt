@@ -590,7 +590,11 @@ class AudioModule : Module() {
   }
 
   @OptIn(DelicateCoroutinesApi::class)
-  internal fun registerPlayer(player: AudioPlayer, keepAudioSessionActive: Boolean) {
+  internal fun registerPlayer(
+    player: AudioPlayer,
+    keepAudioSessionActive: Boolean,
+    mediaSource: MediaSource?
+  ) {
     ensureStarted()
     player.keepAudioSessionActive = keepAudioSessionActive
 
@@ -608,7 +612,10 @@ class AudioModule : Module() {
       }
     }
     player.onPlayRequest = { playWithAudioFocus(player) }
-    players[player.id] = player
+    appContext.mainQueue.launch {
+      players[playerId] = player
+      mediaSource?.let { player.setMediaSource(it) }
+    }
   }
 
   internal fun registerPlaylist(playlist: AudioPlaylist) {
