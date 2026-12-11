@@ -27,7 +27,14 @@ struct MeUserActorResponse: Codable {
 }
 
 struct MeUserActorData: Codable {
-  let meUserActor: User
+  // `meUserActor` is null for a signed-in actor that is not a user, such as a Partner API user.
+  // Only a null `meActor` means that the server rejected the session.
+  let meActor: MeActor?
+  let meUserActor: User?
+}
+
+struct MeActor: Codable {
+  let id: String
 }
 
 struct Branch: Codable {

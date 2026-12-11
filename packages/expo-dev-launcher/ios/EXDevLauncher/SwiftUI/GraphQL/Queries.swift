@@ -3,9 +3,14 @@
 import Foundation
 
 class Queries {
-  static func getUserProfile() async throws -> User {
+  /// Returns nil for a valid session whose actor is not a user, such as a Partner API user.
+  /// Throws when the server rejected the session (`meActor` is null).
+  static func getUserProfile() async throws -> User? {
     let query = """
     {
+      meActor {
+        id
+      }
       meUserActor {
         id
         appCount
@@ -25,6 +30,9 @@ class Queries {
     """
 
     let response: MeUserActorResponse = try await APIClient.shared.request(query)
+    guard response.data.meActor != nil else {
+      throw APIError.invalidResponse
+    }
     return response.data.meUserActor
   }
 

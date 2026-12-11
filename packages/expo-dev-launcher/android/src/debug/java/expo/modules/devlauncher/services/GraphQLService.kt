@@ -13,6 +13,9 @@ private val jsonMediaType = "application/json".toMediaType()
 
 private const val ME_QUERY = """
 query Me {
+  meActor {
+    id
+  }
   meUserActor {
     id
     appCount
@@ -118,10 +121,17 @@ data class GraphQLResponse<T>(
 data class GraphQLError(val message: String? = null)
 
 // Me
-data class MeData(val meUserActor: MeUserActor? = null) {
+// `meUserActor` is null for a signed-in actor that is not a user, such as a Partner API user.
+// Only a null `meActor` means that the server rejected the session.
+data class MeData(
+  val meActor: MeActor? = null,
+  val meUserActor: MeUserActor? = null
+) {
   val accounts: List<UserAccount>
     get() = meUserActor?.accounts ?: emptyList()
 }
+
+data class MeActor(val id: String)
 
 data class MeUserActor(
   val id: String,
