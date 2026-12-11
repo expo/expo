@@ -815,9 +815,9 @@ export interface NativeTabTriggerProps {
    */
   disableIndicator?: boolean;
   /**
-   * The visibility mode of the tab item label for this tab.
+   * The visibility mode of the tab item labels while this tab is selected.
    *
-   * When set on a trigger, it takes precedence over the value set on `NativeTabs`.
+   * Android has one label visibility mode for the whole tab bar. When this tab is selected, this value replaces the value set on `NativeTabs` for all tabs. To set one mode for all tabs, use `labelVisibilityMode` on `NativeTabs`.
    *
    * @see [Material Components documentation](https://github.com/material-components/material-components-android/blob/master/docs/components/BottomNavigation.md#making-navigation-bar-accessible)
    *
