@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { ToolSchema } from '@modelcontextprotocol/sdk/types.js';
 import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
 import { render } from '@testing-library/react';
 
@@ -672,6 +673,7 @@ describe(WebMcpTools, () => {
       Object.keys(calls)
     );
     for (const [name, inputs] of Object.entries(calls)) {
+      expect(ToolSchema.safeParse(tools[name]).error).toBeUndefined();
       const validate = validator.getValidator(tools[name].outputSchema ?? {});
       for (const input of inputs) {
         const result = await tools[name].execute(input, { signal });

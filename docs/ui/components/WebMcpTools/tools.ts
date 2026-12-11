@@ -35,7 +35,7 @@ type InputSchema = {
   additionalProperties: false;
 };
 
-type OutputSchema = { oneOf: Record<string, unknown>[] };
+type OutputSchema = { type: 'object'; oneOf: Record<string, unknown>[] };
 
 type ToolResult = string | Record<string, unknown>;
 
@@ -705,6 +705,7 @@ export function registerWebMcpTools() {
             additionalProperties: false,
           },
           outputSchema: {
+            type: 'object',
             oneOf: [
               {
                 type: 'object',
@@ -793,6 +794,7 @@ export function registerWebMcpTools() {
             additionalProperties: false,
           },
           outputSchema: {
+            type: 'object',
             oneOf: [
               {
                 type: 'object',
@@ -873,6 +875,7 @@ export function registerWebMcpTools() {
             additionalProperties: false,
           },
           outputSchema: {
+            type: 'object',
             oneOf: [
               {
                 type: 'object',
@@ -970,6 +973,7 @@ export function registerWebMcpTools() {
             additionalProperties: false,
           },
           outputSchema: {
+            type: 'object',
             oneOf: [
               {
                 type: 'object',
