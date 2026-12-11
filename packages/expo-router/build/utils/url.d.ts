@@ -5,6 +5,10 @@
 export declare function hasUrlProtocolPrefix(href: string): boolean;
 export declare function isWellKnownUri(href: string): boolean;
 export declare function shouldLinkExternally(href: string): boolean;
+/**
+ * Throws an error with a warning for the developer when navigation must not open `href`.
+ */
+export declare function assertSafeExternalHref(href: string): void;
 export declare function parseUrlUsingCustomBase(href: string): URL;
 export declare function safeDecodeURI(value: any): any;
 export declare function safeDecodeURIComponent(value: any): any;

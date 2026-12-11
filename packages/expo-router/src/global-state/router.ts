@@ -14,7 +14,7 @@ import {
 } from '../domComponents/emitDomEvent';
 import { resolveHref } from '../link/href';
 import type { Href, RoutePath, RouteInputParams } from '../types';
-import { shouldLinkExternally } from '../utils/url';
+import { assertSafeExternalHref, shouldLinkExternally } from '../utils/url';
 
 export function navigate(url: Href, options?: NavigationOptions) {
   return linkTo(resolveHref(url), { ...options, event: 'NAVIGATE' });
@@ -127,6 +127,13 @@ export function linkTo(originalHref: Href, options: LinkToOptions = {}) {
 
     if (href.startsWith('//') && Platform.OS !== 'web') {
       href = `https:${href}`;
+    }
+
+    try {
+      assertSafeExternalHref(href);
+    } catch (error) {
+      console.warn(error instanceof Error ? error.message : error);
+      return;
     }
 
     Linking.openURL(href);

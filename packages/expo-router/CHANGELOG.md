@@ -12,6 +12,7 @@
 
 ### 🐛 Bug fixes
 
+- Blocked unsafe URL schemes, such as `javascript:`, in navigation. ([#55267](https://github.com/expo/expo/pull/55267) by [@hassankhan](https://github.com/hassankhan))
 - Keep the current screen visible when prefetching `..`, `../`, or an external URL. ([#54893](https://github.com/expo/expo/pull/54893) by [@Ubax](https://github.com/Ubax))
 - Fix redirects so dynamic segments match the URL and query strings are preserved. ([#52711](https://github.com/expo/expo/pull/52711) by [@itisrmk](https://github.com/itisrmk))
 - Prevent `<Link>` from dropping the search params, hash, or part of an external URL from its `href` when they contain parentheses. ([#52587](https://github.com/expo/expo/pull/52587) by [@hassankhan](https://github.com/hassankhan))

@@ -143,6 +143,13 @@ function linkTo(originalHref, options = {}) {
         if (href.startsWith('//') && react_native_1.Platform.OS !== 'web') {
             href = `https:${href}`;
         }
+        try {
+            (0, url_1.assertSafeExternalHref)(href);
+        }
+        catch (error) {
+            console.warn(error instanceof Error ? error.message : error);
+            return;
+        }
         Linking.openURL(href);
         return;
     }
