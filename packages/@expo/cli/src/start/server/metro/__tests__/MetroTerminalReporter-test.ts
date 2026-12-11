@@ -47,6 +47,14 @@ jest.mock('../../serverLogLikeMetro', () => {
 });
 
 describe('symbolicate React stacks', () => {
+  beforeAll(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '0';
+  });
+
+  afterAll(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
   const buildID = '1';
 
   const terminal = {
@@ -319,6 +327,14 @@ describe('symbolicate React stacks', () => {
 });
 
 describe('client log platform prefix and format substitution', () => {
+  beforeAll(() => {
+    process.env.EXPO_UNSTABLE_CDP_LOGS = '0';
+  });
+
+  afterAll(() => {
+    delete process.env.EXPO_UNSTABLE_CDP_LOGS;
+  });
+
   const terminal = {
     log: jest.fn(),
     persistStatus: jest.fn(),
@@ -787,142 +803,6 @@ describe('non-interactive terminal output', () => {
   });
 });
 
-describe('status cleared before log lines', () => {
-  beforeEach(() => mockIsInteractive.mockReturnValue(true));
-  afterEach(() => mockIsInteractive.mockReturnValue(false));
-
-  /**
-   * While a status is set, Metro's Terminal.log() writes the last written status again below
-   * each log line, which is often a stale progress bar. update() clears the status before _log()
-   * runs, so log lines are written on their own.
-   */
-
-  const buildID1 = 'build-1';
-  const entryFile = 'node_modules/expo-router/entry.js';
-  const webDetails = asBundleDetails({
-    entryFile,
-    platform: 'web',
-    bundleType: 'bundle',
-  });
-
-  function createReporter() {
-    const callOrder: { type: 'log' | 'status'; content: string }[] = [];
-
-    const terminal = {
-      log: jest.fn((...args: any[]) => {
-        const content = stripAnsi(args.join(' ')) ?? '';
-        callOrder.push({ type: 'log', content });
-      }),
-      persistStatus: jest.fn(),
-      status: jest.fn((...args: any[]) => {
-        const content = stripAnsi(args.join(' ')) ?? '';
-        callOrder.push({ type: 'status', content });
-        // `Terminal.status` returns the resolved status string.
-        return content;
-      }),
-      flush: jest.fn(),
-    } satisfies Partial<Terminal>;
-
-    const reporter = new MetroTerminalReporter('/', terminal as any);
-    reporter._getElapsedTime = jest.fn(() => BigInt(100_000_000));
-    return { reporter, terminal, callOrder };
-  }
-
-  it('clears status before any log call during bundle_build_done', () => {
-    const { reporter, callOrder } = createReporter();
-
-    // Start a bundle and add progress
-    reporter.update({
-      type: 'bundle_build_started',
-      buildID: buildID1,
-      bundleDetails: { ...webDetails, buildID: buildID1 },
-      isPrefetch: false,
-    } as any);
-    reporter.update({
-      type: 'bundle_transform_progressed',
-      buildID: buildID1,
-      transformedFileCount: 50,
-      totalFileCount: 100,
-    } as any);
-
-    callOrder.length = 0;
-
-    // Bundle completes
-    reporter.update({
-      type: 'bundle_build_done',
-      buildID: buildID1,
-      bundleDetails: { ...webDetails, buildID: buildID1 },
-    } as any);
-
-    // The FIRST call should be status('') to clear progress bars
-    expect(callOrder[0]).toEqual({ type: 'status', content: '' });
-
-    // The log should come after the clear
-    const bundledLog = callOrder.find((c) => c.type === 'log' && c.content.includes('Bundled'));
-    expect(bundledLog).toBeDefined();
-  });
-
-  it('clears status before server log warnings', () => {
-    const { reporter, callOrder } = createReporter();
-
-    // Start a bundle (web) and add progress
-    reporter.update({
-      type: 'bundle_build_started',
-      buildID: buildID1,
-      bundleDetails: { ...webDetails, buildID: buildID1 },
-      isPrefetch: false,
-    } as any);
-    reporter.update({
-      type: 'bundle_transform_progressed',
-      buildID: buildID1,
-      transformedFileCount: 883,
-      totalFileCount: 886,
-    } as any);
-
-    callOrder.length = 0;
-
-    // A server log (WARN) comes in while web bundle is still active
-    reporter.update({
-      type: 'unstable_server_log',
-      level: 'warn',
-      data: ['Deep imports from react-native are deprecated'],
-    } as any);
-
-    // The FIRST call should be status('') to clear the web progress bar
-    expect(callOrder[0]).toEqual({ type: 'status', content: '' });
-
-    // Status should be restored at the end (web bundle still active)
-    const lastStatus = [...callOrder].reverse().find((c) => c.type === 'status');
-    expect(lastStatus?.content).toContain(entryFile);
-  });
-
-  it('does not clear status for progress events', () => {
-    const { reporter, callOrder } = createReporter();
-
-    // Start a bundle
-    reporter.update({
-      type: 'bundle_build_started',
-      buildID: buildID1,
-      bundleDetails: { ...webDetails, buildID: buildID1 },
-      isPrefetch: false,
-    } as any);
-
-    callOrder.length = 0;
-
-    // Progress event should NOT clear the status
-    reporter.update({
-      type: 'bundle_transform_progressed',
-      buildID: buildID1,
-      transformedFileCount: 50,
-      totalFileCount: 100,
-    } as any);
-
-    // Should not start with a clear
-    const firstStatus = callOrder.find((c) => c.type === 'status');
-    expect(firstStatus?.content).not.toBe('');
-  });
-});
-
 describe('bundling events', () => {
   const buildID = 'build-1';
   const bundleDetails = asBundleDetails({
@@ -1265,14 +1145,21 @@ describe('app dividers', () => {
 
   it('centers the device and message in a divider as wide as the terminal', () => {
     process.stdout.columns = 40;
-    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
 
     expect(printed()).toBe('----- iPhone 18 Pro: App reloaded ------');
   });
 
+  it('centers a message that belongs to no device', () => {
+    process.stdout.columns = 40;
+    reporter.logDivider('Reloading apps');
+
+    expect(printed()).toBe('------------ Reloading apps ------------');
+  });
+
   it('stops the divider at 120 columns', () => {
     process.stdout.columns = 200;
-    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
 
     expect(printed()).toHaveLength(120);
   });
@@ -1371,7 +1258,7 @@ describe('repeated CDP logs', () => {
 
     reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
     reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
-    reporter.logDeviceDivider('iPhone 18 Pro', 'App reloaded');
+    reporter.logDivider('App reloaded', 'iPhone 18 Pro');
     reporter.logDeviceConsole({ level: 'log', data: ['Tapped send'] });
     await terminal.flush();
 

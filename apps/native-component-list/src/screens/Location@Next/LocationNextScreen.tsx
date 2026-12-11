@@ -634,7 +634,7 @@ export default function LocationNextScreen() {
 
         <Section
           title="Heading"
-          note="iOS only. The simulator has no magnetometer, so start throws there; use a device. trueHeading stays null until CoreLocation has a location fix, which needs foreground access."
+          note="iOS: the simulator has no magnetometer, so start throws there; use a device. trueHeading stays null until CoreLocation has a location fix, which needs foreground access. Android: trueHeading needs foreground access. When the watcher is created or restarted, it takes a position up to 1 hour old, or asks for one low-power fix for up to 60 s. trueHeading stays null until a position is known."
           right={<WatchIndicator status={headingStatus} />}>
           <GridButton
             label="start"
@@ -653,7 +653,7 @@ export default function LocationNextScreen() {
                   onError: (error) =>
                     setOutput({
                       actual: `[heading] ${error.code}: ${error.message}`,
-                      expected: 'An error code and message from CoreLocation.',
+                      expected: 'An error code and message from the heading source.',
                     }),
                 });
               }
@@ -687,7 +687,7 @@ export default function LocationNextScreen() {
             label="status"
             onPress={run(
               'heading',
-              'Immediate. { isSubscribed, isHandleAlive, isStarted, isPaused }.',
+              'Immediate. { isSubscribed, isHandleAlive, isStarted, isPaused }. Android adds canDeliverUpdates, areUpdatesAllowed, isInForeground.',
               withHeadingWatcher((handle) => handle.status())
             )}
           />

@@ -1,5 +1,27 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Replace the unused `androidx.appcompat:appcompat` dependency with `androidx.core:core`, which the module uses. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Add the `appWillEnterForeground`, `appDidBecomeActive`, and `appDidEnterBackground` lifecycle hooks to modules. They are equivalents of the `OnAppEntersForeground`, `OnAppBecomesActive`, and `OnAppEntersBackground` DSL components, run on the main actor, and work in `@ExpoModule` modules.
+
+  If your module already has a method with one of these names, check it:
+
+  - In a `Module` subclass, the method no longer compiles. Rename it, or add `override` and remove the `NotificationCenter` observer that calls it.
+  - In an `@ExpoModule` class that doesn't inherit `Module`, a non-private method with one of these names becomes the hook. If your module also calls it from its own `NotificationCenter` observer, it runs twice. Rename it, or remove that observer.
+
+  ([#53164](https://github.com/expo/expo/pull/53164) by [@tsapeta](https://github.com/tsapeta))
+
+- [iOS] Fix the app switcher blur from `enableAppSwitcherProtectionAsync` leaving the app content readable when "Reduce Transparency" is enabled. The blur now uses a blurred snapshot of the window in that case. ([#52942](https://github.com/expo/expo/pull/52942) by [@hryhoriiK97](https://github.com/hryhoriiK97))
+- [iOS] Fix the screen recording blocker appearing behind modally presented content. ([#49722](https://github.com/expo/expo/pull/49722) by [@vonovak](https://github.com/vonovak))
+
 ## 58.0.6
 
 ### Patch Changes

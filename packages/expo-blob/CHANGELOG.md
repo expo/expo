@@ -1,5 +1,17 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Migrate the `Blob` class to the Expo Modules API 2.0 macros, which makes creating blobs and reading their properties faster. ([#52514](https://github.com/expo/expo/pull/52514) by [@tsapeta](https://github.com/tsapeta))
+- Rename the iOS module class from `ExpoBlob` to `BlobModule`, so that its name differs from the Swift module. The precompiled XCFramework failed to verify its module interface. The JavaScript name stays `ExpoBlob`. ([#52927](https://github.com/expo/expo/pull/52927) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.3
 
 ### Patch Changes

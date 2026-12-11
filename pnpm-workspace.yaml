@@ -49,13 +49,11 @@ minimumReleaseAgeExclude:
   - metro-transform-plugins
   - metro-transform-worker
   - ob1
-  - react-native-reanimated@4.8.0
   - react-native-screens@4.31.0
-  - react-native-worklets@0.14.0
+  - fetch-nodeshim@0.4.12
 
 patchedDependencies:
   '@react-native-community/netinfo': patches/@react-native-community+netinfo.patch
-  lottie-react-native: patches/lottie-react-native.patch
   react-native-maps: patches/react-native-maps.patch
   react-server-dom-webpack: patches/react-server-dom-webpack.patch
 
@@ -81,6 +79,6 @@ overrides:
   '@types/babel__generator': ^7.27.0
   '@types/babel__template': ^7.4.4
   '@types/babel__traverse': ^7.20.7
-  react-native: 0.89.0-rc.5
-  react-native-reanimated: 4.8.0
-  react-native-worklets: 0.14.0
+  react-native: 0.89.0
+  react-native-reanimated: 4.8.1
+  react-native-worklets: 0.14.1

@@ -2,6 +2,7 @@ package expo.modules.location.next
 
 import android.Manifest
 import android.content.Context
+import android.hardware.SensorManager
 import android.location.LocationManager
 import android.os.Build
 import androidx.core.location.LocationManagerCompat
@@ -40,10 +41,9 @@ import expo.modules.location.next.locationProviders.FallbackLocationProvider
 import expo.modules.location.next.locationProviders.GmsLocationProvider
 import expo.modules.location.next.locationProviders.LocationProvider
 import expo.modules.location.next.locationProviders.ProviderResult
+import expo.modules.location.next.locationProviders.UpdatesSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
-import expo.modules.location.next.locationProviders.WatchPositionParameters
-import expo.modules.location.next.locationProviders.PositionUpdatesSession
 import java.lang.ref.WeakReference
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -53,6 +53,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import expo.modules.kotlin.records.Record
 
 private const val MISSING_NOTIFICATION_PERMISSION_WARNING =
   "[expo-location] Starting the location foreground service without the `android.permission.POST_NOTIFICATIONS` " +
@@ -69,7 +70,7 @@ class LocationModuleNext : Module() {
   private val permissionsManager: Permissions
     get() = appContext.permissions ?: throw NoPermissionsModuleException()
 
-  val watchSessions: MutableList<WeakReference<PausableWatchSession>> = mutableListOf()
+  val watchSessions: MutableList<WeakReference<PausableWatchSession<*, *>>> = mutableListOf()
   val fusedLocationProviderInstance: SharedRef<LocationProvider> by lazy {
     val fusedLocationProvider = LocationServices.getFusedLocationProviderClient(context)
 
@@ -109,11 +110,24 @@ class LocationModuleNext : Module() {
     }
   }
 
-  fun createPositionWatchHandle(initialParameters: WatchPositionParameters, session: PositionUpdatesSession): PositionWatchHandle = synchronized(watchSessions) {
-    val areUpdatesAllowed = shouldWatchersRun()
-    val pausableSession = PausableWatchSession(initialParameters, session, areUpdatesAllowed)
+  private fun <Parameters, Data : Record> registerWatch(parameters: Parameters, source: UpdatesSource<Parameters, Data>): PausableWatchSession<Parameters, Data> = synchronized(watchSessions) {
+    val pausableSession = PausableWatchSession(parameters, source, shouldWatchersRun())
     watchSessions.add(WeakReference(pausableSession))
-    return@synchronized PositionWatchHandle(pausableSession)
+    return@synchronized pausableSession
+  }
+
+  private fun refreshHeadingReferencePosition() {
+    val hasPermissions = runCatching { permissionsManager.hasForegroundPermissions() }.getOrDefault(false)
+    if (!hasPermissions || headingReferenceJob?.isActive == true) {
+      return
+    }
+    headingReferenceJob = appContext.backgroundCoroutineScope.launch {
+      runCatching {
+        currentLocationProvider.getPosition(HEADING_REFERENCE_FIX_OPTIONS).getOrThrow("getPosition")
+      }.onSuccess { position ->
+        headingDeclination = position.declination()
+      }
+    }
   }
 
   override fun definition() = ModuleDefinition {
@@ -209,7 +223,22 @@ class LocationModuleNext : Module() {
     Function("watchPosition") { profile: LocationProfile? ->
       permissionsManager.ensureForegroundPermissions()
       val parameters = (profile ?: LocationProfile.DEFAULT).watchParameters()
-      return@Function createPositionWatchHandle(parameters, currentLocationProvider.watchPosition().getOrThrow("watchPosition"))
+      return@Function PositionWatchHandle(registerWatch(parameters, currentLocationProvider.watchPosition().getOrThrow("watchPosition")))
+    }
+
+    Function("watchHeading") { options: HeadingWatchOptions? ->
+      val filter = validatedHeadingFilter(options?.filter ?: DEFAULT_HEADING_FILTER)
+      val trueHeading = options?.trueHeading ?: true
+      val parameters = WatchHeadingParameters(filter, trueHeading)
+      val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
+      val source = HeadingUpdatesSource(sensorManager)
+      if (!source.canDeliverUpdates()) {
+        throw HeadingUnavailableException()
+      }
+      if (trueHeading) {
+        refreshHeadingReferencePosition()
+      }
+      return@Function HeadingWatchHandle(registerWatch(parameters, source))
     }
 
     Function("hasLocationServicesEnabled") { ->
@@ -373,44 +402,83 @@ class LocationModuleNext : Module() {
 
     Class(PositionWatchHandle::class) {
       Constructor {
-        throw PositionWatchHandleCreationException()
+        throw WatchHandleCreationException("PositionWatchHandle")
       }
 
       Events(POSITION_CHANGED)
 
-      Function("pause") { locationWatchHandle: PositionWatchHandle ->
-        locationWatchHandle.session.pause()
+      Function("pause") { handle: PositionWatchHandle ->
+        handle.session.pause()
       }
 
-      Function("resume") { locationWatchHandle: PositionWatchHandle ->
-        return@Function locationWatchHandle.session.resume()
+      Function("resume") { handle: PositionWatchHandle ->
+        return@Function handle.session.resume()
       }
 
-      Function("withProfile") { locationWatchHandle: PositionWatchHandle, profile: LocationProfile ->
-        locationWatchHandle.session.withProfile(profile)
-        locationWatchHandle
+      Function("withProfile") { handle: PositionWatchHandle, profile: LocationProfile ->
+        handle.session.stage { profile.watchParameters() }
+        handle
       }
 
-      Function("withInterval") { locationWatchHandle: PositionWatchHandle, interval: Duration ->
+      Function("withInterval") { handle: PositionWatchHandle, interval: Duration ->
         if (interval < Duration.ZERO || interval == Duration.INFINITE) {
           throw InvalidWatchIntervalException(interval)
         }
-        locationWatchHandle.session.withInterval(interval)
-        locationWatchHandle
+        handle.session.stage { it.copy(interval = interval) }
+        handle
       }
 
-      Function("restart") { locationWatchHandle: PositionWatchHandle ->
-        return@Function locationWatchHandle.session.restart()
+      Function("restart") { handle: PositionWatchHandle ->
+        return@Function handle.session.restart()
       }
 
-      Function("status") { locationWatchHandle: PositionWatchHandle ->
-        locationWatchHandle.session.status(isForegrounded)
+      Function("status") { handle: PositionWatchHandle ->
+        handle.session.status(isForegrounded)
+      }
+    }
+
+    Class(HeadingWatchHandle::class) {
+      Constructor {
+        throw WatchHandleCreationException("HeadingWatchHandle")
+      }
+
+      Events(HEADING_CHANGED)
+
+      Function("pause") { handle: HeadingWatchHandle ->
+        handle.session.pause()
+      }
+
+      Function("resume") { handle: HeadingWatchHandle ->
+        handle.session.resume()
+      }
+
+      Function("withFilter") { handle: HeadingWatchHandle, degrees: Double ->
+        val filter = validatedHeadingFilter(degrees)
+        handle.session.stage { it.copy(filter = filter) }
+        handle
+      }
+
+      Function("withTrueHeading") { handle: HeadingWatchHandle, enabled: Boolean ->
+        handle.session.stage { it.copy(trueHeading = enabled) }
+        handle
+      }
+
+      Function("restart") { handle: HeadingWatchHandle ->
+        if (handle.session.stagedParameters.trueHeading) {
+          refreshHeadingReferencePosition()
+        }
+        return@Function handle.session.restart()
+      }
+
+      Function("status") { handle: HeadingWatchHandle ->
+        handle.session.status(isForegrounded)
       }
     }
 
     OnDestroy {
       modulesStarted.decrementAndGet()
       pollForegroundServiceJob?.cancel()
+      headingReferenceJob?.cancel()
       synchronized(watchSessions) {
         for (session in watchSessions) {
           session.get()?.release()
@@ -448,6 +516,7 @@ class LocationModuleNext : Module() {
   }
 
   private var pollForegroundServiceJob: Job? = null
+  private var headingReferenceJob: Job? = null
 
   // Poll the foreground service so that if it promotes or dies we can update the watch sessions.
   private fun startPollingForegroundService() {
@@ -480,5 +549,7 @@ class LocationModuleNext : Module() {
 
   companion object {
     @Volatile var modulesStarted = AtomicInteger(0)
+
+    @Volatile var headingDeclination: Double? = null
   }
 }

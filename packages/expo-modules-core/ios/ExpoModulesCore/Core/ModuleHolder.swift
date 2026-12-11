@@ -432,20 +432,6 @@ public final class ModuleHolder {
   deinit {
     destroyModule()
   }
-
-  // MARK: - Exceptions
-
-  internal class ModuleNotFoundException: GenericException<String> {
-    override var reason: String {
-      "Module '\(param)' not found"
-    }
-  }
-
-  internal class FunctionNotFoundException: GenericException<(functionName: String, moduleName: String)> {
-    override var reason: String {
-      "Function '\(param.functionName)' not found in module '\(param.moduleName)'"
-    }
-  }
 }
 
 /// The native state of the module objects of a module, and the target of the native events of the module. Its primary

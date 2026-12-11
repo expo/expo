@@ -1,4 +1,4 @@
-import { LinkBase, mergeClasses } from '@expo/styleguide';
+import { Link, mergeClasses } from '@expo/styleguide';
 import { TriangleDownIcon } from '@expo/styleguide-icons/custom/TriangleDownIcon';
 import { ListIcon } from '@expo/styleguide-icons/outline/ListIcon';
 import { motion } from 'framer-motion';
@@ -107,7 +107,8 @@ const Prerequisites: ComponentType<PrerequisitesProps> = withHeadingManager(
                 {intl.formatMessage({ id: 'prerequisitesHeading' })}
               </p>
             </div>
-            <LinkBase
+            <Link
+              unstyled
               href={'#' + heading.current.slug}
               ref={heading.current.ref}
               as="a"
@@ -117,7 +118,7 @@ const Prerequisites: ComponentType<PrerequisitesProps> = withHeadingManager(
               className="ml-1 inline rounded-md p-1 hocus:bg-element"
               aria-label="Permalink">
               <PermalinkIcon className="invisible inline-flex icon-sm group-hover:visible group-focus-visible:visible" />
-            </LinkBase>
+            </Link>
           </div>
           <div>
             <p className="text-sm text-secondary" data-md="skip">

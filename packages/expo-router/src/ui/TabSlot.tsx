@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactElement } from 'react';
 import { useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { ScreenContainer, Screen } from 'react-native-screens';
 
 import { useNavigatorContext } from '../views/Navigator';
@@ -54,7 +54,9 @@ export type TabsSlotRenderOptions = {
  * ```
  */
 export function useTabSlot({
-  detachInactiveScreens = ['android', 'ios', 'web'].includes(Platform.OS),
+  detachInactiveScreens = process.env.EXPO_OS === 'android' ||
+    process.env.EXPO_OS === 'ios' ||
+    process.env.EXPO_OS === 'web',
   style,
   renderFn = defaultTabsSlotRender,
 }: TabSlotProps = {}) {

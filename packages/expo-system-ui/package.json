@@ -1,6 +1,6 @@
 {
   "name": "expo-system-ui",
-  "version": "58.0.6",
+  "version": "59.0.0",
   "description": "Interact with system UI elements",
   "keywords": [
     "appearance",
@@ -39,7 +39,7 @@
     "prepack": "expo-module prepack"
   },
   "dependencies": {
-    "@react-native/normalize-colors": "0.89.0-rc.5",
+    "@react-native/normalize-colors": "0.89.0",
     "debug": "^4.3.2"
   },
   "devDependencies": {
@@ -47,7 +47,7 @@
     "@types/jest": "^30.0.0",
     "@types/node": "^22.14.0",
     "expo": "workspace:*",
-    "react-native-web": "0.22.0-rc.0"
+    "react-native-web": "0.22.0-rc.1"
   },
   "peerDependencies": {
     "expo": "*",

@@ -29,7 +29,7 @@ export interface StackHeaderProps {
    *
    * Auto-enabled when:
    * - `style.backgroundColor` is 'transparent'
-   * - `blurEffect` is set (required for blur to work)
+   * - `blurEffect` is set on iOS (required for blur to work)
    *
    * Defaults to `true` on iOS 26+ with Liquid Glass when no header background is set, and `false` otherwise.
    * Call `enableLegacyHeaderAppearance()` to make it `false` on iOS.
@@ -155,15 +155,15 @@ export function appendStackHeaderPropsToOptions(
   // Determine if header should be transparent:
   // 1. Explicitly set via `transparent` prop
   // 2. Implicitly via backgroundColor === 'transparent'
-  // 3. Implicitly when blurEffect is set (required for blurEffect to work)
+  // 3. Implicitly when blurEffect is set on iOS (required for blurEffect to work)
   const isBackgroundTransparent = flattenedStyle?.backgroundColor === 'transparent';
-  const hasBlurEffect = props.blurEffect !== undefined;
+  const hasBlurEffect = process.env.EXPO_OS === 'ios' && props.blurEffect !== undefined;
   const shouldBeTransparent =
     props.transparent === true ||
     (props.transparent !== false && (isBackgroundTransparent || hasBlurEffect));
 
   // Warn if blurEffect is set but transparent is explicitly false
-  if (props.blurEffect && props.transparent === false) {
+  if (process.env.EXPO_OS === 'ios' && props.blurEffect && props.transparent === false) {
     console.warn(`Stack.Header: 'blurEffect' requires 'transparent' to be enabled.`);
   }
 

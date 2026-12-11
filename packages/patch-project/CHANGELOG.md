@@ -1,5 +1,21 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Replace glob with Node glob for patch discovery. ([#52779](https://github.com/expo/expo/pull/52779) by [@kitten](https://github.com/kitten))
+- Restore the original `android` or `ios` directory and the old patch files when `patch-project` fails, instead of deleting them or leaving the generated template in their place. ([#50326](https://github.com/expo/expo/pull/50326) by [@tahakocal](https://github.com/tahakocal))
+- Use @expo/env instead of getenv to read environment variables. ([#52934](https://github.com/expo/expo/pull/52934) by [@kitten](https://github.com/kitten))
+- Updated dependencies. ([#54140](https://github.com/expo/expo/pull/54140), [#51753](https://github.com/expo/expo/pull/51753), [#53452](https://github.com/expo/expo/pull/53452), [#52088](https://github.com/expo/expo/pull/52088), [#47993](https://github.com/expo/expo/pull/47993), [#48232](https://github.com/expo/expo/pull/48232), [#54761](https://github.com/expo/expo/pull/54761), [#52602](https://github.com/expo/expo/pull/52602), [#50575](https://github.com/expo/expo/pull/50575), [#52788](https://github.com/expo/expo/pull/52788), [#52781](https://github.com/expo/expo/pull/52781), [#52688](https://github.com/expo/expo/pull/52688), [#54179](https://github.com/expo/expo/pull/54179), [#52932](https://github.com/expo/expo/pull/52932), [#52934](https://github.com/expo/expo/pull/52934), [#55229](https://github.com/expo/expo/pull/55229), [#54983](https://github.com/expo/expo/pull/54983), [#52592](https://github.com/expo/expo/pull/52592))
+  - @expo/config-plugins@59.0.0
+  - @expo/config@59.0.0
+  - @expo/env@2.7.0
+
 ## 58.0.17
 
 ### Patch Changes

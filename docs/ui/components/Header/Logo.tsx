@@ -1,4 +1,4 @@
-import { Logo as LogoIcon, WordMarkLogo, LinkBase, mergeClasses } from '@expo/styleguide';
+import { Logo as LogoIcon, WordMarkLogo, Link, mergeClasses } from '@expo/styleguide';
 import { ChevronRightIcon } from '@expo/styleguide-icons/outline/ChevronRightIcon';
 
 import { DocumentationIcon } from '~/ui/components/Sidebar/icons/Documentation';
@@ -9,7 +9,8 @@ type Props = {
 
 export const Logo = ({ subgroup }: Props) => (
   <div className="flex items-center gap-4">
-    <LinkBase
+    <Link
+      unstyled
       className="flex flex-row items-center gap-2 decoration-0 outline-offset-1 select-none"
       href="https://expo.dev">
       <WordMarkLogo
@@ -20,8 +21,9 @@ export const Logo = ({ subgroup }: Props) => (
         className={mergeClasses('mr-1.5 hidden icon-lg text-default', 'max-md:flex')}
         title="Expo"
       />
-    </LinkBase>
-    <LinkBase
+    </Link>
+    <Link
+      unstyled
       className="flex flex-row items-center gap-2 decoration-0 outline-offset-1 select-none"
       href="/">
       <div className="flex size-6 items-center justify-center rounded-sm bg-palette-blue4">
@@ -34,7 +36,7 @@ export const Logo = ({ subgroup }: Props) => (
         )}>
         Docs
       </span>
-    </LinkBase>
+    </Link>
     {subgroup && (
       <>
         <ChevronRightIcon

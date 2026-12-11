@@ -173,6 +173,7 @@ export type WebMcpToolCallParams = {
   webmcp_tool_name: string;
   webmcp_outcome: 'success' | 'invalid_input' | 'not_found' | 'error' | 'cancelled';
   webmcp_tool_page: string;
+  webmcp_error?: string;
 };
 
 export function reportWebMcpToolCall(params: WebMcpToolCallParams) {

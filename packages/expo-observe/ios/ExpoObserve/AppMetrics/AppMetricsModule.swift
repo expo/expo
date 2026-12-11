@@ -174,8 +174,9 @@ public final class AppMetricsModule: Module, UpdatesStateChangeListener {
       if report.isFatal {
         PendingErrorStore.write(report.toPendingError(sessionId: AppMetrics.mainSession.id))
       } else {
+        let logRecord = report.toLogRecord()
         AppMetricsActor.isolated {
-          AppMetrics.mainSession.receiveLog(report.toLogRecord())
+          AppMetrics.mainSession.receiveLog(logRecord)
         }
       }
     }
@@ -306,6 +307,7 @@ internal struct JsErrorReport {
   var stacktrace: String?
   var componentStack: String?
   var isFatal: Bool = false
+  var attributes: [String: Any]?
 
   func toErrorReport() -> ErrorReport {
     return ErrorReport(
@@ -314,7 +316,8 @@ internal struct JsErrorReport {
       message: message,
       stacktrace: stacktrace,
       componentStack: componentStack,
-      isFatal: isFatal
+      isFatal: isFatal,
+      attributes: attributes
     )
   }
 }

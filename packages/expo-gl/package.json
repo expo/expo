@@ -1,6 +1,6 @@
 {
   "name": "expo-gl",
-  "version": "58.0.3",
+  "version": "59.0.0",
   "description": "Provides GLView that acts as OpenGL ES render target and gives GL context object implementing WebGL 2.0 specification.",
   "keywords": [
     "expo",
@@ -47,7 +47,7 @@
     "@types/react-test-renderer": "^19.1.0",
     "@types/webgl2": "^0.0.6",
     "expo": "workspace:*",
-    "react-native-web": "0.22.0-rc.0",
+    "react-native-web": "0.22.0-rc.1",
     "react-test-renderer": "19.3.0"
   },
   "peerDependencies": {

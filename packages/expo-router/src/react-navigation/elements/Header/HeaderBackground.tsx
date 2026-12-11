@@ -26,7 +26,7 @@ export function HeaderBackground({ style, ...rest }: Props) {
         {
           backgroundColor: colors.card,
           borderBottomColor: colors.border,
-          ...(Platform.OS === 'ios' && {
+          ...(process.env.EXPO_OS === 'ios' && {
             shadowColor: dark ? 'rgba(255, 255, 255, 0.45)' : 'rgba(0, 0, 0, 1)',
           }),
         },

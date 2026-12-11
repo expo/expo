@@ -1,5 +1,48 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- [Android] Move the native classes to the `expo.modules.observe` package. If your app adds the OkHttp interceptor and event listener to its own `OkHttpClient`, import `NetworkRequestInterceptor` and `NetworkRequestEventListener` from `expo.modules.observe.shared.networkrequests`. ([#53611](https://github.com/expo/expo/pull/53611) by [@Ubax](https://github.com/Ubax))
+- Move the native code of `expo-app-metrics` into `expo-observe`. ([#53611](https://github.com/expo/expo/pull/53611) by [@Ubax](https://github.com/Ubax))
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [Android] Report ANRs and foreground low-memory kills on Android 11 and later as `native.exception` events. Log background low-memory kills as `native.low_memory_kill` warnings. Add `expo.crash.is_foreground` to `native.exception` events. ([#54606](https://github.com/expo/expo/pull/54606) by [@Ubax](https://github.com/Ubax))
+- Keep Observe inactive when the config plugin sets the `consent` option to `'not-granted'`. Observe then sends no data. ([#53709](https://github.com/expo/expo/pull/53709) by [@Ubax](https://github.com/Ubax))
+- Add a config plugin with a `consent` option. Prebuild writes the consent value to `AndroidManifest.xml` and `Info.plist`. ([#53878](https://github.com/expo/expo/pull/53878) by [@Ubax](https://github.com/Ubax))
+- Add the `expo-observe/debug` entry point. It exports `AppMetrics`, the `useNetworkRequestObserver` hook and the debug types for test and debug apps. ([#53583](https://github.com/expo/expo/pull/53583) by [@Ubax](https://github.com/Ubax))
+- [iOS] Report app hangs from MetricKit as `native.exception` errors with the hang duration and the stack of the hung thread. ([#54607](https://github.com/expo/expo/pull/54607) by [@Ubax](https://github.com/Ubax))
+- Report long tasks on the JavaScript thread as `js.long_task` warnings. Add the `longTaskThreshold` option to `configure`. A task is reported when it is longer than this threshold. Long tasks are reported only when this option is set. ([#54727](https://github.com/expo/expo/pull/54727) by [@Ubax](https://github.com/Ubax))
+- Move the JavaScript code of `expo-app-metrics` into `expo-observe`. `expo-observe` no longer depends on `expo-app-metrics`. Import the API from `expo-observe` or `expo-observe/debug`. ([#53611](https://github.com/expo/expo/pull/53611) by [@Ubax](https://github.com/Ubax))
+- Add `Observe.reportFeedback` to send user feedback. ([#53261](https://github.com/expo/expo/pull/53261) by [@Ubax](https://github.com/Ubax))
+- Add `Observe.setConsent` to change the consent value at runtime. A grant starts collection, and a revoke stops collection and deletes the Observe data stored on the device. ([#53710](https://github.com/expo/expo/pull/53710) by [@Ubax](https://github.com/Ubax))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54697](https://github.com/expo/expo/pull/54697) by [@chrfalch](https://github.com/chrfalch))
+- Add experimental navigation total blocking time (`tbt`) metric, enabled with `experimental_totalBlockingTime`. ([#51505](https://github.com/expo/expo/pull/51505) by [@Ubax](https://github.com/Ubax))
+- [iOS] Build fewer Clang modules when Xcode uses explicit modules. The version defines of `ExpoModulesCore`, `ExpoObserve`, and `expo-dev-launcher` now go only to their C-family sources, so their Swift compiles reuse the Clang modules that other targets already built. ([#54963](https://github.com/expo/expo/pull/54963) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Send events as compact JSON instead of pretty-printed JSON, and write request bodies to logcat only in debug builds. ([#53170](https://github.com/expo/expo/pull/53170) by [@tsapeta](https://github.com/tsapeta))
+- [Android] Attribute native crashes to the session of the process that died, creating a session when the process did not store one. ([#54613](https://github.com/expo/expo/pull/54613) by [@Ubax](https://github.com/Ubax))
+- Add `startSpan`, `withSpan`, and `recordSpan` to record custom trace spans, exported to EAS Observe alongside network request spans. ([#48893](https://github.com/expo/expo/pull/48893) by [@tsapeta](https://github.com/tsapeta))
+- Add the `errorSampleRate` config option. It sets the fraction of installations that dispatch errors and crash reports separately from `sampleRate`. ([#51930](https://github.com/expo/expo/pull/51930) by [@Ubax](https://github.com/Ubax))
+- Export the `Span`, `SpanStatus`, `StartSpanOptions`, `SpanEventOptions`, `SpanEndOptions`, and `RecordSpanOptions` types, so apps can type the spans they pass as `parent` without importing `expo-app-metrics`. ([#52893](https://github.com/expo/expo/pull/52893) by [@tsapeta](https://github.com/tsapeta))
+- Warn in development on iOS when the app privacy manifest has no user content entry for `Observe.reportFeedback`. ([#53284](https://github.com/expo/expo/pull/53284) by [@Ubax](https://github.com/Ubax))
+- Add `ignoredMetrics` and `ignoredEvents` configure options to skip selected metrics and events during dispatch. ([#52524](https://github.com/expo/expo/pull/52524) by [@Ubax](https://github.com/Ubax))
+- Add the `expo.in_sample_rate` attribute to logs. ([#52313](https://github.com/expo/expo/pull/52313) by [@Ubax](https://github.com/Ubax))
+- Send at most 128 attributes for each log event, and keep the `expo.*` attributes first, so the server does not drop them. ([#53615](https://github.com/expo/expo/pull/53615) by [@Ubax](https://github.com/Ubax))
+- Name `expo-observe` instead of `expo-app-metrics` in warnings and error messages. ([#53611](https://github.com/expo/expo/pull/53611) by [@Ubax](https://github.com/Ubax))
+- [Android] Fix minified release builds not sending data, because R8 removed the WorkManager input merger constructor. ([#52456](https://github.com/expo/expo/pull/52456) by [@Ubax](https://github.com/Ubax))
+- Preserve Expo Router navigation blocking time when a navigator reconciles its route names. ([#55142](https://github.com/expo/expo/pull/55142) by [@Ubax](https://github.com/Ubax))
+- Record the navigation total blocking time (`tbt`) metric without the `experimental_totalBlockingTime` flag, and remove the flag. ([#53868](https://github.com/expo/expo/pull/53868) by [@Ubax](https://github.com/Ubax))
+- [Android] Upgrade WorkManager to 2.10.5 so minified release builds retain the input merger constructor without package-local keep rules. ([#52507](https://github.com/expo/expo/pull/52507) by [@Ubax](https://github.com/Ubax))
+- Updated dependencies. ([#54302](https://github.com/expo/expo/pull/54302), [#54362](https://github.com/expo/expo/pull/54362), [#53894](https://github.com/expo/expo/pull/53894), [#53998](https://github.com/expo/expo/pull/53998), [#54366](https://github.com/expo/expo/pull/54366), [#52902](https://github.com/expo/expo/pull/52902), [#54328](https://github.com/expo/expo/pull/54328), [#55010](https://github.com/expo/expo/pull/55010), [#55229](https://github.com/expo/expo/pull/55229), [#51883](https://github.com/expo/expo/pull/51883))
+  - expo-eas-client@59.0.0
+  - expo-updates-interface@59.0.0
+
 ## 58.0.16
 
 ### Patch Changes

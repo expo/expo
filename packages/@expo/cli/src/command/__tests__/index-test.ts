@@ -1,5 +1,6 @@
 import { list, tap, type ListedSession } from '2g/api';
 import chalk from 'chalk';
+import { stripVTControlCharacters } from 'node:util';
 
 import { expoCommandEvents } from '../events';
 import { expoCommand } from '../index';
@@ -40,7 +41,6 @@ const originalExitCode = process.exitCode;
 const originalColorLevel = chalk.level;
 
 beforeEach(() => {
-  chalk.level = 0;
   stdout = jest.spyOn(process.stdout, 'write').mockImplementation(() => true);
   stderr = jest.spyOn(process.stderr, 'write').mockImplementation(() => true);
   jest.mocked(list).mockResolvedValue([]);
@@ -58,8 +58,16 @@ afterEach(() => {
   chalk.level = originalColorLevel;
 });
 
-function output() {
+function rawOutput() {
   return stdout.mock.calls.map(([chunk]) => chunk).join('');
+}
+
+function output() {
+  return stripVTControlCharacters(rawOutput());
+}
+
+function errorOutput() {
+  return stripVTControlCharacters(stderr.mock.calls.map(([chunk]) => chunk).join(''));
 }
 
 it.each([
@@ -255,13 +263,13 @@ it('rejects ambiguity without exposing other tools as candidates', async () => {
   await expoCommandEvents([]);
   expect(tap).not.toHaveBeenCalled();
   expect(stdout).not.toHaveBeenCalled();
-  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('Ambiguous Expo CLI session'));
-  expect(stderr.mock.calls[0][0]).not.toContain('other-tool');
-  expect(stderr.mock.calls[0][0]).toContain('100 (PID 100, alive, start, port 8081, "/app")');
-  expect(stderr.mock.calls[0][0]).toContain('101 (PID 101, alive, start, port 8082, "/app")');
-  expect(stderr.mock.calls[0][0]).not.toContain('PID 103');
-  expect(stderr.mock.calls[0][0]).toContain('1 matching stopped session omitted.');
-  expect(stderr.mock.calls[0][0]).toContain('npx expo command:ps --json');
+  expect(errorOutput()).toContain('Ambiguous Expo CLI session');
+  expect(errorOutput()).not.toContain('other-tool');
+  expect(errorOutput()).toContain('100 (PID 100, alive, start, port 8081, "/app")');
+  expect(errorOutput()).toContain('101 (PID 101, alive, start, port 8082, "/app")');
+  expect(errorOutput()).not.toContain('PID 103');
+  expect(errorOutput()).toContain('1 matching stopped session omitted.');
+  expect(errorOutput()).toContain('npx expo command:ps --json');
   expect(process.exitCode).toBe(1);
 });
 
@@ -274,20 +282,20 @@ it('describes stopped ambiguity candidates with historical ports and start times
     },
   ]);
   await expoCommandEvents([]);
-  expect(stderr.mock.calls[0][0]).toContain(
+  expect(errorOutput()).toContain(
     '100 (PID 100, exited, start, started 1970-01-01T00:00:01.000Z, last port 8081, "/app")'
   );
-  expect(stderr.mock.calls[0][0]).toContain(
+  expect(errorOutput()).toContain(
     '101 (PID 101, exited, start, started 1970-01-01T00:00:01.000Z, "/project")'
   );
-  expect(stderr.mock.calls[0][0]).not.toContain('omitted');
+  expect(errorOutput()).not.toContain('omitted');
 });
 
 it('does not tap a selector matching only another tool', async () => {
   jest.mocked(list).mockResolvedValue([session('100', 'other-tool')]);
   await expoCommandEvents(['100']);
   expect(tap).not.toHaveBeenCalled();
-  expect(stderr).toHaveBeenCalledWith(expect.stringContaining('No Expo CLI sessions found'));
+  expect(errorOutput()).toContain('No Expo CLI sessions found');
   expect(process.exitCode).toBe(1);
 });
 
@@ -313,7 +321,7 @@ it('reports 2g failures on stderr without a stack trace', async () => {
     throw new Error('Invalid --since value: invalid');
   });
   await expoCommandEvents(['--since', 'invalid']);
-  expect(stderr).toHaveBeenCalledWith('Invalid --since value: invalid\n');
+  expect(errorOutput()).toBe('Invalid --since value: invalid\n');
   expect(stdout).not.toHaveBeenCalled();
   expect(process.exitCode).toBe(1);
 });
@@ -377,7 +385,7 @@ it('dispatches events arguments', async () => {
 it('reports an unknown subcommand on stderr', async () => {
   await expoCommand(['unknown']);
   expect(stdout).not.toHaveBeenCalled();
-  expect(stderr).toHaveBeenCalledWith(
+  expect(errorOutput()).toBe(
     'Unknown command: unknown. Run `npx expo command --help` for usage.\n'
   );
   expect(process.exitCode).toBe(1);
@@ -388,7 +396,7 @@ it('keeps JSON and JSONL plain when terminal colors are enabled', async () => {
   const item = session('100', 'expo start');
   jest.mocked(list).mockResolvedValue([item]);
   await expoCommandPs(['--json']);
-  expect(output()).toBe(`${JSON.stringify([item], null, 2)}\n`);
+  expect(rawOutput()).toBe(`${JSON.stringify([item], null, 2)}\n`);
 
   stdout.mockClear();
   const event = { _e: 'devserver:url', _t: 1000, port: 8081 };
@@ -396,5 +404,5 @@ it('keeps JSON and JSONL plain when terminal colors are enabled', async () => {
     yield event;
   });
   await expoCommandEvents([]);
-  expect(output()).toBe(`${JSON.stringify(event)}\n`);
+  expect(rawOutput()).toBe(`${JSON.stringify(event)}\n`);
 });

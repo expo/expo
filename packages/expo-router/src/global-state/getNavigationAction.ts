@@ -17,7 +17,9 @@ import type { LinkToOptions, StoreRedirects } from './types';
 export type NavigationResolution =
   | { status: 'action'; action: NavigationAction }
   | { status: 'external'; href: string }
-  | { status: 'invalid'; href: string };
+  | { status: 'invalid'; href: string }
+  // A mounted navigator rejects the navigation to a blocked route.
+  | { status: 'rejected' };
 
 export type NavigateActionConfig = {
   registry: RouterRegistry;
@@ -78,5 +80,5 @@ export function getNavigateAction(
     internalParams,
   });
 
-  return { status: 'action', action };
+  return action ? { status: 'action', action } : { status: 'rejected' };
 }

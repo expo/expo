@@ -1,5 +1,29 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- [Android] Reject an `android.kotlinVersion` lower than 2.3.21, the Kotlin version that React Native pins. ([#53699](https://github.com/expo/expo/pull/53699) by [@lukmccall](https://github.com/lukmccall))
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- Deprecate `useHermesV1`. React Native 0.88 and newer always use Hermes V1, so the option has no effect. Prebuild now shows a warning when the option is set and no longer writes `hermesV1Enabled` or `expo.useHermesV1`. ([#53312](https://github.com/expo/expo/pull/53312) by [@Kudo](https://github.com/Kudo))
+- [iOS] Add `ios.swiftPackages` to link Swift packages into an app that builds with Swift Package Manager. Each entry names the package `url`, an exact `version`, and the `products` to link. expo-build-properties writes the list to `apple.swiftPackages` in Podfile.properties.json, and the Expo SwiftPM plugin adds each package and product to the app. To remove every package, set `ios.swiftPackages` to `[]`. ([#54618](https://github.com/expo/expo/pull/54618) by [@chrfalch](https://github.com/chrfalch))
+
+### Patch Changes
+
+- [iOS] Fix the `usePrecompiledModules` description. The option writes the `EXPO_USE_PRECOMPILED_MODULES` key to `Podfile.properties.json`. It does not set the environment variable. ([#54984](https://github.com/expo/expo/pull/54984) by [@chrfalch](https://github.com/chrfalch))
+- [iOS] Breaking change: the `EX_DEV_CLIENT_NETWORK_INSPECTOR` environment variable and Podfile property no longer turn off the Network Inspector of `expo-dev-launcher`. Every Debug build now compiles the inspector, and the `EXDevClientNetworkInspector` key in **Info.plist** turns it off at runtime. If your app sets `EX_DEV_CLIENT_NETWORK_INSPECTOR` to `false` and does not use `expo-build-properties`, add `EXDevClientNetworkInspector` to **Info.plist** as a Boolean set to `NO`. Otherwise, the inspector is on again in Debug builds. `pod install` prints a warning when the property is `false` and no app **Info.plist** sets the key.
+
+  `expo-build-properties` sets that key to `false` when `ios.networkInspector` is `false`, removes it when the option is `true`, and leaves it unchanged when the option is not set.
+
+  ([#54609](https://github.com/expo/expo/pull/54609) by [@chrfalch](https://github.com/chrfalch))
+
+- Updated dependencies. ([#52599](https://github.com/expo/expo/pull/52599), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/schema-utils@59.0.0
+
 ## 58.0.11
 
 ### Patch Changes

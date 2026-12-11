@@ -3,6 +3,7 @@ import { vol } from 'memfs';
 import rnFixture from '../../../prebuild/__tests__/fixtures/react-native-project';
 import { SimulatorLogStreamer } from '../../../start/platforms/ios/simctlLogging';
 import type { DevServerManager } from '../../../start/server/DevServerManager';
+import { waitForReusedDevServerAsync } from '../../waitForReusedDevServer';
 import { getAppDeltaDirectory, installOnDeviceAsync } from '../appleDevice/installOnDeviceAsync';
 import { launchAppAsync } from '../launchApp';
 
@@ -14,10 +15,15 @@ jest.mock('../../../utils/env', () => ({
   },
 }));
 
+jest.mock('../../waitForReusedDevServer', () => ({
+  waitForReusedDevServerAsync: jest.fn(async () => {}),
+}));
+
+const mockInstallAppAsync = jest.fn();
 jest.mock('../../../start/platforms/ios/AppleDeviceManager', () => ({
   AppleDeviceManager: {
     resolveAsync: async () => ({
-      installAppAsync: jest.fn(),
+      installAppAsync: mockInstallAppAsync,
       device: {},
     }),
   },
@@ -53,7 +59,37 @@ function getMockDevServerManager() {
 }
 
 describe(launchAppAsync, () => {
-  afterEach(() => vol.reset());
+  afterEach(() => {
+    vol.reset();
+    jest.clearAllMocks();
+  });
+
+  it(`waits for a reused dev server between installing and opening the app`, async () => {
+    vol.fromJSON({ ...rnFixture, '/path/to/app.ipa/Info.plist': mockPlist }, '/');
+    const steps: string[] = [];
+    mockInstallAppAsync.mockImplementationOnce(async () => steps.push('install'));
+    jest.mocked(waitForReusedDevServerAsync).mockImplementationOnce(async () => {
+      steps.push('wait');
+    });
+    const openCustomRuntimeAsync = jest.fn(async () => steps.push('open'));
+    const manager = {
+      getDefaultDevServer: jest.fn(() => ({ openCustomRuntimeAsync })),
+    } as unknown as DevServerManager;
+
+    await launchAppAsync('/path/to/app.ipa', manager, {
+      device: {
+        name: 'simulator',
+        udid: '123',
+        osType: 'iOS',
+      },
+      isSimulator: true,
+      shouldStartBundler: false,
+      reusedDevServerPort: 8081,
+    });
+
+    expect(waitForReusedDevServerAsync).toHaveBeenCalledWith(8081);
+    expect(steps).toEqual(['install', 'wait', 'open']);
+  });
 
   it(`runs ios on simulator`, async () => {
     vol.fromJSON({ ...rnFixture, '/path/to/app.ipa/Info.plist': mockPlist }, '/');
@@ -69,6 +105,7 @@ describe(launchAppAsync, () => {
     });
 
     expect(SimulatorLogStreamer.getStreamer).toHaveBeenCalled();
+    expect(waitForReusedDevServerAsync).not.toHaveBeenCalled();
 
     expect(installOnDeviceAsync).not.toHaveBeenCalled();
     expect(getAppDeltaDirectory).not.toHaveBeenCalled();

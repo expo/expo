@@ -94,6 +94,25 @@ describe('NativeToolbarButton', () => {
       });
     });
 
+    it('lets a disabled template icon inherit the button color', async () => {
+      await render(
+        <NativeToolbarButton
+          {...defaultProps}
+          disabled
+          imageRenderingMode="template"
+          tintColor="red"
+        />
+      );
+
+      expect(MockedIcon.mock.calls[0]![0].tint).toBeUndefined();
+    });
+
+    it('passes disabledTintColor as the disabled content color of the IconButton', async () => {
+      await render(<NativeToolbarButton {...defaultProps} disabled disabledTintColor="gray" />);
+
+      expect(MockedIconButton.mock.calls[0]![0].colors).toEqual({ disabledContentColor: 'gray' });
+    });
+
     it('falls back to dynamic onSurface when imageRenderingMode is template and no tintColor', async () => {
       await render(<NativeToolbarButton {...defaultProps} imageRenderingMode="template" />);
 

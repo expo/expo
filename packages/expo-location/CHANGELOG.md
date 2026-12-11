@@ -1,5 +1,45 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Minor Changes
+
+- [Android, iOS] Add `startMotionActivityUpdatesAsync`, `stopMotionActivityUpdatesAsync` and `hasStartedMotionActivityUpdatesAsync` for receiving motion activity updates via a background task. ([#49653](https://github.com/expo/expo/pull/49653) by [@Guccio163](https://github.com/Guccio163))
+- Add `mslAltitude` to `LocationObjectCoords`. `altitude` on iOS now returns the WGS 84 ellipsoidal altitude, matching Android. `altitude`, `mslAltitude` and `altitudeAccuracy` are `null` instead of `0` or `undefined` when the platform reports no valid altitude. ([#48220](https://github.com/expo/expo/pull/48220) by [@Wenszel](https://github.com/Wenszel))
+- [Android] Add `GeofencingHandle` and `defineGeofencingTask` to `expo-location/next`. ([#53411](https://github.com/expo/expo/pull/53411) by [@HubertBer](https://github.com/HubertBer))
+- [iOS] Add `GeofencingHandle` and `defineGeofencingTask` to `expo-location/next`. ([#52955](https://github.com/expo/expo/pull/52955) by [@Wenszel](https://github.com/Wenszel))
+
+### Patch Changes
+
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54367](https://github.com/expo/expo/pull/54367) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Add `geocode` and `reverseGeocode` to the `expo-location/next` API. ([#52444](https://github.com/expo/expo/pull/52444) by [@HubertBer](https://github.com/HubertBer))
+- [Android] Deliver `null` instead of `undefined` for absent `Position` fields in positions that reach a background task through `expo-task-manager`, matching `getPosition` and the `Position` type. ([#52988](https://github.com/expo/expo/pull/52988) by [@HubertBer](https://github.com/HubertBer))
+- Import `expo-modules-core` APIs from `expo`. These packages declare `expo` but not `expo-modules-core`, so the import resolved only through hoisting and could load a second copy of `expo-modules-core`. ([#53295](https://github.com/expo/expo/pull/53295) by [@maschwenk](https://github.com/maschwenk))
+- [Android] Reject `geocodeAsync` and `reverseGeocodeAsync` when the geocoder fails on Android 13+ instead of leaving the promise pending forever. ([#50657](https://github.com/expo/expo/pull/50657) by [@ramen2020](https://github.com/ramen2020))
+- [Android] Fix background location tasks that stop delivering updates after an app update, and the `Context.startForegroundService() did not then call Service.startForeground()` ANR that goes with them. The foreground service now enters the foreground from `onStartCommand` instead of from the asynchronous service connection, and a service that could not be started while the app was in the background is started when the app is resumed. ([#52051](https://github.com/expo/expo/pull/52051) by [@HubertBer](https://github.com/HubertBer))
+- [Android] Fixed the foreground location service not coming back when the app returns to the foreground after the system stopped its process. ([#52634](https://github.com/expo/expo/pull/52634) by [@HubertBer](https://github.com/HubertBer))
+- Add `headingFilter` option to `watchHeadingAsync`, the minimum heading change in degrees between updates (`0` receives every reading). On iOS it maps to `CLLocationManager.headingFilter`, on Android it replaces the fixed ~2 degree gate. Heading events on iOS now also carry `headingAccuracy`, the accuracy in degrees, or `null` when the reading is invalid. ([#51291](https://github.com/expo/expo/pull/51291) by [@capt-muji](https://github.com/capt-muji))
+- [iOS] Fix `requestBackgroundPermissionsAsync` resolving `denied` while the "Change to Always Allow" prompt is still on screen when it is called right after `requestForegroundPermissionsAsync`. The request now waits until the app is active before it asks. ([#53288](https://github.com/expo/expo/pull/53288) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Move the CoreMotion code to the `ExpoLocationMotionActivity` pod and SwiftPM product. When `motionUsagePermission` is `false`, the app does not include it, so `expo-location` does not link CoreMotion. Other packages can still link CoreMotion. `stopMotionActivityUpdatesAsync` and `hasStartedMotionActivityUpdatesAsync` work without the companion, so an app can stop a saved background task. ([#54421](https://github.com/expo/expo/pull/54421) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Fix a `ConcurrentModificationException` crash in the motion activity receiver and stop `removeWatchAsync` from requiring the location permission. ([#53919](https://github.com/expo/expo/pull/53919) by [@HubertBer](https://github.com/HubertBer))
+- Add a `timeout` option to `getMotionActivityAsync` that rejects with `ERR_LOCATION_MOTION_ACTIVITY_TIMEOUT` when no activity update arrives in time. ([#53920](https://github.com/expo/expo/pull/53920) by [@HubertBer](https://github.com/HubertBer))
+- [next] Add `geocode` and `reverseGeocode` with a `locale` option. ([#52024](https://github.com/expo/expo/pull/52024) by [@Wenszel](https://github.com/Wenszel))
+- [iOS] Fix `requestBackgroundPermissions` in the `next` API resolving `denied` while the "Change to Always Allow" prompt is still on screen when it is called right after `requestForegroundPermissions`. The request now waits until the app is active before it asks. ([#53283](https://github.com/expo/expo/pull/53283) by [@Wenszel](https://github.com/Wenszel))
+- [next][iOS] Add `watchHeading` and `HeadingWatchHandle`. ([#53382](https://github.com/expo/expo/pull/53382) by [@Wenszel](https://github.com/Wenszel))
+- [next][iOS] Send `null` instead of omitting the unavailable `Position` fields in task and watcher payloads. ([#53093](https://github.com/expo/expo/pull/53093) by [@Wenszel](https://github.com/Wenszel))
+- [Android] Fix a `ConcurrentModificationException` when a position watch is added or removed while the app moves between the foreground and the background, and resume the remaining watches when one of them is gone. ([#54518](https://github.com/expo/expo/pull/54518) by [@HubertBer](https://github.com/HubertBer))
+- [Android] Remove the stored parent `Context` from the legacy location foreground service. `LocationTaskService` extends `Service`, which is already a `Context`, so it now reads `packageManager`, `packageName` and `resources` from itself. This drops a `lateinit` field and the public `setParentContext` setter. ([#51989](https://github.com/expo/expo/pull/51989) by [@HubertBer](https://github.com/HubertBer))
+- [Android] Stop the location foreground service and its notification when `stopLocationUpdatesAsync` runs after the OS restarts the app. ([#52699](https://github.com/expo/expo/pull/52699) by [@itisrmk](https://github.com/itisrmk))
+- Updated dependencies. ([#52932](https://github.com/expo/expo/pull/52932), [#55229](https://github.com/expo/expo/pull/55229))
+  - @expo/image-utils@0.13.0
+
 ## 58.0.19
 
 ### Patch Changes

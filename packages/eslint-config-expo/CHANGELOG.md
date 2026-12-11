@@ -1,5 +1,17 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- Limit the `eslint` peer dependency to versions below 10. `eslint-plugin-react` and `eslint-plugin-import` do not support ESLint 10 yet. ([#53661](https://github.com/expo/expo/pull/53661) by [@Prince-5785](https://github.com/Prince-5785))
+- Updated dependencies. ([#55229](https://github.com/expo/expo/pull/55229))
+  - eslint-plugin-expo@1.3.0
+
 ## 58.0.4
 
 ### Patch Changes

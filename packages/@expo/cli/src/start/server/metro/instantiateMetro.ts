@@ -22,10 +22,11 @@ import { Log } from '../../../log';
 import { env } from '../../../utils/env';
 import { CommandError } from '../../../utils/errors';
 import { shouldReduceLogs } from '../../../utils/interactive';
+import { createWebSocketOriginValidator } from '../devServerOrigins';
 import type DevToolsPluginManager from '../devtools/DevToolsPluginManager';
 import { DevToolsPluginEndpoint } from '../devtools/DevToolsPluginManager';
 import { createDevToolsPluginUpgradeHandler } from '../devtools/DevToolsPluginUpgradeHandler';
-import { createCorsMiddleware, createWebSocketOriginValidator } from '../middleware/CorsMiddleware';
+import { createCorsMiddleware } from '../middleware/CorsMiddleware';
 import { prependMiddleware } from '../middleware/mutations';
 import { getPlatformBundlers } from '../platformBundlers';
 import { createDevToolsPluginWebsocketEndpoint } from './DevToolsPluginWebsocketEndpoint';
@@ -118,7 +119,7 @@ export class LogRespectingTerminal extends LiveLineTerminal {
   #writeStderr = (text: string) => process.stderr.write(text);
 
   constructor(stream: import('node:net').Socket | import('node:stream').Writable) {
-    super(stream, { ttyPrint: true });
+    super(stream);
 
     const sendLog = (...msg: any[]) => {
       if (!msg.length) {
@@ -127,8 +128,6 @@ export class LogRespectingTerminal extends LiveLineTerminal {
         const [format, ...args] = msg;
         this.log(format, ...args);
       }
-      // Flush the logs to the terminal immediately so logs at the end of the process are not lost.
-      this.flush();
     };
 
     const sendStderr = (level: 'warn' | 'error', ...msg: any[]) => {
@@ -450,15 +449,17 @@ export async function instantiateMetroAsync(
   const serverBaseUrl = metroBundler
     .getUrlCreator()
     .constructUrl({ scheme: 'http', hostType: 'localhost' });
+  const isAllowedOrigin = isExporting ? () => false : createWebSocketOriginValidator(exp);
 
   // Create the core middleware stack for Metro, including websocket listeners
   const { middleware, messagesSocket, eventsSocket, websocketEndpoints } = createMetroMiddleware(
     metroConfig,
-    { getMetroBundler, serverBaseUrl }
+    { getMetroBundler, isAllowedOrigin, serverBaseUrl }
   );
 
   let websocketUpgradeHandler: WebsocketUpgradeHandler | undefined;
   let closeDebugMiddleware: (() => void) | undefined;
+  let expectReloads: (() => void) | undefined;
 
   if (!isExporting) {
     // Enable correct CORS headers for Expo Router features
@@ -469,11 +470,13 @@ export async function instantiateMetroAsync(
       debugMiddleware,
       debugWebsocketEndpoints,
       close: closeDebug,
+      expectReloads: expectDebugReloads,
     } = createDebugMiddleware({
       serverBaseUrl,
       reporter,
     });
     closeDebugMiddleware = closeDebug;
+    expectReloads = expectDebugReloads;
     Object.assign(websocketEndpoints, debugWebsocketEndpoints);
     middleware.use(debugMiddleware);
 
@@ -491,11 +494,11 @@ export async function instantiateMetroAsync(
       return middleware.use(metroMiddleware);
     };
 
-    const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint();
+    const devtoolsWebsocketEndpoints = createDevToolsPluginWebsocketEndpoint({ isAllowedOrigin });
     Object.assign(websocketEndpoints, devtoolsWebsocketEndpoints);
 
     const pluginUpgradeHandler = createDevToolsPluginUpgradeHandler(devToolsPluginManager, {
-      isAllowedOrigin: createWebSocketOriginValidator(exp),
+      isAllowedOrigin,
     });
     websocketUpgradeHandler = pluginUpgradeHandler.upgradeHandler;
     Object.assign(websocketEndpoints, pluginUpgradeHandler.dummyUpgradeEndpoint);
@@ -507,7 +510,9 @@ export async function instantiateMetroAsync(
     // fetch-based request handler, plugin server modules are loaded eagerly here.
     for (const plugin of await devToolsPluginManager.queryPluginsAsync()) {
       try {
-        for (const [route, server] of Object.entries(await plugin.getWebSocketServersAsync())) {
+        for (const [route, server] of Object.entries(
+          await plugin.getWebSocketServersAsync(isAllowedOrigin)
+        )) {
           Object.assign(websocketEndpoints, {
             [`${DevToolsPluginEndpoint}/${plugin.packageName}${route}`]: server,
           });
@@ -726,7 +731,15 @@ export async function instantiateMetroAsync(
     hmrServer,
     server,
     middleware,
-    messageSocket: messagesSocket,
+    messageSocket: {
+      ...messagesSocket,
+      broadcast(...message: Parameters<typeof messagesSocket.broadcast>) {
+        if (message[0] === 'reload' && messagesSocket.getClientCount() > 0) {
+          expectReloads?.();
+        }
+        return messagesSocket.broadcast(...message);
+      },
+    },
     address,
     reporter,
   };

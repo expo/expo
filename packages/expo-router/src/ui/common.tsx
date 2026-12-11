@@ -61,7 +61,7 @@ export function buildTabAction(
   state: NavigationState,
   registry: RouterRegistry,
   resetOnFocus?: boolean
-): NavigationAction {
+): NavigationAction | undefined {
   const { route, isSwitching } = getTabRoute(state, config.routeNode.route);
   const shouldResolve =
     config.deep || route?.state === undefined || Boolean(resetOnFocus && isSwitching);
@@ -91,7 +91,7 @@ export function buildTabAction(
         registry,
         action,
         // The resolver preserves the supplied action type.
-      }) as NavigationAction)
+      }) as NavigationAction | undefined)
     : action;
 }
 

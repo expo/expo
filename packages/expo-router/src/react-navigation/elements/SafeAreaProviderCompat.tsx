@@ -1,14 +1,7 @@
 'use client';
 import * as React from 'react';
 import { use } from 'react';
-import {
-  Dimensions,
-  Platform,
-  type StyleProp,
-  StyleSheet,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { Dimensions, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
 import { initialWindowMetrics, SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { SafeAreaProvider } from '../../SafeAreaProvider';
@@ -20,7 +13,7 @@ type Props = {
 };
 
 function getInitialFrameSize() {
-  if (Platform.OS === 'web') {
+  if (process.env.EXPO_OS === 'web') {
     return { width: 0, height: 0 };
   }
 
@@ -34,7 +27,7 @@ const { width, height } = getInitialFrameSize();
 // Otherwise there can be mismatch between SSR and client output
 // We also need to specify empty values to support tests environments
 const initialMetrics =
-  Platform.OS === 'web' || initialWindowMetrics == null
+  process.env.EXPO_OS === 'web' || initialWindowMetrics == null
     ? {
         frame: { x: 0, y: 0, width, height },
         insets: { top: 0, left: 0, right: 0, bottom: 0 },

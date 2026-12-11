@@ -1,5 +1,17 @@
 # expo-insights
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54552](https://github.com/expo/expo/pull/54552) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#54302](https://github.com/expo/expo/pull/54302), [#54362](https://github.com/expo/expo/pull/54362), [#53894](https://github.com/expo/expo/pull/53894), [#53998](https://github.com/expo/expo/pull/53998), [#54328](https://github.com/expo/expo/pull/54328), [#55010](https://github.com/expo/expo/pull/55010), [#55229](https://github.com/expo/expo/pull/55229))
+  - expo-eas-client@59.0.0
+
 ## 58.0.11
 
 ### Patch Changes

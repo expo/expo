@@ -2,6 +2,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
+import { useState } from 'react';
 
 import { NativeTabsView } from '../NativeTabsView';
 import type { NativeTabsViewProps } from '../types';
@@ -24,6 +25,48 @@ describe('Native Bottom Tabs Navigation', () => {
     expect(screen.getByTestId('index')).toBeTruthy();
     // expect(screen.queryByTestId('about')).toBeNull();
     expect(screen.getByLabelText('Main')).toMatchSnapshot();
+  });
+
+  it('uses the hidden label text as the accessible name of a tab with a badge', () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      {
+        name: 'index',
+        options: { title: '', hiddenTitle: 'Expo logo', badgeValue: '3' },
+        contentRenderer: () => null,
+      },
+    ];
+
+    render(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
+
+    expect(screen.getByRole('tab', { name: 'Expo logo' })).toBeInTheDocument();
+  });
+
+  it('describes a labeled tab with its badge', () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      {
+        name: 'index',
+        options: { title: 'Home', tabBarItemAccessibilityLabel: 'Home', badgeValue: '3' },
+        contentRenderer: () => null,
+      },
+    ];
+
+    render(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
+
+    expect(screen.getByRole('tab', { name: 'Home', description: '3' })).toBeInTheDocument();
+  });
+
+  it('prefers the explicit accessibility label over the hidden label text', () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      {
+        name: 'index',
+        options: { title: '', hiddenTitle: 'Expo logo', tabBarItemAccessibilityLabel: 'Home' },
+        contentRenderer: () => null,
+      },
+    ];
+
+    render(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
+
+    expect(screen.getByRole('tab', { name: 'Home' })).toBeInTheDocument();
   });
 
   it('renders tabs correctly for three elements', () => {
@@ -96,6 +139,111 @@ describe('Native Bottom Tabs Navigation', () => {
       <NativeTabsView tabs={tabs} focusedIndex={index} provenance={0} onTabChange={() => {}} />
     );
     expect(screen.getByTestId(activeTestId)).toBeTruthy();
+  });
+
+  it('hides and restores the tab bar without remounting the selected screen', async () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      {
+        name: 'index',
+        options: { title: 'Index' },
+        contentRenderer: () => <button>Screen action</button>,
+      },
+    ];
+    const { rerender } = render(
+      <NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />
+    );
+    expect(screen.getByRole('tab', { name: 'Index' })).toHaveAttribute('aria-selected', 'true');
+    const panel = screen.getByRole('tabpanel', { name: 'Index' });
+    const screenAction = screen.getByRole('button', { name: 'Screen action' });
+
+    rerender(
+      <NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} hidden />
+    );
+    expect(screen.queryByRole('tablist', { hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole('tabpanel', { hidden: true })).not.toBeInTheDocument();
+    expect(panel).not.toHaveAttribute('aria-labelledby');
+    expect(screen.getByRole('button', { name: 'Screen action' })).toBe(screenAction);
+
+    await userEvent.tab();
+    expect(screenAction).toHaveFocus();
+
+    rerender(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
+    expect(screen.getByRole('tab', { name: 'Index' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tabpanel', { name: 'Index' })).toBe(panel);
+  });
+
+  it('reports one press when clicking another tab and one when clicking it again', async () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      { name: 'home', options: {}, contentRenderer: () => null },
+      { name: 'about', options: {}, contentRenderer: () => null },
+    ];
+    const onTabChange = jest.fn();
+
+    function ControlledTabs() {
+      const [focusedIndex, setFocusedIndex] = useState(0);
+      return (
+        <NativeTabsView
+          tabs={tabs}
+          focusedIndex={focusedIndex}
+          provenance={0}
+          onTabChange={(event) => {
+            onTabChange(event);
+            setFocusedIndex(tabs.findIndex((tab) => tab.name === event.selectedKey));
+          }}
+        />
+      );
+    }
+
+    render(<ControlledTabs />);
+
+    const aboutTab = screen.getByRole('tab', { name: 'about' });
+    await userEvent.click(aboutTab);
+    expect(aboutTab).toHaveAttribute('aria-selected', 'true');
+    expect(onTabChange).toHaveBeenCalledTimes(1);
+    expect(onTabChange).toHaveBeenLastCalledWith({
+      selectedKey: 'about',
+      provenance: 0,
+      isNativeAction: true,
+    });
+
+    await userEvent.click(aboutTab);
+    expect(onTabChange).toHaveBeenCalledTimes(2);
+    expect(onTabChange).toHaveBeenLastCalledWith({
+      selectedKey: 'about',
+      provenance: 0,
+      isNativeAction: true,
+    });
+  });
+
+  it('reports one press per keyboard activation of the selected tab', async () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      { name: 'home', options: {}, contentRenderer: () => null },
+    ];
+    const onTabChange = jest.fn();
+
+    render(
+      <NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={onTabChange} />
+    );
+
+    await userEvent.tab();
+    expect(screen.getByRole('tab', { name: 'home' })).toHaveFocus();
+    expect(onTabChange).not.toHaveBeenCalled();
+
+    await userEvent.keyboard('{Enter}');
+    expect(onTabChange).toHaveBeenCalledTimes(1);
+    expect(onTabChange).toHaveBeenLastCalledWith({
+      selectedKey: 'home',
+      provenance: 0,
+      isNativeAction: true,
+    });
+
+    await userEvent.keyboard(' ');
+    expect(onTabChange).toHaveBeenCalledTimes(2);
+    expect(onTabChange).toHaveBeenLastCalledWith({
+      selectedKey: 'home',
+      provenance: 0,
+      isNativeAction: true,
+    });
   });
 });
 

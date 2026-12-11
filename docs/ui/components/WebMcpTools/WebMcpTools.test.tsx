@@ -32,7 +32,10 @@ const fetchMock = jest.fn(async (...[url]: FetchCall) => {
 });
 const signal = new AbortController().signal;
 
-function setModelContext(value?: { registerTool: typeof registerTool }) {
+function setModelContext(value?: {
+  registerTool: typeof registerTool;
+  waitForToolsUntil?: (promise: Promise<unknown>) => void;
+}) {
   Object.defineProperty(document, 'modelContext', { configurable: true, value });
 }
 
@@ -55,6 +58,7 @@ beforeEach(() => {
 
 afterEach(() => {
   setModelContext(undefined);
+  delete window.__expoWebMcpReady;
   window.history.pushState({}, '', '/');
 });
 
@@ -103,6 +107,7 @@ describe(WebMcpTools, () => {
     for (const [name, tool] of Object.entries(tools)) {
       const properties = Object.fromEntries(
         Object.entries(tool.inputSchema.properties).map(([key, prop]) => {
+          expect(prop.description.length).toBeLessThanOrEqual(150);
           const { description: _description, ...check } = prop;
           return [key, check];
         })
@@ -151,11 +156,15 @@ describe(WebMcpTools, () => {
     await tools.get_page_markdown.execute({ path: '/get-started/create-a-project/' }, { signal });
     await tools.get_page_markdown.execute({}, { signal });
     await tools.get_site_overview.execute({}, { signal });
+    await tools.get_page_markdown.execute({ path: 'https://docs.expo.dev/llms.txt' }, { signal });
+    await tools.get_page_markdown.execute({ path: '/llms.txt/' }, { signal });
     await tools.read_skill.execute({ skill_name: 'expo' }, { signal });
 
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([
       '/get-started/create-a-project/index.md',
       '/index.md',
+      '/llms.txt',
+      '/llms.txt',
       '/llms.txt',
       '/.well-known/agent-skills/index.json',
       '/.well-known/agent-skills/expo/SKILL.md',
@@ -324,6 +333,14 @@ describe(WebMcpTools, () => {
       { path, section: 'children' },
       { signal }
     );
+    const previewChildren = await tools.get_page_markdown.execute(
+      { path, section: 'CameraPreview.children' },
+      { signal }
+    );
+    const expoPreviewChildren = await tools.get_page_markdown.execute(
+      { path, section: 'expo.CameraPreview.children' },
+      { signal }
+    );
 
     expect(installation).toBe(
       [
@@ -352,11 +369,212 @@ describe(WebMcpTools, () => {
         'Preview children.',
       ].join('\n')
     );
+    expect(previewChildren).toBe(
+      [
+        '# Expo Camera',
+        '## CameraPreview',
+        '### Props',
+        '#### `children`',
+        'Preview children.',
+      ].join('\n')
+    );
+    expect(expoPreviewChildren).toBe(previewChildren);
     await expect(
       tools.get_page_markdown.execute({ path, section: 'Permissions' }, { signal })
     ).resolves.toBe(
       'Error: No heading on /versions/latest/sdk/camera/ matches "Permissions". Pass a heading that get_page_info returns for this page.'
     );
+    for (const misspelled of [
+      'CameraPreveiw.children',
+      'CameraPreveiw.Props.children',
+      'CameraPreview.Prosp.children',
+      'Props.CameraPreview.children',
+      'CameraPreview.CameraPreview.children',
+      'expo.children',
+    ]) {
+      await expect(
+        tools.get_page_markdown.execute({ path, section: misspelled }, { signal })
+      ).resolves.toMatch(
+        `Error: No heading on /versions/latest/sdk/camera/ matches "${misspelled}".`
+      );
+    }
+  });
+
+  it('matches nested app config paths including H5-capped, list-indented, and sibling-interrupted sections', async () => {
+    const configPath = '/versions/latest/config/app/';
+    responses.set(
+      '/versions/latest/config/app/index.md',
+      [
+        '# app.json / app.config.js',
+        '## Navigation',
+        '## Properties',
+        '### `name`',
+        'Type: `string`',
+        'Top-level app name.',
+        '### `runtimeVersion`',
+        'One of types:',
+        '-   An `object` with the following properties:',
+        '    #### `policy`',
+        '    Type: `enum` • Path: `runtimeVersion.policy`',
+        '    Valid values: `nativeVersion`.',
+        'Top-level runtime version.',
+        '### `ios`',
+        'Type: `object`',
+        '#### `bundleIdentifier`',
+        'Type: `string` • Path: `ios.bundleIdentifier`',
+        'iOS bundle id.',
+        '#### `runtimeVersion`',
+        'One of types:',
+        '-   An `object` with the following properties:',
+        '    ##### `policy`',
+        '    Type: `enum` • Path: `ios.runtimeVersion.policy`',
+        '    Valid values: `appVersion`.',
+        'iOS runtime version.',
+        '#### `icon`',
+        'One of types:',
+        '-   An `object` with the following properties:',
+        '    ##### `tinted`',
+        '',
+        '    Type: `string` • Path: `ios.icon.tinted`',
+        '    ',
+        '    The tinted icon.',
+        'Local path or remote URL to the iOS icon.',
+        '### `android`',
+        'Type: `object`',
+        '#### `config`',
+        'Type: `object` • Path: `android.config`',
+        '##### `googleMaps`',
+        'Type: `object` • Path: `android.config.googleMaps`',
+        'Google Maps config.',
+        '##### `apiKey`',
+        'Type: `string` • Path: `android.config.googleMaps.apiKey`',
+        'Android Maps key.',
+        '### `web`',
+        'Type: `object`',
+        '#### `name`',
+        'Type: `string` • Path: `web.name`',
+        'Web app name.',
+        '#### `backgroundColor`',
+        'Type: `string` • Path: `web.backgroundColor`',
+        'Web background.',
+        '#### `splash`',
+        'Type: `object` • Path: `web.splash`',
+        '#### Existing React Native app?',
+        'Bare note.',
+        '##### `backgroundColor`',
+        'Type: `string` • Path: `web.splash.backgroundColor`',
+        'Splash background.',
+      ].join('\n')
+    );
+    const expoHeadingPath = '/guides/expo-heading/';
+    responses.set(
+      '/guides/expo-heading/index.md',
+      [
+        '# Guide',
+        '## Expo',
+        '### Setup',
+        '#### Notes',
+        'Expo notes.',
+        '## Other',
+        '### Setup',
+        '#### Notes',
+        'Other notes.',
+      ].join('\n')
+    );
+    const { tools } = renderTools();
+
+    const mapsApiKey = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'android.config.googleMaps.apiKey' },
+      { signal }
+    );
+    const partialMapsApiKey = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'googleMaps.apiKey' },
+      { signal }
+    );
+    const mapsGroup = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.android.config.googleMaps' },
+      { signal }
+    );
+    const splashSection = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'web.splash' },
+      { signal }
+    );
+    const splashBg = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.web.splash.backgroundColor' },
+      { signal }
+    );
+    const webBg = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'web.backgroundColor' },
+      { signal }
+    );
+    const policy = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'runtimeVersion.policy' },
+      { signal }
+    );
+    const tintedIcon = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'ios.icon.tinted' },
+      { signal }
+    );
+    const topLevelName = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.name' },
+      { signal }
+    );
+    const topLevelRuntime = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.runtimeVersion' },
+      { signal }
+    );
+    const iosRuntime = await tools.get_page_markdown.execute(
+      { path: configPath, section: 'expo.ios.runtimeVersion' },
+      { signal }
+    );
+    const expoNotes = await tools.get_page_markdown.execute(
+      { path: expoHeadingPath, section: 'expo.Setup.Notes' },
+      { signal }
+    );
+
+    expect(mapsApiKey).toContain('##### `googleMaps`');
+    expect(mapsApiKey).toContain('Android Maps key.');
+    expect(partialMapsApiKey).toBe(mapsApiKey);
+    expect(mapsGroup).toContain('Google Maps config.');
+    expect(mapsGroup).toContain('Android Maps key.');
+    expect(splashSection).toContain('Bare note.');
+    expect(splashSection).toContain('Splash background.');
+    expect(splashBg).toContain('#### `splash`');
+    expect(splashBg).not.toContain('Existing React Native app?');
+    expect(splashBg).toContain('Splash background.');
+    expect(splashBg).not.toContain('Web background.');
+    expect(webBg).toContain('Web background.');
+    expect(webBg).not.toContain('Splash background.');
+    expect(policy).toContain('Valid values: `nativeVersion`.');
+    expect(policy).not.toContain('Top-level runtime version.');
+    expect(tintedIcon).toContain('The tinted icon.');
+    expect(tintedIcon).not.toContain('Local path or remote URL to the iOS icon.');
+    expect(topLevelName).toContain('Top-level app name.');
+    expect(topLevelName).not.toContain('Web app name.');
+    expect(topLevelRuntime).toContain('Top-level runtime version.');
+    expect(topLevelRuntime).not.toContain('iOS runtime version.');
+    expect(iosRuntime).toContain('iOS runtime version.');
+    expect(iosRuntime).not.toContain('Top-level runtime version.');
+    expect(expoNotes).toContain('Expo notes.');
+    expect(expoNotes).not.toContain('Other notes.');
+
+    for (const invalid of [
+      'expo.bundleIdentifier',
+      'expo.Navigation',
+      'config.android.googleMaps.apiKey',
+      'ios.policy',
+      'android.apiKey',
+    ]) {
+      await expect(
+        tools.get_page_markdown.execute({ path: configPath, section: invalid }, { signal })
+      ).resolves.toMatch(`Error: No heading on ${configPath} matches "${invalid}".`);
+    }
+    await expect(
+      tools.get_page_markdown.execute(
+        { path: expoHeadingPath, section: 'expo.Other.Notes' },
+        { signal }
+      )
+    ).resolves.toMatch(`Error: No heading on ${expoHeadingPath} matches "expo.Other.Notes".`);
   });
 
   it('asks the Kapa assistant and returns its answer with sources', async () => {
@@ -453,6 +671,11 @@ describe(WebMcpTools, () => {
       [tools.search_docs, { query: 'camera', limit: 0 }, 'limit must be at least 1.'],
       [tools.search_docs, { query: 'a'.repeat(201) }, 'query must be at most 200 characters.'],
       [
+        tools.search_docs,
+        { query: '路由'.repeat(100) },
+        'query must be at most 511 bytes as UTF-8. Shorten it.',
+      ],
+      [
         tools.read_skill,
         { skill_name: 'a'.repeat(101) },
         'skill_name must be at most 100 characters.',
@@ -531,7 +754,12 @@ describe(WebMcpTools, () => {
         webmcp_outcome: 'invalid_input',
         webmcp_tool_page: cameraPage,
       },
-      { webmcp_tool_name: 'read_skill', webmcp_outcome: 'not_found', webmcp_tool_page: cameraPage },
+      {
+        webmcp_tool_name: 'read_skill',
+        webmcp_outcome: 'not_found',
+        webmcp_tool_page: cameraPage,
+        webmcp_error: 'skill',
+      },
       { webmcp_tool_name: 'ask_docs', webmcp_outcome: 'cancelled', webmcp_tool_page: cameraPage },
     ]);
   });
@@ -557,21 +785,30 @@ describe(WebMcpTools, () => {
     await tools.get_page_markdown.execute({ path: '/nope/' }, { signal });
     failNextRequest(500);
     await tools.search_docs.execute({ query: 'camera' }, { signal });
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    await tools.search_docs.execute({ query: 'camera' }, { signal });
+    responses.set('https://api.expo.dev/v2/feedback/docs-send', {
+      errors: [{ message: 'rejected' }],
+    });
+    await tools.send_feedback.execute({ feedback: 'Typo' }, { signal });
 
     expect(reportWebMcpToolCall.mock.calls.map(([params]) => params)).toEqual(
       [
         ['search_docs', 'invalid_input'],
         ['get_page_markdown', 'invalid_input'],
         ['get_page_markdown', 'invalid_input'],
-        ['get_page_markdown', 'not_found'],
-        ['list_sections', 'not_found'],
-        ['read_skill', 'not_found'],
-        ['get_page_markdown', 'not_found'],
-        ['search_docs', 'error'],
-      ].map(([tool, outcome]) => ({
+        ['get_page_markdown', 'not_found', 'heading'],
+        ['list_sections', 'not_found', 'sidebar_section'],
+        ['read_skill', 'not_found', 'skill'],
+        ['get_page_markdown', 'not_found', 'http_404'],
+        ['search_docs', 'error', 'http_500'],
+        ['search_docs', 'error', 'TypeError'],
+        ['send_feedback', 'error', 'feedback_rejected'],
+      ].map(([tool, outcome, error]) => ({
         webmcp_tool_name: tool,
         webmcp_outcome: outcome,
         webmcp_tool_page: '/',
+        ...(error && { webmcp_error: error }),
       }))
     );
   });
@@ -594,6 +831,122 @@ describe(WebMcpTools, () => {
       'Unable to register the WebMCP tool search_docs',
       duplicateError
     );
+    errorSpy.mockRestore();
+  });
+
+  it('signals readiness with waitForToolsUntil and resolves the head promise after all registrations settle', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const waitForToolsUntil = jest.fn<(promise: Promise<unknown>) => void>();
+    const headResolve = jest.fn();
+    window.__expoWebMcpReady = headResolve;
+
+    const deferreds: { resolve: () => void; reject: (error: Error) => void }[] = [];
+    const syncError = new DOMException('Duplicate tool', 'InvalidStateError');
+    const asyncError = new Error('Async registration failure');
+
+    registerTool.mockImplementation(tool => {
+      if (tool.name === 'search_docs') {
+        throw syncError;
+      }
+      return new Promise<void>((resolve, reject) => {
+        deferreds.push({ resolve, reject });
+      });
+    });
+
+    setModelContext({ registerTool, waitForToolsUntil });
+    render(<WebMcpTools />);
+
+    expect(waitForToolsUntil).toHaveBeenCalledTimes(1);
+    const [readyPromise] = waitForToolsUntil.mock.calls[0];
+    let readySettled = false;
+    void readyPromise.then(() => {
+      readySettled = true;
+    });
+
+    deferreds[0].reject(asyncError);
+    for (const deferred of deferreds.slice(1, -1)) {
+      deferred.resolve();
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(readySettled).toBe(false);
+    expect(headResolve).not.toHaveBeenCalled();
+
+    deferreds.at(-1)?.resolve();
+    await readyPromise;
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(readySettled).toBe(true);
+    expect(headResolve).toHaveBeenCalledTimes(1);
+    expect(window.__expoWebMcpReady).toBeUndefined();
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Unable to register the WebMCP tool search_docs',
+      syncError
+    );
+    expect(errorSpy).toHaveBeenCalledWith(
+      'Unable to register the WebMCP tool get_page_markdown',
+      asyncError
+    );
+    errorSpy.mockRestore();
+  });
+
+  it('resolves and clears the head readiness callback on bailout and early unmount', async () => {
+    const bailoutResolve = jest.fn();
+    window.__expoWebMcpReady = bailoutResolve;
+
+    const { unmount: unmountBailout } = render(<WebMcpTools />);
+    expect(bailoutResolve).toHaveBeenCalledTimes(1);
+    expect(window.__expoWebMcpReady).toBeUndefined();
+    unmountBailout();
+
+    const unmountResolve = jest.fn();
+    window.__expoWebMcpReady = unmountResolve;
+    const resolvers: (() => void)[] = [];
+    registerTool.mockImplementation(
+      () =>
+        new Promise<void>(resolve => {
+          resolvers.push(resolve);
+        })
+    );
+
+    const { unmount, options } = renderTools();
+    expect(unmountResolve).not.toHaveBeenCalled();
+
+    unmount();
+
+    expect(options.every(({ signal: toolSignal }) => toolSignal.aborted)).toBe(true);
+    expect(unmountResolve).toHaveBeenCalledTimes(1);
+    expect(window.__expoWebMcpReady).toBeUndefined();
+
+    for (const resolve of resolvers) {
+      resolve();
+    }
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(unmountResolve).toHaveBeenCalledTimes(1);
+  });
+
+  it('still settles head readiness and cleans up tools if waitForToolsUntil throws', async () => {
+    const errorSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+    const waitError = new Error('waitForToolsUntil failed');
+    const waitForToolsUntil = jest.fn(() => {
+      throw waitError;
+    });
+    const headResolve = jest.fn();
+    window.__expoWebMcpReady = headResolve;
+
+    setModelContext({ registerTool, waitForToolsUntil });
+    const { unmount } = render(<WebMcpTools />);
+    await new Promise(resolve => setTimeout(resolve, 0));
+
+    expect(registerTool).toHaveBeenCalledTimes(9);
+    expect(errorSpy).toHaveBeenCalledWith('Unable to signal WebMCP tool readiness', waitError);
+    expect(headResolve).toHaveBeenCalledTimes(1);
+    expect(window.__expoWebMcpReady).toBeUndefined();
+
+    const options = registerTool.mock.calls.map(([, toolOptions]) => toolOptions);
+    unmount();
+    expect(options.every(({ signal: toolSignal }) => toolSignal.aborted)).toBe(true);
     errorSpy.mockRestore();
   });
 });

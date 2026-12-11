@@ -1,5 +1,23 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Fix AES-GCM decryption returning extra zero bytes on devices that overestimate the required output size. ([#54151](https://github.com/expo/expo/pull/54151) by [@huamurui](https://github.com/huamurui))
+- [Android] Implement `Enumerable` on the digest enums so R8 keeps their values in release builds. ([#52560](https://github.com/expo/expo/pull/52560) by [@1kuko3](https://github.com/1kuko3))
+- [Android][iOS] Fix `AESSealedData.ciphertext` ignoring the `encoding` option and always returning bytes. ([#52864](https://github.com/expo/expo/pull/52864) by [@barthap](https://github.com/barthap))
+- [iOS] `AESSealedData.fromCombined` and `fromParts` now reject negative lengths and combined data shorter than the IV and the tag with `ERR_INVALID_SEALED_DATA_CONFIG`, like Android and web do, instead of crashing or building malformed sealed data. A negative nonce length passed to `aesEncryptAsync` rejects with `ERR_NONCE_GENERATION_FAILED` instead of crashing. ([#52860](https://github.com/expo/expo/pull/52860) by [@barthap](https://github.com/barthap))
+- Fix `AESSealedData.fromParts` rejecting a base64 string tag on Android and iOS. ([#52860](https://github.com/expo/expo/pull/52860) by [@barthap](https://github.com/barthap))
+- [iOS] AES encryption, decryption, and sealed data errors now have the `ERR_ENCRYPTION_FAILED`, `ERR_DECRYPTION_FAILED`, and `ERR_INVALID_SEALED_DATA_CONFIG` codes instead of `ERR_UNEXPECTED`. An invalid enum argument, such as an unsupported key size, now rejects with `ERR_ENUM_NO_SUCH_VALUE` instead of `ERR_ARGUMENT_CAST`. ([#52676](https://github.com/expo/expo/pull/52676) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Migrate the AES encryption module to the Expo Modules API 2.0 macros, which makes calling it from JavaScript faster. ([#52676](https://github.com/expo/expo/pull/52676) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Remove the module class declarations from `expo-module.config.json`. Autolinking now detects the `@ExpoModule`-annotated classes. ([#52676](https://github.com/expo/expo/pull/52676) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Add a checked-in Package.swift so that the Expo SwiftPM plugin builds the module directly from it. ([#54302](https://github.com/expo/expo/pull/54302) by [@chrfalch](https://github.com/chrfalch))
+
 ## 58.0.7
 
 ### Patch Changes

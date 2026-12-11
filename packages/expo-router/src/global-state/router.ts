@@ -1,6 +1,5 @@
 import * as Linking from 'expo-linking';
 import { IS_DOM } from 'expo/dom';
-import { Platform } from 'react-native';
 
 import {
   emitDomDismiss,
@@ -13,7 +12,7 @@ import { resolveHref } from '../link/href';
 import { getCanDismiss } from '../react-navigation/core/CanDismissContext';
 import { withWarnOnceIfCalledDuringRender } from '../react-navigation/core/isRenderingComponent';
 import type { Href, RoutePath, RouteInputParams } from '../types';
-import { shouldLinkExternally } from '../utils/url';
+import { assertSafeExternalHref, shouldLinkExternally } from '../utils/url';
 import { navigationRef } from './navigationRef';
 import type { RoutingIntent } from './routingQueue';
 import type {
@@ -172,14 +171,23 @@ function linkToImpl(
   }
 
   const replaceExternal =
-    options.event === 'REPLACE' && Platform.OS === 'web' && enqueue !== throwMissingRoutingQueue;
+    options.event === 'REPLACE' &&
+    process.env.EXPO_OS === 'web' &&
+    enqueue !== throwMissingRoutingQueue;
   if (!replaceExternal && shouldLinkExternally(href)) {
     if (options.event === 'PRELOAD') {
       return;
     }
 
-    if (href.startsWith('//') && Platform.OS !== 'web') {
+    if (href.startsWith('//') && process.env.EXPO_OS !== 'web') {
       href = `https:${href}`;
+    }
+
+    try {
+      assertSafeExternalHref(href);
+    } catch (error) {
+      console.warn(error instanceof Error ? error.message : error);
+      return;
     }
 
     Linking.openURL(href);

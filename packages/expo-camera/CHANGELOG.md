@@ -1,5 +1,26 @@
 # Changelog
 
+## 59.0.0
+
+### Major Changes
+
+- SDK 59 branch cut. ([#55229](https://github.com/expo/expo/pull/55229) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
+### Patch Changes
+
+- [Android] Remove the unused `androidx.camera:camera-extensions` dependency. ([#53040](https://github.com/expo/expo/pull/53040) by [@lukmccall](https://github.com/lukmccall))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54765](https://github.com/expo/expo/pull/54765) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-jsi`. ([#54499](https://github.com/expo/expo/pull/54499) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Bump the precompiled artifacts because of an ABI break in `expo-modules-core`. ([#54184](https://github.com/expo/expo/pull/54184) by [@tsapeta](https://github.com/tsapeta))
+- [iOS] Build from a checked-in Package.swift that the Expo SwiftPM plugin uses directly when the module is built from source. ([#54660](https://github.com/expo/expo/pull/54660) by [@chrfalch](https://github.com/chrfalch))
+- [Android] Fixed the camera restarting when another prop of `CameraView` updates, for example `zoom` driven by Reanimated animated props. The preview jumped back to the default zoom during a pinch. ([#54738](https://github.com/expo/expo/pull/54738) by [@zocario](https://github.com/zocario))
+- [iOS] Fixed photos and videos on the iPhone Duo's inner display being saved turned 90° from the preview. ([#53551](https://github.com/expo/expo/pull/53551) by [@swood09](https://github.com/swood09))
+- [iOS] Fixed the app no longer rotating with the device after a `CameraView` unmounts. ([#53702](https://github.com/expo/expo/pull/53702) by [@zocario](https://github.com/zocario))
+- Fix Android release builds with R8 when the barcode scanner or the document scanner is disabled. R8 stopped with `Missing class com.google.mlkit...` errors because the app does not include the disabled ML Kit libraries. This happened with `barcodeScannerEnabled: false` in the config plugin, or with `expo.camera.document-scanner-enabled=false` in `gradle.properties`. ([#52318](https://github.com/expo/expo/pull/52318) by [@lukmccall](https://github.com/lukmccall))
+- [Android] Fix barcode scanning in release builds with R8 enabled. ([#52377](https://github.com/expo/expo/pull/52377) by [@alanjhughes](https://github.com/alanjhughes))
+- [iOS] Fixed `takePictureAsync` and `recordAsync` reading UIKit state off the main thread. ([#53641](https://github.com/expo/expo/pull/53641) by [@alanjhughes](https://github.com/alanjhughes))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.0 (ESM only). `expo/types` now uses `react-native-web/types`. ([#53663](https://github.com/expo/expo/pull/53663) by [@zoontek](https://github.com/zoontek))
+
 ## 58.0.12
 
 ### Patch Changes

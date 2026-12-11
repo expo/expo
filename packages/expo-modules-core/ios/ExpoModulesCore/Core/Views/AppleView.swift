@@ -37,15 +37,6 @@ public enum AppleView: @unchecked Sendable {
       throw AppleViewConversionError.cannotConvertSwiftUIViewToUIView
     }
   }
-
-  func toSwiftUIView() throws -> any ExpoSwiftUI.View {
-    switch self {
-    case .uikit:
-      throw AppleViewConversionError.cannotConvertUIKitViewToSwiftUIView
-    case .swiftui(let swiftUIView):
-      return swiftUIView
-    }
-  }
 }
 
 public enum AppleViewConversionError: Error {

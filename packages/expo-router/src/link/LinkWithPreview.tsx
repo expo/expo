@@ -17,7 +17,7 @@ import { NativeLinkPreview } from './preview/native';
 import { usePreviewActivationPath } from './preview/usePreviewActivationPath';
 import type { LinkProps } from './useLinkHooks';
 
-const isPad = Platform.OS === 'ios' && Platform.isPad;
+const isPad = process.env.EXPO_OS === 'ios' && 'isPad' in Platform && Platform.isPad;
 
 interface LinkWithPreviewProps extends LinkProps {
   hrefForPreviewNavigation: Href;
@@ -139,6 +139,9 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
         }
       }}
       style={{ display: 'contents' }}
+      // A `display: contents` wrapper must not be a touch target itself, or React Native's
+      // hit test (for example, the element inspector) returns it for taps outside the link.
+      pointerEvents="box-none"
       disableForceFlatten>
       <NativeMenuContext value>
         <InternalLinkPreviewContext

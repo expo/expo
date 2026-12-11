@@ -84,7 +84,7 @@ function areSceneViewPropsEqual(previous: SceneViewProps, next: SceneViewProps) 
   );
 }
 
-const useNativeDriver = Platform.OS !== 'web';
+const useNativeDriver = process.env.EXPO_OS !== 'web';
 
 const SceneView = React.memo(function SceneView({
   index,
@@ -160,11 +160,11 @@ const SceneView = React.memo(function SceneView({
   );
   useWarnOnce(
     `Route "${route.name}" uses presentation "card" above a modal screen, so it is pushed behind the modal and is not visible until the modal closes. Use a modal presentation for this route, or close the modal before you navigate.`,
-    __DEV__ && Platform.OS === 'ios' && options.presentation === 'card' && hasModalBelow,
+    __DEV__ && process.env.EXPO_OS === 'ios' && options.presentation === 'card' && hasModalBelow,
     `${route.key}:card-above-modal`
   );
 
-  if (gestureDirection === 'vertical' && Platform.OS === 'ios') {
+  if (gestureDirection === 'vertical' && process.env.EXPO_OS === 'ios') {
     // for `vertical` direction to work, we need to set `fullScreenGestureEnabled` to `true`
     // so the screen can be dismissed from any point on screen.
     // `animationMatchesGesture` needs to be set to `true` so the `animation` set by user can be used,
@@ -202,7 +202,8 @@ const SceneView = React.memo(function SceneView({
     presentation === 'modal' || presentation === 'formSheet' || presentation === 'pageSheet';
 
   // Modals are fullscreen in landscape only on iPhone
-  const isIPhone = Platform.OS === 'ios' && !(Platform.isPad || Platform.isTV);
+  const isIPhone =
+    process.env.EXPO_OS === 'ios' && !('isPad' in Platform && Platform.isPad) && !Platform.isTV;
 
   const isParentHeaderShown = use(HeaderShownContext);
   const parentHeaderHeight = use(HeaderHeightContext);
@@ -211,7 +212,7 @@ const SceneView = React.memo(function SceneView({
   const isLandscape = useFrameSize((frame) => frame.width > frame.height);
 
   const topInset =
-    isParentHeaderShown || (Platform.OS === 'ios' && isModal) || (isIPhone && isLandscape)
+    isParentHeaderShown || (process.env.EXPO_OS === 'ios' && isModal) || (isIPhone && isLandscape)
       ? 0
       : insets.top;
 
@@ -242,7 +243,11 @@ const SceneView = React.memo(function SceneView({
 
   let headerHeightCorrectionOffset = 0;
 
-  if (Platform.OS === 'android' && !hasCustomHeader && !usesNewAndroidHeaderHeightImplementation) {
+  if (
+    process.env.EXPO_OS === 'android' &&
+    !hasCustomHeader &&
+    !usesNewAndroidHeaderHeightImplementation
+  ) {
     const statusBarHeight = StatusBar.currentHeight ?? 0;
 
     // On Android, the native header height is not correctly calculated
@@ -324,14 +329,14 @@ const SceneView = React.memo(function SceneView({
               // Only debounce if header has large title or search bar
               // As it's the only case where the header height can change frequently
               const doesHeaderAnimate =
-                Platform.OS === 'ios' &&
+                process.env.EXPO_OS === 'ios' &&
                 (options.headerLargeTitleEnabled || options.headerSearchBarOptions);
 
               if (doesHeaderAnimate) {
                 setHeaderHeightDebounced(headerHeight);
               } else {
                 if (
-                  Platform.OS === 'android' &&
+                  process.env.EXPO_OS === 'android' &&
                   headerHeight !== 0 &&
                   // On some devices, height maybe slightly off (e.g. 56.17 instead of 56)
                   Math.round(headerHeight) <= ANDROID_DEFAULT_HEADER_HEIGHT
@@ -364,7 +369,7 @@ const SceneView = React.memo(function SceneView({
       fullScreenSwipeEnabled={fullScreenGestureEnabled}
       fullScreenSwipeShadowEnabled={fullScreenGestureShadowEnabled}
       gestureEnabled={
-        Platform.OS === 'android'
+        process.env.EXPO_OS === 'android'
           ? // This prop enables handling of system back gestures on Android
             // Since we handle them in JS side, we disable this
             false

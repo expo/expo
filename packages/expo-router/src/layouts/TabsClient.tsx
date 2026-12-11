@@ -1,7 +1,7 @@
 'use client';
 
 import type { ComponentProps } from 'react';
-import { Platform, Pressable } from 'react-native';
+import { Pressable } from 'react-native';
 
 import { Link } from '../link/Link';
 import {
@@ -112,7 +112,11 @@ const Tabs = integrateWithRouter<
             ...options,
             tabBarButton: (props) => {
               const children =
-                Platform.OS === 'web' ? props.children : <Pressable>{props.children}</Pressable>;
+                process.env.EXPO_OS === 'web' ? (
+                  props.children
+                ) : (
+                  <Pressable>{props.children}</Pressable>
+                );
               // TODO: React Navigation types these props as Animated.WithAnimatedValue<StyleProp<ViewStyle>>
               //       While Link expects a TextStyle. We need to reconcile these types.
               return (
@@ -120,7 +124,7 @@ const Tabs = integrateWithRouter<
                   {...(props as any)}
                   style={[{ display: 'flex' }, props.style as any]}
                   href={href}
-                  asChild={Platform.OS !== 'web'}
+                  asChild={process.env.EXPO_OS !== 'web'}
                   children={children}
                 />
               );

@@ -6,6 +6,7 @@ import * as React from 'react';
 import { mark } from '../performance';
 import { useClientLayoutEffect } from '../react-navigation/core/useClientLayoutEffect';
 import type { NavigationAction } from '../react-navigation/routers';
+import { assertSafeExternalHref } from '../utils/url';
 import type { BrowserHistoryAdapter } from './browserHistory.types';
 import { internalNavigationEvents } from './internalNavigationEvents';
 import { GlobalRemovalEventEmitterRegistryContext } from './removalPrevention';
@@ -121,6 +122,12 @@ export function useNavigationTreeReportEvents(
           case 'open-external-url':
             if (!openedExternalUrlOperations.has(event.identity)) {
               openedExternalUrlOperations.add(event.identity);
+              try {
+                assertSafeExternalHref(event.href);
+              } catch (error) {
+                console.warn(error instanceof Error ? error.message : error);
+                break;
+              }
               if (event.replace) {
                 browserHistory.apply({ op: 'replace-location', href: event.href });
               } else {

@@ -190,21 +190,22 @@ test('reports console calls, without host notices or calls replayed from an earl
   const first = await nextDebuggerSocket();
   await nextMessage(first.socket);
   first.socket.send(consoleCall(-1000));
-  first.socket.send(consoleCall(1, { context: 'main#InstanceAgent' }));
-  first.socket.send(consoleCall(2));
-  first.socket.send(consoleCall(3));
+  // Live calls are 1 s after the start: the device clock offset is measured, so it can be off by a few ms.
+  first.socket.send(consoleCall(1001, { context: 'main#InstanceAgent' }));
+  first.socket.send(consoleCall(1002));
+  first.socket.send(consoleCall(1003));
   await new Promise((resolve) => setTimeout(resolve, 20));
 
   const reconnected = nextDebuggerSocket();
   first.socket.close();
   const second = await reconnected;
   await nextMessage(second.socket);
-  second.socket.send(consoleCall(2));
-  second.socket.send(consoleCall(3));
-  second.socket.send(consoleCall(4));
+  second.socket.send(consoleCall(1002));
+  second.socket.send(consoleCall(1003));
+  second.socket.send(consoleCall(1004));
   await new Promise((resolve) => setTimeout(resolve, 20));
 
-  expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([2, 3, 4]);
+  expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([1002, 1003, 1004]);
 });
 
 test('reports a reload of an app with an open session', async () => {
@@ -220,6 +221,46 @@ test('reports a reload of an app with an open session', async () => {
     title: 'com.example (iPhone)',
     device: 'iPhone',
   });
+});
+
+test('drops the console calls of an app expected to reload, and leaves that reload unreported', async () => {
+  pages = [page()];
+  const entries: ConsoleEntry[] = [];
+  const onReload = jest.fn();
+  watch({ onEntry: (entry) => entries.push(entry), onReload });
+  const { socket } = await nextDebuggerSocket();
+  await nextMessage(socket);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  watcher.expectReloads();
+  socket.send(consoleCall(1001));
+  socket.send(JSON.stringify({ method: 'Runtime.executionContextsCleared' }));
+  socket.send(consoleCall(1002));
+  socket.send(JSON.stringify({ method: 'Runtime.executionContextsCleared' }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([1002]);
+  expect(onReload).toHaveBeenCalledTimes(1);
+});
+
+test('reports console calls again when an app expected to reload does not', async () => {
+  pages = [page()];
+  const entries: ConsoleEntry[] = [];
+  const onReload = jest.fn();
+  watch({ onEntry: (entry) => entries.push(entry), onReload, reloadTimeoutMs: 30 });
+  const { socket } = await nextDebuggerSocket();
+  await nextMessage(socket);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  watcher.expectReloads();
+  socket.send(consoleCall(1001));
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  socket.send(consoleCall(1002));
+  socket.send(JSON.stringify({ method: 'Runtime.executionContextsCleared' }));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  expect(entries.map((entry) => entry.timestamp - startedAt)).toEqual([1002]);
+  expect(onReload).toHaveBeenCalledTimes(1);
 });
 
 test('gives way to another debugger until its device reconnects', async () => {

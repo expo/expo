@@ -209,6 +209,7 @@ export async function runIosAsync(projectRoot: string, options: Options) {
   // Ensure the port hasn't become busy during the build.
   if (props.shouldStartBundler && !(await ensurePortAvailabilityAsync(projectRoot, props))) {
     props.shouldStartBundler = false;
+    props.shouldReuseDevServer = true;
   }
 
   const launchInfo = await getLaunchInfoForBinaryAsync(binaryPath);
@@ -247,6 +248,8 @@ export async function runIosAsync(projectRoot: string, options: Options) {
       isSimulator: props.isSimulator,
       device: props.device,
       shouldStartBundler: props.shouldStartBundler,
+      reusedDevServerPort:
+        props.shouldReuseDevServer && mode === 'development' ? props.port : undefined,
     },
     launchInfo.bundleId
   );
