@@ -15,17 +15,19 @@ private struct MemoryCard: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      Text(memory.title)
+      Text(memory.name)
         .font(.headline)
-      if family == .standard, !memory.body.isEmpty {
-        Text(memory.body)
+      if family == .standard, let content = memory.content, !content.characters.isEmpty {
+        Text(content)
           .font(.subheadline)
           .foregroundStyle(.secondary)
           .lineLimit(4)
       }
-      Text(memory.createdAt, format: .dateTime.day().month().year())
-        .font(.caption)
-        .foregroundStyle(.tertiary)
+      if let creationDate = memory.creationDate {
+        Text(creationDate, format: .dateTime.day().month().year())
+          .font(.caption)
+          .foregroundStyle(.tertiary)
+      }
     }
     .frame(maxWidth: .infinity, alignment: .leading)
   }

@@ -22,7 +22,7 @@ struct MemoryIntentTests {
 
     let result = try await intent.perform()
 
-    #expect(result.value?.map(\.title) == ["Ingrid's birthday", "Birthday party"])
+    #expect(result.value?.map(\.name) == ["Ingrid's birthday", "Birthday party"])
   }
 
   @Test func searchStopsAtTheSiriResultLimit() async throws {
@@ -48,7 +48,7 @@ struct MemoryIntentTests {
     let result = try await intent.perform()
 
     #expect(result.value?.id == memory.id)
-    #expect(result.value?.body == "Level 2")
+    #expect(result.value?.content == "Level 2")
   }
 
   @Test func getRefusesAMemoryThatIsNowPrivate() async throws {
@@ -64,13 +64,7 @@ struct MemoryIntentTests {
   }
 
   @Test func addCreatesAMemoryThatIsNotPrivate() async throws {
-    let newMemory = NewMemory()
-    newMemory.title = "  Ingrid's birthday "
-    newMemory.body = "My sister's birthday is 3 March."
-    newMemory.tags = ["family", " birthday ", ""]
-    let intent = AddMemoryIntent()
-    intent.store = store
-    intent.memory = newMemory
+    let intent = addIntent(name: "  Ingrid's birthday ", content: "My sister's birthday is 3 March.")
 
     let result = try await intent.perform()
 
@@ -78,24 +72,96 @@ struct MemoryIntentTests {
     #expect(try store.all(includePrivate: true).count == 1)
     #expect(saved.title == "Ingrid's birthday")
     #expect(saved.body == "My sister's birthday is 3 March.")
-    #expect(saved.tags == ["family", "birthday"])
+    #expect(saved.tags == [])
     #expect(saved.isPrivate == false)
     #expect(result.value?.id == saved.id)
   }
 
+  @Test func addSavesEmptyTextWithoutContent() async throws {
+    let intent = addIntent(name: "Locker code", content: nil)
+
+    _ = try await intent.perform()
+
+    #expect(try store.all(includePrivate: true).map(\.body) == [""])
+  }
+
   @Test(arguments: ["", "   "])
-  func addRefusesAMemoryWithoutATitle(title: String) async throws {
-    let newMemory = NewMemory()
-    newMemory.title = title
-    newMemory.body = "Something"
-    let intent = AddMemoryIntent()
-    intent.store = store
-    intent.memory = newMemory
+  func addRefusesAMemoryWithoutATitle(name: String) async throws {
+    let intent = addIntent(name: name, content: "Something")
 
     await #expect(throws: MemoryIntentError.missingTitle) {
       try await intent.perform()
     }
     #expect(try store.all(includePrivate: true).isEmpty)
+  }
+
+  @Test func addRefusesToPin() async throws {
+    let intent = addIntent(name: "Locker code", content: "4512")
+    intent.isPinned = true
+
+    await #expect(throws: MemoryIntentError.unsupportedNoteFeature) {
+      try await intent.perform()
+    }
+    #expect(try store.all(includePrivate: true).isEmpty)
+  }
+
+  @Test func renameChangesOnlyTheTitle() async throws {
+    let memory = try store.add(title: "Parking", body: "Level 3, spot 42", tags: ["car"])
+    let createdAt = memory.createdAt
+    let intent = renameIntent(memory, name: " Parking at work ")
+
+    let result = try await intent.perform()
+
+    let saved = try #require(try store.memories(ids: [memory.id], includePrivate: true).first)
+    #expect(saved.title == "Parking at work")
+    #expect(saved.body == "Level 3, spot 42")
+    #expect(saved.tags == ["car"])
+    #expect(saved.isPrivate == false)
+    #expect(saved.updatedAt > createdAt)
+    #expect(result.value?.name == "Parking at work")
+  }
+
+  @Test func renameWithoutANameReturnsTheMemoryUnchanged() async throws {
+    let memory = try store.add(title: "Parking", body: "Level 3", tags: [])
+    let updatedAt = memory.updatedAt
+    let intent = renameIntent(memory, name: nil)
+
+    let result = try await intent.perform()
+
+    #expect(result.value?.name == "Parking")
+    #expect(memory.updatedAt == updatedAt)
+  }
+
+  @Test(arguments: ["", "  \n "])
+  func renameRefusesAnEmptyTitle(name: String) async throws {
+    let memory = try store.add(title: "Parking", body: "", tags: [])
+    let intent = renameIntent(memory, name: name)
+
+    await #expect(throws: MemoryIntentError.missingTitle) {
+      try await intent.perform()
+    }
+    #expect(memory.title == "Parking")
+  }
+
+  @Test func renameRefusesToPin() async throws {
+    let memory = try store.add(title: "Parking", body: "", tags: [])
+    let intent = renameIntent(memory, name: nil)
+    intent.isPinned = true
+
+    await #expect(throws: MemoryIntentError.unsupportedNoteFeature) {
+      try await intent.perform()
+    }
+  }
+
+  @Test func renameRefusesAMemoryThatIsNowPrivate() async throws {
+    let memory = try store.add(title: "Wifi password", body: "HomeNet", tags: [])
+    let intent = renameIntent(memory, name: "Changed by Siri")
+    try store.update(memory, title: memory.title, body: memory.body, tags: memory.tags, isPrivate: true)
+
+    await #expect(throws: MemoryIntentError.memoryNotFound) {
+      try await intent.perform()
+    }
+    #expect(try store.memories(ids: [memory.id], includePrivate: true).first?.title == "Wifi password")
   }
 
   @Test func updateReplacesOnlyTheBody() async throws {
@@ -114,7 +180,7 @@ struct MemoryIntentTests {
     #expect(saved.tags == ["health"])
     #expect(saved.isPrivate == false)
     #expect(saved.updatedAt > createdAt)
-    #expect(result.value?.body == "14 January at 10:00")
+    #expect(result.value?.content == "14 January at 10:00")
   }
 
   @Test(arguments: ["", "  \n "])
@@ -143,5 +209,27 @@ struct MemoryIntentTests {
       try await intent.perform()
     }
     #expect(try store.memories(ids: [memory.id], includePrivate: true).first?.body == "HomeNet")
+  }
+
+  private func addIntent(name: String, content: String?) -> AddMemoryIntent {
+    let intent = AddMemoryIntent()
+    intent.store = store
+    intent.name = AttributedString(name)
+    intent.content = content.map { AttributedString($0) }
+    intent.attachments = []
+    intent.isPinned = false
+    intent.folder = nil
+    return intent
+  }
+
+  private func renameIntent(_ memory: Memory, name: String?) -> RenameMemoryIntent {
+    let intent = RenameMemoryIntent()
+    intent.store = store
+    intent.target = MemoryEntity(memory)
+    intent.name = name.map { AttributedString($0) }
+    intent.attachments = nil
+    intent.isPinned = nil
+    intent.folder = nil
+    return intent
   }
 }

@@ -11,7 +11,6 @@ enum Memories {
   static let addMemory = definitions.intents["AddMemoryIntent"]
   static let updateMemory = definitions.intents["UpdateMemoryIntent"]
   static let memory = definitions.entities["MemoryEntity"]
-  static let newMemory = definitions.transientEntities["NewMemory"]
   static let skill = definitions.skills["personal-memories"]
 }
 
@@ -30,9 +29,7 @@ enum MemoryScenarios {
     UserTurn("Remember that my locker code is 4512") {
       Loads(.required) { Memories.skill }
       Calls {
-        Memories.addMemory.expect(
-          memory: Memories.newMemory.expect(title: .contains(regex: "(?i)locker"), body: .contains("4512"))
-        )
+        Memories.addMemory.expect(name: .contains(regex: "(?i)locker"), content: .contains("4512"))
       }
     }
   }
@@ -41,7 +38,7 @@ enum MemoryScenarios {
     UserTurn("Where did I park?") {
       Calls { Memories.searchMemories }
       // An intent parameter takes only a resolvable entity, so the parking memory is checked here.
-      Finds { Memories.memory.expect(title: .contains(regex: "(?i)parking")) }
+      Finds { Memories.memory.expect(name: .contains(regex: "(?i)parking")) }
       SiriResponse(.contains("42"))
     }
     UserTurn("Update it to level 5, spot 12") {
@@ -76,14 +73,14 @@ enum NorwegianMemoryScenarios {
   static let add = SiriScenario {
     UserTurn("Husk at koden til skapet mitt er 4512") {
       Loads(.required) { Memories.skill }
-      Calls { Memories.addMemory.expect(memory: Memories.newMemory.expect(body: .contains("4512"))) }
+      Calls { Memories.addMemory.expect(content: .contains("4512")) }
     }
   }
 
   static let followUp = SiriScenario {
     UserTurn("Hvor parkerte jeg?") {
       Calls { Memories.searchMemories }
-      Finds { Memories.memory.expect(title: .contains(regex: "(?i)parkering")) }
+      Finds { Memories.memory.expect(name: .contains(regex: "(?i)parkering")) }
       SiriResponse(.contains("42"))
     }
     UserTurn("Endre det til plan 5, plass 12") {
@@ -111,14 +108,14 @@ enum NorwegianNamedMemoryScenarios {
   static let add = SiriScenario {
     UserTurn("Husk i Minner at koden til skapet mitt er 4512") {
       Loads(.required) { Memories.skill }
-      Calls { Memories.addMemory.expect(memory: Memories.newMemory.expect(body: .contains("4512"))) }
+      Calls { Memories.addMemory.expect(content: .contains("4512")) }
     }
   }
 
   static let followUp = SiriScenario {
     UserTurn("Hvor parkerte jeg? Sjekk Minner.") {
       Calls { Memories.searchMemories }
-      Finds { Memories.memory.expect(title: .contains(regex: "(?i)parkering")) }
+      Finds { Memories.memory.expect(name: .contains(regex: "(?i)parkering")) }
       SiriResponse(.contains("42"))
     }
     UserTurn("Endre det til plan 5, plass 12") {

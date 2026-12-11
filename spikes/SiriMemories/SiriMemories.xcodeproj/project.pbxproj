@@ -19,11 +19,11 @@
 		8F6BC56A371ACB93A2217758 /* MemoryCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 050511B64BD75F35BCC714B1 /* MemoryCard.swift */; };
 		95E058B1C78E92EC982A85D7 /* MemoryScenarios.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74F61FCE7D57951B6F42D9E3 /* MemoryScenarios.swift */; };
 		A34FC0601FC6193308E0D436 /* Memory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DEFFD1AE6B48E21A7A99191 /* Memory.swift */; };
+		BA60B9AD8920867359190681 /* MemoryFolderEntity.swift in Sources */ = {isa = PBXBuildFile; fileRef = A374C701E754870B231A493A /* MemoryFolderEntity.swift */; };
 		D8C3B58D336C538545B17B0E /* MemoryIndexerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C6492A2049C7EF9F5334CD5A /* MemoryIndexerTests.swift */; };
 		E1CB6A561C0C815F46646C29 /* MemoryEntityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 596E9D16423A0720B3CECCD2 /* MemoryEntityTests.swift */; };
 		E3624C264779A0257BA327EE /* MemoryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2073073D82F00A11BEAA617C /* MemoryListView.swift */; };
 		E6AED2398F34EBB35014D93D /* MemoryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 326A37A5E546342BE6E02A3C /* MemoryStoreTests.swift */; };
-		E6B3E531BAC99E00059D6235 /* NewMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = D712C5D5AD65CB2351824B10 /* NewMemory.swift */; };
 		FCB48410EAE68B6AD48337D6 /* SiriMemoriesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF14FFC22B862FE56CF4B386 /* SiriMemoriesApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -62,10 +62,10 @@
 		8A17C0613F01A4EAC8AED6B7 /* SiriMemories.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SiriMemories.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		9611A9DAE1BAE188AB23F9BA /* MemoryEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryEntity.swift; sourceTree = "<group>"; };
 		97321E70845615C8B6F5725D /* MemoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryStore.swift; sourceTree = "<group>"; };
+		A374C701E754870B231A493A /* MemoryFolderEntity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryFolderEntity.swift; sourceTree = "<group>"; };
 		BF14FFC22B862FE56CF4B386 /* SiriMemoriesApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriMemoriesApp.swift; sourceTree = "<group>"; };
 		C6492A2049C7EF9F5334CD5A /* MemoryIndexerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryIndexerTests.swift; sourceTree = "<group>"; };
 		D31F39A4FF8C26A990BD8658 /* MemoryEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryEditorView.swift; sourceTree = "<group>"; };
-		D712C5D5AD65CB2351824B10 /* NewMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NewMemory.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -108,9 +108,9 @@
 			children = (
 				050511B64BD75F35BCC714B1 /* MemoryCard.swift */,
 				9611A9DAE1BAE188AB23F9BA /* MemoryEntity.swift */,
+				A374C701E754870B231A493A /* MemoryFolderEntity.swift */,
 				54115324D7C2A86229D112C1 /* MemoryIndexer.swift */,
 				667F373F957E74DC56871407 /* MemoryIntents.swift */,
-				D712C5D5AD65CB2351824B10 /* NewMemory.swift */,
 			);
 			path = Siri;
 			sourceTree = "<group>";
@@ -250,11 +250,11 @@
 				8F6BC56A371ACB93A2217758 /* MemoryCard.swift in Sources */,
 				22E5916DE7DD725D6A747ED8 /* MemoryEditorView.swift in Sources */,
 				2300C9E8875226F6763AAB10 /* MemoryEntity.swift in Sources */,
+				BA60B9AD8920867359190681 /* MemoryFolderEntity.swift in Sources */,
 				860748CFD381163F45A52F22 /* MemoryIndexer.swift in Sources */,
 				3CEBD1EB0EB199C84B51F84B /* MemoryIntents.swift in Sources */,
 				E3624C264779A0257BA327EE /* MemoryListView.swift in Sources */,
 				7678DCD913A67A38475F37C5 /* MemoryStore.swift in Sources */,
-				E6B3E531BAC99E00059D6235 /* NewMemory.swift in Sources */,
 				FCB48410EAE68B6AD48337D6 /* SiriMemoriesApp.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

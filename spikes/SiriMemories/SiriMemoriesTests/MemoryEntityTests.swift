@@ -19,18 +19,18 @@ struct MemoryEntityTests {
     let entity = MemoryEntity(memory)
 
     #expect(entity.id == memory.id)
-    #expect(entity.title == "Parking")
-    #expect(entity.body == "Level 2, spot 7")
+    #expect(entity.name == "Parking")
+    #expect(entity.content == "Level 2, spot 7")
     #expect(entity.tags == ["car", "parking"])
-    #expect(entity.createdAt == memory.createdAt)
-    #expect(entity.updatedAt == memory.updatedAt)
-    #expect(entity.updatedAt > entity.createdAt)
+    #expect(entity.creationDate == memory.createdAt)
+    #expect(entity.modificationDate == memory.updatedAt)
+    #expect(memory.updatedAt > memory.createdAt)
   }
 
   @Test func spotlightItemHoldsTheTitleAndTagsButNotTheText() throws {
     let memory = try store.add(title: "Ingrids bursdag", body: "3. mars", tags: ["familie", "bursdag"])
 
-    let attributes = CSSearchableItem(appEntity: MemoryEntity(memory)).attributeSet
+    let attributes = MemoryEntity(memory).searchableItem.attributeSet
 
     #expect(attributes.title == "Ingrids bursdag")
     #expect(attributes.keywords == ["familie", "bursdag"])
@@ -42,7 +42,7 @@ struct MemoryEntityTests {
     try store.add(title: "Wifi password", body: "", tags: [], isPrivate: true)
     try store.add(title: "Dentist", body: "", tags: [])
 
-    #expect(try store.allEntities().map(\.title) == ["Dentist", "Parking"])
+    #expect(try store.allEntities().map(\.name) == ["Dentist", "Parking"])
   }
 
   @Test func entitiesMatchingStopsAtTheSiriResultLimit() throws {
@@ -74,6 +74,6 @@ struct MemoryEntityTests {
 
     let entities = try await query.entities(matching: "Ingrid birthday")
 
-    #expect(entities.map(\.title) == ["Ingrid's birthday", "Birthday party"])
+    #expect(entities.map(\.name) == ["Ingrid's birthday", "Birthday party"])
   }
 }

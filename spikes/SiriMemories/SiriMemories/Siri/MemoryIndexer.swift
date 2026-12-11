@@ -11,7 +11,7 @@ struct SpotlightIndex: MemorySearchIndex {
   func replaceAll(with entities: [MemoryEntity]) async throws {
     let index = CSSearchableIndex.default()
     try await index.deleteAppEntities(ofType: MemoryEntity.self)
-    try await index.indexAppEntities(entities)
+    try await index.indexSearchableItems(entities.map(\.searchableItem))
   }
 }
 

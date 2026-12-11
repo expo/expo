@@ -196,7 +196,8 @@ struct SiriMemoriesEvaluations {
   }
 
   private static func title(of entity: AnyAppEntity) -> String? {
-    try? entity.title
+    let name: AttributedString? = try? entity.name
+    return name.map { String($0.characters) }
   }
 
   /// The metrics say only that a check failed. The transcript says what Siri heard, called, and said.
@@ -250,7 +251,7 @@ struct SiriMemoriesEvaluations {
   }
 
   private static func propertiesText(_ property: (String) -> (any IntentValueExpressing)?) -> String {
-    ["title", "body", "tags"].map { name in
+    ["name", "content", "tags"].map { name in
       "\(name)=\(property(name).map { String(describing: $0) } ?? "unreadable")"
     }.joined(separator: ", ")
   }

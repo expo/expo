@@ -22,7 +22,6 @@ Når personen sier «husk …», «noter at …» eller «ikke la meg glemme …
 
 - Tittel: et kort navn på opplysningen, for eksempel «Søsterens bursdag».
 - Tekst: hele opplysningen med personens egne ord. Behold datoer, klokkeslett, navn og tall nøyaktig slik personen sa dem.
-- Stikkord: ett til tre korte ord med små bokstaver, for eksempel «familie» eller «helse».
 
 Når du har lagret, sier du tittelen på det nye minnet.
 

@@ -20,7 +20,7 @@ struct MemoryIndexerTests {
 
     await indexer.reindex().value
 
-    #expect(await index.replacements.map { $0.map(\.title) } == [["Parking"]])
+    #expect(await index.replacements.map { $0.map(\.name) } == [["Parking"]])
   }
 
   @Test func reindexDropsAMemoryThatBecamePrivate() async throws {
@@ -30,7 +30,7 @@ struct MemoryIndexerTests {
     try store.update(memory, title: memory.title, body: memory.body, tags: memory.tags, isPrivate: true)
     await indexer.reindex().value
 
-    #expect(await index.replacements.map { $0.map(\.title) } == [["Parking"], []])
+    #expect(await index.replacements.map { $0.map(\.name) } == [["Parking"], []])
   }
 
   @Test func startReindexesAfterEverySave() async throws {
@@ -39,7 +39,7 @@ struct MemoryIndexerTests {
 
     try store.add(title: "Parking", body: "", tags: [])
 
-    try await index.waitForReplacement { $0.map(\.title) == ["Parking"] }
+    try await index.waitForReplacement { $0.map(\.name) == ["Parking"] }
   }
 }
 
@@ -60,6 +60,6 @@ private actor RecordingIndex: MemorySearchIndex {
       if replacements.contains(where: isExpected) { return }
       try await Task.sleep(for: .milliseconds(10))
     }
-    Issue.record("No matching index replacement in 5 seconds. Replacements: \(replacements.map { $0.map(\.title) })", sourceLocation: sourceLocation)
+    Issue.record("No matching index replacement in 5 seconds. Replacements: \(replacements.map { $0.map(\.name) })", sourceLocation: sourceLocation)
   }
 }

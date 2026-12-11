@@ -2,40 +2,54 @@ import AppIntents
 import CoreSpotlight
 import Foundation
 
-/// A memory as Siri and Spotlight see it.
+/// A memory as Siri and Spotlight see it, in the shape of a note.
+@AppEntity(schema: .notes.note)
 struct MemoryEntity: IndexedEntity {
-  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Minne"
   static let defaultQuery = MemoryEntityQuery()
 
   let id: UUID
 
-  @Property(title: "Tittel", description: "Et kort navn på minnet, for eksempel \"Ingrids bursdag\" eller \"Parkeringsplass\".", indexingKey: \.title)
-  var title: String
+  @Property(title: "Tittel", description: "Et kort navn på minnet, for eksempel \"Ingrids bursdag\" eller \"Parkeringsplass\".", indexingKey: \.displayName)
+  var name: AttributedString
 
   // The text holds the details, so Siri asks for an unlock before it uses them. The title stays
-  // readable, so Siri can still say what it found. No indexing key: Spotlight would hold the text
-  // without that unlock.
+  // readable, so Siri can still say what it found.
   @Property(title: "Tekst", description: "Det personen ba appen om å huske, med personens egne ord.", authenticationPolicy: .requiresAuthentication)
-  var body: String
+  var content: AttributedString?
 
   @Property(title: "Stikkord", description: "Korte ord som grupperer minnet, for eksempel \"familie\" eller \"helse\".", indexingKey: \.keywords)
   var tags: [String]
 
   @Property(title: "Opprettet", description: "Når personen lagret minnet.", indexingKey: \.contentCreationDate)
-  var createdAt: Date
+  var creationDate: Date?
 
   @Property(title: "Sist endret", description: "Når minnet sist ble endret.", visibility: .internal)
-  var updatedAt: Date
+  var modificationDate: Date?
 
-  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+  var attachments: [IntentFile]
+  var isPinned: Bool
+  var folder: MemoryFolderEntity?
+
+  var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
+
+  /// The notes schema indexes `content` as `textContent`, even with no indexing key on it.
+  /// Spotlight would then hold the text without the unlock that `content` asks for.
+  var searchableItem: CSSearchableItem {
+    let item = CSSearchableItem(appEntity: self)
+    item.attributeSet.textContent = nil
+    return item
+  }
 
   init(_ memory: Memory) {
     id = memory.id
-    title = memory.title
-    body = memory.body
+    name = AttributedString(memory.title)
+    content = AttributedString(memory.body)
     tags = memory.tags
-    createdAt = memory.createdAt
-    updatedAt = memory.updatedAt
+    creationDate = memory.createdAt
+    modificationDate = memory.updatedAt
+    attachments = []
+    isPinned = false
+    folder = nil
   }
 }
 

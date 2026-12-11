@@ -4,13 +4,22 @@ enum MemoryIntentError: Error, CustomLocalizedStringResourceConvertible {
   case memoryNotFound
   case missingTitle
   case missingText
+  case unsupportedNoteFeature
 
   var localizedStringResource: LocalizedStringResource {
     switch self {
     case .memoryNotFound: "Det minnet er ikke tilgjengelig. Det er slettet eller gjort privat."
     case .missingTitle: "Et minne må ha en tittel."
     case .missingText: "Den nye teksten i et minne kan ikke være tom."
+    case .unsupportedNoteFeature: "Minner kan ikke festes, ha vedlegg eller ligge i mapper. Lagre bare tittel og tekst."
     }
+  }
+}
+
+/// The notes schema has pinning, attachments, and folders. Memories have none of them.
+private func refuseUnsupportedNoteFeatures(attachments: [IntentFile]?, isPinned: Bool?, folder: MemoryFolderEntity?) throws {
+  if isPinned == true || attachments?.isEmpty == false || folder != nil {
+    throw MemoryIntentError.unsupportedNoteFeature
   }
 }
 
@@ -59,31 +68,63 @@ struct GetMemoryIntent: AppIntent {
   }
 }
 
-@AppIntent(.tool)
-struct AddMemoryIntent: AppIntent {
+@AppIntent(schema: .notes.createNote)
+struct AddMemoryIntent {
   static let title: LocalizedStringResource = "Legg til minne"
   static let description = IntentDescription(
     "Lagrer et nytt minne, for eksempel noe personen ber deg huske. Returnerer det lagrede minnet."
   )
   static let supportedModes: IntentModes = .background
 
-  @Parameter(
-    title: "Minne",
-    description: "Minnet som skal lagres: en kort tittel, hele opplysningen som tekst og noen få stikkord."
-  )
-  var memory: NewMemory
+  var name: AttributedString
+  var content: AttributedString?
+  var attachments: [IntentFile]
+  var isPinned: Bool
+  var folder: MemoryFolderEntity?
 
   @Dependency var store: MemoryStore
 
   @MainActor
   func perform() async throws -> some IntentResult & ReturnsValue<MemoryEntity> {
-    let title = memory.title.trimmingCharacters(in: .whitespacesAndNewlines)
+    let title = String(name.characters).trimmingCharacters(in: .whitespacesAndNewlines)
     guard !title.isEmpty else { throw MemoryIntentError.missingTitle }
-    let tags = memory.tags
-      .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-      .filter { !$0.isEmpty }
+    try refuseUnsupportedNoteFeatures(attachments: attachments, isPinned: isPinned, folder: folder)
+    let body = content.map { String($0.characters) } ?? ""
 
-    let saved = try store.add(title: title, body: memory.body, tags: tags)
+    let saved = try store.add(title: title, body: body, tags: [])
+    return .result(value: MemoryEntity(saved))
+  }
+}
+
+/// The notes schema's update cannot change a note's text, so this intent renames a memory.
+/// Oppdater minne changes the text.
+@AppIntent(schema: .notes.updateNote)
+struct RenameMemoryIntent {
+  static let title: LocalizedStringResource = "Gi minne nytt navn"
+  static let description = IntentDescription(
+    "Endrer tittelen på et lagret minne. Teksten og stikkordene blir ikke endret. Returnerer det oppdaterte minnet."
+  )
+  static let supportedModes: IntentModes = .background
+
+  var target: MemoryEntity
+  var name: AttributedString?
+  var attachments: [IntentFile]?
+  var isPinned: Bool?
+  var folder: MemoryFolderEntity?
+
+  @Dependency var store: MemoryStore
+
+  @MainActor
+  func perform() async throws -> some IntentResult & ReturnsValue<MemoryEntity> {
+    try refuseUnsupportedNoteFeatures(attachments: attachments, isPinned: isPinned, folder: folder)
+    guard let saved = try store.memories(ids: [target.id], includePrivate: false).first else {
+      throw MemoryIntentError.memoryNotFound
+    }
+    if let name {
+      let title = String(name.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+      guard !title.isEmpty else { throw MemoryIntentError.missingTitle }
+      try store.update(saved, title: title, body: saved.body, tags: saved.tags, isPrivate: saved.isPrivate)
+    }
     return .result(value: MemoryEntity(saved))
   }
 }
