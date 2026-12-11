@@ -381,6 +381,7 @@ class CrashReportProcessorTest {
       exitRecords += exitRecord(
         reason = ApplicationExitInfo.REASON_SIGNALED,
         status = 9,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND,
         isLowMemoryKillReportSupported = false
       )
       exitRecords += exitRecord(
@@ -397,6 +398,7 @@ class CrashReportProcessorTest {
       exitRecords += exitRecord(
         reason = ApplicationExitInfo.REASON_SIGNALED,
         status = 9,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE,
         timestampMillis = 1_700_000_003_000
       )
 
@@ -442,11 +444,32 @@ class CrashReportProcessorTest {
     }
 
   @Test
-  fun `sets the foreground flag on a crash`() =
+  fun `ignores background SIGKILL regardless of low-memory kill reporting support`() =
     runTest {
       exitRecords += exitRecord(
         reason = ApplicationExitInfo.REASON_SIGNALED,
         status = 9,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+      )
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_SIGNALED,
+        status = 9,
+        timestampMillis = 1_700_000_001_000,
+        importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED,
+        isLowMemoryKillReportSupported = false
+      )
+
+      processor().process()
+
+      assertTrue(storeCalls.isEmpty())
+    }
+
+  @Test
+  fun `sets the foreground flag on a crash`() =
+    runTest {
+      exitRecords += exitRecord(
+        reason = ApplicationExitInfo.REASON_SIGNALED,
+        status = 11,
         importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
       )
 
