@@ -47,7 +47,7 @@
   },
   "dependencies": {
     "@expo/sdk-compatibility": "link:../packages/@expo/sdk-compatibility",
-    "@expo/styleguide": "^16.4.0",
+    "@expo/styleguide": "^16.7.0",
     "@expo/styleguide-base": "^4.1.0",
     "@expo/styleguide-cookie-consent": "4.0.3",
     "@expo/styleguide-icons": "^5.1.2",
