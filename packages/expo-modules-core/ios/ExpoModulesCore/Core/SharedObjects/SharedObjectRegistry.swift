@@ -257,10 +257,9 @@ public final class SharedObjectRegistry: Sendable {
       // Delete the entry from the dictionary.
       state.pairs[id] = nil
 
-      // After a release on another thread, a task releases the values of the main runtime. A JS object of another
-      // runtime can hold the C++ state after the main runtime is destroyed, so `clear()` releases them too, in case
-      // the task doesn't run.
-      if reason == .released && isPairedInOtherRuntime {
+      // A JS object of another runtime can hold the C++ state after the main runtime is destroyed. A frozen JS object
+      // of the main runtime keeps the native state after the release, so its listeners can come back.
+      if reason != .nativeStateDestroyed && isPairedInOtherRuntime {
         state.releasedNativeStates[id] = nativeState
       }
 

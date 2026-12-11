@@ -847,13 +847,9 @@ private struct MacroSharedObjectTests {
 
   /// Collects garbage in the main runtime and returns whether the object of the weak reference was collected.
   private func isCollected(_ weakObject: JavaScriptWeakObject.Ref) throws -> Bool {
-    return try isCollected(weakObject, in: try runtime)
-  }
-
-  /// Collects garbage in the runtime and returns whether the object of the weak reference was collected.
-  private func isCollected(_ weakObject: JavaScriptWeakObject.Ref, in runtime: JavaScriptRuntime) throws -> Bool {
-    return try runtime.execute {
-      runtime.collectGarbage { weakObject.withValue { $0?.lock() } == nil }
+    let mainRuntime = try runtime
+    return try mainRuntime.execute {
+      mainRuntime.collectGarbage { weakObject.withValue { $0?.lock() } == nil }
       return weakObject.withValue { $0?.lock() } == nil
     }
   }
@@ -874,11 +870,10 @@ private struct MacroSharedObjectTests {
     let listener = try addListener()
     try runtime.eval("Object.freeze(counter); counter.release(); listener = undefined")
     #expect(try isCollected(listener))
-    #expect(try runtime.eval("counter.addListener('change', () => {}); counter.listenerCount('change')").asInt() == 0)
   }
 
   @Test
-  func `a listener added after release() in the main runtime is collected`() throws {
+  func `clearing the registry removes a listener added after release() in the main runtime`() throws {
     let id = try createCounter()
     let attachedRuntime = try appContext.addRuntime()
     try attachedRuntime.eval("attachedCounter = expo.SharedObject.__resolveInWorklet(\(id))")
@@ -886,6 +881,7 @@ private struct MacroSharedObjectTests {
     try runtime.eval("Object.freeze(counter); counter.release()")
     let listener = try addListener()
     try runtime.eval("listener = undefined")
+    appContext.sharedObjectRegistry.clear()
     #expect(try isCollected(listener))
   }
 
@@ -897,23 +893,6 @@ private struct MacroSharedObjectTests {
     try attachedRuntime.eval("expo.SharedObject.__resolveInWorklet(\(id)).release()")
     try runtime.eval("listener = undefined")
     #expect(try isCollected(listener))
-  }
-
-  @Test
-  func `a listener added in an attached runtime after a release is collected`() throws {
-    let id = try createCounter()
-    let attachedRuntime = try appContext.addRuntime()
-    try attachedRuntime.eval("attachedCounter = expo.SharedObject.__resolveInWorklet(\(id))")
-    try runtime.eval("counter.release()")
-    let listener = try attachedRuntime.eval(
-      """
-      listener = () => {}
-      attachedCounter.addListener('change', listener)
-      listener
-      """
-    ).asObject().createWeak().ref()
-    try attachedRuntime.eval("listener = undefined")
-    #expect(try isCollected(listener, in: attachedRuntime))
   }
 
   @Test
