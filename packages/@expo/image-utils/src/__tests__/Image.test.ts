@@ -75,13 +75,18 @@ describe('Image #getPngInfo', () => {
 describe(generateImageAsync, () => {
   it('reads a relative src from the project root', async () => {
     const projectRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'image-utils-'));
-    fs.copyFileSync(path.join(__dirname, 'assets/icon.png'), path.join(projectRoot, 'icon.png'));
 
-    const { source } = await generateImageAsync(
-      { projectRoot, cacheType: 'icon' },
-      { src: './icon.png', width: 16, height: 16, resizeMode: 'cover' }
-    );
+    try {
+      fs.copyFileSync(path.join(__dirname, 'assets/icon.png'), path.join(projectRoot, 'icon.png'));
 
-    expect(await parsePng(source)).toHaveProperty('width', 16);
+      const { source } = await generateImageAsync(
+        { projectRoot, cacheType: 'icon' },
+        { src: './icon.png', width: 16, height: 16, resizeMode: 'cover' }
+      );
+
+      expect(await parsePng(source)).toHaveProperty('width', 16);
+    } finally {
+      fs.rmSync(projectRoot, { recursive: true, force: true });
+    }
   });
 });
