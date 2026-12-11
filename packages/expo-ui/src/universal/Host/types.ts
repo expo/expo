@@ -16,6 +16,23 @@ export interface UniversalHostProps extends ViewProps {
   matchContents?: boolean | { vertical?: boolean; horizontal?: boolean };
 
   /**
+   * When `true`, the host takes the ideal size of its content on that axis, but not more than the
+   * space that its React Native parent has free. When the space is smaller, the content lays out in
+   * the smaller size, so a button label truncates or a text wraps. When the space grows again, the
+   * host grows back to the ideal size.
+   *
+   * On each fit axis, the host sets `flexShrink: 1` and a `maxWidth` or `maxHeight` of `'100%'`. A
+   * `style` value takes precedence. `fitContents` takes precedence over `matchContents` on the same
+   * axis. Can only be set once on mount.
+   *
+   * @default false
+   * @platform android
+   * @platform ios
+   * @platform web
+   */
+  fitContents?: boolean | { vertical?: boolean; horizontal?: boolean };
+
+  /**
    * The color scheme to apply to the subtree.
    * `'light'` / `'dark'` force a specific appearance; omitted follows the device setting.
    *

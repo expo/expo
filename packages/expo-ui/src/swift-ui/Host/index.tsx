@@ -4,6 +4,7 @@ import { I18nManager, type ColorValue, type StyleProp, type ViewStyle } from 're
 
 import { NativeTreeContext, useWarnIfNestedHost } from '../../NativeTreeContext';
 import { TextInputHostProvider, useTextInputHostRef } from '../../keyboard';
+import { resolveFitContents } from '../../utils/matchContents';
 import { useMergeRefs } from '../../utils/useMergeRefs';
 import { type Alignment, type CommonViewModifierProps } from '../types';
 import { withModifiers } from '../utils';
@@ -15,6 +16,19 @@ export interface HostProps extends CommonViewModifierProps {
    * @default false
    */
   matchContents?: boolean | { vertical?: boolean; horizontal?: boolean };
+
+  /**
+   * When true, the host takes the ideal size of its SwiftUI content on that axis, but not more than
+   * the space that its React Native parent has free. When the space is smaller, the content lays out
+   * in the smaller size, so a button label truncates or a text wraps. When the space grows again,
+   * the host grows back to the ideal size.
+   *
+   * On each fit axis, the host sets `flexShrink: 1` and a `maxWidth` or `maxHeight` of `'100%'`. A
+   * `style` value takes precedence. `fitContents` takes precedence over `matchContents` on the same
+   * axis. Can be only set once on mount.
+   * @default false
+   */
+  fitContents?: boolean | { vertical?: boolean; horizontal?: boolean };
 
   /**
    * The position of the SwiftUI content inside the host when their sizes differ. The sizes differ
@@ -77,6 +91,8 @@ const HostNativeView: React.ComponentType<
   HostProps & {
     matchContentsVertical?: boolean;
     matchContentsHorizontal?: boolean;
+    fitContentsVertical?: boolean;
+    fitContentsHorizontal?: boolean;
     ref?: Ref<any>;
   }
 > = requireNativeView('ExpoUI', 'HostView');
@@ -87,6 +103,7 @@ const HostNativeView: React.ComponentType<
 export function Host(props: HostProps) {
   const {
     matchContents,
+    fitContents,
     onLayoutContent,
     ignoreSafeArea,
     layoutDirection,
@@ -98,11 +115,13 @@ export function Host(props: HostProps) {
   const hostRef = useTextInputHostRef();
   const mergedRef = useMergeRefs(ref, hostRef);
   useWarnIfNestedHost('SwiftUI');
+  const fit = resolveFitContents(fitContents);
 
   return (
     <TextInputHostProvider hostRef={hostRef}>
       <HostNativeView
         {...withModifiers(restProps)}
+        style={fit.style ? [fit.style, restProps.style] : restProps.style}
         matchContentsVertical={
           typeof matchContents === 'object' ? matchContents.vertical : matchContents
         }
@@ -115,6 +134,8 @@ export function Host(props: HostProps) {
         }
         ignoreSafeArea={ignoreSafeArea}
         seedColor={seedColor}
+        fitContentsVertical={fit.vertical}
+        fitContentsHorizontal={fit.horizontal}
         ref={mergedRef}>
         <NativeTreeContext.Provider value>{children}</NativeTreeContext.Provider>
       </HostNativeView>
