@@ -13,9 +13,9 @@ import { AndroidPermissions, IOSPermissions } from '~/components/plugins/permiss
 import { Collapsible } from '~/ui/components/Collapsible';
 import { CODE } from '~/ui/components/Text';
 
-> **info** The `next` version of the Location API is included in the `expo-location` library. It can be used alongside the previous API. Since it is in beta, the API might change between SDK versions.
+> **info** The `next` version of the Location API is included in the `expo-location` library. It can be used alongside the [previous API](location.mdx), which stays available from `expo-location`. Since it is in beta, the API might change between SDK versions.
 
-`expo-location/next` reads the device's location once, watches it while the app is open, and receives it in the background. On Android, it also lets you pick the location provider.
+`expo-location/next` reads the device's location once, watches it while the app is open, and receives it in the background. It turns addresses into coordinates and back, and monitors circular regions. It watches the compass heading. On Android, it lets you pick the location provider.
 
 ## Installation
 
@@ -152,6 +152,25 @@ async function getCurrentAddress() {
 
 </Collapsible>
 
+<Collapsible summary="Find the coordinates of an address">
+
+Use `geocode` to turn an address into coordinates. It resolves with every place that matches the text, or with an empty array when none does. Like `reverseGeocode`, it needs a network connection, and on Android a geocoding backend such as Google Play services.
+
+```tsx
+import { Location } from 'expo-location/next';
+
+async function findCoordinates(address: string) {
+  const [match] = await Location.geocode(address, { locale: 'en-US' });
+  if (!match) {
+    console.log('No place matches the address');
+    return null;
+  }
+  return match.coordinates;
+}
+```
+
+</Collapsible>
+
 <Collapsible summary="Handle a denied permission">
 
 When the user denies the permission, `canAskAgain` tells whether the system shows the dialog again. When it is `false`, the only way to grant the permission is the system settings, so send the user there.
@@ -171,6 +190,36 @@ async function ensureForegroundPermission() {
   return false;
 }
 ```
+
+</Collapsible>
+
+<Collapsible summary="Check permissions from a component">
+
+The hooks wrap the permission functions for use in a component. Each one returns the current permission and a function that requests it. The permission is `null` until the first check resolves. `useForegroundLocationPermissions` and `useBackgroundLocationPermissions` return a `LocationPermissionResponse`, so `scope` and `accuracy` are available as well.
+
+```tsx
+import {
+  LocationScope,
+  useBackgroundLocationPermissions,
+  useForegroundLocationPermissions,
+} from 'expo-location/next';
+import { Button, Text } from 'react-native';
+
+export default function PermissionGate() {
+  const [foreground, requestForeground] = useForegroundLocationPermissions();
+  const [background, requestBackground] = useBackgroundLocationPermissions();
+
+  if (!foreground?.granted) {
+    return <Button title="Allow location" onPress={requestForeground} />;
+  }
+  if (background?.scope !== LocationScope.ALWAYS) {
+    return <Button title="Allow background location" onPress={requestBackground} />;
+  }
+  return <Text>The app can read the location in the background</Text>;
+}
+```
+
+`useLocationServices` works the same way for the device-wide switch: it returns whether location services are on and a function that calls `enableLocationServices`. It reads the switch again every time the app returns to the foreground. On Android, `useNotificationPermissions` does the same for the notification permission of the background session.
 
 </Collapsible>
 
@@ -250,6 +299,12 @@ export default function LiveMapScreen() {
 }
 ```
 
+To change a running watcher, stage the new settings with `withProfile` and `withInterval`, then call `restart`. `withInterval` sets the least time between two delivered positions, in seconds. On Android, it replaces the interval of the profile; on iOS, positions that arrive sooner are dropped. `status` reports the flags of the watcher, such as `isPaused` and, on Android, `canDeliverUpdates`.
+
+```tsx
+watcher.current?.withProfile(LocationProfile.LOW_POWER).withInterval(30).restart();
+```
+
 </Collapsible>
 
 <Collapsible summary="Handle location services turned off">
@@ -279,7 +334,7 @@ async function ensureLocationServices() {
 
 <Collapsible summary="Receive positions in the background">
 
-To receive positions while the app is in the background, define a task with `defineLocationTask` at the top level of a module. Then start the delivery with `LocationUpdatesHandle`. This requires `expo-task-manager`, the background permission, `ACCESS_BACKGROUND_LOCATION` and `RECEIVE_BOOT_COMPLETED` declared on Android, and the `location` background mode on iOS. Enable the last two in the config plugin:
+To receive positions while the app is in the background, define a task with `defineLocationTask` at the top level of a module. Then start the delivery with `LocationUpdatesHandle`. This requires [`expo-task-manager`](task-manager.mdx), the background permission, `ACCESS_BACKGROUND_LOCATION` and `RECEIVE_BOOT_COMPLETED` declared on Android, and the `location` background mode on iOS. Install the package with `npx expo install expo-task-manager`. Enable the Android permissions and the iOS background mode in the config plugin:
 
 ```json app.json
 {
@@ -372,6 +427,12 @@ On Android, a profile means something different for a background task than for a
 
 Both sides default to the same task name, so you can omit it. To run several tasks, give each task its own name and pass that name to both `defineLocationTask` and the `LocationUpdatesHandle` constructor.
 
+On Android, `status` reports whether the task is registered, whether the provider accepted the request, the last error, and the timestamp of the last delivered position. The state lives in the app process, so it resets when the process restarts, even while the task stays registered.
+
+```tsx
+const { isRunning, lastError, lastFixAt } = locationUpdates.status();
+```
+
 </Collapsible>
 
 <Collapsible summary="Start a background session">
@@ -409,6 +470,132 @@ async function stopTracking() {
 ```
 
 If you no longer need the background session, you need to manually stop it using `stopBackgroundSession`.
+
+`getBackgroundSessionStatus` reports the state of the service. `state` is `PROMOTED` while the service runs in the foreground, and `unthrottled` tells whether positions keep flowing while the app is in the background. To stop the service when the user swipes the app away from the Recents screen, set `stopOnTaskRemoved` to `true`. The configuration stays persisted, so the service starts again the next time the app comes to the foreground.
+
+```tsx
+import { BackgroundSessionState, Location } from 'expo-location/next';
+
+function isTrackingInBackground() {
+  const { state, unthrottled } = Location.getBackgroundSessionStatus();
+  return state === BackgroundSessionState.PROMOTED && unthrottled;
+}
+```
+
+</Collapsible>
+
+<Collapsible summary="Monitor regions">
+
+Geofencing delivers an event when the device enters or leaves a circular region. Define the task with `defineGeofencingTask` at the top level of a module, then start the monitoring with `GeofencingHandle`. Like location updates, this requires `expo-task-manager` and the background permission. On Android, it also requires the precise location and Google Play services; the Android provider cannot monitor regions. On iOS, it does not need the `location` background mode.
+
+The monitoring is registered with the system, so it outlives the app process. The same state can arrive more than once for a region, for example right after `start` and after the system relaunched the app. After an error, no region delivers events until `start` is called again.
+
+```ts geofencingTask.ts
+import { GeofencingEventState, defineGeofencingTask } from 'expo-location/next';
+
+defineGeofencingTask({
+  onEvent: event => {
+    const action = event.state === GeofencingEventState.Inside ? 'entered' : 'left';
+    console.log(`The device ${action} ${event.identifier}`);
+  },
+  onError: error => {
+    console.warn('Geofencing failed', error.message);
+  },
+});
+```
+
+Import that module from the root layout, as with the location task:
+
+```tsx app/_layout.tsx
+import '../geofencingTask';
+```
+
+Then start the monitoring with the regions to watch:
+
+```tsx
+import { GeofencingHandle, Location, LocationScope } from 'expo-location/next';
+
+const geofencing = new GeofencingHandle();
+
+async function startMonitoring() {
+  const { granted } = await Location.requestForegroundPermissions();
+  if (!granted) {
+    return;
+  }
+  const { scope } = await Location.requestBackgroundPermissions();
+  if (scope !== LocationScope.ALWAYS) {
+    return;
+  }
+  await geofencing.start([
+    { identifier: 'office', latitude: 37.3317, longitude: -122.0301, radius: 200 },
+  ]);
+}
+
+async function stopMonitoring() {
+  await geofencing.stop();
+}
+```
+
+Calling `start` again replaces the monitored regions. Each region needs a non-empty identifier that is unique within one call and a radius greater than `0` meters. Android monitors at most 100 regions per app. The task name can contain only ASCII letters and digits; both sides default to the same name, so you can omit it. The monitoring stays registered across app restarts, so check `hasStarted` on launch before calling `start` again.
+
+</Collapsible>
+
+<Collapsible summary="Watch the compass heading">
+
+`watchHeading` delivers the direction the device points to, in degrees clockwise from north. `magneticHeading` is relative to magnetic north. `trueHeading` is relative to true north.
+
+`filter` sets the smallest change, in degrees, that delivers a new reading. The default is `1`, and `0` delivers every reading.
+
+`trueHeading` is `true` by default. The watcher then uses location to report `trueHeading`. This needs the foreground permission. It is not required, and it does not guarantee a value: `trueHeading` stays `null` until the device position is known. On Android, the position is read once when the watcher starts or restarts. On iOS, location updates run while the watcher runs. Set `trueHeading` to `false` when `magneticHeading` is enough.
+
+```tsx
+import { Location } from 'expo-location/next';
+import { useEffect, useState } from 'react';
+import { Text } from 'react-native';
+
+export default function CompassScreen() {
+  const [heading, setHeading] = useState<number | null>(null);
+
+  useEffect(() => {
+    const watcher = Location.watchHeading({
+      filter: 5,
+      onHeading: reading => setHeading(reading.trueHeading ?? reading.magneticHeading),
+      onError: error => console.warn(error.message),
+    });
+    return () => watcher.dispose();
+  }, []);
+
+  return <Text>{heading === null ? 'No heading yet' : `${Math.round(heading)} degrees`}</Text>;
+}
+```
+
+The handle works like the position watcher: `pause` and `resume` it, read its flags with `status`, and `dispose` it when the readings are no longer needed. `withFilter` and `withTrueHeading` stage new settings. `restart` applies them.
+
+```tsx
+watcher.withFilter(1).withTrueHeading(false).restart();
+```
+
+`watchHeading` throws when the filter is negative or not finite, and when the device cannot report its heading.
+
+</Collapsible>
+
+<Collapsible summary="Pick the location provider on Android">
+
+On Android, a location provider is the backend that serves the location requests. The default tries Google Play services first and falls back to the Android framework, so most apps never change it. To force one backend, pass a provider from `LocationProvider` to `setLocationProvider` before the first location request. `getSelectedLocationProviderName` reports the provider in use.
+
+A `LocationUpdatesHandle` or `GeofencingHandle` keeps the provider selected when it was constructed. Construct a new handle after changing the provider. Geofencing needs Google Play services, so it fails with the Android provider.
+
+```tsx
+import { Location, LocationProvider } from 'expo-location/next';
+import { Platform } from 'react-native';
+
+if (Platform.OS === 'android') {
+  Location.setLocationProvider(
+    LocationProvider.Fallback([LocationProvider.Android(), LocationProvider.Gms()])
+  );
+  console.log(Location.getSelectedLocationProviderName());
+}
+```
 
 </Collapsible>
 
