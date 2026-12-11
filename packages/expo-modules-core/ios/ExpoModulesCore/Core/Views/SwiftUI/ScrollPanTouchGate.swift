@@ -12,6 +12,11 @@ import UIKit.UIGestureRecognizerSubclass
  when the finger lifts, although the drag scrolled the list.
  */
 internal final class ScrollPanTouchGate: UIGestureRecognizer {
+  /**
+   The touches that began inside a hosting view, keyed by the scroll view pan that tracks them.
+   */
+  private var touchesByPan: [ObjectIdentifier: [UITouch]] = [:]
+
   init() {
     super.init(target: nil, action: nil)
     // Both default to true. Never hold a touch back, and never let React Native's handler see a
@@ -91,10 +96,48 @@ internal final class ScrollPanTouchGate: UIGestureRecognizer {
     window.addGestureRecognizer(ScrollPanTouchGate())
   }
 
+  // MARK: - Following the scroll view's pan
+
+  /**
+   Remembers the touch for every scroll view pan that tracks it and starts following that pan.
+   */
+  private func follow(_ touches: Set<UITouch>) {
+    for touch in touches where Self.hostingView(containing: touch.view) != nil {
+      for pan in touch.gestureRecognizers ?? [] where Self.isScrollViewPan(pan) {
+        // Removing first keeps a single target on a pan that is followed more than once.
+        pan.removeTarget(self, action: #selector(scrollViewPanDidChange(_:)))
+        pan.addTarget(self, action: #selector(scrollViewPanDidChange(_:)))
+        touchesByPan[ObjectIdentifier(pan), default: []].append(touch)
+      }
+    }
+  }
+
+  /**
+   Disabling a recognizer that has begun cancels it, which is what UIKit does for the ones that
+   have not begun yet.
+   */
+  @objc private func scrollViewPanDidChange(_ pan: UIGestureRecognizer) {
+    let key = ObjectIdentifier(pan)
+    switch pan.state {
+    case .began:
+      for touch in touchesByPan[key] ?? [] {
+        for recognizer in Self.recognizersToCancel(among: touch.gestureRecognizers ?? [], when: pan) {
+          recognizer.isEnabled = false
+          recognizer.isEnabled = true
+        }
+      }
+    case .ended, .cancelled, .failed:
+      touchesByPan[key] = nil
+    default:
+      break
+    }
+  }
+
   // MARK: - UIGestureRecognizer
 
   override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
     super.touchesBegan(touches, with: event)
+    follow(touches)
     state = .failed
   }
 }
