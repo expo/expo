@@ -1,4 +1,5 @@
 import { copyToClipboardAsync, mergeClasses } from '@expo/styleguide';
+import { ExpoIcon } from '@expo/styleguide-icons/custom/ExpoIcon';
 import { CheckIcon } from '@expo/styleguide-icons/outline/CheckIcon';
 import { Copy02Icon } from '@expo/styleguide-icons/outline/Copy02Icon';
 import { useState } from 'react';
@@ -136,8 +137,14 @@ export function Hero() {
       <div className="relative -mx-14 -mt-10 self-stretch max-lg:-mx-4 max-lg:-mt-5">
         <HeroPattern />
         <div className="absolute inset-0 flex items-center justify-center">
-          <h1 className="my-0! text-[48px] leading-[1.1]! font-semibold tracking-[-2px] text-default max-sm:text-[36px]">
-            Expo Docs
+          <h1 className="my-0! grid place-items-center">
+            <span className="home-hero-title col-start-1 row-start-1 text-[48px] leading-[1.1] font-semibold tracking-[-2px] text-default max-sm:text-[36px]">
+              Expo Docs
+            </span>
+            <ExpoIcon
+              aria-hidden
+              className="home-hero-logo col-start-1 row-start-1 size-16! text-default max-sm:size-12!"
+            />
           </h1>
         </div>
       </div>
