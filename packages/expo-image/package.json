@@ -45,6 +45,7 @@
     "typecheck": "tsc -b tsconfig.all.json"
   },
   "dependencies": {
+    "expo-observe-interface": "workspace:~",
     "sf-symbols-typescript": "^2.2.0"
   },
   "devDependencies": {
@@ -54,7 +55,6 @@
     "@types/node": "^22.14.0",
     "@types/react": "~19.3.0",
     "expo": "workspace:*",
-    "expo-observe": "workspace:*",
     "react-native-web": "0.22.0-rc.1"
   },
   "peerDependencies": {

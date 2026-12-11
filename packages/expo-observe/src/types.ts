@@ -51,7 +51,6 @@ export type ObserveEventName =
   | 'expo.feedback'
   | 'reanimated.warning'
   | 'updates.warning'
-  | 'expo-image.oversized'
   | (string & {});
 
 /**
