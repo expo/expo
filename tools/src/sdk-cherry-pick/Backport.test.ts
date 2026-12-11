@@ -6,6 +6,7 @@ import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 
 import { BackportOptions, backportAsync } from './Backport';
+import { prepareDraftAsync } from './DraftBackport';
 import { GitHub, StackEntry } from './GitHub';
 
 process.env.GIT_CONFIG_GLOBAL = '/dev/null';
@@ -53,7 +54,7 @@ before(() => {
   commit(
     seed,
     {
-      'con`flict.txt': '1\n',
+      'con`flict.txt': '1\nunchanged line\n',
       '.changeset/config.json': '{}\n',
       'packages/expo-foo/package.json': '{ "name": "expo-foo" }\n',
       'packages/expo-foo/CHANGELOG.md': CHANGELOG,
@@ -61,12 +62,16 @@ before(() => {
     'Initial commit'
   );
   git(seed, 'checkout', '-q', '-b', 'sdk-90');
-  commit(seed, { 'con`flict.txt': 'sdk\n', 'b.txt': 'b\n' }, 'sdk-90 changes');
+  commit(seed, { 'con`flict.txt': 'sdk\nunchanged line\n', 'b.txt': 'b\n' }, 'sdk-90 changes');
   git(seed, 'checkout', '-q', '-b', 'sdk-91');
   commit(seed, { '.changeset/config.json': null }, 'sdk-91 has no changesets');
   git(seed, 'branch', 'sdk-54', 'sdk-90');
   git(seed, 'checkout', '-q', 'main');
-  shas.conflict = commit(seed, { 'con`flict.txt': 'main\n' }, 'Change the file (#1)');
+  shas.conflict = commit(
+    seed,
+    { 'con`flict.txt': 'main\nunchanged line\n', 'clean.txt': 'main\n' },
+    'Change the file (#1)'
+  );
   shas.empty = commit(seed, { 'b.txt': 'b\n' }, 'Add b (#2)');
   shas.changeset = commit(
     seed,
@@ -172,10 +177,11 @@ describe('backportAsync', () => {
     const run = await backport(1, 90, shas.conflict);
 
     assert.equal(run.error, undefined);
+    assert.deepEqual(run.result, { sdk: 90, base: before });
     assert.equal(run.comments.length, 1);
     assert.ok(
       run.comments[0].startsWith(
-        `#1 The cherry-pick of ${shas.conflict} onto \`sdk-90\` has conflicts, so the bot did not backport it. These files conflict:\n\n\`\`\`\nconflict.txt\n\`\`\`\n\nTo backport it by hand:`
+        `#1 The cherry-pick of ${shas.conflict} onto \`sdk-90\` has conflicts, so the bot will try to prepare a draft PR. These files conflict:\n\n\`\`\`\nconflict.txt\n\`\`\`\n\nTo backport it by hand:`
       ),
       run.comments[0]
     );
@@ -214,6 +220,88 @@ describe('backportAsync', () => {
       assert.equal(run.error, undefined);
       assert.deepEqual(run.comments, []);
       assert.equal(remoteBranch(`bot/sdk-${sdkVersion}-cherry-pick-51`), null);
+    }
+  });
+});
+
+describe('draft backports', () => {
+  function checkoutCandidate() {
+    const temp = fs.mkdtempSync(path.join(root, 'draft-'));
+    const repo = path.join(temp, 'candidate');
+    git(root, 'clone', '-q', origin, repo);
+    git(repo, 'checkout', '-q', '--detach', 'origin/sdk-90');
+    return { temp, repo };
+  }
+
+  it('preserves the clean changes and publishes a resolved draft once', async () => {
+    const { temp, repo } = checkoutCandidate();
+    const base = git(repo, 'rev-parse', 'HEAD');
+    const draft = await prepareDraftAsync(repo, shas.conflict, 1, 'octocat', (diff, files) => {
+      assert.match(diff, /Change the file/);
+      assert.deepEqual(
+        files.map(({ file }) => file),
+        ['con`flict.txt']
+      );
+      return [['sdk fix\n']];
+    });
+    assert.deepEqual(draft, { rebuild: [], resolvedFiles: ['con`flict.txt'] });
+    assert.equal(git(repo, 'show', 'HEAD:con`flict.txt'), 'sdk fix\nunchanged line');
+    assert.equal(git(repo, 'show', 'HEAD:clean.txt'), 'main');
+    assert.match(git(repo, 'log', '-1', '--format=%B'), new RegExp(shas.conflict));
+
+    const fork = path.join(temp, 'fork');
+    git(root, 'init', '-q', '--bare', fork);
+    git(repo, 'config', `url.file://${fork}.insteadOf`, 'https://github.com/expo-bot/expo.git');
+    const calls = path.join(temp, 'calls');
+    fs.writeFileSync(
+      path.join(temp, 'gh'),
+      '#!/bin/sh\necho "$@" >> "$RUNNER_TEMP/calls"\necho "https://example.com/draft"\n',
+      { mode: 0o755 }
+    );
+    const publish = (existing: string) =>
+      execFileSync(
+        'bash',
+        [path.resolve(__dirname, '../../../.github/scripts/sdk-backport/publish.sh')],
+        {
+          env: {
+            ...GIT_ENV,
+            PATH: `${temp}:${process.env.PATH}`,
+            GIT_ALLOW_PROTOCOL: 'file',
+            RUNNER_TEMP: temp,
+            BASE: base,
+            MERGE_SHA: shas.conflict,
+            SDK: '90',
+            PR_NUMBER: '1',
+            GITHUB_REPOSITORY: 'expo/expo',
+            GITHUB_SERVER_URL: 'https://github.com',
+            GITHUB_RUN_ID: '100',
+            FILES: JSON.stringify(draft.resolvedFiles),
+            REBUILD: 'skipped',
+            EXISTING_PR: existing,
+          },
+        }
+      );
+    publish('');
+    const ref = 'refs/heads/bot/sdk-90-cherry-pick-1';
+    assert.equal(git(fork, 'rev-parse', ref), git(repo, 'rev-parse', 'HEAD'));
+    const edit = git(fork, 'commit-tree', `${ref}^{tree}`, '-p', ref, '-m', 'Maintainer edit');
+    git(fork, 'update-ref', ref, edit);
+    publish('https://example.com/draft');
+    assert.equal(git(fork, 'rev-parse', ref), edit);
+    assert.equal(remoteBranch('sdk-90'), base);
+    const published = fs.readFileSync(calls, 'utf8');
+    assert.equal(published.match(/pr create /g)?.length, 1);
+    assert.match(published, /--draft --base sdk-90 --head expo-bot:bot\/sdk-90-cherry-pick-1/);
+  });
+
+  it('leaves the SDK tip alone when Claude declines or returns an invalid hunk', async () => {
+    for (const answer of [null, [['<<<<<<< HEAD\n']], [['missing final newline']]]) {
+      const { repo } = checkoutCandidate();
+      await assert.rejects(
+        prepareDraftAsync(repo, shas.conflict, 1, 'octocat', () => answer),
+        answer === null ? /could not resolve every/ : /Invalid resolution/
+      );
+      assert.equal(git(repo, 'rev-parse', 'HEAD'), remoteBranch('sdk-90'));
     }
   });
 });

@@ -1,0 +1,39 @@
+name: Test SDK backport rebuild
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/test-sdk-backport.yml
+      - .github/workflows/sdk-cherry-pick.yml
+      - .github/scripts/sdk-backport/**
+      - tools/src/sdk-cherry-pick/**
+
+permissions:
+  contents: read
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reproduce the generated files shipped in SDK 57 for PR 54893
+        env:
+          SHIPPED: 938ebf5b2a681473b7213e9d18166597ffabe554
+          PACKAGES: '[{"name":"expo-router","dir":"packages/expo-router"}]'
+        run: |
+          git init -q "$RUNNER_TEMP/candidate"
+          cd "$RUNNER_TEMP/candidate"
+          git fetch -q --depth=2 https://github.com/expo/expo.git "$SHIPPED"
+          git checkout -q --detach "$SHIPPED"
+          git restore --source=HEAD^ --staged --worktree -- packages/expo-router/build
+          git -c user.name=Test -c user.email=test@example.org commit -qm "Restore pre-backport build output"
+          scripts="$GITHUB_WORKSPACE/.github/scripts/sdk-backport"
+          docker run --rm -e PACKAGES -v "$PWD:/candidate:ro" -v "$scripts/check-candidate.sh:/check.sh:ro" \
+            node:20-bookworm bash /check.sh > "$RUNNER_TEMP/build.patch"
+          test -s "$RUNNER_TEMP/build.patch"
+          git apply --cached "$RUNNER_TEMP/build.patch"
+          DIRS='["packages/expo-router"]' bash "$scripts/check-build-paths.sh" "$PWD"
+          git diff --cached --exit-code "$SHIPPED"
