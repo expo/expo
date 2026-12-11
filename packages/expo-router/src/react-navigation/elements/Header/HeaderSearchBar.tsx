@@ -38,7 +38,7 @@ const INPUT_TYPE_TO_MODE = {
   email: 'email',
 } as const;
 
-const useNativeDriver = Platform.OS !== 'web';
+const useNativeDriver = process.env.EXPO_OS !== 'web';
 
 function HeaderSearchBarInternal({
   ref,
@@ -190,7 +190,7 @@ function HeaderSearchBarInternal({
             },
           ]}
         />
-        {Platform.OS === 'ios' ? (
+        {process.env.EXPO_OS === 'ios' ? (
           <PlatformPressable
             onPress={onClear}
             style={[
@@ -209,7 +209,7 @@ function HeaderSearchBarInternal({
           </PlatformPressable>
         ) : null}
       </View>
-      {Platform.OS !== 'ios' ? (
+      {process.env.EXPO_OS !== 'ios' ? (
         <HeaderButton
           onPress={() => {
             if (value) {
@@ -222,7 +222,7 @@ function HeaderSearchBarInternal({
           <HeaderIcon source={closeIcon} tintColor={textColor} />
         </HeaderButton>
       ) : null}
-      {Platform.OS === 'ios' ? (
+      {process.env.EXPO_OS === 'ios' ? (
         <PlatformPressable onPress={cancelSearch} style={styles.cancelButton}>
           <Text style={[fonts.regular, { color: tintColor ?? colors.primary }, styles.cancelText]}>
             {cancelButtonText}

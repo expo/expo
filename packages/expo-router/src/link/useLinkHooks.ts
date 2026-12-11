@@ -234,7 +234,7 @@ export function useInteropClassName(props: {
   style?: TextProps['style'];
   className?: string;
 }): TextProps['style'] {
-  if (Platform.OS !== 'web') {
+  if (process.env.EXPO_OS !== 'web') {
     return props.style;
   }
 
