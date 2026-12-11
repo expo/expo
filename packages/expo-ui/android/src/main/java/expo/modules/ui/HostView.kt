@@ -423,9 +423,20 @@ internal class HostView(context: Context, appContext: AppContext) :
     val matchHorizontal = props.matchContentsHorizontal.value == true
     val matchVertical = props.matchContentsVertical.value == true
     val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
-    val heightSpecForWidth = if (fitVertical || matchVertical) unspecified else heightMeasureSpec
+    val heightSpecForWidth = if (fitVertical || matchVertical) {
+      unspecified
+    } else {
+      heightMeasureSpec
+    }
 
-    super.onMeasure(if (fitHorizontal || matchHorizontal) unspecified else widthMeasureSpec, heightSpecForWidth)
+    super.onMeasure(
+      if (fitHorizontal || matchHorizontal) {
+        unspecified
+      } else {
+        widthMeasureSpec
+      },
+      heightSpecForWidth
+    )
     if (!isAttachedToWindow) {
       // `ExpoComposeView` skips the measure while detached and measures again on attach.
       return
