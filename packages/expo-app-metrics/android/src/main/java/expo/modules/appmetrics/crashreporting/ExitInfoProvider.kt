@@ -15,7 +15,8 @@ data class ExitRecord(
   val status: Int,
   val description: String?,
   val timestampMillis: Long,
-  val pid: Int
+  val pid: Int,
+  private val importance: Int = ActivityManager.RunningAppProcessInfo.IMPORTANCE_GONE
 ) {
   /**
    * Identity for in-pass dedup: marks a record consumed once it's matched to a
@@ -30,12 +31,16 @@ data class ExitRecord(
    * the OS records as a bare signal rather than a native crash). Every other
    * reason — ANRs, low-memory kills, user-requested stops, and the rest — is
    * explicitly disregarded, matching how Play Console separates crash rate from
-   * ANR rate.
+   * ANR rate. A bare SIGKILL only counts if the app was in the foreground or visible.
    */
   val isStandaloneCrash: Boolean
     get() = reason == ApplicationExitInfo.REASON_CRASH ||
       reason == ApplicationExitInfo.REASON_CRASH_NATIVE ||
-      reason == ApplicationExitInfo.REASON_SIGNALED
+      (reason == ApplicationExitInfo.REASON_SIGNALED && (status != SIGKILL || isForeground))
+
+  private val isForeground: Boolean
+    get() = importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+      importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
 
   /**
    * Whether this record describes the same death as a pending JVM crash file:
@@ -65,6 +70,7 @@ data class ExitRecord(
 
   companion object {
     private const val PID_TIME_WINDOW_MS = 1 * 60 * 1000L // 1 minute
+    private const val SIGKILL = 9
   }
 }
 
@@ -105,7 +111,8 @@ class ExitInfoProviderImpl(private val context: Context) : ExitInfoProvider {
           status = info.status,
           description = info.description,
           timestampMillis = info.timestamp,
-          pid = info.pid
+          pid = info.pid,
+          importance = info.importance
         )
       }
   }

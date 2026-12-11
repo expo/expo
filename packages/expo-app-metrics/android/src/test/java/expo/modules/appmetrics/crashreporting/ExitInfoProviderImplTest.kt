@@ -24,12 +24,14 @@ class ExitInfoProviderImplTest {
     timestamp: Long = 1_700_000_000_000,
     pid: Int = 123,
     processName: String = Application.getProcessName(),
-    description: String? = null
+    description: String? = null,
+    importance: Int = ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
   ) {
     val activityManager = context.getSystemService(ActivityManager::class.java)
     val builder = ShadowActivityManager.ApplicationExitInfoBuilder.newBuilder()
       .setReason(reason)
       .setStatus(status)
+      .setImportance(importance)
       .setTimestamp(timestamp)
       .setPid(pid)
       .setProcessName(processName)
@@ -75,5 +77,26 @@ class ExitInfoProviderImplTest {
   @Config(manifest = Config.NONE, sdk = [28])
   fun `returns no records below API 30`() {
     assertEquals(emptyList<ExitRecord>(), ExitInfoProviderImpl(context).getExitRecords())
+  }
+
+  @Test
+  @Config(manifest = Config.NONE, sdk = [30])
+  fun `retains background SIGKILL records without counting them as crashes`() {
+    val signaled = ApplicationExitInfo.REASON_SIGNALED
+    val cached = ActivityManager.RunningAppProcessInfo.IMPORTANCE_CACHED
+    seedExitInfo(reason = signaled, status = 9, pid = 1, importance = cached)
+    seedExitInfo(reason = signaled, status = 9, pid = 2)
+    seedExitInfo(
+      reason = signaled,
+      status = 9,
+      pid = 3,
+      importance = ActivityManager.RunningAppProcessInfo.IMPORTANCE_VISIBLE
+    )
+    seedExitInfo(reason = signaled, status = 11, pid = 4, importance = cached)
+
+    val records = ExitInfoProviderImpl(context).getExitRecords().associateBy { it.pid }
+
+    assertEquals(setOf(1, 2, 3, 4), records.keys)
+    assertEquals(setOf(2, 3, 4), records.filterValues { it.isStandaloneCrash }.keys)
   }
 }

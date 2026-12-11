@@ -1,7 +1,7 @@
 package expo.modules.appmetrics.crashreporting
 
-import expo.modules.appmetrics.ObserveConsentGrantedRule
 import android.app.ApplicationExitInfo
+import expo.modules.appmetrics.ObserveConsentGrantedRule
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -349,11 +349,12 @@ class CrashReportProcessorTest {
     runTest {
       exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_CRASH, timestampMillis = 1_000)
       exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_ANR, timestampMillis = 2_000)
+      exitRecords += exitRecord(reason = ApplicationExitInfo.REASON_SIGNALED, status = 9, timestampMillis = 3_000)
 
       processor().process()
 
-      // Advances past the non-crash record too, so it's never reconsidered.
-      assertEquals(2_000, cursor)
+      assertEquals(1, storeCalls.size)
+      assertEquals(3_000, cursor)
     }
 
   @Test
