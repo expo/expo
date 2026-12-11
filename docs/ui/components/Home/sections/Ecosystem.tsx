@@ -17,12 +17,14 @@ const PRODUCTS: {
   href: string;
   Icon: ComponentType<SVGProps<SVGSVGElement>>;
   openInNewTab?: boolean;
+  wide?: boolean;
 }[] = [
   {
     title: 'SDK',
     description: 'Create a universal Android, iOS, and web app with the Expo SDK',
     href: '/versions/latest/',
     Icon: SdkIcon,
+    wide: true,
   },
   {
     title: 'Exact',
@@ -31,6 +33,7 @@ const PRODUCTS: {
     href: 'https://exact.expo.dev/docs',
     Icon: ExactIcon,
     openInNewTab: true,
+    wide: true,
   },
   {
     title: 'MCP',
@@ -88,12 +91,13 @@ export function Ecosystem() {
   return (
     <>
       <SectionHeader title="Expo Ecosystem" />
-      <div className="grid auto-rows-fr grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
-        {PRODUCTS.map(({ title, description, href, Icon, openInNewTab }) => (
+      <div className="grid auto-rows-fr grid-cols-4 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
+        {PRODUCTS.map(({ title, description, href, Icon, openInNewTab, wide }) => (
           <HomeCard
             key={title}
             href={href}
             openInNewTab={openInNewTab}
+            className={wide ? 'col-span-2 max-sm:col-span-1' : undefined}
             title={title}
             description={description}
             icon={<Icon aria-hidden className="icon-lg text-icon-default" />}
