@@ -75,11 +75,11 @@ function Home() {
         <section data-home-section="build-with-ai">
           <BuildWithAI />
         </section>
-        <section data-home-section="setup-expo">
-          <SetupExpo />
-        </section>
         <section data-home-section="ecosystem">
           <Ecosystem />
+        </section>
+        <section data-home-section="setup-expo">
+          <SetupExpo />
         </section>
         <section data-home-section="tutorials">
           <Tutorials />

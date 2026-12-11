@@ -1,15 +1,27 @@
 import { copyToClipboardAsync, mergeClasses } from '@expo/styleguide';
+import { ExpoIcon } from '@expo/styleguide-icons/custom/ExpoIcon';
 import { CheckIcon } from '@expo/styleguide-icons/outline/CheckIcon';
 import { Copy02Icon } from '@expo/styleguide-icons/outline/Copy02Icon';
 import { useState } from 'react';
 
+import {
+  ClaudeLogoIcon,
+  CursorLogoIcon,
+  GrokLogoIcon,
+  OpenAILogoIcon,
+} from '~/ui/components/CustomIcons/AIProviderIcons';
 import {
   HERO_PATTERN_HEIGHT,
   HERO_PATTERN_ICONS,
   HERO_PATTERN_WIDTH,
 } from '~/ui/components/Home/resources';
 
-const AGENT_AVATARS = ['agent-1', 'agent-2', 'agent-3', 'agent-4'];
+const AGENT_LOGOS = [
+  { Logo: ClaudeLogoIcon, className: 'text-[#d77655]' },
+  { Logo: OpenAILogoIcon, className: 'text-default' },
+  { Logo: GrokLogoIcon, className: 'text-default' },
+  { Logo: CursorLogoIcon, className: 'text-default' },
+];
 
 const AGENT_PROMPT_LABEL = 'Teach your agent how to use Expo: ';
 const AGENT_PROMPT_PATH = 'expo-skills/get-started.md';
@@ -87,19 +99,12 @@ function AgentPromptButton() {
         'hocus:bg-element',
         copied && 'border-palette-green7 bg-palette-green3 hocus:bg-palette-green3'
       )}>
-      <span className="flex shrink-0 max-sm:hidden">
-        {AGENT_AVATARS.map((name, index) => (
-          <img
-            key={name}
-            src={`/static/images/home/agents/${name}.png`}
-            alt=""
-            width={20}
-            height={20}
-            className={mergeClasses('size-5 rounded-full', index > 0 && '-ml-1')}
-          />
+      <span className="flex shrink-0 items-center gap-1.5 max-sm:hidden">
+        {AGENT_LOGOS.map(({ Logo, className }, index) => (
+          <Logo key={index} className={mergeClasses('icon-sm overflow-visible', className)} />
         ))}
       </span>
-      <span className="relative min-w-0 font-mono text-xs leading-tight">
+      <span className="relative min-w-0 text-sm leading-tight font-medium">
         <span
           className={mergeClasses(
             'block truncate text-secondary transition-opacity duration-150',
@@ -128,20 +133,26 @@ function AgentPromptButton() {
 
 export function Hero() {
   return (
-    <>
-      <div className="-mx-14 -mt-10 max-lg:-mx-4 max-lg:-mt-5">
+    <div className="flex flex-col items-center gap-6 pb-20 text-center">
+      <div className="relative -mx-14 -mt-10 self-stretch max-lg:-mx-4 max-lg:-mt-5">
         <HeroPattern />
+        <div className="absolute inset-0 flex items-center justify-center">
+          <h1 className="my-0! grid place-items-center">
+            <span className="home-hero-title col-start-1 row-start-1 text-[48px] leading-[1.1] font-semibold tracking-[-2px] text-default max-sm:text-[36px]">
+              Expo Docs
+            </span>
+            <ExpoIcon
+              aria-hidden
+              className="home-hero-logo col-start-1 row-start-1 size-16! text-default max-sm:size-12!"
+            />
+          </h1>
+        </div>
       </div>
-      <div className="flex flex-col items-center gap-6 pb-20 text-center">
-        <h1 className="my-0! text-[48px] leading-[1.1]! font-semibold tracking-[-2px] text-default max-sm:text-[36px]">
-          Expo Docs
-        </h1>
-        <p className="max-w-140.5 text-base leading-[1.4] font-medium text-secondary">
-          Expo provides agentic mobile infrastructure for application software. Build with our CLI
-          and dev tools. Close the loop on agent-written code.
-        </p>
-        <AgentPromptButton />
-      </div>
-    </>
+      <p className="relative max-w-170 text-base leading-[1.4] font-medium text-secondary">
+        Expo gives your AI agent the tools to build, test, ship, and update native apps, on any
+        framework. To start, paste the prompt below into your agent.
+      </p>
+      <AgentPromptButton />
+    </div>
   );
 }

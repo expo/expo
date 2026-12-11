@@ -486,6 +486,59 @@ html.ios-webkit:has([data-nested-scroll-layout]) aside.dg-consent-banner:not(.dg
   }
 }
 
+/*
+ * The homepage title starts as the "Expo Docs" text. After about 2.5s, the text warps out (it
+ * stretches a little, skews, and blurs) while the Expo logo warps in from the opposite shape.
+ * This runs once, and the logo stays. Without motion, only the text shows.
+ */
+.home-hero-logo {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-hero-title,
+  .home-hero-logo {
+    transform-origin: center;
+  }
+
+  .home-hero-title {
+    animation: home-hero-warp-out 3.4s cubic-bezier(0.6, 0, 0.4, 1) both;
+  }
+
+  .home-hero-logo {
+    animation: home-hero-warp-in 3.4s cubic-bezier(0.6, 0, 0.4, 1) both;
+  }
+}
+
+@keyframes home-hero-warp-out {
+  0%,
+  72% {
+    opacity: 1;
+    transform: scale(1, 1) skewX(0deg);
+    filter: blur(0);
+  }
+  88%,
+  100% {
+    opacity: 0;
+    transform: scale(1.15, 0.85) skewX(-6deg);
+    filter: blur(6px);
+  }
+}
+
+@keyframes home-hero-warp-in {
+  0%,
+  78% {
+    opacity: 0;
+    transform: scale(0.85, 1.15) skewX(6deg);
+    filter: blur(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1, 1) skewX(0deg);
+    filter: blur(0);
+  }
+}
+
 /* Homepage bento illustrations. The motion is slow and only runs when the user allows motion. */
 .home-anim-live {
   display: none;

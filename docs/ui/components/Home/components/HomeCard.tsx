@@ -28,15 +28,17 @@ export function HomeCard({
       openInNewTab={openInNewTab}
       isStyled
       className={mergeClasses(
-        'flex flex-col gap-12 overflow-hidden rounded-lg border-[0.5px] border-default bg-default p-6 transition',
+        'flex flex-col gap-11 overflow-hidden rounded-lg border-[0.5px] border-default bg-default p-6 transition',
         'hocus:bg-subtle hocus:opacity-100',
         className
       )}>
       {icon}
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-2">
         <span className="heading-base text-default">{title}</span>
         {description && (
-          <span className="text-sm leading-[1.4] font-medium text-secondary">{description}</span>
+          <span className="text-sm leading-[1.4] font-medium text-wrap text-secondary">
+            {description}
+          </span>
         )}
       </div>
       {children}
