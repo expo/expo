@@ -479,19 +479,20 @@ function AnalyticsListeners({
     }
   }, []);
 
-  useEffect(() => {
+  const emitPageRemoved = React.useEffectEvent(() => {
     if (routeInfo) {
-      return () => {
-        mark('expo-router:page-removed', {
-          pathname: routeInfo.pathname,
-          params: routeInfo.params,
-          segments: routeInfo.segments,
-          screenId,
-        });
-      };
+      mark('expo-router:page-removed', {
+        pathname: routeInfo.pathname,
+        params: routeInfo.params,
+        segments: routeInfo.segments,
+        screenId,
+      });
     }
-    return () => {};
-  }, [routeInfo?.params, routeInfo?.pathname, routeInfo?.segments, screenId]);
+  });
+
+  useEffect(() => {
+    return () => emitPageRemoved();
+  }, []);
 
   // Emit `pageFocused` from an effect — not during render — so it fires after the
   // focused screen's content has committed. `hasBlurredRef` deduplicates across both paths.
