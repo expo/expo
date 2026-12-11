@@ -5,7 +5,8 @@ import Foundation
 struct User: Codable {
   let id: String
   let appCount: Int?
-  let username: String
+  // `UserActor` and `PartnerActor` have a username. Other actor types do not.
+  let username: String?
   let accounts: [UserAccount]
   let isExpoAdmin: Bool
 }
@@ -22,19 +23,13 @@ struct OwnerUserActor: Codable {
   let primaryAccountProfileImageUrl: String?
 }
 
-struct MeUserActorResponse: Codable {
-  let data: MeUserActorData
+struct MeActorResponse: Codable {
+  let data: MeActorData
 }
 
-struct MeUserActorData: Codable {
-  // `meUserActor` is null for a signed-in actor that is not a user, such as a Partner API user.
-  // Only a null `meActor` means that the server rejected the session.
-  let meActor: MeActor?
-  let meUserActor: User?
-}
-
-struct MeActor: Codable {
-  let id: String
+struct MeActorData: Codable {
+  // `meActor`, not `meUserActor`: `meUserActor` is null for a Partner API user.
+  let meActor: User?
 }
 
 struct Branch: Codable {

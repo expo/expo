@@ -15,12 +15,14 @@ private const val ME_QUERY = """
 query Me {
   meActor {
     id
-  }
-  meUserActor {
-    id
-    appCount
-    username
     isExpoAdmin
+    ... on UserActor {
+      appCount
+      username
+    }
+    ... on PartnerActor {
+      username
+    }
     accounts {
       id
       name
@@ -121,19 +123,13 @@ data class GraphQLResponse<T>(
 data class GraphQLError(val message: String? = null)
 
 // Me
-// `meUserActor` is null for a signed-in actor that is not a user, such as a Partner API user.
-// Only a null `meActor` means that the server rejected the session.
-data class MeData(
-  val meActor: MeActor? = null,
-  val meUserActor: MeUserActor? = null
-) {
+// `meActor`, not `meUserActor`: `meUserActor` is null for a Partner API user.
+data class MeData(val meActor: MeActor? = null) {
   val accounts: List<UserAccount>
-    get() = meUserActor?.accounts ?: emptyList()
+    get() = meActor?.accounts ?: emptyList()
 }
 
-data class MeActor(val id: String)
-
-data class MeUserActor(
+data class MeActor(
   val id: String,
   val username: String? = null,
   val accounts: List<UserAccount> = emptyList()

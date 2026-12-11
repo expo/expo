@@ -3,19 +3,19 @@
 import Foundation
 
 class Queries {
-  /// Returns nil for a valid session whose actor is not a user, such as a Partner API user.
-  /// Throws when the server rejected the session (`meActor` is null).
-  static func getUserProfile() async throws -> User? {
+  static func getUserProfile() async throws -> User {
     let query = """
     {
       meActor {
         id
-      }
-      meUserActor {
-        id
-        appCount
-        username
         isExpoAdmin
+        ... on UserActor {
+          appCount
+          username
+        }
+        ... on PartnerActor {
+          username
+        }
         accounts {
           id
           name
@@ -29,11 +29,12 @@ class Queries {
     }
     """
 
-    let response: MeUserActorResponse = try await APIClient.shared.request(query)
-    guard response.data.meActor != nil else {
+    let response: MeActorResponse = try await APIClient.shared.request(query)
+    // A null `meActor` means that the server rejected the session.
+    guard let actor = response.data.meActor else {
       throw APIError.invalidResponse
     }
-    return response.data.meUserActor
+    return actor
   }
 
   static func getBranches(

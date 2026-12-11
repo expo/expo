@@ -47,8 +47,7 @@ class SessionService(
       val me = graphQLService.fetchMe()
       val data = me.data
       // The server answers a rejected session with a null `meActor` and no errors. Remove the
-      // session without the signed-out flag, so a launch URL can sign in again. A Partner API
-      // user has a `meActor` but no `meUserActor`, and stays signed in.
+      // session without the signed-out flag, so a launch URL can sign in again.
       if (!me.hasErrors() && data?.meActor == null && _session.compareAndSet(newSession, null)) {
         null.saveToPreferences(sessionStore)
         httpClientService.setSession(null)

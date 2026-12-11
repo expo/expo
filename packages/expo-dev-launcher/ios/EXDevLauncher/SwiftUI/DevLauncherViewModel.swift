@@ -651,9 +651,6 @@ class DevLauncherViewModel: ObservableObject {
         let user = try await Queries.getUserProfile()
         await MainActor.run {
           self.user = user
-          guard let user else {
-            return
-          }
           let savedAccountId = UserDefaults.standard.string(forKey: selectedAccountKey)
           if let savedAccountId,
              user.accounts.contains(where: { $0.id == savedAccountId }) {
