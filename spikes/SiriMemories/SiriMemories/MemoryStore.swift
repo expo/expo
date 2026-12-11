@@ -4,11 +4,13 @@ import SwiftData
 /// The only place that changes memories, so the app and App Intents behave the same.
 @MainActor
 final class MemoryStore {
-  let context: ModelContext
+  let container: ModelContainer
   private let now: () -> Date
 
-  init(context: ModelContext, now: @escaping () -> Date = { .now }) {
-    self.context = context
+  var context: ModelContext { container.mainContext }
+
+  init(container: ModelContainer, now: @escaping () -> Date = { .now }) {
+    self.container = container
     self.now = now
   }
 
@@ -44,18 +46,58 @@ final class MemoryStore {
     return try context.fetch(descriptor).first
   }
 
-  func all() throws -> [Memory] {
-    try context.fetch(FetchDescriptor(sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))
+  func memories(ids: [UUID], includePrivate: Bool) throws -> [Memory] {
+    let predicate = includePrivate
+      ? #Predicate<Memory> { ids.contains($0.id) }
+      : #Predicate<Memory> { ids.contains($0.id) && !$0.isPrivate }
+    return try context.fetch(FetchDescriptor(predicate: predicate))
+  }
+
+  func all(includePrivate: Bool) throws -> [Memory] {
+    let predicate: Predicate<Memory>? = includePrivate ? nil : #Predicate { !$0.isPrivate }
+    return try context.fetch(FetchDescriptor(predicate: predicate, sortBy: [SortDescriptor(\.createdAt, order: .reverse)]))
   }
 
   /// SwiftData predicates cannot search inside `tags`, so matching runs in memory.
-  func search(_ query: String) throws -> [Memory] {
+  func search(_ query: String, includePrivate: Bool) throws -> [Memory] {
     let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !query.isEmpty else { return try all() }
-    return try all().filter { memory in
+    guard !query.isEmpty else { return try all(includePrivate: includePrivate) }
+    return try all(includePrivate: includePrivate).filter { memory in
       memory.title.localizedStandardContains(query)
         || memory.body.localizedStandardContains(query)
         || memory.tags.contains { $0.localizedStandardContains(query) }
+    }
+  }
+
+  /// Siri sends loose phrases such as "Ingrid birthday", so a memory matches when it has any word
+  /// of the query. More words, and words in the title or tags, rank higher.
+  func bestMatches(for query: String, includePrivate: Bool, limit: Int) throws -> [Memory] {
+    let words = Self.searchWords(in: query)
+    let candidates = try all(includePrivate: includePrivate)
+    guard !words.isEmpty else { return Array(candidates.prefix(limit)) }
+
+    return candidates
+      .map { (memory: $0, score: Self.score($0, words: words)) }
+      .filter { $0.score > 0 }
+      .sorted { ($0.score, $0.memory.createdAt) > ($1.score, $1.memory.createdAt) }
+      .prefix(limit)
+      .map(\.memory)
+  }
+
+  /// Leaves out single letters, so the "s" of "Ingrid's" does not match almost every memory.
+  private static func searchWords(in query: String) -> [String] {
+    query
+      .split { !$0.isLetter && !$0.isNumber }
+      .map(String.init)
+      .filter { $0.count > 1 }
+  }
+
+  private static func score(_ memory: Memory, words: [String]) -> Int {
+    words.reduce(0) { score, word in
+      score
+        + (memory.title.localizedStandardContains(word) ? 3 : 0)
+        + (memory.tags.contains { $0.localizedStandardContains(word) } ? 2 : 0)
+        + (memory.body.localizedStandardContains(word) ? 1 : 0)
     }
   }
 

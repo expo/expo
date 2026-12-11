@@ -4,6 +4,12 @@ options:
   deploymentTarget:
     iOS: "27.3"
   createIntermediateGroups: true
+  # XcodeGen does not know this folder type. Without this, it adds the bundle as groups and copies
+  # SKILL.md as a plain resource, so the skills compiler (`appintentsskillsprocessor`) never runs.
+  fileTypes:
+    skillsbundle:
+      file: true
+      buildPhase: resources
 settings:
   base:
     SWIFT_VERSION: "6.0"

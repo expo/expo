@@ -1,3 +1,4 @@
+import Combine
 import SwiftData
 import SwiftUI
 
@@ -57,7 +58,7 @@ struct MemoryListView: View {
       }
       .task(id: query) { reload() }
       // Every store change saves, so this also picks up changes made outside this view.
-      .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave)) { _ in
+      .onReceive(NotificationCenter.default.publisher(for: ModelContext.didSave).receive(on: DispatchQueue.main)) { _ in
         reload()
       }
     }
@@ -65,7 +66,7 @@ struct MemoryListView: View {
 
   private func reload() {
     do {
-      memories = try store.search(query)
+      memories = try store.search(query, includePrivate: true)
     } catch {
       errorMessage = "Could not load your memories. \(error.localizedDescription)"
     }
