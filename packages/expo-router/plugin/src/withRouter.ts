@@ -146,7 +146,7 @@ export type Props = {
       };
   /**
    * Enable or disable partial route type generation.
-   * @default true
+   * @default false
    */
   partialRouteTypes?: boolean;
   /**
