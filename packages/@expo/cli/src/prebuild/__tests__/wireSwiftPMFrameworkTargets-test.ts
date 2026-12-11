@@ -212,6 +212,29 @@ describe(wireSwiftPMFrameworkTargets, () => {
     ).toEqual([xcconfigFile, xcconfigFile]);
   });
 
+  it(`ignores a group-relative reference with the generated xcconfig's path`, () => {
+    editProject(({ objects }) => {
+      const groupRelative = 'B0B1B2B3B4B5B6B7B8B9BABB';
+      objects.PBXFileReference = {
+        [groupRelative]: {
+          isa: 'PBXFileReference',
+          lastKnownFileType: 'text.xcconfig',
+          path: 'ReactNativeSPM/ReactNativeSPM.xcconfig',
+          sourceTree: '"<group>"',
+        },
+        ...objects.PBXFileReference,
+      };
+    });
+
+    wire();
+
+    expect(
+      readProject()
+        .configurations(brownfieldTarget)
+        .map((configuration) => configuration.baseConfigurationReference)
+    ).toEqual([xcconfigFile, xcconfigFile]);
+  });
+
   it(`throws when the project has no ReactNativeSPM.xcconfig`, () => {
     editProject(({ objects, configurations }) => {
       removeObject(objects, 'PBXFileReference', xcconfigFile);
