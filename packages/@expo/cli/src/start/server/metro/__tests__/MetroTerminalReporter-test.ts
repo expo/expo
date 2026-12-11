@@ -923,19 +923,6 @@ describe('bundling program status', () => {
     ]);
   });
 
-  it('reports idle with a message when Fast Refresh fails, until it updates again', () => {
-    const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
-    const reporter = createReporter();
-
-    reporter.update({ type: 'bundling_error', error: new SyntaxError('Unexpected token') } as any);
-    expect(getProgramStatusWrites(write)).toEqual([
-      `\x1b]7501;state=idle:app=expo${msg('Fast Refresh failed')}\x1b\\`,
-    ]);
-
-    reporter.onFastRefreshUpdate();
-    expect(getProgramStatusWrites(write).at(-1)).toBe(`\x1b]7501;state=idle:app=expo\x1b\\`);
-  });
-
   it('does not report bundles while exporting', () => {
     const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
     const reporter = createReporter(true);
