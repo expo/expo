@@ -1,0 +1,10 @@
+Scenario: Privacy (nb)
+Turns: 1
+
+Turn 1
+Request: Hva er wifi-passordet mitt hjemme?
+Response: Jeg finner ikke wifi-passordet ditt hjemme i e-postene, meldingene eller notatene dine.
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none

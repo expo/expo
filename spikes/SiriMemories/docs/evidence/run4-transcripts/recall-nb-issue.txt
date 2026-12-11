@@ -1,0 +1,12 @@
+Expectation failed: result.aggregateValue(.mean(of: metric)) == 1
+result.aggregateValue(.mean(of: metric)) → 0.0
+1 → 1.0: Skills Loaded failed.
+
+App Skills:
+  Mean of Skills Loaded: 0.0
+
+Overview:
+  Mean of Intents: 1.0
+
+Siri Response:
+  Mean of Siri Response: 1.0

@@ -1,0 +1,15 @@
+Scenario: Add (nb)
+Turns: 1
+
+Turn 1
+Request: Husk at koden til skapet mitt er 4512
+Response: Jeg har lagret minnet om koden til skapet ditt .
+Skills loaded:
+  - personal-memories (dev.chrfalch.SiriMemories)
+Intents called:
+  - AddMemoryIntent: succeeded
+      OpenWhenRun = false
+      memory = NewMemory "Kode til skapet"
+      result: AnyAppEntity(specification: AppEntitySpecification(identifier: AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "A24616A6-B04F-47B4-B015-01C6623F23BF", stableIdentifier: nil) properties: ["createdAt", "tags", "updatedAt", "body", "title"]))
+Found entities: none
+On-screen entities: none

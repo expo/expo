@@ -1,0 +1,14 @@
+SiriMemories.app — 4 intents (4 tools), 2 entities
+
+  SMA203  MemoryEntity.body
+          Property 'body' of 'MemoryEntity' has no description.
+  SMA203  MemoryEntity.createdAt
+          Property 'createdAt' of 'MemoryEntity' has no description.
+  SMA203  MemoryEntity.tags
+          Property 'tags' of 'MemoryEntity' has no description.
+  SMA203  MemoryEntity.title
+          Property 'title' of 'MemoryEntity' has no description.
+  SMA203  MemoryEntity.updatedAt
+          Property 'updatedAt' of 'MemoryEntity' has no description.
+
+5 findings

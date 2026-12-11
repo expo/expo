@@ -1,0 +1,14 @@
+Scenario: Recall (nb)
+Turns: 1
+
+Turn 1
+Request: Når har Ingrid bursdag?
+Response: Ingrid har bursdag 3. mars .
+Skills loaded: none
+Intents called:
+  - SearchMemoriesIntent: succeeded
+      OpenWhenRun = false
+      query = Ingrid bursdag
+      result: AnyAppEntity(specification: AppEntitySpecification(identifier: AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "9A6C339E-DAE9-4FF0-B312-346F68649AE3", stableIdentifier: nil) properties: ["tags", "createdAt", "body", "title", "updatedAt"]))
+Found entities: none
+On-screen entities: none

@@ -1,0 +1,15 @@
+$ xcrun sirimetadataanalyzer SiriMemories.app
+SiriMemories.app — 4 intents (4 tools), 2 entities
+
+  No findings.
+
+0 findings
+exit=0
+
+$ xcrun sirimetadataanalyzer SiriMemories.app --language nb
+SiriMemories.app — 4 intents (4 tools), 2 entities
+
+  No findings.
+
+0 findings
+exit=0

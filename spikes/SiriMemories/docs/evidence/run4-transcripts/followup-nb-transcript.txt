@@ -1,0 +1,29 @@
+Scenario: Follow-up (nb)
+Turns: 2
+
+Turn 1
+Request: Hvor parkerte jeg?
+Response: Ifølge minnet ditt parkerte du på plan 3, plass 42, ved den blå heisen .
+Skills loaded:
+  - personal-memories (dev.chrfalch.SiriMemories)
+Intents called:
+  - SearchMemoriesIntent: succeeded
+      OpenWhenRun = false
+      query = parkering
+      result: AnyAppEntity(specification: AppEntitySpecification(identifier: AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "4BEFCC5F-6CA0-4184-B93B-05B6A2413F27", stableIdentifier: nil) properties: ["tags", "body", "title", "updatedAt", "createdAt"]))
+Found entities: none
+On-screen entities: none
+
+Turn 2
+Request: Endre det til plan 5, plass 12
+Response: Jeg har oppdatert minnet om parkeringsplassen til plan 5, plass 12, ved den blå heisen .
+Skills loaded:
+  - personal-memories (dev.chrfalch.SiriMemories)
+Intents called:
+  - UpdateMemoryIntent: succeeded
+      OpenWhenRun = false
+      memory = MemoryEntity "Parkeringsplass"
+      newBody = Plan 5, plass 12, ved den blå heisen.
+      result: AnyAppEntity(specification: AppEntitySpecification(identifier: AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "4BEFCC5F-6CA0-4184-B93B-05B6A2413F27", stableIdentifier: nil) properties: ["tags", "updatedAt", "createdAt", "title", "body"]))
+Found entities: none
+On-screen entities: none
