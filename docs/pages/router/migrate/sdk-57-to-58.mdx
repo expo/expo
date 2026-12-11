@@ -289,6 +289,8 @@ export default function TabLayout() {
 }
 ```
 
+For JavaScript tabs, declare screens with `href: null` to keep them in the tabs layout while hiding their buttons. Links, programmatic navigation, and deep links still open these screens in SDK 58. See [Hiding a tab](/router/advanced/tabs/#hiding-a-tab).
+
 ### Update protected routes
 
 Most apps that use protected routes do not need to make changes. Protected routes remain registered in their navigator in SDK 58. A route whose guard fails renders a redirect instead of being removed from the route tree.
