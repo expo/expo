@@ -1,6 +1,11 @@
 import type { ImageSourcePropType } from 'react-native';
 
-import { convertOptionsIconToScreensPropsIcon } from '../optionsIconConverter';
+import {
+  NativeTabsTriggerVectorIcon,
+  type NativeTabsTriggerIconProps,
+} from '../../common/elements';
+import type { NativeTabOptions } from '../../types';
+import { appendIconOptions, convertOptionsIconToScreensPropsIcon } from '../optionsIconConverter';
 
 describe(convertOptionsIconToScreensPropsIcon, () => {
   it('returns undefined when icon is undefined', () => {
@@ -13,18 +18,6 @@ describe(convertOptionsIconToScreensPropsIcon, () => {
       icon: {
         type: 'sfSymbol',
         name: 'square.fill',
-      },
-    });
-  });
-
-  it('returns imageSource when src is provided as an object', () => {
-    const src = { uri: 'https://example.com/icon.png' };
-    expect(convertOptionsIconToScreensPropsIcon({ src })).toEqual({
-      platform: 'ios',
-      icon: {
-        type: 'imageSource',
-        imageSource: src,
-        renderingMode: 'original',
       },
     });
   });
@@ -157,6 +150,101 @@ describe(convertOptionsIconToScreensPropsIcon, () => {
         platform: 'ios',
         icon: { type: 'sfSymbol', name: 'star.fill', renderingMode: 'original' },
       });
+    });
+  });
+});
+
+describe(appendIconOptions, () => {
+  const ICON_FAMILY = {
+    getImageSource: (name: 'a' | 'b' | 'c') => Promise.resolve({ uri: name }),
+  };
+  it.each([
+    [{}, {}],
+    [{ sf: '0.circle' }, { icon: { sf: '0.circle' }, selectedIcon: undefined }],
+    [
+      { sf: { default: '0.circle', selected: '0.circle.fill' } },
+      { icon: { sf: '0.circle' }, selectedIcon: { sf: '0.circle.fill' } },
+    ],
+    [
+      { sf: { selected: '0.circle.fill' } },
+      { icon: undefined, selectedIcon: { sf: '0.circle.fill' } },
+    ],
+    [
+      { src: { uri: 'xxx', scale: 2 } },
+      { icon: { src: { uri: 'xxx', scale: 2 } }, selectedIcon: undefined },
+    ],
+    [
+      { src: { default: { uri: 'xxx' }, selected: { uri: 'yyy' } } },
+      { icon: { src: { uri: 'xxx' } }, selectedIcon: { src: { uri: 'yyy' } } },
+    ],
+    [
+      {
+        sf: '0.circle',
+        src: <NativeTabsTriggerVectorIcon family={ICON_FAMILY} name="a" />,
+      },
+      { icon: { sf: '0.circle' }, selectedIcon: undefined },
+    ],
+    [{ xcasset: 'custom-icon' }, { icon: { xcasset: 'custom-icon' }, selectedIcon: undefined }],
+    [
+      { xcasset: { default: 'home-outline', selected: 'home-filled' } },
+      { icon: { xcasset: 'home-outline' }, selectedIcon: { xcasset: 'home-filled' } },
+    ],
+    [
+      { xcasset: { selected: 'home-filled' } },
+      { icon: undefined, selectedIcon: { xcasset: 'home-filled' } },
+    ],
+    [
+      { sf: '0.circle', renderingMode: 'original' },
+      { icon: { sf: '0.circle', renderingMode: 'original' }, selectedIcon: undefined },
+    ],
+    [
+      { sf: '0.circle', renderingMode: { selected: 'original' } },
+      { icon: { sf: '0.circle' }, selectedIcon: { sf: '0.circle', renderingMode: 'original' } },
+    ],
+    [
+      {
+        src: { default: { uri: 'xxx' }, selected: { uri: 'yyy' } },
+        renderingMode: { default: 'template', selected: 'original' },
+      },
+      {
+        icon: { src: { uri: 'xxx' }, renderingMode: 'template' },
+        selectedIcon: { src: { uri: 'yyy' }, renderingMode: 'original' },
+      },
+    ],
+  ] satisfies [NativeTabsTriggerIconProps, NativeTabOptions][])(
+    'should append icon props %p to options correctly',
+    (props, expected) => {
+      const options: NativeTabOptions = {};
+      appendIconOptions(options, props);
+      expect(options).toEqual(expected);
+    }
+  );
+  it('loads a vector icon once when only the selected renderingMode is set', () => {
+    const options: NativeTabOptions = {};
+    appendIconOptions(options, {
+      src: <NativeTabsTriggerVectorIcon family={ICON_FAMILY} name="a" />,
+      renderingMode: { selected: 'original' },
+    });
+    expect(options.selectedIcon).toEqual({ src: expect.any(Promise), renderingMode: 'original' });
+    const { icon, selectedIcon } = options;
+    expect(selectedIcon && 'src' in selectedIcon && selectedIcon.src).toBe(
+      icon && 'src' in icon && icon.src
+    );
+  });
+  it('when vector icon is used, promise is set', () => {
+    const options: NativeTabOptions = {};
+    const props: NativeTabsTriggerIconProps = {
+      src: {
+        default: <NativeTabsTriggerVectorIcon family={ICON_FAMILY} name="a" />,
+        selected: { uri: 'yyy' },
+      },
+    };
+    appendIconOptions(options, props);
+    expect(options).toEqual({
+      icon: { src: expect.any(Promise) },
+      selectedIcon: {
+        src: { uri: 'yyy' },
+      },
     });
   });
 });

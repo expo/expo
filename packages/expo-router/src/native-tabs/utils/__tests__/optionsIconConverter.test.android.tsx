@@ -1,6 +1,9 @@
 import type { ImageSourcePropType } from 'react-native';
 
 import { requireExpoSymbols } from '../../../optional-libraries/expo-symbols';
+import { NativeTabs } from '../../NativeTabs';
+import type { NativeTabsTriggerIconProps } from '../../common/elements';
+import type { NativeTabOptions } from '../../types';
 import { appendIconOptions, convertOptionsIconToScreensPropsIcon } from '../optionsIconConverter';
 
 jest.mock('../../../optional-libraries/expo-symbols', () => ({
@@ -18,6 +21,52 @@ beforeEach(() => {
 });
 
 describe(appendIconOptions, () => {
+  const ICON_FAMILY = {
+    getImageSource: (name: 'a' | 'b' | 'c') => Promise.resolve({ uri: name }),
+  };
+  it.each([
+    [{}, {}],
+    [{ sf: '0.circle' }, { icon: undefined, selectedIcon: undefined }],
+    [
+      { src: { uri: 'xxx', scale: 2 } },
+      { icon: { src: { uri: 'xxx', scale: 2 } }, selectedIcon: undefined },
+    ],
+    [
+      { src: { default: { uri: 'xxx' }, selected: { uri: 'yyy' } } },
+      { icon: { src: { uri: 'xxx' } }, selectedIcon: { src: { uri: 'yyy' } } },
+    ],
+    [
+      {
+        sf: '0.circle',
+        src: { uri: 'xxx' },
+      },
+      { icon: { src: { uri: 'xxx' } }, selectedIcon: undefined },
+    ],
+  ] satisfies [NativeTabsTriggerIconProps, NativeTabOptions][])(
+    'should append icon props %p to options correctly',
+    (props, expected) => {
+      const options: NativeTabOptions = {};
+      appendIconOptions(options, props);
+      expect(options).toEqual(expected);
+    }
+  );
+  it('when vector icon is used, promise is set', () => {
+    const options: NativeTabOptions = {};
+    const props: NativeTabsTriggerIconProps = {
+      src: {
+        default: <NativeTabs.Trigger.VectorIcon family={ICON_FAMILY} name="a" />,
+        selected: { uri: 'yyy' },
+      },
+    };
+    appendIconOptions(options, props);
+    expect(options).toEqual({
+      icon: { src: expect.any(Promise) },
+      selectedIcon: {
+        src: { uri: 'yyy' },
+      },
+    });
+  });
+
   it("throws for an md icon when expo-symbols isn't installed", () => {
     mockedRequireExpoSymbols.mockImplementation(() => {
       throw new Error(

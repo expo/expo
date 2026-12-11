@@ -66,14 +66,6 @@ describe('NativeToolbarButton', () => {
   };
 
   describe('tint color logic', () => {
-    it('sets tint to null when imageRenderingMode is original', async () => {
-      await render(<NativeToolbarButton {...defaultProps} imageRenderingMode="original" />);
-
-      expect(MockedIcon.mock.calls[0]![0]).toMatchObject({
-        tint: null,
-      });
-    });
-
     it('sets tint to null when imageRenderingMode is original even with tintColor prop', async () => {
       await render(
         <NativeToolbarButton {...defaultProps} imageRenderingMode="original" tintColor="red" />

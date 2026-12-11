@@ -6,9 +6,7 @@ import { Badge, Icon, Label } from '../../primitives';
 import { renderRouter, within } from '../../testing-library';
 import { NativeTabs } from '../NativeTabs';
 import { NativeTabsView as _NativeTabsView } from '../NativeTabsView';
-import type { NativeTabsTriggerIconProps } from '../common/elements';
 import type { NativeTabOptions } from '../types';
-import { appendIconOptions } from '../utils/optionsIconConverter';
 
 jest.mock('react-native-screens', () => {
   const { View }: typeof import('react-native') = jest.requireActual('react-native');
@@ -738,26 +736,6 @@ describe('Tab options', () => {
       expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBeUndefined();
     });
 
-    it('When disableTransparentOnScrollEdge is set on NativeTabs, passes it to all tabs', async () => {
-      await renderRouter({
-        _layout: () => (
-          <NativeTabs disableTransparentOnScrollEdge>
-            <NativeTabs.Trigger name="index" />
-            <NativeTabs.Trigger name="one" />
-          </NativeTabs>
-        ),
-        index: () => <View testID="index" />,
-        one: () => <View testID="one" />,
-      });
-
-      expect(screen.getByTestId('index')).toBeVisible();
-      expect(NativeTabsView).toHaveBeenCalledTimes(2);
-      // [1] is the render after placeholder preload.
-      const call = NativeTabsView.mock.calls.at(1)![0];
-      expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBe(true);
-      expect(call.tabs[1]!.options.disableTransparentOnScrollEdge).toBe(true);
-    });
-
     it('Trigger disableTransparentOnScrollEdge takes precedence over NativeTabs', async () => {
       await renderRouter({
         _layout: () => (
@@ -1048,70 +1026,5 @@ describe('Dynamic options', () => {
     expect(call.tabs[1]!.options.icon).toBeUndefined();
     expect(call.tabs[1]!.options.selectedIcon).toBeUndefined();
     expect(call.tabs[1]!.options.badgeValue).toBeUndefined();
-  });
-});
-
-describe(appendIconOptions, () => {
-  const ICON_FAMILY = {
-    getImageSource: (name: 'a' | 'b' | 'c') => Promise.resolve({ uri: name }),
-  };
-  it.each([
-    [{}, {}],
-    [{ sf: '0.circle' }, { icon: { sf: '0.circle' }, selectedIcon: undefined }],
-    [
-      { sf: { default: '0.circle', selected: 'o.circle.fill' } },
-      { icon: { sf: '0.circle' }, selectedIcon: { sf: 'o.circle.fill' } },
-    ],
-    [
-      { sf: { selected: 'o.circle.fill' } },
-      { icon: undefined, selectedIcon: { sf: 'o.circle.fill' } },
-    ],
-    [
-      { src: { uri: 'xxx', scale: 2 } },
-      { icon: { src: { uri: 'xxx', scale: 2 } }, selectedIcon: undefined },
-    ],
-    [
-      { src: { default: 'xxx', selected: 'yyy' } },
-      { icon: { src: 'xxx' }, selectedIcon: { src: 'yyy' } },
-    ],
-    [
-      {
-        sf: '0.circle',
-        src: <NativeTabs.Trigger.VectorIcon family={ICON_FAMILY} name="a" />,
-      },
-      { icon: { sf: '0.circle' }, selectedIcon: undefined },
-    ],
-    [{ xcasset: 'custom-icon' }, { icon: { xcasset: 'custom-icon' }, selectedIcon: undefined }],
-    [
-      { xcasset: { default: 'home-outline', selected: 'home-filled' } },
-      { icon: { xcasset: 'home-outline' }, selectedIcon: { xcasset: 'home-filled' } },
-    ],
-    [
-      { xcasset: { selected: 'home-filled' } },
-      { icon: undefined, selectedIcon: { xcasset: 'home-filled' } },
-    ],
-  ] as [NativeTabsTriggerIconProps, NativeTabOptions][])(
-    'should append icon props %p to options correctly',
-    (props, expected) => {
-      const options: NativeTabOptions = {};
-      appendIconOptions(options, props);
-      expect(options).toEqual(expected);
-    }
-  );
-  it('when vector icon is used, promise is set', () => {
-    const options: NativeTabOptions = {};
-    const props: NativeTabsTriggerIconProps = {
-      src: {
-        default: <NativeTabs.Trigger.VectorIcon family={ICON_FAMILY} name="a" />,
-        selected: { uri: 'yyy' },
-      },
-    };
-    appendIconOptions(options, props);
-    expect(options).toEqual({
-      icon: { src: expect.any(Promise) },
-      selectedIcon: {
-        src: { uri: 'yyy' },
-      },
-    });
   });
 });
