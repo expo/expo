@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import { AjvJsonSchemaValidator } from '@modelcontextprotocol/sdk/validation/ajv';
 import { render } from '@testing-library/react';
 
 import type { WebMcpTool } from './tools';
@@ -127,18 +128,18 @@ describe(WebMcpTools, () => {
       const expectedArgs = Object.keys(tool.inputSchema.properties);
       const argsLabel = expectedArgs.length > 0 ? expectedArgs.join(', ') : 'none';
 
-      await expect(tool.execute({ foo: 1 }, { signal })).resolves.toBe(
-        `Error: Unknown argument "foo". Arguments: ${argsLabel}.`
-      );
+      await expect(tool.execute({ foo: 1 }, { signal })).resolves.toEqual({
+        error: `Unknown argument "foo". Arguments: ${argsLabel}.`,
+      });
 
       const required = tool.inputSchema.required ?? [];
       if (required.length > 0) {
-        await expect(tool.execute({}, { signal })).resolves.toBe(
-          `Error: Missing argument "${required[0]}".`
-        );
+        await expect(tool.execute({}, { signal })).resolves.toEqual({
+          error: `Missing argument "${required[0]}".`,
+        });
       } else {
         const emptyResult = await tool.execute({}, { signal });
-        expect(emptyResult).not.toMatch(/^Error: Missing argument /);
+        expect(emptyResult).not.toEqual({ error: expect.stringMatching(/^Missing argument /) });
       }
 
       expect(reportWebMcpToolCall).toHaveBeenCalledWith(
@@ -169,9 +170,9 @@ describe(WebMcpTools, () => {
       '/.well-known/agent-skills/index.json',
       '/.well-known/agent-skills/expo/SKILL.md',
     ]);
-    await expect(tools.read_skill.execute({ skill_name: 'nope' }, { signal })).resolves.toBe(
-      'Error: No skill named "nope". Available skills: expo.'
-    );
+    await expect(tools.read_skill.execute({ skill_name: 'nope' }, { signal })).resolves.toEqual({
+      error: 'No skill named "nope". Available skills: expo.',
+    });
   });
 
   it('searches the docs index for the current version and returns titles with paths', async () => {
@@ -187,9 +188,11 @@ describe(WebMcpTools, () => {
 
     const results = await tools.search_docs.execute({ query: 'camera', limit: 3 }, { signal });
 
-    expect(JSON.parse(results)).toEqual([
-      { title: 'Expo Camera > Permissions', path: '/versions/latest/sdk/camera/#permissions' },
-    ]);
+    expect(results).toEqual({
+      results: [
+        { title: 'Expo Camera > Permissions', path: '/versions/latest/sdk/camera/#permissions' },
+      ],
+    });
     const [, init] = fetchMock.mock.calls[0];
     expect(JSON.parse(init?.body ?? '')).toEqual({
       params: 'query=camera&hitsPerPage=3',
@@ -225,9 +228,9 @@ describe(WebMcpTools, () => {
     });
     const { tools } = renderTools();
 
-    await expect(tools.send_feedback.execute({ feedback: 'Typo' }, { signal })).resolves.toBe(
-      'Error: Feedback was not sent (HTTP 502).'
-    );
+    await expect(tools.send_feedback.execute({ feedback: 'Typo' }, { signal })).resolves.toEqual({
+      error: 'Feedback was not sent (HTTP 502).',
+    });
   });
 
   it('accepts full docs.expo.dev links and keeps them on the current site', async () => {
@@ -284,7 +287,7 @@ describe(WebMcpTools, () => {
       { signal }
     );
 
-    expect(JSON.parse(info)).toEqual({
+    expect(info).toEqual({
       path: '/versions/latest/sdk/camera/',
       title: 'Camera',
       packageName: 'expo-camera',
@@ -381,9 +384,10 @@ describe(WebMcpTools, () => {
     expect(expoPreviewChildren).toBe(previewChildren);
     await expect(
       tools.get_page_markdown.execute({ path, section: 'Permissions' }, { signal })
-    ).resolves.toBe(
-      'Error: No heading on /versions/latest/sdk/camera/ matches "Permissions". Pass a heading that get_page_info returns for this page.'
-    );
+    ).resolves.toEqual({
+      error:
+        'No heading on /versions/latest/sdk/camera/ matches "Permissions". Pass a heading that get_page_info returns for this page.',
+    });
     for (const misspelled of [
       'CameraPreveiw.children',
       'CameraPreveiw.Props.children',
@@ -394,9 +398,11 @@ describe(WebMcpTools, () => {
     ]) {
       await expect(
         tools.get_page_markdown.execute({ path, section: misspelled }, { signal })
-      ).resolves.toMatch(
-        `Error: No heading on /versions/latest/sdk/camera/ matches "${misspelled}".`
-      );
+      ).resolves.toEqual({
+        error: expect.stringContaining(
+          `No heading on /versions/latest/sdk/camera/ matches "${misspelled}".`
+        ),
+      });
     }
   });
 
@@ -567,14 +573,20 @@ describe(WebMcpTools, () => {
     ]) {
       await expect(
         tools.get_page_markdown.execute({ path: configPath, section: invalid }, { signal })
-      ).resolves.toMatch(`Error: No heading on ${configPath} matches "${invalid}".`);
+      ).resolves.toEqual({
+        error: expect.stringContaining(`No heading on ${configPath} matches "${invalid}".`),
+      });
     }
     await expect(
       tools.get_page_markdown.execute(
         { path: expoHeadingPath, section: 'expo.Other.Notes' },
         { signal }
       )
-    ).resolves.toMatch(`Error: No heading on ${expoHeadingPath} matches "expo.Other.Notes".`);
+    ).resolves.toEqual({
+      error: expect.stringContaining(
+        `No heading on ${expoHeadingPath} matches "expo.Other.Notes".`
+      ),
+    });
   });
 
   it('asks the Kapa assistant and returns its answer with sources', async () => {
@@ -584,25 +596,31 @@ describe(WebMcpTools, () => {
     const answer = await tools.ask_docs.execute({ query: 'How do I add a camera?' }, { signal });
 
     expect(askKapaAsync).toHaveBeenCalledWith('How do I add a camera?', signal);
-    expect(JSON.parse(answer).sources[0].title).toBe('Camera');
-    await expect(tools.ask_docs.execute({ query: ' ' }, { signal })).resolves.toBe(
-      'Error: query must be a non-empty string.'
-    );
+    expect(answer).toEqual({
+      answer: 'Run npx expo install expo-camera.',
+      sources: [{ title: 'Camera', url: 'https://docs.expo.dev/versions/latest/sdk/camera/' }],
+    });
+    await expect(tools.ask_docs.execute({ query: ' ' }, { signal })).resolves.toEqual({
+      error: 'query must be a non-empty string.',
+    });
     expect(askKapaAsync).toHaveBeenCalledTimes(1);
   });
 
   it('lists the sidebar areas, then the pages of one section', async () => {
     const { tools } = renderTools();
 
-    const areas = JSON.parse(await tools.list_sections.execute({}, { signal }));
-    const pages = JSON.parse(
-      await tools.list_sections.execute({ area: 'eas', section: 'Expo Build' }, { signal })
-    );
+    const { areas } = (await tools.list_sections.execute({}, { signal })) as {
+      areas: { area: string; sections: string[] }[];
+    };
+    const { pages } = (await tools.list_sections.execute(
+      { area: 'eas', section: 'Expo Build' },
+      { signal }
+    )) as { pages: unknown[] };
 
-    expect(areas.map(({ area }: { area: string }) => area)).toEqual(
+    expect(areas.map(({ area }) => area)).toEqual(
       tools.list_sections.inputSchema.properties.area.enum
     );
-    expect(areas.map(({ area }: { area: string }) => area)).toEqual([
+    expect(areas.map(({ area }) => area)).toEqual([
       'home',
       'general',
       'eas',
@@ -611,21 +629,55 @@ describe(WebMcpTools, () => {
       'preview',
       'archive',
     ]);
-    expect(areas.find(({ area }: { area: string }) => area === 'eas').sections).toContain(
-      'Expo Build'
-    );
+    expect(areas.find(({ area }) => area === 'eas')?.sections).toContain('Expo Build');
     expect(pages[0]).toEqual({
       section: 'Expo Build',
       title: 'Introduction',
       path: '/build/introduction',
     });
-    await expect(tools.list_sections.execute({ area: 'nope' }, { signal })).resolves.toBe(
-      'Error: area must be one of: home, general, eas, learn, reference, preview, archive.'
-    );
+    await expect(tools.list_sections.execute({ area: 'nope' }, { signal })).resolves.toEqual({
+      error: 'area must be one of: home, general, eas, learn, reference, preview, archive.',
+    });
     await expect(
       tools.list_sections.execute({ area: 'eas', section: 'Nope' }, { signal })
-    ).resolves.toMatch(/^Error: No section named "Nope" in eas\. Sections: /);
+    ).resolves.toEqual({
+      error: expect.stringMatching(/^No section named "Nope" in eas\. Sections: /),
+    });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('returns results and errors that match the outputSchema of each tool that has one', async () => {
+    responses.set('https://QEX7PB7D46-dsn.algolia.net/1/indexes/expo/query', {
+      hits: [
+        {
+          url: 'https://docs.expo.dev/versions/latest/sdk/camera/#permissions',
+          hierarchy: { lvl0: 'Expo Camera', lvl1: 'Permissions', lvl2: null },
+        },
+      ],
+    });
+    responses.set(
+      '/versions/latest/sdk/camera/index.md',
+      ['---', 'title: Camera', "packageName: 'expo-camera'", '---', '# Expo Camera'].join('\n')
+    );
+    const { tools } = renderTools();
+    const validator = new AjvJsonSchemaValidator();
+    const calls: Record<string, Record<string, unknown>[]> = {
+      search_docs: [{ query: 'camera' }, { query: ' ' }],
+      get_page_info: [{ path: '/versions/latest/sdk/camera/' }, { path: 'get-started/' }],
+      list_sections: [{}, { area: 'eas', section: 'Expo Build' }, { area: 'eas', section: 'Nope' }],
+      ask_docs: [{ query: 'camera' }, { query: ' ' }],
+    };
+
+    expect(Object.values(tools).flatMap(tool => (tool.outputSchema ? [tool.name] : []))).toEqual(
+      Object.keys(calls)
+    );
+    for (const [name, inputs] of Object.entries(calls)) {
+      const validate = validator.getValidator(tools[name].outputSchema ?? {});
+      for (const input of inputs) {
+        const result = await tools[name].execute(input, { signal });
+        expect([name, input, validate(result).errorMessage]).toEqual([name, input, undefined]);
+      }
+    }
   });
 
   it('rejects paths that leave the docs site before any request or navigation', async () => {
@@ -641,15 +693,14 @@ describe(WebMcpTools, () => {
     ];
 
     for (const path of offSitePaths) {
-      await expect(tools.get_page_markdown.execute({ path }, { signal })).resolves.toMatch(
-        /^Error: path must /
+      const pathError = { error: expect.stringMatching(/^path must /) };
+      await expect(tools.get_page_markdown.execute({ path }, { signal })).resolves.toEqual(
+        pathError
       );
-      await expect(tools.navigate_page.execute({ path }, { signal })).resolves.toMatch(
-        /^Error: path must /
-      );
+      await expect(tools.navigate_page.execute({ path }, { signal })).resolves.toEqual(pathError);
       await expect(
         tools.send_feedback.execute({ feedback: 'x', path }, { signal })
-      ).resolves.toMatch(/^Error: path must /);
+      ).resolves.toEqual(pathError);
     }
     expect(fetchMock).not.toHaveBeenCalled();
     expect(routerPush).not.toHaveBeenCalled();
@@ -718,7 +769,7 @@ describe(WebMcpTools, () => {
     ];
 
     for (const [tool, input, message] of cases) {
-      await expect(tool.execute(input, { signal })).resolves.toBe(`Error: ${message}`);
+      await expect(tool.execute(input, { signal })).resolves.toEqual({ error: message });
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });
