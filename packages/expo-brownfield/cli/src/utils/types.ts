@@ -29,20 +29,30 @@ export interface PackageConfiguration {
 
 export type BuildConfiguration = 'Debug' | 'Release';
 
-export interface IosConfig extends CommonConfig {
-  artifacts: string;
-  buildConfiguration: BuildConfiguration;
-  derivedDataPath: string;
-  device: string;
-  /** `xcodebuild` `-destination` values, one per slice (iOS or tvOS device + simulator). */
-  destinations: string[];
-  hostProvidedFrameworks: string[];
-  output: 'frameworks' | PackageConfiguration;
-  scheme: string;
-  simulator: string;
-  usePrebuilds: boolean;
-  workspace: string;
-}
+/**
+ * What `xcodebuild` builds: the `.xcodeproj` of a Swift Package Manager project, or the
+ * `.xcworkspace` of a CocoaPods project or the one passed with `--xcworkspace`.
+ */
+export type XcodeContainer =
+  | { project: string; workspace?: never }
+  | { workspace: string; project?: never };
+
+export type IosConfig = CommonConfig &
+  XcodeContainer & {
+    artifacts: string;
+    buildConfiguration: BuildConfiguration;
+    derivedDataPath: string;
+    device: string;
+    /** `xcodebuild` `-destination` values, one per slice (iOS or tvOS device + simulator). */
+    destinations: string[];
+    hostProvidedFrameworks: string[];
+    output: 'frameworks' | PackageConfiguration;
+    scheme: string;
+    simulator: string;
+    /** Whether React Native set up the iOS project with Swift Package Manager instead of CocoaPods. */
+    swiftPM: boolean;
+    usePrebuilds: boolean;
+  };
 
 export interface ModuleXCFramework {
   /** XCFramework basename (e.g. `ExpoImage`, `SDWebImage`). Becomes the binaryTarget name. */
