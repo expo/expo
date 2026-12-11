@@ -1,0 +1,18 @@
+usage: sirimetadataanalyzer <App.app | Metadata.appintents | extract.actionsdata> [options]
+
+Analyzes built App Intents metadata for how well Siri can use it.
+
+options:
+  --format text|json|diagnostics|preview   Output format (default: text).
+  --language <code>                        Analyze the metadata's text in this localization, e.g. fr
+                                           (default: the development language).
+  --config <file>                          Disable rules, set thresholds, or suppress findings.
+  --schemas <file>                         Use this system schema catalog instead of the toolchain's.
+  --swift-const-values-list <file>         Locate findings in source, using the '.swiftconstvalues' files
+                                           listed in this file, one per line. Can be repeated; lists that
+                                           don't exist are skipped.
+  --skip-embedded-apps                     Leave out app extensions, App Clips, and watch apps inside the
+                                           app, which are analyzed as targets of their own.
+  -h, --help                               Show this help.
+
+Exits with 0 if the analysis completes, even if it has findings, or 1 if it fails.
