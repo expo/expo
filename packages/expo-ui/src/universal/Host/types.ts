@@ -16,6 +16,17 @@ export interface UniversalHostProps extends ViewProps {
   matchContents?: boolean | { vertical?: boolean; horizontal?: boolean };
 
   /**
+   * When true, the host takes the size of its content, but not more than the free space in its
+   * parent. The content wraps or truncates to fit, and grows back when the space grows.
+   * Takes precedence over `matchContents`. Can be only set once on mount.
+   * @default false
+   * @platform android
+   * @platform ios
+   * @platform web
+   */
+  fitContents?: boolean | { vertical?: boolean; horizontal?: boolean };
+
+  /**
    * The color scheme to apply to the subtree.
    * `'light'` / `'dark'` force a specific appearance; omitted follows the device setting.
    *
