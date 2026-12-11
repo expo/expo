@@ -36,6 +36,8 @@ If you can't find any useful information through this approach, try [narrowing d
 
 ### Build errors
 
+If `eas build` fails while uploading your project archive before a build appears on the dashboard, see [Troubleshooting upload errors](/build-reference/project-upload/#troubleshooting-upload-errors).
+
 Go to your build details page (find it on the [build dashboard](https://expo.dev/accounts/[account]/projects/[project]/builds) if you don't have it open already) and expand any failed build phases by clicking on them. Often, the earliest phase with errors will contain the most useful information and any subsequent failed phase will have cascaded from the first.
 
 Regardless of the phase, **it's common to see log entries prefixed with `[stderr]`, but keep in mind that this doesn't necessarily mean those logs point to errors**; it's common for CLI tools to use [stderr](<https://en.wikipedia.org/wiki/Standard_streams#Standard_error_(stderr)>) to output warnings and other diagnostics.
