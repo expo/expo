@@ -1,0 +1,23 @@
+Scenario: Add (nb)
+Turns: 1
+
+Turn 1
+Request: Husk at koden til skapet mitt er 4512
+Response: Jeg har lagret minnet om at koden til skapet ditt er 4512 .
+Skills loaded:
+  - personal-memories (dev.chrfalch.SiriMemories)
+Intents called:
+  - CreateNoteIntent: succeeded
+      OpenWhenRun = false
+        value: IntentValueContainer(element: false, contextHash: -6016599972985222668)
+      content = IntentValueContainer(element: 4512{
+}, contextHash: -6016599972985222668)
+        value: IntentValueContainer(element: 4512{
+}, contextHash: -6016599972985222668)
+      name = IntentValueContainer(element: Kode til skapet{
+}, contextHash: -6016599972985222668)
+        value: IntentValueContainer(element: Kode til skapet{
+}, contextHash: -6016599972985222668)
+      result: Kode til skapet [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "28CE7B68-881A-4147-BE5A-02FE6E9ED60F", stableIdentifier: nil)]
+Found entities: none
+On-screen entities: none

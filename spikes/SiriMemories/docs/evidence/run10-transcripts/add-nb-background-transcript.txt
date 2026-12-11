@@ -1,0 +1,10 @@
+Scenario: Add (nb, background)
+Turns: 1
+
+Turn 1
+Request: Husk at koden til skapet mitt er 4512
+Response: Jeg har opprettet et notat med koden til skapet ditt .
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none
