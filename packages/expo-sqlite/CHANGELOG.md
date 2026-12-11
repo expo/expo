@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.19
+
+### Patch Changes
+
+- Fix closing a database with many unfinalized statements taking quadratic time when `finalizeUnusedStatementsBeforeClosing` is on. With 20 000 statements, `closeSync()` took about 2 s and could block the main thread on app reload. ([#53179](https://github.com/expo/expo/pull/53179) by [@LizunovSergey](https://github.com/LizunovSergey))
+
 ## 58.0.18
 
 ### Patch Changes

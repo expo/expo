@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.2.2
+
+### Patch Changes
+
+- [Web] Correctly resolve `expo-modules-core/src/uuid` to its web implementation. ([#54737](https://github.com/expo/expo/pull/54737) by [@hassankhan](https://github.com/hassankhan))
+
 ## 58.2.1
 
 ### Patch Changes

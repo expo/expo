@@ -1,5 +1,18 @@
 # Changelog
 
+## 58.1.3
+
+### Patch Changes
+
+- Upgrade Metro to 0.88.2 (`@expo/metro@~58.1.1`). See the [Metro 0.88.2 release notes](https://github.com/react/metro/releases/tag/v0.88.2). ([#55219](https://github.com/expo/expo/pull/55219) by [@robhogan](https://github.com/robhogan))
+- Fix the development server exiting when an app loads a bundle from another server. The HMR client now registers only the bundles that the development server serves. ([#54315](https://github.com/expo/expo/pull/54315) by [@ryok90](https://github.com/ryok90))
+- Updated dependencies. ([#55273](https://github.com/expo/expo/pull/55273), [#55294](https://github.com/expo/expo/pull/55294), [#55288](https://github.com/expo/expo/pull/55288), [#55170](https://github.com/expo/expo/pull/55170), [#55287](https://github.com/expo/expo/pull/55287), [#55144](https://github.com/expo/expo/pull/55144), [#55293](https://github.com/expo/expo/pull/55293), [#55299](https://github.com/expo/expo/pull/55299), [#55295](https://github.com/expo/expo/pull/55295), [#55219](https://github.com/expo/expo/pull/55219), [#55068](https://github.com/expo/expo/pull/55068), [#54031](https://github.com/expo/expo/pull/54031), [#54737](https://github.com/expo/expo/pull/54737))
+  - @expo/cli@58.1.25
+  - @expo/metro-config@58.0.27
+  - expo-file-system@58.0.18
+  - expo-modules-core@58.2.2
+  - babel-preset-expo@58.0.30
+
 ## 58.1.2
 
 ### Patch Changes

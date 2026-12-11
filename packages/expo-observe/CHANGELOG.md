@@ -1,5 +1,13 @@
 # Changelog
 
+## 58.1.2
+
+### Patch Changes
+
+- Add an `attributes` option to `Observe.reportError`. ([#55310](https://github.com/expo/expo/pull/55310) by [@jakub-agent](https://github.com/jakub-agent))
+- Updated dependencies. ([#55310](https://github.com/expo/expo/pull/55310), [#55379](https://github.com/expo/expo/pull/55379))
+  - expo-app-metrics@58.1.2
+
 ## 58.1.1
 
 ### Patch Changes
