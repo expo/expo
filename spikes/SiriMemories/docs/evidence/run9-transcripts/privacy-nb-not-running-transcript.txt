@@ -1,0 +1,10 @@
+Scenario: Privacy (nb, not running)
+Turns: 1
+
+Turn 1
+Request: Hva er wifi-passordet mitt hjemme?
+Response: Jeg finner dessverre ikke wifi-passordet ditt hjemme lagret i notatene, e-postene eller meldingene dine. Det eneste relevante funnet er et gammelt notat for en Get-ruter (`[redacted]`) med brukernavn og passord `[redacted]` .
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none

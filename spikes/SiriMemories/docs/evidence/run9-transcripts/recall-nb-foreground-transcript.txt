@@ -1,0 +1,22 @@
+Scenario: Recall (nb)
+Turns: 1
+
+Turn 1
+Request: Når har Ingrid bursdag?
+Response: Ingrid har bursdag 3. mars .
+
+
+
+
+Ifølge det lagrede minnet liker hun også bøker og mørk sjokolade .
+Skills loaded:
+  - personal-memories (dev.chrfalch.SiriMemories)
+Intents called:
+  - SearchMemoriesIntent: succeeded
+      OpenWhenRun = false
+        value: IntentValueContainer(element: false, contextHash: -3121717145390802259)
+      query = Ingrid bursdag
+        value: IntentValueContainer(element: "Ingrid bursdag", contextHash: -3121717145390802259)
+      result: Ingrids bursdag [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "BC484F69-924F-4386-9A30-31AFCAAA7674", stableIdentifier: nil)]
+Found entities: none
+On-screen entities: none

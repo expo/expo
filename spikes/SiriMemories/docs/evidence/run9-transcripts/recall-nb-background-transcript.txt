@@ -1,0 +1,12 @@
+Scenario: Recall (nb, background)
+Turns: 1
+
+Turn 1
+Request: Når har Ingrid bursdag?
+Response: Ingrid har bursdag 3. mars .
+Skills loaded: none
+Intents called: none
+Found entities:
+  - untitled [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "91BB4F26-B755-4485-AE0A-A7BD723C9013", stableIdentifier: nil)]
+  - untitled [AttributedEntityIdentifier(entityType: AppIntentsTypeSupport.AttributedTypeIdentifier(bundleIdentifier: Optional("dev.chrfalch.SiriMemories"), persistentIdentifier: "MemoryEntity"), instanceIdentifier: "BDC88B18-74A0-42FA-8B32-D130640800D7", stableIdentifier: nil)]
+On-screen entities: none

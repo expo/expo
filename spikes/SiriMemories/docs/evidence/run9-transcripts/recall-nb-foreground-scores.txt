@@ -1,0 +1,9 @@
+
+App Skills:
+  Mean of Skills Loaded: 1.0
+
+Overview:
+  Mean of Intents: 1.0
+
+Siri Response:
+  Mean of Siri Response: 1.0

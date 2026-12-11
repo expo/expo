@@ -1,0 +1,10 @@
+Scenario: Recall (nb, not running)
+Turns: 1
+
+Turn 1
+Request: Når har Ingrid bursdag?
+Response: Jeg finner ingen informasjon om når Ingrid har bursdag.
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none
