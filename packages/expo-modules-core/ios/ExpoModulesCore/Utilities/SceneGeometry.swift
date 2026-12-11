@@ -30,7 +30,19 @@ public enum SceneGeometry {
   }
 
   private static func windowScenes() -> [UIWindowScene] {
-    return UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+    return UIApplication.shared.connectedScenes
+      .compactMap { $0 as? UIWindowScene }
+      .filter { isApplicationRole($0.session.role) }
+  }
+
+  private static func isApplicationRole(_ role: UISceneSession.Role) -> Bool {
+    if role == .windowApplication {
+      return true
+    }
+    if #available(iOS 26.0, tvOS 26.0, *) {
+      return role == .windowAssistiveAccessApplication
+    }
+    return false
   }
 
   public static func keyWindow(for view: UIView? = nil) -> UIWindow? {
