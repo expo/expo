@@ -214,6 +214,16 @@ describe('startHeadlessAsync', () => {
     await devServer.stopAsync();
     expect(events('devserver')).toHaveBeenCalledWith('stop', expect.anything());
   });
+
+  it(`does not announce a headless server over Bonjour`, async () => {
+    const devServer = new MockBundlerDevServer(
+      '/',
+      getPlatformBundlers('/', { web: { bundler: 'metro' } })
+    );
+    await devServer.startAsync({ location: {}, port: 3000, headless: true });
+
+    expect(devServer['bonjour']).toBeNull();
+  });
 });
 
 describe('openPlatformAsync', () => {
