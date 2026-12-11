@@ -53,6 +53,8 @@ MyModule.add(1, 2); // 3
 
 In Swift, make the module class `public`. Autolinking generates the list of modules in the app target, so it can use only `public` and `open` classes. The macro shows a warning and a fix for a class that isn't `public`.
 
+In Swift, a module is `undefined` in worklet runtimes, unless it has the `.worklet` option. For more information, see [Worklet runtimes](/modules/v2/reference/concurrency/#worklet-runtimes).
+
 ## Functions
 
 <LanguageSupport feature="functions" />
@@ -86,6 +88,24 @@ local function 'move(_:by:returning:)' requires that 'Point' conform to 'JavaScr
 ```
 
 In both languages, two `@JS` members with the same JavaScript name on one object are a build error.
+
+### Optional parameters
+
+In Swift, JavaScript can leave out a trailing run of parameters that have a default value or an optional type. A parameter that JavaScript leaves out gets its default value, or `nil` when it has no default value. A trailing `undefined` counts as left out, the same as for a JavaScript parameter with a default value. An `undefined` that another argument follows converts as a value: it's `nil` for an optional type, and an error for other types.
+
+```swift
+@JS
+func formatPrice(_ amount: Double, _ fractionDigits: Int = 2, _ currency: String? = "USD") -> String {
+  // ...
+}
+```
+
+```ts
+MyModule.formatPrice(5); // fractionDigits: 2, currency: "USD"
+MyModule.formatPrice(5, undefined); // fractionDigits: 2, currency: "USD"
+MyModule.formatPrice(5, 0, null); // fractionDigits: 0, currency: nil
+MyModule.formatPrice(5, undefined, 'EUR'); // Throws, because fractionDigits isn't optional
+```
 
 ## Asynchronous functions
 

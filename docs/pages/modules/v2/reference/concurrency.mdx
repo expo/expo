@@ -82,6 +82,63 @@ JavaScript can call `readTextSync(path)` to get the text, or `readText(path)` to
 
 A JavaScript value, such as `JavaScriptValue` or `JavaScriptObject`, is valid only on the JavaScript thread. So, in Swift, a `.concurrent` function and a function with `.withAsync` can't take or return a JavaScript value. An `async` function can't return a JavaScript value, because it can continue on another thread after an `await`. These rules also apply to a JavaScript value in an optional, a collection, or a tuple. The macro reports such an argument or result.
 
+## Isolation of `@JS` members in Swift
+
+`@ExpoModule`, `@SharedObject`, and `@JSClass` add `@JavaScriptActor` to each `@JS` member, because JavaScript calls these members on the JavaScript thread. The macros don't add it to a `.concurrent` function, to a function with `.withAsync`, or to a member that is `nonisolated` or isolated to another global actor, such as `@MainActor`.
+
+Code that isn't isolated to `JavaScriptActor` can't use these members synchronously. This code includes the lifecycle hooks, such as `didCreate()`, `willDestroy()`, and `didStartListening(event:)` of a module, and `sharedObjectDidRelease()` of a shared object. It also includes the body of a `.concurrent` function. So, the following module doesn't compile:
+
+```swift
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @JS
+  var locale: String = "en"
+
+  public override func didCreate() {
+    // Build error: `locale` is isolated to `JavaScriptActor`.
+    locale = Locale.current.identifier
+  }
+
+  @JS(.concurrent)
+  func translate(_ text: String) async -> String {
+    // Build error: `locale` is isolated to `JavaScriptActor`.
+    let locale = self.locale
+    // ...
+  }
+}
+```
+
+In an `async` function, `await self.locale` compiles, but it doesn't fix the problem. The executor of `JavaScriptActor` runs the code on the current thread. It doesn't move the code to the JavaScript thread. So, the read still runs on the concurrent thread pool.
+
+To use a property from more than one thread, keep its value behind a lock and mark the property `nonisolated`. For example, use the `Mutex` type of `ExpoModulesCore`:
+
+```swift
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  private let storedLocale = Mutex("en")
+
+  @JS
+  nonisolated var locale: String {
+    get { storedLocale.withLock { $0 } }
+    set { storedLocale.withLock { $0 = newValue } }
+  }
+
+  public override func didCreate() {
+    locale = Locale.current.identifier
+  }
+
+  @JS(.concurrent)
+  func translate(_ text: String) async -> String {
+    let locale = self.locale
+    // ...
+  }
+}
+```
+
+Each read and each write of the property takes the lock once. To read and change the value in one step, call `withLock` on the mutex.
+
+`Mutex` of `ExpoModulesCore` is deprecated when the deployment target is iOS 18 or later. Then, use `Mutex` of the Synchronization framework. The examples on this page work with both types.
+
 ## Thread safety of modules and shared objects in Swift
 
 Native code calls a module or a shared object from more than one thread. For example, a `.withAsync` variant runs on the concurrent thread pool, and you can send events and call closure arguments from any thread. So, the generated code needs the class to be `Sendable`.
@@ -95,3 +152,37 @@ extension MyModule: @unchecked Sendable {}
 The compiler then doesn't check the mutable state of the class. Keep state that more than one thread uses behind a lock or an actor. The macros don't add the conformance when the class already declares or inherits `Sendable` or `@unchecked Sendable`. A subclass of a module, a shared object, or a `@JSClass` class gets a warning until it declares `@unchecked Sendable` again.
 
 When the isolation of a `@JS` function comes from another place than the function or its type, for example from a protocol, the error points into the generated code. Mark such a function `nonisolated`.
+
+## Worklet runtimes
+
+In Swift, the `.worklet` option makes a module or a shared object class available in worklet runtimes, such as the UI runtime of `react-native-worklets`:
+
+- A module with `@ExpoModule(.worklet)` is available in worklet runtimes. Other modules are `undefined` there. The module object in a worklet runtime has only the `@JS` members of the module.
+- An instance of a shared object class that a worklet gets, for example an instance that the worklet captures, has the `@JS` members of its class only when the class has `@SharedObject(.worklet)`. Otherwise, the instance has only the members of `SharedObject`. A subclass inherits the option.
+
+When a worklet uses a module or an instance without the option, a warning shows in the native logs.
+
+In a worklet runtime, the `@JS` members run on the thread of that runtime. So, the same member can run on the JavaScript thread and on the thread of a worklet runtime at the same time. `JavaScriptActor` doesn't prevent this. Add the option only when the `@JS` members are safe to call from more than one thread. For example, a member that uses no shared state is safe, and so is a member that keeps shared state behind a lock:
+
+```swift
+@ExpoModule("Geometry", .worklet)
+public final class GeometryModule: Module {
+  @JS
+  func clamp(_ value: Double, lower: Double, upper: Double) -> Double {
+    min(max(value, lower), upper)
+  }
+}
+
+@SharedObject(.worklet)
+public final class Counter: SharedObject {
+  private let count = Mutex(0)
+
+  @JS
+  func increment() -> Int {
+    count.withLock { current in
+      current += 1
+      return current
+    }
+  }
+}
+```

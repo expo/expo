@@ -10,7 +10,7 @@ This guide shows how to migrate a module from the [module definition domain-spec
 
 > **warning** Expo Modules API 2.0 is in beta and available in **SDK 59 and later**. Its API can still change.
 
-You don't have to migrate all modules at the same time. An app can use modules of both kinds. You can also migrate one platform of a module before the other. The JavaScript code of the module doesn't change, as long as the module and its functions keep their names.
+You don't have to migrate all modules at the same time. An app can use modules of both kinds. You can also migrate one platform of a module before the other. The JavaScript code of the module doesn't change, as long as the module and its functions keep their names. One exception is an event without a payload in Swift. For more information, see [Events without a payload](#events-without-a-payload).
 
 ## Set up the module
 
@@ -142,3 +142,37 @@ In the module definition DSL, an `AsyncFunction` runs on a background thread unl
 In Swift, enums that implement `Enumerable` keep working. In Kotlin, import `Enumerable` from `io.github.expo.modules.v2` instead of `expo.modules.kotlin.types`.
 
 In Kotlin, make every enum that JavaScript passes or gets implement `Enumerable`. An enum without it still converts, but it logs a warning, and code shrinking with R8 can remove the entries that the conversion needs in a release build.
+
+## Replace the types without a conversion
+
+In Swift, some types of the module definition DSL don't convert in Expo Modules API 2.0. A `@JS` member that uses one of them is a build error:
+
+| Type in the module definition DSL                      | Swift                                                                                  |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| `CGPoint`, `CGSize`, `CGVector`, `CGRect`, `UnitPoint` | A `@Record` with the same fields, or a labeled tuple, such as `(x: Double, y: Double)` |
+| `CMTime`                                               | A `Double` with the number of seconds                                                  |
+| `ValueOrUndefined`                                     | An optional type, a parameter with a default value, or a `JavaScriptValue`             |
+| A `Promise` argument                                   | An `async` function that returns the result                                            |
+
+For the details, see [Types of the module definition DSL](/modules/v2/reference/types/#types-of-the-module-definition-dsl).
+
+## Events without a payload
+
+In the module definition DSL, `sendEvent` without a body sends an empty object to the listeners. In Swift, an `@Event` of the `() -> Void` type sends `undefined` instead. So, a listener that reads a property of the payload, such as `({ level }) => {}`, throws a `TypeError`.
+
+To keep the empty object, give the event a payload type that converts to an empty object, such as a record without fields:
+
+```swift
+@Record
+struct EmptyEvent {}
+
+@ExpoModule("MyModule")
+public final class MyModule: Module {
+  @Event
+  var onReady: (EmptyEvent) -> Void
+
+  private func notifyReady() {
+    onReady(EmptyEvent())
+  }
+}
+```
