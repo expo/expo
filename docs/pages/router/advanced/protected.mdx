@@ -173,9 +173,7 @@ export function AppLayout() {
 }
 ```
 
-An href such as `/login` can also redirect in the same render when it resolves directly to a screen in the same navigator instance.
-
-> **warning** Hrefs in `redirectTo` are deprecated and will be removed in a future release. In development, the router warns once per layout for each href when its guard fails. Use a route name in the same navigator, such as `login`.
+> **warning** Hrefs in `redirectTo` are deprecated and will be removed in a future release
 
 When protected screens are nested, the outermost guard that fails decides the redirect. If that guard has no `redirectTo`, the router uses the [default redirect](#use-the-default-redirect), even if an inner guard has a `redirectTo`.
 
