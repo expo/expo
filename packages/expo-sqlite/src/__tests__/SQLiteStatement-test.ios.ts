@@ -465,5 +465,30 @@ describe(SQLiteStatement, () => {
       expect(nativeStatementOf(statement).stepSync).not.toHaveBeenCalled();
       statement.finalizeSync();
     });
+
+    it.each([
+      [
+        'getFirstSync',
+        'SELECT * FROM test',
+        (r: SQLiteExecuteSyncResult<unknown>) => r.getFirstSync(),
+      ],
+      ['getAllSync', 'SELECT * FROM test', (r: SQLiteExecuteSyncResult<unknown>) => r.getAllSync()],
+      [
+        'getFirstSync',
+        'SELECT * FROM test WHERE intValue = -1',
+        (r: SQLiteExecuteSyncResult<unknown>) => r.getFirstSync(),
+      ],
+      [
+        'getAllSync',
+        'SELECT * FROM test WHERE intValue = -1',
+        (r: SQLiteExecuteSyncResult<unknown>) => r.getAllSync(),
+      ],
+    ])('should throw on %s after getAllSync for %s', (_name, sql, read) => {
+      const statement = db.prepareSync(sql);
+      const result = statement.executeSync();
+      result.getAllSync();
+      expect(() => read(result)).toThrow(/cursor has been shifted/);
+      statement.finalizeSync();
+    });
   });
 });
