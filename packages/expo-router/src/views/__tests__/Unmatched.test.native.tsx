@@ -1,4 +1,5 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
+import Constants from 'expo-constants';
 import { useState } from 'react';
 import { Pressable, Text } from 'react-native';
 
@@ -8,7 +9,22 @@ import { Tabs } from '../../layouts/Tabs';
 import { Link } from '../../link/Link';
 import { renderRouter } from '../../testing-library';
 
+jest.mock('expo-constants', () => {
+  const actual: typeof import('expo-constants') = jest.requireActual('expo-constants');
+  return {
+    ...actual,
+    __esModule: true,
+    default: Object.create(actual.default, {
+      expoConfig: {
+        configurable: true,
+        get: () => actual.default.expoConfig,
+      },
+    }),
+  };
+});
+
 afterEach(() => {
+  jest.restoreAllMocks();
   jest.useRealTimers();
 });
 
@@ -18,6 +34,20 @@ it('shows the default screen for an unknown launch URL', async () => {
   expect(screen.getByText('Unmatched Route')).toBeVisible();
   expect(screen.getByText('Page could not be found.')).toBeVisible();
   expect(screen.getByText('yourscheme:///404')).toBeVisible();
+});
+
+it('hides the sitemap link and separator when sitemap generation is disabled and no app sitemap exists', async () => {
+  jest.spyOn(Constants, 'expoConfig', 'get').mockReturnValue({
+    name: 'Test',
+    slug: 'test',
+    extra: { router: { sitemap: false } },
+  });
+
+  await renderRouter({ index: () => <Text>Home</Text> }, { initialUrl: '/missing' });
+
+  expect(screen.getByText('Unmatched Route')).toBeVisible();
+  expect(screen.queryByRole('link', { name: 'Sitemap' })).toBeNull();
+  expect(screen.queryByText('•')).toBeNull();
 });
 
 it('keeps the requested URL after pressing it on the cold-start 404 and replaces it on Back', async () => {
