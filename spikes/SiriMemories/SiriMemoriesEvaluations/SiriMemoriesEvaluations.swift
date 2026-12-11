@@ -139,7 +139,7 @@ struct SiriMemoriesEvaluations {
     let arguments = invocation.arguments.sorted { $0.key < $1.key }.map { argument in
       "\n      \(argument.key) = \(argument.value)\n        value: \(argumentValueText(invocation.intent, argument.key))"
     }
-    let result = invocation.result.map { String(describing: $0.value) } ?? "none"
+    let result = invocation.result.map { resultText($0.value) } ?? "none"
     return "\(invocation.intent.identifier): \(invocation.outcome)\(arguments.joined())\n      result: \(result)"
   }
 
@@ -159,6 +159,14 @@ struct SiriMemoriesEvaluations {
     ["title", "body", "tags"].map { name in
       "\(name)=\(property(name).map { String(describing: $0) } ?? "unreadable")"
     }.joined(separator: ", ")
+  }
+
+  private static func resultText(_ value: any IntentValueExpressing) -> String {
+    switch value {
+    case let entity as AnyAppEntity: entityText(entity)
+    case let entities as [AnyAppEntity]: "[" + entities.map(entityText).joined(separator: ", ") + "]"
+    default: String(describing: value)
+    }
   }
 
   private static func entityText(_ entity: AnyAppEntity) -> String {
