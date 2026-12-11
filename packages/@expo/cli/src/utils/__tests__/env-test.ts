@@ -22,6 +22,33 @@ describe('CI', () => {
   });
 });
 
+describe('REACT_NATIVE_PACKAGER_HOSTNAME', () => {
+  const originalHostname = process.env.REACT_NATIVE_PACKAGER_HOSTNAME;
+
+  afterEach(() => {
+    if (originalHostname === undefined) {
+      delete process.env.REACT_NATIVE_PACKAGER_HOSTNAME;
+    } else {
+      process.env.REACT_NATIVE_PACKAGER_HOSTNAME = originalHostname;
+    }
+  });
+
+  it.each([
+    [undefined, null],
+    ['', null],
+    ['   ', null],
+    ['example.test', 'example.test'],
+    ['  example.test  ', 'example.test'],
+  ])('normalizes %p to %p', (value, expected) => {
+    if (value === undefined) {
+      delete process.env.REACT_NATIVE_PACKAGER_HOSTNAME;
+    } else {
+      process.env.REACT_NATIVE_PACKAGER_HOSTNAME = value;
+    }
+    expect(env.REACT_NATIVE_PACKAGER_HOSTNAME).toBe(expected);
+  });
+});
+
 describe(envIsWebcontainer, () => {
   it('returns false without running in stackblitz', () => {
     expect(envIsWebcontainer()).toBe(false);
