@@ -222,11 +222,13 @@ describe('titleColor', () => {
     expect(result.current.titleColor).toBe('orange');
   });
 
-  test('undefined when headerTransparent is true, so iOS 26 Liquid Glass can adapt it to content underneath', async () => {
+  test('uses a translucent header with system title color when headerTransparent is true', async () => {
     const { result } = await renderHook(() =>
       useHeaderConfigProps(defaultProps({ headerTransparent: true }))
     );
     expect(result.current.titleColor).toBeUndefined();
+    expect(result.current.backgroundColor).toBe('transparent');
+    expect(result.current.translucent).toBe(true);
   });
 
   test('undefined when headerLargeTitleEnabled makes the background transparent, even when headerTransparent is false', async () => {
@@ -258,11 +260,6 @@ describe('titleColor', () => {
 // ─── backgroundColor ────────────────────────────────────────────────────────────
 
 describe('backgroundColor', () => {
-  test('defaults to transparent', async () => {
-    const { result } = await renderHook(() => useHeaderConfigProps(defaultProps()));
-    expect(result.current.backgroundColor).toBe('transparent');
-  });
-
   test('headerStyle.backgroundColor overrides all', async () => {
     const { result } = await renderHook(() =>
       useHeaderConfigProps(
@@ -276,18 +273,12 @@ describe('backgroundColor', () => {
     expect(result.current.backgroundColor).toBe('pink');
   });
 
-  test('transparent when headerBackground is set', async () => {
+  test('uses a transparent, translucent header when headerBackground is set', async () => {
     const { result } = await renderHook(() =>
       useHeaderConfigProps(defaultProps({ headerBackground: () => <View /> }))
     );
     expect(result.current.backgroundColor).toBe('transparent');
-  });
-
-  test('transparent when headerTransparent is true', async () => {
-    const { result } = await renderHook(() =>
-      useHeaderConfigProps(defaultProps({ headerTransparent: true }))
-    );
-    expect(result.current.backgroundColor).toBe('transparent');
+    expect(result.current.translucent).toBe(true);
   });
 
   test('transparent when headerLargeTitleEnabled on iOS', async () => {
@@ -434,20 +425,6 @@ describe('hideShadow', () => {
 // ─── translucent ────────────────────────────────────────────────────────────────
 
 describe('translucent', () => {
-  test('true when headerBackground is set', async () => {
-    const { result } = await renderHook(() =>
-      useHeaderConfigProps(defaultProps({ headerBackground: () => <View /> }))
-    );
-    expect(result.current.translucent).toBe(true);
-  });
-
-  test('true when headerTransparent is true', async () => {
-    const { result } = await renderHook(() =>
-      useHeaderConfigProps(defaultProps({ headerTransparent: true }))
-    );
-    expect(result.current.translucent).toBe(true);
-  });
-
   test.each([
     { headerTransparent: undefined, expected: true },
     { headerTransparent: true, expected: true },
@@ -475,11 +452,6 @@ describe('translucent', () => {
       expect(result.current.translucent).toBe(expected);
     }
   );
-
-  test('true by default', async () => {
-    const { result } = await renderHook(() => useHeaderConfigProps(defaultProps()));
-    expect(result.current.translucent).toBe(true);
-  });
 });
 
 // ─── backButtonDisplayMode ──────────────────────────────────────────────────────

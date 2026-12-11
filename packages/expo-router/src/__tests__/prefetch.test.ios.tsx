@@ -1,16 +1,17 @@
-import { screen, act } from '@testing-library/react-native';
+import { act, fireEvent, screen } from '@testing-library/react-native';
 import { useEffect } from 'react';
-import { Text } from 'react-native';
+import { Button, Text } from 'react-native';
 
+import { useRouter } from '../hooks';
 import { router } from '../imperative-api';
 import { Stack } from '../layouts/Stack';
 import Tabs from '../layouts/Tabs';
 import { Link } from '../link';
+import { HrefPreview } from '../link/preview/HrefPreview';
 import {
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
   INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME,
 } from '../navigationParams';
-import type { ParamListBase, StackNavigationState } from '../react-navigation/native';
 import type { NativeStackNavigationOptions } from '../react-navigation/native-stack';
 import { renderRouter } from '../testing-library';
 import { useNavigation } from '../useNavigation';
@@ -22,6 +23,7 @@ type HeaderTitleFunction = Extract<
 
 afterEach(() => {
   jest.restoreAllMocks();
+  jest.useRealTimers();
 });
 
 it('can update <Screen /> options while prefetching in stack', async () => {
@@ -124,100 +126,91 @@ it('can still use <Screen /> while prefetching in tabs', async () => {
   ]);
 });
 
-it('stamps zoom transition screen ID on preloaded route', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => null,
-    target: () => null,
-  });
-
-  await act(() => {
-    router.prefetch({
-      pathname: '/target',
-      params: {
-        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'test-source-id',
-      },
-    });
-  });
-
-  const state = (screen as Awaited<ReturnType<typeof renderRouter>>).getRouterState();
-  const innerState = state?.routes[0]!.state;
-  if (!innerState) {
-    throw new Error('Expected a stack navigator');
-  }
-  // The complete initial state stays typeless until this navigator dispatches an action.
-  const stackState = innerState as StackNavigationState<ParamListBase>;
-  const preloadedRoute = stackState.routes[stackState.index + 1]!;
-
-  expect(preloadedRoute.name).toBe('target');
-  expect(preloadedRoute.params).toHaveProperty(
-    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
-    preloadedRoute.key
-  );
-});
-
-it('does not stamp zoom transition screen ID without zoom source param', async () => {
-  await renderRouter({
-    _layout: () => <Stack />,
-    index: () => null,
-    target: () => null,
-  });
-
-  await act(() => {
-    router.prefetch('/target');
-  });
-
-  const state = (screen as Awaited<ReturnType<typeof renderRouter>>).getRouterState();
-  const innerState = state?.routes[0]!.state;
-  if (!innerState) {
-    throw new Error('Expected a stack navigator');
-  }
-  // The complete initial state stays typeless until this navigator dispatches an action.
-  const stackState = innerState as StackNavigationState<ParamListBase>;
-  const preloadedRoute = stackState.routes[stackState.index + 1]!;
-
-  expect(preloadedRoute.name).toBe('target');
-  expect(preloadedRoute.params).not.toHaveProperty(
-    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME
-  );
-});
-
-it('stamps zoom transition screen ID on preloaded route that is navigated to', async () => {
-  await renderRouter({
+it('stamps the zoom transition screen ID on the preloaded and active route', async () => {
+  const result = await renderRouter({
     _layout: () => <Stack />,
     index: () => null,
     target: () => <Text testID="target">Target</Text>,
   });
+  const href = {
+    pathname: '/target',
+    params: {
+      [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'test-source-id',
+    },
+  } as const;
 
-  await act(() => {
-    router.prefetch({
-      pathname: '/target',
-      params: {
-        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'test-source-id',
-      },
-    });
-  });
+  await act(() => router.prefetch(href));
 
-  // Navigate to the preloaded route (with zoom params so it goes through the NAVIGATE/PUSH stamping)
-  await act(() => {
-    router.push({
-      pathname: '/target',
-      params: {
-        [INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SOURCE_ID_PARAM_NAME]: 'test-source-id',
-      },
-    });
-  });
-
-  const state = (screen as Awaited<ReturnType<typeof renderRouter>>).getRouterState();
-  const innerState = state?.routes[0]!.state;
-  if (!innerState) {
-    throw new Error('Expected a stack navigator');
-  }
-  const navigatedRoute = innerState.routes[innerState.routes.length - 1]!;
-
-  expect(navigatedRoute.name).toBe('target');
-  expect(navigatedRoute.params).toHaveProperty(
+  const preloadedStack = result.getRouterState()?.routes[0]?.state;
+  expect(preloadedStack?.index).toBe(0);
+  const preloadedRoute = preloadedStack?.routes[1];
+  expect(preloadedRoute?.name).toBe('target');
+  expect(preloadedRoute?.params).toHaveProperty(
     INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
-    navigatedRoute.key
+    preloadedRoute?.key
   );
+
+  await act(() => router.push(href));
+
+  const activeStack = result.getRouterState()?.routes[0]?.state;
+  expect(activeStack?.index).toBe(1);
+  const activeRoute = activeStack?.routes[1];
+  expect(activeRoute?.name).toBe('target');
+  expect(activeRoute?.params).toHaveProperty(
+    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME,
+    activeRoute?.key
+  );
+});
+
+it('does not stamp zoom transition screen ID without zoom source param', async () => {
+  const result = await renderRouter({
+    _layout: () => <Stack />,
+    index: () => null,
+    target: () => null,
+  });
+
+  await act(() => router.prefetch('/target'));
+
+  const stack = result.getRouterState()?.routes[0]?.state;
+  expect(stack?.index).toBe(0);
+  const preloadedRoute = stack?.routes[1];
+  expect(preloadedRoute?.name).toBe('target');
+  expect(preloadedRoute?.params).not.toHaveProperty(
+    INTERNAL_EXPO_ROUTER_ZOOM_TRANSITION_SCREEN_ID_PARAM_NAME
+  );
+});
+
+it('warns without preparing a screen when useRouter prefetch is called in a preview', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => <Stack />,
+    index: function Home() {
+      const router = useRouter();
+      return (
+        <>
+          <Text>Home</Text>
+          <HrefPreview href="/preview" />
+          <Button title="Prepare from Home" onPress={() => router.prefetch('/details')} />
+        </>
+      );
+    },
+    preview: function Preview() {
+      const router = useRouter();
+      return <Button title="Prepare from preview" onPress={() => router.prefetch('/details')} />;
+    },
+    details: () => <Text>Details</Text>,
+  });
+
+  await fireEvent.press(screen.getByText('Prepare from preview'));
+
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen.queryByText('Details', { includeHiddenElements: true })).toBeNull();
+  expect(warn).toHaveBeenCalledTimes(1);
+  expect(warn).toHaveBeenCalledWith(
+    "router.prefetch should not be used in a previewed screen. To fix this issue, wrap navigation calls with 'if (!isPreview) { ... }'."
+  );
+
+  await fireEvent.press(screen.getByText('Prepare from Home'));
+  expect(screen.getByText('Home')).toBeVisible();
+  expect(screen.getByText('Details', { includeHiddenElements: true })).not.toBeVisible();
 });

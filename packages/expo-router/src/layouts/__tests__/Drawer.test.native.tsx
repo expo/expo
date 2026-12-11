@@ -68,6 +68,31 @@ it('lists declared screens and redirects an undeclared screen to Home', async ()
   expect(screen.getByText('Settings screen')).toBeVisible();
 });
 
+it('removes the replaced drawer route from history', async () => {
+  const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter({
+    _layout: () => (
+      <Drawer backBehavior="history">
+        <Drawer.Screen name="index" />
+        <Drawer.Screen name="second" />
+        <Drawer.Screen name="third" />
+      </Drawer>
+    ),
+    index: () => <Text>Home</Text>,
+    second: () => <Text>Second</Text>,
+    third: () => <Text>Third</Text>,
+  });
+
+  await act(() => router.push('/second'));
+  await act(() => router.push('/third'));
+  await act(() => router.replace('/'));
+  expect(screen.getByText('Home')).toBeVisible();
+
+  await act(() => router.back());
+  expect(screen.getByText('Second')).toBeVisible();
+  expect(warn).not.toHaveBeenCalled();
+});
+
 it('redirects a hidden drawer screen and keeps it out of Back history', async () => {
   await renderRouter(
     {
