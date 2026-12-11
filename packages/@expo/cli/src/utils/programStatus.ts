@@ -12,6 +12,11 @@ export type ProgramStatus =
       state: 'working';
       title?: string;
       msg?: string;
+      progress?: number;
+    }
+  | {
+      state: 'idle';
+      msg?: string;
     };
 
 export type ProgramResult = {
@@ -22,13 +27,21 @@ export type ProgramResult = {
 let hasReportedWorking = false;
 let lastStatusId = 0;
 
-function writeProgramStatus(status: ProgramStatus | ProgramResult | 'clear', id?: number) {
+function writeProgramStatus(
+  status: ProgramStatus | ProgramResult | 'clear',
+  id?: number,
+  lastBody?: string
+): string | undefined {
   try {
     if (isInteractive()) {
       const body = status === 'clear' ? 'state=clear' : formatProgramStatus(status);
-      process.stdout.write(`\x1b]7501;${body}${id ? `:id=${id}` : ''}\x1b\\`);
+      if (body !== lastBody) {
+        process.stdout.write(`\x1b]7501;${body}${id ? `:id=${id}` : ''}\x1b\\`);
+      }
+      return body;
     }
   } catch {}
+  return undefined;
 }
 
 function formatProgramStatus(status: ProgramStatus | ProgramResult): string {
@@ -36,7 +49,11 @@ function formatProgramStatus(status: ProgramStatus | ProgramResult): string {
   const title =
     status.state === 'working' && status.title ? encodeProgramStatusText(status.title, 192) : '';
   const msg = status.msg ? encodeProgramStatusText(status.msg, 2048) : '';
-  return `state=${status.state}:app=expo${kind}${title ? `:title=${title}` : ''}${msg ? `:msg=${msg}` : ''}`;
+  const progress =
+    status.state === 'working' && status.progress != null
+      ? `:progress=${Math.min(100, Math.max(0, Math.floor(status.progress)))}`
+      : '';
+  return `state=${status.state}:app=expo${kind}${progress}${title ? `:title=${title}` : ''}${msg ? `:msg=${msg}` : ''}`;
 }
 
 function encodeProgramStatusText(text: string, maxBytes: number): string {
@@ -48,23 +65,61 @@ function encodeProgramStatusText(text: string, maxBytes: number): string {
   return Buffer.from(bytes.subarray(0, written)).toString('base64');
 }
 
+const activeStatusIds = new Set<number>();
+let isReportingIdle = false;
+let isClearingOnExit = false;
+
+function clearOnExit() {
+  if (!isClearingOnExit) {
+    isClearingOnExit = true;
+    process.on('exit', () => {
+      for (const id of activeStatusIds) {
+        writeProgramStatus('clear', id);
+      }
+      if (isReportingIdle) {
+        writeProgramStatus('clear');
+      }
+    });
+  }
+}
+
+export function startProgramStatus(status: ProgramStatus) {
+  const id = ++lastStatusId;
+  let lastStatus: string | undefined;
+  const update = (status: ProgramStatus) => {
+    if (status.state === 'working') {
+      hasReportedWorking = true;
+    }
+    lastStatus = writeProgramStatus(status, id, lastStatus);
+  };
+  activeStatusIds.add(id);
+  clearOnExit();
+  update(status);
+  return {
+    update,
+    clear() {
+      activeStatusIds.delete(id);
+      writeProgramStatus('clear', id);
+    },
+  };
+}
+
 export async function withProgramStatus<T>(
   status: ProgramStatus,
   action: () => Promise<T>
 ): Promise<T> {
-  const id = ++lastStatusId;
-  const clear = () => writeProgramStatus('clear', id);
-  if (status.state === 'working') {
-    hasReportedWorking = true;
-  }
-  writeProgramStatus(status, id);
-  process.on('exit', clear);
+  const programStatus = startProgramStatus(status);
   try {
     return await action();
   } finally {
-    process.off('exit', clear);
-    clear();
+    programStatus.clear();
   }
+}
+
+export function reportProgramIdle(msg?: string) {
+  isReportingIdle = true;
+  clearOnExit();
+  writeProgramStatus({ state: 'idle', msg });
 }
 
 export function reportProgramResult(result: ProgramResult) {
