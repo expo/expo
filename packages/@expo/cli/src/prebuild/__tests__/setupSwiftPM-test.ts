@@ -7,7 +7,6 @@ import path from 'path';
 import { Log } from '../../log';
 import { logNewSection } from '../../utils/ora';
 import { assertNoSwiftPMMarker, setupSwiftPMAsync } from '../setupSwiftPM';
-import { getSwiftPMMarkerPath } from '../swiftPMProject';
 
 jest.mock('../../log');
 jest.mock('../../utils/ora');
@@ -195,30 +194,6 @@ afterEach(() => {
   Object.defineProperty(process, 'platform', originalPlatform);
   createRequire.mockRestore();
   vol.reset();
-});
-
-describe(getSwiftPMMarkerPath, () => {
-  it(`returns the marker inside the Xcode project`, () => {
-    vol.writeFileSync(marker, '{}');
-    expect(getSwiftPMMarkerPath(projectRoot)).toBe(marker);
-  });
-
-  it(`returns null when the Xcode project has no marker`, () => {
-    expect(getSwiftPMMarkerPath(projectRoot)).toBeNull();
-  });
-
-  it(`returns null when there is no ios directory`, () => {
-    vol.reset();
-    vol.fromJSON({ [`${projectRoot}/package.json`]: '{}' });
-    expect(getSwiftPMMarkerPath(projectRoot)).toBeNull();
-  });
-
-  it(`ignores markers outside an Xcode project`, () => {
-    vol.writeFileSync(`${projectRoot}/ios/.spm-injected.json`, '{}');
-    vol.mkdirSync(`${projectRoot}/ios/Pods`, { recursive: true });
-    vol.writeFileSync(`${projectRoot}/ios/Pods/.spm-injected.json`, '{}');
-    expect(getSwiftPMMarkerPath(projectRoot)).toBeNull();
-  });
 });
 
 describe(assertNoSwiftPMMarker, () => {

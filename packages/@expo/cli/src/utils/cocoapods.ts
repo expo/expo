@@ -9,7 +9,6 @@ import path from 'path';
 
 import * as Log from '../log';
 import { assertNoSwiftPMMarker } from '../prebuild/setupSwiftPM';
-import { getSwiftPMMarkerPath } from '../prebuild/swiftPMProject';
 import { hashForDependencyMap } from '../prebuild/updatePackageJson';
 import { ensureDirectoryAsync } from './dir';
 import { env } from './env';
@@ -154,7 +153,7 @@ export async function maybePromptToSyncPodsAsync(projectRoot: string) {
   if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(exp)) {
     const skipping = chalk`Skipping CocoaPods because {bold experiments.swiftPackageManager} is enabled in the app config.`;
     Log.log(
-      getSwiftPMMarkerPath(projectRoot)
+      IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)
         ? skipping
         : chalk`${skipping} The iOS project still uses CocoaPods. Run {bold npx expo prebuild} to switch it to Swift Package Manager.`
     );
