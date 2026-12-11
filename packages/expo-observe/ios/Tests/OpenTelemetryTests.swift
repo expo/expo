@@ -231,6 +231,30 @@ struct OpenTelemetryTests {
     #expect(otLog.droppedAttributesCount == 2 + 207 - 128)
   }
 
+  @Test(arguments: ["js.exception", "test.event"])
+  func `toOTLogRecord prioritizes exception attributes only on exception logs`(name: String) {
+    let exceptionKeys = ["exception.message", "exception.stacktrace", "exception.type"]
+    // Caller keys that sort before the SDK exception keys.
+    let otherKeys = (0..<200).map { String(format: "exception.a%03d", $0) }
+    let log = Event.Log(
+      name: name,
+      body: nil,
+      timestamp: "2026-01-09T12:08:09.123Z",
+      severity: .error,
+      attributes: AnyCodable(Dictionary(uniqueKeysWithValues: (exceptionKeys + otherKeys).map { ($0, "v" as Any) })),
+      droppedAttributesCount: 0,
+      sessionId: testSessionId
+    )
+    let keys = log.toOTLogRecord(inSampleRate: true).attributes.map(\.key)
+
+    #expect(keys.count == 128)
+    if name == "js.exception" {
+      #expect(Set(keys).isSuperset(of: exceptionKeys))
+    } else {
+      #expect(Set(keys).isDisjoint(with: exceptionKeys))
+    }
+  }
+
   @Test
   func `toOTLogRecord keeps all attributes when there are exactly 128`() {
     // 125 record attributes plus `session.id`, `event.name` and `expo.in_sample_rate`.

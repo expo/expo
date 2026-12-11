@@ -90,6 +90,14 @@ async function handleSync() {
 
 `reportError` accepts any thrown value. An `Error` contributes its name, message, and stack trace. Any other value (a string, a plain object, a number) is stringified into the message without a stack trace.
 
+To add context to one error, pass `attributes`. They support the same value types as [event attributes](/eas/observe/events/#attach-attributes). When an error attribute and a global attribute share a key, the error attribute takes precedence.
+
+```tsx
+Observe.reportError(error, {
+  attributes: { 'api.operation': 'syncCart', 'http.status': 503 },
+});
+```
+
 Avoid Personally Identifiable Information (PII) in error messages. Everything you report is visible in the dashboard and is dispatched off-device.
 
 ## Native crashes

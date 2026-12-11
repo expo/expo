@@ -173,8 +173,9 @@ public final class AppMetricsModule: Module, UpdatesStateChangeListener {
       if report.isFatal {
         PendingErrorStore.write(report.toPendingError(sessionId: AppMetrics.mainSession.id))
       } else {
+        let logRecord = report.toLogRecord()
         AppMetricsActor.isolated {
-          AppMetrics.mainSession.receiveLog(report.toLogRecord())
+          AppMetrics.mainSession.receiveLog(logRecord)
         }
       }
     }

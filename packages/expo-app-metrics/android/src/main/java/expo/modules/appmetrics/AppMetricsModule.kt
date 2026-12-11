@@ -432,8 +432,9 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         if (report.isFatal) {
           PendingErrorStore.write(context, report.toPendingError(mainSession.sessionId))
         } else {
+          val logRecord = report.toLogRecord(mainSession.sessionId)
           scope.launch {
-            mainSession.addLogs(listOf(report.toLogRecord(mainSession.sessionId)))
+            mainSession.addLogs(listOf(logRecord))
           }
         }
       }

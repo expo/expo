@@ -1,6 +1,7 @@
 package expo.modules.appmetrics.jserrors
 
 import expo.modules.appmetrics.logevents.Severity
+import expo.modules.appmetrics.logevents.sanitizeLogEventAttributes
 import expo.modules.appmetrics.storage.LogRecord
 import expo.modules.appmetrics.utils.JsonAny
 import expo.modules.appmetrics.utils.TimeUtils
@@ -10,6 +11,9 @@ import expo.modules.kotlin.types.Enumerable
 import expo.modules.kotlin.types.OptimizedRecord
 
 const val JS_EXCEPTION_LOG_NAME = "js.exception"
+
+/** The OTel exception keys the SDK sets on every `js.exception` event. Caller attributes can't use them. */
+val EXCEPTION_ATTRIBUTE_KEYS = setOf("exception.type", "exception.message", "exception.stacktrace")
 
 /**
  * An unhandled JavaScript error forwarded from the JS-side `global.ErrorUtils` handler. Recorded as
@@ -24,6 +28,9 @@ data class ErrorReport(
   @Field val componentStack: String? = null,
   @Field val isFatal: Boolean = false
 ) : Record {
+  @Field
+  var attributes: Map<String, Any?>? = null
+
   /** Builds the `js.exception` log event for the live path. */
   fun toLogRecord(sessionId: String): LogRecord =
     makeExceptionLogRecord(
@@ -33,7 +40,8 @@ data class ErrorReport(
       message = message,
       stacktrace = stacktrace,
       componentStack = componentStack,
-      isFatal = isFatal
+      isFatal = isFatal,
+      callerAttributes = attributes
     )
 
   /**
@@ -97,9 +105,16 @@ private fun makeExceptionLogRecord(
   stacktrace: String?,
   componentStack: String?,
   isFatal: Boolean,
+  callerAttributes: Map<String, Any?>? = null,
   timestamp: String = TimeUtils.getCurrentTimestampInISOFormat()
 ): LogRecord {
+  val sanitized = sanitizeLogEventAttributes(
+    callerAttributes,
+    source = "reportError",
+    extraReservedKeys = EXCEPTION_ATTRIBUTE_KEYS
+  )
   val attributes = buildMap {
+    putAll(sanitized.attributes.orEmpty())
     put("expo.error.source", source)
     put("expo.error.is_fatal", isFatal)
     put("exception.type", type)
@@ -120,6 +135,7 @@ private fun makeExceptionLogRecord(
         Severity.ERROR
       }
       ).rawValue,
-    attributes = JsonAny.encodeMapToJsonString(attributes)
+    attributes = JsonAny.encodeMapToJsonString(attributes),
+    droppedAttributesCount = sanitized.droppedCount
   )
 }

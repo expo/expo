@@ -3,6 +3,7 @@
 import Testing
 
 @testable import ExpoAppMetrics
+@testable import ExpoModulesCore
 
 @Suite("ErrorReport")
 struct ErrorReportTests {
@@ -67,6 +68,61 @@ struct ErrorReportTests {
     let attributes = try! #require(record.attributes?.value as? [String: Any])
     #expect(attributes["expo.error.source"] as? String == "integration")
     #expect(record.severity == .error)
+  }
+
+  @Test
+  @JavaScriptActor
+  func `records the attributes of a reported error on its own record`() throws {
+    let appContext = AppContext.create()
+    let value = try appContext.runtime.eval(
+      """
+      ({ source: 'reportedByUser', message: 'boom',
+         attributes: { 'api.operation': 'syncCart', 'http.status': 503, retried: true } })
+      """
+    )
+    let report = try ErrorReport.from(object: value.asObject(), appContext: appContext)
+
+    let record = report.toLogRecord()
+    let attributes = try #require(record.attributes?.value as? [String: Any])
+    #expect(attributes["api.operation"] as? String == "syncCart")
+    #expect(attributes["http.status"] as? Double == 503)
+    #expect(attributes["retried"] as? Bool == true)
+    #expect(record.droppedAttributesCount == 0)
+  }
+
+  @Test
+  func `drops reserved attribute keys of a reported error and counts them`() throws {
+    let report = ErrorReport(
+      source: .reportedByUser,
+      message: "boom",
+      isFatal: false,
+      attributes: ["expo.error.source": "spoofed", "session.id": "spoofed", "screen": "cart"]
+    )
+
+    let record = report.toLogRecord()
+    let attributes = try #require(record.attributes?.value as? [String: Any])
+    #expect(attributes["expo.error.source"] as? String == "reportedByUser")
+    #expect(attributes["session.id"] == nil)
+    #expect(attributes["screen"] as? String == "cart")
+    #expect(record.droppedAttributesCount == 2)
+  }
+
+  @Test
+  func `drops caller exception keys of a reported error and counts them`() throws {
+    let report = ErrorReport(
+      source: .reportedByUser,
+      type: "TypeError",
+      message: "boom",
+      isFatal: false,
+      attributes: ["exception.type": "X", "exception.message": "spoofed", "exception.context": "kept"]
+    )
+
+    let record = report.toLogRecord()
+    let attributes = try #require(record.attributes?.value as? [String: Any])
+    #expect(attributes["exception.type"] as? String == "TypeError")
+    #expect(attributes["exception.message"] as? String == "boom")
+    #expect(attributes["exception.context"] as? String == "kept")
+    #expect(record.droppedAttributesCount == 2)
   }
 
   @Test
