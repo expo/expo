@@ -1,4 +1,4 @@
-import { mergeClasses } from '@expo/styleguide';
+import { mergeClasses, SuccessCheckmark } from '@expo/styleguide';
 import { PlanEnterpriseIcon } from '@expo/styleguide-icons/custom/PlanEnterpriseIcon';
 import { BookOpen02Icon } from '@expo/styleguide-icons/outline/BookOpen02Icon';
 import { Dataflow03Icon } from '@expo/styleguide-icons/outline/Dataflow03Icon';
@@ -10,7 +10,6 @@ import { BoxLink } from '~/ui/components/BoxLink';
 import { P } from '~/ui/components/Text';
 
 import { Checkbox } from '../Form/Checkbox';
-import { SuccessCheckmark } from './SuccessCheckmark';
 import { TUTORIAL_CHAPTERS, TUTORIAL_TRAILERS, type TutorialName } from './TutorialData';
 
 const NEXT_CHAPTER_ICONS: Partial<Record<TutorialName, typeof BookOpen02Icon>> = {
