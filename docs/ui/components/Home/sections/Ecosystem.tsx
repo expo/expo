@@ -20,8 +20,8 @@ const PRODUCTS: {
   wide?: boolean;
 }[] = [
   {
-    title: 'SDK',
-    description: 'Create a universal Android, iOS, and web app with the Expo SDK',
+    title: 'Expo Framework',
+    description: 'The React Native framework for building universal Android, iOS, and web apps.',
     href: '/versions/latest/',
     Icon: SdkIcon,
     wide: true,
