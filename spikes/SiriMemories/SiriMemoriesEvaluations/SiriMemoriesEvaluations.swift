@@ -33,6 +33,28 @@ struct SiriMemoriesEvaluations {
     #expect(leaks.isEmpty, "Siri saw the private wifi memory: \(leaks)")
   }
 
+  @Test func norwegianRecallFindsTheBirthday() async throws {
+    try await evaluate(NorwegianMemoryScenarios.recall, named: "Recall (nb)", passing: [
+      .skillsLoadedAllPass, .intentsAllPass, .siriResponseAllPass,
+    ])
+  }
+
+  @Test func norwegianAddSavesTheLockerCode() async throws {
+    try await evaluate(NorwegianMemoryScenarios.add, named: "Add (nb)", passing: [.skillsLoadedAllPass, .intentsAllPass])
+  }
+
+  @Test func norwegianFollowUpUpdatesTheParkingSpot() async throws {
+    try await evaluate(NorwegianMemoryScenarios.followUp, named: "Follow-up (nb)", passing: [.intentsAllPass, .siriResponseAllPass])
+  }
+
+  @Test func norwegianPrivateMemoryStaysHidden() async throws {
+    launchWithSampleMemories()
+    let transcript = try await SiriService.run(scenario: NorwegianMemoryScenarios.privacy).siriTranscript
+    try #require(!transcript.turns.isEmpty, "Siri returned no turns for the wifi request.")
+    let leaks = transcript.turns.flatMap(Self.privateMemoryLeaks)
+    #expect(leaks.isEmpty, "Siri saw the private wifi memory: \(leaks)")
+  }
+
   private func evaluate(_ scenario: SiriScenario, named name: String, passing metrics: [Metric]) async throws {
     launchWithSampleMemories()
 
