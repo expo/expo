@@ -736,69 +736,32 @@ describe('Tab options', () => {
       expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBeUndefined();
     });
 
-    it('When disableTransparentOnScrollEdge is set on NativeTabs, passes it to all tabs', async () => {
-      await renderRouter({
-        _layout: () => (
-          <NativeTabs disableTransparentOnScrollEdge>
-            <NativeTabs.Trigger name="index" />
-            <NativeTabs.Trigger name="one" />
-          </NativeTabs>
-        ),
-        index: () => <View testID="index" />,
-        one: () => <View testID="one" />,
-      });
+    it.each([
+      { container: true, triggerProps: {}, expected: true },
+      { container: true, triggerProps: { disableTransparentOnScrollEdge: false }, expected: false },
+      { container: false, triggerProps: { disableTransparentOnScrollEdge: true }, expected: true },
+    ])(
+      'sets the first tab to $expected with container=$container and trigger props $triggerProps',
+      async ({ container, triggerProps, expected }) => {
+        await renderRouter({
+          _layout: () => (
+            <NativeTabs disableTransparentOnScrollEdge={container}>
+              <NativeTabs.Trigger name="index" {...triggerProps} />
+              <NativeTabs.Trigger name="one" />
+            </NativeTabs>
+          ),
+          index: () => <View testID="index" />,
+          one: () => <View testID="one" />,
+        });
 
-      expect(screen.getByTestId('index')).toBeVisible();
-      expect(NativeTabsView).toHaveBeenCalledTimes(2);
-      // [1] is the render after placeholder preload.
-      const call = NativeTabsView.mock.calls.at(1)![0];
-      expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBe(true);
-      expect(call.tabs[1]!.options.disableTransparentOnScrollEdge).toBe(true);
-    });
-
-    it('Trigger disableTransparentOnScrollEdge takes precedence over NativeTabs', async () => {
-      await renderRouter({
-        _layout: () => (
-          <NativeTabs disableTransparentOnScrollEdge>
-            <NativeTabs.Trigger name="index" disableTransparentOnScrollEdge={false} />
-            <NativeTabs.Trigger name="one" />
-          </NativeTabs>
-        ),
-        index: () => <View testID="index" />,
-        one: () => <View testID="one" />,
-      });
-
-      expect(screen.getByTestId('index')).toBeVisible();
-      expect(NativeTabsView).toHaveBeenCalledTimes(2);
-      // [1] is the render after placeholder preload.
-      const call = NativeTabsView.mock.calls.at(1)![0];
-      // Trigger's value (false) takes precedence over NativeTabs' value (true)
-      expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBe(false);
-      // Tab without explicit value inherits from NativeTabs
-      expect(call.tabs[1]!.options.disableTransparentOnScrollEdge).toBe(true);
-    });
-
-    it('Trigger disableTransparentOnScrollEdge=true takes precedence over NativeTabs=false', async () => {
-      await renderRouter({
-        _layout: () => (
-          <NativeTabs disableTransparentOnScrollEdge={false}>
-            <NativeTabs.Trigger name="index" disableTransparentOnScrollEdge />
-            <NativeTabs.Trigger name="one" />
-          </NativeTabs>
-        ),
-        index: () => <View testID="index" />,
-        one: () => <View testID="one" />,
-      });
-
-      expect(screen.getByTestId('index')).toBeVisible();
-      expect(NativeTabsView).toHaveBeenCalledTimes(2);
-      // [1] is the render after placeholder preload.
-      const call = NativeTabsView.mock.calls.at(1)![0];
-      // Trigger's value (true) takes precedence over NativeTabs' value (false)
-      expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBe(true);
-      // Tab without explicit value inherits from NativeTabs
-      expect(call.tabs[1]!.options.disableTransparentOnScrollEdge).toBe(false);
-    });
+        expect(screen.getByTestId('index')).toBeVisible();
+        expect(NativeTabsView).toHaveBeenCalledTimes(2);
+        // [1] is the render after placeholder preload.
+        const call = NativeTabsView.mock.calls.at(1)![0];
+        expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBe(expected);
+        expect(call.tabs[1]!.options.disableTransparentOnScrollEdge).toBe(container);
+      }
+    );
   });
 
   describe('disabled', () => {

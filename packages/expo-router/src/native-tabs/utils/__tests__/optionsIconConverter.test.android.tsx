@@ -128,27 +128,15 @@ describe(convertOptionsIconToScreensPropsIcon, () => {
     });
   });
 
-  it('returns imageSource when src is provided as an object', () => {
-    const src = { uri: 'https://example.com/icon.png' };
-    expect(convertOptionsIconToScreensPropsIcon({ src })).toEqual({
-      platform: 'android',
-      icon: {
-        type: 'imageSource',
-        imageSource: src,
-      },
-    });
-  });
-
-  it('returns imageSource when src is a numeric resource identifier', () => {
-    const src = 123;
-    expect(convertOptionsIconToScreensPropsIcon({ src })).toEqual({
-      platform: 'android',
-      icon: {
-        type: 'imageSource',
-        imageSource: src,
-      },
-    });
-  });
+  it.each([{ uri: 'https://example.com/icon.png' }, 123])(
+    'returns imageSource for src %p',
+    (src) => {
+      expect(convertOptionsIconToScreensPropsIcon({ src })).toEqual({
+        platform: 'android',
+        icon: { type: 'imageSource', imageSource: src },
+      });
+    }
+  );
 
   it('returns undefined when only sf is provided (iOS-only field)', () => {
     expect(convertOptionsIconToScreensPropsIcon({ sf: 'square.fill' })).toBeUndefined();
@@ -161,38 +149,28 @@ describe(convertOptionsIconToScreensPropsIcon, () => {
     ).toBeUndefined();
   });
 
-  it('tints a drawable when renderingMode is "template"', () => {
+  it.each([
+    ['template', 'tinted'],
+    ['original', 'original'],
+  ] as const)('renders a drawable in %s mode with tinting %s', (renderingMode, tinting) => {
     expect(
-      convertOptionsIconToScreensPropsIcon({ drawable: 'ic_launcher', renderingMode: 'template' })
+      convertOptionsIconToScreensPropsIcon({ drawable: 'ic_launcher', renderingMode })
     ).toEqual({
       platform: 'android',
-      icon: { type: 'drawableResource', name: 'ic_launcher', tinting: 'tinted' },
-    });
-  });
-
-  it('keeps the drawable colors when renderingMode is "original"', () => {
-    expect(
-      convertOptionsIconToScreensPropsIcon({ drawable: 'ic_launcher', renderingMode: 'original' })
-    ).toEqual({
-      platform: 'android',
-      icon: { type: 'drawableResource', name: 'ic_launcher', tinting: 'original' },
+      icon: { type: 'drawableResource', name: 'ic_launcher', tinting },
     });
   });
 
   describe('src', () => {
     const src = { uri: 'https://example.com/icon.png' };
 
-    it('tints the image when renderingMode is "template"', () => {
-      expect(convertOptionsIconToScreensPropsIcon({ src, renderingMode: 'template' })).toEqual({
+    it.each([
+      ['template', 'tinted'],
+      ['original', 'original'],
+    ] as const)('renders an image in %s mode with tinting %s', (renderingMode, tinting) => {
+      expect(convertOptionsIconToScreensPropsIcon({ src, renderingMode })).toEqual({
         platform: 'android',
-        icon: { type: 'imageSource', imageSource: src, tinting: 'tinted' },
-      });
-    });
-
-    it('keeps the image colors when renderingMode is "original"', () => {
-      expect(convertOptionsIconToScreensPropsIcon({ src, renderingMode: 'original' })).toEqual({
-        platform: 'android',
-        icon: { type: 'imageSource', imageSource: src, tinting: 'original' },
+        icon: { type: 'imageSource', imageSource: src, tinting },
       });
     });
   });

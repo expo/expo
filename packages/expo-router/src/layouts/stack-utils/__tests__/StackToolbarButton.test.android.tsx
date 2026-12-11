@@ -66,32 +66,17 @@ describe('NativeToolbarButton', () => {
   };
 
   describe('tint color logic', () => {
-    it('sets tint to null when imageRenderingMode is original', async () => {
-      await render(<NativeToolbarButton {...defaultProps} imageRenderingMode="original" />);
+    it.each([
+      { props: { imageRenderingMode: 'original' }, tint: null },
+      { props: { imageRenderingMode: 'original', tintColor: 'red' }, tint: null },
+      { props: { imageRenderingMode: 'template', tintColor: 'red' }, tint: 'red' },
+      { props: { imageRenderingMode: 'template' }, tint: 'dynamic:onSurface' },
+      { props: { tintColor: 'red' }, tint: 'red' },
+      { props: {}, tint: 'dynamic:onSurface' },
+    ] as const)('sets the icon tint to $tint for $props', async ({ props, tint }) => {
+      await render(<NativeToolbarButton {...defaultProps} {...props} />);
 
-      expect(MockedIcon.mock.calls[0]![0]).toMatchObject({
-        tint: null,
-      });
-    });
-
-    it('sets tint to null when imageRenderingMode is original even with tintColor prop', async () => {
-      await render(
-        <NativeToolbarButton {...defaultProps} imageRenderingMode="original" tintColor="red" />
-      );
-
-      expect(MockedIcon.mock.calls[0]![0]).toMatchObject({
-        tint: null,
-      });
-    });
-
-    it('uses provided tintColor when imageRenderingMode is template', async () => {
-      await render(
-        <NativeToolbarButton {...defaultProps} imageRenderingMode="template" tintColor="red" />
-      );
-
-      expect(MockedIcon.mock.calls[0]![0]).toMatchObject({
-        tint: 'red',
-      });
+      expect(MockedIcon.mock.calls[0]![0]).toMatchObject({ tint });
     });
 
     it('lets a disabled template icon inherit the button color', async () => {
@@ -111,30 +96,6 @@ describe('NativeToolbarButton', () => {
       await render(<NativeToolbarButton {...defaultProps} disabled disabledTintColor="gray" />);
 
       expect(MockedIconButton.mock.calls[0]![0].colors).toEqual({ disabledContentColor: 'gray' });
-    });
-
-    it('falls back to dynamic onSurface when imageRenderingMode is template and no tintColor', async () => {
-      await render(<NativeToolbarButton {...defaultProps} imageRenderingMode="template" />);
-
-      expect(MockedIcon.mock.calls[0]![0]).toMatchObject({
-        tint: 'dynamic:onSurface',
-      });
-    });
-
-    it('uses provided tintColor when imageRenderingMode is undefined', async () => {
-      await render(<NativeToolbarButton {...defaultProps} tintColor="red" />);
-
-      expect(MockedIcon.mock.calls[0]![0]).toMatchObject({
-        tint: 'red',
-      });
-    });
-
-    it('falls back to dynamic onSurface when both imageRenderingMode and tintColor are undefined', async () => {
-      await render(<NativeToolbarButton {...defaultProps} />);
-
-      expect(MockedIcon.mock.calls[0]![0]).toMatchObject({
-        tint: 'dynamic:onSurface',
-      });
     });
   });
 

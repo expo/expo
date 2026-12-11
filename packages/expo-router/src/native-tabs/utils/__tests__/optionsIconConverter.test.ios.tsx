@@ -46,17 +46,15 @@ describe(convertOptionsIconToScreensPropsIcon, () => {
     ).toBeUndefined();
   });
 
-  it('prefers sf over src when both are provided', () => {
-    const src = { uri: 'https://example.com/icon.png' };
-    const sf = 'star.fill';
-    expect(convertOptionsIconToScreensPropsIcon({ sf, src })).toEqual({
-      platform: 'ios',
-      icon: {
-        type: 'sfSymbol',
-        name: sf,
-      },
-    });
-  });
+  it.each([{ src: { uri: 'https://example.com/icon.png' } }, { xcasset: 'custom-icon' }])(
+    'prefers sf when %p is also provided',
+    (fallback) => {
+      expect(convertOptionsIconToScreensPropsIcon({ sf: 'star.fill', ...fallback })).toEqual({
+        platform: 'ios',
+        icon: { type: 'sfSymbol', name: 'star.fill' },
+      });
+    }
+  );
 
   it('returns undefined when only drawable is provided (Android-only field)', () => {
     const drawableOnly = { drawable: 'ic_launcher' } as const;
@@ -88,12 +86,6 @@ describe(convertOptionsIconToScreensPropsIcon, () => {
       expect(convertOptionsIconToScreensPropsIcon({ xcasset: '' })).toBeUndefined();
     });
 
-    it('prefers sf over xcasset when both are provided', () => {
-      expect(
-        convertOptionsIconToScreensPropsIcon({ sf: 'star.fill', xcasset: 'custom-icon' })
-      ).toEqual({ platform: 'ios', icon: { type: 'sfSymbol', name: 'star.fill' } });
-    });
-
     it('ignores renderingMode', () => {
       expect(
         convertOptionsIconToScreensPropsIcon({ xcasset: 'custom-icon', renderingMode: 'original' })
@@ -104,51 +96,28 @@ describe(convertOptionsIconToScreensPropsIcon, () => {
   describe('renderingMode', () => {
     const src = { uri: 'https://example.com/icon.png' };
 
-    it('renders an image as a template when renderingMode is "template"', () => {
-      expect(convertOptionsIconToScreensPropsIcon({ src, renderingMode: 'template' })).toEqual({
-        platform: 'ios',
-        icon: { type: 'imageSource', imageSource: src, renderingMode: 'template' },
-      });
-    });
+    it.each([
+      { options: { renderingMode: 'template' }, color: undefined, expected: 'template' },
+      { options: { renderingMode: 'original' }, color: '#ff0000', expected: 'original' },
+      { options: {}, color: '#ff0000', expected: 'template' },
+      { options: {}, color: undefined, expected: 'original' },
+    ] as const)(
+      'renders an image as $expected with options $options and icon color $color',
+      ({ options, color, expected }) => {
+        expect(convertOptionsIconToScreensPropsIcon({ src, ...options }, color)).toEqual({
+          platform: 'ios',
+          icon: { type: 'imageSource', imageSource: src, renderingMode: expected },
+        });
+      }
+    );
 
-    it('keeps the image colors when renderingMode is "original"', () => {
-      expect(
-        convertOptionsIconToScreensPropsIcon({ src, renderingMode: 'original' }, '#ff0000')
-      ).toEqual({
+    it.each([
+      ['template', 'monochrome'],
+      ['original', 'original'],
+    ] as const)('renders an SF Symbol in %s mode as %s', (renderingMode, expected) => {
+      expect(convertOptionsIconToScreensPropsIcon({ sf: 'star.fill', renderingMode })).toEqual({
         platform: 'ios',
-        icon: { type: 'imageSource', imageSource: src, renderingMode: 'original' },
-      });
-    });
-
-    it('renders an image as a template when renderingMode is not set and an icon color is set', () => {
-      expect(convertOptionsIconToScreensPropsIcon({ src }, '#ff0000')).toEqual({
-        platform: 'ios',
-        icon: { type: 'imageSource', imageSource: src, renderingMode: 'template' },
-      });
-    });
-
-    it('keeps the image colors when renderingMode and icon color are not set', () => {
-      expect(convertOptionsIconToScreensPropsIcon({ src })).toEqual({
-        platform: 'ios',
-        icon: { type: 'imageSource', imageSource: src, renderingMode: 'original' },
-      });
-    });
-
-    it('renders an SF Symbol in monochrome when renderingMode is "template"', () => {
-      expect(
-        convertOptionsIconToScreensPropsIcon({ sf: 'star.fill', renderingMode: 'template' })
-      ).toEqual({
-        platform: 'ios',
-        icon: { type: 'sfSymbol', name: 'star.fill', renderingMode: 'monochrome' },
-      });
-    });
-
-    it('keeps the SF Symbol colors when renderingMode is "original"', () => {
-      expect(
-        convertOptionsIconToScreensPropsIcon({ sf: 'star.fill', renderingMode: 'original' })
-      ).toEqual({
-        platform: 'ios',
-        icon: { type: 'sfSymbol', name: 'star.fill', renderingMode: 'original' },
+        icon: { type: 'sfSymbol', name: 'star.fill', renderingMode: expected },
       });
     });
   });
