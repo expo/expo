@@ -1,6 +1,7 @@
 import { Text } from 'react-native';
 import type { NavigatorArgs } from 'standard-navigation';
 
+import Stack from '../layouts/Stack';
 import { NativeTabs } from '../native-tabs/NativeTabs';
 import {
   TabRouter,
@@ -101,7 +102,8 @@ it('keeps layout provenance when redirecting from a screen behind a failing guar
         </Probe>
       ),
       a: () => <Text testID="a">A</Text>,
-      b: () => <Text testID="b">B</Text>,
+      '(target)/_layout': () => <Stack />,
+      '(target)/b': () => <Text testID="b">B</Text>,
     },
     { initialUrl: '/a' }
   );
@@ -109,7 +111,7 @@ it('keeps layout provenance when redirecting from a screen behind a failing guar
   expect(screen.getByTestId('b')).toBeVisible();
   expect(screen).toHavePathname('/b');
   expect(descriptorByRouteName('a')?.routeSource).toBe('layout');
-  expect(descriptorByRouteName('b')?.routeSource).toBe('filesystem');
+  expect(descriptorByRouteName('(target)')?.routeSource).toBe('filesystem');
 });
 
 it('marks screens declared with NativeTabs.Trigger as layout', async () => {

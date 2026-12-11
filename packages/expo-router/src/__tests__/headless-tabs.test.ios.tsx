@@ -332,7 +332,6 @@ it('does not use a parent guard redirect for a tab with the same route name', as
           <Stack.Protected guard={false} redirectTo="/login">
             <Stack.Screen name="settings" />
           </Stack.Protected>
-          <Stack.Screen name="login" />
         </Stack>
       ),
     },
@@ -343,7 +342,8 @@ it('does not use a parent guard redirect for a tab with the same route name', as
     '(tabs)/index': () => <Text testID="tabs-index">Index</Text>,
     '(tabs)/settings': () => <Text testID="tabs-settings">Settings</Text>,
     settings: () => <Text testID="root-settings">Settings</Text>,
-    login: () => <Text testID="login">Login</Text>,
+    '(auth)/_layout': () => <Stack />,
+    '(auth)/login': () => <Text testID="login">Login</Text>,
   });
 
   expect(inheritedGuardRedirect).toEqual({ type: 'redirect', href: '/login' });

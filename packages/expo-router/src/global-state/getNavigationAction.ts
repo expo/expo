@@ -1,7 +1,6 @@
 import type { RouteNode } from '../Route';
 import type { ExpoLinkingOptions } from '../getLinkingConfig';
-import { resolveRedirects } from '../getRoutesRedirects';
-import { resolveHrefStringWithSegments } from '../link/href';
+import { resolveNavigationHref } from '../link/getStateForHref';
 import {
   INTERNAL_EXPO_ROUTER_PREVIEW_ID_PARAM_NAME,
   type InternalExpoRouterParams,
@@ -43,15 +42,18 @@ export function getNavigateAction(
   }
 
   const routeInfo = getRouteInfoFromState(navigationState);
-  const href = resolveRedirects(
-    resolveHrefStringWithSegments(baseHref, routeInfo, options),
-    config.redirects
+  const result = resolveNavigationHref(
+    baseHref,
+    routeInfo,
+    config.linking,
+    config.redirects,
+    options
   );
-  if (typeof href !== 'string') {
-    return { status: 'external', href: href.externalHref };
+  if ('externalHref' in result) {
+    return { status: 'external', href: result.externalHref };
   }
 
-  const state = config.linking.getStateFromPath!(href, config.linking.config, routeInfo.segments);
+  const { href, state } = result;
   if (!state || state.routes.length === 0) {
     return { status: 'invalid', href };
   }

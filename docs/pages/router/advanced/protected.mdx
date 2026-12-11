@@ -173,7 +173,9 @@ export function AppLayout() {
 }
 ```
 
-> **warning** A link in `redirectTo`, such as `/login`, is deprecated. In development, the router shows a warning once per layout for each link, and only when the guard fails. A guard that passes shows no warning. A future release will remove support for links in `redirectTo`. Use a route name of the same navigator instead.
+In SDK 59 and later, an href such as `/login` can also redirect in the same render when it resolves directly to a screen in the same navigator instance.
+
+> **warning** In SDK 58, hrefs in `redirectTo` are deprecated. In SDK 59 and later, the deprecation applies to hrefs that need deferred navigation, such as a destination in another navigator. In development, the router warns once per layout for each such href when its guard fails. Use a route name of the same navigator to guarantee a same-render redirect.
 
 When protected screens are nested, the outermost guard that fails decides the redirect. If that guard has no `redirectTo`, the router uses the [default redirect](#use-the-default-redirect), even if an inner guard has a `redirectTo`.
 

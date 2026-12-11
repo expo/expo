@@ -22,6 +22,7 @@ import {
   GuardContextProvider,
   isProtectedRedirectRoute,
   normalizeRouteName,
+  useResolveGuardedRedirects,
   type GuardedRedirects,
 } from './GuardContext';
 
@@ -40,7 +41,7 @@ export function useFilterScreenChildren<
     contextKey?: string;
   } = {}
 ) {
-  return useMemo(() => {
+  const filtered = useMemo(() => {
     const customChildren: any[] = [];
 
     const screens: (ScreenProps<TOptions, TState, TEventMap> & { name: string })[] = [];
@@ -128,6 +129,8 @@ export function useFilterScreenChildren<
       guardedRedirects,
     };
   }, [children]);
+  const guardedRedirects = useResolveGuardedRedirects(filtered.guardedRedirects);
+  return { ...filtered, guardedRedirects };
 }
 
 /**

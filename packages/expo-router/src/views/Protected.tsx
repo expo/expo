@@ -16,9 +16,9 @@ export type ProtectedProps = {
    * Where to go when `guard` is false. Without it, a navigation to the protected screen does
    * nothing, and a protected screen that shows falls back to the containing navigator's anchor.
    *
-   * A route name of the same navigator, or a route name with params, replaces the protected
-   * screen in the same render. Any other string or href object is a link that the protected
-   * screen redirects to.
+   * A route name or href that resolves directly to a screen in the same navigator instance
+   * replaces the protected screen in the same render. An href that needs deferred navigation
+   * is deprecated.
    */
   redirectTo?: Href | (string & {}) | ProtectedRedirectRoute;
   children?: ReactNode;

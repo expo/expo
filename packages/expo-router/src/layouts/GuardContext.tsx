@@ -3,10 +3,12 @@
 import { createContext, use, useEffect, useMemo, type ReactNode } from 'react';
 
 import type { RouteNode } from '../Route';
-import { LocalRouteParamsContext, sortRoutesWithInitial } from '../Route';
+import { LocalRouteParamsContext, sortRoutesWithInitial, useRouteNode } from '../Route';
+import { RouterConfigContext } from '../global-state/routerConfigContext';
 import { resolveHref } from '../link/href';
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
 import { getContextKey } from '../matchers';
+import { NavigationFocusedRouteStateContext } from '../react-navigation/core/NavigationFocusedRouteStateContext';
 import {
   NavigationContext,
   NavigationRouteContext,
@@ -16,10 +18,11 @@ import {
   useIsFocused,
 } from '../react-navigation/native';
 import type { RouteReplacement } from '../react-navigation/routers';
-import { getValidInitialRoute } from '../routeNode';
+import { findRouteNodeByName, getValidInitialRoute } from '../routeNode';
 import type { Href } from '../types';
 import type { ProtectedProps, ProtectedRedirectRoute } from '../views/Protected';
 import { BlockedRoutesContext, type BlockedRoutes } from './BlockedRoutesContext';
+import { resolveGuardHref } from './resolveGuardHref';
 
 // The `redirectTo` of the outermost failing guard of each guarded route. A route without
 // `redirectTo`, or with a route name of the navigator, is blocked: the navigator does not declare it.
@@ -38,6 +41,71 @@ export type ResolvedGuards = Map<string, ResolvedGuard>;
 
 export const GuardContext = createContext<ResolvedGuards | null>(null);
 const GuardFallbackContext = createContext<GuardFallback[]>([]);
+
+export function useResolveGuardedRedirects(guardedRedirects: GuardedRedirects): GuardedRedirects {
+  const node = useRouteNode();
+  const config = use(RouterConfigContext);
+  const ancestry = use(NavigationFocusedRouteStateContext);
+
+  return useMemo(() => {
+    if (!node || !config || !ancestry || !guardedRedirects.size) {
+      return guardedRedirects;
+    }
+
+    const targets = new Map<string, ProtectedRedirectRoute>();
+    for (const [name, redirectTo] of guardedRedirects) {
+      if (
+        redirectTo === undefined ||
+        isProtectedRedirectRoute(redirectTo) ||
+        getRedirectRoute(redirectTo, node)
+      ) {
+        continue;
+      }
+
+      const source = findRouteNodeByName(node, name) ?? findRouteNodeByName(node, `${name}/index`);
+      if (source) {
+        const target = resolveGuardHref(resolveHref(redirectTo), source, node, ancestry, config);
+        if (target) {
+          targets.set(name, target);
+        }
+      }
+    }
+    if (!targets.size) {
+      return guardedRedirects;
+    }
+
+    const redirects = new Map(guardedRedirects);
+    for (const [name, target] of targets) {
+      if (canReplaceHrefTarget(target, node, guardedRedirects, targets)) {
+        redirects.set(name, target);
+      }
+    }
+    return redirects;
+  }, [node, config, ancestry, guardedRedirects]);
+}
+
+// Keep href navigation when a later guard rejects the destination or needs a link of its own.
+function canReplaceHrefTarget(
+  target: ProtectedRedirectRoute,
+  node: RouteNode,
+  guards: GuardedRedirects,
+  targets: Map<string, ProtectedRedirectRoute>
+): boolean {
+  const visited = new Set<string>();
+  while (isRouteGuarded(target.name, guards)) {
+    const name = guards.has(target.name) ? target.name : normalizeRouteName(target.name);
+    if (visited.has(name)) {
+      return false;
+    }
+    visited.add(name);
+    const next = targets.get(name) ?? getRedirectRoute(guards.get(name), node);
+    if (!next) {
+      return false;
+    }
+    target = next;
+  }
+  return true;
+}
 
 export function GuardContextProvider({
   node,

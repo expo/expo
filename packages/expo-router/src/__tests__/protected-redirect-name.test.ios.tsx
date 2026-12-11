@@ -235,32 +235,133 @@ it('shows the redirectTo route name on a cold start at a blocked URL', async () 
   expect(screen).toHavePathname('/login');
 });
 
-it('reads an href object redirectTo as a link even when a route is named "undefined"', async () => {
+it('replaces a guarded screen with the route and params from an href object on the first render', async () => {
   const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
 
   await renderRouter(
     {
       _layout: () => (
-        <Stack>
+        <Stack
+          layout={({ state, children }) => {
+            shown.push(state.routes[state.index]!.name);
+            return <>{children}</>;
+          }}>
           <Stack.Screen name="index" />
-          <Stack.Screen name="home" />
-          <Stack.Protected guard={false} redirectTo={{ pathname: '/home' }}>
+          <Stack.Protected
+            guard={false}
+            redirectTo={{
+              pathname: '/home/[id]',
+              params: { id: 'one', next: 'home', '#': 'step' },
+            }}>
             <Stack.Screen name="account" />
           </Stack.Protected>
         </Stack>
       ),
       index: () => <Text testID="index">index</Text>,
-      home: () => <Text testID="home">home</Text>,
+      'home/[id]': () => <Text testID="home">home</Text>,
       account: () => <Text testID="account">account</Text>,
       'undefined/index': () => <Text testID="undefined">undefined</Text>,
     },
     { initialUrl: '/account' }
   );
 
+  const warnings = consoleWarnSpy.mock.calls.slice();
+  consoleWarnSpy.mockRestore();
+  expect(warnings).toStrictEqual([]);
+  expect(shown[0]).toBe('home/[id]');
   expect(screen.getByTestId('home')).toBeVisible();
-  expect(screen).toHavePathname('/home');
+  expect(screen).toHavePathname('/home/one');
+  expect(screen).toHaveSearchParams({ id: 'one', next: 'home', '#': 'step' });
+});
+
+it('follows an href to another layout instance, then replaces its guarded screen in the same render', async () => {
+  const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      '[org]/_layout': () => <Stack />,
+      '[org]/admin/_layout': () => (
+        <Stack
+          layout={({ state, children }) => {
+            shown.push(state.routes[state.index]!.name);
+            return <>{children}</>;
+          }}>
+          <Stack.Protected guard={false} redirectTo="/two/admin/secret">
+            <Stack.Screen name="private" />
+          </Stack.Protected>
+          <Stack.Protected guard={false} redirectTo="./login">
+            <Stack.Screen name="secret" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      '[org]/admin/private': () => <Text>Private</Text>,
+      '[org]/admin/secret': () => <Text>Secret</Text>,
+      '[org]/admin/login': () => <Text>Login</Text>,
+    },
+    { initialUrl: '/one/admin/private' }
+  );
 
   consoleWarnSpy.mockRestore();
+  expect(shown[0]).toBe('private');
+  expect(shown).not.toContain('secret');
+  expect(screen).toHavePathname('/two/admin/login');
+});
+
+it('replaces a revoked screen with the matching href destination in its route group', async () => {
+  let setAllowed: Dispatch<SetStateAction<boolean>>;
+  const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      '(a)/login': () => <Text>Other Login</Text>,
+      '(b)/_layout': function Layout() {
+        const [allowed, setState] = useState(true);
+        setAllowed = setState;
+        return (
+          <Stack
+            layout={({ state, children }) => {
+              shown.push(state.routes[state.index]!.name);
+              return <>{children}</>;
+            }}>
+            <Stack.Protected guard={allowed} redirectTo="/login">
+              <Stack.Screen name="private" />
+            </Stack.Protected>
+          </Stack>
+        );
+      },
+      '(b)/login': () => <Text>Login</Text>,
+      '(b)/private': () => <Text>Private</Text>,
+    },
+    { initialUrl: '/(b)/private' }
+  );
+  shown = [];
+
+  await act(() => setAllowed(false));
+
+  consoleWarnSpy.mockRestore();
+  expect(shown[0]).toBe('login');
+  expect(screen.getByText('Login')).toBeVisible();
+});
+
+it('resolves a guarded layout href using the focused child route group', async () => {
+  await renderRouter(
+    {
+      _layout: () => (
+        <Stack>
+          <Stack.Protected guard={false} redirectTo="/landing/login">
+            <Stack.Screen name="account" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      'account/_layout': () => <Stack />,
+      'account/(b)/private': () => <Text>Private</Text>,
+      'landing/(a)/login': () => <Text>Other Login</Text>,
+      'landing/(b)/login': () => <Text>Login</Text>,
+    },
+    { initialUrl: '/account/(b)/private' }
+  );
+
+  expect(screen.getByText('Login')).toBeVisible();
 });
 
 it('focuses the redirectTo tab in the same render', async () => {
@@ -449,14 +550,14 @@ describe('link redirectTo', () => {
       _layout: () => (
         <Stack>
           <Stack.Screen name="index" />
-          <Stack.Screen name="login" />
           <Stack.Protected guard={false} redirectTo="/login">
             <Stack.Screen name="account" />
           </Stack.Protected>
         </Stack>
       ),
       index: () => <Text testID="index">index</Text>,
-      login: () => <Text testID="login">login</Text>,
+      '(auth)/_layout': () => <Stack />,
+      '(auth)/login': () => <Text testID="login">login</Text>,
       account: () => <Text testID="account">account</Text>,
     });
 
@@ -476,8 +577,6 @@ describe('link redirectTo', () => {
         return (
           <Stack>
             <Stack.Screen name="index" />
-            <Stack.Screen name="signin" />
-            <Stack.Screen name="upgrade" />
             <Stack.Protected guard={false} redirectTo="/signin">
               <Stack.Screen name="account" />
             </Stack.Protected>
@@ -488,8 +587,9 @@ describe('link redirectTo', () => {
         );
       },
       index: () => <Text testID="index">index</Text>,
-      signin: () => <Text testID="signin">signin</Text>,
-      upgrade: () => <Text testID="upgrade">upgrade</Text>,
+      '(auth)/_layout': () => <Stack />,
+      '(auth)/signin': () => <Text testID="signin">signin</Text>,
+      '(auth)/upgrade': () => <Text testID="upgrade">upgrade</Text>,
       account: () => <Text testID="account">account</Text>,
       premium: () => <Text testID="premium">premium</Text>,
     });
