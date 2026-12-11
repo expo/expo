@@ -19,8 +19,7 @@ export function resolveGuardHref(
   config: RouterConfig
 ): ProtectedRedirectRoute | undefined {
   const { linking, redirects } = config;
-  // The imperative router treats these two hrefs as Back.
-  if (!linking || href === '..' || href === '../') {
+  if (!linking) {
     return undefined;
   }
 

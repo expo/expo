@@ -74,15 +74,20 @@ export function useFilterScreenChildren<
 
       if (isProtectedReactElement(child)) {
         const protectedRedirectTo = child.props.redirectTo;
-        if (
-          protectedRedirectTo !== undefined &&
-          !isProtectedRedirectRoute(protectedRedirectTo) &&
-          shouldLinkExternally(resolveHref(protectedRedirectTo))
-        ) {
-          throw new Error(
-            `\`Protected\` in "app${contextKey}/_layout" requires an app route for \`redirectTo\`. ` +
-              'Open external URLs with `Linking.openURL`.'
-          );
+        if (protectedRedirectTo !== undefined && !isProtectedRedirectRoute(protectedRedirectTo)) {
+          const href = resolveHref(protectedRedirectTo);
+          if (href === '..' || href === '../') {
+            throw new Error(
+              `\`Protected\` in "app${contextKey}/_layout" does not support "${href}" for \`redirectTo\`. ` +
+                'Use the name of a route in the same layout, such as "index".'
+            );
+          }
+          if (shouldLinkExternally(href)) {
+            throw new Error(
+              `\`Protected\` in "app${contextKey}/_layout" requires an app route for \`redirectTo\`. ` +
+                'Open external URLs with `Linking.openURL`.'
+            );
+          }
         }
         // The outermost failing guard decides the redirect, so inner guards are not read.
         const guardFails = !exclude && !child.props.guard;

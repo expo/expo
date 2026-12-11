@@ -635,6 +635,115 @@ describe('link redirectTo', () => {
     consoleWarnSpy.mockRestore();
   });
 
+  it('focuses the final sibling route with its href params on the first render', async () => {
+    const focusedRoutes: { name: string; params?: object }[] = [];
+
+    await renderRouter(
+      {
+        _layout: () => (
+          <Stack
+            layout={({ state, children }) => {
+              const { name, params } = state.routes[state.index]!;
+              focusedRoutes.push({ name, params });
+              return <>{children}</>;
+            }}>
+            <Stack.Protected guard={false} redirectTo="/verify">
+              <Stack.Screen name="private" />
+            </Stack.Protected>
+            <Stack.Protected guard={false} redirectTo="/login/one">
+              <Stack.Screen name="verify" />
+            </Stack.Protected>
+            <Stack.Screen name="login/[id]" />
+          </Stack>
+        ),
+        private: () => <Text>Private</Text>,
+        verify: () => <Text>Verify</Text>,
+        'login/[id]': () => <Text>Login</Text>,
+      },
+      { initialUrl: '/private' }
+    );
+
+    expect(focusedRoutes[0]).toEqual({ name: 'login/[id]', params: { id: 'one' } });
+    expect(focusedRoutes).not.toContainEqual(expect.objectContaining({ name: 'private' }));
+    expect(focusedRoutes).not.toContainEqual(expect.objectContaining({ name: 'verify' }));
+    expect(screen.getByText('Login')).toBeVisible();
+    expect(screen).toHavePathname('/login/one');
+  });
+
+  it('renders the guarded siblings before following an href out of their navigator', async () => {
+    await renderRouter(
+      {
+        _layout: () => (
+          <Stack
+            layout={({ state, children }) => {
+              shown.push(state.routes[state.index]!.name);
+              return <>{children}</>;
+            }}>
+            <Stack.Protected guard={false} redirectTo="/verify">
+              <Stack.Screen name="private" />
+            </Stack.Protected>
+            <Stack.Protected guard={false} redirectTo="/auth/login">
+              <Stack.Screen name="verify" />
+            </Stack.Protected>
+          </Stack>
+        ),
+        private: () => <Text>Private</Text>,
+        verify: () => <Text>Verify</Text>,
+        'auth/_layout': () => <Stack />,
+        'auth/login': () => <Text>Login</Text>,
+      },
+      { initialUrl: '/private' }
+    );
+
+    expect(shown[0]).toBe('private');
+    expect(shown).toContain('verify');
+    expect(screen.getByText('Login')).toBeVisible();
+    expect(screen).toHavePathname('/auth/login');
+  });
+
+  it('renders a guarded index in another navigator before returning to the original navigator', async () => {
+    const renderExternalIndex = jest.fn(() => <Text>External</Text>);
+
+    await renderRouter(
+      {
+        _layout: () => (
+          <Stack
+            layout={({ state, children }) => {
+              shown.push(state.routes[state.index]!.name);
+              return <>{children}</>;
+            }}>
+            <Stack.Protected guard={false} redirectTo="/external">
+              <Stack.Screen name="private" />
+            </Stack.Protected>
+            <Stack.Screen name="login" />
+          </Stack>
+        ),
+        private: () => <Text>Private</Text>,
+        login: () => <Text>Login</Text>,
+        'external/_layout': () => (
+          <Stack
+            layout={({ state, children }) => {
+              shown.push(`external/${state.routes[state.index]!.name}`);
+              return <>{children}</>;
+            }}>
+            <Stack.Protected guard={false} redirectTo="/login">
+              <Stack.Screen name="index" />
+            </Stack.Protected>
+          </Stack>
+        ),
+        'external/index': renderExternalIndex,
+      },
+      { initialUrl: '/private' }
+    );
+
+    expect(shown[0]).toBe('private');
+    expect(shown).toContain('external/index');
+    expect(shown.indexOf('external/index')).toBeLessThan(shown.indexOf('login'));
+    expect(renderExternalIndex).not.toHaveBeenCalled();
+    expect(screen.getByText('Login')).toBeVisible();
+    expect(screen).toHavePathname('/login');
+  });
+
   it('warns that a link redirectTo is deprecated', async () => {
     await renderRouter({
       _layout: () => (

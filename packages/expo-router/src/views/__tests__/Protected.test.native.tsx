@@ -1033,6 +1033,50 @@ it('throws when the redirectTo of a passing Protected component has an external 
   }
 });
 
+it('throws when the redirectTo of a passing Protected component is ".."', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  await expect(
+    renderRouter({
+      _layout: () => (
+        <Stack>
+          <Stack.Protected guard redirectTo="..">
+            <Stack.Screen name="secret" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      index: () => <Text>Home</Text>,
+      secret: () => <Text>Secret</Text>,
+    })
+  ).rejects.toThrow(
+    new Error(
+      '`Protected` in "app/_layout" does not support ".." for `redirectTo`. Use the name of a route in the same layout, such as "index".'
+    )
+  );
+});
+
+it('throws when the redirectTo of a passing Protected component is "../"', async () => {
+  jest.spyOn(console, 'error').mockImplementation(() => {});
+
+  await expect(
+    renderRouter({
+      _layout: () => (
+        <Stack>
+          <Stack.Protected guard redirectTo="../">
+            <Stack.Screen name="secret" />
+          </Stack.Protected>
+        </Stack>
+      ),
+      index: () => <Text>Home</Text>,
+      secret: () => <Text>Secret</Text>,
+    })
+  ).rejects.toThrow(
+    new Error(
+      '`Protected` in "app/_layout" does not support "../" for `redirectTo`. Use the name of a route in the same layout, such as "index".'
+    )
+  );
+});
+
 it('resolves a relative guard redirect from the denied route reached through Redirect', async () => {
   await renderRouter({
     _layout: () => <Stack />,
