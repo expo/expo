@@ -136,9 +136,29 @@ struct SiriMemoriesEvaluations {
   }
 
   private static func invocationText(_ invocation: SiriTranscript.IntentInvocation) -> String {
-    let arguments = invocation.arguments.sorted { $0.key < $1.key }.map { "\n      \($0.key) = \($0.value)" }
+    let arguments = invocation.arguments.sorted { $0.key < $1.key }.map { argument in
+      "\n      \(argument.key) = \(argument.value)\n        value: \(argumentValueText(invocation.intent, argument.key))"
+    }
     let result = invocation.result.map { String(describing: $0.value) } ?? "none"
     return "\(invocation.intent.identifier): \(invocation.outcome)\(arguments.joined())\n      result: \(result)"
+  }
+
+  /// The `arguments` strings show an entity only by its title, and a check can match the entity's other properties.
+  private static func argumentValueText(_ intent: AnyAppIntent, _ name: String) -> String {
+    if let entity: AnyAppEntity = try? intent[dynamicMember: name] {
+      return "AnyAppEntity \(propertiesText { entity[dynamicMember: $0] }) [\(entity.identifier)]"
+    }
+    if let entity: AnyTransientAppEntity = try? intent[dynamicMember: name] {
+      return "AnyTransientAppEntity \(propertiesText { entity[dynamicMember: $0] })"
+    }
+    let value: (any IntentValueExpressing)? = intent[dynamicMember: name]
+    return value.map { String(describing: $0) } ?? "unreadable"
+  }
+
+  private static func propertiesText(_ property: (String) -> (any IntentValueExpressing)?) -> String {
+    ["title", "body", "tags"].map { name in
+      "\(name)=\(property(name).map { String(describing: $0) } ?? "unreadable")"
+    }.joined(separator: ", ")
   }
 
   private static func entityText(_ entity: AnyAppEntity) -> String {
