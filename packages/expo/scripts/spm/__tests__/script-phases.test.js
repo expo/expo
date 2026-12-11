@@ -619,23 +619,11 @@ describe('the ExpoModulesJSI build phase', () => {
             ).toBe(true);
             expect(fs.existsSync(path.join(tmp, 'target', 'MyKit.framework'))).toBe(false);
           });
-
-          it('removes an embedded copy left by an earlier build of a framework target', () => {
-            const nested = path.join(tmp, 'target', 'MyKit.framework', 'Frameworks');
-            fs.mkdirSync(path.join(nested, 'ExpoModulesJSI.framework'), { recursive: true });
-            const result = runStubbedScript({
-              WRAPPER_EXTENSION: 'framework',
-              FRAMEWORKS_FOLDER_PATH: 'MyKit.framework/Frameworks',
-            });
-            expect(result.status).toBe(0);
-            expect(fs.existsSync(nested)).toBe(false);
-            expect(fs.existsSync(path.join(tmp, 'target', 'MyKit.framework'))).toBe(true);
-          });
         }
       );
     });
 
-    it('builds, copies, embeds and signs the framework', () => {
+    it('builds and copies the framework, and embeds and signs it in an app target', () => {
       const body = fs.readFileSync(PACKAGE_SCRIPT_PATH, 'utf8');
       expect(body).toContain('"$JSI_DIR/apple/scripts/build-xcframework.sh"');
       expect(body).toContain('$BUILT_PRODUCTS_DIR/ExpoModulesJSI.framework/');

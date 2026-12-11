@@ -96,27 +96,54 @@ describe('createXCframework', () => {
     );
     expect(exit).toHaveBeenCalledWith(1);
   });
+});
 
-  it('fails when the built framework contains nested frameworks', async () => {
-    const config = makeConfig();
+describe('the nested frameworks check', () => {
+  const nestFrameworks = (config: IosConfig) => {
     for (const slice of [config.device, config.simulator]) {
       fs.mkdirSync(path.join(slice, 'MyKit.framework', 'Frameworks', 'ExpoModulesJSI.framework'), {
         recursive: true,
       });
     }
+  };
+
+  const expectNestedFrameworksError = async (ship: () => Promise<void>) => {
     const error = jest.spyOn(console, 'error').mockImplementation(() => {});
     const exit = jest.spyOn(process, 'exit').mockImplementation(() => {
       throw new Error('process.exit');
     });
-
-    await expect(iosUtils.createXCframework(config, config.artifacts)).rejects.toThrow(
-      'process.exit'
-    );
+    await expect(ship()).rejects.toThrow('process.exit');
     expect(exit).toHaveBeenCalledWith(1);
     const message = error.mock.calls.map((args) => args.join(' ')).join('\n');
     expect(message).toContain('ExpoModulesJSI.framework');
     expect(message).toContain(path.join(config.device, 'MyKit.framework', 'Frameworks'));
     expect(mockSpawn).not.toHaveBeenCalled();
+  };
+
+  let config: IosConfig;
+  let previousArtifact: string;
+
+  beforeEach(() => {
+    jest.spyOn(console, 'log').mockImplementation(() => {});
+    previousArtifact = path.join(tmpDir, 'artifacts', 'MyKit.xcframework');
+    fs.mkdirSync(previousArtifact, { recursive: true });
+  });
+
+  it('fails before shipFrameworks deletes the previous artifacts', async () => {
+    config = makeConfig({ verbose: true });
+    nestFrameworks(config);
+
+    await expectNestedFrameworksError(() => iosUtils.shipFrameworks(config));
+    expect(fs.existsSync(previousArtifact)).toBe(true);
+  });
+
+  it('fails before shipSwiftPackage deletes the previous artifacts or writes Package.swift', async () => {
+    config = makeConfig({ verbose: true, output: { packageName: 'MyKitPackage' } });
+    nestFrameworks(config);
+
+    await expectNestedFrameworksError(() => iosUtils.shipSwiftPackage(config));
+    expect(fs.existsSync(previousArtifact)).toBe(true);
+    expect(fs.existsSync(path.join(config.artifacts, 'MyKitPackage', 'Package.swift'))).toBe(false);
   });
 });
 

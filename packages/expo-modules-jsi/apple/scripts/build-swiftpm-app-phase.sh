@@ -1,14 +1,15 @@
 #!/bin/bash
 set -euo pipefail
 
-# Runs the app target's "Build ExpoModulesJSI" phase, which expo's SwiftPM plugin adds to apps
-# that consume Expo modules through Swift Package Manager. The plugin's launcher in that phase
-# resolves react-native and this package at build time, then runs this script with RN_DIR set to
-# the react-native package.
+# Runs the "Build ExpoModulesJSI" phase. Expo's SwiftPM plugin adds the phase to apps that consume
+# Expo modules through Swift Package Manager, and prebuild copies it to framework targets such as
+# the expo-brownfield framework. The plugin's launcher in that phase resolves react-native and this
+# package at build time, then runs this script with RN_DIR set to the react-native package.
 #
 # npm ships ExpoModulesJSI as a headers-only XCFramework, because the framework must be compiled
 # against the app's React Native. Swift packages compile against those headers; this phase builds
-# the real ExpoModulesJSI.framework and puts it where the app links and embeds it.
+# the real ExpoModulesJSI.framework and puts it where the target links it. An app target also
+# embeds and signs it.
 
 : "${RN_DIR:?RN_DIR must point at the react-native package of the app}"
 JSI_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -111,10 +112,6 @@ if [ "${WRAPPER_EXTENSION:-}" = "app" ]; then
     /usr/bin/codesign --force --sign "${EXPANDED_CODE_SIGN_IDENTITY:--}" --timestamp=none \
       --preserve-metadata=identifier,entitlements,flags "$EMBEDDED"
   fi
-elif [ "${WRAPPER_EXTENSION:-}" = "framework" ] && [ -n "${FRAMEWORKS_FOLDER_PATH:-}" ]; then
-  # Xcode keeps files that an earlier build copied into the bundle.
-  rm -rf "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH/ExpoModulesJSI.framework"
-  rmdir "$TARGET_BUILD_DIR/$FRAMEWORKS_FOLDER_PATH" 2>/dev/null || true
 fi
 
 # Archives collect dSYMs from DWARF_DSYM_FOLDER_PATH; without this one, JSI crashes are not

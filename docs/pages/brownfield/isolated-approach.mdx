@@ -188,7 +188,28 @@ The flag accepts an optional name. If omitted, the package defaults to **\{Targe
   ]}
 />
 
-If your project uses Swift Package Manager or precompiled modules, the directory name also includes the build configuration, for example, **artifacts/MyAppPackage-debug** or **artifacts/MyAppPackage-release**. Build once with `--debug` and once with `--release` to get both packages.
+If your project uses Swift Package Manager or precompiled modules, the directory name also includes the build configuration, for example, **artifacts/MyAppPackage-debug** or **artifacts/MyAppPackage-release**. Each build deletes everything in the artifacts directory, including the package of the other configuration. To get both packages, pass a different `--artifacts` directory to each build:
+
+<Terminal
+  cmd={{
+    npm: [
+      '$ npx expo-brownfield build:ios --debug --package MyAppPackage --artifacts ./artifacts-debug',
+      '$ npx expo-brownfield build:ios --release --package MyAppPackage --artifacts ./artifacts-release',
+    ],
+    yarn: [
+      '$ yarn dlx expo-brownfield build:ios --debug --package MyAppPackage --artifacts ./artifacts-debug',
+      '$ yarn dlx expo-brownfield build:ios --release --package MyAppPackage --artifacts ./artifacts-release',
+    ],
+    pnpm: [
+      '$ pnpm dlx expo-brownfield build:ios --debug --package MyAppPackage --artifacts ./artifacts-debug',
+      '$ pnpm dlx expo-brownfield build:ios --release --package MyAppPackage --artifacts ./artifacts-release',
+    ],
+    bun: [
+      '$ bunx expo-brownfield build:ios --debug --package MyAppPackage --artifacts ./artifacts-debug',
+      '$ bunx expo-brownfield build:ios --release --package MyAppPackage --artifacts ./artifacts-release',
+    ],
+  }}
+/>
 
 </Tab>
 </Tabs>
