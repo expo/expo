@@ -1,5 +1,9 @@
 package expo.modules.appmetrics.jserrors
 
+import com.facebook.react.bridge.DynamicFromObject
+import com.facebook.react.bridge.JavaOnlyMap
+import expo.modules.kotlin.types.convert
+import io.mockk.mockk
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -10,6 +14,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.reflect.typeOf
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [28])
@@ -79,12 +84,20 @@ class ErrorReportTest {
 
   @Test
   fun `records the attributes of a reported error on its own record`() {
-    val record = ErrorReport(
-      source = ErrorSource.REPORTED_BY_USER,
-      message = "boom",
-      // The JS bridge sends every number as a `Double`.
-      attributes = mapOf("api.operation" to "syncCart", "http.status" to 503.0, "retried" to true)
-    ).toLogRecord(sessionId = "s")
+    val payload = JavaOnlyMap().apply {
+      putString("source", "reportedByUser")
+      putString("message", "boom")
+      putMap(
+        "attributes",
+        JavaOnlyMap().apply {
+          putString("api.operation", "syncCart")
+          putDouble("http.status", 503.0)
+          putBoolean("retried", true)
+        }
+      )
+    }
+    val report = convert(DynamicFromObject(payload), typeOf<ErrorReport>(), mockk()) as ErrorReport
+    val record = report.toLogRecord(sessionId = "s")
     val attributes = Json.parseToJsonElement(record.attributes!!).jsonObject
 
     assertEquals(JsonPrimitive("syncCart"), attributes["api.operation"])
@@ -97,9 +110,10 @@ class ErrorReportTest {
   fun `drops reserved attribute keys of a reported error and counts them`() {
     val record = ErrorReport(
       source = ErrorSource.REPORTED_BY_USER,
-      message = "boom",
+      message = "boom"
+    ).apply {
       attributes = mapOf("expo.error.source" to "spoofed", "session.id" to "spoofed", "screen" to "cart")
-    ).toLogRecord(sessionId = "s")
+    }.toLogRecord(sessionId = "s")
     val attributes = Json.parseToJsonElement(record.attributes!!).jsonObject
 
     assertEquals(JsonPrimitive("reportedByUser"), attributes["expo.error.source"])
@@ -113,9 +127,10 @@ class ErrorReportTest {
     val record = ErrorReport(
       source = ErrorSource.REPORTED_BY_USER,
       type = "TypeError",
-      message = "boom",
+      message = "boom"
+    ).apply {
       attributes = mapOf("exception.type" to "X", "exception.message" to "spoofed", "exception.context" to "kept")
-    ).toLogRecord(sessionId = "s")
+    }.toLogRecord(sessionId = "s")
     val attributes = Json.parseToJsonElement(record.attributes!!).jsonObject
 
     assertEquals(JsonPrimitive("TypeError"), attributes["exception.type"])

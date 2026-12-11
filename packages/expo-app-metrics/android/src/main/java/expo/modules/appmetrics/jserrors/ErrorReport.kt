@@ -26,9 +26,11 @@ data class ErrorReport(
   @Field val message: String = "",
   @Field val stacktrace: String? = null,
   @Field val componentStack: String? = null,
-  @Field val isFatal: Boolean = false,
-  @Field val attributes: Map<String, Any?>? = null
+  @Field val isFatal: Boolean = false
 ) : Record {
+  @Field
+  var attributes: Map<String, Any?>? = null
+
   /** Builds the `js.exception` log event for the live path. */
   fun toLogRecord(sessionId: String): LogRecord =
     makeExceptionLogRecord(
