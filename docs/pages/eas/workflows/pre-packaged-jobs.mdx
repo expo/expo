@@ -16,6 +16,8 @@ Build your project into an Android or iOS app.
 
 Build jobs can be customized so that you can execute custom commands during the build process. See [Custom builds](/custom-builds/get-started/) for more information.
 
+To build an iOS app that does not use Expo or React Native, skip to [Build an Xcode project](#build-an-xcode-project). That build has its own prerequisites and syntax.
+
 <Prerequisites>
   <Requirement title="A project configured for Expo Build">
     Your project must be set up for Expo Build: **eas.json** must contain the build profile the job
@@ -39,6 +41,7 @@ jobs:
       message: string # optional
       refresh_ad_hoc_provisioning_profile: boolean # optional
     hooks:
+      after_checkout: step[] # optional - steps to run after the build checks out your project.
       before_install_node_modules: step[] # optional - steps to run before the build installs dependencies.
       after_install_node_modules: step[] # optional - steps to run after the build installs dependencies.
 ```
@@ -82,6 +85,7 @@ You can reference the following outputs in subsequent jobs:
 
 The following hooks are supported for the Build job:
 
+- `after_checkout`: steps to run after the build checks out your project.
 - `before_install_node_modules`: steps to run before the build installs your project's dependencies.
 - `after_install_node_modules`: steps to run after the build installs your project's dependencies.
 
@@ -215,6 +219,194 @@ jobs:
       platform: ios
       profile: preview
       refresh_ad_hoc_provisioning_profile: true
+```
+
+</Collapsible>
+
+### Build an Xcode project
+
+Set `builder: xcode` to build an iOS app, such as an app written in Swift, from its Xcode project. The job builds the scheme of your app with Xcode and adds the app to the [builds page of your project](https://expo.dev/accounts/[account]/projects/[project]/builds). Your repository needs a workflow file in **.eas/workflows** at the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project, which is the repository root by default. The job does not need **eas.json**, **package.json**, or an [app config](/workflow/configuration/).
+
+<Prerequisites>
+  <Requirement title="A project on expo.dev">
+    Create a project on [expo.dev](https://expo.dev/). To build commits from GitHub, [link your
+    repository to the project](/eas/workflows/get-started/#automate-workflows-with-github-events).
+    The `eas workflow:run` command can start the workflow without a linked repository. This command
+    needs a **package.json** and an [app config](/workflow/configuration/) that contains the project
+    ID.
+  </Requirement>
+  <Requirement title="A shared scheme for your app">
+    The job builds a shared scheme of your Xcode project. In the **Manage Schemes** dialog of Xcode,
+    select **Shared** for the scheme of your app. Then commit the **.xcscheme** file.
+  </Requirement>
+  <Requirement title="Signing credentials for device builds">
+    A `store` or `internal` build needs a distribution certificate and a provisioning profile stored
+    for your project. See [Signing credentials](#signing-credentials). A simulator build needs no
+    credentials.
+  </Requirement>
+</Prerequisites>
+
+#### Xcode build syntax
+
+```yaml
+jobs:
+  build_ios:
+    type: build
+    runs_on: macos-medium | macos-large # optional
+    image: string # optional - see https://docs.expo.dev/build-reference/infrastructure/ for a list of available images.
+    params:
+      platform: ios # required
+      builder: xcode # required
+      distribution: store | internal | simulator # optional - default: store
+      app_identifier: string # required for store and internal builds
+      project_directory: string # optional
+      xcode_project_file: string # optional
+      xcode_scheme: string # optional
+      xcode_configuration: string # optional
+      enterprise_provisioning: adhoc | universal # optional - for internal builds
+      auto_increment: boolean # optional
+      message: string # optional
+    hooks:
+      after_checkout: step[] # optional - steps to run after the job checks out your project.
+```
+
+#### Xcode build parameters
+
+You can pass the following parameters into the `params` list:
+
+| Parameter               | Type    | Description                                                                                                                                                                                                                                                                                                |
+| ----------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| platform                | string  | **Required.** Set it to `ios`.                                                                                                                                                                                                                                                                             |
+| builder                 | string  | **Required.** Set it to `xcode`.                                                                                                                                                                                                                                                                           |
+| distribution            | string  | Optional. How you distribute the app. Use `store` for the Apple App Store, `internal` for ad hoc or enterprise distribution, or `simulator` for a simulator build. Defaults to `store`.                                                                                                                    |
+| app_identifier          | string  | **Required** for `store` and `internal` builds, optional for simulator builds. The bundle identifier of the app. For `store` and `internal` builds, the job signs the app with the [credentials stored for this identifier](#signing-credentials).                                                         |
+| project_directory       | string  | Optional. The directory that holds the Xcode project. A relative path such as `ios` starts from the [base directory](/build/building-from-github/#configure-your-repository-settings) of your project. To start from the repository root instead, begin the path with `/`. Defaults to the base directory. |
+| xcode_project_file      | string  | Optional. The **.xcworkspace** or **.xcodeproj** to build, relative to `project_directory`. To start from the repository root instead, begin the path with `/`. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                         |
+| xcode_scheme            | string  | Optional. The shared scheme to build. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                                                                                   |
+| xcode_configuration     | string  | Optional. The build configuration to use. See [Project and scheme detection](#project-and-scheme-detection) for the default.                                                                                                                                                                               |
+| enterprise_provisioning | string  | Optional, for `internal` builds. The credentials that sign the build: `adhoc` for ad hoc credentials, or `universal` for enterprise credentials. Set this parameter when you store both kinds of credentials for the same bundle identifier.                                                               |
+| auto_increment          | boolean | Optional. Whether the job sets the [build number](#build-number) of the app. Defaults to `true` for `store` builds and to `false` for other builds.                                                                                                                                                        |
+| message                 | string  | Optional. Custom message attached to the build.                                                                                                                                                                                                                                                            |
+
+By default, the job runs on the `latest` [iOS server image](/build-reference/infrastructure/#ios-server-images). To build with another Xcode version, set [`image`](/eas/workflows/syntax/#jobsjob_idimage) on the job.
+
+#### Project and scheme detection
+
+The job looks in `project_directory` and decides what to build:
+
+- **CocoaPods**: If the directory has a **Podfile**, the job runs `pod install` first.
+- **Project file**: The job builds the **.xcworkspace** in the directory, or the **.xcodeproj** if there is no workspace. If the job finds several workspaces, or several projects and no workspace, set `xcode_project_file`.
+- **Scheme**: The job builds the shared scheme whose **Archive** action builds an app. A simulator build looks at the **Run** action. If several schemes match, the job takes the first one by name. Set `xcode_scheme` to build another scheme.
+- **Build configuration**: The job uses the configuration of the scheme's **Archive** action. A simulator build uses the configuration of the **Run** action. Set `xcode_configuration` to use another configuration.
+
+The build logs show the project file, scheme, and build configuration that the job uses.
+
+#### Signing credentials
+
+Before a `store` or `internal` build, add signing credentials for the bundle identifier of your app on the [Credentials page](https://expo.dev/accounts/[account]/projects/[project]/credentials) of your project. The page asks for:
+
+- **Distribution type**: Choose **App Store** for `store` builds, or **Ad-hoc** or **Enterprise** for `internal` builds.
+- **Distribution certificate**: Upload a **.p12** file and enter its password.
+- **Provisioning profile**: Upload the **.mobileprovision** file that matches the bundle identifier, the distribution type, and the certificate.
+
+You can skip the push key and the App Store Connect API key.
+
+Your app can have other targets that need a provisioning profile, such as a widget extension. Add credentials for the bundle identifier of each of these targets, with the same distribution type as the app.
+
+Then set `app_identifier` in the job to the bundle identifier of your app.
+
+#### Build number
+
+When `auto_increment` is `true`, the job sets the build number of the app before the build starts. The job compares the build number in your project with the last number that Expo Services stored for the app. Then the job adds one to the larger of the two. For a number with several components, such as `1.2.3`, the job adds one to the last component. If Expo Services has stored no number yet and your project has build number 1, the build keeps 1. Expo Services stores the new number for the next build. The number in your repository stays the same.
+
+#### Xcode build environment variables
+
+The job reads [Expo Services environment variables](/eas/environment-variables/) from the `production` environment for `store` builds, and from `preview` for other builds. Set [`environment`](/eas/workflows/syntax/#jobsjob_idenvironment) on the job to use another environment.
+
+#### Xcode build outputs
+
+The job sets these [outputs of the Build job](#outputs): `build_id`, `app_build_version`, `app_identifier`, `app_version`, `distribution`, `git_commit_hash`, and `platform`. For a simulator build, `distribution` is `internal` and the job also sets `simulator` to `true`.
+
+#### Xcode build hooks
+
+The job supports the following hook:
+
+- `after_checkout`: steps to run after the job checks out your project.
+
+Use `after_checkout` to prepare or generate the Xcode project. The steps run before `pod install` and before [project detection](#project-and-scheme-detection).
+
+See [`jobs.<job_id>.hooks`](/eas/workflows/syntax/#jobsjob_idhooks) for the general hooks syntax.
+
+#### Xcode build examples
+
+Here are some practical examples of building an Xcode project:
+
+<Collapsible summary="Build for a simulator on pull requests">
+
+This workflow builds your app for the iOS Simulator when you open or update a pull request that targets the main branch.
+
+```yaml .eas/workflows/build-ios-simulator.yml
+name: Build iOS Simulator app
+
+on:
+  pull_request:
+    branches: ['main']
+
+jobs:
+  build_ios_simulator:
+    name: Build iOS Simulator app
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: simulator
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for the Apple App Store">
+
+This workflow builds your app for the Apple App Store, the default `distribution`, whenever you push to the main branch. Replace `com.example.myapp` with the bundle identifier of your app.
+
+```yaml .eas/workflows/build-ios-store.yml
+name: Build iOS app for the Apple App Store
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_ios:
+    name: Build iOS
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      app_identifier: com.example.myapp
+```
+
+</Collapsible>
+
+<Collapsible summary="Build for internal distribution">
+
+This workflow builds your app for internal distribution whenever you push to the main branch. Replace `com.example.myapp` with the bundle identifier of your app.
+
+```yaml .eas/workflows/build-ios-internal.yml
+name: Build iOS app for internal distribution
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_ios_internal:
+    name: Build iOS internal
+    type: build
+    params:
+      platform: ios
+      builder: xcode
+      distribution: internal
+      app_identifier: com.example.myapp
 ```
 
 </Collapsible>
