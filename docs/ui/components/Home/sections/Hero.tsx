@@ -6,8 +6,8 @@ import { useState } from 'react';
 import {
   ClaudeLogoIcon,
   CursorLogoIcon,
+  GrokLogoIcon,
   OpenAILogoIcon,
-  XAILogoIcon,
 } from '~/ui/components/CustomIcons/AIProviderIcons';
 import {
   HERO_PATTERN_HEIGHT,
@@ -18,7 +18,7 @@ import {
 const AGENT_LOGOS = [
   { Logo: ClaudeLogoIcon, className: 'text-[#d77655]' },
   { Logo: OpenAILogoIcon, className: 'text-default' },
-  { Logo: XAILogoIcon, className: 'text-default' },
+  { Logo: GrokLogoIcon, className: 'text-default' },
   { Logo: CursorLogoIcon, className: 'text-default' },
 ];
 
