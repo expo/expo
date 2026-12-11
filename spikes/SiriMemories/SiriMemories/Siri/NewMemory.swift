@@ -3,15 +3,15 @@ import AppIntents
 /// A memory that Siri fills in from what the person says, for `AddMemoryIntent` to save.
 @AppEntity(.generable)
 struct NewMemory: TransientAppEntity {
-  static let typeDisplayRepresentation: TypeDisplayRepresentation = "New Memory"
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Nytt minne"
 
-  @Property(title: "Title", description: "A short name for the memory, such as \"Ingrid's birthday\" or \"Parking spot\".")
+  @Property(title: "Tittel", description: "Et kort navn på minnet, for eksempel \"Ingrids bursdag\" eller \"Parkeringsplass\".")
   var title: String
 
-  @Property(title: "Text", description: "The fact to remember, complete and in the person's own words.")
+  @Property(title: "Tekst", description: "Det som skal huskes, fullstendig og med personens egne ord.")
   var body: String
 
-  @Property(title: "Tags", description: "One to three short lowercase words that group the memory, such as \"family\" or \"health\".")
+  @Property(title: "Stikkord", description: "Ett til tre korte ord med små bokstaver som grupperer minnet, for eksempel \"familie\" eller \"helse\".")
   var tags: [String]
 
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }

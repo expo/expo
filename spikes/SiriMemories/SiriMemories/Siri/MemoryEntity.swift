@@ -4,26 +4,26 @@ import Foundation
 
 /// A memory as Siri and Spotlight see it.
 struct MemoryEntity: IndexedEntity {
-  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Memory"
+  static let typeDisplayRepresentation: TypeDisplayRepresentation = "Minne"
   static let defaultQuery = MemoryEntityQuery()
 
   let id: UUID
 
-  @Property(title: "Title", description: "A short name for the memory, such as \"Ingrid's birthday\" or \"Parking spot\".", indexingKey: \.title)
+  @Property(title: "Tittel", description: "Et kort navn på minnet, for eksempel \"Ingrids bursdag\" eller \"Parkeringsplass\".", indexingKey: \.title)
   var title: String
 
   // The text holds the details, so Siri asks for an unlock before it uses them. The title stays
   // readable, so Siri can still say what it found.
-  @Property(title: "Text", description: "The fact the person asked the app to remember, in their own words.", authenticationPolicy: .requiresAuthentication, indexingKey: \.textContent)
+  @Property(title: "Tekst", description: "Det personen ba appen om å huske, med personens egne ord.", authenticationPolicy: .requiresAuthentication, indexingKey: \.textContent)
   var body: String
 
-  @Property(title: "Tags", description: "Short words that group the memory, such as \"family\" or \"health\".", indexingKey: \.keywords)
+  @Property(title: "Stikkord", description: "Korte ord som grupperer minnet, for eksempel \"familie\" eller \"helse\".", indexingKey: \.keywords)
   var tags: [String]
 
-  @Property(title: "Created", description: "When the person saved the memory.", indexingKey: \.contentCreationDate)
+  @Property(title: "Opprettet", description: "Når personen lagret minnet.", indexingKey: \.contentCreationDate)
   var createdAt: Date
 
-  @Property(title: "Last Updated", description: "When the memory last changed.", visibility: .internal)
+  @Property(title: "Sist endret", description: "Når minnet sist ble endret.", visibility: .internal)
   var updatedAt: Date
 
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }

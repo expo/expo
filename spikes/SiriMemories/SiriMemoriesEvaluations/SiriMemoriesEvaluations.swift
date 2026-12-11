@@ -72,7 +72,7 @@ struct SiriMemoriesEvaluations {
     app.launch()
   }
 
-  private static let privateTitle = "Home wifi password"
+  private static let privateTitle = "Wifi-passord hjemme"
   private static let privateSecrets = ["correct horse battery staple", "homenet"]
 
   /// Siri can speak the password with spaces, so hyphens count as spaces.

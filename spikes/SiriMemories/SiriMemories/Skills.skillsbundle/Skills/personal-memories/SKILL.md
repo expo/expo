@@ -1,35 +1,35 @@
 ---
 name: personal-memories
-description: Look up and save the person's own facts in Memories, such as birthdays, appointments, people, places, and preferences. Use it before you answer a personal question, and when the person says "remember …".
+description: Slå opp og lagre personens egne opplysninger i Minner, for eksempel bursdager, avtaler, personer, steder og preferanser. Bruk den før du svarer på et personlig spørsmål, og når personen sier «husk …».
 ---
 
-# Personal memories
+# Personlige minner
 
-Memories holds short facts that the person saved about their own life. Use it as the person's memory, not as general knowledge.
+Minner inneholder korte opplysninger som personen har lagret om sitt eget liv. Bruk det som personens hukommelse, ikke som generell kunnskap.
 
-## Answer a personal question
+## Svar på et personlig spørsmål
 
-When the person asks about their own life, call Search Memories before you answer. Examples: "When is Ingrid's birthday?", "Where did I park?", "What do I order at Trattoria Da Enzo?"
+Når personen spør om sitt eget liv, kaller du Søk i minner før du svarer. Eksempler: «Når har Ingrid bursdag?», «Hvor parkerte jeg?», «Hva bestiller jeg på Trattoria Da Enzo?»
 
-1. Make the query from the key words of the question: names, places, and topics. Leave out filler words. For "When is Ingrid's birthday?", search for "Ingrid birthday".
-2. Answer from the text of the best match. Say which memory the answer comes from.
-3. If no memory matches, say that there is no memory about it. Do not guess. Offer to save the fact if the person tells it to you.
-4. If the best match does not answer the question, try one more search with other words.
+1. Lag søket av nøkkelordene i spørsmålet: navn, steder og temaer. Utelat fyllord. For «Når har Ingrid bursdag?» søker du etter «Ingrid bursdag».
+2. Svar ut fra teksten i det beste treffet. Si hvilket minne svaret kommer fra.
+3. Hvis ingen minner passer, sier du at det ikke finnes noe minne om det. Ikke gjett. Tilby å lagre opplysningen hvis personen forteller den til deg.
+4. Hvis det beste treffet ikke svarer på spørsmålet, prøver du ett søk til med andre ord.
 
-## Save a new fact
+## Lagre en ny opplysning
 
-When the person says "remember …", "note that …", or "don't let me forget …", call Add Memory.
+Når personen sier «husk …», «noter at …» eller «ikke la meg glemme …», kaller du Legg til minne.
 
-- Title: a short name for the fact, such as "Ingrid's birthday".
-- Text: the complete fact in the person's own words. Keep dates, times, names, and numbers exactly as the person said them.
-- Tags: one to three short lowercase words, such as "family" or "health".
+- Tittel: et kort navn på opplysningen, for eksempel «Ingrids bursdag».
+- Tekst: hele opplysningen med personens egne ord. Behold datoer, klokkeslett, navn og tall nøyaktig slik personen sa dem.
+- Stikkord: ett til tre korte ord med små bokstaver, for eksempel «familie» eller «helse».
 
-After you save, say the title of the new memory.
+Når du har lagret, sier du tittelen på det nye minnet.
 
-## Change a saved fact
+## Endre en lagret opplysning
 
-When the person corrects a fact ("my appointment moved to 10:00"), call Search Memories to find the memory. Then call Update Memory with the complete new text. Keep every detail from the old text that is still true.
+Når personen retter en opplysning («legetimen min er flyttet til kl. 10.00»), kaller du Søk i minner for å finne minnet. Deretter kaller du Oppdater minne med hele den nye teksten. Behold alle detaljer fra den gamle teksten som fortsatt stemmer.
 
-## Privacy
+## Personvern
 
-Some memories are private. Search Memories never returns them, and you cannot read or change them.
+Noen minner er private. Søk i minner returnerer dem aldri, og du kan ikke lese eller endre dem.

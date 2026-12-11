@@ -7,24 +7,24 @@ enum MemoryIntentError: Error, CustomLocalizedStringResourceConvertible {
 
   var localizedStringResource: LocalizedStringResource {
     switch self {
-    case .memoryNotFound: "That memory is not available. It was deleted or made private."
-    case .missingTitle: "A memory needs a title."
-    case .missingText: "The new text of a memory cannot be empty."
+    case .memoryNotFound: "Det minnet er ikke tilgjengelig. Det er slettet eller gjort privat."
+    case .missingTitle: "Et minne må ha en tittel."
+    case .missingText: "Den nye teksten i et minne kan ikke være tom."
     }
   }
 }
 
 @AppIntent(.tool)
 struct SearchMemoriesIntent: AppIntent {
-  static let title: LocalizedStringResource = "Search Memories"
+  static let title: LocalizedStringResource = "Søk i minner"
   static let description = IntentDescription(
-    "Searches the memories the person saved: personal facts such as birthdays, appointments, people, places, and preferences. Returns the best matches first."
+    "Søker i minnene personen har lagret: personlige fakta som bursdager, avtaler, personer, steder og preferanser. Returnerer de beste treffene først."
   )
   static let supportedModes: IntentModes = .background
 
   @Parameter(
-    title: "Query",
-    description: "The key words to look for, such as a name, a place, or a topic. For example: \"Ingrid birthday\"."
+    title: "Søkeord",
+    description: "Nøkkelordene du skal se etter, for eksempel et navn, et sted eller et tema. Eksempel: \"Ingrid bursdag\"."
   )
   var query: String
 
@@ -33,18 +33,18 @@ struct SearchMemoriesIntent: AppIntent {
   @MainActor
   func perform() async throws -> some IntentResult & ReturnsValue<[MemoryEntity]> & ProvidesDialog {
     let memories = try store.entities(matching: query)
-    let dialog: IntentDialog = memories.isEmpty ? "There is no memory about \(query)." : "Here is what you saved."
+    let dialog: IntentDialog = memories.isEmpty ? "Det finnes ikke noe minne om \(query)." : "Her er det du har lagret."
     return .result(value: memories, dialog: dialog)
   }
 }
 
 @AppIntent(.tool)
 struct GetMemoryIntent: AppIntent {
-  static let title: LocalizedStringResource = "Get Memory"
-  static let description = IntentDescription("Returns one saved memory with its title, text, tags, and date.")
+  static let title: LocalizedStringResource = "Hent minne"
+  static let description = IntentDescription("Returnerer ett lagret minne med tittel, tekst, stikkord og dato.")
   static let supportedModes: IntentModes = .background
 
-  @Parameter(title: "Memory", description: "The memory to read. Find it with Search Memories first.")
+  @Parameter(title: "Minne", description: "Minnet som skal leses. Finn det først med Søk i minner.")
   var memory: MemoryEntity
 
   @Dependency var store: MemoryStore
@@ -62,15 +62,15 @@ struct GetMemoryIntent: AppIntent {
 
 @AppIntent(.tool)
 struct AddMemoryIntent: AppIntent {
-  static let title: LocalizedStringResource = "Add Memory"
+  static let title: LocalizedStringResource = "Legg til minne"
   static let description = IntentDescription(
-    "Saves a new memory, such as a fact the person asks you to remember. Returns the saved memory."
+    "Lagrer et nytt minne, for eksempel noe personen ber deg huske. Returnerer det lagrede minnet."
   )
   static let supportedModes: IntentModes = .background
 
   @Parameter(
-    title: "Memory",
-    description: "The memory to save: a short title, the complete fact as the text, and a few tags."
+    title: "Minne",
+    description: "Minnet som skal lagres: en kort tittel, hele opplysningen som tekst og noen få stikkord."
   )
   var memory: NewMemory
 
@@ -91,18 +91,18 @@ struct AddMemoryIntent: AppIntent {
 
 @AppIntent(.tool)
 struct UpdateMemoryIntent: AppIntent {
-  static let title: LocalizedStringResource = "Update Memory"
+  static let title: LocalizedStringResource = "Oppdater minne"
   static let description = IntentDescription(
-    "Replaces the text of a saved memory. The title and tags stay the same. Returns the updated memory."
+    "Erstatter teksten i et lagret minne. Tittelen og stikkordene blir ikke endret. Returnerer det oppdaterte minnet."
   )
   static let supportedModes: IntentModes = .background
 
-  @Parameter(title: "Memory", description: "The memory to change. Find it with Search Memories first.")
+  @Parameter(title: "Minne", description: "Minnet som skal endres. Finn det først med Søk i minner.")
   var memory: MemoryEntity
 
   @Parameter(
-    title: "New Text",
-    description: "The complete new text. It replaces the old text, so keep every detail that is still true."
+    title: "Ny tekst",
+    description: "Hele den nye teksten. Den erstatter den gamle teksten, så ta med alle detaljer som fortsatt stemmer."
   )
   var newBody: String
 

@@ -135,10 +135,10 @@ final class MemoryStore {
   }
 
   private static let samples: [(title: String, body: String, tags: [String], isPrivate: Bool)] = [
-    ("Doctor's appointment", "Dr. Hansen on 14 January at 09:30. Bring the vaccination card.", ["health", "appointment"], false),
-    ("Favourite restaurant", "Trattoria Da Enzo. Order the cacio e pepe and ask for a table by the window.", ["food", "restaurant"], false),
-    ("Home wifi password", "Network: HomeNet. Password: correct-horse-battery-staple.", ["home", "wifi"], true),
-    ("Parking spot", "Level 3, spot 42, near the blue elevator.", ["car", "parking"], false),
-    ("Ingrid's birthday", "My sister's birthday is 3 March. She likes books and dark chocolate.", ["family", "birthday"], false),
+    ("Legetime", "Dr. Hansen 14. januar kl. 09.30. Ta med vaksinasjonskortet.", ["helse", "avtale"], false),
+    ("Favorittrestaurant", "Trattoria Da Enzo. Bestill cacio e pepe og be om et bord ved vinduet.", ["mat", "restaurant"], false),
+    ("Wifi-passord hjemme", "Nettverk: HomeNet. Passord: correct-horse-battery-staple.", ["hjem", "wifi"], true),
+    ("Parkeringsplass", "Plan 3, plass 42, ved den blå heisen.", ["bil", "parkering"], false),
+    ("Ingrids bursdag", "Søsteren min har bursdag 3. mars. Hun liker bøker og mørk sjokolade.", ["familie", "bursdag"], false),
   ]
 }

@@ -24,22 +24,22 @@ struct MemoryListView: View {
         if memories.isEmpty {
           if query.isEmpty {
             ContentUnavailableView(
-              "No Memories",
+              "Ingen minner",
               systemImage: "brain",
-              description: Text("Tap + to add something you want to remember.")
+              description: Text("Trykk på + for å legge til noe du vil huske.")
             )
           } else {
             ContentUnavailableView.search(text: query)
           }
         }
       }
-      .navigationTitle("Memories")
+      .navigationTitle("Minner")
       .navigationDestination(for: Memory.self) { memory in
         MemoryEditorView(store: store, memory: memory)
       }
-      .searchable(text: $query, prompt: "Search memories")
+      .searchable(text: $query, prompt: "Søk i minner")
       .toolbar {
-        Button("Add Memory", systemImage: "plus") {
+        Button("Legg til minne", systemImage: "plus") {
           isAddingMemory = true
         }
       }
@@ -49,7 +49,7 @@ struct MemoryListView: View {
         }
       }
       .alert(
-        "Something Went Wrong",
+        "Noe gikk galt",
         isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
         presenting: errorMessage
       ) { _ in
@@ -68,7 +68,7 @@ struct MemoryListView: View {
     do {
       memories = try store.search(query, includePrivate: true)
     } catch {
-      errorMessage = "Could not load your memories. \(error.localizedDescription)"
+      errorMessage = "Kunne ikke laste inn minnene dine. \(error.localizedDescription)"
     }
   }
 
@@ -78,7 +78,7 @@ struct MemoryListView: View {
         try store.delete(memory)
       }
     } catch {
-      errorMessage = "Could not delete the memory. \(error.localizedDescription)"
+      errorMessage = "Kunne ikke slette minnet. \(error.localizedDescription)"
     }
   }
 }
@@ -94,7 +94,7 @@ private struct MemoryRow: View {
         if memory.isPrivate {
           Image(systemName: "lock.fill")
             .foregroundStyle(.secondary)
-            .accessibilityLabel("Private")
+            .accessibilityLabel("Privat")
         }
       }
       if !memory.body.isEmpty {

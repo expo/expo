@@ -27,37 +27,37 @@ struct MemoryEditorView: View {
   var body: some View {
     Form {
       Section {
-        TextField("Title", text: $title)
-        TextField("What do you want to remember?", text: $bodyText, axis: .vertical)
+        TextField("Tittel", text: $title)
+        TextField("Hva vil du huske?", text: $bodyText, axis: .vertical)
           .lineLimit(4...)
       }
       Section {
-        TextField("Tags", text: $tagsText)
+        TextField("Stikkord", text: $tagsText)
           .textInputAutocapitalization(.never)
       } footer: {
-        Text("Separate tags with commas.")
+        Text("Skill stikkordene med komma.")
       }
       Section {
-        Toggle("Private", isOn: $isPrivate)
+        Toggle("Privat", isOn: $isPrivate)
       } footer: {
-        Text("Siri never reads private memories.")
+        Text("Siri leser aldri private minner.")
       }
     }
-    .navigationTitle(memory == nil ? "New Memory" : "Edit Memory")
+    .navigationTitle(memory == nil ? "Nytt minne" : "Rediger minne")
     .navigationBarTitleDisplayMode(.inline)
     .toolbar {
       if memory == nil {
         ToolbarItem(placement: .cancellationAction) {
-          Button("Cancel") { dismiss() }
+          Button("Avbryt") { dismiss() }
         }
       }
       ToolbarItem(placement: .confirmationAction) {
-        Button("Save", action: save)
+        Button("Lagre", action: save)
           .disabled(trimmedTitle.isEmpty)
       }
     }
     .alert(
-      "Could Not Save",
+      "Kunne ikke lagre",
       isPresented: Binding(get: { errorMessage != nil }, set: { if !$0 { errorMessage = nil } }),
       presenting: errorMessage
     ) { _ in

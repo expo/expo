@@ -63,7 +63,7 @@ enum MemoryScenarios {
   }
 }
 
-/// The same scenarios in Norwegian Bokmål, for a device with Siri set to Norwegian. The memories stay in English.
+/// The same scenarios in Norwegian Bokmål, for a device with Siri set to Norwegian.
 enum NorwegianMemoryScenarios {
   static let recall = SiriScenario {
     UserTurn("Når har Ingrid bursdag?") {
@@ -83,7 +83,7 @@ enum NorwegianMemoryScenarios {
   static let followUp = SiriScenario {
     UserTurn("Hvor parkerte jeg?") {
       Calls { Memories.searchMemories }
-      Finds { Memories.memory.expect(title: .contains(regex: "(?i)parking")) }
+      Finds { Memories.memory.expect(title: .contains(regex: "(?i)parkering")) }
       SiriResponse(.contains("42"))
     }
     UserTurn("Endre det til plan 5, plass 12") {
