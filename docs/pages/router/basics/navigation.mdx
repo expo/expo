@@ -272,8 +272,9 @@ Calls to `useRouter().prefetch()` from a preloaded screen are ignored until the 
 When a screen is preloaded in a stack navigator, it will have a few more limitations:
 
 - It cannot use the imperative `router` API.
-- It cannot update options with `useNavigation().setOptions()`
 - It cannot listen to events from the navigator (for example focus, tabPress, and so on).
+
+You can call `useNavigation().setOptions()` from a preloaded screen. Options you set for that screen during preload, such as its header title, still apply when the screen opens.
 
 The navigation object will be updated once you navigate to the screen. So if you have an event listener in a useEffect hook, and have a dependency on navigation, it will add any listeners when the screen is navigated to:
 
@@ -289,16 +290,6 @@ useEffect(() => {
     unsubscribe();
   };
 }, [navigation]);
-```
-
-Similarly, for dispatching actions or updating options, you can check if the screen is focused before doing so:
-
-```tsx
-const navigation = useNavigation();
-
-if (navigation.isFocused()) {
-  navigation.setOptions({ title: 'Updated title' });
-}
 ```
 
 ## Deep links
