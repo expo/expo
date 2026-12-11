@@ -265,7 +265,7 @@ export async function loadMetroConfigAsync(
     Log.warn(`React 19 is enabled by default. Remove unused experiments.reactCanary flag.`);
   }
 
-  const terminalReporter = new MetroTerminalReporter(serverRoot, terminal);
+  const terminalReporter = new MetroTerminalReporter(serverRoot, terminal, isExporting);
 
   let config: ExpoMetroConfig = await loadUserConfig({
     projectRoot,
@@ -704,6 +704,7 @@ export async function instantiateMetroAsync(
           serverRoot: this._config.server.unstable_serverRoot ?? this._config.projectRoot,
         });
         logger?.point('serialize_end');
+        reporter.onFastRefreshUpdate();
         return {
           type: 'update',
           body: {
