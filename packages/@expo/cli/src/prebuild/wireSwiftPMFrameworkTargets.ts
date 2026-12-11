@@ -1,11 +1,13 @@
+import { IOSConfig } from '@expo/config-plugins';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 
-import { getSwiftPMMarkerPath, getSwiftPMPbxprojPath, parseSwiftPMPbxproj } from './swiftPMProject';
+import { getSwiftPMPbxprojPath, parseSwiftPMPbxproj } from './swiftPMProject';
 
 const INHERIT_SETTING = 'EXPO_SPM_INHERIT_APP_WIRING';
 const MODULES_PROVIDER_FILE_NAME = 'ExpoModulesProvider.swift';
+const GENERATED_XCCONFIG_PATH = 'ReactNativeSPM/ReactNativeSPM.xcconfig';
 
 interface MirroredScriptPhase {
   name: string;
@@ -89,7 +91,10 @@ export function wireSwiftPMFrameworkTargets(projectRoot: string): void {
   if (!inheritingTargets.length) {
     return;
   }
-  const app = findAppTarget(targets, readInjectedTargetName(getSwiftPMMarkerPath(projectRoot)));
+  const app = findAppTarget(
+    targets,
+    readInjectedTargetName(IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot))
+  );
 
   for (const [targetId, target] of inheritingTargets) {
     const wiring: Wiring = {
@@ -225,33 +230,38 @@ function mirrorPackageProducts({ objects, app, target, sources, deriveId }: Wiri
   }
 }
 
+/**
+ * Bases every configuration on the xcconfig that React Native generates, not on the app's base
+ * configuration: React Native keeps an app xcconfig that already includes the generated one.
+ */
 function mirrorBaseConfiguration({ objects, app, target }: Wiring): void {
-  const appConfigurations = configurationsOf(objects, app);
-  const appXcconfigs = new Set(
-    appConfigurations.map((configuration) => configuration.baseConfigurationReference)
+  const [xcconfigId] =
+    entriesOf<{ path?: string }>(objects, 'PBXFileReference').find(
+      ([, file]) => file.path && unquote(file.path) === GENERATED_XCCONFIG_PATH
+    ) ?? [];
+  if (!xcconfigId) {
+    throw new Error(
+      `The framework target "${unquote(target.name)}" sets ${INHERIT_SETTING}, but the Xcode project has no reference to ${GENERATED_XCCONFIG_PATH}, the xcconfig that React Native's setup-apple-spm.js generates, so the framework target cannot be based on it. Run \`npx expo prebuild --clean --platform ios\` to set up the project again.`
+    );
+  }
+  const xcconfigName = path.posix.basename(GENERATED_XCCONFIG_PATH);
+  const appConfigurationNames = configurationsOf(objects, app).map((configuration) =>
+    unquote(configuration.name)
   );
   for (const configuration of configurationsOf(objects, target)) {
-    const source = appConfigurations.find((candidate) => candidate.name === configuration.name);
-    if (!source) {
+    if (!appConfigurationNames.includes(unquote(configuration.name))) {
       throw new Error(
-        `The framework target "${unquote(target.name)}" sets ${INHERIT_SETTING}, but the app target "${unquote(app.name)}" has no "${unquote(configuration.name)}" configuration to copy the base configuration (xcconfig) from. The app target has ${appConfigurations.map((candidate) => unquote(candidate.name)).join(', ')}. Add a "${unquote(configuration.name)}" configuration to the app target, or rename the framework target's configuration to match one of the app target's.`
+        `The framework target "${unquote(target.name)}" sets ${INHERIT_SETTING}, but the app target "${unquote(app.name)}" has no "${unquote(configuration.name)}" configuration, and ${xcconfigName} sets build settings only for the app target's configurations: ${appConfigurationNames.join(', ')}. Add a "${unquote(configuration.name)}" configuration to the app target, or rename the framework target's configuration to match one of the app target's.`
       );
     }
     const current = configuration.baseConfigurationReference;
-    if (current && !appXcconfigs.has(current)) {
+    if (current && current !== xcconfigId) {
       throw new Error(
-        `The framework target "${unquote(target.name)}" sets ${INHERIT_SETTING}, but its "${unquote(configuration.name)}" configuration already has its own base configuration (${unquote(configuration.baseConfigurationReference_comment ?? current)}), which prebuild does not replace with the app target's xcconfig. Remove the base configuration from that configuration so prebuild can set the app target's, or remove ${INHERIT_SETTING} from the target and include the app target's xcconfig from your own.`
+        `The framework target "${unquote(target.name)}" sets ${INHERIT_SETTING}, but its "${unquote(configuration.name)}" configuration already has its own base configuration (${unquote(configuration.baseConfigurationReference_comment ?? current)}), which prebuild does not replace with ${xcconfigName}. Remove the base configuration from that configuration so prebuild can set ${xcconfigName}, or remove ${INHERIT_SETTING} from the target and include ${GENERATED_XCCONFIG_PATH} from your own xcconfig.`
       );
     }
-    if (!source.baseConfigurationReference) {
-      delete configuration.baseConfigurationReference;
-      delete configuration.baseConfigurationReference_comment;
-      continue;
-    }
-    configuration.baseConfigurationReference = source.baseConfigurationReference;
-    if (source.baseConfigurationReference_comment) {
-      configuration.baseConfigurationReference_comment = source.baseConfigurationReference_comment;
-    }
+    configuration.baseConfigurationReference = xcconfigId;
+    configuration.baseConfigurationReference_comment = xcconfigName;
   }
 }
 

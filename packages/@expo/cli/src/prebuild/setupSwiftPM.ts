@@ -1,3 +1,4 @@
+import { IOSConfig } from '@expo/config-plugins';
 import type { SpawnResult } from '@expo/spawn-async';
 import spawnAsync from '@expo/spawn-async';
 import chalk from 'chalk';
@@ -9,7 +10,7 @@ import { Log } from '../log';
 import { env } from '../utils/env';
 import { CommandError } from '../utils/errors';
 import { logNewSection } from '../utils/ora';
-import { getSwiftPMMarkerPath, getSwiftPMPbxprojPath, parseSwiftPMPbxproj } from './swiftPMProject';
+import { getSwiftPMPbxprojPath, parseSwiftPMPbxproj } from './swiftPMProject';
 import {
   mentionsInheritAppWiring,
   wireSwiftPMFrameworkTargets,
@@ -45,7 +46,7 @@ const COCOAPODS_LEFTOVER_PATTERN = new RegExp(
  * it, so CocoaPods never runs against a Swift Package Manager project.
  */
 export function assertNoSwiftPMMarker(projectRoot: string): void {
-  const marker = getSwiftPMMarkerPath(projectRoot);
+  const marker = IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot);
   if (marker) {
     throw new CommandError(
       'SWIFTPM_NOT_ENABLED',
@@ -64,7 +65,9 @@ export async function setupSwiftPMAsync(
 ): Promise<void> {
   const script = resolveSetupAppleSpmScript(projectRoot);
   const args = [
-    ...(getSwiftPMMarkerPath(projectRoot) ? ['update'] : ['add', '--deintegrate']),
+    ...(IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(projectRoot)
+      ? ['update']
+      : ['add', '--deintegrate']),
     '--yes',
     '--config-command',
     AUTOLINKING_CONFIG_COMMAND,

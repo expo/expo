@@ -22,9 +22,6 @@ const xcode = require(
 const { spmUpdateCommand } = require('./commands');
 const { pluginError } = require('./diagnostics');
 
-/** Written by RN's SwiftPM injector into the .xcodeproj it modified. */
-const INJECTION_MARKER = '.spm-injected.json';
-
 /** In the order IOSConfig.Paths.getAllPBXProjectPaths picks them, which prebuild writes through. */
 function listXcodeProjects(appRoot) {
   try {
@@ -50,10 +47,8 @@ function listXcodeProjects(appRoot) {
  * recompile the registry. The marker names the target that actually compiles
  * the provider, whoever is asking.
  */
-function readInjectionMarker(appRoot, projects) {
-  const markers = projects
-    .map((project) => path.join(project, INJECTION_MARKER))
-    .filter((marker) => fs.existsSync(marker));
+function readInjectionMarker(appRoot) {
+  const markers = IOSConfig.SwiftPackageManager.getSwiftPMMarkerPaths(appRoot);
   if (markers.length > 1) {
     // RN injects into the first project it finds; matching that guess could
     // register inline modules against a target nobody builds. Say so instead —
@@ -199,7 +194,7 @@ function findEntitlementsFile(appRoot, projectPath, targetName) {
  */
 function resolveAppTarget(appRoot) {
   const projects = listXcodeProjects(appRoot);
-  const marker = readInjectionMarker(appRoot, projects);
+  const marker = readInjectionMarker(appRoot);
   const targetName = marker?.targetName ?? null;
   const podfilePropertiesPath = path.join(appRoot, 'Podfile.properties.json');
   return {
