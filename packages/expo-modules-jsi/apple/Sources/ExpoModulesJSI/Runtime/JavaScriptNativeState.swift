@@ -44,11 +44,14 @@ open class JavaScriptNativeState {
     guard let context else {
       return
     }
-    let unmanagedContext = Unmanaged<JavaScriptNativeState>.fromOpaque(context)
-    let nativeState = unmanagedContext.takeUnretainedValue()
+    // Hermes calls this on its GC thread, whose autorelease pool never drains.
+    autoreleasepool {
+      let unmanagedContext = Unmanaged<JavaScriptNativeState>.fromOpaque(context)
+      let nativeState = unmanagedContext.takeUnretainedValue()
 
-    nativeState.deallocator?(nativeState)
-    unmanagedContext.release()
+      nativeState.deallocator?(nativeState)
+      unmanagedContext.release()
+    }
   }
 
   /// Sets a deallocator, a closure that is invoked when the underlying C++ pointee
