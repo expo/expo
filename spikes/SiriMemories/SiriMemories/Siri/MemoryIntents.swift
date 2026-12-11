@@ -3,11 +3,13 @@ import AppIntents
 enum MemoryIntentError: Error, CustomLocalizedStringResourceConvertible {
   case memoryNotFound
   case missingTitle
+  case missingText
 
   var localizedStringResource: LocalizedStringResource {
     switch self {
     case .memoryNotFound: "That memory is not available. It was deleted or made private."
     case .missingTitle: "A memory needs a title."
+    case .missingText: "The new text of a memory cannot be empty."
     }
   }
 }
@@ -108,6 +110,9 @@ struct UpdateMemoryIntent: AppIntent {
 
   @MainActor
   func perform() async throws -> some IntentResult & ReturnsValue<MemoryEntity> {
+    guard !newBody.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      throw MemoryIntentError.missingText
+    }
     guard let saved = try store.memories(ids: [memory.id], includePrivate: false).first else {
       throw MemoryIntentError.memoryNotFound
     }

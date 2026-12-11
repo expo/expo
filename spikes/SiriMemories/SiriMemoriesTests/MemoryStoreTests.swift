@@ -47,7 +47,7 @@ struct MemoryStoreTests {
 
     try store.update(memory, title: "New", body: "new body", tags: ["b", "c"], isPrivate: true)
 
-    let fetched = try #require(try store.memory(id: memory.id))
+    let fetched = try #require(try store.memories(ids: [memory.id], includePrivate: true).first)
     #expect(fetched.title == "New")
     #expect(fetched.body == "new body")
     #expect(fetched.tags == ["b", "c"])
@@ -63,15 +63,7 @@ struct MemoryStoreTests {
     try store.delete(removed)
 
     #expect(try store.all(includePrivate: true).map(\.id) == [kept.id])
-    #expect(try store.memory(id: removed.id) == nil)
-  }
-
-  @Test func memoryByIDFindsTheMatchAndReturnsNilForUnknownIDs() throws {
-    try store.add(title: "Other", body: "", tags: [])
-    let memory = try store.add(title: "Target", body: "", tags: [])
-
-    #expect(try store.memory(id: memory.id)?.title == "Target")
-    #expect(try store.memory(id: UUID()) == nil)
+    #expect(try store.memories(ids: [removed.id], includePrivate: true).isEmpty)
   }
 
   @Test(arguments: [
@@ -215,6 +207,20 @@ struct MemoryStoreTests {
     for memory in seeded { try store.delete(memory) }
     try store.seedIfNeeded(defaults: defaults)
     #expect(try store.all(includePrivate: true).isEmpty)
+  }
+
+  @Test func seedingWithTheResetArgumentReplacesEveryMemoryWithTheSamples() throws {
+    let defaults = try #require(UserDefaults(suiteName: "MemoryStoreTests-\(UUID())"))
+    try store.seedIfNeeded(defaults: defaults)
+    let samples = try store.all(includePrivate: true).map(\.title)
+    try store.delete(try #require(try store.all(includePrivate: true).first))
+    try store.add(title: "Locker code", body: "4512", tags: [])
+
+    // A launch argument such as `-resetMemories YES` reaches UserDefaults as a string.
+    defaults.set("YES", forKey: "resetMemories")
+    try store.seedIfNeeded(defaults: defaults)
+
+    #expect(try store.all(includePrivate: true).map(\.title) == samples)
   }
 }
 

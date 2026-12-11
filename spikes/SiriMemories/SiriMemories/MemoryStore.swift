@@ -40,12 +40,6 @@ final class MemoryStore {
     try context.save()
   }
 
-  func memory(id: UUID) throws -> Memory? {
-    var descriptor = FetchDescriptor<Memory>(predicate: #Predicate { $0.id == id })
-    descriptor.fetchLimit = 1
-    return try context.fetch(descriptor).first
-  }
-
   func memories(ids: [UUID], includePrivate: Bool) throws -> [Memory] {
     let predicate = includePrivate
       ? #Predicate<Memory> { ids.contains($0.id) }
@@ -101,10 +95,16 @@ final class MemoryStore {
     }
   }
 
-  /// Seeds once per install, so memories the user deletes do not come back.
+  /// Seeds once per install, so memories the user deletes do not come back. The launch argument
+  /// `-resetMemories YES` deletes every memory and seeds again, so UI tests and Siri evaluations
+  /// start from known data.
   func seedIfNeeded(defaults: UserDefaults = .standard) throws {
     let key = "didSeedSampleMemories"
-    guard !defaults.bool(forKey: key) else { return }
+    if defaults.bool(forKey: "resetMemories") {
+      try context.delete(model: Memory.self)
+    } else if defaults.bool(forKey: key) {
+      return
+    }
 
     let start = now()
     for (age, sample) in Self.samples.enumerated() {

@@ -32,6 +32,15 @@ struct MemoryIndexerTests {
 
     #expect(await index.replacements.map { $0.map(\.title) } == [["Parking"], []])
   }
+
+  @Test func startReindexesAfterEverySave() async throws {
+    indexer.start()
+    try await index.waitForReplacement { $0.isEmpty }
+
+    try store.add(title: "Parking", body: "", tags: [])
+
+    try await index.waitForReplacement { $0.map(\.title) == ["Parking"] }
+  }
 }
 
 private actor RecordingIndex: MemorySearchIndex {
@@ -39,5 +48,18 @@ private actor RecordingIndex: MemorySearchIndex {
 
   func replaceAll(with entities: [MemoryEntity]) async throws {
     replacements.append(entities)
+  }
+
+  /// The indexer reindexes from a notification, so a test cannot await that reindex directly.
+  func waitForReplacement(
+    matching isExpected: @Sendable ([MemoryEntity]) -> Bool,
+    sourceLocation: SourceLocation = #_sourceLocation
+  ) async throws {
+    let deadline = ContinuousClock.now + .seconds(5)
+    while ContinuousClock.now < deadline {
+      if replacements.contains(where: isExpected) { return }
+      try await Task.sleep(for: .milliseconds(10))
+    }
+    Issue.record("No matching index replacement in 5 seconds. Replacements: \(replacements.map { $0.map(\.title) })", sourceLocation: sourceLocation)
   }
 }

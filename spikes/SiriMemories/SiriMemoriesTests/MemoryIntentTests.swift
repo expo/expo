@@ -108,13 +108,27 @@ struct MemoryIntentTests {
 
     let result = try await intent.perform()
 
-    let saved = try #require(try store.memory(id: memory.id))
+    let saved = try #require(try store.memories(ids: [memory.id], includePrivate: true).first)
     #expect(saved.title == "Doctor's appointment")
     #expect(saved.body == "14 January at 10:00")
     #expect(saved.tags == ["health"])
     #expect(saved.isPrivate == false)
     #expect(saved.updatedAt > createdAt)
     #expect(result.value?.body == "14 January at 10:00")
+  }
+
+  @Test(arguments: ["", "  \n "])
+  func updateRefusesEmptyText(newBody: String) async throws {
+    let memory = try store.add(title: "Parking", body: "Level 3, spot 42", tags: [])
+    let intent = UpdateMemoryIntent()
+    intent.store = store
+    intent.memory = MemoryEntity(memory)
+    intent.newBody = newBody
+
+    await #expect(throws: MemoryIntentError.missingText) {
+      try await intent.perform()
+    }
+    #expect(memory.body == "Level 3, spot 42")
   }
 
   @Test func updateRefusesAMemoryThatIsNowPrivate() async throws {
@@ -128,6 +142,6 @@ struct MemoryIntentTests {
     await #expect(throws: MemoryIntentError.memoryNotFound) {
       try await intent.perform()
     }
-    #expect(try store.memory(id: memory.id)?.body == "HomeNet")
+    #expect(try store.memories(ids: [memory.id], includePrivate: true).first?.body == "HomeNet")
   }
 }

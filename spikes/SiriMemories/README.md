@@ -13,7 +13,7 @@ The app keeps short notes ("memories"), such as a birthday, a parking spot, or a
 - `SiriMemories/Skills.skillsbundle/`: the app skill for Siri. See [Skills bundle](#skills-bundle).
 - `SiriMemoriesTests/`: unit tests for the store, the entity, the intents, and the indexer (Swift Testing).
 
-On first launch, the app adds 5 sample memories. It does this one time only.
+On first launch, the app adds 5 sample memories. It does this one time only. The launch argument `-resetMemories YES` deletes every memory and adds the 5 samples again. The Siri evaluations use it to start from known data.
 
 ## Siri layer
 
