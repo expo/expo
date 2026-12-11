@@ -584,6 +584,7 @@ PODS:
   - ExpoObserve (58.0.16):
     - EASClient
     - ExpoModulesCore
+    - ExpoObserveInterface
     - EXUpdatesInterface
     - hermes-engine
     - RCTRequired
@@ -610,6 +611,7 @@ PODS:
   - ExpoObserve/ColdStartTests (58.0.16):
     - EASClient
     - ExpoModulesCore
+    - ExpoObserveInterface
     - EXUpdatesInterface
     - hermes-engine
     - RCTRequired
@@ -636,6 +638,7 @@ PODS:
   - ExpoObserve/Tests (58.0.16):
     - EASClient
     - ExpoModulesCore
+    - ExpoObserveInterface
     - EXUpdatesInterface
     - hermes-engine
     - RCTRequired
@@ -4473,7 +4476,7 @@ SPEC CHECKSUMS:
   ExpoModulesWorkletsAdapter: 37e204fd65496a629d13716de230233c5c8ecaa4
   ExpoNetwork: 92aefa9d2d62c48f5f2820f728ac9f537841cf05
   ExpoNotifications: 30cc259201b43dc1ab49aadf3b7a326e3bcbcc73
-  ExpoObserve: ab994b5fa817cb3bfcd611691e2c36c9968b3572
+  ExpoObserve: cb90e33e83353a0e8021fae9de3605a810c94582
   ExpoObserveInterface: 6396d22b65c2f9fac46dfe3c2621512495b3d86d
   ExpoPrint: e6103f99d8bfdcdc9fe4513b3c37e31b5c8cb7a9
   ExpoRouter: c5f712d2c761df71f8c9a42739f6ecae38ba8315

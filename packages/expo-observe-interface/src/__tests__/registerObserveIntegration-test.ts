@@ -1,8 +1,8 @@
-import { requireOptionalNative } from 'expo';
+import { requireOptionalNative, requireOptionalNativeModule } from 'expo';
 
 import { registerObserveIntegration } from '..';
 
-jest.mock('expo', () => ({ requireOptionalNative: jest.fn() }));
+jest.mock('expo', () => ({ requireOptionalNative: jest.fn(), requireOptionalNativeModule: jest.fn() }));
 
 type Apply = (
   configJson: string | null,
@@ -33,6 +33,7 @@ let warn: jest.SpyInstance;
 
 beforeEach(() => {
   jest.mocked(requireOptionalNative).mockReset();
+  jest.mocked(requireOptionalNativeModule).mockReset().mockReturnValue(null);
   warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
@@ -47,6 +48,25 @@ it('does nothing when expo-observe is not installed', () => {
   expect(() => registerObserveIntegration({ name: 'my-library', setup })).not.toThrow();
   expect(requireOptionalNative).toHaveBeenCalledWith('expo-observe');
   expect(setup).not.toHaveBeenCalled();
+});
+
+it('finds the integrations module by its name when expo.packages has no expo-observe, as on Android', () => {
+  jest.mocked(requireOptionalNative).mockReturnValue(null);
+  const applies = new Map<string, Apply>();
+  const host = {
+    apiVersion: 1,
+    register: jest.fn((name: string, apply: Apply) => {
+      applies.set(name, apply);
+    }),
+  };
+  jest.mocked(requireOptionalNativeModule).mockReturnValue(host);
+  const setup = jest.fn();
+
+  registerObserveIntegration({ name: 'my-library', setup });
+  applies.get('my-library')!('{"a":1}', createNativeClient());
+
+  expect(requireOptionalNativeModule).toHaveBeenCalledWith('ObserveIntegrations');
+  expect(setup).toHaveBeenCalledWith(expect.objectContaining({ config: { a: 1 } }));
 });
 
 it('does nothing when expo-observe has no integrations module', () => {

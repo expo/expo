@@ -8,6 +8,7 @@ import kotlinx.serialization.json.Json
 private const val PREFS_NAME = "dev.expo.observe"
 private const val KEY_CONFIG = "config"
 private const val KEY_BUNDLE_DEFAULTS = "bundleDefaults"
+private const val KEY_INTEGRATIONS = "integrations"
 private const val KEY_LAST_DISPATCHED_METRIC_ID = "lastDispatchedMetricId"
 private const val KEY_LAST_DISPATCHED_LOG_ID = "lastDispatchedLogId"
 
@@ -52,6 +53,19 @@ internal object ObservePreferences {
 
   fun setBundleDefaults(context: Context, defaults: PersistedBundleDefaults) {
     preferences.putString(context, KEY_BUNDLE_DEFAULTS, Json.encodeToString(defaults), commit = false)
+  }
+
+  /**
+   * The config JSON of each integration that the last `configure(...)` enabled, by integration name.
+   * The integration host reads it at launch.
+   */
+  fun getIntegrations(context: Context): Map<String, String>? {
+    val json = preferences.getString(context, KEY_INTEGRATIONS) ?: return null
+    return runCatching { Json.decodeFromString<Map<String, String>>(json) }.getOrNull()
+  }
+
+  fun setIntegrations(context: Context, integrations: Map<String, String>) {
+    preferences.putString(context, KEY_INTEGRATIONS, Json.encodeToString(integrations))
   }
 
   fun getLastDispatchedMetricId(context: Context): Long =

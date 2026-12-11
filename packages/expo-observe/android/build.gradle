@@ -77,6 +77,7 @@ repositories {
 dependencies {
   implementation project(':expo-eas-client')
   implementation project(':expo-updates-interface')
+  implementation project(':expo-observe-interface')
   implementation "com.facebook.react:react-android"
   implementation "org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0"
   // `api` because `NetworkRequestInterceptor` and `NetworkRequestEventListener` are part of the

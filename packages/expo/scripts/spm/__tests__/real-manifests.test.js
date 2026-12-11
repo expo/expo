@@ -72,7 +72,12 @@ const DIRECT_MANIFESTS = [
   [
     'expo-observe',
     'ExpoObserve',
-    ['ExpoModulesCoreHeaders', 'EASClientHeaders', 'EXUpdatesInterfaceHeaders'],
+    [
+      'ExpoModulesCoreHeaders',
+      'EASClientHeaders',
+      'EXUpdatesInterfaceHeaders',
+      'ExpoObserveInterfaceHeaders',
+    ],
   ],
   ['expo-print', 'ExpoPrint', CORE_ONLY],
   ['expo-secure-store', 'ExpoSecureStore', CORE_ONLY],
