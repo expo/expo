@@ -36,7 +36,9 @@ export function HomeCard({
       <div className="flex flex-col gap-1">
         <span className="heading-base text-default">{title}</span>
         {description && (
-          <span className="text-sm leading-[1.4] font-medium text-secondary">{description}</span>
+          <span className="text-sm leading-[1.4] font-medium text-wrap text-secondary">
+            {description}
+          </span>
         )}
       </div>
       {children}

@@ -88,7 +88,7 @@ export function Ecosystem() {
   return (
     <>
       <SectionHeader title="Expo Ecosystem" />
-      <div className="grid grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
+      <div className="grid auto-rows-fr grid-cols-3 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
         {PRODUCTS.map(({ title, description, href, Icon, openInNewTab }) => (
           <HomeCard
             key={title}
