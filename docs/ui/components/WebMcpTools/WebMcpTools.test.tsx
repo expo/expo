@@ -662,22 +662,41 @@ describe(WebMcpTools, () => {
     );
     const { tools } = renderTools();
     const validator = new AjvJsonSchemaValidator();
-    const calls: Record<string, Record<string, unknown>[]> = {
-      search_docs: [{ query: 'camera' }, { query: ' ' }],
-      get_page_info: [{ path: '/versions/latest/sdk/camera/' }, { path: 'get-started/' }],
-      list_sections: [{}, { area: 'eas', section: 'Expo Build' }, { area: 'eas', section: 'Nope' }],
-      ask_docs: [{ query: 'camera' }, { query: ' ' }],
+    const calls: Record<
+      string,
+      { success: Record<string, unknown>[]; error: Record<string, unknown>[] }
+    > = {
+      search_docs: { success: [{ query: 'camera' }], error: [{ query: ' ' }] },
+      get_page_info: {
+        success: [{ path: '/versions/latest/sdk/camera/' }],
+        error: [{ path: 'get-started/' }],
+      },
+      list_sections: {
+        success: [{}, { area: 'eas', section: 'Expo Build' }],
+        error: [{ area: 'eas', section: 'Nope' }],
+      },
+      ask_docs: { success: [{ query: 'camera' }], error: [{ query: ' ' }] },
     };
 
     expect(Object.values(tools).flatMap(tool => (tool.outputSchema ? [tool.name] : []))).toEqual(
       Object.keys(calls)
     );
-    for (const [name, inputs] of Object.entries(calls)) {
+    for (const [name, { success, error }] of Object.entries(calls)) {
       expect(ToolSchema.safeParse(tools[name]).error).toBeUndefined();
       const validate = validator.getValidator(tools[name].outputSchema ?? {});
-      for (const input of inputs) {
-        const result = await tools[name].execute(input, { signal });
-        expect([name, input, validate(result).errorMessage]).toEqual([name, input, undefined]);
+      for (const [isError, inputs] of [
+        [false, success],
+        [true, error],
+      ] as const) {
+        for (const input of inputs) {
+          const result = await tools[name].execute(input, { signal });
+          expect([
+            name,
+            input,
+            typeof result === 'object' && result !== null && 'error' in result,
+          ]).toEqual([name, input, isError]);
+          expect([name, input, validate(result).errorMessage]).toEqual([name, input, undefined]);
+        }
       }
     }
   });
