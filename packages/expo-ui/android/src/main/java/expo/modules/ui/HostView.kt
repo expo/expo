@@ -77,7 +77,9 @@ internal data class HostProps(
   val useViewportSizeMeasurement: MutableState<Boolean> = mutableStateOf(false),
   val ignoreSafeAreaKeyboardInsets: MutableState<Boolean> = mutableStateOf(false),
   val matchContentsHorizontal: MutableState<Boolean?> = mutableStateOf(null),
-  val matchContentsVertical: MutableState<Boolean?> = mutableStateOf(null)
+  val matchContentsVertical: MutableState<Boolean?> = mutableStateOf(null),
+  val fitContentsHorizontal: MutableState<Boolean?> = mutableStateOf(null),
+  val fitContentsVertical: MutableState<Boolean?> = mutableStateOf(null)
 ) : ComposeProps
 
 internal enum class ExpoColorScheme(val value: String) : Enumerable {
@@ -124,6 +126,7 @@ internal class HostView(context: Context, appContext: AppContext) :
   override val props = HostProps()
   private val onLayoutContent by EventDispatcher<LayoutContentEvent>()
   private var lastDispatchedContentSize: IntSize? = null
+  private var lastFitContentsStyleSize: Pair<Double?, Double?>? = null
 
   // The size a child fraction was resolved against, in dp.
   // matchContents would otherwise publish the percentage result and the next pass divides it again.
@@ -233,14 +236,14 @@ internal class HostView(context: Context, appContext: AppContext) :
     Layout(
       modifier = Modifier
         .then(
-          if (props.matchContentsHorizontal.value == true) {
+          if (props.matchContentsHorizontal.value == true || props.fitContentsHorizontal.value == true) {
             Modifier.wrapContentWidth()
           } else {
             Modifier
           }
         )
         .then(
-          if (props.matchContentsVertical.value == true) {
+          if (props.matchContentsVertical.value == true || props.fitContentsVertical.value == true) {
             Modifier.wrapContentHeight()
           } else {
             Modifier
@@ -358,7 +361,8 @@ internal class HostView(context: Context, appContext: AppContext) :
       val width = size.width.toDp().value
       val height = size.height.toDp().value
 
-      if (matchContentsHorizontal == true || matchContentsVertical == true) {
+      // `measureToFitContents` sends the style size of a `fitContents` host.
+      if (!fitsContents() && (matchContentsHorizontal == true || matchContentsVertical == true)) {
         val styleWidth = if (matchContentsHorizontal == true) {
           percentageBaseWidthDp ?: width.takeIf { it > 0 }?.toDouble()
         } else {
@@ -382,7 +386,79 @@ internal class HostView(context: Context, appContext: AppContext) :
     }
   }
 
+  private fun fitsContents(): Boolean {
+    return props.useViewportSizeMeasurement.value != true &&
+      (props.fitContentsHorizontal.value == true || props.fitContentsVertical.value == true)
+  }
+
+  /**
+   * Measures the content at its ideal size on each fit axis, and again within the size that Yoga
+   * gave this view when the ideal size is larger, so a label truncates or wraps. Yoga gets the ideal
+   * size. The host's `flexShrink` and `maxWidth` or `maxHeight` then decide how much of it the host
+   * gets, so the ideal size must not be replaced by the smaller measured size.
+   */
+  private fun measureToFitContents(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    val fitHorizontal = props.fitContentsHorizontal.value == true
+    val fitVertical = props.fitContentsVertical.value == true
+    val matchHorizontal = props.matchContentsHorizontal.value == true
+    val matchVertical = props.matchContentsVertical.value == true
+    val unspecified = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
+    val heightSpecForWidth = if (fitVertical || matchVertical) unspecified else heightMeasureSpec
+
+    super.onMeasure(if (fitHorizontal || matchHorizontal) unspecified else widthMeasureSpec, heightSpecForWidth)
+    if (!isAttachedToWindow) {
+      // `ExpoComposeView` skips the measure while detached and measures again on attach.
+      return
+    }
+    val composeView = findComposeView()
+    val idealWidth = composeView.measuredWidth
+
+    val widthLimit = measureSpecLimit(widthMeasureSpec)
+    if (fitHorizontal && widthLimit != null && idealWidth > widthLimit) {
+      super.onMeasure(MeasureSpec.makeMeasureSpec(widthLimit, MeasureSpec.AT_MOST), heightSpecForWidth)
+    }
+    val idealHeight = composeView.measuredHeight
+
+    val heightLimit = measureSpecLimit(heightMeasureSpec)
+    if (fitVertical && heightLimit != null && idealHeight > heightLimit) {
+      super.onMeasure(
+        MeasureSpec.makeMeasureSpec(composeView.measuredWidth, MeasureSpec.EXACTLY),
+        MeasureSpec.makeMeasureSpec(heightLimit, MeasureSpec.AT_MOST)
+      )
+    }
+
+    val density = resources.displayMetrics.density
+    val styleWidth = when {
+      fitHorizontal -> idealWidth
+      matchHorizontal -> composeView.measuredWidth
+      else -> null
+    }?.let { (it / density).toDouble() }
+    val styleHeight = when {
+      fitVertical -> idealHeight
+      matchVertical -> composeView.measuredHeight
+      else -> null
+    }?.let { (it / density).toDouble() }
+    val styleSize = styleWidth to styleHeight
+    if (styleSize != lastFitContentsStyleSize) {
+      lastFitContentsStyleSize = styleSize
+      // Applied before the next draw, so the host does not show at the old size first.
+      shadowNodeProxy.setStyleSize(styleWidth, styleHeight)
+    }
+  }
+
+  private fun measureSpecLimit(measureSpec: Int): Int? {
+    return if (MeasureSpec.getMode(measureSpec) == MeasureSpec.UNSPECIFIED) {
+      null
+    } else {
+      MeasureSpec.getSize(measureSpec)
+    }
+  }
+
   override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+    if (fitsContents()) {
+      measureToFitContents(widthMeasureSpec, heightMeasureSpec)
+      return
+    }
     val matchContentsHorizontal = props.matchContentsHorizontal.value
     val matchContentsVertical = props.matchContentsVertical.value
 
@@ -409,12 +485,12 @@ internal class HostView(context: Context, appContext: AppContext) :
     val matchContentsVertical = props.matchContentsVertical.value
     val composeView = findComposeView()
     composeView.layoutParams = LayoutParams(
-      if (matchContentsHorizontal == true) {
+      if (matchContentsHorizontal == true || props.fitContentsHorizontal.value == true) {
         LayoutParams.WRAP_CONTENT
       } else {
         LayoutParams.MATCH_PARENT
       },
-      if (matchContentsVertical == true) {
+      if (matchContentsVertical == true || props.fitContentsVertical.value == true) {
         LayoutParams.WRAP_CONTENT
       } else {
         LayoutParams.MATCH_PARENT
