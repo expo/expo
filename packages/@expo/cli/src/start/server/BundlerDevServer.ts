@@ -336,6 +336,7 @@ export abstract class BundlerDevServer {
   protected async startBonjourAsync() {
     // This is used to make Expo Go open the project in either Expo Go, or the web browser.
     // Must come after ngrok (`startTunnelAsync`) setup.
+    if (this.isHeadless) return;
     if (!this.bonjour) {
       this.bonjour = new Bonjour(this.projectRoot, this.getInstance()?.location.port);
     }
