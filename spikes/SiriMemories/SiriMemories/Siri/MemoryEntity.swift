@@ -9,21 +9,21 @@ struct MemoryEntity: IndexedEntity {
 
   let id: UUID
 
-  @Property(title: "Title", indexingKey: \.title)
+  @Property(title: "Title", description: "A short name for the memory, such as \"Ingrid's birthday\" or \"Parking spot\".", indexingKey: \.title)
   var title: String
 
   // The text holds the details, so Siri asks for an unlock before it uses them. The title stays
   // readable, so Siri can still say what it found.
-  @Property(title: "Text", authenticationPolicy: .requiresAuthentication, indexingKey: \.textContent)
+  @Property(title: "Text", description: "The fact the person asked the app to remember, in their own words.", authenticationPolicy: .requiresAuthentication, indexingKey: \.textContent)
   var body: String
 
-  @Property(title: "Tags", indexingKey: \.keywords)
+  @Property(title: "Tags", description: "Short words that group the memory, such as \"family\" or \"health\".", indexingKey: \.keywords)
   var tags: [String]
 
-  @Property(title: "Created", indexingKey: \.contentCreationDate)
+  @Property(title: "Created", description: "When the person saved the memory.", indexingKey: \.contentCreationDate)
   var createdAt: Date
 
-  @Property(title: "Last Updated", visibility: .internal)
+  @Property(title: "Last Updated", description: "When the memory last changed.", visibility: .internal)
   var updatedAt: Date
 
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
