@@ -321,18 +321,21 @@ export abstract class ManifestMiddleware<
 
   public getWebBundleUrl() {
     const platform = 'web';
+    const mode = this.options.mode ?? 'development';
+    const { exp, pkg } = this.initialProjectConfig;
     // Read from headers
     const mainModuleName = this.resolveMainModuleName({
-      pkg: this.initialProjectConfig.pkg,
+      pkg,
       platform,
     });
 
-    return createBundleUrlPathFromExpoConfig(this.projectRoot, this.initialProjectConfig.exp, {
+    return createBundleUrlPathFromExpoConfig(this.projectRoot, exp, {
       platform,
       mainModuleName,
       minify: this.options.minify,
       lazy: !env.EXPO_NO_METRO_LAZY,
-      mode: this.options.mode ?? 'development',
+      mode,
+      asyncRoutes: getAsyncRoutesFromExpoConfig(exp, mode, platform),
       // Hermes doesn't support more modern JS features than most, if not all, modern browser.
       engine: 'hermes',
       isExporting: false,
