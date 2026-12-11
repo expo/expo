@@ -454,9 +454,6 @@ export class MetroTerminalReporter extends TerminalReporter {
   _logBundlingError(error: SnippetError & { [HAS_LOGGED_SYMBOL]?: boolean }): void {
     const buildID = this.#lastFailedBuildID ?? null;
     this.#lastFailedBuildID = undefined;
-    if (buildID == null && !this.isExporting) {
-      this.#reportFailedBundle('Fast Refresh', 'Fast Refresh failed');
-    }
     error[HAS_LOGGED_SYMBOL] = true;
     const importStack = nearestImportStack(error);
     const moduleResolutionError = formatUsingNodeStandardLibraryError(this.serverRoot, error);
@@ -499,10 +496,6 @@ export class MetroTerminalReporter extends TerminalReporter {
 
       return super._logBundlingError(error);
     }
-  }
-
-  onFastRefreshUpdate(): void {
-    this.#clearFailedBundle('Fast Refresh');
   }
 
   #reportFailedBundle(key: string, msg: string) {

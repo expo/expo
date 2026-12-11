@@ -704,7 +704,6 @@ export async function instantiateMetroAsync(
           serverRoot: this._config.server.unstable_serverRoot ?? this._config.projectRoot,
         });
         logger?.point('serialize_end');
-        reporter.onFastRefreshUpdate();
         return {
           type: 'update',
           body: {
