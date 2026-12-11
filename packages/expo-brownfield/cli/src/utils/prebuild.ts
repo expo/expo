@@ -8,7 +8,6 @@ import prompts from 'prompts';
 
 import CLIError from './error';
 import { withSpinner } from './spinner';
-import { findSwiftPMProject } from './swiftpm';
 import type { Platform } from './types';
 
 export const validatePrebuild = async (
@@ -49,15 +48,18 @@ export const validatePrebuild = async (
     }
   }
 
-  if (platform !== 'ios' || findSwiftPMProject(process.cwd())) {
+  // A dry run must work where the native setup cannot run, for example on Linux CI.
+  if (
+    platform !== 'ios' ||
+    options.dryRun ||
+    IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(process.cwd())
+  ) {
     return;
   }
   if (IOSConfig.SwiftPackageManager.isSwiftPMEnabled(config)) {
     CLIError.handle('ios-swiftpm-not-set-up');
   }
-  if (!options.dryRun) {
-    await validateIosPodsInstalled();
-  }
+  await validateIosPodsInstalled();
 };
 
 const validateIosPodsInstalled = async (): Promise<void> => {

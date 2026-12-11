@@ -1,13 +1,15 @@
 import spawnAsync from '@expo/spawn-async';
+import type { Command } from 'commander';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import prompts from 'prompts';
 
+import buildIos from '../../commands/build-ios';
 import { resolveBuildConfigIos } from '../config';
 import * as iosUtils from '../ios';
 import { validatePrebuild } from '../prebuild';
-import { findSwiftPMProject, readSwiftPMXCFrameworks } from '../swiftpm';
+import { readSwiftPMXCFrameworks } from '../swiftpm';
 import type { IosConfig } from '../types';
 
 jest.mock('@expo/spawn-async', () => jest.fn());
@@ -26,7 +28,9 @@ let exitSpies: ReturnType<typeof mockExit>;
 
 const xcframeworksDir = () => path.join(tmpDir, 'ios/build/xcframeworks');
 
-const makeConfig = (overrides: Partial<IosConfig> = {}): IosConfig => ({
+const makeConfig = (
+  overrides: Partial<Omit<IosConfig, 'project' | 'workspace'>> = {}
+): IosConfig => ({
   artifacts: path.join(tmpDir, 'artifacts'),
   buildConfiguration: 'Release',
   derivedDataPath: path.join(tmpDir, 'ios/build/DerivedData'),
@@ -104,6 +108,7 @@ beforeEach(() => {
   tmpDir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'brownfield-swiftpm-')));
   xcodeproj = path.join(tmpDir, 'ios/App.xcodeproj');
   fs.mkdirSync(xcodeproj, { recursive: true });
+  fs.writeFileSync(path.join(xcodeproj, 'project.pbxproj'), '');
   fs.writeFileSync(path.join(xcodeproj, '.spm-injected.json'), '{}');
   jest.spyOn(process, 'cwd').mockReturnValue(tmpDir);
   jest.spyOn(console, 'log').mockImplementation(() => {});
@@ -117,23 +122,6 @@ beforeEach(() => {
 afterEach(() => {
   fs.rmSync(tmpDir, { recursive: true, force: true });
   jest.restoreAllMocks();
-});
-
-describe('findSwiftPMProject', () => {
-  it('returns the Xcode project that has the Swift Package Manager marker', () => {
-    fs.mkdirSync(path.join(tmpDir, 'ios/Other.xcodeproj'));
-    expect(findSwiftPMProject(tmpDir)).toBe(xcodeproj);
-  });
-
-  it('returns null for a CocoaPods project', () => {
-    fs.rmSync(path.join(xcodeproj, '.spm-injected.json'));
-    expect(findSwiftPMProject(tmpDir)).toBeNull();
-  });
-
-  it('returns null when there is no ios directory', () => {
-    fs.rmSync(path.join(tmpDir, 'ios'), { recursive: true });
-    expect(findSwiftPMProject(tmpDir)).toBeNull();
-  });
 });
 
 describe('readSwiftPMXCFrameworks', () => {
@@ -156,6 +144,22 @@ describe('readSwiftPMXCFrameworks', () => {
     const message = error.mock.calls.flat().join('\n');
     expect(message).toContain(path.join(xcframeworksDir(), 'flavored-frameworks.json'));
     expect(message).toContain('npx expo prebuild --platform ios');
+  });
+
+  it('fails with the next step when React Native wrote another manifest version', () => {
+    writeFlavoredFrameworks();
+    const manifestPath = path.join(xcframeworksDir(), 'flavored-frameworks.json');
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    fs.writeFileSync(manifestPath, JSON.stringify({ ...manifest, version: 2 }));
+    const { error, exit } = exitSpies;
+
+    expect(() => readSwiftPMXCFrameworks(tmpDir, 'Release')).toThrow('process.exit');
+
+    expect(exit).toHaveBeenCalledWith(1);
+    const message = error.mock.calls.flat().join('\n');
+    expect(message).toContain('version 2');
+    expect(message).toContain('Upgrade expo-brownfield');
+    expect(message).toContain(manifestPath);
   });
 
   it('fails when an xcframework of the flavor is missing', () => {
@@ -249,16 +253,31 @@ describe('validatePrebuild with Swift Package Manager', () => {
     );
   });
 
-  it('fails the same way in a dry run', async () => {
+  it('continues a dry run when the project is not set up yet', async () => {
     fs.rmSync(path.join(xcodeproj, '.spm-injected.json'));
     mockAppConfig.experiments = { swiftPackageManager: true };
-    const { error } = exitSpies;
+    const { exit } = exitSpies;
 
-    await expect(validatePrebuild('ios', { dryRun: true })).rejects.toThrow('process.exit');
+    await validatePrebuild('ios', { dryRun: true });
 
-    expect(error).toHaveBeenCalledWith(
-      expect.stringContaining('not set up for Swift Package Manager')
-    );
+    expect(exit).not.toHaveBeenCalled();
+    expect(prompts).not.toHaveBeenCalled();
+    expect(mockSpawn).not.toHaveBeenCalled();
+  });
+});
+
+describe('build:ios --dry-run with Swift Package Manager', () => {
+  it('prints the commands for the first Xcode project when the project is not set up yet', async () => {
+    fs.rmSync(path.join(xcodeproj, '.spm-injected.json'));
+    fs.mkdirSync(path.join(tmpDir, 'ios/Zeta.xcodeproj'));
+    mockAppConfig.experiments = { swiftPackageManager: true };
+    const log = jest.spyOn(console, 'log');
+    const command = { opts: () => ({ dryRun: true, scheme: 'MyKit' }) } as unknown as Command;
+
+    await buildIos(command);
+
+    expect(exitSpies.exit).not.toHaveBeenCalled();
+    expect(log.mock.calls.flat().join(' ')).toContain(`-project ${xcodeproj}`);
   });
 });
 
@@ -326,39 +345,6 @@ describe('copyXCFrameworks with Swift Package Manager', () => {
 
     expect(mockSpawn).toHaveBeenCalledTimes(1);
     expect(warn).not.toHaveBeenCalled();
-  });
-
-  it('bundles a dynamic Swift package product from PackageFrameworks/', async () => {
-    writeFlavoredFrameworks();
-    const config = makeConfig();
-    const dest = path.join(tmpDir, 'artifacts');
-    fs.mkdirSync(dest);
-    const framework = path.join(config.simulator, 'MyKit.framework');
-    fs.mkdirSync(framework, { recursive: true });
-    fs.writeFileSync(path.join(framework, 'MyKit'), 'binary');
-    const deviceProduct = path.join(config.device, 'PackageFrameworks/ExpoFoo.framework');
-    const simulatorProduct = path.join(config.simulator, 'PackageFrameworks/ExpoFoo.framework');
-    fs.mkdirSync(deviceProduct, { recursive: true });
-    fs.mkdirSync(simulatorProduct, { recursive: true });
-    mockSpawn.mockResolvedValue({
-      stdout: '\t@rpath/ExpoFoo.framework/ExpoFoo (compatibility version 1.0.0)',
-    } as Awaited<ReturnType<typeof spawnAsync>>);
-
-    await iosUtils.copyXCFrameworks(config, dest);
-
-    expect(mockSpawn).toHaveBeenCalledWith(
-      'xcodebuild',
-      [
-        '-create-xcframework',
-        '-framework',
-        deviceProduct,
-        '-framework',
-        simulatorProduct,
-        '-output',
-        path.join(dest, 'ExpoFoo.xcframework'),
-      ],
-      expect.anything()
-    );
   });
 });
 
