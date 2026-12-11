@@ -12,7 +12,7 @@ import {
   resolvedFixedXCFrameworks,
 } from './precompiled';
 import { withSpinner } from './spinner';
-import { readSwiftPMXCFrameworks } from './swiftpm';
+import { getSwiftPMManifestPath, readSwiftPMXCFrameworks } from './swiftpm';
 import type { IosConfig } from './types';
 
 /**
@@ -648,7 +648,7 @@ export const printIosConfig = (config: IosConfig) => {
 export const validateSchemeCollision = (config: IosConfig): void => {
   const bundled = new Set(resolvedFixedXCFrameworks());
   // A dry run can run before the Swift Package Manager setup wrote the manifest.
-  if (config.swiftPM && !config.dryRun) {
+  if (config.swiftPM && (!config.dryRun || fs.existsSync(getSwiftPMManifestPath(process.cwd())))) {
     for (const { name } of readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration)) {
       bundled.add(name);
     }

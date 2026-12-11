@@ -15,12 +15,15 @@ export interface SwiftPMXCFramework {
  * Lists the React Native and Expo xcframeworks that the Swift Package Manager setup linked into
  * the app, from the `flavored-frameworks.json` manifest that React Native writes.
  */
+export const getSwiftPMManifestPath = (projectRoot: string): string =>
+  path.join(projectRoot, 'ios', 'build', 'xcframeworks', 'flavored-frameworks.json');
+
 export const readSwiftPMXCFrameworks = (
   projectRoot: string,
   buildConfiguration: BuildConfiguration
 ): SwiftPMXCFramework[] => {
-  const xcframeworksDir = path.join(projectRoot, 'ios', 'build', 'xcframeworks');
-  const manifestPath = path.join(xcframeworksDir, 'flavored-frameworks.json');
+  const manifestPath = getSwiftPMManifestPath(projectRoot);
+  const xcframeworksDir = path.dirname(manifestPath);
   if (!fs.existsSync(manifestPath)) {
     CLIError.handle('ios-swiftpm-xcframeworks-not-found', manifestPath);
   }
