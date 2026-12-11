@@ -225,6 +225,9 @@ extension ExpoSwiftUI {
         // SwiftUI content can open a menu, and UIKit passes the tap that closes it through to
         // React Native underneath. The gate stops that tap from reaching the view below.
         SystemMenuTouchGate.install(in: window)
+        // A drag that starts on SwiftUI content inside a sheet's scroll view scrolls the list, but
+        // SwiftUI still presses the control when the finger lifts. The gate cancels that press.
+        ScrollPanTouchGate.install(in: window)
       }
       #endif
 
