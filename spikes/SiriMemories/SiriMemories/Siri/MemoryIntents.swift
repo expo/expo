@@ -31,10 +31,9 @@ struct SearchMemoriesIntent: AppIntent {
   @Dependency var store: MemoryStore
 
   @MainActor
-  func perform() async throws -> some IntentResult & ReturnsValue<[MemoryEntity]> & ProvidesDialog {
-    let memories = try store.entities(matching: query)
-    let dialog: IntentDialog = memories.isEmpty ? "Det finnes ikke noe minne om \(query)." : "Her er det du har lagret."
-    return .result(value: memories, dialog: dialog)
+  func perform() async throws -> some IntentResult & ReturnsValue<[MemoryEntity]> {
+    // No dialog: Siri speaks a tool's dialog verbatim as its whole answer, so a dialog hides the facts.
+    .result(value: try store.entities(matching: query))
   }
 }
 

@@ -32,7 +32,7 @@ The intents are in the app target. There is no extension and no App Group. The a
 
   | Intent | Input | Result |
   | --- | --- | --- |
-  | Søk i minner (`SearchMemoriesIntent`) | `query` | Up to 10 memories, best match first, and a dialog |
+  | Søk i minner (`SearchMemoriesIntent`) | `query` | Up to 10 memories, best match first. No dialog, because Siri speaks a dialog as its whole answer |
   | Hent minne (`GetMemoryIntent`) | `memory` | The memory as it is now |
   | Legg til minne (`AddMemoryIntent`) | `memory`, a `NewMemory` (`@AppEntity(.generable)`) with title, text, and tags | The new memory |
   | Oppdater minne (`UpdateMemoryIntent`) | `memory`, `newBody` | The memory with the new text |
