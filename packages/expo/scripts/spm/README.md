@@ -86,9 +86,9 @@ build folder, then copies it to where the app links and embeds it. Prebuild
 copies the phase to framework targets, such as the expo-brownfield framework.
 There, the phase only copies the framework to where the target links it: the App
 Store rejects a framework inside another framework, so the host app embeds
-ExpoModulesJSI. When the
-headers carry an `expo-package.json` version stamp, sync fails if that version differs
-from the installed `expo-modules-jsi` or from the copy the phase builds.
+ExpoModulesJSI. When the headers carry an `expo-package.json` version stamp, sync
+fails if that version differs from the installed `expo-modules-jsi` or from the
+copy the phase builds.
 
 ## Modules built from their checked-in Package.swift
 
