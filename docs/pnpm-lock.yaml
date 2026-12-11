@@ -116,8 +116,8 @@ importers:
         specifier: link:../packages/@expo/sdk-compatibility
         version: link:../packages/@expo/sdk-compatibility
       '@expo/styleguide':
-        specifier: ^16.7.0
-        version: 16.7.0(react@19.3.1)(tailwindcss@4.3.5)
+        specifier: ^16.9.0
+        version: 16.9.0(react@19.3.1)(tailwindcss@4.3.5)
       '@expo/styleguide-base':
         specifier: ^4.1.0
         version: 4.1.0(react@19.3.1)
@@ -916,6 +916,11 @@ packages:
     peerDependencies:
       react: '>= 19'
 
+  '@expo/styleguide-base@4.1.1':
+    resolution: {integrity: sha512-nvi6EEKrOaDCCIGsF0uIIDvDGUjYw7PQhqgXAsX2H8Ddu/W2K6/NVCZoujEk4Ik40nm6MAN1N6pcgPRPAWdvag==}
+    peerDependencies:
+      react: '>= 19'
+
   '@expo/styleguide-cookie-consent@4.0.3':
     resolution: {integrity: sha512-j3ONI0ywbBKyUz/GHtuITRBkUfncnHlqsKOaeicpmpEdNoxWaXPypVtqd1fTqyfkN5zbbukRwks3MyEoCHmEng==}
     peerDependencies:
@@ -927,14 +932,20 @@ packages:
       react: '>= 19'
       tailwindcss: ^4.2.2
 
+  '@expo/styleguide-icons@5.1.3':
+    resolution: {integrity: sha512-S6w85pvYWbauZH34YIL6VlpBqstRNy2kAyUM/cB6skVhzT5L5DMcvAtLdABDO9IK1ylrg5uz69vbKK6mBNUgJg==}
+    peerDependencies:
+      react: '>= 19'
+      tailwindcss: ^4.2.2
+
   '@expo/styleguide-search-ui@11.2.0':
     resolution: {integrity: sha512-jXpEiYipsKlH2s8g3c2fdDvBIiiy36stYJsKjpGiq2g2F0FMSFw081f2uJpN+y4K+yalINkhKvdUXxzdajU96w==}
     peerDependencies:
       react: '>= 19'
       tailwindcss: ^4.2.2
 
-  '@expo/styleguide@16.7.0':
-    resolution: {integrity: sha512-vmq2lz6xKPlbI4TO2PB8SDrltSg1YN87Eo+yK9hLaolVShid1P2sVmchy7yYIBgelxLQnC3wYBQf68F8KXisPQ==}
+  '@expo/styleguide@16.9.0':
+    resolution: {integrity: sha512-jbI/3sgZy2fc1qtaFARbDF1UXZPcl6+/FOlx8urlI7jpRKZjSGiKorlaPA7AIbd+pphzljDp36AdZFze2F0A2Q==}
     peerDependencies:
       react: '>= 19.2'
       tailwindcss: ^4.2.2
@@ -8065,6 +8076,12 @@ snapshots:
       react: 19.3.1
       tailwind-merge: 3.6.0
 
+  '@expo/styleguide-base@4.1.1(react@19.3.1)':
+    dependencies:
+      '@radix-ui/colors': 3.0.0
+      react: 19.3.1
+      tailwind-merge: 3.6.0
+
   '@expo/styleguide-cookie-consent@4.0.3(react@19.3.1)':
     dependencies:
       react: 19.3.1
@@ -8075,9 +8092,15 @@ snapshots:
       react: 19.3.1
       tailwindcss: 4.3.5
 
+  '@expo/styleguide-icons@5.1.3(react@19.3.1)(tailwindcss@4.3.5)':
+    dependencies:
+      '@expo/styleguide-base': 4.1.1(react@19.3.1)
+      react: 19.3.1
+      tailwindcss: 4.3.5
+
   '@expo/styleguide-search-ui@11.2.0(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
-      '@expo/styleguide': 16.7.0(react@19.3.1)(tailwindcss@4.3.5)
+      '@expo/styleguide': 16.9.0(react@19.3.1)(tailwindcss@4.3.5)
       '@expo/styleguide-icons': 5.1.2(react@19.3.1)(tailwindcss@4.3.5)
       '@kapaai/react-sdk': 0.9.6(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@radix-ui/react-dialog': 1.3.1(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -8098,10 +8121,10 @@ snapshots:
       - solid-js
       - vue
 
-  '@expo/styleguide@16.7.0(react@19.3.1)(tailwindcss@4.3.5)':
+  '@expo/styleguide@16.9.0(react@19.3.1)(tailwindcss@4.3.5)':
     dependencies:
-      '@expo/styleguide-base': 4.1.0(react@19.3.1)
-      '@expo/styleguide-icons': 5.1.2(react@19.3.1)(tailwindcss@4.3.5)
+      '@expo/styleguide-base': 4.1.1(react@19.3.1)
+      '@expo/styleguide-icons': 5.1.3(react@19.3.1)(tailwindcss@4.3.5)
       react: 19.3.1
       tailwind-merge: 3.6.0
       tailwindcss: 4.3.5
