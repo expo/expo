@@ -30,6 +30,7 @@ import expo.modules.observe.shared.crashreporting.attributeAndStoreCrashReport
 import expo.modules.observe.shared.deleteStoredData
 import expo.modules.observe.shared.jserrors.ErrorReport
 import expo.modules.observe.shared.jserrors.ErrorSource
+import expo.modules.observe.shared.jserrors.IntegrationReports
 import expo.modules.observe.shared.jserrors.PendingErrorStore
 import expo.modules.observe.shared.jserrors.toLogRecord
 import expo.modules.observe.shared.logevents.FeedbackReport
@@ -293,6 +294,14 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
 
         JvmCrashHandler.currentSessionId = mainSession.sessionId
 
+        // Integrations that started before this session report to it from now on, and the records
+        // they made before are written now.
+        IntegrationReports.attach(mainSession.sessionId) { records ->
+          scope.launch {
+            mainSession.addLogs(records)
+          }
+        }
+
         spanWriter = SpanWriter(
           database = MetricsDatabase.getDatabase(context),
           scope = scope
@@ -371,8 +380,10 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           subscription = controller.subscribeToUpdatesStateChanges(this@AppMetricsModule)
         }
 
-        // Ingest fatal JS errors that a previous launch wrote to disk before terminating. Each is
+        // Ingest the errors that a previous launch wrote to disk before terminating. Each is
         // attributed to the session it was captured in (recorded in the file), not the new session.
+        // An integration error written before its session started has no session in the file, so
+        // the session of its process is found or created, as for a crash.
         // A session that never reached disk (crash before its row was inserted) makes the insert fail;
         // we swallow it and move on.
         // TODO(@ubax): move this drain and other resource-intensive startup work off the launch path
@@ -383,7 +394,19 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
           }
           PendingErrorStore.drain(context).forEach { pendingError ->
             runCatching {
-              sessionManager.addLogs(listOf(pendingError.toLogRecord()), sessionId = pendingError.sessionId)
+              val sessionId = pendingError.sessionId
+              val processId = pendingError.processId
+              if (sessionId != null) {
+                sessionManager.addLogs(listOf(pendingError.toLogRecord(sessionId)), sessionId = sessionId)
+              } else if (processId != null) {
+                sessionManager.addLogForProcess(
+                  processId = processId,
+                  timestamp = pendingError.timestamp,
+                  currentSessionId = mainSession.sessionId,
+                  metadata = metadata,
+                  log = pendingError::toLogRecord
+                )
+              }
             }
           }
         }
@@ -411,6 +434,7 @@ class AppMetricsModule : Module(), UpdatesStateChangeListener {
         // is persisted before teardown. `stop` awaits the session-start job
         // first, so the INSERT lands before the UPDATE and the stamp doesn't
         // silently no-op on a missing row.
+        IntegrationReports.detach(mainSession.sessionId)
         runBlocking {
           mainSession.stop()
         }
