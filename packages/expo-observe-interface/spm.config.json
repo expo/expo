@@ -1,0 +1,21 @@
+{
+  "$schema": "../../tools/src/prebuilds/schemas/spm.config.schema.json",
+  "products": [
+    {
+      "name": "ExpoObserveInterface",
+      "podName": "ExpoObserveInterface",
+      "headersXCFramework": true,
+      "platforms": ["iOS(\"16.4\")"],
+      "externalDependencies": [],
+      "swiftLanguageVersions": ["6"],
+      "targets": [
+        {
+          "type": "swift",
+          "name": "ExpoObserveInterface",
+          "dependencies": [],
+          "linkedFrameworks": ["Foundation"]
+        }
+      ]
+    }
+  ]
+}
