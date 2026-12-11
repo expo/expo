@@ -10,7 +10,7 @@ The evidence files are in [docs/evidence/](docs/evidence/). They are copies of t
 
 - Siri AI on the iPhone (iOS 27.3, Siri in Norwegian) calls the app's tool intents. It calls Søk i minner, Legg til minne and Oppdater minne with correct arguments, and it uses the results in its answer. [observed]
 - Siri fills the generable `NewMemory` entity with a title, a body and tags from what the person says. [observed]
-- Siri called the tools with English app text too. In run 2 (English app text, Norwegian requests), Siri saved a new memory and showed the search intent's dialog. [observed] The Intents metric still scored 0.0 there, so the metric does not show if Siri called a tool. [observed]
+- Siri reached the tools with English app text too. In run 2 (English app text, Norwegian requests), Siri showed the search intent's dialog. [observed] A new memory also appeared, so AddMemory probably ran. [inferred, strong] The Intents metric scored 0.0 for all three scenarios in run 2. Only the Recall 0.0 has no known cause. [inferred]
 - SiriEvaluations runs on a device only. The iOS Simulator SDK does not have the framework. [confirmed]
 - Some SiriEvaluations metrics are wrong or weak. The Add scenario scores Intents 0.0 although Siri called AddMemory correctly. [observed]
 - The spike did not see a snippet card, an authentication prompt, or a Spotlight result. [observed]
@@ -21,7 +21,7 @@ The evidence files are in [docs/evidence/](docs/evidence/). They are copies of t
 
 | API | Simulator | Device | Notes |
 | --- | --- | --- | --- |
-| Tool intents (`@AppIntent(.tool)`) | 🟡 not tested with Siri | 🟢 works | Device: the transcripts of runs 4–6 show SearchMemories, AddMemory and UpdateMemory called with correct arguments. Run 3 shows SearchMemories and UpdateMemory in its metrics only. AddMemory in runs 2 and 3 shows only as a new memory in the screen recordings. [inferred, strong] Siri did not call GetMemory in runs 4–6. Simulator: 41 unit tests, including `perform()`, passed at commit `7e07343fc0f`; nobody sent a Siri request on the simulator. [observed] |
+| Tool intents (`@AppIntent(.tool)`) | 🟡 not tested with Siri | 🟢 works | Device: the transcripts of runs 4–6 show SearchMemories, AddMemory and UpdateMemory called with correct arguments. Run 3 shows SearchMemories and UpdateMemory in its metrics, and the changed parking memory in its recording. [observed] Run 2 shows the SearchMemories dialog in its Follow-up recording. [observed] AddMemory in runs 2 and 3 shows only as a new memory in the screen recordings. [inferred, strong] Siri did not call GetMemory in runs 4–6. Simulator: 41 unit tests, including `perform()`, passed at commit `7e07343fc0f`; nobody sent a Siri request on the simulator. [observed] |
 | `IndexedEntity` / Spotlight | 🟡 not tested | 🟡 unclear | Indexer unit tests pass. Every transcript turn in runs 4–6 has `Found entities: none`. It is not known if Siri used the index. [observed] |
 | Snippet card (`SnippetRepresentableEntity`) | 🟡 not tested | 🟡 not seen | The run 1 screen recording shows no card, only a short spinner. No other run records a card. [observed] |
 | `.internal` property (`updatedAt`) | 🟢 in metadata | 🟡 unclear | Metadata has `isDiscoverable False`. The device transcript still lists `updatedAt` in the property names of each intent result. It is not known if the model sees the value. [observed] |
@@ -46,9 +46,12 @@ Siri on the test phone is Norwegian. Three device runs changed the language step
 - Each condition has one run. Siri is not deterministic, so each step below is a single A/B result.
 - Run 1 → 2: Siri loaded the skill in Add after the request changed to Norwegian. [observed] Run 1 may also have run before the system indexed the new app's intents (step5-run1.md). So the cause is not certain. [inferred]
 - Run 2 reached the tools with English app text. The last frame of the run 2 Add recording shows a new memory "Kode til skapet" / "Koden til skapet mitt er 4512" in the English app ([frame](docs/evidence/run2-add-saved-english-app.png)). The tests reset the memories at launch, and only the editor and AddMemory add a memory. So AddMemory ran. [inferred, strong]
-- A run 2 recording shows Siri's reply "Fra Memories: Here is what you saved." ([frames](docs/evidence/run2-search-dialog-english-app.png)). That is the English SearchMemories dialog, so SearchMemories ran. [observed]
-- So the Intents 0.0 in run 2 does not mean "no call". The spike does not know why the metric scored 0.0 there. Run 2 has no transcript. [observed]
-- Run 2 → 3: the Intents metric for Recall and Follow-up changed from 0.0 to 1.0 after the app text changed to Norwegian. [observed] The reason is not known. A language match, different arguments, or chance can explain it. [inferred]
+- The run 2 Follow-up recording shows Siri's reply "Fra Memories: Here is what you saved." ([frames](docs/evidence/run2-search-dialog-english-app.png)). That is the English SearchMemories dialog, so SearchMemories ran. [observed]
+- The run 2 Intents scores have different causes. Run 2 has no transcript. [observed]
+  - Add: 0.0, probably for the same generable-type reason as in runs 3–6 (see [SiriEvaluations lessons](#sirievaluations-lessons)). [inferred, strong]
+  - Follow-up: 0.0 is probably correct. The scenario also expects UpdateMemory, and the last frames still show the old parking memory ("Level 3, spot 42"). [observed; that the score is correct is inferred]
+  - Recall: 0.0 has no known cause. The recording ends with "Ser over resultater" and shows no proof of a call. [observed]
+- Run 2 → 3: the Intents metric for Recall and Follow-up changed from 0.0 to 1.0 after the app text changed to Norwegian. [observed] In run 3, Siri also updated the parking memory, which it did not do in run 2. [observed] The reason is not known. A language match, different arguments, or chance can explain it. [inferred]
 - Commit `dbb8b426994` changed all the app text in one step, including the display name ("Memories" to "Minner"). [observed]
 - The spike did not test English metadata on a phone with Siri in English. [observed]
 - The spike did not test a string catalog with a second language. [observed]
@@ -106,7 +109,7 @@ Evidence: [step5-run1.md](docs/evidence/step5-run1.md), [step5-run2-nb.md](docs/
 - **UI test target.** The evaluations are a `bundle.ui-testing` target with `TEST_TARGET_NAME` set to the app. [observed]
 - **`-only-testing` needs `()`.** For a Swift Testing test, use `SiriMemoriesEvaluations/SiriMemoriesEvaluations/norwegianRecallFindsTheBirthday()`. Without `()`, xcodebuild runs 0 tests and exits 0. [observed]
 - **The transcript is lost unless you keep it.** `EvaluationResult` holds only scores. The spike wraps `SiriService.run(scenario:)` in its `Evaluation.subject(from:)`, keeps each subject, and attaches `subject.siriTranscript` as text with `Attachment.record`. `xcrun xcresulttool export attachments` then exports the transcripts, the scores and the screen recordings. [observed]
-- **A dialog can replace Siri's answer.** In run 2, Siri showed the English dialog "Fra Memories: Here is what you saved." as its reply. [observed] In run 3, SearchMemories returned the dialog "Her er det du har lagret.", and Siri Response scored 0.0. [observed] Run 3 saved no response text. Commit `f307de16665` removed the dialog. In run 4, Siri said "Ingrid har bursdag 3. mars .", and Siri Response scored 1.0. [observed] The run 3 to run 4 change has one run per condition. So the dialog as the cause of the score is inferred, but strong. [inferred]
+- **A dialog can replace Siri's answer.** In run 2, Siri showed the English dialog "Fra Memories: Here is what you saved." as its reply. [observed] In run 3, SearchMemories had the dialog "Her er det du har lagret." in its code and was called. Siri Response scored 0.0. [observed in code and metrics] Run 3 saved no response text, and its end frames show no dialog. [observed] Commit `f307de16665` removed the dialog. In run 4, Siri said "Ingrid har bursdag 3. mars .", and Siri Response scored 1.0. [observed] The run 3 to run 4 change has one run per condition. So the dialog as the cause of the score is inferred, but strong. [inferred] Counter-evidence: in run 2, Recall scored Siri Response 1.0 while the dialog was still in the code. The spike does not know if SearchMemories ran in run 2 Recall. [observed]
 - **Skills Loaded is Siri's choice.** In run 4 Recall, Siri called SearchMemories and answered correctly with no skill loaded. `Loads(.required)` then fails the test. [observed]
 - **Generable arguments score 0.0.** Siri sends `NewMemory` as `AnyAppEntity`. It does not read as `AnyTransientAppEntity`. The expectation must use `definitions.transientEntities["NewMemory"]`, because `definitions.entities["NewMemory"].expect(...)` returns `AppEntityExpectation`, which does not compile as an argument expectation. Intents is 0.0 in runs 3–6. [observed] The transcripts of runs 5 and 6 show the correct body. [observed] The type mismatch as cause is inferred, but strong. [inferred]
 - **Intent parameter expectations take only `ResolvableIntentValueExpectation`.** `entity.expect(title:)` in an argument is a compile error. The Follow-up scenario checks the parking memory with `Finds` instead. [observed]
@@ -120,7 +123,7 @@ Evidence: [step3-report.md](docs/evidence/step3-report.md), [step5-run3-transcri
 ## Siri Integration Advisor
 
 - In Xcode 27.3, the Siri Integration Advisor is an Xcode Intelligence chat skill (`siri-app-integration.idechatprompttemplate` in `IDEIntelligenceChat.framework`). There is also `siri-evaluations.idechatprompttemplate`. [observed]
-- Its findings come from the CLI `xcrun sirimetadataanalyzer <App.app|Metadata.appintents|extract.actionsdata>`. Options include `--format text|json|diagnostics|preview`, `--language`, `--config`, `--schemas`, `--swift-const-values-list` and `--skip-embedded-apps`. [observed] It exits 0 when the analysis completes, also with findings. It exits 1 when the analysis fails. [observed in [sirimetadataanalyzer-help.txt](docs/evidence/sirimetadataanalyzer-help.txt); the spike recorded only runs with 0 findings]
+- Its findings come from the CLI `xcrun sirimetadataanalyzer <App.app|Metadata.appintents|extract.actionsdata>`. Options include `--format text|json|diagnostics|preview`, `--language`, `--config`, `--schemas`, `--swift-const-values-list` and `--skip-embedded-apps`. [observed] It exits 0 when the analysis completes, also with findings. It exits 1 when the analysis fails. [observed in [sirimetadataanalyzer-help.txt](docs/evidence/sirimetadataanalyzer-help.txt); only the runs with 0 findings have a recorded exit code]
 - The first run reported 5 × SMA203: a `MemoryEntity` property has no description. After commit `7e07343fc0f` added descriptions, it reported no findings. [observed]
 
 Evidence: [step4-analyzer-text.txt](docs/evidence/step4-analyzer-text.txt), [step5-analyzer-nb.txt](docs/evidence/step5-analyzer-nb.txt).
@@ -129,7 +132,7 @@ Evidence: [step4-analyzer-text.txt](docs/evidence/step4-analyzer-text.txt), [ste
 
 Surprises:
 
-- The Intents metric scored 0.0 in run 2 although Siri called AddMemory and SearchMemories. [observed]
+- Siri reached SearchMemories with English app text in run 2 [observed], and probably AddMemory too. [inferred, strong]
 - A tool dialog is shown as Siri's reply. [observed in run 2] It probably replaces Siri's own answer. [inferred, one run per condition]
 - Siri chooses whether to load a skill, and it can answer correctly without it. [observed]
 - The `.internal` property name appears in intent results in the transcript. [observed]
@@ -146,7 +149,7 @@ Open questions:
 - Do tool intents work when they are outside the app target, for example in a framework? The spike tested only the app target.
 - Does the Xcode chat skill give more than the CLI?
 
-The ledger asked if Siri AI works on this phone at all. Runs 3–6 answer yes. [observed]
+The ledger asked if Siri AI works on this phone at all. Runs 2–6 answer yes. [observed]
 
 ## Implications for Expo
 

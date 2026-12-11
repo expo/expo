@@ -24,10 +24,10 @@ All user-facing and Siri-facing text is in Norwegian Bokmål: the UI, the sample
 
 The intents are in the app target. There is no extension and no App Group. The app registers its one `MemoryStore` with `AppDependencyManager` at launch. The intents and the entity query get it with `@Dependency`, so Siri and the app use the same container.
 
-- `MemoryEntity` (`Siri/MemoryEntity.swift`): a value-type `AppEntity` made from a `Memory`. It has `title`, `body`, `tags`, and `createdAt`. `updatedAt` has `visibility: .internal`, so only the app sees it. `body` has `authenticationPolicy: .requiresAuthentication`: the text holds the details, so Siri asks for an unlock before it uses them. The title stays readable, so Siri can still say what it found.
+- `MemoryEntity` (`Siri/MemoryEntity.swift`): a value-type `AppEntity` made from a `Memory`. It has `title`, `body`, `tags`, and `createdAt`. `updatedAt` has `visibility: .internal`, so only the app sees it. `body` has `authenticationPolicy: .requiresAuthentication`: the text holds the details, so Siri should ask for an unlock before it uses them. The spike did not see an unlock step (see [FINDINGS.md](FINDINGS.md)). The title stays readable, so Siri can still say what it found.
 - `MemoryEntityQuery`: finds entities by id and by text (`EntityStringQuery`). It never returns private memories.
 - Card snippet (`Siri/MemoryCard.swift`): `MemoryEntity` is a `SnippetRepresentableEntity`. The `.standard` card shows the title, the text, and the date. The `.compact` card shows the title and the date.
-- Spotlight (`Siri/MemoryIndexer.swift`): `MemoryEntity` is an `IndexedEntity`. After every save, `MemoryIndexer` replaces the app's entries in Spotlight's semantic index with the memories that are not private. Siri AI can find entities in that index.
+- Spotlight (`Siri/MemoryIndexer.swift`): `MemoryEntity` is an `IndexedEntity`. After every save, `MemoryIndexer` replaces the app's entries in Spotlight's semantic index with the memories that are not private. Siri AI should be able to find entities in that index. The spike did not confirm this.
 - Tool intents (`Siri/MemoryIntents.swift`), all `@AppIntent(.tool)` and run in the background:
 
   | Intent | Input | Result |
@@ -39,7 +39,7 @@ The intents are in the app target. There is no extension and no App Group. The a
 
 Søk i minner matches a memory when it has any word of the query. A word in the title counts more than a word in a tag, and a word in a tag counts more than a word in the text. The app's own search field still matches the whole phrase.
 
-The app has no App Shortcuts. With any tool intent in the app, Siri does not use App Shortcuts.
+The app has no App Shortcuts. The research for this spike says Siri does not use App Shortcuts in an app with a tool intent. The spike did not test this.
 
 ## Skills bundle
 
