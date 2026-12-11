@@ -1,0 +1,145 @@
+---
+title: NavigationDrawer
+description: Jetpack Compose navigation drawer components for a list of destinations next to or over the main content.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/sdk-59/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+isAlpha: true
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+
+> **important** The navigation drawer components are an [alpha](/more/release-statuses/#alpha) API. These components can have breaking changes in a minor release of `@expo/ui`.
+
+Expo UI navigation drawers match the Material 3 [navigation drawer](https://developer.android.com/develop/ui/compose/components/drawer) API. There are three drawer types:
+
+- `ModalNavigationDrawer` opens over the content and covers the content with a scrim.
+- `DismissibleNavigationDrawer` pushes the content aside when it opens.
+- `PermanentNavigationDrawer` is always visible next to the content.
+
+Put the drawer sheet of the same type (`ModalDrawerSheet`, `DismissibleDrawerSheet`, or `PermanentDrawerSheet`) in the `DrawerContent` slot. Put `NavigationDrawerItem` components in the sheet.
+
+## Installation
+
+<APIInstallSection />
+
+## Usage
+
+### Modal drawer
+
+Use the ref to open and close the drawer. `onCurrentValueChange` is called each time the drawer opens or closes, for example after a swipe or a call to the ref. It is not called on mount. To match the Material 3 layout, pass `NavigationDrawerItem.ItemPadding` to the `padding` modifier of each item.
+
+```tsx
+import {
+  Button,
+  Column,
+  Host,
+  ModalDrawerSheet,
+  ModalNavigationDrawer,
+  NavigationDrawerItem,
+  type NavigationDrawerRef,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import { padding } from '@expo/ui/jetpack-compose/modifiers';
+import { useState } from 'react';
+
+const { start, top, end, bottom } =
+  NavigationDrawerItem.ItemPadding;
+
+export default function ModalDrawerExample() {
+  const [drawer, setDrawer] = useState<NavigationDrawerRef | null>(
+    null
+  );
+  const [selected, setSelected] = useState('Inbox');
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <ModalNavigationDrawer
+        ref={setDrawer}
+        onCurrentValueChange={value => console.log(value)}>
+        <ModalNavigationDrawer.DrawerContent>
+          <ModalDrawerSheet>
+            {['Inbox', 'Sent'].map(item => (
+              <NavigationDrawerItem
+                key={item}
+                selected={selected === item}
+                onClick={() => {
+                  setSelected(item);
+                  drawer?.close();
+                }}
+                modifiers={[padding(start, top, end, bottom)]}>
+                <NavigationDrawerItem.Label>
+                  <Text>{item}</Text>
+                </NavigationDrawerItem.Label>
+              </NavigationDrawerItem>
+            ))}
+          </ModalDrawerSheet>
+        </ModalNavigationDrawer.DrawerContent>
+        <ModalNavigationDrawer.Content>
+          <Column>
+            <Text>{selected}</Text>
+            <Button onClick={() => drawer?.open()}>
+              <Text>Open drawer</Text>
+            </Button>
+          </Column>
+        </ModalNavigationDrawer.Content>
+      </ModalNavigationDrawer>
+    </Host>
+  );
+}
+```
+
+### Back gesture
+
+Your app handles system Back for modal and dismissible drawers. To close an open drawer before navigating back, register a `hardwareBackPress` listener with React Native's [`BackHandler`](https://reactnative.dev/docs/backhandler). Use `initialValue` and `onCurrentValueChange` to track whether the drawer is open. If the drawer is open, call `close()` on the ref and return `true` to consume the event. Remove the listener when the screen loses focus so the active screen can handle Back.
+
+In Expo Router, register the listener in a [`useFocusEffect`](/router/reference/focus-handling/#run-an-effect-when-a-screen-is-focused) callback while the drawer is open. If the drawer starts open on the initial screen, defer registration with `setTimeout` and clear the timeout in the focus effect cleanup. This lets the router register its listener first. `BackHandler` calls the most recently registered listener first.
+
+### Swipe gestures
+
+Set `gesturesEnabled` to `false` to stop the user from opening and closing the drawer with a swipe. The ref methods still work.
+
+```tsx
+<ModalNavigationDrawer ref={setDrawer} gesturesEnabled={false}>
+  {/* ... */}
+</ModalNavigationDrawer>
+```
+
+### Permanent drawer
+
+`PermanentNavigationDrawer` has no open or closed state, so it has no ref. Set the width of the sheet with a modifier.
+
+```tsx
+import { width } from '@expo/ui/jetpack-compose/modifiers';
+
+<PermanentNavigationDrawer>
+  <PermanentNavigationDrawer.DrawerContent>
+    <PermanentDrawerSheet modifiers={[width(240)]}>
+      {/* items */}
+    </PermanentDrawerSheet>
+  </PermanentNavigationDrawer.DrawerContent>
+  <PermanentNavigationDrawer.Content>
+    {/* content */}
+  </PermanentNavigationDrawer.Content>
+</PermanentNavigationDrawer>;
+```
+
+## API
+
+```tsx
+import {
+  DismissibleDrawerSheet,
+  DismissibleNavigationDrawer,
+  ModalDrawerSheet,
+  ModalNavigationDrawer,
+  NavigationDrawerItem,
+  PermanentDrawerSheet,
+  PermanentNavigationDrawer,
+} from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/navigationdrawer"
+  apiName="NavigationDrawer"
+/>
