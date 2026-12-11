@@ -9,6 +9,7 @@ import { env, envIsWebcontainer } from '../../utils/env';
 import { CommandError } from '../../utils/errors';
 import { isInteractive } from '../../utils/interactive';
 import { openBrowserAsync } from '../../utils/open';
+import { withProgramStatus } from '../../utils/programStatus';
 import type { BaseResolveDeviceProps, PlatformManager } from '../platforms/PlatformManager';
 import { AsyncNgrok } from './AsyncNgrok';
 import { AsyncWsTunnel } from './AsyncWsTunnel';
@@ -536,7 +537,10 @@ export abstract class BundlerDevServer {
 
     const runtime = this.isTargetingNative() ? (this.isDevClient ? 'custom' : 'expo') : 'web';
     const manager = await this.getPlatformManagerAsync(launchTarget);
-    return manager.openAsync({ runtime }, resolver);
+    return withProgramStatus(
+      { state: 'working', msg: `Opening on ${launchTarget === 'simulator' ? 'iOS' : 'Android'}` },
+      () => manager.openAsync({ runtime }, resolver)
+    );
   }
 
   /** Open the dev server in a runtime. */
