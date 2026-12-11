@@ -88,4 +88,12 @@ describe('program status', () => {
 
     expect(write).not.toHaveBeenCalled();
   });
+
+  it('reports error without a message for a silent error after reporting working', async () => {
+    await expect(logCmdError(new SilentError(new Error('Template not found')))).rejects.toThrow(
+      stopped
+    );
+
+    expect(write.mock.calls).toEqual([['\x1b]7501;state=error:app=expo\x1b\\']]);
+  });
 });
