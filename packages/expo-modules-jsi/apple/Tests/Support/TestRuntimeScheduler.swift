@@ -123,15 +123,21 @@ final class TestRuntimeScheduler: @unchecked Sendable {
     /// Native's runtime scheduler performs after each task. Set and read only on that thread.
     var afterEachOperation: (() -> Void)?
 
-    func schedule(_ operation: @escaping () -> Void) {
+    /// The thread that runs the operations. Set before ``waitUntilReady()`` returns.
+    private(set) var thread: Thread?
+
+    /// Returns `false` when the scheduler is stopped, which drops `operation`.
+    @discardableResult
+    func schedule(_ operation: @escaping () -> Void) -> Bool {
       condition.lock()
       guard !isStopped else {
         condition.unlock()
-        return
+        return false
       }
       operations.append(operation)
       condition.broadcast()
       condition.unlock()
+      return true
     }
 
     func waitUntilQueued(_ count: Int) {
@@ -154,6 +160,7 @@ final class TestRuntimeScheduler: @unchecked Sendable {
     }
 
     func run() {
+      thread = Thread.current
       ready.signal()
 
       while true {
@@ -304,6 +311,29 @@ let scheduleOnTestRuntime: HostDispatchTask = { schedulerPointer, _, task, perfo
   let state = Unmanaged<TestRuntimeScheduler.State>.fromOpaque(schedulerPointer).takeUnretainedValue()
   state.schedule {
     hostTask.run()
+  }
+}
+
+/// A host dispatch function like ``scheduleOnTestRuntime``. When a thread other than the scheduler's thread
+/// dispatches a task, it returns only after the task ran, so that thread continues after the JavaScript thread.
+let scheduleOnTestRuntimeAndWait: HostDispatchTask = { schedulerPointer, priority, task, performAction in
+  guard let schedulerPointer else {
+    performAction(task, 2)
+    return
+  }
+  let state = Unmanaged<TestRuntimeScheduler.State>.fromOpaque(schedulerPointer).takeUnretainedValue()
+  guard Thread.current !== state.thread else {
+    scheduleOnTestRuntime(schedulerPointer, priority, task, performAction)
+    return
+  }
+  let hostTask = HostTask(task, performAction)
+  let ran = DispatchSemaphore(value: 0)
+  let isQueued = state.schedule {
+    hostTask.run()
+    ran.signal()
+  }
+  if isQueued {
+    ran.wait()
   }
 }
 
