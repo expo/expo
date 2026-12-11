@@ -31,7 +31,7 @@ export const enumerateSourceBuiltDeps = async (
   config: IosConfig,
   alreadyCovered: Set<string>
 ): Promise<string[]> => {
-  const frameworkDir = findSourceBuiltFramework(config, config.simulator, config.scheme);
+  const frameworkDir = findSourceBuiltFramework(config.simulator, config.scheme);
   if (!frameworkDir) {
     return [];
   }
@@ -87,18 +87,12 @@ const xcframeworkSliceArgs = (frameworkPath: string): string[] => {
  * Locate a source-built `.framework` for `name` inside one of the brownfield build product
  * slices. Pods that set `FRAMEWORK_SEARCH_PATHS` to `${PODS_CONFIGURATION_BUILD_DIR}/XCFrameworkIntermediates/<name>`
  * (e.g. `ExpoModulesJSI`) land in `XCFrameworkIntermediates/<name>/<name>.framework` rather
- * than at the slice root, so we check both locations. With Swift Package Manager, Xcode puts
- * dynamic package products in `PackageFrameworks/`.
+ * than at the slice root, so we check both locations.
  */
-const findSourceBuiltFramework = (
-  config: IosConfig,
-  slicePath: string,
-  name: string
-): string | null => {
+const findSourceBuiltFramework = (slicePath: string, name: string): string | null => {
   const candidates = [
     path.join(slicePath, `${name}.framework`),
     path.join(slicePath, 'XCFrameworkIntermediates', name, `${name}.framework`),
-    ...(config.swiftPM ? [path.join(slicePath, 'PackageFrameworks', `${name}.framework`)] : []),
   ];
   return candidates.find((candidate) => fs.existsSync(candidate)) ?? null;
 };
@@ -114,8 +108,8 @@ const bundleSourceBuiltFramework = async (
   name: string,
   dest: string
 ): Promise<boolean> => {
-  const deviceFramework = findSourceBuiltFramework(config, config.device, name);
-  const simulatorFramework = findSourceBuiltFramework(config, config.simulator, name);
+  const deviceFramework = findSourceBuiltFramework(config.device, name);
+  const simulatorFramework = findSourceBuiltFramework(config.simulator, name);
 
   if (!deviceFramework || !simulatorFramework) {
     console.warn(
@@ -172,7 +166,7 @@ export const cleanUpArtifacts = async (config: IosConfig) => {
 };
 
 const xcodeProjectArgs = (config: IosConfig): string[] =>
-  config.project ? ['-project', config.project] : ['-workspace', config.workspace!];
+  config.project !== undefined ? ['-project', config.project] : ['-workspace', config.workspace];
 
 /**
  * Prebuilt module and Swift Package Manager xcframeworks are built per build configuration, and a
@@ -180,7 +174,7 @@ const xcodeProjectArgs = (config: IosConfig): string[] =>
  * configuration and exposes all its frameworks through one library.
  */
 export const isFlavoredPackage = (config: Pick<IosConfig, 'swiftPM' | 'usePrebuilds'>): boolean =>
-  config.usePrebuilds || !!config.swiftPM;
+  config.usePrebuilds || config.swiftPM;
 
 export const buildFramework = async (config: IosConfig) => {
   const args = [
@@ -378,7 +372,7 @@ export const createXCframework = async (config: IosConfig, at: string) => {
   // `XCFrameworkIntermediates/<scheme>/` instead of the products-dir root. In dry-run mode
   // nothing has been built, so fall back to the root path to print the command.
   const resolveSlice = (slicePath: string): string => {
-    const framework = findSourceBuiltFramework(config, slicePath, config.scheme);
+    const framework = findSourceBuiltFramework(slicePath, config.scheme);
     if (framework) {
       return framework;
     }
@@ -653,7 +647,8 @@ export const printIosConfig = (config: IosConfig) => {
  */
 export const validateSchemeCollision = (config: IosConfig): void => {
   const bundled = new Set(resolvedFixedXCFrameworks());
-  if (config.swiftPM) {
+  // A dry run can run before the Swift Package Manager setup wrote the manifest.
+  if (config.swiftPM && !config.dryRun) {
     for (const { name } of readSwiftPMXCFrameworks(process.cwd(), config.buildConfiguration)) {
       bundled.add(name);
     }

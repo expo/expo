@@ -12,7 +12,9 @@ const mockSpawn = spawnAsync as jest.MockedFunction<typeof spawnAsync>;
 
 let tmpDir: string;
 
-const makeConfig = (overrides: Partial<IosConfig> = {}): IosConfig => ({
+const makeConfig = (
+  overrides: Partial<Omit<IosConfig, 'project' | 'workspace'>> = {}
+): IosConfig => ({
   artifacts: path.join(tmpDir, 'artifacts'),
   buildConfiguration: 'Release',
   derivedDataPath: path.join(tmpDir, 'ios/build'),
@@ -23,6 +25,7 @@ const makeConfig = (overrides: Partial<IosConfig> = {}): IosConfig => ({
   output: 'frameworks',
   scheme: 'MyKit',
   simulator: path.join(tmpDir, 'ios/build/Build/Products/release-iphonesimulator'),
+  swiftPM: false,
   usePrebuilds: false,
   verbose: false,
   workspace: path.join(tmpDir, 'ios/App.xcworkspace'),

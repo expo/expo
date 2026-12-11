@@ -12,26 +12,6 @@ export interface SwiftPMXCFramework {
 }
 
 /**
- * Returns the `.xcodeproj` where React Native wrote its Swift Package Manager marker, or `null`
- * when the iOS project uses CocoaPods.
- */
-export const findSwiftPMProject = (projectRoot: string): string | null => {
-  const iosDir = path.join(projectRoot, 'ios');
-  let entries: string[];
-  try {
-    entries = fs.readdirSync(iosDir);
-  } catch {
-    return null;
-  }
-  return (
-    entries
-      .filter((entry) => entry.endsWith('.xcodeproj'))
-      .map((entry) => path.join(iosDir, entry))
-      .find((project) => fs.existsSync(path.join(project, '.spm-injected.json'))) ?? null
-  );
-};
-
-/**
  * Lists the React Native and Expo xcframeworks that the Swift Package Manager setup linked into
  * the app, from the `flavored-frameworks.json` manifest that React Native writes.
  */
@@ -45,8 +25,18 @@ export const readSwiftPMXCFrameworks = (
     CLIError.handle('ios-swiftpm-xcframeworks-not-found', manifestPath);
   }
 
-  const manifest: { frameworks: { frameworkName: string; artifactRelativePath: string }[] } =
-    JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  const manifest: {
+    version: unknown;
+    frameworks: { frameworkName: string; artifactRelativePath: string }[];
+  } = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  // The manifest is React Native's internal format, and React Native's own reader also rejects
+  // every version except 1.
+  if (manifest.version !== 1) {
+    CLIError.handle(
+      'ios-swiftpm-manifest-version-unsupported',
+      `${manifestPath} (format version ${String(manifest.version)})`
+    );
+  }
   const flavorDir = path.join(xcframeworksDir, buildConfiguration.toLowerCase());
 
   return manifest.frameworks.map(({ frameworkName, artifactRelativePath }) => {

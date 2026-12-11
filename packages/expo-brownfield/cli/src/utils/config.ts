@@ -1,12 +1,12 @@
 import type { OptionValues } from 'commander';
 import { getConfig } from 'expo/config';
+import { IOSConfig } from 'expo/config-plugins';
 import fs from 'node:fs';
 import path from 'node:path';
 
 import { buildPublishingTask, findBrownfieldLibrary } from './android';
 import { findScheme, findWorkspace, isFlavoredPackage } from './ios';
 import { enumeratePrecompiledModules } from './precompiled';
-import { findSwiftPMProject } from './swiftpm';
 import type {
   AndroidConfig,
   BuildConfiguration,
@@ -38,7 +38,7 @@ export const resolveBuildConfigIos = (options: OptionValues): IosConfig => {
     artifacts = path.join(process.cwd(), artifacts);
   }
 
-  const swiftPMProject = findSwiftPMProject(process.cwd());
+  const swiftPMProject = resolveSwiftPMProject(options);
   // React Native's Swift Package Manager setup owns ios/build/xcframeworks and ios/build/generated.
   const derivedDataPath = path.join(
     process.cwd(),
@@ -291,6 +291,30 @@ const resolveApplePlatform = (verbose: boolean): keyof typeof APPLE_PLATFORMS =>
     console.log(`Detected Apple platform: ${platform}`);
   }
   return platform;
+};
+
+/**
+ * Returns the `.xcodeproj` that React Native set up for Swift Package Manager, or `null` when the
+ * iOS project uses CocoaPods. The setup cannot run on Linux, so a dry run of a Swift Package
+ * Manager app without the setup uses the first Xcode project to print the commands.
+ */
+const resolveSwiftPMProject = (options: OptionValues): string | null => {
+  const marker = IOSConfig.SwiftPackageManager.getSwiftPMMarkerPath(process.cwd());
+  if (marker) {
+    return path.dirname(marker);
+  }
+  if (!options.dryRun) {
+    return null;
+  }
+  const iosDir = path.join(process.cwd(), 'ios');
+  const project = (fs.existsSync(iosDir) ? fs.readdirSync(iosDir) : [])
+    .filter((entry) => entry.endsWith('.xcodeproj'))
+    .sort((a, b) => a.localeCompare(b))[0];
+  if (!project) {
+    return null;
+  }
+  const { exp } = getConfig(process.cwd(), { skipSDKVersionRequirement: true });
+  return IOSConfig.SwiftPackageManager.isSwiftPMEnabled(exp) ? path.join(iosDir, project) : null;
 };
 
 const resolveWorkspace = (options: OptionValues): string => {
