@@ -40,6 +40,8 @@ enum MemoryScenarios {
   static let followUp = SiriScenario {
     UserTurn("Where did I park?") {
       Calls { Memories.searchMemories }
+      // An intent parameter takes only a resolvable entity, so the parking memory is checked here.
+      Finds { Memories.memory.expect(title: .contains(regex: "(?i)parking")) }
       SiriResponse(.contains("42"))
     }
     UserTurn("Update it to level 5, spot 12") {
