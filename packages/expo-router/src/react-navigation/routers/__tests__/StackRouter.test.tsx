@@ -1954,7 +1954,7 @@ test("doesn't popTo to nonexistent screen", () => {
           { key: 'bar', name: 'bar' },
         ],
       },
-      CommonActions.navigate('far', { answer: 42 }),
+      StackActions.popTo('far', { answer: 42 }),
       options
     )
   ).toBe(RouterActionHandling.Unhandled);
@@ -3121,7 +3121,7 @@ test('does not use preloaded route with different ID when replacing current rout
             },
           ],
         },
-        StackActions.popTo('bar', { answer: 42 }),
+        StackActions.replace('bar', { answer: 42 }),
         options
       )
     ).state

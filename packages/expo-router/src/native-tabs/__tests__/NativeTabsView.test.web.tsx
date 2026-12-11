@@ -95,13 +95,13 @@ describe('Native Bottom Tabs Navigation', () => {
   });
 
   it.each([
-    { index: 0, activeTestId: 'index' },
-    { index: 1, activeTestId: 'about' },
-    { index: 2, activeTestId: 'tab-3' },
-    { index: 3, activeTestId: 'tab-4' },
-    { index: 4, activeTestId: 'tab-5' },
-    { index: 5, activeTestId: 'tab-6' },
-  ] as const)('renders correct tab for index', ({ index, activeTestId }) => {
+    [0, 'Index', 'index'],
+    [1, 'About', 'about'],
+    [2, 'Tab-3', 'tab-3'],
+    [3, 'Tab 4', 'tab-4'],
+    [4, 'Tab 5', 'tab-5'],
+    [5, 'Tab 6', 'tab-6'],
+  ] as const)('mounts all six panels and selects index %i', (focusedIndex, title, activeTestId) => {
     const tabs: NativeTabsViewProps['tabs'] = [
       {
         name: 'index',
@@ -135,9 +135,22 @@ describe('Native Bottom Tabs Navigation', () => {
       },
     ];
     render(
-      <NativeTabsView tabs={tabs} focusedIndex={index} provenance={0} onTabChange={() => {}} />
+      <NativeTabsView
+        tabs={tabs}
+        focusedIndex={focusedIndex}
+        provenance={0}
+        onTabChange={() => {}}
+      />
     );
-    expect(screen.getByTestId(activeTestId)).toBeTruthy();
+    expect(screen.getByTestId('index')).toBeInTheDocument();
+    expect(screen.getByTestId('about')).toBeInTheDocument();
+    expect(screen.getByTestId('tab-3')).toBeInTheDocument();
+    expect(screen.getByTestId('tab-4')).toBeInTheDocument();
+    expect(screen.getByTestId('tab-5')).toBeInTheDocument();
+    expect(screen.getByTestId('tab-6')).toBeInTheDocument();
+    expect(screen.getByTestId(activeTestId).parentElement).toHaveAttribute('data-state', 'active');
+    expect(screen.getByRole('tab', { name: title })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab', { selected: true })).toHaveLength(1);
   });
 });
 
