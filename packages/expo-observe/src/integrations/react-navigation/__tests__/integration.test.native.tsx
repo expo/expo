@@ -89,11 +89,11 @@ const DetailsScreen = () => <PlainScreen title="Details" />;
 const FeedScreen = () => <PlainScreen title="Feed" />;
 const ListScreen = () => <PlainScreen title="List" />;
 
-function InteractiveDetailsScreen() {
+function InteractiveScreen() {
   const markInteractive = useObserveForReactNavigation();
   return (
     <Pressable testID="mark" onPress={() => markInteractive?.()}>
-      <Text>Details</Text>
+      <Text>Mark interactive</Text>
     </Pressable>
   );
 }
@@ -334,11 +334,38 @@ describe('react-navigation integration (real navigation tree)', () => {
   });
 
   describe('tti via markInteractive', () => {
+    it('measures TTI from goBack when the same route becomes interactive again', async () => {
+      const clock = jest.spyOn(performance, 'now').mockReturnValue(1000);
+      const { ref, getByTestId } = await renderApp(
+        <Stack.Navigator>
+          <Stack.Screen name="Home" component={InteractiveScreen} />
+          <Stack.Screen name="Details" component={DetailsScreen} />
+        </Stack.Navigator>
+      );
+      clock.mockReturnValue(1100);
+      await fireEvent.press(getByTestId('mark'));
+      await navigate(ref, 'Details', { id: 'abc' });
+
+      clock.mockReturnValue(3000);
+      await act(async () => {
+        ref.current!.goBack();
+        await flushAsync();
+      });
+      clock.mockReturnValue(3250);
+      await fireEvent.press(getByTestId('mark'));
+      await fireEvent.press(getByTestId('mark'));
+
+      expect(emittedMetrics('tti').map(({ routeName, value }) => [routeName, value])).toEqual([
+        ['/Home', 0.1],
+        ['/Home', 0.25],
+      ]);
+    });
+
     it('emits tti and markInteractive with a params-free routeName', async () => {
       const { ref, getByTestId } = await renderApp(
         <Stack.Navigator>
           <Stack.Screen name="Home" component={HomeScreen} />
-          <Stack.Screen name="Details" component={InteractiveDetailsScreen} />
+          <Stack.Screen name="Details" component={InteractiveScreen} />
         </Stack.Navigator>
       );
       await navigate(ref, 'Details', { id: 'abc' });
@@ -362,7 +389,7 @@ describe('react-navigation integration (real navigation tree)', () => {
     const { ref, getByTestId } = await renderApp(
       <Stack.Navigator>
         <Stack.Screen name="Home" component={HomeScreen} initialParams={{ from: 'launch' }} />
-        <Stack.Screen name="Details" component={InteractiveDetailsScreen} />
+        <Stack.Screen name="Details" component={InteractiveScreen} />
       </Stack.Navigator>
     );
     await navigate(ref, 'Details', { id: 'abc' });
