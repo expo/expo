@@ -137,8 +137,9 @@ export function Hero() {
           Expo Docs
         </h1>
         <p className="max-w-140.5 text-base leading-[1.4] font-medium text-secondary">
-          Expo provides agentic mobile infrastructure for application software. Build with our CLI
-          and dev tools. Close the loop on agent-written code.
+          Expo provides agentic mobile infrastructure for application software. Close the loop on
+          agent-written code while building with any framework. Teach your agent how to use
+          Expo&apos;s tools and services.
         </p>
         <AgentPromptButton />
       </div>
