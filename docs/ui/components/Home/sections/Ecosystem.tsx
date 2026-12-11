@@ -36,8 +36,8 @@ const PRODUCTS: {
     wide: true,
   },
   {
-    title: 'MCP',
-    description: 'Equip your AI assistants with the knowledge to build native Expo apps.',
+    title: 'Connectors',
+    description: 'Connect your AI agent to your Expo projects in Claude, Cursor, Grok, and more.',
     href: '/mcp/',
     Icon: TerminalSquareIcon,
   },
