@@ -37,7 +37,7 @@ Send a `POST` request to `/api/screenshot`. The default is a full-size PNG of th
 
 An option with a value that is not valid returns `400` before the capture. The `Content-Type` header is `image/png` or `image/jpeg`.
 
-When the session saves screenshots as session artifacts, the artifact is a PNG at the requested size, also when the response is a JPEG.
+When the session saves screenshots as session artifacts, the artifact is a PNG at the requested size, even when the response is a JPEG.
 
 ### Read the image size and rotation
 
