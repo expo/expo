@@ -235,7 +235,9 @@ Navigators created with `createStandardRouterNavigator` or `integrateWithRouter`
 
 ## Static rendering considerations
 
-Protected screens are evaluated on the client side only. During static site generation, no HTML files are created for protected routes. However, if users know the URLs of these routes, they can still request the corresponding HTML or JavaScript files directly. Protected screens are not a replacement for server-side authentication or access control.
+A static export generates an HTML file for each protected route. If the guard fails at build time, that file contains the screen that the app opens at that URL, such as the anchor route. See [Use the default redirect](#use-the-default-redirect). If the guard passes at build time, the HTML file contains the protected screen's content.
+
+After the app loads, Expo Router evaluates guards in the browser. Users can request the exported files directly, so use server-side authentication and access control to protect sensitive data.
 
 ## Limitations
 
