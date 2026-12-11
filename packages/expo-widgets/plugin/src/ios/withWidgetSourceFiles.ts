@@ -416,6 +416,9 @@ struct ${widget.name}TimelineEntry: TimelineEntry {
 }
 
 struct ${widget.name}TimelineProvider: AppIntentTimelineProvider {
+  // WidgetKit re-archives every published entry after an interaction.
+  private let timelineWindowSize = 3
+
   func placeholder(in context: Context) -> ${widget.name}TimelineEntry {
     ${widget.name}TimelineEntry(date: Date(), name: "${widget.name}", props: WidgetsLayoutRegistry.initialProps(for: "${widget.name}"), entryIndex: nil, configuration: ${widget.name}ConfigurationAppIntent())
   }
@@ -427,8 +430,12 @@ struct ${widget.name}TimelineProvider: AppIntentTimelineProvider {
 
   func timeline(for configuration: ${widget.name}ConfigurationAppIntent, in context: Context) async -> Timeline<${widget.name}TimelineEntry> {
     let entries = self.parseTimeline(configuration: configuration)
-    let timeline = Timeline<${widget.name}TimelineEntry>(entries: entries, policy: .atEnd)
-    return timeline
+    let now = Date()
+    let startIndex = entries.lastIndex(where: { $0.date <= now }) ?? 0
+    let endIndex = min(startIndex + timelineWindowSize, entries.count)
+    let window = Array(entries[startIndex..<endIndex])
+    let policy: TimelineReloadPolicy = endIndex < entries.count ? .atEnd : .never
+    return Timeline(entries: window, policy: policy)
   }
   
   func parseTimeline(configuration: ${widget.name}ConfigurationAppIntent) -> [${widget.name}TimelineEntry] {

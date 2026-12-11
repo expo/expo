@@ -1,6 +1,9 @@
 import WidgetKit
 
 public struct WidgetsTimelineProvider: TimelineProvider {
+  // WidgetKit re-archives every published entry after an interaction.
+  private let timelineWindowSize = 3
+
   public func placeholder(in context: Context) -> WidgetsTimelineEntry {
     WidgetsTimelineEntry(date: Date(), name: name, props: WidgetsLayoutRegistry.initialProps(for: name), entryIndex: nil)
   }
@@ -30,9 +33,12 @@ public struct WidgetsTimelineProvider: TimelineProvider {
     }
 
     let entries = parseTimeline(identifier: groupIdentifier, name: name, family: context.family)
-
-    let timeline = Timeline<WidgetsTimelineEntry>(entries: entries, policy: .atEnd)
-    completion(timeline)
+    let now = Date()
+    let startIndex = entries.lastIndex(where: { $0.date <= now }) ?? 0
+    let endIndex = min(startIndex + timelineWindowSize, entries.count)
+    let window = Array(entries[startIndex..<endIndex])
+    let policy: TimelineReloadPolicy = endIndex < entries.count ? .atEnd : .never
+    completion(Timeline(entries: window, policy: policy))
   }
 
   public typealias Entry = WidgetsTimelineEntry
