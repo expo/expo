@@ -19,7 +19,7 @@ interface MirroredScriptPhase {
  * target. The resource phases write into the target's own resources, where expo-constants and
  * expo-updates look up their bundles next to their classes, so the framework needs its own copy.
  */
-const MIRRORED_SCRIPT_PHASES: MirroredScriptPhase[] = [
+export const MIRRORED_SCRIPT_PHASES: MirroredScriptPhase[] = [
   { name: 'Build ExpoModulesJSI', position: 'beforeSources' },
   { name: 'Generate updates resources for expo-updates', position: 'beforeSources' },
   // Must run after "Bundle React Native code and images".

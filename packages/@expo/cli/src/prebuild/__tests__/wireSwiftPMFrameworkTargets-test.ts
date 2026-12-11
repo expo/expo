@@ -3,7 +3,10 @@ import fs from 'fs';
 import { vol } from 'memfs';
 import path from 'path';
 
-import { wireSwiftPMFrameworkTargets } from '../wireSwiftPMFrameworkTargets';
+import {
+  MIRRORED_SCRIPT_PHASES,
+  wireSwiftPMFrameworkTargets,
+} from '../wireSwiftPMFrameworkTargets';
 
 const projectRoot = '/app';
 const pbxprojPath = `${projectRoot}/ios/HelloWorld.xcodeproj/project.pbxproj`;
@@ -444,3 +447,26 @@ describe(wireSwiftPMFrameworkTargets, () => {
     writeFileSync.mockRestore();
   });
 });
+
+describe('MIRRORED_SCRIPT_PHASES', () => {
+  it(`lists every phase from expo/scripts/spm/script-phases.js with its position`, () => {
+    const { SCRIPT_PHASES } = jest.requireActual(
+      path.join(__dirname, '../../../../../expo/scripts/spm/script-phases.js')
+    );
+    const expoPhases = SCRIPT_PHASES.map(({ phase }: { phase: unknown }) =>
+      typeof phase === 'function'
+        ? phase({ updatesNativeDebug: false, podfileProperties: {} })
+        : phase
+    ).map(({ name, position }: { name: string; position: 'beforeCompile' | 'end' }) => ({
+      name,
+      position: position === 'beforeCompile' ? 'beforeSources' : position,
+    }));
+
+    expect(expoPhases.length).toBeGreaterThan(0);
+    expect([...MIRRORED_SCRIPT_PHASES].sort(byName)).toEqual([...expoPhases].sort(byName));
+  });
+});
+
+function byName(a: { name: string }, b: { name: string }) {
+  return a.name.localeCompare(b.name);
+}
