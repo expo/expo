@@ -435,6 +435,7 @@ describe(convertRequest, () => {
 
   it.each([
     ['//other.test/api/reset', 'http://app.test//other.test/api/reset'],
+    ['//other.test/', 'http://app.test//other.test/'],
     ['/\\other.test/api/reset', 'http://app.test//other.test/api/reset'],
     ['http://other.test/api/reset?token=1', 'http://app.test/api/reset?token=1'],
   ])('takes the origin of %s from the Host header', async (target, expected) => {
