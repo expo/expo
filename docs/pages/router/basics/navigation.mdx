@@ -110,42 +110,38 @@ export default function Page() {
 
 By default, `router.navigate` and `Link` do not go back to a page that is lower in the stack. They push a new page instead. To go back to an earlier page and remove the pages above it, use `router.dismissTo` or the `dismissTo` prop on `Link`.
 
-For example, the following app has tabs inside a root stack. The **details** page opens on top of the tabs:
+Consider an app with three pages in one stack:
 
 <FileTree
   files={[
-    ['src/app/_layout.tsx', 'Root stack'],
-    ['src/app/(tabs)/_layout.tsx', 'Tabs'],
-    ['src/app/(tabs)/index.tsx'],
-    ['src/app/(tabs)/settings.tsx'],
-    ['src/app/details/[id].tsx', 'Opens on top of the tabs'],
+    ['src/app/_layout.tsx', 'Stack layout'],
+    ['src/app/index.tsx', 'Home'],
+    ['src/app/about.tsx', 'About'],
+    ['src/app/profile.tsx', 'Profile'],
   ]}
 />
 
-On the **details** page, `router.navigate('/settings')` pushes a second copy of the tabs onto the root stack. Use `dismissTo` to close the **details** page and open the **settings** tab in the existing tabs:
+Start on Home (`/`), then navigate to About (`/about`) and Profile (`/profile`). From Profile, use `dismissTo` to go back to Home and remove About and Profile from the stack:
 
-{/* prettier-ignore */}
-```tsx src/app/details/[id].tsx
+```tsx src/app/profile.tsx
 import { Button, View } from 'react-native';
 import { Link, useRouter } from 'expo-router';
 
-export default function Details() {
+export default function Profile() {
   const router = useRouter();
 
   return (
     <View>
-      /* @info Closes the **details** page and opens the **settings** tab. */
-      <Button title="Settings" onPress={() => router.dismissTo('/settings')} />
-      /* @end */
-      /* @info The `dismissTo` prop on `Link` does the same. */
-      <Link dismissTo href="/settings">Settings</Link>
-      /* @end */
+      <Button title="Back to Home" onPress={() => router.dismissTo('/')} />
+      <Link dismissTo href="/">
+        Back to Home
+      </Link>
     </View>
   );
 }
 ```
 
-`dismissTo` goes back to the screen in the stack that contains the target. In this example, that screen is the tabs. If no screen in the stack contains the target, `dismissTo` replaces the current page with the target. For more information, see [`dismissTo` action](/router/advanced/stack/#dismissto-action).
+If the target is missing from the stack, `dismissTo` replaces the current page with the target. For more information, see [`dismissTo` action](/router/advanced/stack/#dismissto-action).
 
 ## Relative routes
 
