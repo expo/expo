@@ -98,16 +98,16 @@ If the metadata or fingerprint upload fails, EAS CLI shows a warning and continu
 
 ### Collect diagnostic details
 
-When an upload returns an HTTP error, EAS CLI 28.3.0 and later append Google Cloud Storage (GCS) error details when available. EAS CLI also prints a `GCS details for support` line. The line starts with the upload ID when available. It then shows the failure time in Coordinated Universal Time (UTC) and the request URL without its query string. For HTTP errors, earlier versions show only the HTTP status.
+When an upload returns an HTTP error, EAS CLI 28.3.0 and later append Google Cloud Storage (GCS) error details when available. EAS CLI also prints a `GCS request details` line. The line starts with the upload ID when available. It then shows the failure time in Coordinated Universal Time (UTC) and the request URL without its query string.
 
 <Terminal
   cmd={[
     "Reason: Request failed: 403 (Forbidden) - AccessDenied: Access denied. (We're sorry, but this service is not available in your location)",
-    'GCS details for support: upload ID <upload-id>, time 2026-12-10T21:04:05Z, URL https://storage.googleapis.com/<bucket>/<object-path>',
+    'GCS request details: upload ID <upload-id>, time 2026-12-10T21:04:05Z, URL https://storage.googleapis.com/<bucket>/<object-path>',
   ]}
 />
 
-If you contact [Expo support](https://expo.dev/contact) about an upload error, include every `GCS details for support` line privately in your ticket. Support uses the upload ID, time, and URL to trace the request with Google Cloud. Before posting logs in a public issue, replace the upload ID and object path with placeholders. A line without an upload ID means the response omitted that header. This can happen when a proxy or firewall responds instead of Google Cloud Storage. If the connection fails before a response arrives, EAS CLI prints the network error instead of a support line.
+If you contact [Expo support](https://expo.dev/contact), include every `GCS request details` line privately in your ticket so support can identify the request. Before posting logs in a public issue, replace the upload ID and object path with placeholders. A line without an upload ID means the response omitted the `x-guploader-uploadid` header. This can happen when a proxy or firewall responds instead of Google Cloud Storage. If the connection fails before a response arrives, EAS CLI prints the network error instead of a request details line.
 
 To inspect more upload details in EAS CLI 28.3.0 and later, run your command with `EXPO_DEBUG=1`:
 
@@ -115,13 +115,24 @@ To inspect more upload details in EAS CLI 28.3.0 and later, run your command wit
 
 The upload debug output reports whether `https_proxy` and `HTTPS_PROXY` are set and removes the signed URL query string. For HTTP errors, it also includes the status and selected response headers. For connection failures, it logs the network error details instead.
 
+To check whether your network can reach `storage.googleapis.com` on any EAS CLI version, run:
+
+<Terminal
+  cmd={[
+    '$ curl -s https://storage.googleapis.com/chromium-browser-snapshots/Linux_x64/LAST_CHANGE',
+  ]}
+/>
+
+A reachable connection prints a revision number. A regional block returns an XML error containing `not available in your location`. A successful `GET` request does not rule out a proxy or firewall that blocks `PUT` requests.
+
 ### Find the cause of an HTTP 403 error
 
-- **Regional or IP restrictions**: In EAS CLI 28.3.0 and later, check for `AccessDenied` and `We're sorry, but this service is not available in your location`. Google Cloud Storage reports that the service is unavailable in your location. This occurs in restricted regions or when Google misclassifies an IP address's location. Try another network or turn off any virtual private network (VPN) routing through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
+- **Regional or IP restrictions**: In EAS CLI 28.3.0 and later, check for `AccessDenied` and `We're sorry, but this service is not available in your location`. This Google Cloud Storage error occurs in restricted regions or when Google misclassifies an IP address's location. If you are not in a restricted region, turn off any virtual private network (VPN) that may be routing traffic through an affected region. If you believe Google misclassified your IP address, submit an [IP geolocation correction request to Google](https://support.google.com/websearch/contact/ip).
 - **Corporate proxies, VPNs, or firewalls**: A firewall or proxy that inspects Transport Layer Security (TLS) traffic can block `PUT` requests to `storage.googleapis.com`. In EAS CLI 28.3.0 and later, if the server labels the error response `text/html`, EAS CLI reports `Received an HTML response`. A proxy can also strip or alter signed headers such as `x-goog-content-length-range`, causing `SignatureDoesNotMatch`. Allow outbound HTTPS `POST` requests to `api.expo.dev/graphql` and `PUT` requests to `storage.googleapis.com` without modifying `x-goog-*` headers. EAS CLI reads the lowercase `https_proxy` environment variable, so set `https_proxy` to route requests through a proxy. See [Command-line application proxy configuration](/troubleshooting/proxies/#command-line-application-proxy-configuration) for an example configuration.
 
-### Build without an upload from your computer
+### Build without uploading from a restricted corporate network
 
-- **Trigger builds from GitHub**: [Trigger builds from the Expo GitHub App](/build/building-from-github/) so EAS CLI does not upload an archive from your computer. This requires a prior successful CLI build for each target platform.
+If a corporate proxy or firewall blocks archive uploads from your computer, you can run builds without uploading a local archive:
+
 - **Run local builds**: [Run Expo Build locally](/build-reference/local-builds/) with `eas build --local` to build from your local directory without uploading to cloud storage.
 - **Run workflows from a Git ref**: For Expo Workflows, run `eas workflow:run <workflow-file> --ref <branch-or-commit>` to skip the local upload. Choose a ref that resolves locally to a commit in the linked GitHub repository. The workflow file must exist at that commit.
