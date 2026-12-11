@@ -7,6 +7,7 @@
 import { flattenSourceMap } from '@expo/metro-config/build/serializer/sourceMap';
 import { evalModule } from '@expo/require-utils';
 import fs from 'fs';
+import { channel } from 'node:diagnostics_channel';
 import Module from 'node:module';
 import path from 'path';
 
@@ -16,6 +17,8 @@ import { profile } from '../../utils/profile';
 import { IS_METRO_BUNDLE_ERROR_SYMBOL, logMetroError } from './metro/metroErrorInterface';
 import { event } from './metro/ssrEvents';
 import { augmentLogs } from './serverLogLikeMetro';
+
+const ciDiagnostic = channel('expo:ci-diagnostic');
 
 export function evalMetroAndWrapFunctions<T = Record<string, any>>(
   projectRoot: string,
@@ -43,8 +46,17 @@ export function evalMetroAndWrapFunctions<T = Record<string, any>>(
 
     acc[key] = async function (...props: any[]) {
       try {
-        return await fn.apply(this, props);
+        ciDiagnostic.publish({ phase: 'ssr-call:start', filename, key });
+        const result = await fn.apply(this, props);
+        ciDiagnostic.publish({ phase: 'ssr-call:end', filename, key });
+        return result;
       } catch (error: any) {
+        ciDiagnostic.publish({
+          phase: 'ssr-call:error',
+          filename,
+          key,
+          error: String(error.stack ?? error),
+        });
         await logMetroError(projectRoot, { error });
 
         if (isExporting || error[IS_METRO_BUNDLE_ERROR_SYMBOL]) {
@@ -76,7 +88,8 @@ export function evalMetroNoHandling(
     event('eval_filename_outside_root', { filename: event.path(filename) });
   }
 
-  return profile(evalModule, 'eval-metro-bundle')(src, filename, {
+  ciDiagnostic.publish({ phase: 'ssr-eval:start', filename });
+  const result = profile(evalModule, 'eval-metro-bundle')(src, filename, {
     // Resolve externals from the project root to match the resolver rather than from the bundle's
     // entry directory.
     // TODO: DVT-179
@@ -84,6 +97,8 @@ export function evalMetroNoHandling(
     cache: false,
     sourceMap: sourceMap && toFlatSourceMap(sourceMap),
   });
+  ciDiagnostic.publish({ phase: 'ssr-eval:end', filename });
+  return result;
 }
 
 // Legacy serializers, including wrappers around Expo, may return indexed maps that Node cannot use.

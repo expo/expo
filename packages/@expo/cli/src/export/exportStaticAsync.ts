@@ -13,6 +13,7 @@ import type { RouteNode } from 'expo-router/build/Route';
 import { getContextKey, stripGroupSegmentsFromPath } from 'expo-router/build/matchers';
 import { shouldLinkExternally } from 'expo-router/build/utils/url';
 import type { PageHeaderInfo, RoutesManifest } from 'expo-server/private';
+import { channel } from 'node:diagnostics_channel';
 import path from 'path';
 import resolveFrom from 'resolve-from';
 import { inspect } from 'util';
@@ -45,6 +46,8 @@ import { persistMetroAssetsAsync } from './persistMetroAssets';
 import type { ExportAssetMap } from './saveAssets';
 import { getFilesFromSerialAssets } from './saveAssets';
 import type { StaticManifest } from './static';
+
+const ciDiagnostic = channel('expo:ci-diagnostic');
 
 type ExtraScriptTag = {
   platform: string;
@@ -148,15 +151,18 @@ export async function getFilesToExportFromServerAsync(
         }
 
         try {
+          ciDiagnostic.publish({ phase: 'route:start', pathname });
           const targetDomain = exportServer ? 'server' : 'client';
           files.set(filePath, { contents: '', targetDomain });
           const data = await renderAsync({ route, filePath, pathname });
+          ciDiagnostic.publish({ phase: 'route:end', pathname, characters: data.length });
           files.set(filePath, {
             contents: data,
             routeId: pathname,
             targetDomain,
           });
         } catch (e: any) {
+          ciDiagnostic.publish({ phase: 'route:error', pathname, error: String(e.stack ?? e) });
           await logMetroErrorAsync({ error: e, projectRoot });
           throw new Error('Failed to statically export route: ' + pathname);
         }
@@ -281,12 +287,15 @@ export async function exportFromServerAsync(
       const contextKey = getLoaderRouteContextKey(route);
 
       const executeLoaderAsync = loaderExecutors.get(path.resolve(appDir, contextKey));
+      ciDiagnostic.publish({ phase: 'loader:start', pathname, hasLoader: !!executeLoaderAsync });
       const loaderResponse = executeLoaderAsync
         ? await executeLoaderAsync(normalizedPathname, route)
         : undefined;
+      ciDiagnostic.publish({ phase: 'loader:response', pathname });
 
       if (loaderResponse !== undefined) {
         const data = await loaderResponse.json();
+        ciDiagnostic.publish({ phase: 'loader:body', pathname });
         // Transforms a `route.contextKey` into a normalized path. For example,
         // `./nested/[id]/index.tsx` becomes `/nested/[id]/index`
         const loaderKey = getContextKey(route.contextKey);
@@ -315,7 +324,9 @@ export async function exportFromServerAsync(
         favicon: faviconAsset?.href,
       });
 
+      ciDiagnostic.publish({ phase: 'html:start', pathname });
       let html = await renderAsync(normalizedPathname, route, renderOpts);
+      ciDiagnostic.publish({ phase: 'html:end', pathname });
 
       if (scriptTags) {
         // Inject script tags into the HTML.

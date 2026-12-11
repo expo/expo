@@ -106,6 +106,12 @@ type ModuleDefiner = (moduleId: ModuleID) => void;
 // a Module Federation remote) reassigns it. Read it once, so that this module
 // system keeps addressing its own globals.
 const GLOBAL_PREFIX: string = __METRO_GLOBAL_PREFIX__;
+const CI_REGISTRY_ID = global.__expoCiDiagnostic?.({
+  phase: 'registry:runtime',
+  globalPrefix: GLOBAL_PREFIX,
+  installsGlobals: __DEV__ || !global[`${GLOBAL_PREFIX}__d`],
+  stack: new Error().stack,
+});
 
 if (__DEV__ || !global[`${GLOBAL_PREFIX}__d`]) {
   global[`${GLOBAL_PREFIX}__r`] = metroRequire as RequireFn;
@@ -129,6 +135,12 @@ if (__DEV__) {
 }
 
 function clear(): ModuleList {
+  global.__expoCiDiagnostic?.({
+    phase: 'registry:clear',
+    registryId: CI_REGISTRY_ID,
+    moduleCount: modules?.size ?? 0,
+    stack: new Error().stack,
+  });
   modules = new Map();
 
   // We return modules here so that we can assign an initial value to modules
@@ -561,6 +573,14 @@ function loadModuleImplementation(
 }
 
 function unknownModuleError(id: ModuleID, moduleIdHint?: string): Error {
+  global.__expoCiDiagnostic?.({
+    phase: 'registry:unknown-module',
+    registryId: CI_REGISTRY_ID,
+    id,
+    moduleIdHint,
+    moduleCount: modules.size,
+    stack: new Error().stack,
+  });
   let message =
     'Requiring unknown module "' + (id ?? moduleIdHint ?? `[unknown optional import]`) + '".';
   if (__DEV__) {

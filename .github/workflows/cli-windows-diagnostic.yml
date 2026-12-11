@@ -1,0 +1,94 @@
+name: CLI Windows diagnostic
+
+on:
+  push:
+    branches: ['@hassankhan/cli-windows-diagnostics']
+
+permissions:
+  contents: read
+
+jobs:
+  diagnose:
+    runs-on: windows-2022
+    timeout-minutes: 50
+    env:
+      SKIP_SKIA_DOWNLOAD: '1'
+      BUN_INSTALL_CACHE_DIR: D:\_temp\bun
+      NPM_CACHE_LOCATION: D:\_temp\npm
+      PLAYWRIGHT_BROWSERS_PATH: D:\_temp\playwright-browsers
+      EXPO_E2E_TEMP_DIR: D:\_temp\expo-e2e
+      EXPO_SKIP_SQLITE_DEVTOOLS_WEBUI: '1'
+    steps:
+      - name: Configure Windows paths
+        shell: bash
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          install: false
+
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: '1.x'
+
+      - name: Install and build consumer artifacts
+        run: pnpm install --frozen-lockfile
+        env:
+          TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
+          TURBO_TEAM: expo
+
+      - name: Verify diagnostic consumer artifacts
+        run: |
+          node -e "const fs=require('fs'); for (const file of ['packages/@expo/cli/build/src/export/exportStaticAsync.js','packages/@expo/cli/build/src/start/server/getStaticRenderFunctions.js','packages/@expo/cli/build/metro-require/require.js']) { if (!fs.readFileSync(file,'utf8').includes(file.includes('metro-require') ? '__expoCiDiagnostic' : 'expo:ci-diagnostic')) throw new Error('Missing instrumentation: '+file); }"
+
+      - name: Install Chromium
+        working-directory: packages/@expo/cli
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Enable diagnostic preload
+        shell: pwsh
+        run: |
+          $preload = Join-Path $env:GITHUB_WORKSPACE 'packages/@expo/cli/e2e/diagnostics/preload.cjs'
+          'NODE_OPTIONS=--require="' + $preload + '"' >> $env:GITHUB_ENV
+          'EXPO_CI_DIAGNOSTIC_DIR=' + (Join-Path $env:GITHUB_WORKSPACE 'windows-diagnostics') >> $env:GITHUB_ENV
+          'EXPO_E2E_VERBOSE=1' >> $env:GITHUB_ENV
+
+      - name: Export no-sitemap in isolation
+        id: export
+        continue-on-error: true
+        working-directory: packages/@expo/cli
+        run: pnpm test:e2e --runInBand --runTestsByPath e2e/__tests__/export/no-sitemap.test.ts
+
+      - name: Run browser-history with every trace
+        id: browser
+        continue-on-error: true
+        working-directory: packages/@expo/cli
+        run: pnpm test:playwright dev/navigator-browser-history.test.ts --workers=1 --trace=on
+
+      - name: Upload diagnostic evidence
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: cli-windows-diagnostic
+          path: |
+            windows-diagnostics/
+            packages/@expo/cli/test-results/
+          retention-days: 30
+
+      - name: Preserve test outcomes
+        if: always()
+        shell: pwsh
+        env:
+          EXPORT_OUTCOME: ${{ steps.export.outcome }}
+          BROWSER_OUTCOME: ${{ steps.browser.outcome }}
+        run: |
+          if ($env:EXPORT_OUTCOME -ne 'success' -or $env:BROWSER_OUTCOME -ne 'success') { exit 1 }
