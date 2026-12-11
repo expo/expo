@@ -59,4 +59,15 @@ BODY
   url=$(gh pr create --repo "$GITHUB_REPOSITORY" --draft --base "$target" --head "expo-bot:$branch" \
     --title "[sdk-$SDK] Backport #$PR_NUMBER" --body-file "$RUNNER_TEMP/body.md")
 fi
-gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "Backport for \`$target\`: $url"
+message="Backport for \`$target\`: $url"
+backport_to_review=$(gh pr view "$url" --repo "$GITHUB_REPOSITORY" --json number,state,reviewRequests,latestReviews |
+  jq -r --arg author "$PR_AUTHOR" '
+    select(.state == "OPEN")
+    | select([.reviewRequests[].login, .latestReviews[].author.login]
+             | map(strings | ascii_downcase) | index($author | ascii_downcase) == null)
+    | .number')
+if [[ -n "$backport_to_review" ]] &&
+  ! gh api "repos/$GITHUB_REPOSITORY/pulls/$backport_to_review/requested_reviewers" --silent -f "reviewers[]=$PR_AUTHOR"; then
+  message+=" GitHub could not request a review from @$PR_AUTHOR. Please review the draft or choose another reviewer."
+fi
+gh pr comment "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --body "$message"

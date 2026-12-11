@@ -255,10 +255,23 @@ describe('draft backports', () => {
     const calls = path.join(temp, 'calls');
     fs.writeFileSync(
       path.join(temp, 'gh'),
-      '#!/bin/sh\necho "$@" >> "$RUNNER_TEMP/calls"\necho "https://example.com/draft"\n',
+      `#!/bin/sh
+echo "$@" >> "$RUNNER_TEMP/calls"
+case "$1 $2" in
+  "pr create") echo "https://example.com/draft" ;;
+  "pr view") echo "$DRAFT_STATE" ;;
+  "api "*) exit "$REVIEW_EXIT_CODE" ;;
+esac
+`,
       { mode: 0o755 }
     );
-    const publish = (existing: string) =>
+    const openDraft = {
+      number: 42,
+      state: 'OPEN',
+      latestReviews: [],
+      reviewRequests: [{ slug: 'router' }],
+    };
+    const publish = (existing: string, state: object = openDraft, reviewExitCode = 0) =>
       execFileSync(
         'bash',
         [path.resolve(__dirname, '../../../.github/scripts/sdk-backport/publish.sh')],
@@ -272,6 +285,9 @@ describe('draft backports', () => {
             MERGE_SHA: shas.conflict,
             SDK: '90',
             PR_NUMBER: '1',
+            PR_AUTHOR: 'octocat',
+            DRAFT_STATE: JSON.stringify(state),
+            REVIEW_EXIT_CODE: String(reviewExitCode),
             GITHUB_REPOSITORY: 'expo/expo',
             GITHUB_SERVER_URL: 'https://github.com',
             GITHUB_RUN_ID: '100',
@@ -287,9 +303,24 @@ describe('draft backports', () => {
     const edit = git(fork, 'commit-tree', `${ref}^{tree}`, '-p', ref, '-m', 'Maintainer edit');
     git(fork, 'update-ref', ref, edit);
     publish('https://example.com/draft');
+    const request =
+      'api repos/expo/expo/pulls/42/requested_reviewers --silent -f reviewers[]=octocat';
+    for (const state of [
+      { reviewRequests: [{ login: 'Octocat' }] },
+      { latestReviews: [{ author: { login: 'octocat' } }] },
+      { state: 'CLOSED' },
+    ]) {
+      publish('https://example.com/draft', { ...openDraft, ...state });
+    }
     assert.equal(git(fork, 'rev-parse', ref), edit);
     assert.equal(remoteBranch('sdk-90'), base);
     const published = fs.readFileSync(calls, 'utf8');
+    assert.equal(published.split('\n').filter((line) => line === request).length, 2);
+    publish('https://example.com/draft', openDraft, 1);
+    assert.match(
+      fs.readFileSync(calls, 'utf8'),
+      /pr comment 1 .*https:\/\/example.com\/draft .*could not request a review from @octocat/
+    );
     assert.equal(published.match(/pr create /g)?.length, 1);
     assert.match(published, /--draft --base sdk-90 --head expo-bot:bot\/sdk-90-cherry-pick-1/);
   });

@@ -323,6 +323,7 @@ jobs:
       MERGE_SHA: ${{ needs.cherry-pick.outputs.merge-sha }}
       PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr }}
       BACKPORT_MODEL: ${{ vars.REVIEWER_MODEL || 'claude-opus-5-5' }}
+      PR_AUTHOR: ${{ needs.cherry-pick.outputs.author }}
     steps:
       - name: Find the backport PR
         id: existing
@@ -372,7 +373,6 @@ jobs:
         if: steps.existing.outputs.url == ''
         id: draft
         env:
-          PR_AUTHOR: ${{ needs.cherry-pick.outputs.author }}
           CANDIDATE: ${{ runner.temp }}/candidate
         run: node tools/build/sdk-cherry-pick/DraftBackport.js
       - name: Rebuild tracked SDK package output
