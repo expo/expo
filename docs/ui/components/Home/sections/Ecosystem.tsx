@@ -90,7 +90,10 @@ const PRODUCTS: {
 export function Ecosystem() {
   return (
     <>
-      <SectionHeader title="Expo Ecosystem" />
+      <SectionHeader
+        title="Expo Ecosystem"
+        description="Build with the Expo Framework, Exact, or any other framework. Expo services work with all of them."
+      />
       <div className="grid auto-rows-fr grid-cols-4 gap-x-4 gap-y-6 max-lg:grid-cols-2 max-sm:grid-cols-1">
         {PRODUCTS.map(({ title, description, href, Icon, openInNewTab, wide }) => (
           <HomeCard
