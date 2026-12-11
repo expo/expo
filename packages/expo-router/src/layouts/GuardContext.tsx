@@ -9,6 +9,7 @@ import { resolveHref } from '../link/href';
 import { useIsPreview } from '../link/preview/PreviewRouteContext';
 import { getContextKey } from '../matchers';
 import { NavigationFocusedRouteStateContext } from '../react-navigation/core/NavigationFocusedRouteStateContext';
+import { NavigationStateContext } from '../react-navigation/core/NavigationStateContext';
 import {
   NavigationContext,
   NavigationRouteContext,
@@ -46,6 +47,8 @@ export function useResolveGuardedRedirects(guardedRedirects: GuardedRedirects): 
   const node = useRouteNode();
   const config = use(RouterConfigContext);
   const ancestry = use(NavigationFocusedRouteStateContext);
+  const state = guardedRedirects.size ? use(NavigationStateContext).state : undefined;
+  const focusedScreen = state?.routes[state.index ?? 0];
   useWarnLinkRedirects(node, guardedRedirects);
 
   return useMemo(() => {
@@ -62,7 +65,7 @@ export function useResolveGuardedRedirects(guardedRedirects: GuardedRedirects): 
 
       const source = findRouteNodeByName(node, name) ?? findRouteNodeByName(node, `${name}/index`);
       if (source) {
-        const target = resolveGuardHref(href, source, node, ancestry, config);
+        const target = resolveGuardHref(href, source, node, ancestry, focusedScreen, config);
         if (target) {
           targets.set(name, target);
         }
@@ -79,7 +82,7 @@ export function useResolveGuardedRedirects(guardedRedirects: GuardedRedirects): 
       }
     }
     return redirects;
-  }, [node, config, ancestry, guardedRedirects]);
+  }, [node, config, ancestry, focusedScreen, guardedRedirects]);
 }
 
 // Keep href navigation when a later guard rejects the destination or needs a link of its own.

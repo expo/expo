@@ -15,6 +15,7 @@ export function resolveGuardHref(
   source: RouteNode,
   layout: RouteNode,
   ancestry: FocusedRouteState,
+  focusedScreen: Pick<Route<string>, 'name' | 'params'> | undefined,
   config: RouterConfig
 ): ProtectedRedirectRoute | undefined {
   const { linking, redirects } = config;
@@ -28,6 +29,12 @@ export function resolveGuardHref(
   if (source.type === 'layout' && (isRelative || hasGroupedDescendant(source))) {
     return undefined;
   }
+
+  // The focused screen can override layout path params, for example via router.setParams.
+  const sourceParams: Record<string, unknown> | undefined =
+    isRelative && focusedScreen?.name === source.route && focusedScreen.params
+      ? { ...focusedScreen.params }
+      : undefined;
 
   try {
     const { segments: layoutSegments, params } = getRouteInfoFromState(ancestry);
@@ -57,7 +64,7 @@ export function resolveGuardHref(
       const currentRoute: FocusedRouteState['routes'][0] = current.routes[0];
       const route: PartialRoute<Route<string>> | undefined =
         destinationState?.routes[destinationState.index ?? destinationState.routes.length - 1];
-      if (!route || !matchesLayoutRoute(currentRoute, route)) {
+      if (!route || !matchesLayoutRoute(currentRoute, route, sourceParams)) {
         return undefined;
       }
       current = currentRoute.state;
@@ -95,7 +102,8 @@ function hasGroupedDescendant(node: RouteNode): boolean {
 
 function matchesLayoutRoute(
   current: FocusedRouteState['routes'][0],
-  destination: PartialRoute<Route<string>>
+  destination: PartialRoute<Route<string>>,
+  sourceParams: Record<string, unknown> | undefined
 ) {
   if (current.name !== destination.name) {
     return false;
@@ -104,6 +112,15 @@ function matchesLayoutRoute(
   const destinationParams: Record<string, unknown> = { ...destination.params };
   return current.name.split('/').every((segment) => {
     const dynamic = matchDynamicName(segment);
-    return !dynamic || isEqual(currentParams[dynamic.name], destinationParams[dynamic.name]);
+    if (!dynamic) {
+      return true;
+    }
+    const name = dynamic.name;
+    return (
+      isEqual(currentParams[name], destinationParams[name]) &&
+      (!sourceParams ||
+        !Object.hasOwn(sourceParams, name) ||
+        isEqual(sourceParams[name], currentParams[name]))
+    );
   });
 }

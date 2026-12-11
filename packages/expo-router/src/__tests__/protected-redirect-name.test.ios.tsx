@@ -312,6 +312,91 @@ it('follows an href to another layout instance, then replaces its guarded screen
   expect(screen).toHavePathname('/two/admin/login');
 });
 
+it('defers a relative href redirect when the focused screen has different path params', async () => {
+  let setAllowed: Dispatch<SetStateAction<boolean>>;
+  const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      '[org]/_layout': function Layout() {
+        const [allowed, setState] = useState(true);
+        setAllowed = setState;
+        return (
+          <Stack
+            layout={({ state, children }) => {
+              shown.push(state.routes[state.index]!.name);
+              return <>{children}</>;
+            }}>
+            <Stack.Protected guard={allowed} redirectTo="./login">
+              <Stack.Screen name="private" />
+            </Stack.Protected>
+          </Stack>
+        );
+      },
+      '[org]/private': () => <Text>Private</Text>,
+      '[org]/login': () => <Text>Login</Text>,
+    },
+    { initialUrl: '/one/private' }
+  );
+
+  await act(() => router.setParams({ org: 'two' }));
+  expect(screen).toHavePathname('/two/private');
+  shown = [];
+
+  await act(() => setAllowed(false));
+
+  const warnings = consoleWarnSpy.mock.calls.slice();
+  consoleWarnSpy.mockRestore();
+  expect(warnings).toStrictEqual([
+    [
+      'The `redirectTo` "./login" of a `Protected` component in "app/[org]/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future. ' +
+        'Use the name of a route in the same layout, or remove `redirectTo` to block the route.',
+    ],
+  ]);
+  expect(screen).toHavePathname('/two/login');
+  expect(shown[0]).toBe('private');
+});
+
+it('redirects a relative href in the same render when the path params match', async () => {
+  let setAllowed: Dispatch<SetStateAction<boolean>>;
+  const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+  await renderRouter(
+    {
+      _layout: () => <Stack />,
+      '[team]/_layout': function Layout() {
+        const [allowed, setState] = useState(true);
+        setAllowed = setState;
+        return (
+          <Stack
+            layout={({ state, children }) => {
+              shown.push(state.routes[state.index]!.name);
+              return <>{children}</>;
+            }}>
+            <Stack.Protected guard={allowed} redirectTo="./login">
+              <Stack.Screen name="private" />
+            </Stack.Protected>
+          </Stack>
+        );
+      },
+      '[team]/private': () => <Text>Private</Text>,
+      '[team]/login': () => <Text>Login</Text>,
+    },
+    { initialUrl: '/one/private' }
+  );
+
+  await act(() => router.setParams({ team: 'one', filter: 'recent' }));
+  expect(screen).toHavePathnameWithParams('/one/private?filter=recent');
+  shown = [];
+
+  await act(() => setAllowed(false));
+
+  consoleWarnSpy.mockRestore();
+  expect(shown[0]).toBe('login');
+  expect(screen).toHavePathname('/one/login');
+});
+
 it('replaces a revoked screen with the matching href destination in its route group', async () => {
   let setAllowed: Dispatch<SetStateAction<boolean>>;
   const consoleWarnSpy = jest.spyOn(console, 'warn').mockImplementation(() => {});
