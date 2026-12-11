@@ -67,7 +67,7 @@ export function BuildWithAI() {
             className="h-[273px] flex-col-reverse justify-between gap-4 p-4">
             <Illustration
               aria-hidden="true"
-              className="h-[150px] max-w-full shrink-0 self-center text-palette-gray6"
+              className="h-[150px] max-w-full shrink-0 self-center overflow-visible text-palette-gray6"
             />
           </HomeCard>
         ))}
