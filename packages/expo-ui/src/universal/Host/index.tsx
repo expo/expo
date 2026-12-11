@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent } from 'react-native';
 
-import { resolveMatchContents } from '../../utils/matchContents';
+import { resolveFitContents, resolveMatchContents } from '../../utils/matchContents';
 import { generatePrimaryColorScale, globalCss } from '../webUtils';
 import type { UniversalHostProps } from './types';
 
@@ -37,6 +37,7 @@ export function Host({
   ignoreSafeArea,
   layoutDirection,
   matchContents = false,
+  fitContents = false,
   onLayout,
   onLayoutContent,
   style,
@@ -55,6 +56,7 @@ export function Host({
         : undefined;
 
   const { horizontal, vertical } = resolveMatchContents(matchContents);
+  const fit = resolveFitContents(fitContents);
 
   return (
     <>
@@ -79,9 +81,15 @@ export function Host({
           primaryColorScale,
           ignoreSafeArea !== 'all' &&
             (ignoreSafeArea === 'keyboard' ? styles.safeAreaWithoutKeyboard : styles.safeArea),
-          horizontal && styles.fitWidth,
-          vertical && styles.fitHeight,
-          !horizontal && !vertical && useViewportSizeMeasurement && styles.matchViewport,
+          (horizontal || fit.horizontal) && styles.fitWidth,
+          (vertical || fit.vertical) && styles.fitHeight,
+          !horizontal &&
+            !vertical &&
+            !fit.horizontal &&
+            !fit.vertical &&
+            useViewportSizeMeasurement &&
+            styles.matchViewport,
+          fit.style,
           style,
         ]}
         {...rest}>
