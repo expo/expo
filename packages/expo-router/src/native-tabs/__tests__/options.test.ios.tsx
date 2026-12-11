@@ -736,6 +736,26 @@ describe('Tab options', () => {
       expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBeUndefined();
     });
 
+    it('When disableTransparentOnScrollEdge is set on NativeTabs, passes it to all tabs', async () => {
+      await renderRouter({
+        _layout: () => (
+          <NativeTabs disableTransparentOnScrollEdge>
+            <NativeTabs.Trigger name="index" />
+            <NativeTabs.Trigger name="one" />
+          </NativeTabs>
+        ),
+        index: () => <View testID="index" />,
+        one: () => <View testID="one" />,
+      });
+
+      expect(screen.getByTestId('index')).toBeVisible();
+      expect(NativeTabsView).toHaveBeenCalledTimes(2);
+      // [1] is the render after placeholder preload.
+      const call = NativeTabsView.mock.calls.at(1)![0];
+      expect(call.tabs[0]!.options.disableTransparentOnScrollEdge).toBe(true);
+      expect(call.tabs[1]!.options.disableTransparentOnScrollEdge).toBe(true);
+    });
+
     it('Trigger disableTransparentOnScrollEdge takes precedence over NativeTabs', async () => {
       await renderRouter({
         _layout: () => (

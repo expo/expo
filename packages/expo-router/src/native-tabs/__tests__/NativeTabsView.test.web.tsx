@@ -95,7 +95,14 @@ describe('Native Bottom Tabs Navigation', () => {
     expect(screen.getByText('About')).toBeTruthy();
   });
 
-  it('mounts all six panels and selects the sixth tab', () => {
+  it.each([
+    [0, 'Index', 'index'],
+    [1, 'About', 'about'],
+    [2, 'Tab-3', 'tab-3'],
+    [3, 'Tab 4', 'tab-4'],
+    [4, 'Tab 5', 'tab-5'],
+    [5, 'Tab 6', 'tab-6'],
+  ] as const)('mounts all six panels and selects index %i', (focusedIndex, title, activeTestId) => {
     const tabs: NativeTabsViewProps['tabs'] = [
       {
         name: 'index',
@@ -128,17 +135,23 @@ describe('Native Bottom Tabs Navigation', () => {
         contentRenderer: () => <div data-testid="tab-6">Tab 6</div>,
       },
     ];
-    render(<NativeTabsView tabs={tabs} focusedIndex={5} provenance={0} onTabChange={() => {}} />);
+    render(
+      <NativeTabsView
+        tabs={tabs}
+        focusedIndex={focusedIndex}
+        provenance={0}
+        onTabChange={() => {}}
+      />
+    );
     expect(screen.getByTestId('index')).toBeInTheDocument();
     expect(screen.getByTestId('about')).toBeInTheDocument();
     expect(screen.getByTestId('tab-3')).toBeInTheDocument();
     expect(screen.getByTestId('tab-4')).toBeInTheDocument();
     expect(screen.getByTestId('tab-5')).toBeInTheDocument();
     expect(screen.getByTestId('tab-6')).toBeInTheDocument();
-    expect(screen.getByTestId('index').parentElement).toHaveAttribute('data-state', 'inactive');
-    expect(screen.getByTestId('tab-6').parentElement).toHaveAttribute('data-state', 'active');
-    expect(screen.getByRole('tab', { name: 'Index' })).toHaveAttribute('aria-selected', 'false');
-    expect(screen.getByRole('tab', { name: 'Tab 6' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByTestId(activeTestId).parentElement).toHaveAttribute('data-state', 'active');
+    expect(screen.getByRole('tab', { name: title })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getAllByRole('tab', { selected: true })).toHaveLength(1);
   });
 
   it('hides and restores the tab bar without remounting the selected screen', async () => {

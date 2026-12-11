@@ -147,6 +147,13 @@ describe('NativeToolbarMenu', () => {
     });
 
     describe('tint color logic', () => {
+      it('sets source tint to null when imageRenderingMode is original', async () => {
+        await render(<NativeToolbarMenu {...defaultProps} imageRenderingMode="original" />);
+
+        const icon = within(screen.getByTestId('IconButton')).getByTestId('Icon');
+        expect(icon.props.tint).toBeNull();
+      });
+
       it('sets source tint to null when imageRenderingMode is original even with tintColor prop', async () => {
         await render(
           <NativeToolbarMenu {...defaultProps} imageRenderingMode="original" tintColor="red" />

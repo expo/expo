@@ -14,6 +14,14 @@ function queued(intent: RoutingIntent) {
   return { ...intent, actionId: expect.any(Number) };
 }
 
+function navigate(event: string, inTransition?: boolean): RoutingIntent {
+  return {
+    type: 'NAVIGATE_TO_HREF',
+    payload: { href: '/test', options: { event } },
+    inTransition,
+  };
+}
+
 function actionType(intent: RoutingIntent): string {
   if (intent.type !== 'ACTION') {
     throw new Error('Expected an action intent.');
@@ -145,17 +153,29 @@ it('continues after processIntent throws synchronously', async () => {
 });
 
 describe(shouldUseTransition, () => {
-  it('uses a transition for href and action intents by default in always mode', () => {
-    expect(
-      shouldUseTransition(
-        [
-          { type: 'NAVIGATE_TO_HREF', payload: { href: '/test', options: { event: 'PUSH' } } },
-          { type: 'ACTION', payload: { action: { type: 'GO_BACK' } } },
-        ],
-        'always'
-      )
-    ).toBe(true);
-  });
+  it.each([
+    ['push', navigate('PUSH'), false],
+    ['navigate', navigate('NAVIGATE'), false],
+    ['replace', navigate('REPLACE'), false],
+    ['dismissTo', navigate('POP_TO'), false],
+    ['back', actionIntent('GO_BACK'), false],
+    ['dismiss', actionIntent('POP'), false],
+    ['dismissAll', actionIntent('POP_TO_TOP'), false],
+    ['prefetch', navigate('PRELOAD'), true],
+  ] as const)(
+    'applies each transition mode and override for %s',
+    (_, intent, preloadOnlyDefault) => {
+      const optedIn = { ...intent, inTransition: true };
+      const optedOut = { ...intent, inTransition: false };
+
+      expect(shouldUseTransition([intent], 'always')).toBe(true);
+      expect(shouldUseTransition([optedOut], 'always')).toBe(false);
+      expect(shouldUseTransition([intent], 'preload-only')).toBe(preloadOnlyDefault);
+      expect(shouldUseTransition([optedIn], 'preload-only')).toBe(true);
+      expect(shouldUseTransition([optedOut], 'preload-only')).toBe(false);
+      expect(shouldUseTransition([optedIn], 'never')).toBe(false);
+    }
+  );
 
   it('keeps the whole batch urgent when an action opts out in always mode', () => {
     expect(
@@ -181,15 +201,6 @@ describe(shouldUseTransition, () => {
     ).toBe(true);
   });
 
-  it('keeps a default action urgent in preload-only mode', () => {
-    expect(
-      shouldUseTransition(
-        [{ type: 'ACTION', payload: { action: { type: 'GO_BACK' } } }],
-        'preload-only'
-      )
-    ).toBe(false);
-  });
-
   it('keeps a preload and a default href navigation urgent in preload-only mode', () => {
     expect(
       shouldUseTransition(
@@ -202,44 +213,11 @@ describe(shouldUseTransition, () => {
     ).toBe(false);
   });
 
-  it('uses a transition for preloads and opted-in navigation in preload-only mode', () => {
-    expect(
-      shouldUseTransition(
-        [
-          { type: 'NAVIGATE_TO_HREF', payload: { href: '/first', options: { event: 'PRELOAD' } } },
-          {
-            type: 'NAVIGATE_TO_HREF',
-            payload: { href: '/second', options: { event: 'PUSH' } },
-            inTransition: true,
-          },
-          { type: 'ACTION', payload: { action: { type: 'GO_BACK' } }, inTransition: true },
-        ],
-        'preload-only'
-      )
-    ).toBe(true);
-  });
+  it('uses a transition for a preload and an opted-in operation in either order', () => {
+    const preload = navigate('PRELOAD');
+    const push = navigate('PUSH', true);
 
-  it('keeps a preload urgent when it opts out in preload-only mode', () => {
-    expect(
-      shouldUseTransition(
-        [
-          {
-            type: 'NAVIGATE_TO_HREF',
-            payload: { href: '/test', options: { event: 'PRELOAD' } },
-            inTransition: false,
-          },
-        ],
-        'preload-only'
-      )
-    ).toBe(false);
-  });
-
-  it('keeps opted-in navigation urgent in never mode', () => {
-    expect(
-      shouldUseTransition(
-        [{ type: 'ACTION', payload: { action: { type: 'GO_BACK' } }, inTransition: true }],
-        'never'
-      )
-    ).toBe(false);
+    expect(shouldUseTransition([preload, push], 'preload-only')).toBe(true);
+    expect(shouldUseTransition([push, preload], 'preload-only')).toBe(true);
   });
 });
