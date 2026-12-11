@@ -5,7 +5,30 @@ import { registerObserveIntegration } from 'expo-observe-interface';
 import type { ObserveClient, ObserveIntegrationContext } from 'expo-observe-interface';
 import { Dimensions, PixelRatio } from 'react-native';
 
-import type { ImageNativeModule } from './Image.types';
+import type { ImageLoadFailure, ImageNativeModule } from './Image.types';
+
+/**
+ * The code of an image load failure that the integration reports, in the `expo.error.code`
+ * attribute and at the start of the error message.
+ *
+ * - `NetworkUnreachable`: The device is offline, or the host cannot be found or reached.
+ * - `NetworkTimeout`: The request timed out.
+ * - `SecureConnectionFailed`: The TLS connection failed, for example because of a certificate.
+ * - `HttpClientError`: The server responded with a 4xx status.
+ * - `HttpServerError`: The server responded with a 5xx status.
+ * - `FileNotFound`: The local file does not exist.
+ * - `InvalidImageData`: The response is not image data that can be decoded. iOS only.
+ * - `Unknown`: Any other failure. The message names the native error.
+ */
+export type ExpoImageLoadErrorCode =
+  | 'NetworkUnreachable'
+  | 'NetworkTimeout'
+  | 'SecureConnectionFailed'
+  | 'HttpClientError'
+  | 'HttpServerError'
+  | 'FileNotFound'
+  | 'InvalidImageData'
+  | 'Unknown';
 
 /**
  * Configuration for the EAS Observe integration, set through
@@ -40,6 +63,21 @@ export type ExpoImageIntegrationConfig = {
    * @default false
    */
   includeUrlParams?: boolean;
+  /**
+   * Whether image load failures are reported as `image.error` errors. Each failure has a code,
+   * such as `HttpClientError` or `NetworkUnreachable`, and the sanitized URL of the image.
+   *
+   * @default false
+   */
+  reportErrors?: boolean;
+  /**
+   * Codes of the load failures that the integration does not report. For example, ignore
+   * `NetworkUnreachable` and `NetworkTimeout` when your users are often offline. It applies only
+   * when `reportErrors` is set.
+   *
+   * @default []
+   */
+  ignoredCodes?: ExpoImageLoadErrorCode[];
 };
 
 const DEFAULT_OVERSIZE_THRESHOLD = 1.5;
@@ -54,6 +92,8 @@ export type IntegrationState = {
   // URLs already reported under the current configuration, as they were reported (so without
   // query and fragment unless `includeUrlParams` is set). Only oversized images are added.
   reported: Set<string>;
+  // Code and sanitized URL of each load failure already reported under the current configuration.
+  failures: Set<string>;
   observe: ObserveClient;
 };
 
@@ -73,7 +113,7 @@ export type LoadedImage = {
 // stable personal-photo identifier for `ph://` and `content://`).
 const REPORTABLE_PROTOCOLS = new Set(['http:', 'https:', 'file:', 'android.resource:']);
 
-// Prepares a loaded image's URL for sending off-device, or returns `null` when the image must not
+// Prepares an image's URL for sending off-device, or returns `null` when the image must not
 // be reported at all (a disallowed scheme, or a string the WHATWG parser rejects). Basic-auth
 // credentials are always removed, and the query string and fragment too unless `includeUrlParams`
 // opts in, so values like signing tokens or API keys never leave the device. The returned URL is
@@ -147,6 +187,26 @@ export function reportIfOversized(state: IntegrationState, image: LoadedImage): 
 }
 
 // Exported for testing purposes only.
+export function reportLoadFailure(state: IntegrationState, failure: ImageLoadFailure): void {
+  const sanitizedUrl = sanitizeUrl(failure.url, state.includeUrlParams);
+  if (!sanitizedUrl) {
+    return;
+  }
+  const key = `${failure.code} ${sanitizedUrl.url}`;
+  if (state.failures.has(key)) {
+    return;
+  }
+  state.failures.add(key);
+  let message = `${failure.code}: Could not load the image at ${sanitizedUrl.url}`;
+  if (failure.httpStatus != null) {
+    message += ` (HTTP ${failure.httpStatus})`;
+  } else if (failure.detail) {
+    message += ` (${failure.detail})`;
+  }
+  state.observe.reportError({ type: 'image.error', message, code: failure.code });
+}
+
+// Exported for testing purposes only.
 export function handleImageLoaded(
   state: IntegrationState,
   image: { url: string; width: number; height: number },
@@ -171,14 +231,22 @@ export function setup(
     threshold: config.oversizeThreshold ?? DEFAULT_OVERSIZE_THRESHOLD,
     includeUrlParams: config.includeUrlParams ?? false,
     reported: new Set<string>(),
+    failures: new Set<string>(),
     observe,
   };
-  const subscription = imageModule.addListener('imageLoaded', (image) => handle(state, image));
-  return () => subscription.remove();
+  const loaded = imageModule.addListener('imageLoaded', (image) => handle(state, image));
+  // The native module sends `imageLoadFailed` only while a listener is attached.
+  const failed = config.reportErrors
+    ? imageModule.addListener('imageLoadFailed', (failure) => reportLoadFailure(state, failure))
+    : null;
+  return () => {
+    loaded.remove();
+    failed?.remove();
+  };
 }
 
 /**
- * Registers the oversized-image integration with EAS Observe. Idempotent.
+ * Registers the expo-image integration with EAS Observe. Idempotent.
  */
 export function initObserveIntegrationIfNeeded(): void {
   if (registered) {

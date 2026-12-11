@@ -11,17 +11,20 @@ public final class ImageModule: Module {
     imageManager: SDWebImageManager(cache: SDImageCache.shared, loader: SDImageLoadersManager.shared)
   )
 
-  // Whether JS subscribed to `imageLoaded`. Skips the per-image-load bridge hop when nothing is
-  // listening
+  // Whether JS subscribed to `imageLoaded` and `imageLoadFailed`. Skips the per-image-load bridge
+  // hop when nothing is listening
   private var hasImageLoadedListener = false
+  private var hasImageLoadFailedListener = false
 
   public func definition() -> ModuleDefinition {
     Name("ExpoImage")
 
-    Events("imageLoaded")
+    Events("imageLoaded", "imageLoadFailed")
 
     OnStartObserving("imageLoaded") { self.hasImageLoadedListener = true }
     OnStopObserving("imageLoaded") { self.hasImageLoadedListener = false }
+    OnStartObserving("imageLoadFailed") { self.hasImageLoadFailedListener = true }
+    OnStopObserving("imageLoadFailed") { self.hasImageLoadFailedListener = false }
 
     OnCreate {
       ImageModule.registerCoders()
@@ -348,6 +351,16 @@ public final class ImageModule: Module {
       "width": Double(width),
       "height": Double(height)
     ])
+  }
+
+  func emitImageLoadFailed(url: URL?, error: Error) {
+    guard hasImageLoadFailedListener, let url, let failure = ImageLoadFailure.from(error) else {
+      return
+    }
+    var payload: [String: Any] = ["url": url.absoluteString, "code": failure.code]
+    payload["httpStatus"] = failure.httpStatus
+    payload["detail"] = failure.detail
+    emit(event: "imageLoadFailed", payload: payload)
   }
 
   static func generatePlaceholder(

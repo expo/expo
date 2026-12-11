@@ -5,7 +5,7 @@ import { Dimensions, PixelRatio } from 'react-native';
 
 import type { ImageModuleEvents, ImageNativeModule } from '../Image.types';
 import type { ExpoImageIntegrationConfig, IntegrationState, LoadedImage } from '../observe';
-import { handleImageLoaded, reportIfOversized, setup } from '../observe';
+import { handleImageLoaded, reportIfOversized, reportLoadFailure, setup } from '../observe';
 
 jest.mock('expo', () => ({
   requireOptionalNativeModule: jest.fn(),
@@ -27,6 +27,7 @@ function screenSize(width: number, height: number) {
 type MockOf<T> = { [K in keyof T]: jest.Mock };
 
 const IMAGE_LOADED = 'imageLoaded' satisfies keyof ImageModuleEvents;
+const IMAGE_LOAD_FAILED = 'imageLoadFailed' satisfies keyof ImageModuleEvents;
 
 type FakeClient = MockOf<ObserveClient>;
 
@@ -73,6 +74,7 @@ function state(
     threshold: number;
     includeUrlParams: boolean;
     reported: Set<string>;
+    failures: Set<string>;
     observe: FakeClient;
   }> = {}
 ): IntegrationState {
@@ -80,6 +82,7 @@ function state(
     threshold: 2,
     includeUrlParams: false,
     reported: new Set<string>(),
+    failures: new Set<string>(),
     observe: makeClient(),
     ...over,
   };
@@ -360,6 +363,101 @@ describe('reportIfOversized', () => {
   });
 });
 
+describe('reportLoadFailure', () => {
+  it('reports an image.error with the code and the sanitized url', () => {
+    const observe = makeClient();
+
+    reportLoadFailure(state({ observe }), {
+      url: 'https://user:secret@example.com/a.png?token=abc#top',
+      code: 'NetworkUnreachable',
+    });
+
+    expect(observe.reportError).toHaveBeenCalledTimes(1);
+    expect(observe.reportError).toHaveBeenCalledWith({
+      type: 'image.error',
+      message: 'NetworkUnreachable: Could not load the image at https://example.com/a.png',
+      code: 'NetworkUnreachable',
+    });
+  });
+
+  it('keeps the query string when includeUrlParams is enabled, but not the credentials', () => {
+    const observe = makeClient();
+
+    reportLoadFailure(state({ observe, includeUrlParams: true }), {
+      url: 'https://user:secret@example.com/a.png?size=2',
+      code: 'NetworkTimeout',
+    });
+
+    expect(observe.reportError.mock.calls[0][0].message).toBe(
+      'NetworkTimeout: Could not load the image at https://example.com/a.png?size=2'
+    );
+  });
+
+  it('adds the HTTP status to the message', () => {
+    const observe = makeClient();
+
+    reportLoadFailure(state({ observe }), {
+      url: 'https://example.com/missing.png',
+      code: 'HttpClientError',
+      httpStatus: 404,
+    });
+
+    expect(observe.reportError.mock.calls[0][0].message).toBe(
+      'HttpClientError: Could not load the image at https://example.com/missing.png (HTTP 404)'
+    );
+  });
+
+  it('adds the native error of an unknown failure to the message', () => {
+    const observe = makeClient();
+
+    reportLoadFailure(state({ observe }), {
+      url: 'https://example.com/a.png',
+      code: 'Unknown',
+      detail: 'NSURLErrorDomain -1011',
+    });
+
+    expect(observe.reportError.mock.calls[0][0].message).toBe(
+      'Unknown: Could not load the image at https://example.com/a.png (NSURLErrorDomain -1011)'
+    );
+  });
+
+  it('reports each code and url at most once', () => {
+    const observe = makeClient();
+    const s = state({ observe });
+
+    reportLoadFailure(s, { url: 'https://example.com/a.png?v=1', code: 'HttpServerError' });
+    reportLoadFailure(s, { url: 'https://example.com/a.png?v=2', code: 'HttpServerError' });
+    reportLoadFailure(s, { url: 'https://example.com/a.png', code: 'NetworkTimeout' });
+
+    expect(observe.reportError.mock.calls.map(([report]) => report.code)).toEqual([
+      'HttpServerError',
+      'NetworkTimeout',
+    ]);
+  });
+
+  it('reports every distinct failure', () => {
+    const observe = makeClient();
+    const s = state({ observe });
+
+    for (let i = 0; i < 150; i++) {
+      reportLoadFailure(s, { url: `https://example.com/${i}.png`, code: 'HttpClientError' });
+    }
+
+    expect(observe.reportError).toHaveBeenCalledTimes(150);
+  });
+
+  it('never reports urls outside the http, https, file, and android.resource schemes', () => {
+    const observe = makeClient();
+    const s = state({ observe });
+
+    reportLoadFailure(s, { url: 'data:image/png;base64,AAAA', code: 'InvalidImageData' });
+    reportLoadFailure(s, { url: 'ph://ABC-123', code: 'Unknown' });
+    reportLoadFailure(s, { url: 'not a url', code: 'Unknown' });
+
+    expect(observe.reportError).not.toHaveBeenCalled();
+  });
+});
+
 describe('handleImageLoaded', () => {
   it('pairs the loaded image with the current screen size and forwards it to report', () => {
     getScreen.mockReturnValue(screenSize(120, 240));
@@ -424,12 +522,55 @@ describe('setup', () => {
     expect(handle.mock.calls[0][0].includeUrlParams).toBe(true);
   });
 
-  it('unsubscribes in the teardown', () => {
-    const { imageModule, teardown } = setupWith({});
+  it('unsubscribes from both events in the teardown', () => {
+    const { imageModule, teardown } = setupWith({ reportErrors: true });
 
     teardown();
 
+    expect(imageModule.remove).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not subscribe to imageLoadFailed unless reportErrors is set', () => {
+    const { imageModule, observe, teardown } = setupWith({});
+
+    expect(imageModule.addListener).not.toHaveBeenCalledWith(
+      IMAGE_LOAD_FAILED,
+      expect.any(Function)
+    );
+    imageModule.emit(IMAGE_LOAD_FAILED, { url: 'https://example.com/a.png', code: 'Unknown' });
+    expect(observe.reportError).not.toHaveBeenCalled();
+
+    teardown();
     expect(imageModule.remove).toHaveBeenCalledTimes(1);
+  });
+
+  it('routes a native imageLoadFailed event to reportError', () => {
+    const { imageModule, observe } = setupWith({ reportErrors: true });
+
+    imageModule.emit(IMAGE_LOAD_FAILED, {
+      url: 'https://example.com/a.png',
+      code: 'HttpServerError',
+      httpStatus: 503,
+    });
+
+    expect(observe.reportError).toHaveBeenCalledWith({
+      type: 'image.error',
+      message: 'HttpServerError: Could not load the image at https://example.com/a.png (HTTP 503)',
+      code: 'HttpServerError',
+    });
+  });
+
+  it('starts each setup with an empty set of reported failures', () => {
+    const imageModule = makeImageModule();
+    const observe = makeClient();
+    const failure = { url: 'https://example.com/a.png', code: 'NetworkTimeout' };
+
+    setupWith({ reportErrors: true }, { imageModule, observe }).teardown();
+    imageModule.emit(IMAGE_LOAD_FAILED, failure);
+    setupWith({ reportErrors: true }, { imageModule, observe });
+    imageModule.emit(IMAGE_LOAD_FAILED, failure);
+
+    expect(observe.reportError).toHaveBeenCalledTimes(2);
   });
 
   it('starts each setup with an empty dedup set', () => {
