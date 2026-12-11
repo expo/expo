@@ -54,13 +54,13 @@ export type DismissibleNavigationDrawerProps = PermanentNavigationDrawerProps & 
   initialValue?: DrawerValue;
   /**
    * Whether the user can open and close the drawer with a swipe.
-   * The ref methods and the system Back gesture still work when this is `false`.
+   * The ref methods still work when this is `false`.
    * @default true
    */
   gesturesEnabled?: boolean;
   /**
-   * Called each time the drawer settles in a new state, for example after a swipe, a call to the
-   * ref, or the system Back gesture. It is not called on mount. Mirrors Compose's
+   * Called each time the drawer settles in a new state, for example after a swipe or a call to
+   * the ref. It is not called on mount. Mirrors Compose's
    * `DrawerState.currentValue`.
    */
   onCurrentValueChange?: (value: DrawerValue) => void;
@@ -233,10 +233,7 @@ function Content(props: { children: ReactNode }) {
  * A navigation drawer that opens over the content and covers the content with a scrim.
  * Matches Compose's `ModalNavigationDrawer`.
  *
- * The system Back gesture can close an open drawer. On Android 13 and later, the drawer gets
- * Back before React Native's `BackHandler` when `android.predictiveBackGestureEnabled` is `true`
- * in the app config. Otherwise, `BackHandler` listeners get Back first. Back has no predictive
- * back animation.
+ * To close the drawer on system Back, call `close()` on the ref from your Back handler.
  *
  * @experimental
  * @platform android
@@ -252,7 +249,7 @@ ModalNavigationDrawer.Content = Content;
  * A navigation drawer that pushes the content aside when it opens. It has no scrim.
  * Matches Compose's `DismissibleNavigationDrawer`.
  *
- * The system Back gesture closes it as for `ModalNavigationDrawer`.
+ * To close the drawer on system Back, call `close()` on the ref from your Back handler.
  *
  * @experimental
  * @platform android

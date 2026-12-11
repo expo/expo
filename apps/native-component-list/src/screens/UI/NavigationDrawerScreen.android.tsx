@@ -17,8 +17,9 @@ import {
   Text,
 } from '@expo/ui/jetpack-compose';
 import { fillMaxSize, padding, width } from '@expo/ui/jetpack-compose/modifiers';
+import { useFocusEffect } from 'expo-router';
 import * as React from 'react';
-import { useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { BackHandler } from 'react-native';
 
 const mailIcon = require('../../../assets/icons/ui/mail.xml');
@@ -44,25 +45,31 @@ const drawerTypes = ['modal', 'dismissible', 'permanent'] as const;
 export default function NavigationDrawerScreen() {
   const [type, setType] = useState<(typeof drawerTypes)[number]>('modal');
   const [gesturesEnabled, setGesturesEnabled] = useState(true);
-  const [jsBackListener, setJsBackListener] = useState(false);
+  const [drawerValue, setDrawerValue] = useState<DrawerValue>('closed');
   const [drawer, setDrawer] = useState<NavigationDrawerRef | null>(null);
   const [events, setEvents] = useState<string[]>([]);
   const [selected, setSelected] = useState('Inbox');
 
   const log = (entry: string) => setEvents((previous) => [entry, ...previous].slice(0, 4));
 
-  useEffect(() => {
-    if (!jsBackListener) {
-      return;
-    }
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
-      log('JS BackHandler');
-      return true;
-    });
-    return () => subscription.remove();
-  }, [jsBackListener]);
+  useFocusEffect(
+    useCallback(() => {
+      if (!drawer || drawerValue !== 'open') {
+        return;
+      }
 
-  const onCurrentValueChange = (value: DrawerValue) => log(`onCurrentValueChange: ${value}`);
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+        drawer.close();
+        return true;
+      });
+      return () => subscription.remove();
+    }, [drawer, drawerValue])
+  );
+
+  const onCurrentValueChange = (value: DrawerValue) => {
+    setDrawerValue(value);
+    log(`onCurrentValueChange: ${value}`);
+  };
 
   const items = destinations.map((destination) => (
     <NavigationDrawerItem
@@ -98,7 +105,14 @@ export default function NavigationDrawerScreen() {
       <Text style={{ typography: 'headlineMedium' }}>{selected}</Text>
       <Row verticalAlignment="center">
         {drawerTypes.map((drawerType) => (
-          <Button key={drawerType} onClick={() => setType(drawerType)}>
+          <Button
+            key={drawerType}
+            onClick={() => {
+              if (drawerType !== type) {
+                setDrawerValue('closed');
+                setType(drawerType);
+              }
+            }}>
             <Text>{drawerType === type ? `[${drawerType}]` : drawerType}</Text>
           </Button>
         ))}
@@ -119,10 +133,6 @@ export default function NavigationDrawerScreen() {
           </Row>
         </>
       )}
-      <Row verticalAlignment="center">
-        <Text>JS BackHandler listener </Text>
-        <Switch value={jsBackListener} onCheckedChange={setJsBackListener} />
-      </Row>
       {events.map((event, index) => (
         <Text key={index}>{event}</Text>
       ))}

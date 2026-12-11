@@ -1,9 +1,6 @@
 package expo.modules.ui
 
 import android.graphics.Color
-import android.view.View
-import androidx.activity.OnBackPressedCallback
-import androidx.activity.findViewTreeOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.shape.CircleShape
@@ -20,13 +17,9 @@ import androidx.compose.material3.PermanentNavigationDrawer
 import androidx.compose.material3.contentColorFor
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -40,7 +33,6 @@ import expo.modules.kotlin.views.ComposeProps
 import expo.modules.kotlin.views.FunctionalComposableScope
 import expo.modules.kotlin.views.OptimizedComposeProps
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -140,42 +132,6 @@ fun FunctionalComposableScope.NavigationDrawerContent(
       withContext(scope.coroutineContext) { drawerState.close() }
     } catch (_: CancellationException) {
       // A swipe, a newer call, or an unmount can cancel the animation.
-    }
-  }
-
-  // With activity-compose 1.11, the Back handler of a sheet that takes a `DrawerState` cancels its
-  // own `close()`. This callback closes the drawer on a scope that Back does not cancel.
-  val backCallback = remember {
-    object : OnBackPressedCallback(false) {
-      override fun handleOnBackPressed() {
-        scope.launch { drawerState.close() }
-      }
-    }
-  }
-  val currentIsOpen by rememberUpdatedState(drawerState.isOpen)
-  SideEffect { backCallback.isEnabled = drawerState.isOpen && view.isAttachedToWindow }
-  // react-native-screens keeps the composition of a screen under a pushed screen.
-  // A detached drawer must not take Back from the visible screen.
-  DisposableEffect(view) {
-    val listener = object : View.OnAttachStateChangeListener {
-      override fun onViewAttachedToWindow(v: View) {
-        backCallback.isEnabled = currentIsOpen
-        v.findViewTreeOnBackPressedDispatcherOwner()?.let { owner ->
-          owner.onBackPressedDispatcher.addCallback(owner, backCallback)
-        }
-      }
-
-      override fun onViewDetachedFromWindow(v: View) {
-        backCallback.remove()
-      }
-    }
-    view.addOnAttachStateChangeListener(listener)
-    if (view.isAttachedToWindow) {
-      listener.onViewAttachedToWindow(view)
-    }
-    onDispose {
-      view.removeOnAttachStateChangeListener(listener)
-      backCallback.remove()
     }
   }
 
