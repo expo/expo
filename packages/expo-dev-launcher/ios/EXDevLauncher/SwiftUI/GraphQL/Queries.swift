@@ -2,6 +2,11 @@
 
 import Foundation
 
+enum UserProfileError: Error {
+  /// The server rejected the session. Only this error removes the session.
+  case sessionRejected
+}
+
 class Queries {
   static func getUserProfile() async throws -> User {
     let query = """
@@ -30,9 +35,8 @@ class Queries {
     """
 
     let response: MeActorResponse = try await APIClient.shared.request(query)
-    // A null `meActor` means that the server rejected the session.
     guard let actor = response.data.meActor else {
-      throw APIError.invalidResponse
+      throw response.isRevokedSession ? UserProfileError.sessionRejected : APIError.invalidResponse
     }
     return actor
   }

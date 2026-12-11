@@ -25,6 +25,17 @@ struct OwnerUserActor: Codable {
 
 struct MeActorResponse: Codable {
   let data: MeActorData
+  let errors: [MeActorError]?
+
+  /// The server answers a rejected session with a null `meActor` and no errors. A null `meActor`
+  /// with errors is a server failure, not a sign out. Same rule as Expo Go and the Android launcher.
+  var isRevokedSession: Bool {
+    data.meActor == nil && (errors ?? []).isEmpty
+  }
+}
+
+struct MeActorError: Codable {
+  let message: String?
 }
 
 struct MeActorData: Codable {
