@@ -4,10 +4,14 @@ package expo.modules.ui
 
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.unit.LayoutDirection
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -165,6 +169,15 @@ class ExpoUIModule : Module() {
     }
     Constant("ToggleButtonIconSize") {
       return@Constant ToggleButtonDefaults.IconSize.value
+    }
+    Constant("NavigationDrawerItemPadding") {
+      val padding = NavigationDrawerItemDefaults.ItemPadding
+      return@Constant mapOf(
+        "start" to padding.calculateStartPadding(LayoutDirection.Ltr).value,
+        "top" to padding.calculateTopPadding().value,
+        "end" to padding.calculateEndPadding(LayoutDirection.Ltr).value,
+        "bottom" to padding.calculateBottomPadding().value
+      )
     }
 
     Constant("isDynamicColorAvailable") {
@@ -657,6 +670,30 @@ class ExpoUIModule : Module() {
           onScaffoldValueChange = { onScaffoldValueChange(it) },
           onCurrentDestinationChange = { onCurrentDestinationChange(it) }
         )
+      }
+    }
+
+    ExpoUIView<NavigationDrawerProps>("NavigationDrawerView") {
+      val open by AsyncFunction()
+      val close by AsyncFunction()
+      val onCurrentValueChange by Event<DrawerValueChangeEvent>()
+
+      Content { props ->
+        NavigationDrawerContent(props, open, close) { onCurrentValueChange(it) }
+      }
+    }
+
+    ExpoUIView<DrawerSheetProps>("DrawerSheetView") {
+      Content { props ->
+        DrawerSheetContent(props)
+      }
+    }
+
+    ExpoUIView<NavigationDrawerItemProps>("NavigationDrawerItemView") {
+      val onButtonPressed by Event<Unit>()
+
+      Content { props ->
+        NavigationDrawerItemContent(props) { onButtonPressed(Unit) }
       }
     }
 
