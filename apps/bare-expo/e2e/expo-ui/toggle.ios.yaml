@@ -1,0 +1,25 @@
+appId: dev.expo.Payments
+jsEngine: graaljs
+---
+# The Toggle, Section and List of @expo/ui are SwiftUI views of Expo Modules API 2.0.
+# Start from a fresh screen, so the toggles start off.
+- openLink: bareexpo://components
+- openLink: bareexpo://components/ui/toggle
+
+# JavaScript sets a prop of a view. The label of a toggle is a second element with the same
+# text, so only the toggle itself can be checked.
+- assertNotVisible:
+    text: 'Controlled Toggle'
+    checked: true
+- tapOn: 'Turn On'
+- assertVisible:
+    text: 'Controlled Toggle'
+    checked: true
+
+# A view sends an event to JavaScript. The toggle contains its label, and the switch is at its end.
+- tapOn:
+    containsChild: 'Uncontrolled Toggle'
+    point: 90%,50%
+- scrollUntilVisible:
+    element: 'Last value: true'
+    direction: DOWN
