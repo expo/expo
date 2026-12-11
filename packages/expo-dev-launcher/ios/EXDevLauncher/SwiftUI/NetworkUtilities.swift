@@ -158,7 +158,8 @@ class NetworkUtilities {
     params.includePeerToPeer = true
     params.allowLocalEndpointReuse = true
     params.preferNoProxies = true
-    params.requiredInterface = endpoint.interface
+    // Do not set `requiredInterface`. With a VPN active, iOS does not complete
+    // a connection that is pinned to the Bonjour discovery interface.
     params.expiredDNSBehavior = NWParameters.ExpiredDNSBehavior.allow
 
     let connection = NWConnection(to: endpoint, using: params)
