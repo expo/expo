@@ -13,8 +13,9 @@ struct MemoryEntity: IndexedEntity {
   var title: String
 
   // The text holds the details, so Siri asks for an unlock before it uses them. The title stays
-  // readable, so Siri can still say what it found.
-  @Property(title: "Tekst", description: "Det personen ba appen om å huske, med personens egne ord.", authenticationPolicy: .requiresAuthentication, indexingKey: \.textContent)
+  // readable, so Siri can still say what it found. No indexing key: Spotlight would hold the text
+  // without that unlock.
+  @Property(title: "Tekst", description: "Det personen ba appen om å huske, med personens egne ord.", authenticationPolicy: .requiresAuthentication)
   var body: String
 
   @Property(title: "Stikkord", description: "Korte ord som grupperer minnet, for eksempel \"familie\" eller \"helse\".", indexingKey: \.keywords)

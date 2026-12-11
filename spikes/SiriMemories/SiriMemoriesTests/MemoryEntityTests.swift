@@ -1,3 +1,4 @@
+import CoreSpotlight
 import Foundation
 import Testing
 
@@ -24,6 +25,16 @@ struct MemoryEntityTests {
     #expect(entity.createdAt == memory.createdAt)
     #expect(entity.updatedAt == memory.updatedAt)
     #expect(entity.updatedAt > entity.createdAt)
+  }
+
+  @Test func spotlightItemHoldsTheTitleAndTagsButNotTheText() throws {
+    let memory = try store.add(title: "Ingrids bursdag", body: "3. mars", tags: ["familie", "bursdag"])
+
+    let attributes = CSSearchableItem(appEntity: MemoryEntity(memory)).attributeSet
+
+    #expect(attributes.title == "Ingrids bursdag")
+    #expect(attributes.keywords == ["familie", "bursdag"])
+    #expect(attributes.textContent == nil)
   }
 
   @Test func allEntitiesLeavesOutPrivateMemories() throws {
