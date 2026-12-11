@@ -725,7 +725,7 @@ internal final class PromiseSettler: LongLivedObject {
     }
   }
 
-  internal nonisolated func reject(_ error: any Error) {
+  internal nonisolated func reject(_ error: consuming any Error) {
     guard scheduler.mayBeAlive else {
       return
     }
