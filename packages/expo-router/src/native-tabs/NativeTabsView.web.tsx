@@ -5,7 +5,7 @@ import nativeTabsStyles from '../../assets/native-tabs.module.css';
 import type { NativeTabOptions, NativeTabsViewProps } from './types';
 
 export function NativeTabsView(props: NativeTabsViewProps) {
-  const { tabs, focusedIndex } = props;
+  const { tabs, focusedIndex, hidden } = props;
   const currentTab = tabs[focusedIndex]!;
   const defaultTab = useMemo(
     () => currentTab,
@@ -23,12 +23,17 @@ export function NativeTabsView(props: NativeTabsViewProps) {
       badgeValue={tab.options.badgeValue}
     />
   ));
+  // No triggers when hidden: drop the tabpanel role, its dangling label reference, and the extra tab stop.
+  const hiddenPanelProps = hidden
+    ? { role: undefined, 'aria-labelledby': undefined, tabIndex: undefined }
+    : undefined;
   const children = tabs.map((tab) => {
     return (
       <TabsContent
         key={tab.name}
         value={tab.name}
         className={nativeTabsStyles.tabContent}
+        {...hiddenPanelProps}
         forceMount>
         {tab.contentRenderer()}
       </TabsContent>
@@ -44,9 +49,11 @@ export function NativeTabsView(props: NativeTabsViewProps) {
         props.onTabChange({ selectedKey: value, provenance: 0, isNativeAction: true });
       }}
       style={convertNativeTabsPropsToStyleVars(props, currentTab.options)}>
-      <TabsList aria-label="Main" className={nativeTabsStyles.navigationMenuRoot}>
-        {items}
-      </TabsList>
+      {!hidden && (
+        <TabsList aria-label="Main" className={nativeTabsStyles.navigationMenuRoot}>
+          {items}
+        </TabsList>
+      )}
       {children}
     </Tabs>
   );
