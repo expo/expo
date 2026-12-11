@@ -43,7 +43,7 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
     }
   }, [hrefPath]);
 
-  const [activationPath, prefetch, cancelPrefetch] = usePreviewActivationPath();
+  const [activationPath, prefetch, cancelPrefetch, discardPrefetch] = usePreviewActivationPath();
 
   useEffect(() => {
     if (rest.replace) {
@@ -116,6 +116,9 @@ export function LinkWithPreview({ children, ...rest }: LinkWithPreviewProps) {
         if (hasPreview) {
           setIsCurrenPreviewOpen(false);
           cancelPrefetch();
+          if (!isPreviewTapped.current) {
+            discardPrefetch();
+          }
           // When preview was not tapped, then we need to enable the screen stack animation
           // Otherwise this will happen in StackNavigator, when new screen is opened
           if (!isPreviewTapped.current || isPad) {

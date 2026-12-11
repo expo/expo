@@ -190,6 +190,37 @@ it('dismisses and reopens a preview without adding history', async () => {
   expect(screen.getByText('Home')).toBeVisible();
 });
 
+it('removes the preloaded screen when the preview closes without opening', async () => {
+  const result = await renderRouter({
+    _layout: () => <Stack />,
+    index: () => (
+      <Link href="/detail">
+        <Link.Trigger>Open detail</Link.Trigger>
+        <Link.Preview />
+      </Link>
+    ),
+    detail: () => <Text>Detail</Text>,
+  });
+
+  await act(() => nativePreview.mock.lastCall?.[0].onWillPreviewOpen?.());
+  await waitFor(() =>
+    expect(nativePreview.mock.lastCall?.[0].previewActivationPath?.path.at(-1)?.key).toMatch(
+      /^detail:/
+    )
+  );
+  expect(result.getRouterState()?.routes[0]?.state?.routes.map((route) => route.name)).toEqual([
+    'index',
+    'detail',
+  ]);
+
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewWillClose?.());
+  await act(() => nativePreview.mock.lastCall?.[0].onPreviewDidClose?.());
+
+  expect(result.getRouterState()?.routes[0]?.state?.routes.map((route) => route.name)).toEqual([
+    'index',
+  ]);
+});
+
 it('renders custom children in place of default content', async () => {
   await renderRouter({
     _layout: () => <Stack />,

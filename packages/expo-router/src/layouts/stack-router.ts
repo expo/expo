@@ -35,6 +35,11 @@ import {
 
 type GetId = NonNullable<RouterConfigOptions['routeGetIdList'][string]>;
 
+/** Removes a route the stack preloaded, unless navigation has focused it since. */
+export const DISCARD_PRELOADED_ROUTE = 'DISCARD_PRELOADED_ROUTE';
+
+export type DiscardPreloadedRoutePayload = { routeKey: string };
+
 type RNNavigationAction = Extract<CommonNavigationAction, { type: 'NAVIGATE' }>;
 type RNPreloadAction = Extract<CommonNavigationAction, { type: 'PRELOAD' }>;
 type ExpoNavigationAction = Omit<RNNavigationAction, 'payload'> & {
@@ -128,6 +133,18 @@ export const stackRouterOverride: NonNullable<NativeStackNavigatorProps['UNSTABL
             state.routes[state.index]?.key === routeKey
               ? insertRequiredRoutes(state, required)
               : state,
+          affectedRouteKey: undefined,
+        };
+      }
+      if (action.type === DISCARD_PRELOADED_ROUTE) {
+        // Only a link preview sends this action, with this payload.
+        const { routeKey } = action.payload as DiscardPreloadedRoutePayload;
+        const routeIndex = state.routes.findIndex((route) => route.key === routeKey);
+        return {
+          state:
+            routeIndex > state.index
+              ? { ...state, routes: state.routes.toSpliced(routeIndex, 1) }
+              : previousState,
           affectedRouteKey: undefined,
         };
       }

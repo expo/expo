@@ -36,6 +36,24 @@ export function findPreviewActivationPath(
   return undefined;
 }
 
+export function findNavigatorKeyOfRoute(
+  state: NavigationState,
+  routeKey: string
+): string | undefined {
+  if (state.routes.some((route) => route.key === routeKey)) {
+    return state.key;
+  }
+  for (const route of state.routes) {
+    if (route.state?.stale === false) {
+      const navigatorKey = findNavigatorKeyOfRoute(route.state, routeKey);
+      if (navigatorKey) {
+        return navigatorKey;
+      }
+    }
+  }
+  return undefined;
+}
+
 function isDuplicateOfFocusedRoute(state: NavigationState, routeIndex: number): boolean {
   const route = state.routes[routeIndex]!;
   const focusedRoute = state.routes[state.index];
