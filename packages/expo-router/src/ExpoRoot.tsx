@@ -17,6 +17,11 @@ import { LinkPreviewContextProvider } from './link/preview/LinkPreviewContext';
 import { Screen } from './primitives';
 import type { LinkingOptions } from './react-navigation/native';
 import { StackRouter, useNavigationBuilder } from './react-navigation/native';
+import {
+  extendRouterActions,
+  isActionHandled,
+  RouterActionHandling,
+} from './react-navigation/routers';
 import { initScreensFeatureFlags } from './screensFeatureFlags';
 import type { RequireContext } from './types';
 import { maybeHideSplashScreen } from './utils/splash';
@@ -140,6 +145,33 @@ function ContextNavigator({
   );
 }
 
+const RootStackRouter = extendRouterActions(StackRouter, (state, action, { baseRouter }) => {
+  if (
+    (action.type !== 'PUSH' && action.type !== 'REPLACE') ||
+    action.payload.name !== NOT_FOUND_ROUTE_NAME ||
+    action.payload.path === undefined
+  ) {
+    return RouterActionHandling.Delegate;
+  }
+
+  const { path } = action.payload;
+  const result = baseRouter.getStateForAction(state, action);
+  if (!isActionHandled(result)) {
+    return result;
+  }
+
+  // The generated fallback reads the original URL from `route.path`.
+  return {
+    ...result,
+    state: {
+      ...result.state,
+      routes: result.state.routes.map((route) =>
+        route.key === result.affectedRouteKey ? { ...route, path } : route
+      ),
+    },
+  };
+});
+
 function Content({ rootComponent }: { rootComponent: ComponentType<any> }) {
   const children = [<Screen key="SLOT" name={INTERNAL_SLOT_NAME} component={rootComponent} />];
   if (shouldAppendNotFound()) {
@@ -148,7 +180,7 @@ function Content({ rootComponent }: { rootComponent: ComponentType<any> }) {
   if (shouldAppendSitemap()) {
     children.push(<Screen key="SITEMAP" name={SITEMAP_ROUTE_NAME} component={Sitemap} />);
   }
-  const { state, descriptors, NavigationContent } = useNavigationBuilder(StackRouter, {
+  const { state, descriptors, NavigationContent } = useNavigationBuilder(RootStackRouter, {
     children,
     id: INTERNAL_SLOT_NAME,
   });
