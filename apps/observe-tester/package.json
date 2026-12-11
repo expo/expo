@@ -11,7 +11,7 @@
     "test:ios": "bash scripts/test-ios.sh",
     "test:android": "cd android && ./gradlew :expo-app-metrics:testDebugUnitTest :expo-observe:testDebugUnitTest",
     "web": "expo start --web",
-    "lint": "expo lint",
+    "lint": "oxlint --config oxlint.config.mjs .",
     "test:e2e:device": "node ./scripts/test-device.mjs"
   },
   "dependencies": {

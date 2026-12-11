@@ -25,12 +25,12 @@ export const test = base.extend<{
   /** Taps a control that ends the app process, waits for the crash, and starts the app again. */
   crash: (testId: string) => Promise<void>;
 }>({
-  run: async ({ app, device, platform, screen }, use) => {
+  run: async ({ app, device, platform, screen }, provide) => {
     const id = `${process.env.OBSERVE_E2E_RUN_ID ?? 'observe'}-${randomUUID()}`;
     // Each test starts a new process, so that it has a session of its own.
     await app.open();
     await device.closeApp();
-    await use({
+    await provide({
       id,
       async open(route, { phase = 'main', config, until = 'settled' } = {}) {
         const params = new URLSearchParams({ runId: id, phase, ...(config && { config }) });
@@ -55,8 +55,8 @@ export const test = base.extend<{
       },
     });
   },
-  tap: async ({ screen }, use) => {
-    await use(async (testId) => {
+  tap: async ({ screen }, provide) => {
+    await provide(async (testId) => {
       const target = screen.getByTestId(testId);
       // The mobile engine does not scroll to a control before it taps it. A control that does not
       // show after a short wait is lower on the screen, or higher after an earlier scroll.
@@ -73,8 +73,8 @@ export const test = base.extend<{
       });
     });
   },
-  crash: async ({ app, device, platform, screen }, use) => {
-    await use(async (testId) => {
+  crash: async ({ app, device, platform, screen }, provide) => {
+    await provide(async (testId) => {
       const target = screen.getByTestId(testId);
       await screen.scrollUntilVisible(target);
       // The engine fails a tap when the app process ends during it. The check below proves the
