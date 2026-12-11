@@ -267,7 +267,12 @@ it('replaces a guarded screen with the route and params from an href object on t
 
   const warnings = consoleWarnSpy.mock.calls.slice();
   consoleWarnSpy.mockRestore();
-  expect(warnings).toStrictEqual([]);
+  expect(warnings).toStrictEqual([
+    [
+      'The `redirectTo` "/home/one?next=home#step" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future. ' +
+        'Use the name of a route in the same layout, or remove `redirectTo` to block the route.',
+    ],
+  ]);
   expect(shown[0]).toBe('home/[id]');
   expect(screen.getByTestId('home')).toBeVisible();
   expect(screen).toHavePathname('/home/one');
@@ -562,7 +567,7 @@ describe('link redirectTo', () => {
     });
 
     expect(consoleWarnSpy).toHaveBeenCalledWith(
-      'The `redirectTo` "/login" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
+      'The `redirectTo` "/login" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future. ' +
         'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
   });
@@ -602,12 +607,12 @@ describe('link redirectTo', () => {
     expect(consoleWarnSpy).toHaveBeenCalledTimes(2);
     expect(consoleWarnSpy).toHaveBeenNthCalledWith(
       1,
-      'The `redirectTo` "/signin" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
+      'The `redirectTo` "/signin" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future. ' +
         'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
     expect(consoleWarnSpy).toHaveBeenNthCalledWith(
       2,
-      'The `redirectTo` "/upgrade" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
+      'The `redirectTo` "/upgrade" of a `Protected` component in "app/_layout" is a link. A link in `redirectTo` is deprecated and will be removed in the future. ' +
         'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
     );
   });

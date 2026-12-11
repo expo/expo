@@ -17,8 +17,8 @@ export type ProtectedProps = {
    * nothing, and a protected screen that shows falls back to the containing navigator's anchor.
    *
    * A route name or href that resolves directly to a screen in the same navigator instance
-   * replaces the protected screen in the same render. An href that needs deferred navigation
-   * is deprecated.
+   * replaces the protected screen in the same render. Hrefs are deprecated and will be removed
+   * in a future release.
    */
   redirectTo?: Href | (string & {}) | ProtectedRedirectRoute;
   children?: ReactNode;

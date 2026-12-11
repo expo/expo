@@ -46,6 +46,7 @@ export function useResolveGuardedRedirects(guardedRedirects: GuardedRedirects): 
   const node = useRouteNode();
   const config = use(RouterConfigContext);
   const ancestry = use(NavigationFocusedRouteStateContext);
+  useWarnLinkRedirects(node, guardedRedirects);
 
   return useMemo(() => {
     if (!node || !config || !ancestry || !guardedRedirects.size) {
@@ -54,17 +55,14 @@ export function useResolveGuardedRedirects(guardedRedirects: GuardedRedirects): 
 
     const targets = new Map<string, ProtectedRedirectRoute>();
     for (const [name, redirectTo] of guardedRedirects) {
-      if (
-        redirectTo === undefined ||
-        isProtectedRedirectRoute(redirectTo) ||
-        getRedirectRoute(redirectTo, node)
-      ) {
+      const href = getGuardHref(redirectTo, node);
+      if (href === undefined) {
         continue;
       }
 
       const source = findRouteNodeByName(node, name) ?? findRouteNodeByName(node, `${name}/index`);
       if (source) {
-        const target = resolveGuardHref(resolveHref(redirectTo), source, node, ancestry, config);
+        const target = resolveGuardHref(href, source, node, ancestry, config);
         if (target) {
           targets.set(name, target);
         }
@@ -123,7 +121,6 @@ export function GuardContextProvider({
     () => computeGuardState(node, guardedRedirects, params, parentFallbacks),
     [node, node?.children, node?.contextKey, params, parentFallbacks, guardConfigurationKey]
   );
-  useWarnLinkRedirects(node?.contextKey, resolvedGuards);
   // A route with an href `redirectTo` stays declared and renders its redirect.
   const areAllRoutesBlocked = !!blockedRoutes && !navigatorFallback && !resolvedGuards.size;
 
@@ -318,28 +315,45 @@ function getRedirectRoute(
   );
 }
 
+function getGuardHref(
+  redirectTo: ProtectedProps['redirectTo'],
+  node: RouteNode
+): string | undefined {
+  if (
+    redirectTo === undefined ||
+    isProtectedRedirectRoute(redirectTo) ||
+    getRedirectRoute(redirectTo, node)
+  ) {
+    return undefined;
+  }
+  return resolveHref(redirectTo);
+}
+
 // Layout and link pairs that already printed the deprecation warning.
 const warnedLinkRedirects = new Set<string>();
 
-function useWarnLinkRedirects(contextKey: string | undefined, resolvedGuards: ResolvedGuards) {
+function useWarnLinkRedirects(node: RouteNode | null, guardedRedirects: GuardedRedirects) {
   useEffect(() => {
-    if (!__DEV__ || contextKey === undefined) {
+    if (!__DEV__ || !node) {
       return;
     }
-    for (const guard of resolvedGuards.values()) {
-      const href = resolveHref(guard.href);
-      const warningKey = `${contextKey}\0${href}`;
+    for (const redirectTo of guardedRedirects.values()) {
+      const href = getGuardHref(redirectTo, node);
+      if (href === undefined) {
+        continue;
+      }
+      const warningKey = `${node.contextKey}\0${href}`;
       if (warnedLinkRedirects.has(warningKey)) {
         continue;
       }
       warnedLinkRedirects.add(warningKey);
       console.warn(
-        `The \`redirectTo\` "${href}" of a \`Protected\` component in "app${getContextKey(contextKey)}/_layout" is a link. ` +
-          'A link in `redirectTo` is deprecated and will be removed in the future, because the protected screen shows empty until the redirect runs. ' +
+        `The \`redirectTo\` "${href}" of a \`Protected\` component in "app${getContextKey(node.contextKey)}/_layout" is a link. ` +
+          'A link in `redirectTo` is deprecated and will be removed in the future. ' +
           'Use the name of a route in the same layout, or remove `redirectTo` to block the route.'
       );
     }
-  }, [contextKey, resolvedGuards]);
+  }, [node, guardedRedirects]);
 }
 
 export function useResolvedGuard({
