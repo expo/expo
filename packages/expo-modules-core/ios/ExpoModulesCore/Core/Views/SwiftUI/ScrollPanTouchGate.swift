@@ -20,6 +20,63 @@ internal final class ScrollPanTouchGate: UIGestureRecognizer {
     cancelsTouchesInView = false
   }
 
+  // MARK: - Finding the views and recognizers involved
+
+  static func isHostingView(_ view: UIView) -> Bool {
+    return view is AnyExpoSwiftUIHostingView
+  }
+
+  /**
+   The hosting view that contains the view, if any. SwiftUI puts its recognizers on the hosting
+   controller's view, which is a subview of the hosting view.
+   */
+  static func hostingView(
+    containing view: UIView?,
+    isHostingView: @MainActor (UIView) -> Bool = ScrollPanTouchGate.isHostingView
+  ) -> UIView? {
+    var current = view
+    while let view = current {
+      if isHostingView(view) {
+        return view
+      }
+      current = view.superview
+    }
+    return nil
+  }
+
+  /**
+   A scroll view's own pan, the one that begins when the content starts to move.
+   */
+  static func isScrollViewPan(_ recognizer: UIGestureRecognizer) -> Bool {
+    guard let scrollView = recognizer.view as? UIScrollView else {
+      return false
+    }
+    return recognizer === scrollView.panGestureRecognizer
+  }
+
+  /**
+   The recognizers that SwiftUI is still running inside a hosting view under the pan's scroll view.
+   A nested scroll view's pan is left to UIKit, which already arbitrates between scroll views.
+   */
+  static func recognizersToCancel(
+    among recognizers: [UIGestureRecognizer],
+    when pan: UIGestureRecognizer,
+    isHostingView: @MainActor (UIView) -> Bool = ScrollPanTouchGate.isHostingView
+  ) -> [UIGestureRecognizer] {
+    guard let scrollView = pan.view else {
+      return []
+    }
+    return recognizers.filter { recognizer in
+      guard recognizer.state == .began || recognizer.state == .changed, !(recognizer.view is UIScrollView) else {
+        return false
+      }
+      guard let hostingView = hostingView(containing: recognizer.view, isHostingView: isHostingView) else {
+        return false
+      }
+      return hostingView.isDescendant(of: scrollView)
+    }
+  }
+
   // MARK: - Installing
 
   /**
