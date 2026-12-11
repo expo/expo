@@ -1,6 +1,5 @@
 import * as Linking from 'expo-linking';
 import { IS_DOM } from 'expo/dom';
-import { Platform } from 'react-native';
 
 import {
   emitDomDismiss,
@@ -172,13 +171,15 @@ function linkToImpl(
   }
 
   const replaceExternal =
-    options.event === 'REPLACE' && Platform.OS === 'web' && enqueue !== throwMissingRoutingQueue;
+    options.event === 'REPLACE' &&
+    process.env.EXPO_OS === 'web' &&
+    enqueue !== throwMissingRoutingQueue;
   if (!replaceExternal && shouldLinkExternally(href)) {
     if (options.event === 'PRELOAD') {
       return;
     }
 
-    if (href.startsWith('//') && Platform.OS !== 'web') {
+    if (href.startsWith('//') && process.env.EXPO_OS !== 'web') {
       href = `https:${href}`;
     }
 

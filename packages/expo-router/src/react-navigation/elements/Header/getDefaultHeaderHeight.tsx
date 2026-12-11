@@ -10,13 +10,13 @@ export function getDefaultHeaderHeight(
   let headerHeight;
 
   // On models with Dynamic Island the status bar height is smaller than the safe area top inset.
-  const hasDynamicIsland = Platform.OS === 'ios' && topInset > 50;
+  const hasDynamicIsland = process.env.EXPO_OS === 'ios' && topInset > 50;
   const statusBarHeight = hasDynamicIsland ? topInset - (5 + 1 / PixelRatio.get()) : topInset;
 
   const isLandscape = layout.width > layout.height;
 
-  if (Platform.OS === 'ios') {
-    if (Platform.isPad || Platform.isTV) {
+  if (process.env.EXPO_OS === 'ios') {
+    if (('isPad' in Platform && Platform.isPad) || Platform.isTV) {
       if (modalPresentation) {
         headerHeight = 56;
       } else {

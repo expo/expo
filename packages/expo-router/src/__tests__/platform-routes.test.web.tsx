@@ -1,7 +1,6 @@
 /** @jest-environment jsdom */
 import '@testing-library/jest-dom';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { Platform } from 'react-native';
 
 import { ExpoRoot } from '../ExpoRoot';
 import { getRoutes } from '../getRoutes';
@@ -31,7 +30,7 @@ it(`should only load web routes`, () => {
         './(app)/page4.ts': () => null,
         './(app)/page4.ios.ts': () => null,
       }),
-      { internal_stripLoadRoute: true, platform: Platform.OS, skipGenerated: true }
+      { internal_stripLoadRoute: true, platform: process.env.EXPO_OS, skipGenerated: true }
     )
   ).toEqual({
     children: [
@@ -186,7 +185,7 @@ describe(`will throw if a route does not have a platform fallback`, () => {
           './folder/_layout.web.tsx': () => null,
           './folder/page.tsx': () => null,
         }),
-        { internal_stripLoadRoute: true, platform: Platform.OS, skipGenerated: true }
+        { internal_stripLoadRoute: true, platform: process.env.EXPO_OS, skipGenerated: true }
       );
     }).toThrowErrorMatchingInlineSnapshot(
       `"The file ./folder/_layout.web.tsx does not have a fallback sibling file without a platform extension."`
@@ -199,7 +198,7 @@ describe(`will throw if a route does not have a platform fallback`, () => {
         inMemoryContext({
           './folder/page.web.tsx': () => null,
         }),
-        { internal_stripLoadRoute: true, platform: Platform.OS, skipGenerated: true }
+        { internal_stripLoadRoute: true, platform: process.env.EXPO_OS, skipGenerated: true }
       );
     }).toThrowErrorMatchingInlineSnapshot(
       `"The file ./folder/page.web.tsx does not have a fallback sibling file without a platform extension."`
@@ -217,7 +216,7 @@ it(`can display platform routes`, () => {
       }),
       {
         internal_stripLoadRoute: true,
-        platform: Platform.OS,
+        platform: process.env.EXPO_OS,
         skipGenerated: true,
         platformRoutes: false,
       }
@@ -257,7 +256,7 @@ it(`should work with layout routes`, () => {
         './(app)/_layout.tsx': () => null,
         './(app)/_layout.web.tsx': () => null,
       }),
-      { internal_stripLoadRoute: true, platform: Platform.OS, skipGenerated: true }
+      { internal_stripLoadRoute: true, platform: process.env.EXPO_OS, skipGenerated: true }
     )
   ).toEqual({
     children: [
