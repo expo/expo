@@ -388,4 +388,19 @@ describe('validateSchemeCollision with Swift Package Manager', () => {
     ).toThrow('process.exit');
     expect(exit).toHaveBeenCalledWith(1);
   });
+
+  it('fails in a dry run when the manifest exists', () => {
+    writeFlavoredFrameworks();
+    const { exit } = exitSpies;
+    expect(() =>
+      iosUtils.validateSchemeCollision(makeConfig({ scheme: 'ExpoModulesCore', dryRun: true }))
+    ).toThrow('process.exit');
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it('passes in a dry run before the setup wrote the manifest', () => {
+    expect(() =>
+      iosUtils.validateSchemeCollision(makeConfig({ scheme: 'ExpoModulesCore', dryRun: true }))
+    ).not.toThrow();
+  });
 });
