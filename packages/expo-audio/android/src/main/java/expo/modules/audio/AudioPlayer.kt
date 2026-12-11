@@ -31,7 +31,8 @@ class AudioPlayer(
   appContext: AppContext,
   source: MediaSource?,
   updateInterval: Double,
-  bufferDurationMs: Long = 0
+  bufferDurationMs: Long = 0,
+  val enableConstantBitrateSeeking: Boolean = false
 ) : BaseAudioPlayer(
   player = ExoPlayer.Builder(context, AudioRenderersFactory(context))
     .setLooper(context.mainLooper)

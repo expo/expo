@@ -101,6 +101,7 @@ export function useAudioPlayer(
     keepAudioSessionActive = false,
     preferredForwardBufferDuration = 0,
     allowsExternalPlayback = true,
+    enableConstantBitrateSeeking = false,
   } = options;
   const serializedSource = JSON.stringify(source);
 
@@ -118,7 +119,8 @@ export function useAudioPlayer(
         updateInterval,
         keepAudioSessionActive,
         preferredForwardBufferDuration,
-        allowsExternalPlayback
+        allowsExternalPlayback,
+        enableConstantBitrateSeeking
       ),
     [
       JSON.stringify(initialSource),
@@ -126,6 +128,7 @@ export function useAudioPlayer(
       keepAudioSessionActive,
       preferredForwardBufferDuration,
       allowsExternalPlayback,
+      enableConstantBitrateSeeking,
     ]
   );
 
@@ -336,14 +339,25 @@ export { useAudioRecorderState } from './utils/useAudioRecorderState';
  * ```
  */
 export function useAudioPlaylist(options: AudioPlaylistOptions = {}): AudioPlaylist {
-  const { sources = [], updateInterval = 500, loop = 'none' } = options;
+  const {
+    sources = [],
+    updateInterval = 500,
+    loop = 'none',
+    enableConstantBitrateSeeking = false,
+  } = options;
   const serializedSources = JSON.stringify(sources);
 
   const resolvedSources = useMemo(() => resolveSources(sources), [serializedSources]);
 
   const playlist = useReleasingSharedObject(
-    () => new AudioModule.AudioPlaylist(resolvedSources, updateInterval, loop),
-    [JSON.stringify(resolvedSources), updateInterval, loop]
+    () =>
+      new AudioModule.AudioPlaylist(
+        resolvedSources,
+        updateInterval,
+        loop,
+        enableConstantBitrateSeeking
+      ),
+    [JSON.stringify(resolvedSources), updateInterval, loop, enableConstantBitrateSeeking]
   );
 
   return playlist;
@@ -389,9 +403,19 @@ export function useAudioPlaylistStatus(playlist: AudioPlaylist): AudioPlaylistSt
  * @param options Audio playlist configuration options.
  */
 export function createAudioPlaylist(options: AudioPlaylistOptions = {}): AudioPlaylist {
-  const { sources = [], updateInterval = 500, loop = 'none' } = options;
+  const {
+    sources = [],
+    updateInterval = 500,
+    loop = 'none',
+    enableConstantBitrateSeeking = false,
+  } = options;
   const resolvedSources = resolveSources(sources);
-  return new AudioModule.AudioPlaylist(resolvedSources, updateInterval, loop);
+  return new AudioModule.AudioPlaylist(
+    resolvedSources,
+    updateInterval,
+    loop,
+    enableConstantBitrateSeeking
+  );
 }
 
 /**
@@ -412,6 +436,7 @@ export function createAudioPlayer(
     keepAudioSessionActive = false,
     preferredForwardBufferDuration = 0,
     allowsExternalPlayback = true,
+    enableConstantBitrateSeeking = false,
   } = options;
   const initialSource = downloadFirst ? null : resolveSource(source);
   const player = new AudioModule.AudioPlayer(
@@ -419,7 +444,8 @@ export function createAudioPlayer(
     updateInterval,
     keepAudioSessionActive,
     preferredForwardBufferDuration,
-    allowsExternalPlayback
+    allowsExternalPlayback,
+    enableConstantBitrateSeeking
   );
 
   if (downloadFirst && source) {

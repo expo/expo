@@ -49,7 +49,8 @@ export declare class AudioPlayer extends SharedObject<AudioEvents> {
     updateInterval: number,
     keepAudioSessionActive: boolean,
     preferredForwardBufferDuration: number,
-    allowsExternalPlayback: boolean
+    allowsExternalPlayback: boolean,
+    enableConstantBitrateSeeking?: boolean
   );
 
   /**
@@ -406,7 +407,12 @@ export declare class AudioPlaylist extends SharedObject<AudioPlaylistEvents> {
    * Initializes a new audio playlist instance.
    * @hidden
    */
-  constructor(sources: AudioSource[], updateInterval: number, loop: AudioPlaylistLoopMode);
+  constructor(
+    sources: AudioSource[],
+    updateInterval: number,
+    loop: AudioPlaylistLoopMode,
+    enableConstantBitrateSeeking?: boolean
+  );
 
   /**
    * Unique identifier for the playlist instance.
