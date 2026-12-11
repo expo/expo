@@ -5712,6 +5712,10 @@ importers:
         version: 0.14.1(@babel/core@7.29.7)(react-native@0.89.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0))(react@19.3.0)
 
   packages/expo-observe-interface:
+    dependencies:
+      expo:
+        specifier: '*'
+        version: link:../expo
     devDependencies:
       '@expo/internal-scripts':
         specifier: workspace:*
@@ -5719,9 +5723,6 @@ importers:
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
-      expo:
-        specifier: workspace:*
-        version: link:../expo
 
   packages/expo-print:
     dependencies:
@@ -6520,6 +6521,9 @@ importers:
       expo-manifests:
         specifier: workspace:~
         version: link:../expo-manifests
+      expo-observe-interface:
+        specifier: workspace:~
+        version: link:../expo-observe-interface
       expo-structured-headers:
         specifier: workspace:~
         version: link:../expo-structured-headers

@@ -94,6 +94,7 @@ const DIRECT_MANIFESTS = [
     [
       'ExpoModulesCoreHeaders',
       'EXUpdatesInterfaceHeaders',
+      'ExpoObserveInterfaceHeaders',
       'EASClientHeaders',
       'EXManifestsHeaders',
       'ExpoStructuredHeadersHeaders',

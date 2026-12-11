@@ -1,4 +1,4 @@
-import { requireOptionalNative, requireOptionalNativeModule } from 'expo';
+import { requireOptionalNative, requireOptionalNativeModule } from 'expo-modules-core';
 
 /**
  * The `integrations` option of `Observe.configure`. A library adds the key of its integration with
@@ -241,7 +241,7 @@ export function registerObserveIntegration<Config extends object = object>(
  * has no `expo.packages`, so there the module is found by its name.
  */
 function getHost(): NativeObserveIntegrations | null {
-  // `requireOptionalNative` is missing from older versions of `expo`.
+  // `requireOptionalNative` is missing from older versions of `expo-modules-core`.
   const fromPackage =
     typeof requireOptionalNative === 'function'
       ? requireOptionalNative<NativeObservePackage>('expo-observe')?.ObserveIntegrations

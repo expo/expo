@@ -12,11 +12,13 @@ import expo.modules.core.interfaces.ApplicationLifecycleListener
 import expo.modules.core.interfaces.Package
 import expo.modules.core.interfaces.ReactActivityHandler
 import expo.modules.core.interfaces.ReactNativeHostHandler
+import expo.modules.observeinterface.ObserveIntegrationRegistry
+import expo.modules.updates.observe.ExpoUpdatesObserveIntegration
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.lang.ref.WeakReference
 
 /**
  * Defines the internal and exported modules for expo-updates, as well as the auto-setup behavior in
@@ -110,6 +112,9 @@ class UpdatesPackage : Package {
     val handler = object : ApplicationLifecycleListener {
       override fun onCreate(application: Application) {
         super.onCreate(application)
+        // Before expo-updates starts, so the integration sees the entries of the whole launch.
+        // Without expo-observe, the integration never starts.
+        ObserveIntegrationRegistry.shared.register(ExpoUpdatesObserveIntegration())
         if (isRunningAndroidTest()) {
           // Preload updates to prevent Detox ANR
           UpdatesController.initialize(context)

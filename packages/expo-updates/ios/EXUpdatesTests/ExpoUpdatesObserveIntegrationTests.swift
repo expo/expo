@@ -2,9 +2,10 @@
 
 import EXUpdatesInterface
 import ExpoObserveInterface
+import Foundation
 import Testing
 
-@testable import ExpoObserve
+@testable import EXUpdates
 
 /// An entry in the shape that expo-updates passes to `UpdatesLogEntryListenerRegistry`.
 private func makeEntry(
@@ -22,8 +23,8 @@ private func makeEntry(
   return entry
 }
 
-@Suite("ExpoUpdatesIntegration", .serialized)
-struct ExpoUpdatesIntegrationTests {
+@Suite("ExpoUpdatesObserveIntegration", .serialized)
+struct ExpoUpdatesObserveIntegrationTests {
   private let observe = FakeObserveClient()
 
   private func makeListener(config: [String: Any] = [:]) -> ExpoUpdatesLogListener {
@@ -126,20 +127,46 @@ struct ExpoUpdatesIntegrationTests {
   }
 
   @Test
-  func `listens to expo-updates only while the integration is set up`() {
-    let recorder = FakeIntegrationRecorder()
-    let host = IntegrationHost(recorder: recorder)
-    host.register(ExpoUpdatesIntegration())
-    host.apply(["expo-updates": #"{"ignoredCodes":["UpdateServerUnreachable"]}"#])
+  func `listens to expo-updates only while the integration is set up`() throws {
+    let teardown = try ExpoUpdatesObserveIntegration().setup(config: [:], observe: observe)
 
     UpdatesLogEntryListenerRegistry.sharedInstance.notify(makeEntry(level: "error", message: "while set up"))
-    UpdatesLogEntryListenerRegistry.sharedInstance.notify(
-      makeEntry(level: "error", message: "offline", code: "UpdateServerUnreachable")
-    )
-    host.apply([:])
+    teardown?()
     UpdatesLogEntryListenerRegistry.sharedInstance.notify(makeEntry(level: "error", message: "after teardown"))
 
-    #expect(recorder.errors.map(\.report.message) == ["UpdateFailedToLoad: while set up"])
-    #expect(recorder.errors.map(\.integration) == ["expo-updates"])
+    #expect(observe.errors.map(\.message) == ["UpdateFailedToLoad: while set up"])
+  }
+}
+
+/// Keeps the reports of an integration instead of recording them.
+private final class FakeObserveClient: ObserveClient, @unchecked Sendable {
+  private let lock = NSLock()
+  private var reportedErrors: [ObserveErrorReport] = []
+  private var reportedWarnings: [ObserveWarningReport] = []
+
+  var errors: [ObserveErrorReport] {
+    return lock.withLock { reportedErrors }
+  }
+
+  var warnings: [ObserveWarningReport] {
+    return lock.withLock { reportedWarnings }
+  }
+
+  func reportError(_ report: ObserveErrorReport) -> Bool {
+    lock.withLock {
+      reportedErrors.append(report)
+    }
+    return true
+  }
+
+  func reportWarning(_ report: ObserveWarningReport) -> Bool {
+    lock.withLock {
+      reportedWarnings.append(report)
+    }
+    return true
+  }
+
+  func logEvent(_ event: ObserveEvent) -> Bool {
+    return true
   }
 }

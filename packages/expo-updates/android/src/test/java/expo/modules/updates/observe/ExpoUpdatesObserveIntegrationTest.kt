@@ -1,6 +1,10 @@
-package expo.modules.observe.integrations
+package expo.modules.updates.observe
 
 import expo.modules.observeinterface.ObserveAttributeValue
+import expo.modules.observeinterface.ObserveClient
+import expo.modules.observeinterface.ObserveErrorReport
+import expo.modules.observeinterface.ObserveEvent
+import expo.modules.observeinterface.ObserveWarningReport
 import expo.modules.updatesinterface.UpdatesLogEntryListenerRegistry
 import expo.modules.updatesinterface.UpdatesLogMessage
 import org.junit.Assert.assertEquals
@@ -12,7 +16,7 @@ import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
 @Config(manifest = Config.NONE, sdk = [28])
-class ExpoUpdatesIntegrationTest {
+class ExpoUpdatesObserveIntegrationTest {
   private val client = RecordingClient()
 
   private fun listener(config: Map<String, Any?> = emptyMap()) = ExpoUpdatesLogListener(config, client)
@@ -110,7 +114,7 @@ class ExpoUpdatesIntegrationTest {
 
   @Test
   fun `listens to expo-updates only while the integration is set up`() {
-    val teardown = ExpoUpdatesIntegration().setup(emptyMap(), client)
+    val teardown = ExpoUpdatesObserveIntegration().setup(emptyMap(), client)
 
     UpdatesLogEntryListenerRegistry.notify(entry("error"))
     teardown?.invoke()
@@ -118,4 +122,15 @@ class ExpoUpdatesIntegrationTest {
 
     assertEquals(1, client.errors.size)
   }
+}
+
+private class RecordingClient : ObserveClient {
+  val errors = mutableListOf<ObserveErrorReport>()
+  val warnings = mutableListOf<ObserveWarningReport>()
+
+  override fun reportError(report: ObserveErrorReport): Boolean = errors.add(report)
+
+  override fun reportWarning(report: ObserveWarningReport): Boolean = warnings.add(report)
+
+  override fun logEvent(event: ObserveEvent): Boolean = true
 }

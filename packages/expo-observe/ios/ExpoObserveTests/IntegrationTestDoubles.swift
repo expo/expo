@@ -116,36 +116,3 @@ func makeErrorReport(_ message: String, code: String? = nil) -> ObserveErrorRepo
 func makeWarningReport(_ message: String, code: String? = nil) -> ObserveWarningReport {
   return ObserveWarningReport(name: "fake.warning", message: message, code: code)
 }
-
-/// Keeps the reports of an integration instead of recording them.
-final class FakeObserveClient: ObserveClient, @unchecked Sendable {
-  private let lock = NSLock()
-  private var reportedErrors: [ObserveErrorReport] = []
-  private var reportedWarnings: [ObserveWarningReport] = []
-
-  var errors: [ObserveErrorReport] {
-    return lock.withLock { reportedErrors }
-  }
-
-  var warnings: [ObserveWarningReport] {
-    return lock.withLock { reportedWarnings }
-  }
-
-  func reportError(_ report: ObserveErrorReport) -> Bool {
-    lock.withLock {
-      reportedErrors.append(report)
-    }
-    return true
-  }
-
-  func reportWarning(_ report: ObserveWarningReport) -> Bool {
-    lock.withLock {
-      reportedWarnings.append(report)
-    }
-    return true
-  }
-
-  func logEvent(_ event: ObserveEvent) -> Bool {
-    return true
-  }
-}
