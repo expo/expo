@@ -148,6 +148,7 @@ exec /bin/bash "$JSI_DIR/apple/scripts/build-swiftpm-app-phase.sh"
 `;
 
 /** Each phase, keyed by the npm package of the module that needs it. */
+// Also listed in packages/@expo/cli/src/prebuild/wireSwiftPMFrameworkTargets.ts (MIRRORED_SCRIPT_PHASES); a test checks they match.
 const SCRIPT_PHASES = [
   {
     packageName: 'expo-modules-jsi',
@@ -213,4 +214,4 @@ function scriptPhasesForModules(
   ).map(({ phase }) => (typeof phase === 'function' ? phase(options) : phase));
 }
 
-module.exports = { scriptPhasesForModules, APP_CONFIG_PHASE_ID, APP_CONFIG_OUTPUT };
+module.exports = { scriptPhasesForModules, SCRIPT_PHASES, APP_CONFIG_PHASE_ID, APP_CONFIG_OUTPUT };
