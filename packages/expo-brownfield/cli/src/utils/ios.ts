@@ -374,9 +374,6 @@ export const createXCframework = async (config: IosConfig, at: string) => {
   const resolveSlice = (slicePath: string): string => {
     const framework = findSourceBuiltFramework(slicePath, config.scheme);
     if (framework) {
-      if (!config.dryRun) {
-        assertNoNestedFrameworks(framework);
-      }
       return framework;
     }
     const fallback = path.join(slicePath, `${config.scheme}.framework`);
@@ -408,16 +405,22 @@ export const createXCframework = async (config: IosConfig, at: string) => {
   });
 };
 
-const assertNoNestedFrameworks = (frameworkPath: string): void => {
-  const nestedDir = path.join(frameworkPath, 'Frameworks');
-  if (!fs.existsSync(nestedDir)) {
+const assertNoNestedFrameworks = (config: IosConfig): void => {
+  if (config.dryRun) {
     return;
   }
-  const nested = fs.readdirSync(nestedDir);
-  CLIError.handle(
-    'ios-framework-nested-frameworks',
-    nested.length > 0 ? `${nested.join(', ')} in ${nestedDir}` : nestedDir
-  );
+  for (const slicePath of [config.device, config.simulator]) {
+    // createXCframework reports a missing framework.
+    const framework = findSourceBuiltFramework(slicePath, config.scheme);
+    const nestedDir = framework && path.join(framework, 'Frameworks');
+    if (nestedDir && fs.existsSync(nestedDir)) {
+      const nested = fs.readdirSync(nestedDir);
+      CLIError.handle(
+        'ios-framework-nested-frameworks',
+        nested.length > 0 ? `${nested.join(', ')} in ${nestedDir}` : nestedDir
+      );
+    }
+  }
 };
 
 export const findScheme = (): string | undefined => {
@@ -782,6 +785,8 @@ const readXcframeworkShortVersion = (xcframeworkPath: string): string | null => 
 };
 
 export const shipFrameworks = async (config: IosConfig) => {
+  assertNoNestedFrameworks(config);
+
   // Create artifacts directory
   await cleanUpArtifacts(config);
   makeArtifactsDirectory(config);
@@ -811,6 +816,8 @@ export const printFrameworksToEmbed = (config: IosConfig) => {
 };
 
 export const shipSwiftPackage = async (config: IosConfig) => {
+  assertNoNestedFrameworks(config);
+
   // Create artifacts directory and swift package
   await cleanUpArtifacts(config);
   makeArtifactsDirectory(config);
