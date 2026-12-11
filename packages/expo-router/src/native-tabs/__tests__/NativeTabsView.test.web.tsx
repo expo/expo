@@ -26,6 +26,48 @@ describe('Native Bottom Tabs Navigation', () => {
     expect(screen.getByLabelText('Main')).toMatchSnapshot();
   });
 
+  it('uses the hidden label text as the accessible name of a tab with a badge', () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      {
+        name: 'index',
+        options: { title: '', hiddenTitle: 'Expo logo', badgeValue: '3' },
+        contentRenderer: () => null,
+      },
+    ];
+
+    render(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
+
+    expect(screen.getByRole('tab', { name: 'Expo logo' })).toBeInTheDocument();
+  });
+
+  it('describes a labeled tab with its badge', () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      {
+        name: 'index',
+        options: { title: 'Home', tabBarItemAccessibilityLabel: 'Home', badgeValue: '3' },
+        contentRenderer: () => null,
+      },
+    ];
+
+    render(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
+
+    expect(screen.getByRole('tab', { name: 'Home', description: '3' })).toBeInTheDocument();
+  });
+
+  it('prefers the explicit accessibility label over the hidden label text', () => {
+    const tabs: NativeTabsViewProps['tabs'] = [
+      {
+        name: 'index',
+        options: { title: '', hiddenTitle: 'Expo logo', tabBarItemAccessibilityLabel: 'Home' },
+        contentRenderer: () => null,
+      },
+    ];
+
+    render(<NativeTabsView tabs={tabs} focusedIndex={0} provenance={0} onTabChange={() => {}} />);
+
+    expect(screen.getByRole('tab', { name: 'Home' })).toBeInTheDocument();
+  });
+
   it('renders tabs correctly for three elements', () => {
     const tabs: NativeTabsViewProps['tabs'] = [
       {

@@ -190,6 +190,7 @@ export interface NativeTabOptions extends DefaultRouterOptions {
   /**
    * @platform android
    * @platform iOS
+   * @platform web
    */
   tabBarItemAccessibilityLabel?: string;
   // Internal. The text of a hidden `Label`, used as the accessibility label.
@@ -705,6 +706,7 @@ export interface NativeTabTriggerProps {
    *
    * @platform android
    * @platform iOS
+   * @platform web
    */
   accessibilityLabel?: string;
   /**
