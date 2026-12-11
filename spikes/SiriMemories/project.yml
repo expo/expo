@@ -1,0 +1,51 @@
+name: SiriMemories
+options:
+  bundleIdPrefix: dev.chrfalch
+  deploymentTarget:
+    iOS: "27.3"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: ""
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  SiriMemories:
+    type: application
+    platform: iOS
+    sources:
+      - SiriMemories
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.chrfalch.SiriMemories
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Memories
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
+        TARGETED_DEVICE_FAMILY: "1"
+  SiriMemoriesTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - SiriMemoriesTests
+    dependencies:
+      - target: SiriMemories
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.chrfalch.SiriMemoriesTests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  SiriMemories:
+    build:
+      targets:
+        SiriMemories: all
+        SiriMemoriesTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - SiriMemoriesTests

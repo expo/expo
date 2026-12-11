@@ -1,0 +1,415 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 54;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		22E5916DE7DD725D6A747ED8 /* MemoryEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D31F39A4FF8C26A990BD8658 /* MemoryEditorView.swift */; };
+		7678DCD913A67A38475F37C5 /* MemoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97321E70845615C8B6F5725D /* MemoryStore.swift */; };
+		A34FC0601FC6193308E0D436 /* Memory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4DEFFD1AE6B48E21A7A99191 /* Memory.swift */; };
+		E3624C264779A0257BA327EE /* MemoryListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2073073D82F00A11BEAA617C /* MemoryListView.swift */; };
+		E6AED2398F34EBB35014D93D /* MemoryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 326A37A5E546342BE6E02A3C /* MemoryStoreTests.swift */; };
+		FCB48410EAE68B6AD48337D6 /* SiriMemoriesApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF14FFC22B862FE56CF4B386 /* SiriMemoriesApp.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		32FF7BD37E1F4678757F658D /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = BDF2C010BF7FFA3B38EA033A /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7EDFD3AAA33B259F8D6CA8EB;
+			remoteInfo = SiriMemories;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		05B32E6CB0E26CA521B08D7B /* SiriMemoriesTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SiriMemoriesTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2073073D82F00A11BEAA617C /* MemoryListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryListView.swift; sourceTree = "<group>"; };
+		326A37A5E546342BE6E02A3C /* MemoryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryStoreTests.swift; sourceTree = "<group>"; };
+		4DEFFD1AE6B48E21A7A99191 /* Memory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Memory.swift; sourceTree = "<group>"; };
+		8A17C0613F01A4EAC8AED6B7 /* SiriMemories.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SiriMemories.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		97321E70845615C8B6F5725D /* MemoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryStore.swift; sourceTree = "<group>"; };
+		BF14FFC22B862FE56CF4B386 /* SiriMemoriesApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SiriMemoriesApp.swift; sourceTree = "<group>"; };
+		D31F39A4FF8C26A990BD8658 /* MemoryEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MemoryEditorView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		353C48BCFC4E7B234656FE04 = {
+			isa = PBXGroup;
+			children = (
+				39067D6CC9F12BC993013264 /* SiriMemories */,
+				FE0B939EC246BB420DCE3372 /* SiriMemoriesTests */,
+				59E49346DFC7F87A4BC4089B /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		39067D6CC9F12BC993013264 /* SiriMemories */ = {
+			isa = PBXGroup;
+			children = (
+				4DEFFD1AE6B48E21A7A99191 /* Memory.swift */,
+				D31F39A4FF8C26A990BD8658 /* MemoryEditorView.swift */,
+				2073073D82F00A11BEAA617C /* MemoryListView.swift */,
+				97321E70845615C8B6F5725D /* MemoryStore.swift */,
+				BF14FFC22B862FE56CF4B386 /* SiriMemoriesApp.swift */,
+			);
+			path = SiriMemories;
+			sourceTree = "<group>";
+		};
+		59E49346DFC7F87A4BC4089B /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8A17C0613F01A4EAC8AED6B7 /* SiriMemories.app */,
+				05B32E6CB0E26CA521B08D7B /* SiriMemoriesTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		FE0B939EC246BB420DCE3372 /* SiriMemoriesTests */ = {
+			isa = PBXGroup;
+			children = (
+				326A37A5E546342BE6E02A3C /* MemoryStoreTests.swift */,
+			);
+			path = SiriMemoriesTests;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7EDFD3AAA33B259F8D6CA8EB /* SiriMemories */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 99939E7734B0475C15F4094C /* Build configuration list for PBXNativeTarget "SiriMemories" */;
+			buildPhases = (
+				51B6124F9D5A33450226A922 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SiriMemories;
+			productName = SiriMemories;
+			productReference = 8A17C0613F01A4EAC8AED6B7 /* SiriMemories.app */;
+			productType = "com.apple.product-type.application";
+		};
+		93369A5C4BD0CAA0AFC85D3C /* SiriMemoriesTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = F6D432666B32EF7B18D23A70 /* Build configuration list for PBXNativeTarget "SiriMemoriesTests" */;
+			buildPhases = (
+				A801BA94462F08596384EAE6 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				F3842BEFC7177E261E0CB7AE /* PBXTargetDependency */,
+			);
+			name = SiriMemoriesTests;
+			productName = SiriMemoriesTests;
+			productReference = 05B32E6CB0E26CA521B08D7B /* SiriMemoriesTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		BDF2C010BF7FFA3B38EA033A /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					7EDFD3AAA33B259F8D6CA8EB = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					93369A5C4BD0CAA0AFC85D3C = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 2658EAFF380E74C72DEF457A /* Build configuration list for PBXProject "SiriMemories" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 353C48BCFC4E7B234656FE04;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7EDFD3AAA33B259F8D6CA8EB /* SiriMemories */,
+				93369A5C4BD0CAA0AFC85D3C /* SiriMemoriesTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		51B6124F9D5A33450226A922 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A34FC0601FC6193308E0D436 /* Memory.swift in Sources */,
+				22E5916DE7DD725D6A747ED8 /* MemoryEditorView.swift in Sources */,
+				E3624C264779A0257BA327EE /* MemoryListView.swift in Sources */,
+				7678DCD913A67A38475F37C5 /* MemoryStore.swift in Sources */,
+				FCB48410EAE68B6AD48337D6 /* SiriMemoriesApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A801BA94462F08596384EAE6 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E6AED2398F34EBB35014D93D /* MemoryStoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		F3842BEFC7177E261E0CB7AE /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7EDFD3AAA33B259F8D6CA8EB /* SiriMemories */;
+			targetProxy = 32FF7BD37E1F4678757F658D /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		176E51DEB7F10E89D275047A /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.chrfalch.SiriMemoriesTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SiriMemories.app/SiriMemories";
+			};
+			name = Release;
+		};
+		1EC8A44C701074B4E3D94EF6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.chrfalch.SiriMemoriesTests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SiriMemories.app/SiriMemories";
+			};
+			name = Debug;
+		};
+		2E569A4B7B415B5127A2981A /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.3;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		A82E1E8C25E349BA751DB1CE /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Memories;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.chrfalch.SiriMemories;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		DB0505286F27BB494ADAE386 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = "";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 27.3;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		F5875B49A491BF90BB8E3508 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_CFBundleDisplayName = Memories;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = dev.chrfalch.SiriMemories;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		2658EAFF380E74C72DEF457A /* Build configuration list for PBXProject "SiriMemories" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				2E569A4B7B415B5127A2981A /* Debug */,
+				DB0505286F27BB494ADAE386 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		99939E7734B0475C15F4094C /* Build configuration list for PBXNativeTarget "SiriMemories" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A82E1E8C25E349BA751DB1CE /* Debug */,
+				F5875B49A491BF90BB8E3508 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		F6D432666B32EF7B18D23A70 /* Build configuration list for PBXNativeTarget "SiriMemoriesTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1EC8A44C701074B4E3D94EF6 /* Debug */,
+				176E51DEB7F10E89D275047A /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = BDF2C010BF7FFA3B38EA033A /* Project object */;
+}
