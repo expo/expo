@@ -19,6 +19,9 @@ const FULL_ACCURACY_USAGE = 'Allow $(PRODUCT_NAME) to access your precise locati
 
 export const FULL_ACCURACY_PURPOSE_KEY = 'ExpoLocationFullAccuracy';
 const MOTION_ACTIVITY_ENABLED_KEY = 'ExpoLocation_motionActivityEnabled';
+const FINE_LOCATION_PERMISSION = 'android.permission.ACCESS_FINE_LOCATION';
+const USES_PERMISSION_FLAGS_ATTRIBUTE = 'android:usesPermissionFlags';
+const ONLY_FOR_LOCATION_BUTTON_FLAG = 'onlyForLocationButton';
 
 type DPIString = 'mdpi' | 'hdpi' | 'xhdpi' | 'xxhdpi' | 'xxxhdpi';
 type dpiMap = Record<DPIString, { folderName: string; scale: number }>;
@@ -42,6 +45,27 @@ const ERROR_MSG_PREFIX = 'An error occurred while configuring Android location. 
 export const FOREGROUND_SERVICE_ICON = 'location_foreground_service_icon';
 export const FOREGROUND_SERVICE_ICON_RESOURCE = `@drawable/${FOREGROUND_SERVICE_ICON}`;
 export const META_DATA_FOREGROUND_SERVICE_ICON = 'expo.modules.location.foreground_service_icon';
+
+const withPreciseLocationOnlyForLocationButton: ConfigPlugin<{ enabled: boolean }> = (
+  config,
+  { enabled }
+) => {
+  return withAndroidManifest(config, (config) => {
+    const permission = config.modResults.manifest['uses-permission']?.find(
+      (item) => item.$['android:name'] === FINE_LOCATION_PERMISSION
+    );
+    if (!permission) {
+      return config;
+    }
+    const attributes = permission.$ as Record<string, string | undefined>;
+    if (enabled) {
+      attributes[USES_PERMISSION_FLAGS_ATTRIBUTE] = ONLY_FOR_LOCATION_BUTTON_FLAG;
+    } else if (attributes[USES_PERMISSION_FLAGS_ATTRIBUTE] === ONLY_FOR_LOCATION_BUTTON_FLAG) {
+      delete attributes[USES_PERMISSION_FLAGS_ATTRIBUTE];
+    }
+    return config;
+  });
+};
 
 const withBackgroundLocation: ConfigPlugin = (config) => {
   return withInfoPlist(config, (config) => {
@@ -247,6 +271,16 @@ export type Props = {
    */
   isAndroidMotionActivityForegroundServiceEnabled?: boolean;
   /**
+   * Whether the app uses precise location only through `LocationButton`. When `true`, the
+   * `ACCESS_FINE_LOCATION` permission gets the `onlyForLocationButton` flag, so the normal
+   * permission dialog no longer offers precise location and precise location is only available
+   * from a location button session. Set it when no other feature needs precise location. Run
+   * `npx expo prebuild` after you change this option.
+   * @default false
+   * @platform android
+   */
+  isAndroidPreciseLocationOnlyForLocationButton?: boolean;
+  /**
    * Local path to an image for the foreground service icon. Should be a 96x96 all-white PNG with transparency.
    * @platform android
    */
@@ -267,6 +301,7 @@ const withLocation: ConfigPlugin<Props | void> = (
     isAndroidForegroundServiceEnabled,
     isAndroidMotionActivityEnabled,
     isAndroidMotionActivityForegroundServiceEnabled,
+    isAndroidPreciseLocationOnlyForLocationButton,
     androidForegroundServiceIcon,
   } = {}
 ) => {
@@ -300,6 +335,10 @@ const withLocation: ConfigPlugin<Props | void> = (
   }
 
   config = withForegroundServiceIcon(config, { icon: androidForegroundServiceIcon ?? null });
+
+  config = withPreciseLocationOnlyForLocationButton(config, {
+    enabled: isAndroidPreciseLocationOnlyForLocationButton === true,
+  });
 
   IOSConfig.Permissions.createPermissionsPlugin({
     NSLocationAlwaysAndWhenInUseUsageDescription: LOCATION_USAGE,
