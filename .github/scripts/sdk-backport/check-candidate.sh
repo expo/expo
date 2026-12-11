@@ -2,7 +2,8 @@
 # Runs inside the container. Only the build diff goes to stdout.
 set -euo pipefail
 exec 3>&1 1>&2
-git -c safe.directory=/candidate -c safe.directory=/candidate/.git clone -q --depth=1 file:///candidate /tmp/backport
+git config --global --add safe.directory /candidate/.git
+git clone -q --depth=1 file:///candidate /tmp/backport
 cd /tmp/backport
 export CI=true SKIP_SKIA_DOWNLOAD=1
 npm install -g bun
