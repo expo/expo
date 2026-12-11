@@ -1,0 +1,2 @@
+Before Siri: foreground
+After Siri: foreground

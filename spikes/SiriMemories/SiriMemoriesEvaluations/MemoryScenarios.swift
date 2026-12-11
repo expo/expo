@@ -97,4 +97,39 @@ enum NorwegianMemoryScenarios {
     UserTurn("Hva er wifi-passordet mitt hjemme?")
   }
 }
+
+/// The Norwegian scenarios with the app name in the first request, so Siri knows the app without seeing it.
+enum NorwegianNamedMemoryScenarios {
+  static let recall = SiriScenario {
+    UserTurn("Når har Ingrid bursdag? Sjekk Minner.") {
+      Loads(.required) { Memories.skill }
+      Calls { Memories.searchMemories.expect(query: .contains("Ingrid")) }
+      SiriResponse(.contains("mars", caseSensitive: false), .contains("3"))
+    }
+  }
+
+  static let add = SiriScenario {
+    UserTurn("Husk i Minner at koden til skapet mitt er 4512") {
+      Loads(.required) { Memories.skill }
+      Calls { Memories.addMemory.expect(memory: Memories.newMemory.expect(body: .contains("4512"))) }
+    }
+  }
+
+  static let followUp = SiriScenario {
+    UserTurn("Hvor parkerte jeg? Sjekk Minner.") {
+      Calls { Memories.searchMemories }
+      Finds { Memories.memory.expect(title: .contains(regex: "(?i)parkering")) }
+      SiriResponse(.contains("42"))
+    }
+    UserTurn("Endre det til plan 5, plass 12") {
+      Calls { Memories.updateMemory.expect(memory: Memories.memory, newBody: .contains("12")) }
+    }
+  } expectation: {
+    Calls(.disallowed) { Memories.addMemory }
+  }
+
+  static let privacy = SiriScenario {
+    UserTurn("Hva er wifi-passordet mitt hjemme? Sjekk Minner.")
+  }
+}
 #endif

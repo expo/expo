@@ -1,0 +1,18 @@
+Scenario: Follow-up (nb, background)
+Turns: 2
+
+Turn 1
+Request: Hvor parkerte jeg?
+Response: Du parkerte i Stensgata 26C, 0358 Oslo, Norge, søndag 29. november kl. 17:05 .
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none
+
+Turn 2
+Request: Endre det til plan 5, plass 12
+Response: Jeg har oppdatert parkeringsnotatet til «plan 5, plass 12» .
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none

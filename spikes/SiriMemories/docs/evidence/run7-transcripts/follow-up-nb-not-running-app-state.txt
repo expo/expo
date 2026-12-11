@@ -1,0 +1,2 @@
+Before Siri: not running
+After Siri: background, suspended

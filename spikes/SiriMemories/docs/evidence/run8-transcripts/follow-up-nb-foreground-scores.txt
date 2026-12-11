@@ -1,0 +1,9 @@
+
+App Entities:
+  Mean of Found Entities: 0.0
+
+Overview:
+  Mean of Intents: 0.0
+
+Siri Response:
+  Mean of Siri Response: 1.0

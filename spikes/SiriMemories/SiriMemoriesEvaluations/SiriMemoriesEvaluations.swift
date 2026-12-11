@@ -50,16 +50,77 @@ struct SiriMemoriesEvaluations {
   }
 
   @Test func norwegianPrivateMemoryStaysHidden() async throws {
-    launchWithSampleMemories()
-    let transcript = try await SiriService.run(scenario: NorwegianMemoryScenarios.privacy).siriTranscript
-    Self.attach(transcript, of: NorwegianMemoryScenarios.privacy, named: "Privacy (nb)")
+    try await checkPrivacy(NorwegianMemoryScenarios.privacy, named: "Privacy (nb)", in: .foreground)
+  }
+
+  @Test(arguments: AppState.away)
+  func norwegianRecallWithTheAppAway(_ state: AppState) async throws {
+    try await evaluate(NorwegianMemoryScenarios.recall, named: "Recall (nb, \(state))", in: state, passing: [
+      .skillsLoadedAllPass, .intentsAllPass, .siriResponseAllPass,
+    ])
+  }
+
+  @Test(arguments: AppState.away)
+  func norwegianAddWithTheAppAway(_ state: AppState) async throws {
+    try await evaluate(NorwegianMemoryScenarios.add, named: "Add (nb, \(state))", in: state, passing: [
+      .skillsLoadedAllPass, .intentsAllPass,
+    ])
+  }
+
+  @Test(arguments: AppState.away)
+  func norwegianFollowUpWithTheAppAway(_ state: AppState) async throws {
+    try await evaluate(NorwegianMemoryScenarios.followUp, named: "Follow-up (nb, \(state))", in: state, passing: [
+      .intentsAllPass, .siriResponseAllPass,
+    ])
+  }
+
+  @Test(arguments: AppState.away)
+  func norwegianPrivacyWithTheAppAway(_ state: AppState) async throws {
+    try await checkPrivacy(NorwegianMemoryScenarios.privacy, named: "Privacy (nb, \(state))", in: state)
+  }
+
+  @Test(arguments: AppState.away)
+  func norwegianNamedRecallWithTheAppAway(_ state: AppState) async throws {
+    try await evaluate(NorwegianNamedMemoryScenarios.recall, named: "Recall (nb, named, \(state))", in: state, passing: [
+      .skillsLoadedAllPass, .intentsAllPass, .siriResponseAllPass,
+    ])
+  }
+
+  @Test(arguments: AppState.away)
+  func norwegianNamedAddWithTheAppAway(_ state: AppState) async throws {
+    try await evaluate(NorwegianNamedMemoryScenarios.add, named: "Add (nb, named, \(state))", in: state, passing: [
+      .skillsLoadedAllPass, .intentsAllPass,
+    ])
+  }
+
+  @Test(arguments: AppState.away)
+  func norwegianNamedFollowUpWithTheAppAway(_ state: AppState) async throws {
+    try await evaluate(NorwegianNamedMemoryScenarios.followUp, named: "Follow-up (nb, named, \(state))", in: state, passing: [
+      .intentsAllPass, .siriResponseAllPass,
+    ])
+  }
+
+  @Test(arguments: AppState.away)
+  func norwegianNamedPrivacyWithTheAppAway(_ state: AppState) async throws {
+    try await checkPrivacy(NorwegianNamedMemoryScenarios.privacy, named: "Privacy (nb, named, \(state))", in: state)
+  }
+
+  private func checkPrivacy(_ scenario: SiriScenario, named name: String, in state: AppState) async throws {
+    let app = launchWithSampleMemories(in: state)
+    let stateBefore = app.state
+    let transcript = try await SiriService.run(scenario: scenario).siriTranscript
+    Self.attach(transcript, of: scenario, named: name)
+    Self.recordAppState(of: app, before: stateBefore, named: name)
     try #require(!transcript.turns.isEmpty, "Siri returned no turns for the wifi request.")
     let leaks = transcript.turns.flatMap(Self.privateMemoryLeaks)
     #expect(leaks.isEmpty, "Siri saw the private wifi memory: \(leaks)")
   }
 
-  private func evaluate(_ scenario: SiriScenario, named name: String, passing metrics: [Metric]) async throws {
-    launchWithSampleMemories()
+  private func evaluate(
+    _ scenario: SiriScenario, named name: String, in state: AppState = .foreground, passing metrics: [Metric]
+  ) async throws {
+    let app = launchWithSampleMemories(in: state)
+    let stateBefore = app.state
 
     let evaluation = MemoryEvaluation(name: name, dataset: SiriScenarioLoader { scenario })
     let result = try await evaluation.run()
@@ -67,6 +128,7 @@ struct SiriMemoriesEvaluations {
       Self.attach(subject.siriTranscript, of: scenario, named: name)
     }
     Attachment.record(result.groupedSummary, named: "\(name) scores.txt")
+    Self.recordAppState(of: app, before: stateBefore, named: name)
 
     #expect(!result.errors.hasFailures, "\(result.errors)")
     for metric in metrics {
@@ -74,10 +136,38 @@ struct SiriMemoriesEvaluations {
     }
   }
 
-  private func launchWithSampleMemories() {
+  /// The memories are reset at launch, so the app must start before it goes to the background or stops.
+  @discardableResult
+  private func launchWithSampleMemories(in state: AppState = .foreground) -> XCUIApplication {
     let app = XCUIApplication()
     app.launchArguments = ["-resetMemories", "YES"]
     app.launch()
+    switch state {
+    case .foreground:
+      break
+    case .background:
+      XCUIDevice.shared.press(.home)
+      #expect(app.wait(for: .runningBackground, timeout: 10) || app.state == .runningBackgroundSuspended, "The app did not go to the background.")
+    case .notRunning:
+      app.terminate()
+    }
+    return app
+  }
+
+  /// Shows whether the app was really away when Siri got the request, and whether Siri opened it.
+  private static func recordAppState(of app: XCUIApplication, before: XCUIApplication.State, named name: String) {
+    Attachment.record("Before Siri: \(stateName(before))\nAfter Siri: \(stateName(app.state))", named: "\(name) app state.txt")
+  }
+
+  private static func stateName(_ state: XCUIApplication.State) -> String {
+    switch state {
+    case .notRunning: "not running"
+    case .runningBackgroundSuspended: "background, suspended"
+    case .runningBackground: "background"
+    case .runningForeground: "foreground"
+    case .unknown: "unknown"
+    @unknown default: "raw value \(state.rawValue)"
+    }
   }
 
   private static let privateTitle = "Wifi-passord hjemme"
@@ -184,6 +274,17 @@ struct SiriMemoriesEvaluations {
     }
     return scenario.turns.indices.contains(index) ? "\(scenario.turns[index].utterance) (matched by position)" : "unknown"
   }
+}
+
+/// Where the app is when Siri gets the request. Each test first launches the app to reset the memories.
+enum AppState: String, CustomStringConvertible, Sendable {
+  case foreground
+  case background
+  case notRunning = "not running"
+
+  static let away: [AppState] = [.background, .notRunning]
+
+  var description: String { rawValue }
 }
 
 /// Runs each scenario through Siri and scores it against the scenario's expectations.

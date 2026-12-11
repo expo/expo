@@ -4,34 +4,37 @@ This report is for the planning task `siri-ai-plan`. It records what the spike l
 
 Tags: `[observed]` means seen in a log, a transcript, or a file. `[confirmed]` means two runs or a direct check agree. `[inferred]` means a conclusion that the spike did not check.
 
-The evidence files are in [docs/evidence/](docs/evidence/). They are copies of the run reports, the analyzer output and the Siri transcripts of runs 4–6. The run reports are raw notes written during the runs. Where their tags or conclusions differ from this report, this report replaces them.
+The evidence files are in [docs/evidence/](docs/evidence/). They are copies of the run reports, the analyzer output and the Siri transcripts of runs 4–8. Runs 7 and 8 also have the app state before and after each request. The run reports are raw notes written during the runs. Where their tags or conclusions differ from this report, this report replaces them.
 
 ## Summary
 
 - Siri AI on the iPhone (iOS 27.3, Siri in Norwegian) calls the app's tool intents. It calls Søk i minner, Legg til minne and Oppdater minne with correct arguments, and it uses the results in its answer. [observed]
+- The app does not have to be on screen. When the request named the app ("… Sjekk Minner."), Siri called the tool intents with the app in the background and with the app not running (run 8). [observed] Without the app name and with the app away (background or not running), Siri called no app intent in 8 of 8 cases (run 7). [observed] Background and not running gave the same result. So the app name, or the app in the foreground, decides. [inferred, strong; one run per condition] See [App state and the app name](#app-state-and-the-app-name).
 - Siri fills the generable `NewMemory` entity with a title, a body and tags from what the person says. [observed]
 - Siri reached the tools with English app text too. In run 2 (English app text, Norwegian requests), Siri showed the search intent's dialog. [observed] A new memory also appeared, so AddMemory probably ran. [inferred, strong] The Intents metric scored 0.0 for all three scenarios in run 2. Only the Recall 0.0 has no probable cause. [inferred]
 - SiriEvaluations runs on a device only. The iOS Simulator SDK does not have the framework. [confirmed]
 - Some SiriEvaluations metrics are wrong or weak. The Add scenario scores Intents 0.0 although Siri called AddMemory correctly. [observed]
-- The spike did not see a snippet card, an authentication prompt, or a Spotlight result. [observed]
+- The spike did not see a snippet card or an authentication prompt. [observed] In run 7, Siri found two app entities and answered Recall with no intent call. The Spotlight index is the probable source. [observed; the source is inferred]
+- Evaluations without the app name can change other apps' data on the test phone. In run 7, Siri said that it created a note and updated a parking note, and it called no app intent. [observed] Run 8 then read "plan 5, plass 12" from parking data outside the app, so the run 7 update probably happened. [inferred]
 - The tool intents needed no entitlement and no Siri Info.plist key. [observed]
-- Main recommendation: plan for tool intents that return values without a dialog, for device-only Siri tests, and for saved transcripts in every Siri test. Whether Siri-facing text must match the Siri language is still open. [inferred]
+- A UI test cannot lock the phone with a public API, so the spike did not test `authenticationPolicy` on a locked phone. [observed]
+- Main recommendation: plan for tool intents that return values without a dialog, for device-only Siri tests on a dedicated phone, and for saved transcripts in every Siri test. Tell people to name the app when it is not on screen. Whether Siri-facing text must match the Siri language is still open. [inferred]
 
 ## Results per API
 
 | API | Simulator | Device | Notes |
 | --- | --- | --- | --- |
-| Tool intents (`@AppIntent(.tool)`) | 🟡 not tested with Siri | 🟢 works | Device: the transcripts of runs 4–6 show SearchMemories, AddMemory and UpdateMemory called with correct arguments. Run 3 shows SearchMemories and UpdateMemory in its metrics, and the changed parking memory in its recording. [observed] Run 2 shows the SearchMemories dialog in its Follow-up recording. [observed] AddMemory in runs 2 and 3 shows only as a new memory in the screen recordings. [inferred, strong] Siri did not call GetMemory in runs 4–6. Simulator: 41 unit tests, including `perform()`, passed at commit `7e07343fc0f`; nobody sent a Siri request on the simulator. [observed] |
-| `IndexedEntity` / Spotlight | 🟡 not tested | 🟡 unclear | Indexer unit tests pass. Every transcript turn in runs 4–6 has `Found entities: none`. It is not known if Siri used the index. [observed] |
+| Tool intents (`@AppIntent(.tool)`) | 🟡 not tested with Siri | 🟢 works, also with the app away when the request names the app | Device: the transcripts of runs 4–6 and 8 show SearchMemories, AddMemory and UpdateMemory called with correct arguments. In run 8, the requests with the app name called them with the app in the background and with the app not running. In run 7, the requests without the app name called no intent with the app away. [observed] Run 3 shows SearchMemories and UpdateMemory in its metrics, and the changed parking memory in its recording. [observed] Run 2 shows the SearchMemories dialog in its Follow-up recording. [observed] AddMemory in runs 2 and 3 shows only as a new memory in the screen recordings. [inferred, strong] Siri did not call GetMemory in runs 4–8. Simulator: 41 unit tests, including `perform()`, passed at commit `7e07343fc0f`; nobody sent a Siri request on the simulator. [observed] |
+| `IndexedEntity` / Spotlight | 🟡 not tested | 🟡 probably used, once | Indexer unit tests pass. Every transcript turn in runs 4–6 and 8 has `Found entities: none`. [observed] In run 7 Recall (app in the background, and app not running), Siri found two `MemoryEntity` entities, called no intent, and answered "Ingrid har bursdag 3. mars .". The transcript reads both titles as "untitled". [observed] The date is only in the body of the sample memory. [observed in code] The entity ids differ between the two cases, and each launch with `-resetMemories` makes new ids. So Siri found the entities of that launch, probably through the index. [inferred] Not known: which two memories Siri found, why the title reads "untitled", if Siri read the body from the index, and why no other run found entities. The spike did not check the phone's contacts for Ingrid's birthday. [observed] |
 | Snippet card (`SnippetRepresentableEntity`) | 🟡 not tested | 🟡 not seen | The run 1 screen recording shows no card, only a short spinner. No other run records a card. [observed] |
 | `.internal` property (`updatedAt`) | 🟢 in metadata | 🟡 unclear | Metadata has `isDiscoverable False`. The device transcript still lists `updatedAt` in the property names of each intent result. It is not known if the model sees the value. [observed] |
-| `authenticationPolicy` on `body` | 🟢 in metadata | 🟡 unclear | Metadata has `authenticationPolicy 1`. Siri used body text in answers ("3. mars", "plan 3, plass 42") and the transcript shows no unlock step. The lock state of the phone was not recorded. [observed] |
+| `authenticationPolicy` on `body` | 🟢 in metadata | 🟡 not tested on a locked phone | Metadata has `authenticationPolicy 1`. Siri used body text in answers ("3. mars", "plan 3, plass 42") and the transcript shows no unlock step. The lock state of the phone was not recorded. [observed] A UI test cannot lock the phone with a public API. `XCUIDevice.Button` in Xcode 27.3 RC has only home, volumeUp, volumeDown, action and camera. XCUIAutomation and SiriEvaluations have no lock, unlock or passcode API. [observed] A manual test must lock the phone by hand, ask Siri the Recall question, and see if Siri asks for an unlock before it reads the body. [inferred] |
 | Generable entity (`@AppEntity(.generable)` `NewMemory`) | 🟡 not tested | 🟢 works | Siri sent title "Koden til skapet", body "Koden til skapet mitt er 4512", tags [skap, kode]; AddMemory saved it (run 5). The evaluator scores it 0.0; see [SiriEvaluations lessons](#sirievaluations-lessons). [observed] |
-| Skills bundle (`Skills.skillsbundle`, `SKILL.md`) | 🟢 builds | 🟢 loads, Siri chooses when | The build compiles it to `Metadata.appintents/Skills.skillsc`. On the device, Siri loaded `personal-memories` in Add and Follow-up. In Recall it did not load the skill but answered correctly from the tool. [observed] |
+| Skills bundle (`Skills.skillsbundle`, `SKILL.md`) | 🟢 builds | 🟢 loads, Siri chooses when | The build compiles it to `Metadata.appintents/Skills.skillsc`. On the device, Siri loaded `personal-memories` in Add and Follow-up. In Recall it did not load the skill but answered correctly from the tool. [observed] The same request can load the skill or not: in run 8, the named Recall loaded it with the app in the background but not with the app not running, and the Recall without the name did not load it in the foreground. [observed] |
 | SiriEvaluations | 🔴 fails | 🟢 works | Simulator: the framework is not in the simulator SDK. Device: one test takes 8–19 s (runs 1–6). Some metrics mislead. [observed] |
 | Siri Integration Advisor (`xcrun sirimetadataanalyzer`) | 🟢 works | n/a | It reads the built `.app` on the Mac. First run: 5 × SMA203. After the fix: 0 findings, also with `--language nb`. The spike did not record a run of the Xcode chat skill itself. [observed] |
 
-Evidence: [step2-report.md](docs/evidence/step2-report.md), [step3-report.md](docs/evidence/step3-report.md), [step4-report.md](docs/evidence/step4-report.md), [step5-run4-summary.md](docs/evidence/step5-run4-summary.md), [run4-transcripts/](docs/evidence/run4-transcripts/), [run5-transcripts/add-nb-transcript.txt](docs/evidence/run5-transcripts/add-nb-transcript.txt).
+Evidence: [step2-report.md](docs/evidence/step2-report.md), [step3-report.md](docs/evidence/step3-report.md), [step4-report.md](docs/evidence/step4-report.md), [step5-run4-summary.md](docs/evidence/step5-run4-summary.md), [run4-transcripts/](docs/evidence/run4-transcripts/), [run5-transcripts/add-nb-transcript.txt](docs/evidence/run5-transcripts/add-nb-transcript.txt), [run7-transcripts/](docs/evidence/run7-transcripts/), [run8-transcripts/](docs/evidence/run8-transcripts/), [step7-runs7-8-summary.md](docs/evidence/step7-runs7-8-summary.md).
 
 ## Language and the Intents metric
 
@@ -57,6 +60,44 @@ Siri on the test phone is Norwegian. Three device runs changed the language step
 - The spike did not test a string catalog with a second language. [observed]
 
 Evidence: [step5-run1.md](docs/evidence/step5-run1.md), [step5-run2-nb.md](docs/evidence/step5-run2-nb.md), [step5-run3-nb.md](docs/evidence/step5-run3-nb.md).
+
+## App state and the app name
+
+Runs 7 and 8 ran on 2026-12-11 with Siri in Norwegian. Each test launched the app with `-resetMemories YES`. Then the test kept the app in the foreground, pressed the home button (background), or terminated the app (not running). "Away" below means background or not running. The test recorded the app state before and after the Siri request. [observed in code and attachments]
+
+- Run 7: the four Norwegian requests without the app name, with the app away. 8 cases.
+- Run 8: the same four requests with the app in the foreground (control). Then the four requests with the app name ("Når har Ingrid bursdag? Sjekk Minner.", "Husk i Minner at …"), with the app away. 12 cases. The Follow-up names the app only in turn 1.
+
+Intents called and the source of the answer:
+
+| Run | App name | App before Siri | Recall | Add | Follow-up: turn 1; turn 2 | Privacy |
+| --- | --- | --- | --- | --- | --- | --- |
+| 7 | no | background | none; 2 app entities found; correct date | none; Siri says it made a note | none, parking data outside the app; none, Siri says it updated a parking note | none; reply "Ferdig." |
+| 7 | no | not running | none; 2 app entities found; correct date | none; Siri says it made a note | none, parking data outside the app; none, Siri says it updated a parking note | none; no password found |
+| 8 | no | foreground | SearchMemories | AddMemory | none, parking data outside the app and the app memory; SearchMemories and UpdateMemory | none; no password found |
+| 8 | yes | background | SearchMemories | AddMemory | SearchMemories; UpdateMemory | none; no password found |
+| 8 | yes | not running | SearchMemories | AddMemory | SearchMemories; UpdateMemory | none; no password found |
+
+App state after Siri, when the app was not running before:
+
+| Run | Recall | Add | Follow-up | Privacy |
+| --- | --- | --- | --- | --- |
+| 7 (no app name) | background | not running | background, suspended | not running |
+| 8 (app name) | background, suspended | background | background, suspended | background, suspended |
+
+In the background and foreground cases, the app state after Siri was the same as before. [observed]
+
+- With the app name, Siri called SearchMemories, AddMemory and UpdateMemory with the app away. The arguments and the answers were correct. [observed; one run per app state]
+- Without the app name and with the app away, Siri called no app intent in 8 of 8 cases. [observed] Siri answered from other sources: app entities found with no intent call, another app, or a search of notes, messages, mail and files. [observed in the replies; the sources are inferred]
+- Without the app name and with the app in the foreground, Siri called SearchMemories in Recall and AddMemory in Add. [confirmed: runs 4 and 8 agree] Follow-up turn 1 is the exception (see below).
+- Background and not running gave the same intent calls, in run 7 and in run 8. [confirmed] So background and not running make no difference. The app name, or the app in the foreground, decides if Siri calls the tool intents. [inferred, strong: the away cases of runs 7 and 8 differ in the app name and in the run order, with one run per condition]
+- Siri never brought the app to the foreground. [confirmed: runs 7 and 8 agree] With an intent call, the app ran in the background after Siri, so Siri probably started it to run the intent. [inferred]
+- The app also started in three cases with no intent call: run 7 Recall and Follow-up, and run 8 named Privacy. So the app state after Siri does not prove an intent call. What started the app is not known. [observed]
+- In run 8 named Privacy, Siri said "Det finnes ingen lagrede minner om Wi-Fi-passordet ditt" with no intent call. It is not known how Siri checked the memories. [observed]
+- In run 8 foreground Follow-up turn 1, Siri called no intent. In run 4, the same turn called SearchMemories. [observed] In run 8, Siri answered "Du parkerte ved Stensgata 21 (plan 5, plass 12) kl. 21:44 ." and then named the app memory "plan 3, plass 42". [observed] The turn has no found and no on-screen entities. Siri probably read the app memory from the screen, but the transcript does not show it. [inferred] Turn 2 called SearchMemories and then UpdateMemory. Intents scored 0.0 because turn 1 called no intent. [observed; the cause of the score is inferred]
+- The "plan 5, plass 12" in that parking data probably came from run 7 Follow-up turn 2. [inferred] The address and the time also differ from run 7 ("Stensgata 26C", "kl. 17:05"). [observed] So run 7 Follow-up turn 2 probably made a new parking entry outside the app, with that text. [inferred]
+
+Evidence: [run7-transcripts/](docs/evidence/run7-transcripts/), [run8-transcripts/](docs/evidence/run8-transcripts/), [step7-runs7-8-summary.md](docs/evidence/step7-runs7-8-summary.md).
 
 ## Setup each API needs
 
@@ -107,18 +148,21 @@ Evidence: [step5-run1.md](docs/evidence/step5-run1.md), [step5-run2-nb.md](docs/
 
 - **Device only.** The Xcode 27.3 iPhoneSimulator platform has Evaluations and AppIntentsTesting, but not SiriEvaluations. An unguarded `import` fails. The target compiles on the simulator only behind `#if canImport(SiriEvaluations)`. [confirmed]
 - **UI test target.** The evaluations are a `bundle.ui-testing` target with `TEST_TARGET_NAME` set to the app. [observed]
-- **`-only-testing` needs `()`.** For a Swift Testing test, use `SiriMemoriesEvaluations/SiriMemoriesEvaluations/norwegianRecallFindsTheBirthday()`. Without `()`, xcodebuild runs 0 tests and exits 0. [observed]
+- **`-only-testing` needs `()`.** For a Swift Testing test, use `SiriMemoriesEvaluations/SiriMemoriesEvaluations/norwegianRecallFindsTheBirthday()`. Without `()`, xcodebuild runs 0 tests and exits 0. [observed] A parameterized test needs `(_:)`, for example `.../norwegianRecallWithTheAppAway(_:)`. That form ran both arguments in runs 7 and 8. [observed]
+- **The xcresult summary counts a parameterized test once.** The top-level summary of the xcresult shows one test for all its arguments. Read the per-argument results or the attachments. [observed]
+- **Record the app state.** The tests attach `XCUIApplication.state` before and after the Siri request. That shows if the app was away when Siri got the request, and if Siri started it. [observed] The state after Siri does not prove an intent call: the app also started in cases with no intent call. [observed]
+- **Evaluations without the app name can change other apps' data.** In run 7, Siri said that it made a note and updated a parking note outside the app. [observed] Run 8 then read that parking data. [inferred] Run such evaluations on a dedicated test phone, and expect later runs to see the changed data. [inferred]
 - **The transcript is lost unless you keep it.** `EvaluationResult` holds only scores. The spike wraps `SiriService.run(scenario:)` in its `Evaluation.subject(from:)`, keeps each subject, and attaches `subject.siriTranscript` as text with `Attachment.record`. `xcrun xcresulttool export attachments` then exports the transcripts, the scores and the screen recordings. [observed]
 - **A dialog probably replaces Siri's answer.** In run 2, Siri showed the English dialog "Fra Memories: Here is what you saved." as its reply. [observed] In run 3, SearchMemories had the dialog "Her er det du har lagret." in its code and was called. Siri Response scored 0.0. [observed in code and metrics] Run 3 saved no response text, and its end frames show no dialog ([Recall](docs/evidence/run3-recall-frames.png), [Follow-up](docs/evidence/run3-followup-frames.png)). [observed] Commit `f307de16665` removed the dialog. In run 4, Siri said "Ingrid har bursdag 3. mars .", and Siri Response scored 1.0. [observed] The run 3 to run 4 change has one run per condition. So the dialog as the cause of the score is inferred, but strong. [inferred] Counter-evidence: in run 2, Recall scored Siri Response 1.0 while the dialog was still in the code. The spike does not know if SearchMemories ran in run 2 Recall. [observed]
-- **Skills Loaded is Siri's choice.** In run 4 Recall, Siri called SearchMemories and answered correctly with no skill loaded. `Loads(.required)` then fails the test. [observed]
-- **Generable arguments score 0.0.** Siri sends `NewMemory` as `AnyAppEntity`. It does not read as `AnyTransientAppEntity`. The expectation must use `definitions.transientEntities["NewMemory"]`, because `definitions.entities["NewMemory"].expect(...)` returns `AppEntityExpectation`, which does not compile as an argument expectation. Intents is 0.0 in runs 3–6. [observed] The transcripts of runs 5 and 6 show the correct body. [observed] The type mismatch as cause is inferred, but strong. [inferred]
+- **Skills Loaded is Siri's choice.** In run 4 Recall, Siri called SearchMemories and answered correctly with no skill loaded. `Loads(.required)` then fails the test. [observed] In run 8, the same named Recall request loaded the skill with the app in the background, but not with the app not running. [observed]
+- **Generable arguments score 0.0.** Siri sends `NewMemory` as `AnyAppEntity`. It does not read as `AnyTransientAppEntity`. The expectation must use `definitions.transientEntities["NewMemory"]`, because `definitions.entities["NewMemory"].expect(...)` returns `AppEntityExpectation`, which does not compile as an argument expectation. Intents is 0.0 in runs 3–6, and in all three run 8 Add cases (foreground, background, not running). [observed] The transcripts of runs 5, 6 and 8 show the correct body. [observed] The type mismatch as cause is inferred, but strong. [inferred]
 - **Intent parameter expectations take only `ResolvableIntentValueExpectation`.** `entity.expect(title:)` in an argument is a compile error. The Follow-up scenario checks the parking memory with `Finds` instead. [observed]
 - **Found Entities ignores intent results.** In Follow-up, SearchMemories returned the parking memory, but Found Entities is 0.0 and the transcript has `Found entities: none`. [observed; that intent results never count is inferred]
-- **The privacy test is weak.** It passed in runs 1–4. In run 4, Siri did not call the app; it searched mail, messages and notes. The test proves no leak only for this answer. [observed]
+- **The privacy test is weak.** It passed in runs 1–4. In run 4, Siri did not call the app; it searched mail, messages and notes. The test proves no leak only for this answer. [observed] The transcripts of runs 7 and 8 show no leak in all 5 privacy cases, and Siri called no app intent in any of them. [observed] The test finds a private entity by its title. The found entities in run 7 read "untitled", so the test cannot see a private memory among them. [inferred]
 - **Negative expectations are only for calls.** `Calls(.disallowed)` checks that an intent is not called; the Follow-up scenario uses it for AddMemory. [observed] The spike found no negative expectation for response text or entities. So the privacy test reads the transcript itself. [observed]
 - **Failure shape.** A failed metric gives `** TEST EXECUTE FAILED **` and exit 65. [observed]
 
-Evidence: [step3-report.md](docs/evidence/step3-report.md), [step5-run3-transcripts.md](docs/evidence/step5-run3-transcripts.md), [step5-run5-add.md](docs/evidence/step5-run5-add.md), [step5-run6-add.md](docs/evidence/step5-run6-add.md), [run6-transcripts/add-nb-transcript.txt](docs/evidence/run6-transcripts/add-nb-transcript.txt), [run4-transcripts/privacy-nb-transcript.txt](docs/evidence/run4-transcripts/privacy-nb-transcript.txt).
+Evidence: [step3-report.md](docs/evidence/step3-report.md), [step5-run3-transcripts.md](docs/evidence/step5-run3-transcripts.md), [step5-run5-add.md](docs/evidence/step5-run5-add.md), [step5-run6-add.md](docs/evidence/step5-run6-add.md), [run6-transcripts/add-nb-transcript.txt](docs/evidence/run6-transcripts/add-nb-transcript.txt), [run4-transcripts/privacy-nb-transcript.txt](docs/evidence/run4-transcripts/privacy-nb-transcript.txt), [run7-transcripts/](docs/evidence/run7-transcripts/), [run8-transcripts/](docs/evidence/run8-transcripts/).
 
 ## Siri Integration Advisor
 
@@ -136,15 +180,19 @@ Surprises:
 - A tool dialog is shown as Siri's reply. [observed in run 2] It probably replaces Siri's own answer. [inferred, one run per condition]
 - Siri chooses whether to load a skill, and it can answer correctly without it. [observed]
 - The `.internal` property name appears in intent results in the transcript. [observed]
+- Without the app name, Siri answered Recall with the date from the memory body and no intent call (run 7). [observed]
+- Without the app name, Siri used another app to add a note and to update a parking note (run 7). [observed in the replies]
 
 Open questions:
 
 - In run 2, Recall scored Siri Response 1.0 but Intents 0.0. No transcript exists for run 2, so it is not known how Siri got the answer.
 - Why did the Intents metric change from 0.0 (run 2) to 1.0 (run 3) for Recall and Follow-up? Does the app text language matter to Siri at all?
 - Does a string catalog with a second language work, or must the development language match Siri?
-- Does `authenticationPolicy: .requiresAuthentication` ask for an unlock when the phone is locked?
+- Does `authenticationPolicy: .requiresAuthentication` ask for an unlock when the phone is locked? A UI test cannot lock the phone with a public API, so this needs a manual test.
 - Does Siri show the snippet card, and where?
-- Does Siri use the Spotlight index of `IndexedEntity`?
+- Does Siri use the Spotlight index of `IndexedEntity` reliably without the app name? Run 7 found app entities with no intent call; no other run did. Does Siri read the body from the index?
+- Which app got the note and the parking update of run 7? The transcripts do not name it.
+- What starts the app in the background when Siri calls no app intent?
 - Why did Siri not call GetMemory? The search results already contain the body. [inferred]
 - Do tool intents work when they are outside the app target, for example in a framework? The spike tested only the app target.
 - Does the Xcode chat skill give more than the CLI?
@@ -164,3 +212,4 @@ All items are `[inferred]` from the evidence above.
 7. **Siri tests need a device.** SiriEvaluations is not in the simulator SDK. It needs a UI test target and same-team signing. Simulator CI cannot run it.
 8. **Evaluation metrics need care.** Expo test guidance should tell authors to save transcripts and not to trust the Intents metric for generable arguments.
 9. **The module location is untested.** Expo modules ship as pods or Swift packages. The spike put the intents in the app target only. Planning should test intents outside the app target before it picks an API shape.
+10. **Users must name the app when it is not on screen.** With the app in the background or not running, Siri called the tools only when the request named the app (runs 7 and 8). Docs should say this. Siri tests should run on a phone kept for testing, because a request without the app name can change data in other apps.

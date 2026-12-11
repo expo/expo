@@ -101,9 +101,18 @@ On a simulator, `xcodebuild test` runs the unit tests and skips the Siri evaluat
 
 The scenarios are in `SiriMemoriesEvaluations/MemoryScenarios.swift`. `NorwegianMemoryScenarios` asks the same requests in Norwegian and checks the Norwegian sample memories. The English scenarios still check English words, such as "March" and "parking", so they can fail now that the memories are in Norwegian. The spike found a negative expectation only for intent calls (`Calls(.disallowed)`), so the privacy test reads the Siri transcript itself.
 
+Other tests run the Norwegian scenarios with the app away. Each takes an `AppState` argument: `background` presses the home button after the launch, and `notRunning` terminates the app.
+
+| Tests | Requests |
+| --- | --- |
+| `norwegian…WithTheAppAway(_:)` | The Norwegian requests, without the app name. |
+| `norwegianNamed…WithTheAppAway(_:)` | `NorwegianNamedMemoryScenarios`: the same requests with the app name, for example "Når har Ingrid bursdag? Sjekk Minner." and "Husk i Minner at …". The Follow-up names the app in its first request only. |
+
+Each test attaches the Siri transcript and the app state before and after the Siri request. The tests with metrics also attach the scores.
+
 The evaluations run only on a device. The iOS Simulator SDK in Xcode 27.3 has no SiriEvaluations framework, so on a simulator the target has one skipped test.
 
-The Norwegian evaluations ran on an iPhone with Siri in Norwegian (runs 2–6). See [FINDINGS.md](FINDINGS.md) for the results.
+The Norwegian evaluations ran on an iPhone with Siri in Norwegian (runs 2–8). The tests without the app name can make Siri change data in other apps on the phone, so use a test phone. See [FINDINGS.md](FINDINGS.md) for the results.
 
 ### Device setup
 
@@ -133,7 +142,7 @@ xcodebuild test -project SiriMemories.xcodeproj -scheme SiriMemories \
   -only-testing:SiriMemoriesEvaluations
 ```
 
-To run one Swift Testing test, add `()` to its name, for example `-only-testing:SiriMemoriesEvaluations/SiriMemoriesEvaluations/norwegianRecallFindsTheBirthday()`. Without `()`, xcodebuild runs 0 tests and exits 0.
+To run one Swift Testing test, add `()` to its name, for example `-only-testing:SiriMemoriesEvaluations/SiriMemoriesEvaluations/norwegianRecallFindsTheBirthday()`. Without `()`, xcodebuild runs 0 tests and exits 0. A test with an argument needs `(_:)`, for example `-only-testing:SiriMemoriesEvaluations/SiriMemoriesEvaluations/norwegianNamedRecallWithTheAppAway(_:)`. It runs once for each app state.
 
 ## Signing
 
