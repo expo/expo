@@ -1,5 +1,5 @@
 import chalk from 'chalk';
-import { formatWithOptions } from 'node:util';
+import { formatWithOptions, stripVTControlCharacters, type InspectOptions } from 'node:util';
 
 import type { ConsoleSession } from '../ConsoleSession';
 import { resolveConsoleArgsAsync } from '../resolveConsoleArgs';
@@ -45,6 +45,17 @@ function createSession(objects: Record<string, unknown> = {}) {
 
 const object = (objectId: string): RemoteObject => ({ type: 'object', objectId });
 
+async function resolvePlainAsync(...params: Parameters<typeof resolveConsoleArgsAsync>) {
+  const lines = await resolveConsoleArgsAsync(...params);
+  return lines.map((line) => stripVTControlCharacters(line));
+}
+
+function formatLikeNode(options: InspectOptions, ...values: unknown[]) {
+  return stripVTControlCharacters(
+    formatWithOptions({ ...options, colors: chalk.level > 0 }, ...values)
+  );
+}
+
 test('prints primitives as Node does', async () => {
   const args: RemoteObject[] = [
     { type: 'string', value: 'count' },
@@ -54,9 +65,7 @@ test('prints primitives as Node does', async () => {
     { type: 'bigint', unserializableValue: '10n' },
   ];
 
-  expect(await resolveConsoleArgsAsync(createSession(), args)).toEqual([
-    'count 42 null undefined 10n',
-  ]);
+  expect(await resolvePlainAsync(createSession(), args)).toEqual(['count 42 null undefined 10n']);
 });
 
 test('serializes an object in the app and releases it', async () => {
@@ -72,7 +81,7 @@ test('serializes an object in the app and releases it', async () => {
     },
   });
 
-  expect(await resolveConsoleArgsAsync(session, [object('1')])).toEqual([
+  expect(await resolvePlainAsync(session, [object('1')])).toEqual([
     [
       '{',
       "  map: Map(1) { 'key' => { nested: [Array] } },",
@@ -102,7 +111,7 @@ test('falls back to the preview when the app does not answer', async () => {
     },
   };
 
-  expect(await resolveConsoleArgsAsync(session, [arg])).toEqual(["{ a: 1, b: 'two', … }"]);
+  expect(await resolvePlainAsync(session, [arg])).toEqual(["{ a: 1, b: 'two', … }"]);
 });
 
 test('prints an error as its headline, followed by its stack', async () => {
@@ -116,7 +125,7 @@ test('prints an error as its headline, followed by its stack', async () => {
   };
 
   expect(
-    await resolveConsoleArgsAsync(createSession(), [{ type: 'string', value: 'Failed' }, error])
+    await resolvePlainAsync(createSession(), [{ type: 'string', value: 'Failed' }, error])
   ).toEqual(['Failed [Error: boom]', stack]);
 });
 
@@ -127,7 +136,7 @@ test('applies format specifiers of the first argument', async () => {
     { type: 'number', value: 42 },
   ];
 
-  expect(await resolveConsoleArgsAsync(createSession(), args)).toEqual(['Bob is 42 years']);
+  expect(await resolvePlainAsync(createSession(), args)).toEqual(['Bob is 42 years']);
 });
 
 test('applies a numeric format specifier when colors are enabled', async () => {
@@ -258,8 +267,8 @@ function asHermesPromise(promise: Promise<unknown>, index: number) {
 test.each(NODE_PARITY_CASES)('prints %s as Node does', async (_name, create) => {
   const session = createSession({ '1': create() });
 
-  expect(await resolveConsoleArgsAsync(session, [object('1')], 80)).toEqual([
-    formatWithOptions({ breakLength: 80 }, expected(create())),
+  expect(await resolvePlainAsync(session, [object('1')], 80)).toEqual([
+    formatLikeNode({ breakLength: 80 }, expected(create())),
   ]);
 });
 
@@ -277,7 +286,7 @@ test('prints a nested error as its headline, with its cause', async () => {
   const error = new TypeError('bad', { cause: new Error('root') });
   const session = createSession({ '1': { error } });
 
-  expect(await resolveConsoleArgsAsync(session, [object('1')], 80)).toEqual([
+  expect(await resolvePlainAsync(session, [object('1')], 80)).toEqual([
     '{ error: [TypeError: bad] { [cause]: [Error: root] } }',
   ]);
 });
@@ -289,8 +298,8 @@ test('sends one key of an object past the depth limit', async () => {
   const create = () => ({ a: { b: { store, list: Object.keys(store), empty: {} } } });
   const session = createSession({ '1': create() });
 
-  expect(await resolveConsoleArgsAsync(session, [object('1')], 80)).toEqual([
-    formatWithOptions({ breakLength: 80 }, create()),
+  expect(await resolvePlainAsync(session, [object('1')], 80)).toEqual([
+    formatLikeNode({ breakLength: 80 }, create()),
   ]);
   const serialized = (await session.send.mock.results.at(-2)!.value) as {
     result: { value: string };
@@ -308,14 +317,14 @@ test('installs the serializer once for each JavaScript context of the app', asyn
   expect(installs()).toBe(1);
 
   Reflect.deleteProperty(globalThis, SERIALIZER_GLOBAL);
-  expect(await resolveConsoleArgsAsync(session, [object('1')])).toEqual(['{ a: 1 }']);
+  expect(await resolvePlainAsync(session, [object('1')])).toEqual(['{ a: 1 }']);
   expect(installs()).toBe(2);
 });
 
 test('does not read a toStringTag getter', async () => {
   const session = createSession({ '1': new Tagged() });
 
-  expect(await resolveConsoleArgsAsync(session, [object('1')])).toEqual(['Tagged {}']);
+  expect(await resolvePlainAsync(session, [object('1')])).toEqual(['Tagged {}']);
   expect(readToStringTag).not.toHaveBeenCalled();
 });
 
@@ -325,7 +334,7 @@ test('prints a getter without running it', async () => {
     '1': Object.defineProperty({}, 'g', { get: getter, enumerable: true }),
   });
 
-  expect(await resolveConsoleArgsAsync(session, [object('1')])).toEqual(['{ g: [Getter] }']);
+  expect(await resolvePlainAsync(session, [object('1')])).toEqual(['{ g: [Getter] }']);
   expect(getter).not.toHaveBeenCalled();
 });
 
@@ -333,13 +342,13 @@ test('applies %c, %j and %s as Node does', async () => {
   const session = createSession({ '1': { a: 1 }, '2': { a: { b: { c: 1 } } } });
 
   expect(
-    await resolveConsoleArgsAsync(session, [
+    await resolvePlainAsync(session, [
       { type: 'string', value: '%c styled %j %s' },
       { type: 'string', value: 'color: red' },
       object('1'),
       object('2'),
     ])
   ).toEqual([
-    formatWithOptions({}, '%c styled %j %s', 'color: red', { a: 1 }, { a: { b: { c: 1 } } }),
+    formatLikeNode({}, '%c styled %j %s', 'color: red', { a: 1 }, { a: { b: { c: 1 } } }),
   ]);
 });

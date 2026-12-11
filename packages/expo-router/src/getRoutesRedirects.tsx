@@ -167,7 +167,10 @@ export function mergeVariablesWithPath(path: string, params: Record<string, stri
       } else {
         const param = params[dynamicName.name];
         delete params[dynamicName.name];
-        return Array.isArray(param) ? param.join('/') : param;
+        if (!Array.isArray(param)) {
+          return param;
+        }
+        return dynamicName.deep ? param.join('/') : param[0];
       }
     })
     .filter(Boolean)
