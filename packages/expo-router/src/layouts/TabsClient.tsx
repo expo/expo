@@ -97,12 +97,12 @@ const Tabs = integrateWithRouter<
           throw new Error('Cannot use `href` and `tabBarButton` together.');
         }
         if (href === null) {
-          // TODO(@ubax): Update the hiding-a-tab guide for the new redirect behavior.
           return {
             ...screen,
             options: {
               ...options,
-              hidden: true,
+              tabBarItemStyle: { display: 'none' },
+              tabBarButton: () => null,
             },
           };
         }
