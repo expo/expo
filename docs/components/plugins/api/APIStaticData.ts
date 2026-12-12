@@ -505,36 +505,6 @@ export const hardcodedTypeLinks: Record<string, string> = {
 };
 
 export const sdkVersionHardcodedTypeLinks: Record<string, Record<string, string | null>> = {
-  'v55.0.0': {
-    AlbumRef: '/versions/v55.0.0/sdk/media-library/#albumref',
-    AssetRef: '/versions/v55.0.0/sdk/media-library/#assetref',
-    BufferOptions: '/versions/v55.0.0/sdk/video/#bufferoptions-1',
-    ButtonColors: '/versions/v55.0.0/sdk/ui/jetpack-compose/button/#buttoncolors',
-    CameraPosition: '/versions/v55.0.0/sdk/maps/#cameraposition-2',
-    CheckboxColors: '/versions/v55.0.0/sdk/ui/jetpack-compose/checkbox/#checkboxcolors',
-    ClosedRangeDate: '/versions/v55.0.0/sdk/ui/swift-ui/progressview/#closedrangedate',
-    CornerRadii: '/versions/v55.0.0/sdk/ui/jetpack-compose/shape/#cornerradii',
-    EventEmitter: '/versions/v55.0.0/sdk/expo/#eventemittertype',
-    ExpoModifier: '/versions/v55.0.0/sdk/ui/jetpack-compose/modifiers/#expomodifier',
-    Href: '/versions/v55.0.0/sdk/router/#hreft',
-    NativeModule: '/versions/v55.0.0/sdk/expo/#nativemoduletype',
-    NativeTabsTriggerBadgeProps:
-      '/versions/v55.0.0/sdk/router/native-tabs/#nativetabstriggerbadgeprops',
-    NativeTabsTriggerIconProps:
-      '/versions/v55.0.0/sdk/router/native-tabs/#nativetabstriggericonprops',
-    NativeTabsTriggerLabelProps:
-      '/versions/v55.0.0/sdk/router/native-tabs/#nativetabstriggerlabelprops',
-    ScrubbingModeOptions: '/versions/v55.0.0/sdk/video/#scrubbingmodeoptions-1',
-    SeekTolerance: '/versions/v55.0.0/sdk/video/#scrubbingmodeoptions-1',
-    ShapeJSXElement: '/versions/v55.0.0/sdk/ui/jetpack-compose/shape/#shapejsxelement',
-    SharedObject: '/versions/v55.0.0/sdk/expo/#sharedobjecttype',
-    SharedRef: '/versions/v55.0.0/sdk/expo/#sharedreftype',
-    SharedRefType: '/versions/v55.0.0/sdk/expo/#sharedreftype',
-    SQLiteProviderProps: '/versions/v55.0.0/sdk/sqlite/#sqliteproviderprops',
-    TabsProps: '/versions/v55.0.0/sdk/router/ui/#tabsprops',
-    TabTriggerProps: '/versions/v55.0.0/sdk/router/ui/#tabtriggerprops',
-    VectorIconProps: '/versions/v55.0.0/sdk/router/#vectoriconprops',
-  },
   'v56.0.0': {
     AlbumRef: '/versions/v56.0.0/sdk/media-library/#album',
     AssetRef: '/versions/v56.0.0/sdk/media-library/#asset',

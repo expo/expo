@@ -598,7 +598,7 @@ async function testDeletedPageRedirectsAsync(): Promise<void> {
 }
 
 async function testRemovedSdkRedirectsAsync(): Promise<void> {
-  console.log('\n--- Testing removed SDK 54 and expo-av redirects ---');
+  console.log('\n--- Testing removed SDK 54, SDK 55, and expo-av redirects ---');
 
   const cases = [
     { from: '/versions/latest/sdk/av', to: '/versions/latest/sdk/audio' },
@@ -607,6 +607,9 @@ async function testRemovedSdkRedirectsAsync(): Promise<void> {
     { from: '/versions/latest/sdk/video-av', to: '/versions/latest/sdk/video' },
     { from: '/versions/v54.0.0', to: '/versions/latest' },
     { from: '/versions/v54.0.0/sdk/camera', to: '/versions/latest/sdk/camera' },
+    { from: '/versions/v55.0.0', to: '/versions/latest' },
+    { from: '/versions/v55.0.0/sdk/camera', to: '/versions/latest/sdk/camera' },
+    { from: '/versions/v55.0.0/sdk/router-ui', to: '/versions/latest/sdk/router-ui' },
   ];
 
   for (const { from, to } of cases) {

@@ -507,12 +507,6 @@
 /versions/unversioned/sdk/router-native-tabs/ /versions/unversioned/sdk/router/native-tabs 301
 /versions/unversioned/sdk/router-split-view /versions/unversioned/sdk/router/split-view 301
 /versions/unversioned/sdk/router-split-view/ /versions/unversioned/sdk/router/split-view 301
-/versions/v55.0.0/sdk/router-ui /versions/v55.0.0/sdk/router/ui 301
-/versions/v55.0.0/sdk/router-ui/ /versions/v55.0.0/sdk/router/ui 301
-/versions/v55.0.0/sdk/router-native-tabs /versions/v55.0.0/sdk/router/native-tabs 301
-/versions/v55.0.0/sdk/router-native-tabs/ /versions/v55.0.0/sdk/router/native-tabs 301
-/versions/v55.0.0/sdk/router-split-view /versions/v55.0.0/sdk/router/split-view 301
-/versions/v55.0.0/sdk/router-split-view/ /versions/v55.0.0/sdk/router/split-view 301
 /versions/latest/sdk/router-ui /versions/latest/sdk/router/ui 301
 /versions/latest/sdk/router-ui/ /versions/latest/sdk/router/ui 301
 /versions/latest/sdk/router-native-tabs /versions/latest/sdk/router/native-tabs 301
@@ -526,24 +520,18 @@
 # After renaming ContextMenu to DropdownMenu in expo-ui (Android)
 /versions/unversioned/sdk/ui/jetpack-compose/contextmenu /versions/unversioned/sdk/ui/jetpack-compose/dropdownmenu 301
 /versions/unversioned/sdk/ui/jetpack-compose/contextmenu/ /versions/unversioned/sdk/ui/jetpack-compose/dropdownmenu 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/contextmenu /versions/v55.0.0/sdk/ui/jetpack-compose/dropdownmenu 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/contextmenu/ /versions/v55.0.0/sdk/ui/jetpack-compose/dropdownmenu 301
 /versions/latest/sdk/ui/jetpack-compose/contextmenu /versions/latest/sdk/ui/jetpack-compose/dropdownmenu 301
 /versions/latest/sdk/ui/jetpack-compose/contextmenu/ /versions/latest/sdk/ui/jetpack-compose/dropdownmenu 301
 
 # After merging FilterChip into Chip in expo-ui (Android)
 /versions/unversioned/sdk/ui/jetpack-compose/filterchip /versions/unversioned/sdk/ui/jetpack-compose/chip 301
 /versions/unversioned/sdk/ui/jetpack-compose/filterchip/ /versions/unversioned/sdk/ui/jetpack-compose/chip 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/filterchip /versions/v55.0.0/sdk/ui/jetpack-compose/chip 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/filterchip/ /versions/v55.0.0/sdk/ui/jetpack-compose/chip 301
 /versions/latest/sdk/ui/jetpack-compose/filterchip /versions/latest/sdk/ui/jetpack-compose/chip 301
 /versions/latest/sdk/ui/jetpack-compose/filterchip/ /versions/latest/sdk/ui/jetpack-compose/chip 301
 
 # After removing TextButton and merging into Button in expo-ui (Android)
 /versions/unversioned/sdk/ui/jetpack-compose/textbutton /versions/unversioned/sdk/ui/jetpack-compose/button 301
 /versions/unversioned/sdk/ui/jetpack-compose/textbutton/ /versions/unversioned/sdk/ui/jetpack-compose/button 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/textbutton /versions/v55.0.0/sdk/ui/jetpack-compose/button 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/textbutton/ /versions/v55.0.0/sdk/ui/jetpack-compose/button 301
 /versions/latest/sdk/ui/jetpack-compose/textbutton /versions/latest/sdk/ui/jetpack-compose/button 301
 /versions/latest/sdk/ui/jetpack-compose/textbutton/ /versions/latest/sdk/ui/jetpack-compose/button 301
 
@@ -552,10 +540,6 @@
 /versions/unversioned/sdk/ui/jetpack-compose/linearprogress/ /versions/unversioned/sdk/ui/jetpack-compose/progress 301
 /versions/unversioned/sdk/ui/jetpack-compose/circularprogress /versions/unversioned/sdk/ui/jetpack-compose/progress 301
 /versions/unversioned/sdk/ui/jetpack-compose/circularprogress/ /versions/unversioned/sdk/ui/jetpack-compose/progress 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/linearprogress /versions/v55.0.0/sdk/ui/jetpack-compose/progress 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/linearprogress/ /versions/v55.0.0/sdk/ui/jetpack-compose/progress 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/circularprogress /versions/v55.0.0/sdk/ui/jetpack-compose/progress 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/circularprogress/ /versions/v55.0.0/sdk/ui/jetpack-compose/progress 301
 /versions/latest/sdk/ui/jetpack-compose/linearprogress /versions/latest/sdk/ui/jetpack-compose/progress 301
 /versions/latest/sdk/ui/jetpack-compose/linearprogress/ /versions/latest/sdk/ui/jetpack-compose/progress 301
 /versions/latest/sdk/ui/jetpack-compose/circularprogress /versions/latest/sdk/ui/jetpack-compose/progress 301
@@ -566,8 +550,6 @@
 /versions/latest/sdk/ui/jetpack-compose/picker/ /versions/latest/sdk/ui/jetpack-compose/segmentedbutton 301
 /versions/unversioned/sdk/ui/jetpack-compose/picker /versions/unversioned/sdk/ui/jetpack-compose/segmentedbutton 301
 /versions/unversioned/sdk/ui/jetpack-compose/picker/ /versions/unversioned/sdk/ui/jetpack-compose/segmentedbutton 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/picker /versions/v55.0.0/sdk/ui/jetpack-compose/segmentedbutton 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/picker/ /versions/v55.0.0/sdk/ui/jetpack-compose/segmentedbutton 301
 
 # Based on Algolia 404 report 2026-04-01
 /versions/latest/sdk/secure-store /versions/latest/sdk/securestore 301
@@ -585,8 +567,6 @@
 /versions/latest/sdk/ui/jetpack-compose/textinput/ /versions/latest/sdk/ui/jetpack-compose/textfield 301
 /versions/unversioned/sdk/ui/jetpack-compose/textinput /versions/unversioned/sdk/ui/jetpack-compose/textfield 301
 /versions/unversioned/sdk/ui/jetpack-compose/textinput/ /versions/unversioned/sdk/ui/jetpack-compose/textfield 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/textinput /versions/v55.0.0/sdk/ui/jetpack-compose/textfield 301
-/versions/v55.0.0/sdk/ui/jetpack-compose/textinput/ /versions/v55.0.0/sdk/ui/jetpack-compose/textfield 301
 
 # AI agents guess /<section>/introduction as a section's first page; redirect the HTML and .md forms to the real one.
 # Keep this block above the first splat rule, or the parser's 100 dynamic-rule cap silently drops the rest of the file.
@@ -680,6 +660,7 @@
 /versions/v52.0.0 /versions/latest 301
 /versions/v53.0.0 /versions/latest 301
 /versions/v54.0.0 /versions/latest 301
+/versions/v55.0.0 /versions/latest 301
 
 # The -next and -av SDK pages were promoted to the stable slug. The -av pages
 # kept their name only through v54, the -next pages only through v55.
@@ -1023,6 +1004,7 @@
 /versions/v52.0.0/* /versions/latest/:splat 301
 /versions/v53.0.0/* /versions/latest/:splat 301
 /versions/v54.0.0/* /versions/latest/:splat 301
+/versions/v55.0.0/* /versions/latest/:splat 301
 
 # Agent skill files keep their own .md paths, so this rule must come before the /*.md rewrite
 /.well-known/agent-skills/* /.well-known/agent-skills/:splat 200
