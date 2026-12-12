@@ -8,6 +8,9 @@ import kotlinx.coroutines.test.runTest
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import okio.GzipSource
+import okio.buffer
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.*
@@ -248,7 +251,7 @@ class EventDispatcherTest {
 
       // Assert
       val request = mockServer.takeRequest()
-      val requestBody = request.body.readUtf8()
+      val requestBody = request.jsonBody()
       val json = JSONObject(requestBody)
       val resource = json.getJSONArray("resourceMetrics").getJSONObject(0).getJSONObject("resource")
       val attributes = resource.getJSONArray("attributes")
@@ -286,7 +289,7 @@ class EventDispatcherTest {
       assertEquals(1, mockServer.requestCount)
 
       val request = mockServer.takeRequest()
-      val requestBody = request.body.readUtf8()
+      val requestBody = request.jsonBody()
       val json = JSONObject(requestBody)
       val resourceMetrics = json.getJSONArray("resourceMetrics")
 
@@ -371,7 +374,7 @@ class EventDispatcherTest {
 
       // Assert
       val request = mockServer.takeRequest()
-      val requestBody = request.body.readUtf8()
+      val requestBody = request.jsonBody()
       val json = JSONObject(requestBody)
       val resource = json.getJSONArray("resourceMetrics").getJSONObject(0).getJSONObject("resource")
       val attributes = resource.getJSONArray("attributes")
@@ -437,7 +440,7 @@ class EventDispatcherTest {
     }
 
   @Test
-  fun `metrics, logs, and spans are sent as compact JSON`() =
+  fun `metrics, logs, and spans are sent as gzip-compressed compact JSON`() =
     runTest {
       repeat(3) {
         mockServer.enqueue(MockResponse().setResponseCode(200).setBody("{}"))
@@ -466,10 +469,13 @@ class EventDispatcherTest {
       assertEquals(List(3) { DispatchResult.Success }, results)
       repeat(3) {
         val request = requireNotNull(mockServer.takeRequest(5, TimeUnit.SECONDS)) { "Expected a request" }
-        val body = request.body.readUtf8()
+        assertEquals("gzip", request.getHeader("Content-Encoding"))
+        val body = request.jsonBody()
         assertFalse("Request body is pretty-printed: $body", body.contains('\n'))
       }
     }
+
+  private fun RecordedRequest.jsonBody(): String = GzipSource(body).buffer().readUtf8()
 
   // Helper function to create test events
   private fun createTestEvent(metricName: String = "test_metric"): Event {

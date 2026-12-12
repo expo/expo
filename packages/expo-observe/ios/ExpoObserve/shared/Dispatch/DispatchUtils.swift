@@ -50,18 +50,9 @@ internal enum DispatchUtils {
     to endpointUrl: URL,
     body: any Encodable
   ) async -> DispatchResult {
-    var request = URLRequest(url: endpointUrl)
-    request.httpMethod = "POST"
-    request.allHTTPHeaderFields = [
-      "Content-Type": "application/json",
-      // Tells `NetworkRequestTaskSwizzling` to skip observation so our own telemetry uploads don't
-      // get logged back into the network-request stream. The header reaches o.expo.dev unchanged
-      // (we control that endpoint, so the harmless overhead is fine). Keep the name in sync with
-      // `NetworkRequestTaskSwizzling.internalHeaderName`.
-      "Expo-AppMetrics-Skip": "1",
-    ]
+    let request: URLRequest
     do {
-      request.httpBody = try body.toJSONData([])
+      request = try makeRequest(to: endpointUrl, body: body)
     } catch {
       return .nonRetryableFailure(reason: "encoding error: \(error.localizedDescription)")
     }
@@ -134,6 +125,29 @@ internal enum DispatchUtils {
       )
     }
     return result
+  }
+
+  /// Builds the POST request that `sendRequest` sends. The JSON body is gzip-compressed. If
+  /// compression fails, the body is plain JSON without the `Content-Encoding` header.
+  internal static func makeRequest(to endpointUrl: URL, body: any Encodable) throws -> URLRequest {
+    var request = URLRequest(url: endpointUrl)
+    request.httpMethod = "POST"
+    request.allHTTPHeaderFields = [
+      "Content-Type": "application/json",
+      // Tells `NetworkRequestTaskSwizzling` to skip observation so our own telemetry uploads don't
+      // get logged back into the network-request stream. The header reaches o.expo.dev unchanged
+      // (we control that endpoint, so the harmless overhead is fine). Keep the name in sync with
+      // `NetworkRequestTaskSwizzling.internalHeaderName`.
+      "Expo-AppMetrics-Skip": "1",
+    ]
+    let json = try body.toJSONData([])
+    if let gzipped = json.gzipped() {
+      request.httpBody = gzipped
+      request.setValue("gzip", forHTTPHeaderField: "Content-Encoding")
+    } else {
+      request.httpBody = json
+    }
+    return request
   }
 
   /// Pure classifier that maps an HTTP response into a dispatch outcome. Extracted
