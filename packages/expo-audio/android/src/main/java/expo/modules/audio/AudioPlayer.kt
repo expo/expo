@@ -29,7 +29,6 @@ private const val SEEK_JUMP_INTERVAL_MS: Long = 10_000
 class AudioPlayer(
   context: Context,
   appContext: AppContext,
-  source: MediaSource?,
   updateInterval: Double,
   bufferDurationMs: Long = 0
 ) : BaseAudioPlayer(
@@ -91,9 +90,6 @@ class AudioPlayer(
 
   init {
     installPlayerListeners()
-    source?.let {
-      setMediaSource(source)
-    }
   }
 
   fun setMediaSource(source: MediaSource) {

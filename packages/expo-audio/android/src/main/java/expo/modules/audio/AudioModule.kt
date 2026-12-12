@@ -543,33 +543,35 @@ class AudioModule : Module() {
       Constructor { source: AudioSource?, updateInterval: Double, keepAudioSessionActive: Boolean, preferredForwardBufferDuration: Double, /* allowsExternalPlayback - iOS only */ _: Boolean? ->
         val mediaSource = createMediaItem(source)
         val bufferDurationMs = (preferredForwardBufferDuration * 1000).toLong()
-        runOnMain {
-          val player = AudioPlayer(
-            context,
-            appContext,
-            mediaSource,
-            updateInterval,
-            bufferDurationMs
-          )
-          player.keepAudioSessionActive = keepAudioSessionActive
+        // Do not block the JS thread on the main thread here. The main thread can wait for the JS thread
+        // (synchronous Fabric events), and then both threads wait forever.
+        val player = AudioPlayer(
+          context,
+          appContext,
+          updateInterval,
+          bufferDurationMs
+        )
+        player.keepAudioSessionActive = keepAudioSessionActive
 
-          val playerId = player.id
-          player.onRelease = {
-            // The app context's main queue is cancelled during reload, so release bookkeeping must
-            // use the same reload-safe scope as BaseAudioPlayer.sharedObjectDidRelease().
-            GlobalScope.launch(Dispatchers.Main) {
-              removePlayer(playerId)
-            }
+        val playerId = player.id
+        player.onRelease = {
+          // The app context's main queue is cancelled during reload, so release bookkeeping must
+          // use the same reload-safe scope as BaseAudioPlayer.sharedObjectDidRelease().
+          GlobalScope.launch(Dispatchers.Main) {
+            removePlayer(playerId)
           }
-          player.onPlaybackStateChange = { isPlaying ->
-            if (!isPlaying) {
-              releaseAudioFocusIfUnused()
-            }
-          }
-          player.onPlayRequest = { playWithAudioFocus(player) }
-          players[player.id] = player
-          player
         }
+        player.onPlaybackStateChange = { isPlaying ->
+          if (!isPlaying) {
+            releaseAudioFocusIfUnused()
+          }
+        }
+        player.onPlayRequest = { playWithAudioFocus(player) }
+        appContext.mainQueue.launch {
+          players[playerId] = player
+          mediaSource?.let { player.setMediaSource(it) }
+        }
+        player
       }
 
       Property("id") { player ->
