@@ -368,9 +368,9 @@ The client reads session credentials from **.env.eas-simulator**. To connect fro
 
 Keep the client running for the life of the session. When you start a session interactively, `simulator:start` runs the egress client in the same terminal.
 
-If you start the session with `--out-config-type env`, export the printed credentials in the shell that runs the client and pass `--config-type env` to `simulator:egress`.
+If you start with `--non-interactive --out-config-type env` and omit `--json`, `simulator:start` prints egress credential exports. Run those exports in your shell and pass `--config-type env` to `simulator:egress`.
 
-Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop the egress client. The session keeps running, and proxied requests fail until the client connects again.
+In the terminal running `eas simulator:egress`, press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop the egress client. The session keeps running, and proxied requests fail until the client connects again.
 
 ## `simulator:get`
 
