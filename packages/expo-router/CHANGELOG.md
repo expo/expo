@@ -1,5 +1,33 @@
 # Changelog
 
+## 58.1.0
+
+### Minor Changes
+
+- Remove a protected screen and its route in the same render when its guard fails, and accept a route name of the same navigator in the `redirectTo` prop of `Protected`. ([#54555](https://github.com/expo/expo/pull/54555) by [@Ubax](https://github.com/Ubax))
+
+### Patch Changes
+
+- Fix the "A component was suspended by an uncached promise" error that `useLoaderData()` logged in development with React Strict Mode. ([#55240](https://github.com/expo/expo/pull/55240) by [@hassankhan](https://github.com/hassankhan))
+- Restore navigation to JavaScript tab screens with `href: null` while keeping their buttons hidden. ([#55369](https://github.com/expo/expo/pull/55369) by [@Ubax](https://github.com/Ubax))
+- Keep Android and web stack headers opaque when only `Stack.Header`'s `blurEffect` is set. ([#55317](https://github.com/expo/expo/pull/55317) by [@jakub-agent](https://github.com/jakub-agent))
+- Use the accessibility label for nested bottom toolbar menus on Android. ([#55111](https://github.com/expo/expo/pull/55111) by [@jakub-agent](https://github.com/jakub-agent))
+- Deprecate the `removeRoutes` stack navigator prop and the `REMOVE_ROUTES` stack action in favor of `Protected` guards. ([#54557](https://github.com/expo/expo/pull/54557) by [@Ubax](https://github.com/Ubax))
+- Keep preloaded screen state tied to the matching dynamic route. ([#55018](https://github.com/expo/expo/pull/55018) by [@Ubax](https://github.com/Ubax))
+- Blocked unsafe URL schemes, such as `javascript:`, in navigation. ([#55267](https://github.com/expo/expo/pull/55267) by [@hassankhan](https://github.com/hassankhan))
+- Update the accessibility label when a Native Tabs label changes on iOS. ([#55092](https://github.com/expo/expo/pull/55092) by [@jakub-agent](https://github.com/jakub-agent))
+- `useLoaderData()` now returns loader data for URLs with percent-encoded or reserved characters. ([#55115](https://github.com/expo/expo/pull/55115) by [@hassankhan](https://github.com/hassankhan))
+- Emit the `expo-router:page-removed` performance mark only when a screen unmounts. ([#55316](https://github.com/expo/expo/pull/55316) by [@jakub-agent](https://github.com/jakub-agent))
+- Apply destination parameters when `replace` or `dismissTo` opens a prefetched stack screen and preserve same-source zoom transitions. ([#55020](https://github.com/expo/expo/pull/55020) by [@Ubax](https://github.com/Ubax))
+- Preserve the parameters of an open stack screen when prefetching a destination with the same screen ID. ([#54990](https://github.com/expo/expo/pull/54990) by [@Ubax](https://github.com/Ubax))
+- Allow navigators to open when the configured anchor is protected on first render. ([#54555](https://github.com/expo/expo/pull/54555) by [@Ubax](https://github.com/Ubax))
+- Fix client redirects from a catch-all source to a single-segment destination. ([#55211](https://github.com/expo/expo/pull/55211) by [@hassankhan](https://github.com/hassankhan))
+- A navigation to a route that a failing `Protected` guard without `redirectTo` blocks now does nothing when the navigator that contains the guard is mounted, instead of opening the anchor route. ([#54559](https://github.com/expo/expo/pull/54559) by [@Ubax](https://github.com/Ubax))
+- Stop re-rendering headless tab triggers when the tab navigator renders without a tab state change. ([#53803](https://github.com/expo/expo/pull/53803) by [@Ubax](https://github.com/Ubax))
+- Stop rebuilding headless tab triggers on unrelated navigation, and resolve relative trigger hrefs from their layout params. ([#53802](https://github.com/expo/expo/pull/53802) by [@Ubax](https://github.com/Ubax))
+- Warn in development when the `redirectTo` prop of `Protected` is a link. Use a route name of the same navigator instead. A link in `redirectTo` will be removed in the future. ([#54558](https://github.com/expo/expo/pull/54558) by [@Ubax](https://github.com/Ubax))
+- Use the NativeTabs trigger `accessibilityLabel`, or the hidden label text, as the tab's accessible name on web. ([#55326](https://github.com/expo/expo/pull/55326) by [@jakub-agent](https://github.com/jakub-agent))
+
 ## 58.0.35
 
 ### Patch Changes

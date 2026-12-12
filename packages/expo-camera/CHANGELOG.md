@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.15
+
+### Patch Changes
+
+- [Android] Fix `takePictureAsync()` returning a black placeholder image with a date stamp on an Android emulator that has a camera. `takePictureAsync()` now uses the emulator camera. It returns the placeholder image only when the emulator has no camera. ([#55182](https://github.com/expo/expo/pull/55182) by [@krystofwoldrich](https://github.com/krystofwoldrich))
+
 ## 58.0.14
 
 ### Patch Changes

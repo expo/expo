@@ -1,5 +1,24 @@
 # Changelog
 
+## 58.1.25
+
+### Patch Changes
+
+- Fix matching origin checks not equalising `localhost` with `127.0.0.1` and `::1` ([#55273](https://github.com/expo/expo/pull/55273) by [@kitten](https://github.com/kitten))
+- Apply the dev server origin policy to DevTools plugin WebSocket connections. ([#55294](https://github.com/expo/expo/pull/55294) by [@kitten](https://github.com/kitten))
+- Treat forwarded dev server requests as external when checking access to local-only capabilities. ([#55288](https://github.com/expo/expo/pull/55288) by [@kitten](https://github.com/kitten))
+- Fix the development server returning HTTP 500 for a same-origin form submitted from a page with `Referrer-Policy: no-referrer` ([#55170](https://github.com/expo/expo/pull/55170) by [@jaimeneto85](https://github.com/jaimeneto85))
+- Keep Metro running when handling an HMR client message fails. ([#55287](https://github.com/expo/expo/pull/55287) by [@kitten](https://github.com/kitten))
+- Fix web error overlay bundling in standalone projects by resolving the error overlay entry point directly instead of copying it into `.expo/static-tmp`. ([#55144](https://github.com/expo/expo/pull/55144) by [@kitten](https://github.com/kitten))
+- Restrict peer commands on the Metro message socket while preserving device reload and dev menu delivery. ([#55293](https://github.com/expo/expo/pull/55293) by [@kitten](https://github.com/kitten))
+- Check HTTP and WebSocket request hostnames when running the dev server in localhost-only mode. ([#55299](https://github.com/expo/expo/pull/55299) by [@kitten](https://github.com/kitten))
+- Restore local Metro event delivery and limit who can send reload and dev menu commands through the event socket. ([#55295](https://github.com/expo/expo/pull/55295) by [@kitten](https://github.com/kitten))
+- Upgrade Metro to 0.88.2 (`@expo/metro@~58.1.1`). See the [Metro 0.88.2 release notes](https://github.com/react/metro/releases/tag/v0.88.2). ([#55219](https://github.com/expo/expo/pull/55219) by [@robhogan](https://github.com/robhogan))
+- Updated dependencies. ([#55219](https://github.com/expo/expo/pull/55219), [#54031](https://github.com/expo/expo/pull/54031), [#55140](https://github.com/expo/expo/pull/55140), [#55115](https://github.com/expo/expo/pull/55115))
+  - @expo/metro-config@58.0.27
+  - @expo/metro-file-map@58.0.10
+  - @expo/router-server@58.0.27
+
 ## 58.1.24
 
 ### Patch Changes

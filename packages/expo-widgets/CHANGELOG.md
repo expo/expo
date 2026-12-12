@@ -1,5 +1,14 @@
 # Changelog
 
+## 58.0.33
+
+### Patch Changes
+
+- [Android] Add support for the `clickable` modifier in widgets and custom notifications. The handler runs on tap and can return updated props. ([#53701](https://github.com/expo/expo/pull/53701) by [@jakex7](https://github.com/jakex7))
+- [Android] Add the `openURL` modifier for widgets and custom notifications. A tap on the component opens the URL, for example, a deep link into the app. ([#53704](https://github.com/expo/expo/pull/53704) by [@jakex7](https://github.com/jakex7))
+- Updated dependencies. ([#55360](https://github.com/expo/expo/pull/55360), [#53704](https://github.com/expo/expo/pull/53704))
+  - @expo/ui@58.1.2
+
 ## 58.0.32
 
 ### Patch Changes

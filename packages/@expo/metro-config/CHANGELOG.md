@@ -1,5 +1,13 @@
 # Changelog
 
+## 58.0.27
+
+### Patch Changes
+
+- Upgrade Metro to 0.88.2 (`@expo/metro@~58.1.1`). See the [Metro 0.88.2 release notes](https://github.com/react/metro/releases/tag/v0.88.2). ([#55219](https://github.com/expo/expo/pull/55219) by [@robhogan](https://github.com/robhogan))
+- Use granular chunking for web exports that have async imports inside web workers. The file of a web worker includes the modules that the worker imports asynchronously. ([#54031](https://github.com/expo/expo/pull/54031) by [@hassankhan](https://github.com/hassankhan))
+- Fix async imports inside web workers for web exports that use legacy chunking. ([#54031](https://github.com/expo/expo/pull/54031) by [@hassankhan](https://github.com/hassankhan))
+
 ## 58.0.26
 
 ### Patch Changes

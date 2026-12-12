@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.18
+
+### Patch Changes
+
+- Fixed downloads, copies and moves into a directory allowing incorrect file names. ([#55068](https://github.com/expo/expo/pull/55068) by [@barthap](https://github.com/barthap))
+
 ## 58.0.17
 
 ### Patch Changes

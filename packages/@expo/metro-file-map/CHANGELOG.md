@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.0.10
+
+### Patch Changes
+
+- Add the `additionalFiles` option, which crawls and watches files by path whatever their extension. ([#55140](https://github.com/expo/expo/pull/55140) by [@robhogan](https://github.com/robhogan))
+
 ## 58.0.9
 
 ### Patch Changes

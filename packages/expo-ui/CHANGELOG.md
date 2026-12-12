@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.1.2
+
+### Patch Changes
+
+- Add a `fitContents` prop to `Host`. The host takes the size of its content, but not more than the free space in its parent. ([#55360](https://github.com/expo/expo/pull/55360) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Add the `openURL` modifier for widgets and custom notifications. A tap on the component opens the URL, for example, a deep link into the app. ([#53704](https://github.com/expo/expo/pull/53704) by [@jakex7](https://github.com/jakex7))
+
 ## 58.1.1
 
 ### Patch Changes

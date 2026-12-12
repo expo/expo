@@ -1,5 +1,13 @@
 # expo-template-tabs
 
+## 58.0.39
+
+### Patch Changes
+
+- Updated dependencies. ([#55219](https://github.com/expo/expo/pull/55219), [#55240](https://github.com/expo/expo/pull/55240), [#54315](https://github.com/expo/expo/pull/54315), [#55369](https://github.com/expo/expo/pull/55369), [#55317](https://github.com/expo/expo/pull/55317), [#55111](https://github.com/expo/expo/pull/55111), [#54557](https://github.com/expo/expo/pull/54557), [#55018](https://github.com/expo/expo/pull/55018), [#55267](https://github.com/expo/expo/pull/55267), [#55092](https://github.com/expo/expo/pull/55092), [#55115](https://github.com/expo/expo/pull/55115), [#55316](https://github.com/expo/expo/pull/55316), [#55020](https://github.com/expo/expo/pull/55020), [#54990](https://github.com/expo/expo/pull/54990), [#54555](https://github.com/expo/expo/pull/54555), [#55211](https://github.com/expo/expo/pull/55211), [#54559](https://github.com/expo/expo/pull/54559), [#53803](https://github.com/expo/expo/pull/53803), [#53802](https://github.com/expo/expo/pull/53802), [#54558](https://github.com/expo/expo/pull/54558), [#55326](https://github.com/expo/expo/pull/55326))
+  - expo@58.1.3
+  - expo-router@58.1.0
+
 ## 58.0.38
 
 ### Patch Changes
