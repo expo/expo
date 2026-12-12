@@ -210,6 +210,10 @@
             </intent-filter>
         </service>
         <service
+            android:name="expo.modules.mediasession.service.MediaPlaybackService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback" />
+        <service
             android:name=".fcm.FcmRegistrationIntentService"
             android:exported="false" />
         <!-- Applied to Firebase data messages -->
