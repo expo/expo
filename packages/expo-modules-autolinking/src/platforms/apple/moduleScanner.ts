@@ -118,6 +118,18 @@ export function hasModuleAnnotations(packageRoot: string): boolean {
 }
 
 /**
+ * The real path of a file that the scanner reported. On macOS the scanner removes the `/private`
+ * prefix from paths in `/private/tmp` and `/private/var`, so its paths can differ from the roots.
+ */
+function resolveRealPath(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return file;
+  }
+}
+
+/**
  * The directory to scan for each package. Paths are realpath-resolved to match the scanner's
  * output, and a directory shared by two package names (an npm alias) is kept for the first one.
  */
@@ -264,7 +276,8 @@ function groupScannedClasses(
       }
       continue;
     }
-    const owner = rootEntries.find(([, root]) => isPathInside(scannedClass.file, root));
+    const realFile = resolveRealPath(scannedClass.file);
+    const owner = rootEntries.find(([, root]) => isPathInside(realFile, root));
     if (!owner) {
       continue;
     }

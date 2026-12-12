@@ -184,6 +184,34 @@ describe(groupScannedModules, () => {
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/InternalModule.+public/));
   });
 
+  it('assigns a module whose reported path goes through a symlink to the package root', () => {
+    vol.fromJSON({
+      '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift': '',
+    });
+    vol.symlinkSync('/private/tmp', '/tmp');
+    // On macOS the scanner reports `/tmp` for a root in `/private/tmp`.
+    const file = '/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift';
+    const output = scannerOutput({
+      modules: [
+        {
+          name: 'ClipboardModule',
+          jsName: 'Clipboard',
+          accessLevel: 'public',
+          file,
+          platforms: ALL_PLATFORMS,
+        },
+      ],
+    });
+
+    const grouped = groupScannedModules(
+      output,
+      { 'expo-clipboard': '/private/tmp/app/node_modules/expo-clipboard' },
+      'ios'
+    );
+
+    expect(grouped).toEqual({ 'expo-clipboard': [{ name: 'ClipboardModule', file }] });
+  });
+
   it('ignores modules outside of every package root', () => {
     const output = scannerOutput({
       modules: [
