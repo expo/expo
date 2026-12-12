@@ -751,3 +751,32 @@ describe('loader', () => {
     });
   });
 });
+
+// `loader-export-parity.test.ts` in `@expo/metro-config` covers the other export specifier cases.
+describe('specifier exports', () => {
+  it.each<BundleTypes>(['client', 'server'])(
+    'removes `export { getData as loader }` from a TypeScript route in a %s bundle',
+    (bundleType) => {
+      const res = transformTest(
+        `
+      import { useLoaderData } from 'expo-router';
+      import { readSecret } from './server-only';
+
+      const getData = async () => ({ secret: readSecret() });
+
+      export { getData as loader };
+
+      export default function Index() {
+        const data = useLoaderData<typeof getData>();
+        return <div>{data.secret}</div>;
+      }
+    `,
+        { bundleType, filename: '/app/index.tsx' }
+      );
+
+      expect(res.metadata.performConstantFolding).toBe(true);
+      expect(res.metadata.loaderReference).toBe('/app/index.tsx');
+      expect(res.code).not.toMatch(/\bgetData\b|\bloader\b|readSecret\(/);
+    }
+  );
+});

@@ -6,9 +6,11 @@ import { Loading } from '@/components/Loading';
 import { Page } from '@/components/Page';
 import { RouteDetails } from '@/components/RouteDetails';
 
-export function loader() {
+function getSecondData() {
   return Response.json({ data: 'second' }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
+
+export { getSecondData as loader };
 
 export default function SecondRoute() {
   return (
@@ -21,7 +23,7 @@ export default function SecondRoute() {
 }
 
 function SecondScreen() {
-  const data = useLoaderData<typeof loader>();
+  const data = useLoaderData<typeof getSecondData>();
   return (
     <RouteDetails>
       <LoaderData value={data} />
