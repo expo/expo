@@ -553,6 +553,12 @@ export const LIVE_STREAMS = [
 
 export const YOUTUBE_VIDEOS = [
   {
+    title: 'The agentic guide to Expo Observe',
+    event: 'Expo Tutorials',
+    videoId: 'HjXhj14U0Iw',
+    uploadDate: '2026-12-10',
+  },
+  {
     title: "You don't need a laptop to ship anymore",
     event: 'Expo Tutorials',
     videoId: 'Hd5Cl1qTGbA',
