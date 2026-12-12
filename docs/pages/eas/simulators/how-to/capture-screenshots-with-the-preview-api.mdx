@@ -47,7 +47,7 @@ With serve-sim 0.14.2 or later, the response has an `X-Expo-Screenshot-Metadata`
 { "width": 402, "height": 874, "displayRotation": "portrait" }
 ```
 
-`width` and `height` are the size of the returned image in pixels. `displayRotation` is `portrait`, `portrait-upside-down`, `landscape-left`, or `landscape-right`. On iPhone Duo, `screen` is `inner` or `outer`. A size of `0` or a `null` rotation means that the preview host does not know the value. A web page on an origin that you allow with `--cors-origin` can read this header.
+`width` and `height` are the size of the returned image in pixels. `displayRotation` is `portrait`, `portrait-upside-down`, `landscape-left`, or `landscape-right`. On iPhone Duo, `screen` is `inner` or `outer` when the preview host can identify the screen. A size of `0` or a `null` rotation means that the preview host does not know the value. A web page on an origin that you allow with `--cors-origin` can read this header.
 
 ### Take screenshots in the background
 
@@ -71,7 +71,7 @@ On an Android session, add `/vendor/serve-emu` to the preview host URL. With Dev
   ]}
 />
 
-The preview host captures a full-size PNG with `adb screencap`. Then it makes the image smaller or converts it to JPEG. A smaller image transfers in less time, but the capture itself does not become faster. With Device Hub 0.23.1 or later, the response has the same `X-Expo-Screenshot-Metadata` header as on iOS. Android screenshots do not reset the idle timer.
+The preview host captures a full-size PNG with `adb screencap`. Then it makes the image smaller or converts it to JPEG. A smaller image transfers in less time, but the capture itself does not become faster. With Device Hub 0.23.1 or later, the response has the same `X-Expo-Screenshot-Metadata` header as on iOS. Android screenshots do not reset the idle timeout.
 
 An Android session with a Device Hub version earlier than 0.26.0 ignores the options and returns a full-size PNG.
 
