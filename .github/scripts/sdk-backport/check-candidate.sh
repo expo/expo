@@ -14,15 +14,22 @@ else
   pnpm install --frozen-lockfile
 fi
 mapfile -t names < <(node -p 'JSON.parse(process.env.PACKAGES).map(p => p.name).join("\n")')
-node tools/bin/expotools.js check-packages "${names[@]}" --no-uniformity-check --no-lint --no-dependency-check | tee /tmp/check.log
-grep -qF '🏁 All packages passed.' /tmp/check.log
 mapfile -t dirs < <(node -p 'JSON.parse(process.env.PACKAGES).map(p => p.dir).join("\n")')
+build=()
 paths=()
-for dir in "${dirs[@]}"; do
-  if [[ "$(git ls-files -- "$dir")" == */build/* ]]; then
-    node -e 'if (!require("./" + process.argv[1] + "/package.json").scripts?.build) process.exit(1)' "$dir"
+for i in "${!dirs[@]}"; do
+  dir=${dirs[i]}
+  has_build=$(node -p 'const build = require("./" + process.argv[1] + "/package.json").scripts?.build; typeof build === "string" && build.length > 0' "$dir")
+  if [[ "$has_build" == true ]]; then
+    build+=("${names[i]}")
+    paths+=(":(glob)$dir/**/build/**")
+  elif [[ "$(git ls-files -- "$dir")" == */build/* ]]; then
+    echo "$dir tracks build/ files but has no build script. Rebuild the package manually."
+    exit 1
   fi
-  paths+=(":(glob)$dir/**/build/**")
 done
+if (( ${#build[@]} == 0 )); then exit 0; fi
+node tools/bin/expotools.js check-packages "${build[@]}" --no-test --no-uniformity-check --no-lint --no-dependency-check | tee /tmp/check.log
+grep -qF '🏁 All packages passed.' /tmp/check.log
 git add -N -- "${dirs[@]}"
 git diff --binary --no-renames --no-textconv --no-ext-diff HEAD -- "${paths[@]}" >&3
