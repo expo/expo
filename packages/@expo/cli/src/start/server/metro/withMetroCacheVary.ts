@@ -1,3 +1,4 @@
+import { getConfig } from '@expo/config';
 import {
   VaryingCacheStore,
   type AmbientVaryScheme,
@@ -49,6 +50,16 @@ export function withMetroCacheVary(config: MetroConfig): MetroConfig {
   if (env.EXPO_NO_CACHE_VARY) {
     return config;
   } else {
+    // The plugins that inline `process.env.APP_MANIFEST` record this variable as a cache-vary
+    // dimension. Set it before Metro starts the transform workers, which inherit the environment.
+    const { exp } = getConfig(config.projectRoot, {
+      isPublicConfig: true,
+      skipSDKVersionRequirement: true,
+    });
+    process.env.__EXPO_APP_CONFIG_FINGERPRINT = crypto
+      .createHash('sha1')
+      .update(JSON.stringify(exp))
+      .digest('hex');
     return {
       ...config,
       cacheStores: (config.cacheStores ?? []).map((store) =>

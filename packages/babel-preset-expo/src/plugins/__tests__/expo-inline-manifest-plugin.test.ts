@@ -67,3 +67,21 @@ it(`inlines app manifest on web`, () => {
     skipSDKVersionRequirement: true,
   });
 });
+
+it(`records what the inlined manifest depends on as cache-vary dimensions`, () => {
+  const transform = (platform: string) =>
+    babel.transform(`process.env.APP_MANIFEST;`, {
+      babelrc: false,
+      configFile: false,
+      filename: '/unknown',
+      plugins: [expoInlineManifestPlugin],
+      caller: getCaller({ name: 'metro', engine: 'hermes', projectRoot: '/foo/bar', platform }),
+    })!.metadata as { cacheVary?: unknown };
+
+  expect(transform('web').cacheVary).toEqual([
+    { scheme: 'env', name: 'APP_MANIFEST' },
+    { scheme: 'env', name: '__EXPO_APP_CONFIG_FINGERPRINT' },
+  ]);
+  // Nothing is inlined on native, so the output depends on neither.
+  expect(transform('ios').cacheVary).toBeUndefined();
+});

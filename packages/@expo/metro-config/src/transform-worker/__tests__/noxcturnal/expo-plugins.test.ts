@@ -736,6 +736,10 @@ it.each(['ios', 'web'] as const)(
       expect(result.status).toBe('complete');
       if (result.status !== 'complete') return;
       expect(result.result.code).toContain(String.raw`{\"name\":\"native\"}`);
+      expect(result.result.metadata.cacheVary).toEqual([
+        { scheme: 'env', name: 'APP_MANIFEST' },
+        { scheme: 'env', name: '__EXPO_APP_CONFIG_FINGERPRINT' },
+      ]);
       expect(result.result.code).toContain('process.env.APP_MANIFEST = "preserved"');
       expect(result.result.code).toContain('process.env.APP_MANIFEST++');
       expect(result.result.code).toMatch(/delete\s+\(?process\.env\.APP_MANIFEST\)?/);

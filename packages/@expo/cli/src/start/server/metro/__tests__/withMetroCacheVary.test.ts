@@ -1,5 +1,7 @@
+import { getConfig } from '@expo/config';
 import { VaryingCacheStore } from '@expo/metro-config/build/cache-vary/VaryingCacheStore';
 import DeltaCalculator from '@expo/metro/metro/DeltaBundler/DeltaCalculator';
+import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 
 import {
@@ -9,11 +11,21 @@ import {
   withMetroCacheVary,
 } from '../withMetroCacheVary';
 
+jest.mock('@expo/config', () => ({
+  ...jest.requireActual('@expo/config'),
+  getConfig: jest.fn(),
+}));
+
 const originalEnv = process.env;
+
+function mockExpoConfig(version: string) {
+  jest.mocked(getConfig).mockReturnValue({ exp: { name: 'app', slug: 'app', version } } as any);
+}
 
 beforeEach(() => {
   process.env = { ...originalEnv };
   resetAmbientValueTracking();
+  mockExpoConfig('1.0.0');
 });
 
 afterAll(() => {
@@ -74,6 +86,47 @@ describe(withMetroCacheVary, () => {
 
     await config.cacheStores[0]!.get(key);
     expect(inner.get).toHaveBeenCalledWith(key);
+  });
+
+  it('publishes a fingerprint of the public Expo config to the transformer', () => {
+    withMetroCacheVary({ projectRoot: '/app', cacheStores: [] } as any);
+    const fingerprint = process.env.__EXPO_APP_CONFIG_FINGERPRINT;
+
+    expect(fingerprint).toMatch(/^[0-9a-f]{40}$/);
+    expect(getConfig).toHaveBeenLastCalledWith('/app', {
+      isPublicConfig: true,
+      skipSDKVersionRequirement: true,
+    });
+
+    mockExpoConfig('2.0.0');
+    withMetroCacheVary({ projectRoot: '/app', cacheStores: [] } as any);
+
+    expect(process.env.__EXPO_APP_CONFIG_FINGERPRINT).not.toEqual(fingerprint);
+  });
+
+  it('serves a transform that inlined the Expo config only while the config is unchanged', async () => {
+    const key = Buffer.alloc(32, 1);
+    const sha1 = (value: string) => crypto.createHash('sha1').update(value).digest('hex');
+    let cached: unknown = null;
+    const inner = {
+      ...makeStore(),
+      get: jest.fn(async (k: Buffer) => (k.equals(key) ? cached : null)),
+    };
+    const config = { projectRoot: '/app', cacheStores: [inner] } as any;
+
+    const [store] = withMetroCacheVary(config).cacheStores as any[];
+    cached = makeTransformResult(null, [
+      {
+        scheme: 'env',
+        name: '__EXPO_APP_CONFIG_FINGERPRINT',
+        fp: sha1(JSON.stringify(process.env.__EXPO_APP_CONFIG_FINGERPRINT)),
+      },
+    ]);
+    await expect(store.get(key)).resolves.toEqual(cached);
+
+    mockExpoConfig('2.0.0');
+    withMetroCacheVary(config);
+    await expect(store.get(key)).resolves.toBeNull();
   });
 
   it('returns the config unchanged when EXPO_NO_CACHE_VARY is set', () => {
