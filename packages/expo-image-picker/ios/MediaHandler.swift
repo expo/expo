@@ -186,7 +186,7 @@ internal struct MediaHandler {
 
     // If fast copy path failed or was not available because of the props
     // use slow path (existing implementation)
-    let rawData = try await itemProvider.loadImageDataRepresentation()
+    let (rawData, typeIdentifier) = try await itemProvider.loadImageDataRepresentation()
 
     guard let image = UIImage(data: rawData) else {
       throw Exception(name: "FailedCreatingUIImage", description: "")
@@ -195,7 +195,7 @@ internal struct MediaHandler {
     let (imageData, fileExtension) = try ImageUtils.readDataAndFileExtension(
       image: image,
       rawData: rawData,
-      itemProvider: itemProvider,
+      typeIdentifier: typeIdentifier,
       options: options
     )
 
