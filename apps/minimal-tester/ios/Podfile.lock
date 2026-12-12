@@ -146,12 +146,10 @@ PODS:
     - ExpoModulesCore
   - ExpoFont (58.0.10):
     - ExpoModulesCore
-  - ExpoImage (58.0.17):
+  - ExpoImage (59.0.0):
     - ExpoModulesCore
-    - libavif/libdav1d
     - libwebp (>= 1.3.2)
     - SDWebImage (~> 5.21.0)
-    - SDWebImageAVIFCoder (~> 0.11.0)
     - SDWebImageSVGCoder (~> 1.7.0)
     - SDWebImageWebPCoder (~> 0.14.6)
   - ExpoKeepAwake (58.0.3):
@@ -240,11 +238,6 @@ PODS:
   - hermes-engine (260318099.0.9):
     - hermes-engine/Pre-built (= 260318099.0.9)
   - hermes-engine/Pre-built (260318099.0.9)
-  - libavif/core (1.0.0)
-  - libavif/libdav1d (1.0.0):
-    - libavif/core
-    - libdav1d (>= 0.6.0)
-  - libdav1d (1.2.0)
   - libwebp (1.5.0):
     - libwebp/demux (= 1.5.0)
     - libwebp/mux (= 1.5.0)
@@ -2239,9 +2232,6 @@ PODS:
   - SDWebImage (5.21.7):
     - SDWebImage/Core (= 5.21.7)
   - SDWebImage/Core (5.21.7)
-  - SDWebImageAVIFCoder (0.11.1):
-    - libavif/core (>= 0.11.0)
-    - SDWebImage (~> 5.10)
   - SDWebImageSVGCoder (1.7.0):
     - SDWebImage/Core (~> 5.6)
   - SDWebImageWebPCoder (0.14.6):
@@ -2379,12 +2369,9 @@ DEPENDENCIES:
 
 SPEC REPOS:
   trunk:
-    - libavif
-    - libdav1d
     - libwebp
     - ReachabilitySwift
     - SDWebImage
-    - SDWebImageAVIFCoder
     - SDWebImageSVGCoder
     - SDWebImageWebPCoder
     - ZXingObjC
@@ -2647,7 +2634,7 @@ SPEC CHECKSUMS:
   ExpoDomWebView: b2a6d681b9d34c23b1f584321386ca8da1d36afb
   ExpoFileSystem: f5536c9b2172dda07fec55c0b5ae46b6b225b435
   ExpoFont: 593353eb734e925cb9650bb35fe73cc0c7825575
-  ExpoImage: 63280752a44c991ae1f57dac4c5e5112802ce03d
+  ExpoImage: de3138a0e0a94747cb6b1becd5c6516c2fcb9765
   ExpoKeepAwake: fd18a5d233329013c578030ad399d8e10b252b5f
   ExpoLinearGradient: 0a669599d57e1421c4718d59eed8c96fe02c1467
   ExpoLogBox: 624d64042d73abe0dc230a24b1a9f835adb2cec9
@@ -2665,8 +2652,6 @@ SPEC CHECKSUMS:
   fmt: ba0886e864ebb21d14c98b2e12e164b8002f5b93
   glog: 3cf7cb46f743c4bc758ae3e6d9c15bd1b4cfd6d4
   hermes-engine: bd090efcd7c254d09b0ab6c74b409b0239277d4d
-  libavif: 5f8e715bea24debec477006f21ef9e95432e254d
-  libdav1d: 23581a4d8ec811ff171ed5e2e05cd27bad64c39f
   libwebp: 02b23773aedb6ff1fd38cec7a77b81414c6842a8
   RCT-Folly: 82921e585c0400eda46fac1068297aa9dfb035e4
   RCTDeprecation: 9c81470eb0d4d38bca195472a99bb0fd2d1fdb9e
@@ -2747,7 +2732,6 @@ SPEC CHECKSUMS:
   ReactCommon: 5aac59507ae9a978ae0fcddc91deb00897bd34e7
   ReactNativeDependencies: 0a738c857a038978517a576cad35e0bf3bd7b437
   SDWebImage: e9fc87c1aab89a8ab1bbd74eba378c6f53be8abf
-  SDWebImageAVIFCoder: afe194a084e851f70228e4be35ef651df0fc5c57
   SDWebImageSVGCoder: 15a300a97ec1c8ac958f009c02220ac0402e936c
   SDWebImageWebPCoder: e38c0a70396191361d60c092933e22c20d5b1380
   SocketRocket: 37aec555668fb852ec12e3c0de59a86ca58f0871

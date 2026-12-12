@@ -186,8 +186,7 @@ these three rules, in this order:
      `packages/expo-camera/spm.config.json`.
    - **`autolinkWhen` and `variants` on an `spmPackages` entry.** Use them to
      leave out a whole Swift package, or to swap it for a build with other
-     patches. Example: when `expo-image.disable-libdav1d` is `"true"`,
-     expo-image leaves out `libdav1d` and links a `libavif` with no codecs.
+     patches. No module uses this carrier at present.
    - **A debug-only prebuilt pair.** Use it for code that must not ship in
      Release. The Debug flavor is the real framework. The Release flavor is an
      empty framework with the same headers and Swift module files. Example: the
@@ -278,11 +277,6 @@ Every `autolinkWhen` switch and every rule 3 switch has a key in
 pair has no key, because the build configuration picks its flavor. Some
 switches also have an environment variable:
 
-- For libdav1d, the `expo-image.disable-libdav1d` key wins, as in
-  `ExpoImage.podspec`. `EXPO_IMAGE_DISABLE_LIBDAV1D` applies only when the key
-  is missing. `1` or `true` disables libdav1d, and an empty variable counts as
-  not set. `applyEnvironmentDefaults` in `app-target.js` applies the variable
-  once, after `readPodfileProperties` reads the file.
 - For precompiled modules, `precompiledModulesOffBy` in `plugin.js` follows the
   template Podfile. An `EXPO_USE_PRECOMPILED_MODULES` key of `"false"` wins,
   because EAS Build exports that variable. Otherwise, a variable that is set
@@ -293,6 +287,8 @@ code is not consistent:
 
 - For `EX_DEV_CLIENT_NETWORK_INSPECTOR`, the template Podfile lets the variable
   win.
+- `ExpoImage.podspec` lets the `expo-image.enable-libdav1d` key win over
+  `EXPO_IMAGE_ENABLE_LIBDAV1D`.
 - `EXUpdates.podspec` lets a variable only turn a switch on. When the variable
   is `1`, the key does not count.
 
@@ -343,6 +339,9 @@ The plugin does not follow the rules everywhere yet. This list is not complete:
   checked-in `packages/expo-location/Package.swift` sets no define. So with
   `motionUsagePermission: false`, a SwiftPM build keeps the CoreMotion code,
   but the config plugin removes `NSMotionUsageDescription`.
+- The plugin reads neither the `expo-image.enable-libdav1d` key nor the
+  `EXPO_IMAGE_ENABLE_LIBDAV1D` environment variable. CocoaPods reads both to
+  link `libdav1d`, which a SwiftPM build of expo-image does not include.
 - The log-box switches (`EXPO_UNSTABLE_LOG_BOX`, `EXPO_DEVELOP_LOG_BOX`, and
   `EXPO_DEBUG_LOG_BOX`) have no `Podfile.properties.json` key. They are podspec
   compiler flags with no SwiftPM carrier, so a SwiftPM build leaves the log box
