@@ -352,6 +352,32 @@ esac
     );
   });
 
+  it('uses structured replacements even when the model includes prose', () => {
+    const { temp, repo } = checkoutCandidate();
+    fs.writeFileSync(
+      path.join(temp, 'claude'),
+      `#!/bin/sh
+cat >/dev/null
+printf '%s' '{"result":"Applied the fix.","structured_output":{"replacements":[["sdk fix\\n"]]}}'
+`,
+      { mode: 0o755 }
+    );
+    execFileSync(process.execPath, [path.join(__dirname, 'DraftBackport.js')], {
+      env: {
+        ...GIT_ENV,
+        PATH: `${temp}:${process.env.PATH}`,
+        CANDIDATE: repo,
+        MERGE_SHA: shas.conflict,
+        PR_NUMBER: '1',
+        PR_AUTHOR: 'octocat',
+        SDK: '90',
+        BACKPORT_MODEL: 'test',
+        GITHUB_OUTPUT: path.join(temp, 'output'),
+      },
+    });
+    assert.equal(git(repo, 'show', 'HEAD:con`flict.txt'), 'sdk fix\nunchanged line');
+  });
+
   it('leaves the SDK tip alone when Claude declines or returns an invalid hunk', async () => {
     for (const answer of [null, [['<<<<<<< HEAD\n']], [['missing final newline']]]) {
       const { repo } = checkoutCandidate();
