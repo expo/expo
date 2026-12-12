@@ -47,6 +47,15 @@ const data: SectionListData<ImageProps>[] = [
     ],
   },
   {
+    title: 'AVIF',
+    data: [
+      {
+        source:
+          'https://raw.githubusercontent.com/AOMediaCodec/av1-avif/master/testFiles/Link-U/fox.profile0.10bpc.yuv420.avif',
+      },
+    ],
+  },
+  {
     title: 'Animated AVIF',
     data: [
       {
