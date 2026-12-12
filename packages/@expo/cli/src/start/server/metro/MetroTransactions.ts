@@ -37,6 +37,7 @@ export interface TransactionFlushResult {
 
 interface Lease {
   readonly label: string | undefined;
+  readonly agent: string | undefined;
   readonly expiry: ReturnType<typeof setTimeout>;
 }
 
@@ -54,7 +55,8 @@ interface Settlement {
 }
 
 interface MetroTransactionsOptions {
-  onPause?: (labels: string[]) => void;
+  // `agent` is the one name the open transactions were begun with, if they agree on one.
+  onPause?: (holders: { labels: string[]; agent: string | undefined }) => void;
   onResume?: () => void;
 }
 
@@ -130,7 +132,8 @@ export class MetroTransactions {
     id = crypto.randomUUID(),
     ttlMs = DEFAULT_TTL_MS,
     label,
-  }: { id?: string; ttlMs?: number; label?: string } = {}): TransactionLease {
+    agent,
+  }: { id?: string; ttlMs?: number; label?: string; agent?: string } = {}): TransactionLease {
     const leaseMs = Math.min(Math.max(ttlMs, 0), MAX_TTL_MS);
     const expiry = setTimeout(() => {
       Log.warn(
@@ -139,12 +142,12 @@ export class MetroTransactions {
       this.release(id);
     }, leaseMs);
     clearTimeout(this.leases.get(id)?.expiry);
-    this.leases.set(id, { label, expiry });
+    this.leases.set(id, { label, agent, expiry });
     if (this.settlement && !this.settlement.isForced) {
       this.cancelSettlement(this.settlement);
     }
     this.pause();
-    event('transaction_begin', { id, label: label ?? null, ttl: leaseMs });
+    event('transaction_begin', { id, label: label ?? null, agent: agent ?? null, ttl: leaseMs });
     return { id, expiresAt: Date.now() + leaseMs };
   }
 
@@ -208,7 +211,12 @@ export class MetroTransactions {
       return;
     }
     this.isPaused = true;
-    this.options.onPause?.([...this.leases.values()].flatMap(({ label }) => label ?? []));
+    const leases = [...this.leases.values()];
+    const agents = new Set(leases.flatMap(({ agent }) => agent ?? []));
+    this.options.onPause?.({
+      labels: leases.flatMap(({ label }) => label ?? []),
+      agent: agents.size === 1 ? [...agents][0] : undefined,
+    });
   }
 
   private release(id: string): void {
