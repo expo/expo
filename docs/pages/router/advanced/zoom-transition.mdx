@@ -103,9 +103,11 @@ If you need more control over the alignment rectangle, you can pass an `alignmen
 
 ### Customizing the backdrop
 
-You can customize the dimmed backdrop displayed behind the zoomed screen during presentation and interactive pull-to-dismiss using `dimmingVisualEffect` and `dimmingColor` on `Link.AppleZoom`.
+Available in **Expo SDK 59** (`expo-router` 59) and later, you can customize the dimmed backdrop displayed behind the zoomed screen during presentation and interactive pull-to-dismiss using the optional `dimmingVisualEffect` and `dimmingColor` props on `Link.AppleZoom`. Both props are optional and can be used independently.
 
-> **info** These props map to UIKit's [`dimmingVisualEffect`](https://developer.apple.com/documentation/uikit/uiviewcontroller/transition/zoomoptions/dimmingvisualeffect) and [`dimmingColor`](https://developer.apple.com/documentation/uikit/uiviewcontroller/transition/zoomoptions/dimmingcolor) on `UIViewController.Transition.ZoomOptions` (iOS 18+).
+`dimmingVisualEffect` accepts [`UIBlurEffect.Style`](https://developer.apple.com/documentation/uikit/uiblureffect/style) string names (typed as `AppleZoomDimmingVisualEffect`, such as `"systemThinMaterial"` or `"systemUltraThinMaterial"`), and `dimmingColor` accepts any React Native `ColorValue`.
+
+> **info** These props map to UIKit's [`dimmingVisualEffect`](https://developer.apple.com/documentation/uikit/uiviewcontroller/transition/zoomoptions/dimmingvisualeffect) and [`dimmingColor`](https://developer.apple.com/documentation/uikit/uiviewcontroller/transition/zoomoptions/dimmingcolor) on `UIViewController.Transition.ZoomOptions` (iOS 18 and later).
 
 ```tsx
 <Link.AppleZoom dimmingVisualEffect="systemThinMaterial" dimmingColor="rgba(0, 0, 0, 0.2)">
