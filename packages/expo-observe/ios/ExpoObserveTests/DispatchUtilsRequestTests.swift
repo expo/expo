@@ -6,7 +6,7 @@ import zlib
 
 @Suite("DispatchUtils.makeRequest")
 struct DispatchUtilsRequestTests {
-  private struct Payload: Encodable {
+  private struct Payload: Codable, Equatable {
     let name: String
     let values: [Double]
   }
@@ -21,8 +21,10 @@ struct DispatchUtilsRequestTests {
     )
 
     #expect(request.value(forHTTPHeaderField: "Content-Encoding") == "gzip")
-    let body = try #require(request.httpBody)
-    #expect(gunzip(body) == (try payload.toJSONData([])))
+    let compressedBody = try #require(request.httpBody)
+    let body = try #require(gunzip(compressedBody))
+    // `JSONEncoder` does not keep the key order from one encode to the next, so compare the decoded value.
+    #expect(try JSONDecoder().decode(Payload.self, from: body) == payload)
   }
 }
 
