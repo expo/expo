@@ -9,6 +9,9 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okio.Buffer
+import okio.GzipSink
+import okio.buffer
 import kotlin.coroutines.resume
 
 // TODO: Make this safe for concurrent usage
@@ -117,7 +120,8 @@ internal class EventDispatcher(
       // forwarding so the server never sees it. Keep the name in sync with `INTERNAL_HEADER_NAME`
       // in `appmetrics/networkrequests/NetworkRequestInterceptor.kt`.
       .addHeader("Expo-AppMetrics-Skip", "1")
-      .post(body.toRequestBody("application/json".toMediaType()))
+      .addHeader("Content-Encoding", "gzip")
+      .post(gzip(body).toRequestBody("application/json; charset=utf-8".toMediaType()))
       .build()
 
     if (BuildConfig.DEBUG) {
@@ -174,5 +178,11 @@ internal class EventDispatcher(
     }
 
     continuation.resume(result)
+  }
+
+  private fun gzip(body: String): ByteArray {
+    val buffer = Buffer()
+    GzipSink(buffer).buffer().use { it.writeUtf8(body) }
+    return buffer.readByteArray()
   }
 }
