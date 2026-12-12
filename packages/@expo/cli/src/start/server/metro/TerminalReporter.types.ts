@@ -1,7 +1,7 @@
 import type { ReportableEvent } from '@expo/metro/metro';
 import type { Terminal } from '@expo/metro/metro-core';
 import type { WatcherStatus } from '@expo/metro/metro-file-map';
-import type { TerminalReportableEvent } from '@expo/metro/metro/lib/TerminalReporter';
+import type { TerminalReportableEvent as MetroReportableEvent } from '@expo/metro/metro/lib/TerminalReporter';
 
 import type { MetroEnvironment } from '../middleware/metroOptions';
 
@@ -31,7 +31,20 @@ export type BundleProgressUpdate = {
   totalFileCount: number;
 };
 
-export { TerminalReportableEvent };
+export type ClientLogEvent = Omit<
+  Extract<MetroReportableEvent, { type: 'client_log' }>,
+  'level'
+> & {
+  level: Extract<MetroReportableEvent, { type: 'client_log' }>['level'] | 'error';
+  mode?: string;
+  device?: string;
+  app?: string | null;
+  platform?: string | null;
+};
+
+export type TerminalReportableEvent =
+  | Exclude<MetroReportableEvent, { type: 'client_log' }>
+  | ClientLogEvent;
 
 export type BuildPhase = 'in_progress' | 'done' | 'failed';
 
