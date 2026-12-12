@@ -42,7 +42,7 @@ export const HeaderButton = HeaderButtonInternal;
 
 const androidRipple = {
   borderless: true,
-  foreground: Platform.OS === 'android' && Platform.Version >= 23,
+  foreground: process.env.EXPO_OS === 'android' && Number(Platform.Version) >= 23,
   radius: 20,
 };
 

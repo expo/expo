@@ -17,7 +17,7 @@ import { NativeLinkPreview } from './preview/native';
 import { usePreviewActivationPath } from './preview/usePreviewActivationPath';
 import type { LinkProps } from './useLinkHooks';
 
-const isPad = Platform.OS === 'ios' && Platform.isPad;
+const isPad = process.env.EXPO_OS === 'ios' && 'isPad' in Platform && Platform.isPad;
 
 interface LinkWithPreviewProps extends LinkProps {
   hrefForPreviewNavigation: Href;

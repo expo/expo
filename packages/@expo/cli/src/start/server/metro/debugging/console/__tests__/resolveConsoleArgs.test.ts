@@ -12,15 +12,6 @@ interface RuntimeParams {
 }
 
 const SERIALIZER_GLOBAL = '__EXPO_CONSOLE_SERIALIZER__';
-const detectedChalkLevel = chalk.level;
-
-beforeAll(() => {
-  chalk.level = 0;
-});
-
-afterAll(() => {
-  chalk.level = detectedChalkLevel;
-});
 
 afterEach(() => {
   Reflect.deleteProperty(globalThis, SERIALIZER_GLOBAL);
