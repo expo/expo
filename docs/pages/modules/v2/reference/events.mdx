@@ -55,7 +55,7 @@ The JavaScript name of the event is the property name without the `on` prefix, s
 
 In Kotlin, `event<T>()` creates the event and `T` is the payload type. An event and a `@JS` member with the same JavaScript name are a build error.
 
-In Swift, the property is a function type: its parameter is the payload type, and `() -> Void` is an event without a payload. The macro shows a warning when two events of one class have the same JavaScript name. A payload type that holds `Any`, such as `[String: Any]`, also works. Such a type isn't `Sendable`, so write it with `sending`, for example `@Event var onInfo: (sending [String: Any]) -> Void`. The macro shows a warning and a fix when `sending` is missing.
+In Swift, the property is a function type: its parameter is the payload type, and `() -> Void` is an event without a payload. The listeners of an event without a payload get `undefined`. The macro shows a warning when two events of one class have the same JavaScript name. A payload type that holds `Any`, such as `[String: Any]`, also works. Such a type isn't `Sendable`, so write it with `sending`, for example `@Event var onInfo: (sending [String: Any]) -> Void`. The macro shows a warning and a fix when `sending` is missing.
 
 In Swift, the property doesn't keep the module or the shared object alive. An event that a shared object sends before it has a JavaScript object, for example from its initializer, is dropped.
 

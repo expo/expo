@@ -73,7 +73,7 @@ A `@JS constructor` in Kotlin or a `@JS init` in Swift is the constructor of the
 
 In Kotlin, when no constructor has `@JS`, the only public constructor of the class is the constructor for JavaScript. A class in the `classes` argument must have a constructor for JavaScript. In Swift, a class without a `@JS init` can't be created from JavaScript, but native functions can still return its instances.
 
-In Swift, a `@JS init` can throw, and then `new` throws the error in JavaScript. JavaScript can leave out the trailing arguments whose parameters have a default value or an optional type. A failable initializer (`init?`) and an `async` initializer are build errors. To create an object asynchronously, use a `static` `async` function. For more information, see [Static members](#static-members).
+In Swift, a `@JS init` can throw, and then `new` throws the error in JavaScript. JavaScript can leave out the trailing arguments whose parameters have a default value or an optional type, the same as for a function. For more information, see [Optional parameters](/modules/v2/reference/modules/#optional-parameters). A failable initializer (`init?`) and an `async` initializer are build errors. To create an object asynchronously, use a `static` `async` function. For more information, see [Static members](#static-members).
 
 ## Subclasses
 
@@ -182,3 +182,5 @@ JavaScript gets an instance only from the constructor. A `@JS` function can take
 ## Thread safety
 
 Native code can use a shared object from more than one thread, so keep state that more than one thread uses behind a lock or an actor. In Swift, `@SharedObject` and `@JSClass` add an `@unchecked Sendable` conformance, the same as `@ExpoModule`. For the details, see [Thread safety of modules and shared objects in Swift](/modules/v2/reference/concurrency/#thread-safety-of-modules-and-shared-objects-in-swift).
+
+In Swift, an instance that a worklet gets has the `@JS` members of its class only when the class has the `.worklet` option, for example `@SharedObject(.worklet)`. For more information, see [Worklet runtimes](/modules/v2/reference/concurrency/#worklet-runtimes).
