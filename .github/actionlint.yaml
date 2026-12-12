@@ -4,6 +4,9 @@ self-hosted-runner:
     - blacksmith-*
 
 paths:
+  .github/workflows/sync-expo-bot-fork.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'
   .github/workflows/publish-packages.yml:
     ignore:
       # `concurrency.queue` shipped in May 2026 and actionlint 1.7.12 doesn't know it yet:
