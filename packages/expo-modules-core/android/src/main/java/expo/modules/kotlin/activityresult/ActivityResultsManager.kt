@@ -2,6 +2,8 @@ package expo.modules.kotlin.activityresult
 
 import android.app.Activity
 import android.content.Intent
+import androidx.annotation.MainThread
+import androidx.annotation.RestrictTo
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.Lifecycle
 import expo.modules.kotlin.AppContext
@@ -10,9 +12,8 @@ import expo.modules.kotlin.activityaware.AppCompatActivityAwareHelper
 import expo.modules.kotlin.activityaware.OnActivityAvailableListener
 import expo.modules.kotlin.activityaware.withActivityAvailable
 import expo.modules.kotlin.providers.CurrentActivityProvider
-import kotlinx.coroutines.DelicateCoroutinesApi
-import kotlinx.coroutines.GlobalScope
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.Serializable
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -20,10 +21,21 @@ import java.util.concurrent.atomic.AtomicInteger
  * Manager class that takes care of proper communication with [AppContextActivityResultRegistry]
  * It also monitors the needed lifecycle state using [AppCompatActivityAwareHelper]
  */
-@OptIn(DelicateCoroutinesApi::class)
 class ActivityResultsManager(
-  currentActivityProvider: CurrentActivityProvider
+  private val currentActivityProvider: CurrentActivityProvider
 ) : AppContextActivityResultCaller, AppCompatActivityAware {
+  companion object {
+    /**
+     * Called from the host's raw Activity result callback before forwarding to React Native.
+     * React can receive the callback before its context or Expo activity listener is installed.
+     */
+    @MainThread
+    @RestrictTo(RestrictTo.Scope.LIBRARY_GROUP)
+    fun captureActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+      ActivityResultRequests.receive(activity, requestCode, resultCode, data)
+    }
+  }
+
   /**
    * Due to the fact that [AppContext] is not coupled directly with the [Activity]'s lifecycle
    * it's impossible to subscribe all [Lifecycle]'s events properly.
@@ -38,32 +50,32 @@ class ActivityResultsManager(
    */
   private val activityAwareHelper = AppCompatActivityAwareHelper()
 
-  init {
-    GlobalScope.launch {
-      withActivityAvailable { activity ->
-        registry.restoreInstanceState(activity)
-      }
-    }
-  }
-
   // region Lifecycle
 
+  @MainThread
   fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
     registry.dispatchResult(requestCode, resultCode, data)
   }
 
+  @MainThread
+  internal fun onActivityResult(activity: Activity, requestCode: Int, resultCode: Int, data: Intent?) {
+    registry.dispatchResult(activity, requestCode, resultCode, data)
+  }
+
   /**
    * This function is called every time the [Activity] is resumed.
-   * If you want to add some mechanism that fires only once (similar to how [Activity.onCreate] works),
-   * then use `init` block with [withActivityAvailable].
    */
+  @MainThread
   fun onHostResume(activity: AppCompatActivity) {
+    registry.restoreInstanceState(activity)
     activityAwareHelper.dispatchOnActivityAvailable(activity)
   }
 
-  fun onHostDestroy(activity: AppCompatActivity) {
-    registry.persistInstanceState(activity)
-  }
+  @Deprecated("Activity result state is saved when launching an Activity")
+  @Suppress("UNUSED_PARAMETER")
+  fun onHostDestroy(activity: AppCompatActivity) = Unit
+
+  internal fun onDestroy() = registry.destroy()
 
   // endregion
 
@@ -72,15 +84,27 @@ class ActivityResultsManager(
   override suspend fun <I : Serializable, O> registerForActivityResult(
     contract: AppContextActivityResultContract<I, O>,
     fallbackCallback: AppContextActivityResultFallbackCallback<I, O>
-  ): AppContextActivityResultLauncher<I, O> =
+  ): AppContextActivityResultLauncher<I, O> = registerForActivityResult(
+    "AppContext_rq#${nextLocalRequestCode.getAndIncrement()}",
+    contract,
+    fallbackCallback
+  )
+
+  internal suspend fun <I : Serializable, O> registerForActivityResult(
+    key: String,
+    contract: AppContextActivityResultContract<I, O>,
+    fallbackCallback: AppContextActivityResultFallbackCallback<I, O>
+  ): AppContextActivityResultLauncher<I, O> = withContext(Dispatchers.Main.immediate) {
     withActivityAvailable { activity ->
+      registry.restoreInstanceState(activity)
       registry.register(
-        "AppContext_rq#${nextLocalRequestCode.getAndIncrement()}",
+        key,
         activity,
         contract,
         fallbackCallback
       )
     }
+  }
 
   // endregion
 
