@@ -474,6 +474,26 @@ This command is disabled when your [app config](/workflow/configuration/) sets `
 
 Native source code must be generated before a native app can compile. Expo CLI provides a unique and powerful system called _prebuild_, that generates the native code for your project. To learn more, read the [Expo Prebuild docs](/workflow/continuous-native-generation/).
 
+### iOS dependency manager
+
+In SDK 59 and later, prebuild sets up the iOS project with Swift Package Manager by default. In SDK 58 and earlier, prebuild uses CocoaPods. Swift Package Manager requires React Native 0.88 or later. If your project uses an older React Native version, prebuild stops with an error. Upgrade React Native, or set `ios.useCocoaPods` to `true`.
+
+To keep CocoaPods, set `ios.useCocoaPods` to `true` in your [app config](/workflow/configuration/):
+
+```json app.json
+{
+  "expo": {
+    "ios": {
+      "useCocoaPods": true
+    }
+  }
+}
+```
+
+Prebuild does not convert an iOS project that already has CocoaPods installed or Swift Package Manager set up. If CocoaPods is installed in the **ios** directory (**Podfile.lock** or **Pods** exists) and `ios.useCocoaPods` is not `true`, prebuild stops with an error. When you change `ios.useCocoaPods` in a project that already has an **ios** directory, run `npx expo prebuild --clean` to regenerate the iOS project with the other dependency manager.
+
+After you add or remove a library with native code, a Swift Package Manager project needs an updated package list before Xcode builds it. `npx expo run:ios` syncs the package list before every build, unless you pass `--no-install`. If you build in Xcode instead, run `npx expo prebuild --platform ios` first. Otherwise, the next Xcode build can fail.
+
 ## Lint
 
 <Terminal cmd={['$ npx expo lint']} />

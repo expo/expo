@@ -1,6 +1,6 @@
 import type { ExpoConfig } from '@expo/config';
 import { getConfig } from '@expo/config';
-import { IOSConfig, type ModPlatform } from '@expo/config-plugins';
+import type { ModPlatform } from '@expo/config-plugins';
 import { updateXcodeProject } from '@expo/inline-modules';
 import chalk from 'chalk';
 
@@ -21,7 +21,13 @@ import { configureProjectAsync } from './configureProjectAsync';
 import { ensureConfigAsync } from './ensureConfigAsync';
 import { event } from './events';
 import { assertPlatforms, ensureValidPlatforms, resolveTemplateOption } from './resolveOptions';
-import { assertNoSwiftPMMarker, setupSwiftPMAsync } from './setupSwiftPM';
+import {
+  assertCanSetUpSwiftPM,
+  assertNoCocoaPodsProject,
+  assertNoSwiftPMMarker,
+  setupSwiftPMAsync,
+  shouldUseSwiftPM,
+} from './setupSwiftPM';
 import { updateFromTemplateAsync } from './updateFromTemplate';
 
 export type PrebuildResults = {
@@ -84,6 +90,12 @@ export async function prebuildAsync(
       );
     }
   }
+  // Warn if the project is attempting to prebuild an unsupported platform (iOS on Windows).
+  const validPlatforms = ensureValidPlatforms(options.platforms);
+  if (options.clean && validPlatforms.includes('ios')) {
+    // `--clean` deletes the Swift Package Manager marker, so stop before any native folder is deleted.
+    assertCanSetUpSwiftPM(projectRoot, initialExp);
+  }
   if (options.clean) {
     // Only run the destructive-path guards when there are native folders to delete, so a
     // first-ever prebuild doesn't prompt on git status or native module detection.
@@ -106,15 +118,15 @@ export async function prebuildAsync(
     await promptToClearMalformedNativeProjectsAsync(projectRoot, options.platforms);
   }
 
-  // Warn if the project is attempting to prebuild an unsupported platform (iOS on Windows).
-  options.platforms = ensureValidPlatforms(options.platforms);
+  options.platforms = validPlatforms;
   // Assert if no platforms are left over after filtering.
   assertPlatforms(options.platforms);
 
-  const useSwiftPM =
-    options.platforms.includes('ios') && IOSConfig.SwiftPackageManager.isSwiftPMEnabled(initialExp);
-  if (options.platforms.includes('ios') && !useSwiftPM) {
-    // Runs after `--clean`, which already removed the marker with the ios directory.
+  const useSwiftPM = options.platforms.includes('ios') && shouldUseSwiftPM(projectRoot, initialExp);
+  // Runs after `--clean`, which already removed the ios directory.
+  if (useSwiftPM) {
+    assertNoCocoaPodsProject(projectRoot);
+  } else if (options.platforms.includes('ios')) {
     assertNoSwiftPMMarker(projectRoot);
   }
 
