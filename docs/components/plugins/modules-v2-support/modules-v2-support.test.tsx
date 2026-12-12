@@ -2,8 +2,9 @@ import { render, screen } from '@testing-library/react';
 
 import { axe } from '~/common/test-utilities';
 
+import { LanguageSupport } from './LanguageSupport';
 import { ModulesV2SupportTable } from './ModulesV2SupportTable';
-import { getLanguageStatusLabel, modulesV2Features } from './data';
+import { getLanguageStatusLabel, getModulesV2Feature, modulesV2Features } from './data';
 
 describe('modulesV2Features', () => {
   it('has unique IDs', () => {
@@ -14,6 +15,18 @@ describe('modulesV2Features', () => {
   it('labels each status', () => {
     expect(getLanguageStatusLabel('supported')).toBe('Supported');
     expect(getLanguageStatusLabel('not-supported')).toBe('Not supported yet');
+  });
+
+  it('throws for an unknown feature', () => {
+    expect(() => getModulesV2Feature('unknown')).toThrow('Unknown Expo Modules API 2.0 feature');
+  });
+});
+
+describe(LanguageSupport, () => {
+  it('shows the status in each language', () => {
+    render(<LanguageSupport feature="async-variants" />);
+    expect(screen.getByText('Kotlin: not supported yet')).toBeInTheDocument();
+    expect(screen.getByText('Swift: supported')).toBeInTheDocument();
   });
 });
 
