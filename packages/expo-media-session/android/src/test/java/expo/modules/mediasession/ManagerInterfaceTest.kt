@@ -9,7 +9,7 @@ import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-private class Player(private val session: MediaSessionManaging) : SessionUseDelegate {
+private class Player(private val session: MediaSessionManager) : SessionUseDelegate {
   var use: SessionUse? = null
   var isPlaying = false
 
@@ -41,7 +41,7 @@ private class Player(private val session: MediaSessionManaging) : SessionUseDele
   }
 }
 
-class ManagingInterfaceTest {
+class ManagerInterfaceTest {
   @Test
   fun clientRunsAgainstTheFake() {
     val manager = FakeMediaSessionManager()

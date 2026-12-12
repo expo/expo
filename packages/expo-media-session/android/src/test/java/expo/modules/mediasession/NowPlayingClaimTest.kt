@@ -17,7 +17,7 @@ class NowPlayingClaimTest {
   private var offCoordinatorCalls = 0
   private var inTask = false
   private val dispatcher = StandardTestDispatcher(scheduler)
-  private val manager = MediaSessionManager(
+  private val manager = DefaultMediaSessionManager(
     FakeSessionBackend(),
     dispatcher,
     center,

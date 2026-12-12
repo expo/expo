@@ -7,7 +7,7 @@ import io.github.expo.modules.v2.SharedObject
 
 @ExpoSharedObject(name = "NowPlayingOwner")
 internal class JSNowPlayingOwner(
-  private val manager: MediaSessionManager,
+  private val manager: DefaultMediaSessionManager,
   override val mediaType: NowPlayingMediaType
 ) : SharedObject(), NowPlayingOwner {
   @Volatile

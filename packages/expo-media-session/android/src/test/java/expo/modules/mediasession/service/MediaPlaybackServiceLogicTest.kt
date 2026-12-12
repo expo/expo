@@ -3,7 +3,7 @@ package expo.modules.mediasession.service
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.mediasession.FakeNowPlayingOwner
 import expo.modules.mediasession.FakeSessionBackend
-import expo.modules.mediasession.MediaSessionManager
+import expo.modules.mediasession.DefaultMediaSessionManager
 import expo.modules.mediasession.NowPlayingCenterState
 import expo.modules.mediasession.NowPlayingInfo
 import expo.modules.mediasession.NowPlayingOwner
@@ -307,7 +307,7 @@ class MediaPlaybackServiceLogicTest {
     val center = NowPlayingSessionCenter(post = { it() })
     val factory = FakeSessionFactory { center.send(it) }
     center.logic = MediaPlaybackServiceLogic(factory, host) { center.fail(it) }
-    val manager = MediaSessionManager(FakeSessionBackend(), StandardTestDispatcher(scheduler), center)
+    val manager = DefaultMediaSessionManager(FakeSessionBackend(), StandardTestDispatcher(scheduler), center)
     manager.coordinator.log = {}
     val observer = RecordingObserver()
     manager.addObserver(observer)
@@ -363,7 +363,7 @@ class MediaPlaybackServiceLogicTest {
     val scheduler = TestCoroutineScheduler()
     val center = NowPlayingSessionCenter(post = { it() })
     center.logic = MediaPlaybackServiceLogic(FakeSessionFactory(), host) { center.fail(it) }
-    val manager = MediaSessionManager(FakeSessionBackend(), StandardTestDispatcher(scheduler), center)
+    val manager = DefaultMediaSessionManager(FakeSessionBackend(), StandardTestDispatcher(scheduler), center)
     manager.coordinator.log = {}
     val observer = RecordingObserver()
     manager.addObserver(observer)

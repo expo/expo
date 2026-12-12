@@ -18,7 +18,7 @@ class SessionUseCommandTest {
   private val delegate = RecordingUseDelegate()
   private val queued = mutableListOf<Runnable>()
   private val queue = Executor { queued.add(it) }
-  private val manager = MediaSessionManager(backend, StandardTestDispatcher(scheduler)).apply {
+  private val manager = DefaultMediaSessionManager(backend, StandardTestDispatcher(scheduler)).apply {
     coordinator.log = {}
     addObserver(observer)
     setPolicy(AudioPolicyUpdate(interruptionMode = InterruptionMode.DO_NOT_MIX))
