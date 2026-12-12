@@ -1,5 +1,11 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Regenerated the native module mocks for SDK 59. ([#55263](https://github.com/expo/expo/pull/55263) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+
 ## 59.0.0
 
 ### Major Changes

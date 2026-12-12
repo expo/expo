@@ -1,5 +1,15 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [iOS] A push-to-start notification can now set `props` in `attributes` for values that do not change while the Live Activity runs. The activity renders them together with the content-state props, and `getProps()` returns both. ([#53114](https://github.com/expo/expo/pull/53114) by [@giorgiofellipe](https://github.com/giorgiofellipe))
+- [iOS] Add `LiveActivity.getProps()`, which returns the props that a Live Activity currently shows, including props from push notification updates. ([#55243](https://github.com/expo/expo/pull/55243) by [@jakex7](https://github.com/jakex7))
+- [iOS] Add `LiveActivityFactory.addStartListener()` and `LiveActivity.addStateListener()`. An app can now learn when a Live Activity starts, also from a push-to-start notification, and when its state changes, for example when the user dismisses it. ([#55242](https://github.com/expo/expo/pull/55242) by [@jakex7](https://github.com/jakex7))
+- Updated dependencies. ([#54522](https://github.com/expo/expo/pull/54522), [#54523](https://github.com/expo/expo/pull/54523), [#55360](https://github.com/expo/expo/pull/55360), [#55146](https://github.com/expo/expo/pull/55146), [#55148](https://github.com/expo/expo/pull/55148))
+  - @expo/ui@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

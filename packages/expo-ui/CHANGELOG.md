@@ -1,5 +1,15 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- [Android] Bump Jetpack Compose UI and Foundation to 1.13.0, and Material 3 to 1.5.0. Apps that use `@expo/ui` must compile against Android API level 37.1 or later. ([#54522](https://github.com/expo/expo/pull/54522) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- [Android] Add progressive blur to the Jetpack Compose `blur` modifier. Pass a `BlurRadiusSpec` to change the blur radius across the view with a vertical, horizontal, linear, or radial gradient. `blur` also accepts `edgeTreatment` and `alpha`. A gradient blur requires Android 13 (API level 33) or later. ([#54523](https://github.com/expo/expo/pull/54523) by [@intergalacticspacehighway](https://github.com/intergalacticspacehighway))
+- Add a `fitContents` prop to `Host`. The host takes the size of its content, but not more than the free space in its parent. ([#55360](https://github.com/expo/expo/pull/55360) by [@nishan-agent](https://github.com/nishan-agent))
+- [Android] Add an experimental `ListDetailPaneScaffold` component based on Material 3 Adaptive. ([#55146](https://github.com/expo/expo/pull/55146) by [@jakub-agent](https://github.com/jakub-agent))
+- [Android] Add experimental `ModalNavigationDrawer`, `DismissibleNavigationDrawer`, `PermanentNavigationDrawer`, their drawer sheets, and `NavigationDrawerItem` components. Handle system Back in your app by calling the drawer ref's `close()` method. ([#55148](https://github.com/expo/expo/pull/55148) by [@jakub-agent](https://github.com/jakub-agent))
+
 ## 59.0.0
 
 ### Major Changes

@@ -1,5 +1,27 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Fix matching origin checks not equalising `localhost` with `127.0.0.1` and `::1` ([#55273](https://github.com/expo/expo/pull/55273) by [@kitten](https://github.com/kitten))
+- Apply the dev server origin policy to DevTools plugin WebSocket connections. ([#55294](https://github.com/expo/expo/pull/55294) by [@kitten](https://github.com/kitten))
+- Terminal logs are driven by a new, richer client that connects with each app over CDP. Set `EXPO_UNSTABLE_CDP_LOGS=0` to revert to the old HMR socket implementation instead. ([#55291](https://github.com/expo/expo/pull/55291) by [@huntie](https://github.com/huntie))
+- Treat forwarded dev server requests as external when checking access to local-only capabilities. ([#55288](https://github.com/expo/expo/pull/55288) by [@kitten](https://github.com/kitten))
+- Keep Metro running when handling an HMR client message fails. ([#55287](https://github.com/expo/expo/pull/55287) by [@kitten](https://github.com/kitten))
+- Remove Metro 0.87 terminal workarounds that have no effect on Metro 0.88. ([#55297](https://github.com/expo/expo/pull/55297) by [@huntie](https://github.com/huntie))
+- Fix web error overlay bundling in standalone projects by resolving the error overlay entry point directly instead of copying it into `.expo/static-tmp`. ([#55144](https://github.com/expo/expo/pull/55144) by [@kitten](https://github.com/kitten))
+- Restrict peer commands on the Metro message socket while preserving device reload and dev menu delivery. ([#55293](https://github.com/expo/expo/pull/55293) by [@kitten](https://github.com/kitten))
+- Wait for a dev server running in another process before `expo run:ios` and `expo run:android` launch the app, so it doesn't fail to connect while that server is still starting. ([#54877](https://github.com/expo/expo/pull/54877) by [@huntie](https://github.com/huntie))
+- Check HTTP and WebSocket request hostnames when running the dev server in localhost-only mode. ([#55299](https://github.com/expo/expo/pull/55299) by [@kitten](https://github.com/kitten))
+- Restore local Metro event delivery and limit who can send reload and dev menu commands through the event socket. ([#55295](https://github.com/expo/expo/pull/55295) by [@kitten](https://github.com/kitten))
+- Upgrade Metro to 0.88.2 (`@expo/metro@~58.1.1`). See the [Metro 0.88.2 release notes](https://github.com/react/metro/releases/tag/v0.88.2). ([#55219](https://github.com/expo/expo/pull/55219) by [@robhogan](https://github.com/robhogan))
+- Preserve partial route types when route files change during `expo start`. ([#55323](https://github.com/expo/expo/pull/55323) by [@jakub-agent](https://github.com/jakub-agent))
+- Updated dependencies. ([#55219](https://github.com/expo/expo/pull/55219), [#55322](https://github.com/expo/expo/pull/55322), [#55274](https://github.com/expo/expo/pull/55274), [#55323](https://github.com/expo/expo/pull/55323))
+  - @expo/metro-config@59.0.1
+  - @expo/router-server@59.0.1
+  - @expo/log-box@59.0.1
+
 ## 59.0.0
 
 ### Major Changes

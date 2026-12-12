@@ -1,5 +1,31 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Upgrade `lottie-react-native` to 7.5.2. ([#55252](https://github.com/expo/expo/pull/55252) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `@react-native-community/datetimepicker` to 9.3.0. ([#55249](https://github.com/expo/expo/pull/55249) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `@react-native-community/slider` to 5.2.2. ([#55250](https://github.com/expo/expo/pull/55250) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-gesture-handler` to `3.5.1`. ([#55255](https://github.com/expo/expo/pull/55255) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-keyboard-controller` to 1.25.0. ([#55256](https://github.com/expo/expo/pull/55256) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-pager-view` to 10.0.3. ([#55257](https://github.com/expo/expo/pull/55257) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-reanimated` to 4.8.1. ([#55259](https://github.com/expo/expo/pull/55259) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-svg` to 15.16.2. ([#55258](https://github.com/expo/expo/pull/55258) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `react-native-worklets` to 0.14.1. ([#55259](https://github.com/expo/expo/pull/55259) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade `@react-native-segmented-control/segmented-control` to 2.8.0. ([#55254](https://github.com/expo/expo/pull/55254) by [@gabrieldonadel](https://github.com/gabrieldonadel))
+- Upgrade Metro to 0.88.2 (`@expo/metro@~58.1.1`). See the [Metro 0.88.2 release notes](https://github.com/react/metro/releases/tag/v0.88.2). ([#55219](https://github.com/expo/expo/pull/55219) by [@robhogan](https://github.com/robhogan))
+- Fix the development server exiting when an app loads a bundle from another server. The HMR client now registers only the bundles that the development server serves. ([#54315](https://github.com/expo/expo/pull/54315) by [@ryok90](https://github.com/ryok90))
+- Upgrade `react-native-web` and `babel-plugin-react-native-web` to 0.22.0-rc.1. ([#55274](https://github.com/expo/expo/pull/55274) by [@zoontek](https://github.com/zoontek))
+- [iOS] The Swift Package Manager plugin skips a folder in a module's Apple sources that has its own `Package.swift`. ([#55009](https://github.com/expo/expo/pull/55009) by [@chrfalch](https://github.com/chrfalch))
+- Updated dependencies. ([#55198](https://github.com/expo/expo/pull/55198), [#55009](https://github.com/expo/expo/pull/55009), [#55273](https://github.com/expo/expo/pull/55273), [#55294](https://github.com/expo/expo/pull/55294), [#55291](https://github.com/expo/expo/pull/55291), [#55288](https://github.com/expo/expo/pull/55288), [#55287](https://github.com/expo/expo/pull/55287), [#55297](https://github.com/expo/expo/pull/55297), [#55144](https://github.com/expo/expo/pull/55144), [#55293](https://github.com/expo/expo/pull/55293), [#54877](https://github.com/expo/expo/pull/54877), [#55299](https://github.com/expo/expo/pull/55299), [#55295](https://github.com/expo/expo/pull/55295), [#55219](https://github.com/expo/expo/pull/55219), [#55261](https://github.com/expo/expo/pull/55261), [#54737](https://github.com/expo/expo/pull/54737), [#55274](https://github.com/expo/expo/pull/55274), [#54584](https://github.com/expo/expo/pull/54584), [#55323](https://github.com/expo/expo/pull/55323))
+  - expo-modules-core@59.0.1
+  - expo-modules-autolinking@59.0.1
+  - @expo/cli@59.0.1
+  - @expo/metro-config@59.0.1
+  - babel-preset-expo@59.0.1
+  - @expo/log-box@59.0.1
+
 ## 59.0.0
 
 ### Major Changes
