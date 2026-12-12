@@ -31,6 +31,11 @@ public protocol AnyModule: AnyObject, AnyArgument {
   /// Modules that don't use the macro fall back to the default empty list.
   static var _viewTypes: [any AnyNativeView.Type] { get }
 
+  /// Whether core builds the module object in worklet runtimes, emitted by the `@ExpoModule` macro for the `.worklet`
+  /// option. Framework-internal (leading underscore). Other modules fall back to the default `false`, so they are
+  /// `undefined` in a worklet runtime.
+  static var _isAvailableInWorklets: Bool { get }
+
   /// Returns definitions that core merges into the module's definition. The `@ExpoModule` macro no
   /// longer emits it. It stays so that module binaries built with earlier macros keep loading and
   /// keep their classes. Framework-internal (leading underscore).
@@ -92,6 +97,10 @@ extension AnyModule {
 
   public static var _viewTypes: [any AnyNativeView.Type] {
     return []
+  }
+
+  public static var _isAvailableInWorklets: Bool {
+    return false
   }
 
   public func _synthesizedDefinition() -> [AnyDefinition] {

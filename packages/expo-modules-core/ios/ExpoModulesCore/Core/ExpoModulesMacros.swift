@@ -168,6 +168,16 @@ public macro Event(_ name: String? = nil, _ options: EventOptions...) =
 public macro Event(_ options: EventOptions...) =
   #externalMacro(module: "ExpoModulesMacros", type: "EventMacro")
 
+/// Options passed to `@ExpoModule` after the optional module name, for example `@ExpoModule(.worklet)` or
+/// `@ExpoModule("Math", .worklet)`. The macro reads them from the source, so spell them as `.option` literals.
+public enum ModuleOptions {
+  /// Makes the module available in worklet runtimes, such as the UI runtime of `react-native-worklets`. A worklet gets
+  /// the module object with the `@JS` members of the module, and these members run on the thread of that runtime. So
+  /// the members must be safe to call from more than one thread at once. Without this option, the module is
+  /// `undefined` in a worklet runtime.
+  case worklet
+}
+
 /// Member macro applied to a `Module` subclass. Scans the class body for declarations
 /// marked with `@JS` and binds them directly into the module's JS object by a synthesized
 /// `_decorateModule(object:in:)`. The `@SharedObject` and `@JSClass` classes in the `classes:` argument
@@ -184,6 +194,9 @@ public macro Event(_ options: EventOptions...) =
 /// concurrent thread pool). Keep mutable state that more than one thread uses behind a lock or an
 /// actor.
 ///
+/// Trailing `ModuleOptions`, such as `.worklet`, tune the module. The options-only overload exists because an
+/// option can't fill the unlabeled `name` slot.
+///
 /// Usage:
 ///
 ///     @ExpoModule
@@ -194,12 +207,36 @@ public macro Event(_ options: EventOptions...) =
 @attached(
   member,
   names:
-    named(_jsName), named(_classTypes), named(_viewTypes), named(appContext), named(init),
-    named(_decorateModule), named(_assertTypesConformance))
+    named(_jsName), named(_classTypes), named(_viewTypes), named(_isAvailableInWorklets), named(appContext),
+    named(init), named(_decorateModule), named(_assertTypesConformance))
 @attached(memberAttribute)
 @attached(extension, conformances: AnyModule, Sendable)
-public macro ExpoModule(_ name: String? = nil, classes: [Any.Type] = [], views: [Any.Type] = []) =
+public macro ExpoModule(
+  _ name: String? = nil,
+  _ options: ModuleOptions...,
+  classes: [Any.Type] = [],
+  views: [Any.Type] = []
+) = #externalMacro(module: "ExpoModulesMacros", type: "ExpoModuleMacro")
+
+@attached(
+  member,
+  names:
+    named(_jsName), named(_classTypes), named(_viewTypes), named(_isAvailableInWorklets), named(appContext),
+    named(init), named(_decorateModule), named(_assertTypesConformance))
+@attached(memberAttribute)
+@attached(extension, conformances: AnyModule, Sendable)
+public macro ExpoModule(_ options: ModuleOptions..., classes: [Any.Type] = [], views: [Any.Type] = []) =
   #externalMacro(module: "ExpoModulesMacros", type: "ExpoModuleMacro")
+
+/// Options passed to `@SharedObject` after the optional class name, for example `@SharedObject(.worklet)`. The macro
+/// reads them from the source, so spell them as `.option` literals.
+public enum SharedObjectOptions {
+  /// Binds the `@JS` members of the class on an instance that a worklet gets, for example an instance that a worklet
+  /// captures. These members then run on the thread of the worklet runtime, so they must be safe to call from more than
+  /// one thread at once. A subclass inherits the option. Without it, the instance in a worklet runtime has only the
+  /// members of the base `SharedObject` class.
+  case worklet
+}
 
 /// Member macro applied to a `SharedObject` subclass. Scans the class body for declarations
 /// marked with `@JS` (including a single `@JS init(...)` for the JS constructor) and
@@ -215,7 +252,7 @@ public macro ExpoModule(_ name: String? = nil, classes: [Any.Type] = [], views: 
 /// subclass, direct or not, or the `_jsName` override doesn't compile.
 ///
 /// Like `@ExpoModule`, the macro adds an `@unchecked Sendable` conformance when the class isn't
-/// `Sendable` yet.
+/// `Sendable` yet. Trailing `SharedObjectOptions`, such as `.worklet`, tune the class.
 ///
 /// Usage:
 ///
@@ -233,11 +270,21 @@ public macro ExpoModule(_ name: String? = nil, classes: [Any.Type] = [], views: 
 @attached(
   member,
   names:
-    named(_jsName), named(_jsClassType), named(_jsSuperclassType), named(_decorateClass),
-    named(_constructInstance), named(_assertTypesConformance))
+    named(_jsName), named(_jsClassType), named(_jsSuperclassType), named(_isAvailableInWorklets),
+    named(_decorateClass), named(_constructInstance), named(_assertTypesConformance))
 @attached(memberAttribute)
 @attached(extension, conformances: Sendable)
-public macro SharedObject(_ name: String? = nil) =
+public macro SharedObject(_ name: String? = nil, _ options: SharedObjectOptions...) =
+  #externalMacro(module: "ExpoModulesMacros", type: "SharedObjectMacro")
+
+@attached(
+  member,
+  names:
+    named(_jsName), named(_jsClassType), named(_jsSuperclassType), named(_isAvailableInWorklets),
+    named(_decorateClass), named(_constructInstance), named(_assertTypesConformance))
+@attached(memberAttribute)
+@attached(extension, conformances: Sendable)
+public macro SharedObject(_ options: SharedObjectOptions...) =
   #externalMacro(module: "ExpoModulesMacros", type: "SharedObjectMacro")
 
 /// Member + extension macro applied to any class. Gives the class a JavaScript class without making it a

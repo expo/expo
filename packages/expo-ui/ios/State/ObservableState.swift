@@ -17,7 +17,7 @@ internal struct ObservableStateValue {
   var value: Any?
 }
 
-@SharedObject
+@SharedObject(.worklet)
 internal final class ObservableState: SharedObject, ObservableObject {
   var onChange: WorkletCallback?
   private var isNotifying = false

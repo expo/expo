@@ -409,8 +409,13 @@ private final class TestModule: Module {
 @ExpoModule
 private final class RootListeningModule {}
 
-/// A module that records the events that got their first listener.
+/// A module that records the events that got their first listener. Core builds it in attached runtimes too, like a
+/// module with `@ExpoModule(.worklet)`.
 private final class ListeningModule: Module {
+  static var _isAvailableInWorklets: Bool {
+    return true
+  }
+
   var startedEvents: [String] = []
 
   override func didStartListening(event: String) {

@@ -34,6 +34,9 @@ public final class ModuleHolder {
   /// Whether the destruction hooks of the module ran.
   private let didDestroyModule = Mutex(false)
 
+  /// Whether a worklet runtime asked for the module when the module isn't available in worklet runtimes.
+  private let didWarnAboutWorklets = Mutex(false)
+
   /// A process-wide unique ID of the holder. Module objects cached by attached runtimes are tied to it.
   private let holderId: UInt64 = ModuleHolder.nextHolderId.withLock { id in
     defer { id += 1 }
@@ -154,9 +157,24 @@ public final class ModuleHolder {
   }
 
   /// Returns the module object in a runtime other than the main runtime. The object has only the members that
-  /// the `@ExpoModule` macro binds. It is built in that runtime and cached by it.
+  /// the `@ExpoModule` macro binds. It is built in that runtime and cached by it. Returns `nil` for a module without
+  /// the `.worklet` option of the macro.
   @JavaScriptActor
   func getJavaScriptValue(inAttachedRuntime runtime: JavaScriptRuntime) -> JavaScriptValue? {
+    guard type(of: module)._isAvailableInWorklets else {
+      let shouldWarn = didWarnAboutWorklets.withLock { didWarn in
+        defer { didWarn = true }
+        return !didWarn
+      }
+      if shouldWarn {
+        log.warn(
+          "The '\(name)' module isn't available in worklet runtimes, so it's undefined in a worklet. "
+            + "Call the module from the React Native runtime, or opt the module in with `@ExpoModule(.worklet)` "
+            + "when its `@JS` members are safe to call from more than one thread."
+        )
+      }
+      return nil
+    }
     let cache = runtime.coreRuntimeCache
     if let object = cache.moduleObjects.objects[holderId] {
       return object.withUnwrappedValue { $0.asValue() }

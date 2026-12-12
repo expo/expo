@@ -403,7 +403,7 @@ struct EventEmitterTests {
 
   @Test(arguments: ["new expo.EventEmitter()", "expo.modules.TestModule"])
   func `adds and calls listeners in an attached runtime`(emitter: String) throws {
-    appContext.moduleRegistry.register(holder: mockModuleHolder(appContext) {
+    appContext.moduleRegistry.register(holder: mockWorkletModuleHolder(appContext) {
       Name("TestModule")
     })
     let attachedRuntime = JavaScriptRuntime()
