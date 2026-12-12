@@ -112,7 +112,7 @@ See [Error reporting](https://docs.expo.dev/eas/observe/errors/).
 
 ## Custom endpoint
 
-`expo-observe` transmits over the OpenTelemetry Protocol (OTLP) over HTTP with a JSON payload. Set `endpointUrl` in your app config to send the data to your own collector instead. The endpoint exists so that there is no lock-in. The reason to keep the default is attribution: EAS is the only collector that already knows which build and which update a session was running.
+`expo-observe` transmits over the OpenTelemetry Protocol (OTLP) over HTTP with a gzip-compressed JSON payload. Set `endpointUrl` in your app config to send the data to your own collector instead. If your collector cannot read gzip, also set `compression` to `"none"`. The endpoint exists so that there is no lock-in. The reason to keep the default is attribution: EAS is the only collector that already knows which build and which update a session was running.
 
 See [Custom endpoint](https://docs.expo.dev/eas/observe/configuration/#custom-endpoint).
 

@@ -18,6 +18,7 @@ import kotlin.coroutines.resume
 internal class EventDispatcher(
   val projectId: String,
   val baseUrl: String,
+  val useGzip: Boolean = true,
   private val httpClient: OkHttpClient = OkHttpClient()
 ) {
   private val baseProjectUrl: String
@@ -112,7 +113,7 @@ internal class EventDispatcher(
   ) {
     Log.d(OBSERVE_TAG, "Sending events to $endpointUrl")
 
-    val request = Request
+    val requestBuilder = Request
       .Builder()
       .url(endpointUrl)
       // Tells the network observer to skip this request so our own telemetry uploads don't get
@@ -120,9 +121,14 @@ internal class EventDispatcher(
       // forwarding so the server never sees it. Keep the name in sync with `INTERNAL_HEADER_NAME`
       // in `appmetrics/networkrequests/NetworkRequestInterceptor.kt`.
       .addHeader("Expo-AppMetrics-Skip", "1")
-      .addHeader("Content-Encoding", "gzip")
-      .post(gzip(body).toRequestBody("application/json; charset=utf-8".toMediaType()))
-      .build()
+    val mediaType = "application/json; charset=utf-8".toMediaType()
+    val request = if (useGzip) {
+      requestBuilder
+        .addHeader("Content-Encoding", "gzip")
+        .post(gzip(body).toRequestBody(mediaType))
+    } else {
+      requestBuilder.post(body.toRequestBody(mediaType))
+    }.build()
 
     if (BuildConfig.DEBUG) {
       Log.d(OBSERVE_TAG, body)
