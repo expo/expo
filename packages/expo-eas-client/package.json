@@ -38,6 +38,9 @@
     "@expo/internal-scripts": "workspace:*",
     "react-native": "0.89.0"
   },
+  "peerDependencies": {
+    "expo": "*"
+  },
   "jest": {
     "preset": "@expo/internal-scripts"
   }
