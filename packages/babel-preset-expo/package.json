@@ -1,6 +1,6 @@
 {
   "name": "babel-preset-expo",
-  "version": "59.0.0",
+  "version": "59.0.1",
   "description": "The Babel preset for Expo projects",
   "keywords": [
     "babel",
@@ -87,7 +87,7 @@
     "@babel/core": "^7.26.0",
     "@expo/config": "workspace:*",
     "@expo/internal-scripts": "workspace:*",
-    "@expo/metro": "~58.1.0",
+    "@expo/metro": "~58.1.1",
     "@expo/metro-config": "workspace:*",
     "@expo/spawn-async": "^1.8.0",
     "@types/babel__code-frame": "^7.0.1",

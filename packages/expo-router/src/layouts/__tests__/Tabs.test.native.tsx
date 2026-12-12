@@ -2,6 +2,7 @@ import { createContext, use, useState } from 'react';
 import { Button, Text, TextInput } from 'react-native';
 
 import { useLocalSearchParams } from '../../hooks';
+import { router } from '../../imperative-api';
 import { Link } from '../../link/Link';
 import { fireEvent, renderRouter, screen, within } from '../../testing-library';
 import { useNavigation } from '../../useNavigation';
@@ -288,7 +289,7 @@ it('keeps independent stack history in each tab', async () => {
   expect(screen.getByText('A detail')).toBeVisible();
 });
 
-it('removes a tab with href null and redirects an in-app link to it', async () => {
+it('opens a tab with href null from an in-app link without a tab button', async () => {
   await renderRouter({
     _layout: () => (
       <Tabs backBehavior="history">
@@ -297,11 +298,12 @@ it('removes a tab with href null and redirects an in-app link to it', async () =
         <Tabs.Screen name="settings" options={{ tabBarButtonTestID: 'settings-tab' }} />
       </Tabs>
     ),
-    index: function Home() {
+    index: () => <Text>Home screen</Text>,
+    hidden: function Hidden() {
       const navigation = useNavigation();
       return (
         <>
-          <Text>Home screen</Text>
+          <Text>Hidden screen</Text>
           <Button
             title="Go back"
             accessibilityLabel="Go back"
@@ -310,7 +312,6 @@ it('removes a tab with href null and redirects an in-app link to it', async () =
         </>
       );
     },
-    hidden: () => <Text>Hidden screen</Text>,
     settings: () => (
       <>
         <Text>Settings screen</Text>
@@ -327,16 +328,17 @@ it('removes a tab with href null and redirects an in-app link to it', async () =
   expect(screen.queryByTestId('hidden-tab')).toBeNull();
 
   await fireEvent.press(screen.getByText('Open hidden screen'));
-  expect(screen.getByText('Home screen')).toBeVisible();
-  expect(screen.queryByText('Hidden screen')).toBeNull();
-  expect(screen).toHavePathname('/');
+  expect(screen.getByText('Hidden screen')).toBeVisible();
+  expect(screen.getByTestId('settings-tab')).toBeVisible();
+  expect(screen.queryByTestId('hidden-tab')).toBeNull();
+  expect(screen).toHavePathname('/hidden');
 
   await fireEvent.press(screen.getByLabelText('Go back'));
   expect(screen.getByText('Settings screen')).toBeVisible();
   expect(screen).toHavePathname('/settings');
 });
 
-it('redirects when the focused tab’s layout changes its href to null', async () => {
+it('keeps the focused tab open when its layout changes its href to null', async () => {
   const SetSecondHref = createContext<(href: string | null) => void>(() => {});
 
   await renderRouter(
@@ -352,19 +354,7 @@ it('redirects when the focused tab’s layout changes its href to null', async (
           </SetSecondHref.Provider>
         );
       },
-      index: function Home() {
-        const setHref = use(SetSecondHref);
-        return (
-          <>
-            <Text>Home screen</Text>
-            <Button
-              title="Show Second tab"
-              accessibilityLabel="Show Second tab"
-              onPress={() => setHref('/second')}
-            />
-          </>
-        );
-      },
+      index: () => <Text>Home screen</Text>,
       second: function Second() {
         const setHref = use(SetSecondHref);
         return (
@@ -374,6 +364,11 @@ it('redirects when the focused tab’s layout changes its href to null', async (
               title="Hide Second tab"
               accessibilityLabel="Hide Second tab"
               onPress={() => setHref(null)}
+            />
+            <Button
+              title="Show Second tab"
+              accessibilityLabel="Show Second tab"
+              onPress={() => setHref('/second')}
             />
           </>
         );
@@ -386,18 +381,15 @@ it('redirects when the focused tab’s layout changes its href to null', async (
   expect(screen.getByTestId('second-tab')).toBeVisible();
 
   await fireEvent.press(screen.getByLabelText('Hide Second tab'));
-  expect(screen.getByText('Home screen')).toBeVisible();
-  expect(screen.getByTestId('home-tab')).toBeSelected();
+  expect(screen.getByText('Second screen')).toBeVisible();
   expect(screen.queryByTestId('second-tab')).toBeNull();
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/second');
 
   await fireEvent.press(screen.getByLabelText('Show Second tab'));
-  await fireEvent.press(screen.getByTestId('second-tab'));
-  expect(screen.getByText('Second screen')).toBeVisible();
-  expect(screen).toHavePathname('/second');
+  expect(screen.getByTestId('second-tab')).toBeSelected();
 });
 
-it('redirects an initial URL for a tab with href null to the first visible tab', async () => {
+it('opens a tab with href null from an initial URL', async () => {
   await renderRouter(
     {
       _layout: () => (
@@ -412,11 +404,33 @@ it('redirects an initial URL for a tab with href null to the first visible tab',
     { initialUrl: '/second' }
   );
 
-  expect(screen.getByText('Home screen')).toBeVisible();
-  expect(screen.getByTestId('home-tab')).toBeSelected();
-  expect(screen.queryByText('Second screen')).toBeNull();
+  expect(screen.getByText('Second screen')).toBeVisible();
+  expect(screen.getByTestId('home-tab')).toBeVisible();
   expect(screen.queryByTestId('second-tab')).toBeNull();
-  expect(screen).toHavePathname('/');
+  expect(screen).toHavePathname('/second');
+});
+
+it('opens a tab with href null with router.push', async () => {
+  await renderRouter({
+    _layout: () => (
+      <Tabs>
+        <Tabs.Screen name="index" />
+        <Tabs.Screen name="hidden" options={{ href: null }} />
+      </Tabs>
+    ),
+    index: () => (
+      <Button
+        title="Open hidden screen"
+        accessibilityLabel="Open hidden screen"
+        onPress={() => router.push('/hidden')}
+      />
+    ),
+    hidden: () => <Text>Hidden screen</Text>,
+  });
+
+  await fireEvent.press(screen.getByLabelText('Open hidden screen'));
+  expect(screen.getByText('Hidden screen')).toBeVisible();
+  expect(screen).toHavePathname('/hidden');
 });
 
 it('omits a tab declared hidden and redirects when an in-app link opens it', async () => {

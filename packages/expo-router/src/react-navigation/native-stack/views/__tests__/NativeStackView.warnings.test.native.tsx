@@ -1,5 +1,5 @@
 import { act, screen } from '@testing-library/react-native';
-import { Platform, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import { router } from '../../../../imperative-api';
 import Stack from '../../../../layouts/StackClient';
@@ -42,7 +42,7 @@ it('warns once for each route without presentation pushed above a modal', async 
   expect(warn).toHaveBeenCalledTimes(2);
 });
 
-(Platform.OS === 'ios' ? it : it.skip)(
+(process.env.EXPO_OS === 'ios' ? it : it.skip)(
   'warns when a card route is pushed above a modal',
   async () => {
     await renderRouter({

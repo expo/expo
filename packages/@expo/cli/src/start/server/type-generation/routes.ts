@@ -63,7 +63,7 @@ async function typedRoutes(
       server,
       metro,
       eventTypes: ['add', 'delete', 'change'],
-      callback: typedRoutesModule.getWatchHandler(typesDirectory),
+      callback: typedRoutesModule.getWatchHandler(typesDirectory, { options: plugin }),
     });
   }
 

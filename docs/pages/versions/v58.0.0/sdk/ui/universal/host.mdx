@@ -153,6 +153,32 @@ export default function MatchContentsExample() {
 
 </ComponentExample>
 
+### Fit contents
+
+Use `fitContents` when the content must take its ideal size, but must not grow past its parent. For example, a button in a row next to other views. The `Host` takes the ideal size of its content, up to the free space in its parent. When the space is smaller, the content lays out in the smaller size, so a label wraps or truncates. When the space grows again, the `Host` grows back to the ideal size. On Android and iOS, this is forwarded to the platform-native `Host` (see [Jetpack Compose](../jetpack-compose/host)/[SwiftUI](../swift-ui/host)). On web, the `Host` uses the CSS `fit-content` size.
+
+Unlike `fitContents`, `matchContents` always gives the `Host` the ideal size of its content, so the content can run past a narrow parent.
+
+You can pass a boolean, or an object to fit each axis independently. On each fit axis, `fitContents` sets `flexShrink: 1` and a `maxWidth` or `maxHeight` of `'100%'` on the `Host`. A value in `style` takes precedence. On the same axis, `fitContents` takes precedence over `matchContents`. Set `fitContents` once, on mount.
+
+```tsx FitContentsExample.tsx
+import { Button, Host } from '@expo/ui';
+import { Text, View } from 'react-native';
+
+export default function FitContentsExample() {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <Host fitContents>
+        <Button label="Save changes" onPress={() => {}} />
+      </Host>
+      <Text>Last saved 2 minutes ago</Text>
+    </View>
+  );
+}
+```
+
+> **info** In a column, a `fitContents` host takes the size of its content and does not stretch to the width of its parent. For a full-width control, do not use `fitContents`. Set `style={{ width: '100%' }}` on the `Host`.
+
 ### Layout direction
 
 Use `layoutDirection` to render the subtree as left-to-right or right-to-left. On Android and iOS, this is forwarded to the platform-native `Host` (see [Jetpack Compose](../jetpack-compose/host)/[SwiftUI](../swift-ui/host) for the exact platform semantics). On web, it sets the `dir` attribute on the underlying `View` so descendants inherit the chosen direction.

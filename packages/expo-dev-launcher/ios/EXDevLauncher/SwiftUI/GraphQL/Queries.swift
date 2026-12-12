@@ -2,15 +2,25 @@
 
 import Foundation
 
+enum UserProfileError: Error {
+  /// The server rejected the session. Only this error removes the session.
+  case sessionRejected
+}
+
 class Queries {
   static func getUserProfile() async throws -> User {
     let query = """
     {
-      meUserActor {
+      meActor {
         id
-        appCount
-        username
         isExpoAdmin
+        ... on UserActor {
+          appCount
+          username
+        }
+        ... on PartnerActor {
+          username
+        }
         accounts {
           id
           name
@@ -24,8 +34,11 @@ class Queries {
     }
     """
 
-    let response: MeUserActorResponse = try await APIClient.shared.request(query)
-    return response.data.meUserActor
+    let response: MeActorResponse = try await APIClient.shared.request(query)
+    guard let actor = response.data.meActor else {
+      throw response.isRevokedSession ? UserProfileError.sessionRejected : APIError.invalidResponse
+    }
+    return actor
   }
 
   static func getBranches(

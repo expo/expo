@@ -80,7 +80,7 @@ export type RouterPageBlurredMark = BaseRouterPerformanceMark<
 >;
 
 /**
- * A screen unmounted, or its route info changed.
+ * A screen unmounted.
  */
 export type RouterPageRemovedMark = BaseRouterPerformanceMark<
   'expo-router:page-removed',

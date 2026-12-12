@@ -266,6 +266,7 @@ class HomeViewModel: ObservableObject {
   }
 
   func openApp(url: String, snackParams: NSDictionary) {
+    LaunchURLDeviceLogin.clear()
     openAppViaBridge(url: url, snackParams: snackParams)
   }
 

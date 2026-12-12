@@ -25,7 +25,7 @@
               "type": "string"
             },
             {
-              "type": "boolean"
+              "const": false
             }
           ]
         },
@@ -72,7 +72,7 @@
           ]
         },
         "partialRouteTypes": {
-          "description": "Enable or disable partial route type generation. Defaults to `true`.",
+          "description": "Enable or disable partial route type generation. Defaults to `false`.",
           "type": "boolean"
         },
         "redirects": {

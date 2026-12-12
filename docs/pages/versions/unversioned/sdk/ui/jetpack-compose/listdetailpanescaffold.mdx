@@ -1,0 +1,125 @@
+---
+title: ListDetailPaneScaffold
+description: A Jetpack Compose ListDetailPaneScaffold component for list-detail layouts.
+sourceCodeUrl: 'https://github.com/expo/expo/tree/main/packages/expo-ui'
+packageName: '@expo/ui'
+platforms: ['android', 'expo-go']
+isAlpha: true
+---
+
+import APISection from '~/components/plugins/APISection';
+import { APIInstallSection } from '~/components/plugins/InstallSection';
+
+> **important** `ListDetailPaneScaffold` is an [alpha](/more/release-statuses/#alpha) API. It can have breaking changes in a minor release of `@expo/ui`.
+
+Expo UI ListDetailPaneScaffold matches the Material 3 Adaptive [`ListDetailPaneScaffold`](https://developer.android.com/develop/ui/compose/layouts/adaptive/list-detail) API.
+
+The window width decides how many panes are visible:
+
+- On a window at least 840 density-independent pixels (dp) wide, the list pane and the detail pane show side by side.
+- On a narrower window, only the current pane shows. A tablet in portrait or an unfolded foldable can be narrower than 840 dp.
+
+## Installation
+
+<APIInstallSection />
+
+## Usage
+
+### List and detail
+
+Your app handles the system Back gesture. Use the ref to open a pane and `onCurrentDestinationChange` to track which item to show in the detail pane. Call `navigateBack` on the ref when your app decides to go back, for example from a navigator or a button. With the default behavior, the promise returned by `navigateBack` is fulfilled with `false` if no earlier entry changes which panes are visible. On a wide window, both panes stay visible for every entry. Use `onScaffoldValueChange` to track which panes are visible.
+
+```tsx ListDetailExample.tsx
+import {
+  Button,
+  Column,
+  Host,
+  LazyColumn,
+  ListDetailPaneScaffold,
+  type ListDetailPaneScaffoldRef,
+  ListItem,
+  Text,
+} from '@expo/ui/jetpack-compose';
+import {
+  clickable,
+  fillMaxSize,
+} from '@expo/ui/jetpack-compose/modifiers';
+import { useState } from 'react';
+
+const ITEMS = ['Inbox', 'Drafts', 'Sent'];
+
+export default function ListDetailExample() {
+  const [scaffold, setScaffold] =
+    useState<ListDetailPaneScaffoldRef | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [isListHidden, setIsListHidden] = useState(false);
+
+  return (
+    <Host style={{ flex: 1 }}>
+      <ListDetailPaneScaffold
+        ref={setScaffold}
+        onScaffoldValueChange={value =>
+          setIsListHidden(value.list === 'hidden')
+        }
+        onCurrentDestinationChange={destination =>
+          setSelected(destination.contentKey ?? null)
+        }>
+        <ListDetailPaneScaffold.ListPane>
+          <LazyColumn modifiers={[fillMaxSize()]}>
+            {ITEMS.map(item => (
+              <ListItem
+                key={item}
+                modifiers={[
+                  clickable(() =>
+                    scaffold?.navigateTo('detail', item)
+                  ),
+                ]}>
+                <ListItem.HeadlineContent>
+                  <Text>{item}</Text>
+                </ListItem.HeadlineContent>
+              </ListItem>
+            ))}
+          </LazyColumn>
+        </ListDetailPaneScaffold.ListPane>
+        <ListDetailPaneScaffold.DetailPane>
+          <Column>
+            {isListHidden && (
+              <Button onClick={() => scaffold?.navigateBack()}>
+                <Text>Back to list</Text>
+              </Button>
+            )}
+            <Text>{selected ?? 'Select an item'}</Text>
+          </Column>
+        </ListDetailPaneScaffold.DetailPane>
+      </ListDetailPaneScaffold>
+    </Host>
+  );
+}
+```
+
+### Open the detail pane on mount
+
+Use `initialDestinationHistory` to open the detail pane without an animation, for example from a deep link. Start the history with the list entry. Initialize your selected item from the last entry in that history. `onCurrentDestinationChange` fires only for changes after mount.
+
+On a narrow window, `navigateBack()` returns to the list. On a wide window, both entries show the same panes, so the promise returned by `navigateBack()` is fulfilled with `false`. `navigateBack('popLatest')` removes the detail entry even when both panes stay visible.
+
+```tsx
+<ListDetailPaneScaffold
+  initialDestinationHistory={[
+    { pane: 'list' },
+    { pane: 'detail', contentKey: 'Inbox' },
+  ]}>
+  {/* ... */}
+</ListDetailPaneScaffold>
+```
+
+## API
+
+```tsx
+import { ListDetailPaneScaffold } from '@expo/ui/jetpack-compose';
+```
+
+<APISection
+  packageName="expo-ui/jetpack-compose/listdetailpanescaffold"
+  apiName="ListDetailPaneScaffold"
+/>

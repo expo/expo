@@ -1,4 +1,4 @@
-import { Platform, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 
 import { router } from '../../imperative-api';
 import { resolveHref } from '../../link/href';
@@ -42,7 +42,7 @@ function ButtonLink({ href, onPress, ...rest }: ButtonProps & { href: Href }) {
         onPress?.(event);
         // `PlatformPressable` prevents unmodified web clicks before calling `onPress`, so a
         // consumer cannot cancel navigation there with `preventDefault`; on native, they can.
-        if (Platform.OS === 'web' || !event?.defaultPrevented) {
+        if (process.env.EXPO_OS === 'web' || !event?.defaultPrevented) {
           router.navigate(href);
         }
       }}
@@ -90,7 +90,7 @@ function ButtonBase({
         color: alpha(textColor, (alpha(textColor) ?? 1) * 0.15) ?? textColor,
         ...android_ripple,
       }}
-      pressOpacity={Platform.OS === 'ios' ? undefined : 1}
+      pressOpacity={process.env.EXPO_OS === 'ios' ? undefined : 1}
       hoverEffect={{ color: textColor }}
       style={[{ backgroundColor }, styles.button, style]}>
       <Text style={[{ color: textColor }, fonts.regular, styles.text]}>{children}</Text>

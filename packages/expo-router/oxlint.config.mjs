@@ -24,6 +24,14 @@ export default defineConfig({
   ],
   rules: {
     'import/no-cycle': 'error',
+    'no-restricted-properties': [
+      'error',
+      {
+        object: 'Platform',
+        property: 'OS',
+        message: 'Use process.env.EXPO_OS so Expo can inline the platform at build time.',
+      },
+    ],
     // expo-router passes `children` via props in a number of places (notably tests); accepted here.
     'react/no-children-prop': 'off',
   },

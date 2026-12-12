@@ -1,6 +1,6 @@
 {
   "name": "expo-router",
-  "version": "59.0.0",
+  "version": "59.0.1",
   "description": "Expo Router is a file-based router for React Native and web applications.",
   "keywords": [
     "expo",
