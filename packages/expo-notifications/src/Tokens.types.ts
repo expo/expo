@@ -1,7 +1,12 @@
+/** The field to use when addressing an Android installation through FCM. */
+export type FcmTargetType = 'token' | 'fid';
+
 // @docsMissing
 export interface NativeDevicePushToken {
   type: 'ios' | 'android';
   data: string;
+  /** Android FCM target kind. Older registration tokens can omit this field. */
+  fcmTargetType?: FcmTargetType;
 }
 
 // @docsMissing
@@ -40,6 +45,7 @@ export type ImplicitlySupportedDevicePushToken = {
    * Push token data in the format used by the platform.
    */
   data: any;
+  fcmTargetType?: FcmTargetType;
 };
 
 /**
