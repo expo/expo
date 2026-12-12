@@ -59,6 +59,7 @@ import { toPosixPath } from '../../../utils/filePath';
 import { getEnvFiles, reloadEnvFiles } from '../../../utils/nodeEnv';
 import { AndroidAppIdResolver } from '../../platforms/android/AndroidAppIdResolver';
 import { AppleAppIdResolver } from '../../platforms/ios/AppleAppIdResolver';
+import { removeDevServerInfo, writeDevServerInfo } from '../../project/devServerInfo';
 import type { BundlerStartOptions, DevServerInstance } from '../BundlerDevServer';
 import { BundlerDevServer } from '../BundlerDevServer';
 import { evalMetroAndWrapFunctions, evalMetroNoHandling } from '../getStaticRenderFunctions';
@@ -72,6 +73,10 @@ import { InterstitialPageMiddleware } from '../middleware/InterstitialPageMiddle
 import { OpenHostSupportEntry, OpenMiddleware, OpenPlatform } from '../middleware/OpenMiddleware';
 import { RuntimeRedirectMiddleware } from '../middleware/RuntimeRedirectMiddleware';
 import { ServeStaticMiddleware } from '../middleware/ServeStaticMiddleware';
+import {
+  createReloadFlushMiddleware,
+  TransactionMiddleware,
+} from '../middleware/TransactionMiddleware';
 import type { ExpoMetroOptions, SerializerOptions } from '../middleware/metroOptions';
 import {
   convertPathToModuleSpecifier,
@@ -88,6 +93,7 @@ import { createInfoHandler, createOpen } from '../middleware/openHandlers';
 import type { ServerNext, ServerRequest, ServerResponse } from '../middleware/server.types';
 import { startTypescriptTypeGenerationAsync } from '../type-generation/startTypescriptTypeGeneration';
 import type { MetroTerminalReporter } from './MetroTerminalReporter';
+import { MetroTransactions } from './MetroTransactions';
 import {
   createServerComponentsMiddleware,
   fileURLToFilePath,
@@ -1520,6 +1526,31 @@ export class MetroBundlerDevServer extends BundlerDevServer {
           appDir,
         }).getHandler()
       );
+
+      if (env.EXPO_UNSTABLE_AGENT_TRANSACTIONS) {
+        const transactions = new MetroTransactions({
+          onPause: (labels) => {
+            Log.log(
+              chalk.dim(`› Fast Refresh paused${labels.length ? ` by ${labels.join(', ')}` : ''}`)
+            );
+            this.broadcastMessage('sendDevCommand', { name: 'fast-refresh-paused' });
+          },
+          onResume: () => {
+            this.broadcastMessage('sendDevCommand', { name: 'fast-refresh-resumed' });
+          },
+        });
+        transactions.gateGraphListeners(metro.getBundler().getDeltaBundler());
+        transactions.gateGraphUpdates(metro.getBundler());
+        if (hmrServer) {
+          transactions.trackBundlingErrors(hmrServer);
+        }
+        middleware.use(
+          new TransactionMiddleware(this.projectRoot, { transactions, serverBaseUrl }).getHandler()
+        );
+        prependMiddleware(middleware, createReloadFlushMiddleware(transactions));
+        writeDevServerInfo(this.projectRoot, { url: serverBaseUrl, pid: process.pid });
+        process.on('exit', () => removeDevServerInfo(this.projectRoot, serverBaseUrl));
+      }
 
       // For providing info to the error overlay.
       middleware.use((req: ServerRequest, res: ServerResponse, next: ServerNext) => {
