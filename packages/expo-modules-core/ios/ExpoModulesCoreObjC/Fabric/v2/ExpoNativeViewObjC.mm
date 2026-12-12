@@ -75,7 +75,10 @@ std::shared_ptr<const views::NewComponentFlavor> makeComponentFlavor(
 )
 {
   // SwiftUI renders the children of these views and places the views.
-  const bool isSwiftUIView = [viewClass isSubclassOfClass:[ExpoSwiftUIViewObjC class]];
+  bool isSwiftUIView = [viewClass isSubclassOfClass:[ExpoSwiftUIViewObjC class]];
+#if !TARGET_OS_OSX
+  isSwiftUIView = isSwiftUIView || [viewClass isSubclassOfClass:[ExpoSwiftUIViewObjCDev class]];
+#endif
   return std::make_shared<const views::NewComponentFlavor>(views::NewComponentFlavor{
     .name = std::move(name),
     .decoder = std::move(decoder),

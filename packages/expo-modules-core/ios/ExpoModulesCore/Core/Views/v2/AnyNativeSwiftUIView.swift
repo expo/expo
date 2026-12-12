@@ -46,6 +46,12 @@ public protocol AnyNativeSwiftUIView: AnyNativeView, SwiftUI.View {
 
 extension AnyNativeSwiftUIView {
   public static var _componentViewBaseClass: AnyClass {
+    #if !os(macOS)
+    // Not `EXAppDefines.APP_RCT_DEV`, which throws when the `expo` package didn't load the defines (unit tests).
+    if EXAppDefines.getAllDefines()["APP_RCT_DEV"] as? Bool == true {
+      return SwiftUINativeViewDev<Self>.self
+    }
+    #endif
     return SwiftUINativeView<Self>.self
   }
 }
