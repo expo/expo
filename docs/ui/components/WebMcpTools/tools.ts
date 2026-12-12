@@ -35,17 +35,22 @@ type InputSchema = {
   additionalProperties: false;
 };
 
+type OutputSchema = { type: 'object'; oneOf: Record<string, unknown>[] };
+
+type ToolResult = string | Record<string, unknown>;
+
 export type WebMcpTool = {
   name: string;
   title: string;
   description: string;
   inputSchema: InputSchema;
+  outputSchema?: OutputSchema;
   annotations: {
     readOnlyHint: boolean;
     untrustedContentHint?: boolean;
     consequentialHint?: boolean;
   };
-  execute: (input: ToolInput, options: { signal: AbortSignal }) => Promise<string>;
+  execute: (input: ToolInput, options: { signal: AbortSignal }) => Promise<ToolResult>;
 };
 
 const SEARCH = {
@@ -152,7 +157,7 @@ function checkInput(input: ToolInput, schema: InputCheckSchema) {
 }
 
 function errorResult(error: unknown) {
-  return `Error: ${error instanceof Error ? error.message : String(error)}`;
+  return { error: error instanceof Error ? error.message : String(error) };
 }
 
 function errorOutcome(error: unknown) {
@@ -434,7 +439,7 @@ async function getPageInfoAsync(
   { signal }: { signal: AbortSignal }
 ) {
   const info = parsePageInfo(await readPageMarkdownAsync(path, signal));
-  return JSON.stringify({ path: toSiteUrl(path).pathname, ...info });
+  return { path: toSiteUrl(path).pathname, ...info };
 }
 
 function sectionName(section: NavigationRoute) {
@@ -469,9 +474,12 @@ function listPages(route: NavigationRoute, section: string, group?: string): Pag
 
 async function listSectionsAsync({ area, section }: ToolInput) {
   if (area === undefined) {
-    return JSON.stringify(
-      NAVIGATION_AREAS.map(name => ({ area: name, sections: sectionsOf(name).map(sectionName) }))
-    );
+    return {
+      areas: NAVIGATION_AREAS.map(name => ({
+        area: name,
+        sections: sectionsOf(name).map(sectionName),
+      })),
+    };
   }
   const sections = sectionsOf(area as NavigationArea);
   const matches = sections.filter(node => section === undefined || sectionName(node) === section);
@@ -481,11 +489,11 @@ async function listSectionsAsync({ area, section }: ToolInput) {
       'sidebar_section'
     );
   }
-  return JSON.stringify(
-    matches.flatMap(node =>
+  return {
+    pages: matches.flatMap(node =>
       (node.children ?? []).flatMap(child => listPages(child, sectionName(node)))
-    )
-  );
+    ),
+  };
 }
 
 async function searchDocsAsync(
@@ -525,7 +533,7 @@ async function searchDocsAsync(
       path: `${url.pathname}${url.hash}`,
     };
   });
-  return JSON.stringify(results);
+  return { results };
 }
 
 async function getSiteOverviewAsync(_input: ToolInput, { signal }: { signal: AbortSignal }) {
@@ -546,7 +554,7 @@ async function readSkillAsync({ skill_name }: ToolInput, { signal }: { signal: A
 async function askDocsAsync({ query }: ToolInput, { signal }: { signal: AbortSignal }) {
   const question = requireText(query, 'query');
   const { askKapaAsync } = await import('./askDocs');
-  return JSON.stringify(await askKapaAsync(question, signal));
+  return await askKapaAsync(question, signal);
 }
 
 async function navigatePageAsync({ path }: ToolInput) {
@@ -681,8 +689,8 @@ export function registerWebMcpTools() {
           name: 'search_docs',
           title: 'Search Expo docs',
           description:
-            'Searches the Expo documentation and returns matching sections as JSON with a title and ' +
-            'a path. Pass a path to get_page_markdown to read a result.',
+            'Searches the Expo documentation and returns the sections that match. Read a result ' +
+            'with get_page_markdown.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -695,6 +703,34 @@ export function registerWebMcpTools() {
             },
             required: ['query'],
             additionalProperties: false,
+          },
+          outputSchema: {
+            type: 'object',
+            oneOf: [
+              {
+                type: 'object',
+                properties: {
+                  results: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        title: { type: 'string' },
+                        path: { type: 'string', description: 'Pass to get_page_markdown.' },
+                      },
+                      required: ['title', 'path'],
+                    },
+                  },
+                },
+                required: ['results'],
+              },
+              {
+                type: 'object',
+                properties: { error: { type: 'string' } },
+                required: ['error'],
+                additionalProperties: false,
+              },
+            ],
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) => runToolAsync('search_docs', searchDocsAsync, input, options),
@@ -743,9 +779,8 @@ export function registerWebMcpTools() {
           name: 'get_page_info',
           title: 'Get Expo docs page details',
           description:
-            'Returns the title, description, other frontmatter fields, and headings of an Expo ' +
-            'documentation page as JSON, without the page text. Use it to find a section before ' +
-            'reading the page with get_page_markdown.',
+            'Returns the frontmatter and headings of an Expo documentation page, without the page ' +
+            'text. Use it to find a section before reading the page with get_page_markdown.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -757,6 +792,41 @@ export function registerWebMcpTools() {
               },
             },
             additionalProperties: false,
+          },
+          outputSchema: {
+            type: 'object',
+            oneOf: [
+              {
+                type: 'object',
+                properties: {
+                  path: { type: 'string' },
+                  title: { type: 'string' },
+                  description: { type: 'string' },
+                  headings: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        level: { type: 'integer' },
+                        text: {
+                          type: 'string',
+                          description: 'Pass as section to get_page_markdown.',
+                        },
+                      },
+                      required: ['level', 'text'],
+                    },
+                  },
+                },
+                required: ['path', 'headings'],
+                additionalProperties: { type: 'string' },
+              },
+              {
+                type: 'object',
+                properties: { error: { type: 'string' } },
+                required: ['error'],
+                additionalProperties: false,
+              },
+            ],
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
@@ -786,9 +856,8 @@ export function registerWebMcpTools() {
           name: 'list_sections',
           title: 'List Expo docs sections',
           description:
-            'Without input, returns each area of the Expo docs sidebar with its section names as JSON. ' +
-            'With an area, returns the pages of that area, or of one section when you also pass ' +
-            'section, with a title and a path for each page.',
+            'Without input, returns the areas of the Expo docs sidebar and their sections. With an ' +
+            'area, returns the pages of that area, or of one section when you also pass section.',
           inputSchema: {
             type: 'object',
             properties: {
@@ -804,6 +873,57 @@ export function registerWebMcpTools() {
               },
             },
             additionalProperties: false,
+          },
+          outputSchema: {
+            type: 'object',
+            oneOf: [
+              {
+                type: 'object',
+                properties: {
+                  areas: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        area: { type: 'string' },
+                        sections: {
+                          type: 'array',
+                          items: { type: 'string' },
+                          description: 'Pass one as section with this area.',
+                        },
+                      },
+                      required: ['area', 'sections'],
+                    },
+                  },
+                },
+                required: ['areas'],
+              },
+              {
+                type: 'object',
+                properties: {
+                  pages: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        section: { type: 'string' },
+                        group: { type: 'string' },
+                        title: { type: 'string' },
+                        path: { type: 'string', description: 'Pass to get_page_markdown.' },
+                      },
+                      required: ['section', 'title', 'path'],
+                    },
+                  },
+                },
+                required: ['pages'],
+              },
+              {
+                type: 'object',
+                properties: { error: { type: 'string' } },
+                required: ['error'],
+                additionalProperties: false,
+              },
+            ],
           },
           annotations: { readOnlyHint: true },
           execute: (input, options) =>
@@ -845,12 +965,38 @@ export function registerWebMcpTools() {
           title: 'Ask the Expo docs AI assistant',
           description:
             'Asks the Expo documentation AI assistant (Kapa) a question and returns its answer with ' +
-            'source links as JSON. The answer is generated and can take several seconds.',
+            'source links. The answer is generated and can take several seconds.',
           inputSchema: {
             type: 'object',
             properties: { query: { type: 'string', description: 'The question to ask.' } },
             required: ['query'],
             additionalProperties: false,
+          },
+          outputSchema: {
+            type: 'object',
+            oneOf: [
+              {
+                type: 'object',
+                properties: {
+                  answer: { type: 'string' },
+                  sources: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: { title: { type: 'string' }, url: { type: 'string' } },
+                      required: ['title', 'url'],
+                    },
+                  },
+                },
+                required: ['answer', 'sources'],
+              },
+              {
+                type: 'object',
+                properties: { error: { type: 'string' } },
+                required: ['error'],
+                additionalProperties: false,
+              },
+            ],
           },
           annotations: { readOnlyHint: true, untrustedContentHint: true },
           execute: (input, options) => runToolAsync('ask_docs', askDocsAsync, input, options),
