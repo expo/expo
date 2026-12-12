@@ -56,33 +56,33 @@ struct LocalizationModuleJavaScriptTests {
   }
 
   @Test
-  func `sends both events once for each notification until the last listener is removed`() throws {
+  func `sends the event once for each notification until the last listener is removed`() throws {
     let runtime = runtime
     try runtime.execute {
       try runtime.eval(
         """
         globalThis.received = []
-        globalThis.localeSubscription = expo.modules.ExpoLocalization.addListener('onLocaleSettingsChanged', payload => {
-          received.push('locale:' + typeof payload)
+        globalThis.firstSubscription = expo.modules.ExpoLocalization.addListener('onLocalizationSettingsChanged', payload => {
+          received.push('first:' + typeof payload)
         })
-        globalThis.calendarSubscription = expo.modules.ExpoLocalization.addListener('onCalendarSettingsChanged', payload => {
-          received.push('calendar:' + typeof payload)
+        globalThis.secondSubscription = expo.modules.ExpoLocalization.addListener('onLocalizationSettingsChanged', payload => {
+          received.push('second:' + typeof payload)
         })
         """
       )
     }
 
     NotificationCenter.default.post(name: UIApplication.significantTimeChangeNotification, object: nil)
-    #expect(try eval("JSON.stringify(received.splice(0))") == #"["locale:undefined","calendar:undefined"]"#)
+    #expect(try eval("JSON.stringify(received.splice(0))") == #"["first:undefined","second:undefined"]"#)
 
     try runtime.execute {
-      try runtime.eval("localeSubscription.remove()")
+      try runtime.eval("firstSubscription.remove()")
     }
     NotificationCenter.default.post(name: UIApplication.significantTimeChangeNotification, object: nil)
-    #expect(try eval("JSON.stringify(received.splice(0))") == #"["calendar:undefined"]"#)
+    #expect(try eval("JSON.stringify(received.splice(0))") == #"["second:undefined"]"#)
 
     try runtime.execute {
-      try runtime.eval("calendarSubscription.remove()")
+      try runtime.eval("secondSubscription.remove()")
     }
     NotificationCenter.default.post(name: UIApplication.significantTimeChangeNotification, object: nil)
     #expect(try eval("JSON.stringify(received.splice(0))") == "[]")
