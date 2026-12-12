@@ -330,8 +330,16 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          url=$(gh api "repos/$GITHUB_REPOSITORY/pulls?base=sdk-$SDK&head=expo-bot:bot/sdk-$SDK-cherry-pick-$PR_NUMBER&state=all" --jq '.[0].html_url // empty')
-          echo "url=$url" >> "$GITHUB_OUTPUT"
+          prefix="bot/sdk-$SDK-cherry-pick-$PR_NUMBER"
+          branch=$prefix
+          while true; do
+            prs=$(gh api "repos/$GITHUB_REPOSITORY/pulls?base=sdk-$SDK&head=expo-bot:$branch&state=all")
+            closed=$(jq -r '.[0] | select(.state == "closed" and .merged_at == null) | .number' <<< "$prs")
+            [[ -n "$closed" ]] || break
+            branch="$prefix-retry-$closed"
+          done
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          jq -r '"url=" + (.[0].html_url // "")' <<< "$prs" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.repository.default_branch }}
@@ -407,6 +415,7 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.EXPO_BOT_GITHUB_TOKEN }}
           EXISTING_PR: ${{ steps.existing.outputs.url }}
+          DRAFT_BRANCH: ${{ steps.existing.outputs.branch }}
           FILES: ${{ steps.draft.outputs.files }}
           REBUILD: ${{ steps.rebuild.outcome }}
         run: bash .github/scripts/sdk-backport/publish.sh

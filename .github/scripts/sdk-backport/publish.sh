@@ -2,7 +2,7 @@
 set -euo pipefail
 fork=expo-bot/expo
 target="sdk-$SDK"
-branch="bot/sdk-$SDK-cherry-pick-$PR_NUMBER"
+branch=$DRAFT_BRANCH
 url=$EXISTING_PR
 if [[ -z "$url" ]]; then
   cd "$RUNNER_TEMP/candidate"

@@ -289,6 +289,7 @@ esac
             SDK: '93',
             PR_NUMBER: '1',
             PR_AUTHOR: 'octocat',
+            DRAFT_BRANCH: 'bot/sdk-93-cherry-pick-1-retry-41',
             DRAFT_STATE: JSON.stringify(state),
             REVIEW_EXIT_CODE: String(reviewExitCode),
             GITHUB_REPOSITORY: 'expo/expo',
@@ -301,7 +302,7 @@ esac
         }
       );
     const pushed = git(repo, 'rev-parse', 'HEAD');
-    const ref = 'refs/heads/bot/sdk-93-cherry-pick-1';
+    const ref = 'refs/heads/bot/sdk-93-cherry-pick-1-retry-41';
     const advanced = git(
       origin,
       'commit-tree',
@@ -345,7 +346,10 @@ esac
       /pr comment 1 .*https:\/\/example.com\/draft .*could not request a review from @octocat/
     );
     assert.equal(published.match(/pr create /g)?.length, 2);
-    assert.match(published, /--draft --base sdk-93 --head expo-bot:bot\/sdk-93-cherry-pick-1/);
+    assert.match(
+      published,
+      /--draft --base sdk-93 --head expo-bot:bot\/sdk-93-cherry-pick-1-retry-41/
+    );
   });
 
   it('leaves the SDK tip alone when Claude declines or returns an invalid hunk', async () => {
