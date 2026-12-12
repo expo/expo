@@ -30,3 +30,4 @@ export {
   getBackgroundSessionStatus,
 } from './BackgroundSession';
 export { geocode, reverseGeocode } from './geocoding';
+export { LocationButton } from './LocationButton';

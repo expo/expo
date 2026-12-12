@@ -8,3 +8,4 @@ export * from './Geocoding.types';
 export * from './Heading.types';
 export * from './Geofencing.types';
 export * from './Watch.types';
+export * from './LocationButton.types';
