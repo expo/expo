@@ -13,34 +13,36 @@ import expo.modules.kotlin.types.toJSValueExperimental
 @Suppress("KotlinJniMissingFunction")
 @DoNotStrip
 class JavaCallback @DoNotStrip internal constructor(@DoNotStrip private val mHybridData: HybridData) : Destructible {
-  operator fun invoke(value: Any?) = checkIfValid {
+  operator fun invoke(value: Any?) {
     val result = JSTypeConverterProvider.convertToJSValue(value, useExperimentalConverter = true)
-    if (result == null) {
-      invokeNative()
-      return
-    }
+    checkIfValid {
+      if (result == null) {
+        invokeNative()
+        return
+      }
 
-    when (result) {
-      is Int -> invokeNative(result)
-      is Boolean -> invokeNative(result)
-      is Double -> invokeNative(result)
-      is Float -> invokeNative(result)
-      is String -> invokeNative(result)
-      is Collection<*> -> invokeNative(result)
-      is Map<*, *> ->
-        @Suppress("UNCHECKED_CAST")
-        invokeNative(result as Map<String, Any?>)
-      is WritableNativeArray -> invokeNative(result)
-      is WritableNativeMap -> invokeNative(result)
-      is SharedObject -> invokeNative(result)
-      is ArrayBuffer -> invokeNative(result)
-      is JavaScriptArrayBuffer -> invokeNative(result)
-      is NativeArrayBuffer -> invokeNative(result)
-      is IntArray -> invokeIntArray(result)
-      is LongArray -> invokeLongArray(result)
-      is FloatArray -> invokeFloatArray(result)
-      is DoubleArray -> invokeDoubleArray(result)
-      else -> throw UnexpectedException("Unknown type: ${result.javaClass}")
+      when (result) {
+        is Int -> invokeNative(result)
+        is Boolean -> invokeNative(result)
+        is Double -> invokeNative(result)
+        is Float -> invokeNative(result)
+        is String -> invokeNative(result)
+        is Collection<*> -> invokeNative(result)
+        is Map<*, *> ->
+          @Suppress("UNCHECKED_CAST")
+          invokeNative(result as Map<String, Any?>)
+        is WritableNativeArray -> invokeNative(result)
+        is WritableNativeMap -> invokeNative(result)
+        is SharedObject -> invokeNative(result)
+        is ArrayBuffer -> invokeNative(result)
+        is JavaScriptArrayBuffer -> invokeNative(result)
+        is NativeArrayBuffer -> invokeNative(result)
+        is IntArray -> invokeIntArray(result)
+        is LongArray -> invokeLongArray(result)
+        is FloatArray -> invokeFloatArray(result)
+        is DoubleArray -> invokeDoubleArray(result)
+        else -> throw UnexpectedException("Unknown type: ${result.javaClass}")
+      }
     }
   }
 
@@ -68,12 +70,18 @@ class JavaCallback @DoNotStrip internal constructor(@DoNotStrip private val mHyb
     invokeNative(result)
   }
 
-  operator fun invoke(result: Collection<Any?>) = checkIfValid {
-    invokeNative(result.toJSValueExperimental())
+  operator fun invoke(result: Collection<Any?>) {
+    val converted = result.toJSValueExperimental()
+    checkIfValid {
+      invokeNative(converted)
+    }
   }
 
-  operator fun invoke(result: Map<String, Any?>) = checkIfValid {
-    invokeNative(result.toJSValueExperimental())
+  operator fun invoke(result: Map<String, Any?>) {
+    val converted = result.toJSValueExperimental()
+    checkIfValid {
+      invokeNative(converted)
+    }
   }
 
   operator fun invoke(code: String?, errorMessage: String) = checkIfValid {
@@ -102,16 +110,14 @@ class JavaCallback @DoNotStrip internal constructor(@DoNotStrip private val mHyb
   private external fun invokeDoubleArray(result: DoubleArray)
 
   private inline fun checkIfValid(body: () -> Unit) {
-    try {
-      body()
-    } catch (e: Throwable) {
+    // resetNative() takes this lock before freeing the native callback.
+    // Convert values before calling this, so the lock covers only the JNI call.
+    synchronized(mHybridData) {
       if (!mHybridData.isValid) {
-        // We know that this particular JavaCallback was invalidated, so it shouldn't be invoked.
-        // To prevent crashes, we decided to suppress the error here.
-        logger.error("Invalidated JavaCallback was invoked", e)
+        logger.warn("Invalidated JavaCallback was invoked")
         return
       }
-      throw e
+      body()
     }
   }
 
