@@ -60,6 +60,10 @@ extension ExpoSwiftUI {
      */
     private let hostingController: UIHostingController<AnyView>
 
+    #if os(iOS)
+    private let scrollViewTouchCanceller: ScrollViewTouchCanceller
+    #endif
+
     /**
      Initializes a SwiftUI hosting view with the given SwiftUI view type.
      */
@@ -77,6 +81,9 @@ extension ExpoSwiftUI {
         controller.sizingOptions = [.intrinsicContentSize]
       }
       self.hostingController = controller
+      #if os(iOS)
+      self.scrollViewTouchCanceller = ScrollViewTouchCanceller(contentView: controller.view)
+      #endif
 
       super.init(appContext: appContext)
 
@@ -97,6 +104,10 @@ extension ExpoSwiftUI {
       // Hosting controller has white background by default,
       // but we always want it to be transparent.
       hostingController.view.backgroundColor = .clear
+      #endif
+
+      #if os(iOS)
+      addGestureRecognizer(scrollViewTouchCanceller)
       #endif
     }
 
@@ -225,6 +236,14 @@ extension ExpoSwiftUI {
         // SwiftUI content can open a menu, and UIKit passes the tap that closes it through to
         // React Native underneath. The gate stops that tap from reaching the view below.
         SystemMenuTouchGate.install(in: window)
+      }
+      #endif
+
+      #if os(iOS)
+      if window != nil {
+        scrollViewTouchCanceller.observeScrollViews(above: self)
+      } else {
+        scrollViewTouchCanceller.stopObservingScrollViews()
       }
       #endif
 
