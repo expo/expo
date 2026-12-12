@@ -64,10 +64,19 @@ function convertRawHeaders(requestHeaders) {
     }
     return headers;
 }
+function createRequestUrl(req) {
+    const proto = 'encrypted' in req.socket && !!req.socket.encrypted ? 'https' : 'http';
+    const origin = `${proto}://${req.headers.host}`;
+    let target = req.url;
+    if (!target.startsWith('/')) {
+        const { pathname, search } = new URL(target, origin);
+        target = pathname + search;
+    }
+    return new URL(origin + target);
+}
 // Convert an http request to an expo request
 function convertRequest(req, res) {
-    const proto = 'encrypted' in req.socket && !!req.socket.encrypted ? 'https' : 'http';
-    const url = new URL(req.url, `${proto}://${req.headers.host}`);
+    const url = createRequestUrl(req);
     // Abort action/loaders once we can no longer write a response or request aborts
     const controller = new AbortController();
     res.once('close', () => {
