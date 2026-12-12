@@ -674,6 +674,8 @@ it('keeps only loader exports in a native loader bundle', async () => {
   expect(result.result.metadata.loaderReference).toBe(route);
 });
 
+// `loader-export-parity.test.ts` covers the plugin output for export specifiers. These tests run the
+// full pipeline to check which imports the route keeps.
 describe('Router loader export specifiers', () => {
   const route = '/app/app/route.tsx';
 
@@ -712,7 +714,7 @@ describe('Router loader export specifiers', () => {
     expect(result.metadata).toMatchObject({ loaderReference: route, performConstantFolding: true });
   });
 
-  it('removes a `export { getData as loader }` local with a call initializer from a client route', async () => {
+  it('removes the server-only imports of a `export { getData as loader }` local with a call initializer from a client route', async () => {
     const result = await transformRoute(`import { readSecret } from './server-only';
       const withLogging = (fn) => fn;
       const getData = withLogging(async () => readSecret());
@@ -723,100 +725,14 @@ describe('Router loader export specifiers', () => {
     expect(result.dependencies).not.toContain('./server-only');
   });
 
-  it('removes only `loader` from `export { loader, other }` in a client route', async () => {
-    const result = await transformRoute(`function loader() { return null; }
-      const other = 1;
-      export { loader, other };`);
-
-    expect(result.code).not.toMatch(/\bloader\b/);
-    expect(result.code).toContain('other = 1');
-    expect(result.metadata.loaderReference).toBe(route);
-  });
-
-  it('keeps the local declaration of `export { getData as loader }` when other code uses it', async () => {
-    const result = await transformRoute(`function getData() { return 'data'; }
-      export { getData as loader };
-      export default function Route() { return getData(); }`);
-
-    expect(result.code).not.toMatch(/\bloader\b/);
-    expect(result.code).toContain('function getData()');
-    expect(result.metadata.loaderReference).toBe(route);
-  });
-
-  it('keeps a destructuring declaration of `export { getData as loader }` that declares other used names', async () => {
-    const result = await transformRoute(`import { make } from './server-only';
-      const { getData, other } = make();
-      export { getData as loader };
-      export default function Route() { return other; }`);
-
-    expect(result.code).not.toMatch(/\bloader\b/);
-    expect(result.code).toMatch(/\{ getData, other \} = /);
-  });
-
-  it('removes several unused specifier locals from one declaration in a loader bundle', async () => {
-    const result = await transformRoute(
-      `const a = 1, b = 2, keep = 3;
-      function loader() { return keep; }
-      export { a, b, loader };`,
-      { isLoaderBundle: 'true' }
-    );
-
-    expect(result.code).toContain('keep = 3');
-    expect(result.code).not.toMatch(/\ba = 1|\bb = 2/);
-  });
-
-  it('removes unused specifier locals of one declaration across export statements in a loader bundle', async () => {
-    const result = await transformRoute(
-      `const a = 1, b = 2, keep = 3;
-      function loader() { return keep; }
-      export { a };
-      export { b };
-      export { loader };`,
-      { isLoaderBundle: 'true' }
-    );
-
-    expect(result.code).toContain('keep = 3');
-    expect(result.code).not.toMatch(/\ba = 1|\bb = 2/);
-  });
-
-  it.each([
-    ['function', 'export function getData() { return 1; }', 'function getData()'],
-    ['const', 'export const getData = () => 1;', 'getData = () => 1'],
-    ['destructuring', 'export const { getData } = { getData: () => 1 };', '{ getData } = '],
-  ])(
-    'keeps an exported %s that `export { getData as loader }` names in a loader bundle',
-    async (_kind, declaration, kept) => {
-      const result = await transformRoute(
-        `${declaration}
-        export { getData as loader };`,
-        { isLoaderBundle: 'true' }
-      );
-
-      expect(result.code).toContain(kept);
-      expect(result.code).toMatch(/"loader".*return getData;/);
-      expect(result.code).not.toMatch(/"getData"/);
-    }
-  );
-
-  it('removes an exported declaration that only `export type { getData as loader }` names in a loader bundle', async () => {
-    const result = await transformRoute(
-      `export const getData = 1;
-      export type { getData as loader };`,
-      { isLoaderBundle: 'true' }
-    );
-
-    expect(result.code).not.toMatch(/\bgetData\b/);
-  });
-
-  it('removes `export { loader } from` re-exports from a client route', async () => {
+  it('removes the dependency of `export { loader } from` from a client route', async () => {
     const result = await transformRoute(`export { loader } from './loader';
       export { other } from './other';`);
 
     expect(result.dependencies).toEqual(['./other']);
-    expect(result.metadata).toMatchObject({ loaderReference: route, performConstantFolding: true });
   });
 
-  it('keeps only `loader` specifiers in a loader bundle', async () => {
+  it('removes the dependencies of non-loader specifiers from a loader bundle', async () => {
     const result = await transformRoute(
       `function loader() { return null; }
       function other() {}
@@ -825,20 +741,15 @@ describe('Router loader export specifiers', () => {
       { isLoaderBundle: 'true' }
     );
 
-    expect(result.code).toContain('function loader()');
-    expect(result.code).not.toMatch(/\bother\b|\bloader2\b/);
     expect(result.dependencies).toEqual([]);
-    expect(result.metadata.loaderReference).toBe(route);
   });
 
-  it('keeps `export { getData as loader } from` in a loader bundle', async () => {
+  it('keeps the dependency of `export { getData as loader } from` in a loader bundle', async () => {
     const result = await transformRoute(`export { getData as loader, helper } from './data';`, {
       isLoaderBundle: 'true',
     });
 
     expect(result.dependencies).toEqual(['./data']);
-    expect(result.code).not.toMatch(/\bhelper\b/);
-    expect(result.metadata.loaderReference).toBe(route);
   });
 });
 
