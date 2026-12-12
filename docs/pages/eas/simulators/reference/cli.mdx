@@ -360,13 +360,17 @@ After the session stops, use `--output <path>` to download one saved **.ips** re
 
 ## `simulator:egress`
 
-Run the local egress client for the session in **.env.eas-simulator**:
+Start the session with `--egress local --non-interactive`. Run the egress client from a project directory on macOS or Linux with an arm64 or x64 processor.
+
+The client reads session credentials from **.env.eas-simulator**. To connect from another computer, copy the file to the project directory on that computer.
 
 <Terminal cmd={['$ eas simulator:egress']} />
 
-The session must have started with `--egress local`. In interactive mode, `simulator:start` runs the egress client in the same terminal, so you do not need this command. With `--non-interactive`, run `simulator:egress` in another terminal and keep it running for the life of the session.
+Keep the client running for the life of the session. When you start a session interactively, `simulator:start` runs the egress client in the same terminal.
 
-Use `--config-type env` to read the session credentials from the shell environment instead of **.env.eas-simulator**. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop the egress client. The session keeps running, and proxied requests fail until the client connects again.
+If you start with `--non-interactive --out-config-type env` and omit `--json`, `simulator:start` prints egress credential exports. Run those exports in your shell and pass `--config-type env` to `simulator:egress`.
+
+In the terminal running `eas simulator:egress`, press <kbd>Ctrl</kbd> + <kbd>C</kbd> to stop the egress client. The session keeps running, and proxied requests fail until the client connects again.
 
 ## `simulator:get`
 
