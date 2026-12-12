@@ -91,14 +91,16 @@ export async function setupSwiftPMAsync(
     ...args,
   ]);
 
-  if (!install || process.platform !== 'darwin') {
+  const isMacOS = process.platform === 'darwin';
+  // With `--no-install`, the packages may not be installed yet, so a missing script is not an error.
+  if (!isMacOS || (!install && !script)) {
     // Removing these items does not need macOS, and a later `pod install` adds them back if the
     // project stays on CocoaPods.
     removeExpoCocoaPodsIntegrationOrThrow(projectRoot);
     Log.log(
-      install
+      !isMacOS
         ? 'Skipped setting up Swift Package Manager for iOS because it requires macOS. On a Mac, run this command in the project directory:'
-        : chalk`Skipped setting up Swift Package Manager for iOS because of {bold --no-install}. To finish, run this command in the project directory:`
+        : 'Skipped setting up Swift Package Manager for iOS because react-native/scripts/setup-apple-spm.js was not found. Install the packages, then run this command in the project directory:'
     );
     Log.log(chalk.bold(`  ${retryCommand}`));
     return;

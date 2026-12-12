@@ -360,14 +360,15 @@ describe(setupSwiftPMAsync, () => {
     await expect(result).rejects.toThrow(printedAddCommand);
   });
 
-  it(`prints the command instead of running it with --no-install`, async () => {
+  it(`runs the setup script with --no-install`, async () => {
     await setupSwiftPMAsync(projectRoot, { install: false });
 
-    expect(spawnAsync).not.toHaveBeenCalled();
-    expect(loggedOutput()).toContain(printedAddCommand);
+    expectSpawnedScriptWith(addArgs);
+    expect(spinner.succeed).toHaveBeenCalledTimes(1);
   });
 
-  it(`removes the CocoaPods items before printing the command with --no-install`, async () => {
+  it(`removes the CocoaPods items and prints the command with --no-install when React Native does not ship the setup script`, async () => {
+    vol.unlinkSync(localScript);
     vol.writeFileSync(pbxprojPath, withCocoaPodsLeftovers(templatePbxproj));
 
     await setupSwiftPMAsync(projectRoot, { install: false });
@@ -377,6 +378,7 @@ describe(setupSwiftPMAsync, () => {
     expect(pbxproj).not.toContain(podsModulesProvider);
     expect(pbxproj).not.toContain('ExpoModulesProviders');
     expect(spawnAsync).not.toHaveBeenCalled();
+    expect(loggedOutput()).toContain('setup-apple-spm.js was not found');
     expect(loggedOutput()).toContain(printedAddCommand);
   });
 
@@ -391,23 +393,23 @@ describe(setupSwiftPMAsync, () => {
     expect(spawnAsync).not.toHaveBeenCalled();
   });
 
-  it(`throws when the Xcode project cannot be cleaned with --no-install`, async () => {
+  it(`throws when the Xcode project cannot be cleaned with --no-install and React Native cannot be resolved`, async () => {
+    mockReactNativeAt(null);
     vol.writeFileSync(pbxprojPath, '// !$*UTF8*$!\n{ "[Expo] Configure project" = ');
 
     const result = setupSwiftPMAsync(projectRoot, { install: false });
     await expect(result).rejects.toMatchObject({ name: 'CommandError' });
     await expect(result).rejects.toThrow(/npx expo prebuild --clean/);
+    await expect(result).rejects.not.toThrow(/React Native 0\.88 or later/);
     expect(spawnAsync).not.toHaveBeenCalled();
   });
 
-  it(`prints the update command with --no-install when the marker exists`, async () => {
+  it(`updates Swift Package Manager with --no-install when the marker exists`, async () => {
     vol.writeFileSync(marker, '{}');
 
     await setupSwiftPMAsync(projectRoot, { install: false });
 
-    expect(loggedOutput()).toContain(
-      `${printedNodeScript} update --yes --config-command ${quotedConfigCommand}`
-    );
+    expectSpawnedScriptWith(updateArgs);
   });
 
   it(`prints the command instead of running it outside macOS`, async () => {
@@ -420,12 +422,23 @@ describe(setupSwiftPMAsync, () => {
     expect(loggedOutput()).toMatch(/macOS/);
   });
 
+  it(`prints the command instead of running it outside macOS with --no-install`, async () => {
+    setPlatform('linux');
+
+    await setupSwiftPMAsync(projectRoot, { install: false });
+
+    expect(spawnAsync).not.toHaveBeenCalled();
+    expect(loggedOutput()).toContain(printedAddCommand);
+    expect(loggedOutput()).toMatch(/requires macOS/);
+  });
+
   it(`prints a hoisted script relative to the project`, async () => {
     const hoisted = '/node_modules/react-native/scripts/setup-apple-spm.js';
     vol.unlinkSync(localScript);
     vol.mkdirSync(path.dirname(hoisted), { recursive: true });
     vol.writeFileSync(hoisted, '');
     mockReactNativeAt('/node_modules/react-native');
+    setPlatform('linux');
 
     await setupSwiftPMAsync(projectRoot, { install: false });
 
