@@ -92,4 +92,57 @@ describe('Observe.reportFeedback privacy manifest warning on iOS', () => {
     expect(mockHasUserContentPrivacyEntry).not.toHaveBeenCalled();
     expect(warnSpy).not.toHaveBeenCalled();
   });
+
+  it('does not evaluate privacyManifestWarning outside development', () => {
+    globals.__DEV__ = false;
+    const evaluated = jest.fn();
+    const mockWarn = jest.fn();
+
+    try {
+      jest.isolateModules(() => {
+        jest.doMock('../privacyManifestWarning', () => {
+          evaluated();
+          return { warnIfUserContentEntryMissing: mockWarn };
+        });
+
+        const { reportFeedback } =
+          require('../reportFeedback') as typeof import('../reportFeedback');
+        reportFeedback(feedback, mockNative as never);
+      });
+    } finally {
+      jest.dontMock('../privacyManifestWarning');
+    }
+
+    expect(mockReportFeedback).toHaveBeenCalledWith(forwarded);
+    expect(evaluated).not.toHaveBeenCalled();
+    expect(mockWarn).not.toHaveBeenCalled();
+  });
+
+  it('loads privacyManifestWarning lazily in development', () => {
+    globals.__DEV__ = true;
+    const evaluated = jest.fn();
+    const mockWarn = jest.fn();
+
+    try {
+      jest.isolateModules(() => {
+        jest.doMock('../privacyManifestWarning', () => {
+          evaluated();
+          return { warnIfUserContentEntryMissing: mockWarn };
+        });
+
+        const { reportFeedback } =
+          require('../reportFeedback') as typeof import('../reportFeedback');
+        expect(evaluated).not.toHaveBeenCalled();
+
+        reportFeedback(feedback, mockNative as never);
+        reportFeedback(feedback, mockNative as never);
+      });
+    } finally {
+      jest.dontMock('../privacyManifestWarning');
+    }
+
+    expect(evaluated).toHaveBeenCalledTimes(1);
+    expect(mockWarn).toHaveBeenCalledTimes(2);
+    expect(mockWarn).toHaveBeenCalledWith(mockNative);
+  });
 });
