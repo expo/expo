@@ -14,6 +14,12 @@ public final class ImageManipulatorContext: SharedObject {
   private var currentTask: Task<UIImage, Error>
 
   /**
+   The caller awaits the result, so manipulations run as user-initiated work. iOS can delay
+   background-priority tasks for seconds while the device is busy, for example while the camera runs.
+   */
+  private static let priority: TaskPriority = .userInitiated
+
+  /**
    A function that was used to load the original image.
    Can be used to reset context's state to the original image.
    */
@@ -24,18 +30,18 @@ public final class ImageManipulatorContext: SharedObject {
    */
   init(loader: @escaping Loader) {
     self.loader = loader
-    currentTask = Task(priority: .background) {
+    currentTask = Task(priority: Self.priority) {
       return try await loader()
     }
     super.init()
   }
 
   /**
-   Adds an image transformer to run on the rendering context in the background.
+   Adds an image transformer to run on the rendering context.
    */
   @discardableResult
   internal func addTransformer(_ transformer: ImageTransformer) -> Self {
-    currentTask = Task(priority: .background) { [currentTask] in
+    currentTask = Task(priority: Self.priority) { [currentTask] in
       // The task can be canceled in the meantime (e.g. by resetting to the original image).
       // In this case there is no reason to transform the image any further.
       try Task.checkCancellation()
@@ -90,7 +96,7 @@ public final class ImageManipulatorContext: SharedObject {
 
     // `nonisolated` keeps this task off `JavaScriptActor`. That actor's executor would run the loader
     // inline, on the JavaScript thread.
-    currentTask = Task(priority: .background) {
+    currentTask = Task(priority: Self.priority) {
       return try await loader()
     }
     return self
