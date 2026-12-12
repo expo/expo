@@ -1,5 +1,12 @@
 # expo-template-bare-minimum
 
+## 58.0.40
+
+### Patch Changes
+
+- Updated dependencies.
+  - expo@58.1.4
+
 ## 58.0.39
 
 ### Patch Changes

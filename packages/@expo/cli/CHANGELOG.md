@@ -1,5 +1,13 @@
 # Changelog
 
+## 58.1.26
+
+### Patch Changes
+
+- Updated dependencies. ([#55371](https://github.com/expo/expo/pull/55371))
+  - expo-server@58.1.2
+  - @expo/router-server@58.0.28
+
 ## 58.1.25
 
 ### Patch Changes
