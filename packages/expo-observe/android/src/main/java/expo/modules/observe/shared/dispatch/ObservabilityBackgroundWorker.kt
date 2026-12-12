@@ -45,6 +45,7 @@ class ObservabilityBackgroundWorker(
       projectId = projectId,
       sessionManager = sessionManager,
       baseUrl = baseUrl,
+      useGzip = inputData.getBoolean("useGzip", true),
       isDebugBuild = BuildConfig.DEBUG
     )
   }
@@ -100,7 +101,8 @@ class ObservabilityBackgroundWorker(
     fun scheduleBackgroundDispatch(
       context: Context,
       projectId: String,
-      baseUrl: String
+      baseUrl: String,
+      useGzip: Boolean = true
     ) {
       val constraints = Constraints
         .Builder()
@@ -109,7 +111,8 @@ class ObservabilityBackgroundWorker(
 
       val data = workDataOf(
         Pair("projectId", projectId),
-        Pair("baseUrl", baseUrl)
+        Pair("baseUrl", baseUrl),
+        Pair("useGzip", useGzip)
       )
 
       val periodicWork = OneTimeWorkRequestBuilder<ObservabilityBackgroundWorker>()
