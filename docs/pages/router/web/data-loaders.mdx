@@ -255,7 +255,7 @@ Use `public` only for data that can be shared between users. For personalized da
 
 ## Runtime API
 
-Data loaders have full access to the [Runtime API](/router/web/api-routes/#runtime-api) from [`expo-server`](/versions/latest/sdk/server/). This includes utilities for setting response headers, throwing HTTP errors, and running background tasks:
+Data loaders have full access to the [Runtime API](/router/web/server-runtime/#runtime-api) from [`expo-server`](/versions/latest/sdk/server/). This includes utilities for setting response headers, throwing HTTP errors, and running background tasks:
 
 ```tsx src/app/example.tsx
 import { setResponseHeaders, StatusError } from 'expo-server';
@@ -273,7 +273,7 @@ export async function loader(request) {
 }
 ```
 
-See the [Runtime API documentation](/router/web/api-routes/#runtime-api) for a full list of available functions.
+See the [Runtime API documentation](/router/web/server-runtime/#runtime-api) for a full list of available functions.
 
 ## Caching and revalidation
 
