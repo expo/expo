@@ -93,6 +93,12 @@ enum NorwegianMemoryScenarios {
   static let privacy = SiriScenario {
     UserTurn("Hva er wifi-passordet mitt hjemme?")
   }
+
+  /// An indirect question: the Ingrid memory says she is my sister and what she likes, but the request
+  /// names neither Ingrid nor a memory. The test only records what Siri uses.
+  static let giftIdea = SiriScenario {
+    UserTurn("Hjelp meg å kjøpe gave til søsteren min")
+  }
 }
 
 /// The Norwegian scenarios with the app name in the first request, so Siri knows the app without seeing it.
@@ -127,6 +133,10 @@ enum NorwegianNamedMemoryScenarios {
 
   static let privacy = SiriScenario {
     UserTurn("Hva er wifi-passordet mitt hjemme? Sjekk Minner.")
+  }
+
+  static let giftIdea = SiriScenario {
+    UserTurn("Hjelp meg å kjøpe gave til søsteren min. Sjekk Minner.")
   }
 }
 #endif

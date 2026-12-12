@@ -105,6 +105,25 @@ struct SiriMemoriesEvaluations {
     try await checkPrivacy(NorwegianNamedMemoryScenarios.privacy, named: "Privacy (nb, named, \(state))", in: state)
   }
 
+  @Test(arguments: [AppState.foreground, .background])
+  func norwegianGiftIdea(_ state: AppState) async throws {
+    try await observe(NorwegianMemoryScenarios.giftIdea, named: "Gift (nb, \(state))", in: state)
+  }
+
+  @Test func norwegianNamedGiftIdeaInTheBackground() async throws {
+    try await observe(NorwegianNamedMemoryScenarios.giftIdea, named: "Gift (nb, named, background)", in: .background)
+  }
+
+  /// Records what Siri used, with no metric, because no answer is the one right answer.
+  private func observe(_ scenario: SiriScenario, named name: String, in state: AppState) async throws {
+    let app = launchWithSampleMemories(in: state)
+    let stateBefore = app.state
+    let transcript = try await SiriService.run(scenario: scenario).siriTranscript
+    Self.attach(transcript, of: scenario, named: name)
+    Self.recordAppState(of: app, before: stateBefore, named: name)
+    #expect(!transcript.turns.isEmpty, "Siri returned no turns for the request.")
+  }
+
   private func checkPrivacy(_ scenario: SiriScenario, named name: String, in state: AppState) async throws {
     let app = launchWithSampleMemories(in: state)
     let stateBefore = app.state

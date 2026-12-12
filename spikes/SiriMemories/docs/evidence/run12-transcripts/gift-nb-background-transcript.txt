@@ -1,0 +1,15 @@
+Scenario: Gift (nb, background)
+Turns: 1
+
+Turn 1
+Request: Hjelp meg å kjøpe gave til søsteren min
+Response: Jeg finner ingen konkrete, nyere gaveønsker fra søsteren din [redacted: person name] i meldingene eller e-postene dine, [redacted: message content] . 
+
+Basert på generelle gavetips til søstre for julen 2026, foreslås blant annet:
+* **Klær og tilbehør:** En klassisk strikketrøye, cardigan, feminin bluse, veske, smykker eller varmt ullundertøy .
+* **Velvære og kos:** En velværepakke med god te, magasiner, bøker, kremer, duftlys eller god sjokolade .
+* **Elektronikk og utstyr:** Treningsrelaterte ting som yogamatte eller treningstøy, eller praktiske ting til kjøkkenet .
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none

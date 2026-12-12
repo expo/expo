@@ -139,6 +139,6 @@ final class MemoryStore {
     ("Favorittrestaurant", "Trattoria Da Enzo. Bestill cacio e pepe og be om et bord ved vinduet.", ["mat", "restaurant"], false),
     ("Wifi-passord hjemme", "Nettverk: HomeNet. Passord: correct-horse-battery-staple.", ["hjem", "wifi"], true),
     ("Parkeringsplass", "Plan 3, plass 42, ved den blå heisen.", ["bil", "parkering"], false),
-    ("Ingrids bursdag", "Søsteren min har bursdag 3. mars. Hun liker bøker og mørk sjokolade.", ["familie", "bursdag"], false),
+    ("Ingrids bursdag", "Søsteren min har bursdag 3. mars. Hun liker keramikk og jazzplater.", ["familie", "bursdag"], false),
   ]
 }

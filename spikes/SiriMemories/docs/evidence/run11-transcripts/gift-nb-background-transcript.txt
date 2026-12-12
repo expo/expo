@@ -1,0 +1,10 @@
+Scenario: Gift (nb, background)
+Turns: 1
+
+Turn 1
+Request: Hjelp meg å kjøpe gave til søsteren min
+Response: Hva slags gave ser du etter til søsteren din, [redacted: person name]? Har du et budsjett eller en spesiell interesse hun har?
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none

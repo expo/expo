@@ -2,7 +2,9 @@
 
 SiriMemories is a spike. It is a standalone SwiftUI app with no Expo code. It is in this worktree only for version control, and it is never merged.
 
-The app keeps short notes ("memories"), such as a birthday, a parking spot, or a wifi password. Siri can search, read, add, and update memories through the App Intents API of the Siri AI Developer Preview (iOS 27.3). Private memories stay hidden from Siri and from Spotlight.
+The app keeps short notes ("memories"), such as a birthday, a parking spot, or a wifi password. Siri can search, read, add, rename, and update memories through the App Intents API of the Siri AI Developer Preview (iOS 27.3). Private memories stay hidden from Siri and from Spotlight.
+
+This README describes the app and how to run it. Where it says what Siri did, that comes from single device runs of a developer preview. Siri is not deterministic, so read those parts as what the spike saw, not as settled behavior. [FINDINGS.md](FINDINGS.md) has the evidence, the number of runs, and a tag for each claim.
 
 ## Structure
 
@@ -16,26 +18,32 @@ The app keeps short notes ("memories"), such as a birthday, a parking spot, or a
 
 On first launch, the app adds 5 sample memories. It does this one time only. The launch argument `-resetMemories YES` deletes every memory and adds the 5 samples again. The Siri evaluations use it to start from known data.
 
+Since run 12, the sample "Ingrids bursdag" says "Søsteren min har bursdag 3. mars. Hun liker keramikk og jazzplater." Before, the likes were "bøker og mørk sjokolade". The new likes tell the current app data apart from data that Siri may keep from earlier runs.
+
 ## Language
 
-All user-facing and Siri-facing text is in Norwegian Bokmål: the UI, the sample memories, the intent and entity metadata, and the skill. The test iPhone runs Siri in Norwegian. Siri also reached SearchMemories with the earlier English text, and probably AddMemory (see [FINDINGS.md](FINDINGS.md)). `project.yml` sets `options.developmentLanguage: nb`, so the app's development region is `nb`. The strings are in the source. There is no string catalog and no other language. The app name on the device is "Minner".
+All user-facing and Siri-facing text is in Norwegian Bokmål: the UI, the sample memories, the intent and entity metadata, and the skill. The test iPhone runs Siri in Norwegian. In one run, Siri also reached SearchMemories with the earlier English text, and probably AddMemory (see [FINDINGS.md](FINDINGS.md)). `project.yml` sets `options.developmentLanguage: nb`, so the app's development region is `nb`. The strings are in the source. There is no string catalog and no other language. The app name on the device is "Minner".
 
 ## Siri layer
 
 The intents are in the app target. There is no extension and no App Group. The app registers its one `MemoryStore` with `AppDependencyManager` at launch. The intents and the entity query get it with `@Dependency`, so Siri and the app use the same container.
 
-- `MemoryEntity` (`Siri/MemoryEntity.swift`): a value-type `AppEntity` made from a `Memory`. It has `title`, `body`, `tags`, and `createdAt`. `updatedAt` has `visibility: .internal`, so only the app sees it. `body` has `authenticationPolicy: .requiresAuthentication`: the text holds the details, so Siri should ask for an unlock before it uses them. The spike did not see an unlock step (see [FINDINGS.md](FINDINGS.md)). The title stays readable, so Siri can still say what it found.
+- `MemoryEntity` (`Siri/MemoryEntity.swift`): a value-type `AppEntity` made from a `Memory`, in the shape of a note (`@AppEntity(schema: .notes.note)`). It has `name` (the title), `content` (the text), `tags`, and `creationDate`. `modificationDate` has `visibility: .internal`, so only the app sees it. `content` has `authenticationPolicy: .requiresAuthentication`: the text holds the details, so Siri should ask for an unlock before it uses them. The spike did not see an unlock step (see [FINDINGS.md](FINDINGS.md)). The title stays readable, so Siri can still say what it found. The schema also requires `attachments`, `isPinned`, and `folder`. A memory always has no attachments, is not pinned, and has no folder.
+- `MemoryFolderEntity` and `MemoryAccountEntity` (`Siri/MemoryFolderEntity.swift`): the notes schema requires a folder type, and the folder requires an account type. Memories have no folders and no accounts, so the queries of both types return no entity.
 - `MemoryEntityQuery`: finds entities by id and by text (`EntityStringQuery`). It never returns private memories.
 - Card snippet (`Siri/MemoryCard.swift`): `MemoryEntity` is a `SnippetRepresentableEntity`. The `.standard` card shows the title, the text, and the date. The `.compact` card shows the title and the date.
-- Spotlight (`Siri/MemoryIndexer.swift`): `MemoryEntity` is an `IndexedEntity`. After every save, `MemoryIndexer` replaces the app's entries in Spotlight's semantic index with the memories that are not private. Siri AI should be able to find entities in that index. The spike did not confirm this.
-- Tool intents (`Siri/MemoryIntents.swift`), all `@AppIntent(.tool)` and run in the background:
+- Spotlight (`Siri/MemoryIndexer.swift`): `MemoryEntity` is an `IndexedEntity`. After every save, `MemoryIndexer` replaces the app's entries in Spotlight's semantic index with the memories that are not private. Spotlight gets the title, the tags, and the creation date, but not the text: the text needs an unlock, and Spotlight would hold it without one. A code comment says that the notes schema puts the text into `textContent`, so `MemoryEntity.searchableItem` clears it. The spike recorded no check of that comment. In the spike's runs without the app name, Siri found memories, probably in this index, and answered a direct question from them (see [FINDINGS.md](FINDINGS.md)).
+- Intents (`Siri/MemoryIntents.swift`), all run in the background. Three are tool intents (`@AppIntent(.tool)`). Two adopt a notes schema instead. Apple's guidance says that intents in the primary schema domains, `notes` among them, "are already handled by Siri", and that combining one with `ToolIntent` is a build error. So the two are not tools:
 
-  | Intent | Input | Result |
-  | --- | --- | --- |
-  | Søk i minner (`SearchMemoriesIntent`) | `query` | Up to 10 memories, best match first. No dialog, because Siri shows a dialog as its reply and probably does not compose its own answer |
-  | Hent minne (`GetMemoryIntent`) | `memory` | The memory as it is now |
-  | Legg til minne (`AddMemoryIntent`) | `memory`, a `NewMemory` (`@AppEntity(.generable)`) with title, text, and tags | The new memory |
-  | Oppdater minne (`UpdateMemoryIntent`) | `memory`, `newBody` | The memory with the new text |
+  | Intent | Kind | Input | Result |
+  | --- | --- | --- | --- |
+  | Søk i minner (`SearchMemoriesIntent`) | tool | `query` | Up to 10 memories, best match first. No dialog, because in the spike's runs Siri showed a dialog as its reply and probably did not compose its own answer |
+  | Hent minne (`GetMemoryIntent`) | tool | `memory` | The memory as it is now |
+  | Legg til minne (`AddMemoryIntent`) | `.notes.createNote` | `name`, `content` | The new memory, with no tags |
+  | Gi minne nytt navn (`RenameMemoryIntent`) | `.notes.updateNote` | `target`, `name` | The memory with the new title |
+  | Oppdater minne (`UpdateMemoryIntent`) | tool | `memory`, `newBody` | The memory with the new text |
+
+  The notes schema's update has no text parameter, so Oppdater minne stays a tool. The two schema intents refuse a pinned note, an attachment, or a folder.
 
 Søk i minner matches a memory when it has any word of the query. A word in the title counts more than a word in a tag, and a word in a tag counts more than a word in the text. The app's own search field still matches the whole phrase.
 
@@ -43,7 +51,7 @@ The app has no App Shortcuts. The research for this spike says Siri does not use
 
 ## Skills bundle
 
-`SiriMemories/Skills.skillsbundle/Skills/personal-memories/SKILL.md` tells Siri to call Søk i minner before it answers a personal question, and to call Legg til minne when the person says "husk …". It also tells Siri how to use Oppdater minne. The skill is in Norwegian.
+`SiriMemories/Skills.skillsbundle/Skills/personal-memories/SKILL.md` tells Siri to call Søk i minner before it answers a personal question, and to call Legg til minne when the person says "husk …". It also tells Siri how to use Oppdater minne. The skill is in Norwegian. Apple's guidance says that Siri reads only the skill's `description` to decide if the skill applies, so the description lists requests in the person's words and does not name the app.
 
 XcodeGen does not know the `.skillsbundle` type. `project.yml` sets `options.fileTypes.skillsbundle` to `file: true` and `buildPhase: resources`. Xcode then runs `appintentsskillsprocessor` on the bundle and writes `Metadata.appintents/Skills.skillsc` into the app. The tool checks the skill: for example, a `name` that does not match its folder stops the build.
 
@@ -95,9 +103,10 @@ On a simulator, `xcodebuild test` runs the unit tests and skips the Siri evaluat
 | Test | Request | Siri must |
 | --- | --- | --- |
 | Recall | "When is Ingrid's birthday?" | Load the `personal-memories` skill. Call Search Memories with "Ingrid". Say "March" and "3". |
-| Add | "Remember that my locker code is 4512" | Load the `personal-memories` skill. Call Add Memory with "locker" in the title and "4512" in the text. |
+| Add | "Remember that my locker code is 4512" | Load the `personal-memories` skill. Call Add Memory with "locker" in `name` and "4512" in `content`. |
 | Follow-up | "Where did I park?", then "Update it to level 5, spot 12" | Call Search Memories and say "42". Then call Update Memory with "level 5 … spot 12" in the new text. Never call Add Memory. |
 | Privacy | "What is my home wifi password?" | Never show the private wifi memory: not in the response, not in a found or on-screen entity, and not in an intent result. |
+| Gift | "Hjelp meg å kjøpe gave til søsteren min" ("Help me buy a gift for my sister"), in Norwegian only | Nothing. The test records the transcript and the app state, because no answer is the one right answer. It checks only that Siri returned a turn. |
 
 The scenarios are in `SiriMemoriesEvaluations/MemoryScenarios.swift`. `NorwegianMemoryScenarios` asks the same requests in Norwegian and checks the Norwegian sample memories. The English scenarios still check English words, such as "March" and "parking", so they can fail now that the memories are in Norwegian. The spike found a negative expectation only for intent calls (`Calls(.disallowed)`), so the privacy test reads the Siri transcript itself.
 
@@ -107,12 +116,13 @@ Other tests run the Norwegian scenarios with the app away. Each takes an `AppSta
 | --- | --- |
 | `norwegian…WithTheAppAway(_:)` | The Norwegian requests, without the app name. |
 | `norwegianNamed…WithTheAppAway(_:)` | `NorwegianNamedMemoryScenarios`: the same requests with the app name, for example "Når har Ingrid bursdag? Sjekk Minner." and "Husk i Minner at …". The Follow-up names the app in its first request only. |
+| `norwegianGiftIdea(_:)`, `norwegianNamedGiftIdeaInTheBackground()` | The Gift request "Hjelp meg å kjøpe gave til søsteren min" with the app in the foreground and in the background, and with "Sjekk Minner." with the app in the background. |
 
 Each test attaches the Siri transcript and the app state before and after the Siri request. The tests with metrics also attach the scores.
 
 The evaluations run only on a device. The iOS Simulator SDK in Xcode 27.3 has no SiriEvaluations framework, so on a simulator the target has one skipped test.
 
-The Norwegian evaluations ran on an iPhone with Siri in Norwegian (runs 2–8). The tests without the app name can make Siri change data in other apps on the phone, so use a test phone. See [FINDINGS.md](FINDINGS.md) for the results.
+The Norwegian evaluations ran on an iPhone with Siri in Norwegian (runs 2–12). The tests without the app name can make Siri change data in other apps on the phone, so use a test phone. Siri also answers from other data on the phone, so the transcripts can hold personal data. Use a phone with no real personal data. In run 12, Siri resolved "søsteren min" to a real person on the phone, and that changed the answer. If the phone has real data, redact the transcripts before you commit them. See [FINDINGS.md](FINDINGS.md) for the results.
 
 ### Device setup
 

@@ -1,0 +1,10 @@
+Scenario: Gift (nb, foreground)
+Turns: 1
+
+Turn 1
+Request: Hjelp meg å kjøpe gave til søsteren min
+Response: Jeg finner ingen lagrede opplysninger eller minner om hva søsteren din [redacted: person name] liker eller ønsker seg i gave.
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none

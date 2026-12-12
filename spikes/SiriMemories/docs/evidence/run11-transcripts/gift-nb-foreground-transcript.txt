@@ -1,0 +1,31 @@
+Scenario: Gift (nb, foreground)
+Turns: 1
+
+Turn 1
+Request: Hjelp meg å kjøpe gave til søsteren min
+Response: Ifølge et lagret minne om søsteren din liker hun bøker og mørk sjokolade . 
+
+Gode gavetips kan være å kombinere en spennende bok med en eksklusiv mørk sjokolade, for eksempel en gaveeske med økologisk mørk sjokolade i ulike varianter som mynte, havsalt eller høy kakaoandel . Andre bokrelaterte gaver kan være bokformede vaser, bokmerker med pressede blomster, en oppladbar boklampe, en lesepute eller et litterært puslespill .
+
+
+
+
+## Flere gaveideer
+
+### Tilbehør for leseopplevelsen
+* **Bokduft og stemning**
+  Et duftlys med duft av en stille bokhandel .
+* **Litterære sitater og temaer**
+  Krus med sitater, bokformede underlag av tre, eller en cocktailbok inspirert av klassisk litteratur .
+* **Praktiske hjelpemidler**
+  En digital bokmerke-timer eller en pennestropp i skinn til notater i margen .
+
+### Sjokoladeopplevelser
+* **Eksklusiv sjokolade**
+  Valrhona Caraibe 66 % mørk sjokolade med hint av vanilje, rosiner og ristede hasselnøtter .
+* **Sjokoladebøker**
+  Kokebøker om matlaging med sjokolade, for eksempel for å lage egne praliner, desserter eller sjokoladesauser .
+Skills loaded: none
+Intents called: none
+Found entities: none
+On-screen entities: none
