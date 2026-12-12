@@ -42,7 +42,7 @@ jobs:
         if: github.event_name == 'pull_request'
       - name: 🔨 Setup Node for pre-check
         if: github.event_name == 'pull_request'
-        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       # Zero-dependency pre-check before caches, pnpm install, and pod install so PRs touching
@@ -60,14 +60,14 @@ jobs:
         run: echo "$(pwd)/bin" >> $GITHUB_PATH
       - name: 🔨 Install pnpm
         if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
-        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           install: false
       # These steps don't depend on each other.
       - parallel:
           - name: 💎 Setup Ruby and install gems
             if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
-            uses: ruby/setup-ruby@26e5b7d197ebf60545ee9667bcbace0be11ccaec # v1.334.0
+            uses: ruby/setup-ruby@d04e0ade5751d863a3a446549819cebffb0a6973 # v1.349.0
             with:
               bundler-cache: true
               ruby-version: 3.4.11
@@ -79,7 +79,7 @@ jobs:
               sudo xcodebuild -runFirstLaunch
           - name: 🔨 Setup Node
             if: github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false'
-            uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+            uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
             with:
               node-version: 24
               cache: 'pnpm'
@@ -162,7 +162,7 @@ jobs:
         run: ccache -s -v
       - name: 📤 Upload xcresult
         if: always() && (github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-unit-tests-results
           path: /tmp/ios-unit-tests-results
@@ -170,7 +170,7 @@ jobs:
       # here, also for the test processes in the simulator.
       - name: 📤 Upload crash reports
         if: failure() && (github.event_name != 'pull_request' || steps.affected.outputs.should-run != 'false')
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ios-unit-tests-crash-reports
           path: ~/Library/Logs/DiagnosticReports/xctest-*.ips
