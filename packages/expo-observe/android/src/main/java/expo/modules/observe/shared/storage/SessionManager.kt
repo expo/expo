@@ -156,6 +156,27 @@ internal class SessionManager(
     }
   }
 
+  /**
+   * Adds a log to the session of a process that ended before its session was known, such as an
+   * error that an integration wrote to disk before the main session started. The session is found
+   * by the process ID, or created when the process has none.
+   */
+  suspend fun addLogForProcess(
+    processId: Int,
+    timestamp: String,
+    currentSessionId: String?,
+    metadata: AppMetadata?,
+    log: (sessionId: String) -> LogRecord
+  ) {
+    val database = database ?: return
+    database.withTransaction {
+      val sessionDao = database.sessionDao()
+      val targetId = sessionDao.getSessionIdForProcess(processId, timestamp, currentSessionId)
+        ?: createSessionId().also { createNewSessionForCrashReport(sessionDao, it, processId, timestamp, metadata) }
+      database.logDao().insertAll(logsWithSession(listOf(log(targetId)), targetId))
+    }
+  }
+
   private suspend fun createNewSessionForCrashReport(
     sessionDao: SessionDao,
     sessionId: String,

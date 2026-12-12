@@ -64,10 +64,10 @@ internal enum class ErrorSource(val rawValue: String) {
 }
 
 /**
- * Builds the `js.exception` log event for a fatal error ingested from disk on the next launch, using the
- * session and timestamp captured at fatal time.
+ * Builds the `js.exception` log event for an error ingested from disk on the next launch, using the
+ * timestamp captured when it was written. `sessionId` is the session the error is attributed to.
  */
-internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
+internal fun PendingErrorStore.PendingError.toLogRecord(sessionId: String): LogRecord =
   makeExceptionLogRecord(
     sessionId = sessionId,
     source = source,
@@ -75,7 +75,9 @@ internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
     message = message,
     stacktrace = stacktrace,
     componentStack = null,
-    isFatal = true,
+    isFatal = isFatal ?: true,
+    code = code,
+    integration = integration,
     timestamp = timestamp
   )
 
@@ -88,9 +90,9 @@ internal fun PendingErrorStore.PendingError.toLogRecord(): LogRecord =
  * Absent `type`/`stacktrace` are kept as explicit `null` rather than omitted, so every `js.exception`
  * event carries the same attribute keys. The React component stack only exists for error-boundary
  * captures, so `expo.error.component_stack` is omitted entirely when absent rather than logged as
- * `null` on every event.
+ * `null` on every event. The same applies to `expo.error.code` and `expo.integration.name`.
  */
-private fun makeExceptionLogRecord(
+internal fun makeExceptionLogRecord(
   sessionId: String,
   source: String,
   type: String?,
@@ -99,6 +101,8 @@ private fun makeExceptionLogRecord(
   componentStack: String?,
   isFatal: Boolean,
   callerAttributes: Map<String, Any?>? = null,
+  code: String? = null,
+  integration: String? = null,
   timestamp: String = TimeUtils.getCurrentTimestampInISOFormat()
 ): LogRecord {
   val sanitized = sanitizeLogEventAttributes(
@@ -115,6 +119,12 @@ private fun makeExceptionLogRecord(
     put("exception.stacktrace", stacktrace)
     if (componentStack != null) {
       put("expo.error.component_stack", componentStack)
+    }
+    if (code != null) {
+      put("expo.error.code", code)
+    }
+    if (integration != null) {
+      put(INTEGRATION_NAME_ATTRIBUTE_KEY, integration)
     }
   }
   return LogRecord(
