@@ -329,3 +329,25 @@ extension NetworkRequest {
     )
   }
 }
+
+extension NetworkRequest {
+  /// `errorType` value NSURLSession reports for an intentional cancellation
+  /// (`NSURLErrorCancelled`).
+  static let canceledErrorType = "NSURLErrorDomain:-999"
+
+  /// Whether the request failed: it was not canceled, and it ended with an error or with a failure
+  /// status. `statusCodes` lists the failure statuses; `nil` means every status of 400 or more.
+  ///
+  /// Without `statusCodes`, this is the span error status rule, so the `failed` filter field and the
+  /// span status cannot disagree.
+  func isFailed(statusCodes: [ClosedRange<Int>]? = nil) -> Bool {
+    var failureStatus = false
+    if let statusCode {
+      failureStatus = statusCodes?.contains { $0.contains(statusCode) } ?? (statusCode >= 400)
+    }
+    // A cancellation is not a failure, per the conventions, but a failure status still wins: a
+    // request canceled while reading a 500 was answered with a 500.
+    let canceled = errorType == NetworkRequest.canceledErrorType && !failureStatus
+    return !canceled && (errorDescription != nil || errorType != nil || failureStatus)
+  }
+}
