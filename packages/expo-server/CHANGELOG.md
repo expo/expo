@@ -8,6 +8,8 @@
 
 ### 🐛 Bug fixes
 
+- Always take the `request.url` origin from the `Host` header in the Node.js and Express adapters ([#55371](https://github.com/expo/expo/pull/55371) by [@hassankhan](https://github.com/hassankhan))
+
 ### 💡 Others
 
 ## 57.0.3 — 2026-08-14
