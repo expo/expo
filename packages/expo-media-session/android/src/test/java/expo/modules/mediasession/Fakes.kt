@@ -184,7 +184,7 @@ internal val NowPlayingOwner?.testId: String?
     else -> null
   }
 
-internal val MediaSessionManager.nowPlayingOwnerId: String?
+internal val DefaultMediaSessionManager.nowPlayingOwnerId: String?
   get() = nowPlayingOwner.testId
 
 internal val NowPlayingStack.ownerId: String?

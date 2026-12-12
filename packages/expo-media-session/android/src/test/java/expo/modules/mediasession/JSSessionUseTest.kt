@@ -11,7 +11,7 @@ import org.junit.Test
 class JSSessionUseTest {
   private val scheduler = TestCoroutineScheduler()
   private val backend = FakeSessionBackend()
-  private val manager = MediaSessionManager(backend, StandardTestDispatcher(scheduler)).apply {
+  private val manager = DefaultMediaSessionManager(backend, StandardTestDispatcher(scheduler)).apply {
     coordinator.log = {}
     setPolicy(AudioPolicyUpdate(interruptionMode = InterruptionMode.DO_NOT_MIX))
   }

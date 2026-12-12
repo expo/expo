@@ -209,7 +209,7 @@ Begin a use on every play, with a delegate that receives the commands for that u
 <Tab label="Kotlin">
 
 ```kotlin
-class Player(private val session: MediaSessionManaging) : SessionUseDelegate {
+class Player(private val session: MediaSessionManager) : SessionUseDelegate {
   private var use: SessionUse? = null
 
   fun play() {
@@ -385,7 +385,7 @@ claim.withdraw()
 
 ### Testing
 
-The manager and the tokens are interfaces on Android and protocols on iOS: `MediaSessionManaging`, `SessionUse`, `SessionHold`, `NowPlayingClaim`, and `ObserverRegistration`. Pass the manager to your player, as in the examples above, and pass `FakeMediaSessionManager` in tests. The fake is in debug builds only. The fake records the uses, holds, and policy. A use from the fake can send any command and end itself. When it ends itself while ducked, it sends no `duck(false)`, but the module does. The fake can also fail the next activation.
+The manager and the tokens are interfaces on Android and protocols on iOS. The manager is `MediaSessionManager` on Android and `MediaSessionManaging` on iOS. The tokens are `SessionUse`, `SessionHold`, `NowPlayingClaim`, and `ObserverRegistration`. Pass the manager to your player, as in the examples above, and pass `FakeMediaSessionManager` in tests. The fake is in debug builds only. The fake records the uses, holds, and policy. A use from the fake can send any command and end itself. When it ends itself while ducked, it sends no `duck(false)`, but the module does. The fake can also fail the next activation.
 
 ## API
 

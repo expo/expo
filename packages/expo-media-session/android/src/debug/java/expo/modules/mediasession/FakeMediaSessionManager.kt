@@ -5,7 +5,7 @@ import java.lang.ref.WeakReference
 import java.util.concurrent.Executor
 import java.util.concurrent.atomic.AtomicReference
 
-class FakeMediaSessionManager : MediaSessionManaging {
+class FakeMediaSessionManager : MediaSessionManager {
   class Use internal constructor(
     val client: String,
     requirements: SessionRequirements,

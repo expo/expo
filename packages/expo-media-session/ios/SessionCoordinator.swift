@@ -255,7 +255,7 @@ final class SessionCoordinator: @unchecked Sendable {
       let input: SessionCapabilities = [.record, .measurement]
       let unplugged = entries.filter { $0.isCommanded && $0.requirements.capabilities.isDisjoint(with: input) }
       for entry in unplugged {
-        command(entry) { $0.sessionUse($1, pause: .outputDisconnected) }
+        command(entry) { delegate, use in delegate.sessionUse(use, pause: .outputDisconnected) }
       }
       endEntries(ids: unplugged.map(\.id), error: nil)
     }
@@ -312,7 +312,7 @@ final class SessionCoordinator: @unchecked Sendable {
       suppressedActivationError = nil
       if reconcile(client: nil, activating: true, activation: nil, reportsActivationFailure: false) {
         for entry in entries where resumable.contains(entry.id) {
-          command(entry) { $0.sessionUseResume($1) }
+          command(entry) { delegate, use in delegate.sessionUseResume(use) }
         }
       } else if isInterrupted {
         for index in entries.indices where resumable.contains(entries[index].id) {
@@ -381,14 +381,14 @@ final class SessionCoordinator: @unchecked Sendable {
         pendingActivations.removeAll { $0 === activation }
         activation.finish(.failure(error ?? SessionUseEndedException(entry.client)))
       }
-      entry.use?.token?.markEndedByCoordinator()
+      entry.use?.token?.markEndedByModule()
       if entry.isDucked {
-        command(entry) { $0.sessionUse($1, duck: false) }
+        command(entry) { delegate, use in delegate.sessionUse(use, duck: false) }
       }
       if let error {
-        command(entry) { $0.sessionUse($1, didFail: error) }
+        command(entry) { delegate, use in delegate.sessionUse(use, didFail: error) }
       }
-      command(entry) { $0.sessionUseDidEnd($1) }
+      command(entry) { delegate, use in delegate.sessionUseDidEnd(use) }
     }
     guard removed, reconciles else {
       return

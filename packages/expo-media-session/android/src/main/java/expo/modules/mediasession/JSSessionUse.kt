@@ -9,7 +9,7 @@ import java.util.concurrent.Executor
 
 @ExpoSharedObject(name = "SessionUse")
 internal class JSSessionUse(
-  private val manager: MediaSessionManaging,
+  private val manager: MediaSessionManager,
   private val client: String,
   private var requirements: SessionRequirements,
   private val executor: Executor = MainThreadExecutor

@@ -243,7 +243,7 @@ final class CoordinatorSessionUse: SessionUse, @unchecked Sendable {
     }
   }
 
-  func markEndedByCoordinator() {
+  func markEndedByModule() {
     state.withLock { state in
       if state == .live {
         state = .endedByModule

@@ -125,7 +125,7 @@ interface MediaPlayerOwner : NowPlayingOwner {
   val player: Player
 }
 
-internal class ManagerNowPlayingClaim(val id: Long, manager: MediaSessionManager) : NowPlayingClaim {
+internal class ManagerNowPlayingClaim(val id: Long, manager: DefaultMediaSessionManager) : NowPlayingClaim {
   private val manager = WeakReference(manager)
   private val withdrawn = AtomicBoolean(false)
   private val release = ClaimRelease(id, this.manager, withdrawn)
@@ -152,7 +152,7 @@ internal class ManagerNowPlayingClaim(val id: Long, manager: MediaSessionManager
 // Runs on the Cleaner or finalizer thread; it must not reference the claim.
 private class ClaimRelease(
   private val id: Long,
-  private val manager: WeakReference<MediaSessionManager>,
+  private val manager: WeakReference<DefaultMediaSessionManager>,
   private val withdrawn: AtomicBoolean
 ) : Runnable {
   override fun run() {

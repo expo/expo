@@ -22,8 +22,8 @@ class MediaSessionModule : Module() {
   private var registration: ObserverRegistration? = null
   private val holds = mutableMapOf<String, SessionHold>()
 
-  private val manager: MediaSessionManager
-    get() = MediaSessionManager.get(androidContext)
+  private val manager: DefaultMediaSessionManager
+    get() = DefaultMediaSessionManager.get(androidContext)
 
   @Event(name = INTERRUPTION)
   private val onInterruption = event<InterruptionEvent>(
@@ -128,7 +128,7 @@ class MediaSessionModule : Module() {
     synchronized(listeningLock) {
       listening.add(event)
       if (registration == null) {
-        registration = MediaSessionManager.get(context).addObserver(forwarder)
+        registration = DefaultMediaSessionManager.get(context).addObserver(forwarder)
       }
     }
   }
