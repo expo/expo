@@ -108,8 +108,17 @@ const RawWebView = React.forwardRef<object, Props>((props, ref) => {
   // `injectedJavaScriptObject` changes.
   const initialPropsRef = React.useRef(smartActions);
 
+  const havePropsChangedRef = React.useRef(false);
+
   // When the `marshalProps` change, emit them to the webview.
   React.useEffect(() => {
+    // `initialProps` already carries the props until they first change, and injecting on the first commit rejects on Android.
+    if (!havePropsChangedRef.current) {
+      if (JSON.stringify(smartActions) === JSON.stringify(initialPropsRef.current)) {
+        return;
+      }
+      havePropsChangedRef.current = true;
+    }
     emit({ type: '$$props', data: smartActions });
   }, [emit, smartActions]);
 
