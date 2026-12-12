@@ -212,6 +212,24 @@ export function compareStreams(a: MediaStream | null, b: MediaStream | null): bo
   return settingsA.deviceId === settingsB.deviceId;
 }
 
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  imageType: ImageType,
+  quality: number
+): Promise<Blob | null> {
+  if (typeof canvas.toBlob !== 'function') {
+    return Promise.resolve(null);
+  }
+  const format = ImageTypeFormat[imageType];
+  return new Promise((resolve) => {
+    if (imageType === 'jpg') {
+      canvas.toBlob((blob) => resolve(blob), format, quality);
+    } else {
+      canvas.toBlob((blob) => resolve(blob), format);
+    }
+  });
+}
+
 export function capture(
   video: HTMLVideoElement,
   settings: MediaTrackSettings,
@@ -231,6 +249,34 @@ export function capture(
 
   config.onPictureSaved?.(capturedPicture);
   return capturedPicture;
+}
+
+export async function captureAsync(
+  video: HTMLVideoElement,
+  settings: MediaTrackSettings,
+  config: CameraPictureOptions
+): Promise<CameraCapturedPicture> {
+  if (config.base64 === false) {
+    const options = ensureCameraPictureOptions(config);
+    const canvas = captureImageContext(video, options);
+    const quality = options.quality ?? DEFAULT_QUALITY;
+    // Without object URLs the picture is a data URI, still without `base64`.
+    const blob =
+      typeof URL?.createObjectURL === 'function'
+        ? await canvasToBlob(canvas, options.imageType!, quality)
+        : null;
+    const capturedPicture: CameraCapturedPicture = {
+      uri: blob ? URL.createObjectURL(blob) : toDataURL(canvas, options.imageType!, quality),
+      width: canvas.width,
+      height: canvas.height,
+      format: options.imageType ?? 'png',
+      exif: settings,
+    };
+    config.onPictureSaved?.(capturedPicture);
+    return capturedPicture;
+  }
+
+  return capture(video, settings, config);
 }
 
 export async function syncTrackCapabilities(
