@@ -1,5 +1,11 @@
-import { useMemo } from 'react';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { use, useCallback, useMemo, useState } from 'react';
+import {
+  type EdgeInsets,
+  type Rect,
+  SafeAreaFrameContext,
+  SafeAreaInsetsContext,
+  SafeAreaListener,
+} from 'react-native-safe-area-context';
 import { Tabs, type TabsHostProps, type TabsScreenAppearanceIOS } from 'react-native-screens';
 
 import { isScreens5 } from '../optional-libraries/react-native-screens';
@@ -44,6 +50,7 @@ export function NativeTabsView(props: NativeTabsViewProps) {
   const onTabSelected = useOnTabSelectedHandler(props.onTabChange);
   const onTabSelectionPrevented = useOnTabSelectionPreventedHandler(props.onTabChange);
   const prominentScreenKey = useProminentScreenKey(tabs);
+  const safeArea = useSharedTabSafeArea();
 
   const iosAppearances = tabs.map((tab) => ({
     standardAppearance: createStandardAppearanceFromOptions(tab.options),
@@ -87,6 +94,7 @@ export function NativeTabsView(props: NativeTabsViewProps) {
       standardAppearance={iosAppearances[index]!.standardAppearance}
       scrollEdgeAppearance={iosAppearances[index]!.scrollEdgeAppearance}
       contentRenderer={tab.contentRenderer}
+      safeArea={safeArea}
     />
   ));
 
@@ -139,10 +147,11 @@ interface InternalTabScreenProps extends SharedInternalTabScreenProps {
   routeKey?: string;
   standardAppearance: TabsScreenAppearanceIOS;
   scrollEdgeAppearance: TabsScreenAppearanceIOS;
+  safeArea: SharedTabSafeArea;
 }
 
 function Screen(props: InternalTabScreenProps) {
-  const { options, standardAppearance, scrollEdgeAppearance, contentRenderer } = props;
+  const { options, standardAppearance, scrollEdgeAppearance, contentRenderer, safeArea } = props;
 
   const shared = useSharedScreenProps(props);
 
@@ -178,7 +187,16 @@ function Screen(props: InternalTabScreenProps) {
   );
 
   const content = <ScreenContent options={options} contentRenderer={contentRenderer} />;
-  const wrappedContent = useMemo(() => <SafeAreaProvider>{content}</SafeAreaProvider>, [content]);
+  const wrappedContent = useMemo(
+    () => (
+      <SafeAreaListener onChange={safeArea.onChange}>
+        <SafeAreaFrameContext value={safeArea.frame}>
+          <SafeAreaInsetsContext value={safeArea.insets}>{content}</SafeAreaInsetsContext>
+        </SafeAreaFrameContext>
+      </SafeAreaListener>
+    ),
+    [content, safeArea]
+  );
 
   return (
     <TabsScreen
@@ -211,6 +229,49 @@ function Screen(props: InternalTabScreenProps) {
       nativeID={props.routeKey ? `expo-router-tab:${props.routeKey}` : undefined}>
       {wrappedContent}
     </TabsScreen>
+  );
+}
+
+interface TabSafeArea {
+  insets: EdgeInsets;
+  frame: Rect;
+}
+
+interface SharedTabSafeArea {
+  insets: EdgeInsets | null;
+  frame: Rect | null;
+  onChange: (next: TabSafeArea) => void;
+}
+
+// Tabs outside the window report zero insets, so all tabs share what the tab in the window reports.
+function useSharedTabSafeArea(): SharedTabSafeArea {
+  const parentInsets = use(SafeAreaInsetsContext);
+  const parentFrame = use(SafeAreaFrameContext);
+  const [reported, setReported] = useState<TabSafeArea | null>(null);
+
+  const onChange = useCallback((next: TabSafeArea) => {
+    const { top, right, bottom, left } = next.insets;
+    if (top === 0 && right === 0 && bottom === 0 && left === 0) {
+      return;
+    }
+    setReported((current) => (current && isSameSafeArea(current, next) ? current : next));
+  }, []);
+
+  const insets = reported?.insets ?? parentInsets;
+  const frame = reported?.frame ?? parentFrame;
+  return useMemo(() => ({ insets, frame, onChange }), [insets, frame, onChange]);
+}
+
+function isSameSafeArea(a: TabSafeArea, b: TabSafeArea): boolean {
+  return (
+    a.insets.top === b.insets.top &&
+    a.insets.right === b.insets.right &&
+    a.insets.bottom === b.insets.bottom &&
+    a.insets.left === b.insets.left &&
+    a.frame.x === b.frame.x &&
+    a.frame.y === b.frame.y &&
+    a.frame.width === b.frame.width &&
+    a.frame.height === b.frame.height
   );
 }
 
