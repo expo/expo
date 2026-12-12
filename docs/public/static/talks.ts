@@ -553,6 +553,12 @@ export const LIVE_STREAMS = [
 
 export const YOUTUBE_VIDEOS = [
   {
+    title: 'QA Swarm: Test your app with a swarm of AI agents',
+    event: 'Expo Tutorials',
+    videoId: 'z2_-A6EgLsA',
+    uploadDate: '2026-12-12',
+  },
+  {
     title: 'The agentic guide to Expo Observe',
     event: 'Expo Tutorials',
     videoId: 'HjXhj14U0Iw',
