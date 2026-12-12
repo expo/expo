@@ -56,3 +56,44 @@ it(`returns an expected URL in development`, () => {
 
   expect(buildUrlForBundle('/foobar')).toEqual('http://localhost:19000/foobar');
 });
+
+it(`does not load getDevServer in production`, () => {
+  process.env.NODE_ENV = 'production';
+  let loadedGetDevServer = false;
+
+  try {
+    jest.resetModules();
+    jest.doMock('../../utils/getDevServer', () => {
+      loadedGetDevServer = true;
+      return {
+        __esModule: true,
+        default: jest.fn(),
+      };
+    });
+
+    const { buildUrlForBundle: isolatedBuildUrlForBundle } =
+      require('../buildUrlForBundle') as typeof import('../buildUrlForBundle');
+
+    // @ts-expect-error
+    window.location = {
+      origin: 'http://localhost:19000',
+    };
+
+    expect(isolatedBuildUrlForBundle('/foobar')).toEqual('http://localhost:19000/foobar');
+
+    // @ts-ignore
+    delete window.location;
+
+    expect(() => isolatedBuildUrlForBundle('/foobar')).toThrow(
+      /Unable to determine the production URL where additional JavaScript chunks are hosted because the global "location" variable is not defined\./
+    );
+  } finally {
+    jest.resetModules();
+    jest.doMock('../../utils/getDevServer', () => ({
+      __esModule: true,
+      default: getDevServer,
+    }));
+  }
+
+  expect(loadedGetDevServer).toBe(false);
+});
