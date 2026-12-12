@@ -118,6 +118,18 @@ export function hasModuleAnnotations(packageRoot: string): boolean {
 }
 
 /**
+ * The real path of a file that the scanner reported. On macOS the scanner removes the `/private`
+ * prefix from paths in `/private/tmp` and `/private/var`, so its paths can differ from the roots.
+ */
+function resolveRealPath(file: string): string {
+  try {
+    return fs.realpathSync(file);
+  } catch {
+    return file;
+  }
+}
+
+/**
  * The directory to scan for each package. Paths are realpath-resolved to match the scanner's
  * output, and a directory shared by two package names (an npm alias) is kept for the first one.
  */
@@ -233,6 +245,7 @@ function groupScannedClasses(
   const rootEntries = Object.entries(packageRoots).sort(
     ([, rootA], [, rootB]) => rootB.length - rootA.length
   );
+  const findOwner = (file: string) => rootEntries.find(([, root]) => isPathInside(file, root));
   const grouped: Record<string, PackageClass[]> = {};
   const seenClassesByPackage: Record<string, Set<string>> = {};
   const warnedClasses = new Set<string>();
@@ -264,7 +277,12 @@ function groupScannedClasses(
       }
       continue;
     }
-    const owner = rootEntries.find(([, root]) => isPathInside(scannedClass.file, root));
+    let file = scannedClass.file;
+    let owner = findOwner(file);
+    if (!owner) {
+      file = resolveRealPath(file);
+      owner = findOwner(file);
+    }
     if (!owner) {
       continue;
     }
@@ -275,7 +293,7 @@ function groupScannedClasses(
       continue;
     }
     seenClasses.add(scannedClass.name);
-    (grouped[packageName] ??= []).push({ name: scannedClass.name, file: scannedClass.file });
+    (grouped[packageName] ??= []).push({ name: scannedClass.name, file });
   }
   return grouped;
 }
