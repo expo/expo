@@ -37,12 +37,12 @@ export function ExpoMCPToolsTable() {
   return (
     <Table headers={['Tool', 'Description', 'Example prompt', 'Availability']}>
       {data.tools.map(tool => (
-        <Row key={tool.name}>
+        <Row key={`${tool.availability}-${tool.name}`}>
           <Cell>
             <CODE>{tool.name}</CODE>
           </Cell>
           <Cell>{renderDescription(tool.description)}</Cell>
-          <Cell>"{tool.examplePrompt}"</Cell>
+          <Cell>{tool.examplePrompt && `"${tool.examplePrompt}"`}</Cell>
           <Cell>{renderDescription(formatAvailability(tool))}</Cell>
         </Row>
       ))}
