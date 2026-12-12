@@ -1,5 +1,32 @@
 # Changelog
 
+## 59.0.1
+
+### Patch Changes
+
+- Fix the "A component was suspended by an uncached promise" error that `useLoaderData()` logged in development with React Strict Mode. ([#55240](https://github.com/expo/expo/pull/55240) by [@hassankhan](https://github.com/hassankhan))
+- The Expo Router config plugin rejects `origin: true`. Omit `origin`, use a URL string, or use `false` to disable the native `window.location` polyfill. ([#55336](https://github.com/expo/expo/pull/55336) by [@jakub-agent](https://github.com/jakub-agent))
+- Fix `partialRouteTypes` so enabling it generates types for paths that omit individual route groups. The type generator no longer reads the undocumented `partialTypedGroups` option. Use `partialRouteTypes` instead. ([#55322](https://github.com/expo/expo/pull/55322) by [@jakub-agent](https://github.com/jakub-agent))
+- Restore navigation to JavaScript tab screens with `href: null` while keeping their buttons hidden. ([#55369](https://github.com/expo/expo/pull/55369) by [@Ubax](https://github.com/Ubax))
+- Keep Android and web stack headers opaque when only `Stack.Header`'s `blurEffect` is set. ([#55317](https://github.com/expo/expo/pull/55317) by [@jakub-agent](https://github.com/jakub-agent))
+- Dim disabled Stack toolbar button, menu trigger, and submenu icons on Android. Icons drawn in their original colors stay unchanged. Add the Android `disabledTintColor` prop to `Stack.Toolbar.Button` and `Stack.Toolbar.Menu` to set the disabled color. ([#55329](https://github.com/expo/expo/pull/55329) by [@jakub-agent](https://github.com/jakub-agent))
+- Keep the current route when the app reloads in development on Android and iOS. ([#54584](https://github.com/expo/expo/pull/54584) by [@huntie](https://github.com/huntie))
+- Blocked unsafe URL schemes, such as `javascript:`, in navigation. ([#55267](https://github.com/expo/expo/pull/55267) by [@hassankhan](https://github.com/hassankhan))
+- [Internal] Use `process.env.EXPO_OS` so Expo can inline platform checks in Expo Router. ([#55362](https://github.com/expo/expo/pull/55362) by [@Ubax](https://github.com/Ubax))
+- Fixed the element inspector on iOS selecting an invisible link wrapper instead of the tapped element. ([#54851](https://github.com/expo/expo/pull/54851) by [@Ubax](https://github.com/Ubax))
+- Fix a disabled `Stack.Toolbar.Menu` nested in a bottom toolbar menu opening on iOS. ([#54848](https://github.com/expo/expo/pull/54848) by [@Ubax](https://github.com/Ubax))
+- Emit the `expo-router:page-removed` performance mark only when a screen unmounts. ([#55316](https://github.com/expo/expo/pull/55316) by [@jakub-agent](https://github.com/jakub-agent))
+- Fix client redirects from a catch-all source to a single-segment destination. ([#55211](https://github.com/expo/expo/pull/55211) by [@hassankhan](https://github.com/hassankhan))
+- A navigation to a route that a failing `Protected` guard without `redirectTo` blocks now does nothing when the navigator that contains the guard is mounted, instead of opening the anchor route. ([#54559](https://github.com/expo/expo/pull/54559) by [@Ubax](https://github.com/Ubax))
+- Keep the requested URL on the Unmatched screen after push or replace navigation. ([#55314](https://github.com/expo/expo/pull/55314) by [@jakub-agent](https://github.com/jakub-agent))
+- Hide the Sitemap link on the Unmatched screen when the app has no sitemap. ([#55324](https://github.com/expo/expo/pull/55324) by [@jakub-agent](https://github.com/jakub-agent))
+- Fix `NativeTabs` so the `hidden` prop hides the tab bar on web. ([#55325](https://github.com/expo/expo/pull/55325) by [@jakub-agent](https://github.com/jakub-agent))
+- Use the NativeTabs trigger `accessibilityLabel`, or the hidden label text, as the tab's accessible name on web. ([#55326](https://github.com/expo/expo/pull/55326) by [@jakub-agent](https://github.com/jakub-agent))
+- Emit `tabPress` when the selected NativeTabs tab is pressed again on web. ([#55328](https://github.com/expo/expo/pull/55328) by [@jakub-agent](https://github.com/jakub-agent))
+- Updated dependencies. ([#55274](https://github.com/expo/expo/pull/55274))
+  - @expo/log-box@59.0.1
+  - @expo/metro-runtime@59.0.1
+
 ## 59.0.0
 
 ### Major Changes
