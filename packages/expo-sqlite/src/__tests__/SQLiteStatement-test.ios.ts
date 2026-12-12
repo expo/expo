@@ -1,5 +1,7 @@
+import type { NativeStatement } from '../NativeStatement';
 import type { SQLiteDatabase } from '../SQLiteDatabase';
 import { openDatabaseAsync } from '../SQLiteDatabase';
+import type { SQLiteExecuteAsyncResult, SQLiteExecuteSyncResult } from '../SQLiteStatement';
 import { SQLiteStatement } from '../SQLiteStatement';
 
 jest.mock('expo/devtools', () => ({
@@ -169,11 +171,20 @@ describe(SQLiteStatement, () => {
   });
 
   it('a superseded result that must step for its first row should throw', async () => {
+    const statement = await db.prepareAsync('SELECT intValue FROM test WHERE intValue = ?');
+    const first = await statement.executeAsync<TestEntity>(123);
+    expect((await first.getFirstAsync())?.intValue).toBe(123);
+    await first.resetAsync();
+    await statement.executeAsync<TestEntity>(789);
+    await expect(first.getFirstAsync()).rejects.toThrow(/prepared statement ran again/);
+    await statement.finalizeAsync();
+  });
+
+  it('a superseded result without rows should return null without stepping', async () => {
     const statement = await db.prepareAsync('SELECT intValue FROM test WHERE intValue > ?');
-    // No row matches, so this result has no cached row and has to step the cursor.
     const first = await statement.executeAsync<TestEntity>(1000);
     await statement.executeAsync<TestEntity>(0);
-    await expect(first.getFirstAsync()).rejects.toThrow(/prepared statement ran again/);
+    expect(await first.getFirstAsync()).toBeNull();
     await statement.finalizeAsync();
   });
 
@@ -252,11 +263,20 @@ describe(SQLiteStatement, () => {
   });
 
   it('getFirstSync on a superseded result should throw', async () => {
+    const statement = await db.prepareAsync('SELECT intValue FROM test WHERE intValue = ?');
+    const first = statement.executeSync<TestEntity>(123);
+    expect(first.getFirstSync()?.intValue).toBe(123);
+    first.resetSync();
+    statement.executeSync<TestEntity>(789);
+    expect(() => first.getFirstSync()).toThrow(/prepared statement ran again/);
+    await statement.finalizeAsync();
+  });
+
+  it('getFirstSync on a superseded result without rows should return null', async () => {
     const statement = await db.prepareAsync('SELECT intValue FROM test WHERE intValue > ?');
-    // No row matches, so this result has no cached row and has to step the cursor.
     const first = statement.executeSync<TestEntity>(1000);
     statement.executeSync<TestEntity>(0);
-    expect(() => first.getFirstSync()).toThrow(/prepared statement ran again/);
+    expect(first.getFirstSync()).toBeNull();
     await statement.finalizeAsync();
   });
 
@@ -350,5 +370,125 @@ describe(SQLiteStatement, () => {
       expect((await result.getFirstAsync())?.intValue).toBe(intValue);
     }
     await statement.finalizeAsync();
+  });
+
+  describe('a finished result', () => {
+    const nativeStatementOf = (statement: SQLiteStatement) =>
+      (statement as unknown as { nativeStatement: NativeStatement }).nativeStatement;
+
+    it.each([
+      ['iterating executeAsync', (r: SQLiteExecuteAsyncResult<unknown>) => Array.fromAsync(r)],
+      ['getFirstAsync', (r: SQLiteExecuteAsyncResult<unknown>) => r.getFirstAsync()],
+    ])('should not step again when %s finds no row', async (_name, read) => {
+      const statement = await db.prepareAsync('SELECT * FROM test WHERE intValue = ?');
+      const result = await statement.executeAsync(-1);
+      await read(result);
+      expect(nativeStatementOf(statement).stepAsync).not.toHaveBeenCalled();
+      await statement.finalizeAsync();
+    });
+
+    it.each([
+      ['iterating executeSync', (r: SQLiteExecuteSyncResult<unknown>) => [...r]],
+      ['getFirstSync', (r: SQLiteExecuteSyncResult<unknown>) => r.getFirstSync()],
+    ])('should not step again when %s finds no row', (_name, read) => {
+      const statement = db.prepareSync('SELECT * FROM test WHERE intValue = ?');
+      const result = statement.executeSync(-1);
+      read(result);
+      expect(nativeStatementOf(statement).stepSync).not.toHaveBeenCalled();
+      statement.finalizeSync();
+    });
+
+    it('should step again after an explicit reset', async () => {
+      const statement = await db.prepareAsync('SELECT * FROM test WHERE intValue = ?');
+      const result = await statement.executeAsync(-1);
+      expect(await result.getFirstAsync()).toBeNull();
+      await result.resetAsync();
+      expect(await result.getFirstAsync()).toBeNull();
+      expect(nativeStatementOf(statement).stepAsync).toHaveBeenCalledTimes(1);
+      await statement.finalizeAsync();
+    });
+
+    it('should not step again after getFirstAsync found no row after a reset', async () => {
+      const statement = await db.prepareAsync('SELECT * FROM test WHERE intValue = ?');
+      const result = await statement.executeAsync(-1);
+      await result.getFirstAsync();
+      await result.resetAsync();
+      await result.getFirstAsync();
+      await Array.fromAsync(result);
+      expect(nativeStatementOf(statement).stepAsync).toHaveBeenCalledTimes(1);
+      await statement.finalizeAsync();
+    });
+
+    it('should not step again after getFirstSync found no row after a reset', () => {
+      const statement = db.prepareSync('SELECT * FROM test WHERE intValue = ?');
+      const result = statement.executeSync(-1);
+      result.getFirstSync();
+      result.resetSync();
+      result.getFirstSync();
+      [...result];
+      expect(nativeStatementOf(statement).stepSync).toHaveBeenCalledTimes(1);
+      statement.finalizeSync();
+    });
+
+    it('should read every row once with getAllAsync after a reset', async () => {
+      const statement = await db.prepareAsync('SELECT intValue FROM test ORDER BY intValue');
+      const result = await statement.executeAsync<TestEntity>();
+      await result.resetAsync();
+      const rows = await result.getAllAsync();
+      expect(rows.map((row) => row.intValue)).toEqual([123, 456, 789]);
+      await statement.finalizeAsync();
+    });
+
+    it('should read every row once with getAllSync after a reset', () => {
+      const statement = db.prepareSync('SELECT intValue FROM test ORDER BY intValue');
+      const result = statement.executeSync<TestEntity>();
+      result.resetSync();
+      const rows = result.getAllSync();
+      expect(rows.map((row) => row.intValue)).toEqual([123, 456, 789]);
+      statement.finalizeSync();
+    });
+
+    it('should not step again after getAllAsync read every row', async () => {
+      const statement = await db.prepareAsync('SELECT * FROM test');
+      const result = await statement.executeAsync();
+      await result.getAllAsync();
+      await Array.fromAsync(result);
+      expect(nativeStatementOf(statement).stepAsync).not.toHaveBeenCalled();
+      await statement.finalizeAsync();
+    });
+
+    it('should not step again after getAllSync read every row', () => {
+      const statement = db.prepareSync('SELECT * FROM test');
+      const result = statement.executeSync();
+      result.getAllSync();
+      [...result];
+      expect(nativeStatementOf(statement).stepSync).not.toHaveBeenCalled();
+      statement.finalizeSync();
+    });
+
+    it.each([
+      [
+        'getFirstSync',
+        'SELECT * FROM test',
+        (r: SQLiteExecuteSyncResult<unknown>) => r.getFirstSync(),
+      ],
+      ['getAllSync', 'SELECT * FROM test', (r: SQLiteExecuteSyncResult<unknown>) => r.getAllSync()],
+      [
+        'getFirstSync',
+        'SELECT * FROM test WHERE intValue = -1',
+        (r: SQLiteExecuteSyncResult<unknown>) => r.getFirstSync(),
+      ],
+      [
+        'getAllSync',
+        'SELECT * FROM test WHERE intValue = -1',
+        (r: SQLiteExecuteSyncResult<unknown>) => r.getAllSync(),
+      ],
+    ])('should throw on %s after getAllSync for %s', (_name, sql, read) => {
+      const statement = db.prepareSync(sql);
+      const result = statement.executeSync();
+      result.getAllSync();
+      expect(() => read(result)).toThrow(/cursor has been shifted/);
+      statement.finalizeSync();
+    });
   });
 });
