@@ -42,7 +42,7 @@ export function ExpoMCPToolsTable() {
             <CODE>{tool.name}</CODE>
           </Cell>
           <Cell>{renderDescription(tool.description)}</Cell>
-          <Cell>"{tool.examplePrompt}"</Cell>
+          <Cell>{tool.examplePrompt && `"${tool.examplePrompt}"`}</Cell>
           <Cell>{renderDescription(formatAvailability(tool))}</Cell>
         </Row>
       ))}
