@@ -32,7 +32,8 @@ jobs:
           git -c user.name=Test -c user.email=test@example.org commit -qm "Restore pre-backport build output"
           scripts="$GITHUB_WORKSPACE/.github/scripts/sdk-backport"
           docker run --rm -e PACKAGES -v "$PWD:/candidate:ro" -v "$scripts/check-candidate.sh:/check.sh:ro" \
-            node:20-bookworm bash /check.sh > "$RUNNER_TEMP/build.patch"
+            node:20-bookworm@sha256:8f693eaa7e0a8e71560c9a82b55fd54c2ae920a2ba5d2cde28bac7d1c01c9ba5 \
+            bash /check.sh > "$RUNNER_TEMP/build.patch"
           test -s "$RUNNER_TEMP/build.patch"
           git apply --cached "$RUNNER_TEMP/build.patch"
           DIRS='["packages/expo-router"]' bash "$scripts/check-build-paths.sh" "$PWD"
