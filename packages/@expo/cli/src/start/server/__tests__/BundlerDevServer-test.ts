@@ -273,6 +273,20 @@ describe('openPlatformAsync', () => {
         expect(url).toBe(platform === 'ios' ? 'mock-apple-url' : 'mock-android-url');
       });
     }
+
+    it(`reports working while opening an ${platform} project`, async () => {
+      const write = jest.spyOn(process.stdout, 'write').mockReturnValue(true);
+      const devServer = await getRunningServer();
+      const runtime = platform === 'ios' ? 'simulator' : 'emulator';
+      await devServer.openPlatformAsync(runtime);
+
+      const label = platform === 'ios' ? 'iOS' : 'Android';
+      expect(write.mock.calls.map(([data]) => String(data).replace(/:id=\d+/, ''))).toEqual([
+        `\x1b]7501;state=working:app=expo:msg=${Buffer.from(`Opening on ${label}`).toString('base64')}\x1b\\`,
+        `\x1b]7501;state=clear\x1b\\`,
+      ]);
+      write.mockRestore();
+    });
   }
 });
 
