@@ -6,6 +6,7 @@ import expo.modules.observe.shared.dispatch.OBSERVE_TAG
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 
@@ -37,6 +38,23 @@ internal value class ExpoManifest(
    */
   val baseUrl: String?
     get() = getProperty("extra.eas.observe.endpointUrl")?.jsonPrimitive?.contentOrNull
+
+  /**
+   * Whether uploads are gzip-compressed. Only `"none"` in extra.eas.observe.compression turns
+   * compression off.
+   */
+  val useGzip: Boolean
+    get() {
+      val compression = (getProperty("extra.eas.observe.compression") as? JsonPrimitive)?.contentOrNull
+      if (compression != null && compression != "gzip" && compression != "none") {
+        Log.w(
+          OBSERVE_TAG,
+          "The app config sets extra.eas.observe.compression to \"$compression\", which is not supported, " +
+            "so uploads are gzip-compressed. Set it to \"gzip\" or \"none\"."
+        )
+      }
+      return compression != "none"
+    }
 }
 
 internal fun getManifest(constants: ConstantsInterface?): ExpoManifest? {

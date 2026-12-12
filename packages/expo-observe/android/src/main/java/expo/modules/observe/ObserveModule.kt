@@ -82,6 +82,7 @@ class ObserveModule : Module() {
           context,
           projectId = projectId,
           baseUrl = manifest.baseUrl ?: OBSERVE_DEFAULT_BASE_URL,
+          useGzip = manifest.useGzip,
           sessionManager = appMetricsModule.sessionManager
         )
       }
