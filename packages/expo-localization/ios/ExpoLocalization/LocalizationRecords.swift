@@ -6,24 +6,19 @@ import ExpoModulesCore
 struct LocaleInfo {
   var languageTag: String
   var languageCode: String?
-  var languageScriptCode: String?
-  var languageRegionCode: String?
+  var scriptCode: String?
   var regionCode: String?
   var textDirection: String
-  var decimalSeparator: String?
-  var digitGroupingSeparator: String?
-  var measurementSystem: String
-  var currencyCode: String?
-  var currencySymbol: String?
-  var languageCurrencyCode: String?
-  var languageCurrencySymbol: String?
-  var temperatureUnit: String?
 }
 
 @Record
-struct CalendarInfo {
-  var calendar: String
-  var timeZone: String
-  var uses24hourClock: Bool
-  var firstWeekday: Int
+struct CurrencyInfo {
+  var code: String
+  var symbol: String
+}
+
+@Record
+struct NumberFormatInfo {
+  var decimalSeparator: String?
+  var groupingSeparator: String?
 }

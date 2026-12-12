@@ -72,13 +72,24 @@ Find more information about using `expo-localization` and adding support for rig
 ## API
 
 ```jsx
-import { getLocales, getCalendars } from 'expo-localization';
+import {
+  getCalendar,
+  getCurrencies,
+  getFirstWeekday,
+  getLocales,
+  getMeasurementSystem,
+  getNumberFormat,
+  getRegion,
+  getTemperatureUnit,
+  getTimeZone,
+  getUses24hourClock,
+} from 'expo-localization';
 ```
 
 ### Behavior
 
-You can use synchronous `getLocales()` and `getCalendars()` methods to get the locale settings of the user device. On iOS, the results will remain the same while the app is running.
+The `get*` methods are synchronous. They return the locale settings of the user device.
 
-On Android, the user can change locale preferences in Settings without restarting apps. To keep the localization current, you can rerun the `getLocales()` and `getCalendars()` methods every time the app returns to the foreground. Use `AppState` to detect this.
+The user can change some of these settings while the app is running. Each `get*` method has a matching `use*` hook, such as `useLocales()` for `getLocales()`. The hook returns the same value and rerenders when the operating system reports a change. On web, the hooks only rerender when the browser language changes.
 
 <APISection packageName="expo-localization" apiName="Localization" />

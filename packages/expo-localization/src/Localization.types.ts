@@ -16,83 +16,21 @@ export type Locale = {
    * @example
    * `'Latn'`, `'Hans'`, `'Hebr'`.
    */
-  languageScriptCode: string | null;
+  scriptCode: string | null;
   /**
-   * The region code for your device that comes from the Region setting under Language & Region on iOS, Region settings on Android and is parsed from locale on Web (can be `null` on Web).
+   * The region code from the language tag, or `null` if the tag has no region (`en-CA` -> `CA`, `fr` -> `null`).
    * @example
    * `'US'`.
    */
   regionCode: string | null;
   /**
-   * The region code for the preferred language. When the language is not region-specific, it returns the same value as `regionCode`. When the language is region-specific, it returns the region code for the language (`en-CA` -> `CA`).
-   * Prefer using `regionCode` for any internalization purposes.
-   * @example
-   * `'US'`.
-   */
-  languageRegionCode: string | null;
-  /**
-   * Currency code for the locale.
-   * On iOS, it's the currency code from the `Region` setting under Language & Region, not for the current locale.
-   * On Android, it's the currency specific to the locale in the list, as there are no separate settings for selecting a region.
-   * Is `null` on Web, use a table lookup based on region instead.
-   * @example
-   * `'USD'`, `'EUR'`, `'PLN'`.
-   */
-  currencyCode: string | null;
-  /**
-   * Currency symbol for the currency specified by `currencyCode`.
-   * @example
-   * `'$'`, `'€'`, `'zł'`.
-   */
-  currencySymbol: string | null;
-  /**
-   * Currency code for the locale.
-   * On iOS, it's the currency code for the current locale in the list, not the device region.
-   * On Android, it's equal to `currencyCode`.
-   * Is `null` on Web.
-   * Prefer using `currencyCode` for any internalization purposes.
-   * @example
-   * `'USD'`, `'EUR'`, `'PLN'`.
-   */
-  languageCurrencyCode: string | null;
-  /**
-   * Currency symbol for the currency specified by `languageCurrencyCode`.
-   * Prefer using `currencySymbol` for any internalization purposes.
-   * @example
-   * `'$'`, `'€'`, `'zł'`.
-   */
-  languageCurrencySymbol: string | null;
-  /**
-   * Decimal separator used for formatting numbers with fractional parts.
-   * @example
-   * `'.'`, `','`.
-   */
-  decimalSeparator: string | null;
-  /**
-   * Digit grouping separator used for formatting large numbers.
-   * @example
-   * `'.'`, `','`.
-   */
-  digitGroupingSeparator: string | null;
-  /**
    * Text direction for the locale. One of: `'ltr'`, `'rtl'`.
    */
   textDirection: 'ltr' | 'rtl';
-  /**
-   * The measurement system used in the locale.
-   * Is `null` on Web, as user chosen measurement system is not exposed on the web and using locale to determine measurement systems is unreliable.
-   * Ask for user preferences if possible.
-   */
-  measurementSystem: `metric` | `us` | `uk` | null;
-  /**
-   * The temperature unit used in the locale.
-   * Returns `null` if the region code is unknown.
-   */
-  temperatureUnit: 'celsius' | 'fahrenheit' | null;
 };
 
 /**
- * An enum mapping days of the week in Gregorian calendar to their index as returned by the `firstWeekday` property.
+ * An enum mapping days of the week in Gregorian calendar to their index as returned by `getFirstWeekday()`.
  */
 export enum Weekday {
   SUNDAY = 1,
@@ -149,31 +87,45 @@ export enum CalendarIdentifier {
   ROC = 'roc',
 }
 
-export type Calendar = {
+export type Currency = {
   /**
-   * The calendar identifier, one of [Unicode calendar types](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/calendar).
-   *
-   * On Android is limited to one of device's [available calendar types](https://developer.android.com/reference/java/util/Calendar#getAvailableCalendarTypes()).
-   *
-   * On iOS uses [calendar identifiers](https://developer.apple.com/documentation/foundation/calendar/identifier), but maps them to the corresponding Unicode types, will also never contain `'dangi'` or `'islamic-rgsa'` due to it not being implemented on iOS.
-   */
-  calendar: CalendarIdentifier | null;
-  /**
-   * True when current device settings use 24-hour time format.
-   * Can be null on some browsers that don't support the [hourCycle](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/hourCycle) property in [Intl](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) API.
-   */
-  uses24hourClock: boolean | null;
-  /**
-   * The first day of the week. For most calendars Sunday is numbered `1`, with Saturday being number `7`.
-   * Can be null on some browsers that don't support the [weekInfo](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Locale/weekInfo) property in [Intl](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl) API.
+   * An [ISO 4217](https://en.wikipedia.org/wiki/ISO_4217) currency code.
    * @example
-   * `1`, `7`.
+   * `'USD'`, `'EUR'`, `'PLN'`.
    */
-  firstWeekday: Weekday | null;
+  code: string;
   /**
-   * Time zone for the calendar. Can be `null` on Web.
+   * The currency symbol, as the locale that the currency comes from writes it.
    * @example
-   * `'America/Los_Angeles'`, `'Europe/Warsaw'`, `'GMT+1'`.
+   * `'$'`, `'€'`, `'zł'`.
    */
-  timeZone: string | null;
+  symbol: string;
 };
+
+/**
+ * The separators used to format numbers.
+ */
+export type NumberFormat = {
+  /**
+   * Decimal separator used for formatting numbers with fractional parts.
+   * @example
+   * `'.'`, `','`.
+   */
+  decimalSeparator: string | null;
+  /**
+   * Digit grouping separator used for formatting large numbers.
+   * @example
+   * `'.'`, `','`.
+   */
+  groupingSeparator: string | null;
+};
+
+/**
+ * A measurement system. `'uk'` is the imperial system used in the United Kingdom, with metric units for some measures.
+ */
+export type MeasurementSystem = 'metric' | 'us' | 'uk';
+
+/**
+ * A temperature unit.
+ */
+export type TemperatureUnit = 'celsius' | 'fahrenheit';
