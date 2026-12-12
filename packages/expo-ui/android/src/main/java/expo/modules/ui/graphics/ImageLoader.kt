@@ -2,10 +2,12 @@ package expo.modules.ui.graphics
 
 import android.content.Context
 import android.content.res.XmlResourceParser
+import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.net.Uri
+import android.os.Build
 import android.util.Log
 import android.util.LruCache
 import android.util.Xml
@@ -185,7 +187,26 @@ class ImageLoader(
         ImageResult(error = "Failed to decode XML image")
       }
     } else {
-      val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+      val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+      BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
+
+      // A hardware canvas checks the decoded bitmap size even when drawing a small thumbnail.
+      val bytesPerPixel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && options.outConfig == Bitmap.Config.RGBA_F16) {
+        8
+      } else {
+        4
+      }
+      var width = options.outWidth.toLong()
+      var height = options.outHeight.toLong()
+      options.inJustDecodeBounds = false
+      options.inSampleSize = 1
+      while (width * height > MAX_BITMAP_BYTES / bytesPerPixel) {
+        options.inSampleSize *= 2
+        width = (width + 1) / 2
+        height = (height + 1) / 2
+      }
+
+      val bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)
         ?: return ImageResult(error = "Failed to decode bitmap image")
       ImageResult(drawable = bitmap.toDrawable(context.resources))
     }
@@ -395,6 +416,7 @@ class ImageLoader(
 
   companion object {
     private const val TAG = "ImageLoader"
+    private const val MAX_BITMAP_BYTES = 100 * 1024 * 1024
 
     private fun memoryCacheSizeKilobytes(): Int {
       val maxMemoryKilobytes = Runtime.getRuntime().maxMemory() / 1024
