@@ -1,5 +1,11 @@
 # Changelog
 
+## 58.1.2
+
+### Patch Changes
+
+- Always take the `request.url` origin from the `Host` header in the Node.js and Express adapters. ([#55371](https://github.com/expo/expo/pull/55371) by [@hassankhan](https://github.com/hassankhan))
+
 ## 58.1.1
 
 ### Patch Changes

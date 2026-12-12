@@ -1,5 +1,12 @@
 # Changelog
 
+## 58.1.4
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/cli@58.1.26
+
 ## 58.1.3
 
 ### Patch Changes
