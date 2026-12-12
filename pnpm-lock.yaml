@@ -5399,9 +5399,6 @@ importers:
       react:
         specifier: '*'
         version: 19.3.0
-      react-native:
-        specifier: 0.89.0
-        version: 0.89.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
     devDependencies:
       '@expo/internal-scripts':
         specifier: workspace:*
@@ -5415,6 +5412,9 @@ importers:
       expo:
         specifier: workspace:*
         version: link:../expo
+      react-native:
+        specifier: 0.89.0
+        version: 0.89.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
 
   packages/expo-mesh-gradient:
     dependencies:
