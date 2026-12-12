@@ -1,6 +1,10 @@
 package expo.modules.ui.graphics
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.graphics.RenderNode
+import android.graphics.drawable.BitmapDrawable
 import android.util.Xml
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.vector.VectorGroup
@@ -17,6 +21,8 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [28])
@@ -179,6 +185,29 @@ class ImageLoaderTest {
   }
 
   // ========== URI Loading Tests ==========
+
+  @Test
+  @Config(sdk = [29])
+  @GraphicsMode(GraphicsMode.Mode.NATIVE)
+  fun `large photos can be drawn on a hardware canvas`() = runBlocking {
+    val file = File.createTempFile("photo", ".png", context.cacheDir)
+    val photo = Bitmap.createBitmap(6000, 4800, Bitmap.Config.ARGB_8888)
+    file.outputStream().use { photo.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    photo.recycle()
+
+    val result = loader.loadFromUri(file.toURI().toString())
+
+    assertThat(result.error).isNull()
+    val bitmap = (result.drawable as BitmapDrawable).bitmap
+    assertThat(bitmap.width * 4).isEqualTo(bitmap.height * 5)
+    val node = RenderNode("thumbnail")
+    val canvas = node.beginRecording(96, 96)
+    try {
+      canvas.drawBitmap(bitmap, null, Rect(0, 0, 96, 96), null)
+    } finally {
+      node.endRecording()
+    }
+  }
 
   @Test
   fun `should return empty result for null uri`() = runBlocking {
