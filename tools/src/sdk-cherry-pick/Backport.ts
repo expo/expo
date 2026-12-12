@@ -282,7 +282,13 @@ git cherry-pick -x ${mergeSha}`;
 
       if (!usesChangesets) {
         try {
-          await convertBackportChangesetsAsync(worktree, base, prNumber, options.author);
+          await convertBackportChangesetsAsync(
+            worktree,
+            base,
+            prNumber,
+            options.author,
+            targetBranch
+          );
         } catch (error) {
           if (error instanceof ChangesetFileError) {
             await commentAsync(`${error.message}${runLog}\n\n${manualSteps}`);
@@ -369,7 +375,8 @@ export async function convertBackportChangesetsAsync(
   worktree: string,
   base: string,
   prNumber: number,
-  author: string
+  author: string,
+  targetBranch: string
 ): Promise<void> {
   const git = gitIn(worktree);
   const added = await git('diff', '-z', '--name-only', '--diff-filter=A', base, 'HEAD');
@@ -379,7 +386,7 @@ export async function convertBackportChangesetsAsync(
   for (const file of [...addedChangesets, ...changelogs].filter(Boolean)) {
     if (!(await fs.promises.lstat(path.join(worktree, file))).isFile()) {
       throw new ChangesetFileError(
-        `\`${file}\` is not a regular file on \`${path.basename(worktree)}\`, so the bot could not convert the changesets.`
+        `\`${file}\` is not a regular file on \`${targetBranch}\`, so the bot could not convert the changesets.`
       );
     }
   }

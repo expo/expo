@@ -237,14 +237,21 @@ describe('draft backports', () => {
     const { temp, repo } = checkoutCandidate();
     let base = git(repo, 'rev-parse', 'HEAD');
     git(origin, 'branch', 'sdk-93', base);
-    const draft = await prepareDraftAsync(repo, shas.conflict, 1, 'octocat', (diff, files) => {
-      assert.match(diff, /Change the file/);
-      assert.deepEqual(
-        files.map(({ file }) => file),
-        ['con`flict.txt']
-      );
-      return [['sdk fix\n']];
-    });
+    const draft = await prepareDraftAsync(
+      repo,
+      shas.conflict,
+      1,
+      'octocat',
+      'sdk-93',
+      (diff, files) => {
+        assert.match(diff, /Change the file/);
+        assert.deepEqual(
+          files.map(({ file }) => file),
+          ['con`flict.txt']
+        );
+        return [['sdk fix\n']];
+      }
+    );
     assert.deepEqual(draft, { rebuild: [], resolvedFiles: ['con`flict.txt'] });
     assert.equal(git(repo, 'show', 'HEAD:con`flict.txt'), 'sdk fix\nunchanged line');
     assert.equal(git(repo, 'show', 'HEAD:clean.txt'), 'main');
@@ -382,7 +389,7 @@ printf '%s' '{"result":"Applied the fix.","structured_output":{"replacements":[[
     for (const answer of [null, [['<<<<<<< HEAD\n']], [['missing final newline']]]) {
       const { repo } = checkoutCandidate();
       await assert.rejects(
-        prepareDraftAsync(repo, shas.conflict, 1, 'octocat', () => answer),
+        prepareDraftAsync(repo, shas.conflict, 1, 'octocat', 'sdk-90', () => answer),
         answer === null ? /could not resolve every/ : /Invalid resolution/
       );
       assert.equal(git(repo, 'rev-parse', 'HEAD'), remoteBranch('sdk-90'));
@@ -967,6 +974,12 @@ new file mode 100644
     const linked = commit(seed, { 'outside/CHANGELOG.md': CHANGELOG }, 'Link the changelog');
     git(seed, 'checkout', '-q', 'main');
     git(seed, 'push', '-q', origin, `${linked}:refs/heads/sdk-79`);
+    const candidate = path.join(root, 'candidate');
+    git(root, 'clone', '-q', '--branch', 'sdk-79', origin, candidate);
+    await assert.rejects(
+      prepareDraftAsync(candidate, shas.changeset, 45, 'octocat', 'sdk-79', () => null),
+      /is not a regular file on `sdk-79`/
+    );
     const run = await backport(45, 79, shas.changeset);
 
     assert.ok(run.error);

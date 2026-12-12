@@ -13,6 +13,7 @@ export async function prepareDraftAsync(
   mergeSha: string,
   pr: number,
   author: string,
+  targetBranch: string,
   resolve: Resolve
 ) {
   const git = gitIn(repo);
@@ -66,7 +67,7 @@ export async function prepareDraftAsync(
   }
   const legacy = !(await git('ls-tree', '--name-only', base, '.changeset/config.json'));
   if (legacy) {
-    await convertBackportChangesetsAsync(repo, base, pr, author);
+    await convertBackportChangesetsAsync(repo, base, pr, author, targetBranch);
   }
   const rebuild = legacy ? await readChangedPackagesAsync(repo, base) : [];
   return { rebuild, resolvedFiles };
@@ -163,8 +164,8 @@ function askClaude(diff: string, files: ConflictFile[]): unknown {
 }
 
 if (require.main === module) {
-  const { CANDIDATE, MERGE_SHA, PR_NUMBER, PR_AUTHOR, GITHUB_OUTPUT } = process.env;
-  prepareDraftAsync(CANDIDATE!, MERGE_SHA!, Number(PR_NUMBER), PR_AUTHOR!, askClaude)
+  const { CANDIDATE, MERGE_SHA, PR_NUMBER, PR_AUTHOR, SDK, GITHUB_OUTPUT } = process.env;
+  prepareDraftAsync(CANDIDATE!, MERGE_SHA!, Number(PR_NUMBER), PR_AUTHOR!, `sdk-${SDK}`, askClaude)
     .then(({ rebuild, resolvedFiles }) => {
       fs.appendFileSync(
         GITHUB_OUTPUT!,
