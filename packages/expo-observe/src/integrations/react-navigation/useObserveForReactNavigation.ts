@@ -3,6 +3,7 @@ import { use, useCallback, useEffect, useRef } from 'react';
 import AppMetrics, { type MetricAttributes } from '../../app-metrics';
 import { useAssertValueDoesNotChange } from '../../useAssertValueDoesNotChange';
 import { getNavigationRouteParams } from '../navigationConfig';
+import { getMainSession } from '../shared/mainSession';
 import { ObserveReactNavigationIntegrationContext } from './context';
 import { emitTTI } from './emitTTI';
 import { getPathname } from './getPathname';
@@ -117,8 +118,10 @@ export function useObserveForReactNavigation(): MarkInteractive | null {
       }
 
       const interactiveTimeSeconds = (now - currentScreenData.dispatchTime) / 1000;
+      const mainSession = getMainSession();
+      if (!mainSession) return;
       await emitTTI({
-        session: AppMetrics.getMainSession(),
+        session: mainSession,
         timestamp,
         routeName: pathname,
         value: interactiveTimeSeconds,

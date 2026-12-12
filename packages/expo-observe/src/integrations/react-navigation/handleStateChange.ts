@@ -1,5 +1,5 @@
-import AppMetrics from '../../app-metrics';
 import { getNavigationRouteParams } from '../navigationConfig';
+import { getMainSession } from '../shared/mainSession';
 import type { NavigationBlockingTime } from '../shared/navigation/blockingTime';
 import { emitTTI } from './emitTTI';
 import { getPathname } from './getPathname';
@@ -73,9 +73,9 @@ export function createStateChangeHandler(
     );
     const name = isInitial ? 'cold_ttr' : 'warm_ttr';
 
-    // The main session is a static shared object, available synchronously and
-    // never null. Metrics are recorded against it directly via `addMetric`.
-    const mainSession = AppMetrics.getMainSession();
+    // `null` when the main session can't be read. The metric is then dropped,
+    // but the storage bookkeeping below still runs.
+    const mainSession = getMainSession();
 
     if (isColdAppLaunch) {
       const appLaunchTtrSeconds = (now - appLaunchTime) / 1000;
@@ -86,7 +86,7 @@ export function createStateChangeHandler(
           lastInteractiveCall: now,
         };
       }
-      mainSession.addMetric({
+      mainSession?.addMetric({
         timestamp,
         category: 'navigation',
         name,
@@ -94,7 +94,7 @@ export function createStateChangeHandler(
         value: appLaunchTtrSeconds,
         params: { isAppLaunch: true, ...navigationParams },
       });
-      if (hasPendingInteractive) {
+      if (hasPendingInteractive && mainSession) {
         await emitTTI({
           session: mainSession,
           timestamp,
@@ -116,7 +116,7 @@ export function createStateChangeHandler(
       };
     }
 
-    mainSession.addMetric({
+    mainSession?.addMetric({
       timestamp,
       category: 'navigation',
       name,
@@ -136,7 +136,7 @@ export function createStateChangeHandler(
         now
       );
     }
-    if (hasPendingInteractive) {
+    if (hasPendingInteractive && mainSession) {
       await emitTTI({
         session: mainSession,
         timestamp,
