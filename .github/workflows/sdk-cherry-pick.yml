@@ -301,11 +301,26 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.EXPO_BOT_GITHUB_TOKEN }}
 
-  draft:
+  sync-sdk:
     needs: cherry-pick
     if: >-
       !cancelled() && needs.cherry-pick.outputs.conflicts != '' && needs.cherry-pick.outputs.conflicts != '[]'
       && (github.event_name != 'workflow_dispatch' || !inputs.dry_run)
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.cherry-pick.outputs.conflicts) }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/sync-expo-bot-fork.yml
+    with:
+      sdk: ${{ matrix.sdk }}
+    secrets:
+      DO_NOT_USE_EXPO_BOT_FORK_SYNC_TOKEN: ${{ secrets.DO_NOT_USE_EXPO_BOT_FORK_SYNC_TOKEN }}
+
+  draft:
+    needs: [cherry-pick, sync-sdk]
+    if: ${{ !cancelled() && needs.sync-sdk.result != 'skipped' }}
     strategy:
       fail-fast: false
       matrix:
@@ -362,9 +377,12 @@ jobs:
           git init -q "$RUNNER_TEMP/candidate"
           cd "$RUNNER_TEMP/candidate"
           git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
-          # The fork can lag the SDK branch. It needs the full ancestry when we push.
           git fetch -q --no-tags --filter=blob:none origin "refs/heads/sdk-$SDK" "$MERGE_SHA"
           git checkout -q --detach "$BASE"
+          if [[ "${{ needs.sync-sdk.result }}" != success ]]; then
+            git fetch -q --no-tags --filter=blob:none https://github.com/expo-bot/expo.git "refs/heads/bot/sdk-base-$SDK"
+            git merge-base --is-ancestor "$BASE" FETCH_HEAD
+          fi
         env:
           SKIP_SKIA_DOWNLOAD: '1'
       - uses: ./.github/actions/prepare-model-env

@@ -5,7 +5,7 @@
 # creating a branch at a SHA whose tree has newer .github/workflows/** than
 # the fork default) is refused without that scope — run 31664540660, PAT
 # probe 2026-08-13. A dedicated token that MAY update workflow files lives
-# only in this job: one API call, no checkout of untrusted code, no agent.
+# only in this workflow: API calls only, no checkout of untrusted code, no agent.
 #
 # Add the secret BEFORE merging this workflow:
 #   DO_NOT_USE_EXPO_BOT_FORK_SYNC_TOKEN
@@ -19,16 +19,24 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      sdk:
+        type: number
+        required: true
+    secrets:
+      DO_NOT_USE_EXPO_BOT_FORK_SYNC_TOKEN:
+        required: true
 
 permissions:
   contents: read
 
-concurrency:
-  group: sync-expo-bot-fork
-  cancel-in-progress: true
-
 jobs:
   sync:
+    if: ${{ !inputs.sdk }}
+    concurrency:
+      group: sync-expo-bot-fork
+      cancel-in-progress: true
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -49,3 +57,26 @@ jobs:
           fi
           printf '%s\n' "$out"
           echo "synced $fork ($branch)"
+
+  sync-sdk:
+    if: inputs.sdk && github.repository == 'expo/expo'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency:
+      group: sync-expo-bot-fork-sdk-${{ inputs.sdk }}
+      queue: max
+    steps:
+      - name: Advertise the upstream SDK history before pushing a draft
+        env:
+          SDK: ${{ inputs.sdk }}
+          UPSTREAM_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.DO_NOT_USE_EXPO_BOT_FORK_SYNC_TOKEN }}
+        run: |
+          sha=$(GH_TOKEN="$UPSTREAM_TOKEN" gh api "repos/expo/expo/git/ref/heads/sdk-$SDK" --jq .object.sha)
+          ref="heads/bot/sdk-base-$SDK"
+          current=$(gh api "repos/expo-bot/expo/git/matching-refs/$ref" --jq ".[] | select(.ref == \"refs/$ref\") | .object.sha")
+          if [[ -z "$current" ]]; then
+            gh api repos/expo-bot/expo/git/refs -f ref="refs/$ref" -f sha="$sha" --silent
+          elif [[ "$current" != "$sha" ]]; then
+            gh api -X PATCH "repos/expo-bot/expo/git/refs/$ref" -f sha="$sha" --silent
+          fi
