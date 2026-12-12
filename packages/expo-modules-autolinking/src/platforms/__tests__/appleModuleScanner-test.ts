@@ -185,9 +185,8 @@ describe(groupScannedModules, () => {
   });
 
   it('assigns a module whose reported path goes through a symlink to the package root', () => {
-    vol.fromJSON({
-      '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift': '',
-    });
+    const realFile = '/private/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift';
+    vol.fromJSON({ [realFile]: '' });
     vol.symlinkSync('/private/tmp', '/tmp');
     // On macOS the scanner reports `/tmp` for a root in `/private/tmp`.
     const file = '/tmp/app/node_modules/expo-clipboard/ios/ClipboardModule.swift';
@@ -209,7 +208,29 @@ describe(groupScannedModules, () => {
       'ios'
     );
 
-    expect(grouped).toEqual({ 'expo-clipboard': [{ name: 'ClipboardModule', file }] });
+    expect(grouped).toEqual({ 'expo-clipboard': [{ name: 'ClipboardModule', file: realFile }] });
+  });
+
+  it('keeps a symlinked source file in the package that contains the link', () => {
+    vol.fromJSON({ '/app/shared/SharedModule.swift': '' });
+    vol.mkdirSync('/app/node_modules/expo-clipboard/ios', { recursive: true });
+    const file = '/app/node_modules/expo-clipboard/ios/SharedModule.swift';
+    vol.symlinkSync('/app/shared/SharedModule.swift', file);
+    const output = scannerOutput({
+      modules: [
+        {
+          name: 'SharedModule',
+          jsName: 'Shared',
+          accessLevel: 'public',
+          file,
+          platforms: ALL_PLATFORMS,
+        },
+      ],
+    });
+
+    const grouped = groupScannedModules(output, packageRoots, 'ios');
+
+    expect(grouped).toEqual({ 'expo-clipboard': [{ name: 'SharedModule', file }] });
   });
 
   it('ignores modules outside of every package root', () => {
