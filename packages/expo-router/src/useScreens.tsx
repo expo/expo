@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useEffect, useLayoutEffect, useMemo } from 'react';
+import React, { use, useEffect, useLayoutEffect } from 'react';
 
 import type { LoadedRoute, RouteNode } from './Route';
 import {
@@ -22,9 +22,6 @@ import {
 import { Redirect } from './link/Redirect';
 import { ZoomTransitionEnabler } from './link/zoom/ZoomTransitionEnabler';
 import { ZoomTransitionTargetContextProvider } from './link/zoom/zoom-transition-context-providers';
-import { LoaderRouteLifecycle } from './loaders/LoaderRouteLifecycle';
-import { resolveLoaderPath } from './loaders/resolveLoaderPath';
-import { getContextKey } from './matchers';
 import {
   hasParam,
   INTERNAL_EXPO_ROUTER_NO_ANIMATION_PARAM_NAME,
@@ -322,20 +319,10 @@ export function getQualifiedRouteComponent(value: RouteNode) {
       getState(): NavigationState | undefined;
     };
   }) {
-    const routeInfo = useCurrentRouteInfo();
     const InheritedSuspenseFallback = use(SuspenseFallbackContext);
     const ScreenErrorBoundary = use(ScreenErrorBoundaryContext);
     const guard = useResolvedGuard({ routeName: value.route });
-    const isGuarded = guard !== undefined;
     const isRouteType = value.type === 'route';
-    const resolvedLoaderPath = useMemo(() => {
-      if (!isRouteType || isGuarded) {
-        return null;
-      }
-      // NOTE(@hassankhan): `RouteNode` does not expose whether its module has a loader without
-      // eagerly loading it. Static loader metadata would let loader-free routes skip this work.
-      return resolveLoaderPath(getContextKey(value.contextKey), routeInfo);
-    }, [isGuarded, isRouteType, routeInfo]);
 
     const ResolvedSuspenseFallback =
       process.env.EXPO_ROUTER_IMPORT_MODE === 'lazy'
@@ -390,10 +377,6 @@ export function getQualifiedRouteComponent(value: RouteNode) {
     return (
       <Route node={value} params={route?.params}>
         <SuspenseFallbackContext value={providedSuspenseFallback}>
-          {/* This committed-shell signal is intentionally best-effort. A navigator may unmount a
-              retained route shell, which aborts pending work and causes a later visit to refetch.
-              Activity visibility and transition-attempt ownership need explicit lifecycle APIs. */}
-          {resolvedLoaderPath && <LoaderRouteLifecycle path={resolvedLoaderPath} />}
           {isPerformanceEnabled() && isRouteType && hasRouteKey && (
             <AnalyticsListeners navigation={navigation} screenId={route.key} />
           )}
