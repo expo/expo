@@ -115,7 +115,9 @@ class ManifestException : ExponentException {
 
           "EXPERIENCE_SDK_VERSION_TOO_NEW" -> {
             formattedMessage = "This project requires a newer version of Expo Go."
-            fixInstructions = "Download the latest version of Expo Go from the Play Store."
+            fixInstructions =
+              "Update Expo Go from the Play Store. If no update is available, visit " +
+              "<a href='https://expo.dev/go'>expo.dev/go</a> to find the Android build for your project's SDK version."
             canRetry = false
           }
 
