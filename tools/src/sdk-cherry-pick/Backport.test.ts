@@ -235,7 +235,8 @@ describe('draft backports', () => {
 
   it('preserves the clean changes and publishes a resolved draft once', async () => {
     const { temp, repo } = checkoutCandidate();
-    const base = git(repo, 'rev-parse', 'HEAD');
+    let base = git(repo, 'rev-parse', 'HEAD');
+    git(origin, 'branch', 'sdk-93', base);
     const draft = await prepareDraftAsync(repo, shas.conflict, 1, 'octocat', (diff, files) => {
       assert.match(diff, /Change the file/);
       assert.deepEqual(
@@ -258,7 +259,9 @@ describe('draft backports', () => {
       `#!/bin/sh
 echo "$@" >> "$RUNNER_TEMP/calls"
 case "$1 $2" in
-  "pr create") echo "https://example.com/draft" ;;
+  "pr create")
+    if [ -f "$RUNNER_TEMP/fail-create" ]; then exit 1; fi
+    echo "https://example.com/draft" ;;
   "pr view") echo "$DRAFT_STATE" ;;
   "api "*) exit "$REVIEW_EXIT_CODE" ;;
 esac
@@ -283,7 +286,7 @@ esac
             RUNNER_TEMP: temp,
             BASE: base,
             MERGE_SHA: shas.conflict,
-            SDK: '90',
+            SDK: '93',
             PR_NUMBER: '1',
             PR_AUTHOR: 'octocat',
             DRAFT_STATE: JSON.stringify(state),
@@ -297,9 +300,29 @@ esac
           },
         }
       );
+    const pushed = git(repo, 'rev-parse', 'HEAD');
+    const ref = 'refs/heads/bot/sdk-93-cherry-pick-1';
+    const advanced = git(
+      origin,
+      'commit-tree',
+      `${base}^{tree}`,
+      '-p',
+      base,
+      '-m',
+      'Another backport'
+    );
+    git(origin, 'update-ref', 'refs/heads/sdk-93', advanced);
+    const failCreate = path.join(temp, 'fail-create');
+    fs.writeFileSync(failCreate, '');
+    assert.throws(() => publish(''));
+    assert.equal(git(fork, 'rev-parse', ref), pushed);
+    fs.unlinkSync(failCreate);
+    git(repo, 'fetch', '-q', 'origin', 'sdk-93');
+    git(repo, 'checkout', '-q', '--detach', advanced);
+    git(repo, 'cherry-pick', pushed);
+    base = advanced;
     publish('');
-    const ref = 'refs/heads/bot/sdk-90-cherry-pick-1';
-    assert.equal(git(fork, 'rev-parse', ref), git(repo, 'rev-parse', 'HEAD'));
+    assert.equal(git(fork, 'rev-parse', ref), pushed);
     const edit = git(fork, 'commit-tree', `${ref}^{tree}`, '-p', ref, '-m', 'Maintainer edit');
     git(fork, 'update-ref', ref, edit);
     publish('https://example.com/draft');
@@ -313,7 +336,7 @@ esac
       publish('https://example.com/draft', { ...openDraft, ...state });
     }
     assert.equal(git(fork, 'rev-parse', ref), edit);
-    assert.equal(remoteBranch('sdk-90'), base);
+    assert.equal(remoteBranch('sdk-93'), base);
     const published = fs.readFileSync(calls, 'utf8');
     assert.equal(published.split('\n').filter((line) => line === request).length, 2);
     publish('https://example.com/draft', openDraft, 1);
@@ -321,8 +344,8 @@ esac
       fs.readFileSync(calls, 'utf8'),
       /pr comment 1 .*https:\/\/example.com\/draft .*could not request a review from @octocat/
     );
-    assert.equal(published.match(/pr create /g)?.length, 1);
-    assert.match(published, /--draft --base sdk-90 --head expo-bot:bot\/sdk-90-cherry-pick-1/);
+    assert.equal(published.match(/pr create /g)?.length, 2);
+    assert.match(published, /--draft --base sdk-93 --head expo-bot:bot\/sdk-93-cherry-pick-1/);
   });
 
   it('leaves the SDK tip alone when Claude declines or returns an invalid hunk', async () => {

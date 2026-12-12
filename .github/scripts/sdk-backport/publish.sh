@@ -6,8 +6,9 @@ branch="bot/sdk-$SDK-cherry-pick-$PR_NUMBER"
 url=$EXISTING_PR
 if [[ -z "$url" ]]; then
   cd "$RUNNER_TEMP/candidate"
-  [[ $(git ls-remote origin "refs/heads/$target" | cut -f1) == "$BASE" ]] ||
-    { echo "The SDK branch moved. Rerun the backport."; exit 1; }
+  git fetch -q --no-tags origin "refs/heads/$target"
+  git merge-base --is-ancestor "$BASE" FETCH_HEAD ||
+    { echo "The SDK branch no longer contains the backport base. Rerun the backport."; exit 1; }
   tip=$(git rev-parse HEAD)
   [[ $(git rev-parse HEAD^) == "$BASE" ]]
   checks="See the checks on this draft PR."
@@ -21,7 +22,7 @@ if [[ -z "$url" ]]; then
   if [[ -n "$previous" ]]; then
     # A prior run may have pushed successfully and then failed to open the PR.
     "${git_auth[@]}" fetch -q "$remote" "$ref"
-    if [[ $(git rev-parse FETCH_HEAD^) != "$BASE" ]] ||
+    if ! git merge-base --is-ancestor FETCH_HEAD^ "$BASE" ||
       ! git log -1 --format=%B FETCH_HEAD | grep -Fxq "(cherry picked from commit $MERGE_SHA)"; then
       echo "The existing fork branch has different ancestry. Its commits have been preserved."
       exit 1
