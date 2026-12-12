@@ -220,7 +220,7 @@ export async function GET(request: Request, { post }: Record<string, string>) {
 
 Making requests with an undefined method will automatically return `405: Method not allowed`. If an error is thrown during the request, it will automatically return `500: Internal server error`.
 
-You can also throw a `StatusError` from the `expo-server` library to return an error response. See the [runtime API](/router/web/server-runtime/#error-handling) for more information.
+You can also throw a `StatusError` from the `expo-server` library to return an error response. See [Error handling](/router/web/server-runtime/#error-handling) for an example.
 
 ## Bundling
 

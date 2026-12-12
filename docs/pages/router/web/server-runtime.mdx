@@ -13,7 +13,7 @@ The [`expo-server`](/versions/latest/sdk/server/) library provides a runtime API
 
 > **important** The server runtime API requires a [deployed server](/router/web/api-routes/#deployment) for production use.
 
-You can use the [`expo-server`](/versions/latest/sdk/server/) library to use several utilities and code patterns that work in any server-side Expo code. This includes utilities to get request metadata, for scheduling tasks, and for error handling.
+Use `expo-server` to read request metadata, schedule tasks, and handle errors.
 
 <Terminal
   cmd={{
@@ -23,8 +23,6 @@ You can use the [`expo-server`](/versions/latest/sdk/server/) library to use sev
     bun: ['$ bun expo install expo-server'],
   }}
 />
-
-Using `expo-server` is not limited to API routes and it can be used in any other server code as well, for example, in [server middleware](/router/web/middleware/).
 
 ### Error handling
 
@@ -181,7 +179,7 @@ Before deploying to these providers, it may be good to be familiar with the basi
 - **dist** is the default export directory for Expo CLI.
 - Files in **public** directory are copied to **dist** on export.
 - The `expo-server` package is a server-side runtime for exported Expo web and API route artifacts.
-- `expo-server` does **not** inflate environment variables from **.env** files. They are expected to load either by the hosting provider or the user.
+- `expo-server` does not load environment variables from **.env** files. If your hosting provider does not load them, load them in your server code.
 - Metro is not included in the server.
 
 The `expo-server` library contains adapters for various providers and runtimes. Before proceeding with any of the below sections, install the `expo-server` library.
@@ -239,7 +237,7 @@ console.log(`Bun server running at http://localhost:${port}`);
 
 </Step>
 
-<Step label="4">
+<Step label="3">
 
 Start the server with `bun`:
 
