@@ -343,7 +343,7 @@ test('preloads a separate layout when its configured ID differs', () => {
     routeNode,
     registry,
     action: { type: 'PRELOAD', payload: {} },
-  });
+  })!;
 
   expect(action.target).toBe('root-stack');
   expect(action.payload.name).toBe('settings');
@@ -405,7 +405,7 @@ test('preloads into a covered matching layout in an untyped stack', () => {
     routeNode,
     registry,
     action: { type: 'PRELOAD', payload: {} },
-  });
+  })!;
 
   expect(action.target).toBe('settings-stack');
   expect(action.payload.name).toBe('details');
