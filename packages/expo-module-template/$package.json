@@ -38,7 +38,7 @@
     "babel-preset-expo": "~59.0.1",
     "eslint": "~9.39.4",
     "eslint-config-universe": "^16.2.0",
-    "expo": "^59.0.1",
+    "expo": "^59.1.0",
     "jest": "^30.0.0",
     "jest-expo": "~59.0.1",
     "prettier": "^3.0.0",

@@ -1,6 +1,6 @@
 {
   "name": "expo-server",
-  "version": "59.0.0",
+  "version": "59.0.1",
   "description": "Server API for Expo Router projects",
   "keywords": [
     "expo"

@@ -1,6 +1,6 @@
 {
   "name": "expo-audio",
-  "version": "59.0.0",
+  "version": "59.1.0",
   "description": "A cross-platform audio library for React Native and Expo apps.",
   "keywords": [
     "android",

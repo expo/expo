@@ -1,5 +1,16 @@
 # Changelog
 
+## 59.1.0
+
+### Minor Changes
+
+- [iOS] A module built from its checked-in Package.swift can depend on the `ExpoMediaSessionHeaders` package, which the SwiftPM plugin emits over the new `ExpoMediaSessionHeaders.xcframework` of `expo-media-session`. `expo-media-session` publishes its precompiled XCFrameworks, including the headers XCFramework, in the npm package. ([#54849](https://github.com/expo/expo/pull/54849) by [@alanjhughes](https://github.com/alanjhughes))
+
+### Patch Changes
+
+- Updated dependencies.
+  - @expo/cli@59.0.2
+
 ## 59.0.1
 
 ### Patch Changes

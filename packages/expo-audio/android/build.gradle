@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'expo.modules.audio'
-version = '59.0.0'
+version = '59.1.0'
 
 expoModule {
   v2 true
@@ -14,7 +14,7 @@ android {
   namespace "expo.modules.audio"
   defaultConfig {
     versionCode 1
-    versionName "59.0.0"
+    versionName "59.1.0"
   }
 
   compileOptions {
