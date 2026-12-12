@@ -19,6 +19,11 @@ private struct ExtendedDecoderTestProps {
   var onOpen: () -> Void
 }
 
+@ViewProps(extending: DecoderTestProps.self)
+private struct ShadowingDecoderTestProps {
+  var title = "Own title"
+}
+
 @Suite
 @JavaScriptActor
 struct ViewPropsDecoderTests {
@@ -273,5 +278,25 @@ struct ViewPropsDecoderTests {
     #expect(!diff.changed(.base(.tint)))
     #expect(diff.changedNames == [.base(.title), .base(.radius)])
     #expect(diff.oldValue(\.base.title) == "Card")
+  }
+
+  @Test
+  func `extended props with an own prop that hides a base prop track the base props above it`() throws {
+    let decoder = ViewPropsDecoder<ShadowingDecoderTestProps>(viewName: "ShadowingTestView")
+    let decode = { (source: String, previous: DecodedViewProps<ShadowingDecoderTestProps>?) in
+      let props = try runtime.eval("(\(source))")
+      return runtime.withUnsafePointee { runtimePointer in
+        props.withUnsafePointee { propsPointer in
+          decoder.decode(propsPointer: propsPointer, runtimePointer: runtimePointer, previous: previous)
+        }
+      }
+    }
+    let created = try #require(try decode("{ title: 'Card' }", nil))
+    let updated = try #require(try decode("{ tint: 'red' }", created))
+
+    #expect(created.props.title == "Card")
+    #expect(created.props.base.title == "Untitled")
+    #expect(updated.props.base.tint == "red")
+    #expect(updated.changedProps(since: created) == .base(.tint))
   }
 }
