@@ -96,8 +96,12 @@ private struct StatefulSecureField: View {
       set: { newValue in
         let current = (textState.value as? String) ?? ""
         guard newValue != current else { return }
-        userMutatingState = true
+        viewState.lastTypedText = newValue
         textState.value = newValue
+        let text = props.maxLength.map { newValue.prefix(utf16Count: $0) } ?? newValue
+        guard text != current else { return }
+        props.onTextChange(TextChangeEvent(value: text))
+        props.onTextChangeSync?.invoke(arguments: [text])
       }
     )
   }
