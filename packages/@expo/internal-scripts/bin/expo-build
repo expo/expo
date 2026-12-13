@@ -7,6 +7,8 @@ import { parseArgs } from 'node:util';
 import { transform } from '@swc/core';
 import ts from 'typescript';
 
+import { moveStatementsOffCommentLines } from '../utils/commentStatementLines.js';
+
 const cwd = process.cwd();
 
 const VALID_FORMATS = new Set(['esm', 'mjs', 'cjs', 'script']);
@@ -149,11 +151,12 @@ async function transformSources(files, srcDir, outDir, format, writeFileIfChange
 
       const outFile = path.join(outDir, file.replace(/\.[jt]sx?$/, format === 'mjs' ? '.mjs' : '.js'));
 
-      let code = result.code;
-      if (result.map) {
+      const output = moveStatementsOffCommentLines(result.code, result.map);
+      let code = output.code;
+      if (output.map) {
         const mapFile = path.basename(outFile) + '.map';
         code += `\n//# sourceMappingURL=${mapFile}\n`;
-        const mapObj = JSON.parse(result.map);
+        const mapObj = JSON.parse(output.map);
         mapObj.sourcesContent = mapObj.sources.map(() => null);
         writeFileIfChanged(path.join(path.dirname(outFile), mapFile), JSON.stringify(mapObj));
       }
