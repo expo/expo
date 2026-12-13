@@ -175,9 +175,6 @@ private struct StatefulTextField: View {
   @FocusState.Binding var isFocused: Bool
   let promptText: Text?
 
-  // True only while the current `textState.value` change came from the user typing.
-  @State private var userMutatingState = false
-
   private var swiftUIAxis: Axis {
     props.axis == .vertical ? .vertical : .horizontal
   }
@@ -226,15 +223,10 @@ private struct StatefulTextField: View {
         }
       }
       .onChange(of: textState.value as? String) { newValue in
-        guard userMutatingState else { return }
-        let str = newValue ?? ""
-        if let max = props.maxLength, str.utf16.count > max {
-          textState.value = str.prefix(utf16Count: max)
-          return
-        }
-        userMutatingState = false
-        props.onTextChange(TextChangeEvent(value: str))
-        props.onTextChangeSync?.invoke(arguments: [str])
+        guard newValue == viewState.lastTypedText, let max = props.maxLength, let str = newValue, str.utf16.count > max else { return }
+        let cut = str.prefix(utf16Count: max)
+        viewState.lastTypedText = cut
+        textState.value = cut
       }
       .onChange(of: viewState.isFocused) { newValue in
         isFocused = newValue
