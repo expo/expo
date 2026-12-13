@@ -326,12 +326,12 @@ private struct StatefulSelectableTextField: View {
       props.onSelectionChange(TextSelectionChangeEvent(start: start, end: end))
     }
     .onChange(of: textState.value as? String) { newValue in
-      guard newValue == viewState.lastTypedText else {
+      guard let str = newValue, str == viewState.lastTypedText else {
         // The text was replaced from JS; drop the selection so indices built for the old string are never validated against the new one.
         localSelection = nil
         return
       }
-      if let max = props.maxLength, let str = newValue, str.utf16.count > max {
+      if let max = props.maxLength, str.utf16.count > max {
         let cut = str.prefix(utf16Count: max)
         viewState.lastTypedText = cut
         textState.value = cut
