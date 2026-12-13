@@ -54,25 +54,33 @@ jobs:
         working-directory: packages/@expo/cli
         run: pnpm exec playwright install --with-deps chromium
 
-      - name: Enable diagnostic preload
+      - name: Configure diagnostic capture
+        id: preload
         shell: pwsh
         run: |
-          $preload = Join-Path $env:GITHUB_WORKSPACE 'packages/@expo/cli/e2e/diagnostics/preload.cjs'
-          'NODE_OPTIONS=--require="' + $preload + '"' >> $env:GITHUB_ENV
           'EXPO_CI_DIAGNOSTIC_DIR=' + (Join-Path $env:GITHUB_WORKSPACE 'windows-diagnostics') >> $env:GITHUB_ENV
           'EXPO_E2E_VERBOSE=1' >> $env:GITHUB_ENV
 
       - name: Export no-sitemap in isolation
         id: export
-        continue-on-error: true
         working-directory: packages/@expo/cli
-        run: pnpm test:e2e --runInBand --runTestsByPath e2e/__tests__/export/no-sitemap.test.ts
+        env:
+          NODE_OPTIONS: --require="${{ github.workspace }}/packages/@expo/cli/e2e/diagnostics/preload.cjs"
+        run: |
+          node e2e/diagnostics/verify.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm test:e2e --runInBand --runTestsByPath e2e/__tests__/export/no-sitemap.test.ts
 
       - name: Run browser-history with every trace
         id: browser
-        continue-on-error: true
+        if: ${{ !cancelled() && steps.preload.outcome == 'success' }}
         working-directory: packages/@expo/cli
-        run: pnpm test:playwright dev/navigator-browser-history.test.ts --workers=1 --trace=on
+        env:
+          NODE_OPTIONS: --require="${{ github.workspace }}/packages/@expo/cli/e2e/diagnostics/preload.cjs"
+        run: |
+          node e2e/diagnostics/verify.cjs
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          pnpm test:playwright dev/navigator-browser-history.test.ts --workers=1 --trace=on
 
       - name: Upload diagnostic evidence
         if: always()
@@ -83,12 +91,3 @@ jobs:
             windows-diagnostics/
             packages/@expo/cli/test-results/
           retention-days: 30
-
-      - name: Preserve test outcomes
-        if: always()
-        shell: pwsh
-        env:
-          EXPORT_OUTCOME: ${{ steps.export.outcome }}
-          BROWSER_OUTCOME: ${{ steps.browser.outcome }}
-        run: |
-          if ($env:EXPORT_OUTCOME -ne 'success' -or $env:BROWSER_OUTCOME -ne 'success') { exit 1 }
