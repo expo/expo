@@ -1218,6 +1218,8 @@ describe(generateModulesProviderAsync, () => {
         { class: 'InlineExpoModule', name: null },
       ],
       expoModules: [{ class: 'InlineExpoModule', name: null }],
+      expoSharedObjects: ['InlineCounter'],
+      expoViews: ['InlineBadge'],
     });
     await generateModulesProviderAsync(
       [descriptor('my-local-module', 'MyLocalModule', '$local')],
@@ -1233,7 +1235,13 @@ describe(generateModulesProviderAsync, () => {
 
     const { packages, moduleClasses } = readProvider();
     expect(packageNames(packages!)).toEqual(['$local']);
-    expect(packages).toContain('modules: [MyLocalModule.self, InlineExpoModule.self]');
+    expect(packages).toContain(
+      [
+        'modules: [MyLocalModule.self, InlineExpoModule.self],',
+        '        sharedObjects: [InlineCounter.self],',
+        '        views: [InlineBadge.self]',
+      ].join('\n')
+    );
     expect(moduleClasses).toContain('(module: InlineDslModule.self, name: nil)');
     expect(moduleClasses).toContain('(module: InlineExpoModule.self, name: nil)');
   });

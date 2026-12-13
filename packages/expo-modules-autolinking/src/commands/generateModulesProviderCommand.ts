@@ -172,6 +172,7 @@ export function generateModulesProviderCommand(cli: commander.CommanderStatic) {
           inlineModulesTargets,
           appRoot,
           corePath: expoModulesSearchResults['expo-modules-core']?.path ?? null,
+          targetPlatform: commandArguments.targetPlatform,
         });
 
         // Otherwise the app would fail at runtime with a missing native module.

@@ -16,6 +16,13 @@ const SimpleModule = requireNativeModule('SimpleModule');
 const SimpleModuleV2 = requireNativeModule<SimpleModuleV2Type>('SimpleModuleV2');
 const TestView = requireNativeView('TestView');
 
+const localPackage = Platform.OS === 'ios' ? requireOptionalNative('$local') : null;
+
+function incrementSimpleCounter(): string {
+  const SimpleCounter = localPackage?.SimpleCounter;
+  return SimpleCounter ? String(new SimpleCounter(1).increment()) : 'not in the package';
+}
+
 const v2Constant = Platform.OS === 'android' ? 'Kotlin constant 4721' : 'Swift constant 4721';
 const v2Declaration = `@JS
 ${Platform.OS === 'android' ? 'val' : 'let'} test = "${v2Constant}"`;
@@ -53,8 +60,10 @@ export default function InlineModulesScreen() {
           <>
             <BodyText>Like local modules, it is in the `$local` package</BodyText>
             <MonoText>
-              {`typeof requireNative('$local').SimpleModuleV2 = ${typeof requireOptionalNative('$local')?.SimpleModuleV2}`}
+              {`typeof requireNative('$local').SimpleModuleV2 = ${typeof localPackage?.SimpleModuleV2}`}
             </MonoText>
+            <BodyText>The package also has `SimpleCounter`, an inline shared object</BodyText>
+            <MonoText>{`new SimpleCounter(1).increment() = ${incrementSimpleCounter()}`}</MonoText>
           </>
         ) : null}
       </View>
