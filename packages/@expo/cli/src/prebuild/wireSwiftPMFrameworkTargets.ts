@@ -26,6 +26,16 @@ export const MIRRORED_SCRIPT_PHASES: MirroredScriptPhase[] = [
   { name: 'Generate Expo app.config', position: 'end' },
 ];
 
+/**
+ * The phases from `expo/scripts/spm/script-phases.js` that framework targets do not get.
+ * ExpoLogBox looks up ExpoLogBox.bundle in `Bundle.main`, which is the host app, so a copy in
+ * the framework is never found.
+ */
+export const UNMIRRORED_SCRIPT_PHASES: readonly string[] = [
+  'Build ExpoLogBox Bundle',
+  'Prepare ExpoLogBox Resources',
+];
+
 interface Ref {
   value: string;
   comment?: string;

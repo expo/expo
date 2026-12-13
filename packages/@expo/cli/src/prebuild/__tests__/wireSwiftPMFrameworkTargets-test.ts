@@ -5,6 +5,7 @@ import path from 'path';
 
 import {
   MIRRORED_SCRIPT_PHASES,
+  UNMIRRORED_SCRIPT_PHASES,
   wireSwiftPMFrameworkTargets,
 } from '../wireSwiftPMFrameworkTargets';
 
@@ -485,8 +486,13 @@ describe('MIRRORED_SCRIPT_PHASES', () => {
       position: position === 'beforeCompile' ? 'beforeSources' : position,
     }));
 
-    expect(expoPhases.length).toBeGreaterThan(0);
-    expect([...MIRRORED_SCRIPT_PHASES].sort(byName)).toEqual([...expoPhases].sort(byName));
+    const mirroredExpoPhases = expoPhases.filter(
+      ({ name }: { name: string }) => !UNMIRRORED_SCRIPT_PHASES.includes(name)
+    );
+
+    expect(mirroredExpoPhases.length).toBeGreaterThan(0);
+    expect(expoPhases.length - mirroredExpoPhases.length).toBe(UNMIRRORED_SCRIPT_PHASES.length);
+    expect([...MIRRORED_SCRIPT_PHASES].sort(byName)).toEqual([...mirroredExpoPhases].sort(byName));
   });
 });
 
