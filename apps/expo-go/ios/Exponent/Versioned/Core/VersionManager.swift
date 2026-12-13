@@ -145,19 +145,24 @@ final class VersionManager: EXVersionManagerObjC {
   }
 
   private func createAppContextConfig() -> AppContextConfig {
-    guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any] else {
+    guard let fileSystemDirectories = params["fileSystemDirectories"] as? [AnyHashable: Any],
+      let documentDirectory = fileSystemDirectories["documentDirectory"] as? String,
+      let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String,
+      let applicationSupportDirectory = fileSystemDirectories["applicationSupportDirectory"] as? String else {
       fatalError("Missing file system directories in the params")
     }
-    guard let documentDirectory = fileSystemDirectories["documentDirectory"] as? String else {
-      fatalError("Missing document directory param")
+    guard let userDefaults = params["userDefaults"] as? UserDefaults else {
+      fatalError("Missing user defaults in the params")
     }
-    guard let cacheDirectory = fileSystemDirectories["cachesDirectory"] as? String else {
-      fatalError("Missing caches directory param")
+    guard let keychainServicePrefix = params["keychainServicePrefix"] as? String else {
+      fatalError("Missing keychain service prefix in the params")
     }
     return AppContextConfig(
-      documentDirectory: URL(fileURLWithPath: documentDirectory),
-      cacheDirectory: URL(fileURLWithPath: cacheDirectory),
-      appGroups: nil
+      scopedDocumentDirectory: URL(fileURLWithPath: documentDirectory, isDirectory: true),
+      cacheDirectory: URL(fileURLWithPath: cacheDirectory, isDirectory: true),
+      applicationSupportDirectory: URL(fileURLWithPath: applicationSupportDirectory, isDirectory: true),
+      userDefaults: userDefaults,
+      keychainServicePrefix: keychainServicePrefix
     )
   }
 }
