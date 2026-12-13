@@ -20,6 +20,9 @@
 NS_ASSUME_NONNULL_BEGIN
 
 static NSString * const kSnackRuntimeProjectId = @"933fd9c0-1666-11e7-afca-d980795c5824";
+// `stringByStandardizingPath` cuts a path at 1024 UTF-16 code units, and the cut can leave ".." at the end of the
+// scoped folder path. This limit keeps the scoped folder paths far below that length.
+static const NSUInteger kScopeKeyMaxLength = 255;
 
 static BOOL isEASUpdateHost(NSString * _Nullable host)
 {
@@ -740,6 +743,13 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
 - (nullable EXManifestsManifest *)_processManifest:(EXManifestsManifest *)manifest
 {
   @try {
+    if (![EXAppLoaderExpoUpdates _isScopeKeySafeAsPath:manifest.scopeKey]) {
+      NSString *message = [NSString stringWithFormat:@"Expo Go could not open this project because its scope key \"%@\" is longer than %lu characters, has a control character, or is not a plain folder path, for example because it has an empty, \".\" or \"..\" path component. "
+                           "Expo Go uses the scope key as a folder name, so this key could point outside the project's own folder. "
+                           "Use a scope key of the form \"@owner/slug\".", manifest.scopeKey, (unsigned long)kScopeKeyMaxLength];
+      return [self _failToProcessManifestWithMessage:message code:1028];
+    }
+
     NSMutableDictionary *mutableManifest = [manifest.rawManifestJSON mutableCopy];
 
     // set verified to false by default
@@ -785,9 +795,32 @@ static BOOL isEASUpdateHost(NSString * _Nullable host)
   return nil;
 }
 
+- (nullable EXManifestsManifest *)_failToProcessManifestWithMessage:(NSString *)message code:(NSInteger)code
+{
+  _error = [NSError errorWithDomain:@"ExpoParsingManifest" code:code userInfo:@{NSLocalizedDescriptionKey: message}];
+  if (self.delegate) {
+    [self.delegate appLoader:self didFailWithError:_error];
+  }
+  return nil;
+}
+
 + (BOOL)_isAnonymousExperience:(EXManifestsManifest *)manifest
 {
   return [manifest.scopeKey hasPrefix:@"@anonymous/"];
+}
+
++ (BOOL)_isScopeKeySafeAsPath:(NSString *)scopeKey
+{
+  NSCharacterSet *asciiControlCharacters = [NSCharacterSet characterSetWithRange:NSMakeRange(0, 0x20)];
+  if (scopeKey.length > kScopeKeyMaxLength || [scopeKey rangeOfCharacterFromSet:asciiControlCharacters].location != NSNotFound) {
+    return NO;
+  }
+  // `EXReactAppManager` builds the scoped folders with `stringByAppendingPathComponent:` and `stringByStandardizingPath`.
+  // Accept the key only when they give exactly "<folder>/<scope key>". A component check is not enough: for example,
+  // `componentsSeparatedByString:` does not split at a "/" that a combining character follows, but the path functions do.
+  NSString *folder = @"/ExponentExperienceData";
+  NSString *scopedFolder = [[folder stringByAppendingPathComponent:scopeKey] stringByStandardizingPath];
+  return [scopedFolder isEqualToString:[NSString stringWithFormat:@"%@/%@", folder, scopeKey]];
 }
 
 #pragma mark - headers
