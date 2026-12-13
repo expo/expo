@@ -26,14 +26,6 @@ export const BlurScreens = [
       return optionalRequire(() => require('./BlurViewCompatScreen'));
     },
   },
-  {
-    name: 'BlurView Zero Intensity',
-    route: 'blur/zero-intensity',
-    options: {},
-    getComponent() {
-      return optionalRequire(() => require('./BlurViewZeroIntensityScreen'));
-    },
-  },
 ];
 
 export default function BlurViewScreen() {
