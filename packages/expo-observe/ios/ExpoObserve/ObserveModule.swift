@@ -133,10 +133,11 @@ private func getBaseUrl(_ manifest: [String: Any]) -> String? {
 /// Whether uploads are gzip-compressed. Only `"none"` in extra.eas.observe.compression turns
 /// compression off.
 internal func getUseGzip(_ manifest: [String: Any]) -> Bool {
-  let compression = getManifestProperty("extra.eas.observe.compression", manifest) as? String
-  if let compression, compression != "gzip", compression != "none" {
+  let value = getManifestProperty("extra.eas.observe.compression", manifest)
+  let compression = value as? String
+  if let value, !(value is NSNull), compression != "gzip", compression != "none" {
     logger.warn(
-      "[EAS Observe] The app config sets extra.eas.observe.compression to \"\(compression)\", which is not "
+      "[EAS Observe] The app config sets extra.eas.observe.compression to \"\(value)\", which is not "
         + "supported, so uploads are gzip-compressed. Set it to \"gzip\" or \"none\"."
     )
   }
