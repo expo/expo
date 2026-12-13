@@ -43,6 +43,7 @@ public final class TextFieldState: ViewState<TextFieldProps>, ExpoSwiftUI.Focusa
   let fallbackText = ObservableState(value: "")
   let fallbackSelection = ObservableState(value: ["start": 0, "end": 0])
   @Published var isFocused = false
+  var lastTypedText: String?
 
   var effectiveText: ObservableState {
     props.text ?? fallbackText
