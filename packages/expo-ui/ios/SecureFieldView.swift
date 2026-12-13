@@ -18,6 +18,7 @@ public struct SecureFieldProps {
 public final class SecureFieldState: ViewState<SecureFieldProps>, ExpoSwiftUI.FocusableView {
   let fallbackText = ObservableState(value: "")
   @Published var isFocused = false
+  var lastTypedText: String?
 
   var effectiveText: ObservableState {
     props.text ?? fallbackText
