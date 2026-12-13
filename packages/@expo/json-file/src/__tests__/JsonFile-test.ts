@@ -110,6 +110,26 @@ describe('async', () => {
     expect((await fs.promises.stat(testFilename)).mode & 0o777).toBe(0o600);
   });
 
+  it(`writes through a symlink and keeps the existing mode`, async () => {
+    vol.fromJSON({
+      '/proj/shared/app.json': `${JSON.stringify({ expo: { name: 'shared' } })}\n`,
+    });
+    vol.mkdirSync('/proj/app', { recursive: true });
+    fs.symlinkSync('/proj/shared/app.json', '/proj/app/app.json');
+    fs.chmodSync('/proj/shared/app.json', 0o600);
+
+    await JsonFile.writeAsync('/proj/app/app.json', {
+      expo: { name: 'shared', plugins: ['expo-build-properties'] },
+    });
+
+    expect(fs.lstatSync('/proj/app/app.json').isSymbolicLink()).toBe(true);
+    expect(fs.readlinkSync('/proj/app/app.json')).toBe('/proj/shared/app.json');
+    expect(fs.statSync('/proj/shared/app.json').mode & 0o777).toBe(0o600);
+    await expect(JsonFile.readAsync('/proj/shared/app.json')).resolves.toEqual({
+      expo: { name: 'shared', plugins: ['expo-build-properties'] },
+    });
+  });
+
   it(`rewrite async`, async () => {
     vol.fromJSON({ [testFilename]: loadFixture('test.json') });
 
@@ -258,6 +278,17 @@ describe('sync', () => {
     file.write(testObject);
 
     expect(fs.statSync(testFilename).mode & 0o777).toBe(0o600);
+  });
+
+  it(`keeps the mode of a regular file`, () => {
+    vol.fromJSON({ '/app.json': '{}\n' });
+    fs.chmodSync('/app.json', 0o755);
+
+    JsonFile.write('/app.json', { name: 'app' });
+
+    expect(fs.lstatSync('/app.json').isSymbolicLink()).toBe(false);
+    expect(fs.statSync('/app.json').mode & 0o777).toBe(0o755);
+    expect(JsonFile.read('/app.json')).toEqual({ name: 'app' });
   });
 
   it(`rewrite async`, () => {
