@@ -107,6 +107,16 @@ internal final class SharedObjectNativeState: EventEmitterNativeState, @unchecke
     pairedObject = nil
   }
 
+  /// Calls `releaseRuntimeValues()` in a task on the thread of the main runtime. Call it on another thread. When the
+  /// main runtime is destroyed before the task runs, `SharedObjectRegistry.clear()` releases the values.
+  internal func scheduleReleaseOfRuntimeValues() {
+    // The task holds the native state, so the listener functions of the main runtime are released on its thread, also
+    // when the JS objects of all runtimes are collected before the task runs.
+    mainRuntimeScheduler?.schedule { [self] _ in
+      releaseRuntimeValues()
+    }
+  }
+
   /// The event dispatcher of the native object, whose lock guards the listening runtimes.
   internal override var eventDispatcher: EventDispatcher? {
     return native._eventDispatcher
