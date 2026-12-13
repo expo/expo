@@ -6650,19 +6650,22 @@ importers:
       '@expo/plist':
         specifier: workspace:^
         version: link:../@expo/plist
+      '@expo/spawn-async':
+        specifier: ^1.8.0
+        version: 1.8.0
       '@expo/ui':
         specifier: workspace:~
         version: link:../expo-ui
       react:
         specifier: '*'
         version: 19.3.0
+      resolve-workspace-root:
+        specifier: ^2.0.0
+        version: 2.0.1
     devDependencies:
       '@expo/internal-scripts':
         specifier: workspace:*
         version: link:../@expo/internal-scripts
-      '@expo/spawn-async':
-        specifier: ^1.8.0
-        version: 1.8.0
       '@types/jest':
         specifier: ^30.0.0
         version: 30.0.0
@@ -6678,9 +6681,6 @@ importers:
       react-native:
         specifier: 0.89.0
         version: 0.89.0(@babel/core@7.29.7)(@types/react@19.3.0)(react@19.3.0)
-      resolve-workspace-root:
-        specifier: ^2.0.0
-        version: 2.0.1
 
   packages/html-elements:
     dependencies:
