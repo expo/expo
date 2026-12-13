@@ -15,6 +15,7 @@ import expo.modules.calendar.next.domain.model.event.AccessLevel
 import expo.modules.calendar.next.domain.model.event.Availability
 import expo.modules.calendar.next.domain.model.event.RecurrenceRule
 import expo.modules.calendar.next.domain.model.event.Status
+import expo.modules.calendar.next.domain.model.event.occurrenceEnd
 import expo.modules.calendar.next.domain.wrappers.CalendarId
 import expo.modules.calendar.next.domain.wrappers.EventId
 import expo.modules.calendar.next.exceptions.CouldNotExecuteQueryException
@@ -708,7 +709,10 @@ class EventRepositoryTest {
       every { contentResolver.query(any(), any(), any(), any(), any()) } returns cursorWithRows(
         mapOf(CalendarContract.Events._ID to 42L, CalendarContract.Events.DTSTART to 0L, CalendarContract.Events.DURATION to text)
       )
-      Assert.assertEquals(text, expected, repository.findById(EventId(42))?.dtEnd)
+      val event = requireNotNull(repository.findById(EventId(42)))
+      Assert.assertNull(event.dtEnd)
+      Assert.assertEquals(text, event.duration)
+      Assert.assertEquals(text, expected, event.occurrenceEnd())
     }
   }
 

@@ -161,6 +161,7 @@ class ExpoCalendarEventMapperTest {
       description = "Standup",
       dtEnd = 2_000_000L,
       dtStart = 1_000_000L,
+      duration = null,
       eventEndTimezone = "Europe/Warsaw",
       eventLocation = "Room 1",
       eventTimezone = "Europe/Warsaw",
@@ -189,6 +190,7 @@ class ExpoCalendarEventMapperTest {
 
     // When
     val result = mapper.toData(eventEntity, reminders)
+    val series = mapper.toData(eventEntity.copy(dtEnd = null, duration = "PT1H"))
 
     // Then
     Assert.assertEquals("42", result.id)
@@ -196,6 +198,7 @@ class ExpoCalendarEventMapperTest {
     Assert.assertEquals("Meeting", result.title)
     Assert.assertEquals("Standup", result.notes)
     Assert.assertEquals(sdf.format(1_000_000L), result.startDate)
+    Assert.assertEquals(sdf.format(4_600_000L), series.endDate)
     Assert.assertEquals(sdf.format(2_000_000L), result.endDate)
     Assert.assertEquals(true, result.allDay)
     Assert.assertEquals("Room 1", result.location)
@@ -236,6 +239,7 @@ class ExpoCalendarEventMapperTest {
       description = null,
       dtEnd = null,
       dtStart = null,
+      duration = null,
       eventEndTimezone = null,
       eventLocation = null,
       eventTimezone = null,
