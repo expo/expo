@@ -12,7 +12,7 @@
   "@react-native-community/viewpager": "5.0.11",
   "@react-native-picker/picker": "2.13.4",
   "@react-native-segmented-control/segmented-control": "2.8.0",
-  "@stripe/stripe-react-native": "0.81.0",
+  "@stripe/stripe-react-native": "0.87.0",
   "eslint-config-expo": "~59.0.0",
   "expo-ai": "~0.4.0",
   "expo-analytics-amplitude": "~11.3.0",
