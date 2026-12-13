@@ -349,7 +349,7 @@ describe('getStaticRenderFunctionAsync', () => {
     const { renderAsync } = await devServer.getStaticRenderFunctionAsync();
     const options = {
       hydrate: true,
-      loader: { data: { postId: '123' }, key: '/posts/[postId]' },
+      loader: { data: { postId: '123' } },
       assets: { css: [{ type: 'css' as const, href: '/app.css' }], js: ['/app.js'] },
     };
     const runtimeRoute = { contextKey: './posts/[postId].tsx' } as any;
@@ -873,7 +873,7 @@ describe('getStaticPageAsync', () => {
         undefined
       );
       expect(getStreamingContent).toHaveBeenCalledWith(new URL('http://localhost:8081/posts/123'), {
-        loader: { data: { postId: '123' }, key: '/posts/123' },
+        loader: { data: { postId: '123' } },
         metadata: resolvedMetadata,
         route: { file: './posts/[postId].tsx', page: '/posts/[postId]' },
         params: { postId: '123' },
@@ -952,7 +952,6 @@ describe('getStaticPageAsync', () => {
       metadata: { headNodes: [] },
       loader: {
         data: { postId: '123' },
-        key: '/posts/123',
       },
     });
     expect(resolveMetadata).toHaveBeenCalledWith({

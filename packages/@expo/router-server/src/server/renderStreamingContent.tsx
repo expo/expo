@@ -49,8 +49,11 @@ function resetReactNavigationContexts() {
 export type GetStreamingContentOptions = {
   loader?: {
     data?: any;
-    /** Unique key for the route. Derived from the route's contextKey */
-    key: string;
+    /**
+     * @deprecated `expo-server` sends `loader.key`, because the renderers of SDK 55 to 57 exports
+     * read it. Remove it when SDK 57 reaches end of life.
+     */
+    key?: string;
   };
   metadata?: {
     headNodes: ReactNode[];
