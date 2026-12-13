@@ -209,9 +209,11 @@ class ExpoBlurView(context: Context, appContext: AppContext) : ExpoView(context,
 
     blurView.setupWith(dimezisBlurTarget)
       .setFrameClearDrawable(decorView.background)
-      .setBlurRadius(blurRadius / blurReduction)
 
     blurConfiguration = BlurViewConfiguration.DIMEZIS
+    // `setupWith` turns the blur on. Apply the radius through the zero check, so that an intensity
+    // of 0 turns the blur off instead of throwing from `RenderEffect.createBlurEffect`.
+    applyBlurViewRadiusCompat(true, blurRadius)
   }
 
   /**
