@@ -137,7 +137,7 @@ internal func getUseGzip(_ manifest: [String: Any]) -> Bool {
   let compression = value as? String
   if let value, !(value is NSNull), compression != "gzip", compression != "none" {
     logger.warn(
-      "[EAS Observe] The app config sets extra.eas.observe.compression to \"\(value)\", which is not "
+      "[Expo Observe] The app config sets extra.eas.observe.compression to \"\(value)\", which is not "
         + "supported, so uploads are gzip-compressed. Set it to \"gzip\" or \"none\"."
     )
   }
