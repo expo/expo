@@ -179,16 +179,21 @@ final class FileSystemScopeTests {
       keychainServicePrefix: ""
     )
     let shared = FileManager.default.temporaryDirectory.appendingPathComponent("scope-tests-\(UUID().uuidString).txt")
+    let reactNativeFile = FileManager.default.temporaryDirectory.appendingPathComponent("ReactNative/scope-tests-\(UUID().uuidString).png")
+    try FileManager.default.createDirectory(at: reactNativeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
     try Data().write(to: shared)
+    try Data().write(to: reactNativeFile)
     let manager = FileSystemManager(config: config)
     defer {
       try? FileManager.default.removeItem(at: shared)
+      try? FileManager.default.removeItem(at: reactNativeFile)
       for directory in [config.documentDirectory, config.cacheDirectory, config.applicationSupportDirectory, config.temporaryDirectory].compactMap({ $0 }) {
         try? FileManager.default.removeItem(at: directory)
       }
     }
     #expect(manager.getPathPermissions(shared.path) == [])
     #expect(FileSystemUtilities.permissions(AppContext(config: config), for: shared) == [])
+    #expect(manager.getExternalPathPermissions(reactNativeFile) == .read)
   }
 
   @Test

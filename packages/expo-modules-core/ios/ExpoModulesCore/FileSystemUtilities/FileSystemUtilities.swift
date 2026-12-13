@@ -146,7 +146,7 @@ public struct FileSystemUtilities {
     return .system
   }
 
-  // React Native gives these files random names, so only an app that got the URI can open one.
+  // `RCTTempFilePath` in React Native gives these files random names, so only a project that got the URI can open one.
   private static func isReactNativeTemporaryFile(_ path: String, temporaryDirectory: URL) -> Bool {
     let directory = URL(fileURLWithPath: resolvedDirectories.path(for: temporaryDirectory), isDirectory: true).appendingPathComponent("ReactNative").path
     return (path as NSString).deletingLastPathComponent == directory
