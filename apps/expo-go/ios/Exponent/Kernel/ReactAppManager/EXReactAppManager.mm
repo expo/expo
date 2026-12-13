@@ -200,7 +200,8 @@ NSString *const RCTInstanceDidLoadBundle = @"RCTInstanceDidLoadBundle";
     @"fileSystemDirectories": @{
         @"documentDirectory": storageScope.documentDirectory,
         @"cachesDirectory": storageScope.cachesDirectory,
-        @"applicationSupportDirectory": storageScope.applicationSupportDirectory
+        @"applicationSupportDirectory": storageScope.applicationSupportDirectory,
+        @"temporaryDirectory": storageScope.temporaryDirectory
     },
     @"userDefaults": storageScope.userDefaults,
     @"keychainServicePrefix": storageScope.keychainServicePrefix
