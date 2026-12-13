@@ -318,6 +318,7 @@ export const general = [
       makePage('router/web/api-routes.mdx'),
       makePage('router/web/data-loaders.mdx'),
       makePage('router/web/middleware.mdx'),
+      makePage('router/web/server-runtime.mdx'),
       makePage('router/web/server-headers.mdx'),
       makePage('router/web/static-rendering.mdx'),
       makePage('router/web/server-rendering.mdx'),
