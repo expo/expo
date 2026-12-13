@@ -116,10 +116,12 @@ private struct StatefulSecureField: View {
       }
     }
     .onChange(of: textState.value as? String) { newValue in
-      guard newValue == viewState.lastTypedText, let max = props.maxLength, let str = newValue, str.utf16.count > max else { return }
-      let cut = str.prefix(utf16Count: max)
-      viewState.lastTypedText = cut
-      textState.value = cut
+      guard let str = newValue, str == viewState.lastTypedText else { return }
+      if let max = props.maxLength, str.utf16.count > max {
+        let cut = str.prefix(utf16Count: max)
+        viewState.lastTypedText = cut
+        textState.value = cut
+      }
     }
     .onChange(of: viewState.isFocused) { newValue in
       isFocused = newValue
