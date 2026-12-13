@@ -28,8 +28,8 @@ struct DispatchUtilsRequestTests {
   }
 }
 
-/// Decompresses gzip data. zlib checks the gzip header and the CRC-32 and length in the trailer,
-/// and returns `nil` for anything that is not complete gzip data.
+/// Decompresses gzip data. zlib checks the gzip header and the CRC-32 and length in the trailer.
+/// Returns `nil` for anything that is not complete gzip data, and for bytes after the trailer.
 private func gunzip(_ data: Data) -> Data? {
   var stream = z_stream()
   guard inflateInit2_(&stream, MAX_WBITS + 16, ZLIB_VERSION, Int32(MemoryLayout<z_stream>.size)) == Z_OK
@@ -53,5 +53,5 @@ private func gunzip(_ data: Data) -> Data? {
       }
     }
   }
-  return status == Z_STREAM_END ? output : nil
+  return status == Z_STREAM_END && stream.avail_in == 0 ? output : nil
 }

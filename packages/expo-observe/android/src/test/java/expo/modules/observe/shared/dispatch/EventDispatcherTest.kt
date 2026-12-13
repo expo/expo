@@ -475,7 +475,7 @@ class EventDispatcherTest {
       }
     }
 
-  private fun RecordedRequest.jsonBody(): String = GzipSource(body).buffer().readUtf8()
+  private fun RecordedRequest.jsonBody(): String = GzipSource(body).buffer().use { it.readUtf8() }
 
   // Helper function to create test events
   private fun createTestEvent(metricName: String = "test_metric"): Event {
