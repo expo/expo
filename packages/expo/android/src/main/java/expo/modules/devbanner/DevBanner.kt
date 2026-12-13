@@ -128,7 +128,7 @@ internal class DevBanner {
       return
     }
     // Without this, the system animates the window's move when a new message resizes it about its center.
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
       (pill.rootView.layoutParams as? WindowManager.LayoutParams)?.let {
         it.setCanPlayMoveAnimation(false)
         activity.windowManager.updateViewLayout(pill.rootView, it)
