@@ -1,6 +1,6 @@
 import { act, fireEvent, screen } from '@testing-library/react-native';
 import type { Dispatch, SetStateAction } from 'react';
-import { StrictMode, useLayoutEffect, useState } from 'react';
+import { StrictMode, useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Text } from 'react-native';
 
 import { internalNavigationEvents } from '../global-state/internalNavigationEvents';
@@ -9,6 +9,7 @@ import { router } from '../imperative-api';
 import JSStack from '../layouts/JSStack';
 import Stack from '../layouts/Stack';
 import Tabs from '../layouts/Tabs';
+import { Redirect } from '../link/Redirect';
 import { type NavigationProp, type ParamListBase, StackActions } from '../react-navigation/native';
 import {
   type CommonNavigationAction,
@@ -18,6 +19,7 @@ import {
   StackRouter,
 } from '../react-navigation/routers';
 import { renderRouter } from '../testing-library';
+import { useFocusEffect } from '../useFocusEffect';
 import { useNavigation } from '../useNavigation';
 import { Navigator, Slot } from '../views/Navigator';
 import { Protected } from '../views/Protected';
@@ -744,4 +746,66 @@ it('does not warn when a prefetch of a blocked route is rejected', async () => {
   expect(
     navigationRef.getRootState().routes[0]!.state!.routes.map((route) => route.name)
   ).toStrictEqual(['index']);
+});
+
+// https://github.com/expo/expo/issues/55445
+describe('the screen shown in place of a route that is blocked on first render', () => {
+  it('runs its focus effect and is focused when it mounts', async () => {
+    let focusEffectRuns = 0;
+    const focusedOnMount: boolean[] = [];
+
+    await renderRouter({
+      _layout: () => (
+        <Stack>
+          <Stack.Protected guard={false}>
+            <Stack.Screen name="index" />
+          </Stack.Protected>
+          <Stack.Screen name="login" />
+        </Stack>
+      ),
+      index: () => <Text testID="index">index</Text>,
+      login: function Login() {
+        const navigation = useNavigation();
+        useEffect(() => {
+          focusedOnMount.push(navigation.isFocused());
+        }, [navigation]);
+        useFocusEffect(
+          useCallback(() => {
+            focusEffectRuns += 1;
+          }, [])
+        );
+        return <Text testID="login">login</Text>;
+      },
+    });
+
+    expect(screen.getByTestId('login')).toBeVisible();
+    expect(focusEffectRuns).toBe(1);
+    expect(focusedOnMount).toStrictEqual([true]);
+  });
+
+  it('runs a Redirect that the anchor renders', async () => {
+    await renderRouter(
+      {
+        _layout: {
+          unstable_settings: { anchor: 'index' },
+          default: () => (
+            <Stack>
+              <Stack.Screen name="index" />
+              <Stack.Screen name="welcome" />
+              <Stack.Protected guard={false}>
+                <Stack.Screen name="account" />
+              </Stack.Protected>
+            </Stack>
+          ),
+        },
+        index: () => <Redirect href="/welcome" />,
+        welcome: () => <Text testID="welcome">welcome</Text>,
+        account: () => <Text testID="account">account</Text>,
+      },
+      { initialUrl: '/account' }
+    );
+
+    expect(screen.getByTestId('welcome')).toBeVisible();
+    expect(screen).toHavePathname('/welcome');
+  });
 });
