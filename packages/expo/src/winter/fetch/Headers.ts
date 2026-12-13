@@ -18,23 +18,20 @@ function isValidName(name: string): boolean {
 
 const MAX_CACHED_VALUES = 256;
 /** Values that passed the character check. Apps send the same values again on most requests. */
-let validValues: Record<string, true> = Object.create(null);
-let cachedValueCount = 0;
+let validValues = new Set<string>();
 
 function hasOnlyValidValueCharacters(value: string): boolean {
-  if (validValues[value] === true) {
+  if (validValues.has(value)) {
     return true;
   }
   if (INVALID_OR_NON_BYTE_VALUE_CHARACTER.test(value)) {
     return false;
   }
   // Start again when full, so values that stop repeating do not keep the cache.
-  if (cachedValueCount === MAX_CACHED_VALUES) {
-    validValues = Object.create(null);
-    cachedValueCount = 0;
+  if (validValues.size === MAX_CACHED_VALUES) {
+    validValues = new Set();
   }
-  validValues[value] = true;
-  cachedValueCount++;
+  validValues.add(value);
   return true;
 }
 
