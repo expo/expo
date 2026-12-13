@@ -69,16 +69,33 @@ puts JSON.generate(spec.preserve_paths)
 `;
 
 function runRuby(script: string, input: unknown): string[] {
-  const stdout = execFileSync('ruby', ['-e', script, precompiledModulesPath], {
-    input: JSON.stringify(input),
-    stdio: 'pipe',
-  });
-  return JSON.parse(stdout.toString());
+  try {
+    const stdout = execFileSync('ruby', ['-e', script, precompiledModulesPath], {
+      input: JSON.stringify(input),
+      stdio: 'pipe',
+    });
+    return JSON.parse(stdout.toString());
+  } catch (error: unknown) {
+    if (error instanceof Error) {
+      const { stderr } = error as Error & { stderr?: Buffer };
+      error.message = `${error.message}\n${stderr?.toString() ?? ''}`;
+    }
+    throw error;
+  }
+}
+
+function rubyAvailable(): boolean {
+  try {
+    execFileSync('ruby', ['--version'], { stdio: 'pipe' });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const marker = 'artifacts/.last_build_configuration';
 
-describe.each([
+(rubyAvailable() ? describe : describe.skip).each([
   ['patch_spec_for_prebuilt', patchSpecScript],
   ['try_link_with_prebuilt_xcframework', linkSpecScript],
 ])('%s', (_, script) => {
