@@ -249,8 +249,6 @@ private struct StatefulSelectableTextField: View {
   let promptText: Text?
 
   @State private var localSelection: SwiftUI.TextSelection?
-  // See `StatefulTextField.userMutatingState`.
-  @State private var userMutatingState = false
 
   private var swiftUIAxis: Axis {
     props.axis == .vertical ? .vertical : .horizontal
@@ -325,19 +323,16 @@ private struct StatefulSelectableTextField: View {
       props.onSelectionChange(TextSelectionChangeEvent(start: start, end: end))
     }
     .onChange(of: textState.value as? String) { newValue in
-      guard userMutatingState else {
+      guard newValue == viewState.lastTypedText else {
         // The text was replaced from JS; drop the selection so indices built for the old string are never validated against the new one.
         localSelection = nil
         return
       }
-      let str = newValue ?? ""
-      if let max = props.maxLength, str.utf16.count > max {
-        textState.value = str.prefix(utf16Count: max)
-        return
+      if let max = props.maxLength, let str = newValue, str.utf16.count > max {
+        let cut = str.prefix(utf16Count: max)
+        viewState.lastTypedText = cut
+        textState.value = cut
       }
-      userMutatingState = false
-      props.onTextChange(TextChangeEvent(value: str))
-      props.onTextChangeSync?.invoke(arguments: [str])
     }
     .onChange(of: viewState.isFocused) { newValue in
       isFocused = newValue
