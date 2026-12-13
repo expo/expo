@@ -8,6 +8,7 @@ import com.facebook.react.modules.network.OkHttpClientProvider
 import expo.modules.observe.shared.TAG
 import expo.modules.observe.shared.networkrequests.NetworkRequestEventListener
 import expo.modules.observe.shared.networkrequests.NetworkRequestInterceptor
+import okhttp3.EventListener
 import okhttp3.OkHttpClient
 
 /**
@@ -44,13 +45,14 @@ internal object OkHttpClientProviderHook {
 
     val appFactory = try {
       existingFactory()
-    } catch (_: Throwable) {
+    } catch (e: Throwable) {
       Log.w(
         TAG,
         "expo-observe did not install its OkHttp factory because it could not read" +
           " OkHttpClientProvider.factory, so it cannot tell if the app already set one." +
           " React Native network requests won't be observed. Add" +
-          " NetworkRequestInterceptor.instance to your OkHttp client manually."
+          " NetworkRequestInterceptor.instance to your OkHttp client manually.",
+        e
       )
       return
     }
@@ -62,10 +64,17 @@ internal object OkHttpClientProviderHook {
             .addInterceptor(NetworkRequestInterceptor.instance)
             .eventListenerFactory(NetworkRequestEventListener.factory)
             .build()
-        // The app's client keeps its settings, for example certificate pinning. It also keeps its
-        // event listener factory: a client has one, so ours would replace it.
+        // The app's client keeps its settings, for example certificate pinning. A client has one
+        // event listener per call, so ours applies only to the calls the app does not listen to.
+        val appEventListenerFactory = appClient.eventListenerFactory
         return appClient.newBuilder()
           .addInterceptor(NetworkRequestInterceptor.instance)
+          .eventListenerFactory(
+            EventListener.Factory { call ->
+              appEventListenerFactory.create(call).takeUnless { it === EventListener.NONE }
+                ?: NetworkRequestEventListener()
+            }
+          )
           .build()
       }
     })
