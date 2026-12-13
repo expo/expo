@@ -268,7 +268,6 @@ private struct StatefulSelectableTextField: View {
         let text = props.maxLength.map { newValue.prefix(utf16Count: $0) } ?? newValue
         guard text != current else { return }
         props.onTextChange(TextChangeEvent(value: text))
-        props.onTextChangeSync?.invoke(arguments: [text])
       }
     )
   }
@@ -335,7 +334,9 @@ private struct StatefulSelectableTextField: View {
         let cut = str.prefix(utf16Count: max)
         viewState.lastTypedText = cut
         textState.value = cut
+        return
       }
+      props.onTextChangeSync?.invoke(arguments: [str])
     }
     .onChange(of: viewState.isFocused) { newValue in
       isFocused = newValue
