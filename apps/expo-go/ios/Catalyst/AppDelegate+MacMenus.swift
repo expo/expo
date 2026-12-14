@@ -33,11 +33,11 @@ extension AppDelegate {
       command.attributes = window.isProjectInFront ? [] : .disabled
     case #selector(selectDeviceSize(_:)):
       let devicePreset = devicePreset(of: command)
-      let fit = devicePreset.map(window.fit(of:)) ?? .fits
-      command.attributes = window.isProjectInFront && fit == .fits ? [] : .disabled
-      command.state = devicePreset == window.effectiveDevicePreset ? .on : .off
+      let isAvailable = devicePreset.map(window.isAvailable) ?? true
+      command.attributes = window.isProjectInFront && isAvailable ? [] : .disabled
+      command.state = devicePreset == window.devicePreset ? .on : .off
       if let devicePreset {
-        command.title = devicePreset.menuTitle(for: fit)
+        command.title = window.menuTitle(for: devicePreset)
       }
     case #selector(toggleFold(_:)):
       command.attributes = window.isProjectInFront && window.otherPosture != nil ? [] : .disabled

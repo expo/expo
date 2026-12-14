@@ -24,8 +24,19 @@ final class MacWindowController: NSObject, ObservableObject {
     }
   }
 
+  enum ZoomMode: String {
+    /// The device is as large as the preview has room for, and never larger than its size.
+    case fit
+    /// The device shows at its size, and the window grows to hold it.
+    case actualSize
+  }
+
   /// The size chosen in Window > Device Size. `nil` is Free.
   @Published private(set) var devicePreset: DevicePreset? = .phone
+  /// The zoom chosen in the Zoom pop-up. See `effectiveZoomMode`.
+  @Published private(set) var zoomMode: ZoomMode = .fit
+  /// The scale at which the project shows now.
+  @Published private(set) var zoomScale: CGFloat = 1
   @Published private(set) var isProjectInFront = false
   /// The name of the project in front. `EXRootViewController` sets it.
   @Published private(set) var projectName: String?
@@ -160,6 +171,14 @@ final class MacWindowController: NSObject, ObservableObject {
     update()
   }
 
+  func select(_ zoomMode: ZoomMode) {
+    guard zoomMode != self.zoomMode else {
+      return
+    }
+    self.zoomMode = zoomMode
+    update()
+  }
+
   /// Folds or unfolds the device in use. The project keeps running.
   func toggleFold() {
     if let otherPosture {
@@ -168,24 +187,42 @@ final class MacWindowController: NSObject, ObservableObject {
   }
 
   /// The posture that the device in use takes when it folds or unfolds. `nil` when the device does
-  /// not fold, or when the display has no room for that posture.
+  /// not fold, or when that posture is not available.
   var otherPosture: DevicePreset? {
-    guard let otherPosture = effectiveDevicePreset?.otherPosture, fit(of: otherPosture) == .fits else {
+    guard let otherPosture = devicePreset?.otherPosture, isAvailable(otherPosture) else {
       return nil
     }
     return otherPosture
   }
 
-  /// The chosen preset, or `nil` (Free) when the display has no room for it.
-  var effectiveDevicePreset: DevicePreset? {
-    guard let devicePreset, fit(of: devicePreset) == .fits else {
-      return nil
-    }
-    return devicePreset
+  /// The zoom that shows now. Actual Size needs a display with room for the window that holds the
+  /// device. Without that room, the device shows at Zoom to Fit. The Free size has no zoom.
+  var effectiveZoomMode: ZoomMode {
+    return zoomMode == .actualSize && canShowActualSize ? .actualSize : .fit
   }
 
-  /// Whether the display has room for a window that shows the whole preset between the open side
-  /// panes, and the drawer when it shows.
+  var canShowActualSize: Bool {
+    return devicePreset.map { fit(of: $0) == .fits } ?? false
+  }
+
+  /// Whether a device size can show now. Zoom to Fit shows every size. Actual Size shows the sizes
+  /// that the display has room for.
+  func isAvailable(_ devicePreset: DevicePreset) -> Bool {
+    return zoomMode == .fit || fit(of: devicePreset) == .fits
+  }
+
+  /// The title of a device size in a menu. A size that is not available says why.
+  func menuTitle(for devicePreset: DevicePreset) -> String {
+    return isAvailable(devicePreset) ? devicePreset.title : devicePreset.menuTitle(for: fit(of: devicePreset))
+  }
+
+  /// The title of the Zoom pop-up: the scale of the device against its size.
+  var zoomTitle: String {
+    return MacWindowLayout.zoomTitle(scale: zoomScale, isFit: devicePreset != nil && effectiveZoomMode == .fit)
+  }
+
+  /// Whether the display has room for a window that shows the whole preset at its size between the
+  /// open side panes, and the drawer when it shows.
   ///
   /// The expanded drawer counts with its smallest height, because it gives up height before the
   /// project does.
@@ -278,10 +315,12 @@ final class MacWindowController: NSObject, ObservableObject {
       showsNavigator: showsNavigator,
       showsInspector: showsInspector
     )
-    let devicePreset = isProjectInFront ? effectiveDevicePreset : nil
+    let devicePreset = isProjectInFront ? self.devicePreset : nil
     applySizeClassAndSafeArea(of: devicePreset, to: window)
 
-    let previewSize = devicePreset?.size ?? MacWindowLayout.minimumPreviewSize
+    // Zoom to Fit makes the device fit the preview, so only Actual Size keeps room for the device.
+    let actualSizePreset = effectiveZoomMode == .actualSize ? devicePreset : nil
+    let previewSize = actualSizePreset?.size ?? MacWindowLayout.minimumPreviewSize
     var logPanelHeight: CGFloat = 0
     if showsLogPanel {
       logPanelHeight = LogPanel.height(
@@ -304,20 +343,30 @@ final class MacWindowController: NSObject, ObservableObject {
     backdrop.place(.drawer, at: showsLogPanel ? LogPanel.frame(in: layout.centerColumn, height: logPanelHeight) : nil)
 
     var minimumSceneSize = layout.minimumSceneSize(previewSize: previewSize, drawerHeight: minimumLogPanelHeight)
-    if devicePreset == nil {
+    if actualSizePreset == nil {
       minimumSceneSize.height = max(minimumSceneSize.height, systemMinimumSize.height)
     }
     var heldSceneSize = minimumSceneSize
-    if growsToHoldLogPanel && showsLogPanel {
+    if growsToHoldLogPanel && showsLogPanel && actualSizePreset != nil {
       heldSceneSize.height = max(heldSceneSize.height, titleBarHeight + previewSize.height + chosenLogPanelHeight)
-      growsToHoldLogPanel = false
     }
+    growsToHoldLogPanel = false
     grow(windowScene, toHold: heldSceneSize.macWindowSize(interfaceScale: interfaceScale))
     windowScene.sizeRestrictions?.minimumSize = minimumSceneSize
 
-    let projectFrame = devicePreset?.frame(in: layout.centerColumn, titleBarHeight: titleBarHeight, logPanelHeight: logPanelHeight)
-      ?? layout.previewFrame(drawerHeight: logPanelHeight)
-    setFrame(projectFrame, of: window)
+    let preview = layout.previewFrame(drawerHeight: logPanelHeight)
+    var projectFrame = preview
+    var zoomScale: CGFloat = 1
+    if let actualSizePreset {
+      projectFrame = actualSizePreset.frame(in: layout.centerColumn, titleBarHeight: titleBarHeight, logPanelHeight: logPanelHeight)
+    } else if let devicePreset {
+      projectFrame = MacWindowLayout.fitFrame(of: devicePreset.size, in: preview)
+      zoomScale = MacWindowLayout.fitScale(of: devicePreset.size, in: preview)
+    }
+    setFrame(projectFrame, scale: zoomScale, of: window)
+    if zoomScale != self.zoomScale {
+      self.zoomScale = zoomScale
+    }
     toolbar.update()
   }
 
@@ -359,21 +408,29 @@ final class MacWindowController: NSObject, ObservableObject {
     }
   }
 
-  /// Places the project's window.
+  /// Places the project's window at `frame`, then scales it about its centre.
+  ///
+  /// The scale is a transform, so the window keeps the size of `frame` as its `bounds`: the project
+  /// lays out for the device, and `Dimensions` in React Native reports the device.
   ///
   /// The system resizes a window with its scene only while the window fills the scene. The project's
   /// window never does, so it keeps the frame that it gets here.
-  private func setFrame(_ frame: CGRect, of window: UIWindow) {
+  private func setFrame(_ frame: CGRect, scale: CGFloat, of window: UIWindow) {
+    let transform = scale == 1 ? CGAffineTransform.identity : CGAffineTransform(scaleX: scale, y: scale)
     let center = CGPoint(x: frame.midX, y: frame.midY)
     if window.bounds.size != frame.size {
       // `frame` is not defined while the window has a transform.
-      let transform = window.transform
       window.transform = .identity
       window.frame = frame
       window.transform = transform
       NotificationCenter.default.post(name: Self.projectWindowSizeDidChangeNotification, object: self)
-    } else if window.center != center {
+      return
+    }
+    if window.center != center {
       window.center = center
+    }
+    if window.transform != transform {
+      window.transform = transform
     }
   }
 

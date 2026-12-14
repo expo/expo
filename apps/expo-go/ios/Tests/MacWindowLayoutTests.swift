@@ -109,6 +109,26 @@ final class MacWindowLayoutTests: XCTestCase {
     XCTAssertEqual(MacWindowLayout.fitScale(of: phone, in: preview), MacWindowLayout.minimumFitScale)
   }
 
+  func testFitFrameIsCenteredInThePreviewOnWholePoints() {
+    let preview = CGRect(x: 312, y: 67, width: 699, height: 600)
+
+    XCTAssertEqual(
+      MacWindowLayout.fitFrame(of: phone, in: preview),
+      CGRect(x: 312 + 148, y: 67 - 137, width: 402, height: 874)
+    )
+  }
+
+  func testFitFrameScaledAboutItsCenterStaysInsideThePreview() {
+    let preview = CGRect(x: 312, y: 67, width: 699, height: 600)
+    let frame = MacWindowLayout.fitFrame(of: phone, in: preview)
+    let scale = MacWindowLayout.fitScale(of: phone, in: preview)
+    let scaledFrame = frame.insetBy(dx: frame.width * (1 - scale) / 2, dy: frame.height * (1 - scale) / 2)
+
+    XCTAssertTrue(preview.contains(scaledFrame))
+    XCTAssertEqual(scaledFrame.minY - preview.minY, MacWindowLayout.previewMargin, accuracy: 1)
+    XCTAssertEqual(preview.maxY - scaledFrame.maxY, MacWindowLayout.previewMargin, accuracy: 1)
+  }
+
   func testZoomTitleShowsTheScaleAsWholePercent() {
     XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 1, isFit: false), "100%")
     XCTAssertEqual(MacWindowLayout.zoomTitle(scale: 0.8964, isFit: true), "Fit · 90%")

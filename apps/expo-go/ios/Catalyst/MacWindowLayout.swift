@@ -82,6 +82,17 @@ struct MacWindowLayout: Equatable {
     return max(minimumFitScale, min(1, freeWidth / deviceSize.width, freeHeight / deviceSize.height))
   }
 
+  /// Where Zoom to Fit puts a device before it scales the device: centred in `preview`, on whole
+  /// points. The scale keeps the centre, so the scaled device is centred too.
+  static func fitFrame(of deviceSize: CGSize, in preview: CGRect) -> CGRect {
+    return CGRect(
+      x: (preview.midX - deviceSize.width / 2).rounded(.down),
+      y: (preview.midY - deviceSize.height / 2).rounded(.down),
+      width: deviceSize.width,
+      height: deviceSize.height
+    )
+  }
+
   /// The title of the Zoom pop-up: the scale against the size of the device.
   static func zoomTitle(scale: CGFloat, isFit: Bool) -> String {
     let percent = "\(Int((scale * 100).rounded()))%"

@@ -80,7 +80,7 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
   private var neededIdentifiers: [NSToolbarItem.Identifier] {
     var identifiers: [NSToolbarItem.Identifier] = [.navigator, .add, .flexibleSpace]
     if window.isProjectInFront {
-      identifiers += [.reload, .deviceSize, .flexibleSpace]
+      identifiers += [.reload, .deviceSize, .zoom, .flexibleSpace]
       if window.showsInspector {
         identifiers.append(.inspectorTabs)
       }
@@ -178,6 +178,11 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       return button(identifier, label: "Reload", image: "arrow.clockwise", action: #selector(reload(_:)))
     case .deviceSize:
       return menuButton(identifier, label: "Device Size")
+    case .zoom:
+      let item = menuButton(identifier, label: "Zoom")
+      // The Free size has no zoom, so the state of the window enables the item.
+      item.autovalidates = false
+      return item
     case .inspectorTabs:
       let item = NSToolbarItemGroup(
         itemIdentifier: identifier,
@@ -223,10 +228,17 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     case .navigator:
       item.toolTip = window.showsNavigator ? "Hide Navigator" : "Show Navigator"
     case .deviceSize:
-      item.title = window.effectiveDevicePreset?.name ?? "Free"
-      let fits = DevicePreset.allCases.map(window.fit(of:))
-      setMenu(of: item, state: "\(item.title) \(fits) \(window.otherPosture != nil)") {
-        deviceSizeMenu(fits: fits)
+      item.title = window.devicePreset?.name ?? "Free"
+      let titles = DevicePreset.allCases.map(window.menuTitle(for:))
+      setMenu(of: item, state: "\(item.title) \(titles) \(window.otherPosture != nil)") {
+        deviceSizeMenu(titles: titles)
+      }
+    case .zoom:
+      item.title = window.zoomTitle
+      item.isEnabled = window.devicePreset != nil
+      let zoomMode = window.effectiveZoomMode
+      setMenu(of: item, state: "\(zoomMode) \(window.canShowActualSize)") {
+        zoomMenu(zoomMode: zoomMode)
       }
     case .inspectorTabs:
       let index = MacWindowController.InspectorTab.allCases.firstIndex(of: window.inspectorTab) ?? 0
@@ -250,12 +262,12 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
     }
   }
 
-  private func deviceSizeMenu(fits: [DevicePreset.Fit]) -> UIMenu {
-    let chosenPreset = window.effectiveDevicePreset
-    let presets = zip(DevicePreset.allCases, fits).map { devicePreset, fit in
+  private func deviceSizeMenu(titles: [String]) -> UIMenu {
+    let chosenPreset = window.devicePreset
+    let presets = zip(DevicePreset.allCases, titles).map { devicePreset, title in
       UIAction(
-        title: devicePreset.menuTitle(for: fit),
-        attributes: fit == .fits ? [] : .disabled,
+        title: title,
+        attributes: window.isAvailable(devicePreset) ? [] : .disabled,
         state: devicePreset == chosenPreset ? .on : .off
       ) { [window] _ in
         window.select(devicePreset)
@@ -275,6 +287,21 @@ final class MacWindowToolbar: NSObject, NSToolbarDelegate {
       sections.append(UIMenu(options: .displayInline, children: [fold]))
     }
     return UIMenu(children: sections)
+  }
+
+  private func zoomMenu(zoomMode: MacWindowController.ZoomMode) -> UIMenu {
+    return UIMenu(children: [
+      UIAction(title: "Zoom to Fit", state: zoomMode == .fit ? .on : .off) { [window] _ in
+        window.select(MacWindowController.ZoomMode.fit)
+      },
+      UIAction(
+        title: "Actual Size",
+        attributes: window.canShowActualSize ? [] : .disabled,
+        state: zoomMode == .actualSize ? .on : .off
+      ) { [window] _ in
+        window.select(MacWindowController.ZoomMode.actualSize)
+      }
+    ])
   }
 
   // MARK: - Actions
@@ -304,6 +331,7 @@ private extension NSToolbarItem.Identifier {
   static let add = NSToolbarItem.Identifier("EXAdd")
   static let reload = NSToolbarItem.Identifier("EXReload")
   static let deviceSize = NSToolbarItem.Identifier("EXDeviceSize")
+  static let zoom = NSToolbarItem.Identifier("EXZoom")
   static let inspectorTabs = NSToolbarItem.Identifier("EXInspectorTabs")
   static let inspector = NSToolbarItem.Identifier("EXInspector")
 }

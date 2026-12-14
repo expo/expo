@@ -63,8 +63,14 @@ static UIWindowScene *EXForegroundActiveWindowScene(void)
                                      windowSize.width,
                                      36 + bottomInsets);
 #if TARGET_OS_MACCATALYST
-      // On the Mac a project with a device size has a window that does not start at the scene's origin.
-      self.window.frame = CGRectOffset(self.window.frame, hostWindow.frame.origin.x, hostWindow.frame.origin.y);
+      // On the Mac a project with a device size has a window that does not start at the scene's origin,
+      // and Zoom to Fit scales that window about its centre. The bar takes the same scale, at the bottom
+      // of what the scaled window shows.
+      CGFloat scale = hostWindow.transform.a;
+      CGFloat barHeight = CGRectGetHeight(self.window.frame);
+      self.window.transform = hostWindow.transform;
+      self.window.center = CGPointMake(hostWindow.center.x,
+                                       hostWindow.center.y + scale * (windowSize.height - barHeight) / 2);
 #endif
       self.window.windowLevel = UIWindowLevelStatusBar + 1;
       self.window.rootViewController = [EXAppLoadingProgressWindowViewController new];
