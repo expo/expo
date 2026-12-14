@@ -976,6 +976,12 @@
 /preview/simulators/limitations/ /eas/simulators/limitations 301
 /preview/simulators/limitations.md /eas/simulators/limitations.md 301
 
+# Common agent guesses for EAS config and Expo ImagePicker
+/build-reference/eas-json /eas/json 301
+/build-reference/eas-json/ /eas/json 301
+/versions/latest/sdk/image-picker /versions/latest/sdk/imagepicker 301
+/versions/latest/sdk/image-picker/ /versions/latest/sdk/imagepicker 301
+
 # EAS Build, Submit, Update, and Insights predate the /eas/* URL convention;
 /eas/build/* /build/:splat 301
 /eas/build /build/introduction 301
