@@ -1,5 +1,11 @@
 # `@expo/metro-file-map`
 
+## Diagnostics
+
+To investigate a crawl or cache issue, use `pnpx 2g` to [follow or replay events](../cli/docs/events.md#reading-logs) from the Expo CLI session. Filter by [`filemap`](./src/events.ts).
+
+Check `filemap:build` to see which crawler Metro used and whether it loaded the file map from the cache. To see how long Metro spent crawling, hydrating, processing, and saving the file map, [record and replay debug events](../cli/docs/events.md#recording-debug-events).
+
 ## Contributing to the fork
 
 The [lockfile](../../../pnpm-lock.yaml) can contain several Metro versions. For upstream ports, use the `metro-file-map` version under `@expo/metro` as the baseline. Compare the upstream patch with Expo’s TypeScript fork.
