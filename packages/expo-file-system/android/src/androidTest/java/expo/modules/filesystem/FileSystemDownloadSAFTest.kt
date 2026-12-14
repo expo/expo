@@ -1,9 +1,12 @@
 package expo.modules.filesystem
 
+import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.documentfile.provider.DocumentFile
 import androidx.test.platform.app.InstrumentationRegistry
+import expo.modules.filesystem.unifiedfile.JavaFile
 import expo.modules.filesystem.unifiedfile.SAFDocumentFile
+import expo.modules.filesystem.unifiedfile.UnifiedFileInterface
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -13,6 +16,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertThrows
 import org.junit.Before
 import org.junit.Test
+import java.io.File
 import java.net.URI
 
 /**
@@ -46,16 +50,34 @@ class FileSystemDownloadSAFTest {
     to: DocumentFile,
     toDirectory: Boolean,
     idempotent: Boolean = false,
-    downloadUUID: String? = null
+    downloadUUID: String? = null,
+    emitProgress: (uuid: String, bytesWritten: Long, totalBytes: Long) -> Unit = { _, _, _ -> }
+  ): URI = download(SAFDocumentFile(context, to.uri), toDirectory, idempotent, downloadUUID, emitProgress)
+
+  private fun download(
+    to: UnifiedFileInterface,
+    toDirectory: Boolean,
+    idempotent: Boolean = false,
+    downloadUUID: String? = null,
+    emitProgress: (uuid: String, bytesWritten: Long, totalBytes: Long) -> Unit = { _, _, _ -> }
   ): URI = runBlocking {
     downloadFileWithStore(
       url = server.url("/file").toUri(),
-      to = SAFDocumentFile(context, to.uri),
+      to = to,
       toDirectory = toDirectory,
       options = DownloadOptions(idempotent = idempotent),
       downloadUUID = downloadUUID,
       downloadStore = DownloadTaskStore(),
-      emitProgress = { _, _, _ -> }
+      emitProgress = emitProgress
+    )
+  }
+
+  private fun enqueueBrokenBody() {
+    server.enqueue(
+      MockResponse()
+        .addHeader("Content-Disposition", "attachment; filename=\"report.txt\"")
+        .setBody("x".repeat(64 * 1024))
+        .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
     )
   }
 
@@ -87,10 +109,14 @@ class FileSystemDownloadSAFTest {
   @Test
   fun reportsProgressDownloadsIntoADirectoryToo() {
     enqueue("downloaded")
+    val events = mutableListOf<Triple<String, Long, Long>>()
 
-    download(root, toDirectory = true, downloadUUID = "download-1")
+    download(root, toDirectory = true, downloadUUID = "download-1") { uuid, written, total ->
+      events += Triple(uuid, written, total)
+    }
 
     assertEquals("downloaded", root.findFile("report.txt")!!.readText())
+    assertEquals(Triple("download-1", 10L, 10L), events.last())
   }
 
   @Test
@@ -120,18 +146,42 @@ class FileSystemDownloadSAFTest {
 
   @Test
   fun removesTheDocumentItCreatedWhenTheDownloadFails() {
-    server.enqueue(
-      MockResponse()
-        .addHeader("Content-Disposition", "attachment; filename=\"report.txt\"")
-        .setBody("x".repeat(64 * 1024))
-        .setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY)
-    )
+    enqueueBrokenBody()
 
     assertThrows(Exception::class.java) {
       download(root, toDirectory = true)
     }
 
     assertEquals(emptyList<String>(), root.listFiles().map { it.name })
+  }
+
+  // The user's document was there before the download, so a failed overwrite must not remove it.
+  @Test
+  fun keepsAnExistingDocumentWhenAnIdempotentDownloadFails() {
+    root.createFile("text/plain", "report.txt")!!.writeText("original")
+    enqueueBrokenBody()
+
+    assertThrows(Exception::class.java) {
+      download(root, toDirectory = true, idempotent = true)
+    }
+
+    assertEquals(listOf("report.txt"), root.listFiles().map { it.name })
+  }
+
+  // Same rule as for SAF: without it, a retry fails with "destination already exists".
+  @Test
+  fun removesTheLocalFileItCreatedWhenTheDownloadFails() {
+    val directory = File(context.cacheDir, "download-test").apply {
+      deleteRecursively()
+      mkdirs()
+    }
+    enqueueBrokenBody()
+
+    assertThrows(Exception::class.java) {
+      download(JavaFile(Uri.fromFile(directory)), toDirectory = true)
+    }
+
+    assertEquals(emptyList<String>(), directory.list()!!.toList())
   }
 
   @Test

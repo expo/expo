@@ -111,8 +111,8 @@ internal suspend fun downloadFileWithStore(
       val fileName = URLUtil.guessFileName(url.toString(), contentDisposition, contentType)
 
       val idempotent = options?.idempotent == true
-      // Set only when this call creates the document, so a failed download can remove it.
-      var createdDocument: UnifiedFileInterface? = null
+      // True when this call creates the destination, so a failed download can remove it.
+      var createdHere = false
       val destination: UnifiedFileInterface = if (toDirectory) {
         when (to) {
           is SAFDocumentFile -> {
@@ -127,7 +127,7 @@ internal suspend fun downloadFileWithStore(
               ?: to.createFile(
                 URLConnection.guessContentTypeFromName(fileName) ?: "application/octet-stream",
                 fileName
-              )?.also { createdDocument = it }
+              )?.also { createdHere = true }
               ?: throw UnableToDownloadException("Unable to create destination file")
           }
           is JavaFile -> {
@@ -144,8 +144,12 @@ internal suspend fun downloadFileWithStore(
         }
       }
 
-      if (createdDocument == null && !idempotent && destination.exists()) {
-        throw DestinationAlreadyExistsException()
+      if (!createdHere) {
+        if (!destination.exists()) {
+          createdHere = true
+        } else if (!idempotent) {
+          throw DestinationAlreadyExistsException()
+        }
       }
 
       try {
@@ -166,7 +170,9 @@ internal suspend fun downloadFileWithStore(
         }
         result
       } catch (e: Throwable) {
-        createdDocument?.delete()
+        if (createdHere) {
+          destination.delete()
+        }
         throw e
       }
     }
