@@ -74,10 +74,11 @@ enum DevicePreset: String, CaseIterable {
 // MARK: - Place in the Mac window
 
 extension DevicePreset {
-  /// Where the project's window goes in a scene: centred in the space below the title bar.
-  /// A scene that is too small leaves the frame at the leading edge, right below the title bar.
-  func frame(in sceneBounds: CGRect, titleBarHeight: CGFloat) -> CGRect {
-    let spareWidth = sceneBounds.width - size.width
+  /// Where the project's window goes in a scene: centred in the space below the title bar and beside
+  /// the log panel. A scene that is too small leaves the frame at the leading edge, right below the
+  /// title bar.
+  func frame(in sceneBounds: CGRect, titleBarHeight: CGFloat, logPanelWidth: CGFloat = 0) -> CGRect {
+    let spareWidth = sceneBounds.width - logPanelWidth - size.width
     let spareHeight = sceneBounds.height - titleBarHeight - size.height
     return CGRect(
       x: sceneBounds.minX + max(0, (spareWidth / 2).rounded(.down)),
@@ -87,20 +88,53 @@ extension DevicePreset {
     )
   }
 
-  /// The smallest scene, in iOS points, that shows the whole preset below the title bar.
-  func minimumSceneSize(titleBarHeight: CGFloat) -> CGSize {
-    return CGSize(width: size.width, height: size.height + titleBarHeight)
+  /// The smallest scene, in iOS points, that shows the whole preset below the title bar, and the log
+  /// panel beside it.
+  func minimumSceneSize(titleBarHeight: CGFloat, logPanelWidth: CGFloat = 0) -> CGSize {
+    return CGSize(width: size.width + logPanelWidth, height: size.height + titleBarHeight)
   }
 
   /// The smallest Mac window, in Mac points, whose scene is at least `minimumSceneSize`.
+  func minimumWindowSize(titleBarHeight: CGFloat, logPanelWidth: CGFloat = 0, interfaceScale: CGFloat) -> CGSize {
+    return minimumSceneSize(titleBarHeight: titleBarHeight, logPanelWidth: logPanelWidth)
+      .macWindowSize(interfaceScale: interfaceScale)
+  }
+}
+
+extension CGSize {
+  /// The smallest Mac window, in Mac points, whose scene has at least this size in iOS points.
   /// `interfaceScale` is the number of Mac points per iOS point.
   ///
   /// A window measures whole Mac points, and the system rounds a minimum size up to them.
-  func minimumWindowSize(titleBarHeight: CGFloat, interfaceScale: CGFloat) -> CGSize {
-    let sceneSize = minimumSceneSize(titleBarHeight: titleBarHeight)
-    return CGSize(
-      width: (sceneSize.width * interfaceScale).rounded(.up),
-      height: (sceneSize.height * interfaceScale).rounded(.up)
+  func macWindowSize(interfaceScale: CGFloat) -> CGSize {
+    return CGSize(width: (width * interfaceScale).rounded(.up), height: (height * interfaceScale).rounded(.up))
+  }
+}
+
+// MARK: - Log panel
+
+/// The dev server log panel. While a folder is open, it shows at the trailing edge of the Mac window,
+/// beside the project.
+enum LogPanel {
+  static let width: CGFloat = 420
+
+  /// The trailing `width` of the scene, below the title bar.
+  static func frame(in sceneBounds: CGRect, titleBarHeight: CGFloat) -> CGRect {
+    return CGRect(
+      x: sceneBounds.maxX - width,
+      y: sceneBounds.minY + titleBarHeight,
+      width: width,
+      height: max(0, sceneBounds.height - titleBarHeight)
+    )
+  }
+
+  /// Where a project with the Free size goes: all of the space beside the panel, below the title bar.
+  static func freeProjectFrame(in sceneBounds: CGRect, titleBarHeight: CGFloat) -> CGRect {
+    return CGRect(
+      x: sceneBounds.minX,
+      y: sceneBounds.minY + titleBarHeight,
+      width: max(0, sceneBounds.width - width),
+      height: max(0, sceneBounds.height - titleBarHeight)
     )
   }
 }
@@ -128,15 +162,21 @@ extension DevicePreset {
   /// project opens at launch, and grows to this height when the project is regular width.
   static let tallTitleBarHeight: CGFloat = 52
 
-  /// Whether the smallest window for this preset fits the space a display has for windows.
-  /// `usableSize` is that space in Mac points.
+  /// Whether the smallest window for this preset, and the log panel beside it, fits the space a
+  /// display has for windows. `usableSize` is that space in Mac points.
   ///
   /// A title bar shorter than `tallTitleBarHeight` counts as that height. A preset that fits only
   /// under the shorter title bar would lose its room when the title bar grows.
-  func fit(inDisplayOf usableSize: CGSize, titleBarHeight: CGFloat, interfaceScale: CGFloat) -> Fit {
+  func fit(
+    inDisplayOf usableSize: CGSize,
+    titleBarHeight: CGFloat,
+    logPanelWidth: CGFloat = 0,
+    interfaceScale: CGFloat
+  ) -> Fit {
     let tallTitleBarHeight = (Self.tallTitleBarHeight / interfaceScale).rounded(.down)
     let windowSize = minimumWindowSize(
       titleBarHeight: max(titleBarHeight, tallTitleBarHeight),
+      logPanelWidth: logPanelWidth,
       interfaceScale: interfaceScale
     )
     switch (windowSize.width <= usableSize.width, windowSize.height <= usableSize.height) {

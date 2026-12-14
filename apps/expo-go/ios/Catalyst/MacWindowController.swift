@@ -1,11 +1,13 @@
 // Copyright 2015-present 650 Industries. All rights reserved.
 
 #if targetEnvironment(macCatalyst)
+import SwiftUI
 import UIKit
 
 /// Sizes what the Mac window shows. Home fills the window. A project takes the size, the size class
 /// and the safe area of the device chosen in Window > Device Size and sits centred in the window,
-/// or fills the window when that size is Free.
+/// or fills the window when that size is Free. While a folder is open, the log panel can show
+/// beside the project.
 @objc(EXMacWindowController)
 final class MacWindowController: NSObject {
   @objc static let shared = MacWindowController()
@@ -13,6 +15,16 @@ final class MacWindowController: NSObject {
   /// The size chosen in Window > Device Size. `nil` is Free.
   private(set) var devicePreset: DevicePreset? = .phone
   private(set) var isProjectInFront = false
+
+  /// Whether the dev server log panel shows beside a project. Opening a folder shows it, closing the
+  /// folder hides it, and Window > Show Dev Server Logs changes it in between.
+  var showsDevServerLogs = false {
+    didSet {
+      if showsDevServerLogs != oldValue {
+        update()
+      }
+    }
+  }
 
   private weak var window: UIWindow?
   private var backdrop: DeviceBackdropWindow?
@@ -83,7 +95,8 @@ final class MacWindowController: NSObject {
     return devicePreset
   }
 
-  /// Whether the display has room for a window that shows the whole preset.
+  /// Whether the display has room for a window that shows the whole preset, and the log panel when
+  /// it shows.
   func fit(of devicePreset: DevicePreset) -> DevicePreset.Fit {
     guard let usableDisplayFrame else {
       return .fits
@@ -91,8 +104,18 @@ final class MacWindowController: NSObject {
     return devicePreset.fit(
       inDisplayOf: usableDisplayFrame.size,
       titleBarHeight: titleBarHeight,
+      logPanelWidth: logPanelWidth,
       interfaceScale: interfaceScale
     )
+  }
+
+  /// Whether the window has the log panel now. Home never has it.
+  private var showsLogPanel: Bool {
+    return isProjectInFront && showsDevServerLogs
+  }
+
+  private var logPanelWidth: CGFloat {
+    return showsLogPanel ? LogPanel.width : 0
   }
 
   private func update() {
@@ -103,7 +126,8 @@ final class MacWindowController: NSObject {
     let devicePreset = isProjectInFront ? effectiveDevicePreset : nil
     applySizeClassAndSafeArea(of: devicePreset, to: window)
 
-    guard let devicePreset else {
+    guard devicePreset != nil || showsLogPanel else {
+      backdrop?.placeLogPanel(at: nil)
       backdrop?.isHidden = true
       setFrame(sceneBounds, of: window, in: windowScene)
       var minimumSize = systemMinimumSize
@@ -114,10 +138,22 @@ final class MacWindowController: NSObject {
 
     // Read before the backdrop shows: until then the project's window is the one that fills the scene.
     let titleBarHeight = self.titleBarHeight
-    showBackdrop(in: windowScene)
-    grow(windowScene, toHold: devicePreset, titleBarHeight: titleBarHeight)
-    windowScene.sizeRestrictions?.minimumSize = devicePreset.minimumSceneSize(titleBarHeight: titleBarHeight)
-    setFrame(devicePreset.frame(in: sceneBounds, titleBarHeight: titleBarHeight), of: window, in: windowScene)
+    let backdrop = showBackdrop(in: windowScene)
+    let logPanelFrame = showsLogPanel ? LogPanel.frame(in: backdrop.bounds, titleBarHeight: titleBarHeight) : nil
+    backdrop.placeLogPanel(at: logPanelFrame)
+
+    let minimumSceneSize: CGSize
+    let projectFrame: CGRect
+    if let devicePreset {
+      minimumSceneSize = devicePreset.minimumSceneSize(titleBarHeight: titleBarHeight, logPanelWidth: logPanelWidth)
+      projectFrame = devicePreset.frame(in: sceneBounds, titleBarHeight: titleBarHeight, logPanelWidth: logPanelWidth)
+    } else {
+      minimumSceneSize = CGSize(width: Self.projectMinimumWidth + LogPanel.width, height: systemMinimumSize.height)
+      projectFrame = LogPanel.freeProjectFrame(in: sceneBounds, titleBarHeight: titleBarHeight)
+    }
+    grow(windowScene, toHold: minimumSceneSize.macWindowSize(interfaceScale: interfaceScale))
+    windowScene.sizeRestrictions?.minimumSize = minimumSceneSize
+    setFrame(projectFrame, of: window, in: windowScene)
   }
 
   /// Gives the project the size class and the safe area of a device. Without a device, Home and
@@ -174,7 +210,7 @@ final class MacWindowController: NSObject {
     }
   }
 
-  private func showBackdrop(in windowScene: UIWindowScene) {
+  private func showBackdrop(in windowScene: UIWindowScene) -> DeviceBackdropWindow {
     let backdrop = self.backdrop ?? DeviceBackdropWindow(windowScene: windowScene) { [weak self] in
       self?.update()
     }
@@ -183,15 +219,16 @@ final class MacWindowController: NSObject {
       backdrop.frame = windowScene.coordinateSpace.bounds
       backdrop.isHidden = false
     }
+    return backdrop
   }
 
-  /// Grows the Mac window when it cannot show the whole preset. A preset never shrinks the window.
-  private func grow(_ windowScene: UIWindowScene, toHold devicePreset: DevicePreset, titleBarHeight: CGFloat) {
+  /// Grows the Mac window to at least `minimumSize`, in Mac points. A device size or the log panel
+  /// never shrinks the window.
+  private func grow(_ windowScene: UIWindowScene, toHold minimumSize: CGSize) {
     guard let usableDisplayFrame else {
       return
     }
     let frame = windowScene.effectiveGeometry.systemFrame
-    let minimumSize = devicePreset.minimumWindowSize(titleBarHeight: titleBarHeight, interfaceScale: interfaceScale)
     let grownFrame = frame.grown(toHold: minimumSize, inside: usableDisplayFrame)
     if grownFrame != frame {
       windowScene.requestGeometryUpdate(.Mac(systemFrame: grownFrame))
@@ -250,15 +287,19 @@ final class MacWindowController: NSObject {
   }
 }
 
-/// Fills the scene behind a project that has a device size, so that the space around the project
-/// does not read as part of it. Tells when the scene's size or its title bar changes.
+/// Fills the scene behind a project that has a device size or the log panel, so that the space
+/// around the project does not read as part of it. Holds the log panel. Tells when the scene's size
+/// or its title bar changes.
 private final class DeviceBackdropWindow: UIWindow {
+  private let backdropViewController: DeviceBackdropViewController
+
   init(windowScene: UIWindowScene, onSceneChange: @escaping () -> Void) {
+    backdropViewController = DeviceBackdropViewController(onSceneChange: onSceneChange)
     super.init(windowScene: windowScene)
     windowLevel = .normal - 1
     backgroundColor = .systemGray4
     isHidden = true
-    rootViewController = DeviceBackdropViewController(onSceneChange: onSceneChange)
+    rootViewController = backdropViewController
   }
 
   @available(*, unavailable)
@@ -266,13 +307,21 @@ private final class DeviceBackdropWindow: UIWindow {
     fatalError("init(coder:) has not been implemented")
   }
 
+  // React Native puts its alerts and error screens in the key window of the active scene, and
+  // measures that window for `Dimensions`. A click in the log panel must leave the project's window key.
   override var canBecomeKey: Bool {
     return false
+  }
+
+  /// Shows the log panel at `frame`, in the coordinates of this window, or removes it.
+  func placeLogPanel(at frame: CGRect?) {
+    backdropViewController.placeLogPanel(at: frame)
   }
 }
 
 private final class DeviceBackdropViewController: UIViewController {
   private let onSceneChange: () -> Void
+  private var logPanel: UIViewController?
 
   init(onSceneChange: @escaping () -> Void) {
     self.onSceneChange = onSceneChange
@@ -292,6 +341,39 @@ private final class DeviceBackdropViewController: UIViewController {
   override func viewSafeAreaInsetsDidChange() {
     super.viewSafeAreaInsetsDidChange()
     onSceneChange()
+  }
+
+  func placeLogPanel(at frame: CGRect?) {
+    guard let frame else {
+      removeLogPanel()
+      return
+    }
+    let logPanel = self.logPanel ?? addLogPanel()
+    if logPanel.view.frame != frame {
+      logPanel.view.frame = frame
+    }
+  }
+
+  private func addLogPanel() -> UIViewController {
+    let logPanel = UIHostingController(rootView: HStack(spacing: 0) {
+      Divider()
+      DevServerLogView(controller: .shared)
+    })
+    addChild(logPanel)
+    view.addSubview(logPanel.view)
+    logPanel.didMove(toParent: self)
+    self.logPanel = logPanel
+    return logPanel
+  }
+
+  private func removeLogPanel() {
+    guard let logPanel else {
+      return
+    }
+    logPanel.willMove(toParent: nil)
+    logPanel.view.removeFromSuperview()
+    logPanel.removeFromParent()
+    self.logPanel = nil
   }
 }
 #endif

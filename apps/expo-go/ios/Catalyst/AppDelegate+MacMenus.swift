@@ -21,9 +21,11 @@ extension AppDelegate {
       return
     }
 
+    builder.insertChild(folderMenu, atStartOfMenu: .file)
     builder.insertChild(homeTabsMenu, atStartOfMenu: .view)
     builder.insertSibling(projectMenu, afterMenu: .view)
     builder.insertSibling(deviceMenu, afterMenu: .minimizeAndZoom)
+    builder.insertChild(devServerLogsMenu, atEndOfMenu: .window)
   }
 
   override func validate(_ command: UICommand) {
@@ -48,9 +50,42 @@ extension AppDelegate {
       }
     case #selector(toggleFold(_:)):
       command.attributes = window.isProjectInFront && window.otherPosture != nil ? [] : .disabled
+    case #selector(closeFolder(_:)):
+      command.attributes = LocalProjectController.shared.folder != nil ? [] : .disabled
+    case #selector(clearRecentFolders(_:)):
+      command.attributes = LocalProjectController.shared.recentFolders.isEmpty ? .disabled : []
+    case #selector(toggleDevServerLogs(_:)):
+      command.title = window.showsDevServerLogs ? "Hide Dev Server Logs" : "Show Dev Server Logs"
+      command.attributes = window.isProjectInFront && LocalProjectController.shared.folder != nil ? [] : .disabled
     default:
       break
     }
+  }
+
+  private var folderMenu: UIMenu {
+    let recentFolders = LocalProjectController.shared.recentFolders.enumerated().map { index, folder in
+      UICommand(title: folder.name, action: #selector(openRecentFolder(_:)), propertyList: index)
+    }
+    let clear = UICommand(title: "Clear Menu", action: #selector(clearRecentFolders(_:)))
+    return UIMenu(options: .displayInline, children: [
+      UIKeyCommand(title: "Open Folder…", action: #selector(openFolder(_:)), input: "o", modifierFlags: .command),
+      UIMenu(title: "Open Recent", children: [
+        UIMenu(options: .displayInline, children: recentFolders),
+        UIMenu(options: .displayInline, children: [clear])
+      ]),
+      UICommand(title: "Close Folder", action: #selector(closeFolder(_:)))
+    ])
+  }
+
+  private var devServerLogsMenu: UIMenu {
+    return UIMenu(options: .displayInline, children: [
+      UIKeyCommand(
+        title: "Show Dev Server Logs",
+        action: #selector(toggleDevServerLogs(_:)),
+        input: "l",
+        modifierFlags: [.command, .alternate]
+      )
+    ])
   }
 
   private var homeTabsMenu: UIMenu {
@@ -124,6 +159,30 @@ extension AppDelegate {
 
   @objc private func toggleFold(_ sender: Any?) {
     MacWindowController.shared.toggleFold()
+  }
+
+  @objc private func openFolder(_ sender: Any?) {
+    LocalProjectController.shared.chooseFolder()
+  }
+
+  @objc private func openRecentFolder(_ command: UICommand) {
+    let recentFolders = LocalProjectController.shared.recentFolders
+    guard let index = command.propertyList as? Int, recentFolders.indices.contains(index) else {
+      return
+    }
+    LocalProjectController.shared.openRecentFolder(recentFolders[index])
+  }
+
+  @objc private func clearRecentFolders(_ sender: Any?) {
+    LocalProjectController.shared.clearRecentFolders()
+  }
+
+  @objc private func closeFolder(_ sender: Any?) {
+    LocalProjectController.shared.closeFolder()
+  }
+
+  @objc private func toggleDevServerLogs(_ sender: Any?) {
+    MacWindowController.shared.showsDevServerLogs.toggle()
   }
 }
 #endif
