@@ -1,4 +1,4 @@
-import { SVGProps } from 'react';
+import { SVGProps, useId } from 'react';
 
 export const OpenAILogoIcon = ({ className, ...props }: SVGProps<SVGSVGElement>) => (
   <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden {...props}>
@@ -58,3 +58,29 @@ export const GrokLogoIcon = ({ className, ...props }: SVGProps<SVGSVGElement>) =
     />
   </svg>
 );
+
+// The Gemini star: four concave points, filled with a blue to purple gradient.
+export const GeminiLogoIcon = ({ className, ...props }: SVGProps<SVGSVGElement>) => {
+  const gradientId = useId();
+  return (
+    <svg viewBox="0 0 24 24" className={className} aria-hidden {...props}>
+      <defs>
+        <linearGradient
+          id={gradientId}
+          x1="3"
+          y1="21"
+          x2="21"
+          y2="3"
+          gradientUnits="userSpaceOnUse">
+          <stop offset="0" stopColor="#3186ff" />
+          <stop offset="0.6" stopColor="#7c7cf6" />
+          <stop offset="1" stopColor="#b47cf0" />
+        </linearGradient>
+      </defs>
+      <path
+        fill={`url(#${gradientId})`}
+        d="M12 0C12.6 6.4 17.6 11.4 24 12C17.6 12.6 12.6 17.6 12 24C11.4 17.6 6.4 12.6 0 12C6.4 11.4 11.4 6.4 12 0Z"
+      />
+    </svg>
+  );
+};

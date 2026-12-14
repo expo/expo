@@ -6,7 +6,7 @@ import { useState } from 'react';
 
 import {
   ClaudeLogoIcon,
-  CursorLogoIcon,
+  GeminiLogoIcon,
   GrokLogoIcon,
   OpenAILogoIcon,
 } from '~/ui/components/CustomIcons/AIProviderIcons';
@@ -20,7 +20,7 @@ const AGENT_LOGOS = [
   { Logo: ClaudeLogoIcon, className: 'text-[#d77655]' },
   { Logo: OpenAILogoIcon, className: 'text-default' },
   { Logo: GrokLogoIcon, className: 'text-default' },
-  { Logo: CursorLogoIcon, className: 'text-default' },
+  { Logo: GeminiLogoIcon, className: '' },
 ];
 
 const AGENT_PROMPT_LABEL = 'Teach your agent how to use Expo: ';
@@ -110,8 +110,14 @@ function AgentPromptButton() {
             'block truncate text-secondary transition-opacity duration-150',
             copied && 'opacity-0'
           )}>
-          {AGENT_PROMPT_LABEL}
-          <span className="text-default">{AGENT_PROMPT_PATH}</span>
+          {/* On phones the full path does not fit, so show a short label in its place. */}
+          <span className="max-sm:hidden">
+            {AGENT_PROMPT_LABEL}
+            <span className="text-default">{AGENT_PROMPT_PATH}</span>
+          </span>
+          <span className="sm:hidden">
+            Teach your agent Expo: <span className="text-default">.md file</span>
+          </span>
         </span>
         <span
           aria-live="polite"
@@ -133,7 +139,7 @@ function AgentPromptButton() {
 
 export function Hero() {
   return (
-    <div className="flex flex-col items-center gap-6 pb-20 text-center">
+    <div className="flex flex-col items-center gap-6 pb-20 text-center max-md:pb-8">
       <div className="relative -mx-14 -mt-10 self-stretch max-lg:-mx-4 max-lg:-mt-5">
         <HeroPattern />
         <div className="absolute inset-0 flex items-center justify-center">
@@ -143,7 +149,7 @@ export function Hero() {
             </span>
             <ExpoIcon
               aria-hidden
-              className="home-hero-logo col-start-1 row-start-1 size-16! text-default max-sm:size-12!"
+              className="home-hero-logo col-start-1 row-start-1 size-16! text-default max-sm:size-7!"
             />
           </h1>
         </div>
