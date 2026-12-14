@@ -13,7 +13,7 @@ Coding agents that change this repository follow this file. Human contributors f
 The code rules and the pull request rules are the same.
 
 - An Expo team member clones this repository. An external contributor forks it and opens the pull request from the fork. See [Download and Setup](./CONTRIBUTING.md#-download-and-setup).
-- Do SDK work in `apps/bare-expo`. Do not use Expo Go. Expo Go needs API tokens and is hard to set up.
+- Choose an [existing app](./apps/README.md). Use [router-tester](./packages/expo-router/AGENTS.md#app-verification) for Router and [bare-expo](./apps/bare-expo/README.md) for other SDK work. Do not use Expo Go.
 - This repository does not support Windows. Use WSL.
 - Do not bump native dependency versions. The Expo team does that for each SDK. See [Finding a task to work on](./CONTRIBUTING.md#finding-a-task-to-work-on).
 

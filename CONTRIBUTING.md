@@ -144,13 +144,7 @@ If you will be working with the iOS project, ensure **ruby 3.4** is installed on
 
 ### Verify native installation is successful
 
-1. Navigate to the bare sandbox project `cd apps/bare-expo`
-2. Run the project on any native platform:
-   - iOS: `pnpm ios`
-   - Android: `pnpm android`
-   - If you are working on Linux, make sure to set the `TERMINAL` environment variable to your preferred terminal application. (e.g. `export TERMINAL="konsole"`)
-
-3. You are now running the `test-suite` app via the `bare-expo` project. The next section explains how you can begin to make changes to SDK packages.
+Follow the [bare-expo launch instructions](./apps/bare-expo/README.md#launch-the-app) for your platform. The app opens on the **Tests** tab.
 
 > If this didn't work for you as described, please [open an issue.](https://github.com/expo/expo/issues/new/choose)
 
@@ -158,20 +152,10 @@ If you will be working with the iOS project, ensure **ruby 3.4** is installed on
 
 All Expo SDK packages can be found in the `packages/` directory. These packages are automatically linked to the projects in the `apps/` directory, so you can edit them in-place and see the changes in the running app.
 
-1. Navigate to a package you want to edit. Ex: `cd packages/expo-constants`
-2. Compile the package's TypeScript after editing: `pnpm build` (skip this if such script is not present)
-3. Edit code in that package's `src/` directory
-4. Play with your changes on a simulator or device through `bare-expo`:
-   - Add or modify a file named after the API you're working on. Ex: `apps/test-suite/tests/Constants.js`
-   - To see native changes, you will need to run the `test-suite` with the `apps/bare-expo` project using `pnpm <android | ios>`.
-   - If you are only making JavaScript changes, you can run `test-suite` from the `apps/test-suite` project using `expo start`.
-   - To run the full test suite, you can run the tests `pnpm test:<android | ios>`.
-5. You can edit a package's native code directly from its respective folder in the `packages/` directory or by opening `bare-expo` in a native editor:
-   - Navigate to the `bare-expo` app directory: `cd apps/bare-expo`
-   - Android Studio: `pnpm edit:android`
-   - Xcode: `pnpm edit:ios`
-   - Remember to **rebuild** the native project whenever you make a native change
-6. (optional) Package docs are partially generated from sources. Run `et generate-docs-api-data -p <package-name>` to generate the package docs [read more](#-updating-documentation).
+1. Edit the package in place. To open the native project in Android Studio or Xcode, see [bare-expo](./apps/bare-expo/README.md#launch-the-app).
+2. Run `pnpm build` in the package if it has a build script. Rebuild the native app after changing native code.
+3. [Choose an existing test app](./apps/README.md) to verify the change on a device.
+4. For API changes, see [Updating Documentation](#-updating-documentation).
 
 ### Common package scripts
 
@@ -238,15 +222,7 @@ A test belongs in the diff when it fails before the change and passes after it. 
 
 When you're working on an issue, we expect issues to have a reproduction linked to them in almost all cases. PRs should be tested and verified against this reproduction first.
 
-We recommend that folks interested in contributing to the SDK use the `apps/bare-expo` project in their SDK development workflow instead of Expo Go (in `apps/expo-go`). The Expo Go app is difficult to set up for many tests and requires API tokens.
-
-The `bare-expo` project includes most of the Expo SDK. It runs the JavaScript code from `apps/test-suite` and `apps/native-component-list`. That allows you to browse the Expo SDK components and APIs and easily write and run E2E tests for iOS, and Android for any given SDK package. Unit tests can be written within the SDK package itself. When pushed to the remote, CI will run this project with tests for Android/iOS and report the results on your pull request. The iOS jobs and the Android e2e and instrumentation tests run only when the pull request is ready for review, not while it is a draft.
-
-Manual smoke tests are included in `apps/native-component-list`, which is a good fit for demos or tests that require physical interactions. This is particularly useful if you are testing interactions with UI components, or if there is something very difficult to test in an automated way but would be easy to verify through manual interaction.
-
-> 💡 How does `bare-expo` relate to `test-suite`?
->
-> `bare-expo` is a bare React Native app that links all of the Expo SDK dependencies in the `packages/` directory in order to be able to run projects in the `apps/` directory. It currently runs `test-suite` (an Expo app with some custom code to turn it into a test runner), and `native-component-list`. If you run `expo start` in the `test-suite` directory you can load the project in Expo Go. `bare-expo` imports the `test-suite` app root component and uses it as its own root component.
+Use [bare-expo](./apps/bare-expo/README.md) for SDK changes. Expo Go requires API tokens. For demos and physical interactions, use [Native Component List](./apps/native-component-list/). For Expo Router, use [Router Tester](./apps/router-tester/README.md).
 
 ### ✅ Unit Testing
 
@@ -259,15 +235,9 @@ Add a unit test when it fails before your change and passes after it. Do not add
 
 ### 🏁 E2E Testing
 
-1. Write your tests in `apps/test-suite/tests`
-   - These tests are written with a non-feature-complete version of Jasmine that runs on the Android and iOS clients, so no special features like snapshot testing will be available.
-   - If you created a new test file, be sure to add it in `apps/test-suite/TestModules.ts`.
-   - If the new test file could be running automatically from the `bare-expo` testing, add it in `apps/bare-expo/e2e/TestSuite-test.native.js`.
-2. Run your tests locally from the `bare-expo` directory with `pnpm test:android`, or `pnpm test:ios`.
-   - It's important you test locally because native CI tests can be fragile, take a while to finish, and be frustrating when they fail.
-3. Remember to try and get your feature running on as many platforms as possible.
+For SDK integration tests, [extend Test Suite](./apps/test-suite/README.md#adding-tests). To automate screen interactions, [write a Maestro flow](./apps/bare-expo/e2e/README.md#authoring-e2e-tests). [Run the end-to-end tests](./apps/bare-expo/README.md#run-end-to-end-tests) locally on each affected platform.
 
-Thanks again for helping to make sure that Expo is stable for everyone!
+The iOS jobs and Android E2E and instrumentation tests run when the pull request is ready for review. They skip draft pull requests.
 
 ## 📚 Updating Documentation
 
